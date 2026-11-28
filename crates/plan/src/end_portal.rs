@@ -134,6 +134,11 @@ pub struct EndKitRules {
     /// Behaviour (closing in, a landing near) makes an enderman the bot's; false leaves the
     /// strike, the blow, the stare, the provoke and doubt.
     pub whom_behaviour: bool,
+    // >>> end (80)
+    /// The whom rule at all: false takes every angry enderman as the bot's, the rows as before
+    /// issue 80 (9e1cfa0): the split race's no-whom arm.
+    pub whom: bool,
+    // <<< end (80)
     // <<< pumpkin
 }
 
@@ -205,6 +210,7 @@ impl Default for EndKitRules {
             whom_melee: 5.0,
             whom_note_every: 200,
             whom_behaviour: false,
+            whom: true,
         }
     }
 }

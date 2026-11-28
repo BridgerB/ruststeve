@@ -278,3 +278,31 @@ fn a_blow_from_it_makes_it_the_bots_at_once() {
         Whose::Bots(BotsWhy::HitTheBot)
     );
 }
+
+// >>> end (80)
+#[test]
+fn with_no_whom_rule_an_enderman_the_dragon_hurt_gets_the_water() {
+    // The split race's no-whom arm (`[end_kit] whom = false`): every angry enderman is the
+    // bot's, as on 9e1cfa0, so the one the dragon hurt gets the water and no skip is noted; with
+    // the rule on, the same enderman is skipped.
+    let mut w = the_end([16.5, 60.0, 10.5]);
+    hurt(&mut w, 990, false, Some(DRAGON), "minecraft:mob_attack");
+    let with = |whom: bool| {
+        let mut t = (*table()).clone();
+        t.end_kit.whom = whom;
+        Plan::with_table(Aim::Race, std::sync::Arc::new(t))
+    };
+    let mut off = with(false);
+    assert!(poured(&mut off, &w, 1), "{:#?}", off.events);
+    assert!(
+        !off.events
+            .iter()
+            .any(|e| e.what.starts_with("enderman on the dragon")),
+        "{:#?}",
+        off.events
+    );
+    let mut on = with(true);
+    assert!(!poured(&mut on, &w, 1));
+    assert_eq!(on.ender.dragon_skips.get("pour"), Some(&1));
+}
+// <<< end (80)
