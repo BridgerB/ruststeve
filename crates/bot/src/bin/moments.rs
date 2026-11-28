@@ -1570,6 +1570,11 @@ fn compare_cmd(a: &Args) -> Result<bool, String> {
         .map(|d| read_dir(Path::new(d)))
         .collect::<Result<Vec<_>, _>>()?
         .concat();
+    // barter (82): a filtered run checks only the rows it ran
+    let asked: Vec<_> = asked
+        .into_iter()
+        .filter(|m| all.iter().any(|r| r.moment == m.id))
+        .collect();
     let misses = results::parity_notes::check(&asked, &all);
     let with = asked
         .iter()
@@ -1607,3 +1612,102 @@ fn main() -> ExitCode {
         }
     }
 }
+
+// >>> barter (82): the compare's notes check on a filtered run.
+#[cfg(test)]
+mod compare_tests {
+    use super::*;
+
+    /// A fresh directory under the system's temp, named for the test.
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("moments-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for sub in ["real", "sim"] {
+            let _ = std::fs::create_dir_all(d.join(sub));
+        }
+        d
+    }
+
+    /// Two rows that each want one "trip done" note.
+    const TABLE: &str = r#"
+[[moment]]
+id = "a-row"
+landing = 0
+dx = 0
+dz = 0
+script = "still"
+ticks = 1
+notes = [["trip done", 1]]
+
+[[moment]]
+id = "b-row"
+landing = 0
+dx = 0
+dz = 6
+script = "still"
+ticks = 1
+notes = [["trip done", 1]]
+"#;
+
+    fn result(moment: &str, source: Source, notes: &[&str]) -> MomentResult {
+        MomentResult {
+            moment: moment.to_owned(),
+            source,
+            commit: "test".to_owned(),
+            outcome: None,
+            corrections: 0,
+            ending: "script done".to_owned(),
+            notes: notes.iter().map(|n| (*n).to_owned()).collect(),
+            final_pos: None,
+        }
+    }
+
+    /// The compare over `d`, with `a-row`'s results on both sides holding `notes`.
+    fn compare_a(d: &Path, notes: &[&str]) -> Result<bool, String> {
+        let table = d.join("moments.toml");
+        std::fs::write(&table, TABLE).map_err(|e| e.to_string())?;
+        for (sub, side) in [("real", Source::Real), ("sim", Source::Sim)] {
+            results::write(
+                &d.join(sub).join(format!("a-row.{sub}.rsm")),
+                &result("a-row", side, notes),
+            )?;
+        }
+        let a = Args {
+            cmd: "compare".to_owned(),
+            rest: vec![
+                d.join("real").display().to_string(),
+                d.join("sim").display().to_string(),
+            ],
+            worlds: PathBuf::new(),
+            out: PathBuf::new(),
+            moments: table.display().to_string(),
+            landings: String::new(),
+            config: String::new(),
+            host: String::new(),
+            port: 0,
+            rcon_port: 0,
+            wave: 1,
+            tolerance: 0,
+            report: None,
+            only: Vec::new(),
+        };
+        compare_cmd(&a)
+    }
+
+    /// A run of `a-row` alone (`--only a-`) does not fail on `b-row`, which never ran.
+    #[test]
+    fn a_filtered_compare_skips_the_rows_it_did_not_run() {
+        let d = dir("filtered");
+        assert_eq!(compare_a(&d, &["trip done: 3 stacks"]), Ok(true));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A row that ran and whose notes are missing still fails the compare.
+    #[test]
+    fn a_row_that_ran_without_its_notes_still_fails() {
+        let d = dir("missing");
+        assert_eq!(compare_a(&d, &[]), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+// <<< barter
