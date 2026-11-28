@@ -221,10 +221,18 @@ fn the_defends_flee_takes_the_open_tunnel_not_the_pocket() {
         .flee
         .as_ref()
         .and_then(|(walk, _)| walk.waypoints.as_ref()?.last().copied());
-    // On this world the route ends at (10, 64, 17) (CI 46197588767), up the north tunnel.
-    assert!(
-        end.is_some_and(|c| c.0 == 10 && c.2 >= 10),
-        "up the north tunnel, not the east pocket: {end:?}"
+    // The goal's range is `path::flat_distance`: octile on the plane (`DIAGONAL_COST` 1.414 a
+    // diagonal) plus the height, not the straight line. Up the north tunnel from the creeper's
+    // cell (0, 64, 0), (10, 64, 16) is 14.14 + 6 = 20.14, inside the range of 21, and (10, 64, 17)
+    // is 21.14, past it, with its run of 3 on to z 20: the first cell the goal takes there.
+    let foe = (0, 64, 0);
+    let range = 21.0;
+    assert!(plan::path::flat_distance((10, 64, 16), foe) <= range);
+    assert!(plan::path::flat_distance((10, 64, 17), foe) > range);
+    assert_eq!(
+        end,
+        Some((10, 64, 17)),
+        "up the north tunnel, not the east pocket"
     );
 }
 
