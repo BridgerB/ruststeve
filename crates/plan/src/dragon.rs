@@ -2461,6 +2461,9 @@ pub struct DragonState {
     pub strafe_ticks: u64,
     #[serde(default)]
     pub strafe_sprint_ticks: u64,
+    /// The tick a dodge or a pace leg last sent a move: the pace gate's `Pace::Dodge`.
+    #[serde(default)]
+    pub dodge_tick: Option<u64>,
     // <<< strafe
 }
 
@@ -4141,6 +4144,7 @@ impl Plan {
         threat: Option<&str>,
         held: Option<crate::moves::Hold>,
     ) {
+        self.dragon.dodge_tick = Some(tick);
         let Some(h) = held else {
             return;
         };
@@ -4319,6 +4323,7 @@ impl Plan {
     /// A pace leg's tick moved with the eyes held on the dragon: counted, and noted once a strafe
     /// (as the pace itself is) with its keys.
     fn strafe_pace(&mut self, tick: u64, to: [i32; 3], held: Option<crate::moves::Hold>) {
+        self.dragon.dodge_tick = Some(tick);
         let Some(h) = held else {
             return;
         };

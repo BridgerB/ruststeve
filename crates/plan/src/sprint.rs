@@ -83,6 +83,12 @@ pub enum Pace {
     Retreat { never_fight: bool },
     /// Out of water, lava or fire.
     Escape,
+    // >>> strafe (70)
+    /// An End dodge (a fireball's, a charge's, a knock's) or the pace in sight: safety, not
+    /// travel, whatever task is in hand (`DragonState::dodge_tick`). No food budget; the body's
+    /// floor and every ground rule hold.
+    Dodge,
+    // <<< strafe
     /// A fight's close-in: a sprinting blow is never a critical (`Player.canCriticalAttack`).
     Fight,
     /// A step-by-step move, which keeps walking.
@@ -159,6 +165,7 @@ impl Pace {
             Pace::Retreat { never_fight: true } => "never-fight retreat",
             Pace::Retreat { never_fight: false } => "retreat",
             Pace::Escape => "escape",
+            Pace::Dodge => "dodge",
             Pace::Fight => "fight",
             Pace::Step(_) => "step",
         }
@@ -217,6 +224,14 @@ pub fn judge_fed(w: &World, hungry_below: i32, edible: bool, pace: Pace, c: &Con
             }
             false
         }
+        // >>> strafe (70): a dodge asks with its wish, never on the budget.
+        Pace::Dodge => {
+            if !c.sprint {
+                return Verdict::NotAsked;
+            }
+            false
+        }
+        // <<< strafe
         // A retreat from a `never_fight` kind always asks.
         Pace::Retreat { never_fight } => {
             if !c.sprint && !never_fight {
@@ -236,6 +251,15 @@ pub fn judge_fed(w: &World, hungry_below: i32, edible: bool, pace: Pace, c: &Con
         return Verdict::Refused(r);
     }
     if !budgeted {
+        // >>> strafe (70): a dodge is refused at the body's food floor here, so the ledger says so.
+        if pace == Pace::Dodge
+            && w.player
+                .food
+                .is_some_and(|f| f <= physics::SPRINT_FOOD_FLOOR)
+        {
+            return Verdict::Refused(Refusal::FoodFloor);
+        }
+        // <<< strafe
         return Verdict::Sprint;
     }
     if w.player
@@ -409,6 +433,12 @@ impl Plan {
         // A task with no pace of its own moves only by a walk inside it: a plain walk when that
         // walk asked to sprint.
         let inner = if c.sprint { Pace::Walk } else { Pace::Still };
+        // >>> strafe (70): this tick's move is an End dodge's, whatever the task (a dodge runs
+        // ahead of every task: under `Task::Idle` it was `Still` and never sprinted).
+        if self.dragon.dodge_tick == Some(w.ticks) {
+            return (Pace::Dodge, None);
+        }
+        // <<< strafe
         match &self.task {
             Task::Idle => (Pace::Still, None),
             Task::ToLog(walk) => (walk.pace(Pace::Walk), walk_left(walk)),
@@ -767,6 +797,51 @@ mod tests {
             ..strafe
         };
         assert_eq!(judge(&w, HUNGRY, Pace::Walk, &facing), Verdict::Sprint);
+    }
+    // <<< strafe
+
+    // >>> strafe (70)
+    /// A dodge sprints with the food under `hungry_below`, never without the wish, never at the
+    /// body's floor, never along lava; through the gate, under `Task::Idle`, it is noted as a
+    /// dodge.
+    #[test]
+    fn a_dodge_sprints_off_the_budget_but_not_under_the_floor() {
+        let mut w = flat();
+        w.player.food = Some(10);
+        w.player.saturation = Some(0.0);
+        assert_eq!(judge(&w, HUNGRY, Pace::Dodge, &ahead()), Verdict::Sprint);
+        assert_eq!(
+            judge(&w, HUNGRY, Pace::Walk, &ahead()),
+            Verdict::Refused(Refusal::Budget)
+        );
+        let no_wish = Controls {
+            sprint: false,
+            ..ahead()
+        };
+        assert_eq!(judge(&w, HUNGRY, Pace::Dodge, &no_wish), Verdict::NotAsked);
+        let mut lava = flat();
+        put(&mut lava, (1, 63, 1), BlockKind::Lava);
+        assert_eq!(
+            judge(&lava, HUNGRY, Pace::Dodge, &ahead()),
+            Verdict::Refused(Refusal::Lava)
+        );
+        let mut plan = Plan::new(crate::Aim::Table);
+        assert!(matches!(plan.task, Task::Idle));
+        // Idle, no dodge: nothing asked.
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        w.ticks = 1;
+        plan.dragon.dodge_tick = Some(1);
+        assert!(plan.pace_gate(&w, ahead()).sprint);
+        assert!(plan.events.iter().any(|e| e.what == "sprint begun, dodge"));
+        w.ticks = 2;
+        plan.dragon.dodge_tick = Some(2);
+        w.player.food = Some(6);
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        assert!(
+            plan.events
+                .iter()
+                .any(|e| e.what == "sprint refused, food floor")
+        );
     }
     // <<< strafe
 
