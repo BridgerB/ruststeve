@@ -13,11 +13,19 @@
 //! melee loop cannot reach (`melee_cannot_reach`): a shooter whose feet are over a strike's reach
 //! above the eye, a blaze in flight, a shooter with no safe step toward it, or a foe the defend was
 //! begun on for the bow (`shot_foe`: wall 30's leave-alone and `foe_except`'s over-the-reach
-//! filter, both turned into a shot).
+//! filter, both turned into a shot), or a `shot_only` kind (a ghast: shot in sight within
+//! `shot_only_max_range`, never a melee foe, never in `ranged`).
+//!
+//! **Fireballs first**: a fireball (a ghast's or a blaze's) whose line passes within
+//! `defend::DODGE_CLEAR` of the body bars a draw (`Bar::Fireball`): the draw is let go and, in a
+//! defend begun for the bow, the volley steps out of the line itself (`VolleyState::dodge`); in
+//! any other the defend's own dodge runs. An arrow is never aimed at a fireball (an arrow does not
+//! return a ghast's: config/archery.toml).
 //!
 //! **Never**: a draw under danger health, with a creeper within `flee_radius`, while a melee foe
-//! presses the bot (`defend::pressing`), in a retreat, at a kind arrows are not shot at (an
-//! enderman, a ghast, a creeper, the dragon), or with a bow that would break on the release.
+//! presses the bot (`defend::pressing`), with a fireball in line, in a retreat, at a kind arrows
+//! are not shot at (an enderman, a creeper, the dragon), or with a bow that would break on the
+//! release.
 //!
 //! **Arrows**: the bot's own arrows stuck where it sees them and arrows or bows dropped (a
 //! skeleton's loot), picked up after the fight on a found route, with no foe near.
@@ -154,17 +162,54 @@ pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<A
 
 /// Kinds an arrow is never drawn on: a creeper is never fought; an enderman is never hurt by an
 /// arrow (the jar, probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile`
-/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); a
-/// ghast and the dragon wait for the jar's facts (docs/problems/bow-mobs.md). Only the `ranged`
-/// kinds are shot at all: a melee foe is the melee loop's.
+/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); the
+/// dragon is the End's fight (`dragon`). Only the `ranged` kinds and the `shot_only` kinds (a
+/// ghast: 10 health, 2 full-draw arrows, config/archery.toml; bow-mobs wall 3) are shot at all: a
+/// melee foe is the melee loop's.
+///
+/// If piglins are ever added to `ranged` (or `shot_only`), issue 82's rule that a calm piglin
+/// with gold is never a foe must be added here too: an arrow angers the whole group.
 pub fn never_shot(kind: EntityKind, rules: &SurvivalRules) -> bool {
     rules.never_fight.contains(&kind)
-        || matches!(
-            kind,
-            EntityKind::Enderman | EntityKind::Ghast | EntityKind::EnderDragon
-        )
-        || !rules.ranged.contains(&kind)
+        || matches!(kind, EntityKind::Enderman | EntityKind::EnderDragon)
+        || !(rules.ranged.contains(&kind) || rules.shot_only.contains(&kind))
         || bow::body_of(kind).is_none()
+}
+
+/// The farthest shot at a `kind`: `shot_only_max_range` for a `shot_only` kind (a ghast's box is
+/// 4 wide), else `volley_max_range`.
+pub fn max_range(kind: EntityKind, rules: &SurvivalRules) -> f64 {
+    if rules.shot_only.contains(&kind) {
+        rules.shot_only_max_range
+    } else {
+        rules.volley_max_range
+    }
+}
+
+/// The body's middle, where a fireball is judged against (`defend`'s figure: 0.9 over the feet).
+fn middle(p: [f64; 3]) -> [f64; 3] {
+    [p[0], p[1] + 0.9, p[2]]
+}
+
+/// The nearest live fireball (a ghast's `fireball` or a blaze's `small_fireball`) within
+/// `defend::DODGE_RANGE` whose line passes within `defend::DODGE_CLEAR` of the body at `feet`
+/// (`defend::dodge_side` on the velocity heard, else the spawn's; one with neither, or a still
+/// one, is taken to fly at the body): its id, its
+/// distance and the side to step out to.
+pub fn fireball_in_line(w: &World, feet: [f64; 3]) -> Option<(i32, f64, [f64; 2])> {
+    let mid = middle(feet);
+    w.entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead && matches!(e.kind, EntityKind::Fireball | EntityKind::SmallFireball)
+        })
+        .map(|(id, e)| (dist(e.pos, mid), *id, e))
+        .filter(|(d, _, _)| *d <= defend::DODGE_RANGE)
+        .filter_map(|(d, id, e)| {
+            defend::dodge_side(mid, e.pos, e.velocity.or(e.spawn_velocity)).map(|s| (d, id, s))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(d, id, s)| (id, d, s))
 }
 
 /// What bars a draw now. A closed set: each is named in the draw's ledger note.
@@ -186,6 +231,9 @@ pub enum Bar {
     Creeper(i32, f64),
     /// A melee foe presses the bot.
     Pressed(i32, EntityKind),
+    /// A fireball (this id, this far) whose line passes within `defend::DODGE_CLEAR`: the dodge
+    /// comes first.
+    Fireball(i32, f64),
     /// The defend is a retreat.
     Retreat,
     /// Seven rods held: no blaze is gone after.
@@ -251,6 +299,11 @@ pub fn bar(
     }
     if let Some((id, d)) = creeper_near(w, rules) {
         return Some(Bar::Creeper(id, d));
+    }
+    if let Some(body) = w.body
+        && let Some((id, d, _)) = fireball_in_line(w, body.pos)
+    {
+        return Some(Bar::Fireball(id, d));
     }
     if let Some((id, k)) = defend::pressing(w, rules, foe) {
         return Some(Bar::Pressed(id, k));
@@ -375,6 +428,14 @@ pub struct VolleyState {
     pub let_go: u32,
     /// Ticks the bow was worn to `bow_min_uses` when a shot was wanted, noted once a fight.
     pub worn_noted: bool,
+    /// A dodge under way in a defend begun for the bow: until this tick, along this yaw.
+    pub dodging: Option<(u64, f64)>,
+    /// Fireballs a dodge was begun for (each noted once).
+    pub dodged: Vec<i32>,
+    /// Dodges begun by the volley.
+    pub dodges: u32,
+    /// Ticks a dodge found no safe step either side.
+    pub dodge_stood: u32,
     /// Foes an arrow hurt this tick (the planner marks the defend's last blow).
     #[serde(skip)]
     pub hit_now: Vec<i32>,
@@ -670,13 +731,20 @@ impl VolleyState {
                 );
             }
             self.let_go(format!("{b:?}"));
+            if let Bar::Fireball(id, far) = b
+                && d.by_bow
+            {
+                return Some(self.dodge(w, d, id, far, tick));
+            }
+            self.dodging = None;
             return self.no_shot(d, tick, &format!("{b:?}"));
         }
-        if !melee_cannot_reach(w, d, e) {
+        if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, d, e) {
             self.let_go("the melee reaches it".to_owned());
             return None;
         }
-        let aim = aim_at(w, body.pos, e, rules.volley_max_range);
+        self.dodging = None;
+        let aim = aim_at(w, body.pos, e, max_range(e.kind, rules));
         let mut v = match (self.doing.take(), aim) {
             (None, Ok(a)) => {
                 self.no_aim = 0;
@@ -789,6 +857,75 @@ impl VolleyState {
         self.sent = Some((v.aim.yaw, v.aim.pitch));
         self.doing = Some(v);
         Some((look, act, DefendStatus::Running))
+    }
+
+    /// A fireball in line in a defend begun for the bow: the step out of its line (`defend`'s
+    /// dodge, `DODGE_TICKS` along the side its line leaves the body on, or the other when no safe
+    /// step lies that way); standing when neither is safe. The draw was let go already.
+    fn dodge(
+        &mut self,
+        w: &World,
+        d: &Defend,
+        ball: i32,
+        far: f64,
+        tick: u64,
+    ) -> (Controls, Option<Act>, DefendStatus) {
+        let Some(body) = w.body else {
+            return (Controls::default(), None, DefendStatus::Running);
+        };
+        let walk = |yaw: f64| Controls {
+            forward: true,
+            jump: body.horizontal_collision,
+            yaw,
+            ..Controls::default()
+        };
+        if let Some((until, yaw)) = self.dodging
+            && tick < until
+            && defend::safe_step(w, body.pos, yaw)
+        {
+            return (walk(yaw), None, DefendStatus::Running);
+        }
+        self.dodging = None;
+        let side = fireball_in_line(w, body.pos).map_or([1.0, 0.0], |(_, _, s)| s);
+        let yaw_of = |s: [f64; 2]| (-s[0]).atan2(s[1]).to_degrees().rem_euclid(360.0);
+        let Some(yaw) = [side, [-side[0], -side[1]]]
+            .into_iter()
+            .map(yaw_of)
+            .find(|y| defend::safe_step(w, body.pos, *y))
+        else {
+            self.dodge_stood += 1;
+            if !self.dodged.contains(&ball) {
+                self.dodged.push(ball);
+                self.note(
+                    format!("volley: no step out of fireball {ball}'s line"),
+                    format!(
+                        "{far:.1} off, fighting {:?} {}: no safe step either side, standing; {} times",
+                        d.kind, d.foe, self.dodge_stood
+                    ),
+                );
+            }
+            return (Controls::default(), None, DefendStatus::Running);
+        };
+        self.dodging = Some((tick + defend::DODGE_TICKS, yaw));
+        if !self.dodged.contains(&ball) {
+            self.dodged.push(ball);
+            if self.dodged.len() > 64 {
+                self.dodged.remove(0);
+            }
+            self.dodges += 1;
+            self.note(
+                format!("volley: dodge fireball {ball}"),
+                format!(
+                    "{far:.1} off, its line within {} of the body, fighting {:?} {}: the draw let go, {} ticks along yaw {yaw:.0}; {} dodges",
+                    defend::DODGE_CLEAR,
+                    d.kind,
+                    d.foe,
+                    defend::DODGE_TICKS,
+                    self.dodges
+                ),
+            );
+        }
+        (walk(yaw), None, DefendStatus::Running)
     }
 
     /// No shot this tick: a defend begun for the bow stands facing its foe a second, then gives
@@ -941,8 +1078,9 @@ impl VolleyState {
 /// The foe the defend row takes for the bow when `defend::foe_except` gives none: the nearest
 /// live shooter within `volley_max_range` that the melee loop leaves (`soft`: wall 30's
 /// leave-alone, a foe a fight never struck; or feet over a strike's reach above the eye; or a
-/// blaze in flight), not in `hard` (ignored for any other reason), with a shot from where the bot
-/// stands and nothing barring a new draw.
+/// blaze in flight), or any `shot_only` kind (a ghast) within `shot_only_max_range`, not in
+/// `hard` (ignored for any other reason: on the way home every ghast is), with a shot from where
+/// the bot stands through cells seen open (no X-ray) and nothing barring a new draw.
 pub fn shot_foe(
     w: &World,
     rules: &SurvivalRules,
@@ -958,12 +1096,15 @@ pub fn shot_foe(
         .iter()
         .filter(|(id, e)| {
             !e.dead
-                && rules.ranged.contains(&e.kind)
                 && !hard.contains(id)
-                && (soft.contains(id) || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e))
+                && (rules.shot_only.contains(&e.kind)
+                    || (rules.ranged.contains(&e.kind)
+                        && (soft.contains(id)
+                            || e.pos[1] - eye_y > defend::STRIKE_REACH
+                            || in_flight(w, e))))
         })
         .map(|(id, e)| (dist(body.pos, e.pos), *id, e.kind))
-        .filter(|(d, _, _)| *d <= rules.volley_max_range)
+        .filter(|(d, _, k)| *d <= max_range(*k, rules))
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     v.into_iter()
@@ -971,7 +1112,7 @@ pub fn shot_foe(
         .find(|(_, id, _)| {
             w.entities
                 .get(id)
-                .is_some_and(|e| aim_at(w, body.pos, e, rules.volley_max_range).is_ok())
+                .is_some_and(|e| aim_at(w, body.pos, e, max_range(e.kind, rules)).is_ok())
         })
         .map(|(_, id, k)| (id, k))
 }

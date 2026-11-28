@@ -160,6 +160,8 @@ pub struct VolleyCounts {
     pub arrows_picked: u32,
     /// Kills after an arrow hit, by kind, with the arrows shot at those foes.
     pub kills: Vec<KindKills>,
+    /// Steps out of a fireball's line the volley took in a fight begun for the bow.
+    pub dodges: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -188,6 +190,7 @@ impl VolleyCounts {
                     arrows: *arrows,
                 })
                 .collect(),
+            dodges: v.dodges,
         })
     }
 

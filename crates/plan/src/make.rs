@@ -387,6 +387,13 @@ pub struct Survival {
     /// Arrows and bows within this of the feet are picked up after a fight.
     #[serde(default = "volley_pick_radius")]
     pub volley_pick_radius: f64,
+    /// Kinds shot with the bow and never fought in melee (a ghast): not in `ranged`, which the
+    /// melee defend chases.
+    #[serde(default)]
+    pub shot_only: Vec<String>,
+    /// No shot at a `shot_only` mob farther than this.
+    #[serde(default = "shot_only_max_range")]
+    pub shot_only_max_range: f64,
     // <<< 76
 }
 
@@ -405,6 +412,10 @@ fn volley_max_range() -> f64 {
 
 fn volley_pick_radius() -> f64 {
     12.0
+}
+
+fn shot_only_max_range() -> f64 {
+    40.0
 }
 // <<< 76
 
@@ -490,6 +501,8 @@ impl Default for Survival {
             volley_misses: volley_misses(),
             volley_max_range: volley_max_range(),
             volley_pick_radius: volley_pick_radius(),
+            shot_only: Vec::new(),
+            shot_only_max_range: shot_only_max_range(),
             // <<< 76
         }
     }
@@ -556,6 +569,8 @@ pub struct SurvivalRules {
     pub volley_misses: u32,
     pub volley_max_range: f64,
     pub volley_pick_radius: f64,
+    pub shot_only: Vec<data::EntityKind>,
+    pub shot_only_max_range: f64,
     // <<< 76
 }
 
@@ -874,6 +889,13 @@ impl Table {
                 volley_misses: g.survival.volley_misses,
                 volley_max_range: g.survival.volley_max_range,
                 volley_pick_radius: g.survival.volley_pick_radius,
+                shot_only: g
+                    .survival
+                    .shot_only
+                    .iter()
+                    .map(entity)
+                    .collect::<Result<_, _>>()?,
+                shot_only_max_range: g.survival.shot_only_max_range,
                 // <<< 76
             },
             base: g.base.clone(),

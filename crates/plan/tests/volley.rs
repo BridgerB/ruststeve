@@ -339,17 +339,20 @@ fn a_bow_about_to_break_is_never_drawn() {
 }
 
 #[test]
-fn endermen_ghasts_and_creepers_are_never_shot() {
+fn endermen_creepers_and_the_dragon_are_never_shot() {
     let r = rules();
     for k in [
         EntityKind::Enderman,
-        EntityKind::Ghast,
         EntityKind::Creeper,
         EntityKind::EnderDragon,
     ] {
         assert!(volley::never_shot(k, &r), "{k:?}");
     }
     assert!(!volley::never_shot(EntityKind::Blaze, &r));
+    // A ghast is shot (bow-mobs wall 3), but only by the bow: never in `ranged`.
+    assert!(!volley::never_shot(EntityKind::Ghast, &r));
+    assert!(r.shot_only.contains(&EntityKind::Ghast));
+    assert!(!r.ranged.contains(&EntityKind::Ghast));
 }
 
 #[test]
@@ -534,7 +537,16 @@ fn table() -> Arc<plan::make::Table> {
 /// The whole planner, `Plan::step` a tick at a time: the defend row is begun by the bow on the
 /// skeleton over the reach, and the draw (`use_item`) follows. Returns the acts and the notes.
 fn run_plan(w: &mut World, ticks: u64) -> (Vec<Act>, Vec<String>) {
+    run_plan_from(w, ticks, |_| {})
+}
+
+fn run_plan_from(
+    w: &mut World,
+    ticks: u64,
+    setup: impl FnOnce(&mut plan::Plan),
+) -> (Vec<Act>, Vec<String>) {
     let mut p = plan::Plan::with_table(plan::Aim::Race, table());
+    setup(&mut p);
     let mut acts = Vec::new();
     for t in 0..ticks {
         w.ticks = 1000 + t;
@@ -602,4 +614,207 @@ fn the_lead_is_from_the_sample_s_age_and_one_tick() {
     let (pos, vel) = volley::lead(&w, &e);
     assert_eq!(vel, [0.2, 0.0, 0.0]);
     assert!((pos[0] - (ON_PILLAR[0] + 0.6)).abs() < 1e-9, "{pos:?}");
+}
+
+const GHAST: i32 = 50;
+/// A ghast 20 off over the plain, its feet 6 over the ground.
+const GHAST_AT: [f64; 3] = [0.5, 70.0, 20.5];
+
+fn armed_with_ghast() -> World {
+    let mut w = world();
+    add(&mut w, GHAST, EntityKind::Ghast, GHAST_AT);
+    w
+}
+
+fn ghast_by_bow(w: &World, r: &SurvivalRules) -> Defend {
+    let mut d = Defend::new(w, GHAST, EntityKind::Ghast, r, 0);
+    d.by_bow = true;
+    d
+}
+
+/// Bow-mobs wall 3: a ghast in sight and in range is the bow's foe, shot, and its kill counts
+/// arrows by kind.
+#[test]
+fn a_ghast_in_sight_in_range_is_shot() {
+    let r = rules();
+    let mut w = armed_with_ghast();
+    let v = VolleyState::default();
+    assert_eq!(
+        volley::shot_foe(&w, &r, &v, &[], &[], 1),
+        Some((GHAST, EntityKind::Ghast))
+    );
+    assert_eq!(
+        volley::bar(&w, &r, GHAST, EntityKind::Ghast, false, true),
+        None
+    );
+    let mut d = ghast_by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let at = shoot_once(&mut v, &mut w, &mut d, &r, 1);
+    let told = notes(&mut v);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: shot at Ghast 50")),
+        "{told:?}"
+    );
+    // Two arrow hurts (10 health, 5 to 6 a full-draw arrow), the second its death: one kill,
+    // two arrows, by kind.
+    w.step(&Event::Packet(S2c::DamageEvent {
+        entity_id: GHAST,
+        source_type: 0,
+        cause: Some(1),
+        direct: Some(99),
+    }));
+    v.watch(&w, &r, at + 8);
+    assert_eq!(v.hits, 1);
+    v.driven_at = at + 9;
+    // The second shot later on the server's clock: its hurt is its own, not the first's.
+    w.session.server_ticks = 5;
+    let at = shoot_once(&mut v, &mut w, &mut d, &r, at + 10);
+    w.step(&Event::Packet(S2c::DamageEvent {
+        entity_id: GHAST,
+        source_type: 0,
+        cause: Some(1),
+        direct: Some(98),
+    }));
+    v.watch(&w, &r, at + 8);
+    let hits = v.hits;
+    assert_eq!(hits, 2, "{:?}", notes(&mut v));
+    w.step(&Event::Packet(S2c::EntityEvent {
+        id: GHAST,
+        status: 3,
+    }));
+    v.watch(&w, &r, at + 9);
+    assert_eq!(v.by_kind, vec![(EntityKind::Ghast, 1, 2)]);
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: kill Ghast 50")),
+    );
+}
+
+#[test]
+fn a_ghast_out_of_range_or_unseen_is_not_shot() {
+    let r = rules();
+    let v = VolleyState::default();
+    // 57 off on the diagonal: over shot_only_max_range.
+    let mut w = world();
+    add(&mut w, GHAST, EntityKind::Ghast, [40.5, 75.0, 40.5]);
+    assert!(r.shot_only_max_range < 57.0);
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    // Inside the stone, never seen (no X-ray).
+    let mut w = world();
+    add(&mut w, GHAST, EntityKind::Ghast, [0.5, 30.0, 20.5]);
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    // Behind a wall: no flight through it.
+    let mut w = armed_with_ghast();
+    for x in -10..=10 {
+        for y in 64..=100 {
+            set(&mut w, (x, y, 12), BlockKind::Stone);
+        }
+    }
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    // Ignored for another reason (the way home): never.
+    let w = armed_with_ghast();
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[GHAST], 1), None);
+}
+
+/// A ghast is never the melee defend's: not in `ranged`, so `foe_except` never takes it from
+/// afar, and a defend begun on it by the bow is always the volley's tick (never a walk at it).
+#[test]
+fn a_ghast_is_never_a_melee_defend_target() {
+    let r = rules();
+    let w = armed_with_ghast();
+    assert_eq!(plan::defend::foe_except(&w, &r, &[], &[]), None);
+    let mut d = ghast_by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    for t in 1..10 {
+        let (c, _, s) = v.step(&w, &r, &mut d, t).expect("the volley's tick");
+        assert_eq!(s, DefendStatus::Running);
+        assert!(!c.forward, "a step toward the ghast at {t}");
+    }
+}
+
+#[test]
+fn the_planner_shoots_a_ghast_in_range() {
+    let mut w = armed_with_ghast();
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("defend Ghast 50 (by the bow)")),
+        "{told:?}"
+    );
+    assert!(acts.contains(&Act::UseItem), "the draw begins: {acts:?}");
+}
+
+/// On the way home (issue 19d) no ghast is shot at: the trip's cover takes it.
+#[test]
+fn the_home_trip_never_shoots_a_ghast() {
+    let mut w = armed_with_ghast();
+    let (acts, told) = run_plan_from(&mut w, 20, |p| {
+        p.ender.phase = plan::endermen::EnderPhase::Home;
+        p.ender.home.top_up_over = true;
+    });
+    assert!(
+        !acts.contains(&Act::UseItem),
+        "a draw on the trip: {told:?}"
+    );
+    assert!(
+        !told.iter().any(|n| n.contains("volley: aim at Ghast")),
+        "{told:?}"
+    );
+    assert!(
+        !told.iter().any(|n| n.starts_with("defend Ghast")),
+        "{told:?}"
+    );
+}
+
+/// The director's term for ghasts: a fireball heading at the bot during a draw lets the draw go
+/// and the volley steps out of its line; one flying away bars nothing.
+#[test]
+fn a_fireball_at_the_bot_lets_a_ghast_draw_go_for_a_dodge() {
+    let r = rules();
+    let mut w = armed_with_ghast();
+    let mut d = ghast_by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    v.step(&w, &r, &mut d, 1).unwrap();
+    let (_, act, _) = v.step(&w, &r, &mut d, 2).unwrap();
+    assert_eq!(act, Some(Act::UseItem));
+    // Flying away from the bot: no bar, the draw holds.
+    add(&mut w, 60, EntityKind::Fireball, [0.5, 66.0, 10.5]);
+    w.entities.get_mut(&60).unwrap().velocity = Some([0.0, 0.0, 1.0]);
+    assert_eq!(
+        volley::bar(&w, &r, GHAST, EntityKind::Ghast, false, false),
+        None
+    );
+    v.step(&w, &r, &mut d, 3).unwrap();
+    assert!(v.acts.is_empty(), "{:?}", v.acts);
+    // Heading at the bot.
+    w.entities.get_mut(&60).unwrap().velocity = Some([0.0, 0.0, -1.0]);
+    assert!(matches!(
+        volley::bar(&w, &r, GHAST, EntityKind::Ghast, false, false),
+        Some(Bar::Fireball(60, _))
+    ));
+    let (c, act, s) = v.step(&w, &r, &mut d, 4).expect("the dodge");
+    assert_eq!(v.acts, vec![Act::ReleaseUse], "the draw let go");
+    assert!(act.is_none());
+    assert_eq!(s, DefendStatus::Running);
+    assert!(c.forward, "stepping out of the line");
+    assert!(v.doing.is_none());
+    assert_eq!(v.dodges, 1);
+    let told = notes(&mut v);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: draw on Ghast 50 let go")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: dodge fireball 60")),
+        "{told:?}"
+    );
+    // The dodge holds its yaw; no new draw while the ball is in line.
+    let (c2, act, _) = v.step(&w, &r, &mut d, 5).unwrap();
+    assert_eq!((c2.forward, c2.yaw), (true, c.yaw));
+    assert_ne!(act, Some(Act::UseItem));
+    assert_eq!(v.dodges, 1, "one fireball, one dodge");
 }

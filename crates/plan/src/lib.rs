@@ -2825,8 +2825,8 @@ impl Plan {
                                 tick,
                                 format!("defend {kind:?} {foe} (by the bow)"),
                                 format!(
-                                    "a shooter the melee cannot reach within {}; health {:?}; {} arrows; cut {cut}",
-                                    rules.volley_max_range,
+                                    "a shooter the melee cannot reach (or a shot_only kind) within {}; health {:?}; {} arrows; cut {cut}",
+                                    volley::max_range(kind, rules),
                                     w.player.health,
                                     bow::arrows(w)
                                 ),
