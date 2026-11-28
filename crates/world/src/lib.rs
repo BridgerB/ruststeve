@@ -791,6 +791,13 @@ pub struct World {
     /// Pickups by the bot in the last minute of server ticks, oldest first.
     #[serde(default)]
     pub pickups: Vec<Pickup>,
+    // >>> barter (82)
+    /// Every item entity picked up near the bot in the last minute of server ticks, by anyone,
+    /// oldest first: (server tick, the item entity, the collector) from `take_item_entity`. A
+    /// piglin taking back what it threw, or another mob taking a drop, shows here.
+    #[serde(default)]
+    pub item_takes: Vec<(u64, i32, i32)>,
+    // <<< barter
     /// The click waiting for the server's answer: answered when window 0's state id moves.
     #[serde(default)]
     pub click: Option<PendingClick>,
@@ -1943,6 +1950,12 @@ impl World {
                 collector,
                 amount,
             } => {
+                // >>> barter (82)
+                let now = self.session.server_ticks;
+                self.item_takes
+                    .retain(|(t, _, _)| t + HITS_KEPT_TICKS >= now);
+                self.item_takes.push((now, *item, *collector));
+                // <<< barter
                 if Some(*collector) == self.player.entity_id {
                     let tick = self.session.server_ticks;
                     self.pickups.retain(|p| p.at_tick + HITS_KEPT_TICKS >= tick);
@@ -2900,6 +2913,20 @@ mod barter_tests {
             })]
         );
         assert_eq!((w.drops_sent, w.interacts_sent), (1, 1));
+    }
+
+    /// Issue 82: a pickup by anyone (a piglin taking back its throw) is kept, the collector with
+    /// it, as well as the bot's own.
+    #[test]
+    fn every_item_take_is_kept_with_its_collector() {
+        let mut w = World::new();
+        w.fold(&S2c::TakeItemEntity {
+            item: 40,
+            collector: 7,
+            amount: 1,
+        });
+        assert_eq!(w.item_takes, vec![(0, 40, 7)]);
+        assert!(w.pickups.is_empty());
     }
 }
 // <<< barter

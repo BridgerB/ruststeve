@@ -472,6 +472,10 @@ pub enum Script {
     /// piglin within `BARTER_NEAR` (its middle for a right-click, its feet for a drop), hold the
     /// gold ingot, and at tick `at` give it once: `Act::Interact` or `Act::DropOne`.
     Barter { at: u64, how: plan::give::How },
+    /// Issue 82's p04 (`barter:<at>:auto`): as `Barter`, the give chosen at tick `at` as the
+    /// barter plan chooses it: a right-click when the piglin's middle is within
+    /// `plan::give::HAND_REACH` of the eye, else a drop.
+    BarterAuto { at: u64 },
     // <<< barter
     /// Issue 56's p02 rows (`sprint:<yaw>`, `sprint:<yaw>:<from>`, `sprintjump:<yaw>`): standing
     /// still until script tick `from`, then forward along `yaw` with the sprint key held (and
@@ -515,6 +519,25 @@ fn barter_controls(w: &World, how: plan::give::How) -> Controls {
             }
         }
         None => Controls::default(),
+    }
+}
+
+/// How the auto give goes: a right-click when the nearest piglin's middle is within
+/// `plan::give::HAND_REACH` of the eye, else a drop (also with no piglin seen).
+fn barter_auto_how(w: &World) -> plan::give::How {
+    let reach = w.body.and_then(|b| {
+        let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+        nearest_piglin(w, b.pos).map(|(_, p)| {
+            let mid = [p[0], p[1] + 0.975, p[2]];
+            (0..3)
+                .map(|i| (mid[i] - eye[i]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+        })
+    });
+    match reach {
+        Some(d) if d <= plan::give::HAND_REACH => plan::give::How::Hand,
+        Some(_) | None => plan::give::How::Drop,
     }
 }
 
@@ -601,6 +624,7 @@ impl Script {
             }),
             // <<< E8
             Script::Barter { how, .. } => barter_controls(w, how), // barter (82)
+            Script::BarterAuto { .. } => barter_controls(w, barter_auto_how(w)), // barter (82)
             Script::Crystal { .. } | Script::Dragon { .. } => {
                 let kind = match self {
                     Script::Crystal { .. } => data::EntityKind::EndCrystal,
@@ -703,7 +727,7 @@ impl Script {
             Script::Crystal { .. } | Script::Dragon { .. } => Controls::default(),
             // >>> E8
             Script::Bow { .. } => Controls::default(),
-            Script::Barter { .. } => Controls::default(), // barter (82)
+            Script::Barter { .. } | Script::BarterAuto { .. } => Controls::default(), // barter (82)
             // <<< E8
             Script::Clutch { yaw, walk, .. } | Script::Pour { yaw, walk, .. } => Controls {
                 forward: tick < walk,
@@ -732,6 +756,7 @@ impl Script {
         match self {
             Script::Burrow(mode) => burrow_acts(mode, tick, w),
             Script::Barter { at, how } => barter_acts(w, tick, at, how), // barter (82)
+            Script::BarterAuto { at } => barter_acts(w, tick, at, barter_auto_how(w)), // barter (82)
             Script::Crystal { every } => {
                 let Some(body) = w.body else {
                     return Vec::new();
@@ -1081,6 +1106,7 @@ impl Script {
                     plan::give::How::Drop => "drop",
                 }
             ),
+            Script::BarterAuto { at } => format!("barter:{at}:auto"),
             // <<< barter
         }
     }
@@ -1223,6 +1249,11 @@ impl Script {
             let how = match how {
                 "hand" => plan::give::How::Hand,
                 "drop" => plan::give::How::Drop,
+                "auto" => {
+                    return Some(Script::BarterAuto {
+                        at: at.parse().ok()?,
+                    });
+                }
                 _ => return None,
             };
             return Some(Script::Barter {
@@ -1328,6 +1359,7 @@ mod tests {
                 at: 20,
                 how: plan::give::How::Drop,
             },
+            Script::BarterAuto { at: 20 },
             // <<< barter
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
