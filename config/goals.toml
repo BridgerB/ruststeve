@@ -492,6 +492,25 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# >>> 76 (volley, docs/problems/bow-mobs.md): the bow against mobs (plan::volley). bow_shoot: a
+# shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
+# flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
+bow_shoot = true
+# A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
+# hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
+bow_min_uses = 2
+# Misses on one foe before it is left alone FAILURE_MEMORY_TICKS: the crystal shot's bow::MISSES
+# (4), the figure the End's open crystals were judged on (docs/problems/end-bow.md).
+volley_misses = 4
+# No shot farther: the server's spread is 0.0070 of the range an axis (triangle(0, 0.0172275),
+# bow.rs), 0.17 at 24 against a mob's half width 0.3 and the margin; nearer than the crystal's 64
+# because a mob moves and its box is a third the width.
+volley_max_range = 24.0
+# Arrows and bows lying within this after a fight are walked to on a found route, no foe near: a
+# player's arrow sticks where it misses, at the target's range or under it; half the shot range
+# keeps the walk short.
+volley_pick_radius = 12.0
+# <<< 76
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in
 # iron (docs/problems/blaze-fight.md), so 14 leaves the danger line of 8 one hit away (the plan's

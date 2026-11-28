@@ -145,6 +145,14 @@ pub struct Defend {
     /// What the fight did that the ledger should hold, taken by the planner each tick.
     #[serde(default)]
     pub notes: Vec<String>,
+    // >>> 76 (volley; sprint wall L2)
+    /// Begun for the bow (`volley::shot_foe`): a shooter the melee loop leaves, shot.
+    #[serde(default)]
+    pub by_bow: bool,
+    /// Times a creeper within `flee_radius` took the defend from another foe (sprint wall L2).
+    #[serde(default)]
+    pub creeper_ranks: u32,
+    // <<< 76
 }
 
 /// A blaze's box (vanilla `EntityType.BLAZE`: 0.6 wide, 1.8 high).
@@ -550,6 +558,22 @@ pub fn foe_except(
         .map(|(_, id, k)| (id, k))
 }
 
+// >>> 76 (sprint wall L2)
+/// The nearest live never-fight kind (a creeper) within `flee_radius` of `pos`, with its distance.
+pub fn creeper_within(
+    w: &World,
+    rules: &SurvivalRules,
+    pos: [f64; 3],
+) -> Option<(i32, EntityKind, f64)> {
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && rules.never_fight.contains(&e.kind))
+        .map(|(id, e)| (*id, e.kind, distance(pos, e.pos)))
+        .filter(|(_, _, d)| *d <= rules.flee_radius)
+        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+}
+// <<< 76
+
 /// Server ticks a hit keeps its dealer the pressing foe: two swings of a wither skeleton.
 pub const PRESSING_TICKS: u64 = 40;
 
@@ -778,6 +802,10 @@ impl Defend {
             no_way: 0,
             sweeps_held: 0,
             notes: Vec::new(),
+            // >>> 76
+            by_bow: false,
+            creeper_ranks: 0,
+            // <<< 76
         }
     }
 
@@ -1004,6 +1032,33 @@ impl Defend {
         let Some(body) = w.body else {
             return (still, None, DefendStatus::Done);
         };
+        // >>> 76 (sprint wall L2, docs/problems/sprint.md): a creeper inside `flee_radius`
+        // outranks any fight and any foe pressing the bot. Cold v2 (race 46157448809) lost 8 of 13
+        // creeper deaths to a defend that fought a skeleton, zombie or witch, or switched to one
+        // "it presses the bot", while a creeper lit its fuse a few blocks off. The retreat from
+        // the creeper first; the pressing mob only once the creeper is clear.
+        let creeper = creeper_within(w, rules, body.pos);
+        if !rules.never_fight.contains(&self.kind)
+            && let Some((id, kind, dc)) = creeper
+        {
+            self.creeper_ranks += 1;
+            self.notes.push(format!(
+                "creeper ranks first: {kind:?} {id} at {dc:.1} takes the defend from {:?} {} ({:?}); rank {}",
+                self.kind, self.foe, self.stance, self.creeper_ranks
+            ));
+            self.foe = id;
+            self.kind = kind;
+            self.stance = Stance::Retreat;
+            self.last_health = mob_health(w, id);
+            self.last_hit_at = tick;
+            self.faced_at = None;
+            self.flee = None;
+            self.cover = None;
+            self.post = None;
+            self.no_way = 0;
+            self.by_bow = false;
+        }
+        // <<< 76
         // A foe pressing the bot comes first: the defend turns to it while its own is farther
         // than `defend_radius` or gone (blaze-fight wall 6).
         let own = w
@@ -1012,6 +1067,9 @@ impl Defend {
             .filter(|e| !e.dead)
             .map(|e| distance(body.pos, e.pos));
         if own.is_none_or(|d| d > rules.defend_radius)
+            // >>> 76 (L2): never away from a creeper still inside its radius.
+            && creeper.is_none()
+            // <<< 76
             && let Some((id, kind)) = pressing(w, rules, self.foe)
         {
             self.notes.push(format!(
