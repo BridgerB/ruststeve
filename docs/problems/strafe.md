@@ -39,4 +39,17 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 **What it means for the bot (not this issue's fix).** A place where the bot is shot again and again is a shooting gallery, and nothing makes the planner leave it: each death came at the end of 5 to 17 hits. The structural answer is a progress invariant on harm: arrow hits counted per area, and an area over a limit refused for mining for a while, as `flee_clear` refuses a creeper's ground. That belongs to #76 (bow against mobs: fight back at range) or a later wall. Strafe does not change it.
 
+## Parity (70-parity)
+**Status: rows written, not yet run.** Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
+
+| row | script | the look | the keys | the way it goes | the box (from the feet cell) |
+|---|---|---|---|---|---|
+| `p03-back` | `keys:b:90` | west | back | east | a corridor 3 wide, 16 long |
+| `p03-left` | `keys:l:0` | south | left | east | the same corridor |
+| `p03-right` | `keys:r:180` | north | right | east | the same corridor |
+| `p03-strafe-wall` | `keys:l:0` | south | left | east, into a wall 4 off, then standing against it | 5 long, the wall at x + 4 |
+| `p03-diagonal` | `keys:fl:0` | south | forward and left | south-east | a room 14 by 14 |
+
+The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`). `<keys>` is one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, which the body refuses without a forward impulse), each at most once, named in that order. `TOLERANCE` goes from 183 to 188.
+
 ## Walls (lead)
