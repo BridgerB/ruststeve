@@ -408,8 +408,16 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
             .any(|e| e == "pumpkin given up: no iron ore in reach for the shears (1 iron held)"),
         "{ev:#?}"
     );
+    // No craft of the shears' chain inside the row: every note before the row is over. (The bow
+    // phase after it crafts its own table, CI 46181363981.)
+    let row_over = ev
+        .iter()
+        .position(|e| e.starts_with("end kit: row over"))
+        .unwrap_or(ev.len());
     assert!(
-        !ev.iter().any(|e| e.starts_with("end kit: craft")),
+        !ev[..row_over]
+            .iter()
+            .any(|e| e.starts_with("end kit: craft")),
         "no step of the shears' chain: {ev:#?}"
     );
     assert!(p.end_portal.shears_given_up);
