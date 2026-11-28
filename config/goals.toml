@@ -1210,7 +1210,7 @@ whom_note_every = 200
 # Behaviour off: the jar-exact rule (the director, 2026-11-28). With it on, 678 of the baseline's
 # 782 angry endermen were called the bot's and none hit the bot (replay probe 46168008619); with
 # it off 26 of 782, and all 7 enderman hits of wall 46 (race 46063334187 lane 7) still held "at
-# the bot" before they landed: 3 struck by the bot, 2 stared at, 2 by the danger guard; 0 held
-# "on the dragon" (replay probe 46170213774).
+# the bot" before they landed: 2 struck by the bot (809 twice), 3 stared at (856 twice, 780
+# once), 2 by the danger guard (856 last two); 0 held "on the dragon" (replay probe 46170213774).
 whom_behaviour = false
 # <<< pumpkin
