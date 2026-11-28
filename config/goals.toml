@@ -1195,6 +1195,11 @@ bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [
 # "to be set by barter-observe.md" wait on its census or the parity rows p01 to p03.
 [barter]
 enabled = true
+# Off (the director, barter.md's race gate): the gold memory holds was recorded under the old
+# neighbour rule (a face next to any air, sealed pockets too: wall 2), so a dig toward it is X-ray
+# until gen-xray's seen rule is merged. Off, the barter trades only gold in hand (ingots, nuggets
+# made into ingots at a table, the boots from that gold). Turned on only after gen-xray stacks.
+dig_gold = false
 # A calm adult piglin seen within 32 starts a barter: the census (82-jar, probes 46181770684 and
 # 46182212010) saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never
 # within 16; the stand faces it and waits for it (`partner_wait`).
@@ -1215,6 +1220,9 @@ gold_radius = 64.0
 gold_dy = 8
 gold_wanted = 32
 gold_every = 100
+# Three walks to one ore that never dig it drop the cell (`barter gold dropped`): many remembered
+# ores show air only to a sealed pocket (probe 46184708796, barter.md wall 2) and are never reached.
+gold_tries = 3
 clump_radius = 2
 # Gold blocks are skipped: they need an iron pickaxe and stand in bastions by brutes (the census).
 gold_blocks = false
