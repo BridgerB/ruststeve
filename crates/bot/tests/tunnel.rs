@@ -45,6 +45,33 @@ fn filled(x: [i32; 2], y: [i32; 2], z: [i32; 2], k: BlockKind) -> Vec<(Cell, Blo
         .collect()
 }
 
+/// Strict no X-ray: bricks shut in the rock are never seen, so a wall that has them in view
+/// opens a sight line: air in every cell a ray from `eye` to `to` (a point a hair outside a
+/// brick face) enters, lava left as it is (sight passes it). One wide and stepped, it is no walk.
+fn sight_line(eye: [f64; 3], to: [f64; 3], solid_but: impl Fn(Cell) -> bool) -> Vec<Cell> {
+    memory::sight::ray_cells(eye, to, 512)
+        .into_iter()
+        .filter(|c| solid_but(*c))
+        .collect()
+}
+
+/// The same opened in a Nether stage.
+fn open_sight(stage: &mut sim::nether::Stage, eye: [f64; 3], to: [f64; 3]) {
+    let lava = state(BlockKind::Lava);
+    for c in sight_line(eye, to, |c| stage.state_at(c) != lava) {
+        stage.air((c.0, c.0), (c.1, c.1), (c.2, c.2));
+    }
+}
+
+/// The eye of a body standing at the centre of a cell.
+fn eye_at(feet: Cell) -> [f64; 3] {
+    [
+        f64::from(feet.0) + 0.5,
+        f64::from(feet.1) + physics::EYE_HEIGHT,
+        f64::from(feet.2) + 0.5,
+    ]
+}
+
 fn none() -> BTreeSet<Cell> {
     BTreeSet::new()
 }
@@ -175,15 +202,23 @@ fn a_portal_is_never_stepped_into() {
 
 /// The planner, closed loop: nether bricks in a pocket under the ground 30 blocks off, no walk to
 /// them, and a wall of lava shut in the rock between. The tunnel is cut, the steps beside the
-/// lava are refused and blocked, the route goes round, and the fortress is met alive.
+/// lava are refused and blocked, the route goes round, and the fortress is met alive. The bricks
+/// are seen down a crack from the spawn (`sight_line`) that passes beside the lava, not in it.
 #[test]
 fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
     let mut set = vec![
-        ((30, 50, 0), BlockKind::NetherBricks),
-        ((31, 50, 0), BlockKind::Air),
-        ((31, 51, 0), BlockKind::Air),
+        ((30, 50, 6), BlockKind::NetherBricks),
+        ((29, 50, 6), BlockKind::Air),
+        ((29, 51, 6), BlockKind::Air),
     ];
-    set.extend(filled([15, 15], [44, 62], [-2, 2], BlockKind::Lava));
+    let lava = filled([15, 15], [44, 62], [-2, 2], BlockKind::Lava);
+    let is_lava = |c: Cell| lava.iter().any(|(l, _)| *l == c);
+    // The flat world spawns the body at the centre of (0, 64, 0).
+    let crack = sight_line(eye_at((0, 64, 0)), [29.999, 50.5, 6.5], |c| {
+        c.1 <= 63 && !is_lava(c)
+    });
+    set.extend(lava.iter().copied());
+    set.extend(crack.into_iter().map(|c| (c, BlockKind::Air)));
     let mut m = model(&set);
     m.dimension = "minecraft:the_nether".to_owned();
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -307,15 +342,17 @@ fn rock() -> sim::nether::Stage {
 
 /// No bricks in view and the fortress WEST: the search tunnel's first heading is south, the
 /// wrong way. It runs to where the world ends, has no way on, turns a quarter (west), and on
-/// that leg the bricks' column loads: the tunnel goes to them, with no second turn. One chunk
-/// of view, so the bricks 40 blocks west are unseen from the start.
+/// that leg it opens into a gallery running north and south 30 blocks west with bricks at its
+/// north end: the tunnel goes to them, with no second turn. Strict no X-ray: the gallery is
+/// shut in the rock, so nothing of it is seen until the tunnel opens on it (bricks in a pocket
+/// once loaded were "seen" through the rock, probe 46195475078).
 #[test]
 fn the_search_tunnel_turns_when_its_heading_is_wrong_and_arrives() {
     let mut stage = rock();
     stage
-        .air((-41, -41), (40, 41), (0, 0))
-        .bricks((-40, -40), (40, 41), (0, 0));
-    let (p, run, notes) = in_the_rock(stage, (-40, 40, 0), 1, 14_000);
+        .air((-30, -30), (40, 41), (1, 31))
+        .bricks((-30, -30), (40, 41), (0, 0));
+    let (p, run, notes) = in_the_rock(stage, (-30, 40, 0), 1, 14_000);
     let count = |s: &str| notes.iter().filter(|n| n.contains(s)).count();
     let at = run.world.body.map(|b| b.pos);
     let tail: Vec<&String> = notes.iter().rev().take(30).rev().collect();
@@ -329,7 +366,8 @@ fn the_search_tunnel_turns_when_its_heading_is_wrong_and_arrives() {
 
 /// A face of lava shut in the rock across the way to bricks in view (41 wide, 17 high, a block
 /// thick, 10 blocks on): each step beside it is refused before anything is opened, the cell is
-/// blocked, and the route goes round or over. The bot arrives never having burned.
+/// blocked, and the route goes round or over. The bot arrives never having burned. The bricks
+/// are seen down a crack at head height through the face (`open_sight`; its lava cell stays).
 #[test]
 fn a_lava_face_across_the_tunnel_is_gone_round_unopened() {
     let mut stage = rock();
@@ -337,6 +375,7 @@ fn a_lava_face_across_the_tunnel_is_gone_round_unopened() {
         .fill((-20, 20), (34, 50), (10, 10), BlockKind::Lava)
         .air((0, 0), (40, 41), (39, 39))
         .bricks((0, 0), (40, 41), (40, 40));
+    open_sight(&mut stage, eye_at((0, 40, 0)), [0.5, 41.5, 39.999]);
     let (p, run, notes) = in_the_rock(stage, (0, 40, 40), 4, 14_000);
     let count = |s: &str| notes.iter().filter(|n| n.contains(s)).count();
     let at = run.world.body.map(|b| b.pos);
@@ -352,7 +391,8 @@ fn a_lava_face_across_the_tunnel_is_gone_round_unopened() {
 /// read the cell over it (`path::stand_cell`). Read as the soul sand's cell, every stretch ended
 /// "off its route" and the route was searched again, between two cells, for the rest of the run
 /// (race 45355573039 lane 0 at (22, 54, 60) and (22, 54, 61), 22 notes, no progress for 1,760
-/// ticks). A strip of soul sand floor under the start and on the way to bricks in view.
+/// ticks). A strip of soul sand floor under the start and on the way to bricks in view (down a
+/// crack at head height, `open_sight`).
 #[test]
 fn a_tunnel_from_soul_sand_keeps_its_route() {
     let mut stage = rock();
@@ -360,6 +400,7 @@ fn a_tunnel_from_soul_sand_keeps_its_route() {
         .fill((-2, 2), (39, 39), (-2, 12), BlockKind::SoulSand)
         .air((0, 0), (40, 41), (39, 39))
         .bricks((0, 0), (40, 41), (40, 40));
+    open_sight(&mut stage, eye_at((0, 40, 0)), [0.5, 41.5, 39.999]);
     let (p, run, notes) = in_the_rock(stage, (0, 40, 40), 4, 14_000);
     let count = |s: &str| notes.iter().filter(|n| n.contains(s)).count();
     let at = run.world.body.map(|b| b.pos);
