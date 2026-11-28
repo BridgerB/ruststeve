@@ -78,6 +78,7 @@ pub mod portal_way;
 pub mod portal_shape;
 pub mod redig;
 pub mod retreat_loop; // strafe (70): wall L1
+pub mod retreat_out; // strafe (70): wall L3's way out
 pub mod scoop;
 pub mod shield;
 pub mod smelt;

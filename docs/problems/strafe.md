@@ -80,7 +80,9 @@ Done in the machine (70-machine): `physics::Controls` `back`, `left`, `right`; `
 Not read: `Mth.sin`'s table is not used (the physics keeps libm's `sin`, as the walk always has, and the differential holds it equal to clojurecraft); swimming's input (`travelInWater` takes the same `moveRelative`, so a strafe in water follows the same rule, but the swim pose is not modelled).
 
 ## Parity (70-parity)
-**Status: rows written, not yet run.** Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
+**Status: passed.** Parity 46188958490 on ccdd8207: "229 of 247 moments match in every field (tolerance: at least 188): PASS". All five p03 rows match real against sim with a gap of 0.000, all "ground dry clean Full": `p03-back` [58, 87, 136], `p03-left` [58, 87, 148], `p03-right` [58, 88, 160], `p03-strafe-wall` [53, 88, 172] (stopped by the wall), `p03-diagonal` [56, 92, 190]. The 18 that differ are the 17 End e-rows and `m00-3` (a position gap of 1.676), none of them a p03 row.
+
+Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
 
 | row | script | the look | the keys | the way it goes | the box (from the feet cell) |
 |---|---|---|---|---|---|
@@ -98,16 +100,31 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
 
+### Wall L3: the retreat's route (70-parity)
+- **Read (b13):** race 46157448809 rs-l00-b13. A replan at tick 5600 (probe 46195366530) swapped the route for away steps and back 8 times in 82 ticks (5617 to 5699): away steps at 5.9, 5.9, 6.0 and 5.9, routed at 8.0, 6.7, 7.2, 6.1 and 7.9. The bot gained about 2.5 blocks.
+- **Cause (b13):** one line both ways, `defend::NEVER_CLOSE` (6). `away_step` drops the route, so each crossing builds a new one.
+- **Fix (b13):** a route in use is left for away steps only within `route_held_within` (4.5, goals.toml). Its note fires once when the hold ends: "retreat path: route held n ticks inside 6.0, then …".
+- **Read (b12):** rs-l00-b12 did not stall forever. It died at 28660, at 20 health ("death.attack.explosion.player creeper"), after 1300, 1200 and 1120 ticks of `defend stalled` standing in its smelting pocket at (61, 19, -55).
+  - The creeper was at server-truth Pos (62.5, 22, -50.8), the dead end of the bot's own one-wide tunnel, about 5 off ("creeper at 5", ticks 27220 to 28580).
+  - At 28620 it came to 1.2 ("away steps, never struck") with its fuse lit.
+- **Cause (b12, from probe 46196836347):** the pocket was closed to the walk. The replan's `--route` from (61, 19, -55), at 26326 and at 28600, to the stairs down (62, 12, -62), the stair's top (62, 17, -57) and the upper tunnel (62, 22, -56), expands 7 nodes each time and ends at (62, 19, -55). For the stairs: "(62, 19, -56): no floor: air under it is Clear; the head cell is stone (Solid)". So neither `Away` nor `AwayOpen` can leave; the way out needs a dig. Why the upper tunnel's way in is refused too is not yet read cell by cell.
+- **Fix (b12), part one:** the defend's own flee asks for `Goal::AwayOpen` first, and falls back to `Away` ("open run 3" or "no open run: plain away" in the routed note). This does not reach b12's pocket.
+- **Fix (b12), part two: the way out** (`crates/plan/src/retreat_out.rs`, on the director's terms of 3:51 and 3:54 PM). It starts at a flee search that finds no route, or only a partial one ending no more than 2 farther from the foe than the bot. It tries, in this order:
+  - **Dig early:** the one seen block that opens a step out of the pocket away from the foe. That is the head cell over an open feet cell with a floor within 3, or the feet cell under an open head.
+    - It is refused inside `fuse_range`. It is also refused, while the foe's open way in stands, when `d − fuse_range ≤ ticks × creeper_pace`.
+    - In b12 the dig is (62, 20, -56), 17 ticks with a stone pickaxe, so it is refused at 5.1.
+  - **Wall off:** a carried full block into the foe's open way in, at the farthest cell of it within reach. Once the way in is shut, the dig goes next ("…, its way in shut") rather than a stand.
+  - **Pillar:** one block up, placed under the feet.
+  - Each try is bounded by `way_out_tries` (4) and `way_out_ticks` (60). Each notes its start and its result, and a try that cannot fire notes "none (why)" once.
+- **Unverified:**
+  - Both fixes are unit tests only (`crates/plan/tests/retreat_path.rs`; the way out in 70-planner's `crates/plan/tests/retreat_out.rs`).
+  - Whether one block of wall holds a creeper out, and whether the pillar's click times right on the server.
+  - `creeper_pace` is not measured. 0.2159 (the player's walk) is a stated upper bound. The derived figure is 0.138, `(movement_speed 0.25 × goal speed 1.0)² / 0.454` by crates/sim/src/life.rs's formula, with both inputs from memory.
+- **Measure next:** the creeper's pace. Either a javap probe of `Creeper.createAttributes` and its `MeleeAttackGoal` speed, or a race's truth files (`.truth.rst`, creeper Pos once a minute) for positions over time.
+
 ## Walls (lead)
 
 ### L3: a never-fight retreat that never gains distance (race 46157448809, lane 0, on 08655391)
 
-- **b12, a death.** At tick 28620 the ledger has "Creeper 3147 at 1.2: away steps, never struck (yaw 22)" and the fuse at 1. At 28660 the defend ends in "Death { killer: death.attack.explosion.player creeper }", at 20 hp. It had stood still for 1300 + 1200 + 1120 ticks before that, each stretch ending "defend stalled (no progress for 1200 ticks)" with Retreat chosen again and "sprint refused, wall". The bot was in its own smelting pocket, around (61, 19, -55), with the furnace at (60, 20, -55). Truth puts the creeper at (62.5, 22, -50.8), at the dead end of the bot's one-wide tunnel at x 62. The bot's own stairs ran south and down from the pocket, (62, 19, -56) to (62, 11, -62), every step away from the creeper. Yet the defend's flee built a plain `Goal::Away`, found no route, and went straight into a wall (probes 46195366530 and 46196194530). `Goal::AwayOpen` is used only by the retreat loop's walk-out, which never ran here: b12 has 0 "retreat loop" notes, because the creeper cut a smelt.
-- **b13, a flip-flop.** In a replan from tick 5600 on 8536330b, the retreat path changes 9 times in 82 ticks. "Away steps" comes at 6.0 or closer and "routed" above it: `NEVER_CLOSE` = 6.0 (defend.rs) is one line used both ways. `away_step` drops the route, so each crossing builds a new one of 23 to 25 steps. The creeper stays 5.9 to 8.0 away, and the bot gains about 2.5 blocks.
-- **Cause (b13, from the code; the replan notes fit it):** the switch between a route and away steps has no hysteresis.
-- **Not yet confirmed (b12):** why `Goal::Away` rejects the stairs. The first step down is a 2-block drop at (62, 19, -56). A replan with `--route 62,12,-62` will say.
-- **Fix in hand (70-parity, in defend.rs's granted strafe blocks):**
-  - Hold a route until it ends or fails, and switch to away steps only under a lower line, kept in goals.toml.
-  - The defend's flee tries `Goal::AwayOpen` and falls back to `Goal::Away` with a note.
-  - Fix path.rs as well if the replan shows the stairs rejected.
-- **Done when:** in a replan of b12 at 28600, the bot takes the stairs. In a replan of b13 at 5600, the route holds. Then a short race from the nearest snapshot counts the new notes and the deaths to creepers.
+- The record is "Wall L3: the retreat's route (70-parity)" above: b13's flip-flop (fixed in ddc5a910, unit tests only), b12's death in a pocket closed to the walk (probe 46196836347), and the dig-out that is next.
+- **Done when:** a replan of b13 at 5600 holds the route; a replan of b12 at 28600 digs out and leaves the pocket. Then a short race from the nearest snapshot counts the new notes and the deaths to creepers.
