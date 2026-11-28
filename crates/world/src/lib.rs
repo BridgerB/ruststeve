@@ -774,6 +774,9 @@ pub struct World {
     /// renewed by the look round each tick.
     #[serde(default)]
     pub sight_rays_spent: usize,
+    /// Look rounds so far: turns the pending lists' far window (`rejudge`).
+    #[serde(default)]
+    pub sight_looks: u64,
     /// Faces of watched cells, signs and fluid sources that no source saw when judged, by chunk
     /// column: judged again at each look round, nearest first (`look_round`).
     #[serde(default)]
@@ -1270,8 +1273,11 @@ impl World {
         }
     }
 
-    /// One pending list judged again, nearest first, at most `Pending::per_look`, the nearest
-    /// `Pending::floods` with the near flood too; a column gone drops its own.
+    /// One pending list judged again, at most `Pending::per_look`: the nearest half, and a window
+    /// of the rest that turns a look (`sight_looks`), so faces near the eye that no source will
+    /// see (a pillar's far side) never starve a far one that a ray reaches (a spawner on the
+    /// deck, probe 46197202457). The nearest `Pending::floods` take the near flood too; a column
+    /// gone drops its own.
     fn rejudge(&mut self, of: memory::sight::Pending, from: memory::Cell) {
         use memory::sight;
         let loaded: std::collections::BTreeSet<(i32, i32)> =
@@ -1284,7 +1290,14 @@ impl World {
             .map(|c| (sight::taxicab(from, *c), *c))
             .collect();
         due.sort_unstable();
-        due.truncate(of.per_look());
+        let near = of.per_look() / 2;
+        let rest = due.split_off(near.min(due.len()));
+        if !rest.is_empty() {
+            let window = of.per_look() - near;
+            let turns = u64::try_from(rest.len().div_ceil(window.max(1))).unwrap_or(1);
+            let start = usize::try_from(self.sight_looks % turns.max(1)).unwrap_or(0) * window;
+            due.extend(rest.into_iter().skip(start).take(window));
+        }
         for (i, (_, c)) in due.into_iter().enumerate() {
             self.sight_rays_spent = 0;
             if let Some(by) = self.seen_by(c, i < of.floods()) {
@@ -1370,6 +1383,7 @@ impl World {
     pub fn look_round(&mut self) {
         use memory::sight;
         self.sight_rays_spent = 0;
+        self.sight_looks = self.sight_looks.wrapping_add(1);
         self.walk();
         let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
             return;

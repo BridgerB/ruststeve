@@ -203,7 +203,7 @@ fn a_portal_is_never_stepped_into() {
 /// The planner, closed loop: nether bricks in a pocket under the ground 30 blocks off, no walk to
 /// them, and a wall of lava shut in the rock between. The tunnel is cut, the steps beside the
 /// lava are refused and blocked, the route goes round, and the fortress is met alive. The bricks
-/// are seen down a crack from the spawn (`sight_line`) that passes beside the lava, not in it.
+/// are seen down a crack from the spawn (`sight_line`), its cells in the lava left lava.
 #[test]
 fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
     let mut set = vec![
@@ -211,7 +211,8 @@ fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
         ((29, 50, 6), BlockKind::Air),
         ((29, 51, 6), BlockKind::Air),
     ];
-    let lava = filled([15, 15], [44, 62], [-2, 2], BlockKind::Lava);
+    // Across the route's whole width (it ran along z = 6 at y = 63, probe 46197202457).
+    let lava = filled([15, 15], [44, 62], [-2, 12], BlockKind::Lava);
     let is_lava = |c: Cell| lava.iter().any(|(l, _)| *l == c);
     // The flat world spawns the body at the centre of (0, 64, 0).
     let crack = sight_line(eye_at((0, 64, 0)), [29.999, 50.5, 6.5], |c| {
@@ -443,17 +444,23 @@ fn bricks_in_a_pocket_shut_in_the_rock_ahead_are_unseen_and_unplanned() {
 
 /// A face of lava shut in the rock across the way to bricks in view (41 wide, 17 high, a block
 /// thick, 10 blocks on): each step beside it is refused before anything is opened, the cell is
-/// blocked, and the route goes round or over. The bot arrives never having burned. The bricks
-/// are seen down a crack at head height through the face (`open_sight`; its lava cell stays).
+/// blocked, and the route goes round or over. The bot arrives never having burned. The bricks,
+/// 20 on, are seen by the eye's flood up a crack one wide that climbs over the face, two clear
+/// of its top, and down to them: no ray passes the face, and no air touches its lava (a crack
+/// through it, lava beside open air, left the bricks with no route, probe 46197202457).
 #[test]
 fn a_lava_face_across_the_tunnel_is_gone_round_unopened() {
     let mut stage = rock();
     stage
         .fill((-20, 20), (34, 50), (10, 10), BlockKind::Lava)
-        .air((0, 0), (40, 41), (39, 39))
-        .bricks((0, 0), (40, 41), (40, 40));
-    open_sight(&mut stage, eye_at((0, 40, 0)), [0.5, 41.5, 39.999]);
-    let (p, run, notes) = in_the_rock(stage, (0, 40, 40), 4, 14_000);
+        .air((0, 0), (41, 41), (1, 5))
+        .air((0, 0), (42, 52), (5, 5))
+        .air((0, 0), (52, 52), (6, 15))
+        .air((0, 0), (41, 51), (15, 15))
+        .air((0, 0), (41, 41), (16, 18))
+        .air((0, 0), (40, 41), (19, 19))
+        .bricks((0, 0), (40, 41), (20, 20));
+    let (p, run, notes) = in_the_rock(stage, (0, 40, 20), 4, 14_000);
     let count = |s: &str| notes.iter().filter(|n| n.contains(s)).count();
     let at = run.world.body.map(|b| b.pos);
     let tail: Vec<&String> = notes.iter().rev().take(30).rev().collect();

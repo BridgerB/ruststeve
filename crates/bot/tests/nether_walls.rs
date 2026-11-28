@@ -232,11 +232,12 @@ fn lava_at_the_door_of_a_stair_cut_is_sealed_out() {
 
 /// The next leg (A3's): from the foot of a brick pillar in the lava sea, where the bridged walk
 /// arrives, up to the fortress's deck and along it to the blaze spawner. The stage first: the
-/// bot is at the fortress there, sees the spawner, and is not at it.
+/// bot is at the fortress there, sees the spawner within ten looks round (200 ticks: the
+/// pending faces are judged a window a look), and is not at it.
 #[test]
 fn the_pillar_is_at_the_fortress_with_its_spawner_in_view() {
     let wall = walls::pillar_in_the_sea();
-    let run = bot::lockstep::run(wall.sim(CONFIG).unwrap(), "rs-nether", 1, 5, 0, |_, _| {
+    let run = bot::lockstep::run(wall.sim(CONFIG).unwrap(), "rs-nether", 1, 200, 0, |_, _| {
         physics::Controls::default()
     });
     let w = &run.world;
