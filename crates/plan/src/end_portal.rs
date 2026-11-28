@@ -204,7 +204,7 @@ impl Default for EndKitRules {
             whom_jump: 4.0,
             whom_melee: 5.0,
             whom_note_every: 200,
-            whom_behaviour: true,
+            whom_behaviour: false,
         }
     }
 }

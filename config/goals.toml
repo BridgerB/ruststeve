@@ -1207,9 +1207,10 @@ whom_land_near = 8.0
 whom_jump = 4.0
 whom_melee = 5.0
 whom_note_every = 200
-# Behaviour on: the safe side until a replay of the baseline with it off (replay --bin whom
-# --no-behaviour) shows every enderman hit on the bot still held "at the bot" without it (with
-# it on, 678 of the baseline's 782 angry endermen were called the bot's and none hit the bot:
-# probe 46168008619).
-whom_behaviour = true
+# Behaviour off: the jar-exact rule (the director, 2026-11-28). With it on, 678 of the baseline's
+# 782 angry endermen were called the bot's and none hit the bot (replay probe 46168008619); with
+# it off 26 of 782, and all 7 enderman hits of wall 46 (race 46063334187 lane 7) still held "at
+# the bot" before they landed: 3 struck by the bot, 2 stared at, 2 by the danger guard; 0 held
+# "on the dragon" (replay probe 46170213774).
+whom_behaviour = false
 # <<< pumpkin

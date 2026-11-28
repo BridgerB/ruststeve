@@ -155,7 +155,10 @@ fn an_angry_enderman_with_no_hurt_seen_is_the_bots() {
 fn an_enderman_the_dragon_hurt_that_comes_at_the_bot_gets_the_water() {
     let mut w = the_end([24.5, 60.0, 10.5]);
     hurt(&mut w, 990, false, Some(DRAGON), "minecraft:mob_attack");
-    let mut p = Plan::with_table(Aim::Race, table());
+    // With `[end_kit] whom_behaviour` on (the config has it off).
+    let mut t = (*table()).clone();
+    t.end_kit.whom_behaviour = true;
+    let mut p = Plan::with_table(Aim::Race, std::sync::Arc::new(t));
     // 14 off, then 9 off 20 server ticks later: 5 closer within 40.
     assert!(!poured(&mut p, &w, 1));
     w.session.server_ticks = 1020;
