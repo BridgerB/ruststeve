@@ -2001,7 +2001,11 @@ impl BotsWhy {
         }
     }
 
-    /// Kept for the rest of its anger once seen (its behaviour said so).
+    /// Kept for the rest of its anger once seen (its behaviour said so). The jar's own rule is
+    /// "the latest hurter wins" (`HurtByTargetGoal` takes each new hurter with an entity, so a
+    /// dragon hurt after the bot's strike takes the target back); keeping a strike or a blow
+    /// sticky is the chosen safe side (lead-80, 2026-11-28: in doubt, the bot's). Following the
+    /// jar exactly is making `StruckByBot` and `HitTheBot` not sticky here.
     fn sticky(self) -> bool {
         match self {
             BotsWhy::Closing | BotsWhy::LandedNear | BotsWhy::StruckByBot | BotsWhy::HitTheBot => {
