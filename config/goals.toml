@@ -517,6 +517,21 @@ volley_max_range = 24.0
 # player's arrow sticks where it misses, at the target's range or under it; half the shot range
 # keeps the walk short.
 volley_pick_radius = 12.0
+# Shot with the bow, never fought in melee and never in `ranged` (whose kinds the defend chases):
+# a ghast floats out of any strike, has 10 health (Ghast.createAttributes max_health 10.0) and a
+# full-draw arrow does 5 to 6 (2 hits, a crit 1): config/archery.toml (probe 46171938966). Its
+# fireball is never aimed at: an arrow does not return it (archery.toml
+# arrow_returns_ghast_fireball = false); a draw lets go for a dodge instead (volley Bar::Fireball).
+# Never a melee foe, not even within defend_radius: defend::foe_except's near branch skips
+# shot_only kinds (the director's term, bow-mobs wall 3).
+shot_only = ["ghast"]
+# No shot at a shot_only mob farther than this: an arrow takes about 16 ticks to 40 (bow.rs SPEED
+# 3, DRAG 0.99); a ghast drifts at most about 0.25 a tick (archery.toml: an impulse of 0.1 every
+# 2 to 6 ticks under air drag 0.91), 4 blocks over the flight against its half width of 2 and the
+# box margin; the server's spread at 40 is 0.28 an axis (bow.rs). Under the ghast's own fireball
+# range of 64 (from vanilla Ghast$GhastShootFireballGoal, distanceToSqr < 4096: unverified, not
+# yet read from the 26.1.2 jar).
+shot_only_max_range = 40.0
 # <<< 76
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in

@@ -521,6 +521,9 @@ pub fn foe_except(
                 && hostile(e.kind)
                 && !NEVER_FOE.contains(&e.kind)
                 && !never.contains(&e.kind)
+                // Issue 76 (bow-mobs wall 3): a shot_only kind (a ghast, a Monster) is the bow's
+                // alone, never a melee foe, not even in touch: `volley::shot_foe` takes it.
+                && !rules.shot_only.contains(&e.kind)
                 && (!rules.neutral.contains(&e.kind) || provoked(w, e.kind))
                 // A foe a fight never struck nor was hurt by (a spider in a pit 4.5 under the eye,
                 // fought 96 times: blaze wall 15) waits, unless its kind hits the bot.

@@ -6,7 +6,7 @@ tags: [race, results, measurement, case-files, starts, stages, coverage]
 aliases: [stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@1dfcf4f clojurecraft@be85a92
+verifiedAgainst: ruststeve@503c6c2 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
   - "ruststeve:crates/bot/src/lib.rs#pub fn run(opts: Opts) -> Result<Outcome, String> {"
@@ -121,7 +121,7 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 - Issue 20b: a batch row keeps `end` (`Case::end`, from the story's `EndCounts`: eyes placed, the End entered, crystals seen, left and gone by how, pillars, strikes, blows both ways, breath, gaze near misses, the dragon dead, the credits, the dragon's health a point a minute); the summary prints `end <bot>: …` and `dragon health <bot>: …` for each run that had an End.
 
 ## Issue 76: the bow's shots in the case file
-- `Case.volley` (`results::VolleyCounts`, serde default, `None` in older cases and for a run that shot no arrow) is filled by `race.rs` from `Plan::volley` ([[combat-and-pacing]]): shots, hits (the mob's hurt from the bot's arrow), misses, unseen, draws let go, pickups, arrows picked up, and kills by kind with the arrows shot at those foes. `arrows_per_kill("blaze")` is the issue's measure, pooled over races from the case files. The case text prints one `volley:` line for a run that shot. There is no summary row yet: `text.rs` waits for the lead.
+- `Case.volley` (`results::VolleyCounts`, serde default, `None` in older cases and for a run that shot no arrow) is filled by `race.rs` from `Plan::volley` ([[combat-and-pacing]]): shots, hits (the mob's hurt from the bot's arrow), misses, unseen, draws let go, pickups, arrows picked up, dodges (steps out of a fireball's line in a fight begun for the bow), and kills by kind with the arrows shot at those foes. `arrows_per_kill("blaze")` (and `"ghast"`) is the issue's measure, pooled over races from the case files. The case text prints one `volley:` line for a run that shot. There is no summary row yet: `text.rs` waits for the lead.
 
 ## See also
 - [[observability]] - what every run produces.
