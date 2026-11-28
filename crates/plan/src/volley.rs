@@ -57,8 +57,13 @@ const OURS_TICKS: u64 = 3;
 /// An arrow within this of the eye when it appears is ours (it starts 0.1 under the eye and
 /// moves 3 blocks its first tick).
 const OURS_NEAR: f64 = 4.0;
-/// Client ticks an arrow of ours stays put before it counts as stuck (a second).
+/// Client ticks an arrow of ours stays put before it counts as stuck: a second (the jar lets
+/// one be collected 7 ticks after it lands, probe 46171938966).
 const STUCK_TICKS: u64 = 20;
+/// An arrow in the ground is gone after 1,200 ticks (the jar, probe 46171938966:
+/// `AbstractArrow.tickDespawn`); one lying longer than this is not walked to, the walk's own
+/// time kept in hand.
+const ARROW_GONE_TICKS: u64 = 1200 - PICKUP_TICKS;
 /// Moved less than this between two looks: put.
 const STUCK_MOVE: f64 = 0.01;
 /// Arrows of ours remembered at once.
@@ -990,7 +995,8 @@ impl VolleyState {
         };
         let mut out: Vec<(f64, Cell, String)> = Vec::new();
         for o in &self.ours {
-            if tick.saturating_sub(o.since) >= STUCK_TICKS && ok(o.at) {
+            let lying = tick.saturating_sub(o.since);
+            if (STUCK_TICKS..ARROW_GONE_TICKS).contains(&lying) && ok(o.at) {
                 out.push((
                     dist(body.pos, o.at),
                     path::feet_cell(o.at),

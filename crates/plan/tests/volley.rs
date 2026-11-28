@@ -502,3 +502,25 @@ fn an_enderman_is_never_a_target_nor_shot_through() {
         Some(Bar::Kind(EntityKind::Enderman))
     );
 }
+
+/// A draw left under way when an escape or another row took the task is let go, noted: the bow
+/// is never held drawn through whatever runs next.
+#[test]
+fn a_draw_outside_the_defend_is_let_go() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    v.step(&w, &r, &mut d, 1).unwrap();
+    let (_, act, _) = v.step(&w, &r, &mut d, 2).unwrap();
+    assert_eq!(act, Some(Act::UseItem));
+    w.player.health = Some(20.0);
+    v.let_go_outside("escape");
+    assert_eq!(v.acts, vec![Act::ReleaseUse]);
+    assert!(v.doing.is_none());
+    assert_eq!(v.let_go, 1);
+    // Nothing drawn: nothing to let go.
+    v.acts.clear();
+    v.let_go_outside("escape");
+    assert!(v.acts.is_empty());
+}
