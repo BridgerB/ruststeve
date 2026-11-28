@@ -261,6 +261,18 @@ fn a_spawner_the_deck_hides_is_unseen_and_unplanned() {
         .bricks((41, 41), (deck + 1, deck + 1), (46, 46))
         .set((41, deck + 2, 46), data::BlockKind::Spawner);
     wall.spawner = Some((41, deck + 2, 46));
+    // The ray from the eye on the shelf to the spawner's west face stops first on the deck.
+    let start = wall.start;
+    let eye = [
+        f64::from(start.0) + 0.5,
+        f64::from(start.1) + physics::EYE_HEIGHT,
+        f64::from(start.2) + 0.5,
+    ];
+    let face = [40.999, f64::from(deck + 2) + 0.5, 46.5];
+    let first = memory::sight::ray_cells(eye, face, 512)
+        .into_iter()
+        .find(|c| !memory::sight::passes(Some(wall.stage.state_at(*c))));
+    assert_eq!(first, Some((37, deck, 42)), "the ray meets the deck first");
     let kit = [(ItemKind::StonePickaxe, 1), (ItemKind::Cobblestone, 128)];
     let c = cross_with(Aim::Race, wall, &kit, 400);
     let spawners = world::stage::kind_near(&c.run.world, data::BlockKind::Spawner, 8);

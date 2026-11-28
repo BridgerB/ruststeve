@@ -530,8 +530,9 @@ pub mod walls {
     /// "at the fortress" (within 6 of bricks). The fortress proper is up and away: the pillar
     /// carries a bridge 32 over the sea that runs 40 east and then 40 south to a platform with
     /// the blaze spawner (the real one was 68 east and 30 up), on the platform's near corner:
-    /// from the shelf the deck hides any spawner further in (probe 46195475078, a sight ray to
-    /// its old place at (41, 65, 46) met the deck at (37, 63, 42)). Nothing joins the shelf to
+    /// from the shelf the deck hides any spawner further in: a sight ray to its old place at
+    /// (41, 65, 46) meets the deck at (37, 63, 42) (proved in bot/tests/nether_walls.rs,
+    /// `a_spawner_the_deck_hides_is_unseen_and_unplanned`). Nothing joins the shelf to
     /// the deck but the pillar's face and what the bot builds or cuts.
     pub fn pillar_in_the_sea() -> Wall {
         let sea = LAVA_SEA;
