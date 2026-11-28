@@ -258,6 +258,45 @@ fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
     assert!(run.sim.violations.is_empty(), "{:?}", run.sim.violations);
 }
 
+/// The no-X-ray guard of the planner's wall: the bricks where they first stood, in a pocket 13
+/// under the ground with no crack to them. The search tunnel passes over them and never sees
+/// them: never on record, nothing planned toward them, the fortress not met.
+#[test]
+fn bricks_in_a_pocket_under_the_ground_are_unseen_and_unplanned() {
+    let mut set = vec![
+        ((30, 50, 0), BlockKind::NetherBricks),
+        ((31, 50, 0), BlockKind::Air),
+        ((31, 51, 0), BlockKind::Air),
+    ];
+    set.extend(filled([15, 15], [44, 62], [-2, 2], BlockKind::Lava));
+    let mut m = model(&set);
+    m.dimension = "minecraft:the_nether".to_owned();
+    let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+    let mut p = Plan::with_table(Aim::Fortress, table);
+    let mut sim = Sim::new(CONFIG, m).seeded(1);
+    sim.survival.give((data::ItemKind::StonePickaxe, 1));
+    let mut notes = Vec::new();
+    let mut seen = 0;
+    let run = bot::lockstep::run_acting(sim, "rs-tu", 1, 1200, 20, |w, _| {
+        let c = p.step(w);
+        notes.extend(
+            p.events_since(seen)
+                .iter()
+                .map(|e| format!("{} ({})", e.what, e.why)),
+        );
+        seen = p.event_count;
+        (c, p.take_acts())
+    });
+    let bricks = world::stage::bricks_near(&run.world, 8);
+    assert!(bricks.is_empty(), "seen through the rock: {bricks:?}");
+    assert!(
+        !notes.iter().any(|n| n.contains("toward the fortress")),
+        "planned toward unseen bricks: {notes:#?}"
+    );
+    assert!(!p.met, "{notes:#?}");
+}
+
 /// A stair up with nothing to step onto is laid from held blocks, but only over ground near
 /// under it: on the flat one block, over a pit three deep the cell under the step too, and over
 /// a drop nothing (race 45340444298: stairs laid from a cliff's edge out over a cavern).
@@ -362,6 +401,44 @@ fn the_search_tunnel_turns_when_its_heading_is_wrong_and_arrives() {
     assert!(count("search tunnel turned to (-1, 0)") >= 1, "{tail:#?}");
     assert_eq!(count("search tunnel turned to (0, -1)"), 0, "{tail:#?}");
     assert!(count("toward the fortress at") >= 1, "{tail:#?}");
+}
+
+/// The no-X-ray guard of the search tunnel: the bricks where they first stood, in a pocket shut
+/// in the rock 40 west, their column loaded once the west leg comes near. Loaded is not seen:
+/// they are never on record, nothing is planned toward them, and the fortress is not met.
+#[test]
+fn bricks_loaded_in_the_rock_off_the_search_tunnel_are_unseen_and_unplanned() {
+    let mut stage = rock();
+    stage
+        .air((-41, -41), (40, 41), (0, 0))
+        .bricks((-40, -40), (40, 41), (0, 0));
+    let (p, run, notes) = in_the_rock(stage, (-40, 40, 0), 1, 14_000);
+    let count = |s: &str| notes.iter().filter(|n| n.contains(s)).count();
+    let tail: Vec<&String> = notes.iter().rev().take(30).rev().collect();
+    let bricks = world::stage::bricks_near(&run.world, 8);
+    assert!(bricks.is_empty(), "seen through the rock: {bricks:?}");
+    assert_eq!(count("toward the fortress"), 0, "{tail:#?}");
+    assert!(count("search tunnel turned to (-1, 0)") >= 1, "{tail:#?}");
+    assert!(!p.met, "{tail:#?}");
+}
+
+/// The no-X-ray guard of the tunnels' sight lines: bricks 40 on in a pocket shut in the rock,
+/// with no crack. In the first 200 ticks (too few to tunnel there) they are never on record and
+/// nothing is planned toward them.
+#[test]
+fn bricks_in_a_pocket_shut_in_the_rock_ahead_are_unseen_and_unplanned() {
+    let mut stage = rock();
+    stage
+        .air((0, 0), (40, 41), (39, 39))
+        .bricks((0, 0), (40, 41), (40, 40));
+    let (p, run, notes) = in_the_rock(stage, (0, 40, 40), 4, 200);
+    let bricks = world::stage::bricks_near(&run.world, 8);
+    assert!(bricks.is_empty(), "seen through the rock: {bricks:?}");
+    assert!(
+        !notes.iter().any(|n| n.contains("toward the fortress")),
+        "planned toward unseen bricks: {notes:#?}"
+    );
+    assert!(!p.met, "{notes:#?}");
 }
 
 /// A face of lava shut in the rock across the way to bricks in view (41 wide, 17 high, a block

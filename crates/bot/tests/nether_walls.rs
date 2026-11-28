@@ -246,6 +246,64 @@ fn the_pillar_is_at_the_fortress_with_its_spawner_in_view() {
     assert_eq!(spawners.first().copied(), wall.spawner);
 }
 
+/// The no-X-ray guard of the pillar: the spawner where it first stood, on the platform's far
+/// side (41, 65, 46), where the deck hides it from the shelf (a ray to it meets the deck at
+/// (37, 63, 42)). It is never on record and never planned toward.
+#[test]
+fn a_spawner_the_deck_hides_is_unseen_and_unplanned() {
+    let mut wall = walls::pillar_in_the_sea();
+    // The deck, 32 over the sea (`pillar_in_the_sea`).
+    let deck = sim::nether::LAVA_SEA + 32;
+    wall.stage
+        .set((37, deck + 1, 42), data::BlockKind::Air)
+        .set((37, deck + 2, 42), data::BlockKind::Air)
+        .bricks((41, 41), (deck + 1, deck + 1), (46, 46))
+        .set((41, deck + 2, 46), data::BlockKind::Spawner);
+    wall.spawner = Some((41, deck + 2, 46));
+    let kit = [(ItemKind::StonePickaxe, 1), (ItemKind::Cobblestone, 128)];
+    let c = cross_with(Aim::Race, wall, &kit, 400);
+    let spawners = world::stage::kind_near(&c.run.world, data::BlockKind::Spawner, 8);
+    assert!(
+        spawners.is_empty(),
+        "seen through the deck: {spawners:?}\n{}",
+        c.story()
+    );
+    assert!(
+        !c.ledger.iter().any(|l| l.contains("toward the spawner")),
+        "planned toward an unseen spawner\n{}",
+        c.story()
+    );
+    assert!(c.reached_at.is_none(), "{}", c.story());
+}
+
+/// The no-X-ray guard of the stair cut: the same wall with its crack shut, the bricks' pocket
+/// sealed 12 blocks into the rock as the wall was first laid. In the first 100 ticks (too few to
+/// dig there) the bricks are never on record and nothing is planned toward them.
+#[test]
+fn stair_cut_bricks_shut_in_the_rock_are_unseen_and_unplanned() {
+    let mut wall = walls::stair_cut();
+    let foot = wall.start.1;
+    wall.stage.fill(
+        (0, 0),
+        (foot + 1, foot + 1),
+        (1, 11),
+        data::BlockKind::Netherrack,
+    );
+    let c = cross(wall, &KIT, 100);
+    let seen = world::stage::bricks_near(&c.run.world, 8);
+    assert!(
+        !seen.contains(&c.wall.bricks),
+        "seen through the rock: {seen:?}\n{}",
+        c.story()
+    );
+    assert!(
+        !c.ledger.iter().any(|l| l.contains("toward the fortress")),
+        "planned toward unseen bricks\n{}",
+        c.story()
+    );
+    assert!(c.reached_at.is_none(), "{}", c.story());
+}
+
 #[test]
 fn the_spawner_is_reached_from_the_foot_of_the_pillar() {
     let kit = [
