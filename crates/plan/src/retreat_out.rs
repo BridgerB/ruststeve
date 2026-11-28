@@ -246,7 +246,7 @@ fn dig_cell(w: &World, body: &physics::Body, foe: [f64; 3]) -> Option<(Cell, u64
 }
 
 /// The foe's open way in to the bot (feet cells whose head is open too, six-connected, seen),
-/// from the foe's cell to the bot's feet; empty when there is none.
+/// listed from the bot's feet out to the foe's cell; empty when there is none.
 fn way_in(w: &World, from: Cell, to: Cell) -> Vec<Cell> {
     let passable = |c: Cell| open(w, c) && open(w, (c.0, c.1 + 1, c.2));
     let near = |c: Cell| {
@@ -292,7 +292,9 @@ fn wall_cell(w: &World, body: &physics::Body, foe: [f64; 3]) -> Result<(Cell, Ce
         return Err("no open way in from the foe".to_owned());
     }
     let e = eye(body);
+    // The path runs from the feet out to the foe: from its far end, the first cell in reach.
     path.iter()
+        .rev()
         .copied()
         .filter(|c| *c != f && *c != (f.0, f.1 + 1, f.2))
         .filter(|c| distance(e, centre(*c)) <= REACH)
