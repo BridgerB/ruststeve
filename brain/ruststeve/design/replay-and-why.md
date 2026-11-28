@@ -5,12 +5,13 @@ type: how-to
 tags: [replay, why, recording, debugging]
 aliases: [replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
-lastUpdated: 2026-11-24
-verifiedAgainst: ruststeve@adfcb00
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@183da90a
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
   - "ruststeve:crates/record/src/lib.rs#pub fn check_commit(header: &Header, own: &str, force: bool) -> Result<(), String> {"
+  - "ruststeve:crates/replay/src/bin/memkinds.rs#fn kinds(w: &World) -> BTreeMap<(String, String), u64> {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[recordings]]"
@@ -36,6 +37,9 @@ related:
 - `... --bin replan -- <file.rsr> --at <ticks> --steps N [--goal race] [--force]`: a new planner (a recording does not hold one; a `.rsm` moment does) stepped N times on that world, its notes and acts printed. Open loop ([[replay-limits]]): the body moves by the client's physics, no server answers a dig.
 - `... --bin why -- <file.rsr> --at <ticks> --blocks x,y,z --radius 15 --ys lo,hi [--force]`: a 31 by 31 slice a layer; short codes in the grid, every block's full name and count in the legend, `*` the centre, `@` the bot's feet. Without `--radius` and `--ys`: 3 each way, 2 under to 3 over.
 - These print blocks the bot had loaded, seen or not: tools for reading a run, never an input to the bot.
+
+## Memory under today's rule: memkinds (issue 82)
+`memkinds <file.rsr> ...` folds the world from the start, taking a resumed run's recorded start state and never a later checkpoint. So every sighting is the current watched rule applied to the recorded packets. It prints the sightings and cells on record at the start and at the end, and the cells on record by dimension and block kind. Issue 82 used it to count the gold that `memory::BARTER_WATCHED` adds to a Nether run ([[memory-sightings]]).
 
 ## Rules
 - Run a recording at its own commit: check out the header's `commit` first. `replay` and `why` refuse another commit's file unless `--force`, because a fold with newer code drifts.
