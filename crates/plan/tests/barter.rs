@@ -55,6 +55,14 @@ fn rules() -> BarterRules {
     table().barter.clone()
 }
 
+/// The goal table with `[barter] dig_gold` on: the gold rows, tested on hand-built worlds only
+/// (off in goals.toml until gen-xray's seen rule is merged).
+fn table_dig() -> Arc<make::Table> {
+    let mut t = (*table()).clone();
+    t.barter.dig_gold = true;
+    Arc::new(t)
+}
+
 fn floor_world(feet: [i32; 3]) -> World {
     let mut w = World::new();
     w.step(&Event::Packet(S2c::Login {
@@ -592,7 +600,7 @@ fn a_gold_dig_stops_when_a_piglin_comes_into_the_box() {
         .slots
         .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
     w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = Plan::with_table(Aim::Race, table_dig());
     p.barter.on = true;
     p.barter.started = Some(100);
     p.barter.progress_at = 100;
@@ -612,7 +620,7 @@ fn a_gold_dig_done_is_noted_mined() {
     let ore = [10, 63, 8];
     let mut w = ore_world(ore);
     w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = Plan::with_table(Aim::Race, table_dig());
     p.barter.on = true;
     p.barter.started = Some(100);
     p.barter.progress_at = 100;
@@ -759,7 +767,7 @@ fn the_pickaxe_reserve_holds_the_dig() {
             max_damage: Some(131),
         },
     );
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = Plan::with_table(Aim::Race, table_dig());
     p.barter.on = true;
     p.barter.started = Some(100);
     p.barter.progress_at = 100;
@@ -796,4 +804,59 @@ fn gold_ore_beside_a_sealed_air_pocket_is_never_chosen() {
     set(&mut w, [12, 58, 8], BlockKind::NetherGoldOre);
     assert!(barter::seen_gold(&w, &rules()).is_empty());
     assert_eq!(barter::source(&w, &rules(), &[]), None);
+}
+
+#[test]
+fn with_dig_gold_off_only_gold_in_hand_is_traded() {
+    // goals.toml's switch is off: an ore in view is never walked to.
+    let ore = [10, 63, 8];
+    let mut w = ore_world(ore);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    add(&mut w, PIGLIN, EntityKind::Piglin, [14.5, 64.0, 8.5]);
+    assert!(!rules().dig_gold);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+    // In a barter with no gold in hand, it ends and says why.
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 101);
+    assert!(!p.barter.on);
+    assert_eq!(p.barter.dig, None);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "barter end: out" && e.why.starts_with("no gold in hand, dig off")),
+        "{:?}",
+        notes(&p)
+    );
+    // Gold in hand is traded as before.
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 5000);
+    assert!(p.barter.on, "{:?}", notes(&p));
+}
+
+#[test]
+fn a_gold_cell_walked_to_three_times_is_dropped() {
+    let ore = [20, 63, 8];
+    let mut w = ore_world(ore);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table_dig());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter.approaches.insert(ore, 3);
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter gold dropped at [20, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(p.barter.source_refused.contains(&ore));
 }

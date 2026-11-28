@@ -57,6 +57,7 @@ use crate::{Plan, Task, craft, hold};
 #[serde(default)]
 pub struct BarterRules {
     pub enabled: bool,
+    pub dig_gold: bool,
     pub start_near: f64,
     pub piglin_near: f64,
     pub piglin_clear: f64,
@@ -66,6 +67,7 @@ pub struct BarterRules {
     pub gold_wanted: usize,
     pub gold_blocks: bool,
     pub gold_every: u64,
+    pub gold_tries: u32,
     pub clump_radius: i32,
     pub pick_reserve: i32,
     pub trades_min: i32,
@@ -100,6 +102,7 @@ impl Default for BarterRules {
     fn default() -> Self {
         Self {
             enabled: true,
+            dig_gold: false,
             start_near: 32.0,
             piglin_near: 16.0,
             piglin_clear: 24.0,
@@ -109,6 +112,7 @@ impl Default for BarterRules {
             gold_wanted: 32,
             gold_blocks: false,
             gold_every: 100,
+            gold_tries: 3,
             clump_radius: 2,
             pick_reserve: 100,
             trades_min: 3,
@@ -526,14 +530,13 @@ pub fn seen_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
     let near = |c: [i32; 3]| {
         (c[0] - fx).abs().max((c[2] - fz).abs()) <= rad && (c[1] - fy).abs() <= r.gold_dy
     };
-    let mut found: Vec<(i32, [i32; 3])> = Vec::new();
+    // By distance then cell: a set, so a cell memory and the view both hold is kept once (a
+    // far-fortress bot remembers 3,900 to 7,100 ores by a run's end, probe 46184708796).
+    let mut found: std::collections::BTreeSet<(i32, [i32; 3])> = std::collections::BTreeSet::new();
     let mut push = |c: [i32; 3]| {
         let d2 = (c[0] - fx).pow(2) + (c[1] - fy).pow(2) + (c[2] - fz).pow(2);
-        if near(c)
-            && kind(w, c).is_some_and(|k| kinds.contains(&k))
-            && !found.iter().any(|(_, o)| *o == c)
-        {
-            found.push((d2, c));
+        if near(c) && kind(w, c).is_some_and(|k| kinds.contains(&k)) {
+            found.insert((d2, c));
         }
     };
     let (cx0, cx1) = ((fx - rad) >> 4, (fx + rad) >> 4);
@@ -550,9 +553,11 @@ pub fn seen_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
     for c in crate::exposed_near(w, kinds) {
         push(arr(c));
     }
-    found.sort();
-    found.truncate(r.gold_wanted.max(1));
-    found.into_iter().map(|(_, c)| c).collect()
+    found
+        .into_iter()
+        .take(r.gold_wanted.max(1))
+        .map(|(_, c)| c)
+        .collect()
 }
 
 /// The pickaxes held, from the inventory.
@@ -865,6 +870,8 @@ pub struct BarterState {
     /// When a calm piglin was last by O in sight (the partner wait's clock).
     pub partner_at: u64,
     pub source_refused: Vec<[i32; 3]>,
+    /// Walks begun to each gold cell (`gold_tries`).
+    pub approaches: BTreeMap<[i32; 3], u32>,
     /// The serial of the last task the barter began (`Plan::task_serial`).
     pub task_serial: Option<u64>,
     pub row: Option<Row>,
@@ -1007,8 +1014,13 @@ impl Plan {
         false
     }
 
-    /// The gold seen (`seen_gold`), read again once a `gold_every`, and what it offers.
+    /// The gold seen (`seen_gold`), read again once a `gold_every`, and what it offers. Nothing
+    /// with `dig_gold` off: the gold memory holds was recorded under the old neighbour rule, so a
+    /// dig toward it is X-ray until gen-xray's seen rule is merged (barter.md's race gate).
     fn barter_survey(&mut self, w: &World, tick: u64, r: &BarterRules) -> Survey {
+        if !r.dig_gold {
+            return Survey::default();
+        }
         let stale = self
             .barter
             .gold_at
@@ -1083,7 +1095,11 @@ impl Plan {
         let sv = self.barter_survey(w, tick, &r);
         let src = sv.best.filter(|_| self.mining_allowed(w, tick, &r));
         if reach < 1 && src.is_none() && self.barter.given.is_none() {
-            let why = format!("{:?} held, no cheap gold seen", Gold::held(w));
+            let why = if r.dig_gold {
+                format!("{:?} held, no cheap gold seen", Gold::held(w))
+            } else {
+                format!("no gold in hand, dig off: {:?} held", Gold::held(w))
+            };
             return self.barter_end(w, tick, Row::Out, why);
         }
         // 6. craft.
@@ -1590,6 +1606,18 @@ impl Plan {
         Some(None)
     }
 
+    /// A gold cell given up (`barter gold dropped`): refused for the rest of the run.
+    fn barter_drop_gold(&mut self, tick: u64, s: Source, why: String) -> Controls {
+        self.barter.source_refused.push(s.cell);
+        self.barter.dig = None;
+        self.note(
+            tick,
+            format!("barter gold dropped at {:?}", s.cell),
+            format!("{:?}: {why}", s.kind),
+        );
+        Controls::default()
+    }
+
     /// Row 8: a walk to the source, then its dig with the best held tool.
     fn barter_gold(
         &mut self,
@@ -1611,6 +1639,12 @@ impl Plan {
             )
         });
         self.barter.dig = Some((s.cell, s.kind));
+        // Approaches counted: an ore whose only air face is a sealed pocket (wall 2) is never
+        // reached, so after `gold_tries` walks to it the cell is dropped.
+        let tries = self.barter.approaches.get(&s.cell).copied().unwrap_or(0);
+        if tries >= r.gold_tries {
+            return Some(self.barter_drop_gold(tick, s, format!("{tries} walks to it, never dug")));
+        }
         if dist(eye, mid) <= r.dig_reach {
             let tool = data::dig::best_tool(s.kind, tools(w));
             let dig = match tool {
@@ -1626,15 +1660,9 @@ impl Plan {
         }
         let mut walk = Walk::to_dig(cell(s.cell), tick);
         if !walk.route_now(w, tick) {
-            self.barter.source_refused.push(s.cell);
-            self.barter.dig = None;
-            self.note(
-                tick,
-                format!("barter gold at {:?} refused", s.cell),
-                "no route to it".to_owned(),
-            );
-            return Some(Controls::default());
+            return Some(self.barter_drop_gold(tick, s, "no route to it".to_owned()));
         }
+        *self.barter.approaches.entry(s.cell).or_default() += 1;
         self.walks += 1;
         self.barter_begin(
             tick,
