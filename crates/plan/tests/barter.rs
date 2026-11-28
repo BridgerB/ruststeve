@@ -860,3 +860,186 @@ fn a_gold_cell_walked_to_three_times_is_dropped() {
     );
     assert!(p.barter.source_refused.contains(&ore));
 }
+
+// --- the defend's barter block: a calm piglin is no foe with gold worn ---
+
+fn survival() -> make::SurvivalRules {
+    table().survival.clone()
+}
+
+/// A piglin 2 off the bot, calm or aggressive (Mob flags bit 4 at index 15).
+fn piglin_by(kind: EntityKind, aggressive: bool) -> World {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, kind, [10.5, 64.0, 8.5]);
+    if aggressive {
+        meta(&mut w, PIGLIN, vec![(15, MetaValue::Byte(4))]);
+    }
+    w
+}
+
+#[test]
+fn a_calm_piglin_with_gold_worn_is_no_foe() {
+    let mut w = piglin_by(EntityKind::Piglin, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(plan::defend::foe(&w, &survival(), &[]), None);
+    // Noted once for that piglin.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.starts = 3;
+    p.barter_step(&w, 100);
+    p.barter_step(&w, 101);
+    assert_eq!(
+        noted(&p, "defend: piglin calm, gold worn"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn an_aggressive_piglin_is_a_foe_with_gold_worn() {
+    let mut w = piglin_by(EntityKind::Piglin, true);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::Piglin))
+    );
+}
+
+#[test]
+fn a_brute_is_always_a_foe() {
+    let mut w = piglin_by(EntityKind::PiglinBrute, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::PiglinBrute))
+    );
+}
+
+#[test]
+fn a_calm_piglin_with_no_gold_worn_is_a_foe() {
+    let mut w = piglin_by(EntityKind::Piglin, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::IronBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::Piglin))
+    );
+}
+
+// --- end to end, through Plan::step (the lead's hook: barter_step ahead of pearls_step) ---
+
+#[test]
+fn with_dig_off_and_no_gold_the_hunt_runs() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory.slots.insert(37, (ItemKind::Cobblestone, 64));
+    // A calm piglin 10 off: within start_near, out of defend_radius.
+    add(&mut w, PIGLIN, EntityKind::Piglin, [18.5, 64.0, 8.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.ender.left = true;
+    p.ender.phase = plan::endermen::EnderPhase::Hunt;
+    p.base.over = true;
+    w.ticks = 100;
+    p.step(&w);
+    assert!(!p.barter.on);
+    assert!(p.pearls.started, "the hunt's rows ran: {:?}", notes(&p));
+    assert!(
+        notes(&p).iter().all(|n| !n.starts_with("barter")),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn boots_are_made_and_worn_then_an_ingot_is_given() {
+    let (mut w, s) = built();
+    // The piglin 20 off first: with no gold on it is a foe within defend_radius.
+    if let Some(e) = w.entities.get_mut(&PIGLIN) {
+        e.pos = [28.5, 64.0, 8.5];
+    }
+    // Seven ingots (the boots' four and three throws) and a table beside the stand.
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 7));
+    set(&mut w, [5, 64, 8], BlockKind::CraftingTable);
+    let mut p = Plan::with_table(Aim::Race, table());
+    w.ticks = 100;
+    p.step(&w);
+    assert!(p.barter.on, "{:?}", notes(&p));
+    assert!(
+        matches!(&p.task, Task::Craft(c) if c.recipe == "golden_boots"),
+        "{:?} / {:?}",
+        p.task.name(),
+        notes(&p)
+    );
+    // The craft done: four ingots for the boots.
+    p.task = Task::Idle;
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory.slots.insert(21, (ItemKind::GoldenBoots, 1));
+    w.ticks = 101;
+    p.step(&w);
+    let acts = p.take_acts();
+    assert!(
+        clicks(&acts).contains(&(21, 0, 1)),
+        "{acts:?} / {:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter boots on"), 1);
+    // On the feet; the piglin comes to O, calm: no defend, and the ingot goes.
+    w.inventory.slots.remove(&21);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    if let Some(e) = w.entities.get_mut(&PIGLIN) {
+        e.pos = Stand::centre(s.o);
+    }
+    w.ticks = 102;
+    p.step(&w);
+    assert!(
+        matches!(&p.task, Task::Give(g) if g.entity == PIGLIN),
+        "{:?} / {:?}",
+        p.task.name(),
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "defend: piglin calm, gold worn"), 1);
+    assert!(
+        notes(&p).iter().all(|n| !n.starts_with("defend ")),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn after_a_barter_the_best_boots_go_back_on_through_plan_step() {
+    let mut w = floor_world(B);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(22, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.boots_ours = true;
+    p.barter.ended = Some((100, "pearls held".to_owned()));
+    p.barter.starts = 1;
+    w.ticks = 200;
+    p.step(&w);
+    assert!(
+        clicks(&p.take_acts()).contains(&(22, 0, 0)),
+        "{:?}",
+        notes(&p)
+    );
+    w.inventory.slots.remove(&22);
+    w.inventory.carried = Some((ItemKind::IronBoots, 1));
+    w.ticks = 201;
+    p.step(&w);
+    assert!(
+        clicks(&p.take_acts()).contains(&(barter::FEET, 0, 0)),
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter boots off"), 1);
+}
