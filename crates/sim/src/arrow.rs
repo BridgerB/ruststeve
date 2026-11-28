@@ -381,7 +381,7 @@ mod tests {
         assert!((power(20) - 1.0).abs() < 1e-12);
         assert!((power(40) - 1.0).abs() < 1e-12);
         assert!(power(1) < MIN_POWER);
-        assert!(power(10) > 0.5 && power(10) < 0.6);
+        assert!((power(10) - 1.25 / 3.0).abs() < 1e-12);
     }
 
     #[test]

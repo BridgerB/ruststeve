@@ -848,13 +848,18 @@ fn walker_tag(id: &str) -> String {
 /// moves the row's tagged walkers `step` along +x while any part of them is inside the lane
 /// from the first summon's cell to `step × ticks` on (`execute as @e[..., dx=...]`), then they
 /// stand. The server runs it only with `--command-blocks true` (the parity workflow's).
-fn walker_block(start: [f64; 3], m: &Moment) -> Option<String> {
-    let (step, ticks) = m.walk?;
-    let (_, dx, dy, dz) = m.summon.first()?;
+/// The block's every run is logged unless the game rule says not (`command_block_output`).
+fn walker_block(start: [f64; 3], m: &Moment) -> Vec<String> {
+    let Some((step, ticks)) = m.walk else {
+        return Vec::new();
+    };
+    let Some((_, dx, dy, dz)) = m.summon.first() else {
+        return Vec::new();
+    };
     let (x, y, z) = feet_cell(start);
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     let lane = (step * ticks as f64).floor() as i64 - 1;
-    Some(format!(
+    let block = format!(
         "setblock {} {} {} minecraft:repeating_command_block{{auto:1b,Command:\"execute as @e[tag={},x={},y={},z={},dx={lane},dy=2,dz=0] at @s run tp @s ~{step} ~ ~\"}}",
         x,
         y - 2,
@@ -863,7 +868,8 @@ fn walker_block(start: [f64; 3], m: &Moment) -> Option<String> {
         x + dx,
         y + dy,
         z + dz
-    ))
+    );
+    vec!["gamerule command_block_output false".to_owned(), block]
 }
 
 fn mob_spots(start: [f64; 3], m: &Moment) -> Vec<(String, [f64; 3])> {

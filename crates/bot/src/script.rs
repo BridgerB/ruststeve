@@ -491,9 +491,10 @@ fn bow_aim(w: &World) -> Option<plan::bow::Aim> {
 }
 // <<< E8
 
-/// Issue 76: the nearest live mob within 64 with a box, and the led aim at it. Its position is
-/// carried forward by its seen velocity over the sample's age and one tick more (the release
-/// goes out before the tick's look).
+/// Issue 76: the nearest live monster within 64 (a row's target; the animals a real arena holds
+/// are not: parity 46174012337's b01 took a squid 27 off in a pond for its target and never
+/// aimed), and the led aim at it. Its position is carried forward by its seen velocity over the
+/// sample's age and one tick more (the release goes out before the tick's look).
 fn bow_mob_aim(w: &World) -> Option<plan::bow::Aim> {
     let body = w.body?;
     let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>();
@@ -501,7 +502,10 @@ fn bow_mob_aim(w: &World) -> Option<plan::bow::Aim> {
         .entities
         .values()
         .filter(|e| !e.dead && e.kind != data::EntityKind::EndCrystal)
-        .filter(|e| data::generated::mobs::mob(e.kind).is_some())
+        .filter(|e| {
+            data::generated::mobs::mob(e.kind)
+                .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Monster)
+        })
         .filter(|e| d(e.pos) <= 64.0 * 64.0)
         .min_by(|a, b| d(a.pos).total_cmp(&d(b.pos)))?;
     let target = plan::bow::body_of(e.kind)?;
