@@ -260,4 +260,11 @@ pub struct Mob {
     pub entity: EntityKind,
     pub max_health: f64,
     pub category: MobCategory,
+    /// Its box: width (x and z) and height over the feet, blocks (`EntityType.getWidth`,
+    /// `getHeight`: the type's default dimensions; a slime's size or a baby scales them).
+    pub width: f64,
+    pub height: f64,
+    /// Server ticks between two move packets while it moves (`EntityType.updateInterval`,
+    /// `ServerEntity.sendChanges`: `tickCount % updateInterval == 0`).
+    pub update_interval: u32,
 }
