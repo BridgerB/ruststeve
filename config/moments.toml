@@ -2729,6 +2729,106 @@ summon = [["end_crystal", 20, 31, 0]]
 watch = [[20, 30, 0], [20, 29, 0]]
 # <<< E8
 
+# >>> barter (82)
+# Issue 82's barter rows (docs/problems/barter.md). Each is on landing 10, 30 apart, at Normal (a
+# piglin is a monster: peaceful removes it). The piglin is a `summon` with its AI kept and immune
+# to zombification (`summon_nbt`: in the overworld a piglin turns zombified after 300 ticks,
+# `AbstractPiglin.timeInOverworld`). Each row reports (`report`) the piglins and the item
+# entities within 8: a piglin's aggressive, admiring and baby state as it changes, each item
+# stack, and their count at the end. The model has no piglin brain, so these rows are judged on
+# the real outcome only (the trade thrown, neutral against attacked, anger), never on parity
+# with the sim; run them with `-f tolerance=0`. The arena: a stone floor 13 by 9, walls 4 high,
+# a glass roof at 4, laid shell first and the air inside last (never over the bot).
+# - p01-barter-hand: a piglin penned 2 east (stone round it, open toward the bot); the bot wears golden
+#   boots (`PiglinAi.isWearingSafeArmor`), holds one gold ingot and right-clicks it at tick 20
+#   (`barter:20:hand`). It admires the ingot 119 ticks, then throws its trade at the bot: the
+#   report counts and names the item entities, the inventory holds what was picked up.
+# - p01-barter-drop: the same, the ingot dropped toward its feet (`barter:20:drop`); the pen is open, so
+#   the piglin may step out to take it.
+# - p02-barter-boots, p02-barter-bare: a piglin 5 east in the open arena; with golden boots it stays neutral
+#   (health full, never aggressive), without them it attacks (hurt, aggressive). The bot wears
+#   iron (never golden) on its other three slots, and p02-barter-bare ends at 100 ticks, so a sword
+#   piglin's blows do not kill it.
+# - p03-barter-block: golden boots worn and an iron pickaxe held, the bot breaks a gold block 1 east in
+#   the piglin's sight (`break:20:1:0:0`; hardness 3, an iron pickaxe 6: 15 ticks): a guarded
+#   block broken angers piglins within 16 that see it (`PiglinAi.angerNearbyPiglins`). p02-barter-boots
+#   is its control.
+
+[[moment]]
+id = "p01-barter-hand"
+landing = 10
+dx = 100
+dz = 0
+script = "barter:20:hand"
+ticks = 200
+difficulty = "normal"
+give = ["gold_ingot 1"]
+armor = ["golden_boots"]
+report = true
+summon = [["piglin", 2, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3], ["stone", 2, 0, -1, 3, 2, -1], ["stone", 2, 0, 1, 3, 2, 1], ["stone", 3, 0, 0, 3, 2, 0], ["stone", 2, 2, 0, 2, 2, 0]]
+
+[[moment]]
+id = "p01-barter-drop"
+landing = 10
+dx = 100
+dz = 30
+script = "barter:20:drop"
+ticks = 200
+difficulty = "normal"
+give = ["gold_ingot 1"]
+armor = ["golden_boots"]
+report = true
+summon = [["piglin", 2, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3], ["stone", 2, 0, -1, 3, 2, -1], ["stone", 2, 0, 1, 3, 2, 1], ["stone", 3, 0, 0, 3, 2, 0], ["stone", 2, 2, 0, 2, 2, 0]]
+
+[[moment]]
+id = "p02-barter-boots"
+landing = 10
+dx = 100
+dz = 60
+script = "still"
+ticks = 200
+difficulty = "normal"
+armor = ["iron_helmet", "iron_chestplate", "iron_leggings", "golden_boots"]
+report = true
+summon = [["piglin", 5, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3]]
+
+[[moment]]
+id = "p02-barter-bare"
+landing = 10
+dx = 100
+dz = 90
+script = "still"
+ticks = 100
+difficulty = "normal"
+armor = ["iron_helmet", "iron_chestplate", "iron_leggings"]
+report = true
+summon = [["piglin", 5, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3]]
+
+[[moment]]
+id = "p03-barter-block"
+landing = 10
+dx = 100
+dz = 120
+script = "break:20:1:0:0"
+ticks = 120
+difficulty = "normal"
+give = ["iron_pickaxe 1"]
+armor = ["iron_helmet", "iron_chestplate", "iron_leggings", "golden_boots"]
+report = true
+summon = [["piglin", 5, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3]]
+set = [["gold_block", 1, 0, 0]]
+watch = [[1, 0, 0]]
+# <<< barter
 # Sprint rows (issue 56, brain/ruststeve/design/physics.md), on landing 2, each at its own corner
 # 20 off the centre (beyond every other landing-2 row's ground), in a corridor laid from the feet.
 # Flat: a sprint south, 40 ticks (about 10 blocks at 5.612 a second). Jump: sprint-jumping south,

@@ -3,10 +3,10 @@ title: The parity table
 description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 235 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
 type: reference
 tags: [parity, sim, measurement, capture, moments, real]
-aliases: [position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
+aliases: [barter rows, p01-barter-hand, piglin rows, barter script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@653ac07
+verifiedAgainst: ruststeve@2a11d6a2
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -17,6 +17,7 @@ sourceRefs:
   - "ruststeve:config/moments.toml#id = \"m00-0\""
   - "ruststeve:config/moments.toml#id = \"d00-late\""
   - "ruststeve:config/moments.toml#id = \"e00-stare\""
+  - "ruststeve:config/moments.toml#id = \"p01-barter-hand\""
   - "ruststeve:crates/bot/src/script.rs#pub fn acts(self, tick: u64, w: &World) -> Vec<Act> {"
   - "ruststeve:.github/workflows/parity.yml#./target/release/moments compare parity/real parity/sim --report parity/parity.md"
 related:
@@ -110,6 +111,12 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Rows `e09-pour-D-K` (E4's clutch window): e06's fall onto end stone from D = 8, 15, 25, 40, 60, with one use only (`pour:<yaw>:<walk>:<before>`), on the tick the body's own fall predicts a landing `before` ticks on, or (0, `-reach`) on the first tick the eye is within the bucket's 4.5 of the ground; `-drop` has no bucket. Their real.end report gives, per use, the position it went from (a tick's acts go out before its move, so it is the last position the server heard), the eye over the ground there, the fall's ticks, the landing, the watched cells turning to water and the health lost.
 - Rows `e07-bow-24` and `e07-bow-40` (E8's bow line, `docs/problems/end-bow.md`): an end crystal on bedrock over an obsidian column 24 or 40 east of a bot on a stone floor with a bow and arrows; script `bow:<at>` aims by `plan::bow::aim` (the jar's flight, the low arc through the box's middle), uses the bow at tick `at` and lets go `DRAW_HOLD` (24) ticks later; the real.end report says whether the crystal was removed and what its blast did at that range. `e07-bow-high` (a crystal on a spike 30 high, 20 east, for the high arc down over its top edge): the high arc missed (parity 46099772712, aimed at -83.4) while the low arcs hit 2 of 2, so the high arc is off (`bow::HIGH_ARC` false).
 - `moments --only <prefixes>` and parity.yml's `only` and `tolerance` inputs run a few rows in minutes instead of the table's hour.
+
+## Barter rows (issue 82)
+- **The rows** `p01-barter-hand`, `p01-barter-drop`, `p02-barter-boots`, `p02-barter-bare` and `p03-barter-block` sit on landing 10, 30 apart, at Normal. Each lays a stone arena with a glass roof and summons one piglin with `summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"`. That keeps its AI and stops it turning zombified in the overworld after 300 ticks.
+- **The scripts.** `barter:<at>:<hand|drop>` (`Script::Barter`) looks at the nearest adult piglin within 8 and holds the gold ingot. At tick `at` it gives the ingot once: `Act::Interact` (a right-click) or `Act::DropOne` ([[wire-actions]]). p02 is `still`, once with golden boots and once without. p03 breaks a gold block 1 east in the piglin's sight (`break:20:1:0:0`), with golden boots on.
+- **What the report adds** (`report`): each piglin or brute within 8 as its state changes (aggressive, admiring, baby, off hand, health), each item entity there once its stack is known, each removal, and an end line counting and naming the item stacks seen (`end: barter items within 8`). Golden boots are an `armor` item, worth 1 armour point in the model.
+- **Judged on the real side only.** The model has no piglin brain: its piglin is a plain summon, so these rows always differ, and they run with `-f only=p01-barter,p02-barter,p03-barter -f tolerance=0` (#56's sprint rows hold other p00 to p02 ids). p01's pass is the real report showing the thrown trade's stacks. p02's is full health and never aggressive with boots, against hurt and aggressive without. p03's is aggressive and hurt after the break.
 
 ## See also
 - [[server-model]] - what the model models.

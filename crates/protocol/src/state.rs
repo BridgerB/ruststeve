@@ -52,6 +52,7 @@ impl State {
             | C2s::UseItemOn { .. }
             | C2s::Attack { .. }
             | C2s::UseItem { .. }
+            | C2s::Interact { .. } // barter (82)
             | C2s::ContainerClick { .. }
             | C2s::ContainerClose { .. }
             | C2s::Swing { .. }
