@@ -3,7 +3,7 @@ title: The retreat loop
 description: How the planner stops going back to a work site whose foe it keeps retreating from (issue 70, wall L1) - the gate in front of both batch collects, the returns counted per furnace and foe, the hold with its dangers entry and its walk out past flee_clear, the lift, and the ledger notes each firing writes.
 type: reference
 tags: [plan, survival, retreat, progress-invariants, smelt, defend]
-aliases: [retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
+aliases: [retreat path, retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
 status: verified
 lastUpdated: 2026-11-28
 verifiedAgainst: ruststeve@09b030b
@@ -11,6 +11,7 @@ sourceRefs:
   - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
   - "ruststeve:config/goals.toml#retreat_returns = 1"
   - "ruststeve:crates/plan/tests/retreat_loop.rs#fn a_second_return_to_the_zombies_furnace_is_held_and_walks_out() {"
+  - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_retreat_notes_its_route_then_its_away_steps() {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[combat-and-pacing]]"
@@ -34,6 +35,17 @@ Both collect paths ask it first, in `// >>> strafe (70)` blocks. It answers `Col
 - **The lift**: when the foe is gone, dead or past `flee_clear` from the furnace, when the hold's time runs out, or when a refusal-only hold's refusal ends. The hold's danger is taken out. Note: "retreat loop: <furnace> free again" with the reason.
 
 So a race counts returns, holds, walks out and lifts from the ledger's notes by kind.
+
+## The retreat's path, noted (wall L3's coverage)
+Race 46157448809's five creeper deaths in a retreat could not be read for which path moved the bot: the defend noted only its first away step. Its `Stance::Retreat` arm (crates/plan/src/defend.rs, in `// >>> strafe (70)` blocks) now notes each change of path through the defend's notes:
+- "retreat path: routed (route n steps), <kind> <id> at <d>": when a flee route is taken up, but not for a replan of a route already in use.
+- "retreat path: away steps, …": at the first away step, or when away steps replace a route.
+- "retreat path: straight, …" and "retreat path: held back, …":
+  - when a route ends or is dropped;
+  - at the defend's first search when it finds none;
+  - after away steps, at each search that finds none, so these repeat every `FLEE_RETRY_TICKS` (20) there;
+  - and "held back" at the first hold too.
+- Test: `crates/plan/tests/retreat_path.rs`. A creeper 7 off gives one routed note, and its replans give none. At 5 off, the away steps are noted.
 
 ## What it does not do
 - It does not change the defend (issue 76's file): the retreat itself, its target and its stance are as before.
