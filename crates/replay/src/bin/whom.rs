@@ -14,7 +14,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
-use plan::endermen::{WhomRules, WhomTrack, Whose, creepy, judge, nearest_angry, whom_fold};
+use plan::endermen::{
+    BotsWhy, WhomRules, WhomTrack, Whose, creepy, judge, nearest_angry, whom_fold,
+};
 use protocol::S2c;
 use record::{COMMIT, EventRecord, Folder, Record, Recording, check_commit};
 
@@ -43,6 +45,16 @@ struct Story {
     last: Option<Whose>,
     /// Hits on the bot: the tick and the verdict held before it.
     hits: Vec<(u64, Option<Whose>)>,
+    /// Each change of verdict after the first (bot's and why, or the dragon's), with its tick.
+    changes: Vec<(u64, String)>,
+}
+
+/// A verdict's class: the bot's with its reason, or the dragon's (whatever its last hurt).
+fn class(v: Whose) -> Option<BotsWhy> {
+    match v {
+        Whose::Bots(why) => Some(why),
+        Whose::Dragons { .. } => None,
+    }
 }
 
 /// The totals over every file.
@@ -53,6 +65,8 @@ struct Totals {
     first_dragon: u64,
     first_dragon_hit: u64,
     dragon_at_hit: u64,
+    /// Changes of verdict, by the verdict changed to.
+    changes: BTreeMap<String, u64>,
     hits: u64,
 }
 
@@ -116,6 +130,11 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
                         let dragon = matches!(v, Whose::Dragons { .. });
                         s.first = Some((now, verdict(v), dragon));
                     }
+                    if s.first.as_ref().is_some_and(|f| f.0 != now)
+                        && s.last.map(class) != Some(class(v))
+                    {
+                        s.changes.push((now, verdict(v)));
+                    }
                     s.last = Some(v);
                 }
                 // A calm one's verdict is not held into its next anger.
@@ -165,6 +184,12 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
             if hits.is_empty() { "" } else { ": " },
             hits.join(", ")
         );
+        for (c, to) in &s.changes {
+            let key = to.split(" by entity").next().unwrap_or(to);
+            let key = key.split(": hurt at").next().unwrap_or(key).to_owned();
+            *t.changes.entry(key).or_default() += 1;
+            println!("{c:>8} enderman#{id}   now {to}");
+        }
     }
     Ok(())
 }
@@ -197,5 +222,9 @@ fn run() -> Result<(), String> {
         "hits on the bot by endermen {}; held \"on the dragon\" at the hit: {} (must be 0)",
         t.hits, t.dragon_at_hit
     );
+    println!("verdict changes:");
+    for (to, n) in &t.changes {
+        println!("  to {to}: {n}");
+    }
     Ok(())
 }
