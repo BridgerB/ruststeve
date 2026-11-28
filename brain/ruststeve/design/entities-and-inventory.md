@@ -5,10 +5,11 @@ type: reference
 tags: [world, entities, metadata, inventory, slots]
 aliases: [kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@bd9b55c clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@b27b3358 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn admiring(&self) -> bool {"
   - "ruststeve:crates/world/src/lib.rs#pub struct Pickup {"
   - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"
   - "ruststeve:crates/world/tests/acts.rs#fn holding_and_pickups() {"
@@ -65,6 +66,11 @@ related:
 - **What a mob shows**: `head_yaw` (`rotate_head`; `Entity::faces(target, degrees)` asks whether the head points at a position, yaw 0 toward +z, 90 toward -x), `equipment` by slot (`set_equipment`: 0 main hand, 1 off hand, 2-5 feet to head), `swung_at` (`animate` 0, the main-hand swing's tick), `power` (`projectile_power`, a fireball's), `passengers`, and `effects` and `attributes` by name (an attribute is the game's value from its base and every modifier, `protocol::Attribute::value`: the adds, then the base-multipliers, then each total-multiplier, so sprinting's multiply_total 0.3 on `movement_speed` shows; issue 56). `Entity::blaze_charged` reads a blaze's metadata index 16, bit 0.
 - **A body's yaw** (issue 20g): `Entity::yaw` is set by `move_entity_rot`, `move_entity_pos_rot` (`S2c::MoveEntity::yaw`, a 1/256-turn byte) and `teleport_entity` (relative under flag bit 3); `None` until one comes (`add_entity` and `entity_position_sync` are not read for it yet). The perched dragon's facing comes from it (`plan::dragon`).
 - **The bot's own**: `Player.effects` (amplifier and the server tick it ends; a duration of -1 never ends), `attributes`, `in_combat`, `experience`; `World::hurt_from` is its last hurt flash (tick and the yaw the blow came from).
+
+## Issue 82: piglins
+- `Entity::piglin`, `baby`, `admiring` and `aggressive` read a piglin's state from its metadata and off hand ([[wire-entity-metadata]] has the indices). The barter plan needs them so it never trades with a brute, a baby or an angry piglin, or with one already admiring. A brute is `EntityKind::PiglinBrute`.
+- The thrown trade arrives as ordinary item entities (`Entity::item`, index 8), like a pearl's drop.
+- `World::drops_sent` and `interacts_sent` count `Act::DropOne` and `Act::Interact` ([[wire-actions]]).
 
 ## See also
 - [[world-value]] - the world these live in.

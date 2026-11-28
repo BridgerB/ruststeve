@@ -219,6 +219,10 @@ fn armor_piece(item: &str) -> Option<(&'static str, usize, f32)> {
         "iron_chestplate" => Some(("chest", 6, 6.0)),
         "iron_leggings" => Some(("legs", 7, 5.0)),
         "iron_boots" => Some(("feet", 8, 2.0)),
+        // >>> barter (82): vanilla's `ArmorMaterials.GOLD` boots, 1 point; a golden piece worn
+        // keeps a piglin neutral (`PiglinAi.isWearingSafeArmor`).
+        "golden_boots" => Some(("feet", 8, 1.0)),
+        // <<< barter
         _ => None,
     }
 }
@@ -306,7 +310,89 @@ struct Detail {
     cells: std::collections::BTreeMap<(i32, i32, i32), Option<String>>,
     /// In a fall last tick (e09: the landing's tick).
     falling: bool,
+    // >>> barter (82)
+    /// Piglins, brutes and item entities within `BARTER_NEAR`, by id, with what was last
+    /// printed of them; and every item entity seen there, with its stack.
+    barter: std::collections::BTreeMap<i32, String>,
+    barter_items: std::collections::BTreeMap<i32, (String, i32)>,
+    // <<< barter
 }
+
+// >>> barter (82)
+/// The barter rows' reach (issue 82, p01 to p03): piglins and the items thrown within 8.
+const BARTER_NEAR: f64 = 8.0;
+
+/// A barter row's lines: each piglin and brute within `BARTER_NEAR` when its state changes
+/// (aggressive, admiring, baby, its off hand), each item entity there once its stack is known,
+/// and each removed.
+fn barter_detail(w: &World, d: &mut Detail) {
+    let Some(body) = w.body else {
+        return;
+    };
+    let t = w.ticks;
+    let near = |p: [f64; 3]| {
+        (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>() <= BARTER_NEAR * BARTER_NEAR
+    };
+    for (id, e) in w.entities.iter().filter(|(_, e)| !e.dead && near(e.pos)) {
+        let now = match e.kind {
+            data::EntityKind::Piglin | data::EntityKind::PiglinBrute => format!(
+                "{:?} aggressive {} admiring {} baby {} off hand {:?} health {:?}",
+                e.kind,
+                e.aggressive(),
+                e.admiring(),
+                e.baby(),
+                e.equipment.get(&1).and_then(|k| k.name()),
+                e.health()
+            ),
+            data::EntityKind::Item => match e.item() {
+                Some((k, n)) => {
+                    let name = k.name().unwrap_or("unknown").to_owned();
+                    d.barter_items.insert(*id, (name.clone(), n));
+                    format!("item {name} x{n}")
+                }
+                None => continue,
+            },
+            _ => continue,
+        };
+        if d.barter.get(id) != Some(&now) {
+            d.lines.push(format!(
+                "t {t} barter {id} {now} at ({:.2} {:.2} {:.2})",
+                e.pos[0], e.pos[1], e.pos[2]
+            ));
+            d.barter.insert(*id, now);
+        }
+    }
+    let gone: Vec<i32> = d
+        .barter
+        .keys()
+        .filter(|id| w.entities.get(id).is_none_or(|e| e.dead))
+        .copied()
+        .collect();
+    for id in gone {
+        if let Some(was) = d.barter.remove(&id) {
+            d.lines.push(format!("t {t} barter {id} removed ({was})"));
+        }
+    }
+}
+
+/// The item entities a barter row saw within `BARTER_NEAR`: how many, and each stack; nothing
+/// for a row that saw no piglin and no item there.
+fn barter_end(d: &Detail) -> Option<String> {
+    if d.barter.is_empty() && d.barter_items.is_empty() {
+        return None;
+    }
+    let stacks: Vec<String> = d
+        .barter_items
+        .iter()
+        .map(|(id, (k, n))| format!("{id} {k} x{n}"))
+        .collect();
+    Some(format!(
+        "end: barter items within {BARTER_NEAR}: {} [{}]",
+        stacks.len(),
+        stacks.join(", ")
+    ))
+}
+// <<< barter
 
 /// A use sent (issue 20's e09 sweep): from where the body was, which is the position the server
 /// last heard (the tick's move goes out after its acts), its fall, the eye over the ground under
@@ -338,6 +424,7 @@ fn reported(k: data::EntityKind) -> bool {
 }
 
 fn detail_step(w: &World, d: &mut Detail) {
+    barter_detail(w, d); // barter (82)
     let t = w.ticks;
     let f = |p: [f64; 3]| format!("({:.3} {:.3} {:.3})", p[0], p[1], p[2]);
     let dim = w.dimension.as_ref().map(|x| x.name.clone());
@@ -466,6 +553,7 @@ fn detail_end(
     min_health: Option<f32>,
 ) -> Vec<String> {
     let mut lines = d.lines.clone();
+    lines.extend(barter_end(d)); // barter (82)
     lines.push(format!(
         "end: dimension {} at {:?} health {:?} lowest in the script {min_health:?}",
         w.dimension.as_ref().map_or("none", |x| x.name.as_str()),
