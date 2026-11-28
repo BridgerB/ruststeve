@@ -84,6 +84,9 @@ pub mod station;
 pub mod stronghold;
 // <<< stronghold
 pub mod tunnel;
+// >>> 76 (volley)
+pub mod volley;
+// <<< 76
 pub mod walk;
 
 use std::collections::BTreeMap;
@@ -997,6 +1000,10 @@ pub struct Plan {
     #[serde(default)]
     pub bow: bow::BowState,
     // <<< E8
+    // >>> 76 (the bow against mobs, docs/problems/bow-mobs.md): the shot at a mob and its counts.
+    #[serde(default)]
+    pub volley: volley::VolleyState,
+    // <<< 76
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1154,6 +1161,9 @@ impl Plan {
             // >>> E8
             bow: bow::BowState::default(),
             // <<< E8
+            // >>> 76
+            volley: volley::VolleyState::default(),
+            // <<< 76
             acts: Vec::new(),
         }
     }
@@ -2239,6 +2249,14 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
+        // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
+        let soft = ignored.clone();
+        self.volley.watch(w, rules, tick);
+        for (what, why) in std::mem::take(&mut self.volley.notes) {
+            self.note(tick, what, why);
+        }
+        // <<< 76
         // Seven rods held: no blaze is gone after any more (the spawner task walks away).
         if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
             ignored.extend(
@@ -2452,6 +2470,19 @@ impl Plan {
         } else {
             &[]
         };
+        // >>> 76 (volley): ignored for any reason but the leave-alone; on the way home no shooter
+        // is gone after at all (the trip's cover takes it).
+        let hard: Vec<i32> = ignored
+            .iter()
+            .copied()
+            .filter(|id| !soft.contains(id))
+            .collect();
+        let shot = |state: &volley::VolleyState| {
+            (!home_trip)
+                .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
+                .flatten()
+        };
+        // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
         // cuts it, and a foe or hunger waits for the far shore (wall 24).
@@ -2502,6 +2533,9 @@ impl Plan {
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
+                        // >>> 76
+                        || shot(&self.volley).is_some()
+                    // <<< 76
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -2609,18 +2643,37 @@ impl Plan {
                     Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
                 }
                 make::Always::Defend => {
-                    defend::foe_except(w, rules, &ignored, never_kinds).map(|(foe, kind)| {
-                        let d = defend::Defend::new(w, foe, kind, rules, tick);
-                        self.note(
-                            tick,
-                            format!("defend {kind:?} {foe} ({:?})", d.stance),
-                            format!(
-                                "a hostile within {}; health {:?}; cut {cut}",
-                                rules.defend_radius, w.player.health
-                            ),
-                        );
-                        Task::Defend(Box::new(d))
-                    })
+                    match defend::foe_except(w, rules, &ignored, never_kinds) {
+                        Some((foe, kind)) => {
+                            let d = defend::Defend::new(w, foe, kind, rules, tick);
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} ({:?})", d.stance),
+                                format!(
+                                    "a hostile within {}; health {:?}; cut {cut}",
+                                    rules.defend_radius, w.player.health
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(d)))
+                        }
+                        // >>> 76 (volley): a shooter the melee leaves, shot from here.
+                        None => shot(&self.volley).map(|(foe, kind)| {
+                            let mut d = defend::Defend::new(w, foe, kind, rules, tick);
+                            d.by_bow = true;
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} (by the bow)"),
+                                format!(
+                                    "a shooter the melee cannot reach within {}; health {:?}; {} arrows; cut {cut}",
+                                    rules.volley_max_range,
+                                    w.player.health,
+                                    bow::arrows(w)
+                                ),
+                            );
+                            Task::Defend(Box::new(d))
+                        }),
+                        // <<< 76
+                    }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {
                     self.note(
@@ -2671,7 +2724,34 @@ impl Plan {
             }
             Task::Defend(d) => {
                 let (sent, landed) = (d.swings, d.landed);
-                let (mut c, act, status) = d.step(w, rules, tick);
+                // >>> 76 (volley): an arrow that hurt the foe is a blow landed (its patience and
+                // wall 30's leave-alone read it); the volley takes the tick when it has a shot.
+                if self.volley.hit_now.contains(&d.foe) {
+                    d.last_hit_at = tick;
+                }
+                let (c, act, status) = match self.volley.step(w, rules, d, tick) {
+                    Some(r) => r,
+                    None => d.step(w, rules, tick),
+                };
+                // After the fight, with no foe near, arrows and bows lying in sight are picked up
+                // on a found route, the defend held until the walk ends.
+                let (mut c, act, status) = if status == defend::DefendStatus::Done {
+                    let quiet = defend::foe_except(w, rules, &ignored, never_kinds).is_none()
+                        && defend::nearest_foe(w, rules.ranged_radius).is_none();
+                    match self.volley.collect(w, rules, quiet, tick) {
+                        Some(c) => (c, act, defend::DefendStatus::Running),
+                        None => (c, act, status),
+                    }
+                } else {
+                    (c, act, status)
+                };
+                self.acts.append(&mut self.volley.acts);
+                said.extend(
+                    std::mem::take(&mut self.volley.notes)
+                        .into_iter()
+                        .map(|(what, why)| format!("{what}: {why}")),
+                );
+                // <<< 76
                 // >>> Q8 (issue 19): a fight at a lava edge sneaks: the server holds a sneaking
                 // body on its block, its own steps and a knock-back (race 45758211666 lane 2 was
                 // hit into the lava sea fighting small cubes on the island by the join).
@@ -2680,7 +2760,7 @@ impl Plan {
                     d.edge_sneak_ticks += 1;
                 }
                 // <<< Q8
-                said = std::mem::take(&mut d.notes);
+                said.extend(std::mem::take(&mut d.notes));
                 self.swings_sent += u64::from(d.swings.saturating_sub(sent));
                 self.swings_landed += u64::from(d.landed.saturating_sub(landed));
                 let ended = match status {
@@ -2732,7 +2812,18 @@ impl Plan {
                             d.rod_steps,
                             d.fire_steps,
                             d.edge_sneak_ticks
+                        )
+                        // >>> 76
+                        + &format!(
+                            ", {} creeper ranks{}; volley {} shots, {} hits, {} misses, {} kills",
+                            d.creeper_ranks,
+                            if d.by_bow { ", by the bow" } else { "" },
+                            self.volley.shots,
+                            self.volley.hits,
+                            self.volley.misses,
+                            self.volley.kills
                         )))
+                        // <<< 76
                     }
                 };
                 (c, act, ended)

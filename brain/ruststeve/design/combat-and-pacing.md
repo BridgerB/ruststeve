@@ -5,8 +5,8 @@ type: reference
 tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@1dfcf4f clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -14,6 +14,10 @@ sourceRefs:
   - "ruststeve:config/goals.toml#danger_health = 8.0"
   - "ruststeve:crates/plan/src/shield.rs#pub fn should_raise(w: &World) -> bool {"
   - "ruststeve:crates/bot/tests/defend.rs#fn under_the_danger_line_it_backs_away_instead() {"
+  - "ruststeve:crates/plan/src/volley.rs#pub fn shot_foe("
+  - "ruststeve:crates/plan/src/volley.rs#pub fn bar("
+  - "ruststeve:crates/plan/src/defend.rs#pub fn creeper_within("
+  - "ruststeve:config/goals.toml#bow_shoot = true"
   - "clojurecraft:resources/clojurecraft/goals.edn#:goal/doc \"answer a hostile mob within 4 blocks\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -85,3 +89,13 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **Seven rods, fire, touch and safe ground** (blaze-fight walls 17 to 20): with 7 rods held blazes are no foe and the bot walks to `LEAVE_RANGE` 50 from the spawner before the aim is met; a deck cell with fire in or beside it is no post (`defend::fire_near`); a blaze in touch keeps the tick from the shield (`defend::blaze_in_touch`); the Nether shield is made only where `cover::unsafe_to_work` is `None`.
 - **The shield and the fight** (shield wall 4): `Shield::step` takes a `Duty`. It yields to the strike (lowered at once, "shield yields to the strike") while `shield::striking` names a blaze in touch or, in a fight, the foe or a mob of its kind within 4 of the eye when that kind is melee; a shield up already stays up for a fireball landing in front within 6 ticks. A strike the raised shield drops is given back to the defend (`shield::SwingCount`: its count and cooldown). A click to place a block waits while a threat is due ("placing held for the shield") and is made with the shield down otherwise. Model, 32 seeds: shield loop 29 to 30 alive with 7 rods, wither-skeleton loop 23 to 26 (probe 45364552425).
 - **Issue 18**: the hunt strikes endermen from its burrow ([[pearl-hunt]]); its reach is measured to the enderman's 2.9-high box (`defend::box_distance_of`), not the blaze's 1.8. `NEVER_FOE` stays: the defend row never takes one. **Issue 20g**: the ender dragon joins `NEVER_FOE`; it is the dragon fight's own (`plan::dragon`, [[planner]]), struck only from behind its body.
+
+## Issue 76: the bow against mobs, and the creeper rank (docs/problems/bow-mobs.md)
+- **The volley** (`plan::volley`, `Plan::volley`): inside a defend, `VolleyState::step` runs before `Defend::step` and takes the tick when it has a shot. The stages are the crystal shot's (`bow.rs`): the bow to hand, standing still on the ground, `use_item`, the draw held `bow::DRAW_HOLD`, and the release once the look the server heard is the aim. The aim is taken again every tick of the draw, led by the mob's seen velocity (a stand-in of zero until `world::Entity::seen_vel` lands, with `aim_moving` a local stand-in for `bow::aim_moving`). The flight is checked only through cells seen open: an unseen cell is rock (no X-ray).
+- **When**: a shooter the melee loop cannot reach (`melee_cannot_reach`): its feet over `STRIKE_REACH` above the eye (`foe_except`'s filter), a blaze in flight, a shooter fight with no safe step (`no_way`), or a defend begun for the bow. `shot_foe` turns wall 30's leave-alone (`ignored_foes`, kept apart as `soft`) and the over-the-reach shooters into a defend `by_bow`. Foes ignored for any other reason (`hard`: the way home, rods held, the hunt's cubes) are never shot.
+- **Never** (`volley::bar`, a closed enum named in every let-go note): `bow_shoot` off; a kind never shot (creeper, enderman, ghast, dragon); no bow; a bow under `bow_min_uses` (2: the release spends one); no arrows; danger health; at the start of a shot, health at or under the shooter retreat line; a creeper within `flee_radius`; a melee foe pressing the bot (`defend::pressing`); a retreat; seven rods held for a blaze; a foe left alone after `volley_misses` (4) misses.
+- **A hit is the mob's hurt event from the bot's arrow** (`Entity::hurts`: `by_bot`, damage type `arrow`, at or after the release's server tick). A miss is no hurt by the predicted flight plus 20 ticks. A mob that leaves the entities with no hurt is counted `unseen`, neither a hit nor a miss. A kill is a death after an arrow hit; arrows per kill is `kill_arrows / kills`. An arrow hit sets the defend's `last_hit_at`, so its patience and wall 30 read it as a blow.
+- **Arrows**: an arrow that appears by the eye within 3 ticks of a release is ours, and is stuck once it lies still 20 ticks. After the fight, with no foe near, our stuck arrows and dropped arrows and bows in sight within `volley_pick_radius` (12) are walked to on a found route, and the defend is held until the walk ends.
+- **Ledger**: `volley: aim at`, `shot at`, `hit`, `shot at … missed`, `out of sight after the shot`, `kill`, `left alone`, `no shot at`, `draw on … let go`, `the bow is worn`, `pick up`, `pickup of … over` or `cut`. The `defended:` line ends with the creeper ranks and the run's volley totals.
+- **Sprint wall L2** (docs/problems/sprint.md, cold v2 race 46157448809: 8 of 13 creeper deaths came during a fight with another mob). A never-fight kind within `flee_radius` (`creeper_within`) now takes any running defend from its foe, as a retreat, noted `creeper ranks first` and counted in `creeper_ranks`. The pressing-foe switch no longer takes a creeper's retreat while the creeper is inside its radius. Tests: `crates/plan/tests/volley.rs`.
+- **Unverified**: no race has run this. The stand-ins (size table, zero velocity) wait for 76-flight and 76-measure.
