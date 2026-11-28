@@ -376,7 +376,7 @@ fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
     // none held the row crafts its table first, CI 46182794550).
     give(&mut w, 5, ItemKind::CraftingTable, 1);
     give(&mut w, 6, ItemKind::Furnace, 1);
-    give(&mut w, 10, ItemKind::Coal, 8);
+    give(&mut w, 11, ItemKind::Coal, 8);
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
     assert!(
