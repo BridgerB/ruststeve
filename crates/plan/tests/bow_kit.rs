@@ -72,7 +72,10 @@ fn ready_world() -> World {
         (38, ItemKind::WaterBucket, 1),
         (39, ItemKind::Bucket, 1),
         (40, ItemKind::FlintAndSteel, 1),
-        (41, ItemKind::CookedBeef, 20),
+        // A `ready` bot passed the clean flow's gate with `meat_stock` pieces held
+        // (config/goals.toml `meat_stock = 30`, lib.rs `clean_flow`): short of it, the
+        // provisioning hunt takes any animal in view first (CI 46175199180).
+        (41, ItemKind::CookedBeef, 32),
         (9, ItemKind::OakLog, 16),
         (10, ItemKind::Stick, 13),
         (11, ItemKind::Gravel, 8),
@@ -278,4 +281,21 @@ fn the_clean_flow_runs_the_kit_on_a_ready_world() {
         told(&p)
     );
     assert!(p.bow_kit.begun.is_some());
+}
+
+#[test]
+fn short_of_the_meat_stock_the_provisioning_hunt_takes_the_chicken_first() {
+    // Under the reserve the always-row hunt runs before the clean flow, as it did before the
+    // kit: the chicken's feathers come with its meat, and the kit has not begun its clock.
+    let mut w = ready_world();
+    w.inventory.slots.insert(41, (ItemKind::CookedBeef, 20));
+    add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(
+        notes(&p).iter().any(|x| x == "hunt Chicken 50"),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.bow_kit.begun.is_none(), "{:?}", told(&p));
 }
