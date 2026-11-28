@@ -99,3 +99,15 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
 
 ## Walls (lead)
+
+### L3: a never-fight retreat that never gains distance (race 46157448809, lane 0, on 08655391)
+
+- **b12, a death.** At tick 28620 the ledger has "Creeper 3147 at 1.2: away steps, never struck (yaw 22)" and the fuse at 1. At 28660 the defend ends in "Death { killer: death.attack.explosion.player creeper }", at 20 hp. It had stood still for 1300 + 1200 + 1120 ticks before that, each stretch ending "defend stalled (no progress for 1200 ticks)" with Retreat chosen again and "sprint refused, wall". The bot was in its own smelting pocket, around (61, 19, -55), with the furnace at (60, 20, -55). Truth puts the creeper at (62.5, 22, -50.8), at the dead end of the bot's one-wide tunnel at x 62. The bot's own stairs ran south and down from the pocket, (62, 19, -56) to (62, 11, -62), every step away from the creeper. Yet the defend's flee built a plain `Goal::Away`, found no route, and went straight into a wall (probes 46195366530 and 46196194530). `Goal::AwayOpen` is used only by the retreat loop's walk-out, which never ran here: b12 has 0 "retreat loop" notes, because the creeper cut a smelt.
+- **b13, a flip-flop.** In a replan from tick 5600 on 8536330b, the retreat path changes 9 times in 82 ticks. "Away steps" comes at 6.0 or closer and "routed" above it: `NEVER_CLOSE` = 6.0 (defend.rs) is one line used both ways. `away_step` drops the route, so each crossing builds a new one of 23 to 25 steps. The creeper stays 5.9 to 8.0 away, and the bot gains about 2.5 blocks.
+- **Cause (b13, from the code; the replan notes fit it):** the switch between a route and away steps has no hysteresis.
+- **Not yet confirmed (b12):** why `Goal::Away` rejects the stairs. The first step down is a 2-block drop at (62, 19, -56). A replan with `--route 62,12,-62` will say.
+- **Fix in hand (70-parity, in defend.rs's granted strafe blocks):**
+  - Hold a route until it ends or fails, and switch to away steps only under a lower line, kept in goals.toml.
+  - The defend's flee tries `Goal::AwayOpen` and falls back to `Goal::Away` with a note.
+  - Fix path.rs as well if the replan shows the stairs rejected.
+- **Done when:** in a replan of b12 at 28600, the bot takes the stairs. In a replan of b13 at 5600, the route holds. Then a short race from the nearest snapshot counts the new notes and the deaths to creepers.

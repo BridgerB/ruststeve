@@ -406,15 +406,30 @@ pub struct PaceState {
 
 impl PaceState {
     /// A stop or a refusal at `pos`: the hold, doubled for each sprint already stopped in the
-    /// task when this one ends a sprint.
-    fn stop(&mut self, tick: u64, pos: Option<[f64; 3]>) {
+    /// task when this one ends a sprint, unless `double` is false (a never-fight retreat).
+    fn stop(&mut self, tick: u64, pos: Option<[f64; 3]>, double: bool) {
         if self.last {
             self.stops += 1;
         }
-        let doublings = self.stops.saturating_sub(1).min(MAX_DOUBLINGS);
+        // >>> strafe (70): wall L3, a never-fight retreat's hold is never doubled.
+        let doublings = self.doublings(double);
+        // <<< strafe (70)
         self.held_until = tick + (HOLD_TICKS << doublings);
         self.stopped_at = pos.or(self.stopped_at);
     }
+
+    // >>> strafe (70): wall L3 (docs/problems/sprint.md). Race 46157448809 rs-l02-b04: a
+    // creeper retreat's holds doubled to 40, 80 and 160 ticks while the creeper closed from 10
+    // to 2 at a walk. Only the base hold and the clear rule hold a never-fight retreat.
+    /// The doublings of the next hold: none when `double` is false.
+    fn doublings(&self, double: bool) -> u32 {
+        if double {
+            self.stops.saturating_sub(1).min(MAX_DOUBLINGS)
+        } else {
+            0
+        }
+    }
+    // <<< strafe (70)
 
     /// Is a sprint held back at `pos` on `tick`?
     fn held(&self, tick: u64, pos: Option<[f64; 3]>) -> bool {
@@ -519,13 +534,32 @@ impl Plan {
             v => v,
         };
         let pos = w.body.map(|b| b.pos);
+        // >>> strafe (70): wall L3, a never-fight retreat's hold is never doubled.
+        let double = pace != Pace::Retreat { never_fight: true };
+        let stops_before = self.pace.stops;
+        // <<< strafe (70)
         // A refusal, or a sprint ended because the task stopped asking (no forward, a fight), is
         // a stop: held for a while and until the body is clear of where it was.
         match verdict {
-            Verdict::Refused(_) => self.pace.stop(tick, pos),
-            Verdict::NotAsked if self.pace.last => self.pace.stop(tick, pos),
+            Verdict::Refused(_) => self.pace.stop(tick, pos, double),
+            Verdict::NotAsked if self.pace.last => self.pace.stop(tick, pos, double),
             Verdict::NotAsked | Verdict::Sprint => {}
         }
+        // >>> strafe (70): each stop of a never-fight retreat that a walk's would double, noted.
+        if !double && self.pace.stops > stops_before && self.pace.stops > 1 {
+            self.note(
+                tick,
+                format!("{NOTE}hold not doubled, never-fight retreat"),
+                format!(
+                    "{}: stop {} in the task, held {HOLD_TICKS} ticks, not {}; at {:?}",
+                    self.task.name(),
+                    self.pace.stops,
+                    HOLD_TICKS << self.pace.doublings(true),
+                    pos.map(path::feet_cell)
+                ),
+            );
+        }
+        // <<< strafe (70)
         // A stop holds: no sprint asked until it is out, and nothing more noted.
         if verdict == Verdict::Sprint && self.pace.held(tick, pos) {
             c.sprint = false;
@@ -547,7 +581,7 @@ impl Plan {
                     self.task.name(),
                     pace.words(),
                     self.pace.stops,
-                    HOLD_TICKS << self.pace.stops.min(MAX_DOUBLINGS),
+                    HOLD_TICKS << (self.pace.stops.min(MAX_DOUBLINGS) * u32::from(double)), // strafe (70)
                     pos.map(path::feet_cell)
                 ),
             );
@@ -1046,6 +1080,61 @@ mod tests {
         );
         assert_eq!(plan.pace.stops, 2);
     }
+
+    // >>> strafe (70): wall L3.
+    /// Race 46157448809 rs-l02-b04: a creeper retreat's holds doubled to 160 ticks while the
+    /// creeper closed. In a never-fight retreat, three stops each hold `HOLD_TICKS`, never more;
+    /// the stops a walk would double are noted.
+    #[test]
+    fn a_never_fight_retreat_holds_its_sprint_at_the_base() {
+        let goals: crate::make::Goals =
+            toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+        let table = std::sync::Arc::new(crate::make::Table::new(&goals).unwrap());
+        let mut w = flat();
+        w.step(&world::Event::Packet(protocol::S2c::AddEntity {
+            id: 145,
+            uuid: [0; 16],
+            kind: data::EntityKind::Creeper.id(),
+            x: 0.5,
+            y: 64.0,
+            z: -4.5,
+            velocity: [0.0; 3],
+        }));
+        let mut plan = Plan::with_table(crate::Aim::Table, table.clone());
+        let d = crate::defend::Defend::new(&w, 145, data::EntityKind::Creeper, &table.survival, 0);
+        assert_eq!(d.stance, crate::defend::Stance::Retreat);
+        plan.task = Task::Defend(Box::new(d));
+        let off = Controls {
+            forward: false,
+            ..ahead()
+        };
+        let mut t = 1;
+        for stop in 1..=3 {
+            // Clear of the last stop, its base hold out: the sprint starts again.
+            w.body = w.body.map(|b| physics::Body {
+                pos: [0.5, 64.0, 0.5 + 4.0 * f64::from(stop)],
+                ..b
+            });
+            w.ticks = t;
+            assert!(
+                plan.pace_gate(&w, ahead()).sprint,
+                "stop {stop}: {:?}",
+                plan.events
+            );
+            w.ticks = t + 1;
+            assert!(!plan.pace_gate(&w, off).sprint);
+            assert_eq!(plan.pace.stops, stop);
+            assert_eq!(plan.pace.held_until, t + 1 + HOLD_TICKS, "stop {stop}");
+            t += 1 + HOLD_TICKS;
+        }
+        let held = plan
+            .events
+            .iter()
+            .filter(|e| e.what == "sprint hold not doubled, never-fight retreat")
+            .count();
+        assert_eq!(held, 2, "stops 2 and 3: {:?}", plan.events);
+    }
+    // <<< strafe (70)
 
     /// After a pace note, what the bot is doing and why still name the task (race 46132613146).
     #[test]

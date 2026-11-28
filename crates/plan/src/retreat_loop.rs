@@ -67,6 +67,8 @@ struct Numbers {
     flee_radius: f64,
     flee_clear: f64,
     returns: u32,
+    /// Steps the walk out's end must run on (`Goal::AwayOpen`, `away_run`).
+    run: u32,
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -101,11 +103,13 @@ impl Plan {
                 flee_radius: d.flee_radius,
                 flee_clear: d.flee_clear,
                 returns: d.retreat_returns,
+                run: d.away_run,
             },
             |t| Numbers {
                 flee_radius: t.survival.flee_radius,
                 flee_clear: t.survival.flee_clear,
                 returns: t.survival.retreat_returns,
+                run: t.survival.away_run,
             },
         )
     }
@@ -225,9 +229,11 @@ impl Plan {
             return Gate::Held;
         }
         let pos = path::feet_cell(from);
-        let goal = Goal::Away {
+        // Out to ground that runs on past the range, never a pocket (wall L3).
+        let goal = Goal::AwayOpen {
             pos,
             range: n.flee_clear,
+            run: n.run,
         };
         let mut walk = Walk::new(pos, goal, Arrive::Goal, tick);
         let what = format!(
