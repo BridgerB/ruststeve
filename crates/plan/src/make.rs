@@ -358,6 +358,9 @@ pub struct Survival {
     /// next is held while that foe stays within `flee_clear` of it.
     #[serde(default = "retreat_returns")]
     pub retreat_returns: u32,
+    /// Steps a route away from a foe must run on past its end (`path::Goal::AwayOpen`).
+    #[serde(default = "away_run")]
+    pub away_run: u32,
     // <<< strafe (70)
     /// Issue 17 (docs/problems/endermen-leave.md): under this health, with a ticking blaze or
     /// ghast seeing the bot, it rests in cover before the next leg of travel (0: never).
@@ -391,6 +394,11 @@ fn flee_clear() -> f64 {
 /// One return, then the hold: config/goals.toml `retreat_returns` says why.
 fn retreat_returns() -> u32 {
     1
+}
+
+/// Three steps of run: config/goals.toml `away_run` says why.
+fn away_run() -> u32 {
+    3
 }
 // <<< strafe (70)
 
@@ -458,6 +466,7 @@ impl Default for Survival {
             flee_radius: flee_radius(),
             flee_clear: flee_clear(),
             retreat_returns: retreat_returns(), // strafe (70)
+            away_run: away_run(),               // strafe (70)
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -506,6 +515,7 @@ pub struct SurvivalRules {
     pub flee_radius: f64,
     pub flee_clear: f64,
     pub retreat_returns: u32, // strafe (70): wall L1
+    pub away_run: u32,        // strafe (70): wall L3
     /// Issue 17: the travel health, the pickaxe reserve and the forest wait (config/goals.toml).
     pub travel_health: f32,
     pub pickaxe_reserve: i32,
@@ -830,6 +840,7 @@ impl Table {
                 flee_radius: g.survival.flee_radius,
                 flee_clear: g.survival.flee_clear,
                 retreat_returns: g.survival.retreat_returns, // strafe (70)
+                away_run: g.survival.away_run,               // strafe (70)
                 travel_health: g.survival.travel_health,
                 pickaxe_reserve: g.survival.pickaxe_reserve,
                 forest_wait_ticks: g.survival.forest_wait_ticks,

@@ -99,7 +99,7 @@ fn the_rule_is_one_return_in_the_real_table() {
 }
 
 /// One return goes ahead. The second is held, the batch kept, and the bot, 7 from the zombie,
-/// walks out past `flee_clear` (20) from it by a route (`Goal::Away`), not left idle by it.
+/// walks out past `flee_clear` (20) from it by a route (`Goal::AwayOpen`: ground that runs on past it), not left idle by it.
 /// Out past it the furnace stays held, work by it refused, and nothing more walks. With the
 /// zombie gone the hold lifts and the collect goes ahead.
 #[test]
@@ -123,9 +123,10 @@ fn a_second_return_to_the_zombies_furnace_is_held_and_walks_out() {
     };
     assert_eq!(
         walk.goal,
-        Goal::Away {
+        Goal::AwayOpen {
             pos: (15, 64, 8),
-            range: 20.0
+            range: 20.0,
+            run: 3
         }
     );
     assert_eq!(noted(&p, "retreat loop: (12, 64, 8) refused"), 1);
