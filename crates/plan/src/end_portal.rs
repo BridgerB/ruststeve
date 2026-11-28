@@ -128,6 +128,9 @@ pub struct EndKitRules {
     pub whom_jump: f64,
     pub whom_melee: f64,
     pub whom_note_every: u64,
+    /// Behaviour (closing in, a landing near) makes an enderman the bot's; false leaves the
+    /// strike, the blow, the stare, the provoke and doubt.
+    pub whom_behaviour: bool,
     // <<< pumpkin
 }
 
@@ -197,6 +200,7 @@ impl Default for EndKitRules {
             whom_jump: 4.0,
             whom_melee: 5.0,
             whom_note_every: 200,
+            whom_behaviour: true,
         }
     }
 }
