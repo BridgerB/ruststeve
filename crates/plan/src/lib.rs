@@ -3395,6 +3395,12 @@ impl Plan {
             self.note(tick, "nether met".to_owned(), "through a portal".to_owned());
             return Task::Idle;
         }
+        // >>> 76 (bow_kit): string lying from a spider killed, picked up while safe before the
+        // Nether (bow-mobs.md wall 4).
+        if let Some(t) = self.bow_kit_string_step(w, tick) {
+            return t;
+        }
+        // <<< 76
         let seen = world::stage::kind_near(w, data::BlockKind::NetherPortal, PORTAL_CHUNKS);
         let cells: Vec<Cell> = self
             .portal
