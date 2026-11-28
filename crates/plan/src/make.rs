@@ -353,6 +353,12 @@ pub struct Survival {
     /// the mob was waits a while (a creeper follows from 16).
     #[serde(default = "flee_clear")]
     pub flee_clear: f64,
+    // >>> strafe (70): wall L1, the retreat loop (`retreat_loop`).
+    /// Collects of a batch made with the same foe within `flee_radius` of the furnace; the
+    /// next is held while that foe stays within `flee_clear` of it.
+    #[serde(default = "retreat_returns")]
+    pub retreat_returns: u32,
+    // <<< strafe (70)
     /// Issue 17 (docs/problems/endermen-leave.md): under this health, with a ticking blaze or
     /// ghast seeing the bot, it rests in cover before the next leg of travel (0: never).
     #[serde(default)]
@@ -380,6 +386,13 @@ fn flee_radius() -> f64 {
 fn flee_clear() -> f64 {
     20.0
 }
+
+// >>> strafe (70)
+/// One return, then the hold: config/goals.toml `retreat_returns` says why.
+fn retreat_returns() -> u32 {
+    1
+}
+// <<< strafe (70)
 
 fn yes() -> bool {
     true
@@ -444,6 +457,7 @@ impl Default for Survival {
             shooter_crit: true,
             flee_radius: flee_radius(),
             flee_clear: flee_clear(),
+            retreat_returns: retreat_returns(), // strafe (70)
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -491,6 +505,7 @@ pub struct SurvivalRules {
     pub shooter_crit: bool,
     pub flee_radius: f64,
     pub flee_clear: f64,
+    pub retreat_returns: u32, // strafe (70): wall L1
     /// Issue 17: the travel health, the pickaxe reserve and the forest wait (config/goals.toml).
     pub travel_health: f32,
     pub pickaxe_reserve: i32,
@@ -814,6 +829,7 @@ impl Table {
                 shooter_crit: g.survival.shooter_crit,
                 flee_radius: g.survival.flee_radius,
                 flee_clear: g.survival.flee_clear,
+                retreat_returns: g.survival.retreat_returns, // strafe (70)
                 travel_health: g.survival.travel_health,
                 pickaxe_reserve: g.survival.pickaxe_reserve,
                 forest_wait_ticks: g.survival.forest_wait_ticks,

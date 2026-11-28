@@ -52,4 +52,10 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`). `<keys>` is one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, which the body refuses without a forward impulse), each at most once, named in that order. `TOLERANCE` goes from 183 to 188.
 
+### Wall L1: the retreat loop (70-parity)
+- **Read:** race 46142641530 rs-l00-b00 (cold baseline). The bot went round "collect 3 IronIngot at (67, 20, 3) (a batch was left cooking)", then "defend Zombie 713 (Retreat)", four times (ticks 12240 to 12600), at 6.3 health and then 3.3 and 0.3, and the zombie killed it. So L1 is not creeper-only.
+- **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
+- **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
+- **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
+
 ## Walls (lead)

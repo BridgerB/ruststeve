@@ -1,0 +1,48 @@
+---
+title: The retreat loop
+description: How the planner stops going back to a work site whose foe it keeps retreating from (issue 70, wall L1) - the gate in front of both batch collects, the returns counted per furnace and foe, the hold with its dangers entry and its walk out past flee_clear, the lift, and the ledger notes each firing writes.
+type: reference
+tags: [plan, survival, retreat, progress-invariants, smelt, defend]
+aliases: [retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
+status: verified
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@09b030b
+sourceRefs:
+  - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
+  - "ruststeve:config/goals.toml#retreat_returns = 1"
+  - "ruststeve:crates/plan/tests/retreat_loop.rs#fn a_second_return_to_the_zombies_furnace_is_held_and_walks_out() {"
+related:
+  - "[[ruststeve/design/_moc|Design]]"
+  - "[[combat-and-pacing]]"
+  - "[[progress-invariants]]"
+---
+
+# The retreat loop
+
+A retreat from a foe and the work it cut shared no progress invariant. Each retreat ended "defended" (back to the goal) and each return to the same furnace was fresh work, so nothing ended the loop (`docs/problems/sprint.md` wall L1, the class of iron-kit walls 21, 28 and 29).
+- Race 46142641530 rs-l00-b00: "collect 3 IronIngot at (67, 20, 3) (a batch was left cooking)", then "defend Zombie 713 (Retreat)", four times, then death to the zombie.
+- Race 46121815604 rs-l06-b00: the same six times with a creeper, then its blast.
+
+Both collect paths (`Plan::decide`'s "a batch was left cooking" and `Plan::base_task`'s) returned the collect before anything asked `refused_now`, so even a creeper's `dangers` entry (wall 29) never held the furnace.
+
+## The gate (`plan::retreat_loop`, `Plan::collect_gate`)
+Both collect paths ask it first, in `// >>> strafe (70)` blocks. It answers `Collect`, `Held` (plan other work, the batch kept) or `Out(task)` (held, and this walk first).
+- **A refused furnace is held**: `refused_now` covers it (a creeper's danger, a refusal). Note: "collect held: <furnace> refused, the batch kept".
+- **Returns are counted**: a collect with a seen live hostile within `flee_radius` (8) of the furnace counts a return to that foe at that furnace. Note: "retreat loop: return k of N to <furnace>". A collect with no foe by the furnace resets the count.
+- **The hold**: the return past `retreat_returns` (1, config/goals.toml) holds the furnace. A `dangers` entry (the furnace, `flee_clear` 20, `FAILURE_MEMORY_TICKS` 600) refuses all other work by it through `refused_now`. Note: "retreat loop: <furnace> refused 600 ticks, the batch kept".
+- **Never idle by the foe**: while held, a bot within `flee_clear` of the foe (or of the furnace, when no foe is known) walks out past it: a `Goal::Away` route from the foe, or `explore_walk` when no route is found. Note: "retreat loop: out past 20 while <furnace> is held"; "retreat loop: no way out past 20" when neither walks. Out past it, the bot does other work.
+- **The lift**: when the foe is gone, dead or past `flee_clear` from the furnace, when the hold's time runs out, or when a refusal-only hold's refusal ends. The hold's danger is taken out. Note: "retreat loop: <furnace> free again" with the reason.
+
+So a race counts returns, holds, walks out and lifts from the ledger's notes by kind.
+
+## What it does not do
+- It does not change the defend (issue 76's file): the retreat itself, its target and its stance are as before.
+- Only the batch collects are gated. Other work at a site goes back by `dangers` alone, and only after a creeper's retreat or a hold.
+
+## Tests
+`crates/plan/tests/retreat_loop.rs`, on a flat stone world:
+- A zombie 3 from the furnace: the first collect goes ahead. The second is held, and the bot 7 from the zombie walks out (`Goal::Away` from its cell, range 20). Out past it the gate stays `Held`, and the base's collect path holds the batch too. With the zombie gone, the hold lifts and the collect goes ahead.
+- A creeper's danger 2 from the furnace holds the collect and walks the bot out, and the hold lifts once the danger's 600 ticks are over.
+- With no foe by the furnace, nothing is counted.
+
+Unverified until a race: how often each note fires, and whether a held bot finds other work or idles out past `flee_clear`.
