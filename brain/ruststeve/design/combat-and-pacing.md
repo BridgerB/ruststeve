@@ -57,6 +57,9 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 ## Issue 56: retreats sprint
 - A retreat from a `never_fight` kind always asks to sprint and skips the food budget: a creeper keeps pace with a walking bot (iron-kit walls 21, 28, 29). Other retreats sprint as walks do. The pace gate ([[sprint]]) still refuses lava, drops and water; a strike on the way ends the sprint and the held wish starts it again the next tick. A fight's close-in walks.
 
+## Issue 70: a creeper retreat with no sprint faces it
+- Where the pace gate leaves a `never_fight` retreat walking (the sprint refused, or the body cannot), `Plan::retreat_facing` turns the move into the same way with the eyes on the foe: the back key straight away from it ([[strafe-moves]]). With the sprint had it faces the way and sprints. Each facing begun is noted with the task's ticks and flips.
+
 ## See also
 - [[food-and-hunting]] - the hunt's strikes, paced the same way.
 
