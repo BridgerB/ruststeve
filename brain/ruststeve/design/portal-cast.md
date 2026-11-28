@@ -6,7 +6,7 @@ tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@b7e3efe clojurecraft@be85a92
+verifiedAgainst: ruststeve@53361c6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
   - "ruststeve:crates/plan/src/station.rs#pub fn station_among("
@@ -109,8 +109,8 @@ Issue 14c. No bot mines obsidian; the frame is cast ([[mc-portal-cast]]). The ro
 ## Limits
 - A cast spends one lava source a cell: a site's pool must hold ten (`spent`), and a pool's far sources are reached only across its flowing edge.
 
-## gen-xray: `seen` means joined to the eye or open to the sky
-- `cast::seen` now calls `plan::seen::seen`: a cell's kind is read only when an open neighbour is joined to the bot's eye through open cells (best-first, at most 512 cells) or is itself open to the sky (the surface, seen as the bot walks it). Before, any see-through neighbour counted, so a sealed pocket's air and the cells round it read as seen ([[strict-no-xray]]). Every caller of `cast::seen` (the cast's site and counts, `defend::sight` and the fight's step checks, the station, the spikes, the look) reads less: lava or water in an unseen pocket is rock to them until a dig opens it.
+## gen-xray: `seen` means a source saw it
+- `cast::seen` now calls `plan::seen::seen`: a cell's kind is read only when a source admits it (`memory::sight::admit`): a ray from the eye through the actual cells, the eye's flood (best-first, at most 512 cells), or the bot's trail. Before, any see-through neighbour counted, so a sealed pocket's air and the cells round it read as seen ([[strict-no-xray]]). Every caller of `cast::seen` (the cast's site and counts, `defend::sight` and the fight's step checks, the station, the spikes, the look) reads less: lava or water in an unseen pocket is rock to them until a dig opens it.
 
 ## See also
 - [[mc-portal-cast]] - the cast as the game plays it.

@@ -310,28 +310,33 @@ pub fn flood(at: At, goals: &[Cell], from: &[Cell]) -> bool {
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trail {
     #[serde(default)]
-    walked: BTreeMap<(String, i32, i32), BTreeSet<Cell>>,
+    walked: Record,
     #[serde(default)]
-    rayed: BTreeMap<(String, i32, i32), BTreeSet<Cell>>,
+    rayed: Record,
 }
 
-fn keep(
-    record: &mut BTreeMap<(String, i32, i32), BTreeSet<Cell>>,
-    dimension: &str,
-    c: Cell,
-) -> bool {
-    let set = record
-        .entry((dimension.to_owned(), c.0 >> 4, c.2 >> 4))
-        .or_default();
+/// Cells by dimension, then chunk column (looked up by `&str` with no allocation: the seen rule
+/// asks it for every cell it judges).
+type Record = BTreeMap<String, BTreeMap<(i32, i32), BTreeSet<Cell>>>;
+
+fn keep(record: &mut Record, dimension: &str, c: Cell) -> bool {
+    if !record.contains_key(dimension) {
+        record.insert(dimension.to_owned(), BTreeMap::new());
+    }
+    let Some(columns) = record.get_mut(dimension) else {
+        return false;
+    };
+    let set = columns.entry((c.0 >> 4, c.2 >> 4)).or_default();
     if set.len() >= TRAIL_PER_COLUMN {
         return false;
     }
     set.insert(c)
 }
 
-fn holds(record: &BTreeMap<(String, i32, i32), BTreeSet<Cell>>, dimension: &str, c: Cell) -> bool {
+fn holds(record: &Record, dimension: &str, c: Cell) -> bool {
     record
-        .get(&(dimension.to_owned(), c.0 >> 4, c.2 >> 4))
+        .get(dimension)
+        .and_then(|columns| columns.get(&(c.0 >> 4, c.2 >> 4)))
         .is_some_and(|s| s.contains(&c))
 }
 
@@ -385,10 +390,13 @@ impl Trail {
 
     /// Cells on the walked and the rayed records, all dimensions.
     pub fn len(&self) -> (usize, usize) {
-        (
-            self.walked.values().map(BTreeSet::len).sum(),
-            self.rayed.values().map(BTreeSet::len).sum(),
-        )
+        let count = |r: &Record| -> usize {
+            r.values()
+                .flat_map(|columns| columns.values())
+                .map(BTreeSet::len)
+                .sum()
+        };
+        (count(&self.walked), count(&self.rayed))
     }
 
     pub fn is_empty(&self) -> bool {

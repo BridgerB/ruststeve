@@ -182,3 +182,148 @@ fn ore_facing_sealed_air_is_never_a_target() {
     );
     assert!(!run.died);
 }
+
+/// Whether the bot's eye is joined to any cell of `goal` through open cells (an oracle for the
+/// guard, apart from the rule under test: a flood with a cap far past the rule's budget).
+fn joined_to(w: &World, eye: Cell, goal: &Sealed) -> bool {
+    let open = |c: Cell| memory::sight::open(w.state_at(BlockPos::new(c.0, c.1, c.2)));
+    let mut seen = std::collections::BTreeSet::from([eye]);
+    let mut todo = vec![eye];
+    while let Some(c) = todo.pop() {
+        if goal.holds(c) {
+            return true;
+        }
+        if seen.len() > 40_000 {
+            return false;
+        }
+        for n in memory::neighbours(c) {
+            if open(n) && seen.insert(n) {
+                todo.push(n);
+            }
+        }
+    }
+    false
+}
+
+/// gen-xray, the director's guard: a ravine open to the sky 8 blocks east of the bot's chamber
+/// at the iron row's depth, iron ore on its floor. The ravine is chunk knowledge, not sight: no
+/// ravine ore may be a target or come back from `exposed_near` until a ray of the eye reached it
+/// (now, or a look round's before: the rayed trail) or the bot's air joined the ravine's (it cut
+/// through). The planner must refuse at least one of them.
+#[test]
+fn a_ravine_floor_the_bot_has_no_ray_to_is_never_a_target() {
+    let mut m = flat_world(2, 63).unwrap();
+    let st = |k: BlockKind| k.info().unwrap().default_state;
+    for x in -1..=1 {
+        for z in -1..=1 {
+            for y in 16..=18 {
+                m.set_block(x, y, z, st(BlockKind::Air)).unwrap();
+            }
+        }
+    }
+    m.set_block(2, 16, 0, st(BlockKind::IronOre)).unwrap();
+    let ravine = Sealed {
+        lo: (8, 14, -8),
+        hi: (10, 63, 8),
+    };
+    for x in ravine.lo.0..=ravine.hi.0 {
+        for z in ravine.lo.2..=ravine.hi.2 {
+            for y in ravine.lo.1..=ravine.hi.1 {
+                m.set_block(x, y, z, st(BlockKind::Air)).unwrap();
+            }
+        }
+    }
+    let ores: Vec<Cell> = [-6, -3, 0, 3, 6].iter().map(|z| (9, 13, *z)).collect();
+    for c in &ores {
+        m.set_block(c.0, c.1, c.2, st(BlockKind::IronOre)).unwrap();
+    }
+    m.spawn = [0.5, 16.0, 0.5];
+    let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+    let mut p = Plan::with_table(Aim::IronKit, table);
+    let mut sim = Sim::new(CONFIG, m).seeded(7);
+    for g in [
+        (ItemKind::StonePickaxe, 1),
+        (ItemKind::StoneSword, 1),
+        (ItemKind::WoodenPickaxe, 1),
+        (ItemKind::CraftingTable, 1),
+        (ItemKind::OakLog, 3),
+        (ItemKind::Stick, 3),
+        (ItemKind::Cobblestone, 4),
+    ] {
+        sim.survival.give(g);
+    }
+    let kinds = [BlockKind::IronOre, BlockKind::DeepslateIronOre];
+    let mut seen_once: std::collections::BTreeSet<Cell> = std::collections::BTreeSet::new();
+    let mut bad: Vec<String> = Vec::new();
+    let mut said = 0u64;
+    let mut refused = 0usize;
+    let mut checked = 0u64;
+    let run = bot::lockstep::run_acting(sim, "rs-ravine", 1, 12000, 20, |w, tick| {
+        let c = p.step(w);
+        refused += p
+            .events_since(said)
+            .iter()
+            .filter(|e| {
+                e.why.starts_with("its open face is unseen air")
+                    && ores.iter().any(|o| e.what.contains(&format!("{o:?}")))
+            })
+            .count();
+        said = p.event_count;
+        let dim = w.dimension.as_ref().map_or("", |d| d.name.as_str());
+        let eye = w
+            .body
+            .map(|b| [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]]);
+        if let Some(e) = eye {
+            let at = |c: Cell| w.state_at(BlockPos::new(c.0, c.1, c.2));
+            for o in &ores {
+                if memory::sight::ray(&at, e, *o)
+                    || memory::sight::face_ray(&at, e, *o, 6)
+                    || w.memory.trail().rayed(dim, *o)
+                {
+                    seen_once.insert(*o);
+                }
+            }
+        }
+        let mut cells = targets(&p);
+        if tick % 20 == 0 {
+            cells.extend(
+                plan::exposed_near(w, &kinds)
+                    .into_iter()
+                    .map(|c| ("exposed_near", c)),
+            );
+        }
+        for (what, t) in cells {
+            checked += 1;
+            let Some(o) = ores
+                .iter()
+                .find(|o| (o.0 - t.0).abs() + (o.1 - t.1).abs() + (o.2 - t.2).abs() <= 1)
+            else {
+                continue;
+            };
+            if seen_once.contains(o) {
+                continue;
+            }
+            let joined = eye.is_some_and(|e| joined_to(w, memory::sight::cell_of(e), &ravine));
+            if !joined && bad.len() < 20 {
+                bad.push(format!(
+                    "tick {tick}: {what} at {t:?}, ravine ore {o:?} never in a ray"
+                ));
+            }
+        }
+        (c, p.take_acts())
+    });
+    assert!(
+        bad.is_empty(),
+        "ravine ore targeted unseen: {bad:#?}\nlast events {:#?}",
+        p.events.iter().rev().take(20).collect::<Vec<_>>()
+    );
+    println!("ravine: {refused} ravine-ore refusals noted, {checked} targets checked");
+    assert!(checked > 0);
+    assert!(
+        refused > 0,
+        "no ravine ore refused: the guard never bit; last events {:#?}",
+        p.events.iter().rev().take(20).collect::<Vec<_>>()
+    );
+    assert!(!run.died);
+}
