@@ -384,9 +384,9 @@ fn an_unseen_cell_stops_the_flight() {
     assert!(volley::blocks_flight(&w, (0, 30, 0)));
     assert!(!volley::blocks_flight(&w, (0, 66, 3)));
     // Under the ground: the whole aim is blocked.
-    let size = volley::size_of(EntityKind::Skeleton).unwrap();
+    let size = bow::body_of(EntityKind::Skeleton).unwrap();
     let mut blocked = |c: (i32, i32, i32)| volley::blocks_flight(&w, c);
-    let a = volley::aim_moving(
+    let a = bow::aim_moving(
         FEET,
         [0.5, 50.0, 10.5],
         [0.0; 3],
@@ -584,4 +584,22 @@ fn the_planner_never_draws_with_a_creeper_in_its_radius() {
         told.iter().any(|n| n.starts_with("defend Creeper 30")),
         "{told:?}"
     );
+}
+
+/// The lead: the place pushed on by the seen velocity over the sample's age and one tick; still
+/// with no sample.
+#[test]
+fn the_lead_is_from_the_sample_s_age_and_one_tick() {
+    let mut w = armed_with_skeleton();
+    w.ticks = 100;
+    let e = w.entities[&SKELETON].clone();
+    assert_eq!(volley::lead(&w, &e), (ON_PILLAR, [0.0; 3]));
+    let e = world::Entity {
+        seen_vel: Some([0.2, 0.0, 0.0]),
+        seen_vel_at: Some(98),
+        ..e
+    };
+    let (pos, vel) = volley::lead(&w, &e);
+    assert_eq!(vel, [0.2, 0.0, 0.0]);
+    assert!((pos[0] - (ON_PILLAR[0] + 0.6)).abs() < 1e-9, "{pos:?}");
 }
