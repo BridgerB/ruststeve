@@ -111,6 +111,35 @@ pub struct Entity {
     /// Its attributes as the server sent them (base plus add-value modifiers).
     #[serde(default)]
     pub attributes: BTreeMap<String, f64>,
+    /// Its velocity as seen, blocks a server tick (issue 76, the bow's lead): the move between
+    /// two position samples over the ticks between them, rounded to whole `update_interval`s
+    /// (the cadence the server sends moves at). `None` until two samples, and after a teleport
+    /// or a position sync (the history starts again). `Entity::seen_vel_now` is what to lead on.
+    #[serde(default)]
+    pub seen_vel: Option<[f64; 3]>,
+    /// The world's tick (`World::ticks`) `seen_vel` was taken at: its age.
+    #[serde(default)]
+    pub seen_vel_at: Option<u64>,
+    /// The last position sample: the world's tick and the feet.
+    #[serde(default)]
+    pub seen_from: Option<(u64, [f64; 3])>,
+}
+
+/// A seen velocity over this many blocks a tick is a jump, not a move (a mob's fall ends at
+/// 3.92: `LivingEntity.travel`'s 0.08 gravity with 0.98 drag); it is dropped.
+pub const SEEN_VEL_MAX: f64 = 4.0;
+/// With no move for this many `update_interval`s the entity stood still: the server sends no
+/// move for a position that did not change (`ServerEntity.sendChanges`).
+pub const SEEN_VEL_STALE_INTERVALS: u64 = 2;
+/// The move cadence for a kind the generated table does not hold (`EntityType.Builder`'s
+/// default `updateInterval`).
+pub const DEFAULT_UPDATE_INTERVAL: u64 = 3;
+
+/// The server ticks between two moves of `kind` (`EntityType.updateInterval`).
+pub fn update_interval(kind: EntityKind) -> u64 {
+    data::generated::mobs::mob(kind).map_or(DEFAULT_UPDATE_INTERVAL, |m| {
+        u64::from(m.update_interval.max(1))
+    })
 }
 
 /// Sounds and level events kept (the newest): a minute of a fight is well under this.
@@ -198,6 +227,58 @@ pub struct Hurt {
 }
 
 impl Entity {
+    /// The velocity to lead on at the world's tick `now`: `seen_vel` while fresh, zero once no
+    /// move has come for `SEEN_VEL_STALE_INTERVALS` intervals (it stood still), `None` with
+    /// none seen.
+    pub fn seen_vel_now(&self, now: u64) -> Option<[f64; 3]> {
+        let v = self.seen_vel?;
+        let at = self.seen_vel_at?;
+        let stale = SEEN_VEL_STALE_INTERVALS * update_interval(self.kind);
+        Some(if now.saturating_sub(at) > stale {
+            [0.0; 3]
+        } else {
+            v
+        })
+    }
+
+    /// A position sample at the world's tick `now` after a move: the velocity from the last
+    /// sample, the ticks between rounded to whole intervals (packets jitter by a tick or two).
+    fn sample_move(&mut self, now: u64) {
+        let pos = self.pos;
+        if let Some((then, from)) = self.seen_from {
+            let gap = now.saturating_sub(then);
+            if gap == 0 {
+                // Two moves in one of our ticks: the first sample kept, the move added in.
+                return;
+            }
+            let every = update_interval(self.kind);
+            let n = ((gap + every / 2) / every).max(1) * every;
+            #[allow(clippy::cast_precision_loss)]
+            let ticks = n as f64;
+            let v = [
+                (pos[0] - from[0]) / ticks,
+                (pos[1] - from[1]) / ticks,
+                (pos[2] - from[2]) / ticks,
+            ];
+            let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            if speed.is_finite() && speed <= SEEN_VEL_MAX {
+                self.seen_vel = Some(v);
+                self.seen_vel_at = Some(now);
+            } else {
+                self.seen_vel = None;
+                self.seen_vel_at = None;
+            }
+        }
+        self.seen_from = Some((now, pos));
+    }
+
+    /// The history started again at a teleport or a sync: this position the first sample.
+    fn sample_reset(&mut self, now: u64) {
+        self.seen_vel = None;
+        self.seen_vel_at = None;
+        self.seen_from = Some((now, self.pos));
+    }
+
     /// A living entity's health: metadata index 9, a float.
     pub fn health(&self) -> Option<f32> {
         match self.metadata.get(&9) {
@@ -1075,6 +1156,7 @@ impl World {
     /// 2 z); an unknown id is counted, not invented.
     fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32) {
         let tick = self.session.server_ticks;
+        let now = self.ticks;
         let Some(e) = self.entities.get_mut(&id) else {
             self.unknown_entity_updates += 1;
             return;
@@ -1087,6 +1169,7 @@ impl World {
         ];
         if pos.iter().all(|v| v.is_finite()) {
             e.pos = pos;
+            e.sample_reset(now);
         }
         e.last_seen = tick;
     }
@@ -1597,6 +1680,9 @@ impl World {
                             passengers: Vec::new(),
                             effects: BTreeMap::new(),
                             attributes: BTreeMap::new(),
+                            seen_vel: None,
+                            seen_vel_at: None,
+                            seen_from: Some((self.ticks, [*x, *y, *z])),
                         },
                     );
                 }
@@ -1618,11 +1704,13 @@ impl World {
                 yaw,
             } => {
                 let tick = self.session.server_ticks;
+                let now = self.ticks;
                 match self.entities.get_mut(id) {
                     Some(e) => {
                         let moved = [e.pos[0] + dx, e.pos[1] + dy, e.pos[2] + dz];
                         if moved.iter().all(|v| v.is_finite()) {
                             e.pos = moved;
+                            e.sample_move(now);
                         }
                         if let Some(y) = yaw {
                             e.yaw = Some(*y);
@@ -2263,6 +2351,9 @@ mod blaze_charge {
             passengers: Vec::new(),
             effects: BTreeMap::new(),
             attributes: BTreeMap::new(),
+            seen_vel: None,
+            seen_vel_at: None,
+            seen_from: None,
         }
     }
 
