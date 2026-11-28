@@ -61,6 +61,9 @@ pub mod keep;
 pub mod ledger;
 pub mod look;
 pub mod make;
+// >>> strafe (70): a move while looking elsewhere.
+pub mod moves;
+// <<< strafe
 // >>> overland (Q4, issue 19e)
 pub mod overland;
 // <<< overland

@@ -31,6 +31,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[memory-sightings]] - watched blocks remembered as sightings with time, only when seen with an exposed face.
 - [[physics]] - the body moves: a bit-exact port of clojurecraft's physics step, the movement packets, zero server corrections live.
 - [[sprint]] - sprinting from the 26.1.2 jars: the speed modifier, the jump boost, the start and stop rules, the command packet, its exhaustion.
+- [[strafe-moves]] - moving while looking elsewhere: the four move keys from a wanted way and a threat, the walk's held look, the End's dodges watching the dragon (issue 70).
 - [[strafe]] - backward, sideways and diagonal moves from the 26.1.2 client jar: the key vector, the square map, the sprint only with forward.
 - [[race-and-results]] - the race on runners, starts as data, the stage ladder, case and batch files, coverage, k/n.
 - [[seeds]] - the fixed list of worlds the bot is measured on (config/seeds.toml), `xtask seeds`/`seed`/`server --seed`, and what is fitted to `typecraft` (issue 69).
