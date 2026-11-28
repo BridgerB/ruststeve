@@ -1,6 +1,6 @@
 # Inventory and chests (issue 77)
 
-**Status: machinery built and proven on a real server (parity 46132490442); the seeds runs are open.** #77 closes only after #69's seeds (`config/seeds.toml`) land. Wall numbers cited elsewhere as "inventory wall N" are this file's.
+**Status: done on its evidence (2026-11-28).** The keep rule holds on five worlds (dropped-then-wanted 0, drops under keep 0); the stash fired live on two worlds (typecraft, cold); the fetch is proven on a real server by parity but has not fired after a real respawn (no bot died after placing its home chest). Wall numbers cited elsewhere as "inventory wall N" are this file's.
 
 ## Needs
 From spawn, a long run on a new seed keeps what later stages will want: a full pack drops what no stage ahead needs before what one does, and what the Nether and the End legs do not need but later stages do is put in a chest at a home point before the leg, and taken back after a death and a respawn (#81).
@@ -17,10 +17,10 @@ From spawn, a long run on a new seed keeps what later stages will want: a full p
 - On a real server, the planner's own Place, Stash and Fetch tasks round-trip the counts (parity row `k01-task`, `plan:chest-trip`).
 - From spawn on the seeds of `config/seeds.toml` (more than one world), no run ends for want of an item it had held and dropped: counted from the ledger's drop and want lines by `results::keep::keep_counts` (`dropped_then_wanted`, to be 0 in every run).
 
-## What is built (issue-77-inventory f9ba420b)
+## What is built (issue-77-inventory 9e17a995)
 - **Keep rule as data**: `config/keep.toml` (compiled in), `plan::keep` (`Keep::rank`: Surplus, Needed, Unlisted; `Keep::need_in`), the drop rule and the forest base's drop ask it. Want lines from failed crafts and smelts, the needs planner's main goal choice and the base, eyes, end_portal and stronghold make calls, once per episode, tagged by source ([`keep-rule`](../../brain/ruststeve/design/keep-rule.md)).
 - **Chests**: memory's chest record, the world's chest window fold, the sim chest (the jar's quick-move order, confirmed on a real server by parity run 46120883534: k00 rows 3 of 3 in every field), `plan::stash` Stash and Fetch ([`chests`](../../brain/ruststeve/design/chests.md)).
-- **Stash planner**: the home chest (goal rows `home-chest`, `place-chest`, only acts where the bot stands, wood to spare past `READY_LOGS`), the stash before a leg's portal (`config/stash.toml` legs; stash min(need after the leg, held less the leg's need)), the fetch after a revive, a note on every outcome.
+- **Stash planner**: the home chest (goal rows `home-chest`, `place-chest`, `carry-chest`; crafted early the first time wood spares before the leg, its logs gathered with the ready stocking's (`stock: +N logs for the home chest`), carried and put down at the portal; only acts where the bot stands), the stash before a leg's portal (`config/stash.toml` legs; stash min(need after the leg, held less the leg's need)), the fetch after a revive, a note on every outcome.
 
 ## Real-server evidence
 - Parity 46132490442 (issue-77-chests fd33b26a, `only=k0 tolerance=3`): 3 of 3 moments match in every field; the notes check passes. Row k01-task (`plan:chest-trip`) fired `stash done:` 1, `fetch done:` 1, `chest closed at` 2, `chest trip met` 1, real and sim alike.
@@ -68,3 +68,17 @@ From spawn, a long run on a new seed keeps what later stages will want: a full p
 - **What happened**: `stash before the nether at (-46, -51, -251): 16 dirt` ended `stash done, 0 of 16 dirt` (cold rs-l00-b01, 26,220); others moved their cobblestone and string but `0 of 16 dirt`, `0 of 6 gravel`.
 - **Cause**: `plan::stash` moves whole stacks and never more than asked (it never splits a stack: no right-click or drag clicks), so a kind whose only stack is larger than the amount to put away stays held. The notes say so per kind.
 - **Effect**: the leg carries a few blocks more than it needs; nothing is lost. Splitting a stack (a pick-up, a right-click per item, a put-back) is a later refinement.
+
+## The seeds evidence (results keep, per run, from the ledgers)
+| world | race (start) | runs | drops | wants | dropped then wanted | drops under keep | deaths | stash done | home chests | early crafts |
+|---|---|---|---|---|---|---|---|---|---|---|
+| cold | 46140744043 (gear frontier) | 14 | 363 | 505 | 0 | 0 | 21 | 0 | 0 | - |
+| far-fortress | 46140744043 (nether frontier) | 14 | 51 | 99 | 0 | 0 | 2 | 0 | 0 | - |
+| far-stronghold | 46140744043 (gear frontier) | 14 | 0 | 544 | 0 | 0 | 26 | 0 | 0 | - |
+| pale-garden | 46140744043 (gear frontier) | 14 | 55 | 628 | 0 | 0 | 26 | 0 | 0 | - |
+| typecraft | 46147028872 (lineage ready) | 28 | 1,507 | 625 | 0 | 0 | 5 | 0 (gate skipped 24: wall 5) | 0 | 0 |
+| typecraft | 46153646063 (lineage gear) | 28 | 254 | 692 | 0 | 0 | 32 | 0 (gate skipped 3) | 0 | 8 |
+| typecraft | 46159952747 (lineage gear, +logs) | 28 | 753 | 934 | 0 | 0 | 31 | 2 | 2 | 9 (+logs 30, 4,060 ticks) |
+| cold | 46159954897 (gear frontier, +logs) | 14 | 78 | 763 | 0 | 0 | 34 | 2 | 2 | 14 |
+
+Probes 46149057086 (death-aware, the first four rows), 46153669430, 46159977294 and 46167374856. Lanes from one snapshot are correlated: each race row is one world, not 14 or 28 independent ones. Live stashes: cold rs-l00-b02 put 64 cobbled_deepslate and 6 string in the chest at (166, -54, -272) at 62,380; typecraft rs-l01-b01 put 64 cobblestone in the chest at (-3, 58, 131) at 61,000; then both went through the portal. The cost of the chest's logs on typecraft: 30 extra logs over 4,060 ticks in 28 runs.
