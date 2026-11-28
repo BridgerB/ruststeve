@@ -2253,6 +2253,10 @@ impl Plan {
         // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
         let soft = ignored.clone();
         self.volley.watch(w, rules, tick);
+        if !matches!(self.task, Task::Defend(_)) {
+            self.volley.let_go_outside(self.task.name());
+            self.acts.append(&mut self.volley.acts);
+        }
         for (what, why) in std::mem::take(&mut self.volley.notes) {
             self.note(tick, what, why);
         }

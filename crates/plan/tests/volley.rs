@@ -195,6 +195,7 @@ fn a_skeleton_on_a_pillar_is_shot_and_a_hurt_is_the_hit() {
     v.watch(&w, &r, at + 5);
     assert_eq!(v.kills, 1);
     assert_eq!(v.arrows_per_kill(), Some(1.0));
+    assert_eq!(v.by_kind, vec![(EntityKind::Skeleton, 1, 1)]);
     assert!(
         notes(&mut v)
             .iter()

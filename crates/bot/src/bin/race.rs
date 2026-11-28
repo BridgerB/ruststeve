@@ -461,6 +461,12 @@ fn race(a: &Args) -> Result<bool, String> {
             items_lost,
             swings_sent: outcome.plan.as_ref().map_or(0, |p| p.swings_sent),
             swings_landed: outcome.plan.as_ref().map_or(0, |p| p.swings_landed),
+            // >>> 76 (volley)
+            volley: outcome
+                .plan
+                .as_ref()
+                .and_then(|p| results::VolleyCounts::of(&p.volley)),
+            // <<< 76
             health: w.player.health,
             pos: w.player.pos,
             dimension: w.dimension.as_ref().map(|d| d.name.clone()),
@@ -639,6 +645,7 @@ fn never_connected(
         items_lost: Default::default(),
         swings_sent: 0,
         swings_landed: 0,
+        volley: None,
         health: None,
         pos: None,
         dimension: None,

@@ -474,6 +474,9 @@ pub struct VolleyState {
     pub kills: u32,
     /// Arrows shot at foes that died after an arrow hit them: arrows per kill is this over `kills`.
     pub kill_arrows: u32,
+    /// Kills and the arrows shot at those foes, by kind (arrows per blaze kill is the issue's
+    /// measure).
+    pub by_kind: Vec<(EntityKind, u32, u32)>,
     pub per: Vec<Foe>,
     /// Foes left alone, until a tick.
     pub refused: Vec<(i32, u64)>,
@@ -630,6 +633,13 @@ impl VolleyState {
             foe_mut(&mut self.per, id).killed = true;
             self.kills += 1;
             self.kill_arrows += shots;
+            match self.by_kind.iter_mut().find(|k| k.0 == kind) {
+                Some(k) => {
+                    k.1 += 1;
+                    k.2 += shots;
+                }
+                None => self.by_kind.push((kind, 1, shots)),
+            }
             self.note(
                 format!("volley: kill {kind:?} {id}"),
                 format!(
@@ -694,6 +704,15 @@ impl VolleyState {
         self.ours.drain(..over);
     }
 
+    /// A draw left under way when the defend is no longer the task (an escape cut it, the row
+    /// ended): let go, or the bow stays drawn and the body slowed through whatever runs next.
+    pub fn let_go_outside(&mut self, task: &str) {
+        if self.doing.is_some() {
+            self.let_go(format!("the defend is over; {task} runs"));
+            self.doing = None;
+        }
+    }
+
     /// Lets a draw go, noted, if one is under way.
     fn let_go(&mut self, why: String) {
         if let Some(v) = self.doing.take()
@@ -731,6 +750,25 @@ impl VolleyState {
             self.let_go("the foe is gone".to_owned());
             return None;
         };
+        // The fight's own bound while the volley drives it (`Defend::step`'s FIGHT_TICKS does
+        // not run): three times the misses' allowance of shots on one foe, then it is left.
+        let on = self
+            .per
+            .iter()
+            .find(|f| f.id == d.foe)
+            .map_or(0, |f| f.shots);
+        if on >= rules.volley_misses.saturating_mul(3) && !self.refused(d.foe, tick) {
+            self.refused.retain(|(_, until)| tick < *until);
+            self.refused
+                .push((d.foe, tick + crate::FAILURE_MEMORY_TICKS));
+            self.note(
+                format!("volley: {:?} {} left alone", d.kind, d.foe),
+                format!(
+                    "{on} shots on it, no kill; for {} ticks",
+                    crate::FAILURE_MEMORY_TICKS
+                ),
+            );
+        }
         let refused = self.refused(d.foe, tick);
         let start = self.doing.is_none();
         if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start)
