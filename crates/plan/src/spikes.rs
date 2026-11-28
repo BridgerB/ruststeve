@@ -1226,6 +1226,12 @@ pub struct Clutch {
     /// bucket would take the water back up).
     #[serde(default)]
     pub sent_at: Option<u64>,
+    // >>> end (80)
+    /// Why no pour went yet, as last noted (race 46194819983 lanes 1 and 3: two clutches ended
+    /// in a fall's death with no "pour sent" and no line saying why). Noted on each change.
+    #[serde(default)]
+    pub held_back: Option<String>,
+    // <<< end (80)
 }
 
 impl Default for SpikeState {
@@ -1711,6 +1717,47 @@ pub fn pour_now_at(feet_y: f64, vy: f64, g1: Option<f64>, g2: Option<f64>) -> bo
 /// Feet over the ground at or under which the clutch pours: the measured reach, eye 4.5 less
 /// the eye's 1.62, is 2.88; less a margin.
 pub const POUR_FEET: f64 = 2.7;
+
+// >>> end (80)
+/// Why a clutch's pour did not go this tick, in the clutch's own order of checks, or `None`
+/// when nothing holds it back (race 46194819983 lanes 1 and 3: two clutches ended in a fall's
+/// death with no pour and no line saying why). `ground` is the landing's ground top and the
+/// block on it; `busy` another act this tick; `resend` the last pour too recent.
+pub fn clutch_held_back(
+    held: Option<ItemKind>,
+    ground: Option<(f64, Option<BlockKind>)>,
+    feet_y: f64,
+    vy: f64,
+    busy: bool,
+    resend: bool,
+) -> Option<&'static str> {
+    if held != Some(ItemKind::WaterBucket) {
+        return Some("the water bucket not in hand yet");
+    }
+    let Some((g, on)) = ground else {
+        return Some("no landing predicted under the fall");
+    };
+    if on == Some(BlockKind::Water) {
+        return Some("water already at the landing");
+    }
+    if vy >= 0.0 {
+        return Some("rising");
+    }
+    if feet_y <= g {
+        return Some("under the predicted ground");
+    }
+    if feet_y - g > POUR_FEET {
+        return Some("over the pour's reach");
+    }
+    if resend {
+        return Some("the last pour too recent");
+    }
+    if busy {
+        return Some("another act this tick");
+    }
+    None
+}
+// <<< end (80)
 
 /// Ticks until feet at `feet_y` falling at `vy` reach `ground` (for the ledger).
 pub fn ticks_to_land(feet_y: f64, vy: f64, ground: f64) -> u32 {
@@ -3157,6 +3204,7 @@ impl Plan {
                 poured: None,
                 landed_at: None,
                 sent_at: None,
+                held_back: None,
             });
             return Some(self.spikes_clutch_hold(w, ItemKind::WaterBucket, down));
         };
@@ -3165,7 +3213,14 @@ impl Plan {
             self.note(
                 tick,
                 "spikes: clutch over, out of time".to_owned(),
-                format!("poured {:?}; health {:?}", c.poured, w.player.health),
+                // >>> end (80): the last reason no pour went, with the end
+                format!(
+                    "poured {:?}; health {:?}; no pour for: {}",
+                    c.poured,
+                    w.player.health,
+                    c.held_back.as_deref().unwrap_or("-")
+                ),
+                // <<< end (80)
             );
             return None;
         }
@@ -3194,10 +3249,14 @@ impl Plan {
                 self.note(
                     tick,
                     format!("spikes: clutch missed at {:?}", path::feet_cell(body.pos)),
+                    // >>> end (80): the last reason no pour went
                     format!(
-                        "landed before the water poured, from {:.1}; health {:?}",
-                        c.from_y, w.player.health
+                        "landed before the water poured, from {:.1}; health {:?}; no pour for: {}",
+                        c.from_y,
+                        w.player.health,
+                        c.held_back.as_deref().unwrap_or("-")
                     ),
+                    // <<< end (80)
                 );
                 None
             }
@@ -3243,8 +3302,35 @@ impl Plan {
                         ),
                     );
                     c.sent_at = Some(tick);
+                    c.held_back = None;
                     self.acts.push(Act::UseItem);
                 }
+                // >>> end (80)
+                else if let Some(why) = clutch_held_back(
+                    crate::dig::held_item(w),
+                    ground.map(|g| (g, kind(w, (column.0, g as i32, column.1)))),
+                    body.pos[1],
+                    body.vel[1],
+                    !self.acts.is_empty(),
+                    c.sent_at
+                        .is_some_and(|t| tick.saturating_sub(t) < POUR_RESEND),
+                ) && c.held_back.as_deref() != Some(why)
+                {
+                    c.held_back = Some(why.to_owned());
+                    self.note(
+                        tick,
+                        format!("spikes: clutch no pour yet: {why}"),
+                        format!(
+                            "feet at {:.1}, {} over the ground, falling {:.2}, flung {:.2} a tick across; held {:?}",
+                            body.pos[1],
+                            height.map_or("none known".to_owned(), |h| format!("{h:.1}")),
+                            body.vel[1],
+                            body.vel[0].hypot(body.vel[2]),
+                            crate::dig::held_item(w)
+                        ),
+                    );
+                }
+                // <<< end (80)
                 self.spikes.clutch = Some(c);
                 Some(ctl)
             }
