@@ -656,6 +656,25 @@ pub fn render(runs: &[RunKeep]) -> String {
     out
 }
 
+/// The race summary's keep row (issue 77's bar, shown in every summary since issue 56):
+/// dropped-then-wanted and drops under keep over every run, `!!` when either is over 0.
+pub fn summary_line(runs: &[RunKeep]) -> String {
+    let mut total = KeepCounts::default();
+    for r in runs {
+        total.sum(&r.counts);
+    }
+    let flag = |bad: bool| if bad { " !!" } else { "" };
+    format!(
+        "keep: {} runs, {} drops, {} wants, dropped-then-wanted {}{}, drops under keep {}{}\n",
+        runs.len(),
+        total.drops,
+        total.wants,
+        total.dropped_then_wanted,
+        flag(total.dropped_then_wanted > 0),
+        total.under_keep.len(),
+        flag(!total.under_keep.is_empty())
+    )
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1044,5 +1063,26 @@ mod tests {
         total.sum(&c);
         total.sum(&c);
         assert_eq!((total.early_tasks, total.early_ticks), (6, 96));
+    }
+
+    /// Issue 56/77: the summary's keep row sums every run and flags a dropped-then-wanted.
+    #[test]
+    fn the_summary_row_flags_a_dropped_then_wanted() {
+        let run = |bot: &str, drops, wants, dtw| RunKeep {
+            seed: "typecraft".to_owned(),
+            bot: bot.to_owned(),
+            counts: KeepCounts {
+                drops,
+                wants,
+                dropped_then_wanted: dtw,
+                ..KeepCounts::default()
+            },
+        };
+        let clean = summary_line(&[run("a", 3, 2, 0), run("b", 1, 4, 0)]);
+        assert_eq!(
+            clean,
+            "keep: 2 runs, 4 drops, 6 wants, dropped-then-wanted 0, drops under keep 0\n"
+        );
+        assert!(summary_line(&[run("a", 1, 1, 1)]).contains("dropped-then-wanted 1 !!"));
     }
 }
