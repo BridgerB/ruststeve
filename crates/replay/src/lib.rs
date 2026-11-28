@@ -466,8 +466,14 @@ mod tests {
     /// A world that remembers one block, as a snapshot's memory does.
     fn remembering() -> World {
         let mut w = World::new();
-        let seen = memory::Seen::check("minecraft:the_nether", (61, 33, 95), 1, [Some(0); 6])
-            .expect("a block beside air is seen");
+        let seen = memory::Seen::check(
+            "minecraft:the_nether",
+            (61, 33, 95),
+            1,
+            [Some(0); 6],
+            Some(memory::sight::Source::Walked),
+        )
+        .expect("a block beside air is seen");
         assert!(w.memory.record(seen, 7));
         w
     }

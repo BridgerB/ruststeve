@@ -110,6 +110,7 @@ fn portal_and_hill(w: &mut World, top: i32) {
                 (x, y, 8),
                 state(BlockKind::NetherPortal),
                 [Some(0); 6],
+                Some(memory::sight::Source::Walked),
             )
             .unwrap_or_else(|| panic!("seen"));
             w.memory.record(seen, 1);

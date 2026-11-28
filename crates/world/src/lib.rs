@@ -769,6 +769,12 @@ pub struct World {
     /// game time it came with and its rate. `day_time` runs it on from there.
     #[serde(default)]
     pub day_clock: Option<DayClock>,
+    // >>> seen (gen)
+    /// Rays the seen rule's judgements spent this tick (`memory::sight::LOAD_RAYS` a tick):
+    /// renewed by the look round each tick.
+    #[serde(default)]
+    pub sight_rays_spent: usize,
+    // <<< seen (gen)
 }
 
 /// The overworld clock as last told (`protocol::OVERWORLD_CLOCK`).
@@ -899,6 +905,9 @@ impl World {
                 if let Some(s) = Stage::highest_above(self, self.stage_reached, scans) {
                     self.stage_reached = Some(s);
                 }
+                // >>> seen (gen)
+                self.look_round();
+                // <<< seen (gen)
                 self.tick()
             }
             Event::Controls(c) => {
@@ -1147,6 +1156,14 @@ impl World {
     /// exposed face now: the only way a sighting is made (no X-ray, memory's `Seen`). A biome
     /// sign with an exposed face is kept in memory's sign record too (issue 17b).
     fn observe(&mut self, pos: BlockPos) {
+        // >>> seen (gen)
+        self.observe_with(pos, None);
+    }
+
+    /// `observe`, with the source already known (a look round's ray), or judged here when
+    /// `None` (`seen_by`).
+    fn observe_with(&mut self, pos: BlockPos, known: Option<memory::sight::Source>) {
+        // <<< seen (gen)
         let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
             return;
         };
@@ -1163,7 +1180,14 @@ impl World {
         }
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
-        if let Some(seen) = Seen::check(&dim, cell, state, neighbours) {
+        // >>> seen (gen): exposed means seen (brain/ruststeve/decisions/strict-no-xray.md).
+        let by = if neighbours.iter().any(|n| memory::sight::open(*n)) {
+            known.or_else(|| self.seen_by(cell))
+        } else {
+            None
+        };
+        // <<< seen (gen)
+        if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by) {
             if sign {
                 self.memory.record_sign(&seen);
             }
@@ -1172,6 +1196,124 @@ impl World {
             }
         }
     }
+
+    // >>> seen (gen): the seen rule's judgement and the look round (gen-xray,
+    // brain/ruststeve/decisions/strict-no-xray.md).
+    /// The body's eye, and the feet's and the eye's cells (the flood's goals).
+    fn sight_eye(&self) -> Option<([f64; 3], [memory::Cell; 2])> {
+        let b = self.body?;
+        let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+        Some((
+            eye,
+            [memory::sight::cell_of(b.pos), memory::sight::cell_of(eye)],
+        ))
+    }
+
+    /// Which source sees `cell` now (`memory::sight::admit`): the trail always; a ray and, within
+    /// `FLOOD_NEAR` of the eye, the flood only while this tick's rays last (`LOAD_RAYS`): past
+    /// them a cell waits for a look round. With no body there is no eye: the trail only.
+    fn seen_by(&mut self, cell: memory::Cell) -> Option<memory::sight::Source> {
+        use memory::sight;
+        let dim = self.dimension.as_ref().map(|d| d.name.clone())?;
+        let live = self.sight_rays_spent < sight::LOAD_RAYS;
+        let (eye, goals, rays) = match self.sight_eye() {
+            Some((eye, goals)) => (eye, goals, live),
+            None => ([0.0; 3], [cell; 2], false),
+        };
+        let near =
+            (goals[1].0 - cell.0).abs() + (goals[1].1 - cell.1).abs() + (goals[1].2 - cell.2).abs()
+                <= sight::FLOOD_NEAR;
+        let by = {
+            let at = |c: memory::Cell| self.state_at(BlockPos::new(c.0, c.1, c.2));
+            let e = sight::Eye {
+                at: &at,
+                eye,
+                goals,
+                trail: self.memory.trail(),
+                dimension: &dim,
+                rays,
+                flood: rays && near,
+            };
+            sight::admit(&e, cell)
+        };
+        if rays {
+            self.sight_rays_spent += sight::RAYS;
+        }
+        by
+    }
+
+    /// The hook in `step`, once a tick: this tick's rays renewed; the cells the body stands in
+    /// and beside put on the trail (`Trail::walk`), each new one observed; and every
+    /// `LOOK_EVERY` ticks a look round: a fan of `FAN` rays out to `RANGE`, turned each look, and
+    /// a ray to every cell within `NEAR` of the eye with an open face. Each cell a ray stops on
+    /// goes on the trail and is observed as seen by a ray; each fluid source a ray passed, too.
+    pub fn look_round(&mut self) {
+        use memory::sight;
+        self.sight_rays_spent = 0;
+        let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
+            return;
+        };
+        let Some((eye, goals)) = self.sight_eye() else {
+            return;
+        };
+        let new = self.memory.trail_mut().walk(&dim, goals[0]);
+        for c in new {
+            self.observe(BlockPos::new(c.0, c.1, c.2));
+            self.observe_source(BlockPos::new(c.0, c.1, c.2));
+        }
+        if !self.ticks.is_multiple_of(sight::LOOK_EVERY) {
+            return;
+        }
+        let (hits, wet) = {
+            let at = |c: memory::Cell| self.state_at(BlockPos::new(c.0, c.1, c.2));
+            let mut hits: std::collections::BTreeSet<memory::Cell> =
+                std::collections::BTreeSet::new();
+            let mut wet: std::collections::BTreeSet<memory::Cell> =
+                std::collections::BTreeSet::new();
+            for d in sight::fan(sight::FAN, self.ticks / sight::LOOK_EVERY) {
+                let (passed, hit) = sight::cast(&at, eye, d);
+                wet.extend(
+                    passed
+                        .into_iter()
+                        .filter(|c| at(*c).is_some_and(memory::fluid_source)),
+                );
+                hits.extend(hit);
+            }
+            let (ex, ey, ez) = goals[1];
+            for x in ex - sight::NEAR..=ex + sight::NEAR {
+                for y in ey - sight::NEAR..=ey + sight::NEAR {
+                    for z in ez - sight::NEAR..=ez + sight::NEAR {
+                        let c = (x, y, z);
+                        let s = at(c);
+                        if s.is_none() {
+                            continue;
+                        }
+                        if sight::passes(s) {
+                            if s.is_some_and(memory::fluid_source) && sight::ray(&at, eye, c) {
+                                wet.insert(c);
+                            }
+                            continue;
+                        }
+                        if !memory::neighbours(c).iter().any(|n| sight::passes(at(*n))) {
+                            continue;
+                        }
+                        if sight::ray(&at, eye, c) || sight::face_ray(&at, eye, c, sight::RAYS) {
+                            hits.insert(c);
+                        }
+                    }
+                }
+            }
+            (hits, wet)
+        };
+        for c in hits {
+            self.memory.trail_mut().ray_hit(&dim, c);
+            self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
+        }
+        for c in wet {
+            self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
+        }
+    }
+    // <<< seen (gen)
 
     /// A column's biome signs with an exposed face (issue 17b), sections tested by palette
     /// first; a sign whose record in the column is full (`memory::SIGNS_KEPT`) is skipped, so a
@@ -1215,7 +1357,13 @@ impl World {
                         self.state_at(BlockPos::new(x, y, z))
                     }
                 });
-                if let Some(seen) = Seen::check(&dim, cell, state, neighbours)
+                // >>> seen (gen)
+                if !neighbours.iter().any(|n| memory::sight::open(*n)) {
+                    continue;
+                }
+                let by = self.seen_by(cell);
+                // <<< seen (gen)
+                if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by)
                     && self.memory.record_sign(&seen)
                 {
                     full[ix(kind)] = self.memory.signs_full(&dim, at.x, at.z, kind);
@@ -1237,6 +1385,13 @@ impl World {
     /// Keep or forget a fluid source at `pos` in memory's pools (issue 14b): kept only when
     /// `SeenSource::check` finds it exposed; a cell that holds no source now is forgotten.
     fn observe_source(&mut self, pos: BlockPos) {
+        // >>> seen (gen)
+        self.observe_source_with(pos, None);
+    }
+
+    /// `observe_source`, with the source already known or judged here (`seen_by`).
+    fn observe_source_with(&mut self, pos: BlockPos, known: Option<memory::sight::Source>) {
+        // <<< seen (gen)
         let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
             return;
         };
@@ -1250,7 +1405,14 @@ impl World {
         }
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
-        if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours) {
+        // >>> seen (gen)
+        let by = if neighbours.iter().any(|n| memory::sight::open(*n)) {
+            known.or_else(|| self.seen_by(cell))
+        } else {
+            None
+        };
+        // <<< seen (gen)
+        if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours, by) {
             self.memory.record_source(seen);
         }
     }
