@@ -244,6 +244,12 @@ pub struct Story {
     /// in older stories.
     #[serde(default)]
     pub stage_ticks: Vec<(world::Stage, u64)>,
+    // >>> food (78): food gained by source, spent a 1,000 ticks, time under hungry_below
+    // (`food::food_counts`: the ledger's item facts and the senses rows' food and saturation);
+    // `None` in older stories.
+    #[serde(default)]
+    pub food: Option<crate::food::FoodCounts>,
+    // <<< food (78)
 }
 
 /// The tick each stage was first reached, from the ledger's `Fact::Stage` (issue 56): a stage
@@ -402,6 +408,13 @@ pub fn story(l: &Ledger, rows: &[Senses]) -> Story {
         eyes: eye_counts(l, rows),
         end: end_counts(l, rows),
         stage_ticks: stage_ticks(l),
+        // >>> food (78)
+        food: Some(crate::food::food_counts(
+            l,
+            rows,
+            crate::food::hungry_below(),
+        )),
+        // <<< food (78)
         ..Story::default()
     };
     let all_rows = rows;
@@ -562,11 +575,21 @@ impl Story {
             "health lost with no damage event ({} times)",
             self.silent_drops.len()
         );
+        // >>> food (78)
+        let food: Vec<String> = self
+            .food
+            .iter()
+            .map(crate::food::FoodCounts::line)
+            .collect();
+        // <<< food (78)
         for (head, lines) in [
             ("stages", &self.stages),
             ("tools", &self.tools),
             (drops.as_str(), &self.silent_drops),
             ("onsets", &self.onsets),
+            // >>> food (78)
+            ("food", &food),
+            // <<< food (78)
             ("longest tasks", &self.longest),
             ("tasks by time", &self.kinds),
             (
