@@ -60,8 +60,17 @@ pub const SWIM_DOWN: f64 = 0.04;
 pub const OUT_OF_LIQUID_IMPULSE: f64 = 0.3;
 /// How far up the box is moved to ask whether a bank's top is free, less what it rose this tick.
 pub const BANK_PROBE: f64 = 0.6;
-/// The movement input a held forward key gives (vanilla scales input by 0.98).
+/// The movement input a held forward key gives (vanilla scales input by 0.98): every key's, the
+/// back and strafe keys' too (`LocalPlayer.modifyInput`'s `scale(0.98f)`, javap of the 26.1.2
+/// client jar, probe 46183736540; config/strafe.toml `[input]`). The jar's float is 0.98f; the
+/// round value is kept, as clojurecraft's is.
 pub const FORWARD_INPUT: f64 = 0.98;
+/// Under this squared length the input turned by the yaw is nothing (`Entity.getInputVector`,
+/// 1.0E-7); over 1 it is normalised first.
+pub const INPUT_MIN_SQ: f64 = 1.0e-7;
+/// The key vector points forward when its forward part is over this (`ClientInput
+/// .hasForwardImpulse`, 1.0E-5F): the only input a sprint starts or goes on with.
+pub const FORWARD_IMPULSE_MIN: f64 = 1.0e-5;
 /// The movement input is scaled by this while sneaking: the default of the `sneaking_speed`
 /// attribute (`Attributes.SNEAKING_SPEED`, 0.3), which the client applies to its input vector
 /// while it is crouching (`LocalPlayer.modifyInput`; javap of the 26.1.2 jars, probe 45339873719).
@@ -120,8 +129,11 @@ pub const MINOR_COLLISION_MIN_SQ: f64 = 9.999_999_747_378_752e-6;
 /// where a vanilla client's flag holds until a stop rule; the server takes either (it checks no
 /// sprint, config/sprint.toml `[server]`).
 /// - **A start** (not sprinting last tick) also needs no sneak (`isMovingSlowly`).
-/// - **Either**, a start or going on: forward held, sprinting possible, and no horizontal
+/// - **Either**, a start or going on: a forward impulse, sprinting possible, and no horizontal
 ///   collision last tick unless a minor one (the stop rules run the same tick, after a start).
+///   The forward impulse is the key vector's forward part over 1.0E-5
+///   (`ClientInput.hasForwardImpulse`): forward held and back not, with or without a strafe
+///   key, so a diagonal forward sprints and a pure strafe or a back-off does not (issue 70).
 ///   A sneak does not stop a sprint: one held into a crouch keeps the flag (at the sneak's
 ///   input).
 /// - **Possible**: food over 6, and not in water. Vanilla refuses only shallow water (the eyes
@@ -131,15 +143,90 @@ pub const MINOR_COLLISION_MIN_SQ: f64 = 9.999_999_747_378_752e-6;
 pub fn sprint_allowed(body: &Body, food: Option<i32>, controls: &Controls) -> bool {
     let possible = food.is_none_or(|f| f > SPRINT_FOOD_FLOOR) && !body.in_water;
     let free = !body.horizontal_collision || body.minor_horizontal_collision;
-    controls.sprint && controls.forward && possible && free && (body.sprinting || !controls.sneak)
+    controls.sprint
+        && forward_impulse(controls)
+        && possible
+        && free
+        && (body.sprinting || !controls.sneak)
 }
 
-/// Was a collision minor: does the move the body made still point within 8° of where it faced
-/// (`LocalPlayer.isHorizontalCollisionMinor`)? `input` is the input along the facing, `(dx, dz)`
-/// the move after collision; either under 1.0E-5 squared is not minor.
-pub fn minor_collision(yaw: f64, input: f64, (dx, dz): (f64, f64)) -> bool {
+/// Does the key vector point forward (`ClientInput.hasForwardImpulse`: its y over 1.0E-5)? Its
+/// forward part is +1, 0 or -1 before the normalising, positive after it only when forward is
+/// held and back is not.
+pub fn forward_impulse(controls: &Controls) -> bool {
+    impulse(controls.forward, controls.back) > FORWARD_IMPULSE_MIN
+}
+
+/// One axis of the keys (`KeyboardInput.calculateImpulse`): both or neither 0, else +1 for the
+/// first, -1 for the second.
+fn impulse(plus: bool, minus: bool) -> f64 {
+    match (plus, minus) {
+        (true, false) => 1.0,
+        (false, true) => -1.0,
+        (true, true) | (false, false) => 0.0,
+    }
+}
+
+/// The movement input of a tick, `(strafe, forward)`, left and forward positive: the client's
+/// `xxa` and `zza`, in the jar's order (javap of the 26.1.2 client jar, probe 46183736540;
+/// config/strafe.toml):
+/// 1. `KeyboardInput.tick`: `Vec2(left - right, forward - back).normalized()`;
+/// 2. `LocalPlayer.modifyInput`: nothing for no keys, else `× 0.98`, `× sneaking_speed` while
+///    crouching (item use's slowdown is not modelled: the bot moves without one);
+/// 3. `modifyInputSpeedForSquareMovement`: the length `× distanceToUnitSquare` (`√(1 + (minor
+///    / major)²)`, √2 on a diagonal), at most 1, along the same direction. A diagonal walk is
+///    of length 1 (each part 0.7071), against 0.98 straight; a diagonal sneak's parts are each
+///    the straight sneak's 0.294.
+///
+/// A single axis comes out as it went in (the square map's factor is 1 and the length is under
+/// 1), so it is kept exact: forward alone is `(0, 0.98)` as it always was, bit for bit.
+pub fn input_vector(controls: &Controls) -> (f64, f64) {
+    let (s, f) = (
+        impulse(controls.left, controls.right),
+        impulse(controls.forward, controls.back),
+    );
+    // `modifyInput`'s scales, in its order: 0.98, then the sneak's.
+    let scaled = |v: f64| {
+        let v = v * FORWARD_INPUT;
+        if controls.sneak {
+            v * SNEAKING_SPEED
+        } else {
+            v
+        }
+    };
+    if s == 0.0 || f == 0.0 {
+        // On an axis (or no keys) the key vector is already of length 1 (or 0), and the unit
+        // square's factor is 1: the map is the identity.
+        return (scaled(s), scaled(f));
+    }
+    // A diagonal: the keys normalised, scaled, then stretched to the unit square.
+    let n = (s * s + f * f).sqrt();
+    let (s, f) = (scaled(s / n), scaled(f / n));
+    let len = (s * s + f * f).sqrt();
+    let (us, uf) = (s / len, f / len);
+    let (a, b) = (us.abs(), uf.abs());
+    let ratio = if b > a { a / b } else { b / a };
+    let stretch = (1.0 + ratio * ratio).sqrt();
+    let h = (len * stretch).min(1.0);
+    (us * h, uf * h)
+}
+
+/// Was a collision minor: does the move the body made still point within 8° of where its input
+/// pushed it (`LocalPlayer.isHorizontalCollisionMinor`)? `(strafe, forward)` is the input
+/// (`input_vector`), turned by the yaw as the jar does (`xxa·cos − zza·sin, zza·cos + xxa·sin`),
+/// `(dx, dz)` the move after collision; either under 1.0E-5 squared is not minor. With no
+/// strafe the input lies along the facing, as before issue 70; with one it is the input's own
+/// direction, so a strafe brushing a wall keeps its sprint and one into a wall loses it.
+pub fn minor_collision(yaw: f64, (strafe, input): (f64, f64), (dx, dz): (f64, f64)) -> bool {
     let rad = yaw.to_radians();
-    let (g, h) = (-input * rad.sin(), input * rad.cos());
+    let (g, h) = if strafe == 0.0 {
+        (-input * rad.sin(), input * rad.cos())
+    } else {
+        (
+            strafe * rad.cos() - input * rad.sin(),
+            input * rad.cos() + strafe * rad.sin(),
+        )
+    };
     let i = g * g + h * h;
     let j = dx * dx + dz * dz;
     if i < MINOR_COLLISION_MIN_SQ || j < MINOR_COLLISION_MIN_SQ {
@@ -684,16 +771,34 @@ pub fn step_fed(
     } else {
         AIR_ACCELERATION
     };
-    let f = if controls.forward { FORWARD_INPUT } else { 0.0 };
-    // A sneaking client scales its input by the sneaking speed, in water as on land.
-    let f = if controls.sneak {
-        f * SNEAKING_SPEED
-    } else {
-        f
-    };
+    // The keys' input (a sneaking client scales it by the sneaking speed, in water as on land),
+    // turned by the yaw and added to the velocity (`Entity.moveRelative`, `getInputVector`).
+    let (s, f) = input_vector(controls);
     let rad = controls.yaw.to_radians();
-    let vx = vx - f * accel * rad.sin();
-    let vz = vz + f * accel * rad.cos();
+    let (vx, vz) = if s == 0.0 {
+        // Forward or back alone: the expression the walk always had, so a forward-only body
+        // moves bit for bit as before issue 70 (`tests/differential.rs`).
+        (vx - f * accel * rad.sin(), vz + f * accel * rad.cos())
+    } else {
+        // `getInputVector`: normalised when over 1, scaled by the acceleration, then turned:
+        // (x·cos − z·sin, z·cos + x·sin).
+        let sq = s * s + f * f;
+        let (s, f) = if sq > 1.0 {
+            let n = sq.sqrt();
+            (s / n, f / n)
+        } else {
+            (s, f)
+        };
+        let (s, f) = if sq < INPUT_MIN_SQ {
+            (0.0, 0.0)
+        } else {
+            (s * accel, f * accel)
+        };
+        (
+            vx + (s * rad.cos() - f * rad.sin()),
+            vz + (f * rad.cos() + s * rad.sin()),
+        )
+    };
     // Sneaking, the move (never the velocity) is cut back at an edge: vanilla backs the movement
     // off before the sweep and keeps the velocity, which only a collision zeroes.
     let (mx, mz) = if controls.sneak {
@@ -765,7 +870,7 @@ pub fn step_fed(
         in_lava,
         eye_in_water: eye_in_water(fluid, pos2),
         minor_horizontal_collision: hit
-            && minor_collision(controls.yaw, f, (pos2[0] - pos[0], pos2[2] - pos[2])),
+            && minor_collision(controls.yaw, (s, f), (pos2[0] - pos[0], pos2[2] - pos[2])),
         sprinting,
     }
 }
@@ -1067,6 +1172,182 @@ mod tests {
         // At 20° the collision is not minor: the sprint stops.
         let steep = at(20.0);
         assert!(steep.horizontal_collision && !steep.sprinting, "{steep:?}");
+    }
+
+    /// The move of the 201st tick of `c` on flat ground, `(dx, dz)` in blocks a second, and the
+    /// body after it.
+    fn steady_move(c: &Controls) -> ((f64, f64), Body) {
+        let mut b = standing();
+        for _ in 0..200 {
+            b = step(&ground, &no_fluid, &b, c);
+        }
+        let before = b.pos;
+        b = step(&ground, &no_fluid, &b, c);
+        (
+            ((b.pos[0] - before[0]) * 20.0, (b.pos[2] - before[2]) * 20.0),
+            b,
+        )
+    }
+
+    fn keys(forward: bool, back: bool, left: bool, right: bool) -> Controls {
+        Controls {
+            forward,
+            back,
+            left,
+            right,
+            ..Controls::default()
+        }
+    }
+
+    // The paces below are the jar's rule worked by hand (issue 70, probe 46183736540): a steady
+    // ground move is accel × |input| / (1 - 0.546). Straight, the input is 0.98: 4.317 b/s. On a
+    // diagonal the square map stretches it to length 1: 4.317 / 0.98 = 4.405 b/s, 3.115 along
+    // each axis. Facing south (yaw 0), left is east (+x).
+
+    #[test]
+    fn forward_alone_is_the_input_it_always_was() {
+        assert_eq!(input_vector(&walk()), (0.0, FORWARD_INPUT));
+        let sneak = Controls {
+            sneak: true,
+            ..walk()
+        };
+        assert_eq!(input_vector(&sneak), (0.0, FORWARD_INPUT * SNEAKING_SPEED));
+        assert_eq!(input_vector(&Controls::default()), (0.0, 0.0));
+        // Forward and back together cancel, as do left and right.
+        assert_eq!(input_vector(&keys(true, true, true, true)), (0.0, 0.0));
+    }
+
+    #[test]
+    fn back_left_and_right_walk_at_the_walks_pace() {
+        let cases = [
+            (keys(false, true, false, false), (0.0, -4.317)),
+            (keys(false, false, true, false), (4.317, 0.0)),
+            (keys(false, false, false, true), (-4.317, 0.0)),
+        ];
+        for (c, (wx, wz)) in cases {
+            let ((dx, dz), _) = steady_move(&c);
+            assert!(
+                (dx - wx).abs() < 0.01 && (dz - wz).abs() < 0.01,
+                "{c:?}: ({dx}, {dz}) against ({wx}, {wz})"
+            );
+        }
+        // Turned: facing west (yaw 90), left is south (+z), back is east (+x).
+        let ((dx, dz), _) = steady_move(&Controls {
+            yaw: 90.0,
+            ..keys(false, false, true, false)
+        });
+        assert!(dx.abs() < 1e-9 && (dz - 4.317).abs() < 0.01, "({dx}, {dz})");
+        let ((dx, dz), _) = steady_move(&Controls {
+            yaw: 90.0,
+            ..keys(false, true, false, false)
+        });
+        assert!((dx - 4.317).abs() < 0.01 && dz.abs() < 1e-9, "({dx}, {dz})");
+    }
+
+    #[test]
+    fn a_diagonal_is_stretched_to_the_unit_square() {
+        let (s, f) = input_vector(&keys(true, false, true, false));
+        assert!((s - f).abs() < 1e-12 && (s.hypot(f) - 1.0).abs() < 1e-12);
+        let ((dx, dz), _) = steady_move(&keys(true, false, true, false));
+        let pace = dx.hypot(dz);
+        assert!((pace - 4.405).abs() < 0.01, "diagonal {pace}");
+        assert!((dx - dz).abs() < 1e-9 && (dx - 3.115).abs() < 0.01);
+        let ((bx, bz), _) = steady_move(&keys(false, true, false, true));
+        assert!((bx + 3.115).abs() < 0.01 && (bz + 3.115).abs() < 0.01);
+        // Sneaking, the parts are each the straight sneak's 0.294: 1.295 b/s along each axis.
+        let sneak = Controls {
+            sneak: true,
+            ..keys(true, false, true, false)
+        };
+        let (s, f) = input_vector(&sneak);
+        assert!(
+            (s - 0.294).abs() < 1e-9 && (f - 0.294).abs() < 1e-9,
+            "({s}, {f})"
+        );
+        let ((dx, dz), _) = steady_move(&sneak);
+        assert!((dx - 1.295).abs() < 0.01 && (dz - 1.295).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_strafe_into_a_wall_stops() {
+        // A wall east of the body at x = 2: left (east, facing south) walks into it.
+        let wall = |x: i32, y: i32, _: i32| (y <= 63 || (y <= 65 && x == 2)).then_some(1.0);
+        let mut b = standing();
+        for _ in 0..60 {
+            b = step(&wall, &no_fluid, &b, &keys(false, false, true, false));
+        }
+        assert!(
+            (b.pos[0] - 1.7).abs() < 1e-9,
+            "stopped at the wall: {:?}",
+            b.pos
+        );
+        assert!(b.horizontal_collision && b.vel[0] == 0.0 && b.pos[2] == 0.5);
+    }
+
+    #[test]
+    fn no_forward_no_sprint() {
+        let held = |c: Controls| Controls { sprint: true, ..c };
+        for c in [
+            keys(false, true, false, false),
+            keys(false, false, true, false),
+            keys(false, false, false, true),
+            keys(true, true, false, false),
+        ] {
+            let ((dx, dz), b) = steady_move(&held(c));
+            assert!(!b.sprinting, "{c:?} sprinted");
+            let pace = dx.hypot(dz);
+            assert!(pace < 4.32, "{c:?} at {pace}");
+        }
+        // A forward diagonal sprints: 4.405 × 1.3.
+        let ((dx, dz), b) = steady_move(&held(keys(true, false, true, false)));
+        let pace = dx.hypot(dz);
+        assert!(
+            b.sprinting && (pace - 5.727).abs() < 0.01,
+            "diagonal sprint {pace}"
+        );
+        // A sprint whose forward is let go for a strafe stops at once.
+        let (_, run) = steady(&sprint(), None);
+        assert!(run.sprinting);
+        let side = step(
+            &ground,
+            &no_fluid,
+            &run,
+            &held(keys(false, false, true, false)),
+        );
+        assert!(!side.sprinting);
+    }
+
+    #[test]
+    fn a_minor_collision_is_read_along_the_input_not_the_facing() {
+        // Forward and left at yaw 40: the input points 5° east of south, into a wall along z at
+        // x = 1. The move along the wall is 5° from the input, so the collision is minor and the
+        // sprint goes on, though the facing is 40° from the move.
+        let wall = |x: i32, y: i32, _: i32| (y <= 63 || (y <= 65 && x == 1)).then_some(1.0);
+        let c = Controls {
+            yaw: 40.0,
+            sprint: true,
+            ..keys(true, false, true, false)
+        };
+        let mut b = standing();
+        for _ in 0..60 {
+            b = step(&wall, &no_fluid, &b, &c);
+        }
+        assert!(
+            b.horizontal_collision && b.minor_horizontal_collision,
+            "{b:?}"
+        );
+        assert!(b.sprinting, "{b:?}");
+        // At yaw 25 the input is 20° into the wall: not minor, the sprint stops.
+        let steep = Controls { yaw: 25.0, ..c };
+        let mut b = standing();
+        for _ in 0..60 {
+            b = step(&wall, &no_fluid, &b, &steep);
+        }
+        assert!(b.horizontal_collision && !b.sprinting, "{b:?}");
+        // With no strafe the rule is the facing's, as it always was.
+        let along = minor_collision(5.0, (0.0, 0.98), (0.0, 0.2));
+        let across = minor_collision(20.0, (0.0, 0.98), (0.0, 0.2));
+        assert!(along && !across);
     }
 
     #[test]
