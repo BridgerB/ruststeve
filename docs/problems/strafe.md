@@ -48,7 +48,9 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 **Ledger.** "strafe: fireball dodge to [x, y, z], look held on the fireball (keys F+L, sprint asked)" once a dodge (charge and knock by name); "strafe: paced in sight to …, look held on the dragon (…)" once a strafe; `DragonState::strafe_ticks` and `strafe_sprint_ticks`. "sprint begun, dodge" counts dodges that sprinted.
 
-**Unverified.** Every claim above is from unit tests on hand-built worlds (`crates/plan/tests/strafe.rs`, `moves.rs`, `sprint.rs`); no race has run these dodges. Whether F+L with the threat 45 off the look dodges as well as the old face-the-way walk is the race's question (knock and charge deaths against 9e1cfa0). The retreat's look (L1/L3) and a fight's circling are not wired.
+**The retreat faces the creeper (iii).** After the pace gate, `Plan::retreat_facing`: a Defend retreat from a `never_fight` kind whose move goes on with no sprint backs off with the back key facing the foe, the way unchanged (a walk backward is a walk, so no speed is given up). With the sprint had it faces the way; each facing begun again is a flip, counted in its note ("strafe: retreat backs off facing the creeper (keys B, no sprint)", the task's ticks and flips), so a race shows whether it churns. Its jump (from `horizontal_collision`) still takes a one-block step backing into it (`a_creeper_retreat_backing_into_a_step_gets_over_it`).
+
+**Unverified.** Every claim above is from unit tests on hand-built worlds (`crates/plan/tests/strafe.rs`, `moves.rs`, `sprint.rs`); no race has run these dodges or this retreat. Whether F+L with the threat 45 off the look dodges as well as the old face-the-way walk is the race's question (knock and charge deaths against 9e1cfa0). A fight's circling is not wired.
 
 ## Measured (70-machine, probe 46183736540, `javap -c -p -constants` of the 26.1.2 client jar)
 Every number is in `config/strafe.toml` with its class and method. The prose is `brain/ruststeve/design/strafe.md`.
@@ -110,3 +112,8 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Unverified:** both fixes are unit tests only (`crates/plan/tests/retreat_path.rs`). The way out of a closed pocket is open.
 
 ## Walls (lead)
+
+### L3: a never-fight retreat that never gains distance (race 46157448809, lane 0, on 08655391)
+
+- The record is "Wall L3: the retreat's route (70-parity)" above: b13's flip-flop (fixed in ddc5a910, unit tests only), b12's death in a pocket closed to the walk (probe 46196836347), and the dig-out that is next.
+- **Done when:** a replan of b13 at 5600 holds the route; a replan of b12 at 28600 digs out and leaves the pocket. Then a short race from the nearest snapshot counts the new notes and the deaths to creepers.

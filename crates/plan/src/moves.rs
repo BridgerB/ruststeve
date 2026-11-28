@@ -212,6 +212,91 @@ pub fn watching(c: Controls, threat_yaw: f64) -> (Controls, Option<Hold>) {
     (apply(c, h.look, h.keys), Some(h))
 }
 
+/// The retreat's look (`Plan::retreat_facing`): the Defend task (by `task_serial`) the counts are
+/// for, the ticks it backed off facing its foe, the flips (a facing begun again after the
+/// sprint had come back), whether the last tick faced it; and the run's totals.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RetreatFacing {
+    pub serial: u64,
+    pub ticks: u64,
+    pub flips: u32,
+    pub facing: bool,
+    pub run_ticks: u64,
+    pub run_flips: u32,
+}
+
+impl crate::Plan {
+    /// After the pace gate: a retreat from a `never_fight` kind (a creeper) whose move goes on
+    /// with no sprint (the gate refused it, or the body cannot) backs off with its eyes on the
+    /// foe, the way of travel unchanged (`watching`): straight away from it, the back key. No
+    /// speed is given up (a walk backward is a walk), and every safety read of the move (the
+    /// retreat's lava ahead, the walk's edge cells, the gate's ground) was taken on the way of
+    /// travel before this. Where the sprint is had it faces the way and sprints. Noted each time
+    /// a facing begins, with the task's ticks and flips.
+    pub fn retreat_facing(&mut self, w: &world::World, c: Controls) -> Controls {
+        if self.facing.serial != self.task_serial {
+            self.facing = RetreatFacing {
+                serial: self.task_serial,
+                run_ticks: self.facing.run_ticks,
+                run_flips: self.facing.run_flips,
+                ..RetreatFacing::default()
+            };
+        }
+        let crate::Task::Defend(d) = &self.task else {
+            self.facing.facing = false;
+            return c;
+        };
+        let never_fight = self
+            .table
+            .as_ref()
+            .is_some_and(|t| t.survival.never_fight.contains(&d.kind));
+        let retreat = matches!(d.stance, crate::defend::Stance::Retreat);
+        let Some(body) = w.body else {
+            return c;
+        };
+        if !retreat || !never_fight || !c.forward || c.sprint || body.in_water || body.eye_in_water
+        {
+            self.facing.facing = false;
+            return c;
+        }
+        // The foe where it is seen, else where it was last.
+        let foe = w
+            .entities
+            .get(&d.foe)
+            .filter(|e| !e.dead)
+            .map_or(d.last_seen, |e| e.pos);
+        let kind = d.kind;
+        let (out, held) = watching(c, crate::walk::yaw_to(body.pos, foe));
+        let Some(h) = held else {
+            return c;
+        };
+        let f = &mut self.facing;
+        f.ticks += 1;
+        f.run_ticks += 1;
+        if !f.facing {
+            f.facing = true;
+            if f.ticks > 1 {
+                f.flips += 1;
+                f.run_flips += 1;
+            }
+            let why = format!(
+                "the sprint not had; {} ticks faced in the task, {} flips; {} ticks and {} flips in the run",
+                f.ticks, f.flips, f.run_ticks, f.run_flips
+            );
+            self.note(
+                w.ticks,
+                format!(
+                    "strafe: retreat backs off facing the {} ({})",
+                    format!("{kind:?}").to_lowercase(),
+                    h.words()
+                ),
+                why,
+            );
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
