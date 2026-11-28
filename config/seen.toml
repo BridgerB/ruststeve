@@ -44,6 +44,10 @@ pending_floods = 16
 signs_pending_per_column = 64
 # Sign faces one look judges again, by ray only.
 signs_pending_per_look = 128
+# Fluid-source faces wait apart too (a lava sea is thousands): judged again a look, and the
+# nearest that may flood.
+sources_pending_per_look = 128
+sources_pending_floods = 8
 # An eye past these has no sight (a body thrown out of the world by bad data): vanilla's world
 # border (WorldBorder, 29,999,984) and its build range (DimensionType y -2,032 to 2,031).
 max_xz = 29999984.0

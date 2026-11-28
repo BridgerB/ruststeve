@@ -778,8 +778,10 @@ pub struct World {
     /// column: judged again at each look round, nearest first (`look_round`).
     #[serde(default)]
     pub sight_pending: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
-    /// The same for biome signs, apart, so a valley's thousands of sign faces never crowd out a
-    /// fortress's bricks (`memory::sight::SIGNS_PENDING_PER_COLUMN` a column).
+    /// The same for fluid sources and for biome signs, each apart, so a lava sea's sources or a
+    /// valley's thousands of sign faces never crowd out a fortress's bricks.
+    #[serde(default)]
+    pub sight_pending_sources: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
     #[serde(default)]
     pub sight_pending_signs: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
     // <<< seen (gen)
@@ -1197,7 +1199,12 @@ impl World {
         } else {
             None
         };
-        self.pend(cell, face && by.is_none(), sign && !watched);
+        let of = if watched {
+            memory::sight::Pending::Watched
+        } else {
+            memory::sight::Pending::Sign
+        };
+        self.pend(cell, face && by.is_none(), of);
         // <<< seen (gen)
         if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by) {
             if sign {
@@ -1225,27 +1232,35 @@ impl World {
         ))
     }
 
-    /// A cell with a face no source sees now goes on a pending list (`waiting`): the signs'
-    /// (`sign`, at most `SIGNS_PENDING_PER_COLUMN` a column) or the rest's (watched cells and
-    /// fluid sources, `PENDING_PER_COLUMN`). One seen, or with no face, comes off both.
-    fn pend(&mut self, cell: memory::Cell, waiting: bool, sign: bool) {
+    /// The pending list of a kind of cell.
+    fn pending_of(
+        &mut self,
+        of: memory::sight::Pending,
+    ) -> &mut BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>> {
+        match of {
+            memory::sight::Pending::Watched => &mut self.sight_pending,
+            memory::sight::Pending::Source => &mut self.sight_pending_sources,
+            memory::sight::Pending::Sign => &mut self.sight_pending_signs,
+        }
+    }
+
+    /// A cell with a face no source sees now goes on its kind's pending list (`waiting`), at
+    /// most `Pending::per_column` a column. One seen, or with no face, comes off every list.
+    fn pend(&mut self, cell: memory::Cell, waiting: bool, of: memory::sight::Pending) {
         let key = (cell.0 >> 4, cell.2 >> 4);
         if waiting {
-            let (list, cap) = if sign {
-                (
-                    &mut self.sight_pending_signs,
-                    memory::sight::SIGNS_PENDING_PER_COLUMN,
-                )
-            } else {
-                (&mut self.sight_pending, memory::sight::PENDING_PER_COLUMN)
-            };
-            let set = list.entry(key).or_default();
+            let cap = of.per_column();
+            let set = self.pending_of(of).entry(key).or_default();
             if set.len() < cap {
                 set.insert(cell);
             }
             return;
         }
-        for list in [&mut self.sight_pending, &mut self.sight_pending_signs] {
+        for list in [
+            &mut self.sight_pending,
+            &mut self.sight_pending_sources,
+            &mut self.sight_pending_signs,
+        ] {
             if let Some(set) = list.get_mut(&key) {
                 set.remove(&cell);
                 if set.is_empty() {
@@ -1255,31 +1270,28 @@ impl World {
         }
     }
 
-    /// One pending list judged again (`signs` or the rest's), nearest first, at most `cap`, the
-    /// first `floods` of them with the near flood; a column gone drops its own.
-    fn rejudge(&mut self, signs: bool, cap: usize, floods: usize, from: memory::Cell) {
+    /// One pending list judged again, nearest first, at most `Pending::per_look`, the nearest
+    /// `Pending::floods` with the near flood too; a column gone drops its own.
+    fn rejudge(&mut self, of: memory::sight::Pending, from: memory::Cell) {
         use memory::sight;
-        let list = if signs {
-            &mut self.sight_pending_signs
-        } else {
-            &mut self.sight_pending
-        };
-        let columns = &self.columns;
-        list.retain(|(x, z), _| columns.contains_key(&ChunkPos { x: *x, z: *z }));
+        let loaded: std::collections::BTreeSet<(i32, i32)> =
+            self.columns.keys().map(|c| (c.x, c.z)).collect();
+        let list = self.pending_of(of);
+        list.retain(|k, _| loaded.contains(k));
         let mut due: Vec<(i64, memory::Cell)> = list
             .values()
             .flatten()
             .map(|c| (sight::taxicab(from, *c), *c))
             .collect();
         due.sort_unstable();
-        due.truncate(cap);
+        due.truncate(of.per_look());
         for (i, (_, c)) in due.into_iter().enumerate() {
             self.sight_rays_spent = 0;
-            if let Some(by) = self.seen_by(c, i < floods) {
+            if let Some(by) = self.seen_by(c, i < of.floods()) {
                 self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(by));
                 self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(by));
                 // Seen: nothing more to wait for, whatever the cell holds now.
-                self.pend(c, false, signs);
+                self.pend(c, false, of);
             }
         }
         self.sight_rays_spent = 0;
@@ -1415,13 +1427,13 @@ impl World {
             self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
         }
         // The pending faces, nearest first: the watched cells' and sources', then the signs'.
-        self.rejudge(
-            false,
-            sight::PENDING_PER_LOOK,
-            sight::PENDING_FLOODS,
-            goals[1],
-        );
-        self.rejudge(true, sight::SIGNS_PENDING_PER_LOOK, 0, goals[1]);
+        for of in [
+            sight::Pending::Watched,
+            sight::Pending::Source,
+            sight::Pending::Sign,
+        ] {
+            self.rejudge(of, goals[1]);
+        }
     }
     // <<< seen (gen)
 
@@ -1472,7 +1484,7 @@ impl World {
                     continue;
                 }
                 let by = self.seen_by(cell, true);
-                self.pend(cell, by.is_none(), true);
+                self.pend(cell, by.is_none(), memory::sight::Pending::Sign);
                 // <<< seen (gen)
                 if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by)
                     && self.memory.record_sign(&seen)
@@ -1523,7 +1535,7 @@ impl World {
         } else {
             None
         };
-        self.pend(cell, face && by.is_none(), false);
+        self.pend(cell, face && by.is_none(), memory::sight::Pending::Source);
         // <<< seen (gen)
         if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours, by) {
             self.memory.record_source(seen);

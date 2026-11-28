@@ -327,6 +327,14 @@ fn the_seen_numbers_are_config_seen_toml() {
         get("look", "signs_pending_per_look"),
         Some(sight::SIGNS_PENDING_PER_LOOK as f64)
     );
+    assert_eq!(
+        get("look", "sources_pending_per_look"),
+        Some(sight::SOURCES_PENDING_PER_LOOK as f64)
+    );
+    assert_eq!(
+        get("look", "sources_pending_floods"),
+        Some(sight::SOURCES_PENDING_FLOODS as f64)
+    );
     assert_eq!(get("look", "max_xz"), Some(sight::MAX_XZ));
     assert_eq!(get("look", "max_y"), Some(sight::MAX_Y));
     assert_eq!(

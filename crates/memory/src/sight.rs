@@ -64,6 +64,48 @@ pub const PENDING_FLOODS: usize = 16;
 pub const SIGNS_PENDING_PER_COLUMN: usize = 64;
 /// config/seen.toml `[look] signs_pending_per_look`: sign faces one look judges again, by ray.
 pub const SIGNS_PENDING_PER_LOOK: usize = 128;
+/// config/seen.toml `[look] sources_pending_per_look`, `sources_pending_floods`: fluid-source
+/// faces one look judges again, and the nearest of them that may flood.
+pub const SOURCES_PENDING_PER_LOOK: usize = 128;
+pub const SOURCES_PENDING_FLOODS: usize = 8;
+
+/// The pending lists, by kind of cell (closed). A lava sea's sources and a valley's sign
+/// faces each wait on their own, so neither crowds out a fortress's bricks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pending {
+    Watched,
+    Source,
+    Sign,
+}
+
+impl Pending {
+    /// Faces kept a chunk column.
+    pub fn per_column(self) -> usize {
+        match self {
+            Pending::Watched | Pending::Source => PENDING_PER_COLUMN,
+            Pending::Sign => SIGNS_PENDING_PER_COLUMN,
+        }
+    }
+
+    /// Faces one look round judges again, nearest first.
+    pub fn per_look(self) -> usize {
+        match self {
+            Pending::Watched => PENDING_PER_LOOK,
+            Pending::Source => SOURCES_PENDING_PER_LOOK,
+            Pending::Sign => SIGNS_PENDING_PER_LOOK,
+        }
+    }
+
+    /// Of those, the nearest that may flood too.
+    pub fn floods(self) -> usize {
+        match self {
+            Pending::Watched => PENDING_FLOODS,
+            Pending::Source => SOURCES_PENDING_FLOODS,
+            Pending::Sign => 0,
+        }
+    }
+}
+
 /// config/seen.toml `[look] max_xz`, `max_y`: an eye past these has no sight (a body thrown
 /// out of the world by bad data): vanilla's world border (29,999,984, `WorldBorder`) and its
 /// build range (`DimensionType` y from -2,032 to 2,031).
