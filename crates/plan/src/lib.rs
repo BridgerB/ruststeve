@@ -87,6 +87,9 @@ pub mod tunnel;
 // >>> 76 (volley)
 pub mod volley;
 // <<< 76
+// >>> 76 (bow_kit)
+pub mod bow_kit;
+// <<< 76
 pub mod walk;
 
 use std::collections::BTreeMap;
@@ -1004,6 +1007,10 @@ pub struct Plan {
     #[serde(default)]
     pub volley: volley::VolleyState,
     // <<< 76
+    // >>> 76 (bow_kit): the pre-Nether bow kit's clock, tries and notes (bow-mobs.md wall 1).
+    #[serde(default)]
+    pub bow_kit: bow_kit::BowKitState,
+    // <<< 76
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1163,6 +1170,9 @@ impl Plan {
             // <<< E8
             // >>> 76
             volley: volley::VolleyState::default(),
+            // <<< 76
+            // >>> 76 (bow_kit)
+            bow_kit: bow_kit::BowKitState::default(),
             // <<< 76
             acts: Vec::new(),
         }
@@ -4337,6 +4347,12 @@ impl Plan {
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
+            // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            if let Some(t) = self.bow_kit_task(w, tick) {
+                return Flow::Task(Box::new(t));
+            }
+            // <<< 76
             if world::stage::Stage::Ready.holds(w)
                 // >>> stash (issue 77): not ready while the home chest's logs are wanted.
                 && self.chest_logs(w) == 0
