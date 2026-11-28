@@ -74,6 +74,7 @@ pub mod portal_way;
 // <<< Q6
 pub mod portal_shape;
 pub mod redig;
+pub mod retreat_loop; // strafe (70): wall L1
 pub mod scoop;
 pub mod shield;
 pub mod smelt;
@@ -1031,6 +1032,10 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> strafe (70): wall L1, returns to a foe's work site counted (`retreat_loop`).
+    #[serde(default)]
+    pub retreat: retreat_loop::RetreatLoop,
+    // <<< strafe (70)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1201,6 +1206,7 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
             acts: Vec::new(),
         }
     }
@@ -4689,7 +4695,14 @@ impl Plan {
             return t;
         }
         // A batch left cooking is collected before anything else (issue 13b).
-        if let Some((furnace, result, count)) = self.batch {
+        // >>> strafe (70): unless its furnace is held (wall L1, `retreat_loop`).
+        let gate = self.batch.map(|(f, _, _)| self.collect_gate(w, f, tick));
+        if let Some(retreat_loop::Gate::Out(t)) = gate {
+            return *t;
+        }
+        let furnace_held = matches!(gate, Some(retreat_loop::Gate::Held));
+        // <<< strafe (70)
+        if !furnace_held && let Some((furnace, result, count)) = self.batch {
             self.note(
                 tick,
                 format!("collect {count} {result:?} at {furnace:?}"),

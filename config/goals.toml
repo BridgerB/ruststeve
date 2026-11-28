@@ -499,6 +499,15 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# >>> strafe (70): wall L1 (docs/problems/sprint.md). A batch is collected at most this many times
+# with the same hostile within flee_radius of the furnace; the next collect is held while that
+# foe stays within flee_clear of it, and the bot walks out past flee_clear. Each return is met by
+# a retreat, and L1 is done when no bot dies after more than two retreats from one foe: one
+# return, so the retreat that cut the smelt and the one after it. Race 46142641530 rs-l00-b00 went
+# back to a zombie at its furnace four times and died; 46121815604 rs-l06-b00 six times to a
+# creeper.
+retreat_returns = 1
+# <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in
 # iron (docs/problems/blaze-fight.md), so 14 leaves the danger line of 8 one hit away (the plan's
