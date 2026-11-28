@@ -3,12 +3,14 @@ title: The server model
 description: How ruststeve plays without a Java server - the sim crate (the vanilla server as a pure reducer, grown per issue), S2c encoders that make the model's bytes a server's, the model as the bot's body behind the same channels a socket gives, and what it models so far.
 type: reference
 tags: [sim, model, server, body, closed-loop]
-aliases: [air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits]
+aliases: [arrow, bow draw, walker, Sim::walk, arrow_hits, air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@92dc3b5 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
+  - "ruststeve:crates/sim/src/arrow.rs#pub(crate) fn tick_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {"
+  - "ruststeve:crates/sim/tests/arrow.rs#fn a_full_draw_hits_a_skeleton_20_south() {"
   - "ruststeve:crates/sim/src/lib.rs#pub fn step(&mut self, input: &In) -> Result<Vec<Wire>, EncodeError> {"
   - "ruststeve:crates/sim/src/lib.rs#fn chunks_around(&mut self) -> Result<Vec<Wire>, EncodeError> {"
   - "ruststeve:crates/protocol/src/packets.rs#S2c::LoginFinished { uuid, username } => {"
@@ -84,6 +86,11 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 - **Mob loot** (issue 12c): a kill drops the mob's unconditioned loot (`data::generated::loot::mob_drops_of`), each count rolled in its range, at its feet with `spawnAtLocation`'s push and a 10-tick pickup delay; a parity row's mob is summoned without loot.
 - **Fire resistance** (a moment's effect): fire, lava and burning do no damage; lava still slows and lights the body.
 - `Sim::summon` places a mob (health from `data::generated::mobs`) for a test or a moment; mobs do not move, fight or drop yet (12c/12d).
+
+## Bows, arrows and walkers (issue 76, read from the 26.1.2 jar: probe 46172939137)
+- **The draw** (`BowItem`): `use_item` with a bow held and an arrow in the inventory starts it; `player_action` 5 lets go wherever its `pos` (the model handled 5 only within reach before; vanilla's `handlePlayerAction` does not ask). Power `(f² + 2f) / 3`, `f = ticks / 20`, capped at 1; none under 0.1. The arrow leaves the eye less 0.1 at power × 3.0 along the look the server holds, one arrow taken; sent as `add_entity`.
+- **The flight** (`AbstractArrow.tick`, after the mobs): the tick's segment sampled every 0.1 for a block that collides (stuck, here removed); else the first mob whose box (`EntityType.getWidth/getHeight` from the generated table) grown by `clamp((age - 2) / 20, 0, 0.3)` the segment meets; then the move, ×0.99, 0.05 off y. A hit deals `ceil(|v| × 2.0)` as `arrow` caused by the player: `damage_event`, the health, entity event 3 at 0. An end crystal hit goes as a struck one (`Sim::crystal_blown`). Not modelled: the spread, the full-draw crit's random extra, knockback, an enderman's dodge, pickup.
+- **The walker** (`Sim::walk`, a parity row's `walk`): a placed mob moved a fixed step a tick for its ticks, then still, as the real side's command block teleports it (a `tp` sends no packet to a non-rider; the server tells moves on its cadence, `ServerEntity.sendChanges`). The model tells it every `update_interval` ticks by `entity_position_sync` (its protocol encodes no relative moves); the bot's world takes both as a position sample.
 
 ## Generated worlds and lockstep (08b)
 - `sim::terrain::world(seed, radius)`: seeded rolling ground (value noise), one-block steps, still water to y 62 over sand, carpets, cobblestone pillars, encoded as real chunk columns; a pure function of its seed.
