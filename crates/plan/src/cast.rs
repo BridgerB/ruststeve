@@ -402,6 +402,10 @@ pub struct Cast {
     /// A note for the planner's ledger, taken once (`take_note`).
     #[serde(default)]
     note: Option<(String, String)>,
+    /// The lava-first note when another was left in the same tick (a station sight dig held,
+    /// wall 4, then the fallback, wall 7): taken on the next call, so neither is lost.
+    #[serde(default)]
+    later_note: Option<(String, String)>,
 }
 
 fn eye(b: &physics::Body) -> [f64; 3] {
@@ -548,6 +552,7 @@ impl Cast {
             answer_waits: 0,
             awaited: None,
             note: None,
+            later_note: None,
         }
     }
 
@@ -570,7 +575,7 @@ impl Cast {
 
     /// The note the cast left for the ledger since the last call, if any.
     pub fn take_note(&mut self) -> Option<(String, String)> {
-        self.note.take()
+        self.note.take().or_else(|| self.later_note.take())
     }
 
     /// Whether a lava pour of the plan is still to do.
@@ -693,14 +698,19 @@ impl Cast {
         self.tunnels = 0;
         self.tunnel_floor = None;
         self.station_misses = 0;
-        self.note = Some((
+        let note = (
             format!("lava first failed: room first ({ticks} ticks, {why})"),
             format!(
                 "cast at {:?}, no lava bucket filled from the landing; {}",
                 self.site.frame.origin,
                 self.refill_text()
             ),
-        ));
+        );
+        if self.note.is_none() {
+            self.note = Some(note);
+        } else {
+            self.later_note = Some(note);
+        }
         (Controls::default(), None, CastStatus::Running)
     }
 
