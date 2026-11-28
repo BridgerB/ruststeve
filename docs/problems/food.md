@@ -36,3 +36,21 @@ rs-l04-b00, cold, relay 46175459562 lane 4 on b27b335: 30 look walks for no food
 
 ### The fix (issue-78-food)
 `food::plan` for the `opening` leg in `Plan::opening_food`; the look's invariant `food::Look` (`look_dry_walks` 4); the clock stays the outer cap. Tests in `crates/plan/tests/food.rs`. Not yet raced.
+
+## Wall 2: hungry underground with nothing held, and no plan for it
+
+### Needs
+On stack (b27b335, relay 46175459562), hunger is an underground problem, not an opening one. Of the 1,426 senses rows under `hungry_below` 14, 1,242 (87%) were below y 55, and the tasks running were defend (379), stairs (314), walk-to-log toward ore (284), escape (147) and explore (120). In the first 24,000 ticks only 2 of 13,438 rows were under 14. Five cold bots reached food 0 between ticks 42,780 and 50,320 with no hunt in the whole lane (cold has no animals near spawn); rs-l04-b12 starved from 42,780, stood at health 1.0 and was killed by a zombie at 48,000.
+
+The eat row needs food held, and the hunt row needs prey in view: a bot mining underground with an empty pack has neither, and nothing in the plan sends it up for food. The leg underground (table, stone, iron gear) has no food plan of its own.
+
+### Done (world terms)
+- A bot underground whose food plan for the leg ahead has a gap and no cover in sight goes up to the open sky for food (the cover the surface shows: animals, crops, water to fish at), with a ledger note, instead of mining on until it starves.
+- No run ends `starved`; the time under `hungry_below` falls against the previous commit (the issue's done condition).
+
+### Risks
+- **Up and down again.** Going up costs a stair cut each way; a bot that goes up on a seed with no animals (cold) gains nothing. The cold seed needs a renewable cover (fishing at the frozen ocean, crops) to make the trip worth it.
+- **Never a death as a plan.** Starving on Normal takes health to 1, where any hit kills; the trip up must start before the bar empties.
+
+### Last recorded failure
+rs-l04-b12, cold, relay 46175459562 lane 4: starving from tick 42,780, killed by a zombie at health 1.0 at 48,000.
