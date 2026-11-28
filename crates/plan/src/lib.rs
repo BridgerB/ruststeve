@@ -55,6 +55,9 @@ pub mod fortress_way;
 // <<< Q11
 pub mod hold;
 pub mod hunt;
+// >>> lane seed (gen)
+pub mod lane_seed;
+// <<< lane seed
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
 // <<< keep
@@ -82,6 +85,9 @@ pub mod stash;
 // >>> E4 (issue 20f): the crystals by pillar and strike.
 pub mod spikes;
 // <<< E4
+// >>> sprint (issue 56): the pace policy.
+pub mod sprint;
+// <<< sprint
 pub mod stairs;
 pub mod station;
 // >>> stronghold (Q4, issue 19f)
@@ -1024,6 +1030,14 @@ pub struct Plan {
     #[serde(default)]
     pub bow: bow::BowState,
     // <<< E8
+    // >>> lane seed (gen): the run's tick seed, held for tie-breaks (`lane_seed`).
+    #[serde(default)]
+    pub lane: lane_seed::Draw,
+    // <<< lane seed
+    // >>> sprint (issue 56): the pace gate's state for the task in hand (`sprint::PaceState`).
+    #[serde(default)]
+    pub pace: sprint::PaceState,
+    // <<< sprint
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1191,6 +1205,12 @@ impl Plan {
             // >>> E8
             bow: bow::BowState::default(),
             // <<< E8
+            // >>> lane seed (gen)
+            lane: lane_seed::Draw::default(),
+            // <<< lane seed
+            // >>> sprint
+            pace: sprint::PaceState::default(),
+            // <<< sprint
             acts: Vec::new(),
         }
     }
@@ -1257,15 +1277,24 @@ impl Plan {
 
     /// Why the current task runs, for the case file and the live stream.
     pub fn why(&self) -> String {
-        self.events
-            .last()
+        self.last_task_event()
             .map_or_else(|| "no task yet".to_owned(), |e| e.why.clone())
+    }
+
+    /// The newest event about the task, not its pace: what the bot is doing, for the case
+    /// file's "doing" and the progress rows. The pace gate's notes (`sprint::is_note`) come
+    /// after the task's own event and are skipped.
+    pub fn last_task_event(&self) -> Option<&PlanEvent> {
+        self.events.iter().rev().find(|e| !sprint::is_note(&e.what))
     }
 
     /// One tick: the controls to press. The world is read, never changed. Every task begun or
     /// dropped in the tick goes into the task ledger (issue 16e).
     pub fn step(&mut self, w: &World) -> Controls {
         let notes_before = self.event_count;
+        // >>> lane seed (gen)
+        self.lane_seed_watch(w);
+        // <<< lane seed
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
@@ -1286,8 +1315,51 @@ impl Plan {
         // Never stare (issue 17e): every look the planner sends leaves here, kept off endermen.
         let c = self.keep_look(w, c);
         self.track(w.session.server_ticks, notes_before);
-        c
+        // >>> sprint (issue 56): the pace gate, last, on the controls as sent. Its notes come after
+        // `track`, so they are never read as a task's reason.
+        self.pace_gate(w, c)
+        // <<< sprint
     }
+
+    // >>> lane seed (gen)
+    /// The first non-zero tick seed is held for the run, and the ties it breaks once a run are
+    /// broken then: the explore heading's first quarter (only while the heading is still the
+    /// default 0, so a heading a task already set is kept) and the turn's side. Noted once, with
+    /// whether each changed from the old default (`lane_seed::DEFAULT_START`).
+    fn lane_seed_watch(&mut self, w: &World) {
+        let Some(start) = self.lane.from_tick(w.seed) else {
+            return;
+        };
+        let heading_free = self.heading == lane_seed::DEFAULT_START.heading;
+        if heading_free {
+            self.heading = start.heading;
+        }
+        let said = |changed: bool| if changed { "changed" } else { "the default" };
+        self.note(
+            w.ticks,
+            format!(
+                "tie broken by the lane seed: explore heading starts at {}, turns of {}",
+                self.heading, start.turn
+            ),
+            format!(
+                "seed {:#018x}; heading {} ({}), turn {}",
+                self.lane.seed.unwrap_or(0),
+                if heading_free {
+                    said(start.heading != lane_seed::DEFAULT_START.heading)
+                } else {
+                    "held"
+                },
+                start.heading,
+                said(start.turn != lane_seed::DEFAULT_START.turn),
+            ),
+        );
+    }
+
+    /// The heading turned a quarter, to the lane seed's side (+90 with no seed).
+    fn turned(&self) -> f64 {
+        (self.heading + self.lane.turn()) % 360.0
+    }
+    // <<< lane seed
 
     /// A stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` is
     /// put down in a free main slot (else the window is asked for again), noted: every task
@@ -2217,7 +2289,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
-                        self.heading = (self.heading + 90.0) % 360.0;
+                        self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                         self.note(
                             tick,
                             format!("explore to {:?} failed: {f:?}", walk.target),
@@ -4246,6 +4318,20 @@ impl Plan {
                 return t;
             }
             self.refuse(log, tick);
+            // >>> sprint (issue 56): a log the reach walk cannot route to only because it is too
+            // high over every cell in range (`Goal::Reach`'s rise rule) is refused alone: the
+            // logs beside it, lower in the same tree, may be reached. A refused area round it hid
+            // the ground-level log at (191, 72, 25) four blocks off in the planner test (CI
+            // 46128712142; main reached it at tick 1293).
+            if self.too_high_only(w, log, tick) {
+                self.note(
+                    tick,
+                    format!("log too high to reach: {log:?}"),
+                    "a route to within range of it exists, none ends with it at most PICKUP_RISE over the feet; the log alone is refused".to_owned(),
+                );
+                continue;
+            }
+            // <<< sprint
             self.refused_areas.push((log, tick + FAILURE_MEMORY_TICKS));
         }
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
@@ -4277,7 +4363,7 @@ impl Plan {
                 return Task::Explore(walk);
             }
             self.expanded += walk.expanded;
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
         }
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
@@ -6280,7 +6366,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
-                self.heading = (self.heading + 90.0) % 360.0;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
@@ -6319,7 +6405,7 @@ impl Plan {
             self.refused.clear();
             self.refused_areas.clear();
             self.stalled.clear();
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
             self.note(
                 tick,
                 format!("relocate ({} of {MAX_RELOCATIONS})", self.relocations),
@@ -6406,6 +6492,23 @@ impl Plan {
         None
     }
 
+    /// Did a reach walk to `log` find no route only for its rise rule: does a walk to within the
+    /// same range, height counted loosely (`Goal::Near`), find one?
+    fn too_high_only(&mut self, w: &World, log: Cell, tick: u64) -> bool {
+        let mut near = Walk::new(
+            log,
+            Goal::Near {
+                pos: log,
+                range: walk::GOAL_RANGE,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        let found = near.route_now(w, tick) && near.route == Some(path::Status::Found);
+        self.expanded += near.expanded;
+        found
+    }
+
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         // Marooned (every walk failed, water beside the feet): swim to a far shore
@@ -6428,7 +6531,7 @@ impl Plan {
             if self.explored.iter().any(|e| {
                 f64::from((e.0 - target.0).pow(2) + (e.2 - target.2).pow(2)).sqrt() < EXPLORED_NEAR
             }) {
-                self.heading = (self.heading + 90.0) % 360.0;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 continue;
             }
             let mut walk = Walk::new(
@@ -6446,7 +6549,7 @@ impl Plan {
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
         }
         // No way out ahead: back along the trail, the newest mark far enough away that a route
         // reaches (bots dug into dead ends by drops and water, every way ahead refused:

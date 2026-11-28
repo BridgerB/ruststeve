@@ -310,6 +310,15 @@ jobs:
             echo "::error::lane $LANE: the enderman loot sequence was not reset"
             exit 1
           fi
+          # A piglin's barter draws from its own sequence (issue 82, probe 46181408588: the loot
+          # table gameplay/piglin_bartering, rolled with the world random sequence
+          # "minecraft:gameplay/piglin_bartering"), so lanes from one snapshot traded alike too.
+          reply="$(./target/release/rcon "random reset minecraft:gameplay/piglin_bartering $seed")"
+          echo "$reply"
+          if ! grep -q 'Reset random sequence' <<< "$reply"; then
+            echo "::error::lane $LANE: the barter loot sequence was not reset"
+            exit 1
+          fi
 
       - name: Race the lane
         # Under the job's limit by 9 minutes (the lanes job works it out), and the race itself
