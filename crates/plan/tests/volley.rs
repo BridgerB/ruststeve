@@ -617,8 +617,9 @@ fn the_lead_is_from_the_sample_s_age_and_one_tick() {
 }
 
 const GHAST: i32 = 50;
-/// A ghast 20 off over the plain, its feet 6 over the ground.
-const GHAST_AT: [f64; 3] = [0.5, 70.0, 20.5];
+/// A ghast about 24 off over the plain, its feet 6 over the ground; off the pillar's line (the
+/// pillar at x 0, z 10, up to 70, would stand in the flight from `FEET`).
+const GHAST_AT: [f64; 3] = [12.5, 70.0, 20.5];
 
 fn armed_with_ghast() -> World {
     let mut w = world();
@@ -732,6 +733,40 @@ fn a_ghast_is_never_a_melee_defend_target() {
         assert_eq!(s, DefendStatus::Running);
         assert!(!c.forward, "a step toward the ghast at {t}");
     }
+}
+
+/// Bow-mobs wall 3: a ghast within `defend_radius` (4) is no melee foe (`foe_except`'s near
+/// branch skips `shot_only` kinds); a zombie as near still is one.
+#[test]
+fn a_ghast_within_four_is_never_a_melee_foe_and_a_zombie_still_is() {
+    let r = rules();
+    let mut w = world();
+    add(&mut w, GHAST, EntityKind::Ghast, [0.5, 64.0, 3.5]);
+    assert_eq!(plan::defend::foe_except(&w, &r, &[], &[]), None);
+    add(&mut w, 31, EntityKind::Zombie, [3.5, 64.0, 0.5]);
+    assert_eq!(
+        plan::defend::foe_except(&w, &r, &[], &[]),
+        Some((31, EntityKind::Zombie))
+    );
+}
+
+/// The whole planner: a ghast within `defend_radius` begins no melee defend and draws no swing
+/// (a defend by the bow may be begun; that is the volley's).
+#[test]
+fn the_planner_never_melees_a_ghast_within_four() {
+    let mut w = world();
+    add(&mut w, GHAST, EntityKind::Ghast, [0.5, 64.0, 3.5]);
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        !told
+            .iter()
+            .any(|n| n.starts_with("defend Ghast") && !n.contains("(by the bow)")),
+        "{told:?}"
+    );
+    assert!(
+        !acts.iter().any(|a| matches!(a, Act::Attack { .. })),
+        "{acts:?}"
+    );
 }
 
 #[test]

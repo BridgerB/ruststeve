@@ -388,7 +388,8 @@ pub struct Survival {
     #[serde(default = "volley_pick_radius")]
     pub volley_pick_radius: f64,
     /// Kinds shot with the bow and never fought in melee (a ghast): not in `ranged`, which the
-    /// melee defend chases.
+    /// melee defend chases, and skipped by `defend::foe_except`'s near branch, so not even one
+    /// within `defend_radius` is a melee foe.
     #[serde(default)]
     pub shot_only: Vec<String>,
     /// No shot at a `shot_only` mob farther than this.

@@ -162,13 +162,14 @@ pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<A
 
 /// Kinds an arrow is never drawn on: a creeper is never fought; an enderman is never hurt by an
 /// arrow (the jar, probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile`
-/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); the
-/// dragon is the End's fight (`dragon`). Only the `ranged` kinds and the `shot_only` kinds (a
-/// ghast: 10 health, 2 full-draw arrows, config/archery.toml; bow-mobs wall 3) are shot at all: a
-/// melee foe is the melee loop's.
+/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); a
+/// ghast is shot directly, never its fireball: an arrow cannot return one (jar: deflection NONE,
+/// `AbstractHurtingProjectile.hurtServer` false; bow-mobs wall 3); the dragon is the dragon
+/// fight's. Only the `ranged` kinds and the `shot_only` kinds (a ghast: 10 health, 2 full-draw
+/// arrows, config/archery.toml) are shot at all: a melee foe is the melee loop's.
 ///
-/// If piglins are ever added to `ranged` (or `shot_only`), issue 82's rule that a calm piglin
-/// with gold is never a foe must be added here too: an arrow angers the whole group.
+/// If piglins are ever added to `ranged` (or `shot_only`), #82's rule must be added here too: a
+/// calm piglin, never a brute, is not shot while the bot wears a #piglin_safe_armor piece.
 pub fn never_shot(kind: EntityKind, rules: &SurvivalRules) -> bool {
     rules.never_fight.contains(&kind)
         || matches!(kind, EntityKind::Enderman | EntityKind::EnderDragon)
@@ -659,13 +660,19 @@ impl VolleyState {
 
     /// Lets a draw go, noted, if one is under way.
     fn let_go(&mut self, why: String) {
+        self.let_go_as("let go", why);
+    }
+
+    /// Lets a draw go, noted as `volley: draw on <kind> <id> <how>`: a fireball's let-go has its
+    /// own `how` so its firings count apart in the races (blaze fights among them).
+    fn let_go_as(&mut self, how: &str, why: String) {
         if let Some(v) = self.doing.take()
             && matches!(v.stage, Stage::Draw { .. })
         {
             self.acts.push(Act::ReleaseUse);
             self.let_go += 1;
             self.note(
-                format!("volley: draw on {:?} {} let go", v.kind, v.target),
+                format!("volley: draw on {:?} {} {how}", v.kind, v.target),
                 format!("{why}; {} draws let go", self.let_go),
             );
         }
@@ -730,11 +737,19 @@ impl VolleyState {
                     ),
                 );
             }
-            self.let_go(format!("{b:?}"));
-            if let Bar::Fireball(id, far) = b
-                && d.by_bow
-            {
-                return Some(self.dodge(w, d, id, far, tick));
+            if let Bar::Fireball(id, far) = b {
+                self.let_go_as(
+                    "let go for a fireball",
+                    format!(
+                        "fireball {id} {far:.1} off, its line within {}",
+                        defend::DODGE_CLEAR
+                    ),
+                );
+                if d.by_bow {
+                    return Some(self.dodge(w, d, id, far, tick));
+                }
+            } else {
+                self.let_go(format!("{b:?}"));
             }
             self.dodging = None;
             return self.no_shot(d, tick, &format!("{b:?}"));
