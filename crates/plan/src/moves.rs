@@ -1,0 +1,389 @@
+//! Moving while looking elsewhere (issue 70, docs/problems/strafe.md,
+//! brain/ruststeve/design/strafe-moves.md): which of the four move keys to hold so the body goes
+//! one way while its eyes face another. A dodge keeps its eyes on the dragon or its fireball, a
+//! retreat backs off facing the foe.
+//!
+//! The keys build vanilla's input vector (`KeyboardInput.tick`: strafe = left − right, forward =
+//! forward − back, each ±1), rotated by the look's yaw (`Entity.getInputVector`): "left" moves
+//! the body toward yaw − 90 (facing south, +z, left is east, +x), "right" toward yaw + 90, and a
+//! diagonal, normalised, exactly 45 degrees between. So eight ways, 45 degrees apart, relative to
+//! the look; and the sprint runs only with a forward impulse (`LocalPlayer.hasForwardImpulse`).
+//!
+//! Yaws are degrees, Notchian (south 0, west +90), as `physics::Controls::yaw`. Pure.
+
+use physics::Controls;
+
+/// Degrees between two neighbouring ways of the eight.
+pub const STEP: f64 = 45.0;
+/// The most a threat may lie off the wanted way and still be watched from a sprinting move: a
+/// look `STEP` off the way (forward and a side), the threat up to `STEP` off the look, inside a
+/// 16:9 screen's half width at the default 70-degree vertical field of view (about 51).
+pub const SPRINT_WATCH: f64 = 2.0 * STEP;
+
+/// The move keys held: a closed set of four.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Keys {
+    pub forward: bool,
+    pub back: bool,
+    pub left: bool,
+    pub right: bool,
+}
+
+impl Keys {
+    /// No key held.
+    pub const NONE: Keys = Keys {
+        forward: false,
+        back: false,
+        left: false,
+        right: false,
+    };
+
+    /// The keys for the way `k` steps of `STEP` clockwise (yaw up) from the look, `k` in -4..=4:
+    /// 0 forward, 1 forward and right, 2 right, 3 back and right, ±4 back, -1 forward and left,
+    /// -2 left, -3 back and left.
+    fn of_step(k: i32) -> Keys {
+        Keys {
+            forward: k.abs() <= 1,
+            back: k.abs() >= 3,
+            left: (-3..=-1).contains(&k),
+            right: (1..=3).contains(&k),
+        }
+    }
+
+    /// The degrees the body's way lies clockwise (yaw up) of the look with these keys held, or
+    /// `None` when they cancel to no move (none held, or forward with back and left with right).
+    pub fn offset(self) -> Option<f64> {
+        let forward = f64::from(i8::from(self.forward) - i8::from(self.back));
+        let strafe = f64::from(i8::from(self.left) - i8::from(self.right));
+        if forward == 0.0 && strafe == 0.0 {
+            return None;
+        }
+        Some((-strafe).atan2(forward).to_degrees())
+    }
+
+    /// The keys as the ledger writes them: "F", "F+L", "B+R", "L", "none".
+    pub fn words(self) -> String {
+        let held: Vec<&str> = [
+            (self.forward, "F"),
+            (self.back, "B"),
+            (self.left, "L"),
+            (self.right, "R"),
+        ]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, w)| *w)
+        .collect();
+        if held.is_empty() {
+            "none".to_owned()
+        } else {
+            held.join("+")
+        }
+    }
+}
+
+/// An angle in degrees brought into [-180, 180).
+pub fn wrap(deg: f64) -> f64 {
+    (deg + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// The steps of `STEP` nearest `deg` (already wrapped), a tie (exactly half way) going to the
+/// step nearer zero: toward forward, so a sprint can run.
+fn nearest_step(deg: f64) -> i32 {
+    let q = deg / STEP;
+    let k = if q >= 0.0 {
+        (q - 0.5).ceil()
+    } else {
+        (q + 0.5).floor()
+    };
+    k as i32
+}
+
+/// Which keys move the body along `want_yaw` while it faces `look_yaw`: of the eight ways, the
+/// nearest to the wanted one; a tie goes toward forward. Exact when the two differ by a multiple
+/// of 45 degrees (`hold` makes them so).
+pub fn relative(look_yaw: f64, want_yaw: f64) -> Keys {
+    Keys::of_step(nearest_step(wrap(want_yaw - look_yaw)))
+}
+
+/// `c` with the look at `look_yaw` and `keys` held in place of its move keys. The sprint wish is
+/// kept only with a forward impulse (vanilla refuses it otherwise); jump, sneak and pitch are
+/// kept.
+pub fn apply(c: Controls, look_yaw: f64, keys: Keys) -> Controls {
+    Controls {
+        forward: keys.forward,
+        back: keys.back,
+        left: keys.left,
+        right: keys.right,
+        yaw: look_yaw,
+        sprint: c.sprint && keys.forward,
+        ..c
+    }
+}
+
+/// The keys `c` holds.
+pub fn keys_of(c: &Controls) -> Keys {
+    Keys {
+        forward: c.forward,
+        back: c.back,
+        left: c.left,
+        right: c.right,
+    }
+}
+
+/// The yaw the body moves along under `c`: its look turned by its keys' offset; `None` when its
+/// keys make no move. A forward-only move's heading is its yaw, bit for bit (not wrapped: a
+/// check reading it reads what it read before).
+pub fn heading(c: &Controls) -> Option<f64> {
+    keys_of(c).offset().map(|o| c.yaw + o)
+}
+
+/// A move along a wanted way with a threat watched: the look, the keys, and whether the sprint
+/// may be asked.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Hold {
+    pub look: f64,
+    pub keys: Keys,
+    pub sprint: bool,
+}
+
+impl Hold {
+    /// The ledger's words for it: "keys F+L, sprint asked" or "keys B, no sprint".
+    pub fn words(self) -> String {
+        format!(
+            "keys {}, {}",
+            self.keys.words(),
+            if self.sprint {
+                "sprint asked"
+            } else {
+                "no sprint"
+            }
+        )
+    }
+}
+
+/// The look and keys that move the body exactly along `want_yaw` with the threat at `threat_yaw`
+/// watched. The look is always the wanted way turned a whole number of `STEP`s, so the keys move
+/// it exactly there (no drift off a walk's line):
+/// - the threat within `SPRINT_WATCH` of the way: the look the way itself, or `STEP` off it
+///   toward the threat (forward, or forward and a side), so the sprint can still be asked; the
+///   threat at most `STEP` off the look;
+/// - past that (the threat behind the way: a retreat, a dodge back): the look the turned way
+///   nearest the threat (a side, back and a side, or back), the threat within half a `STEP` of
+///   it, and no sprint (no forward impulse).
+///
+/// Ties go toward forward.
+pub fn hold(threat_yaw: f64, want_yaw: f64) -> Hold {
+    let off = wrap(threat_yaw - want_yaw);
+    // A hair over the line from float rounding (a bearing of exactly 90) is on it.
+    let k = if off.abs() <= SPRINT_WATCH + 1e-9 {
+        nearest_step(off).clamp(-1, 1)
+    } else {
+        nearest_step(off)
+    };
+    let look = wrap(want_yaw + f64::from(k) * STEP);
+    let keys = relative(look, want_yaw);
+    Hold {
+        look,
+        keys,
+        sprint: keys.forward,
+    }
+}
+
+/// `c`, a move toward its own yaw, turned into the same move with the eyes held on the threat at
+/// `threat_yaw` (`hold`): the look, the keys and the sprint wish kept only where a forward key
+/// is held. A tick with no move key keeps still, its look on the threat. The hold made is
+/// returned for the ledger, its `sprint` the wish as sent.
+pub fn watching(c: Controls, threat_yaw: f64) -> (Controls, Option<Hold>) {
+    if !c.forward {
+        return (
+            Controls {
+                yaw: threat_yaw,
+                ..c
+            },
+            None,
+        );
+    }
+    let h = hold(threat_yaw, c.yaw);
+    // The hold says what was sent: the sprint asked only where the move wished it too.
+    let h = Hold {
+        sprint: c.sprint && h.sprint,
+        ..h
+    };
+    (apply(c, h.look, h.keys), Some(h))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: f64, b: f64) -> bool {
+        wrap(a - b).abs() < 1e-9
+    }
+
+    const F: Keys = Keys {
+        forward: true,
+        back: false,
+        left: false,
+        right: false,
+    };
+
+    fn keys(forward: bool, back: bool, left: bool, right: bool) -> Keys {
+        Keys {
+            forward,
+            back,
+            left,
+            right,
+        }
+    }
+
+    #[test]
+    fn every_octant_has_its_keys() {
+        // Facing south (0): east (+x, yaw -90) is left, west (+90) right, north (180) back.
+        let cases = [
+            (0.0, keys(true, false, false, false)),
+            (45.0, keys(true, false, false, true)),
+            (90.0, keys(false, false, false, true)),
+            (135.0, keys(false, true, false, true)),
+            (180.0, keys(false, true, false, false)),
+            (-135.0, keys(false, true, true, false)),
+            (-90.0, keys(false, false, true, false)),
+            (-45.0, keys(true, false, true, false)),
+        ];
+        for look in [-170.0, -90.0, 0.0, 33.0, 179.0] {
+            for (off, k) in cases {
+                assert_eq!(relative(look, look + off), k, "look {look} off {off}");
+                // The keys' offset is the way back.
+                let o = k.offset().unwrap();
+                assert!(close(o, off), "{o} vs {off}");
+            }
+        }
+        // Near a way is that way.
+        assert_eq!(relative(0.0, 10.0), F);
+        assert_eq!(relative(0.0, -80.0), keys(false, false, true, false));
+    }
+
+    #[test]
+    fn the_wrap_at_180_is_one_way() {
+        assert!(close(wrap(190.0), -170.0));
+        assert!(close(wrap(-190.0), 170.0));
+        assert!(close(wrap(540.0), -180.0));
+        // Looking 170, wanting -170: 20 clockwise, forward.
+        assert_eq!(relative(170.0, -170.0), F);
+        // Looking -170, wanting 170 (20 the other way): forward.
+        assert_eq!(relative(-170.0, 170.0), F);
+        // Looking 170, wanting -100 (90 clockwise across the wrap): right.
+        assert_eq!(relative(170.0, -100.0), keys(false, false, false, true));
+        // Back across the wrap from either side.
+        assert_eq!(relative(-179.0, 1.0), keys(false, true, false, false));
+        assert_eq!(relative(179.0, -1.0), keys(false, true, false, false));
+        let c = Controls {
+            yaw: 170.0,
+            right: true,
+            ..Controls::default()
+        };
+        assert!(close(heading(&c).unwrap(), -100.0));
+    }
+
+    #[test]
+    fn ties_go_toward_forward() {
+        assert_eq!(relative(0.0, 22.5), F);
+        assert_eq!(relative(0.0, -22.5), F);
+        assert_eq!(relative(0.0, 67.5), keys(true, false, false, true));
+        assert_eq!(relative(0.0, -67.5), keys(true, false, true, false));
+        assert_eq!(relative(0.0, 112.5), keys(false, false, false, true));
+        assert_eq!(relative(0.0, 157.5), keys(false, true, false, true));
+        assert_eq!(relative(0.0, -157.5), keys(false, true, true, false));
+    }
+
+    #[test]
+    fn apply_holds_the_look_and_drops_the_sprint_without_forward() {
+        let c = Controls {
+            forward: true,
+            jump: true,
+            yaw: 12.0,
+            pitch: Some(30.0),
+            sprint: true,
+            ..Controls::default()
+        };
+        let l = apply(c, 57.0, keys(true, false, true, false));
+        assert!(l.forward && l.left && !l.right && !l.back && l.sprint && l.jump);
+        assert!(close(l.yaw, 57.0) && l.pitch == Some(30.0));
+        let s = apply(c, 57.0, keys(false, false, true, false));
+        assert!(!s.forward && s.left && !s.sprint);
+        assert!(close(heading(&s).unwrap(), -33.0));
+        assert_eq!(heading(&apply(c, 0.0, Keys::NONE)), None);
+        // Opposites cancel.
+        assert_eq!(keys(true, true, false, false).offset(), None);
+        assert_eq!(keys(false, false, true, true).offset(), None);
+    }
+
+    #[test]
+    fn a_threat_beside_the_way_is_watched_from_a_sprint() {
+        // Moving south (0) with the threat due west (+90): the look 45 toward it, forward and
+        // left, sprint asked; the threat 45 off the look.
+        let h = hold(90.0, 0.0);
+        assert!(close(h.look, 45.0), "{h:?}");
+        assert_eq!(h.keys, keys(true, false, true, false));
+        assert!(h.sprint);
+        assert!(close(h.look + h.keys.offset().unwrap(), 0.0));
+        // The other side: forward and right.
+        let h = hold(-90.0, 0.0);
+        assert!(close(h.look, -45.0) && h.keys == keys(true, false, false, true) && h.sprint);
+        // Ahead (within half a step): the look the way, forward only.
+        let h = hold(20.0, 0.0);
+        assert!(close(h.look, 0.0) && h.keys == F && h.sprint);
+        // Across the wrap: moving 170, the threat at -100 (90 clockwise).
+        let h = hold(-100.0, 170.0);
+        assert!(close(h.look, -145.0) && h.sprint, "{h:?}");
+        assert!(close(h.look + h.keys.offset().unwrap(), 170.0));
+    }
+
+    #[test]
+    fn a_threat_behind_the_way_is_faced_with_no_sprint() {
+        // A retreat: moving north (180) from a threat due south (0): back, facing it.
+        let h = hold(0.0, 180.0);
+        assert!(close(h.look, 0.0), "{h:?}");
+        assert_eq!(h.keys, keys(false, true, false, false));
+        assert!(!h.sprint);
+        // The threat 120 off the way: the look the turned way nearest (90 off), a pure strafe.
+        let h = hold(120.0, 0.0);
+        assert!(close(h.look, 90.0) && h.keys == keys(false, false, true, false));
+        assert!(!h.sprint);
+        // 150 off: back and a side.
+        let h = hold(-150.0, 0.0);
+        assert!(close(h.look, -135.0) && h.keys == keys(false, true, false, true));
+        // Every case moves exactly along the way.
+        for t in (-180..180).step_by(7) {
+            for want in [-170.0, -30.0, 0.0, 95.0, 179.5] {
+                let h = hold(f64::from(t), want);
+                let way = h.look + h.keys.offset().unwrap();
+                assert!(close(way, want), "threat {t} want {want}: {h:?}");
+                let seen = wrap(f64::from(t) - h.look).abs();
+                if h.sprint {
+                    assert!(seen <= STEP + 1e-9, "threat {t} want {want}: {h:?}");
+                } else {
+                    assert!(seen <= STEP / 2.0 + 1e-9, "threat {t} want {want}: {h:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn watching_keeps_a_still_tick_still() {
+        let c = Controls {
+            yaw: 0.0,
+            ..Controls::default()
+        };
+        let (s, h) = watching(c, 77.0);
+        assert!(h.is_none() && !s.forward && !s.back && !s.left && !s.right);
+        assert!(close(s.yaw, 77.0));
+        let go = Controls {
+            forward: true,
+            sprint: true,
+            yaw: 0.0,
+            ..Controls::default()
+        };
+        let (b, h) = watching(go, 180.0);
+        assert!(b.back && !b.forward && !b.sprint && h.is_some_and(|h| !h.sprint));
+    }
+}

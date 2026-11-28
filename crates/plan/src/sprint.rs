@@ -231,7 +231,8 @@ pub fn judge_fed(w: &World, hungry_below: i32, edible: bool, pace: Pace, c: &Con
     if body.in_water || body.eye_in_water {
         return Verdict::Refused(Refusal::Swim);
     }
-    if let Some(r) = ground_ahead(w, &body, c.yaw) {
+    // strafe (70): the ground read along the way the keys move the body, not the look.
+    if let Some(r) = ground_ahead(w, &body, crate::moves::heading(c).unwrap_or(c.yaw)) {
         return Verdict::Refused(r);
     }
     if !budgeted {
@@ -480,7 +481,7 @@ impl Plan {
                 if w.body.is_some_and(|b| {
                     b.horizontal_collision
                         && !b.minor_horizontal_collision
-                        && !step_up_ahead(w, &b, c.yaw)
+                        && !step_up_ahead(w, &b, crate::moves::heading(&c).unwrap_or(c.yaw))
                 }) =>
             {
                 Verdict::Refused(Refusal::Wall)
@@ -739,6 +740,35 @@ mod tests {
         });
         assert_eq!(judge(&w, HUNGRY, Pace::Walk, &back), Verdict::Sprint);
     }
+
+    // >>> strafe (70)
+    /// The ground is read along the way the keys move the body, not the look: facing south-east
+    /// (yaw -45) with forward and left held the body goes east (+x), and lava by that line (not
+    /// by the facing's) refuses the sprint; the same look walked forward sprints.
+    #[test]
+    fn a_strafe_reads_the_ground_along_its_way_not_its_look() {
+        let mut w = flat();
+        // Beside the floor of (2, 64, 0), the travel line's second cell; the facing's one cell,
+        // (1, 64, 1), has no lava beside its floor.
+        put(&mut w, (3, 63, 0), BlockKind::Lava);
+        let strafe = Controls {
+            forward: true,
+            left: true,
+            yaw: -45.0,
+            sprint: true,
+            ..Controls::default()
+        };
+        assert_eq!(
+            judge(&w, HUNGRY, Pace::Walk, &strafe),
+            Verdict::Refused(Refusal::Lava)
+        );
+        let facing = Controls {
+            left: false,
+            ..strafe
+        };
+        assert_eq!(judge(&w, HUNGRY, Pace::Walk, &facing), Verdict::Sprint);
+    }
+    // <<< strafe
 
     #[test]
     fn a_drop_or_water_ahead_refuses() {
