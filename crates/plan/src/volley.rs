@@ -57,8 +57,13 @@ const OURS_TICKS: u64 = 3;
 /// An arrow within this of the eye when it appears is ours (it starts 0.1 under the eye and
 /// moves 3 blocks its first tick).
 const OURS_NEAR: f64 = 4.0;
-/// Client ticks an arrow of ours stays put before it counts as stuck (a second).
+/// Client ticks an arrow of ours stays put before it counts as stuck: a second (the jar lets
+/// one be collected 7 ticks after it lands, probe 46171938966).
 const STUCK_TICKS: u64 = 20;
+/// An arrow in the ground is gone after 1,200 ticks (the jar, probe 46171938966:
+/// `AbstractArrow.tickDespawn`); one lying longer than this is not walked to, the walk's own
+/// time kept in hand.
+const ARROW_GONE_TICKS: u64 = 1200 - PICKUP_TICKS;
 /// Moved less than this between two looks: put.
 const STUCK_MOVE: f64 = 0.01;
 /// Arrows of ours remembered at once.
@@ -68,184 +73,28 @@ const PICKUP_TICKS: u64 = 200;
 /// A pickup cell refused for this many ticks after a walk to it ended (`FAILURE_MEMORY_TICKS`).
 const PICKUP_REFUSE: u64 = crate::FAILURE_MEMORY_TICKS;
 
-/// A target's box: half its width and its height over its feet.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Size {
-    pub half: f64,
-    pub height: f64,
-}
-
-// The stand-ins for 76-flight's `bow::body_of`, `bow::aim_moving` and `Entity::seen_vel`: each
-// behind one function, so the swap is one line each.
-
-/// The box of a kind shot at (vanilla `EntityType`: skeleton, stray and bogged 0.6 by 1.99, a
-/// blaze 0.6 by 1.8, a wither skeleton 0.7 by 2.4). `None` for a kind never shot.
-pub fn size_of(kind: EntityKind) -> Option<Size> {
-    // A table, not a match: the kinds are a generated set of hundreds (no `_ =>` arm).
-    const SIZES: &[(EntityKind, Size)] = &[
-        (
-            EntityKind::Skeleton,
-            Size {
-                half: 0.3,
-                height: 1.99,
-            },
-        ),
-        (
-            EntityKind::Stray,
-            Size {
-                half: 0.3,
-                height: 1.99,
-            },
-        ),
-        (
-            EntityKind::Bogged,
-            Size {
-                half: 0.3,
-                height: 1.99,
-            },
-        ),
-        (
-            EntityKind::Blaze,
-            Size {
-                half: 0.3,
-                height: 1.8,
-            },
-        ),
-        (
-            EntityKind::WitherSkeleton,
-            Size {
-                half: 0.35,
-                height: 2.4,
-            },
-        ),
-    ];
-    SIZES.iter().find(|(k, _)| *k == kind).map(|(_, s)| *s)
-}
-
-/// A mob's velocity as seen, blocks a server tick. Until `world::Entity::seen_vel` lands, still.
-pub fn seen_vel(_e: &Entity) -> [f64; 3] {
-    [0.0; 3]
-}
-
-/// The margin the jar grows a box by for an arrow `age` ticks old (`ProjectileUtil.computeMargin`,
-/// as `bow::margin_at`).
-fn margin_at(age: usize) -> f64 {
-    let a = f64::from(u32::try_from(age).unwrap_or(u32::MAX));
-    ((a - 2.0) / 20.0).clamp(0.0, bow::MARGIN)
-}
-
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
-/// The aim at a target with feet at `pos` moving at `vel`, from feet at `feet`: its middle led by
-/// the velocity over the flight's ticks (a fixed point, five rounds), the low arc's pitch, then the
-/// whole flight checked against its box (at its place at each tick, grown by the margin for the
-/// tick's age) and the cells `blocked` says no arrow passes. The stand-in for `bow::aim_moving`.
-pub fn aim_moving(
-    feet: [f64; 3],
-    pos: [f64; 3],
-    vel: [f64; 3],
-    size: Size,
-    min_range: f64,
-    max_range: f64,
-    blocked: &mut impl FnMut(Cell) -> bool,
-) -> Result<Aim, Miss> {
-    let from = bow::start(feet);
-    let range = dist(feet, pos);
-    if range < min_range {
-        return Err(Miss::Near);
-    }
-    if range > max_range {
-        return Err(Miss::Far);
-    }
-    let at = |t: f64| {
-        [
-            pos[0] + vel[0] * t,
-            pos[1] + vel[1] * t,
-            pos[2] + vel[2] * t,
-        ]
+/// Where to lead from, and on what: the mob's place pushed on by its seen velocity over the
+/// sample's age and one tick more (the release goes out before that tick's look), and that
+/// velocity (`Entity::seen_vel_now`, zero once it stood still, none before two moves or after a
+/// teleport: then it is taken as still).
+pub fn lead(w: &World, e: &Entity) -> ([f64; 3], [f64; 3]) {
+    let Some(v) = e.seen_vel_now(w.ticks) else {
+        return (e.pos, [0.0; 3]);
     };
-    let mut ticks = 0.0f64;
-    let mut pitch = 0.0f64;
-    let mut mid = [pos[0], pos[1] + size.height / 2.0, pos[2]];
-    for _ in 0..5 {
-        let p = at(ticks);
-        mid = [p[0], p[1] + size.height / 2.0, p[2]];
-        let flat = (mid[0] - from[0]).hypot(mid[2] - from[2]);
-        pitch = bow::solve_pitch(flat, mid[1] - from[1]).ok_or(Miss::NoArc)?;
-        // The flight's ticks to that point across, at that pitch.
-        let next = ticks_to(flat, pitch).ok_or(Miss::NoArc)?;
-        if (next - ticks).abs() < 0.5 {
-            break;
-        }
-        ticks = next;
-    }
-    let yaw = bow::yaw_toward(from, mid);
-    #[allow(clippy::cast_possible_truncation)]
-    let sent = pitch as f32;
-    let d = bow::direction(yaw, f64::from(sent));
-    let v = [d[0] * bow::SPEED, d[1] * bow::SPEED, d[2] * bow::SPEED];
-    let points = bow::fly(from, v, bow::FLIGHT_TICKS);
-    let flat = (mid[0] - from[0]).hypot(mid[2] - from[2]);
-    for (i, pair) in points.windows(2).enumerate() {
-        let (a, b) = (pair[0], pair[1]);
-        let m = margin_at(i);
-        #[allow(clippy::cast_precision_loss)]
-        let p = at(i as f64 + 1.0);
-        let h = size.half + m;
-        let lo = [p[0] - h, p[1] - m, p[2] - h];
-        let hi = [p[0] + h, p[1] + size.height + m, p[2] + h];
-        let hit = bow::segment_box(a, b, lo, hi);
-        let end = hit.unwrap_or(1.0);
-        let len = dist(a, b);
-        let samples = (len / 0.1).ceil().max(1.0);
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let n = samples as u32;
-        for s in 0..n {
-            let t = f64::from(s) / samples;
-            if t >= end {
-                break;
-            }
-            let q = [
-                a[0] + (b[0] - a[0]) * t,
-                a[1] + (b[1] - a[1]) * t,
-                a[2] + (b[2] - a[2]) * t,
-            ];
-            let c = path::feet_cell(q);
-            if blocked(c) {
-                return Err(Miss::Blocked(c));
-            }
-        }
-        if hit.is_some() {
-            return Ok(Aim {
-                yaw,
-                pitch: sent,
-                ticks: u32::try_from(i + 1).unwrap_or(u32::MAX),
-                range,
-                high: false,
-            });
-        }
-        if (b[0] - from[0]).hypot(b[2] - from[2]) > flat + 2.0 * (size.half + bow::MARGIN) + 1.0 {
-            break;
-        }
-    }
-    Err(Miss::Wide)
-}
-
-/// Ticks of flight to `flat` across at `pitch`, fractional.
-fn ticks_to(flat: f64, pitch: f64) -> Option<f64> {
-    let p = pitch.to_radians();
-    let (mut h, mut vh) = (0.0f64, bow::SPEED * p.cos());
-    for i in 0..bow::FLIGHT_TICKS {
-        if h + vh >= flat {
-            #[allow(clippy::cast_precision_loss)]
-            return Some(i as f64 + if vh > 0.0 { (flat - h) / vh } else { 0.0 });
-        }
-        h += vh;
-        vh *= bow::DRAG;
-    }
-    None
+    #[allow(clippy::cast_precision_loss)]
+    let age = e.seen_vel_at.map_or(0, |at| w.ticks.saturating_sub(at)) as f64 + 1.0;
+    (
+        [
+            e.pos[0] + v[0] * age,
+            e.pos[1] + v[1] * age,
+            e.pos[2] + v[2] * age,
+        ],
+        v,
+    )
 }
 
 /// Whether an arrow cannot pass a cell, strictly from what was seen: a cell never seen exposed is
@@ -257,31 +106,65 @@ pub fn blocks_flight(w: &World, c: Cell) -> bool {
     })
 }
 
-/// The aim from feet at `feet` at the mob `e`, within `max_range`.
+/// The cells an enderman's box (0.6 by 2.9, `defend::ENDERMAN_HALF_WIDTH`, `ENDERMAN_HEIGHT`)
+/// overlaps: an arrow on its way through one makes it teleport and is wasted (the jar,
+/// probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile` source and takes
+/// no damage), so a shot's flight counts them as blocks (bow-mobs wall 2).
+pub fn enderman_cells(w: &World) -> Vec<Cell> {
+    let mut out = Vec::new();
+    for e in w.entities.values() {
+        if e.dead || e.kind != EntityKind::Enderman {
+            continue;
+        }
+        let h = defend::ENDERMAN_HALF_WIDTH;
+        let lo = path::feet_cell([e.pos[0] - h, e.pos[1], e.pos[2] - h]);
+        let hi = path::feet_cell([
+            e.pos[0] + h,
+            e.pos[1] + defend::ENDERMAN_HEIGHT,
+            e.pos[2] + h,
+        ]);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for z in lo.2..=hi.2 {
+                    out.push((x, y, z));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The aim from feet at `feet` at the mob `e`, within `max_range`: through cells seen open,
+/// never through an enderman.
 pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<Aim, Miss> {
-    let size = size_of(e.kind).ok_or(Miss::NoArc)?;
-    let mut blocked = |c: Cell| blocks_flight(w, c);
-    aim_moving(
+    let body = bow::body_of(e.kind).ok_or(Miss::NoArc)?;
+    let endermen = enderman_cells(w);
+    let mut blocked = |c: Cell| endermen.contains(&c) || blocks_flight(w, c);
+    let (pos, vel) = lead(w, e);
+    bow::aim_moving(
         feet,
-        e.pos,
-        seen_vel(e),
-        size,
+        pos,
+        vel,
+        body,
         defend::STRIKE_REACH,
         max_range,
         &mut blocked,
     )
 }
 
-/// Kinds an arrow is never drawn on: a creeper is never fought; an enderman teleports from
-/// arrows and is the pocket's (`Plan::ender_threat`); a ghast and the dragon wait for the jar's
-/// facts (docs/problems/bow-mobs.md).
+/// Kinds an arrow is never drawn on: a creeper is never fought; an enderman is never hurt by an
+/// arrow (the jar, probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile`
+/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); a
+/// ghast and the dragon wait for the jar's facts (docs/problems/bow-mobs.md). Only the `ranged`
+/// kinds are shot at all: a melee foe is the melee loop's.
 pub fn never_shot(kind: EntityKind, rules: &SurvivalRules) -> bool {
     rules.never_fight.contains(&kind)
         || matches!(
             kind,
             EntityKind::Enderman | EntityKind::Ghast | EntityKind::EnderDragon
         )
-        || size_of(kind).is_none()
+        || !rules.ranged.contains(&kind)
+        || bow::body_of(kind).is_none()
 }
 
 /// What bars a draw now. A closed set: each is named in the draw's ledger note.
@@ -959,7 +842,8 @@ impl VolleyState {
         };
         let mut out: Vec<(f64, Cell, String)> = Vec::new();
         for o in &self.ours {
-            if tick.saturating_sub(o.since) >= STUCK_TICKS && ok(o.at) {
+            let lying = tick.saturating_sub(o.since);
+            if (STUCK_TICKS..ARROW_GONE_TICKS).contains(&lying) && ok(o.at) {
                 out.push((
                     dist(body.pos, o.at),
                     path::feet_cell(o.at),

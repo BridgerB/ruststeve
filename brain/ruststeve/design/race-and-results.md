@@ -5,8 +5,8 @@ type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
 aliases: [stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@2ca3cf7 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@1dfcf4f clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
   - "ruststeve:crates/bot/src/lib.rs#pub fn run(opts: Opts) -> Result<Outcome, String> {"
@@ -17,6 +17,7 @@ sourceRefs:
   - "ruststeve:crates/results/src/lib.rs#pub fn signature(&self) -> [String; 4] {"
   - "ruststeve:crates/results/src/config.rs#pub fn start_commands(start: &Start, bot: &str, index: usize) -> Vec<String> {"
   - "ruststeve:config/race.toml#bots_per_server = 14"
+  - "ruststeve:crates/results/src/lib.rs#pub struct VolleyCounts {"
   - "ruststeve:config/starts.toml#kit = [[\"crafting_table\", 1], [\"oak_log\", 4]]"
   - "ruststeve:.github/workflows/race.yml#./target/release/race --lane \"$LANE\""
   - "clojurecraft:docs/HANDOFF-RUSTSTEVE.md#Every ending has a case file"
@@ -118,6 +119,9 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 - Issue 20 part 2 (Bridger, 2026-11-27): checkpoints `crystals_5` and `crystals_1` between `island` and `crystals`, after race 45994686575 had three bots at 1 crystal left and one at 2 with no snapshot past `island`. Between them, not after `win`, so `Ord` stays the ladder: the snapshot taker keeps the highest stage by `Ord`, and the plan reads `stage_reached >= crystals` as every crystal gone. `world::stage::crystals_left` counts memory's destroyed spikes (a removal with its blast at its spot), never the crystals tracked: its first form (alive within 60 of the fountain with every spike loaded) fired `crystals_5` on tick 40 in all 12 lanes of races 46044026128 and 46045482138, the server untracking and re-sending the crystals on a resume. The End row's `left` is the last senses row's `crystals_left` (the stages' count, ` left N` on a senses line; a resume carries it), or on older rows 10 less `struck` and `blast`; `far` and `gone` are untrackings (race 45994686575's lanes 3 and 4 read "1 left" with 6 and 2 standing).
 - Issue 56: **each stage's tick**. `story::stage_ticks` reads the ledger's `Fact::Stage` lines into the tick each stage was first reached: a stage counts as reached when the stage told is at or past it, so a stage jumped over takes the jump's tick (a snapshot start's own stages read its first tick, near zero) and a stage lost and held again keeps its first. The ticks are the ledger's session server ticks (`Stamped::at`, counted from the connect; `Row::server_ticks` counts from play, a few ticks later). They go into `Story::stage_ticks` and the batch row's `stage_ticks` (`Case::stage_ticks`), and the planner's first met tick into `PlanSummary::met_at` (`Outcome::aim_met_at`, set the tick `reached` or `met` turns true) and `Row::aim_tick`; all `#[serde(default)]`, so older files read with none. The summary prints, after the k/n table, `| commit | start | stage | k/n | median tick | p25 | p75 |` per (commit, start, source) for each stage some run reached after its start (k the runs that reached it of n counted, the ticks over those k, nearest rank); the stages a run held from its first stage tick (a snapshot's own ladder) are one row, `<first> to <last>, held at the start`, with no ticks (race 46108868213 read 26 rows of tick 20 before this), and the aim line gains `; met at median tick M (p25, p75, k runs)`. `results summary` fills a row with no ticks (a batch from before issue 56) from `<bot>.ledger.rsl` beside its batch (`results::fill_stage_ticks`), so an old race's release gets the table too; a batch with no ticks and no ledgers prints none. This is the speed measure for #56 ("the median tick of the kit is earlier") and every later speed issue.
 - Issue 20b: a batch row keeps `end` (`Case::end`, from the story's `EndCounts`: eyes placed, the End entered, crystals seen, left and gone by how, pillars, strikes, blows both ways, breath, gaze near misses, the dragon dead, the credits, the dragon's health a point a minute); the summary prints `end <bot>: …` and `dragon health <bot>: …` for each run that had an End.
+
+## Issue 76: the bow's shots in the case file
+- `Case.volley` (`results::VolleyCounts`, serde default, `None` in older cases and for a run that shot no arrow) is filled by `race.rs` from `Plan::volley` ([[combat-and-pacing]]): shots, hits (the mob's hurt from the bot's arrow), misses, unseen, draws let go, pickups, arrows picked up, and kills by kind with the arrows shot at those foes. `arrows_per_kill("blaze")` is the issue's measure, pooled over races from the case files. The case text prints one `volley:` line for a run that shot. There is no summary row yet: `text.rs` waits for the lead.
 
 ## See also
 - [[observability]] - what every run produces.
