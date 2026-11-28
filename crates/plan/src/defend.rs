@@ -989,6 +989,7 @@ impl Defend {
                 yaw,
                 pitch: c.pitch,
                 sprint: false,
+                ..Controls::default()
             };
             return (c, act, status);
         }
@@ -1151,6 +1152,7 @@ impl Defend {
                             yaw,
                             pitch: None,
                             sprint: true,
+                            ..Controls::default()
                         },
                         None,
                         DefendStatus::Running,
@@ -1224,6 +1226,7 @@ impl Defend {
                         yaw: away,
                         pitch: None,
                         sprint: true,
+                        ..Controls::default()
                     },
                     strike,
                     DefendStatus::Running,
@@ -1326,6 +1329,7 @@ impl Defend {
                                 yaw,
                                 pitch: None,
                                 sprint: false,
+                                ..Controls::default()
                             },
                             act,
                             DefendStatus::Running,
@@ -1383,6 +1387,7 @@ impl Defend {
                                 yaw,
                                 pitch: None,
                                 sprint: false,
+                                ..Controls::default()
                             },
                             None,
                             DefendStatus::Running,
@@ -1442,6 +1447,7 @@ impl Defend {
                             yaw: toward,
                             pitch: None,
                             sprint: false,
+                            ..Controls::default()
                         },
                         None,
                         DefendStatus::Running,

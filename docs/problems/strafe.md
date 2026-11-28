@@ -39,6 +39,33 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 **What it means for the bot (not this issue's fix).** A place where the bot is shot again and again is a shooting gallery, and nothing makes the planner leave it: each death came at the end of 5 to 17 hits. The structural answer is a progress invariant on harm: arrow hits counted per area, and an area over a limit refused for mining for a while, as `flee_clear` refuses a creeper's ground. That belongs to #76 (bow against mobs: fight back at range) or a later wall. Strafe does not change it.
 
+## Measured (70-machine, probe 46183736540, `javap -c -p -constants` of the 26.1.2 client jar)
+Every number is in `config/strafe.toml` with its class and method. The prose is `brain/ruststeve/design/strafe.md`.
+
+| What | Value | Source |
+|---|---|---|
+| Keys | forward = `calculateImpulse(forward, back)`, strafe = `calculateImpulse(left, right)`: +1, -1, or 0 for both or neither | `KeyboardInput.calculateImpulse`, `KeyboardInput.tick` |
+| Key vector | `Vec2(strafe, forward).normalized()`: a diagonal's parts are 0.7071; under 1.0E-4 long it is zero | `KeyboardInput.tick`, `Vec2.normalized` |
+| Scales | no keys stays zero; else ×0.98, ×`itemUseSpeedMultiplier` while using an item, ×`sneaking_speed` (0.3) while crouching or crawling | `LocalPlayer.modifyInput`, from `LocalPlayer.applyInput` (which replaces `LivingEntity.applyInput`'s own 0.98) |
+| Square map | length ×`√(1 + (minor/major)²)`, capped at 1: an axis is unchanged, a diagonal walk goes from 0.98 to 1, a diagonal sneak's parts are each 0.294 | `modifyInputSpeedForSquareMovement`, `distanceToUnitSquare` |
+| Turn | `(xxa, 0, zza)`: under 1.0E-7 squared nothing, over 1 normalised, ×speed, then `(x·cos − z·sin, z·cos + x·sin)` with `yaw × 0.017453292f` through `Mth`'s table | `Entity.moveRelative`, `Entity.getInputVector` |
+| Paces (derived) | straight in any key 4.317 b/s; diagonal 4.405 (3.115 each axis); diagonal sneak 1.295 each axis; diagonal sprint 5.727 | the above with `config/sprint.toml` [speed] |
+| Sprint needs | a forward impulse: the key vector's forward part over 1.0E-5, so forward and not back, a strafe key or none. A strafe alone, a back-off, or forward with back never sprints; letting forward go stops a running sprint | `ClientInput.hasForwardImpulse`, `canStartSprinting`, `shouldStopRunSprinting` |
+| Minor collision | `xxa` and `zza` turned by the yaw, against the collided move, under 8°: read along the input, strafe included, not the facing | `LocalPlayer.isHorizontalCollisionMinor` |
+| Sprint-jump | its 0.2 push stays along the yaw | `LivingEntity.jumpFromGround` (S1) |
+| Flags | forward 1, backward 2, left 4, right 8, jump 16, shift 32, sprint 64 | `Input.<clinit>` |
+| Server | keeps the input (`setLastClientInput`) and reads only shift (`setShiftKeyDown`); nothing moves by the strafe flags | `ServerGamePacketListenerImpl.handlePlayerInput` |
+
+What this changes in the plan:
+- **A forward diagonal sprints.** A dodge that holds forward with left or right runs at 5.727 b/s, faster than a straight sprint. A pure strafe or a back-off walks at 4.317 and cannot sprint at all.
+- **A diagonal walk is 2% faster than a straight one** (4.405 against 4.317): the square map, not a bug.
+- **The server takes the keys on trust.** It moves nothing by them, so the parity rows are the only check that the body moves as a client does.
+- **Item use slows the input** by the item's own multiplier (`itemUseSpeedMultiplier`, not a fixed 0.2). The body does not model it, as `physics::sprint_allowed` already assumes the bot moves without using an item; a walk that eats on the move is faster in the model than in the game.
+
+Done in the machine (70-machine): `physics::Controls` `back`, `left`, `right`; `physics::input_vector` (steps above, a single axis kept exact, so forward-only is bit for bit as before); `forward_impulse` in `sprint_allowed`; `minor_collision` turns the whole input; `World::input_flags` sends backward, left and right; the sim reads only shift, as the server does. Unit tests in `crates/physics/src/lib.rs`, the config held equal by `crates/physics/tests/strafe_config.rs`.
+
+Not read: `Mth.sin`'s table is not used (the physics keeps libm's `sin`, as the walk always has, and the differential holds it equal to clojurecraft); swimming's input (`travelInWater` takes the same `moveRelative`, so a strafe in water follows the same rule, but the swim pose is not modelled).
+
 ## Parity (70-parity)
 **Status: rows written, not yet run.** Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
 
@@ -57,5 +84,6 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
 - **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
+||||||| 09b030bb
 
 ## Walls (lead)

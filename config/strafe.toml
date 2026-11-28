@@ -1,0 +1,76 @@
+# Strafe and back, every number read from the 26.1.2 client jar (issue 70, "measure").
+#
+# Source: probe 46183736540 on issue-70-machine, `javap -c -p -constants` of the 26.1.2 client
+# jar from Mojang's version manifest (KeyboardInput, ClientInput, LocalPlayer, Entity,
+# LivingEntity, Player, Input, Vec2, Mth, ServerGamePacketListenerImpl; the client jar carries the
+# server's classes too). Each value names the class and method it was read from. The jar stores
+# some numbers as floats: those are written as the float's round value, as config/sprint.toml
+# does. The physics mirrors them as constants (the core reads no files); the test
+# crates/physics/tests/strafe_config.rs holds the two equal. The prose is in
+# brain/ruststeve/design/strafe.md; the findings in docs/problems/strafe.md "Measured".
+
+[keys]
+# KeyboardInput.calculateImpulse(a, b): a == b gives 0.0f, else a ? 1.0f : -1.0f.
+# KeyboardInput.tick: forward = calculateImpulse(forward, backward), strafe =
+# calculateImpulse(left, right); moveVector = new Vec2(strafe, forward).normalized(). Left is +x
+# of the input (xxa), forward +z (zza).
+impulse = 1.0
+# Vec2.normalized: length Mth.sqrt(x² + y²); under 1.0E-4f it is ZERO, else (x / len, y / len).
+normalized_min = 1.0e-4
+
+[input]
+# LocalPlayer.applyInput (overriding LivingEntity.applyInput, which is not called for the
+# player): xxa, zza = modifyInput(input.getMoveVector()). LocalPlayer.modifyInput(v): a vector of
+# squared length 0 is returned as is; else v × 0.98f (the 0.98 every key gets), × the item's
+# itemUseSpeedMultiplier() while using an item and not a passenger, × the sneaking_speed attribute
+# while isMovingSlowly (crouching or visually crawling), then
+# modifyInputSpeedForSquareMovement.
+input_scale = 0.98
+# LocalPlayer.modifyInput: Attributes.SNEAKING_SPEED's value, default 0.3 (physics
+# SNEAKING_SPEED, probe 45339873719).
+sneak_scale = 0.3
+# LocalPlayer.modifyInputSpeedForSquareMovement(v): len = v.length(); len <= 0 returns v; else
+# u = v × (1 / len), d = distanceToUnitSquare(u), u × min(len × d, 1.0f).
+# LocalPlayer.distanceToUnitSquare(u): a = |u.x|, b = |u.y|; r = b > a ? a / b : b / a;
+# Mth.sqrt(1 + r²). On an axis r = 0 and d = 1 (the map is the identity); on a diagonal d = √2.
+square_cap = 1.0
+
+[turn]
+# Entity.moveRelative(speed, input): velocity += getInputVector(input, speed, yRot).
+# Entity.getInputVector(v, speed, yaw): squared length under 1.0E-7 gives ZERO; over 1.0 it is
+# normalised; then × speed and turned with f = yaw × 0.017453292f, Mth.sin / Mth.cos (the
+# table): (x·cos − z·sin, y, z·cos + x·sin).
+input_min_sq = 1.0e-7
+degrees_to_radians = 0.017453292
+
+[sprint]
+# ClientInput.hasForwardImpulse: moveVector.y > 1.0E-5f, the normalised key vector before
+# modifyInput. So forward held and back not, with or without a strafe key: a diagonal forward
+# sprints, a strafe, a back-off or forward with back does not. canStartSprinting needs it to
+# start; shouldStopRunSprinting stops a sprint without it (config/sprint.toml [start], [stop]).
+forward_impulse_min = 1.0e-5
+# LocalPlayer.isHorizontalCollisionMinor reads xxa and zza, the input after modifyInput, turned
+# by the yaw: a strafe's collision is judged along the input's own direction, not the facing.
+
+[packet]
+# Input's flags (Input.<clinit> and its STREAM_CODEC): forward 1, backward 2, left 4, right 8,
+# jump 16, shift 32, sprint 64 (protocol::packets::INPUT_*).
+flag_forward = 1
+flag_backward = 2
+flag_left = 4
+flag_right = 8
+# ServerGamePacketListenerImpl.handlePlayerInput: player.setLastClientInput(input), and, once the
+# client has loaded, resetLastActionTime and setShiftKeyDown(input.shift()). Nothing else is read:
+# the server moves nothing by the back and strafe flags.
+
+[derived]
+# Steady paces on flat plain ground, blocks a second: accel × |input| / (1 − 0.546) × 20, the
+# walk's accel 0.1 (config/sprint.toml [speed]). Straight (forward, back, left or right):
+# |input| 0.98, 4.317. Diagonal: the square map gives |input| 1, 4.405, each axis 3.115.
+# Diagonal sneak: each part 0.294, the straight sneak's, so 1.295 along each axis. Diagonal
+# sprint: 4.405 × 1.3 = 5.727.
+straight_walk = 4.317
+diagonal_walk = 4.405
+diagonal_walk_axis = 3.115
+diagonal_sneak_axis = 1.295
+diagonal_sprint = 5.727
