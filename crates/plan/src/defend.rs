@@ -1125,6 +1125,14 @@ impl Defend {
                 } else {
                     self.retreat_strike(w, &body, target, tick)
                 };
+                // >>> strafe (70): wall L3's coverage (docs/problems/sprint.md). Which path moves
+                // the retreat, noted when it changes: before, only the first away step was, and a
+                // routed flee or a straight one wrote nothing (race 46157448809).
+                let had_route = self.flee.is_some();
+                let (kind, foe) = (self.kind, self.foe);
+                let path_note =
+                    |path: &str, d: f64| format!("retreat path: {path}, {kind:?} {foe} at {d:.1}");
+                // <<< strafe (70)
                 // >>> E2 (issue 20, docs/problems/end-portal.md wall 12): a creeper near is never
                 // struck and never walked back past: each tick the step of the sixteen that most
                 // opens the distance from where it is now, onto a safe floor (race 45886255606
@@ -1136,6 +1144,12 @@ impl Defend {
                 {
                     self.away_steps += 1;
                     self.flee = None;
+                    // >>> strafe (70)
+                    if self.away_steps == 1 || had_route {
+                        let n = path_note("away steps", d);
+                        self.notes.push(n);
+                    }
+                    // <<< strafe (70)
                     if self.away_steps == 1 {
                         self.notes.push(format!(
                             "{:?} {} at {d:.1}: away steps, never struck (yaw {yaw:.0})",
@@ -1178,6 +1192,10 @@ impl Defend {
                 if moved {
                     self.flee = None;
                 }
+                // >>> strafe (70)
+                let first_search = self.fled_at.is_none();
+                let mut searched_none = false;
+                // <<< strafe (70)
                 if self.flee.is_none()
                     && self
                         .fled_at
@@ -1194,20 +1212,45 @@ impl Defend {
                         tick,
                     );
                     if walk.route_now(w, tick) {
+                        // >>> strafe (70): a route taken up (not a replan of one in use).
+                        if !had_route {
+                            let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
+                            let n = path_note(&format!("routed (route {steps} steps)"), d);
+                            self.notes.push(n);
+                        }
+                        // <<< strafe (70)
                         self.flee = Some((walk, foe_cell));
+                    } else {
+                        searched_none = true; // strafe (70)
                     }
                 }
+                // >>> strafe (70)
+                let mut route_ended = false;
+                // <<< strafe (70)
                 if let Some((walk, _)) = &mut self.flee {
                     let (c, status) = walk.step(w, tick);
                     if status == crate::walk::TaskStatus::Running {
                         return (c, strike, DefendStatus::Running);
                     }
                     self.flee = None;
+                    route_ended = true; // strafe (70)
                 }
+                // >>> strafe (70): straight or held back, from a route that ended or was dropped,
+                // from the defend's first search, or after away steps, when a search finds none.
+                let to_plain = route_ended
+                    || (had_route && self.flee.is_none())
+                    || (searched_none && (first_search || self.away_steps > 0));
+                // <<< strafe (70)
                 // No route: straight away from it, jumping what is in the way, unless lava or a
                 // deep drop lies that way: then stand (wall 29).
                 let away = (toward + 180.0) % 360.0;
                 if !safe_ahead(w, &body, away) {
+                    // >>> strafe (70)
+                    if to_plain || self.held_back == 0 {
+                        let n = path_note("held back", d);
+                        self.notes.push(n);
+                    }
+                    // <<< strafe (70)
                     self.held_back += 1;
                     return (
                         Controls { yaw: away, ..still },
@@ -1215,6 +1258,12 @@ impl Defend {
                         DefendStatus::Running,
                     );
                 }
+                // >>> strafe (70)
+                if to_plain {
+                    let n = path_note("straight", d);
+                    self.notes.push(n);
+                }
+                // <<< strafe (70)
                 // Straight away asks to sprint as the route does (issue 56). A strike on the way
                 // ends the sprint (a knock-back hit, `Player.causeExtraKnockback`); the wish is
                 // held, so the body starts it again the next tick.
