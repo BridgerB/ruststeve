@@ -530,10 +530,14 @@ fn the_standing_cell_is_in_the_stage_box() {
         let w = load(&s, [40.5, 64.0, 10.5]);
         let r = the_room(&w);
         let t = stronghold::stand_target(&w, &r, from, 7).expect("a standing cell");
-        let at = load(
+        let mut at = load(
             &s,
             [f64::from(t.0) + 0.5, f64::from(t.1), f64::from(t.2) + 0.5],
         );
+        // >>> seen (gen): standing there, the bot looks round (exposed means seen): the room's
+        // frames go on memory's record from its own eye.
+        at.look_round();
+        // <<< seen (gen)
         assert!(
             world::stage::in_portal_room(&at),
             "from {from:?}: {t:?} is outside the stage's box"

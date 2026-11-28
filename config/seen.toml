@@ -30,6 +30,11 @@ near = 6
 # Rays the world's recording may cast in one tick as columns arrive and blocks change; past it a
 # cell waits for a look round (a 289-column view is a few hundred thousand faces).
 load_rays = 4096
+# Faces no source saw when judged (a watched block, a biome sign, a fluid source), kept a chunk
+# column to judge again at each look: a forest column's logs, a valley's sign faces.
+pending_per_column = 256
+# Pending faces one look round judges again, nearest first (8 rays each at most).
+pending_per_look = 1024
 
 [trail]
 # Trail cells kept per chunk column and record (walked, rayed), the first ones: the trail stays

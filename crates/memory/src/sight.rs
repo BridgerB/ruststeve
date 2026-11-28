@@ -51,6 +51,12 @@ pub const NEAR: i32 = 6;
 /// config/seen.toml `[look] load_rays`: rays the world's recording may cast in one tick when
 /// columns arrive or blocks change; past it a cell waits for a look round.
 pub const LOAD_RAYS: usize = 4096;
+/// config/seen.toml `[look] pending_per_column`: faces no source saw when judged, kept a chunk
+/// column to judge again at each look (a forest column's logs, a valley's sign faces).
+pub const PENDING_PER_COLUMN: usize = 256;
+/// config/seen.toml `[look] pending_per_look`: pending faces one look round judges again,
+/// nearest first.
+pub const PENDING_PER_LOOK: usize = 1024;
 /// config/seen.toml `[trail] per_column`: trail cells kept per chunk column and record (walked,
 /// rayed), the first ones: the trail stays a small record however long the run.
 pub const TRAIL_PER_COLUMN: usize = 1024;
@@ -185,17 +191,23 @@ pub fn ray_cells(from: [f64; 3], to: [f64; 3], max: usize) -> Vec<Cell> {
         if t_max[axis] > 1.0 {
             break;
         }
-        c[axis] += step[axis];
+        c[axis] = c[axis].saturating_add(step[axis]);
         t_max[axis] += t_delta[axis];
         out.push((c[0], c[1], c[2]));
     }
     out
 }
 
+/// The taxicab distance between two cells, in `i64` (no overflow at the world's edge).
+pub fn taxicab(a: Cell, b: Cell) -> i64 {
+    (i64::from(a.0) - i64::from(b.0)).abs()
+        + (i64::from(a.1) - i64::from(b.1)).abs()
+        + (i64::from(a.2) - i64::from(b.2)).abs()
+}
+
 /// The most cells a segment from cell `a` to cell `b` can enter: their taxicab distance.
 fn most_cells(a: Cell, b: Cell) -> usize {
-    let d = (a.0 - b.0).unsigned_abs() + (a.1 - b.1).unsigned_abs() + (a.2 - b.2).unsigned_abs();
-    d as usize
+    usize::try_from(taxicab(a, b)).unwrap_or(usize::MAX)
 }
 
 /// `plan::scoop::exact_ray`'s test: every cell the segment enters before `target` passes sight
@@ -271,15 +283,9 @@ pub fn flood(at: At, goals: &[Cell], from: &[Cell]) -> bool {
     if goals.is_empty() {
         return false;
     }
-    let h = |c: Cell| {
-        goals
-            .iter()
-            .map(|g| (g.0 - c.0).abs() + (g.1 - c.1).abs() + (g.2 - c.2).abs())
-            .min()
-            .unwrap_or(0)
-    };
+    let h = |c: Cell| goals.iter().map(|g| taxicab(*g, c)).min().unwrap_or(0);
     let mut seen: BTreeSet<Cell> = BTreeSet::new();
-    let mut heap: BinaryHeap<Reverse<(i32, Cell)>> = BinaryHeap::new();
+    let mut heap: BinaryHeap<Reverse<(i64, Cell)>> = BinaryHeap::new();
     for c in from.iter().copied().filter(|c| open(at(*c))) {
         if seen.insert(c) {
             heap.push(Reverse((h(c), c)));
@@ -344,19 +350,30 @@ fn holds(record: &Record, dimension: &str, c: Cell) -> bool {
 /// floor under them and the cell over the head, and the four cells round the feet and the head.
 pub fn beside(feet: Cell) -> [Cell; 12] {
     let (x, y, z) = feet;
+    let (xp, xm, zp, zm) = (
+        x.saturating_add(1),
+        x.saturating_sub(1),
+        z.saturating_add(1),
+        z.saturating_sub(1),
+    );
+    let (up, down, top) = (
+        y.saturating_add(1),
+        y.saturating_sub(1),
+        y.saturating_add(2),
+    );
     [
         (x, y, z),
-        (x, y + 1, z),
-        (x, y - 1, z),
-        (x, y + 2, z),
-        (x + 1, y, z),
-        (x - 1, y, z),
-        (x, y, z + 1),
-        (x, y, z - 1),
-        (x + 1, y + 1, z),
-        (x - 1, y + 1, z),
-        (x, y + 1, z + 1),
-        (x, y + 1, z - 1),
+        (x, up, z),
+        (x, down, z),
+        (x, top, z),
+        (xp, y, z),
+        (xm, y, z),
+        (x, y, zp),
+        (x, y, zm),
+        (xp, up, z),
+        (xm, up, z),
+        (x, up, zp),
+        (x, up, zm),
     ]
 }
 

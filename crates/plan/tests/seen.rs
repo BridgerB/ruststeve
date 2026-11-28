@@ -308,6 +308,14 @@ fn the_seen_numbers_are_config_seen_toml() {
     assert_eq!(get("look", "near"), Some(f64::from(sight::NEAR)));
     assert_eq!(get("look", "load_rays"), Some(sight::LOAD_RAYS as f64));
     assert_eq!(
+        get("look", "pending_per_column"),
+        Some(sight::PENDING_PER_COLUMN as f64)
+    );
+    assert_eq!(
+        get("look", "pending_per_look"),
+        Some(sight::PENDING_PER_LOOK as f64)
+    );
+    assert_eq!(
         get("trail", "per_column"),
         Some(sight::TRAIL_PER_COLUMN as f64)
     );

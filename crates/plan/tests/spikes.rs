@@ -1533,9 +1533,6 @@ fn a_dig_out_climbs_to_the_ground_and_fails_when_it_gets_no_nearer() {
     let all = Axis::ALL.map(|a| (8, 8, a, u64::MAX));
     let st = SpikeState {
         refused: all.to_vec(),
-        // >>> seen (gen)
-        geography: vec![R2],
-        // <<< seen (gen)
         ..SpikeState::default()
     };
     match spikes::next(&w, &st, 0) {
@@ -2084,6 +2081,9 @@ fn a_dig_out_stair_with_a_step_floor_missing_gets_the_floor_put() {
     let all = Axis::ALL.map(|a| (8, 8, a, u64::MAX));
     let st = SpikeState {
         refused: all.to_vec(),
+        // >>> seen (gen)
+        geography: vec![R2],
+        // <<< seen (gen)
         ..SpikeState::default()
     };
     assert_eq!(

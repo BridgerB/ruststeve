@@ -243,6 +243,17 @@ fn cap_world(spawn: (i32, i32, i32)) -> World {
         pos: [x, y, z],
         ..physics::Body::default()
     });
+    // >>> seen (gen): exposed means seen. The bot walked the cap and looked over each edge (the
+    // world's look round); from the cap's middle the cap hides the floor under it.
+    let back = w.body;
+    for (ex, ez) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
+        if let Some(b) = w.body.as_mut() {
+            b.pos = [f64::from(ex) + 0.5, 52.0, f64::from(ez) + 0.5];
+        }
+        w.look_round();
+    }
+    w.body = back;
+    // <<< seen (gen)
     w
 }
 
