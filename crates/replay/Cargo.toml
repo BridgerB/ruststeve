@@ -27,6 +27,10 @@ name = "gaze"
 path = "src/bin/gaze.rs"
 
 [[bin]]
+name = "seen"
+path = "src/bin/seen.rs"
+
+[[bin]]
 name = "whom"
 path = "src/bin/whom.rs"
 
