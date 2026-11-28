@@ -62,6 +62,14 @@ pub struct BarterRules {
     pub piglin_clear: f64,
     pub anger_radius: f64,
     pub gold_radius: f64,
+    pub gold_dy: i32,
+    pub gold_wanted: usize,
+    pub gold_blocks: bool,
+    pub gold_every: u64,
+    pub clump_radius: i32,
+    pub pick_reserve: i32,
+    pub trades_min: i32,
+    pub partner_wait: u64,
     pub max_ticks_per_ingot: u64,
     pub walk_blocks_per_tick: f64,
     pub ore_nuggets: f64,
@@ -95,11 +103,19 @@ impl Default for BarterRules {
     fn default() -> Self {
         Self {
             enabled: true,
-            start_near: 24.0,
+            start_near: 32.0,
             piglin_near: 16.0,
             piglin_clear: 24.0,
             anger_radius: 16.0,
-            gold_radius: 24.0,
+            gold_radius: 64.0,
+            gold_dy: 8,
+            gold_wanted: 32,
+            gold_blocks: false,
+            gold_every: 100,
+            clump_radius: 2,
+            pick_reserve: 100,
+            trades_min: 3,
+            partner_wait: 1800,
             max_ticks_per_ingot: 240,
             walk_blocks_per_tick: 0.216,
             ore_nuggets: 4.0,
@@ -414,6 +430,35 @@ pub fn recipe(id: &str) -> Option<&'static data::types::Recipe> {
         .find(|r| r.id == id)
 }
 
+/// Whether the held items lay the recipe in the 2x2 grid: it fits, and each of its ingredient
+/// sets has a held item with as many as the cells that take it.
+pub fn makeable(w: &World, r: &data::types::Recipe) -> bool {
+    if !crate::make::fits_grid(r) {
+        return false;
+    }
+    let mut need: Vec<(&'static [ItemKind], i32)> = Vec::new();
+    for (_, set) in craft::layout(r, 2) {
+        match need.iter_mut().find(|(s, _)| *s == set) {
+            Some(e) => e.1 += 1,
+            None => need.push((set, 1)),
+        }
+    }
+    need.iter()
+        .all(|(set, n)| set.iter().any(|k| craft::count(w, *k) >= *n))
+}
+
+/// The next craft toward a crafting table from what is held: the table from planks, else planks
+/// from a log (`#planks`); `None` when neither is held (rods_7's bots: no wood).
+pub fn table_recipe(w: &World) -> Option<&'static data::types::Recipe> {
+    if let Some(t) = recipe("crafting_table").filter(|t| makeable(w, t)) {
+        return Some(t);
+    }
+    let planks = data::generated::tags::item_tag("planks")?;
+    data::generated::recipes::RECIPES
+        .iter()
+        .find(|r| planks.contains(&r.result) && makeable(w, r))
+}
+
 /// The ingredients a recipe's grid takes (a shaped recipe's filled cells).
 fn inputs(id: &str) -> i32 {
     recipe(id).map_or(i32::MAX, |r| {
@@ -460,9 +505,54 @@ pub struct Source {
     pub ticks_per_ingot: u64,
 }
 
-/// The blocks the barter digs for gold: nether gold ore (2 to 6 nuggets) and gold blocks (nine
-/// ingots, an iron pickaxe or better).
-pub const GOLD_BLOCKS: &[BlockKind] = &[BlockKind::NetherGoldOre, BlockKind::GoldBlock];
+/// The blocks the barter digs for gold: nether gold ore (2 to 6 nuggets, any pickaxe), and gold
+/// blocks (nine ingots, an iron pickaxe) only with `gold_blocks` (the census: they stand in
+/// bastions, by brutes).
+pub fn gold_kinds(r: &BarterRules) -> &'static [BlockKind] {
+    if r.gold_blocks {
+        &[BlockKind::NetherGoldOre, BlockKind::GoldBlock]
+    } else {
+        &[BlockKind::NetherGoldOre]
+    }
+}
+
+/// Gold seen now: blocks of `gold_kinds` within `gold_radius` on the plane (Chebyshev) and
+/// `gold_dy` up or down of the feet that show a face (`escape::exposed`, the shared rule: a
+/// neighbour that is not a full block), nearest first, ring by ring until `gold_wanted` are in
+/// hand. Read from the live world's loaded terrain, never a hidden block (no X-ray); memory keeps
+/// no gold kind yet (`memory::WATCHED`), so a resumed bot sees gold again before it knows it.
+pub fn exposed_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let kinds = gold_kinds(r);
+    let (fx, fy, fz) = path::feet_cell(body.pos);
+    #[allow(clippy::cast_possible_truncation)]
+    let rad = r.gold_radius as i32;
+    let mut found: Vec<(i32, [i32; 3])> = Vec::new();
+    for ring in 0..=rad {
+        for dx in -ring..=ring {
+            for dz in -ring..=ring {
+                if dx.abs().max(dz.abs()) != ring {
+                    continue;
+                }
+                for dy in -r.gold_dy..=r.gold_dy {
+                    let c = [fx + dx, fy + dy, fz + dz];
+                    if kind(w, c).is_some_and(|k| kinds.contains(&k))
+                        && crate::escape::exposed(w, cell(c))
+                    {
+                        found.push((dx * dx + dy * dy + dz * dz, c));
+                    }
+                }
+            }
+        }
+        if found.len() >= r.gold_wanted {
+            break;
+        }
+    }
+    found.sort();
+    found.into_iter().map(|(_, c)| c).collect()
+}
 
 /// The pickaxes held, from the inventory.
 fn tools(w: &World) -> Vec<ItemKind> {
@@ -517,49 +607,63 @@ fn open_face(w: &World, c: [i32; 3]) -> Option<[i32; 3]> {
     .find(|n| matches!(kind(w, *n), Some(BlockKind::Air | BlockKind::CaveAir)))
 }
 
-/// The cheapest gold source within `gold_radius` seen exposed (`exposed_near`: a block with an
-/// air face, never a hidden one), diggable with a held tool, no piglin in sight of its open face,
-/// at no more than `max_ticks_per_ingot`, and not refused.
-pub fn source(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<Source> {
-    pick(w, r, refused, true).map(|(s, _)| s)
+/// What the gold seen offers: the cheapest source no piglin's anger box holds back, the cheapest
+/// one held back and by which piglin, and the ores within `max_ticks_per_ingot` (held back or
+/// not: the gold in sight, which gates the boots).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Survey {
+    pub best: Option<Source>,
+    pub held: Option<(Source, i32, f64)>,
+    pub cheap: u32,
 }
 
-/// The cheapest source by `source`'s rules but the anger box, with the piglin that holds it back
-/// if any: what `barter dig held` names when the box is all that stops a dig.
-pub fn held_back(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<(Source, i32, f64)> {
-    match pick(w, r, refused, false) {
-        Some((s, Some((id, d)))) => Some((s, id, d)),
-        Some((_, None)) | None => None,
+impl Survey {
+    /// The ingots the cheap gold in sight makes (`ore_nuggets` a block over nine, whole ingots).
+    pub fn ingots(&self, r: &BarterRules) -> i32 {
+        #[allow(clippy::cast_possible_truncation)]
+        let n = (f64::from(self.cheap) * r.ore_nuggets / f64::from(nuggets_per_ingot().max(1)))
+            .floor() as i32;
+        n
     }
 }
 
-fn pick(
-    w: &World,
-    r: &BarterRules,
-    refused: &[[i32; 3]],
-    guard: bool,
-) -> Option<(Source, Option<(i32, f64)>)> {
-    let body = w.body?;
+/// The cheapest gold source seen exposed (`exposed_gold`), within `gold_radius`, diggable with a
+/// held tool, no piglin in its anger box, at no more than `max_ticks_per_ingot`, not refused.
+pub fn source(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<Source> {
+    survey(w, r, &exposed_gold(w, r), refused).best
+}
+
+/// The cheapest source by `source`'s rules but the anger box, with the piglin that holds it back:
+/// what `barter dig held` names when the box is all that stops a dig.
+pub fn held_back(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<(Source, i32, f64)> {
+    survey(w, r, &exposed_gold(w, r), refused).held
+}
+
+/// `source` and `held_back` over the cells `cells` (gold seen), in one pass. A source's price is
+/// the walk to it shared by the clump it is in (the exposed gold within `clump_radius` of it: the
+/// census's median gap between ores is 1, so one walk mines a clump), plus its own dig, over its
+/// yield.
+pub fn survey(w: &World, r: &BarterRules, cells: &[[i32; 3]], refused: &[[i32; 3]]) -> Survey {
+    let mut out = Survey::default();
+    let Some(body) = w.body else {
+        return out;
+    };
     let held = tools(w);
-    let mut best: Option<(Source, Option<(i32, f64)>)> = None;
-    for c in crate::exposed_near(w, GOLD_BLOCKS) {
-        let c = arr(c);
+    for c in cells {
+        let c = *c;
         if refused.contains(&c) {
             continue;
         }
         let Some(k) = kind(w, c) else { continue };
+        if !gold_kinds(r).contains(&k) {
+            continue;
+        }
         let mid = [
             f64::from(c[0]) + 0.5,
             f64::from(c[1]) + 0.5,
             f64::from(c[2]) + 0.5,
         ];
-        let d = (0..3)
-            .map(|i| (mid[i] - body.pos[i]).powi(2))
-            .sum::<f64>()
-            .sqrt();
-        if d > r.gold_radius {
-            continue;
-        }
+        let d = dist(mid, body.pos);
         let Some(tool) = data::dig::best_tool(k, held.iter().copied()) else {
             continue;
         };
@@ -574,12 +678,14 @@ fn pick(
             f64::from(face[1]),
             f64::from(face[2]) + 0.5,
         ];
-        let by = dig_guard(w, c, stand, r);
-        if guard && by.is_some() {
-            continue;
-        }
+        let clump = cells
+            .iter()
+            .filter(|o| (0..3).all(|i| (o[i] - c[i]).abs() <= r.clump_radius))
+            .count()
+            .max(1);
         let dig = crate::dig::break_ticks(k, Some(tool), false, true).unwrap_or(u64::MAX / 4);
-        let walk = d / r.walk_blocks_per_tick.max(0.01);
+        #[allow(clippy::cast_precision_loss)]
+        let walk = d / r.walk_blocks_per_tick.max(0.01) / clump as f64;
         let ingots = match k {
             BlockKind::GoldBlock => f64::from(ingots_per_block()),
             _ => r.ore_nuggets / f64::from(nuggets_per_ingot().max(1)),
@@ -593,16 +699,26 @@ fn pick(
         if per > r.max_ticks_per_ingot {
             continue;
         }
-        if best.is_none_or(|(b, _)| per < b.ticks_per_ingot) {
-            let s = Source {
-                cell: c,
-                kind: k,
-                ticks_per_ingot: per,
-            };
-            best = Some((s, by));
+        out.cheap += 1;
+        let s = Source {
+            cell: c,
+            kind: k,
+            ticks_per_ingot: per,
+        };
+        match dig_guard(w, c, stand, r) {
+            None => {
+                if out.best.is_none_or(|b| per < b.ticks_per_ingot) {
+                    out.best = Some(s);
+                }
+            }
+            Some((id, dd)) => {
+                if out.held.is_none_or(|(b, _, _)| per < b.ticks_per_ingot) {
+                    out.held = Some((s, id, dd));
+                }
+            }
         }
     }
-    best
+    out
 }
 
 /// A piglin's eye: its feet plus its eye height (`EntityType.PIGLIN`, 1.79 of 1.95).
@@ -764,6 +880,11 @@ pub struct BarterState {
     /// The gold dig in hand, and its kind.
     pub dig: Option<([i32; 3], BlockKind)>,
     pub mined: u32,
+    /// The gold seen at the last read (`exposed_gold`), and when.
+    pub gold_cells: Vec<[i32; 3]>,
+    pub gold_at: Option<u64>,
+    /// When a calm piglin was last by O in sight (the partner wait's clock).
+    pub partner_at: u64,
     pub source_refused: Vec<[i32; 3]>,
     /// The serial of the last task the barter began (`Plan::task_serial`).
     pub task_serial: Option<u64>,
@@ -857,18 +978,23 @@ impl Plan {
         !matches!(self.task, Task::Idle) && self.barter.task_serial == Some(self.task_serial)
     }
 
-    /// Ingots the trade needs before it can start: one to throw, and the boots' four when no
-    /// piglin-safe piece is worn or golden boots held.
-    fn ingots_needed(w: &World) -> i32 {
+    /// Ingots the trade needs: one to throw with a piglin-safe piece worn or golden boots held;
+    /// without, the boots' four and `trades_min` throws (the census: 4 of about 7.6 ingots went to
+    /// the boots at typecraft, so boots alone are no trade).
+    fn ingots_needed(w: &World, r: &BarterRules) -> i32 {
         let boots = safe_armour(w) || craft::count(w, ItemKind::GoldenBoots) > 0;
-        1 + if boots { 0 } else { boots_ingots() }
+        if boots {
+            1
+        } else {
+            boots_ingots() + r.trades_min
+        }
     }
 
-    /// Whether the gold makes ingots: the ingots and blocks always, the nuggets only with a table
-    /// near or held (a 3x3 recipe).
+    /// Ingots the gold held makes: the ingots and blocks always, the nuggets only with a table
+    /// possible (a 3x3 recipe).
     fn ingots_reachable(&self, w: &World, tick: u64) -> i32 {
         let g = Gold::held(w);
-        if self.table_at_hand(w, tick) {
+        if self.table_possible(w, tick) {
             g.worth()
         } else {
             g.ingots + g.blocks * ingots_per_block()
@@ -878,6 +1004,41 @@ impl Plan {
     fn table_at_hand(&self, w: &World, tick: u64) -> bool {
         self.near_block(w, BlockKind::CraftingTable, tick).is_some()
             || craft::count(w, ItemKind::CraftingTable) > 0
+    }
+
+    /// A table near, held, or makeable from held planks or logs (`table_recipe`).
+    fn table_possible(&self, w: &World, tick: u64) -> bool {
+        self.table_at_hand(w, tick) || table_recipe(w).is_some()
+    }
+
+    /// Whether the gold row may dig: the pickaxes' uses left above `pick_reserve` (the census:
+    /// pickaxe uses are the scarce resource), noted once a `note_every` when they are not.
+    fn mining_allowed(&mut self, w: &World, tick: u64, r: &BarterRules) -> bool {
+        let left = crate::endermen::pickaxe_uses_left(w);
+        if left > r.pick_reserve {
+            return true;
+        }
+        self.barter_note(
+            tick,
+            r.note_every,
+            "pick reserve",
+            "barter dig held: pickaxe reserve".to_owned(),
+            format!("{left} pickaxe uses left, {} kept", r.pick_reserve),
+        );
+        false
+    }
+
+    /// The gold seen (`exposed_gold`), read again once a `gold_every`, and what it offers.
+    fn barter_survey(&mut self, w: &World, tick: u64, r: &BarterRules) -> Survey {
+        let stale = self
+            .barter
+            .gold_at
+            .is_none_or(|at| tick < at || tick >= at + r.gold_every);
+        if stale {
+            self.barter.gold_cells = exposed_gold(w, r);
+            self.barter.gold_at = Some(tick);
+        }
+        survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
     }
 
     /// The nearest calm piglin within `range` of `from`.
@@ -945,14 +1106,24 @@ impl Plan {
         }
         // 5. out.
         let reach = self.ingots_reachable(w, tick);
-        let src = source(w, &r, &self.barter.source_refused);
+        let sv = self.barter_survey(w, tick, &r);
+        let src = sv.best.filter(|_| self.mining_allowed(w, tick, &r));
         if reach < 1 && src.is_none() && self.barter.given.is_none() {
             let why = format!("{:?} held, no cheap gold seen", Gold::held(w));
             return self.barter_end(w, tick, Row::Out, why);
         }
         // 6. craft.
-        if let Some(c) = self.barter_craft(w, tick) {
+        if let Some(c) = self.barter_craft(w, tick, &r) {
             return c;
+        }
+        let g = Gold::held(w);
+        let need = Self::ingots_needed(w, &r);
+        if !self.table_possible(w, tick) && g.ingots + g.blocks * ingots_per_block() < need {
+            let why = format!(
+                "no table held, near or makeable: {} nuggets make no ingot, {} ingots of {need} held",
+                g.nuggets, g.ingots
+            );
+            return self.barter_end(w, tick, Row::Out, why);
         }
         // 7. boots (the swap's last click first: what came off the feet put down).
         if self.boots_cursor(w, tick) {
@@ -961,14 +1132,14 @@ impl Plan {
         if !safe_armour(w) && craft::count(w, ItemKind::GoldenBoots) > 0 {
             return Some(self.boots_on(w, tick));
         }
-        // 8. gold: fewer ingots than the trade needs, and a cheap source.
+        // 8. gold: fewer ingots than the trade needs (the boots and `trades_min` throws), and a
+        // cheap source.
         let ingots = craft::count(w, ItemKind::GoldIngot);
-        let need = Self::ingots_needed(w);
-        if self.ingots_reachable(w, tick) < need {
+        if reach < need {
             if let Some(s) = src {
                 return self.barter_gold(w, tick, &r, s, eye);
             }
-            if let Some((s, id, d)) = held_back(w, &r, &self.barter.source_refused) {
+            if let Some((s, id, d)) = sv.held.filter(|_| self.mining_allowed(w, tick, &r)) {
                 self.barter_row(tick, Row::Gold, || {
                     format!("{:?} at {:?} held back", s.kind, s.cell)
                 });
@@ -986,17 +1157,14 @@ impl Plan {
             }
             if !safe_armour(w) && craft::count(w, ItemKind::GoldenBoots) == 0 {
                 let why = format!(
-                    "{:?} held, {need} ingots needed with the boots, no cheap gold seen",
-                    Gold::held(w)
+                    "{g:?} held, {need} ingots needed for the boots and {} throws, no cheap gold left",
+                    r.trades_min
                 );
                 return self.barter_end(w, tick, Row::Out, why);
             }
         }
         if ingots < 1 && self.barter.given.is_none() {
-            let why = format!(
-                "{:?} held: no ingot to throw and none near enough to make",
-                Gold::held(w)
-            );
+            let why = format!("{g:?} held: no ingot to throw and none near enough to make");
             return self.barter_end(w, tick, Row::Out, why);
         }
         // 9. stand.
@@ -1005,12 +1173,16 @@ impl Plan {
         }
         let stand = self.barter.stand?;
         // 10. throw.
+        let partner = Self::calm_piglin(w, Stand::centre(stand.o), r.give_reach, &r)
+            .filter(|(_, at)| crate::pearls::line_open(w, eye, [at[0], at[1] + 1.79, at[2]]));
+        if partner.is_some() {
+            self.barter.partner_at = tick;
+        }
         if self.barter.given.is_none()
             && safe_armour(w)
             && w.inventory.carried.is_none()
             && ingots > 0
-            && let Some((id, at)) = Self::calm_piglin(w, Stand::centre(stand.o), r.give_reach, &r)
-            && crate::pearls::line_open(w, eye, [at[0], at[1] + 1.79, at[2]])
+            && let Some((id, at)) = partner
             && let Some(slot) = (9..=44).find(|s| {
                 w.inventory
                     .slots
@@ -1035,14 +1207,23 @@ impl Plan {
             });
             return Some(look(stand.out_yaw(), r.throw_pitch));
         }
-        // 11. wait.
+        // 11. wait, for a partner at most `partner_wait`.
+        let since = tick.saturating_sub(self.barter.partner_at.max(started));
+        if self.barter.built && self.barter.given.is_none() && since > r.partner_wait {
+            let why = format!(
+                "no calm adult piglin within {} of O in sight for {since} ticks",
+                r.give_reach
+            );
+            return self.barter_end(w, tick, Row::Wait, why);
+        }
         self.barter_row(tick, Row::Wait, || "in B, the window watched".to_owned());
         Some(look(stand.out_yaw(), r.throw_pitch))
     }
 
     /// Whether a barter starts now (and starts it): in the Nether, under the pearls' goal, a calm
-    /// piglin within `start_near`, the gold for a trade held or cheap near, starts left and the
-    /// last end `again_ticks` back.
+    /// adult piglin within `start_near`, and the ingots held plus the cheap gold in sight enough
+    /// for the boots and `trades_min` throws (one throw with boots); starts left and the last end
+    /// `again_ticks` back. With gold and a partner but no table, a note says why not.
     fn barter_start(&mut self, w: &World, tick: u64, r: &BarterRules) -> bool {
         if !in_nether(w)
             || self.barter.starts >= r.starts_max
@@ -1062,15 +1243,35 @@ impl Plan {
             return false;
         };
         let reach = self.ingots_reachable(w, tick);
-        let need = Self::ingots_needed(w);
-        let src = source(w, r, &self.barter.source_refused);
-        if reach < need && src.is_none() {
+        let need = Self::ingots_needed(w, r);
+        let sv = self.barter_survey(w, tick, r);
+        let table = self.table_possible(w, tick);
+        let sight = if table && self.mining_allowed(w, tick, r) {
+            sv.ingots(r)
+        } else {
+            0
+        };
+        if reach + sight < need {
+            if !table && (sv.cheap > 0 || Gold::held(w).nuggets > 0) {
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "no table",
+                    "barter end: no table".to_owned(),
+                    format!(
+                        "not started: no table held, near or makeable; {:?} held, {} gold ores in sight",
+                        Gold::held(w),
+                        sv.cheap
+                    ),
+                );
+            }
             return false;
         }
         self.barter.on = true;
         self.barter.started = Some(tick);
         self.barter.starts += 1;
         self.barter.progress_at = tick;
+        self.barter.partner_at = tick;
         self.barter.row = None;
         self.barter.given = None;
         self.barter.give = None;
@@ -1078,10 +1279,10 @@ impl Plan {
             tick,
             "barter start".to_owned(),
             format!(
-                "a calm piglin {id} {:.1} off; {:?} held, {reach} ingots reachable of {need} needed; cheapest gold {}",
+                "a calm piglin {id} {:.1} off; {:?} held, {reach} ingots reachable and {sight} in sight of {need} needed; cheapest gold {}",
                 dist(p, body.pos),
                 Gold::held(w),
-                src.map_or_else(|| "none".to_owned(), |s| format!("{:?} at {:?}, {} ticks an ingot", s.kind, s.cell, s.ticks_per_ingot))
+                sv.best.map_or_else(|| "none".to_owned(), |s| format!("{:?} at {:?}, {} ticks an ingot", s.kind, s.cell, s.ticks_per_ingot))
             ),
         );
         true
@@ -1347,15 +1548,17 @@ impl Plan {
     }
 
     /// Row 6: a gold block to ingots (2x2), nine nuggets to an ingot at a table, golden boots at a
-    /// table when no safe piece is worn or held; a held table placed first.
-    fn barter_craft(&mut self, w: &World, tick: u64) -> Option<Option<Controls>> {
+    /// table when no safe piece is worn or held and the ingots held cover the boots and
+    /// `trades_min` throws; a held table placed first, else one made from planks or logs.
+    fn barter_craft(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
         let g = Gold::held(w);
         let boots = safe_armour(w) || craft::count(w, ItemKind::GoldenBoots) > 0;
-        let (id, table) = if g.blocks > 0 && g.ingots < Self::ingots_needed(w) {
+        let need = Self::ingots_needed(w, r);
+        let (id, table) = if g.blocks > 0 && g.ingots < need {
             ("gold_ingot_from_gold_block", false)
         } else if g.nuggets >= nuggets_per_ingot() {
             ("gold_ingot_from_nuggets", true)
-        } else if !boots && g.ingots >= boots_ingots() {
+        } else if !boots && g.ingots >= need {
             ("golden_boots", true)
         } else {
             return None;
@@ -1392,7 +1595,18 @@ impl Plan {
             );
             return Some(None);
         }
-        None
+        // No table near or held: one made (planks first, from a log when none).
+        let make = table_recipe(w)?;
+        self.barter_row(tick, Row::Craft, || {
+            format!("{g:?} held: {} for {id}", make.id)
+        });
+        self.barter.progress_at = tick;
+        self.barter_begin(
+            tick,
+            Task::Craft(craft::Craft::new(make, tick)),
+            format!("barter craft {} toward a table for {id}", make.id),
+        );
+        Some(None)
     }
 
     /// Row 8: a walk to the source, then its dig with the best held tool.

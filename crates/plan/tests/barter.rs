@@ -228,12 +228,19 @@ fn a_gold_block_needs_an_iron_pickaxe() {
     let mut w = floor_world(B);
     set(&mut w, [12, 63, 8], BlockKind::GoldBlock);
     w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
-    assert_eq!(barter::source(&w, &rules(), &[]), None);
     w.inventory.slots.insert(37, (ItemKind::IronPickaxe, 1));
+    // Skipped by default (the census: bastions, brutes).
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
+    let r = BarterRules {
+        gold_blocks: true,
+        ..rules()
+    };
     assert_eq!(
-        barter::source(&w, &rules(), &[]).map(|s| s.kind),
+        barter::source(&w, &r, &[]).map(|s| s.kind),
         Some(BlockKind::GoldBlock)
     );
+    w.inventory.slots.remove(&37);
+    assert_eq!(barter::source(&w, &r, &[]), None);
 }
 
 #[test]
@@ -576,6 +583,7 @@ fn a_gold_dig_stops_when_a_piglin_comes_into_the_box() {
     w.inventory
         .slots
         .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter.on = true;
     p.barter.started = Some(100);
@@ -595,6 +603,7 @@ fn a_gold_dig_stops_when_a_piglin_comes_into_the_box() {
 fn a_gold_dig_done_is_noted_mined() {
     let ore = [10, 63, 8];
     let mut w = ore_world(ore);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter.on = true;
     p.barter.started = Some(100);
@@ -618,6 +627,9 @@ fn barter_rules_read_from_goals_toml() {
     let r = rules();
     assert_eq!(r.admire_ticks, 119);
     assert_eq!(r.anger_radius, 16.0);
+    assert_eq!(r.gold_radius, 64.0);
+    assert_eq!(r.gold_dy, 8);
+    assert!(!r.gold_blocks);
     assert!(r.max_ticks_per_ingot > 0);
 }
 
@@ -635,4 +647,132 @@ fn feet_step_never_clicks_the_head() {
             mode: 1
         }
     );
+}
+
+// --- the census's gates (82-jar, probes 46181770684 and 46182212010) ---
+
+#[test]
+fn a_clump_of_ore_shares_its_walk() {
+    // One ore 40 off is too dear alone; four together are not.
+    let far = [48, 63, 8];
+    let w = ore_world(far);
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
+    let mut w = ore_world(far);
+    for c in [
+        [49, 63, 8],
+        [48, 63, 9],
+        [49, 63, 9],
+        [47, 63, 8],
+        [48, 63, 7],
+    ] {
+        set(&mut w, c, BlockKind::NetherGoldOre);
+    }
+    let r = rules();
+    let s = barter::source(&w, &r, &[]).unwrap();
+    assert!(s.ticks_per_ingot <= r.max_ticks_per_ingot, "{s:?}");
+    let sv = barter::survey(&w, &r, &barter::exposed_gold(&w, &r), &[]);
+    assert_eq!(sv.cheap, 6);
+    assert_eq!(sv.ingots(&r), 2);
+}
+
+#[test]
+fn gold_out_of_the_height_band_is_not_seen() {
+    let mut w = ore_world([12, 63, 8]);
+    set(&mut w, [12, 63, 8], BlockKind::Netherrack);
+    // 10 over the feet, on a pillar's top face: past gold_dy 8.
+    set(&mut w, [12, 74, 8], BlockKind::NetherGoldOre);
+    assert!(barter::exposed_gold(&w, &rules()).is_empty());
+}
+
+#[test]
+fn no_table_held_near_or_makeable_starts_no_barter_and_says_so() {
+    // rods_7's bots: six nuggets, stone pickaxes, no table, no wood.
+    let ore = [12, 63, 8];
+    let mut w = ore_world(ore);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 6));
+    add(&mut w, PIGLIN, EntityKind::Piglin, [20.5, 64.0, 8.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: no table"), 1, "{:?}", notes(&p));
+    // In a barter, the same ends it.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: out"), 1, "{:?}", notes(&p));
+}
+
+#[test]
+fn a_table_is_made_from_planks_or_a_log() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::BirchLog, 3));
+    assert!(barter::table_recipe(&w).is_some_and(|r| r.result == ItemKind::BirchPlanks));
+    w.inventory.slots.insert(22, (ItemKind::BirchPlanks, 4));
+    assert_eq!(
+        barter::table_recipe(&w).map(|r| r.id),
+        Some("crafting_table")
+    );
+    let w = floor_world(B);
+    assert_eq!(barter::table_recipe(&w), None);
+}
+
+#[test]
+fn the_boots_wait_for_gold_enough_for_three_trades() {
+    // Four ingots make the boots and leave no throw: no start.
+    let (mut w, _) = built();
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 4));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+    // Seven: the boots and three throws.
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 7));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(p.barter.on, "{:?}", notes(&p));
+}
+
+#[test]
+fn the_pickaxe_reserve_holds_the_dig() {
+    let ore = [10, 63, 8];
+    let mut w = ore_world(ore);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    // A stone pickaxe with 40 uses left, under the reserve.
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 100);
+    assert_eq!(p.barter.dig, None);
+    assert_eq!(
+        noted(&p, "barter dig held: pickaxe reserve"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn no_partner_by_o_ends_the_wait() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    // The piglin walks off, out of give_reach of O.
+    w.step(&Event::Packet(S2c::RemoveEntities { ids: vec![PIGLIN] }));
+    let r = rules();
+    p.barter_step(&w, 100 + r.partner_wait + 1);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: wait"), 1, "{:?}", notes(&p));
 }

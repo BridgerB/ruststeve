@@ -12,6 +12,8 @@ sourceRefs:
   - "ruststeve:crates/plan/src/barter.rs#pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Option<(i32, f64)> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn feet_step(w: &World, want: ItemKind) -> Feet {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn source(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<Source> {"
+  - "ruststeve:crates/plan/src/barter.rs#pub fn exposed_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {"
+  - "ruststeve:crates/plan/src/barter.rs#pub fn table_recipe(w: &World) -> Option<&'static data::types::Recipe> {"
   - "ruststeve:config/goals.toml#max_ticks_per_ingot = 240"
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -33,16 +35,18 @@ Issue 82: piglins trade an ender pearl for a gold ingot at weight 10 of 469, two
 3. `done`: `pearls_wanted` pearls held.
 4. `stall`: nothing gained (no throw, pick-up, gold mined or craft) in `stall_ticks`, or the barter has run past `cap_ticks`.
 5. `out`: no ingot held or makeable, and no cheap gold.
-6. `craft`: a gold block into 9 ingots (2x2); 9 nuggets into an ingot at a table (3x3, a held table placed first); golden boots (4 ingots, a table) when no piglin-safe piece is worn or held. The counts come from the generated recipes, not from literals.
+6. `craft`: a gold block into 9 ingots (2x2); 9 nuggets into an ingot at a table (3x3). The table is a held one placed first, else one made from held planks, else planks made from a held log (`table_recipe`). Golden boots (4 ingots, a table) are made when no piglin-safe piece is worn or held and the ingots held cover the boots plus `trades_min` throws (the census: the boots took 4 of about 7.6 ingots at typecraft). The counts come from the generated recipes, not from literals. With no table held, near or makeable, nuggets make no ingot: the barter ends (`out`), and does not start (a `barter end: no table` note; rods_7's bots hold 6 nuggets and no wood).
 7. `boots`: golden boots held, not worn, go on the feet slot.
-8. `gold`: fewer ingots than the trade needs (one, plus the boots' four when the bot has no boots), and a cheap source (below).
+8. `gold`: fewer ingots than the trade needs (one with boots; without, the boots' four and `trades_min` throws), and a cheap source (below). No dig once the pickaxes held are down to `pick_reserve` uses (`barter dig held: pickaxe reserve`).
 9. `stand`: find the stand, walk to B, build it, mend it (`barter stand` once built).
 10. `throw`: in B, the stand built, a piglin-safe piece worn, the cursor empty, and a calm adult piglin within `give_reach` of O, in sight. The row sets `BarterState.give` to an `Offer { entity, slot, hand }`; the plan's hook turns it into `Task::Give` (82-machine's `give.rs`). `hand` means a right-click: the piglin is within `hand_reach` of the eye. Otherwise the ingot is dropped toward it.
-11. `wait`: in B, looking out of the window.
+11. `wait`: in B, looking out of the window. With no calm adult piglin by O in sight for `partner_wait`, the barter ends.
+
+A barter starts with a calm adult piglin within `start_near` (32; the census saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never within 16) and the ingots held plus the cheap gold in sight enough for the trade.
 
 ## Gold, never by X-ray
 
-Gold is counted in ingots, nuggets and blocks (`Gold::worth`). A source is a nether gold ore or a gold block from `exposed_near` (a face open to the air, the shared helper; never a scan of hidden blocks). It must be in `gold_radius`, harvestable with a held tool (a gold block needs an iron pickaxe), and within `max_ticks_per_ingot`: the walk at `walk_blocks_per_tick` plus the dig's break time, over its yield (`ore_nuggets` / 9, or 9 for a block).
+Gold is counted in ingots, nuggets and blocks (`Gold::worth`). Gold seen is `exposed_gold`: nether gold ore within `gold_radius` (64) on the plane and `gold_dy` (8) up or down. It is read from the live world ring by ring with the shared face rule (`escape::exposed`), never a hidden block, and again once a `gold_every`. Memory keeps no gold kind yet (`memory::WATCHED`), so a resumed bot knows no gold until it sees some again. The census found exposed ore in clumps at the bot's own height: 17 at the typecraft fortress and 41 at far-fortress, median gap 1. Gold blocks are skipped (`gold_blocks = false`): they need an iron pickaxe and stand in bastions by brutes. A source must be harvestable with a held tool and cost no more than `max_ticks_per_ingot`. Its cost is the walk at `walk_blocks_per_tick`, shared by the exposed ores within `clump_radius` of it, plus its own break time, over its yield (`ore_nuggets` / 9). `Survey::cheap` counts the ores within that price, whether held back or not: the gold in sight that gates the boots and the start.
 
 Breaking a block in `#guarded_by_piglins` angers every idle piglin whose box meets the bot's box grown 16 on every axis, sight or none, for 600 ticks (probe 46182032410). So `dig_guard` refuses such a dig with any piglin in that cube. One admiring is busy and is not counted. It is read at the pick, from the ore's open face, and on every tick of the dig, the finishing tick included. A dig it holds back, or stops mid-way, is noted `barter dig held` with the piglin and its distance. A dig done is noted `barter gold mined`.
 

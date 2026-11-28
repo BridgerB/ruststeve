@@ -1195,9 +1195,10 @@ bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [
 # "to be set by barter-observe.md" wait on its census or the parity rows p01 to p03.
 [barter]
 enabled = true
-# A calm adult piglin seen within this starts a barter: a piglin sees a player at 16 and walks to a
-# dropped ingot within 9 (the jar), and the stand is built within `stand_radius` of the feet.
-start_near = 24.0
+# A calm adult piglin seen within 32 starts a barter: the census (82-jar, probes 46181770684 and
+# 46182212010) saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never
+# within 16; the stand faces it and waits for it (`partner_wait`).
+start_near = 32.0
 # Golden boots go on while any piglin or brute is within 16 (the jar: a piglin targets a player
 # without gold within 16) and come off for the best boots once none is within 24.
 piglin_near = 16.0
@@ -1206,9 +1207,27 @@ piglin_clear = 24.0
 # `#guarded_by_piglins` block breaks (the jar; anger lasts 600 ticks). onlyIfSeen until 82-jar's
 # probe 46182032410 says otherwise.
 anger_radius = 16.0
-# Seen-exposed gold within this of the feet (to be set by barter-observe.md's census): the shared
-# `exposed_near` reads 24 on the plane and 12 up or down.
-gold_radius = 24.0
+# Seen-exposed gold within 64 on the plane and 8 up or down of the feet: the census found clumps of
+# exposed nether gold ore at the bot's own height (feet y +-8) within 64 (17 at the typecraft
+# fortress, 41 at far-fortress), median gap 1. Read once a 100 ticks, ring by ring to the nearest
+# 32; a clump's ores within 2 share one walk (clump_radius).
+gold_radius = 64.0
+gold_dy = 8
+gold_wanted = 32
+gold_every = 100
+clump_radius = 2
+# Gold blocks are skipped: they need an iron pickaxe and stand in bastions by brutes (the census).
+gold_blocks = false
+# Pickaxe uses are the scarce resource (the census): no gold dug once the pickaxes held have 100
+# uses left or fewer (about three quarters of a stone pickaxe's 131), kept for the hunt and the way
+# home. To be set by the pearls stage's pickaxe use, measured.
+pick_reserve = 100
+# The boots take 4 of about 7.6 ingots at typecraft (the census): they are made only when the
+# ingots held and the cheap gold in sight cover the boots and 3 throws; otherwise no barter starts.
+trades_min = 3
+# A built stand with no calm adult piglin by O in sight for 1,800 ticks ends the barter (a piglin
+# within 32 wanders in or not in a minute and a half; under stall_ticks so the reason is its own).
+partner_wait = 1800
 # The top-up's gate (the director's ruling, the jar's odds): a pearl is weight 10 of 469, 2 to 4,
 # so 0.064 pearls an ingot; the hunt made 3 pearls in 11,360 ticks (race 45621953332 lane 1), about
 # 3,790 ticks a pearl, so an ingot is worth 3,790 x 0.064 = about 240 ticks. Gold costing more is
