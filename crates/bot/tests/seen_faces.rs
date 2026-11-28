@@ -120,8 +120,17 @@ fn ore_facing_sealed_air_is_never_a_target() {
     let mut bad: Vec<String> = Vec::new();
     let mut checked = 0u64;
     let mut lowest = i32::MAX;
+    // The planner keeps its last 64 events only: count the refusals as they are written.
+    let mut said = 0u64;
+    let mut refusals = 0usize;
     let run = bot::lockstep::run_acting(sim, "rs-seen", 1, 20000, 20, |w, tick| {
         let c = p.step(w);
+        refusals += p
+            .events_since(said)
+            .iter()
+            .filter(|e| e.why.starts_with("its open face is unseen air"))
+            .count();
+        said = p.event_count;
         if let Some(b) = w.body {
             lowest = lowest.min(plan::path::feet_cell(b.pos).1);
         }
@@ -143,11 +152,6 @@ fn ore_facing_sealed_air_is_never_a_target() {
         }
         (c, p.take_acts())
     });
-    let refusals = p
-        .events
-        .iter()
-        .filter(|e| e.why.starts_with("its open face is unseen air"))
-        .count();
     assert!(
         bad.is_empty(),
         "targets in rock never seen: {bad:#?}\nlast events {:#?}",
