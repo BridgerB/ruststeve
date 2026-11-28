@@ -1184,6 +1184,12 @@ pumpkin_points = []
 # good (docs/problems/end.md: the 17 stares of races 45994686575 and 45988967677; walls 42 and 48,
 # a single angry enderman beat a full-iron bot). 0.8 a bite is less than one angry enderman.
 dragon_helmet = false
+# From armed the pack holds the boots and 1 ingot (race 46164460791: "pumpkin given up: 1 iron
+# held, the shears want 2" in both lanes), so the end-kit row mines the shears' one iron from an
+# ore already in the mine's reach with an exposed face (exposed_near, 24 across, 12 up or down):
+# both lanes had one, (1616, 64, -117), 21 off the armed spawn at tick 120 (probe 46169966124).
+# Two tries (a walk and its dig, once more after a failed one), then the pumpkin is given up.
+shears_mine_tries = 2
 # Endermen angry at whom, in the End (plan::endermen::whose; the jar, probes 46160185304 and
 # 46160754145: a target is the latest hurter with an entity, or a stare, and every dragon hurt is
 # the dragon's). One on the dragon gets no water, no cover and no hold. The safe side, its
@@ -1201,9 +1207,10 @@ whom_land_near = 8.0
 whom_jump = 4.0
 whom_melee = 5.0
 whom_note_every = 200
-# Behaviour on: the safe side until a replay of the baseline with it off (replay --bin whom
-# --no-behaviour) shows every enderman hit on the bot still held "at the bot" without it (with
-# it on, 678 of the baseline's 782 angry endermen were called the bot's and none hit the bot:
-# probe 46168008619).
-whom_behaviour = true
+# Behaviour off: the jar-exact rule (the director, 2026-11-28). With it on, 678 of the baseline's
+# 782 angry endermen were called the bot's and none hit the bot (replay probe 46168008619); with
+# it off 26 of 782, and all 7 enderman hits of wall 46 (race 46063334187 lane 7) still held "at
+# the bot" before they landed: 2 struck by the bot (809 twice), 3 stared at (856 twice, 780
+# once), 2 by the danger guard (856 last two); 0 held "on the dragon" (replay probe 46170213774).
+whom_behaviour = false
 # <<< pumpkin
