@@ -31,6 +31,11 @@ Lanes resumed from one snapshot played the same game. On far-fortress `gear` (ra
   - lane 1 drew heading 180, turns of 90.
 
   The task sequences match to tick 1,060. They split at 1,180, when lane 1 defended against a zombie, which is server noise. The first choice the seed steered is at 1,440, lane 1's relocate "explore toward (52, 22, 22)" on its seeded heading. By 4,800 the lanes stood about 70 blocks apart: (25, 57, 23) on stairs to the sky, against (-36, 10, 35) on a second relocate. Wall 3's lanes had stood in one cell at 16,800.
+  - The ends:
+    - lane 0 cut its own stairs down toward a pool of ten at (-24, -18, 122) from 11,100 and died to a skeleton's arrow while retreating to cover (`death.attack.arrow`);
+    - lane 1 ran to the cap relocating, its last task at 16,680 an explore toward (-12, 23, 84) in dripstone caves.
+
+    Neither passed `gear`; this race measured divergence, not progress.
 
 ## Not done
 - Other ties (equal-cost targets) still break by coordinate order. Each new use is a new `lane_seed::Use` variant with its own note.
