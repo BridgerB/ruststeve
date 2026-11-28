@@ -344,3 +344,59 @@ fn the_spared_count_notes_the_first_and_every_nth() {
     );
     assert_eq!(counts.len(), 2);
 }
+
+/// The armed pack (race 46164460791): three stone pickaxes, an iron sword, the iron boots worn,
+/// one ingot, no raw iron; in the kit's row phase.
+fn armed_row(s: &Stage) -> (World, Plan) {
+    let mut w = load(s, FEET);
+    w.stage_reached = Some(world::stage::Stage::PortalRoom);
+    give(&mut w, 0, ItemKind::StonePickaxe, 1);
+    give(&mut w, 1, ItemKind::StonePickaxe, 1);
+    give(&mut w, 2, ItemKind::StonePickaxe, 1);
+    give(&mut w, 3, ItemKind::IronSword, 1);
+    give(&mut w, 4, ItemKind::IronIngot, 1);
+    give(&mut w, 9, ItemKind::OakPlanks, 8);
+    w.inventory.slots.insert(8, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.end_portal.begun = true;
+    p.end_portal.phase = KitPhase::Row;
+    (w, p)
+}
+
+#[test]
+fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
+    let ore: Cell = (1614, 64, -32);
+    let mut s = ground();
+    s.set(ore, BlockKind::IronOre);
+    let (w, mut p) = armed_row(&s);
+    let t = p.end_portal_task(&w, 1);
+    let ev = whats(&p);
+    assert!(
+        ev.iter()
+            .any(|e| e == "end kit: mine iron for the shears at (1614, 64, -32)"),
+        "{t:?} {ev:#?}"
+    );
+    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {ev:#?}");
+    assert_eq!(p.end_portal.phase, KitPhase::Row);
+}
+
+#[test]
+fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
+    // Buried in the floor: every face against the floor's blocks.
+    let mut s = ground();
+    s.set((1612, 60, -32), BlockKind::IronOre);
+    let (w, mut p) = armed_row(&s);
+    let _ = p.end_portal_task(&w, 1);
+    let ev = whats(&p);
+    assert!(
+        !ev.iter()
+            .any(|e| e.starts_with("end kit: mine iron for the shears")),
+        "{ev:#?}"
+    );
+    assert!(
+        ev.iter()
+            .any(|e| e == "pumpkin given up: no iron ore in reach for the shears"),
+        "{ev:#?}"
+    );
+    assert_ne!(p.end_portal.phase, KitPhase::Row);
+}

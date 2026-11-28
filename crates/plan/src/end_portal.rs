@@ -118,6 +118,9 @@ pub struct EndKitRules {
     pub pumpkin_points: Vec<[i32; 2]>,
     /// In the dragon fight (`Task::Dragon`) the iron helmet goes back on over the pumpkin's place.
     pub dragon_helmet: bool,
+    /// Mine acts for the shears' one iron in the end-kit row (wall 3) before the pumpkin is given
+    /// up.
+    pub shears_mine_tries: u32,
     /// Endermen angry at whom, in the End (`endermen::whose`): one closer to the bot by
     /// `whom_close` within `whom_close_ticks`, or landing from a jump over `whom_jump` within
     /// `whom_land_near`, is the bot's; the nearest angry one within `whom_melee` after an
@@ -194,6 +197,7 @@ impl Default for EndKitRules {
             pumpkin_walks: 4,
             pumpkin_points: Vec::new(),
             dragon_helmet: false,
+            shears_mine_tries: 2,
             whom_close: 4.0,
             whom_close_ticks: 40,
             whom_land_near: 8.0,
@@ -327,6 +331,8 @@ pub struct EndPortalState {
     pub carved_noted: bool,
     pub worn_noted: bool,
     pub pumpkin_row_said: Option<String>,
+    /// Mine acts begun for the shears' iron in the end-kit row.
+    pub shears_mine_tries: u32,
     // <<< pumpkin
 }
 
@@ -433,6 +439,11 @@ pub fn shears_first(row: &make::Row) -> make::Row {
         .unwrap_or(out.provides.len());
     out.provides.insert(at, (shears, 1));
     out
+}
+
+/// The shears still wanted: the pumpkin line, the shears first in the row, none held.
+pub fn shears_wanted(w: &World, r: &EndKitRules) -> bool {
+    r.pumpkin && r.shears_first && craft::count(w, ItemKind::Shears) == 0
 }
 
 /// The shears' row: one pair, from the iron held.
@@ -1257,7 +1268,9 @@ impl Plan {
                 self.end_kit_wood(w, r, tick)
             }
             KitPhase::Row => {
-                if kit_held(w, r) {
+                // >>> pumpkin (issue 80): the shears are the row's too (`shears_first`).
+                if kit_held(w, r) && !shears_wanted(w, r) {
+                    // <<< pumpkin
                     self.end_kit_advance(w, tick, "the row's things held");
                     return None;
                 }
@@ -1689,6 +1702,58 @@ impl Plan {
     /// `equip` and the Nether's armour branch never put it back over the pumpkin's place.
     pub fn helmet_off(&self, w: &World) -> bool {
         self.pumpkin_wanted(w, &self.end_rules())
+    }
+
+    /// The shears' iron mined where the row stands (wall 3): the nearest iron ore in the mine's
+    /// own reach with an exposed face (`exposed_near`, the iron kit's no-X-ray test, the
+    /// existing `Plan::mine`: no new scan), at most `shears_mine_tries` times; with none in
+    /// reach, or the tries spent, the row is over as a trip and the pumpkin given up, noted.
+    /// Caveat: "exposed" is `exposed_near`'s open-neighbour test (air or cave air beside it),
+    /// the one lead-69's issue-gen-xray is tightening; this follows whatever that becomes.
+    fn shears_mine(
+        &mut self,
+        w: &World,
+        r: &EndKitRules,
+        blocks: &[BlockKind],
+        depth: Option<i32>,
+        tick: u64,
+    ) -> RowStep {
+        let near: Vec<Cell> = crate::exposed_near(w, blocks)
+            .into_iter()
+            .filter(|c| !self.refused_now(*c, tick))
+            .collect();
+        let Some(c) = near.first().copied() else {
+            self.pumpkin_given_up(
+                w,
+                KitPhase::Pumpkin,
+                "no iron ore in reach for the shears",
+                tick,
+            );
+            return RowStep::Over("gave up: no iron ore in reach for the shears".to_owned());
+        };
+        if self.end_portal.shears_mine_tries >= r.shears_mine_tries {
+            let n = self.end_portal.shears_mine_tries;
+            self.pumpkin_given_up(
+                w,
+                KitPhase::Pumpkin,
+                &format!("the shears' iron not mined in {n} tries"),
+                tick,
+            );
+            return RowStep::Over(format!("gave up: the shears' iron, {n} tries"));
+        }
+        self.end_portal.shears_mine_tries += 1;
+        let feet = w.body.map(|b| path::feet_cell(b.pos));
+        self.note(
+            tick,
+            format!("end kit: mine iron for the shears at {c:?}"),
+            format!(
+                "from {feet:?}; try {} of {}; {}",
+                self.end_portal.shears_mine_tries,
+                r.shears_mine_tries,
+                pumpkin_line(w)
+            ),
+        );
+        RowStep::Task(Some(self.mine(w, blocks, depth, tick)))
     }
 
     /// The head's next click, on `equip`'s clock (true when one was sent): the helmet off and
@@ -2348,6 +2413,11 @@ impl Plan {
             return None;
         };
         // >>> pumpkin (issue 80): the shears' 2 ingots kept ahead of the boots.
+        if craft::count(w, ItemKind::Shears) >= 1 && !self.end_portal.shears_noted {
+            self.end_portal.shears_noted = true;
+            let line = pumpkin_line(w);
+            self.note(tick, "shears made".to_owned(), line);
+        }
         if r.pumpkin && r.shears_first {
             row = shears_first(&row);
         }
@@ -2499,6 +2569,18 @@ impl Plan {
                 }
                 rd.map(|x| Task::Redig(Box::new(x)))
             }
+            // >>> pumpkin (issue 80, wall 3): the shears' one iron from an ore already in the
+            // mine's reach (an armed pack holds the boots and 1 ingot).
+            Some(make::Act::Mine { blocks, depth })
+                if label == "end-kit"
+                    && shears_wanted(w, r)
+                    && blocks
+                        .iter()
+                        .any(|b| matches!(b, BlockKind::IronOre | BlockKind::DeepslateIronOre)) =>
+            {
+                return self.shears_mine(w, r, blocks, depth, tick);
+            }
+            // <<< pumpkin
             Some(make::Act::Mine { .. } | make::Act::Redig(_) | make::Act::Scoop) | None => {
                 return RowStep::Over(format!("gave up: {id} would be a trip"));
             }

@@ -1184,6 +1184,12 @@ pumpkin_points = []
 # good (docs/problems/end.md: the 17 stares of races 45994686575 and 45988967677; walls 42 and 48,
 # a single angry enderman beat a full-iron bot). 0.8 a bite is less than one angry enderman.
 dragon_helmet = false
+# From armed the pack holds the boots and 1 ingot (race 46164460791: "pumpkin given up: 1 iron
+# held, the shears want 2" in both lanes), so the end-kit row mines the shears' one iron from an
+# ore already in the mine's reach with an exposed face (exposed_near, 24 across, 12 up or down):
+# both lanes had one, (1616, 64, -117), 21 off the armed spawn at tick 120 (probe 46169966124).
+# Two tries (a walk and its dig, once more after a failed one), then the pumpkin is given up.
+shears_mine_tries = 2
 # Endermen angry at whom, in the End (plan::endermen::whose; the jar, probes 46160185304 and
 # 46160754145: a target is the latest hurter with an entity, or a stare, and every dragon hurt is
 # the dragon's). One on the dragon gets no water, no cover and no hold. The safe side, its
