@@ -1,0 +1,392 @@
+//! Arrows (issue 76, the bow against mobs; brain/ruststeve/design/end-bow.md): a bow drawn and
+//! let go, the arrow's flight, and what it hits, as the 26.1.2 jar has them (the constants
+//! `plan::bow` reads from the same classes; issue 20's probe 46039452326).
+//!
+//! - `BowItem.use` starts the draw with an arrow in the inventory; `releaseUsing` (the use key
+//!   let go, `player_action` 5) gives a power `(f² + 2f) / 3` for `f = ticks / 20`, capped at
+//!   1, nothing under 0.1, and shoots at power × 3.0 along the look the server holds
+//!   (`shootFromRotation`), from the eye less 0.1 (`AbstractArrow(type, owner, ...)`). One
+//!   arrow is taken (survival).
+//! - Each tick (`AbstractArrow.tick`) the segment from its position along its velocity is
+//!   checked: a block that collides stops it (stuck, here gone), else the first mob whose box,
+//!   grown by `clamp((age - 2) / 20, 0, 0.3)` (`ProjectileUtil.computeMargin`), the segment
+//!   meets is hit. Then it moves, its velocity times 0.99, and 0.05 off its y.
+//! - A hit (`onHitEntity`) deals `ceil(|velocity| × 2.0)` (base damage 2.0) as `arrow`, caused
+//!   by the shooter: a damage event and the mob's health. Not modelled: the spread (the
+//!   server's `triangle(0, 0.0172275)` an axis), the full-draw crit's random extra, knockback,
+//!   an enderman's dodge (it is never a target here), the stuck arrow's pickup. An end crystal
+//!   hit goes as a struck one does (`Sim::crystal_blown`).
+//!
+//! The walker (a parity row's `walk`): a placed mob moved a fixed step every tick for its
+//! ticks, as the real side's command block teleports it, then still; the client is told every
+//! `update_interval` ticks while it moved (`ServerEntity.sendChanges`), by a sync where the
+//! server sends a relative move (the model encodes none; the bot's world takes both as a
+//! position sample).
+
+use data::{EntityKind, ItemKind};
+use protocol::metadata::MetaValue;
+use protocol::{EncodeError, S2c, State};
+
+use crate::{PLAYER_ID, Sim, Wire, wire};
+
+/// The arrow's speed at full power (`BowItem.releaseUsing`: power × 3.0).
+pub const SPEED: f64 = 3.0;
+/// Its velocity is times this each tick in air (`AbstractArrow.INERTIA`).
+pub const DRAG: f64 = 0.99;
+/// Taken off its y velocity each tick (`AbstractArrow.getDefaultGravity`).
+pub const GRAVITY: f64 = 0.05;
+/// It starts this far under the eye.
+pub const START_DROP: f64 = 0.1;
+/// Ticks of draw for full power (`BowItem.getPowerForTime`).
+pub const FULL_DRAW: f64 = 20.0;
+/// No arrow under this power (`BowItem.releaseUsing`).
+pub const MIN_POWER: f64 = 0.1;
+/// The arrow's base damage (`AbstractArrow.baseDamage`).
+pub const BASE_DAMAGE: f64 = 2.0;
+/// The box margin's cap (`ProjectileUtil.computeMargin`).
+pub const MARGIN: f64 = 0.3;
+/// Samples along a tick's segment for a block in the way.
+const STEP: f64 = 0.1;
+/// An arrow is followed at most this many ticks (a shot of 64 takes about 30).
+const LIFE: u32 = 200;
+/// An end crystal's box (`EntityType.END_CRYSTAL`: 2 by 2).
+const CRYSTAL_HALF: f64 = 1.0;
+const CRYSTAL_HEIGHT: f64 = 2.0;
+
+/// An arrow in flight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arrow {
+    pub id: i32,
+    pub pos: [f64; 3],
+    pub vel: [f64; 3],
+    pub age: u32,
+}
+
+/// A walker's step a tick for `lap` ticks from `home`, then still.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Walk {
+    pub step: [f64; 3],
+    pub home: [f64; 3],
+    pub lap: u64,
+    /// Ticks walked in this lap.
+    pub walked: u64,
+    /// Where the client was last told it is.
+    pub told: [f64; 3],
+}
+
+/// The bow's power after `ticks` of draw (`BowItem.getPowerForTime`).
+pub fn power(ticks: u64) -> f64 {
+    #[allow(clippy::cast_precision_loss)]
+    let f = ticks as f64 / FULL_DRAW;
+    ((f * f + 2.0 * f) / 3.0).min(1.0)
+}
+
+/// The unit vector along a Notchian yaw and pitch (`Projectile.shootFromRotation`).
+fn direction(yaw: f32, pitch: f32) -> [f64; 3] {
+    let (y, p) = (f64::from(yaw).to_radians(), f64::from(pitch).to_radians());
+    [-y.sin() * p.cos(), -p.sin(), y.cos() * p.cos()]
+}
+
+/// Where along `a` to `b` (0 to 1) it first meets the box `lo`..`hi`, if it does.
+fn segment_box(a: [f64; 3], b: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> Option<f64> {
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for i in 0..3 {
+        let d = b[i] - a[i];
+        if d.abs() < 1e-12 {
+            if a[i] < lo[i] || a[i] > hi[i] {
+                return None;
+            }
+            continue;
+        }
+        let (mut u, mut w) = ((lo[i] - a[i]) / d, (hi[i] - a[i]) / d);
+        if u > w {
+            std::mem::swap(&mut u, &mut w);
+        }
+        t0 = t0.max(u);
+        t1 = t1.min(w);
+        if t0 > t1 {
+            return None;
+        }
+    }
+    Some(t0)
+}
+
+/// A kind's box, half width and height (the generated table; the crystal's own).
+fn body(kind: EntityKind) -> Option<(f64, f64)> {
+    if kind == EntityKind::EndCrystal {
+        return Some((CRYSTAL_HALF, CRYSTAL_HEIGHT));
+    }
+    data::generated::mobs::mob(kind).map(|m| (m.width / 2.0, m.height))
+}
+
+fn margin(age: u32) -> f64 {
+    ((f64::from(age) - 2.0) / 20.0).clamp(0.0, MARGIN)
+}
+
+impl Sim {
+    /// `BowItem.use`: a bow held and an arrow anywhere starts the draw. `true` when it did.
+    pub(crate) fn use_bow(&mut self) -> bool {
+        let bow = self
+            .survival
+            .held_stack()
+            .is_some_and(|(k, _)| k == ItemKind::Bow);
+        if !bow || self.arrow_slot().is_none() {
+            return false;
+        }
+        self.survival.life.drawing_since = Some(self.ticks);
+        true
+    }
+
+    fn arrow_slot(&self) -> Option<usize> {
+        (0..self.survival.slots.len()).find(|&s| {
+            self.survival
+                .slots
+                .get(s)
+                .copied()
+                .flatten()
+                .is_some_and(|(k, _)| k == ItemKind::Arrow)
+        })
+    }
+
+    /// `BowItem.releaseUsing`: the draw let go; an arrow loosed along the look the server holds
+    /// if the draw gave power enough.
+    pub(crate) fn release_bow(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        let Some(since) = self.survival.life.drawing_since.take() else {
+            return Ok(Vec::new());
+        };
+        let p = power(self.ticks.saturating_sub(since));
+        let Some(slot) = self.arrow_slot() else {
+            return Ok(Vec::new());
+        };
+        if p < MIN_POWER {
+            return Ok(Vec::new());
+        }
+        if let Some(s) = self.survival.slots.get_mut(slot) {
+            *s = s.and_then(|(k, n)| (n > 1).then_some((k, n - 1)));
+        }
+        let d = direction(self.look.0, self.look.1);
+        let pos = [
+            self.pos[0],
+            self.pos[1] + physics::EYE_HEIGHT - START_DROP,
+            self.pos[2],
+        ];
+        let vel = d.map(|v| v * p * SPEED);
+        let id = self.survival.next_id();
+        self.survival.life.arrows.push(Arrow {
+            id,
+            pos,
+            vel,
+            age: 0,
+        });
+        self.survival.life.arrows_shot += 1;
+        let mut uuid = [0u8; 16];
+        uuid[12..].copy_from_slice(&id.to_be_bytes());
+        uuid[0] = 0xa7;
+        Ok(vec![wire(
+            State::Play,
+            &S2c::AddEntity {
+                id,
+                uuid,
+                kind: EntityKind::Arrow.id(),
+                x: pos[0],
+                y: pos[1],
+                z: pos[2],
+                velocity: vel,
+            },
+        )?])
+    }
+
+    /// Every arrow a tick: blocks, then mobs along its segment, then its move.
+    pub(crate) fn tick_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        let mut out = Vec::new();
+        let arrows = std::mem::take(&mut self.survival.life.arrows);
+        let mut kept = Vec::new();
+        for mut a in arrows {
+            let b = [
+                a.pos[0] + a.vel[0],
+                a.pos[1] + a.vel[1],
+                a.pos[2] + a.vel[2],
+            ];
+            let stop = self.arrow_block(a.pos, b);
+            let end = stop.unwrap_or(1.0);
+            if let Some(target) = self.arrow_target(a.pos, b, a.age, end) {
+                out.extend(self.arrow_hit(a, target)?);
+                out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
+                continue;
+            }
+            if stop.is_some() || a.age >= LIFE {
+                out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
+                continue;
+            }
+            a.pos = b;
+            a.vel = [a.vel[0] * DRAG, a.vel[1] * DRAG - GRAVITY, a.vel[2] * DRAG];
+            a.age += 1;
+            kept.push(a);
+        }
+        self.survival.life.arrows = kept;
+        Ok(out)
+    }
+
+    /// Where along `a` to `b` the first cell that collides is, sampled every `STEP`.
+    fn arrow_block(&self, a: [f64; 3], b: [f64; 3]) -> Option<f64> {
+        let len = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
+        let samples = (len / STEP).ceil().max(1.0);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = samples as u32;
+        (0..=n).map(|s| f64::from(s) / samples).find(|t| {
+            let q = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+            #[allow(clippy::cast_possible_truncation)]
+            let c = q.map(|v| v.floor() as i32);
+            self.solid(c[0], c[1], c[2]).is_some()
+        })
+    }
+
+    /// The first live mob (no enderman) the segment meets before `end`, by its grown box.
+    fn arrow_target(&self, a: [f64; 3], b: [f64; 3], age: u32, end: f64) -> Option<i32> {
+        let m = margin(age);
+        self.survival
+            .life
+            .mobs
+            .iter()
+            .filter(|(_, mob)| mob.dead_at.is_none() && mob.kind != EntityKind::Enderman)
+            .filter_map(|(id, mob)| {
+                let (half, height) = body(mob.kind)?;
+                let (h, p) = (half + m, mob.pos);
+                let lo = [p[0] - h, p[1] - m, p[2] - h];
+                let hi = [p[0] + h, p[1] + height + m, p[2] + h];
+                segment_box(a, b, lo, hi)
+                    .filter(|t| *t <= end)
+                    .map(|t| (t, *id))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)))
+            .map(|(_, id)| id)
+    }
+
+    /// `AbstractArrow.onHitEntity`: `ceil(|v| × 2)` as `arrow`, the shooter its cause.
+    fn arrow_hit(&mut self, a: Arrow, target: i32) -> Result<Vec<Wire>, EncodeError> {
+        let kind = self.survival.life.mobs.get(&target).map(|m| m.kind);
+        if kind == Some(EntityKind::EndCrystal) {
+            return self.crystal_blown(target);
+        }
+        let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
+        #[allow(clippy::cast_possible_truncation)]
+        let damage = (speed * BASE_DAMAGE).ceil() as f32;
+        let ticks = self.ticks;
+        let life = &mut self.survival.life;
+        let Some(m) = life.mobs.get_mut(&target) else {
+            return Ok(Vec::new());
+        };
+        if m.invulnerable > crate::life::INVULNERABLE_HALF && damage <= m.last_hurt {
+            return Ok(Vec::new());
+        }
+        m.invulnerable = crate::life::INVULNERABLE_TICKS;
+        m.last_hurt = damage;
+        m.health = (m.health - damage).max(0.0);
+        let health = m.health;
+        life.arrow_hits += 1;
+        let source_type = data::generated::registries::DAMAGE_TYPE
+            .iter()
+            .position(|n| *n == "arrow")
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(-1);
+        let mut out = vec![
+            wire(
+                State::Play,
+                &S2c::DamageEvent {
+                    entity_id: target,
+                    source_type,
+                    cause: Some(PLAYER_ID),
+                    direct: Some(a.id),
+                },
+            )?,
+            wire(
+                State::Play,
+                &S2c::SetEntityData {
+                    id: target,
+                    entries: vec![(9, MetaValue::Float(health))],
+                },
+            )?,
+        ];
+        if health <= 0.0 {
+            m.dead_at = Some(ticks);
+            out.push(wire(
+                State::Play,
+                &S2c::EntityEvent {
+                    id: target,
+                    status: 3,
+                },
+            )?);
+        }
+        Ok(out)
+    }
+
+    /// Make a placed mob a walker: `step` a tick for `lap` ticks, then still.
+    pub fn walk(&mut self, id: i32, step: [f64; 3], lap: u64) {
+        if let Some(m) = self.survival.life.mobs.get_mut(&id) {
+            m.walk = Some(Walk {
+                step,
+                home: m.pos,
+                lap: lap.max(1),
+                walked: 0,
+                told: m.pos,
+            });
+        }
+    }
+
+    /// The walkers a tick: a step, told every `update_interval` ticks.
+    pub(crate) fn tick_walkers(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        let mut out = Vec::new();
+        let every = |k: EntityKind| {
+            data::generated::mobs::mob(k).map_or(3, |m| u64::from(m.update_interval.max(1)))
+        };
+        let tick = self.ticks;
+        for (id, m) in &mut self.survival.life.mobs {
+            let Some(mut w) = m.walk else {
+                continue;
+            };
+            if m.dead_at.is_some() {
+                continue;
+            }
+            if w.walked < w.lap {
+                m.pos = [0, 1, 2].map(|i| m.pos[i] + w.step[i]);
+                w.walked += 1;
+            }
+            // Told on the kind's cadence while it has moved since (none for a still one). The
+            // real server sends a relative move; the model's protocol encodes no moves, so a sync
+            // with the same position, which the bot's world takes as the same sample.
+            if tick.is_multiple_of(every(m.kind)) && m.pos != w.told {
+                w.told = m.pos;
+                out.push(wire(
+                    State::Play,
+                    &S2c::EntityPositionSync {
+                        id: *id,
+                        x: m.pos[0],
+                        y: m.pos[1],
+                        z: m.pos[2],
+                    },
+                )?);
+            }
+            m.walk = Some(w);
+        }
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_power_at_20_ticks() {
+        assert!((power(20) - 1.0).abs() < 1e-12);
+        assert!((power(40) - 1.0).abs() < 1e-12);
+        assert!(power(1) < MIN_POWER);
+        assert!((power(10) - 1.25 / 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_margin_grows_with_age() {
+        assert!(margin(2).abs() < 1e-12);
+        assert!((margin(12) - 0.3).abs() < 1e-12);
+    }
+}

@@ -111,10 +111,10 @@ pub struct Entity {
     /// Its attributes as the server sent them (base plus add-value modifiers).
     #[serde(default)]
     pub attributes: BTreeMap<String, f64>,
-    /// Its velocity as seen, blocks a server tick (issue 76, the bow's lead): the move between
-    /// two position samples over the ticks between them, rounded to whole `update_interval`s
-    /// (the cadence the server sends moves at). `None` until two samples, and after a teleport
-    /// or a position sync (the history starts again). `Entity::seen_vel_now` is what to lead on.
+    /// Its velocity as seen, blocks a server tick (issue 76, the bow's lead): the move over the
+    /// position samples (moves and syncs) of its last few `update_interval`s, over the ticks
+    /// they span (`Entity::sample_move`). `None` until two samples, and after a teleport or a
+    /// jump (the history starts again). `Entity::seen_vel_now` is what to lead on.
     #[serde(default)]
     pub seen_vel: Option<[f64; 3]>,
     /// The world's tick (`World::ticks`) `seen_vel` was taken at: its age.
@@ -123,6 +123,9 @@ pub struct Entity {
     /// The last position sample: the world's tick and the feet.
     #[serde(default)]
     pub seen_from: Option<(u64, [f64; 3])>,
+    /// The position samples of the last few intervals, oldest first (`sample_move`).
+    #[serde(default)]
+    pub seen_track: Vec<(u64, [f64; 3])>,
 }
 
 /// A seen velocity over this many blocks a tick is a jump, not a move (a mob's fall ends at
@@ -131,6 +134,9 @@ pub const SEEN_VEL_MAX: f64 = 4.0;
 /// With no move for this many `update_interval`s the entity stood still: the server sends no
 /// move for a position that did not change (`ServerEntity.sendChanges`).
 pub const SEEN_VEL_STALE_INTERVALS: u64 = 2;
+/// The velocity is taken over the samples of this many intervals (9 ticks for most mobs:
+/// three moves, so a tick of jitter is a ninth, and a turn shows within half a second).
+pub const SEEN_VEL_WINDOW_INTERVALS: u64 = 3;
 /// The move cadence for a kind the generated table does not hold (`EntityType.Builder`'s
 /// default `updateInterval`).
 pub const DEFAULT_UPDATE_INTERVAL: u64 = 3;
@@ -241,42 +247,60 @@ impl Entity {
         })
     }
 
-    /// A position sample at the world's tick `now` after a move: the velocity from the last
-    /// sample, the ticks between rounded to whole intervals (packets jitter by a tick or two).
+    /// A position sample at the world's tick `now` (a move, or a sync: issue 76's fact 5, a
+    /// sync comes on an on-ground change too): the velocity over the samples of the last
+    /// `SEEN_VEL_WINDOW_INTERVALS` intervals, from the oldest. When every gap among them is
+    /// near a whole interval (moves on the cadence) the span is rounded to whole intervals, so
+    /// a packet a tick late or early costs nothing; a stream with a gap under that (a move each
+    /// tick: the server's `needsSync` or dirty data) takes the span as it is.
     fn sample_move(&mut self, now: u64) {
         let pos = self.pos;
-        if let Some((then, from)) = self.seen_from {
-            let gap = now.saturating_sub(then);
-            if gap == 0 {
-                // Two moves in one of our ticks: the first sample kept, the move added in.
-                return;
-            }
-            let every = update_interval(self.kind);
-            let n = ((gap + every / 2) / every).max(1) * every;
-            #[allow(clippy::cast_precision_loss)]
-            let ticks = n as f64;
-            let v = [
-                (pos[0] - from[0]) / ticks,
-                (pos[1] - from[1]) / ticks,
-                (pos[2] - from[2]) / ticks,
-            ];
-            let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-            if speed.is_finite() && speed <= SEEN_VEL_MAX {
-                self.seen_vel = Some(v);
-                self.seen_vel_at = Some(now);
-            } else {
-                self.seen_vel = None;
-                self.seen_vel_at = None;
-            }
+        let every = update_interval(self.kind);
+        let window = SEEN_VEL_WINDOW_INTERVALS * every;
+        match self.seen_track.last_mut() {
+            // Two packets in one of our ticks: one sample, the newest position.
+            Some(last) if last.0 == now => last.1 = pos,
+            Some(_) | None => self.seen_track.push((now, pos)),
         }
+        self.seen_track
+            .retain(|(t, _)| now.saturating_sub(*t) <= window);
         self.seen_from = Some((now, pos));
+        let Some(&(then, from)) = self.seen_track.first().filter(|(t, _)| *t < now) else {
+            return;
+        };
+        let span = now - then;
+        let on_cadence = self
+            .seen_track
+            .windows(2)
+            .all(|w| w[1].0.saturating_sub(w[0].0) + 1 >= every);
+        let n = if on_cadence {
+            ((span + every / 2) / every).max(1) * every
+        } else {
+            span
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let ticks = n as f64;
+        let v = [
+            (pos[0] - from[0]) / ticks,
+            (pos[1] - from[1]) / ticks,
+            (pos[2] - from[2]) / ticks,
+        ];
+        let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if speed.is_finite() && speed <= SEEN_VEL_MAX {
+            self.seen_vel = Some(v);
+            self.seen_vel_at = Some(now);
+        } else {
+            // A jump, not a walk: the history starts again here.
+            self.sample_reset(now);
+        }
     }
 
-    /// The history started again at a teleport or a sync: this position the first sample.
+    /// The history started again at a teleport or a jump: this position the first sample.
     fn sample_reset(&mut self, now: u64) {
         self.seen_vel = None;
         self.seen_vel_at = None;
         self.seen_from = Some((now, self.pos));
+        self.seen_track = vec![(now, self.pos)];
     }
 
     /// A living entity's health: metadata index 9, a float.
@@ -1154,7 +1178,7 @@ impl World {
 
     /// Set an entity's absolute position (relative flags as `player_position`'s: bit 0 x, 1 y,
     /// 2 z); an unknown id is counted, not invented.
-    fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32) {
+    fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32, sync: bool) {
         let tick = self.session.server_ticks;
         let now = self.ticks;
         let Some(e) = self.entities.get_mut(&id) else {
@@ -1169,7 +1193,13 @@ impl World {
         ];
         if pos.iter().all(|v| v.is_finite()) {
             e.pos = pos;
-            e.sample_reset(now);
+            // A sync is an observed position like a move (issue 76: one comes on an on-ground
+            // change); a teleport starts the history again.
+            if sync {
+                e.sample_move(now);
+            } else {
+                e.sample_reset(now);
+            }
         }
         e.last_seen = tick;
     }
@@ -1683,6 +1713,7 @@ impl World {
                             seen_vel: None,
                             seen_vel_at: None,
                             seen_from: Some((self.ticks, [*x, *y, *z])),
+                            seen_track: vec![(self.ticks, [*x, *y, *z])],
                         },
                     );
                 }
@@ -1730,7 +1761,9 @@ impl World {
                     None => self.unknown_entity_updates += 1,
                 }
             }
-            S2c::EntityPositionSync { id, x, y, z } => self.place_entity(*id, [*x, *y, *z], 0),
+            S2c::EntityPositionSync { id, x, y, z } => {
+                self.place_entity(*id, [*x, *y, *z], 0, true);
+            }
             S2c::TeleportEntity {
                 id,
                 x,
@@ -1739,7 +1772,7 @@ impl World {
                 flags,
                 yaw,
             } => {
-                self.place_entity(*id, [*x, *y, *z], *flags);
+                self.place_entity(*id, [*x, *y, *z], *flags, false);
                 if let Some(e) = self.entities.get_mut(id)
                     && yaw.is_finite()
                 {
@@ -2354,6 +2387,7 @@ mod blaze_charge {
             seen_vel: None,
             seen_vel_at: None,
             seen_from: None,
+            seen_track: Vec::new(),
         }
     }
 

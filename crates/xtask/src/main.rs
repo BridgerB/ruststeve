@@ -189,11 +189,14 @@ fn commit_msg(file: &Path) -> ExitCode {
 /// (`config/race.toml`: simulation distance, view distance, seed, difficulty): offline mode
 /// (no Mojang account), no spawn protection. RCON only when a password is in
 /// `RUSTSTEVE_RCON_PASSWORD` (the race's own server; generated per run, never committed).
+/// Command blocks only for the parity table's server (`--command-blocks true`, issue 76: a
+/// walker moved a fixed step a tick); every other server's properties are as before.
 fn server_properties(
     c: &results::config::ServerConfig,
     port: &str,
     difficulty: &str,
     rcon: Option<(&str, &str)>,
+    command_blocks: bool,
 ) -> String {
     let rcon = match rcon {
         Some((rcon_port, password)) => {
@@ -201,8 +204,13 @@ fn server_properties(
         }
         None => "enable-rcon=false\n".to_owned(),
     };
+    let blocks = if command_blocks {
+        "enable-command-block=true\n"
+    } else {
+        ""
+    };
     format!(
-        "online-mode=false\nsimulation-distance={}\nview-distance={}\nlevel-seed={}\nspawn-protection=0\nserver-port={port}\ndifficulty={difficulty}\n{rcon}",
+        "online-mode=false\nsimulation-distance={}\nview-distance={}\nlevel-seed={}\nspawn-protection=0\nserver-port={port}\ndifficulty={difficulty}\n{rcon}{blocks}",
         c.simulation_distance, c.view_distance, c.seed
     )
 }
@@ -227,6 +235,7 @@ fn server(args: &[String]) -> ExitCode {
         rcon_port,
         view_distance,
         seed,
+        command_blocks,
     } = a;
     let mut race = match results::config::RaceConfig::read(&config) {
         Ok((c, _)) => c,
@@ -254,6 +263,7 @@ fn server(args: &[String]) -> ExitCode {
         &port,
         &difficulty,
         password.as_deref().map(|p| (rcon_port.as_str(), p)),
+        command_blocks,
     );
     let dir = Path::new(&dir);
     let setup = || -> std::io::Result<()> {
@@ -308,6 +318,8 @@ struct ServerArgs {
     view_distance: Option<u32>,
     /// `level-seed` in place of the race config's `seed` (issue 69).
     seed: Option<String>,
+    /// `enable-command-block=true` (issue 76: the parity table's walker only).
+    command_blocks: bool,
 }
 
 impl ServerArgs {
@@ -321,6 +333,7 @@ impl ServerArgs {
             rcon_port: "25575".to_owned(),
             view_distance: None,
             seed: None,
+            command_blocks: false,
         };
         let mut it = args.iter();
         while let Some(flag) = it.next() {
@@ -341,6 +354,11 @@ impl ServerArgs {
                     return Err("--seed: an empty value".to_owned());
                 }
                 "--seed" => a.seed = Some(value.clone()),
+                "--command-blocks" => {
+                    a.command_blocks = value
+                        .parse()
+                        .map_err(|e| format!("--command-blocks: {e}"))?;
+                }
                 other => return Err(format!("unknown flag {other}")),
             }
         }
