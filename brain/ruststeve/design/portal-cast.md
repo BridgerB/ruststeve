@@ -6,7 +6,7 @@ tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@2457e3c clojurecraft@be85a92
+verifiedAgainst: ruststeve@b7e3efe clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
   - "ruststeve:crates/plan/src/station.rs#pub fn station_among("
@@ -86,6 +86,7 @@ Issue 14c. No bot mines obsidian; the frame is cast ([[mc-portal-cast]]). The ro
 - **Real, from `kitlava`** (the 11 pools the official race's bots cast at, 8 lanes x 11, pairs over 176): 28 baseline, 50 (wall 34), 48 (wall 35: lava deaths 0 against 15), 45, 42, 44 (walls 36 to 38). A plateau at 24 to 28%; the top failure is a lava refill ending "no route, 4 tunnels".
 - **Prior art**: steve's cycle 7 lit 35% from a gym kit and 83% in an arena, with a fixed walkway to its refill stand and a site at lava level + 1; clojurecraft's pass rate was about 5% a stage. Neither reached 50% from a kit.
 - **Real, from `kit` after walls 40 to 49** (pairs of 224, cap 72,000): 10 (41e4b9c, water solved by stairs to a bank), 25 (7a928ac, the stand-first site as a fallback), 22 (3ccd5d4, a cast out of water keeps its site), **42** (7fdeaaa, a cast out of lava keeps its site and fetches lava), 33 of 210 (e1482c1, fetch walks toward far lava), 34 (9f80853, low sites first). Pairs on near-equal code spread 22 to 42. Bridger accepted these for issue 14 on 2026-11-18 in place of 50%.
+- **Issue 83, the portal leg** (first lava task to `nether`, bots that began it, one bot a lane; docs/problems/lava-portal.md "The judge"): baseline 201dfcfe 6 of 10 (typecraft `ready` 5 of 5, median 11,600); the walls 1 to 6 arm f75a3920 8 of 9, median 19,900 (typecraft `ready` 3 of 4: lava first from the cast's start failed 26 and filled 9, wall 7); lava first at the landing cf32d74b 3 of 3, 5,840, 7,960 and 15,900, each lit in one cast. Two lanes a snapshot on typecraft `ready`, far-fortress `gear` and typecraft `gear`: a small sample.
 
 ## Not verified
 - `plan::station` has no differential against clojurecraft (the plan has one); its world-reading parts have no unit test.

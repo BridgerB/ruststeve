@@ -87,4 +87,28 @@ Lane 0 never reached `ready` in 48,000 ticks (skeleton fights, the iron search: 
 
 - **What happened**: "lava first failed: NoRefill at 0 ops" 5 times in 4 bots, "lava first: filled" 2 times; each failure ended "no lava to fetch … site given up". The trails: lane 0 at (-42, 6, 23) "41 sources, no station (0 stands with sources in reach, none in sight)"; lane 2 at (28, -55, -84) "station missed: off its height, no walk to the landing"; lane 3 at (19, -54, -237) 2,200 ticks of tunnels ("tunnel ended Done, 17 dug" …). At 28,800 none of the 4 was in the Nether; the baseline (46152522195, 201dfcfe) had 3 of 4 there, median 24,120. Baseline casts mostly filled 9 or 10 times from the room.
 - **Cause (hypothesis)**: wall 1's fill runs the refill ladder from where the cast begins, before the landing and the room exist; the ladder's rungs (the station, its way digs, the stands) are built for a bot in the room. With wall 4's sight-checked station, fewer sites have a station from the start. Wall 1's premise came from one lane (46139640077 lane 0).
-- **Fix (to build, test first)**: lava first runs only once the bot stands at the landing (the landing's ops done), and a failed lava first falls back to the room-first cast instead of giving the site up. Shown on a hand-built site and on these lanes' recordings (probe) before a race. If a second arm still does not beat the baseline's portal leg on typecraft `ready`, wall 1 is dropped (director, 2026-11-28).
+- **Counts, final** (the fix arm's 10 lanes): "lava first failed" 26, "lava first: filled" 9.
+- **Fix** (c1112847, cf32d74b; merged at b7e3efec): lava first waits for the landing's ops and walks onto the landing (`LavaFirst::ToLanding`), then fills from there with the station, the nearest sources and the sight digs only (a tunnel rung ends it), for at most `LAVA_FIRST_TICKS` (600, ten `ANSWER_TICKS`; lane 3 spent 2,200 ticks on tunnels inside lava first). A failed fill, a tunnel rung, the budget spent or no walk onto the landing sends the cast on room first (`LavaFirst::Failed`; its tunnels and station misses start afresh, refused sources kept), never fails it. Note: "lava first failed: room first (N ticks, <why>)" with the refill trail. Tests: `crates/plan/tests/lava_first_landing.rs`. Stepped open loop on lanes 0, 2 and 3 of race 46160462536 (probe 46167368426): filled at 0 of 3 from the landing (lane 0 no station in reach; lane 2 the h 1 landing not walkable before the room; lane 3 the h 1 station off its height, then a tunnel rung); all 3 went room first within 0 to 34 ticks of the landing instead of being given up.
+- **Raced** (second round, 2 lanes a snapshot; see "The judge" below): 3 fallback notes in 3 casts, all three "room first" (two "a tunnel rung" at 0 ticks, one "no walk onto the landing" at 18 ticks), each followed by "portal lit" with 10 fills in the same cast.
+
+## 8. Open: lava first has not filled live (walls 1 and 7)
+
+Lava first filled 9 times against 26 failures from the cast's start (fix arm, f75a3920) and 0 times against 3 fallbacks from the landing (second round, cf32d74b). No race shows it saving a site; the premise came from one lane (race 46139640077 lane 0, two casts lost with 0 fills after 68 and 50 room ops). It is kept because from the landing it costs 0 to 18 ticks and never loses a site (the room-first fallback), not because it is proven. Count "lava first: filled" against "lava first failed: room first" on every later race; with none filled after a few more, remove it.
+
+## 9. Open (not this issue's): the cook collects a batch forever (second round, race 46168073657 lane 0, c362b802)
+
+- **What happened**: "smelt 9 for cooked_porkchop" at 7,100, then "collect 9 CookedPorkchop at (-32, 64, -104) (a batch was left cooking)" from 7,480 on, each ending "smelt stalled (no progress for 1200 ticks; choose again)", to `NoProgress` (24,000 ticks, task `smelt`) at 31,320: the bot never left the surface. None of #83's code is on this path (no "iron pickaxe at the cook site" step fires in it).
+- **Where it belongs**: the cook and the furnace window (#78 food, #77 the window fold); fleet-wide, any start that cooks.
+
+## The judge (both arms on the same snapshots, one bot a lane)
+
+The portal leg is the first lava task (own stairs down, hunt lava, a walk toward lava or a cast) to the `nether` stage, per bot, from each run's ledger; the surface stocking before it (seeds.md G1, #78) is left out. Only bots that began the leg count. The worlds: typecraft `ready` (race-45128866973 lane 6), far-fortress `gear` (race-46127598383 lane 2), typecraft `gear` (race-46130982111 lane 0). The gear-frontier snapshots of pale-garden, far-stronghold and cold were tried (race 46150350613, cancelled) and stall before the leg (G3 iron, water). Lanes from one snapshot are correlated (wall 3).
+
+| arm | commit | typecraft ready | far-fortress gear | typecraft gear | began → nether | median leg |
+|---|---|---|---|---|---|---|
+| baseline | 201dfcfe (32d56fc3 for 46144128199) | 5/5: 4,740 · 9,600 · 11,600 · 28,640 · 33,820 (46139640077, 46152522195) | 1/4: 13,220 (46144128199, 46152524615) | 0/1 (46152526931) | 6/10 | about 25,650 (between the 5th, ≥22,660, and the 6th, 28,640; censored counted as longest) |
+| fix arm | f75a3920 | 3/4: 19,900 · 23,920 · 35,640 (46160462536) | 4/4: 16,760 · 19,300 · 19,440 · 32,080 (46160464982) | 1/1: 7,400 (46160467603) | 8/9 | 19,900 |
+| landing (chosen) | cf32d74b | 2/2: 5,840 · 7,960 (46169053317) | 1/1: 15,900 (46169055951) | 0 began (46169058633) | 3/3 | 7,960 |
+| nolf | c362b802 | 0/1 (46168073657) | 0/1 (46168075831) | 0 began (46168078447) | 0/2 | - |
+
+The landing arm is 2 lanes a snapshot: 3 bots began the leg; the others were lost before it (water `NoProgress` on both gear snapshots). Its three casts lit in one cast each (baseline bots used 1 to 6 casts).
