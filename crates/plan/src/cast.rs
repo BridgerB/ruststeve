@@ -45,6 +45,51 @@ const WAY_DIGS: u32 = 12;
 const REFILL_TRAIL: usize = 8;
 /// Blocks a cast may dig to open sight lines to lava with no station: a few per refill.
 const SIGHT_DIGS: u32 = 24;
+/// The ranges defend reads (`SurvivalRules`: `defend_radius` for a mob it answers,
+/// `flee_radius` for a kind never fought), held by a cast: a station sight dig level with the
+/// feet opens a hole beside the stand with lava under it, and a hit's knockback could push the
+/// bot in, so none is dug while a mob defend would answer is that near (lava-portal.md wall 4).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SightHold {
+    pub defend_radius: f64,
+    pub flee_radius: f64,
+    /// The never-fought kinds, by protocol id.
+    pub never_fight: Vec<u32>,
+}
+
+impl SightHold {
+    pub fn of(rules: &crate::make::SurvivalRules) -> Self {
+        Self {
+            defend_radius: rules.defend_radius,
+            flee_radius: rules.flee_radius,
+            never_fight: rules.never_fight.iter().map(|k| k.id()).collect(),
+        }
+    }
+
+    /// The nearest live hostile within its range of the feet: a never-fought kind within
+    /// `flee_radius`, any other within `defend_radius`.
+    pub fn near(&self, w: &World) -> Option<(data::EntityKind, f64)> {
+        let body = w.body?;
+        w.entities
+            .values()
+            .filter(|e| !e.dead && crate::defend::hostile(e.kind))
+            .map(|e| (e.kind, dist(body.pos, e.pos)))
+            .filter(|(k, d)| {
+                let r = if self.never_fight.contains(&k.id()) {
+                    self.flee_radius
+                } else {
+                    self.defend_radius
+                };
+                *d <= r
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+}
+
+/// Blocks a station's stand may dig level with the feet or the head to see its sources
+/// (lava-portal.md wall 4): one wall cell opened lane 1's fill in race 46144128199; a few more
+/// for a thicker wall, after which the station is missed.
+const LEVEL_DIGS: u32 = 4;
 /// Blocks from the feet a lava source is looked at for a site (clojurecraft's `hunt-radius`).
 pub const LAVA_RADIUS: f64 = 48.0;
 /// Blocks from the feet lava seen is headed for when none is near (`far-radius`).
@@ -221,6 +266,59 @@ enum Work {
     WayDig(Box<Dig>),
 }
 
+/// The lava bucket filled before the room is cut (issue 83, docs/problems/lava-portal.md wall 1:
+/// race 46139640077 lane 0 cut two rooms, 68 and 50 ops, and lost both at their first lava pour
+/// with 0 fills; 6,040 ticks). A fresh cast holding no lava bucket, with a lava pour still to
+/// do, fills one by the refill ladder before the room is cut.
+///
+/// Wall 7 (fix arm race 46160462536: "lava first failed" 5 times in 4 bots against 2 fills, each
+/// site given up at 0 ops, where the room-first baseline filled 9 or 10 a cast): the ladder's
+/// rungs (the station, its way digs, the landing at the stand's height) are built for a bot in
+/// the room, so the fill runs only once the landing's ops are done and the bot stands on it,
+/// with the cheap rungs alone and `LAVA_FIRST_TICKS` at most; a failed fill falls back to the
+/// room-first cast instead of failing it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LavaFirst {
+    /// Not asked: a cast resumed at a kept site works as before.
+    #[default]
+    Off,
+    /// A fresh cast, not yet looked at, or working its landing's ops.
+    Armed,
+    /// A fresh cast that held a lava bucket, or had no lava pour left: nothing to fill.
+    Held,
+    /// Filling from the landing since this tick.
+    Filling { since: u64 },
+    /// Filled at this tick, after this many ticks.
+    Filled { at: u64, ticks: u64 },
+    /// The fill failed at this tick (or no walk reached the landing): the cast went on room
+    /// first, the refill when a pour needs it (wall 7).
+    Failed { at: u64 },
+    /// The landing's ops done, walking onto the landing since this tick to fill from it.
+    ToLanding { since: u64 },
+}
+
+/// Ticks lava first may fill for at the landing before the cast goes on room first (wall 7):
+/// ten answers (`ANSWER_TICKS`). The station step on race 46144128199 lane 0's recording (probe
+/// 46152347194) dug two sight cells and used the bucket 19 ticks after reaching the stand; the
+/// fix arm's lane 3 (race 46160462536) spent 2,200 ticks on tunnels inside lava first.
+pub const LAVA_FIRST_TICKS: u64 = 10 * ANSWER_TICKS;
+
+impl LavaFirst {
+    pub fn text(&self) -> String {
+        match self {
+            LavaFirst::Off => "lava first off (a resumed cast)".to_owned(),
+            LavaFirst::Armed => "lava first armed".to_owned(),
+            LavaFirst::Held => "lava first not needed".to_owned(),
+            LavaFirst::Filling { since } => format!("lava first filling since {since}"),
+            LavaFirst::Filled { at, ticks } => {
+                format!("lava first filled at {at} after {ticks} ticks")
+            }
+            LavaFirst::Failed { at } => format!("lava first failed at {at}, room first"),
+            LavaFirst::ToLanding { since } => format!("lava first to the landing since {since}"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cast {
     pub site: Site,
@@ -253,6 +351,13 @@ pub struct Cast {
     /// Blocks dug to open a refill's sight to lava with no station (wall 24).
     #[serde(default)]
     sight_digs: u32,
+    /// Blocks a station's stand dug level with the feet or the head to see a source (issue 83,
+    /// lava-portal.md wall 4).
+    #[serde(default)]
+    pub level_digs: u32,
+    /// The ranges a feet-level station sight dig is held within (`SightHold`); none, no hold.
+    #[serde(default)]
+    pub sight_hold: Option<SightHold>,
     #[serde(default)]
     pub last_regression: Option<(usize, usize)>,
     /// Tunnels cut toward the pool for the refill in hand.
@@ -282,6 +387,25 @@ pub struct Cast {
     /// ended "Op after 13 ops, at :dig :room" with nothing to say what the dig met).
     #[serde(default)]
     op_trail: Vec<String>,
+    /// The lava bucket filled before the first op (issue 83 wall 1).
+    #[serde(default)]
+    pub lava_first: LavaFirst,
+    /// The source the last refill's scoop filled from, for the lava-first note.
+    #[serde(default)]
+    last_fill: Option<Cell>,
+    /// Pours whose bucket showed empty before the cell showed their answer, waited for instead of
+    /// refilled (issue 83, docs/problems/lava-portal.md wall 6), and the op last waited on.
+    #[serde(default)]
+    pub answer_waits: u32,
+    #[serde(default)]
+    awaited: Option<usize>,
+    /// A note for the planner's ledger, taken once (`take_note`).
+    #[serde(default)]
+    note: Option<(String, String)>,
+    /// The lava-first note when another was left in the same tick (a station sight dig held,
+    /// wall 4, then the fallback, wall 7): taken on the next call, so neither is lost.
+    #[serde(default)]
+    later_note: Option<(String, String)>,
 }
 
 fn eye(b: &physics::Body) -> [f64; 3] {
@@ -290,6 +414,28 @@ fn eye(b: &physics::Body) -> [f64; 3] {
 
 fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5]
+}
+
+/// The look on a use op's aim (its block's top middle when it has no aim, else its stand).
+fn use_look(op: &Op, body: &physics::Body) -> Controls {
+    let target = op
+        .aim
+        .or_else(|| {
+            op.pos.map(|p| {
+                [
+                    f64::from(p.0) + 0.5,
+                    f64::from(p.1) + 1.0,
+                    f64::from(p.2) + 0.5,
+                ]
+            })
+        })
+        .unwrap_or_else(|| centre(op.stand));
+    let (yaw, pitch) = look_at(eye(body), target);
+    Controls {
+        yaw,
+        pitch: Some(pitch),
+        ..Controls::default()
+    }
 }
 
 /// The eye's distance to the nearest point of cell `c`'s box (0 inside it).
@@ -388,6 +534,8 @@ impl Cast {
             refill_trail: Vec::new(),
             scoop_uses: [0; 4],
             sight_digs: 0,
+            level_digs: 0,
+            sight_hold: None,
             last_regression: None,
             tunnels: 0,
             refused: Vec::new(),
@@ -396,7 +544,171 @@ impl Cast {
             furthest: None,
             churn: 0,
             walk_digs: 0,
+            lava_first: LavaFirst::Off,
+            last_fill: None,
+            answer_waits: 0,
+            awaited: None,
+            note: None,
+            later_note: None,
         }
+    }
+
+    /// A cast at a newly chosen site: its lava bucket filled before its first op when none is
+    /// held and a lava pour is still to do (issue 83 wall 1).
+    pub fn fresh(site: Site, tick: u64) -> Self {
+        Self {
+            lava_first: LavaFirst::Armed,
+            ..Self::new(site, tick)
+        }
+    }
+
+    /// The cast with defend's ranges, for the hold on a feet-level station sight dig.
+    pub fn with_sight_hold(self, hold: SightHold) -> Self {
+        Self {
+            sight_hold: Some(hold),
+            ..self
+        }
+    }
+
+    /// The note the cast left for the ledger since the last call, if any.
+    pub fn take_note(&mut self) -> Option<(String, String)> {
+        self.note.take().or_else(|| self.later_note.take())
+    }
+
+    /// Whether a lava pour of the plan is still to do.
+    fn lava_pour_left(&self, w: &World) -> bool {
+        self.plan.iter().any(|o| {
+            o.kind == OpKind::Pour && o.item == Some(ItemKind::LavaBucket) && !holds(w, &o.done)
+        })
+    }
+
+    /// The lava bucket filled first: `None` once nothing is left to fill (the op worked as
+    /// before), else the lava-first step. The fill waits for the landing's ops and is worked from
+    /// the landing (wall 7); a failed fill, a rung past the cheap ones, the budget spent or no
+    /// walk onto the landing sends the cast on room first (`room_first`), never fails it.
+    fn lava_first_step(
+        &mut self,
+        w: &World,
+        tick: u64,
+    ) -> Option<(Controls, Option<Act>, CastStatus)> {
+        let held = crate::craft::count(w, ItemKind::LavaBucket) > 0;
+        match self.lava_first {
+            LavaFirst::Off
+            | LavaFirst::Held
+            | LavaFirst::Filled { .. }
+            | LavaFirst::Failed { .. } => return None,
+            LavaFirst::Armed if held || !self.lava_pour_left(w) => {
+                self.lava_first = LavaFirst::Held;
+                return None;
+            }
+            // The landing's own ops come first in the plan and are worked as any op.
+            LavaFirst::Armed if !self.landing_done(w) => return None,
+            LavaFirst::Armed => {
+                self.lava_first = LavaFirst::ToLanding { since: tick };
+                self.restart(tick);
+            }
+            LavaFirst::ToLanding { since } | LavaFirst::Filling { since } if held => {
+                let ticks = tick.saturating_sub(since);
+                self.lava_first = LavaFirst::Filled { at: tick, ticks };
+                // The refill's failed scoops spent tries of the first op: it starts afresh.
+                self.restart(tick);
+                let feet = w.body.map(|b| feet(&b));
+                self.note = Some((
+                    format!(
+                        "lava first: filled at {feet:?} from {:?} after {ticks} ticks",
+                        self.last_fill
+                    ),
+                    format!(
+                        "cast at {:?}: the lava bucket filled from the landing before the room is cut",
+                        self.site.frame.origin
+                    ),
+                ));
+                return None;
+            }
+            LavaFirst::ToLanding { .. } | LavaFirst::Filling { .. } => {}
+        }
+        if let LavaFirst::ToLanding { since } = self.lava_first {
+            let body = w.body?;
+            let landing = self.landing();
+            if feet(&body) != landing || !body.on_ground {
+                let r = self.go_to(w, &body, landing, tick);
+                if let CastStatus::Failed(f) = r.2 {
+                    let why = format!("no walk onto the landing {landing:?}: {f:?}");
+                    return Some(self.room_first(tick, since, &why));
+                }
+                return Some(r);
+            }
+            self.lava_first = LavaFirst::Filling { since: tick };
+            self.restart(tick);
+        }
+        let LavaFirst::Filling { since } = self.lava_first else {
+            return None;
+        };
+        if tick.saturating_sub(since) > LAVA_FIRST_TICKS {
+            return Some(self.room_first(tick, since, "its budget spent"));
+        }
+        let r = self.refill(w, ItemKind::LavaBucket, tick);
+        if let CastStatus::Failed(f) = r.2 {
+            return Some(self.room_first(tick, since, &format!("{f:?}")));
+        }
+        // Only the cheap rungs (the station, the nearest sources, the sight digs): a tunnel the
+        // ladder just began is not cut (lane 3 of race 46160462536 spent 2,200 ticks on them).
+        if matches!(self.work, Work::Tunnel(_)) {
+            return Some(self.room_first(tick, since, "a tunnel rung"));
+        }
+        Some(r)
+    }
+
+    /// The room's landing cell, where the bot stands for the lava-first fill.
+    fn landing(&self) -> Cell {
+        self.site.frame.at(crate::build::landing(self.site.h))
+    }
+
+    /// Whether every op of the landing is done (its cells dug out).
+    fn landing_done(&self, w: &World) -> bool {
+        self.plan
+            .iter()
+            .filter(|o| o.step == crate::build::Step::Landing)
+            .all(|o| holds(w, &o.done))
+    }
+
+    /// The op in hand starts afresh: lava first's walks and scoops spent none of its tries.
+    fn restart(&mut self, tick: u64) {
+        self.tries = 0;
+        self.op_trail.clear();
+        self.work = Work::Idle;
+        self.last_done = tick;
+    }
+
+    /// Lava first given up, the cast on room first (wall 7): the refill's ladder starts afresh
+    /// when a pour needs it (its tunnels and station misses back to none; the sources whose scoop
+    /// failed stay refused), noted with the ticks spent and the trail.
+    fn room_first(
+        &mut self,
+        tick: u64,
+        since: u64,
+        why: &str,
+    ) -> (Controls, Option<Act>, CastStatus) {
+        let ticks = tick.saturating_sub(since);
+        self.lava_first = LavaFirst::Failed { at: tick };
+        self.restart(tick);
+        self.tunnels = 0;
+        self.tunnel_floor = None;
+        self.station_misses = 0;
+        let note = (
+            format!("lava first failed: room first ({ticks} ticks, {why})"),
+            format!(
+                "cast at {:?}, no lava bucket filled from the landing; {}",
+                self.site.frame.origin,
+                self.refill_text()
+            ),
+        );
+        if self.note.is_none() {
+            self.note = Some(note);
+        } else {
+            self.later_note = Some(note);
+        }
+        (Controls::default(), None, CastStatus::Running)
     }
 
     fn trail(&mut self, tick: u64, what: String) {
@@ -423,10 +735,11 @@ impl Cast {
     /// The refused sources, for the notes: the count is the fix's firings (cast.md wall 1).
     pub fn refused_text(&self) -> String {
         format!(
-            "refused sources {}, box reach {}, walk digs {}",
+            "refused sources {}, box reach {}, walk digs {}, pour answers awaited {}",
             self.refused.len(),
             self.box_reach,
-            self.walk_digs
+            self.walk_digs,
+            self.answer_waits
         )
     }
 
@@ -440,8 +753,11 @@ impl Cast {
 
     pub fn uses_text(&self) -> String {
         let [fe, fb, ee, eb] = self.scoop_uses;
+        // The lava-first state rides on every ending note (the lit one carries only the uses).
         format!(
-            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked"
+            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked; {}; station sight digs {}",
+            self.lava_first.text(),
+            self.level_digs
         )
     }
 
@@ -536,11 +852,34 @@ impl Cast {
         if self.exposed(w) {
             return (still, None, CastStatus::Failed(CastFailure::Exposed));
         }
+        if let Some(r) = self.lava_first_step(w, tick) {
+            return r;
+        }
         match op.kind {
             OpKind::Dig => self.dig(w, &body, &op, tick),
             OpKind::Place => self.place(w, &body, &op, tick),
             OpKind::Pour | OpKind::Scoop | OpKind::UseOn => self.use_at(w, &body, &op, tick),
             OpKind::Verify | OpKind::StandIn => self.go_to(w, &body, op.stand, tick),
+        }
+    }
+
+    /// A pour's bucket shows empty and its cell not yet answered: counted once a pour, and the
+    /// cast's first one noted for the ledger (lava-portal.md wall 6).
+    fn await_answer(&mut self, op: &Op, since_use: u64) {
+        if self.op.is_none() || self.awaited == self.op {
+            return;
+        }
+        self.awaited = self.op;
+        self.answer_waits += 1;
+        if self.answer_waits == 1 && self.note.is_none() {
+            self.note = Some((
+                format!(
+                    "pour answer awaited: {} pour into {:?}, its bucket empty {since_use} ticks after the use",
+                    op.step.name(),
+                    op.into
+                ),
+                format!("the refill waits up to {ANSWER_TICKS} ticks for the cell"),
+            ));
         }
     }
 
@@ -877,6 +1216,32 @@ impl Cast {
         // A bucket to pour that is not held: fill it first (lava at the site's pool, water at a
         // remembered surface source).
         if op.kind == OpKind::Pour && crate::craft::count(w, item) == 0 {
+            match self.work {
+                // Poured, and the cell not answered yet: the server's slot update comes before its
+                // block updates, so the bucket shows empty while the cell is not yet obsidian
+                // (lava-portal.md wall 6: race 46152526931 lane 1 poured its one water bucket at
+                // tick 29,338, saw it empty at 29,344 and the obsidian at 29,346; in between the
+                // refill found no water and the cast ended "out of water" with its water in the
+                // room). The pour is judged only after its answer, as every use is.
+                Work::Sent { at } if tick.saturating_sub(at) < ANSWER_TICKS => {
+                    self.await_answer(op, tick.saturating_sub(at));
+                    return (use_look(op, body), None, CastStatus::Running);
+                }
+                // No answer in its time and the bucket gone: the refill takes the cast's own
+                // water first (wall 28), which a pour that made no obsidian left in the room.
+                Work::Sent { at } => {
+                    self.trail(
+                        tick,
+                        format!(
+                            "{} pour into {:?} not answered in {} ticks, its bucket empty",
+                            op.step.name(),
+                            op.into,
+                            tick.saturating_sub(at)
+                        ),
+                    );
+                }
+                _ => {}
+            }
             return self.refill(w, item, tick);
         }
         if let Work::Refill(s) = &mut self.work {
@@ -893,24 +1258,7 @@ impl Cast {
             Hold::Wait => return (Controls::default(), None, CastStatus::Running),
             Hold::Missing => return self.fail(),
         }
-        let target = op
-            .aim
-            .or_else(|| {
-                op.pos.map(|p| {
-                    [
-                        f64::from(p.0) + 0.5,
-                        f64::from(p.1) + 1.0,
-                        f64::from(p.2) + 0.5,
-                    ]
-                })
-            })
-            .unwrap_or_else(|| centre(op.stand));
-        let (yaw, pitch) = look_at(eye(body), target);
-        let look = Controls {
-            yaw,
-            pitch: Some(pitch),
-            ..Controls::default()
-        };
+        let look = use_look(op, body);
         match self.work {
             Work::Idle => {
                 self.work = Work::Aim { since: tick };
@@ -1010,15 +1358,40 @@ impl Cast {
             .filter(|c| !own.contains(c) && !self.refused.contains(c))
             .collect();
         let print = footprint(&self.plan);
-        let Some(st) =
-            station::station_among(w, &sources, self.site.frame, &print, Some(self.site.h))
-        else {
+        // The frame's rock and every cell the plan places, which a way never digs (clojurecraft's
+        // `kept` and `placed?`): a way dug through the room's floor undid its place op, and the
+        // cast went back to it 360 times (wall 20).
+        let mut kept = station::kept(self.site.frame);
+        kept.extend(
+            self.plan
+                .iter()
+                .filter(|op| op.kind == OpKind::Place)
+                .filter_map(|op| op.pos),
+        );
+        // Only a stand whose step there can take a source (lava-portal.md wall 4): race
+        // 46144128199 lane 0 walked to a stand whose twelve sources lay behind a wall level with
+        // its feet, found nothing to scoop or dig there, and fell to a tunnel, four times.
+        let (station, blind) = station::serving_station(
+            w,
+            &sources,
+            self.site.frame,
+            &print,
+            Some(self.site.h),
+            &kept,
+        );
+        let Some(st) = station else {
             if self
                 .refill_trail
                 .last()
-                .is_none_or(|t| !t.ends_with("no station"))
+                .is_none_or(|t| !t.contains("no station"))
             {
-                self.trail(tick, format!("{} sources, no station", sources.len()));
+                self.trail(
+                    tick,
+                    format!(
+                        "{} sources, no station ({blind} stands with sources in reach, none in sight)",
+                        sources.len()
+                    ),
+                );
             }
             return None;
         };
@@ -1038,16 +1411,6 @@ impl Cast {
                 ),
             );
         }
-        // The frame's rock and every cell the plan places, which a way never digs (clojurecraft's
-        // `kept` and `placed?`): a way dug through the room's floor undid its place op, and the
-        // cast went back to it 360 times (wall 20).
-        let mut kept = station::kept(self.site.frame);
-        kept.extend(
-            self.plan
-                .iter()
-                .filter(|op| op.kind == OpKind::Place)
-                .filter_map(|op| op.pos),
-        );
         let from = eye(&body);
         // A station source already in reach with a clear face: scooped from here.
         if body.on_ground
@@ -1070,10 +1433,53 @@ impl Cast {
                 self.last_done = tick;
                 return Some((still, None, CastStatus::Running));
             }
-            let block = st
+            let Some(block) = st
                 .sources
                 .iter()
-                .find_map(|src| station::sight_block(w, from, *src, f.1, &kept))?;
+                .find_map(|src| station::sight_block(w, from, *src, f.1, &kept))
+            else {
+                // No lid under the feet: the block the line meets level with the feet or the head,
+                // dug from the stand (lava-portal.md wall 4: lane 1 of race 46144128199 filled at
+                // the site lane 0 gave up, once its way dig had cut that wall).
+                let level = (self.level_digs < LEVEL_DIGS)
+                    .then(|| {
+                        st.sources.iter().find_map(|src| {
+                            station::level_sight_block(w, from, *src, f.1, &kept, &[])
+                                .map(|(c, l)| (c, l, *src))
+                        })
+                    })
+                    .flatten();
+                let Some((block, level, src)) = level else {
+                    return self.station_miss(tick, "at the stand, no source in sight and no lid");
+                };
+                // A hole beside the stand with lava under it, never opened with a mob near
+                // enough to knock the bot into it.
+                if level == station::Level::Feet
+                    && let Some((kind, d)) = self.sight_hold.as_ref().and_then(|h| h.near(w))
+                {
+                    let what = format!("station sight dig held: hostile {kind:?} at {d:.1}");
+                    if self.note.is_none() {
+                        self.note = Some((what.clone(), format!("the dig at {block:?}")));
+                    }
+                    return self.station_miss(tick, &what);
+                }
+                self.level_digs += 1;
+                let what = format!(
+                    "station sight dig at {block:?} (level with the {}) toward {src:?}",
+                    level.name()
+                );
+                self.trail(tick, what.clone());
+                if self.note.is_none() {
+                    self.note = Some((what, format!("from the stand {:?}", st.stand)));
+                }
+                // Its drop is not collected: it falls on the lava under the wall or lies beside
+                // it, and a collect walks to it (stepped on lane 0's recording, the collect of
+                // (23, -54, 43) over lava waited its 300 ticks and failed the dig `Uncollected`).
+                let mut dig = Dig::new(w, block, tick);
+                dig.drop = None;
+                self.work = Work::WayDig(Box::new(dig));
+                return Some((still, None, CastStatus::Running));
+            };
             self.work = Work::WayDig(Box::new(Dig::new(w, block, tick)));
             return Some((still, None, CastStatus::Running));
         }
@@ -1091,24 +1497,42 @@ impl Cast {
             // Off the stand's height: to the landing at it first (the room's access steps).
             let landing = self.site.frame.at(crate::build::landing(st.h));
             if landing == f {
-                return None;
+                return self.station_miss(tick, "off its height at the landing, no walk to it");
             }
             let mut walk = Walk::new(landing, Goal::Block { pos: landing }, Arrive::Goal, tick);
             if !walk.route_now(w, tick) || !found(&walk) {
-                return None;
+                return self.station_miss(tick, "off its height, no walk to the landing");
             }
             self.work = Work::ToStation(walk);
             return Some((still, None, CastStatus::Running));
         }
         // At its height: the first block on the straight way, dug when in reach.
-        let station::Way::Dig(block) = station::stance_block(w, f, st.stand, &kept) else {
-            return None;
+        let way = station::stance_block(w, f, st.stand, &kept);
+        let station::Way::Dig(block) = way else {
+            return self.station_miss(tick, &format!("no walk to it, the way {way:?}"));
         };
         if dist(eye(&body), centre(block)) > REACH {
-            return None;
+            return self.station_miss(
+                tick,
+                &format!("no walk to it, its way's {block:?} out of reach"),
+            );
         }
         self.work = Work::WayDig(Box::new(Dig::new(w, block, tick)));
         Some((still, None, CastStatus::Running))
+    }
+
+    /// A station step that ends in the tick it began: a failed step of the station, counted with
+    /// its walks and digs (`STATION_MISSES`), so the ladder goes on to the sources instead of
+    /// coming back to it every few ticks (lava-portal.md wall 4: four rounds in 46 ticks, none
+    /// counted, then "no route").
+    fn station_miss(
+        &mut self,
+        tick: u64,
+        why: &str,
+    ) -> Option<(Controls, Option<Act>, CastStatus)> {
+        self.station_misses += 1;
+        self.trail(tick, format!("station missed: {why}"));
+        None
     }
 
     fn refill(
@@ -1135,8 +1559,18 @@ impl Cast {
             if status == crate::stairs::StairsStatus::Running {
                 return (c, act, CastStatus::Running);
             }
+            // A tunnel that cut nothing is a failed tunnel, not one more of four: from the same
+            // feet the next one turns off the same lava and fails the same way (lava-portal.md
+            // wall 4: four level tunnels in 46 ticks, each turned away from the pool by "lava
+            // beside" and stopped by a walk onto air, none of them a block dug). One that walked
+            // its steps through open cells to the end (`Done`) went somewhere, and counts as one.
+            let (dug, why) = (st.dug, st.refusals.last().cloned().unwrap_or_default());
             self.work = Work::Idle;
             self.tunnels += 1;
+            if dug == 0 && status != crate::stairs::StairsStatus::Done {
+                self.tunnels = MAX_TUNNELS;
+            }
+            self.trail(tick, format!("tunnel ended {status:?}, {dug} dug: {why}"));
             self.last_done = tick;
             return (c, act, CastStatus::Running);
         }
@@ -1300,6 +1734,7 @@ impl Cast {
             ScoopStatus::Running => (c, act, CastStatus::Running),
             ScoopStatus::Done => {
                 let uses = s.uses;
+                self.last_fill = Some(s.target);
                 self.count_uses(uses);
                 self.work = Work::Idle;
                 (c, act, CastStatus::Running)
@@ -1361,6 +1796,115 @@ pub fn far_pool(w: &World, given_up: &[Cell]) -> Option<Cell> {
                 >= frame
     })
 }
+
+// >>> lava hunt (issue 83)
+/// Blocks a hunt target may lie over the feet and still be dug toward: the hunt's stairs only go
+/// down or level (`mine` to the lava's height + 2), and a site's landing lies three under to three
+/// over its lava (`site_choice_report`'s `dy`). Higher lava is reached only by a walk
+/// (lava-portal wall 5: lava at y -7 hunted from the sea at y -55 by level tunnels).
+pub const HUNT_RISE: i32 = 3;
+
+/// The hunt's target held across looks (lava-portal wall 5), and the nearer target last passed
+/// over for it (noted once each).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HuntHold {
+    pub target: Cell,
+    pub passed: Option<Cell>,
+}
+
+/// Why a held hunt target is let go before its stalls give it up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HuntEnd {
+    /// Among the sources the site choice looks at, and no site was taken: given up there.
+    Reached,
+    /// Within `GIVE_UP_RADIUS` of a site given up since it was chosen.
+    Refused,
+    /// No longer a lava source memory holds within `FAR_RADIUS`.
+    Gone,
+}
+
+impl HuntEnd {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Reached => "reached, no site beside it",
+            Self::Refused => "refused, a site given up beside it",
+            Self::Gone => "gone from memory within the far radius",
+        }
+    }
+}
+
+/// One look of the hunt at its target: the target to head for (`fresh` when chosen in this
+/// look), the held one let go and why, and a target nearer the feet passed over for the held one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HuntLook {
+    pub target: Option<Cell>,
+    pub fresh: bool,
+    pub ended: Option<(Cell, HuntEnd)>,
+    pub passed: Option<Cell>,
+}
+
+/// The hunt's target (lava-portal wall 5): the held one while it holds, else a fresh one, the far
+/// pool of ten first, else the nearest far lava (overworld-leg walls 1 and 13). A held target is
+/// let go only when reached (the site choice looks at it), refused or gone; its stalls are the
+/// caller's. Race 46144128199 lane 0 flipped between two targets 308 times over 26,000 ticks:
+/// each lay just inside `LAVA_RADIUS` of the cell the other led to, so the far filters skipped it
+/// there and took the other.
+pub fn hunt_look(w: &World, given_up: &[Cell], held: Option<Cell>) -> HuntLook {
+    let refused = |gu: &[Cell], c: Cell| {
+        gu.iter()
+            .any(|g| dist(centre(*g), centre(c)) <= GIVE_UP_RADIUS)
+    };
+    let fresh = |gu: &[Cell]| far_pool(w, gu).or_else(|| far_lava(w, gu));
+    let Some(t) = held else {
+        let target = fresh(given_up);
+        return HuntLook {
+            target,
+            fresh: target.is_some(),
+            ended: None,
+            passed: None,
+        };
+    };
+    // The sources the site choice looks at now (`site_choice_report`): there the hunt ends.
+    let looked = || {
+        lava_sources(w)
+            .into_iter()
+            .filter(|c| !refused(given_up, *c))
+            .take(MAX_SOURCES)
+            .any(|c| c == t)
+    };
+    let end = if refused(given_up, t) {
+        Some(HuntEnd::Refused)
+    } else if !lava_within(w, FAR_RADIUS).contains(&t) {
+        Some(HuntEnd::Gone)
+    } else if looked() {
+        Some(HuntEnd::Reached)
+    } else {
+        None
+    };
+    if let Some(end) = end {
+        let mut gu = given_up.to_vec();
+        if end == HuntEnd::Reached {
+            gu.push(t);
+        }
+        let target = fresh(&gu);
+        return HuntLook {
+            target,
+            fresh: target.is_some(),
+            ended: Some((t, end)),
+            passed: None,
+        };
+    }
+    let here = w.body.map_or([0.0; 3], |b| centre(feet(&b)));
+    let passed =
+        fresh(given_up).filter(|c| *c != t && dist(here, centre(*c)) < dist(here, centre(t)));
+    HuntLook {
+        target: Some(t),
+        fresh: false,
+        ended: None,
+        passed,
+    }
+}
+// <<< lava hunt
 
 pub fn lava_within(w: &World, radius: f64) -> Vec<Cell> {
     let (Some(body), Some(dim)) = (w.body, w.dimension.as_ref()) else {
