@@ -5,13 +5,14 @@ type: reference
 tags: [world, chunks, overlay, fold, state]
 aliases: [World, World::step, block_at, state_at, overlay, chunk columns, Event, Effect, world crate]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@36b9952 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@e51a7cf clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn step(&mut self, e: &Event) -> Vec<Effect> {"
   - "ruststeve:crates/world/src/lib.rs#pub fn state_at(&self, pos: BlockPos) -> Option<u32> {"
   - "ruststeve:crates/protocol/src/chunk.rs#pub fn decode(data: &[u8]) -> Result<Self, ParseError> {"
   - "ruststeve:crates/world/tests/oracle.rs#fn overworld_matches_clojurecraft() {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn crop_age(&self, pos: BlockPos) -> Option<CropAge> {"
   - "clojurecraft:src/clojurecraft/chunk.clj#defn block-at"
   - "clojurecraft:src/clojurecraft/terrain.clj#defn section-update"
 related:
@@ -48,6 +49,7 @@ related:
 - **Acts**: `Event::Act` is what the bot does (dig, hold, click, close, swing, resync, use on a block, attack, use item, use the off hand, release use, respawn); the world turns it into the packet and the state it waits on, so an act is an input like a tick, recorded and replayed ([[wire-actions]]).
 - **Chunks** are decoded on the net reader thread into `Column`s (and, since issue 08a, encoded back by `Column::encode` for the server model's generated worlds, [[server-model]]) whose sections stay packed paletted containers (no 4096-cell expansion); a cell is read on demand. A column's height comes from its section count: 24 starts at y −64, 16 at y 0.
 - **Block changes** (`block_update`, `section_blocks_update`) go to the overlay; a column resent or forgotten drops its overlay. `state_at` reads the overlay first, then the column; `block_at` maps the state through `data::block_of_state`.
+- **Crop ages** (issue 78): `World::crop_age(pos) -> Option<CropAge { kind, age, max }>` reads wheat's, carrots', potatoes' (0 to 7) and beetroots' (0 to 3) `age` from the generated block state table, as `fluid` reads `level`: the state's offset from the block's first state, the last property counting fastest. `CropAge::ripe` is the highest age. No literal state id; `None` for any other block or unloaded ground (`crates/world/tests/food.rs`).
 - **A dimension change** (respawn into another level) clears every column, the overlay, every entity and the body: chunks belong to one dimension. Memory keeps everything, by dimension.
 
 ## Checked against clojurecraft
