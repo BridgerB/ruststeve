@@ -428,6 +428,15 @@ fn a_brick_short_of_reach_is_stepped_to() {
         &[
             ((4, 29, 1), BlockKind::StoneBricks),
             ((5, 29, 1), BlockKind::Air),
+            // gen-xray: the face is seen only when its air joins the eye's. A gap one high at
+            // head height and down beside the brick: open to sight, no way to walk.
+            ((1, 31, 0), BlockKind::Air),
+            ((2, 31, 0), BlockKind::Air),
+            ((3, 31, 0), BlockKind::Air),
+            ((4, 31, 0), BlockKind::Air),
+            ((5, 31, 0), BlockKind::Air),
+            ((5, 31, 1), BlockKind::Air),
+            ((5, 30, 1), BlockKind::Air),
         ],
     );
     p.stronghold.descended = true;
@@ -471,6 +480,16 @@ fn a_brick_under_the_feet_is_dug_down_to() {
         &[
             ((0, 25, 0), BlockKind::StoneBricks),
             ((1, 25, 0), BlockKind::Air),
+            // gen-xray: joined to the eye's air by a gap at head height and a narrow shaft
+            // beside it (a drop of six, no walk down).
+            ((1, 31, 0), BlockKind::Air),
+            ((1, 31, 1), BlockKind::Air),
+            ((1, 30, 1), BlockKind::Air),
+            ((1, 29, 1), BlockKind::Air),
+            ((1, 28, 1), BlockKind::Air),
+            ((1, 27, 1), BlockKind::Air),
+            ((1, 26, 1), BlockKind::Air),
+            ((1, 25, 1), BlockKind::Air),
         ],
     );
     p.stronghold.descended = true;
