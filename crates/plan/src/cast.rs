@@ -343,11 +343,8 @@ pub fn own_water(w: &World, frame: Frame) -> Vec<Cell> {
 }
 
 pub fn seen(w: &World, c: Cell) -> Option<BlockKind> {
-    let k = kind(w, c)?;
-    let open = memory::neighbours(c)
-        .into_iter()
-        .any(|n| kind(w, n).is_some() && !full(kind(w, n)));
-    open.then_some(k)
+    // gen-xray: an open face counts only when joined to the eye (plan::seen).
+    crate::seen::seen(w, c)
 }
 
 fn feet(b: &physics::Body) -> Cell {

@@ -5,8 +5,8 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@201dfcf clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
   - "ruststeve:crates/plan/src/stairs.rs#fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {"
@@ -51,6 +51,9 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - **Short drops** (wall 17): a stair may land up to 3 below where it was cut (a cave under it); the step is done where the feet land, deeper refused.
 - **Falling blocks**: a cell with gravel or sand over it is refused (it falls on the bot).
 - Stair digs collect nothing: the stairs never stop for a drop.
+
+## gen-xray: exposed means seen
+- `exposed_near` takes a block only when an air face of it is joined to the bot's eye through open cells (`plan::seen::joined`); ore facing only a sealed pocket's air is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (not joined to the eye))"). At most 24 blocks' faces are searched a call ([[strict-no-xray]]).
 
 ## See also
 - [[mc-water]] - why water and lava are refused.
