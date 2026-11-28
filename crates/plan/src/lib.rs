@@ -4967,7 +4967,8 @@ impl Plan {
                         "{:?} at {c:?} refused",
                         w.block_at(world::BlockPos::new(c.0, c.1, c.2))
                     ),
-                    "its open face is unseen air (not joined to the eye)".to_owned(),
+                    "its open face is unseen air (not joined to the eye, not open to the sky)"
+                        .to_owned(),
                 );
             }
         }
@@ -6375,7 +6376,7 @@ pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {
 
 // >>> seen (gen): "exposed" means seen (brain/ruststeve/decisions/strict-no-xray.md).
 /// `exposed_near`, and the blocks of the kinds whose open faces are unseen air (a pocket sealed
-/// in rock, not joined to the eye: `seen::joined`), refused. At most `seen::SEARCHES` blocks'
+/// in rock, not joined to the eye nor open to the sky: `seen::joined`), refused. At most `seen::SEARCHES` blocks'
 /// faces are searched a call; past that the rest are passed over unsearched (not chosen).
 pub fn exposed_near_seen(w: &World, kinds: &[data::BlockKind]) -> (Vec<Cell>, Vec<Cell>) {
     let mut refused: Vec<Cell> = Vec::new();

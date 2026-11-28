@@ -53,7 +53,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - Stair digs collect nothing: the stairs never stop for a drop.
 
 ## gen-xray: exposed means seen
-- `exposed_near` takes a block only when an air face of it is joined to the bot's eye through open cells (`plan::seen::joined`); ore facing only a sealed pocket's air is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (not joined to the eye))"). At most 24 blocks' faces are searched a call ([[strict-no-xray]]).
+- `exposed_near` takes a block only when an air face of it is joined to the bot's eye through open cells, or is itself open to the sky (`plan::seen::joined`); ore facing only a sealed pocket's air is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (not joined to the eye, not open to the sky))"). At most 24 blocks' faces are searched a call ([[strict-no-xray]]).
 
 ## See also
 - [[mc-water]] - why water and lava are refused.

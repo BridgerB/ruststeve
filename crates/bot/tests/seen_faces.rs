@@ -171,6 +171,10 @@ fn ore_facing_sealed_air_is_never_a_target() {
         "the bot never went down (lowest feet y {lowest}); last events {:#?}",
         p.events.iter().rev().take(20).collect::<Vec<_>>()
     );
+    // The count, for the report: `cargo test -p bot --test seen_faces -- --nocapture`.
+    println!(
+        "seen_faces: {refusals} unseen-face refusals noted, {checked} targets checked, lowest feet y {lowest}"
+    );
     // The guard means something only if an ore facing sealed air was in reach and refused.
     assert!(
         refusals > 0,

@@ -2,7 +2,8 @@
 //! hand-built worlds. An ore whose only open face is a sealed pocket's air is not exposed and is
 //! refused by `exposed_near_seen`; opened to the bot's tunnel it is; a sealed pocket's air is not
 //! seen by `cast::seen`; a face round a corner of the bot's own tunnel is seen; a sealed cave
-//! bigger than the search's budget is still unseen (a cost cut sees less, never more).
+//! bigger than the search's budget is still unseen (a cost cut sees less, never more); ground open
+//! to the sky is seen from a sealed pocket, a side pocket off a shaft open to the sky is not.
 
 use std::sync::Arc;
 
@@ -145,4 +146,34 @@ fn a_sealed_cave_past_the_budget_is_still_unseen() {
     set(&mut w, (9, 20, 10), BlockKind::IronOre);
     const { assert!(720 > seen::BUDGET) };
     assert!(!seen::exposed(&w, (9, 20, 10)));
+}
+
+/// The bot shut in rock (CI 46173188753: a bot sealed in its bunker under the End's floor lost
+/// every approach): the ground open to the sky is still seen, a pocket under it is not.
+#[test]
+fn ground_open_to_the_sky_is_seen_from_a_sealed_pocket() {
+    let mut w = world();
+    assert!(!seen::to_eye(&w, &[(20, 64, 0)]));
+    assert!(seen::sky(&w, (20, 64, 0)));
+    assert_eq!(plan::cast::seen(&w, (20, 63, 0)), Some(BlockKind::Stone));
+    set(&mut w, (20, 60, 0), BlockKind::Air);
+    assert!(!seen::sky(&w, (20, 60, 0)));
+    assert_eq!(plan::cast::seen(&w, (20, 60, 0)), None);
+    assert_eq!(plan::cast::seen(&w, (20, 59, 0)), None);
+}
+
+/// A shaft open to the sky shows its floor; a side pocket off it, under rock, stays unseen until
+/// it is joined to the eye (only the face's own open cell is asked for the sky).
+#[test]
+fn a_shaft_open_to_the_sky_shows_its_floor_not_its_side_pocket() {
+    let mut w = world();
+    for y in 40..=63 {
+        set(&mut w, (10, y, 10), BlockKind::Air);
+    }
+    set(&mut w, (10, 39, 10), BlockKind::IronOre);
+    set(&mut w, (11, 45, 10), BlockKind::Air);
+    set(&mut w, (12, 45, 10), BlockKind::IronOre);
+    assert!(seen::exposed(&w, (10, 39, 10)));
+    assert!(!seen::sky(&w, (11, 45, 10)));
+    assert!(!seen::exposed(&w, (12, 45, 10)));
 }
