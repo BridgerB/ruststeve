@@ -860,3 +860,75 @@ fn a_gold_cell_walked_to_three_times_is_dropped() {
     );
     assert!(p.barter.source_refused.contains(&ore));
 }
+
+// --- the defend's barter block: a calm piglin is no foe with gold worn ---
+
+fn survival() -> make::SurvivalRules {
+    table().survival.clone()
+}
+
+/// A piglin 2 off the bot, calm or aggressive (Mob flags bit 4 at index 15).
+fn piglin_by(kind: EntityKind, aggressive: bool) -> World {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, kind, [10.5, 64.0, 8.5]);
+    if aggressive {
+        meta(&mut w, PIGLIN, vec![(15, MetaValue::Byte(4))]);
+    }
+    w
+}
+
+#[test]
+fn a_calm_piglin_with_gold_worn_is_no_foe() {
+    let mut w = piglin_by(EntityKind::Piglin, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(plan::defend::foe(&w, &survival(), &[]), None);
+    // Noted once for that piglin.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.starts = 3;
+    p.barter_step(&w, 100);
+    p.barter_step(&w, 101);
+    assert_eq!(
+        noted(&p, "defend: piglin calm, gold worn"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn an_aggressive_piglin_is_a_foe_with_gold_worn() {
+    let mut w = piglin_by(EntityKind::Piglin, true);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::Piglin))
+    );
+}
+
+#[test]
+fn a_brute_is_always_a_foe() {
+    let mut w = piglin_by(EntityKind::PiglinBrute, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::PiglinBrute))
+    );
+}
+
+#[test]
+fn a_calm_piglin_with_no_gold_worn_is_a_foe() {
+    let mut w = piglin_by(EntityKind::Piglin, false);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::IronBoots, 1));
+    assert_eq!(
+        plan::defend::foe(&w, &survival(), &[]),
+        Some((PIGLIN, EntityKind::Piglin))
+    );
+}

@@ -744,6 +744,12 @@ pub fn calm(e: &Entity) -> bool {
         && !e.admiring()
 }
 
+/// A piglin the defend leaves alone (`defend::foe_except`'s barter block): a `Piglin`, never a
+/// brute (gold never keeps one neutral), not aggressive, with a `#piglin_safe_armor` piece worn.
+pub fn calm_with_gold(w: &World, e: &Entity) -> bool {
+    e.kind == EntityKind::Piglin && !e.dead && !e.aggressive() && safe_armour(w)
+}
+
 /// A worn piece `#piglin_safe_armor` (head to feet, window 0 slots 5 to 8).
 pub fn safe_armour(w: &World) -> bool {
     (5..=8).any(|s| {
@@ -870,6 +876,8 @@ pub struct BarterState {
     /// When a calm piglin was last by O in sight (the partner wait's clock).
     pub partner_at: u64,
     pub source_refused: Vec<[i32; 3]>,
+    /// Piglins the defend left alone, noted once each.
+    pub calm_noted: std::collections::BTreeSet<i32>,
     /// Walks begun to each gold cell (`gold_tries`).
     pub approaches: BTreeMap<[i32; 3], u32>,
     /// The serial of the last task the barter began (`Plan::task_serial`).
@@ -1048,10 +1056,12 @@ impl Plan {
     /// lets that task run); row 1, the boots rule, out of it. `None` lets everything else run.
     pub fn barter_step(&mut self, w: &World, tick: u64) -> Option<Controls> {
         let r = self.barter_rules();
+        let body = w.body?;
+        // Before the switch: the defend leaves a calm piglin alone for any bot in gold.
+        self.calm_piglin_notes(w, tick, body.pos);
         if !r.enabled {
             return None;
         }
-        let body = w.body?;
         self.barter_pickups(w, tick);
         if !self.barter.on && !self.barter_start(w, tick, &r) {
             // 1. off: the boots rule only.
@@ -1353,6 +1363,33 @@ impl Plan {
         );
         let r = self.barter_rules();
         self.boots_rule(w, tick, &r)
+    }
+
+    /// `defend: piglin calm, gold worn`, once a piglin: one within `defend_radius` the defend's
+    /// barter block leaves alone (`calm_with_gold`).
+    fn calm_piglin_notes(&mut self, w: &World, tick: u64, pos: [f64; 3]) {
+        let radius = self
+            .table
+            .as_ref()
+            .map_or(4.0, |t| t.survival.defend_radius);
+        let new: Vec<(i32, f64)> = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                !self.barter.calm_noted.contains(id)
+                    && dist(e.pos, pos) <= radius
+                    && calm_with_gold(w, e)
+            })
+            .map(|(id, e)| (*id, dist(e.pos, pos)))
+            .collect();
+        for (id, d) in new {
+            self.barter.calm_noted.insert(id);
+            self.note(
+                tick,
+                "defend: piglin calm, gold worn".to_owned(),
+                format!("piglin {id} {d:.1} off is no foe: a piglin-safe piece worn, it is not aggressive"),
+            );
+        }
     }
 
     /// Every pick-up the barter brought (`barter got`): an item entity seen near the stand, or
