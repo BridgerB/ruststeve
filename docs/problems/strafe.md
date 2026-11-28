@@ -84,6 +84,5 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
 - **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
-||||||| 09b030bb
 
 ## Walls (lead)
