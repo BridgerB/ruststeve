@@ -1570,10 +1570,10 @@ fn compare_cmd(a: &Args) -> Result<bool, String> {
         .map(|d| read_dir(Path::new(d)))
         .collect::<Result<Vec<_>, _>>()?
         .concat();
-    // barter (82): a filtered run checks only the rows it ran
+    // barter (82): a filtered run (`--only`) checks only the rows it ran; unfiltered, every row
     let asked: Vec<_> = asked
         .into_iter()
-        .filter(|m| all.iter().any(|r| r.moment == m.id))
+        .filter(|m| a.only.is_empty() || all.iter().any(|r| r.moment == m.id))
         .collect();
     let misses = results::parity_notes::check(&asked, &all);
     let with = asked
@@ -1663,7 +1663,7 @@ notes = [["trip done", 1]]
     }
 
     /// The compare over `d`, with `a-row`'s results on both sides holding `notes`.
-    fn compare_a(d: &Path, notes: &[&str]) -> Result<bool, String> {
+    fn compare_a(d: &Path, notes: &[&str], only: &[&str]) -> Result<bool, String> {
         let table = d.join("moments.toml");
         std::fs::write(&table, TABLE).map_err(|e| e.to_string())?;
         for (sub, side) in [("real", Source::Real), ("sim", Source::Sim)] {
@@ -1689,7 +1689,7 @@ notes = [["trip done", 1]]
             wave: 1,
             tolerance: 0,
             report: None,
-            only: Vec::new(),
+            only: only.iter().map(|o| (*o).to_owned()).collect(),
         };
         compare_cmd(&a)
     }
@@ -1698,7 +1698,7 @@ notes = [["trip done", 1]]
     #[test]
     fn a_filtered_compare_skips_the_rows_it_did_not_run() {
         let d = dir("filtered");
-        assert_eq!(compare_a(&d, &["trip done: 3 stacks"]), Ok(true));
+        assert_eq!(compare_a(&d, &["trip done: 3 stacks"], &["a-"]), Ok(true));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1706,7 +1706,15 @@ notes = [["trip done", 1]]
     #[test]
     fn a_row_that_ran_without_its_notes_still_fails() {
         let d = dir("missing");
-        assert_eq!(compare_a(&d, &[]), Ok(false));
+        assert_eq!(compare_a(&d, &[], &[]), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Unfiltered, a row with no result at all (a crashed row: `b-row` here) stays red.
+    #[test]
+    fn an_unfiltered_compare_fails_a_row_with_no_result() {
+        let d = dir("unrun");
+        assert_eq!(compare_a(&d, &["trip done: 3 stacks"], &[]), Ok(false));
         let _ = std::fs::remove_dir_all(&d);
     }
 }
