@@ -50,25 +50,6 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 **Unverified.** Every claim above is from unit tests on hand-built worlds (`crates/plan/tests/strafe.rs`, `moves.rs`, `sprint.rs`); no race has run these dodges. Whether F+L with the threat 45 off the look dodges as well as the old face-the-way walk is the race's question (knock and charge deaths against 9e1cfa0). The retreat's look (L1/L3) and a fight's circling are not wired.
 
-## Parity (70-parity)
-**Status: rows written, not yet run.** Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
-
-| row | script | the look | the keys | the way it goes | the box (from the feet cell) |
-|---|---|---|---|---|---|
-| `p03-back` | `keys:b:90` | west | back | east | a corridor 3 wide, 16 long |
-| `p03-left` | `keys:l:0` | south | left | east | the same corridor |
-| `p03-right` | `keys:r:180` | north | right | east | the same corridor |
-| `p03-strafe-wall` | `keys:l:0` | south | left | east, into a wall 4 off, then standing against it | 5 long, the wall at x + 4 |
-| `p03-diagonal` | `keys:fl:0` | south | forward and left | south-east | a room 14 by 14 |
-
-The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`). `<keys>` is one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, which the body refuses without a forward impulse), each at most once, named in that order. `TOLERANCE` goes from 183 to 188.
-
-### Wall L1: the retreat loop (70-parity)
-- **Read:** race 46142641530 rs-l00-b00 (cold baseline). The bot went round "collect 3 IronIngot at (67, 20, 3) (a batch was left cooking)", then "defend Zombie 713 (Retreat)", four times (ticks 12240 to 12600), at 6.3 health and then 3.3 and 0.3, and the zombie killed it. So L1 is not creeper-only.
-- **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
-- **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
-- **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
-
 ## Measured (70-machine, probe 46183736540, `javap -c -p -constants` of the 26.1.2 client jar)
 Every number is in `config/strafe.toml` with its class and method. The prose is `brain/ruststeve/design/strafe.md`.
 
@@ -95,5 +76,24 @@ What this changes in the plan:
 Done in the machine (70-machine): `physics::Controls` `back`, `left`, `right`; `physics::input_vector` (steps above, a single axis kept exact, so forward-only is bit for bit as before); `forward_impulse` in `sprint_allowed`; `minor_collision` turns the whole input; `World::input_flags` sends backward, left and right; the sim reads only shift, as the server does. Unit tests in `crates/physics/src/lib.rs`, the config held equal by `crates/physics/tests/strafe_config.rs`.
 
 Not read: `Mth.sin`'s table is not used (the physics keeps libm's `sin`, as the walk always has, and the differential holds it equal to clojurecraft); swimming's input (`travelInWater` takes the same `moveRelative`, so a strafe in water follows the same rule, but the swim pose is not modelled).
+
+## Parity (70-parity)
+**Status: rows written, not yet run.** Five rows in `config/moments.toml` after the p02 sprint rows, on landing 2 at 50 east of the centre, each 12 from the next (the nearest other row, `e03-strike`, ends at 42 east). Each is laid in its own sealed stone box: floor, roof and four walls first, then the air inside, so the bot is never buried for a tick and no water, sand or slope gets in whatever the captured surface is. All five run 40 ticks with `position_tolerance = 0.25`, like the p02 rows. The server never checks a move's speed, so where the body ends is the only check that the input vector is right.
+
+| row | script | the look | the keys | the way it goes | the box (from the feet cell) |
+|---|---|---|---|---|---|
+| `p03-back` | `keys:b:90` | west | back | east | a corridor 3 wide, 16 long |
+| `p03-left` | `keys:l:0` | south | left | east | the same corridor |
+| `p03-right` | `keys:r:180` | north | right | east | the same corridor |
+| `p03-strafe-wall` | `keys:l:0` | south | left | east, into a wall 4 off, then standing against it | 5 long, the wall at x + 4 |
+| `p03-diagonal` | `keys:fl:0` | south | forward and left | south-east | a room 14 by 14 |
+
+The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`). `<keys>` is one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, which the body refuses without a forward impulse), each at most once, named in that order. `TOLERANCE` goes from 183 to 188.
+
+### Wall L1: the retreat loop (70-parity)
+- **Read:** race 46142641530 rs-l00-b00 (cold baseline). The bot went round "collect 3 IronIngot at (67, 20, 3) (a batch was left cooking)", then "defend Zombie 713 (Retreat)", four times (ticks 12240 to 12600), at 6.3 health and then 3.3 and 0.3, and the zombie killed it. So L1 is not creeper-only.
+- **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
+- **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
+- **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
 
 ## Walls (lead)
