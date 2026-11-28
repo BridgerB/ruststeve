@@ -55,7 +55,8 @@ impl State {
             | C2s::Interact { .. } // barter (82)
             | C2s::ContainerClick { .. }
             | C2s::ContainerClose { .. }
-            | C2s::Swing { .. } => self,
+            | C2s::Swing { .. }
+            | C2s::PlayerCommand { .. } => self,
         }
     }
 

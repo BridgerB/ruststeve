@@ -1,0 +1,21 @@
+# Issue 82: piglin bartering, ender pearls for gold
+
+**Status: in progress (2026-11-28).** The index for issue 82 (#82). The measured facts are in [`barter-observe.md`](barter-observe.md); the planner is `plan::barter` (`brain/ruststeve/design/barter.md`).
+
+## Needs
+From the `fortress` or `rods_7` snapshots, a bot that holds or can cheaply get gold trades it with piglins for ender pearls (and side loot) at a stand a piglin cannot follow into, wearing one golden piece so piglins stay neutral, with the enderman hunt (`plan::pearls`) as the fallback. A parity row shows a piglin given an ingot throws its trade.
+
+## Done (world terms)
+The issue's bar: the parity row p01 passes on a real server; from the `fortress` or `rods_7` snapshots, the pearls stage's median ticks are lower and its deaths no higher than on the previous commit, pooled over two 8-lane races, judged on more than one world (typecraft and far-fortress).
+
+## The starting bots (probe 46175303782, the player files)
+No snapshot bot holds a gold ingot or any gold armour; every feet slot is empty. rods_7 (typecraft, at the spawner): 6 nuggets each, no table, no wood. Typecraft fortress: 0 or 6 nuggets, a table and logs. Far-fortress fortress and spawner: no gold, a table, a wooden pickaxe.
+
+## Risks
+- **The odds** (probe 46181408588): the 26.1.2 table gives the pearl weight 10 of 469, 2 to 4 at once: 2.13% an ingot, 0.064 pearls an ingot, about 15.6 ingots a pearl, about 188 for 12. The issue's 4.7% is the 1.16.1 table. Nether gold ore drops 2 to 6 nuggets: about 35 ores a pearl, each seen exposed and mined with no piglin in sight within 16. So barter is a top-up (gold in hand and cheap seen-exposed gold near the route), never a long gold hunt (the director's ruling, 2026-11-28).
+- Brutes are never neutral; babies never trade; mining gold or opening a chest in sight angers piglins within 16 for 600 ticks.
+
+## Index of walls
+
+### 1. Lanes from one snapshot roll the same trades (a sibling of pearls-hunt wall 4)
+A piglin's barter draws from the world random sequence `minecraft:gameplay/piglin_bartering` (probe 46181408588), kept in the world's `random_sequences.dat` like the enderman loot's. Every lane restored from one snapshot would get the same item at its nth trade, so k lanes would be one sample. Fix: race.yml's "Each lane its own loot rolls" step resets that sequence too, to the same per-run-and-lane seed as the enderman one (the drop chances are the game's, only the lanes' rolls are independent). Probe 46182172912 checks the command's reply on a real server.
