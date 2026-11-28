@@ -145,6 +145,12 @@ pub struct Defend {
     /// What the fight did that the ledger should hold, taken by the planner each tick.
     #[serde(default)]
     pub notes: Vec<String>,
+    // >>> strafe (70)
+    /// Ticks in a row a retreat's route was held with a never-fought foe inside `NEVER_CLOSE`
+    /// but past `route_held_within` (wall L3's flip): noted once when the hold ends.
+    #[serde(default)]
+    pub route_held: u32,
+    // <<< strafe (70)
 }
 
 /// A blaze's box (vanilla `EntityType.BLAZE`: 0.6 wide, 1.8 high).
@@ -777,6 +783,9 @@ impl Defend {
             dodges_known: 0,
             no_way: 0,
             sweeps_held: 0,
+            // >>> strafe (70)
+            route_held: 0,
+            // <<< strafe (70)
             notes: Vec::new(),
         }
     }
@@ -1132,6 +1141,33 @@ impl Defend {
                 let (kind, foe) = (self.kind, self.foe);
                 let path_note =
                     |path: &str, d: f64| format!("retreat path: {path}, {kind:?} {foe} at {d:.1}");
+                // Wall L3's flip (race 46157448809 rs-l00-b13, tick 5600): one line both ways,
+                // `NEVER_CLOSE`, swapped a route for away steps and back 8 times in 82 ticks, each
+                // swap dropping the route. A route in use is held inside it down to
+                // `route_held_within`; the hold is noted once, with its ticks, when it ends.
+                // The hold lasts while the route does and the foe is past the lower line; its
+                // ticks are those it mattered in, inside `NEVER_CLOSE`.
+                let holding = never && had_route && d > rules.route_held_within;
+                if holding {
+                    if d <= NEVER_CLOSE {
+                        self.route_held += 1;
+                    }
+                } else if self.route_held > 0 {
+                    let then = if had_route {
+                        "away steps"
+                    } else {
+                        "the route ended"
+                    };
+                    let n = path_note(
+                        &format!(
+                            "route held {} ticks inside {NEVER_CLOSE:.1}, then {then}",
+                            self.route_held
+                        ),
+                        d,
+                    );
+                    self.notes.push(n);
+                    self.route_held = 0;
+                }
                 // <<< strafe (70)
                 // >>> E2 (issue 20, docs/problems/end-portal.md wall 12): a creeper near is never
                 // struck and never walked back past: each tick the step of the sixteen that most
@@ -1140,6 +1176,7 @@ impl Defend {
                 // 9.3 to 3.4 in 20 ticks, dead at 20 health).
                 if never
                     && d <= NEVER_CLOSE
+                    && !holding // strafe (70)
                     && let Some(yaw) = away_step(w, &body, pos)
                 {
                     self.away_steps += 1;
@@ -1202,20 +1239,38 @@ impl Defend {
                         .is_none_or(|t| tick.saturating_sub(t) >= FLEE_RETRY_TICKS)
                 {
                     self.fled_at = Some(tick);
-                    let mut walk = crate::walk::Walk::new(
-                        foe_cell,
-                        crate::path::Goal::Away {
+                    // >>> strafe (70): wall L3 in the defend's own flee. First to ground that
+                    // runs on `away_run` steps past the range (`Goal::AwayOpen`), never a pocket;
+                    // none found, the plain way away as before. Race 46157448809 rs-l00-b12: a
+                    // smelt cut by a creeper never reached the retreat loop's walk-out.
+                    let range = reach + CLEAR_MARGIN + 1.0;
+                    let flee_walk = |goal| {
+                        crate::walk::Walk::new(foe_cell, goal, crate::walk::Arrive::Goal, tick)
+                    };
+                    let mut walk = flee_walk(crate::path::Goal::AwayOpen {
+                        pos: foe_cell,
+                        range,
+                        run: rules.away_run,
+                    });
+                    let open =
+                        walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                    if !open {
+                        walk = flee_walk(crate::path::Goal::Away {
                             pos: foe_cell,
-                            range: reach + CLEAR_MARGIN + 1.0,
-                        },
-                        crate::walk::Arrive::Goal,
-                        tick,
-                    );
-                    if walk.route_now(w, tick) {
+                            range,
+                        });
+                    }
+                    // <<< strafe (70)
+                    if open || walk.route_now(w, tick) {
                         // >>> strafe (70): a route taken up (not a replan of one in use).
                         if !had_route {
                             let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
-                            let n = path_note(&format!("routed (route {steps} steps)"), d);
+                            let end = if open {
+                                format!("open run {}", rules.away_run)
+                            } else {
+                                "no open run: plain away".to_owned()
+                            };
+                            let n = path_note(&format!("routed (route {steps} steps, {end})"), d);
                             self.notes.push(n);
                         }
                         // <<< strafe (70)

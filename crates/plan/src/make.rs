@@ -361,6 +361,10 @@ pub struct Survival {
     /// Steps a route away from a foe must run on past its end (`path::Goal::AwayOpen`).
     #[serde(default = "away_run")]
     pub away_run: u32,
+    /// A retreat's route in use is left for away steps only within this of a never-fought foe
+    /// (`defend::NEVER_CLOSE` is the line without a route).
+    #[serde(default = "route_held_within")]
+    pub route_held_within: f64,
     // <<< strafe (70)
     /// Issue 17 (docs/problems/endermen-leave.md): under this health, with a ticking blaze or
     /// ghast seeing the bot, it rests in cover before the next leg of travel (0: never).
@@ -399,6 +403,11 @@ fn retreat_returns() -> u32 {
 /// Three steps of run: config/goals.toml `away_run` says why.
 fn away_run() -> u32 {
     3
+}
+
+/// Inside a creeper's fuse range by 1.5: config/goals.toml `route_held_within` says why.
+fn route_held_within() -> f64 {
+    4.5
 }
 // <<< strafe (70)
 
@@ -465,8 +474,9 @@ impl Default for Survival {
             shooter_crit: true,
             flee_radius: flee_radius(),
             flee_clear: flee_clear(),
-            retreat_returns: retreat_returns(), // strafe (70)
-            away_run: away_run(),               // strafe (70)
+            retreat_returns: retreat_returns(),     // strafe (70)
+            away_run: away_run(),                   // strafe (70)
+            route_held_within: route_held_within(), // strafe (70)
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -514,8 +524,9 @@ pub struct SurvivalRules {
     pub shooter_crit: bool,
     pub flee_radius: f64,
     pub flee_clear: f64,
-    pub retreat_returns: u32, // strafe (70): wall L1
-    pub away_run: u32,        // strafe (70): wall L3
+    pub retreat_returns: u32,   // strafe (70): wall L1
+    pub away_run: u32,          // strafe (70): wall L3
+    pub route_held_within: f64, // strafe (70): wall L3's flip
     /// Issue 17: the travel health, the pickaxe reserve and the forest wait (config/goals.toml).
     pub travel_health: f32,
     pub pickaxe_reserve: i32,
@@ -841,6 +852,7 @@ impl Table {
                 flee_clear: g.survival.flee_clear,
                 retreat_returns: g.survival.retreat_returns, // strafe (70)
                 away_run: g.survival.away_run,               // strafe (70)
+                route_held_within: g.survival.route_held_within, // strafe (70)
                 travel_health: g.survival.travel_health,
                 pickaxe_reserve: g.survival.pickaxe_reserve,
                 forest_wait_ticks: g.survival.forest_wait_ticks,

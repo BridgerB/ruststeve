@@ -98,4 +98,15 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
 
+### Wall L3: the retreat's route (70-parity)
+- **Read (b13):** race 46157448809 rs-l00-b13. A replan at tick 5600 (probe 46195366530) swapped the route for away steps and back 8 times in 82 ticks (5617 to 5699): away steps at 5.9, 5.9, 6.0 and 5.9, routed at 8.0, 6.7, 7.2, 6.1 and 7.9. The bot gained about 2.5 blocks.
+- **Cause (b13):** one line both ways, `defend::NEVER_CLOSE` (6). `away_step` drops the route, so each crossing builds a new one.
+- **Fix (b13):** a route in use is left for away steps only within `route_held_within` (4.5, goals.toml). Its note fires once when the hold ends: "retreat path: route held n ticks inside 6.0, then …".
+- **Read (b12):** rs-l00-b12 did not stall forever. It died at 28660, at 20 health ("death.attack.explosion.player creeper"), after 1300, 1200 and 1120 ticks of `defend stalled` standing in its smelting pocket at (61, 19, -55).
+  - The creeper was at server-truth Pos (62.5, 22, -50.8), the dead end of the bot's own one-wide tunnel, about 5 off ("creeper at 5", ticks 27220 to 28580).
+  - At 28620 it came to 1.2 ("away steps, never struck") with its fuse lit.
+- **Cause (b12, from probe 46196836347):** the pocket was closed to the walk. The replan's `--route` from (61, 19, -55), at 26326 and at 28600, to the stairs down (62, 12, -62), the stair's top (62, 17, -57) and the upper tunnel (62, 22, -56), expands 7 nodes each time and ends at (62, 19, -55). For the stairs: "(62, 19, -56): no floor: air under it is Clear; the head cell is stone (Solid)". So neither `Away` nor `AwayOpen` can leave; the way out needs a dig. Why the upper tunnel's way in is refused too is not yet read cell by cell.
+- **Fix (b12), part one:** the defend's own flee asks for `Goal::AwayOpen` first, and falls back to `Away` ("open run 3" or "no open run: plain away" in the routed note). This does not reach b12's pocket.
+- **Unverified:** both fixes are unit tests only (`crates/plan/tests/retreat_path.rs`). The way out of a closed pocket is open.
+
 ## Walls (lead)

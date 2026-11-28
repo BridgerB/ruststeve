@@ -512,6 +512,12 @@ retreat_returns = 1
 # along the facing, and one more keeps the end cell off a wall the sprint would stop at. Race
 # 46157448809 rs-l00-b12 stood boxed 2,300 ticks with a creeper at 5.
 away_run = 3
+# Wall L3's flip (docs/problems/sprint.md): a retreat's route in use is left for away steps only
+# within this of a never_fight foe; with no route the line is defend::NEVER_CLOSE (6). A creeper's
+# fuse starts at 3 (vanilla SwellGoal: its target within 3); 1.5 over it is a judgement, checked by
+# the replan at race 46157448809 rs-l00-b13 tick 5600, where one line at 6 swapped the route for
+# away steps and back 8 times in 82 ticks with the creeper at 5.9 to 8.0.
+route_held_within = 4.5
 # <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in

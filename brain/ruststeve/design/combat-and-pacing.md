@@ -6,7 +6,7 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@11f7722 clojurecraft@be85a92
+verifiedAgainst: ruststeve@3051e64 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -47,7 +47,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 
 ## Issue 13b
 - **`flee_clear`** (20): a retreat from a `never_fight` kind holds until past it (a creeper follows from 16; retreats that stopped at 12 walked back to its ore, wall 29), and the planner keeps off its ground 600 ticks.
-- **The retreat's path is noted** when it changes ("retreat path: routed / away steps / straight / held back", issue 70), and a work site returned to with its foe beside it is held: [[retreat-loop]].
+- **The retreat's path is noted** when it changes ("retreat path: routed / away steps / straight / held back", issue 70); its flee route asks for ground that runs on (`Goal::AwayOpen`) and is held inside `NEVER_CLOSE` down to `route_held_within` (4.5); and a work site returned to with its foe beside it is held: [[retreat-loop]].
 - **Unreachable ranged foes**: one that a fight landed nothing on is left alone 600 ticks unless it comes within `defend_radius` (one bot fought one skeleton 51 times with no swing, wall 30).
 - **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16).
 - **`never_fight`** kinds (creeper) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
