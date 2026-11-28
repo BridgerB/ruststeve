@@ -405,8 +405,12 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     );
     assert!(
         ev.iter()
-            .any(|e| e == "pumpkin given up: no iron ore in reach for the shears"),
+            .any(|e| e == "pumpkin given up: no iron ore in reach for the shears (1 iron held)"),
         "{ev:#?}"
     );
-    assert_ne!(p.end_portal.phase, KitPhase::Row);
+    assert!(
+        !ev.iter().any(|e| e.starts_with("end kit: craft")),
+        "no step of the shears' chain: {ev:#?}"
+    );
+    assert!(p.end_portal.shears_given_up);
 }

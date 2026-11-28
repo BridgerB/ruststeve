@@ -333,6 +333,8 @@ pub struct EndPortalState {
     pub pumpkin_row_said: Option<String>,
     /// Mine acts begun for the shears' iron in the end-kit row.
     pub shears_mine_tries: u32,
+    /// The shears given up in the row (no iron held or in reach).
+    pub shears_given_up: bool,
     // <<< pumpkin
 }
 
@@ -1269,7 +1271,7 @@ impl Plan {
             }
             KitPhase::Row => {
                 // >>> pumpkin (issue 80): the shears are the row's too (`shears_first`).
-                if kit_held(w, r) && !shears_wanted(w, r) {
+                if kit_held(w, r) && !self.shears_still_wanted(w, r) {
                     // <<< pumpkin
                     self.end_kit_advance(w, tick, "the row's things held");
                     return None;
@@ -1698,6 +1700,11 @@ impl Plan {
             && !(r.dragon_helmet && matches!(self.task, Task::Dragon(_)))
     }
 
+    /// The shears still wanted by the row: `shears_wanted`, and not given up.
+    fn shears_still_wanted(&self, w: &World, r: &EndKitRules) -> bool {
+        shears_wanted(w, r) && !self.end_portal.shears_given_up
+    }
+
     /// The one head-slot rule: with the pumpkin wanted, the iron helmet stays off (held), so
     /// `equip` and the Nether's armour branch never put it back over the pumpkin's place.
     pub fn helmet_off(&self, w: &World) -> bool {
@@ -1729,6 +1736,7 @@ impl Plan {
                 "no iron ore in reach for the shears",
                 tick,
             );
+            self.end_portal.shears_given_up = true;
             return RowStep::Over("gave up: no iron ore in reach for the shears".to_owned());
         };
         if self.end_portal.shears_mine_tries >= r.shears_mine_tries {
@@ -1739,6 +1747,7 @@ impl Plan {
                 &format!("the shears' iron not mined in {n} tries"),
                 tick,
             );
+            self.end_portal.shears_given_up = true;
             return RowStep::Over(format!("gave up: the shears' iron, {n} tries"));
         }
         self.end_portal.shears_mine_tries += 1;
@@ -2418,7 +2427,26 @@ impl Plan {
             let line = pumpkin_line(w);
             self.note(tick, "shears made".to_owned(), line);
         }
-        if r.pumpkin && r.shears_first {
+        // No shears' iron held and none in the mine's reach: the pumpkin given up at once,
+        // before any other step of the shears' chain (CI 46174087298: with the ore buried the
+        // row crafted a table for iron it could not get).
+        if self.shears_still_wanted(w, r) {
+            let iron = craft::count(w, ItemKind::IronIngot) + craft::count(w, ItemKind::RawIron);
+            let ores = [BlockKind::IronOre, BlockKind::DeepslateIronOre];
+            let reach = crate::exposed_near(w, &ores)
+                .into_iter()
+                .any(|c| !self.refused_now(c, tick));
+            if iron < 2 && !reach {
+                self.end_portal.shears_given_up = true;
+                self.pumpkin_given_up(
+                    w,
+                    KitPhase::Pumpkin,
+                    &format!("no iron ore in reach for the shears ({iron} iron held)"),
+                    tick,
+                );
+            }
+        }
+        if self.shears_still_wanted(w, r) {
             row = shears_first(&row);
         }
         // <<< pumpkin
@@ -2573,7 +2601,7 @@ impl Plan {
             // mine's reach (an armed pack holds the boots and 1 ingot).
             Some(make::Act::Mine { blocks, depth })
                 if label == "end-kit"
-                    && shears_wanted(w, r)
+                    && self.shears_still_wanted(w, r)
                     && blocks
                         .iter()
                         .any(|b| matches!(b, BlockKind::IronOre | BlockKind::DeepslateIronOre)) =>
