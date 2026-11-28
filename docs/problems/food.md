@@ -54,3 +54,11 @@ The eat row needs food held, and the hunt row needs prey in view: a bot mining u
 
 ### Last recorded failure
 rs-l04-b12, cold, relay 46175459562 lane 4: starving from tick 42,780, killed by a zombie at health 1.0 at 48,000.
+
+### The fix (issue-78-food)
+`Plan::food_leg` (crates/plan/src/food.rs), at the top of `Plan::decide`: a choice reaches it only with no always-row in force (escape, defend, eat, hunt), and it also stands down with a foe in range (`defend::foe`) or health at `danger_health`. In the overworld, hungry with nothing safe held, no animal in the hunt's reach, and not at dusk:
+- **Under rock** (`food::under_rock`) is judged from what the bot walked and saw, never from unseen chunk data: the feet more than `under_rock_margin` (8, `config/food.toml`) below where the run began (`Plan::origin`, its own start on the surface), and the block over the head solid and not a tree (it touches the air the head is in, so its face is seen). The existing `world::stage::open_sky`, which reads the loaded column above the feet, is not used here.
+- Under rock: stairs up (`food_stairs`, `stairs_to_surface`'s targets kept apart in `food::Up`), "food: up for food", the stairs' reason "up for food: hungry under rock with nothing safe held". Each choice on the way up must gain height: `up_stall_tasks` (4) choices with none end the trip, "food: no way up", and no new trip for one `provision_ticks`.
+- Out from under rock: the best cover seen (ripe crops, an animal beyond the hunt's reach), else the look with its invariant ("food look over", then a rest of one `provision_ticks`).
+- Fed again: "food: fed again" with the ticks the trip took.
+Tests in `crates/plan/tests/food.rs`: the trip up, a zombie in range answered first with no food note, the stall ending the trip. Not yet raced.

@@ -33,6 +33,15 @@ crop_ticks = 11
 # 900 ticks. G1: 111 of 112 bots of that relay looked to the 18,000-tick clock, the median bot
 # held 0 food points at the end, and one reached the 48 asked.
 look_dry_walks = 4
+# Wall 2 (docs/problems/food.md): the feet this many blocks under where the run began, with a
+# solid block seen over the head, is "under rock" (the spawn stands on the surface; a margin for
+# the land's rise and fall near it, not measured: the relay's hungry rows were 87% under y 55, the
+# seeds' spawns at y 63 to 72).
+under_rock_margin = 8
+# Choices on the way up for food with no height gained before the trip ends ("food: no way up"):
+# a stair task cuts six steps (lib.rs `stairs_to_surface` cuts toward a target 24 up), so four
+# without a rise is a dead end, not a slow climb.
+up_stall_tasks = 4
 
 # A leg: what it spends. rate_per_1000 is food points (hunger and saturation) a thousand ticks,
 # measured; hurt_hp is health expected to be healed over the leg (heal_per_hp each); sprint_m is

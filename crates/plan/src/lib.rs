@@ -1037,6 +1037,9 @@ pub struct Plan {
     // >>> food (78): the opening look for food and its progress invariant (`food::Look`).
     #[serde(default)]
     pub food_look: food::Look,
+    // Wall 2: a hungry bot gone up from under rock for food (`food::Up`).
+    #[serde(default)]
+    pub food_up: food::Up,
     // <<< food (78)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
@@ -1210,6 +1213,7 @@ impl Plan {
             // <<< sprint
             // >>> food (78)
             food_look: food::Look::default(),
+            food_up: food::Up::default(),
             // <<< food (78)
             acts: Vec::new(),
         }
@@ -4646,6 +4650,14 @@ impl Plan {
             self.note(tick, "stuck".to_owned(), "no goal table".to_owned());
             return Task::Idle;
         };
+        // >>> food (78): wall 2 (docs/problems/food.md): hungry under rock with nothing safe held
+        // and no animal in view, up for food. A choice reaches here only with no always-row in
+        // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
+        // range or health at the danger line.
+        if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
+            return t;
+        }
+        // <<< food (78)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;

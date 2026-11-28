@@ -296,3 +296,104 @@ fn a_short_opening_digs_ripe_carrots_in_reach() {
     );
     assert!(!all.iter().any(|n| n.contains(": stocked (")), "{all:#?}");
 }
+
+/// Wall 2's world: a two-high pocket at y 40 in the stone, the bot in it hungry (10) with
+/// nothing to eat and no saturation, the run begun on the surface at y 64.
+fn under_rock_world() -> World {
+    let mut w = world();
+    for y in [40, 41] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, y, 0),
+            state: state(BlockKind::Air),
+        }));
+    }
+    let pos = [0.5, 40.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.food = Some(10);
+    w.player.saturation = Some(0.0);
+    w
+}
+
+fn stocked_plan() -> plan::Plan {
+    let mut p = race_plan();
+    p.stocked = true;
+    p.origin = Some([0.5, 64.0, 0.5]);
+    p
+}
+
+/// Wall 2: an empty-pack bot hungry under rock with no animal in view goes up for food, by
+/// stairs whose reason says so; "under rock" is from its walked start and the seen roof.
+#[test]
+fn hungry_under_rock_with_nothing_held_goes_up_for_food() {
+    let w = under_rock_world();
+    assert!(food::under_rock(&w, [0.5, 64.0, 0.5], 8));
+    assert!(
+        !food::under_rock(&w, [0.5, 44.0, 0.5], 8),
+        "within the margin of the start"
+    );
+    let mut p = stocked_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(": food: up for food (")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .any(|n| n.contains("up for food: hungry under rock with nothing safe held")),
+        "the stairs say why: {all:#?}"
+    );
+}
+
+/// Wall 2 never preempts a fight: with a zombie in range, defend is chosen and no food note
+/// fires.
+#[test]
+fn a_zombie_in_range_is_answered_before_any_trip_up() {
+    let mut w = under_rock_world();
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 77,
+        uuid: [0; 16],
+        kind: EntityKind::Zombie.id(),
+        x: 2.5,
+        y: 40.0,
+        z: 0.5,
+        velocity: [0.0; 3],
+    }));
+    let mut p = stocked_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(all.iter().any(|n| n.contains("defend")), "{all:#?}");
+    assert!(
+        !all.iter().any(|n| n.contains(": food:")),
+        "no food note: {all:#?}"
+    );
+}
+
+/// Wall 2's invariant: the way up ends with "food: no way up" once `up_stall_tasks` choices in a
+/// row gained no height.
+#[test]
+fn the_way_up_fails_fast_when_it_gains_no_height() {
+    let w = under_rock_world();
+    let stall = food_rules().plan.up_stall_tasks;
+    let mut p = stocked_plan();
+    p.food_up.since = Some(0);
+    p.food_up.best_y = Some(40);
+    p.food_up.stalls = stall - 1;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": food: no way up (") && n.contains("with no height gained")),
+        "{all:#?}"
+    );
+    assert!(p.food_up.rest_until > 0);
+}

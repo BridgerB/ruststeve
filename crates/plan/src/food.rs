@@ -41,6 +41,8 @@ pub struct PlanRules {
     pub hunt_ticks: u64,
     pub crop_ticks: u64,
     pub look_dry_walks: u32,
+    pub under_rock_margin: i32,
+    pub up_stall_tasks: u32,
 }
 
 /// What a leg is expected to spend: a measured rate over its ticks, the health expected to be
@@ -532,6 +534,269 @@ impl crate::Plan {
             }
             self.expanded += walk.expanded;
             self.refuse(*c, tick);
+        }
+        None
+    }
+}
+
+/// Wall 2's state (docs/problems/food.md): a hungry bot with nothing to eat, gone up from under
+/// rock for food, and its look on the surface.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Up {
+    /// Going up, or looking on the surface, since this tick.
+    pub since: Option<u64>,
+    pub look: Look,
+    /// No new trip up before this tick (a look that ended with nothing).
+    pub rest_until: u64,
+    /// The highest feet y on the way up, and the choices since it last rose (the invariant).
+    pub best_y: Option<i32>,
+    pub stalls: u32,
+    /// The stairs' target up, and the targets tried (as `Plan::stairs_to_surface` keeps its own).
+    pub target: Option<Cell>,
+    pub tries: u8,
+}
+
+/// Under rock, judged from what the bot has walked and seen, never from unseen chunk data: the
+/// feet more than `under_rock_margin` below where the run began (its own walked record: the
+/// spawn stands on the surface), and the block over the head solid and no tree (it touches the
+/// air the head is in, so it is seen).
+pub fn under_rock(w: &World, origin: [f64; 3], margin: i32) -> bool {
+    let Some(body) = w.body else {
+        return false;
+    };
+    let (x, y, z) = path::feet_cell(body.pos);
+    let start = origin[1].floor() as i32;
+    let tree = |k: BlockKind| {
+        ["leaves", "logs"]
+            .iter()
+            .filter_map(|t| data::generated::tags::block_tag(t))
+            .any(|ks| ks.contains(&k))
+    };
+    let roof = w.block_at(world::BlockPos::new(x, y + 2, z));
+    y < start - margin
+        && roof.is_some_and(|k| !matches!(k, BlockKind::Air | BlockKind::CaveAir) && !tree(k))
+}
+
+/// Ticks a trip up for food that found nothing waits before the next: one `provision_ticks`
+/// (goals.toml [survival], five game minutes), so a seed with no food in reach costs a trip each
+/// five minutes, never the run.
+pub const UP_REST_CLOCKS: u64 = 1;
+
+impl crate::Plan {
+    /// Wall 2: hungry with nothing safe held and no animal in view, in the overworld. Under rock
+    /// (`under_rock`): up, by the stairs to the surface, while each choice gains height. Out of
+    /// it, after a trip up: the best cover seen, else the look with its invariant. Fed
+    /// (something to eat held, or the bar over the line), at dusk, the look over, a foe in
+    /// range or health under the danger line: `None` (it never preempts a fight or a flight;
+    /// those are always-rows, in force before any choice reaches here).
+    pub(crate) fn food_leg(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        origin: [f64; 3],
+        tick: u64,
+    ) -> Option<crate::Task> {
+        if w.player.health.is_some_and(|h| h <= rules.danger_health)
+            || crate::defend::foe(w, rules, &[]).is_some()
+        {
+            return None;
+        }
+        let food = FoodRules::compiled().ok()?;
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let starved = crate::eat::hungry(w, rules) && crate::eat::best_food(w, rules).is_none();
+        if !overworld || !starved || tick < self.food_up.rest_until {
+            if self.food_up.since.is_some() && !starved {
+                self.note(
+                    tick,
+                    "food: fed again".to_owned(),
+                    format!(
+                        "food {:?}, {:.1} points held after {} ticks up for food",
+                        w.player.food,
+                        held(w, rules),
+                        tick.saturating_sub(self.food_up.since.unwrap_or(tick))
+                    ),
+                );
+            }
+            if !starved {
+                self.food_up = Up::default();
+            }
+            return None;
+        }
+        let radius = self.hunt_radius(w, rules);
+        if !crate::hunt::prey(w, rules, radius, &self.refused_prey).is_empty() {
+            // The hunt row takes it.
+            return None;
+        }
+        if self.dusk_near(w, tick) {
+            return None;
+        }
+        let rock = under_rock(w, origin, food.plan.under_rock_margin);
+        if self.food_up.since.is_none() {
+            self.food_up.since = Some(tick);
+            self.note(
+                tick,
+                if rock {
+                    "food: up for food"
+                } else {
+                    "food: look for food"
+                }
+                .to_owned(),
+                format!(
+                    "food {:?} under {} with nothing safe held and no animal in view",
+                    w.player.food, rules.hungry_below
+                ),
+            );
+        }
+        if rock {
+            let y = w.body.map(|b| path::feet_cell(b.pos).1);
+            match (y, self.food_up.best_y) {
+                (Some(y), Some(b)) if y <= b => self.food_up.stalls += 1,
+                (Some(y), _) => {
+                    self.food_up.best_y = Some(y);
+                    self.food_up.stalls = 0;
+                }
+                (None, _) => {}
+            }
+            let stalled = self.food_up.stalls >= food.plan.up_stall_tasks;
+            if !stalled && let Some(t) = self.food_stairs(w, tick) {
+                return Some(t);
+            }
+            self.note(
+                tick,
+                "food: no way up".to_owned(),
+                format!(
+                    "{}; at y {:?}, best {:?}; again after {} ticks",
+                    if stalled {
+                        format!("{} choices with no height gained", self.food_up.stalls)
+                    } else {
+                        "no stairs up from here".to_owned()
+                    },
+                    y,
+                    self.food_up.best_y,
+                    rules.provision_ticks * UP_REST_CLOCKS
+                ),
+            );
+            self.food_up = Up {
+                rest_until: tick + rules.provision_ticks * UP_REST_CLOCKS,
+                ..Up::default()
+            };
+            return None;
+        }
+        // The surface: the covers for a gap of the bar up to full.
+        let gap = f64::from(20 - w.player.food.unwrap_or(0));
+        for c in covers(w, rules, &food, gap, &self.refused_prey) {
+            match c {
+                Cover::Crops { cells, kind, .. } => {
+                    if let Some(t) = self.crop_task(w, &cells, kind, tick) {
+                        return Some(t);
+                    }
+                }
+                Cover::Hunt {
+                    entity, distance, ..
+                } => {
+                    if distance <= radius {
+                        continue;
+                    }
+                    let Some(e) = w.entities.get(&entity) else {
+                        continue;
+                    };
+                    let target = path::feet_cell(e.pos);
+                    let mut walk = Walk::new(
+                        target,
+                        Goal::Near {
+                            pos: target,
+                            range: radius / 2.0,
+                        },
+                        Arrive::Goal,
+                        tick,
+                    );
+                    if walk.route_now(w, tick) {
+                        self.walks += 1;
+                        self.note(
+                            tick,
+                            format!("food: walk toward {target:?}"),
+                            "up for food: an animal seen out of the hunt's reach".to_owned(),
+                        );
+                        return Some(crate::Task::Explore(walk));
+                    }
+                    self.expanded += walk.expanded;
+                }
+            }
+        }
+        let have = held(w, rules);
+        match self.food_up.look.walk(have, 0, &food.plan) {
+            LookStep::Walk => {
+                if let Some(t) = self.explore_walk(w, tick, "up for food: look for food") {
+                    return Some(t);
+                }
+            }
+            LookStep::Over => {}
+        }
+        self.note(
+            tick,
+            "food look over".to_owned(),
+            format!(
+                "up for food: {} walks, the last {} with nothing seen or gained; again after {} ticks",
+                self.food_up.look.walks,
+                self.food_up.look.dry,
+                rules.provision_ticks * UP_REST_CLOCKS
+            ),
+        );
+        self.food_up = Up {
+            rest_until: tick + rules.provision_ticks * UP_REST_CLOCKS,
+            ..Up::default()
+        };
+        None
+    }
+}
+
+impl crate::Plan {
+    /// Stairs up for food: `Plan::stairs_to_surface`'s targets (`SURFACE_RISE` up, a quarter
+    /// turn each time one is refused, `SURFACE_TRIES` at most), kept in `food::Up`, with the
+    /// ledger's reason "up for food".
+    fn food_stairs(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        let (fx, fy, fz) = path::feet_cell(w.body?.pos);
+        for _ in 0..2 {
+            let live = self
+                .food_up
+                .target
+                .filter(|t| !self.refused_now(*t, tick) && fy < t.1 - 1);
+            let target = match live {
+                Some(t) => t,
+                None => {
+                    if self.food_up.target.is_some() {
+                        self.food_up.tries += 1;
+                    }
+                    if self.food_up.tries >= crate::SURFACE_TRIES {
+                        return None;
+                    }
+                    let (dx, dz) =
+                        [(1, 0), (0, 1), (-1, 0), (0, -1)][usize::from(self.food_up.tries % 4)];
+                    let t = (
+                        fx + dx * crate::SURFACE_RISE,
+                        fy + crate::SURFACE_RISE,
+                        fz + dz * crate::SURFACE_RISE,
+                    );
+                    self.food_up.target = Some(t);
+                    t
+                }
+            };
+            if let Some(t) = self.dig_toward(
+                w,
+                target,
+                true,
+                (
+                    "the surface",
+                    "up for food: hungry under rock with nothing safe held",
+                ),
+                tick,
+            ) {
+                return Some(t);
+            }
+            self.refuse(target, tick);
         }
         None
     }
