@@ -860,7 +860,10 @@ pub struct BarterState {
     pub got: BTreeMap<String, i32>,
     pub pearls_got: i32,
     pub progress_at: u64,
-    pub pickup_seen: u64,
+    /// Item entities whose take is read (`World::item_takes`), while they are in it.
+    pub takes_noted: std::collections::BTreeSet<i32>,
+    /// Loot a piglin took back, by name.
+    pub taken_back: BTreeMap<String, i32>,
     /// Item entities seen near the stand, for the pick-up's kind.
     pub items: BTreeMap<i32, (ItemKind, i32)>,
     /// The golden boots went on in a barter: they come off for the best boots after it.
@@ -1343,6 +1346,12 @@ impl Plan {
         } else {
             0.0
         };
+        let back: Vec<String> = self
+            .barter
+            .taken_back
+            .iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect();
         let got: Vec<String> = self
             .barter
             .got
@@ -1353,11 +1362,12 @@ impl Plan {
             tick,
             format!("barter end: {}", row.name()),
             format!(
-                "{why}; {} thrown, {} pearls got ({per:.3} an ingot), {} gold mined; got {}; {} ticks; the hunt goes on",
+                "{why}; {} thrown, {} pearls got ({per:.3} an ingot), {} gold mined; got {}; taken back {}; {} ticks; the hunt goes on",
                 self.barter.thrown,
                 self.barter.pearls_got,
                 self.barter.mined,
                 if got.is_empty() { "nothing".to_owned() } else { got.join(", ") },
+                if back.is_empty() { "nothing".to_owned() } else { back.join(", ") },
                 tick.saturating_sub(self.barter.started.unwrap_or(tick))
             ),
         );
@@ -1395,11 +1405,10 @@ impl Plan {
     /// Every pick-up the barter brought (`barter got`): an item entity seen near the stand, or
     /// any after the first throw; pearls counted for the end's pearls per ingot.
     fn barter_pickups(&mut self, w: &World, tick: u64) {
+        // Every take of an item entity near the bot, by anyone (`World::item_takes`, 82-machine):
+        // the bot's own is `barter got`, a piglin's of the loot `barter loot taken back`.
         if !self.barter.on {
-            self.barter.pickup_seen = w
-                .pickups
-                .last()
-                .map_or(self.barter.pickup_seen, |p| p.at_tick);
+            self.barter.takes_noted = w.item_takes.iter().map(|(_, item, _)| *item).collect();
             self.barter.items.clear();
             return;
         }
@@ -1408,40 +1417,68 @@ impl Plan {
                 self.barter.items.insert(*id, it);
             }
         }
-        let new: Vec<world::Pickup> = w
-            .pickups
+        let me = w.player.entity_id;
+        let new: Vec<(i32, i32)> = w
+            .item_takes
             .iter()
-            .filter(|p| p.at_tick > self.barter.pickup_seen)
-            .copied()
+            .filter(|(_, item, _)| !self.barter.takes_noted.contains(item))
+            .map(|(_, item, collector)| (*item, *collector))
             .collect();
-        for p in new {
-            self.barter.pickup_seen = p.at_tick;
-            let Some((k, _)) = self.barter.items.get(&p.item_entity).copied() else {
+        for (item, collector) in new {
+            self.barter.takes_noted.insert(item);
+            let Some((k, n)) = self.barter.items.get(&item).copied() else {
                 continue;
             };
             // The barter's gold dig drops its own nuggets: those are `barter gold mined`'s.
             if self.barter.thrown == 0 {
                 continue;
             }
-            self.barter.progress_at = tick;
-            *self.barter.got.entry(format!("{k:?}")).or_default() += p.amount;
-            if k == ItemKind::EnderPearl {
-                self.barter.pearls_got += p.amount;
+            if Some(collector) == me {
+                let amount = w
+                    .pickups
+                    .iter()
+                    .rev()
+                    .find(|p| p.item_entity == item)
+                    .map_or(n, |p| p.amount);
+                self.barter.progress_at = tick;
+                *self.barter.got.entry(format!("{k:?}")).or_default() += amount;
+                if k == ItemKind::EnderPearl {
+                    self.barter.pearls_got += amount;
+                }
+                self.note(
+                    tick,
+                    format!("barter got {k:?} x{amount}"),
+                    format!(
+                        "{} thrown, {} pearls got, {} held",
+                        self.barter.thrown,
+                        self.barter.pearls_got,
+                        craft::count(w, ItemKind::EnderPearl)
+                    ),
+                );
+            } else if w.entities.get(&collector).is_some_and(Entity::piglin) {
+                // The ingot a drop gave, taken by the piglin it went to, is the trade itself.
+                let trade = k == ItemKind::GoldIngot
+                    && self.barter.given.is_some_and(|g| g.piglin == collector);
+                if trade {
+                    continue;
+                }
+                *self.barter.taken_back.entry(format!("{k:?}")).or_default() += n;
+                self.note(
+                    tick,
+                    format!("barter loot taken back {k:?} x{n}"),
+                    format!(
+                        "by piglin {collector}; {} thrown, {} pearls got",
+                        self.barter.thrown, self.barter.pearls_got
+                    ),
+                );
             }
-            self.note(
-                tick,
-                format!("barter got {k:?} x{}", p.amount),
-                format!(
-                    "{} thrown, {} pearls got, {} held",
-                    self.barter.thrown,
-                    self.barter.pearls_got,
-                    craft::count(w, ItemKind::EnderPearl)
-                ),
-            );
         }
         self.barter
-            .items
-            .retain(|id, _| w.entities.contains_key(id));
+            .takes_noted
+            .retain(|i| w.item_takes.iter().any(|(_, it, _)| it == i));
+        self.barter.items.retain(|id, _| {
+            w.entities.contains_key(id) || w.item_takes.iter().any(|(_, it, _)| it == id)
+        });
     }
 
     /// The give in flight: once its ingot leaves the inventory the throw counts and the admire
