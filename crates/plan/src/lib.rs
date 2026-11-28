@@ -14,6 +14,9 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 // <<< base
+// >>> barter (82)
+pub mod barter;
+// <<< barter
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 // <<< E8
@@ -988,6 +991,10 @@ pub struct Plan {
     #[serde(default)]
     pub pearls: pearls::PearlState,
     // <<< pearls
+    // >>> barter (82): the barter's stand, gives and counts (docs/problems/barter.md).
+    #[serde(default)]
+    pub barter: barter::BarterState,
+    // <<< barter
     // >>> base (P5, issue 18d): the forest base's steps.
     #[serde(default)]
     pub base: base::BaseState,
@@ -1175,6 +1182,9 @@ impl Plan {
             // >>> pearls
             pearls: pearls::PearlState::default(),
             // <<< pearls
+            // >>> barter (82)
+            barter: barter::BarterState::default(),
+            // <<< barter
             // >>> base
             base: base::BaseState::default(),
             // <<< base
@@ -1952,9 +1962,18 @@ impl Plan {
             return self.held("recover_step", c);
         }
         // <<< E5
+        // >>> barter (82): the top-up barter ahead of the hunt (docs/problems/barter.md,
+        // brain/ruststeve/design/barter.md); its boots rule runs out of a barter too. While a
+        // barter is on, the hunt's rows (and their piglin pocket) wait: they would fight it.
+        if let Some(c) = self.barter_step(w, tick) {
+            return self.held("barter_step", c);
+        }
+        let barter_on = self.barter_on();
+        // <<< barter
         // >>> pearls (P3, issue 18f): the hunt's rule table, in the warped forest
         // (docs/problems/pearls-hunt.md). `None` lets the task in hand run.
-        if let Some(c) = self.pearls_step(w, tick) {
+        // barter (82): not while a barter is on; the hunt is the barter's fallback.
+        if !barter_on && let Some(c) = self.pearls_step(w, tick) {
             return self.held("pearls_step", c);
         }
         // <<< pearls
