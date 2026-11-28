@@ -319,6 +319,15 @@ pub struct Body {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Controls {
     pub forward: bool,
+    /// The back key: the input's forward part is forward less back (issue 70).
+    #[serde(default)]
+    pub back: bool,
+    /// The left key: the input's strafe part is left less right, left positive (issue 70).
+    #[serde(default)]
+    pub left: bool,
+    /// The right key.
+    #[serde(default)]
+    pub right: bool,
     pub jump: bool,
     pub sneak: bool,
     /// Degrees, Notchian (south 0, west +90).

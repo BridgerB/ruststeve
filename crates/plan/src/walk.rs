@@ -782,6 +782,7 @@ fn toward(body: physics::Body, point: [f64; 3]) -> Controls {
         yaw: yaw_to(body.pos, point),
         pitch: None,
         sprint: true,
+        ..Controls::default()
     }
 }
 
