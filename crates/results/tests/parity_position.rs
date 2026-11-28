@@ -29,6 +29,7 @@ fn run(id: &str, source: Source, pos: [f64; 3]) -> MomentResult {
         corrections: 0,
         ending: "done".to_owned(),
         final_pos: Some(pos),
+        notes: Vec::new(),
     }
 }
 

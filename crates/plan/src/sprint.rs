@@ -439,7 +439,9 @@ impl Plan {
             | Task::Eat(_)
             | Task::Hunt(_)
             | Task::Throw(_)
-            | Task::Dragon(_) => (inner, None),
+            | Task::Dragon(_)
+            | Task::Stash(_)
+            | Task::Fetch(_) => (inner, None),
         }
     }
 
