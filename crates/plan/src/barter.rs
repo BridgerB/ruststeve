@@ -45,9 +45,9 @@ use std::collections::BTreeMap;
 
 use data::{BlockKind, EntityKind, ItemKind};
 use physics::Controls;
-use protocol::metadata::MetaValue;
 use world::{Entity, World};
 
+use crate::give::{Give, How};
 use crate::path::{self, Cell, Goal};
 use crate::walk::{Arrive, Walk};
 use crate::{Plan, Task, craft, hold};
@@ -92,9 +92,6 @@ pub struct BarterRules {
     pub cap_ticks: u64,
     pub again_ticks: u64,
     pub starts_max: u32,
-    pub baby_index: u8,
-    pub flags_index: u8,
-    pub aggressive_bit: u8,
     pub build_every: u64,
     pub note_every: u64,
 }
@@ -138,9 +135,6 @@ impl Default for BarterRules {
             cap_ticks: 12000,
             again_ticks: 2400,
             starts_max: 3,
-            baby_index: 17,
-            flags_index: 15,
-            aggressive_bit: 4,
             build_every: 10,
             note_every: 600,
         }
@@ -516,41 +510,48 @@ pub fn gold_kinds(r: &BarterRules) -> &'static [BlockKind] {
     }
 }
 
-/// Gold seen now: blocks of `gold_kinds` within `gold_radius` on the plane (Chebyshev) and
-/// `gold_dy` up or down of the feet that show a face (`escape::exposed`, the shared rule: a
-/// neighbour that is not a full block), nearest first, ring by ring until `gold_wanted` are in
-/// hand. Read from the live world's loaded terrain, never a hidden block (no X-ray); memory keeps
-/// no gold kind yet (`memory::WATCHED`), so a resumed bot sees gold again before it knows it.
-pub fn exposed_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
-    let Some(body) = w.body else {
+/// Gold seen: blocks of `gold_kinds` within `gold_radius` on the plane (Chebyshev) and `gold_dy`
+/// up or down of the feet, nearest first, from the shared sight rules only: memory's sightings
+/// (`BARTER_WATCHED`, recorded only with an exposed face) still standing in the world, and
+/// `exposed_near` for what is in view. No exposure test of its own: what "seen" means is
+/// memory's and `exposed_near`'s (gen-xray tightens it there for every kind, gold too).
+pub fn seen_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
+    let (Some(body), Some(dim)) = (w.body, w.dimension.as_ref()) else {
         return Vec::new();
     };
     let kinds = gold_kinds(r);
     let (fx, fy, fz) = path::feet_cell(body.pos);
     #[allow(clippy::cast_possible_truncation)]
     let rad = r.gold_radius as i32;
+    let near = |c: [i32; 3]| {
+        (c[0] - fx).abs().max((c[2] - fz).abs()) <= rad && (c[1] - fy).abs() <= r.gold_dy
+    };
     let mut found: Vec<(i32, [i32; 3])> = Vec::new();
-    for ring in 0..=rad {
-        for dx in -ring..=ring {
-            for dz in -ring..=ring {
-                if dx.abs().max(dz.abs()) != ring {
-                    continue;
-                }
-                for dy in -r.gold_dy..=r.gold_dy {
-                    let c = [fx + dx, fy + dy, fz + dz];
-                    if kind(w, c).is_some_and(|k| kinds.contains(&k))
-                        && crate::escape::exposed(w, cell(c))
-                    {
-                        found.push((dx * dx + dy * dy + dz * dz, c));
-                    }
+    let mut push = |c: [i32; 3]| {
+        let d2 = (c[0] - fx).pow(2) + (c[1] - fy).pow(2) + (c[2] - fz).pow(2);
+        if near(c)
+            && kind(w, c).is_some_and(|k| kinds.contains(&k))
+            && !found.iter().any(|(_, o)| *o == c)
+        {
+            found.push((d2, c));
+        }
+    };
+    let (cx0, cx1) = ((fx - rad) >> 4, (fx + rad) >> 4);
+    let (cz0, cz1) = ((fz - rad) >> 4, (fz + rad) >> 4);
+    for cx in cx0..=cx1 {
+        for cz in cz0..=cz1 {
+            for seen in w.memory.in_column(&dim.name, cx, cz) {
+                if data::block_of_state(seen.state).is_some_and(|k| kinds.contains(&k)) {
+                    push(arr(seen.pos));
                 }
             }
         }
-        if found.len() >= r.gold_wanted {
-            break;
-        }
+    }
+    for c in crate::exposed_near(w, kinds) {
+        push(arr(c));
     }
     found.sort();
+    found.truncate(r.gold_wanted.max(1));
     found.into_iter().map(|(_, c)| c).collect()
 }
 
@@ -579,7 +580,7 @@ pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Opt
     let (pw, ph) = (0.3, 1.95);
     w.entities
         .iter()
-        .filter(|(_, e)| !e.dead && e.kind == EntityKind::Piglin && !admiring(e))
+        .filter(|(_, e)| !e.dead && e.kind == EntityKind::Piglin && !e.admiring())
         .filter(|(_, e)| {
             let grow = r.anger_radius;
             (e.pos[0] - feet[0]).abs() <= hw + grow + pw
@@ -627,16 +628,16 @@ impl Survey {
     }
 }
 
-/// The cheapest gold source seen exposed (`exposed_gold`), within `gold_radius`, diggable with a
+/// The cheapest gold source seen exposed (`seen_gold`), within `gold_radius`, diggable with a
 /// held tool, no piglin in its anger box, at no more than `max_ticks_per_ingot`, not refused.
 pub fn source(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<Source> {
-    survey(w, r, &exposed_gold(w, r), refused).best
+    survey(w, r, &seen_gold(w, r), refused).best
 }
 
 /// The cheapest source by `source`'s rules but the anger box, with the piglin that holds it back:
 /// what `barter dig held` names when the box is all that stops a dig.
 pub fn held_back(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<(Source, i32, f64)> {
-    survey(w, r, &exposed_gold(w, r), refused).held
+    survey(w, r, &seen_gold(w, r), refused).held
 }
 
 /// `source` and `held_back` over the cells `cells` (gold seen), in one pass. A source's price is
@@ -726,27 +727,16 @@ fn eye_of(e: &Entity) -> [f64; 3] {
     [e.pos[0], e.pos[1] + 1.79, e.pos[2]]
 }
 
-/// A baby piglin (its own flag, `Piglin.DATA_BABY_ID`): babies take gold and never trade.
-pub fn baby(e: &Entity, r: &BarterRules) -> bool {
-    matches!(e.metadata.get(&r.baby_index), Some(MetaValue::Bool(true)))
-}
-
-/// A piglin admiring: gold in its off hand (`PiglinAi.holdInOffHand`, equipment slot 1).
-pub fn admiring(e: &Entity) -> bool {
-    e.equipment.get(&1).is_some_and(|k| {
-        data::generated::tags::item_tag("piglin_loved").is_some_and(|t| t.contains(k))
-    })
-}
-
-/// A mob's aggressive flag (`Mob.DATA_MOB_FLAGS_ID`'s bit, set while it has a target).
-pub fn aggressive(e: &Entity, r: &BarterRules) -> bool {
-    matches!(e.metadata.get(&r.flags_index), Some(MetaValue::Byte(b)) if b & r.aggressive_bit != 0)
-}
-
-/// A piglin the barter trades with: an adult, not a brute (a brute never barters), not angry,
-/// not admiring already.
-pub fn calm(e: &Entity, r: &BarterRules) -> bool {
-    !e.dead && e.kind == EntityKind::Piglin && !baby(e, r) && !aggressive(e, r) && !admiring(e)
+/// A piglin the barter trades with (the world's piglin state, 82-machine): a piglin, not a brute
+/// (a brute never barters), an adult (a baby takes gold and never trades), not aggressive, not
+/// admiring already (its off hand empty).
+pub fn calm(e: &Entity) -> bool {
+    !e.dead
+        && e.piglin()
+        && e.kind == EntityKind::Piglin
+        && !e.baby()
+        && !e.aggressive()
+        && !e.admiring()
 }
 
 /// A worn piece `#piglin_safe_armor` (head to feet, window 0 slots 5 to 8).
@@ -828,15 +818,6 @@ pub fn feet_step(w: &World, want: ItemKind) -> Feet {
     }
 }
 
-/// The give for the plan's hook: the piglin, window 0's slot of the ingot, and whether it is
-/// handed (a right-click, the piglin within `hand_reach` of the eye) or dropped toward it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Offer {
-    pub entity: i32,
-    pub slot: i16,
-    pub hand: bool,
-}
-
 /// A give in flight: the piglin, when it went, the ingots held before it, and its tries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Given {
@@ -862,8 +843,6 @@ pub struct BarterState {
     pub stand_blocks: u32,
     pub place_at: u64,
     pub refused: Vec<[i32; 3]>,
-    /// The give for the plan's hook to start as `Task::Give` (82-machine's), taken by it.
-    pub give: Option<Offer>,
     pub given: Option<Given>,
     pub thrown: u32,
     /// Items picked up in barters, by name.
@@ -880,7 +859,7 @@ pub struct BarterState {
     /// The gold dig in hand, and its kind.
     pub dig: Option<([i32; 3], BlockKind)>,
     pub mined: u32,
-    /// The gold seen at the last read (`exposed_gold`), and when.
+    /// The gold seen at the last read (`seen_gold`), and when.
     pub gold_cells: Vec<[i32; 3]>,
     pub gold_at: Option<u64>,
     /// When a calm piglin was last by O in sight (the partner wait's clock).
@@ -1028,29 +1007,24 @@ impl Plan {
         false
     }
 
-    /// The gold seen (`exposed_gold`), read again once a `gold_every`, and what it offers.
+    /// The gold seen (`seen_gold`), read again once a `gold_every`, and what it offers.
     fn barter_survey(&mut self, w: &World, tick: u64, r: &BarterRules) -> Survey {
         let stale = self
             .barter
             .gold_at
             .is_none_or(|at| tick < at || tick >= at + r.gold_every);
         if stale {
-            self.barter.gold_cells = exposed_gold(w, r);
+            self.barter.gold_cells = seen_gold(w, r);
             self.barter.gold_at = Some(tick);
         }
         survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
     }
 
     /// The nearest calm piglin within `range` of `from`.
-    fn calm_piglin(
-        w: &World,
-        from: [f64; 3],
-        range: f64,
-        r: &BarterRules,
-    ) -> Option<(i32, [f64; 3])> {
+    fn calm_piglin(w: &World, from: [f64; 3], range: f64) -> Option<(i32, [f64; 3])> {
         w.entities
             .iter()
-            .filter(|(_, e)| calm(e, r))
+            .filter(|(_, e)| calm(e))
             .map(|(id, e)| (*id, e.pos, dist(e.pos, from)))
             .filter(|(_, _, d)| *d <= range)
             .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
@@ -1173,7 +1147,7 @@ impl Plan {
         }
         let stand = self.barter.stand?;
         // 10. throw.
-        let partner = Self::calm_piglin(w, Stand::centre(stand.o), r.give_reach, &r)
+        let partner = Self::calm_piglin(w, Stand::centre(stand.o), r.give_reach)
             .filter(|(_, at)| crate::pearls::line_open(w, eye, [at[0], at[1] + 1.79, at[2]]));
         if partner.is_some() {
             self.barter.partner_at = tick;
@@ -1193,11 +1167,12 @@ impl Plan {
             self.barter_row(tick, Row::Throw, || {
                 format!("a calm piglin {id} by O, {ingots} ingots")
             });
-            self.barter.give = Some(Offer {
-                entity: id,
-                slot,
-                hand: dist(eye, [at[0], at[1] + 1.79, at[2]]) <= r.hand_reach,
-            });
+            // A right-click within `hand_reach` of the eye, else a drop toward it.
+            let how = if dist(eye, [at[0], at[1] + 1.79, at[2]]) <= r.hand_reach {
+                How::Hand
+            } else {
+                How::Drop
+            };
             self.barter.given = Some(Given {
                 piglin: id,
                 at: tick,
@@ -1205,7 +1180,13 @@ impl Plan {
                 tries: 0,
                 left_at: None,
             });
-            return Some(look(stand.out_yaw(), r.throw_pitch));
+            let give = Give::new(w, id, slot, how, tick);
+            self.barter_begin(
+                tick,
+                Task::Give(give),
+                format!("one ingot from slot {slot} to piglin {id} ({how:?})"),
+            );
+            return None;
         }
         // 11. wait, for a partner at most `partner_wait`.
         let since = tick.saturating_sub(self.barter.partner_at.max(started));
@@ -1239,7 +1220,7 @@ impl Plan {
         let Some(body) = w.body else {
             return false;
         };
-        let Some((id, p)) = Self::calm_piglin(w, body.pos, r.start_near, r) else {
+        let Some((id, p)) = Self::calm_piglin(w, body.pos, r.start_near) else {
             return false;
         };
         let reach = self.ingots_reachable(w, tick);
@@ -1274,7 +1255,6 @@ impl Plan {
         self.barter.partner_at = tick;
         self.barter.row = None;
         self.barter.given = None;
-        self.barter.give = None;
         self.note(
             tick,
             "barter start".to_owned(),
@@ -1311,7 +1291,7 @@ impl Plan {
             .filter(|(_, e)| {
                 !e.dead
                     && (e.kind == EntityKind::PiglinBrute
-                        || (e.kind == EntityKind::Piglin && aggressive(e, r)))
+                        || (e.kind == EntityKind::Piglin && e.aggressive()))
                     && dist(e.pos, eye) <= r.anger_radius
                     && crate::pearls::line_open(w, eye_of(e), eye)
             })
@@ -1324,7 +1304,6 @@ impl Plan {
     fn barter_end(&mut self, w: &World, tick: u64, row: Row, why: String) -> Option<Controls> {
         self.barter.on = false;
         self.barter.given = None;
-        self.barter.give = None;
         self.barter.dig = None;
         if self.barter_task_in_hand() {
             self.task = Task::Idle;
@@ -1432,7 +1411,6 @@ impl Plan {
                         self.barter.thrown, self.barter.pearls_got
                     ),
                 );
-                self.barter.give = None;
                 self.barter.given = Some(Given {
                     left_at: Some(tick),
                     ..g
@@ -1459,8 +1437,6 @@ impl Plan {
                         g.tries + 2
                     ),
                 );
-                self.barter.give = None;
-                self.barter.given = None;
                 self.barter.given = Some(Given {
                     at: tick,
                     tries: g.tries + 1,
@@ -1474,17 +1450,22 @@ impl Plan {
                 });
                 // A give again is a drop: a dropped ingot is walked to within 9 (the jar), where a
                 // right-click needs the piglin within `hand_reach`.
-                self.barter.give = slot.map(|s| Offer {
-                    entity: g.piglin,
-                    slot: s,
-                    hand: false,
-                });
-                Some(Some(out))
+                let Some(slot) = slot else {
+                    return Some(Some(out));
+                };
+                let give = Give::new(w, g.piglin, slot, How::Drop, tick);
+                self.barter_begin(
+                    tick,
+                    Task::Give(give),
+                    format!("the ingot again, dropped toward piglin {}", g.piglin),
+                );
+                Some(None)
             }
-            // The give task in hand runs (`Task::Give`, begun by the plan's hook from `give`).
-            None => Some(None),
+            // The give task in hand runs; a give that failed waits out `give_wait` in B.
+            None if self.barter_task_in_hand() => Some(None),
+            None => Some(Some(out)),
             Some(left) => {
-                let admired = w.entities.get(&g.piglin).is_some_and(admiring);
+                let admired = w.entities.get(&g.piglin).is_some_and(Entity::admiring);
                 let since = tick.saturating_sub(left);
                 // Its admire and the loot's flight waited for; an admire seen past twice its time
                 // (another gold item picked up) is not waited on.
@@ -1674,7 +1655,7 @@ impl Plan {
     ) -> Option<Controls> {
         let body = w.body?;
         if self.barter.stand.is_none() {
-            let toward = Self::calm_piglin(w, body.pos, r.start_near, r).map(|(_, p)| p);
+            let toward = Self::calm_piglin(w, body.pos, r.start_near).map(|(_, p)| p);
             match site(w, feet, toward, &self.barter.refused, r) {
                 Some(s) => {
                     self.barter.stand = Some(s);

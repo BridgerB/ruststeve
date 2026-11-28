@@ -1209,8 +1209,8 @@ piglin_clear = 24.0
 anger_radius = 16.0
 # Seen-exposed gold within 64 on the plane and 8 up or down of the feet: the census found clumps of
 # exposed nether gold ore at the bot's own height (feet y +-8) within 64 (17 at the typecraft
-# fortress, 41 at far-fortress), median gap 1. Read once a 100 ticks, ring by ring to the nearest
-# 32; a clump's ores within 2 share one walk (clump_radius).
+# fortress, 41 at far-fortress), median gap 1. Read once a 100 ticks from memory's sightings and
+# exposed_near, the nearest 32; a clump's ores within 2 share one walk (clump_radius).
 gold_radius = 64.0
 gold_dy = 8
 gold_wanted = 32
@@ -1274,11 +1274,6 @@ stall_ticks = 2400
 cap_ticks = 12000
 again_ticks = 2400
 starts_max = 3
-# Piglin metadata 17 is the baby flag (the jar, 82-jar); a mob's flags byte is 15, aggressive bit 4
-# (`Mob.DATA_MOB_FLAGS_ID`).
-baby_index = 17
-flags_index = 15
-aggressive_bit = 4
 # A stand block every 10 ticks (the hunt's BUILD_EVERY: the update comes in a tick or two).
 build_every = 10
 # A standing condition is noted once a 600 ticks (the hunt's NOTE_EVERY).

@@ -3,7 +3,7 @@ title: The barter
 description: How the bot trades gold ingots to piglins for ender pearls (plan::barter, issue 82) - a top-up to the hunt, gated by the jar's odds - with gold counted, gold dug only when seen exposed and no piglin is in the anger box, golden boots worn on the feet only, a window stand a piglin cannot follow into, one ingot at a time, and stop rules that hand back to the hunt.
 type: reference
 tags: [plan, pearls, piglins, barter, gold, rules]
-aliases: [barter, barter_step, piglin trade, window stand, golden boots, Offer]
+aliases: [barter, barter_step, piglin trade, window stand, golden boots, Task::Give]
 status: draft
 lastUpdated: 2026-11-28
 verifiedAgainst: ruststeve@b27b3358
@@ -12,7 +12,7 @@ sourceRefs:
   - "ruststeve:crates/plan/src/barter.rs#pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Option<(i32, f64)> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn feet_step(w: &World, want: ItemKind) -> Feet {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn source(w: &World, r: &BarterRules, refused: &[[i32; 3]]) -> Option<Source> {"
-  - "ruststeve:crates/plan/src/barter.rs#pub fn exposed_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {"
+  - "ruststeve:crates/plan/src/barter.rs#pub fn seen_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn table_recipe(w: &World) -> Option<&'static data::types::Recipe> {"
   - "ruststeve:config/goals.toml#max_ticks_per_ingot = 240"
 related:
@@ -39,14 +39,14 @@ Issue 82: piglins trade an ender pearl for a gold ingot at weight 10 of 469, two
 7. `boots`: golden boots held, not worn, go on the feet slot.
 8. `gold`: fewer ingots than the trade needs (one with boots; without, the boots' four and `trades_min` throws), and a cheap source (below). No dig once the pickaxes held are down to `pick_reserve` uses (`barter dig held: pickaxe reserve`).
 9. `stand`: find the stand, walk to B, build it, mend it (`barter stand` once built).
-10. `throw`: in B, the stand built, a piglin-safe piece worn, the cursor empty, and a calm adult piglin within `give_reach` of O, in sight. The row sets `BarterState.give` to an `Offer { entity, slot, hand }`; the plan's hook turns it into `Task::Give` (82-machine's `give.rs`). `hand` means a right-click: the piglin is within `hand_reach` of the eye. Otherwise the ingot is dropped toward it.
+10. `throw`: in B, the stand built, a piglin-safe piece worn, the cursor empty, and a calm adult piglin within `give_reach` of O, in sight. The row begins `Task::Give` (82-machine's `give.rs`, which writes `give sent` and `give done`/`give failed`). It is `How::Hand`, a right-click, when the piglin is within `hand_reach` of the eye, else `How::Drop`, a drop toward it. A give again is always a drop.
 11. `wait`: in B, looking out of the window. With no calm adult piglin by O in sight for `partner_wait`, the barter ends.
 
 A barter starts with a calm adult piglin within `start_near` (32; the census saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never within 16) and the ingots held plus the cheap gold in sight enough for the trade.
 
 ## Gold, never by X-ray
 
-Gold is counted in ingots, nuggets and blocks (`Gold::worth`). Gold seen is `exposed_gold`: nether gold ore within `gold_radius` (64) on the plane and `gold_dy` (8) up or down. It is read from the live world ring by ring with the shared face rule (`escape::exposed`), never a hidden block, and again once a `gold_every`. Memory keeps no gold kind yet (`memory::WATCHED`), so a resumed bot knows no gold until it sees some again. The census found exposed ore in clumps at the bot's own height: 17 at the typecraft fortress and 41 at far-fortress, median gap 1. Gold blocks are skipped (`gold_blocks = false`): they need an iron pickaxe and stand in bastions by brutes. A source must be harvestable with a held tool and cost no more than `max_ticks_per_ingot`. Its cost is the walk at `walk_blocks_per_tick`, shared by the exposed ores within `clump_radius` of it, plus its own break time, over its yield (`ore_nuggets` / 9). `Survey::cheap` counts the ores within that price, whether held back or not: the gold in sight that gates the boots and the start.
+Gold is counted in ingots, nuggets and blocks (`Gold::worth`). Gold seen is `seen_gold`: nether gold ore within `gold_radius` (64) on the plane and `gold_dy` (8) up or down, read again once a `gold_every`. It comes only from the shared sight rules, with no exposure test of its own: memory's sightings (`BARTER_WATCHED`, recorded only with an exposed face) still standing in the world, and `exposed_near` for what is in view. What counts as seen is theirs to decide, and gen-xray tightens it there for every kind, gold included. Until that stacks, an ore beside a sealed air pocket counts as exposed (wall 2, `docs/problems/barter.md`; the test is ignored). The census found exposed ore in clumps at the bot's own height: 17 at the typecraft fortress and 41 at far-fortress, median gap 1. Gold blocks are skipped (`gold_blocks = false`): they need an iron pickaxe and stand in bastions by brutes. A source must be harvestable with a held tool and cost no more than `max_ticks_per_ingot`. Its cost is the walk at `walk_blocks_per_tick`, shared by the exposed ores within `clump_radius` of it, plus its own break time, over its yield (`ore_nuggets` / 9). `Survey::cheap` counts the ores within that price, whether held back or not: the gold in sight that gates the boots and the start.
 
 Breaking a block in `#guarded_by_piglins` angers every idle piglin whose box meets the bot's box grown 16 on every axis, sight or none, for 600 ticks (probe 46182032410). So `dig_guard` refuses such a dig with any piglin in that cube. One admiring is busy and is not counted. It is read at the pick, from the ore's open face, and on every tick of the dig, the finishing tick included. A dig it holds back, or stops mid-way, is noted `barter dig held` with the piglin and its distance. A dig done is noted `barter gold mined`.
 
@@ -69,7 +69,7 @@ A piglin throws its trade at the nearest visible player's position + (0, 1, 0), 
 
 ## The hook (the lead's)
 
-Two pieces of lib.rs belong to the barter, each in its own `// >>> barter (82)` block: `pub mod barter;` and `Plan::barter: BarterState`. The dispatch call is the lead's. While `barter_on()` it runs ahead of `pearls_step`: `Some(c)` is the barter's controls; `None` lets the task in hand run (a barter task, or the `Task::Give` started from `give.take()`).
+Two pieces of lib.rs belong to the barter, each in its own `// >>> barter (82)` block: `pub mod barter;` and `Plan::barter: BarterState`. The dispatch call is the lead's. While `barter_on()` it runs ahead of `pearls_step`: `Some(c)` is the barter's controls; `None` lets the task in hand run: a barter task, the give among them.
 
 ## Unverified
 

@@ -6,8 +6,9 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind, ItemKind};
-use plan::barter::{self, BarterRules, Gold, Offer, Stand};
-use plan::{Aim, Plan, make};
+use plan::barter::{self, BarterRules, Gold, Stand};
+use plan::give::How;
+use plan::{Aim, Plan, Task, make};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use protocol::metadata::MetaValue;
@@ -136,6 +137,14 @@ fn trader(w: &mut World, s: Stand) -> Plan {
     p
 }
 
+/// The give in hand: the piglin, the slot and how.
+fn giving(p: &Plan) -> Option<(i32, i16, How)> {
+    match &p.task {
+        Task::Give(g) => Some((g.entity, g.slot, g.how)),
+        _ => None,
+    }
+}
+
 fn notes(p: &Plan) -> Vec<String> {
     p.events.iter().map(|e| e.what.clone()).collect()
 }
@@ -181,7 +190,7 @@ fn ore_world(ore: [i32; 3]) -> World {
 }
 
 #[test]
-fn exposed_gold_ore_is_chosen() {
+fn seen_gold_ore_is_chosen() {
     // In the floor's top, its upper face open to the air: seen.
     let ore = [12, 63, 8];
     let w = ore_world(ore);
@@ -191,7 +200,7 @@ fn exposed_gold_ore_is_chosen() {
 }
 
 #[test]
-fn unexposed_gold_ore_is_never_chosen() {
+fn unseen_gold_ore_is_never_chosen() {
     // Two below the floor's top: every face against netherrack, so never seen (no X-ray).
     let w = ore_world([12, 61, 8]);
     assert_eq!(barter::source(&w, &rules(), &[]), None);
@@ -330,21 +339,16 @@ fn the_stand_is_built_from_b_and_noted() {
 fn a_calm_adult_piglin_by_o_is_given_one_ingot() {
     let (mut w, s) = built();
     let mut p = trader(&mut w, s);
-    let c = p.barter_step(&w, 200).unwrap();
-    assert_eq!(
-        p.barter.give,
-        Some(Offer {
-            entity: PIGLIN,
-            slot: 20,
-            hand: true
-        })
-    );
-    assert!((c.yaw - s.out_yaw()).abs() < 1e-9);
+    // The give begins and runs this tick (a right-click: the piglin is 2 off).
+    assert_eq!(p.barter_step(&w, 200), None);
+    assert_eq!(giving(&p), Some((PIGLIN, 20, How::Hand)));
+    assert_eq!(noted(&p, "barter task give"), 1);
     // The give in flight lets the give task run.
     assert_eq!(p.barter_step(&w, 201), None);
-    // The ingot leaves: the throw is counted and the admire waited for.
+    // The ingot leaves: the throw is counted and the admire waited for, looking out.
     w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
-    assert!(p.barter_step(&w, 210).is_some());
+    let c = p.barter_step(&w, 210).unwrap();
+    assert!((c.yaw - s.out_yaw()).abs() < 1e-9);
     assert_eq!(p.barter.thrown, 1);
     assert_eq!(noted(&p, "barter gold thrown to piglin 50"), 1);
     // A pearl the piglin threw back is picked up and noted.
@@ -367,10 +371,12 @@ fn a_calm_adult_piglin_by_o_is_given_one_ingot() {
     assert_eq!(p.barter.pearls_got, 2);
     // No second give until the admire and the loot's flight are over.
     assert!(p.barter.given.is_some());
-    p.barter.give = None;
+    // The give task ended when the ingot went (`give done`).
+    p.task = Task::Idle;
+    p.barter_step(&w, 210 + 119 + 30);
+    assert_eq!(giving(&p), None);
     p.barter_step(&w, 210 + 119 + 41);
-    p.barter_step(&w, 210 + 119 + 42);
-    assert!(p.barter.give.is_some(), "{:?}", notes(&p));
+    assert_eq!(giving(&p), Some((PIGLIN, 20, How::Hand)), "{:?}", notes(&p));
 }
 
 #[test]
@@ -380,7 +386,7 @@ fn a_baby_an_admiring_piglin_or_none_gets_no_ingot() {
     meta(&mut w, PIGLIN, vec![(17, MetaValue::Bool(true))]);
     let mut p = trader(&mut w, s);
     p.barter_step(&w, 200);
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
     // One admiring.
     let (mut w, s) = built();
     if let Some(e) = w.entities.get_mut(&PIGLIN) {
@@ -388,7 +394,7 @@ fn a_baby_an_admiring_piglin_or_none_gets_no_ingot() {
     }
     let mut p = trader(&mut w, s);
     p.barter_step(&w, 200);
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
 }
 
 #[test]
@@ -396,15 +402,17 @@ fn a_give_left_held_is_dropped_again_then_given_up() {
     let (mut w, s) = built();
     let mut p = trader(&mut w, s);
     p.barter_step(&w, 200);
-    assert!(p.barter.give.is_some());
+    assert!(giving(&p).is_some());
     let r = rules();
-    p.barter.give = None;
+    // The give fails (`give failed: NotTaken`): its task ends, the ingot still held.
+    p.task = Task::Idle;
+    assert!(p.barter_step(&w, 220).is_some());
     p.barter_step(&w, 200 + r.give_wait + 1);
-    assert_eq!(p.barter.give.map(|o| o.hand), Some(false));
+    assert_eq!(giving(&p).map(|g| g.2), Some(How::Drop));
     assert_eq!(noted(&p, "barter give again"), 1);
-    p.barter.give = None;
+    p.task = Task::Idle;
     p.barter_step(&w, 200 + 2 * r.give_wait + 2);
-    p.barter.give = None;
+    p.task = Task::Idle;
     p.barter_step(&w, 200 + 3 * r.give_wait + 3);
     assert!(!p.barter.on);
     assert_eq!(noted(&p, "barter end: throw"), 1, "{:?}", notes(&p));
@@ -425,14 +433,14 @@ fn golden_boots_go_on_the_feet_before_the_first_throw() {
     p.barter_step(&w, 200);
     let acts = p.take_acts();
     assert_eq!(clicks(&acts), vec![(21, 0, 0)]);
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
     // On the feet; iron comes back on the cursor.
     w.inventory.slots.remove(&21);
     w.inventory.carried = Some((ItemKind::GoldenBoots, 1));
     p.barter_step(&w, 201);
     assert_eq!(clicks(&p.take_acts()), vec![(barter::FEET, 0, 0)]);
     assert_eq!(noted(&p, "barter boots on"), 1);
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
     // The iron pair put down.
     w.inventory
         .slots
@@ -442,14 +450,14 @@ fn golden_boots_go_on_the_feet_before_the_first_throw() {
     let down = clicks(&p.take_acts());
     assert_eq!(down.len(), 1);
     assert!(down[0].0 >= 9, "{down:?}");
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
     // Then the throw.
     w.inventory
         .slots
         .insert(down[0].0, (ItemKind::IronBoots, 1));
     w.inventory.carried = None;
     p.barter_step(&w, 203);
-    assert!(p.barter.give.is_some());
+    assert!(giving(&p).is_some());
     // The head was never clicked.
     assert_eq!(w.inventory.slots.get(&5), Some(&(ItemKind::IronHelmet, 1)));
 }
@@ -543,7 +551,7 @@ fn the_barter_ends_at_danger_health_or_a_brute_in_sight() {
     let mut p = trader(&mut w, s);
     p.barter_step(&w, 200);
     assert_eq!(noted(&p, "barter end: danger"), 1);
-    assert_eq!(p.barter.give, None);
+    assert_eq!(giving(&p), None);
 }
 
 #[test]
@@ -670,7 +678,7 @@ fn a_clump_of_ore_shares_its_walk() {
     let r = rules();
     let s = barter::source(&w, &r, &[]).unwrap();
     assert!(s.ticks_per_ingot <= r.max_ticks_per_ingot, "{s:?}");
-    let sv = barter::survey(&w, &r, &barter::exposed_gold(&w, &r), &[]);
+    let sv = barter::survey(&w, &r, &barter::seen_gold(&w, &r), &[]);
     assert_eq!(sv.cheap, 6);
     assert_eq!(sv.ingots(&r), 2);
 }
@@ -681,7 +689,7 @@ fn gold_out_of_the_height_band_is_not_seen() {
     set(&mut w, [12, 63, 8], BlockKind::Netherrack);
     // 10 over the feet, on a pillar's top face: past gold_dy 8.
     set(&mut w, [12, 74, 8], BlockKind::NetherGoldOre);
-    assert!(barter::exposed_gold(&w, &rules()).is_empty());
+    assert!(barter::seen_gold(&w, &rules()).is_empty());
 }
 
 #[test]
@@ -775,4 +783,17 @@ fn no_partner_by_o_ends_the_wait() {
     p.barter_step(&w, 100 + r.partner_wait + 1);
     assert!(!p.barter.on);
     assert_eq!(noted(&p, "barter end: wait"), 1, "{:?}", notes(&p));
+}
+
+#[test]
+#[ignore = "barter.md wall 2: sealed-pocket faces count until gen-xray's seen rule stacks"]
+fn gold_ore_beside_a_sealed_air_pocket_is_never_chosen() {
+    // A pocket of air shut in the netherrack, never seen and never walked: the ore beside it has
+    // an "exposed" face only by today's rule (a face next to any air).
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    set(&mut w, [12, 57, 8], BlockKind::Air);
+    set(&mut w, [12, 58, 8], BlockKind::NetherGoldOre);
+    assert!(barter::seen_gold(&w, &rules()).is_empty());
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
 }
