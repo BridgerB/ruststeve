@@ -72,14 +72,22 @@ fn targets(p: &Plan) -> Vec<(&'static str, Cell)> {
 fn ore_facing_sealed_air_is_never_a_target() {
     let mut m = flat_world(2, 63).unwrap();
     let st = |k: BlockKind| k.info().unwrap().default_state;
-    // Three iron ore exposed on the surface: enough to start, not the kit, so the bot goes down.
-    for x in 4..7 {
-        m.set_block(x, 64, -3, st(BlockKind::IronOre)).unwrap();
+    // The bot starts underground at the iron row's depth, in a chamber 3 by 3 by 3 round the
+    // origin (feet y 16) with one iron ore in its wall: a staircase from the surface ends some 48
+    // blocks along its heading, out of reach of anything placed round the spawn (CI 46170818367:
+    // no ore facing sealed air was ever in reach).
+    for x in -1..=1 {
+        for z in -1..=1 {
+            for y in 16..=18 {
+                m.set_block(x, y, z, st(BlockKind::Air)).unwrap();
+            }
+        }
     }
+    m.set_block(2, 16, 0, st(BlockKind::IronOre)).unwrap();
     let mut sealed: Vec<Sealed> = Vec::new();
     // Sealed caves 5 by 5 by 3 at the iron row's depth, an iron ore set in each one's west wall
     // and floor: their only open faces are the cave's air.
-    for (cx, cz) in [(0, 14), (0, -14), (14, 0), (-14, 0), (10, 10), (-10, -10)] {
+    for (cx, cz) in [(0, 10), (0, -10), (10, 0), (-10, 0), (8, 8), (-8, -8)] {
         let (lo, hi) = ((cx - 2, 14, cz - 2), (cx + 2, 16, cz + 2));
         for x in lo.0..=hi.0 {
             for y in lo.1..=hi.1 {
@@ -96,11 +104,11 @@ fn ore_facing_sealed_air_is_never_a_target() {
         });
     }
     // Sealed single ores in the rock round the descent.
-    for c in [(6, 20, 6), (-6, 20, 6), (6, 20, -6), (-6, 20, -6)] {
+    for c in [(5, 20, -5), (-5, 20, 5), (5, 22, 3), (-5, 22, -3)] {
         m.set_block(c.0, c.1, c.2, st(BlockKind::IronOre)).unwrap();
         sealed.push(Sealed { lo: c, hi: c });
     }
-    m.spawn = [0.5, 64.0, 0.5];
+    m.spawn = [0.5, 16.0, 0.5];
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
     let mut p = Plan::with_table(Aim::IronKit, table);
