@@ -1715,7 +1715,13 @@ impl Plan {
     /// One act of a goal row from the needs planner, where the bot stands: a craft (at the table
     /// at hand), a placing, a smelt at the furnace at hand, or a log gathered; `Over` with why
     /// when the row is met or cannot go on here.
-    fn kit_row_step(&mut self, w: &World, r: &EndKitRules, row: &make::Row, tick: u64) -> RowStep {
+    pub(crate) fn kit_row_step(
+        &mut self,
+        w: &World,
+        r: &EndKitRules,
+        row: &make::Row,
+        tick: u64,
+    ) -> RowStep {
         let Some(table) = self.table.clone() else {
             return RowStep::Over("no goal table".to_owned());
         };

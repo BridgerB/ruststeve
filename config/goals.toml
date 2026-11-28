@@ -1201,3 +1201,30 @@ bow_radius = 48.0
 # the wood points went to 190 off and the way back was lost (race 46060386538).
 bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [1708, -32], [1608, 68], [1508, -32]]
 # <<< E8
+
+# >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
+# made under the open sky in the race's second surface phase, before the bot counts as ready. No
+# fortress snapshot held a bow, arrows, string or feathers (probe 46171938966). Loot from the
+# 26.1.2 jar (probe 46174518379): a spider or cave spider drops 0 to 2 string, a chicken 0 to 2
+# feathers, a cobweb 1 string to anything but shears (blocks/cobweb.json), gravel flint at 0.1
+# (blocks/gravel.json); 3 string make the bow, one flint, stick and feather 4 arrows.
+[bow_kit]
+on = true
+# 16 arrows to start (issue 76 plan): four blazes at 4 hits each at full draw
+# (config/archery.toml: 20 health, 5 or 6 a hit); the bow stage's own bar,
+# world::stage::BOW_ARROWS, is 8. A bow with fewer still counts as ready; the count is noted.
+arrows = 16
+# The kit's clock: half a game day of overworld time (12,000 ticks), a first guess for the
+# snapshot run to judge from its noted cost; the end kit's bow phase took up to 18,000.
+ticks = 12000
+# The night is not walked: at dusk the kit ends (0 ticks sat out).
+night_wait = 0
+# Prey seen within 48 (the end kit's bow_radius), drops within 24 (end_kit_bow's pick-up).
+radius = 48.0
+pick_radius = 24.0
+# Explore walks with nothing in sight, cobwebs and gravel cut: bounds on the tries, so a world
+# with no spiders or chickens near costs walks, not the clock alone.
+walks = 12
+webs = 6
+gravel_digs = 20
+# <<< 76
