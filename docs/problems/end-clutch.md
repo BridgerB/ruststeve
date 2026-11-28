@@ -1,0 +1,51 @@
+# Issue 80: the clutch under the dragon's knock-back, and breath with no way out
+
+**Status: open.** Lead lead-80. Branch `issue-80-pumpkin`. Fixed under #80 (main's decision, 4:27 PM 2026-11-28, under Bridger's delegation: the win rate is the point). The clutch range of `crates/plan/src/spikes.rs` is issue 20's file, edited only inside `// >>> end (80)` blocks (director's fence grant). Earlier clutch walls: [`end-crystals.md`](end-crystals.md) walls 31 and "Both deaths were falls after double blows" (race 45903987747).
+
+## Needs
+A bot knocked off the ground by the dragon with a water bucket held lands in its own water wherever it is flung, or writes why it could not; a bot in a breath cloud steps out of it, not into another breath hit.
+
+## Done (world terms)
+- On the recorded states of race 46194819983 lanes 1 and 3: the clutch sends its pour inside the landing's window on lane 1's fling (a unit test); on lane 3, it pours on the first ground cell the eye sees below, or writes a note saying why there was no pour (a unit test).
+- Every clutch that ends without a pour writes a ledger note with the reason.
+- In a paired re-run from the crystals snapshots: no `death.fell.assist` with a water bucket held and no pour sent, and End deaths no higher than 9e1cfa0's 13/22.
+
+## Risks
+- A pour aimed at a column the body never lands on wastes the bucket (race 45899557907 lane 9: "clutch pour sent … falling 1.23", upward, at an edge).
+- Seen cells only (no X-ray): under the island's edge, the ground below may be a block the bot never saw exposed, so (b) can find none.
+- Knock-back can fling the bot over the void (wall 31 of `end-crystals.md`), where no pour saves it.
+
+## The last recorded failure: race 46194819983 (c0378006, crystals 46101740935 lane 1, 4 lanes)
+
+### Lane 1 (rs-l01-b00), `death.fell.assist ender_dragon` at 1,100
+- 1,020: two dragon `mob_attack` blows (2.5 each, health to 13.1) knocked the bot off (44, 71, 4) with 12.8 under its feet. "spikes: clutch begun at (44, 71, 4) (falling with 12.8 under the feet (velocity -0.02); clutch 2; health Some(15.0); held Some(CookedPorkchop), the bucket in slot Some(43))".
+- 1,060 (senses): (76.3, 88.9, 56.3), over air, holding the water bucket. The blow flung the bot up and about 60 blocks away.
+- No "clutch pour sent" line between 1,020 and 1,100. The bot died of the fall at 1,100, holding the water bucket (case file).
+- The porkchop was in hand from eat task #8 (`make::Always::Eat`) at 660. The clutch selects the bucket itself in the tick it begins (`spikes_clutch_hold`), so the porkchop is not the cause.
+
+### Lane 3 (rs-l03-b00), `death.fell.assist ender_dragon` at 9,420
+- 8,280: an earlier clutch from (67, 77, -28) poured at (79, 45, -32), the island's underside, and was taken back.
+- 9,340 to 9,380: at about y 43 under the island's edge, in a breath cloud: "in the breath, no way out (a breath 0.0 off, radius 5.0; no cell out of it loaded within 9)" (×20). Two hits of 6.0 (`indirect_magic`, health to 9.1). "recover: pressed out of the breath at [80, 45, -31] (a cloud 1.4 off (radius 3.3); no dodge cell, never a stand in it)".
+- 9,380: "spikes: clutch begun at (83, 43, -31) (falling with 0.0 under the feet (velocity -0.56); clutch 4; health Some(9.400001); held Some(CookedPorkchop), the bucket in slot Some(36))". The "0.0 under the feet" means no landing was predicted.
+- No pour was sent. The bot died of the fall at 9,420, holding the water bucket.
+
+### Probe on the recordings (46199128878: `why` through both falls, block slices under them)
+- **Lane 1:** at 1,020 the bot was on its pillar at (43.9, 71.0, 3.5). The two blows flung it to (49.7, 74.6, 14.3) by 1,024, then (73.6, 92.2, 51.6) by 1,050, (77.2, 77.8, 57.3) by 1,070 and (77.7, 42.2, 58.1) by 1,090. The slice round (78, 60, 59) shows end stone at y 42 out to x 72 and at y 40 out to x 69: the bot fell past the island's underside into the void. The case's y 0.00 is the void. `death.fell.assist` is the server's name for a death after a fall the dragon began, and it was the void.
+- **Lane 3:** at 9,330 to 9,380 the bot stood at (79.5 to 80.5, 45.0, -31) on two end stone blocks, (79, 44, -32) and (80, 44, -32), under the island's edge. That is the ledge the 8,300 clutch poured on. Air lay below to y 25 and all round (the slice round (84, 40, -31)). The breath's recover press walked it off: (83.9, 36.3, -30.1) by 9,384, (84.7, 4.5, -29.9) by 9,404, dead at 9,420 in the void.
+- **So neither clutch had ground to pour on**, as in wall 31 of `end-crystals.md`. The landing is already predicted every tick (`predict_landing`, `landing_ground`, `GROUND_SEARCH` 64), and there was none. What killed them was being flung past the edge (lane 1) and being pressed off a ledge (lane 3).
+
+### Fixes (this branch)
+- (c) Every clutch says why no pour went: `spikes::clutch_held_back` (the bucket not in hand, no landing predicted, water already there, rising, under the ground, over the reach, the last pour too recent, another act). The reason is noted on each change, as "spikes: clutch no pour yet: …", and carried into "clutch missed" and "clutch over, out of time". Tests: `a_clutch_says_why_no_pour_went` and `a_clutch_with_no_landing_notes_it_once` (lane 3's case).
+- The press out of a breath never walks off a ledge: `dragon::press_out` takes a way open and floored (`dragon::floored`: a solid block within `PRESS_DROP` 3 under the feet's level at every block out to `PRESS_AHEAD`). With none, it presses crouched, and the crouch stops at the edge. The recover row notes "recover: press held at the edge at …". Test: `a_press_out_of_the_breath_never_walks_off_a_ledge` (lane 3's ledge).
+- (a) and (b) need no new code: the landing is predicted every tick, and in both falls the eye had no ground below to see.
+- Not fixed: being flung past the island's edge from a pillar 44 off the fountain (lane 1). The cure is where the bot stands when the dragon comes (`end-crystals.md` wall 31: "the cure is not being knocked off").
+
+## Open question: breath hits all at 6.0
+- In the whom arm (46194819983), all 18 breath hits were 6.0. The 9e1cfa0 baseline (22 runs) had 51 hits of 3.0 and 44 of 6.0.
+- By the dragon's phase at the hit, in every run of both arms, 3.0 is the perched dragon's flame (`sitting-flaming`) and 6.0 is the fireball's cloud (holding, strafe, landing-approach). The whom arm took no perch-flame hit.
+- Fireball-cloud hits per 10,000 End ticks: 2.50 in the whom arm (18 in 72,060), 0.82 in the baseline (44 in 535,920).
+- For 15 of the 18 whom-arm hits, no breath walk ("out of the breath to", "walk backs off a breath's", "recover: pressed out of the breath") came in the 100 ticks before. That was 9 of 44 in the baseline.
+- The two breath deaths:
+  - Lane 0 at 31,640: in the bunker, "breath: in the bunker at [25, 58, 12], a notch down" and "dig a notch", then three hits of 6.0 in 60 ticks, the task `explore: end: stock back to the bunker` running.
+  - Lane 2 at 29,880: three hits of 6.0 in 40 ticks on the walk "dragon: go [18, 60, -8] in from the edge to wait on the ring", with no breath cloud or fireball line in the ledger before them.
+- Hypothesis, unconfirmed: the old pours and covers moved the bot out of clouds by accident.

@@ -6,7 +6,7 @@ tags: [plan, overworld, stronghold, end, portal, kit]
 aliases: [end_portal_task, end kit, end-kit row, frame_has_eye, empty_frames, eye_stands, KitPhase, armed, carved pumpkin, pumpkin phase, helmet_off]
 status: draft
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@95bb348
+verifiedAgainst: ruststeve@4131b59
 sourceRefs:
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn end_portal_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn frame_has_eye(state: u32) -> Option<bool> {"
