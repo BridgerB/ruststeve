@@ -345,9 +345,13 @@ mod tests {
         assert!(close(h.look, 0.0), "{h:?}");
         assert_eq!(h.keys, keys(false, true, false, false));
         assert!(!h.sprint);
-        // The threat 120 off the way: the look the turned way nearest (90 off), a pure strafe.
-        let h = hold(120.0, 0.0);
+        // The threat 100 off the way: the look the turned way nearest (90 off), a pure strafe.
+        let h = hold(100.0, 0.0);
         assert!(close(h.look, 90.0) && h.keys == keys(false, false, true, false));
+        assert!(!h.sprint);
+        // 120 off: nearer 135 than 90, back and a side.
+        let h = hold(120.0, 0.0);
+        assert!(close(h.look, 135.0) && h.keys == keys(false, true, true, false));
         assert!(!h.sprint);
         // 150 off: back and a side.
         let h = hold(-150.0, 0.0);
