@@ -6,7 +6,7 @@ tags: [determinism, replay, lint, clippy]
 aliases: [clippy.toml, banned types, disallowed methods, no HashMap, lane seed, tie-break, Opts.seed]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@ac53fd87
+verifiedAgainst: ruststeve@3023bcf6
 sourceRefs:
   - "ruststeve:FUNCTIONAL.md#{ path = \"std::collections::HashMap\", reason = \"random iteration order breaks replay: use BTreeMap or IndexMap\" },"
   - "ruststeve:FUNCTIONAL.md#{ path = \"std::time::Instant::now\",    reason = \"core is deterministic: use Input.tick\" },"
@@ -19,6 +19,7 @@ sourceRefs:
   - "ruststeve:crates/plan/src/lane_seed.rs#pub fn from_tick"
   - "ruststeve:crates/plan/src/lane_seed.rs#pub const DEFAULTS: Self = Self { seed: Some(0) };"
   - "ruststeve:crates/plan/src/lib.rs#fn lane_seed_watch"
+  - "ruststeve:crates/replay/src/bin/replan.rs#\"--seed\" => a.seed = Some(num(&value(\"--seed\")?)?),"
   - "ruststeve:crates/bot/src/lib.rs#pub seed: Option<u64>,"
   - "ruststeve:crates/bot/src/bin/race.rs#seed: Some(plan::lane_seed::derive(&a.run, a.lane, i)),"
 related:
@@ -67,6 +68,8 @@ The planner holds the first non-zero tick seed for the run (`Plan.lane`, `Draw::
 The heading also steers the mine fallback's level tunnel (the nearest cardinal) and the stairs, so lanes from one snapshot dig apart from their first tunnel. Tests: `crates/plan/tests/lane_seed.rs`.
 
 Two sim fixtures were fitted to heading 0 and failed on the seed's heading (probe 46161667574): the plains log 30 out (`crates/bot/tests/planner.rs`) and the tunnel walls in the rock (`crates/bot/tests/tunnel.rs`). They hold `Draw::DEFAULTS` (the old defaults, whatever the ticks carry), because they test the code behind the tie, not the tie. A new fixture should pass on every start quarter or say why not.
+
+Measured (`docs/problems/lane-seed.md`): `replan --steps <n> --seed <u64>` steps a new planner open loop on a recorded moment with that seed. On wall 3's recording, probe 46168615833 found that one seed twice gave identical notes at four moments, and that two seeds differed only at a tie (the first explore of the water fetch, tick 2,047). In race 46165440466 the two lanes of one snapshot stood about 70 blocks apart by tick 4,800.
 
 ## Gotchas
 - Any text form of a recording (the `replay export` view) must round-trip floats exactly: the guide found `serde_json` drifts in the last bit unless `float_roundtrip` is on. The recording itself is binary ([[recording-format]]).
