@@ -455,6 +455,7 @@ mod tests {
             items_lost: BTreeMap::new(),
             swings_sent: 0,
             swings_landed: 0,
+            volley: None,
             health: None,
             pos: None,
             dimension: None,

@@ -1,0 +1,480 @@
+//! The bow against mobs (issue 76, plan::volley) and sprint wall L2 (a creeper outranks any
+//! fight), on hand-built worlds: stone to y 63, air over it (the feet at 64), the bot holding a
+//! bow (hotbar 0) and 16 arrows (hotbar 1), a skeleton on a stone pillar out of a strike's reach.
+
+use std::sync::Arc;
+
+use data::{BlockKind, EntityKind, ItemKind};
+use plan::bow::{self, Stage};
+use plan::defend::{Defend, DefendStatus, Stance};
+use plan::make::{Goals, SurvivalRules, Table};
+use plan::volley::{self, Bar, VolleyState};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Act, Event, World};
+
+fn rules() -> SurvivalRules {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Table::new(&goals).unwrap().survival
+}
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(k),
+    }));
+}
+
+const SKELETON: i32 = 20;
+const FEET: [f64; 3] = [0.5, 64.0, 0.5];
+/// On a pillar 7 high at (0, 10): its feet 5.4 over the eye.
+const ON_PILLAR: [f64; 3] = [0.5, 71.0, 10.5];
+
+fn add(w: &mut World, id: i32, kind: EntityKind, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: kind.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+/// The plain: stone 0 to 63, air over, 5 by 5 columns; the pillar; the bot armed at `FEET`.
+fn world() -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -2..=2 {
+        for z in -2..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for y in 64..71 {
+        set(&mut w, (0, y, 10), BlockKind::Stone);
+    }
+    w.inventory.slots.insert(36, (ItemKind::Bow, 1));
+    w.inventory.slots.insert(37, (ItemKind::Arrow, 16));
+    w.held = 0;
+    w.body = Some(physics::Body {
+        pos: FEET,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(FEET);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w
+}
+
+fn armed_with_skeleton() -> World {
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, ON_PILLAR);
+    w
+}
+
+fn by_bow(w: &World, r: &SurvivalRules) -> Defend {
+    let mut d = Defend::new(w, SKELETON, EntityKind::Skeleton, r, 0);
+    d.by_bow = true;
+    d
+}
+
+fn notes(v: &mut VolleyState) -> Vec<String> {
+    v.notes
+        .drain(..)
+        .map(|(w, y)| format!("{w}: {y}"))
+        .collect()
+}
+
+/// Draws and lets go one arrow from `t`: the bow in hand, the use, the draw held full with the
+/// look heard, the release. Returns the release's tick.
+fn shoot_once(
+    v: &mut VolleyState,
+    w: &mut World,
+    d: &mut Defend,
+    r: &SurvivalRules,
+    t: u64,
+) -> u64 {
+    let (c, act, s) = v.step(w, r, d, t).expect("the volley takes the tick");
+    assert_eq!(s, DefendStatus::Running);
+    assert!(act.is_none(), "{act:?}");
+    assert!(!c.forward && !c.jump, "standing still to shoot");
+    let (_, act, _) = v.step(w, r, d, t + 1).expect("settle");
+    assert_eq!(act, Some(Act::UseItem), "the draw begins");
+    let aim = v.doing.as_ref().map(|s| s.aim).expect("a shot");
+    #[allow(clippy::cast_possible_truncation)]
+    {
+        w.player.yaw = aim.yaw as f32;
+    }
+    w.player.pitch = aim.pitch;
+    for k in t + 2..t + 1 + bow::DRAW_HOLD {
+        let (_, act, _) = v.step(w, r, d, k).expect("drawing");
+        assert!(act.is_none(), "held at {k}: {act:?}");
+        assert!(matches!(
+            v.doing.as_ref().map(|s| s.stage),
+            Some(Stage::Draw { .. })
+        ));
+    }
+    let at = t + 1 + bow::DRAW_HOLD;
+    let (_, act, _) = v.step(w, r, d, at).expect("released");
+    assert_eq!(act, Some(Act::ReleaseUse), "let go at full power");
+    at
+}
+
+#[test]
+fn a_skeleton_on_a_pillar_is_shot_and_a_hurt_is_the_hit() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let at = shoot_once(&mut v, &mut w, &mut d, &r, 1);
+    let told = notes(&mut v);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: aim at Skeleton 20")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: shot at Skeleton 20")),
+        "{told:?}"
+    );
+    assert_eq!((v.shots, v.flights.len()), (1, 1));
+    // No hurt yet: in flight, nothing judged.
+    v.watch(&w, &r, at + 2);
+    assert_eq!((v.hits, v.misses), (0, 0));
+    // The server's damage event from the bot's arrow (damage type 0: "arrow").
+    w.step(&Event::Packet(S2c::DamageEvent {
+        entity_id: SKELETON,
+        source_type: 0,
+        cause: Some(1),
+        direct: Some(99),
+    }));
+    v.watch(&w, &r, at + 4);
+    assert_eq!((v.hits, v.misses), (1, 0));
+    assert_eq!(v.hit_now, vec![SKELETON]);
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: hit Skeleton 20"))
+    );
+    // Its death after the hit is a kill, one arrow a kill.
+    w.step(&Event::Packet(S2c::EntityEvent {
+        id: SKELETON,
+        status: 3,
+    }));
+    v.watch(&w, &r, at + 5);
+    assert_eq!(v.kills, 1);
+    assert_eq!(v.arrows_per_kill(), Some(1.0));
+    assert_eq!(v.by_kind, vec![(EntityKind::Skeleton, 1, 1)]);
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: kill Skeleton 20"))
+    );
+}
+
+#[test]
+fn a_melee_strike_is_no_arrow_hit_and_a_gone_mob_is_not_counted() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let at = shoot_once(&mut v, &mut w, &mut d, &r, 1);
+    // A swing's damage (player_attack) is no arrow's.
+    let attack = data::generated::registries::DAMAGE_TYPE
+        .iter()
+        .position(|n| *n == "player_attack")
+        .unwrap();
+    w.step(&Event::Packet(S2c::DamageEvent {
+        entity_id: SKELETON,
+        source_type: i32::try_from(attack).unwrap(),
+        cause: Some(1),
+        direct: Some(1),
+    }));
+    v.watch(&w, &r, at + 2);
+    assert_eq!(v.hits, 0);
+    // Gone from the entities with no hurt heard: out of sight, neither a hit nor a miss.
+    w.step(&Event::Packet(S2c::RemoveEntities {
+        ids: vec![SKELETON],
+    }));
+    v.watch(&w, &r, at + 3);
+    assert_eq!((v.hits, v.misses, v.unseen), (0, 0, 1));
+}
+
+#[test]
+fn four_misses_leave_the_foe_alone() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let mut t = 1;
+    for n in 1..=r.volley_misses {
+        let at = shoot_once(&mut v, &mut w, &mut d, &r, t);
+        let ticks = u64::from(v.flights.last().unwrap().ticks);
+        v.watch(&w, &r, at + ticks + 21);
+        assert_eq!(v.misses, n);
+        t = at + ticks + 22;
+        // Each step after the watch keeps the driven tick in line (no gap).
+        v.driven_at = t - 1;
+    }
+    assert!(v.refused(SKELETON, t));
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: Skeleton 20 left alone"))
+    );
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, true, true),
+        Some(Bar::Refused)
+    );
+}
+
+#[test]
+fn no_draw_under_danger_health() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    w.player.health = Some(r.danger_health);
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, false),
+        Some(Bar::Danger)
+    );
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    for t in 1..40 {
+        if let Some((_, act, _)) = v.step(&w, &r, &mut d, t) {
+            assert_ne!(act, Some(Act::UseItem), "a draw under danger health at {t}");
+        }
+    }
+    assert_eq!(v.shots, 0);
+}
+
+#[test]
+fn a_creeper_in_its_radius_lets_a_draw_go() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    v.step(&w, &r, &mut d, 1).unwrap();
+    let (_, act, _) = v.step(&w, &r, &mut d, 2).unwrap();
+    assert_eq!(act, Some(Act::UseItem));
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    assert!(matches!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, false),
+        Some(Bar::Creeper(30, _))
+    ));
+    v.step(&w, &r, &mut d, 3);
+    assert_eq!(v.acts, vec![Act::ReleaseUse], "the draw let go");
+    assert!(v.doing.is_none());
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: draw on Skeleton 20 let go"))
+    );
+}
+
+#[test]
+fn no_draw_while_a_melee_foe_presses() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    add(&mut w, 31, EntityKind::Zombie, [2.5, 64.0, 0.5]);
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, false),
+        Some(Bar::Pressed(31, EntityKind::Zombie))
+    );
+}
+
+#[test]
+fn a_bow_about_to_break_is_never_drawn() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let max = data::generated::item_props::max_damage(ItemKind::Bow);
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(max - 1),
+            max_damage: None,
+        },
+    );
+    assert_eq!(volley::bow_uses(&w), Some(1));
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, true),
+        Some(Bar::Worn(1))
+    );
+    w.inventory.slots.remove(&37);
+    w.inventory.wear.clear();
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, true),
+        Some(Bar::NoArrows)
+    );
+}
+
+#[test]
+fn endermen_ghasts_and_creepers_are_never_shot() {
+    let r = rules();
+    for k in [
+        EntityKind::Enderman,
+        EntityKind::Ghast,
+        EntityKind::Creeper,
+        EntityKind::EnderDragon,
+    ] {
+        assert!(volley::never_shot(k, &r), "{k:?}");
+    }
+    assert!(!volley::never_shot(EntityKind::Blaze, &r));
+}
+
+#[test]
+fn the_shot_foe_is_one_the_melee_leaves() {
+    let r = rules();
+    let w = armed_with_skeleton();
+    let v = VolleyState::default();
+    // Over the reach: the bow's.
+    assert_eq!(
+        volley::shot_foe(&w, &r, &v, &[], &[], 1),
+        Some((SKELETON, EntityKind::Skeleton))
+    );
+    // Ignored for another reason (the way home, rods held): never.
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[SKELETON], 1), None);
+    // On the level 10 off: the melee's, unless wall 30 left it alone.
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    assert_eq!(
+        volley::shot_foe(&w, &r, &v, &[SKELETON], &[], 1),
+        Some((SKELETON, EntityKind::Skeleton))
+    );
+    // A creeper in its radius: no shot begun.
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[SKELETON], &[], 1), None);
+}
+
+#[test]
+fn an_unseen_cell_stops_the_flight() {
+    let w = world();
+    // Inside the stone, every neighbour full: never seen, so rock (no X-ray).
+    assert!(volley::blocks_flight(&w, (0, 30, 0)));
+    assert!(!volley::blocks_flight(&w, (0, 66, 3)));
+    // Under the ground: the whole aim is blocked.
+    let size = volley::size_of(EntityKind::Skeleton).unwrap();
+    let mut blocked = |c: (i32, i32, i32)| volley::blocks_flight(&w, c);
+    let a = volley::aim_moving(
+        FEET,
+        [0.5, 50.0, 10.5],
+        [0.0; 3],
+        size,
+        3.0,
+        24.0,
+        &mut blocked,
+    );
+    assert!(matches!(a, Err(bow::Miss::Blocked(_))), "{a:?}");
+}
+
+#[test]
+fn our_stuck_arrow_is_picked_up_in_sight() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let at = shoot_once(&mut v, &mut w, &mut d, &r, 1);
+    // The arrow appears by the eye on the release, then lies 5 off.
+    add(&mut w, 99, EntityKind::Arrow, [0.5, 65.5, 1.5]);
+    v.watch(&w, &r, at + 1);
+    assert_eq!(v.ours.len(), 1, "taken as ours");
+    // It lands 5 off: followed there, then lying still it is stuck after STUCK_TICKS.
+    w.entities.get_mut(&99).unwrap().pos = [0.5, 64.05, 5.5];
+    v.watch(&w, &r, at + 10);
+    assert_eq!(v.ours.first().map(|o| o.since), Some(at + 10));
+    // An arrow that appears long after a release is not ours.
+    add(&mut w, 98, EntityKind::Arrow, [0.5, 65.5, 1.5]);
+    v.watch(&w, &r, at + 11);
+    assert_eq!(v.ours.len(), 1);
+    w.step(&Event::Packet(S2c::RemoveEntities { ids: vec![98] }));
+    assert!(
+        v.pickable(&w, &r, at + 15).is_empty(),
+        "not yet still long enough"
+    );
+    let p = v.pickable(&w, &r, at + 40);
+    assert_eq!(p.len(), 1, "{p:?}");
+    assert_eq!(p[0].1, (0, 64, 5));
+    // A foe near: no pickup walk.
+    assert!(v.collect(&w, &r, false, at + 40).is_none());
+}
+
+/// Sprint wall L2: a defend on a zombie hands itself to a creeper inside `flee_radius`.
+#[test]
+fn a_creeper_in_its_radius_outranks_the_fight() {
+    let r = rules();
+    let mut w = world();
+    add(&mut w, 31, EntityKind::Zombie, [2.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, 31, EntityKind::Zombie, &r, 0);
+    assert_eq!(d.stance, Stance::Fight);
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let (_, act, status) = d.step(&w, &r, 1);
+    assert_eq!(status, DefendStatus::Running);
+    assert!(act.is_none(), "no swing beside a creeper: {act:?}");
+    assert_eq!(
+        (d.foe, d.kind, d.stance),
+        (30, EntityKind::Creeper, Stance::Retreat)
+    );
+    assert_eq!(d.creeper_ranks, 1);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("creeper ranks first: Creeper 30")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// Sprint wall L2: a retreat from a creeper is never handed to a mob that presses the bot while
+/// the creeper is still inside its radius.
+#[test]
+fn a_pressing_mob_waits_for_the_creeper_to_clear() {
+    let r = rules();
+    let mut w = world();
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, 30, EntityKind::Creeper, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    add(&mut w, 31, EntityKind::Zombie, [2.5, 64.0, 0.5]);
+    for t in 1..5 {
+        d.step(&w, &r, t);
+        assert_eq!(d.foe, 30, "still the creeper at {t}: {:?}", d.notes);
+    }
+    // The creeper gone: the zombie is the defend's.
+    w.step(&Event::Packet(S2c::RemoveEntities { ids: vec![30] }));
+    let (_, _, status) = d.step(&w, &r, 6);
+    assert!(
+        d.foe == 31 || status == DefendStatus::Done,
+        "{:?} {status:?}",
+        d.notes
+    );
+}
