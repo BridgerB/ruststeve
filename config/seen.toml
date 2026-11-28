@@ -33,8 +33,21 @@ load_rays = 4096
 # Faces no source saw when judged (a watched block, a biome sign, a fluid source), kept a chunk
 # column to judge again at each look: a forest column's logs, a valley's sign faces.
 pending_per_column = 256
-# Pending faces one look round judges again, nearest first (8 rays each at most).
-pending_per_look = 1024
+# Pending faces one look round judges again, nearest first (8 rays each at most): 1,024 slowed
+# a closed-loop tunnel test elevenfold (probe 46189238352), so 256.
+pending_per_look = 256
+# Of those, the nearest that may flood too (a flood takes up to 512 cells).
+pending_floods = 16
+# Biome-sign faces kept pending a column, apart from the rest (memory keeps 64 signs a kind and
+# column): a soul sand floor filled the shared list and a fortress's bricks found no room
+# (probe 46189238352, "a soul sand flat").
+signs_pending_per_column = 64
+# Sign faces one look judges again, by ray only.
+signs_pending_per_look = 128
+# An eye past these has no sight (a body thrown out of the world by bad data): vanilla's world
+# border (WorldBorder, 29,999,984) and its build range (DimensionType y -2,032 to 2,031).
+max_xz = 29999984.0
+max_y = 2032.0
 
 [trail]
 # Trail cells kept per chunk column and record (walked, rayed), the first ones: the trail stays

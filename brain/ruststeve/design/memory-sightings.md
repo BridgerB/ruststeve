@@ -14,7 +14,7 @@ sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#pub fn record_sign(&mut self, seen: &Seen) -> bool {"
   - "ruststeve:crates/memory/src/lib.rs#pub struct ChestSeen {"
   - "ruststeve:crates/memory/src/sight.rs#pub struct Trail {"
-  - "ruststeve:crates/world/src/lib.rs#fn seen_by(&mut self, cell: memory::Cell) -> Option<memory::sight::Source> {"
+  - "ruststeve:crates/world/src/lib.rs#fn seen_by(&mut self, cell: memory::Cell, flood: bool) -> Option<memory::sight::Source> {"
   - "ruststeve:crates/world/src/lib.rs#fn observe_column(&mut self, at: ChunkPos) {"
   - "ruststeve:crates/world/tests/properties.rs#fn a_buried_log_is_seen_only_once_uncovered() {"
   - "clojurecraft:src/clojurecraft/memory.clj#defn watched?"

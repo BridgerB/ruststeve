@@ -778,6 +778,10 @@ pub struct World {
     /// column: judged again at each look round, nearest first (`look_round`).
     #[serde(default)]
     pub sight_pending: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
+    /// The same for biome signs, apart, so a valley's thousands of sign faces never crowd out a
+    /// fortress's bricks (`memory::sight::SIGNS_PENDING_PER_COLUMN` a column).
+    #[serde(default)]
+    pub sight_pending_signs: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
     // <<< seen (gen)
 }
 
@@ -1189,11 +1193,11 @@ impl World {
         // face no source sees now waits on the pending list for a look round's ray.
         let face = neighbours.iter().any(|n| memory::sight::open(*n));
         let by = if face {
-            known.or_else(|| self.seen_by(cell))
+            known.or_else(|| self.seen_by(cell, true))
         } else {
             None
         };
-        self.pend(cell, face && by.is_none());
+        self.pend(cell, face && by.is_none(), sign && !watched);
         // <<< seen (gen)
         if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by) {
             if sign {
@@ -1208,36 +1212,83 @@ impl World {
     // >>> seen (gen): the seen rule's judgement and the look round (gen-xray,
     // brain/ruststeve/decisions/strict-no-xray.md).
     /// The body's eye, and the feet's and the eye's cells (the flood's goals).
+    /// A body past the world's bounds (`memory::sight::in_bounds`) has no eye.
     fn sight_eye(&self) -> Option<([f64; 3], [memory::Cell; 2])> {
         let b = self.body?;
         let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+        if !memory::sight::in_bounds(eye) {
+            return None;
+        }
         Some((
             eye,
             [memory::sight::cell_of(b.pos), memory::sight::cell_of(eye)],
         ))
     }
 
-    /// A cell with a face no source sees now goes on the pending list (`waiting`), at most
-    /// `PENDING_PER_COLUMN` a column; one seen, or with no face, comes off it.
-    fn pend(&mut self, cell: memory::Cell, waiting: bool) {
+    /// A cell with a face no source sees now goes on a pending list (`waiting`): the signs'
+    /// (`sign`, at most `SIGNS_PENDING_PER_COLUMN` a column) or the rest's (watched cells and
+    /// fluid sources, `PENDING_PER_COLUMN`). One seen, or with no face, comes off both.
+    fn pend(&mut self, cell: memory::Cell, waiting: bool, sign: bool) {
         let key = (cell.0 >> 4, cell.2 >> 4);
         if waiting {
-            let set = self.sight_pending.entry(key).or_default();
-            if set.len() < memory::sight::PENDING_PER_COLUMN {
+            let (list, cap) = if sign {
+                (
+                    &mut self.sight_pending_signs,
+                    memory::sight::SIGNS_PENDING_PER_COLUMN,
+                )
+            } else {
+                (&mut self.sight_pending, memory::sight::PENDING_PER_COLUMN)
+            };
+            let set = list.entry(key).or_default();
+            if set.len() < cap {
                 set.insert(cell);
             }
-        } else if let Some(set) = self.sight_pending.get_mut(&key) {
-            set.remove(&cell);
-            if set.is_empty() {
-                self.sight_pending.remove(&key);
+            return;
+        }
+        for list in [&mut self.sight_pending, &mut self.sight_pending_signs] {
+            if let Some(set) = list.get_mut(&key) {
+                set.remove(&cell);
+                if set.is_empty() {
+                    list.remove(&key);
+                }
             }
         }
+    }
+
+    /// One pending list judged again (`signs` or the rest's), nearest first, at most `cap`, the
+    /// first `floods` of them with the near flood; a column gone drops its own.
+    fn rejudge(&mut self, signs: bool, cap: usize, floods: usize, from: memory::Cell) {
+        use memory::sight;
+        let list = if signs {
+            &mut self.sight_pending_signs
+        } else {
+            &mut self.sight_pending
+        };
+        let columns = &self.columns;
+        list.retain(|(x, z), _| columns.contains_key(&ChunkPos { x: *x, z: *z }));
+        let mut due: Vec<(i64, memory::Cell)> = list
+            .values()
+            .flatten()
+            .map(|c| (sight::taxicab(from, *c), *c))
+            .collect();
+        due.sort_unstable();
+        due.truncate(cap);
+        for (i, (_, c)) in due.into_iter().enumerate() {
+            self.sight_rays_spent = 0;
+            if let Some(by) = self.seen_by(c, i < floods) {
+                self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(by));
+                self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(by));
+                // Seen: nothing more to wait for, whatever the cell holds now.
+                self.pend(c, false, signs);
+            }
+        }
+        self.sight_rays_spent = 0;
     }
 
     /// Which source sees `cell` now (`memory::sight::admit`): the trail always; a ray and, within
     /// `FLOOD_NEAR` of the eye, the flood only while this tick's rays last (`LOAD_RAYS`): past
     /// them a cell waits for a look round. With no body there is no eye: the trail only.
-    fn seen_by(&mut self, cell: memory::Cell) -> Option<memory::sight::Source> {
+    fn seen_by(&mut self, cell: memory::Cell, flood: bool) -> Option<memory::sight::Source> {
         use memory::sight;
         let dim = self.dimension.as_ref().map(|d| d.name.clone())?;
         let live = self.sight_rays_spent < sight::LOAD_RAYS;
@@ -1255,7 +1306,7 @@ impl World {
                 trail: self.memory.trail(),
                 dimension: &dim,
                 rays,
-                flood: rays && near,
+                flood: flood && rays && near,
             };
             sight::admit(&e, cell)
         };
@@ -1363,33 +1414,14 @@ impl World {
         for c in wet {
             self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
         }
-        // The pending faces, nearest first, at most `PENDING_PER_LOOK`: each judged again (a ray
-        // now, the near flood); a column gone drops its own.
-        let loaded: Vec<(i32, i32)> = self
-            .sight_pending
-            .keys()
-            .copied()
-            .filter(|(x, z)| self.columns.contains_key(&ChunkPos { x: *x, z: *z }))
-            .collect();
-        self.sight_pending.retain(|k, _| loaded.contains(k));
-        let mut due: Vec<(i64, memory::Cell)> = self
-            .sight_pending
-            .values()
-            .flatten()
-            .map(|c| (sight::taxicab(goals[1], *c), *c))
-            .collect();
-        due.sort_unstable();
-        due.truncate(sight::PENDING_PER_LOOK);
-        for (_, c) in due {
-            self.sight_rays_spent = 0;
-            if let Some(by) = self.seen_by(c) {
-                self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(by));
-                self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(by));
-                // Seen: nothing more to wait for, whatever the cell holds now.
-                self.pend(c, false);
-            }
-        }
-        self.sight_rays_spent = 0;
+        // The pending faces, nearest first: the watched cells' and sources', then the signs'.
+        self.rejudge(
+            false,
+            sight::PENDING_PER_LOOK,
+            sight::PENDING_FLOODS,
+            goals[1],
+        );
+        self.rejudge(true, sight::SIGNS_PENDING_PER_LOOK, 0, goals[1]);
     }
     // <<< seen (gen)
 
@@ -1439,8 +1471,8 @@ impl World {
                 if !neighbours.iter().any(|n| memory::sight::open(*n)) {
                     continue;
                 }
-                let by = self.seen_by(cell);
-                self.pend(cell, by.is_none());
+                let by = self.seen_by(cell, true);
+                self.pend(cell, by.is_none(), true);
                 // <<< seen (gen)
                 if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by)
                     && self.memory.record_sign(&seen)
@@ -1487,11 +1519,11 @@ impl World {
         // >>> seen (gen)
         let face = neighbours.iter().any(|n| memory::sight::open(*n));
         let by = if face {
-            known.or_else(|| self.seen_by(cell))
+            known.or_else(|| self.seen_by(cell, true))
         } else {
             None
         };
-        self.pend(cell, face && by.is_none());
+        self.pend(cell, face && by.is_none(), false);
         // <<< seen (gen)
         if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours, by) {
             self.memory.record_source(seen);

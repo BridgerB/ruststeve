@@ -56,7 +56,27 @@ pub const LOAD_RAYS: usize = 4096;
 pub const PENDING_PER_COLUMN: usize = 256;
 /// config/seen.toml `[look] pending_per_look`: pending faces one look round judges again,
 /// nearest first.
-pub const PENDING_PER_LOOK: usize = 1024;
+pub const PENDING_PER_LOOK: usize = 256;
+/// config/seen.toml `[look] pending_floods`: of those, the nearest that may flood too.
+pub const PENDING_FLOODS: usize = 16;
+/// config/seen.toml `[look] signs_pending_per_column`: biome-sign faces kept pending a column
+/// (memory keeps 64 signs a kind and column, `SIGNS_KEPT`).
+pub const SIGNS_PENDING_PER_COLUMN: usize = 64;
+/// config/seen.toml `[look] signs_pending_per_look`: sign faces one look judges again, by ray.
+pub const SIGNS_PENDING_PER_LOOK: usize = 128;
+/// config/seen.toml `[look] max_xz`, `max_y`: an eye past these has no sight (a body thrown
+/// out of the world by bad data): vanilla's world border (29,999,984, `WorldBorder`) and its
+/// build range (`DimensionType` y from -2,032 to 2,031).
+pub const MAX_XZ: f64 = 29_999_984.0;
+pub const MAX_Y: f64 = 2_032.0;
+
+/// Whether an eye is in the world's bounds (`MAX_XZ`, `MAX_Y`), with room for a look's range.
+pub fn in_bounds(eye: [f64; 3]) -> bool {
+    eye.iter().all(|v| v.is_finite())
+        && eye[0].abs() <= MAX_XZ
+        && eye[2].abs() <= MAX_XZ
+        && eye[1].abs() <= MAX_Y
+}
 /// config/seen.toml `[trail] per_column`: trail cells kept per chunk column and record (walked,
 /// rayed), the first ones: the trail stays a small record however long the run.
 pub const TRAIL_PER_COLUMN: usize = 1024;

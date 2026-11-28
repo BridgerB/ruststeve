@@ -40,6 +40,9 @@ pub fn open(w: &World, c: Cell) -> bool {
 pub fn eye(w: &World) -> Option<([f64; 3], [Cell; 2])> {
     let b = w.body?;
     let e = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+    if !sight::in_bounds(e) {
+        return None;
+    }
     Some((e, [crate::path::feet_cell(b.pos), sight::cell_of(e)]))
 }
 
