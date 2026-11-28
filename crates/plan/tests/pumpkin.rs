@@ -356,6 +356,9 @@ fn armed_row(s: &Stage) -> (World, Plan) {
     give(&mut w, 3, ItemKind::IronSword, 1);
     give(&mut w, 4, ItemKind::IronIngot, 1);
     give(&mut w, 9, ItemKind::OakPlanks, 8);
+    // Sticks held (the armed pack has 18): the row would craft them first otherwise (CI
+    // 46172298175: "end kit: craft stick" was the only note).
+    give(&mut w, 10, ItemKind::Stick, 18);
     w.inventory.slots.insert(8, (ItemKind::IronBoots, 1));
     let mut p = Plan::with_table(Aim::Race, table());
     p.end_portal.begun = true;
@@ -386,7 +389,14 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     let mut s = ground();
     s.set((1612, 60, -32), BlockKind::IronOre);
     let (w, mut p) = armed_row(&s);
-    let _ = p.end_portal_task(&w, 1);
+    // A few planner calls: the row may take a craft step before the shears' iron.
+    for tick in 1..=6 {
+        let _ = p.end_portal_task(&w, tick * 20);
+        let _ = p.take_acts();
+        if p.end_portal.phase != KitPhase::Row {
+            break;
+        }
+    }
     let ev = whats(&p);
     assert!(
         !ev.iter()
