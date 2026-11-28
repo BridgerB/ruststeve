@@ -59,11 +59,11 @@ pub const PENDING_PER_COLUMN: usize = 256;
 pub const PENDING_PER_LOOK: usize = 256;
 /// config/seen.toml `[look] pending_floods`: of those, the nearest that may flood too.
 pub const PENDING_FLOODS: usize = 16;
-/// config/seen.toml `[look] signs_pending_per_column`: biome-sign faces kept pending a column
-/// (memory keeps 64 signs a kind and column, `SIGNS_KEPT`).
-pub const SIGNS_PENDING_PER_COLUMN: usize = 64;
+/// config/seen.toml `[look] signs_pending_per_column`: biome-sign faces kept pending a column, a
+/// whole floor layer, so the look keeps the nearest seen (memory keeps 64 a kind, `SIGNS_KEPT`).
+pub const SIGNS_PENDING_PER_COLUMN: usize = 256;
 /// config/seen.toml `[look] signs_pending_per_look`: sign faces one look judges again, by ray.
-pub const SIGNS_PENDING_PER_LOOK: usize = 128;
+pub const SIGNS_PENDING_PER_LOOK: usize = 256;
 /// config/seen.toml `[look] sources_pending_per_look`, `sources_pending_floods`: fluid-source
 /// faces one look judges again, and the nearest of them that may flood.
 pub const SOURCES_PENDING_PER_LOOK: usize = 128;

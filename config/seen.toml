@@ -38,12 +38,13 @@ pending_per_column = 256
 pending_per_look = 256
 # Of those, the nearest that may flood too (a flood takes up to 512 cells).
 pending_floods = 16
-# Biome-sign faces kept pending a column, apart from the rest (memory keeps 64 signs a kind and
-# column): a soul sand floor filled the shared list and a fortress's bricks found no room
-# (probe 46189238352, "a soul sand flat").
-signs_pending_per_column = 64
-# Sign faces one look judges again, by ray only.
-signs_pending_per_look = 128
+# Biome-sign faces kept pending a column, apart from the rest: a soul sand floor filled the shared
+# list and a fortress's bricks found no room (probe 46189238352, "a soul sand flat"). A whole
+# floor layer (16 by 16), so the look keeps the nearest seen: at 64 only the first rows scanned
+# waited and a nylium floor gave no anchors by the bot (probe 46198319533, plan::pearls).
+signs_pending_per_column = 256
+# Sign faces one look judges again, by ray only (the shared list judged 256).
+signs_pending_per_look = 256
 # Fluid-source faces wait apart too (a lava sea is thousands): judged again a look, and the
 # nearest that may flood.
 sources_pending_per_look = 128
