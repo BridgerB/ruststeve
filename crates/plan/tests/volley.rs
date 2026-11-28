@@ -524,3 +524,64 @@ fn a_draw_outside_the_defend_is_let_go() {
     v.let_go_outside("escape");
     assert!(v.acts.is_empty());
 }
+
+fn table() -> Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Arc::new(Table::new(&goals).unwrap())
+}
+
+/// The whole planner, `Plan::step` a tick at a time: the defend row is begun by the bow on the
+/// skeleton over the reach, and the draw (`use_item`) follows. Returns the acts and the notes.
+fn run_plan(w: &mut World, ticks: u64) -> (Vec<Act>, Vec<String>) {
+    let mut p = plan::Plan::with_table(plan::Aim::Race, table());
+    let mut acts = Vec::new();
+    for t in 0..ticks {
+        w.ticks = 1000 + t;
+        w.session.server_ticks = 1000 + t;
+        p.step(w);
+        acts.extend(p.take_acts());
+    }
+    let told = p
+        .events
+        .iter()
+        .map(|e| format!("{}: {}", e.what, e.why))
+        .collect();
+    (acts, told)
+}
+
+#[test]
+fn the_planner_shoots_the_skeleton_on_the_pillar() {
+    let mut w = armed_with_skeleton();
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("defend Skeleton 20 (by the bow)")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter()
+            .any(|n| n.contains("volley: aim at Skeleton 20")),
+        "{told:?}"
+    );
+    assert!(acts.contains(&Act::UseItem), "the draw begins: {acts:?}");
+}
+
+#[test]
+fn the_planner_never_draws_with_a_creeper_in_its_radius() {
+    let mut w = armed_with_skeleton();
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        !acts.contains(&Act::UseItem),
+        "a draw beside a creeper: {told:?}"
+    );
+    assert!(
+        !told.iter().any(|n| n.contains("volley: aim at")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter().any(|n| n.starts_with("defend Creeper 30")),
+        "{told:?}"
+    );
+}
