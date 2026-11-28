@@ -104,6 +104,7 @@ pub struct IronCounts {
     pub turned_empty: u32,
     pub turned_stalled: u32,
     pub no_fresh: u32,
+    pub boxed_relocations: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -119,6 +120,10 @@ pub struct IronSearch {
     pub cave_aim: Option<(Cell, u32)>,
     /// The tick the next cave search may run.
     pub cave_next: u64,
+    /// Where the last "no fresh rock" was: a second one there in a row hands the place to the
+    /// relocation at once (race 46168732551: bots boxed by an aquifer at y 11 to 16 noted it every
+    /// 20 ticks, their stairs failing `Boxed` on water, until twelve failures relocated them).
+    pub boxed_at: Option<Cell>,
     pub counts: IronCounts,
 }
 
@@ -402,6 +407,17 @@ impl IronSearch {
         (StripPlan::Cut(dir), notes)
     }
 
+    /// A "no fresh rock" at `feet`: true when the last one was here too (the place is spent),
+    /// else it is remembered.
+    pub fn boxed_again(&mut self, feet: Cell) -> bool {
+        if self.boxed_at == Some(feet) {
+            self.boxed_at = None;
+            return true;
+        }
+        self.boxed_at = Some(feet);
+        false
+    }
+
     fn take_cave(&mut self, c: Cell) {
         self.caves.push(c);
         if self.caves.len() > CAVES_KEPT {
@@ -445,7 +461,18 @@ impl Plan {
             self.note(tick, what, why);
         }
         match plan {
-            StripPlan::Cut(dir) => Some(Task::Stairs(Box::new(Stairs::level(dir, tick)))),
+            StripPlan::Cut(dir) => {
+                self.iron.boxed_at = None;
+                Some(Task::Stairs(Box::new(Stairs::level(dir, tick))))
+            }
+            StripPlan::NoFresh if self.iron.boxed_again(feet) => {
+                self.iron.counts.boxed_relocations += 1;
+                self.give_up(
+                    tick,
+                    format!("no fresh rock twice in a row at {feet:?}: the place is spent"),
+                );
+                Some(Task::Idle)
+            }
             StripPlan::NoFresh => {
                 let down = no_fresh_down(feet, depth, &rules);
                 self.note(

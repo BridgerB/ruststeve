@@ -257,6 +257,25 @@ fn unseen_air_ahead_is_rock_to_a_strip() {
 }
 
 #[test]
+fn no_fresh_rock_twice_at_one_place_hands_it_to_the_relocation() {
+    let mut s = IronSearch::default();
+    assert!(
+        !s.boxed_again((0, 12, 0)),
+        "the first: stairs to another level"
+    );
+    assert!(
+        s.boxed_again((0, 12, 0)),
+        "the second in a row there: relocate"
+    );
+    assert!(!s.boxed_again((0, 12, 0)), "and the count starts again");
+    assert!(!s.boxed_again((5, 12, 0)));
+    assert!(
+        !s.boxed_again((0, 12, 0)),
+        "another place between: not in a row"
+    );
+}
+
+#[test]
 fn under_the_band_the_search_rises() {
     let rules = IronRules::default();
     assert!(iron::below_band((0, -23, 0), &rules));

@@ -44,7 +44,7 @@ Only for a row whose blocks name iron ore, with the feet at or under its depth (
    - after `strip_stalls` (2) tunnels in a row no further along ("strip turned, stalled at …");
    - when the cells ahead are open ("strip turned from open cells ahead …");
    - when the feet are more than a block off its line or height, say after a walk to ore ("strip left after …").
-4. **No fresh rock on any heading**: stairs down while the feet are over both the depth and the rise line plus six, else up ("stairs down for fresh rock"), never the old shuttle.
+4. **No fresh rock on any heading**: stairs down while the feet are over both the depth and the rise line plus six, else up ("stairs down for fresh rock"), never the old shuttle. A second one in a row at the same feet hands the place to the relocation at once (`boxed_again`; race 46168732551: bots in an aquifer noted it every 20 ticks until twelve failures relocated them).
 
 ## No X-ray
 - A cave is seen only along a line of open cells from the eye; air in loaded chunk data is not seen. The first version (8f26631f) read caves from `w.block_at` within 48 blocks; the director caught it before any judging and its races were cancelled (docs/problems/iron-search.md, the near miss).

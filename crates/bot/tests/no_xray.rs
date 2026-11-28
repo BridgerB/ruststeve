@@ -77,10 +77,17 @@ fn targets(p: &Plan) -> Vec<(&'static str, Cell)> {
 fn no_target_in_rock_never_seen() {
     let mut m = flat_world(2, 63).unwrap();
     let st = |k: BlockKind| k.info().unwrap().default_state;
-    // Three iron ore exposed on the surface: enough to start, not the kit, so the bot goes down.
-    for x in 4..7 {
-        m.set_block(x, 64, -3, st(BlockKind::IronOre)).unwrap();
+    // The bot starts at the iron row's depth in a chamber round the origin (feet y 16) with one
+    // ore in its wall: a staircase from the surface ends some 48 blocks along its heading, out
+    // of reach of anything round the spawn (gen-xray's guard, CI 46170818367).
+    for x in -1..=1 {
+        for z in -1..=1 {
+            for y in 16..=18 {
+                m.set_block(x, y, z, st(BlockKind::Air)).unwrap();
+            }
+        }
     }
+    m.set_block(2, 16, 0, st(BlockKind::IronOre)).unwrap();
     let mut sealed: Vec<Sealed> = Vec::new();
     // Sealed caves, 5 by 5 by 3, at the iron rows' depth on every side, 20 to 28 off.
     for (cx, cz) in [(0, 26), (0, -26), (26, 0), (-26, 0), (20, 20), (-20, -20)] {
@@ -111,7 +118,7 @@ fn no_target_in_rock_never_seen() {
             hi: (x, y, z),
         });
     }
-    m.spawn = [0.5, 64.0, 0.5];
+    m.spawn = [0.5, 16.0, 0.5];
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
     let mut p = Plan::with_table(Aim::IronKit, table);
@@ -178,6 +185,12 @@ fn no_target_in_rock_never_seen() {
         p.iron.counts,
         fired.len(),
         fired.iter().take(10).collect::<Vec<_>>()
+    );
+    // The search ran: strips, rises or caves were chosen.
+    let c = p.iron.counts;
+    assert!(
+        c.strips + c.rises + c.caves_walked + c.caves_cut + c.no_fresh > 0,
+        "the iron search never ran: {c:?}"
     );
     assert!(!run.died);
 }
