@@ -257,10 +257,40 @@ pub fn blocks_flight(w: &World, c: Cell) -> bool {
     })
 }
 
-/// The aim from feet at `feet` at the mob `e`, within `max_range`.
+/// The cells an enderman's box (0.6 by 2.9, `defend::ENDERMAN_HALF_WIDTH`, `ENDERMAN_HEIGHT`)
+/// overlaps: an arrow on its way through one makes it teleport and is wasted (the jar,
+/// probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile` source and takes
+/// no damage), so a shot's flight counts them as blocks (bow-mobs wall 2).
+pub fn enderman_cells(w: &World) -> Vec<Cell> {
+    let mut out = Vec::new();
+    for e in w.entities.values() {
+        if e.dead || e.kind != EntityKind::Enderman {
+            continue;
+        }
+        let h = defend::ENDERMAN_HALF_WIDTH;
+        let lo = path::feet_cell([e.pos[0] - h, e.pos[1], e.pos[2] - h]);
+        let hi = path::feet_cell([
+            e.pos[0] + h,
+            e.pos[1] + defend::ENDERMAN_HEIGHT,
+            e.pos[2] + h,
+        ]);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for z in lo.2..=hi.2 {
+                    out.push((x, y, z));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The aim from feet at `feet` at the mob `e`, within `max_range`: through cells seen open,
+/// never through an enderman.
 pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<Aim, Miss> {
     let size = size_of(e.kind).ok_or(Miss::NoArc)?;
-    let mut blocked = |c: Cell| blocks_flight(w, c);
+    let endermen = enderman_cells(w);
+    let mut blocked = |c: Cell| endermen.contains(&c) || blocks_flight(w, c);
     aim_moving(
         feet,
         e.pos,
@@ -272,9 +302,10 @@ pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<A
     )
 }
 
-/// Kinds an arrow is never drawn on: a creeper is never fought; an enderman teleports from
-/// arrows and is the pocket's (`Plan::ender_threat`); a ghast and the dragon wait for the jar's
-/// facts (docs/problems/bow-mobs.md).
+/// Kinds an arrow is never drawn on: a creeper is never fought; an enderman is never hurt by an
+/// arrow (the jar, probe 46171938966: `EnderMan.hurtServer` teleports on any `#is_projectile`
+/// source and takes 0 damage; bow-mobs wall 2) and is the pocket's (`Plan::ender_threat`); a
+/// ghast and the dragon wait for the jar's facts (docs/problems/bow-mobs.md).
 pub fn never_shot(kind: EntityKind, rules: &SurvivalRules) -> bool {
     rules.never_fight.contains(&kind)
         || matches!(

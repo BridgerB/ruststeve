@@ -478,3 +478,27 @@ fn a_pressing_mob_waits_for_the_creeper_to_clear() {
         d.notes
     );
 }
+
+/// Bow-mobs wall 2: an arrow never hurts an enderman (it teleports), so none is drawn at one and
+/// none is aimed through one: its box on the line is a block.
+#[test]
+fn an_enderman_is_never_a_target_nor_shot_through() {
+    let r = rules();
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    let skeleton = w.entities[&SKELETON].clone();
+    assert!(volley::aim_at(&w, FEET, &skeleton, r.volley_max_range).is_ok());
+    add(&mut w, 40, EntityKind::Enderman, [0.5, 64.0, 4.5]);
+    let a = volley::aim_at(&w, FEET, &skeleton, r.volley_max_range);
+    assert!(matches!(a, Err(bow::Miss::Blocked(_))), "{a:?}");
+    assert_eq!(
+        volley::shot_foe(&w, &r, &VolleyState::default(), &[SKELETON], &[], 1),
+        None
+    );
+    // The enderman itself, provoked or not: never shot.
+    assert!(volley::never_shot(EntityKind::Enderman, &r));
+    assert_eq!(
+        volley::bar(&w, &r, 40, EntityKind::Enderman, false, true),
+        Some(Bar::Kind(EntityKind::Enderman))
+    );
+}
