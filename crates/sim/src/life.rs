@@ -158,6 +158,15 @@ const WITHER_EVERY: u32 = 40;
 /// Armour's ceiling and the toughness-free divisor of `CombatRules.getDamageAfterArmorAbsorb`.
 const ARMOR_CAP: f32 = 20.0;
 
+/// `damage` after `armor` (`CombatRules.getDamageAfterAbsorb`, toughness 0, no weapon
+/// enchantment; javap of the 26.1.2 jar: `d × (1 - clamp(armor - d / (2 + toughness / 4),
+/// armor × 0.2, 20) / 25)`), in the server's `f32`. The player's and a mob's alike.
+pub(crate) fn after_armor(damage: f32, armor: f32) -> f32 {
+    // `Mth.clamp`: the floor first, then the cap (no panic when they cross).
+    let cut = (armor - damage / 2.0).max(armor * 0.2).min(ARMOR_CAP) / 25.0;
+    damage * (1.0 - cut)
+}
+
 /// How a melee mob comes and hits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Melee {
@@ -752,9 +761,7 @@ impl Sim {
 
     /// A mob's hit after armour (`CombatRules.getDamageAfterArmorAbsorb`, toughness 0).
     pub(crate) fn after_armor(&self, damage: f32) -> f32 {
-        let armor = self.survival.life.armor;
-        let cut = ARMOR_CAP.min((armor / 5.0).max(armor - 4.0 * damage / 8.0)) / 25.0;
-        damage * (1.0 - cut.max(0.0))
+        after_armor(damage, self.survival.life.armor)
     }
 
     /// A hit by a mob or its projectile from `from`: the damage after armour and, when it lands,
