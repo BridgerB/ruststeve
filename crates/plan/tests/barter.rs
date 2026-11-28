@@ -374,6 +374,7 @@ fn a_calm_adult_piglin_by_o_is_given_one_ingot() {
         item_entity: 60,
         amount: 2,
     });
+    w.item_takes.push((300, 60, 1));
     p.barter_step(&w, 330);
     assert_eq!(noted(&p, "barter got EnderPearl x2"), 1, "{:?}", notes(&p));
     assert_eq!(p.barter.pearls_got, 2);
@@ -1042,4 +1043,54 @@ fn after_a_barter_the_best_boots_go_back_on_through_plan_step() {
         notes(&p)
     );
     assert_eq!(noted(&p, "barter boots off"), 1);
+}
+
+#[test]
+fn a_fight_never_turns_to_a_calm_piglin_with_gold_worn() {
+    // A zombie in the fight, a piglin 2 off: the pressing foe is never the calm piglin.
+    let mut w = piglin_by(EntityKind::Piglin, false);
+    add(&mut w, 70, EntityKind::Zombie, [6.5, 64.0, 8.5]);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    assert_eq!(plan::defend::pressing(&w, &survival(), 70), None);
+    // An aggressive one still can be.
+    meta(&mut w, PIGLIN, vec![(15, MetaValue::Byte(4))]);
+    assert_eq!(
+        plan::defend::pressing(&w, &survival(), 70),
+        Some((PIGLIN, EntityKind::Piglin))
+    );
+}
+
+#[test]
+fn loot_a_piglin_takes_back_is_noted_not_got() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    p.barter_step(&w, 200);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    p.barter_step(&w, 210);
+    assert_eq!(p.barter.thrown, 1);
+    // Gravel thrown, then taken by the piglin (id 50), not the bot (id 1).
+    add(&mut w, 61, EntityKind::Item, [9.5, 65.0, 8.5]);
+    meta(
+        &mut w,
+        61,
+        vec![(
+            8,
+            MetaValue::Item(protocol::slot::Slot::item(ItemKind::Gravel.id(), 13)),
+        )],
+    );
+    p.barter_step(&w, 300);
+    w.item_takes.push((310, 61, PIGLIN));
+    p.barter_step(&w, 311);
+    assert_eq!(
+        noted(&p, "barter loot taken back Gravel x13"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter got"), 0);
+    // Read once.
+    p.barter_step(&w, 312);
+    assert_eq!(noted(&p, "barter loot taken back"), 1);
 }

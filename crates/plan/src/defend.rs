@@ -579,6 +579,7 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
                     && !NEVER_FOE.contains(&e.kind)
                     && !rules.ranged.contains(&e.kind)
                     && !rules.never_fight.contains(&e.kind)
+                    && !crate::barter::calm_with_gold(w, e) // barter (82): never a calm piglin in gold
                     && want(e)
             })
             .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
