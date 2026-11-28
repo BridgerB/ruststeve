@@ -12,8 +12,11 @@
 //!   grown by `clamp((age - 2) / 20, 0, 0.3)` (`ProjectileUtil.computeMargin`), the segment
 //!   meets is hit. Then it moves, its velocity times 0.99, and 0.05 off its y.
 //! - A hit (`onHitEntity`) deals `ceil(|velocity| × 2.0)` (base damage 2.0) as `arrow`, caused
-//!   by the shooter: a damage event and the mob's health. Not modelled: the spread (the
-//!   server's `triangle(0, 0.0172275)` an axis), the full-draw crit's random extra, knockback,
+//!   by the shooter, cut by the mob's natural armour (`natural_armor`, through
+//!   `CombatRules.getDamageAfterAbsorb`): a damage event and the mob's health. Not modelled:
+//!   the spread (the server's `triangle(0, 0.0172275)` an axis), the full-draw crit's random
+//!   extra (`nextInt(d / 2 + 2)`, server RNG: so the model's arrows a kill are an upper bound,
+//!   never evidence), armour a mob spawned wearing, knockback,
 //!   an enderman's dodge (it is never a target here), the stuck arrow's pickup. An end crystal
 //!   hit goes as a struck one does (`Sim::crystal_blown`).
 //!
@@ -109,6 +112,35 @@ fn segment_box(a: [f64; 3], b: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> Option<f
         }
     }
     Some(t0)
+}
+
+/// A kind's natural armour, the `ARMOR` attribute its `DefaultAttributes` supplier gives
+/// (javap of the 26.1.2 jar, 2026-11-28): `Zombie.createAttributes` adds 2.0, and zombie,
+/// husk, zombie villager, drowned and zombified piglin are built on it; skeleton, stray,
+/// wither skeleton (`AbstractSkeleton`), bogged, blaze and ghast add none, so keep
+/// `LivingEntity`'s 0. Toughness is 0 for all of them. Not in the generated mob table.
+fn natural_armor(kind: EntityKind) -> f32 {
+    if matches!(
+        kind,
+        EntityKind::Zombie
+            | EntityKind::Husk
+            | EntityKind::ZombieVillager
+            | EntityKind::Drowned
+            | EntityKind::ZombifiedPiglin
+    ) {
+        2.0
+    } else {
+        0.0
+    }
+}
+
+/// An arrow's hit at `speed` on `kind`: `ceil(speed × 2)`, and that after the kind's armour.
+/// The first is what the invulnerability window compares (`LivingEntity.hurtServer` holds the
+/// amount before armour as `lastHurt`), the second what comes off the health.
+fn arrow_damage(speed: f64, kind: EntityKind) -> (f32, f32) {
+    #[allow(clippy::cast_possible_truncation)]
+    let raw = (speed * BASE_DAMAGE).ceil() as f32;
+    (raw, crate::life::after_armor(raw, natural_armor(kind)))
 }
 
 /// A kind's box, half width and height (the generated table; the crystal's own).
@@ -262,15 +294,17 @@ impl Sim {
             .map(|(_, id)| id)
     }
 
-    /// `AbstractArrow.onHitEntity`: `ceil(|v| × 2)` as `arrow`, the shooter its cause.
+    /// `AbstractArrow.onHitEntity`: `ceil(|v| × 2)` as `arrow`, the shooter its cause, less
+    /// the mob's armour.
     fn arrow_hit(&mut self, a: Arrow, target: i32) -> Result<Vec<Wire>, EncodeError> {
-        let kind = self.survival.life.mobs.get(&target).map(|m| m.kind);
-        if kind == Some(EntityKind::EndCrystal) {
+        let Some(kind) = self.survival.life.mobs.get(&target).map(|m| m.kind) else {
+            return Ok(Vec::new());
+        };
+        if kind == EntityKind::EndCrystal {
             return self.crystal_blown(target);
         }
         let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
-        #[allow(clippy::cast_possible_truncation)]
-        let damage = (speed * BASE_DAMAGE).ceil() as f32;
+        let (damage, dealt) = arrow_damage(speed, kind);
         let ticks = self.ticks;
         let life = &mut self.survival.life;
         let Some(m) = life.mobs.get_mut(&target) else {
@@ -281,7 +315,7 @@ impl Sim {
         }
         m.invulnerable = crate::life::INVULNERABLE_TICKS;
         m.last_hurt = damage;
-        m.health = (m.health - damage).max(0.0);
+        m.health = (m.health - dealt).max(0.0);
         let health = m.health;
         life.arrow_hits += 1;
         let source_type = data::generated::registries::DAMAGE_TYPE
@@ -382,6 +416,19 @@ mod tests {
         assert!((power(40) - 1.0).abs() < 1e-12);
         assert!(power(1) < MIN_POWER);
         assert!((power(10) - 1.25 / 3.0).abs() < 1e-12);
+    }
+
+    /// The real husk's hits were 9.84 and 7.872 (crits of 10 and 8 at armour 2, × 0.984);
+    /// the model's full-speed arrow, no crit, is 6 × 0.984.
+    #[test]
+    fn armour_cuts_an_arrow_on_a_husk() {
+        let (raw, dealt) = arrow_damage(SPEED, EntityKind::Husk);
+        assert!((raw - 6.0).abs() < 1e-6);
+        assert!((dealt - 5.904).abs() < 1e-5, "{dealt}");
+        assert!((crate::life::after_armor(10.0, 2.0) - 9.84).abs() < 1e-5);
+        assert!((crate::life::after_armor(8.0, 2.0) - 7.872).abs() < 1e-5);
+        let (_, skeleton) = arrow_damage(SPEED, EntityKind::Skeleton);
+        assert!((skeleton - 6.0).abs() < 1e-6);
     }
 
     #[test]
