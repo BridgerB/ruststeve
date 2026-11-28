@@ -150,6 +150,9 @@ pub struct Defend {
     /// but past `route_held_within` (wall L3's flip): noted once when the hold ends.
     #[serde(default)]
     pub route_held: u32,
+    /// A retreat's way out of a pocket with no route away (wall L3: a dig, a wall, a pillar).
+    #[serde(default)]
+    pub way_out: crate::retreat_out::WayOut,
     // <<< strafe (70)
 }
 
@@ -785,6 +788,7 @@ impl Defend {
             sweeps_held: 0,
             // >>> strafe (70)
             route_held: 0,
+            way_out: Default::default(),
             // <<< strafe (70)
             notes: Vec::new(),
         }
@@ -1168,6 +1172,24 @@ impl Defend {
                     self.notes.push(n);
                     self.route_held = 0;
                 }
+                // A way out of a pocket under way (`retreat_out`: a dig, a wall or a pillar) runs
+                // to its end; its end searches again at once.
+                let out = crate::retreat_out::Numbers::of(rules);
+                let out_label = format!("{kind:?} {foe} at {d:.1}");
+                if never {
+                    let mut said = Vec::new();
+                    let r = self
+                        .way_out
+                        .step(w, &body, pos, out, tick, &mut said, &out_label);
+                    self.notes.append(&mut said);
+                    match r {
+                        crate::retreat_out::Outcome::Running(c, act) => {
+                            return (c, act, DefendStatus::Running);
+                        }
+                        crate::retreat_out::Outcome::Ended => self.fled_at = None,
+                        crate::retreat_out::Outcome::Idle => {}
+                    }
+                }
                 // <<< strafe (70)
                 // >>> E2 (issue 20, docs/problems/end-portal.md wall 12): a creeper near is never
                 // struck and never walked back past: each tick the step of the sixteen that most
@@ -1279,6 +1301,42 @@ impl Defend {
                         searched_none = true; // strafe (70)
                     }
                 }
+                // >>> strafe (70): no route away, from a never-fought foe, at this tick's search
+                // (none found, or only a partial one that ends no farther than `ROOM_BLOCKS` from
+                // where the bot stands): a way out of the pocket, at once (race 46157448809
+                // rs-l00-b12 stood 3,600 ticks so).
+                let searched_now = searched_none || self.fled_at == Some(tick);
+                let no_room = self.flee.as_ref().is_none_or(|(walk, _)| {
+                    walk.route != Some(crate::path::Status::Found)
+                        && walk
+                            .waypoints
+                            .as_ref()
+                            .and_then(|p| p.last())
+                            .is_none_or(|end| {
+                                let end = [f64::from(end.0) + 0.5, 0.0, f64::from(end.2) + 0.5];
+                                let flat = |p: [f64; 3]| (p[0] - pos[0]).hypot(p[2] - pos[2]);
+                                flat(end) <= flat(body.pos) + crate::retreat_out::ROOM_BLOCKS
+                            })
+                });
+                if never && searched_now && no_room {
+                    let mut said = Vec::new();
+                    let started = self
+                        .way_out
+                        .start(w, &body, pos, out, tick, &mut said, &out_label);
+                    self.notes.append(&mut said);
+                    if started {
+                        self.flee = None;
+                        let mut said = Vec::new();
+                        let r = self
+                            .way_out
+                            .step(w, &body, pos, out, tick, &mut said, &out_label);
+                        self.notes.append(&mut said);
+                        if let crate::retreat_out::Outcome::Running(c, act) = r {
+                            return (c, act, DefendStatus::Running);
+                        }
+                    }
+                }
+                // <<< strafe (70)
                 // >>> strafe (70)
                 let mut route_ended = false;
                 // <<< strafe (70)

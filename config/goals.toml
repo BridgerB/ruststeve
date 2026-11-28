@@ -518,6 +518,25 @@ away_run = 3
 # the replan at race 46157448809 rs-l00-b13 tick 5600, where one line at 6 swapped the route for
 # away steps and back 8 times in 82 ticks with the creeper at 5.9 to 8.0.
 route_held_within = 4.5
+# Wall L3's way out (crates/plan/src/retreat_out.rs): with no route away from a never_fight foe,
+# the retreat digs the one block that opens a step away, else walls the foe's way in with a carried
+# block, else pillars one up. Race 46157448809 rs-l00-b12 stood 3,600 ticks in a pocket closed to
+# the walk, a creeper 5 off, and died. way_out_tries: tries a retreat, each a new block (b12 needed
+# one; 4 leaves three more for a second step or a wall that was not enough). way_out_ticks: a try
+# fails past this: a stone block with a wooden pickaxe is 1.5 / 2 * 30 = 23 ticks (data::dig),
+# 28 with the dig's finish margin; 60 is twice that, and a wall's click and its block update
+# (place::CONFIRM_TICKS 40) fit too.
+way_out_tries = 4
+way_out_ticks = 60
+# The creeper's pace bound, blocks a tick, for "can the dig end before it is inside fuse_range":
+# NOT YET MEASURED. The player's measured walk, config/sprint.toml steady_walk_per_tick 0.215859,
+# stands in as a conservative upper bound (a creeper keeps pace with a walk: issue 56, iron-kit walls
+# 21, 28, 29). The derived figure is 0.138: crates/sim/src/life.rs's ground speed (movement_speed x
+# goal speed)^2 / 0.454, with Creeper.createAttributes' movement_speed 0.25 and its MeleeAttackGoal
+# speed 1.0, both from memory, to confirm by javap probe (docs/problems/strafe.md).
+creeper_pace = 0.215859
+# A creeper's fuse starts with its target within 3 (vanilla SwellGoal); no dig is stood at inside it.
+fuse_range = 3.0
 # <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in

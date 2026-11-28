@@ -15,6 +15,8 @@ sourceRefs:
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_about_six_off_never_flips_the_route() {"
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn the_defends_flee_takes_the_open_tunnel_not_the_pocket() {"
   - "ruststeve:config/goals.toml#route_held_within = 4.5"
+  - "ruststeve:crates/plan/src/retreat_out.rs#pub struct WayOut {"
+  - "ruststeve:config/goals.toml#way_out_tries = 4"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[combat-and-pacing]]"
@@ -56,7 +58,23 @@ Granted by the director for issue 70, in `// >>> strafe (70)` blocks of the `Sta
 - **Ground that runs on.** The flee route asks for `Goal::AwayOpen` (range `flee_clear` less `CLEAR_MARGIN`, plus 5: 21 for a creeper; run `away_run` 3). Found none, it asks for the plain `Goal::Away` as before. Race 46157448809 rs-l00-b12 was cut from a smelt, so the retreat loop's walk-out never ran for it.
 - **A route in use is held.** With a never-fought foe, a route in use is left for away steps only within `route_held_within` (4.5, config/goals.toml); with no route the line stays `NEVER_CLOSE` (6). In rs-l00-b13 at tick 5600, one line at 6 swapped the route for away steps and back 8 times in 82 ticks, the creeper at 5.9 to 8.0, and each swap dropped the route. `route_held` counts the held ticks inside 6; the note fires once when the hold ends.
 - Tests: a creeper at 5.9 to 6.1 for five ticks keeps the route and writes nothing, and at 4 one hold note (4 ticks) and the away steps. In a stone block with a dead-end tunnel east and an open one north, the flee goes north ("open run 3"); with only the dead end it takes the plain route ("no open run: plain away").
-- Not a fix for rs-l00-b12's death: there the pocket was closed to the walk (the replan's `--route` from (61, 19, -55) expands 7 nodes; the stairs down start at (62, 19, -56) under stone at the head). See docs/problems/strafe.md.
+- Not a fix for rs-l00-b12's death: there the pocket was closed to the walk (the replan's `--route` from (61, 19, -55) expands 7 nodes; the stairs down start at (62, 19, -56) under stone at the head). The way out below is.
+
+## The way out of a pocket (wall L3, `retreat_out`)
+The flee search finds no route from a never-fought foe, or only a partial one that ends no more than `ROOM_BLOCKS` (2) farther from it than the bot stands. Then `Defend.way_out` (`retreat_out::WayOut`) tries, at once:
+- **Dig early:** the one seen block that opens a step out of the pocket away from the foe. The pocket is the cells the body stands in within 3, on the level. The block is a step's head cell over an open feet cell with a floor within 3, or its feet cell under an open head. Within reach (4.0), the cheapest by `dig::break_ticks` with the tool the dig takes, then the most gained.
+  - Never inside `fuse_range` (3), and never while the foe's open way in stands and `d − fuse_range ≤ ticks × creeper_pace`.
+  - The way in is a six-connected search of two-high open seen cells from the foe's cell to the feet.
+  - The dig is `dig::Dig` with no drop collected, looking at the cell. It is given up inside the fuse range.
+- **Wall off:** a carried full block (cobblestone first, the seal's list) into the way in. It goes in the farthest cell of the way in within reach, clear of both bodies, clicked on `escape::against`'s face. Once the way in is shut, the next try digs ("…, its way in shut"), so the bot never stands.
+- **Pillar:** one block up, placed on the floor's top face under the feet at the top of a jump, with head room over.
+- **Bounds:** `way_out_tries` (4) a defend, `way_out_ticks` (60) a try, then "budget spent". `creeper_pace` (0.215859, the player's walk) is a stated upper bound; 0.138 is the derived figure, unconfirmed.
+- **Notes:**
+  - "retreat way out: dig (x, y, z), <kind> <id> at <d>, dig <t> ticks", and "dig … refused, …" (once);
+  - "wall (x, y, z) on (c) face f with <item>, …" and "pillar at (x, y, z) with <item>, …";
+  - each result, "<dig|wall|pillar> (x, y, z) broken / placed / budget spent (60 ticks) / given up, inside the fuse range / refused (…), …";
+  - "none (<why>; …), …", once for each reason.
+- Unverified: 70-planner's tests (`crates/plan/tests/retreat_out.rs`) and a replan of b12 at 28600; whether one block of wall holds a creeper; the pillar's timing on the server.
 
 ## What it does not do
 - Outside the granted blocks the defend (issue 76's file) is as before: its target, its stance and its away step.

@@ -109,7 +109,18 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
   - At 28620 it came to 1.2 ("away steps, never struck") with its fuse lit.
 - **Cause (b12, from probe 46196836347):** the pocket was closed to the walk. The replan's `--route` from (61, 19, -55), at 26326 and at 28600, to the stairs down (62, 12, -62), the stair's top (62, 17, -57) and the upper tunnel (62, 22, -56), expands 7 nodes each time and ends at (62, 19, -55). For the stairs: "(62, 19, -56): no floor: air under it is Clear; the head cell is stone (Solid)". So neither `Away` nor `AwayOpen` can leave; the way out needs a dig. Why the upper tunnel's way in is refused too is not yet read cell by cell.
 - **Fix (b12), part one:** the defend's own flee asks for `Goal::AwayOpen` first, and falls back to `Away` ("open run 3" or "no open run: plain away" in the routed note). This does not reach b12's pocket.
-- **Unverified:** both fixes are unit tests only (`crates/plan/tests/retreat_path.rs`). The way out of a closed pocket is open.
+- **Fix (b12), part two: the way out** (`crates/plan/src/retreat_out.rs`, on the director's terms of 3:51 and 3:54 PM). It starts at a flee search that finds no route, or only a partial one ending no more than 2 farther from the foe than the bot. It tries, in this order:
+  - **Dig early:** the one seen block that opens a step out of the pocket away from the foe. That is the head cell over an open feet cell with a floor within 3, or the feet cell under an open head.
+    - It is refused inside `fuse_range`. It is also refused, while the foe's open way in stands, when `d − fuse_range ≤ ticks × creeper_pace`.
+    - In b12 the dig is (62, 20, -56), 17 ticks with a stone pickaxe, so it is refused at 5.1.
+  - **Wall off:** a carried full block into the foe's open way in, at the farthest cell of it within reach. Once the way in is shut, the dig goes next ("…, its way in shut") rather than a stand.
+  - **Pillar:** one block up, placed under the feet.
+  - Each try is bounded by `way_out_tries` (4) and `way_out_ticks` (60). Each notes its start and its result, and a try that cannot fire notes "none (why)" once.
+- **Unverified:**
+  - Both fixes are unit tests only (`crates/plan/tests/retreat_path.rs`; the way out in 70-planner's `crates/plan/tests/retreat_out.rs`).
+  - Whether one block of wall holds a creeper out, and whether the pillar's click times right on the server.
+  - `creeper_pace` is not measured. 0.2159 (the player's walk) is a stated upper bound. The derived figure is 0.138, `(movement_speed 0.25 × goal speed 1.0)² / 0.454` by crates/sim/src/life.rs's formula, with both inputs from memory.
+- **Measure next:** the creeper's pace. Either a javap probe of `Creeper.createAttributes` and its `MeleeAttackGoal` speed, or a race's truth files (`.truth.rst`, creeper Pos once a minute) for positions over time.
 
 ## Walls (lead)
 
