@@ -87,7 +87,6 @@ Physics needs no change: the real body moved exactly as the client physics predi
 - **Needs:** a retreat from a `never_fight` kind, repeated around the same entity and the same work site, must end the loop. After N returns, the work site is given up (a new furnace elsewhere), or the bot waits out of sight until the creeper is gone. N comes from data, and every firing writes a ledger note.
 - **Decision:** not sprint's job; it belongs to #70 (strafe), where retreat movement is redesigned. Sprinting widens the gap on each retreat, but it does not end the loop.
 - **Done, in world terms:** in the races, no bot dies to a creeper after more than two retreats from the same creeper.
-||||||| 8744ed3b
 
 ### The cost of the vanilla inertia rule, by ledger lines (probe 46129430056)
 Every creeper retreat (`defend Creeper … (Retreat)`) in four 8 × 14 iron-kit races from `start=stone`:
@@ -98,7 +97,6 @@ Every creeper retreat (`defend Creeper … (Retreat)`) in four 8 × 14 iron-kit 
 | no-sprint, vanilla inertia (8643d925) | 46121815604, 46125605993 | 152 | 21 (13.8%) | 10 |
 
 A creeper reaches fuse range about as often in both arms. What changed is getting away once the fuse is lit: 13 of 14 escaped under the old rule, 11 of 21 under vanilla. The old rule's longer hops outran the 30-tick fuse, but that was an unearned edge the server never checked ([[inertia-before-the-move]]). Sprinting is how vanilla wins the distance back. The sprint arm is judged against this table, by the same probe.
-||||||| 8744ed3b
 
 ## The pace policy (S5, `plan::sprint`, `config/sprint.toml` `[policy]`)
 Which moves sprint, as a closed `sprint::Pace` read from the task in hand; the gate (`Plan::pace_gate`) runs last in `Plan::step`.
