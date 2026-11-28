@@ -571,6 +571,7 @@ impl Script {
                     yaw: [0.0, 90.0, 0.0, 90.0][side as usize],
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 }
             }
             Script::Straight { yaw } => Controls {
@@ -580,6 +581,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::JumpForward { yaw } => Controls {
                 forward: true,
@@ -588,6 +590,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SneakForward { yaw } => Controls {
                 forward: true,
@@ -596,6 +599,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SprintForward { yaw, jump, from } => Controls {
                 forward: tick >= from,
@@ -655,6 +659,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
         }
     }
