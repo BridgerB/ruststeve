@@ -64,3 +64,24 @@ A `ranged` foe the melee loop cannot reach, a blaze in flight, and a ghast are s
 - **A strike does return one** (probe 46173097642): `Player.attack` calls `Player.deflectProjectile`, which deflects a `#redirectable_projectile` along the player's look (`AIM_DEFLECT`, the player its new owner, `accelerationPower` 0.1). A blaze's small fireball cannot be returned at all.
 - **Decision:** no arrow is ever shot at a fireball. A ghast (10 health, 2 hits) is shot directly. Returning its fireball is a strike's job, a melee move, and not part of this issue's shooting.
 - **Status:** decided from the jar.
+
+### 4. The bow kit finds no string (snapshot races 46185738159 and 46185740825, 503c6c20, 2 lanes x 4 bots each)
+- **Seen:** no bot made a bow, on either world.
+  - **typecraft**, from the `ready` snapshot (race-45128866973 lane 6):
+    - every one of 8 bots began the kit under the open sky by day ("bow kit: begun");
+    - every one ended it with "no more walks" after 12 walks;
+    - 0 string of 3, 0 to 4 feathers, 0 cobwebs, 0 to 4 gravel;
+    - the kit took 1,526 to 4,130 ticks a bot.
+    - Of 44 kit hunts, 2 were spiders (both lost from sight). The rest were chickens.
+    - Lane 1 reached the fortress (snapshot-fortress lane 1) with no bow.
+  - **far-fortress**, from the `gear` snapshot (race-46127598383 lane 2):
+    - all 4 bots that reached the kit began it at dusk (ticks 5,720 to 6,220);
+    - all 4 ended it at once with "bow kit: night" (0 ticks, 0 walks).
+- **Structural cause:** string has two sources before the Nether, spiders and cobwebs, and the kit looks for both only on the surface by day, where neither is common. It ends at night, which is when surface spiders spawn. The bots' earlier cave time, where cave spiders and mineshaft cobwebs are, is not used.
+- **Cost:** 1,500 to 4,100 overworld ticks a bot, bought nothing.
+- **Needs:**
+  1. String from anywhere before the Nether: any spider or cave spider the defend kills is a string source, its drops picked up; a cobweb seen exposed in a cave is cut (hand or sword, 1 string, jar).
+  2. The kit at `ready` takes the night's spiders while the bot is armoured and over the danger line, with a hut to fall back on, as E8's end kit does.
+  3. A clock that ends the kit early once string is clearly not coming.
+- **Done, in world terms:** most bots that reach `ready` hold a bow, on two worlds, and the kit's ticks are counted.
+- **Status:** open. Both races were cancelled at 1:45 PM Denver, because no-bow fortress snapshots cannot judge the done condition.
