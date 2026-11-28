@@ -378,9 +378,12 @@ fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
     s.set((1607, 64, -33), BlockKind::Furnace);
     let (mut w, mut p) = armed_row(&s);
     give(&mut w, 11, ItemKind::Coal, 8);
-    // A fourth stone pickaxe to mine with: the row keeps its three as its own (with three held it
-    // crafts a wooden pickaxe first, probe 46185274416; the race's pack held four by tick 440).
+    // `mine-iron` (config/goals.toml) holds one stone pickaxe and keeps a spare one and 24 sticks
+    // beside the row's three: with fewer the row makes them first (a wooden pickaxe toward a
+    // stone one, probes 46185274416 and 46185778771).
     give(&mut w, 12, ItemKind::StonePickaxe, 1);
+    give(&mut w, 13, ItemKind::StonePickaxe, 1);
+    give(&mut w, 14, ItemKind::Stick, 6);
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
     assert!(
