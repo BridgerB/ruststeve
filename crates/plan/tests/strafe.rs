@@ -221,3 +221,158 @@ fn a_walk_with_no_look_is_the_walk_it_was() {
         assert!(none.more.held.is_none());
     }
 }
+
+// The retreat's look (`Plan::retreat_facing`): a creeper retreat the pace gate left walking backs
+// off facing the creeper.
+
+const CREEPER: i32 = 801;
+
+fn goal_table() -> Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+/// The overworld: stone to y 63, air over it, the feet at (8.5, 64, 8.5), a `kind` 6 south.
+fn field_with(kind: EntityKind) -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: plan::home::OVERWORLD.to_owned(),
+        game_type: 0,
+    }));
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    let pos = [8.5, 64.0, 8.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(6);
+    add(&mut w, CREEPER, kind, [8.5, 64.0, 14.5]);
+    w
+}
+
+/// A planner holding a retreat from the mob `kind` in `w`.
+fn retreating(w: &World, kind: EntityKind) -> Plan {
+    let table = goal_table();
+    let mut d = plan::defend::Defend::new(w, CREEPER, kind, &table.survival, 0);
+    d.stance = plan::defend::Stance::Retreat;
+    let mut p = Plan::with_table(Aim::Race, table);
+    p.task = plan::Task::Defend(Box::new(d));
+    p
+}
+
+/// The retreat's own move: straight away north (yaw 180), forward, the sprint as the gate left it.
+fn away(sprint: bool) -> physics::Controls {
+    physics::Controls {
+        forward: true,
+        yaw: 180.0,
+        sprint,
+        ..physics::Controls::default()
+    }
+}
+
+#[test]
+fn a_creeper_retreat_with_no_sprint_backs_off_facing_it() {
+    let w = field_with(EntityKind::Creeper);
+    let mut p = retreating(&w, EntityKind::Creeper);
+    let c = p.retreat_facing(&w, away(false));
+    assert_eq!(
+        moves::keys_of(&c),
+        Keys {
+            forward: false,
+            back: true,
+            left: false,
+            right: false,
+        }
+    );
+    assert!(off(c.yaw, 0.0) < 1e-6, "faces the creeper, south: {c:?}");
+    assert!(
+        off(moves::heading(&c).unwrap(), 180.0) < 1e-6,
+        "still north: {c:?}"
+    );
+    assert!(!c.sprint);
+    assert_eq!(
+        p.events
+            .iter()
+            .filter(|e| e.what == "strafe: retreat backs off facing the creeper (keys B, no sprint)")
+            .count(),
+        1,
+        "{:?}",
+        p.events
+    );
+    // The sprint had: faced the way, untouched.
+    assert_eq!(p.retreat_facing(&w, away(true)), away(true));
+    // Refused again: a flip, noted.
+    let _ = p.retreat_facing(&w, away(false));
+    assert_eq!(p.facing.ticks, 2);
+    assert_eq!(p.facing.flips, 1);
+    assert_eq!(
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("strafe: retreat backs off"))
+            .count(),
+        2
+    );
+    // A zombie retreat (not never_fight): untouched.
+    let z = field_with(EntityKind::Zombie);
+    let mut q = retreating(&z, EntityKind::Zombie);
+    assert_eq!(q.retreat_facing(&z, away(false)), away(false));
+    assert!(!q.events.iter().any(|e| e.what.starts_with("strafe: ")));
+}
+
+#[test]
+fn a_creeper_retreat_backing_into_a_step_gets_over_it() {
+    // A step a block high across the way north, a block and a bit behind the feet, deep enough
+    // that the back-off stays on it to the end.
+    let mut w = field_with(EntityKind::Creeper);
+    for x in 4..=12 {
+        for z in -20..=6 {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (x, 64, z),
+                state: state(BlockKind::Stone),
+            }));
+        }
+    }
+    let mut p = retreating(&w, EntityKind::Creeper);
+    let mut backed = 0;
+    for t in 1..80u64 {
+        w.ticks = t;
+        let Some(body) = w.body else { break };
+        // The retreat's move: away north, jumping when blocked (`walk::toward`'s rule).
+        let mine = physics::Controls {
+            jump: body.horizontal_collision,
+            ..away(false)
+        };
+        let c = p.retreat_facing(&w, mine);
+        backed += u32::from(c.back);
+        let next = {
+            let solid = |x, y, z| w.solid(x, y, z);
+            let fluid = |x, y, z| w.fluid(x, y, z);
+            let surface = |x, y, z| w.surface(x, y, z);
+            physics::step_fed(&solid, &fluid, &surface, &body, &c, w.player.food)
+        };
+        w.body = Some(next);
+    }
+    let end = w.body.map(|b| b.pos).unwrap_or_default();
+    assert!(backed > 0, "backed off with the back key");
+    assert!(end[1] >= 65.0 - 1e-9, "up on the step: {end:?}");
+    assert!(end[2] < 6.0, "past its edge: {end:?}");
+}

@@ -1039,6 +1039,10 @@ pub struct Plan {
     #[serde(default)]
     pub retreat: retreat_loop::RetreatLoop,
     // <<< strafe (70)
+    // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
+    #[serde(default)]
+    pub facing: moves::RetreatFacing,
+    // <<< strafe
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1210,6 +1214,7 @@ impl Plan {
             pace: sprint::PaceState::default(),
             // <<< sprint
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            facing: moves::RetreatFacing::default(),       // strafe (70)
             acts: Vec::new(),
         }
     }
@@ -1316,8 +1321,12 @@ impl Plan {
         self.track(w.session.server_ticks, notes_before);
         // >>> sprint (issue 56): the pace gate, last, on the controls as sent. Its notes come after
         // `track`, so they are never read as a task's reason.
-        self.pace_gate(w, c)
+        let c = self.pace_gate(w, c);
         // <<< sprint
+        // >>> strafe (70): a never-fight retreat the gate left walking faces its foe
+        // (`moves`); after the gate, so it reads the verdict.
+        self.retreat_facing(w, c)
+        // <<< strafe
     }
 
     // >>> lane seed (gen)
