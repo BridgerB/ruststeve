@@ -75,7 +75,8 @@ fn set(w: &mut World, pos: (i32, i32, i32), k: BlockKind) {
 /// - the tunnel up at x 62: y 21 at z -54..-52, y 22 at z -57..-51, and the creeper's head room
 ///   over the tip, y 23 at z -52..-51 (it stood at y 22 there, so those cells were air);
 /// - the stairs down south from (62, 19, -56) (air, no floor), each level three long:
-///   y 18 z -56..-57, y 17 z -56..-58, y 16 z -57..-59, on to y 12;
+///   y 18 z -56..-57, y 17 z -56..-58, y 16 z -57..-59, on to y 12, and from their foot a
+///   tunnel on south, two high, to z -80;
 /// - (62, 20, -56), over the first step, stone: the dig that opens the stairs.
 ///
 /// `long`: the tunnel runs on north, two high, to z -46 (case i's creeper past the dig's bound).
@@ -118,6 +119,13 @@ fn pocket(creeper: [f64; 3], blocks: i32, long: bool) -> World {
     for y in 12..=17 {
         let top = -(73 - y);
         air.extend((top - 2..=top).map(|z| (62, y, z)));
+    }
+    // The stairs' foot runs on south, two high, as b12's stairs did (probe 46196194530: on past
+    // y 11 out of the slice): out of reach the defend ends, rather than the bot standing at a
+    // dead end the test world made (CI 46199297361, case i: idle at the foot, 17.7 off).
+    air.push((62, 13, -63));
+    for z in -80..=-64 {
+        air.extend([(62, 12, z), (62, 13, z)]);
     }
     if long {
         for z in -51..=-46 {

@@ -80,12 +80,18 @@ impl Numbers {
 pub struct WayOut {
     pub tries: u32,
     pub run: Option<Try>,
-    /// The last "none" said, so a try that cannot fire is noted once for each reason.
+    /// The last "none" said (its reason only, never the distance), so a try that cannot fire is
+    /// noted once for each reason.
     #[serde(default)]
     pub said: Option<String>,
-    /// The last dig refused, noted once.
+    /// The last dig refused (its cell and ticks), noted once.
     #[serde(default)]
     pub refused: Option<String>,
+    /// A dig broke or a wall shut the foe's way in: the flee walks the way by route, not by away
+    /// steps (70-planner's case v: away steps at 4.9 never took the stairs' drop), until the
+    /// route ends or a try says none.
+    #[serde(default)]
+    pub opened: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -309,10 +315,10 @@ fn wall_cell(w: &World, body: &physics::Body, foe: [f64; 3]) -> Result<(Cell, Ce
 
 impl WayOut {
     fn none(&mut self, notes: &mut Vec<String>, why: &str, label: &str) {
-        let said = format!("retreat way out: none ({why}), {label}");
-        if self.said.as_deref() != Some(said.as_str()) {
-            notes.push(said.clone());
-            self.said = Some(said);
+        self.opened = false;
+        if self.said.as_deref() != Some(why) {
+            notes.push(format!("retreat way out: none ({why}), {label}"));
+            self.said = Some(why.to_owned());
         }
     }
 
@@ -346,11 +352,12 @@ impl WayOut {
                 #[allow(clippy::cast_precision_loss)]
                 let closes = t as f64 * n.pace;
                 if d <= n.fuse || (!shut && d - n.fuse <= closes) || t > n.ticks {
-                    let refused =
-                        format!("retreat way out: dig {cell:?} refused, {label}, dig {t} ticks");
-                    if self.refused.as_deref() != Some(refused.as_str()) {
-                        notes.push(refused.clone());
-                        self.refused = Some(refused);
+                    let key = format!("{cell:?} {t}");
+                    if self.refused.as_deref() != Some(key.as_str()) {
+                        notes.push(format!(
+                            "retreat way out: dig {cell:?} refused, {label}, dig {t} ticks"
+                        ));
+                        self.refused = Some(key);
                     }
                     why.push("dig refused".to_owned());
                 } else {
@@ -467,7 +474,10 @@ impl WayOut {
                 c.pitch = Some(pitch);
                 match status {
                     DigStatus::Running => Outcome::Running(c, act),
-                    DigStatus::Done => end(self, notes, "broken"),
+                    DigStatus::Done => {
+                        self.opened = true;
+                        end(self, notes, "broken")
+                    }
                     DigStatus::Failed(f) => end(self, notes, &format!("refused ({f:?})")),
                 }
             }
@@ -478,6 +488,7 @@ impl WayOut {
                 ..
             } => {
                 if full(kind(w, *cell)) {
+                    self.opened = true;
                     return end(self, notes, "placed");
                 }
                 if *clicked {

@@ -1199,6 +1199,7 @@ impl Defend {
                 if never
                     && d <= NEVER_CLOSE
                     && !holding // strafe (70)
+                    && !self.way_out.opened // strafe (70): a way just opened is walked by route
                     && let Some(yaw) = away_step(w, &body, pos)
                 {
                     self.away_steps += 1;
@@ -1254,6 +1255,10 @@ impl Defend {
                 // >>> strafe (70)
                 let first_search = self.fled_at.is_none();
                 let mut searched_none = false;
+                // A route of no steps is the bot at the goal already, not a route: never taken up,
+                // never noted, never a way out (70-planner's case i: "routed (route 0 steps)" and
+                // "straight" in turn at 17.7, a note each search).
+                let mut arrived = false;
                 // <<< strafe (70)
                 if self.flee.is_none()
                     && self
@@ -1283,10 +1288,15 @@ impl Defend {
                         });
                     }
                     // <<< strafe (70)
-                    if open || walk.route_now(w, tick) {
+                    // >>> strafe (70)
+                    let took = open || walk.route_now(w, tick);
+                    let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
+                    // <<< strafe (70)
+                    if took && steps == 0 {
+                        arrived = true; // strafe (70)
+                    } else if took {
                         // >>> strafe (70): a route taken up (not a replan of one in use).
                         if !had_route {
-                            let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
                             let end = if open {
                                 format!("open run {}", rules.away_run)
                             } else {
@@ -1318,7 +1328,7 @@ impl Defend {
                                 flat(end) <= flat(body.pos) + crate::retreat_out::ROOM_BLOCKS
                             })
                 });
-                if never && searched_now && no_room {
+                if never && searched_now && no_room && !arrived {
                     let mut said = Vec::new();
                     let started = self
                         .way_out
@@ -1347,6 +1357,7 @@ impl Defend {
                     }
                     self.flee = None;
                     route_ended = true; // strafe (70)
+                    self.way_out.opened = false; // strafe (70): the way the dig opened is walked
                 }
                 // >>> strafe (70): straight or held back, from a route that ended or was dropped,
                 // from the defend's first search, or after away steps, when a search finds none.

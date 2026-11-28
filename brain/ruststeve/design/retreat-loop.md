@@ -68,6 +68,7 @@ The flee search finds no route from a never-fought foe, or only a partial one th
   - The dig is `dig::Dig` with no drop collected, looking at the cell. It is given up inside the fuse range.
 - **Wall off:** a carried full block (cobblestone first, the seal's list) into the way in. It goes in the farthest cell of the way in within reach, clear of both bodies, clicked on `escape::against`'s face. Once the way in is shut, the next try digs ("…, its way in shut"), so the bot never stands.
 - **Pillar:** one block up, placed on the floor's top face under the feet at the top of a jump, with head room over.
+- **After it:** a dig broken or a wall placed sets `WayOut.opened`. The away steps then stay off, and the way is walked by route, until the route ends or a try says none: in 70-planner's case v, away steps at 4.9 never took the stairs' drop. A flee route of no steps is the goal already ("arrived"): it is not taken up, not noted, and starts no way out.
 - **Bounds:** `way_out_tries` (4) a defend, `way_out_ticks` (60) a try, then "budget spent". `creeper_pace` (0.215859, the player's walk) is a stated upper bound; 0.138 is the derived figure, unconfirmed.
 - **Notes:**
   - "retreat way out: dig (x, y, z), <kind> <id> at <d>, dig <t> ticks", and "dig … refused, …" (once);
