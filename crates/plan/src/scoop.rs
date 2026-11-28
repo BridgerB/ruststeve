@@ -603,6 +603,7 @@ impl Scoop {
                             Goal::Near { .. }
                             | Goal::Xz { .. }
                             | Goal::Away { .. }
+                            | Goal::AwayOpen { .. } // strafe (70)
                             | Goal::Afar { .. }
                             | Goal::Plane { .. }
                             | Goal::Reach { .. }

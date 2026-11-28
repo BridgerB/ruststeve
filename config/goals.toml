@@ -507,6 +507,11 @@ flee_clear = 20.0
 # back to a zombie at its furnace four times and died; 46121815604 rs-l06-b00 six times to a
 # creeper.
 retreat_returns = 1
+# Wall L3 (docs/problems/sprint.md): a route away from a foe (`Goal::AwayOpen`) ends only where the
+# ground runs on this many steps farther from it: the pace gate reads sprint::LOOK_AHEAD (2) blocks
+# along the facing, and one more keeps the end cell off a wall the sprint would stop at. Race
+# 46157448809 rs-l00-b12 stood boxed 2,300 ticks with a creeper at 5.
+away_run = 3
 # <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in
