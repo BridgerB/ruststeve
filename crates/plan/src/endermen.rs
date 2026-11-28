@@ -2425,7 +2425,9 @@ impl Plan {
     /// bot's (those on the dragon skip `row`, noted), else, as `angry`, the nearest one when an
     /// enderman hit the bot lately. Elsewhere `angry` itself.
     pub(crate) fn angry_at_bot(&mut self, w: &World, row: Option<Skip>) -> Option<i32> {
-        if !crate::end::in_end(w) {
+        // >>> end (80): with no whom rule, the nearest angry one as before issue 80.
+        if !crate::end::in_end(w) || !self.end_rules().whom {
+            // <<< end (80)
             return angry(w);
         }
         let feet = w.body?.pos;

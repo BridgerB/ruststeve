@@ -1213,4 +1213,8 @@ whom_note_every = 200
 # the bot" before they landed: 2 struck by the bot (809 twice), 3 stared at (856 twice, 780
 # once), 2 by the danger guard (856 last two); 0 held "on the dragon" (replay probe 46170213774).
 whom_behaviour = false
+# >>> end (80): the whom rule at all; false takes every angry enderman as the bot's (9e1cfa0's
+# rows), for the split race against 90c9efe2 (the director, 2026-11-28).
+whom = false
+# <<< end (80)
 # <<< pumpkin

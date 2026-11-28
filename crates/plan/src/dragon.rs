@@ -4712,10 +4712,15 @@ impl Plan {
         let capped = self.dragon.ender_capped;
         // One at a time only (wall 46: race 46063334187 lane 7 fought 3 or 4 at once and lost).
         // >>> pumpkin (issue 80): the bot's only.
-        let single = self
-            .angry_at_bot_near(w, body.pos, ENDER_WATER_NEAR, None)
-            .len()
-            <= 1;
+        let single = if self.end_rules().whom {
+            self.angry_at_bot_near(w, body.pos, ENDER_WATER_NEAR, None)
+                .len()
+                <= 1
+        } else {
+            // >>> end (80): no whom rule, every angry one
+            angry_endermen(w, body.pos).0 <= 1
+            // <<< end (80)
+        };
         // <<< pumpkin
         // Struck from the covered cell's edge in reach, over the line (40 health, the sword's 6).
         if covered && in_reach && above && single {
@@ -4891,10 +4896,16 @@ impl Plan {
         // is the dragon's (the jar's hurt-by target), so a dragon hurt calls for no pour (race
         // 46063334187 lane 7, wall 46: the four the charge angered at 13,160 hit the bot only from
         // 13,380, after its strikes at 13,280 to 13,360 made them its own).
-        let n = self
-            .angry_at_bot_near(w, feet, ENDER_WATER_NEAR, Some(crate::endermen::Skip::Pour))
-            .len();
-        let hurt = false;
+        let (n, hurt) = if self.end_rules().whom {
+            let n = self
+                .angry_at_bot_near(w, feet, ENDER_WATER_NEAR, Some(crate::endermen::Skip::Pour))
+                .len();
+            (n, false)
+        } else {
+            // >>> end (80): no whom rule, every angry one and its hurt
+            angry_endermen(w, feet)
+            // <<< end (80)
+        };
         // <<< pumpkin
         let held = |k: ItemKind| crate::craft::count(w, k);
         let look = |to: [f64; 3]| {
