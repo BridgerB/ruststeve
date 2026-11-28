@@ -16,8 +16,8 @@
 //! filter, both turned into a shot), or a `shot_only` kind (a ghast: shot in sight within
 //! `shot_only_max_range`, never a melee foe, never in `ranged`).
 //!
-//! **Fireballs first**: a fireball (a ghast's or a blaze's) whose line passes within
-//! `defend::DODGE_CLEAR` of the body bars a draw (`Bar::Fireball`): the draw is let go and, in a
+//! **Fireballs first**: a fireball (a ghast's or a blaze's) whose line passes within its kind's
+//! clearance of the body (`defend::clear_of`: a ghast's blast reach 2, a blaze's 1.5) bars a draw (`Bar::Fireball`): the draw is let go and, in a
 //! defend begun for the bow, the volley steps out of the line itself (`VolleyState::dodge`); in
 //! any other the defend's own dodge runs. An arrow is never aimed at a fireball (an arrow does not
 //! return a ghast's: config/archery.toml).
@@ -192,25 +192,19 @@ fn middle(p: [f64; 3]) -> [f64; 3] {
     [p[0], p[1] + 0.9, p[2]]
 }
 
-/// The nearest live fireball (a ghast's `fireball` or a blaze's `small_fireball`) within
-/// `defend::DODGE_RANGE` whose line passes within `defend::DODGE_CLEAR` of the body at `feet`
-/// (`defend::dodge_side` on the velocity heard, else the spawn's; one with neither, or a still
-/// one, is taken to fly at the body): its id, its
-/// distance and the side to step out to.
+/// The nearest live fireball whose line passes within its kind's clearance of the body at `feet`
+/// (`defend::fireball_in_line`, the finder defend's own dodge uses too: a ghast's within
+/// `defend::LARGE_FIREBALL_CLEAR`, a blaze's within `defend::DODGE_CLEAR`): its id, its distance
+/// and the side to step out to.
 pub fn fireball_in_line(w: &World, feet: [f64; 3]) -> Option<(i32, f64, [f64; 2])> {
-    let mid = middle(feet);
+    defend::fireball_in_line(w, middle(feet), &[]).map(|b| (b.id, b.far, b.side))
+}
+
+/// The clearance of the fireball with this id (`defend::clear_of` its kind), for the notes.
+fn clear_of_id(w: &World, id: i32) -> f64 {
     w.entities
-        .iter()
-        .filter(|(_, e)| {
-            !e.dead && matches!(e.kind, EntityKind::Fireball | EntityKind::SmallFireball)
-        })
-        .map(|(id, e)| (dist(e.pos, mid), *id, e))
-        .filter(|(d, _, _)| *d <= defend::DODGE_RANGE)
-        .filter_map(|(d, id, e)| {
-            defend::dodge_side(mid, e.pos, e.velocity.or(e.spawn_velocity)).map(|s| (d, id, s))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-        .map(|(d, id, s)| (id, d, s))
+        .get(&id)
+        .map_or(defend::DODGE_CLEAR, |e| defend::clear_of(e.kind))
 }
 
 /// What bars a draw now. A closed set: each is named in the draw's ledger note.
@@ -742,7 +736,7 @@ impl VolleyState {
                     "let go for a fireball",
                     format!(
                         "fireball {id} {far:.1} off, its line within {}",
-                        defend::DODGE_CLEAR
+                        clear_of_id(w, id)
                     ),
                 );
                 if d.by_bow {
@@ -932,7 +926,7 @@ impl VolleyState {
                 format!("volley: dodge fireball {ball}"),
                 format!(
                     "{far:.1} off, its line within {} of the body, fighting {:?} {}: the draw let go, {} ticks along yaw {yaw:.0}; {} dodges",
-                    defend::DODGE_CLEAR,
+                    clear_of_id(w, ball),
                     d.kind,
                     d.foe,
                     defend::DODGE_TICKS,
