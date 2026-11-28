@@ -7,7 +7,7 @@
 //! enderman held "on the dragon" when it hit the bot.
 //!
 //! ```text
-//! cargo run -p replay --bin whom -- <file.rsr>... [--force]
+//! cargo run -p replay --bin whom -- <file.rsr>... [--force] [--no-behaviour]
 //! ```
 
 use std::collections::BTreeMap;
@@ -44,7 +44,7 @@ struct Story {
     /// The verdict held at the last tick judged.
     last: Option<Whose>,
     /// Hits on the bot: the tick and the verdict held before it.
-    hits: Vec<(u64, Option<Whose>)>,
+    hits: Vec<(u64, Option<Whose>, Option<Whose>)>,
     /// Each change of verdict after the first (bot's and why, or the dragon's), with its tick.
     changes: Vec<(u64, String)>,
 }
@@ -105,7 +105,7 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
                             if s.hits.last().is_some_and(|h| h.0 == now) {
                                 continue;
                             }
-                            s.hits.push((now, s.last));
+                            s.hits.push((now, s.last, None));
                         }
                     }
                 }
@@ -124,8 +124,12 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
                 let melee = nearest_angry(w, body.pos, rules.melee);
                 let ids: Vec<i32> = tracks.iter().map(|x| x.id).collect();
                 for id in ids {
-                    let v = judge(&mut tracks, w, id, &[], melee);
+                    let v = judge(&mut tracks, w, id, &[], melee, rules);
                     let s = stories.entry(id).or_default();
+                    // The verdict at the first judgement after each hit.
+                    for h in s.hits.iter_mut().filter(|h| h.2.is_none() && h.0 < now) {
+                        h.2 = Some(v);
+                    }
                     if s.first.is_none() {
                         let dragon = matches!(v, Whose::Dragons { .. });
                         s.first = Some((now, verdict(v), dragon));
@@ -176,7 +180,10 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
         let hits: Vec<String> = s
             .hits
             .iter()
-            .map(|(h, v)| format!("{h} ({})", v.map_or_else(|| "unjudged".to_owned(), verdict)))
+            .map(|(h, v, after)| {
+                let say = |v: &Option<Whose>| v.map_or_else(|| "unjudged".to_owned(), verdict);
+                format!("{h} (before {}, after {})", say(v), say(after))
+            })
             .collect();
         println!(
             "{at:>8} enderman#{id} first {v}; hit the bot {} times{}{}",
@@ -201,7 +208,27 @@ fn run() -> Result<(), String> {
     if files.is_empty() {
         return Err("usage: whom <file.rsr>... [--force]".to_owned());
     }
-    let rules = WhomRules::of(&plan::end_portal::EndKitRules::default());
+    // The danger line from the config, as the planner reads it.
+    let goals: plan::make::Goals = toml::from_str(
+        &std::fs::read_to_string("config/goals.toml")
+            .map_err(|e| format!("config/goals.toml: {e}"))?,
+    )
+    .map_err(|e| format!("config/goals.toml: {e}"))?;
+    let table = plan::make::Table::new(&goals).map_err(|e| format!("the goal table: {e:?}"))?;
+    let mut rules = WhomRules::of(&table.end_kit, table.survival.danger_health);
+    // `--behaviour` / `--no-behaviour`: closing in and a landing near asked or not, over the
+    // config's `[end_kit] whom_behaviour`.
+    if args.iter().any(|a| a == "--behaviour") {
+        rules.behaviour = true;
+    }
+    // `--no-behaviour`: closing in and a landing near left out (`[end_kit] whom_behaviour`).
+    if args.iter().any(|a| a == "--no-behaviour") {
+        rules.behaviour = false;
+    }
+    println!(
+        "behaviour rule {}",
+        if rules.behaviour { "on" } else { "off" }
+    );
     let mut t = Totals::default();
     for f in files {
         if let Err(e) = one(f, force, &rules, &mut t) {

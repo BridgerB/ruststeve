@@ -68,6 +68,13 @@ fn the_end(at: [f64; 3]) -> World {
     w
 }
 
+/// The config's whom numbers, behaviour on, the danger line 8.
+fn rules() -> WhomRules {
+    let mut r = WhomRules::of(&plan::end_portal::EndKitRules::default(), 8.0);
+    r.behaviour = true;
+    r
+}
+
 fn hurt(w: &mut World, at: u64, by_bot: bool, cause: Option<i32>, kind: &str) {
     w.entities.get_mut(&ENDER).unwrap().hurts.push(Hurt {
         at_tick: at,
@@ -91,7 +98,7 @@ fn an_enderman_the_dragon_hurt_gets_no_water() {
     let mut w = the_end([16.5, 60.0, 10.5]);
     hurt(&mut w, 990, false, Some(DRAGON), "minecraft:mob_attack");
     assert!(matches!(
-        whose(&w, ENDER, None, &[], None),
+        whose(&w, ENDER, None, &[], None, &rules()),
         Whose::Dragons {
             by: Some(DRAGON),
             ..
@@ -115,7 +122,7 @@ fn our_own_water_on_it_after_the_dragon_does_not_make_it_the_bots() {
     // A drown has no entity: it sets no target.
     hurt(&mut w, 995, false, None, "minecraft:drown");
     assert!(matches!(
-        whose(&w, ENDER, None, &[], None),
+        whose(&w, ENDER, None, &[], None, &rules()),
         Whose::Dragons { at: 980, .. }
     ));
 }
@@ -126,7 +133,7 @@ fn an_enderman_the_bot_struck_gets_the_water() {
     hurt(&mut w, 980, false, Some(DRAGON), "minecraft:mob_attack");
     hurt(&mut w, 990, true, Some(1), "minecraft:player_attack");
     assert_eq!(
-        whose(&w, ENDER, None, &[], None),
+        whose(&w, ENDER, None, &[], None, &rules()),
         Whose::Bots(BotsWhy::StruckByBot)
     );
     let mut p = Plan::with_table(Aim::Race, table());
@@ -137,7 +144,7 @@ fn an_enderman_the_bot_struck_gets_the_water() {
 fn an_angry_enderman_with_no_hurt_seen_is_the_bots() {
     let w = the_end([16.5, 60.0, 10.5]);
     assert_eq!(
-        whose(&w, ENDER, None, &[], None),
+        whose(&w, ENDER, None, &[], None, &rules()),
         Whose::Bots(BotsWhy::NoHurtSeen)
     );
     let mut p = Plan::with_table(Aim::Race, table());
@@ -178,13 +185,7 @@ fn at(tick: u64, pos: [f64; 3], bot: [f64; 3], dragon: Option<[f64; 3]>) -> Whom
 
 #[test]
 fn closing_and_a_teleport_landing_near_are_the_bots() {
-    let r = WhomRules {
-        close: 4.0,
-        close_ticks: 40,
-        land_near: 8.0,
-        jump: 4.0,
-        melee: 5.0,
-    };
+    let r = rules();
     let track = |seen: Vec<WhomSeen>| WhomTrack {
         id: ENDER,
         seen,
@@ -232,4 +233,45 @@ fn closing_and_a_teleport_landing_near_are_the_bots() {
     let d = Some([4.243, 0.0, 6.0]);
     let t = track(vec![at(0, from, o, d), at(1, to, o, d)]);
     assert_eq!(came_at(&t, &r), None, "it went to the dragon");
+}
+
+#[test]
+fn at_or_under_danger_an_enderman_on_the_dragon_gets_the_water() {
+    let mut w = the_end([16.5, 60.0, 10.5]);
+    hurt(&mut w, 990, false, Some(DRAGON), "minecraft:mob_attack");
+    w.player.health = Some(6.0);
+    assert_eq!(
+        whose(&w, ENDER, None, &[], None, &rules()),
+        Whose::Bots(BotsWhy::DangerHealth)
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(poured(&mut p, &w, 1), "{:#?}", p.events);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "enderman 41 treated as at the bot: health 6.0 at or under danger")
+    );
+    // Over the line again: the dragon's.
+    w.player.health = Some(20.0);
+    assert!(matches!(
+        whose(&w, ENDER, None, &[], None, &rules()),
+        Whose::Dragons { .. }
+    ));
+}
+
+#[test]
+fn a_blow_from_it_makes_it_the_bots_at_once() {
+    // On the dragon, then it hits the bot: the nearest angry one within the blow's reach.
+    let mut w = the_end([12.5, 60.0, 10.5]);
+    hurt(&mut w, 990, false, Some(DRAGON), "minecraft:mob_attack");
+    w.hits.push(world::Hit {
+        at_tick: 1000,
+        damage_type: "minecraft:mob_attack".to_owned(),
+        cause: Some(EntityKind::Enderman),
+        direct: Some(EntityKind::Enderman),
+    });
+    assert_eq!(
+        whose(&w, ENDER, None, &[], Some(ENDER), &rules()),
+        Whose::Bots(BotsWhy::HitTheBot)
+    );
 }

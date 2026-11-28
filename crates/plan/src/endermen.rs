@@ -251,6 +251,9 @@ pub struct EnderState {
     /// Answers skipped for an enderman on the dragon, by row (`Skip::name`), in the run.
     #[serde(default)]
     pub dragon_skips: std::collections::BTreeMap<String, u64>,
+    /// Times the danger guard took an enderman as the bot's.
+    #[serde(default)]
+    pub danger_guards: u64,
     // <<< pumpkin
     /// Endermen seen with the stared-at flag set: near misses, each noted once.
     #[serde(default)]
@@ -1982,6 +1985,9 @@ pub enum BotsWhy {
     Provoked,
     /// Angry with no hurt with an entity seen: in doubt, the bot's.
     NoHurtSeen,
+    /// The bot's health at or under the danger line with it within the water's reach: the
+    /// structural guard, whatever its target (never a fight under danger health).
+    DangerHealth,
     /// It came at the bot: closer by `whom_close` within `whom_close_ticks`.
     Closing,
     /// A teleport landed it within `whom_land_near` of the bot.
@@ -1996,6 +2002,7 @@ impl BotsWhy {
             BotsWhy::StaredAt => "stared at",
             BotsWhy::Provoked => "provoked",
             BotsWhy::NoHurtSeen => "no hurt seen",
+            BotsWhy::DangerHealth => "health at or under danger",
             BotsWhy::Closing => "closing in",
             BotsWhy::LandedNear => "landed near",
         }
@@ -2011,7 +2018,9 @@ impl BotsWhy {
             BotsWhy::Closing | BotsWhy::LandedNear | BotsWhy::StruckByBot | BotsWhy::HitTheBot => {
                 true
             }
-            BotsWhy::StaredAt | BotsWhy::Provoked | BotsWhy::NoHurtSeen => false,
+            BotsWhy::StaredAt | BotsWhy::Provoked | BotsWhy::NoHurtSeen | BotsWhy::DangerHealth => {
+                false
+            }
         }
     }
 }
@@ -2057,6 +2066,9 @@ pub struct WhomTrack {
     pub bots: Option<BotsWhy>,
     pub skips: u64,
     pub noted_at: Option<u64>,
+    /// The danger guard holds it now (noted when it begins).
+    #[serde(default)]
+    pub guarded: bool,
 }
 
 /// One sample of an angry enderman: the server tick, its distance from the bot, its feet, the
@@ -2078,6 +2090,12 @@ pub struct WhomRules {
     pub land_near: f64,
     pub jump: f64,
     pub melee: f64,
+    /// `came_at` is asked at all (`[end_kit] whom_behaviour`).
+    pub behaviour: bool,
+    /// The guard: at or under the danger line (`[survival] danger_health`) every angry enderman
+    /// within `danger_reach` (the water's reach, `dragon::ENDER_WATER_NEAR`) is the bot's.
+    pub danger: f32,
+    pub danger_reach: f64,
 }
 
 /// Whether an enderman's creepy flag is set (it has a target).
@@ -2136,12 +2154,20 @@ pub fn whose(
     track: Option<&WhomTrack>,
     provoked: &[i32],
     nearest_in_melee: Option<i32>,
+    r: &WhomRules,
 ) -> Whose {
     let Some(e) = w.entities.get(&id) else {
         return Whose::Bots(BotsWhy::NoHurtSeen);
     };
     if let Some(why) = track.and_then(|t| t.bots) {
         return Whose::Bots(why);
+    }
+    let low = w.player.health.is_some_and(|h| h <= r.danger);
+    if low
+        && w.body
+            .is_some_and(|b| distance(e.pos, b.pos) <= r.danger_reach)
+    {
+        return Whose::Bots(BotsWhy::DangerHealth);
     }
     if matches!(e.metadata.get(&STARED_INDEX), Some(MetaValue::Bool(true))) {
         return Whose::Bots(BotsWhy::StaredAt);
@@ -2166,14 +2192,17 @@ pub fn whose(
 }
 
 impl WhomRules {
-    /// The numbers from `[end_kit]`.
-    pub fn of(r: &crate::end_portal::EndKitRules) -> Self {
+    /// The numbers from `[end_kit]`, and the danger line from `[survival]`.
+    pub fn of(r: &crate::end_portal::EndKitRules, danger: f32) -> Self {
         WhomRules {
+            danger,
+            danger_reach: crate::dragon::ENDER_WATER_NEAR,
             close: r.whom_close,
             close_ticks: r.whom_close_ticks,
             land_near: r.whom_land_near,
             jump: r.whom_jump,
             melee: r.whom_melee,
+            behaviour: r.whom_behaviour,
         }
     }
 }
@@ -2227,7 +2256,8 @@ pub fn whom_fold(
         });
         t.seen
             .retain(|s| now.saturating_sub(s.tick) <= r.close_ticks);
-        if t.bots.is_none()
+        if r.behaviour
+            && t.bots.is_none()
             && let Some(why) = came_at(t, r)
         {
             t.bots = Some(why);
@@ -2255,9 +2285,10 @@ pub fn judge(
     id: i32,
     provoked: &[i32],
     nearest_in_melee: Option<i32>,
+    r: &WhomRules,
 ) -> Whose {
     let track = tracks.iter().find(|t| t.id == id);
-    let v = whose(w, id, track, provoked, nearest_in_melee);
+    let v = whose(w, id, track, provoked, nearest_in_melee, r);
     if let Whose::Bots(why) = v
         && why.sticky()
         && let Some(t) = tracks.iter_mut().find(|t| t.id == id)
@@ -2270,7 +2301,11 @@ pub fn judge(
 
 impl Plan {
     fn whom_rules(&self) -> WhomRules {
-        WhomRules::of(&self.end_rules())
+        let danger = self
+            .table
+            .as_ref()
+            .map_or(8.0, |t| t.survival.danger_health);
+        WhomRules::of(&self.end_rules(), danger)
     }
 
     /// `whom_fold` on the plan's tracks, a judgement of the bot's noted once.
@@ -2287,13 +2322,38 @@ impl Plan {
     }
 
     fn whose_now(&mut self, w: &World, id: i32, nearest_in_melee: Option<i32>) -> Whose {
-        judge(
+        let r = self.whom_rules();
+        let v = judge(
             &mut self.ender.whom,
             w,
             id,
             &self.pearls.provoked,
             nearest_in_melee,
-        )
+            &r,
+        );
+        // The guard noted each time it fires: once each time it takes an enderman.
+        let guard = v == Whose::Bots(BotsWhy::DangerHealth);
+        if let Some(t) = self.ender.whom.iter_mut().find(|t| t.id == id)
+            && t.guarded != guard
+        {
+            t.guarded = guard;
+            if guard {
+                self.ender.danger_guards += 1;
+                let n = self.ender.danger_guards;
+                self.note(
+                    w.ticks,
+                    format!(
+                        "enderman {id} treated as at the bot: health {:.1} at or under danger",
+                        w.player.health.unwrap_or(0.0)
+                    ),
+                    format!(
+                        "the danger line {}, within {}; {n} in the run",
+                        r.danger, r.danger_reach
+                    ),
+                );
+            }
+        }
+        v
     }
 
     /// The angry endermen within `reach` of `feet` that are the bot's, nearest first; each on
