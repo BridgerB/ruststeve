@@ -6,11 +6,12 @@ tags: [plan, walk, strafe, dodge, dragon, sprint, movement]
 aliases: [strafe, moves, plan::moves, relative, hold, watching, heading, Walk look, look held, back key, left key, right key, Pace::Dodge]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@29c452da
+verifiedAgainst: ruststeve@673e40ad
 sourceRefs:
   - "ruststeve:crates/plan/src/moves.rs#pub fn relative(look_yaw: f64, want_yaw: f64) -> Keys {"
   - "ruststeve:crates/plan/src/moves.rs#pub fn hold(threat_yaw: f64, want_yaw: f64) -> Hold {"
   - "ruststeve:crates/plan/src/moves.rs#pub fn heading(c: &Controls) -> Option<f64> {"
+  - "ruststeve:crates/plan/src/moves.rs#pub fn retreat_facing(&mut self, w: &world::World, c: Controls) -> Controls {"
   - "ruststeve:crates/plan/src/walk.rs#pub fn look_at(&mut self, point: Option<[f64; 3]>) {"
   - "ruststeve:crates/plan/src/sprint.rs#Pace::Dodge => \"dodge\","
   - "ruststeve:crates/plan/src/dragon.rs#pub fn dodge_threat(w: &World, id: Option<i32>) -> Option<([f64; 3], &'static str)> {"
@@ -31,7 +32,7 @@ Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` an
 - `crates/plan/src/walk.rs` - `Walk::look_at`, `More::look`, `More::held`: a walk that holds its eyes on a point.
 - `crates/plan/src/dragon.rs` - the fireball, charge and knock dodges (`fireball_dodge_step`) and the pace in sight (`pace_step`) walk with the look held; `breath_ahead` reads the way of travel.
 - `crates/plan/src/sprint.rs` - the gate's ground look-ahead and wall check read the way of travel; a dodge's move is `Pace::Dodge` (no food budget, the floor and the ground rules kept; [[sprint]]).
-- `crates/plan/tests/strafe.rs` - the dodge sideways with the look held, the retreat backing off facing the foe, a walk with no look unchanged.
+- `crates/plan/tests/strafe.rs` - the dodge sideways with the look held, the retreat backing off facing the foe (and over a one-block step), a walk with no look unchanged.
 
 ## How it works
 - **Eight ways.** The keys make vanilla's input vector (strafe = left - right, forward = forward - back), turned by the yaw: left goes toward yaw - 90 (facing south, +z, left is east, +x), right toward yaw + 90, a diagonal exactly 45 between. `Keys::offset` is the way's angle off the look; `heading(c)` the yaw the body goes along (a forward-only move's heading is its yaw, bit for bit).
@@ -40,6 +41,7 @@ Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` an
 - **`apply` / `watching`** put the keys and the look on a move; the sprint wish is kept only with forward held. A tick with no key held keeps still with its eyes on the threat.
 - **The walk** (`Walk::look_at(Some(point))`): each running tick the walk's own move (`step_facing`, unchanged) is turned by `watching` with the point's bearing; `More::held` is the hold made, for the caller's note. `None` is the walk it always was.
 - **The End.** The dodge's walk and its straight press (from water, after a failed walk) hold the look on the fireball while it is seen, else the dragon (`dodge_threat`); the pace leg in a strafe on the dragon. Yaw only: the pitch is left to `end_gaze`'s enderman-safe look (eyes down unless an act asks).
+- **The retreat** (`Plan::retreat_facing`, after the pace gate): a Defend retreat from a `never_fight` kind (the creeper) whose move goes on with no sprint (the gate refused it or the body cannot) backs off with its eyes on the foe, the way unchanged: straight away, the back key, no speed given up. With the sprint had it faces the way and sprints; each facing begun again after that is a flip. Not in water. "strafe: retreat backs off facing the creeper (keys B, no sprint)" each time a facing begins, with the task's ticks and flips; `Plan::facing` (`RetreatFacing`) counts them.
 - **Ledger.** "strafe: fireball dodge to [12, 64, 6], look held on the fireball (keys F+L, sprint asked)" once a dodge (fireball, charge or knock); "strafe: paced in sight to …, look held on the dragon (…)" once a strafe. `DragonState::strafe_ticks` and `strafe_sprint_ticks` count the ticks moved with the look held and those with the sprint asked.
 
 ## Gotchas
@@ -47,7 +49,7 @@ Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` an
 - **`shield::controls` clears only forward.** Harmless while only End moves hold a look (its threats are the Nether's); a walk with a look near a blaze would keep its side key.
 
 ## Limits
-- The retreat (creeper, defend) does not hold a look yet: the planner test shows the walk backs off facing a foe; its wiring is the retreat walls' (sprint.md L1, L3).
+- Only a `never_fight` retreat with no sprint faces its foe; other retreats and a fight's back-off do not hold a look.
 - A fight does not circle its target yet.
 
 ## See also
