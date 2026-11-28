@@ -2730,7 +2730,8 @@ watch = [[20, 30, 0], [20, 29, 0]]
 # <<< E8
 
 # >>> barter (82)
-# Issue 82's barter rows (docs/problems/barter.md). Each is on landing 10, 30 apart, at Normal (a
+# Issue 82's barter rows (docs/problems/barter.md). Each is on landing 10, 30 apart within its
+# captured 7 columns (parity 46183539159: dz 120 had no surface), at Normal (a
 # piglin is a monster: peaceful removes it). The piglin is a `summon` with its AI kept and immune
 # to zombification (`summon_nbt`: in the overworld a piglin turns zombified after 300 ticks,
 # `AbstractPiglin.timeInOverworld`). Each row reports (`report`) the piglins and the item
@@ -2816,7 +2817,7 @@ fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone
 id = "p03-barter-block"
 landing = 10
 dx = 100
-dz = 120
+dz = -30
 script = "break:20:1:0:0"
 ticks = 120
 difficulty = "normal"
