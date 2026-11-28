@@ -3,10 +3,10 @@ title: Food and hunting
 description: How the bot keeps fed (plan::eat and plan::hunt, issue 12c, ports of the core of clojurecraft's eat.clj and forage.clj) - the eat and hunt always-rows, the survival numbers as data, choosing safe food from the generated food components, prey derived from the generated mob loot, strikes paced by the weapon's cooldown, the pickup, and the model's mob drops.
 type: reference
 tags: [plan, food, eat, hunt, survival, always-rows, loot]
-aliases: [eat, hunt, Eat, Hunt, hungry_below, unsafe_foods, hunt_radius, starving_radius, prey, game animals, MOB_DROPS, mob_drops_of, meals, kills, survival rules]
+aliases: [food plan, FoodPlan, food look, eat, hunt, Eat, Hunt, hungry_below, unsafe_foods, hunt_radius, starving_radius, prey, game animals, MOB_DROPS, mob_drops_of, meals, kills, survival rules]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@6dfd4da clojurecraft@be85a92
+verifiedAgainst: ruststeve@e51a7cf clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/eat.rs#pub fn best_food(w: &World, rules: &SurvivalRules) -> Option<ItemKind> {"
   - "ruststeve:crates/plan/src/hunt.rs#pub fn game(kind: EntityKind, rules: &SurvivalRules) -> bool {"
@@ -16,6 +16,10 @@ sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn iron_pickaxes_fuelled("
   - "ruststeve:crates/plan/tests/iron_pickaxe.rs#fn the_cook_site_makes_an_iron_pickaxe_after_the_shields() {"
   - "ruststeve:crates/bot/tests/food.rs#fn hungry_with_nothing_it_hunts_a_cow_and_eats_the_beef() {"
+  - "ruststeve:crates/plan/src/food.rs#pub fn spend(leg: &Leg, ex: &Exhaustion) -> f64 {"
+  - "ruststeve:crates/plan/src/food.rs#pub(crate) fn opening_food("
+  - "ruststeve:config/food.toml#look_dry_walks = 4"
+  - "ruststeve:crates/plan/tests/food.rs#fn a_30_minute_leg_with_3_steak_asks_for_more() {"
   - "clojurecraft:src/clojurecraft/eat.clj#(def hungry-below 14)"
   - "clojurecraft:src/clojurecraft/forage.clj#(def hunt-radius 24)"
 related:
@@ -62,3 +66,4 @@ Issue 12c. An hour of play spends the food bar (jumps, digging, healing), and on
 - **Warped and crimson wood is no fuel, its sticks are** (issue 19d): the jar's `#non_flammable_wood` holds every warped and crimson item, but not `stick`, which burns 100 ticks whatever planks made it. `cook_goal` counts sticks over `STICK_RESERVE` as fuel, and its fuel row counts only planks that burn; with nether wood held it names the planks of a held log that burns ("item:oak_planks"), else sticks ("item:stick", crafted from the warped planks). Test `warped_wood_burns_as_sticks_and_the_cook_asks_for_them` (plan home).
 - **The cook's hut** (overworld-leg wall 11): before the first smelt on the surface the bot walls itself in with held cobblestone (`cover::hut_block`, `Plan::hut_step`), and hunts nothing while walled in; the fuel row holds the shields' planks as well.
 - **A meal has a cap, and the dragon cuts one** (issue 20g, end-dragon walls 39 and 44): a running eat is cut, its use let go, past `dragon::MEAL_CAP_TICKS` (100: the 32 of a meal and the 60 of its answer), in any dimension, and in the End at once unless the dragon is in its holding pattern more than `MEAL_CLEAR` (40) off and no cloud is on the feet (`Plan::meal_cut`, `dragon_holds_meal`; ledger "eat cut: …"). An eat held off by a row froze for 2,360 ticks (dev race 46048455555 lane 1).
+- **The food plan per leg** (issue 78, docs/problems/food.md wall 1, `crates/plan/src/food.rs`, `config/food.toml`): a leg (`[[leg]]`: ticks, a measured spend in food points a thousand ticks, health expected to be healed at `heal_per_hp` 6 exhaustion, sprint beyond the sprint budget) spends `food::spend`; the bot holds `food::held`: the bar down to `hungry_below`, the saturation, and every safe food in the pack at its hunger plus saturation. A gap ranks the covers seen by food points a tick of work (`food::covers`): animals the server shows (the walk at 4.317 blocks a second and the median hunt's 200 ticks) and ripe crops with an exposed face (`World::crop_age` at its last age; the mean ripe drop from the loot table), never a scan. The first stocking (`Plan::opening_food`, from `clean_flow`) asks it for the `opening` leg instead of `food_reserve` 48 in the pack: covered, it goes on at once ("food plan", "food plan: covered"); a gap digs ripe crops in reach or walks to them ("food: dig crop", "food: walk to crop"), walks toward an animal beyond the hunt row's radius ("food: walk toward"), else looks for food while its walks find something: `look_dry_walks` (4) walks in a row with no cover seen and no food gained end the look ("food look over"), and the old `provision_ticks * 3` clock stays the outer cap. G1 before it: 111 of 112 bots of relay 46175459562 looked to the 18,000-tick clock, the median one holding 0 food points at the end. The second stocking (`meat_stock`) is unchanged; animals in view are still hunted while provisioning. Tests: `crates/plan/tests/food.rs`.

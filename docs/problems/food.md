@@ -1,0 +1,38 @@
+# Food: the opening hunt, and renewable food (issue 78)
+
+Issue #78's walls. The design is on the issue (the lead's plan comment); the jar's numbers and the baseline are in [`food-observe.md`](food-observe.md).
+
+## Wall 1 (G1): the opening hunt spends 18,000 ticks on every seed
+
+From `docs/problems/seeds.md` G1 (the seeds relay on 4a1bda89, first leg race 46124595679).
+
+### Needs
+The first stocking (`Plan::clean_flow`, at stage `log`, before the table) looks for animals while the safe food held is under `food_reserve` 48, for up to `provision_ticks * 3` = 18,000 ticks. The median run tick to `table` is 18,300 to 18,900 on all seven seeds that reached it, typecraft included. rs-l04-b00 (cold) explored from tick 1,860 to 18,200 at "provisions 0 of 48" and was "stocked (12 logs and 0 food points held after 18184 ticks)": 15 game minutes for no food.
+
+### On stack (b27b335, relay 46175459562: from spawn, 8 seeds, 14 bots each, cap 72,000)
+Since #77 the table comes early (median run tick 1,200 to 3,860), so the look now sits between the table and `stone_pickaxe`, whose median is 18,900 to 20,080 on every seed but typecraft's 19,500. Read from every bot's ledger and senses (lead-78-runs/opening-46175459562.tsv):
+- 111 of 112 bots wrote "stocked" between ticks 17,060 and 19,160 (median per seed 18,100 to 18,300): the clock, not food, ended the look. One (rs-l00-b13, typecraft) reached 48 at 8,600.
+- Food points held at "stocked": median 0; 95 of 112 held 0. Cold, badlands and shore bots hunted nothing before it (0 hunts on cold and shore). rs-l04-b00 (cold) walked "provisions 0 of 48: look for animals" from 3,880 to 17,840, between the same two targets, (28, 70, -97) and (-2, 70, 16), about every 220 ticks.
+- Hunger came later: the fraction of senses rows under `hungry_below` 14 was 4.2% over the race (1,426 of 34,228), badlands 13.7%, cold 10.0%; five cold bots reached food 0 (820 to 4,920 ticks starving), with nothing to hunt.
+- What the overworld leg spends: over 67 bots that did not die, 25 points at spawn less the last bar plus all food eaten is a median 0.125 food points a thousand ticks, p90 0.30, max 0.66 (lead-78-runs/spend2-46175459562.tsv). The whole opening leg to `ready` (some 66,000 ticks) spends about 20 points at p90, against 11 the spawn's bar holds above `hungry_below`.
+
+### The structural cause (confirmed by the lines above)
+1. **The wrong leg's number.** 48 is the Nether's reserve, sized for healing at the blaze spawner (overworld-leg wall 4). It is asked at the start of the overworld's first leg (log, table, stone, iron kit, `ready`), which begins with a full bar (20) and saturation 5 and spends little but healing.
+2. **Asked twice.** The second stocking at `ready` asks for its own stock (`meat_stock` 30 pieces, cooked) before the descent, so the opening's 48 is not what the Nether leg holds either.
+3. **A look with no progress invariant.** The look is an explore walk whose only end is the clock. Nothing in it counts animals seen or food gained per tick, so an empty place costs the whole clock (AGENTS.md section 6: fail fast when it stops getting closer).
+
+### Done (world terms)
+- The opening leg asks for the food that leg is expected to spend, from the jar's exhaustion and the measured spend per 1,000 ticks, set against the bar, saturation and the pack. Covered, the bot goes on to the table at once and says so in the ledger (`food plan`).
+- With a gap, the bot goes for the cheapest cover it has seen (an animal in view, a village's crops, water to fish at), and a look that sees nothing and gains nothing for a set number of walks ends with a note (`food look over`).
+- Animals seen on the way are still hunted (the hunt row's provisioning).
+- From spawn on `config/seeds.toml`: no run ends `starved`, and the fraction of time under `hungry_below` is lower than on the previous commit.
+
+### Risks
+- **Hungrier later.** Ending the opening hunt early can leave the bot lower on food at `ready` and in the Nether. The done bar (time under `hungry_below`) measures exactly this, so the food plan must cover each leg, not only skip the opening's.
+- **One world per snapshot.** A fix judged from one snapshot is judged on one place: judge from spawn on every seed.
+
+### Last recorded failure
+rs-l04-b00, cold, relay 46175459562 lane 4 on b27b335: 30 look walks for no food, stocked at 18,060 holding 0, then starving from 49,660 (820 ticks at food 0).
+
+### The fix (issue-78-food)
+`food::plan` for the `opening` leg in `Plan::opening_food`; the look's invariant `food::Look` (`look_dry_walks` 4); the clock stays the outer cap. Tests in `crates/plan/tests/food.rs`. Not yet raced.

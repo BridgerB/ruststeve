@@ -1,0 +1,298 @@
+//! Issue 78, the food plan (docs/problems/food.md wall 1, G1): a leg's expected spend against the
+//! food held, the cheapest cover seen, and the opening look's progress invariant.
+//!
+//! Hand-built world: stone to y 63, air from y 64, chunks -4 to 4; the bot stands at
+//! (0.5, 64, 0.5) with a full bar (20) and saturation 5, the spawn's.
+
+use std::sync::Arc;
+
+use data::{BlockKind, EntityKind, ItemKind};
+use plan::food::{self, Cover, FoodRules, Leg, Look, LookStep};
+use plan::make::{Goals, SurvivalRules, Table};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+fn table() -> Table {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Table::new(&goals).unwrap()
+}
+
+fn rules() -> SurvivalRules {
+    table().survival
+}
+
+fn food_rules() -> FoodRules {
+    FoodRules::compiled().unwrap()
+}
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+fn world() -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -4..=4 {
+        for z in -4..=4 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    let pos = [0.5, 64.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.player.saturation = Some(5.0);
+    w
+}
+
+fn give(w: &mut World, slot: i16, item: ItemKind, n: i32) {
+    w.inventory.slots.insert(slot, (item, n));
+}
+
+/// A crop at its last age: the block's first state plus its `age` index (age is the crop's
+/// only property in the blocks report; `World::crop_age` reads it back).
+fn ripe(w: &mut World, kind: BlockKind, c: (i32, i32, i32)) {
+    let info = kind.info().unwrap();
+    let age = info.properties.iter().find(|p| p.name == "age").unwrap();
+    let last = u32::try_from(age.values.len() - 1).unwrap();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: info.first_state + last,
+    }));
+    assert!(
+        w.crop_age(world::BlockPos::new(c.0, c.1, c.2))
+            .is_some_and(world::CropAge::ripe),
+        "{kind:?} at {c:?} reads ripe"
+    );
+}
+
+fn cow(w: &mut World, id: i32, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: EntityKind::Cow.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+/// The exhaustion rows mirror config/sprint.toml's, read from the same jar (probe 46115253148).
+#[test]
+fn the_exhaustion_rows_are_sprint_toml_s() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/sprint.toml");
+    let sprint: toml::Table = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let ex = sprint["exhaustion"].as_table().unwrap();
+    let f = food_rules().exhaustion;
+    let v = |k: &str| ex[k].as_float().unwrap();
+    assert_eq!(f.sprint_per_metre, v("sprint_per_metre"));
+    assert_eq!(f.jump, v("jump"));
+    assert_eq!(f.sprint_jump, v("sprint_jump"));
+    assert_eq!(f.per_point, v("per_point"));
+    assert!(food_rules().leg("opening").is_some());
+}
+
+/// The issue's first test: a 30-minute leg with 3 steak asks for more when the leg is a fighting
+/// one (the blaze leg heals some 100 health: goals.toml `meat_stock`'s count, 14 blazes at 6 to
+/// 8 health a kill), at 1.5 points a health point; 30 minutes of the opening's walk does not.
+#[test]
+fn a_30_minute_leg_with_3_steak_asks_for_more() {
+    let r = rules();
+    let f = food_rules();
+    let mut w = world();
+    give(&mut w, 36, ItemKind::CookedBeef, 3);
+    let opening = f.leg("opening").unwrap();
+    let fights = Leg {
+        name: "fights".to_owned(),
+        ticks: 36_000,
+        rate_per_1000: opening.rate_per_1000,
+        hurt_hp: 100.0,
+        sprint_m: 0.0,
+    };
+    let p = food::plan(&w, &r, &f, &fights, &[]);
+    // Held: the bar down to hungry_below (6), saturation 5, three steak at 8 and 12.8 each.
+    assert!((p.have - (6.0 + 5.0 + 3.0 * 20.8)).abs() < 1e-3, "{p:?}");
+    assert!(!p.covered(), "{}", p.say());
+    assert!(p.gap > 80.0, "{}", p.say());
+    let walk = Leg {
+        hurt_hp: 0.0,
+        ..fights
+    };
+    let q = food::plan(&w, &r, &f, &walk, &[]);
+    assert!(q.covered(), "{}", q.say());
+}
+
+/// The issue's second test: a seen village's ripe carrots (six, 20 blocks off) are the cover over
+/// a cow 60 blocks off: 6 × 2.71 carrots at 6.6 points in some 180 ticks against 2 beef at 4.8
+/// in some 480.
+#[test]
+fn a_seen_village_s_carrots_beat_a_far_cow() {
+    let r = rules();
+    let f = food_rules();
+    let mut w = world();
+    for z in 0..6 {
+        ripe(&mut w, BlockKind::Carrots, (20, 64, z));
+    }
+    cow(&mut w, 40, [60.5, 64.0, 0.5]);
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(!p.covered(), "{}", p.say());
+    assert!(
+        matches!(
+            p.best(),
+            Some(Cover::Crops {
+                kind: BlockKind::Carrots,
+                ..
+            })
+        ),
+        "{}",
+        p.say()
+    );
+    assert!(
+        p.covers
+            .iter()
+            .any(|c| matches!(c, Cover::Hunt { entity: 40, .. })),
+        "the cow is seen and ranked: {:?}",
+        p.covers
+    );
+    // Only as many carrots as the gap wants are counted in.
+    let Some(Cover::Crops { cells, .. }) = p.best() else {
+        unreachable!()
+    };
+    assert!(cells.len() <= 6 && !cells.is_empty());
+}
+
+/// An unripe crop is no cover, and a crop under rock (no open face) is never seen (no X-ray).
+#[test]
+fn unripe_or_unseen_crops_are_no_cover() {
+    let r = rules();
+    let f = food_rules();
+    let mut w = world();
+    let info = BlockKind::Carrots.info().unwrap();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (5, 64, 0),
+        state: info.first_state + 3,
+    }));
+    // A ripe one in the stone, sealed on every side.
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (5, 40, 0),
+        state: info.first_state + 7,
+    }));
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(p.covers.is_empty(), "{:?}", p.covers);
+}
+
+/// The look's progress invariant: it ends after `look_dry_walks` walks in a row that gained no
+/// food and saw no cover; a walk that gains food or sees a cover starts the count again.
+#[test]
+fn the_look_ends_when_its_walks_gain_nothing() {
+    let rules = food_rules().plan;
+    let mut look = Look::default();
+    // The first walk has nothing behind it to judge.
+    assert_eq!(look.walk(11.0, 0, &rules), LookStep::Walk);
+    for _ in 1..rules.look_dry_walks {
+        assert_eq!(look.walk(11.0, 0, &rules), LookStep::Walk);
+    }
+    assert_eq!(look.walk(11.0, 0, &rules), LookStep::Over);
+    assert_eq!(look.walks, rules.look_dry_walks);
+    // Over stays over.
+    assert_eq!(look.walk(30.0, 2, &rules), LookStep::Over);
+
+    let mut look = Look::default();
+    for i in 0..3 * rules.look_dry_walks {
+        // Food gained on every walk: never over.
+        assert_eq!(look.walk(11.0 + f64::from(i), 0, &rules), LookStep::Walk);
+    }
+    let mut look2 = Look::default();
+    for _ in 0..3 * rules.look_dry_walks {
+        // A cover in sight on every walk: never over by the invariant.
+        assert_eq!(look2.walk(11.0, 1, &rules), LookStep::Walk);
+    }
+}
+
+fn race_plan() -> plan::Plan {
+    plan::Plan::with_table(plan::Aim::Race, Arc::new(table()))
+}
+
+fn notes(p: &plan::Plan) -> Vec<String> {
+    p.events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+/// G1 through the planner: with the opening's logs held and food enough for the opening leg
+/// (here three steak), the first stocking notes its food plan, covered, and is stocked at once:
+/// no look for animals.
+#[test]
+fn a_covered_opening_goes_on_without_a_look() {
+    let mut w = world();
+    give(&mut w, 36, ItemKind::OakLog, 32);
+    give(&mut w, 37, ItemKind::CookedBeef, 3);
+    w.held = 0;
+    let mut p = race_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("food plan (opening leg")),
+        "{all:#?}"
+    );
+    assert!(all.iter().any(|n| n.contains(": stocked (")), "{all:#?}");
+    assert!(
+        !all.iter().any(|n| n.contains("look for")),
+        "no look: {all:#?}"
+    );
+}
+
+/// G1 through the planner: with nothing to eat held and ripe carrots in reach, the first
+/// stocking digs them (its ledger names the crop), not a walk out for animals.
+#[test]
+fn a_short_opening_digs_ripe_carrots_in_reach() {
+    let mut w = world();
+    give(&mut w, 36, ItemKind::OakLog, 32);
+    w.held = 0;
+    ripe(&mut w, BlockKind::Carrots, (2, 64, 0));
+    let mut p = race_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("food: dig crop Carrots at (2, 64, 0)")),
+        "{all:#?}"
+    );
+    assert!(!all.iter().any(|n| n.contains(": stocked (")), "{all:#?}");
+}

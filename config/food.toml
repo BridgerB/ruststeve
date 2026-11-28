@@ -1,0 +1,69 @@
+# Issue 78, the food plan (crates/plan/src/food.rs, docs/problems/food.md): what a leg is expected
+# to spend, what the bot holds against it, and what covering a gap costs. Read with
+# `include_str!` into `food::FoodRules`; grow by accretion, never rename a key.
+
+[exhaustion]
+# Mirrors config/sprint.toml [exhaustion] (the 26.1.2 jar, probe 46115253148); a test in
+# crates/plan/tests/food.rs holds the two equal. FoodData.tick: every 4.0 exhaustion takes one
+# saturation point, or with none left one food point.
+sprint_per_metre = 0.1
+jump = 0.05
+sprint_jump = 0.2
+per_point = 4.0
+# FoodData.tick, natural regeneration on Normal: with food 20 and saturation, a heal every 10
+# ticks of min(saturation, 6) / 6 health for min(saturation, 6) exhaustion; with food 18 or more
+# and no saturation, 1 health every 80 ticks for 6.0. Either way 6.0 exhaustion a health point
+# (1.5 food points). Vanilla's numbers; the jar probe of 78-measure (78-measure-runs/probe1)
+# confirms them, and a change there changes this row.
+heal_per_hp = 6.0
+
+[plan]
+# The walk's speed for a cover's cost: 4.317 blocks a second with one key held (lead-70's jar
+# probe 46183736540), 20 ticks a second.
+walk_blocks_per_tick = 0.2158
+# Ticks a hunt takes once beside the animal: the median "hunt done after N ticks" of the 280 hunts
+# done in relay 46175459562 (b27b335, 112 bots on 8 seeds; p25 160, p75 260).
+hunt_ticks = 200
+# Ticks a ripe crop takes once in reach: crops break at hardness 0 (one tick) and the drop's
+# pickup delay is 10 ticks (ItemEntity.setDefaultPickUpDelay).
+crop_ticks = 11
+# The look for food ends after this many explore walks in a row that saw no cover and gained no
+# food (AGENTS.md section 6: fail fast when it stops getting closer). An explore walk is about 220
+# ticks (relay 46175459562: rs-l04-b00's look walks started every 220 ticks), so four are about
+# 900 ticks. G1: 111 of 112 bots of that relay looked to the 18,000-tick clock, the median bot
+# held 0 food points at the end, and one reached the 48 asked.
+look_dry_walks = 4
+
+# A leg: what it spends. rate_per_1000 is food points (hunger and saturation) a thousand ticks,
+# measured; hurt_hp is health expected to be healed over the leg (heal_per_hp each); sprint_m is
+# metres of flat sprint expected beyond what the sprint budget pays for itself.
+[[leg]]
+name = "opening"
+# From the first stocking (stage log, tick ~1,000) to the second (`ready`): the two relay bots
+# that reached `ready` did it at 64,840 and 69,900 (relay 46175459562); 66,000 is between.
+ticks = 66000
+# The p90 of whole-run spend over 67 bots of relay 46175459562 that did not die: 25 points at
+# spawn (the bar's 20 and saturation 5) less the last bar, plus every food eaten (hunger and
+# saturation); median 0.125, p75 0.186, p90 0.302, max 0.659 (lead-78-runs/spend2-46175459562.tsv).
+# Its fights and their heals are inside the rate, so hurt_hp is 0.
+rate_per_1000 = 0.30
+hurt_hp = 0.0
+sprint_m = 0.0
+
+# Crops seen ripe: the item a block drops at its last age and the mean count, from the jar's
+# block loot tables (loot_table/blocks/<crop>.json). Carrots and potatoes: 1, and at the last age
+# a binomial bonus of 3 tries at 0.5714 (apply_bonus binomial_with_bonus_count), a mean of 2.71.
+[[crop]]
+block = "carrots"
+item = "carrot"
+mean_count = 2.71
+
+[[crop]]
+block = "potatoes"
+item = "potato"
+mean_count = 2.71
+
+[[crop]]
+block = "beetroots"
+item = "beetroot"
+mean_count = 1.0
