@@ -467,7 +467,73 @@ pub enum Script {
     /// and let go `plan::bow::DRAW_HOLD` ticks later: does an arrow from the ground destroy it?
     Bow { at: u64 },
     // <<< E8
+    // >>> barter (82)
+    /// Issue 82's p01 (`barter:<at>:<hand|drop>`): standing still looking at the nearest adult
+    /// piglin within `BARTER_NEAR` (its middle for a right-click, its feet for a drop), hold the
+    /// gold ingot, and at tick `at` give it once: `Act::Interact` or `Act::DropOne`.
+    Barter { at: u64, how: plan::give::How },
+    // <<< barter
 }
+
+// >>> barter (82)
+/// A piglin farther than this is not a barter row's (p01's pen holds it 2 east).
+const BARTER_NEAR: f64 = 8.0;
+
+/// The nearest live adult piglin (never a brute) within `BARTER_NEAR` of the feet.
+fn nearest_piglin(w: &World, feet: [f64; 3]) -> Option<(i32, [f64; 3])> {
+    let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - feet[i]).powi(2)).sum::<f64>();
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && e.kind == data::EntityKind::Piglin && !e.baby())
+        .map(|(id, e)| (*id, e.pos))
+        .filter(|(_, p)| d(*p) <= BARTER_NEAR * BARTER_NEAR)
+        .min_by(|a, b| d(a.1).total_cmp(&d(b.1)))
+}
+
+/// The look at the barter row's piglin: its middle (0.975 up) for a right-click, its feet for a
+/// drop.
+fn barter_controls(w: &World, how: plan::give::How) -> Controls {
+    let Some(body) = w.body else {
+        return Controls::default();
+    };
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    match nearest_piglin(w, body.pos) {
+        Some((_, p)) => {
+            let up = match how {
+                plan::give::How::Hand => 0.975,
+                plan::give::How::Drop => 0.0,
+            };
+            let (yaw, pitch) = look_at(eye, [p[0], p[1] + up, p[2]]);
+            Controls {
+                yaw,
+                pitch: Some(pitch),
+                ..Controls::default()
+            }
+        }
+        None => Controls::default(),
+    }
+}
+
+/// Before `at`, the next step toward holding the gold ingot; at `at`, the give.
+fn barter_acts(w: &World, tick: u64, at: u64, how: plan::give::How) -> Vec<Act> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    if tick < at {
+        return match plan::hold::toward(w, data::ItemKind::GoldIngot) {
+            plan::hold::Hold::Act(a) => vec![a],
+            plan::hold::Hold::Held | plan::hold::Hold::Wait | plan::hold::Hold::Missing => {
+                Vec::new()
+            }
+        };
+    }
+    match (tick == at, nearest_piglin(w, body.pos), how) {
+        (true, Some((id, _)), plan::give::How::Hand) => vec![Act::Interact { entity: id }],
+        (true, Some(_), plan::give::How::Drop) => vec![Act::DropOne],
+        (true, None, _) | (false, _, _) => Vec::new(),
+    }
+}
+// <<< barter
 
 // >>> E8 (issue 20, the bow line)
 /// The nearest live end crystal within 64 of the feet, and the bow's aim at it from there.
@@ -530,6 +596,7 @@ impl Script {
                 ..Controls::default()
             }),
             // <<< E8
+            Script::Barter { how, .. } => barter_controls(w, how), // barter (82)
             Script::Crystal { .. } | Script::Dragon { .. } => {
                 let kind = match self {
                     Script::Crystal { .. } => data::EntityKind::EndCrystal,
@@ -621,6 +688,7 @@ impl Script {
             Script::Crystal { .. } | Script::Dragon { .. } => Controls::default(),
             // >>> E8
             Script::Bow { .. } => Controls::default(),
+            Script::Barter { .. } => Controls::default(), // barter (82)
             // <<< E8
             Script::Clutch { yaw, walk, .. } | Script::Pour { yaw, walk, .. } => Controls {
                 forward: tick < walk,
@@ -647,6 +715,7 @@ impl Script {
     pub fn acts(self, tick: u64, w: &World) -> Vec<Act> {
         match self {
             Script::Burrow(mode) => burrow_acts(mode, tick, w),
+            Script::Barter { at, how } => barter_acts(w, tick, at, how), // barter (82)
             Script::Crystal { every } => {
                 let Some(body) = w.body else {
                     return Vec::new();
@@ -979,6 +1048,15 @@ impl Script {
             // >>> E8
             Script::Bow { at } => format!("bow:{at}"),
             // <<< E8
+            // >>> barter (82)
+            Script::Barter { at, how } => format!(
+                "barter:{at}:{}",
+                match how {
+                    plan::give::How::Hand => "hand",
+                    plan::give::How::Drop => "drop",
+                }
+            ),
+            // <<< barter
         }
     }
 
@@ -1098,6 +1176,20 @@ impl Script {
                 home: None,
             });
         }
+        // >>> barter (82)
+        if let Some(rest) = s.strip_prefix("barter:") {
+            let (at, how) = rest.split_once(':')?;
+            let how = match how {
+                "hand" => plan::give::How::Hand,
+                "drop" => plan::give::How::Drop,
+                _ => return None,
+            };
+            return Some(Script::Barter {
+                at: at.parse().ok()?,
+                how,
+            });
+        }
+        // <<< barter
         // >>> E8
         if let Some(at) = s.strip_prefix("bow:") {
             return Some(Script::Bow {
@@ -1171,6 +1263,16 @@ mod tests {
                 before: 3,
             },
             Script::Bow { at: 10 },
+            // >>> barter (82)
+            Script::Barter {
+                at: 20,
+                how: plan::give::How::Hand,
+            },
+            Script::Barter {
+                at: 20,
+                how: plan::give::How::Drop,
+            },
+            // <<< barter
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
         }
