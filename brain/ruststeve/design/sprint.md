@@ -22,6 +22,7 @@ related:
   - "[[physics]]"
   - "[[server-model]]"
   - "[[food-and-hunting]]"
+  - "[[strafe]]"
 ---
 
 # Sprint
@@ -38,6 +39,7 @@ Every number is in `config/sprint.toml`, each with the class and method it came 
 - **Start** (sprint key held, `canStartSprinting`): not sprinting yet, forward impulse over 1e-5, sprinting possible (below), not using an item that forbids it, not crouching unless under water, not fall flying unless under water.
 - **Possible** (`isSprintingPossible`): no blindness, food over 6 (`FoodData.hasEnoughFood`; or `mayfly`), not in shallow water (in water with the eye above it).
 - **Stop** (`shouldStopRunSprinting`): not possible any more, no forward impulse, or a horizontal collision that is not minor. Minor: the angle between the yaw-turned input and the move after collision is under 8 degrees, so brushing a wall keeps the sprint and walking into one ends it. Swimming has its own rule (`shouldStopSwimSprinting`).
+- **The forward impulse with the back and strafe keys** (issue 70, [[strafe]]): it is the normalised key vector's forward part, so forward with a strafe key sprints (a diagonal, 5.727 b/s) and a strafe alone, a back-off, or forward with back does not; the minor collision is read along the whole input, strafe included. `physics::forward_impulse` is the rule.
 - **Not stop rules**: sneaking and using an item only refuse the start; releasing the sprint key does nothing. The flag holds until a stop rule.
 - **The sprint hit**: a hit with knockback (a sprinting hit at strength over 0.9 adds 1) slows the attacker to 0.6 horizontally and ends the sprint (`Player.causeExtraKnockback`); a sprinting hit is never a critical.
 

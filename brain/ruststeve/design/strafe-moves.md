@@ -24,7 +24,7 @@ related:
 
 # Moving while looking elsewhere
 
-Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` and `right` beside `forward`, so a move is a way relative to the look, not a turn. This note is the planner's side; the body's input vector is in [[physics]].
+Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` and `right` beside `forward`, so a move is a way relative to the look, not a turn. This note is the planner's side; the body's input vector is in [[strafe]] and [[physics]].
 
 ## Key files
 - `crates/plan/src/moves.rs` - `Keys`, `relative`, `apply`, `heading`, `hold`, `watching`. Pure.
