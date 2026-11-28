@@ -3,12 +3,14 @@ title: Entities and the inventory
 description: How the world folds entities (adds, moves, syncs, teleports, metadata, removals) and window 0, the player's inventory (content, slot and player-inventory packets, menu slots, truncated slots); what is counted rather than invented.
 type: reference
 tags: [world, entities, metadata, inventory, slots]
-aliases: [kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
+aliases: [seen_vel, seen velocity, kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@bd9b55c clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@25cb374 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn seen_vel_now(&self, now: u64) -> Option<[f64; 3]> {"
+  - "ruststeve:crates/world/tests/seen_vel.rs#fn a_walk_at_4_blocks_a_second_is_seen_as_0_2_a_tick() {"
   - "ruststeve:crates/world/src/lib.rs#pub struct Pickup {"
   - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"
   - "ruststeve:crates/world/tests/acts.rs#fn holding_and_pickups() {"
@@ -61,6 +63,7 @@ related:
 ## Issue 16e: what the world keeps that it used to drop
 - **Wear**: `Inventory.wear` holds each slot's `damage`/`max_damage` from its components, and `Inventory::uses_left(slot)` is max damage (the component, else `item_props::max_damage`) less damage; `None` for an item that does not wear. A pickaxe wearing out was invisible to the planner before (blaze wall 7). `Inventory.truncated_by` counts slots cut short by the component that stopped them.
 - **Entities** keep their `uuid`, the `velocity` the server last set (a fireball's heading), the newest 4 entity-event `statuses`, and the newest 4 damage events on them (`hurts`: type, and whether the bot dealt it). A real server sends no hurt animation for a mob, so a damage event naming the bot is how a swing is known to land.
+- **Seen velocity** (issue 76, the bow's lead): `Entity::seen_vel` is blocks a server tick, from two position samples (`seen_from`: the world's tick and the feet). The ticks between them, counted in `World::ticks` (the server's own clock steps only at `set_time`, 20 at a time), are rounded to whole `update_interval`s of the kind (`EntityType.updateInterval`, 3 for most mobs, from the generated table): the server sends a move only on that cadence, so a packet a tick late or early is still one interval. `seen_vel_at` is the tick it was taken (its age). A sync or a teleport starts the history again (`None`); a speed over `SEEN_VEL_MAX` (4 b/tick, over a fall's 3.92) is dropped. `Entity::seen_vel_now(now)` is zero once no move has come for 2 intervals (no move is sent for a position that did not change).
 - **Entity data cut short** ends the packet's entries with `MetaValue::Unread(serializer)`; the world counts it in `metadata_unread` and keeps the value the entry would have replaced. Since issue 20b a `PARTICLE` entry of an area effect cloud reads whole (`MetaValue::Particle`: `dragon_breath` with its power, `entity_effect` with its colour), so the dragon's breath and fireball clouds are not cut short; any other particle kind still stops the read.
 - **What a mob shows**: `head_yaw` (`rotate_head`; `Entity::faces(target, degrees)` asks whether the head points at a position, yaw 0 toward +z, 90 toward -x), `equipment` by slot (`set_equipment`: 0 main hand, 1 off hand, 2-5 feet to head), `swung_at` (`animate` 0, the main-hand swing's tick), `power` (`projectile_power`, a fireball's), `passengers`, and `effects` and `attributes` by name (an attribute is its base plus the add-value modifiers). `Entity::blaze_charged` reads a blaze's metadata index 16, bit 0.
 - **A body's yaw** (issue 20g): `Entity::yaw` is set by `move_entity_rot`, `move_entity_pos_rot` (`S2c::MoveEntity::yaw`, a 1/256-turn byte) and `teleport_entity` (relative under flag bit 3); `None` until one comes (`add_entity` and `entity_position_sync` are not read for it yet). The perched dragon's facing comes from it (`plan::dragon`).
