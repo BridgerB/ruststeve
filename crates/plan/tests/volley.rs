@@ -384,9 +384,9 @@ fn an_unseen_cell_stops_the_flight() {
     assert!(volley::blocks_flight(&w, (0, 30, 0)));
     assert!(!volley::blocks_flight(&w, (0, 66, 3)));
     // Under the ground: the whole aim is blocked.
-    let size = volley::size_of(EntityKind::Skeleton).unwrap();
+    let size = bow::body_of(EntityKind::Skeleton).unwrap();
     let mut blocked = |c: (i32, i32, i32)| volley::blocks_flight(&w, c);
-    let a = volley::aim_moving(
+    let a = bow::aim_moving(
         FEET,
         [0.5, 50.0, 10.5],
         [0.0; 3],
@@ -477,4 +477,129 @@ fn a_pressing_mob_waits_for_the_creeper_to_clear() {
         "{:?} {status:?}",
         d.notes
     );
+}
+
+/// Bow-mobs wall 2: an arrow never hurts an enderman (it teleports), so none is drawn at one and
+/// none is aimed through one: its box on the line is a block.
+#[test]
+fn an_enderman_is_never_a_target_nor_shot_through() {
+    let r = rules();
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    let skeleton = w.entities[&SKELETON].clone();
+    assert!(volley::aim_at(&w, FEET, &skeleton, r.volley_max_range).is_ok());
+    add(&mut w, 40, EntityKind::Enderman, [0.5, 64.0, 4.5]);
+    let a = volley::aim_at(&w, FEET, &skeleton, r.volley_max_range);
+    assert!(matches!(a, Err(bow::Miss::Blocked(_))), "{a:?}");
+    assert_eq!(
+        volley::shot_foe(&w, &r, &VolleyState::default(), &[SKELETON], &[], 1),
+        None
+    );
+    // The enderman itself, provoked or not: never shot.
+    assert!(volley::never_shot(EntityKind::Enderman, &r));
+    assert_eq!(
+        volley::bar(&w, &r, 40, EntityKind::Enderman, false, true),
+        Some(Bar::Kind(EntityKind::Enderman))
+    );
+}
+
+/// A draw left under way when an escape or another row took the task is let go, noted: the bow
+/// is never held drawn through whatever runs next.
+#[test]
+fn a_draw_outside_the_defend_is_let_go() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    v.step(&w, &r, &mut d, 1).unwrap();
+    let (_, act, _) = v.step(&w, &r, &mut d, 2).unwrap();
+    assert_eq!(act, Some(Act::UseItem));
+    w.player.health = Some(20.0);
+    v.let_go_outside("escape");
+    assert_eq!(v.acts, vec![Act::ReleaseUse]);
+    assert!(v.doing.is_none());
+    assert_eq!(v.let_go, 1);
+    // Nothing drawn: nothing to let go.
+    v.acts.clear();
+    v.let_go_outside("escape");
+    assert!(v.acts.is_empty());
+}
+
+fn table() -> Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Arc::new(Table::new(&goals).unwrap())
+}
+
+/// The whole planner, `Plan::step` a tick at a time: the defend row is begun by the bow on the
+/// skeleton over the reach, and the draw (`use_item`) follows. Returns the acts and the notes.
+fn run_plan(w: &mut World, ticks: u64) -> (Vec<Act>, Vec<String>) {
+    let mut p = plan::Plan::with_table(plan::Aim::Race, table());
+    let mut acts = Vec::new();
+    for t in 0..ticks {
+        w.ticks = 1000 + t;
+        w.session.server_ticks = 1000 + t;
+        p.step(w);
+        acts.extend(p.take_acts());
+    }
+    let told = p
+        .events
+        .iter()
+        .map(|e| format!("{}: {}", e.what, e.why))
+        .collect();
+    (acts, told)
+}
+
+#[test]
+fn the_planner_shoots_the_skeleton_on_the_pillar() {
+    let mut w = armed_with_skeleton();
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("defend Skeleton 20 (by the bow)")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter()
+            .any(|n| n.contains("volley: aim at Skeleton 20")),
+        "{told:?}"
+    );
+    assert!(acts.contains(&Act::UseItem), "the draw begins: {acts:?}");
+}
+
+#[test]
+fn the_planner_never_draws_with_a_creeper_in_its_radius() {
+    let mut w = armed_with_skeleton();
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let (acts, told) = run_plan(&mut w, 20);
+    assert!(
+        !acts.contains(&Act::UseItem),
+        "a draw beside a creeper: {told:?}"
+    );
+    assert!(
+        !told.iter().any(|n| n.contains("volley: aim at")),
+        "{told:?}"
+    );
+    assert!(
+        told.iter().any(|n| n.starts_with("defend Creeper 30")),
+        "{told:?}"
+    );
+}
+
+/// The lead: the place pushed on by the seen velocity over the sample's age and one tick; still
+/// with no sample.
+#[test]
+fn the_lead_is_from_the_sample_s_age_and_one_tick() {
+    let mut w = armed_with_skeleton();
+    w.ticks = 100;
+    let e = w.entities[&SKELETON].clone();
+    assert_eq!(volley::lead(&w, &e), (ON_PILLAR, [0.0; 3]));
+    let e = world::Entity {
+        seen_vel: Some([0.2, 0.0, 0.0]),
+        seen_vel_at: Some(98),
+        ..e
+    };
+    let (pos, vel) = volley::lead(&w, &e);
+    assert_eq!(vel, [0.2, 0.0, 0.0]);
+    assert!((pos[0] - (ON_PILLAR[0] + 0.6)).abs() < 1e-9, "{pos:?}");
 }

@@ -1,0 +1,129 @@
+//! Issue 76: the model's bow and arrows (crates/sim/src/arrow.rs): a full draw looses one arrow
+//! along the look, its flight meets a mob's box, and the hit is the bot's `arrow` damage.
+
+use data::{EntityKind, ItemKind};
+use protocol::{C2s, S2c, decode};
+use sim::{Config, In, Sim, Wire, flat_world};
+
+const CONFIG: Config = Config {
+    view_distance: 2,
+    simulation_distance: 2,
+    peaceful: false,
+};
+
+fn packets(out: Vec<Wire>) -> Vec<S2c> {
+    out.iter()
+        .filter_map(|w| decode(w.state, w.id, &w.body).ok())
+        .collect()
+}
+
+fn send(sim: &mut Sim, p: C2s) -> Vec<S2c> {
+    packets(sim.step(&In::Packet(p)).unwrap())
+}
+
+fn tick(sim: &mut Sim) -> Vec<S2c> {
+    packets(sim.step(&In::Tick).unwrap())
+}
+
+/// Joined at (0.5, 64, 0.5) with a bow held (hotbar 0) and 16 arrows (hotbar 1), a skeleton
+/// placed at `at`; its id.
+fn joined(at: [f64; 3]) -> (Sim, i32) {
+    let w = flat_world(2, 63).unwrap();
+    let mut sim = Sim::new(CONFIG, w).seeded(3);
+    sim.survival.slots[36] = Some((ItemKind::Bow, 1));
+    sim.survival.slots[37] = Some((ItemKind::Arrow, 16));
+    sim.survival.held = 0;
+    let id = sim.summon(EntityKind::Skeleton, at);
+    for p in protocol::session::opening(775, "model", 0, "rs-test") {
+        send(&mut sim, p);
+    }
+    send(&mut sim, C2s::LoginAcknowledged);
+    send(&mut sim, C2s::SelectKnownPacks);
+    send(&mut sim, C2s::FinishConfiguration);
+    send(&mut sim, C2s::AcceptTeleportation { teleport_id: 1 });
+    send(&mut sim, C2s::MovePlayerStatusOnly { flags: 1 });
+    (sim, id)
+}
+
+fn release(sim: &mut Sim) -> Vec<S2c> {
+    send(
+        sim,
+        C2s::PlayerAction {
+            status: 5,
+            pos: (0, 0, 0),
+            face: 0,
+            sequence: 0,
+        },
+    )
+}
+
+/// Draw for `ticks` along yaw 0 (south) at `pitch`, let go, then `flight` ticks.
+fn shoot(sim: &mut Sim, pitch: f32, ticks: u32, flight: u32) -> Vec<S2c> {
+    let mut seen = send(
+        sim,
+        C2s::UseItem {
+            hand: 0,
+            sequence: 1,
+            yaw: 0.0,
+            pitch,
+        },
+    );
+    for _ in 0..ticks {
+        seen.extend(tick(sim));
+    }
+    seen.extend(release(sim));
+    for _ in 0..flight {
+        seen.extend(tick(sim));
+    }
+    seen
+}
+
+fn arrows(sim: &Sim) -> i32 {
+    sim.survival
+        .slots
+        .iter()
+        .flatten()
+        .filter(|(k, _)| *k == ItemKind::Arrow)
+        .map(|(_, n)| *n)
+        .sum()
+}
+
+#[test]
+fn a_full_draw_hits_a_skeleton_20_south() {
+    let (mut sim, id) = joined([0.5, 64.0, 20.5]);
+    let seen = shoot(&mut sim, 0.0, 24, 30);
+    let arrow_type = data::generated::registries::DAMAGE_TYPE
+        .iter()
+        .position(|n| *n == "arrow")
+        .and_then(|i| i32::try_from(i).ok());
+    assert!(
+        seen.iter().any(|p| matches!(
+            p,
+            S2c::DamageEvent { entity_id, source_type, .. }
+                if *entity_id == id && Some(*source_type) == arrow_type
+        )),
+        "no arrow damage on the skeleton"
+    );
+    assert_eq!(sim.survival.life.arrows_shot, 1);
+    assert_eq!(sim.survival.life.arrow_hits, 1);
+    assert_eq!(arrows(&sim), 15, "one arrow taken");
+    // ceil(|v| x 2) at about 2.8 a tick after 7 ticks of drag: 6.
+    let health = sim.survival.life.mobs.get(&id).map(|m| m.health);
+    assert_eq!(health, Some(14.0));
+}
+
+#[test]
+fn an_arrow_aimed_wide_misses() {
+    let (mut sim, _) = joined([3.5, 64.0, 20.5]);
+    shoot(&mut sim, 0.0, 24, 30);
+    assert_eq!(sim.survival.life.arrows_shot, 1);
+    assert_eq!(sim.survival.life.arrow_hits, 0);
+}
+
+#[test]
+fn a_draw_too_short_looses_nothing() {
+    let (mut sim, _) = joined([0.5, 64.0, 20.5]);
+    shoot(&mut sim, 0.0, 1, 5);
+    assert_eq!(sim.survival.life.arrows_shot, 0);
+    assert_eq!(arrows(&sim), 16);
+}
