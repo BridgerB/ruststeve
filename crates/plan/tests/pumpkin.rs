@@ -371,7 +371,12 @@ fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
     let ore: Cell = (1614, 64, -32);
     let mut s = ground();
     s.set(ore, BlockKind::IronOre);
-    let (w, mut p) = armed_row(&s);
+    let (mut w, mut p) = armed_row(&s);
+    // The smelt's table, furnace and fuel held, so the iron itself is the row's first need (with
+    // none held the row crafts its table first, CI 46182794550).
+    give(&mut w, 5, ItemKind::CraftingTable, 1);
+    give(&mut w, 6, ItemKind::Furnace, 1);
+    give(&mut w, 10, ItemKind::Coal, 8);
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
     assert!(
