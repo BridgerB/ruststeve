@@ -1,0 +1,144 @@
+# The bow against mobs: every number read from the 26.1.2 server jar (issue 76, worker 76-measure).
+#
+# Sources: probe 46171938966 (`javap -c -p -constants` of EnderMan, AbstractSkeleton, Skeleton,
+# Stray, Bogged, WitherSkeleton, Blaze, Ghast and its inner classes, Monster, Mob, LivingEntity,
+# Attributes, AbstractArrow and its Pickup, Arrow, BowItem, ProjectileWeaponItem, Projectile,
+# ProjectileDeflection, ProjectileUtil, AbstractHurtingProjectile, Fireball, LargeFireball,
+# ServerEntity, EntityType; and the jar's data/minecraft/loot_table/entities/*.json,
+# tags/damage_type/*.json, tags/entity_type/*.json) and probe 46173097642 (Player, Entity,
+# DropChances, DefaultAttributes, Items, SmallFireball), both on issue-76-measure, of
+# versions/26.1.2/server-26.1.2.jar. Each value names the class and method it was read from.
+# The jar stores some numbers as floats; those are written as round values with the float beside.
+# Mob boxes (width, height) and update intervals are not here: they come from datagen
+# (data::types::Mob, issue 76's 76-flight). The prose is in brain/ruststeve/design/archery.md.
+
+[health]
+# Max health by kind. Attributes.<clinit>: max_health default 20.0. DefaultAttributes.<clinit>
+# maps skeleton, stray and wither_skeleton to AbstractSkeleton.createAttributes (movement_speed
+# 0.25 only, so 20); bogged to Bogged.createAttributes (max_health 16.0); blaze to
+# Blaze.createAttributes (attack_damage 6, movement_speed 0.23, follow_range 48; health 20);
+# ghast to Ghast.createAttributes (max_health 10.0, follow_range 100, flying_speed 0.06);
+# enderman to EnderMan.createAttributes (max_health 40.0, movement_speed 0.3, attack 7, follow 64).
+skeleton = 20.0
+stray = 20.0
+wither_skeleton = 20.0
+bogged = 16.0
+blaze = 20.0
+ghast = 10.0
+enderman = 40.0
+
+[arrow]
+# AbstractArrow.<init>: baseDamage 2.0. AbstractArrow.onHitEntity: damage =
+# ceil(clamp(|velocity| x baseDamage, 0, 2147483647)), |velocity| the arrow's speed at the hit.
+base_damage = 2.0
+# BowItem.releaseUsing: shoot(power x 3.0, inaccuracy 1.0, crit = power == 1.0);
+# BowItem.getPowerForTime: f = ticks / 20, (f^2 + 2f) / 3, capped at 1; no shot under 0.1.
+full_speed = 3.0
+inaccuracy = 1.0
+full_draw_ticks = 20
+min_power = 0.1
+# So a full draw does ceil(3.0 x 2) = 6 at launch, 5 once drag has slowed it under 2.5.
+damage_at_launch = 6
+# AbstractArrow.onHitEntity, a crit arrow: damage += nextInt(damage / 2 + 2): 6 becomes 6 to 10,
+# 5 becomes 5 to 8. Crit only at full power (BowItem.releaseUsing).
+crit_bonus_divisor = 2
+crit_bonus_extra = 2
+# ProjectileWeaponItem.getDurabilityUse: 1 per shot. Items.<clinit>: bow durability 384.
+bow_wear_per_shot = 1
+bow_durability = 384
+# AbstractArrow.onHitEntity: a hit that does no damage (hurtOrSimulate false) bounces the arrow
+# (ProjectileDeflection.REVERSE) and scales its velocity by 0.2.
+bounce_speed_factor = 0.2
+
+[enderman]
+# EnderMan.hurtServer: a source in #is_projectile (tags/damage_type/is_projectile.json: arrow,
+# trident, mob_projectile, unattributed_fireball, fireball, wither_skull, thrown, wind_charge)
+# never reaches Monster.hurtServer: it tries teleport() up to 64 times and returns true on the
+# first success, false if all fail. No damage, no lastHurtByMob, no target. AbstractArrow.
+# onHitEntity: on an enderman the arrow returns early (not discarded, flies on); if hurtServer
+# was false it bounces instead. So an enderman is never shot.
+arrows_hurt = false
+teleport_tries = 64
+
+[fireball]
+# The ghast's fireball (entity minecraft:fireball) is in #redirectable_projectile
+# (tags/entity_type/redirectable_projectile.json: fireball, wind_charge, breeze_wind_charge);
+# the blaze's small_fireball is not, so it is never returned.
+# An arrow does not return a ghast fireball: Entity.deflection is REVERSE only for
+# #deflects_projectiles (breeze), else NONE; AbstractHurtingProjectile.hurtServer returns false,
+# so the arrow bounces (REVERSE, x0.2) and the fireball flies on.
+arrow_returns_ghast_fireball = false
+# A strike does: Player.attack calls Player.deflectProjectile, which for a #redirectable_projectile
+# calls Projectile.deflect(AIM_DEFLECT, player, owner = player, true) (sent along the player's
+# look) and plays player.attack.nodamage.
+strike_returns_ghast_fireball = true
+strike_returns_small_fireball = false
+# AbstractHurtingProjectile.onDeflection: accelerationPower set to 0.1 after a strike's
+# deflection (true), halved after any other.
+struck_acceleration = 0.1
+# AbstractHurtingProjectile.getInertia: 0.95 a tick in air (0.8 in liquid).
+inertia = 0.95
+
+[pickup]
+# AbstractArrow.<init>: pickup DISALLOWED; AbstractArrow.setOwner: a Player owner turns
+# DISALLOWED into ALLOWED (an item with intangible_projectile, i.e. infinity or creative, makes it
+# CREATIVE_ONLY first). A skeleton's arrows keep DISALLOWED: never collectable.
+player_arrows = "allowed"
+mob_arrows = "disallowed"
+# AbstractArrow.onHitBlock: shakeTime 7; AbstractArrow.playerTouch: only in the ground (or
+# noPhysics) and shakeTime <= 0, then tryPickup (Inventory.add, so only with room).
+shake_ticks = 7
+# AbstractArrow.tickDespawn: life counts only while in the ground; discarded at 1200 (60 s).
+# AbstractArrow.startFalling (the block under it changed) resets life to 0.
+despawn_ticks = 1200
+
+[loot]
+# loot_table/entities/{skeleton,stray,bogged}.json: arrow uniform 0..2, bone uniform 0..2, each
+# +0..1 a looting level. Stray adds tipped_arrow (slowness) 0..1, bogged tipped_arrow (poison)
+# 0..1, only when killed_by_player.
+skeleton_arrows_min = 0
+skeleton_arrows_max = 2
+# wither_skeleton.json: coal uniform -1..1, bone 0..2, skull 2.5% killed by a player; no arrows.
+# blaze.json: blaze_rod 0..1, only killed_by_player. ghast.json: ghast_tear 0..1, gunpowder 0..2.
+blaze_rod_min = 0
+blaze_rod_max = 1
+# The skeleton's bow is equipment (AbstractSkeleton.populateDefaultEquipmentSlots), dropped by
+# Mob.dropCustomDeathLoot only when recently hit by a player, at the slot's drop chance
+# (DropChances.DEFAULT_EQUIPMENT_DROP_CHANCE 0.085f) with random damage
+# (nextInt(1 + nextInt(max(maxDamage - 3, 1)))).
+equipment_drop_chance = 0.085
+
+[motion]
+# ServerEntity.sendChanges, on an update tick (tickCount % updateInterval == 0, or needsSync, or
+# dirty entity data): a move packet (Pos or PosRot) when the move squared is >= 7.62939453125e-6,
+# forced every 60 ticks; EntityPositionSync instead on a short overflow, teleportDelay > 400,
+# after riding, or an onGround change.
+move_threshold_sq = 7.62939453125e-6
+move_forced_every = 60
+position_sync_after = 400
+# Then, for a type with trackDeltas (EntityType.trackDeltas: every type but player, llama_spit,
+# wither, bat, item frames, leash_knot, painting, end_crystal, evoker_fangs),
+# ClientboundSetEntityMotion when deltaMovement moved more than 1e-7 squared from the last sent
+# (or went to zero); a hurtMarked entity gets one that tick too. A hurting projectile sends it
+# bundled with ClientboundProjectilePower. The value is deltaMovement after LivingEntity.travel's
+# friction (0.546 of the tick's move on a 0.6 floor, 0.91 in air), so a seen velocity is taken from
+# consecutive moves, not from this packet.
+motion_threshold_sq = 1e-7
+motion_sent_for_mobs = true
+
+[flight]
+# Blaze.aiStep and customServerAiStep (as crates/sim/src/life.rs models them): rising
+# vy += (0.3 - vy) x 0.3 while the target's eye is over its own plus triangle(0.5, 6.891), drawn
+# again every 100 ticks; a fall cut to 0.6 a tick; movement_speed 0.23 (0.1165 a tick sideways on
+# the ground, 0.051 in the air).
+blaze_rise = 0.3
+blaze_rise_gain = 0.3
+blaze_fall_factor = 0.6
+blaze_movement_speed = 0.23
+# Ghast$GhastMoveControl.tick: every nextInt(5) + 2 ticks it adds flying_speed x 5 / 3 (0.06 x
+# 5 / 3 = 0.1) along the way to its wanted point to its deltaMovement; air drag 0.91 a tick.
+# Ghast$RandomFloatAroundGoal: the wanted point within 16 on each axis.
+ghast_impulse = 0.1
+ghast_impulse_every_min = 2
+ghast_impulse_every_max = 6
+ghast_wander = 16.0
