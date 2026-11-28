@@ -226,9 +226,10 @@ fn a_cave_seen_beyond_view_is_found_and_a_tunnel_is_not() {
     assert!(iron::cave_seen(&w, EYE, (0, 20, 30)));
     assert!(!iron::cave_seen(&w, EYE, (-30, 20, 0)));
     assert!(!iron::cave_cell(&w, (30, 20, 0)));
+    // The room's nearest cave cell: its edge where the corridor comes in, open on all four sides.
     assert_eq!(
         iron::cave_near(&w, (0, 20, 0), EYE, &rules, &[]),
-        Some((0, 20, 30))
+        Some((0, 20, 28))
     );
     // Taken already: not sought again.
     assert_eq!(
