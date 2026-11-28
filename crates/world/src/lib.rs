@@ -242,6 +242,24 @@ impl Entity {
     }
 }
 
+// >>> food (78)
+/// A food crop's growth (`World::crop_age`): wheat, carrots and potatoes grow 0 to 7,
+/// beetroots 0 to 3 (the blocks report's `age` values).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CropAge {
+    pub kind: BlockKind,
+    pub age: u8,
+    pub max: u8,
+}
+
+impl CropAge {
+    /// Grown: its age is the highest (`CropBlock.isMaxAge`).
+    pub fn ripe(self) -> bool {
+        self.age >= self.max
+    }
+}
+// <<< food (78)
+
 /// Window 0: the player's inventory by menu slot (0 craft result, 1-4 grid, 5-8 armour, 9-35
 /// main, 36-44 hotbar, 45 offhand).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -961,6 +979,37 @@ impl World {
         let level = u8::try_from(state.checked_sub(first)?).ok()?;
         Some(Fluid { kind, level })
     }
+
+    // >>> food (78)
+    /// A food crop's growth at a block (issue 78): its kind, its `age` and the highest age, read
+    /// from the generated block state table as `fluid` reads `level` (the state's offset from
+    /// the block's first state, the last property counting fastest), never a literal state id.
+    /// `None` for an unloaded block or any block but wheat, carrots, potatoes and beetroots.
+    pub fn crop_age(&self, pos: BlockPos) -> Option<CropAge> {
+        let state = self.state_at(pos)?;
+        let kind = data::block_of_state(state)?;
+        if !matches!(
+            kind,
+            BlockKind::Wheat | BlockKind::Carrots | BlockKind::Potatoes | BlockKind::Beetroots
+        ) {
+            return None;
+        }
+        let info = kind.info()?;
+        let offset = state.checked_sub(info.first_state)?;
+        let at = info.properties.iter().position(|p| p.name == "age")?;
+        let after: usize = info
+            .properties
+            .iter()
+            .skip(at + 1)
+            .map(|p| p.values.len().max(1))
+            .product();
+        let values = info.properties.get(at)?.values;
+        let index = usize::try_from(offset).ok()? / after % values.len().max(1);
+        let age = values.get(index)?.parse().ok()?;
+        let max = values.last()?.parse().ok()?;
+        Some(CropAge { kind, age, max })
+    }
+    // <<< food (78)
 
     /// The keys held, as the server is told them: forward, jump, shift and sprint from the
     /// controls. The bot has no backward or strafe key. The sprint bit is the key held
