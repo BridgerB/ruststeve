@@ -71,6 +71,7 @@ related:
 - `Entity::piglin`, `baby`, `admiring` and `aggressive` read a piglin's state from its metadata and off hand ([[wire-entity-metadata]] has the indices). The barter plan needs them so it never trades with a brute, a baby or an angry piglin, or with one already admiring. A brute is `EntityKind::PiglinBrute`.
 - The thrown trade arrives as ordinary item entities (`Entity::item`, index 8), like a pearl's drop.
 - `World::drops_sent` and `interacts_sent` count `Act::DropOne` and `Act::Interact` ([[wire-actions]]).
+- `World::item_takes` keeps every `take_item_entity` of the last minute, whoever the collector is: (tick, item entity, collector). A piglin taking back what it threw shows there; `pickups` stays the bot's own.
 
 ## See also
 - [[world-value]] - the world these live in.

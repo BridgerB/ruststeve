@@ -323,13 +323,15 @@ struct Detail {
 const BARTER_NEAR: f64 = 8.0;
 
 /// A barter row's lines: each piglin and brute within `BARTER_NEAR` when its state changes
-/// (aggressive, admiring, baby, its off hand), each item entity there once its stack is known,
-/// and each removed.
+/// (aggressive, admiring, baby, its off hand), each item entity there once its stack is known
+/// and whenever it enters another cell (named from the bot's feet cell: p04's B, sill, O), and
+/// each removed, with who took it (`take_item_entity`'s collector: the bot, a piglin, or none).
 fn barter_detail(w: &World, d: &mut Detail) {
     let Some(body) = w.body else {
         return;
     };
     let t = w.ticks;
+    let feet = body.pos.map(|v| v.floor() as i32);
     let near = |p: [f64; 3]| {
         (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>() <= BARTER_NEAR * BARTER_NEAR
     };
@@ -348,7 +350,13 @@ fn barter_detail(w: &World, d: &mut Detail) {
                 Some((k, n)) => {
                     let name = k.name().unwrap_or("unknown").to_owned();
                     d.barter_items.insert(*id, (name.clone(), n));
-                    format!("item {name} x{n}")
+                    let c = e.pos.map(|v| v.floor() as i32);
+                    format!(
+                        "item {name} x{n} in cell from the feet ({} {} {})",
+                        c[0] - feet[0],
+                        c[1] - feet[1],
+                        c[2] - feet[2]
+                    )
                 }
                 None => continue,
             },
@@ -370,7 +378,19 @@ fn barter_detail(w: &World, d: &mut Detail) {
         .collect();
     for id in gone {
         if let Some(was) = d.barter.remove(&id) {
-            d.lines.push(format!("t {t} barter {id} removed ({was})"));
+            let take = w.item_takes.iter().rev().find(|(_, item, _)| *item == id);
+            let by = match take {
+                _ if !was.starts_with("item ") => String::new(),
+                Some((_, _, c)) if Some(*c) == w.player.entity_id => {
+                    ", taken by the bot".to_owned()
+                }
+                Some((_, _, c)) => {
+                    format!(", taken by {:?} {c}", w.entities.get(c).map(|e| e.kind))
+                }
+                None => ", taken by no one".to_owned(),
+            };
+            d.lines
+                .push(format!("t {t} barter {id} removed ({was}){by}"));
         }
     }
 }

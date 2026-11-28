@@ -2829,6 +2829,31 @@ summon_nbt = "NoAI:0b,IsImmuneToZombification:1b"
 fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3]]
 set = [["gold_block", 1, 0, 0]]
 watch = [[1, 0, 0]]
+
+# p04-barter-window (issue 82): 82-plan's stand (`plan::barter::Stand::shell`, its mouth east): B the bot's
+# cell two high, M east of it with a full-block sill at its feet and its head cell the window
+# (stone beside it and a roof over B and over it), O east of M, where the piglin (an adult,
+# `IsBaby:0b`) is summoned free in the arena. Golden boots worn, one ingot held; at tick 20 the
+# give the plan would choose (`barter:20:auto`): a right-click when the piglin's middle is
+# within `HAND_REACH` 3.0 of the eye, else a drop. The report names each thrown stack's cell
+# from the bot's feet as it moves (B is (0 0 0), the top of the sill (1 1 0), O (2 0 0)) and who
+# took it (the bot, the piglin, or no one); the watched cells are the sill and the window.
+[[moment]]
+id = "p04-barter-window"
+landing = 10
+dx = 100
+dz = -60
+script = "barter:20:auto"
+ticks = 220
+difficulty = "normal"
+give = ["gold_ingot 1"]
+armor = ["golden_boots"]
+report = true
+summon = [["piglin", 2, 0, 0]]
+summon_nbt = "NoAI:0b,IsImmuneToZombification:1b,IsBaby:0b"
+fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone", -3, 0, 4, 9, 3, 4], ["stone", -3, 0, -3, -3, 3, 3], ["stone", 9, 0, -3, 9, 3, 3], ["glass", -3, 4, -4, 9, 4, 4], ["air", -2, 0, -3, 8, 3, 3]]
+set = [["stone", 1, 0, 0], ["stone", 0, 0, -1], ["stone", 0, 1, -1], ["stone", 0, 0, 1], ["stone", 0, 1, 1], ["stone", -1, 0, 0], ["stone", -1, 1, 0], ["stone", 1, 1, -1], ["stone", 1, 1, 1], ["stone", 0, 2, 0], ["stone", 1, 2, 0]]
+watch = [[1, 0, 0], [1, 1, 0]]
 # <<< barter
 # Sprint rows (issue 56, brain/ruststeve/design/physics.md), on landing 2, each at its own corner
 # 20 off the centre (beyond every other landing-2 row's ground), in a corridor laid from the feet.
