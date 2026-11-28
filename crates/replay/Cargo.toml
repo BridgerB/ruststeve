@@ -30,6 +30,10 @@ path = "src/bin/gaze.rs"
 name = "seen"
 path = "src/bin/seen.rs"
 
+[[bin]]
+name = "whom"
+path = "src/bin/whom.rs"
+
 [dependencies]
 data = { path = "../data" }
 plan = { path = "../plan" }
