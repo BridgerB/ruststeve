@@ -2001,7 +2001,11 @@ impl BotsWhy {
         }
     }
 
-    /// Kept for the rest of its anger once seen (its behaviour said so).
+    /// Kept for the rest of its anger once seen (its behaviour said so). The jar's own rule is
+    /// "the latest hurter wins" (`HurtByTargetGoal` takes each new hurter with an entity, so a
+    /// dragon hurt after the bot's strike takes the target back); keeping a strike or a blow
+    /// sticky is the chosen safe side (lead-80, 2026-11-28: in doubt, the bot's). Following the
+    /// jar exactly is making `StruckByBot` and `HitTheBot` not sticky here.
     fn sticky(self) -> bool {
         match self {
             BotsWhy::Closing | BotsWhy::LandedNear | BotsWhy::StruckByBot | BotsWhy::HitTheBot => {
@@ -2049,10 +2053,21 @@ impl Skip {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WhomTrack {
     pub id: i32,
-    pub seen: Vec<(u64, f64, [f64; 3])>,
+    pub seen: Vec<WhomSeen>,
     pub bots: Option<BotsWhy>,
     pub skips: u64,
     pub noted_at: Option<u64>,
+}
+
+/// One sample of an angry enderman: the server tick, its distance from the bot, its feet, the
+/// bot's feet and the dragon's body (when one is shown).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WhomSeen {
+    pub tick: u64,
+    pub dist: f64,
+    pub pos: [f64; 3],
+    pub bot: [f64; 3],
+    pub dragon: Option<[f64; 3]>,
 }
 
 /// `[end_kit]`'s whom numbers, read where they are used.
@@ -2070,24 +2085,45 @@ pub fn creepy(e: &world::Entity) -> bool {
     matches!(e.metadata.get(&CREEPY_INDEX), Some(MetaValue::Bool(true)))
 }
 
-/// The behaviour that makes an enderman the bot's, from its track: closer by `close` within
-/// `close_ticks`, or a jump of over `jump` in one sample that lands within `land_near`. Pure.
+/// How far a move from `from` to `to` went toward `at` (the move projected on the line from
+/// `from` to `at`).
+fn toward(from: [f64; 3], to: [f64; 3], at: [f64; 3]) -> f64 {
+    let d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if len <= f64::EPSILON {
+        return 0.0;
+    }
+    (0..3).map(|i| (to[i] - from[i]) * d[i]).sum::<f64>() / len
+}
+
+/// The behaviour that makes an enderman the bot's, from its track. Closing: its own move (never
+/// the bot's walk) took it `close` toward the bot within `close_ticks`, and more toward the bot
+/// than toward the dragon (one on the dragon walks to the dragon, often near the bot: probe
+/// 46165418994 called 707 of 782 the bot's by the distance alone). Landed near: a jump of over
+/// `jump` in one sample (a teleport) to within `land_near` of the bot, nearer the bot than the
+/// dragon. Pure.
 pub fn came_at(track: &WhomTrack, r: &WhomRules) -> Option<BotsWhy> {
     let last = track.seen.last()?;
     let closing = track
         .seen
         .iter()
-        .filter(|s| last.0.saturating_sub(s.0) <= r.close_ticks)
-        .any(|s| s.1 - last.1 >= r.close);
+        .filter(|s| last.tick.saturating_sub(s.tick) <= r.close_ticks)
+        .any(|s| {
+            let to_bot = toward(s.pos, last.pos, last.bot);
+            let to_dragon = last
+                .dragon
+                .map_or(f64::NEG_INFINITY, |d| toward(s.pos, last.pos, d));
+            to_bot >= r.close && to_bot > to_dragon
+        });
     if closing {
         return Some(BotsWhy::Closing);
     }
     let landed = track.seen.windows(2).last().is_some_and(|p| {
-        let jump = (0..3)
-            .map(|i| (p[1].2[i] - p[0].2[i]).powi(2))
-            .sum::<f64>()
-            .sqrt();
-        jump > r.jump && p[1].1 <= r.land_near
+        let jump = distance(p[1].pos, p[0].pos);
+        let nearer_bot = p[1]
+            .dragon
+            .is_none_or(|d| distance(p[1].pos, d) > p[1].dist);
+        jump > r.jump && p[1].dist <= r.land_near && nearer_bot
     });
     landed.then_some(BotsWhy::LandedNear)
 }
@@ -2155,6 +2191,7 @@ pub fn whom_fold(
         return Vec::new();
     };
     let now = w.session.server_ticks;
+    let dragon = crate::dragon::dragon(w).map(|(_, e)| e.pos);
     let angry: Vec<(i32, f64, [f64; 3])> = w
         .entities
         .iter()
@@ -2178,11 +2215,18 @@ pub fn whom_fold(
         let Some(t) = tracks.get_mut(i) else {
             continue;
         };
-        if t.seen.last().is_some_and(|s| s.0 == now) {
+        if t.seen.last().is_some_and(|s| s.tick == now) {
             continue;
         }
-        t.seen.push((now, d, pos));
-        t.seen.retain(|s| now.saturating_sub(s.0) <= r.close_ticks);
+        t.seen.push(WhomSeen {
+            tick: now,
+            dist: d,
+            pos,
+            bot: body.pos,
+            dragon,
+        });
+        t.seen
+            .retain(|s| now.saturating_sub(s.tick) <= r.close_ticks);
         if t.bots.is_none()
             && let Some(why) = came_at(t, r)
         {

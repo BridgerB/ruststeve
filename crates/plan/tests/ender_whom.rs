@@ -4,7 +4,9 @@
 //! One the bot struck, or one that comes at the bot, is the bot's: the water goes down.
 
 use data::{EntityKind, ItemKind};
-use plan::endermen::{BotsWhy, CREEPY_INDEX, WhomRules, WhomTrack, Whose, came_at, whose};
+use plan::endermen::{
+    BotsWhy, CREEPY_INDEX, WhomRules, WhomSeen, WhomTrack, Whose, came_at, whose,
+};
 use plan::{Aim, Plan};
 use protocol::S2c;
 use protocol::metadata::MetaValue;
@@ -159,6 +161,21 @@ fn an_enderman_the_dragon_hurt_that_comes_at_the_bot_gets_the_water() {
     );
 }
 
+/// A sample: the tick, the enderman's feet, the bot's, the dragon's.
+fn at(tick: u64, pos: [f64; 3], bot: [f64; 3], dragon: Option<[f64; 3]>) -> WhomSeen {
+    let dist = (0..3)
+        .map(|i| (pos[i] - bot[i]).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    WhomSeen {
+        tick,
+        dist,
+        pos,
+        bot,
+        dragon,
+    }
+}
+
 #[test]
 fn closing_and_a_teleport_landing_near_are_the_bots() {
     let r = WhomRules {
@@ -168,37 +185,51 @@ fn closing_and_a_teleport_landing_near_are_the_bots() {
         jump: 4.0,
         melee: 5.0,
     };
-    let track = |seen: Vec<(u64, f64, [f64; 3])>| WhomTrack {
+    let track = |seen: Vec<WhomSeen>| WhomTrack {
         id: ENDER,
         seen,
         ..WhomTrack::default()
     };
-    // Drift: 2 closer in 40 ticks.
+    let o = [0.0, 0.0, 0.0];
+    // Drift: its own move 2 toward the bot in 40 ticks.
     let t = track(vec![
-        (0, 20.0, [20.0, 0.0, 0.0]),
-        (40, 18.0, [18.0, 0.0, 0.0]),
+        at(0, [20.0, 0.0, 0.0], o, None),
+        at(40, [18.0, 0.0, 0.0], o, None),
     ]);
     assert_eq!(came_at(&t, &r), None);
+    // Its own move 5 toward the bot in 30.
     let t = track(vec![
-        (0, 20.0, [20.0, 0.0, 0.0]),
-        (30, 15.0, [15.0, 0.0, 0.0]),
+        at(0, [20.0, 0.0, 0.0], o, None),
+        at(30, [15.0, 0.0, 0.0], o, None),
     ]);
     assert_eq!(came_at(&t, &r), Some(BotsWhy::Closing));
-    // A teleport round the bot (a jump of 10 in a tick, only 2 closer) landing 6 off.
-    let t = track(vec![(0, 8.0, [8.0, 0.0, 0.0]), (1, 6.0, [0.0, 0.0, 6.0])]);
+    // The bot walks 5 toward it, it stands: not its move.
+    let t = track(vec![
+        at(0, [20.0, 0.0, 0.0], o, None),
+        at(30, [20.0, 0.0, 0.0], [5.0, 0.0, 0.0], None),
+    ]);
+    assert_eq!(came_at(&t, &r), None, "the bot's own walk");
+    // Walking past the bot to the dragon behind it: as much toward the dragon.
+    let d = Some([-30.0, 0.0, 0.0]);
+    let t = track(vec![
+        at(0, [20.0, 0.0, 0.0], o, d),
+        at(30, [15.0, 0.0, 0.0], o, d),
+    ]);
+    assert_eq!(came_at(&t, &r), None, "toward the dragon");
+    // ... and toward the bot with the dragon off to the side.
+    let d = Some([20.0, 0.0, 40.0]);
+    let t = track(vec![
+        at(0, [20.0, 0.0, 0.0], o, d),
+        at(30, [15.0, 0.0, 0.0], o, d),
+    ]);
+    assert_eq!(came_at(&t, &r), Some(BotsWhy::Closing));
+    // A teleport round the bot, 6 off before and after (a jump of 4.6 in a tick, 45 degrees
+    // round, only 1.8 of it toward the bot).
+    let (from, to) = ([6.0, 0.0, 0.0], [4.243, 0.0, 4.243]);
+    let t = track(vec![at(0, from, o, None), at(1, to, o, None)]);
     assert_eq!(came_at(&t, &r), Some(BotsWhy::LandedNear));
-    let t = track(vec![
-        (0, 50.0, [50.0, 0.0, 0.0]),
-        (1, 30.0, [30.0, 0.0, 0.0]),
-    ]);
-    assert_eq!(
-        came_at(&t, &r),
-        Some(BotsWhy::Closing),
-        "20 closer in a tick"
-    );
-    let t = track(vec![
-        (0, 30.0, [0.0, 0.0, 30.0]),
-        (1, 30.0, [30.0, 0.0, 0.0]),
-    ]);
-    assert_eq!(came_at(&t, &r), None, "a jump that lands as far off");
+    // ... landing nearer the dragon than the bot is not.
+    let d = Some([4.243, 0.0, 6.0]);
+    let t = track(vec![at(0, from, o, d), at(1, to, o, d)]);
+    assert_eq!(came_at(&t, &r), None, "it went to the dragon");
 }
