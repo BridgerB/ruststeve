@@ -59,6 +59,11 @@ fn run(args: &[String]) -> Result<(), String> {
                     results::observe::Observe::from_repo().as_ref(),
                 )
             );
+            // The keep row (issue 77's dropped-then-wanted bar), in every summary.
+            print!(
+                "\n{}",
+                results::keep::summary_line(&results::keep::runs(&files)?)
+            );
             Ok(())
         }
         Some("diagnose") => {

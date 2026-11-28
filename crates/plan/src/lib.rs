@@ -52,6 +52,9 @@ pub mod fortress_way;
 // <<< Q11
 pub mod hold;
 pub mod hunt;
+// >>> lane seed (gen)
+pub mod lane_seed;
+// <<< lane seed
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
 // <<< keep
@@ -69,6 +72,7 @@ pub mod place;
 // >>> Q6 (issue 19): the last leg to the portal's front.
 pub mod portal_way;
 // <<< Q6
+pub mod portal_shape;
 pub mod redig;
 pub mod scoop;
 pub mod shield;
@@ -78,6 +82,9 @@ pub mod stash;
 // >>> E4 (issue 20f): the crystals by pillar and strike.
 pub mod spikes;
 // <<< E4
+// >>> sprint (issue 56): the pace policy.
+pub mod sprint;
+// <<< sprint
 pub mod stairs;
 pub mod station;
 // >>> stronghold (Q4, issue 19f)
@@ -238,6 +245,11 @@ const PRESS_AT: i32 = 64;
 /// Looks at one far lava target that come no nearer than the best before it is given up: a leg
 /// of stairs or a walk each (overworld-leg wall 13).
 const LAVA_AIM_STALLS: u32 = 4;
+// >>> lava hunt (issue 83)
+/// Hunt targets one look may give up for lying over the feet with no walk to them, each after a
+/// walk's route is tried: the site choice's `MAX_SOURCES` (3), the same bound on a look's work.
+const HUNT_PICKS: usize = 3;
+// <<< lava hunt
 /// Items of the dropped kind coming back at once that count as the stack picked up again: a dig
 /// brings one.
 const REPICKUP_JUMP: i32 = 4;
@@ -820,6 +832,14 @@ pub struct Plan {
     pub cursor_since: Option<u64>,
     #[serde(default)]
     pub cursor_puts: u32,
+    // >>> iron pickaxe (issue 83)
+    /// The pickaxe kind last seen in the hand, noted at each change (lava-portal wall 2).
+    #[serde(default)]
+    pub pick_held: Option<data::ItemKind>,
+    /// The cook site's iron pickaxe skipped for want of fuel, noted once.
+    #[serde(default)]
+    pub pick_fuel_noted: bool,
+    // <<< iron pickaxe
     /// The cook walled in (wall 11): blocks placed for its hut, and whether the hut is done
     /// (closed, or none could be built).
     #[serde(default)]
@@ -834,6 +854,12 @@ pub struct Plan {
     /// no nearer (wall 13).
     #[serde(default)]
     pub lava_aims: Vec<(Cell, f64, u32)>,
+    // >>> lava hunt (issue 83)
+    /// The hunt's lava target, held until reached, refused or given up by its stalls
+    /// (lava-portal wall 5).
+    #[serde(default)]
+    pub lava_hold: Option<cast::HuntHold>,
+    // <<< lava hunt
     /// A table put down to press stone at, to be taken along after (wall 12).
     #[serde(default)]
     pub press_table: bool,
@@ -1011,6 +1037,14 @@ pub struct Plan {
     #[serde(default)]
     pub bow_kit: bow_kit::BowKitState,
     // <<< 76
+    // >>> lane seed (gen): the run's tick seed, held for tie-breaks (`lane_seed`).
+    #[serde(default)]
+    pub lane: lane_seed::Draw,
+    // <<< lane seed
+    // >>> sprint (issue 56): the pace gate's state for the task in hand (`sprint::PaceState`).
+    #[serde(default)]
+    pub pace: sprint::PaceState,
+    // <<< sprint
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1088,12 +1122,19 @@ impl Plan {
             home_cook: false,
             cursor_since: None,
             cursor_puts: 0,
+            // >>> iron pickaxe (issue 83)
+            pick_held: None,
+            pick_fuel_noted: false,
+            // <<< iron pickaxe
             hut_blocks: 0,
             hut_done: false,
             full_since: None,
             dusk_noted: false,
             pressed: 0,
             lava_aims: Vec::new(),
+            // >>> lava hunt (issue 83)
+            lava_hold: None,
+            // <<< lava hunt
             press_table: false,
             repickups: 0,
             dropped: None,
@@ -1174,6 +1215,12 @@ impl Plan {
             // >>> 76 (bow_kit)
             bow_kit: bow_kit::BowKitState::default(),
             // <<< 76
+            // >>> lane seed (gen)
+            lane: lane_seed::Draw::default(),
+            // <<< lane seed
+            // >>> sprint
+            pace: sprint::PaceState::default(),
+            // <<< sprint
             acts: Vec::new(),
         }
     }
@@ -1240,20 +1287,32 @@ impl Plan {
 
     /// Why the current task runs, for the case file and the live stream.
     pub fn why(&self) -> String {
-        self.events
-            .last()
+        self.last_task_event()
             .map_or_else(|| "no task yet".to_owned(), |e| e.why.clone())
+    }
+
+    /// The newest event about the task, not its pace: what the bot is doing, for the case
+    /// file's "doing" and the progress rows. The pace gate's notes (`sprint::is_note`) come
+    /// after the task's own event and are skipped.
+    pub fn last_task_event(&self) -> Option<&PlanEvent> {
+        self.events.iter().rev().find(|e| !sprint::is_note(&e.what))
     }
 
     /// One tick: the controls to press. The world is read, never changed. Every task begun or
     /// dropped in the tick goes into the task ledger (issue 16e).
     pub fn step(&mut self, w: &World) -> Controls {
         let notes_before = self.event_count;
+        // >>> lane seed (gen)
+        self.lane_seed_watch(w);
+        // <<< lane seed
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
         let c = self.step_inner(w);
         self.cursor_watch(w);
+        // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
+        self.pick_watch(w);
+        // <<< iron pickaxe
         self.count_repickup(w);
         let c = self.shield_step(w, c, swings_before);
         // <<< shield
@@ -1266,8 +1325,51 @@ impl Plan {
         // Never stare (issue 17e): every look the planner sends leaves here, kept off endermen.
         let c = self.keep_look(w, c);
         self.track(w.session.server_ticks, notes_before);
-        c
+        // >>> sprint (issue 56): the pace gate, last, on the controls as sent. Its notes come after
+        // `track`, so they are never read as a task's reason.
+        self.pace_gate(w, c)
+        // <<< sprint
     }
+
+    // >>> lane seed (gen)
+    /// The first non-zero tick seed is held for the run, and the ties it breaks once a run are
+    /// broken then: the explore heading's first quarter (only while the heading is still the
+    /// default 0, so a heading a task already set is kept) and the turn's side. Noted once, with
+    /// whether each changed from the old default (`lane_seed::DEFAULT_START`).
+    fn lane_seed_watch(&mut self, w: &World) {
+        let Some(start) = self.lane.from_tick(w.seed) else {
+            return;
+        };
+        let heading_free = self.heading == lane_seed::DEFAULT_START.heading;
+        if heading_free {
+            self.heading = start.heading;
+        }
+        let said = |changed: bool| if changed { "changed" } else { "the default" };
+        self.note(
+            w.ticks,
+            format!(
+                "tie broken by the lane seed: explore heading starts at {}, turns of {}",
+                self.heading, start.turn
+            ),
+            format!(
+                "seed {:#018x}; heading {} ({}), turn {}",
+                self.lane.seed.unwrap_or(0),
+                if heading_free {
+                    said(start.heading != lane_seed::DEFAULT_START.heading)
+                } else {
+                    "held"
+                },
+                start.heading,
+                said(start.turn != lane_seed::DEFAULT_START.turn),
+            ),
+        );
+    }
+
+    /// The heading turned a quarter, to the lane seed's side (+90 with no seed).
+    fn turned(&self) -> f64 {
+        (self.heading + self.lane.turn()) % 360.0
+    }
+    // <<< lane seed
 
     /// A stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` is
     /// put down in a free main slot (else the window is asked for again), noted: every task
@@ -1307,6 +1409,47 @@ impl Plan {
         );
         self.acts.push(act);
     }
+
+    // >>> iron pickaxe (issue 83)
+    /// The pickaxe in the hand, noted once at each change of its kind (lava-portal wall 2): the
+    /// dig's own choice (`data::dig::best_tool`) takes the fastest held, so this says when an
+    /// iron pickaxe cuts over a stone one, and with the stairs' task ticks and the "tool broke"
+    /// facts it counts digs and pickaxes on the leg.
+    fn pick_watch(&mut self, w: &World) {
+        let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
+        let Some(kind) = hold::held_item(w).filter(|k| picks.contains(k)) else {
+            return;
+        };
+        if self.pick_held == Some(kind) {
+            return;
+        }
+        let was = self.pick_held.replace(kind);
+        let slot = 36 + i16::from(w.held);
+        let uses = w
+            .inventory
+            .uses_left(slot)
+            .map_or_else(|| "?".to_owned(), |u| u.to_string());
+        let others: Vec<&str> = picks
+            .iter()
+            .filter(|k| **k != kind && craft::count(w, **k) > 0)
+            .filter_map(|k| k.name())
+            .collect();
+        let name = kind.name().unwrap_or("pickaxe");
+        self.note(
+            w.session.server_ticks,
+            format!("pickaxe in hand: {name}"),
+            format!(
+                "{uses} uses left; was {}; other pickaxes held: {}",
+                was.and_then(|k| k.name()).unwrap_or("none"),
+                if others.is_empty() {
+                    "none".to_owned()
+                } else {
+                    others.join(", ")
+                }
+            ),
+        );
+    }
+    // <<< iron pickaxe
 
     /// A junk stack dropped and its kind back by `REPICKUP_JUMP` or more at once within
     /// `REPICKUP_TICKS`: a
@@ -1996,6 +2139,7 @@ impl Plan {
             Task::Cast(k) => {
                 let (c, act, status) = k.step(w, tick);
                 self.acts.extend(act);
+                let first = k.take_note();
                 let site = k.site;
                 let ops = k.done_ops;
                 let uses = k.uses_text();
@@ -2015,6 +2159,9 @@ impl Plan {
                 let refused = k.refused_sources().to_vec();
                 let water = held(data::ItemKind::WaterBucket);
                 let lava = held(data::ItemKind::LavaBucket);
+                if let Some((what, why)) = first {
+                    self.note(tick, what, why);
+                }
                 // A source the cast's scoop failed at is refused for the fetch too: the fetch
                 // took the very source the refill had failed at four times (cast.md wall 1).
                 if !matches!(status, cast::CastStatus::Running) {
@@ -2152,7 +2299,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
-                        self.heading = (self.heading + 90.0) % 360.0;
+                        self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                         self.note(
                             tick,
                             format!("explore to {:?} failed: {f:?}", walk.target),
@@ -4266,6 +4413,20 @@ impl Plan {
                 return t;
             }
             self.refuse(log, tick);
+            // >>> sprint (issue 56): a log the reach walk cannot route to only because it is too
+            // high over every cell in range (`Goal::Reach`'s rise rule) is refused alone: the
+            // logs beside it, lower in the same tree, may be reached. A refused area round it hid
+            // the ground-level log at (191, 72, 25) four blocks off in the planner test (CI
+            // 46128712142; main reached it at tick 1293).
+            if self.too_high_only(w, log, tick) {
+                self.note(
+                    tick,
+                    format!("log too high to reach: {log:?}"),
+                    "a route to within range of it exists, none ends with it at most PICKUP_RISE over the feet; the log alone is refused".to_owned(),
+                );
+                continue;
+            }
+            // <<< sprint
             self.refused_areas.push((log, tick + FAILURE_MEMORY_TICKS));
         }
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
@@ -4297,7 +4458,7 @@ impl Plan {
                 return Task::Explore(walk);
             }
             self.expanded += walk.expanded;
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
         }
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
@@ -4334,7 +4495,8 @@ impl Plan {
         let pieces = eat::meat_pieces(&counts, rules);
         let raw: i32 = eat::raw_held(&counts, rules).iter().map(|r| r.1).sum();
         // Something left for the cook phase: raw meat, or the kit's ingots still to smelt.
-        let to_cook = cook_goal(&counts, rules).is_some();
+        let to_cook =
+            cook_goal_with(&counts, rules, fresh_iron_pickaxes(w, rules.spare_uses)).is_some();
         let kit = geared(w)
             && n(data::ItemKind::WaterBucket) >= 1
             && n(data::ItemKind::Bucket) >= 1
@@ -4614,7 +4776,11 @@ impl Plan {
             _ => self.aim.name(),
         };
         let cook_goal = if cook_row {
-            cook_goal(&held(w), &table.survival)
+            cook_goal_with(
+                &held(w),
+                &table.survival,
+                fresh_iron_pickaxes(w, table.survival.spare_uses),
+            )
         } else {
             None
         };
@@ -4846,6 +5012,41 @@ impl Plan {
                         craft::count(w, data::ItemKind::Shield),
                         table.survival.kit_shields,
                         craft::count(w, data::ItemKind::IronIngot)
+                    ),
+                );
+            }
+            // The iron pickaxe at the cook's table (lava-portal wall 2): each step says so, the
+            // ingots smelted for it too.
+            let fresh_iron = fresh_iron_pickaxes(w, table.survival.spare_uses);
+            let picks_due = iron_pickaxes_due(&counts, &table.survival, fresh_iron);
+            let picks_made = iron_pickaxes_fuelled(&counts, &table.survival, fresh_iron);
+            // Short of fuel for it: the cook runs as without it, said once (race 46148925674).
+            if picks_made < picks_due && !self.pick_fuel_noted {
+                self.pick_fuel_noted = true;
+                let base = cook_fuel_need(&counts, &table.survival, picks_made);
+                let with = cook_fuel_need(&counts, &table.survival, picks_due)
+                    + IRON_PICKAXE_STICK_FUEL * picks_due;
+                self.note(
+                    tick,
+                    "iron pickaxe at the cook site: skipped, fuel".to_owned(),
+                    format!(
+                        "{} fuel ticks held or made here; the cook needs {base}, with {picks_due} iron pickaxes {with}; no gather for it",
+                        home::fuel_ticks_held(&counts)
+                    ),
+                );
+            }
+            if (goal.id == "cook-pickaxe" || (goal.id == "cook-iron" && picks_made > 0))
+                && let make::Choice::Act(r) = &choice
+            {
+                self.note(
+                    tick,
+                    format!("iron pickaxe at the cook site: {}", r.id),
+                    format!(
+                        "{} iron pickaxes held, {fresh_iron} with uses to spare, {picks_made} of {picks_due} due made; {} iron ingots, {} raw iron, {} sticks",
+                        craft::count(w, data::ItemKind::IronPickaxe),
+                        craft::count(w, data::ItemKind::IronIngot),
+                        craft::count(w, data::ItemKind::RawIron),
+                        craft::count(w, data::ItemKind::Stick)
                     ),
                 );
             }
@@ -5776,6 +5977,9 @@ impl Plan {
                 }
             }
         }
+        // A site kept from an earlier cast (a fetch, a pause) resumes as before; a newly chosen
+        // one fills its lava bucket before its room is cut (issue 83 wall 1).
+        let fresh = self.site.is_none();
         let site = self
             .site
             .or_else(|| choice.filter(|c| c.routed).map(|c| c.site));
@@ -5791,7 +5995,17 @@ impl Plan {
                 ),
                 "a site beside lava seen exposed".to_owned(),
             );
-            return Task::Cast(Box::new(cast::Cast::new(site, tick)));
+            let cast = if fresh {
+                cast::Cast::fresh(site, tick)
+            } else {
+                cast::Cast::new(site, tick)
+            };
+            // Defend's own ranges, for the hold on a feet-level station sight dig (wall 4).
+            let cast = match self.table.as_ref() {
+                Some(t) => cast.with_sight_hold(cast::SightHold::of(&t.survival)),
+                None => cast,
+            };
+            return Task::Cast(Box::new(cast));
         }
         // No site, and over the lava sea's level: down by its own stairs (overworld-leg wall 1),
         // unless a pool of ten sources is known near the feet's height, which is walked to as
@@ -5799,22 +6013,25 @@ impl Plan {
         // A far lava target the hunt comes no nearer to is given up (wall 13, a progress
         // invariant: lane 0 of race 45354021804 circled a pool of ten at (-30, 46, -254) for 8,000
         // ticks, its walks failing and its stairs re-walking cut steps).
+        // The target is held until reached, refused or given up by its stalls, and its stalls
+        // are counted on the target the hunt heads for (lava-portal wall 5: race 46144128199
+        // lane 0 flipped between two targets 308 times while the stalls counted far pools it
+        // never headed for, about 50 of them given up unvisited).
+        let mut hunted = self.hunt_target(w, tick);
         if let Some(body) = w.body
-            && let Some(aim) = cast::far_pool(w, &self.given_up_sites)
-                .or_else(|| cast::far_lava(w, &self.given_up_sites))
+            && let Some(aim) = hunted
         {
             let (fx, fy, fz) = path::feet_cell(body.pos);
             let d =
                 f64::from((aim.0 - fx).pow(2) + (aim.1 - fy).pow(2) + (aim.2 - fz).pow(2)).sqrt();
             let (best, stalls) = landing_stalls(&mut self.lava_aims, aim, d);
             if stalls >= LAVA_AIM_STALLS {
-                self.lava_aims.retain(|(c, _, _)| *c != aim);
-                self.given_up_sites.push(aim);
-                self.note(
-                    tick,
-                    format!("lava at {aim:?} given up"),
+                self.give_up_hunt(
+                    aim,
                     format!("{stalls} looks came no nearer than {best:.1}: another target"),
+                    tick,
                 );
+                hunted = self.hunt_target(w, tick);
             }
         }
         if let Some(body) = w.body {
@@ -5875,10 +6092,16 @@ impl Plan {
                 }
             }
         }
-        // No site: head for the nearest lava seen within `FAR_RADIUS`, down to its height
-        // (clojurecraft's lava hunt goes toward far sources); with none seen, down toward the lava
-        // sea. Stairs down blind boxed in 25,652 times in one race (docs/problems/portal.md wall 5).
-        if let (Some(far), Some(body)) = (cast::far_lava(w, &self.given_up_sites), w.body) {
+        // No site: head for the held target (a far pool of ten, else the nearest lava seen within
+        // `FAR_RADIUS`), down to its height (clojurecraft's lava hunt goes toward far sources);
+        // with none seen, down toward the lava sea. Stairs down blind boxed in 25,652 times in
+        // one race (docs/problems/portal.md wall 5).
+        // A target higher than `HUNT_RISE` over the feet is reached only by a walk: with none it
+        // is given up and the next one taken, at most `HUNT_PICKS` in a look.
+        for _ in 0..HUNT_PICKS {
+            let (Some(far), Some(body)) = (hunted, w.body) else {
+                break;
+            };
             let feet = path::feet_cell(body.pos);
             let to = [f64::from(far.0) + 0.5, body.pos[1], f64::from(far.2) + 0.5];
             self.heading = walk::yaw_to(body.pos, to).rem_euclid(360.0);
@@ -5910,6 +6133,18 @@ impl Plan {
                     return Task::Explore(walk);
                 }
             }
+            if far.1 > feet.1 + cast::HUNT_RISE {
+                self.give_up_hunt(
+                    far,
+                    format!(
+                        "{} over the feet at {feet:?} and no walk to it: the hunt's stairs never rise",
+                        far.1 - feet.1
+                    ),
+                    tick,
+                );
+                hunted = self.hunt_target(w, tick);
+                continue;
+            }
             self.note(
                 tick,
                 format!("hunt lava at {far:?}"),
@@ -5923,6 +6158,79 @@ impl Plan {
         }
         self.mine(w, &[], Some(LAVA_DEPTH), tick)
     }
+
+    // >>> lava hunt (issue 83)
+    /// The hunt's target for this look (`cast::hunt_look`), held in `lava_hold`, with a note when
+    /// one is chosen, let go, or held over a nearer one (lava-portal wall 5).
+    fn hunt_target(&mut self, w: &World, tick: u64) -> Option<Cell> {
+        let look = cast::hunt_look(w, &self.given_up_sites, self.lava_hold.map(|h| h.target));
+        if let Some((t, end)) = look.ended {
+            self.lava_hold = None;
+            match end {
+                cast::HuntEnd::Reached => self.give_up_hunt(
+                    t,
+                    "reached: among the sources the site choice looks at, and no site taken"
+                        .to_owned(),
+                    tick,
+                ),
+                cast::HuntEnd::Refused | cast::HuntEnd::Gone => self.note(
+                    tick,
+                    format!("lava target let go: {t:?}"),
+                    end.name().to_owned(),
+                ),
+            }
+        }
+        let Some(t) = look.target else {
+            self.lava_hold = None;
+            return None;
+        };
+        let feet = w.body.map(|b| path::feet_cell(b.pos));
+        let far = |c: Cell| {
+            feet.map_or(0.0, |f| {
+                f64::from((c.0 - f.0).pow(2) + (c.1 - f.1).pow(2) + (c.2 - f.2).pow(2)).sqrt()
+            })
+        };
+        if look.fresh {
+            self.lava_hold = Some(cast::HuntHold {
+                target: t,
+                passed: None,
+            });
+            self.note(
+                tick,
+                format!("lava target {t:?}"),
+                format!(
+                    "{:.1} from the feet {feet:?}: held until reached, refused or given up by its stalls",
+                    far(t)
+                ),
+            );
+        } else if let Some(p) = look.passed
+            && let Some(hold) = self.lava_hold.as_mut()
+            && hold.passed != Some(p)
+        {
+            hold.passed = Some(p);
+            self.note(
+                tick,
+                format!("lava target held: {t:?}"),
+                format!(
+                    "{:.1} from the feet {feet:?}, over {p:?} at {:.1}",
+                    far(t),
+                    far(p)
+                ),
+            );
+        }
+        Some(t)
+    }
+
+    /// A hunt target given up: never chosen again, no site within `GIVE_UP_RADIUS` of it.
+    fn give_up_hunt(&mut self, t: Cell, why: String, tick: u64) {
+        self.lava_aims.retain(|(c, _, _)| *c != t);
+        self.given_up_sites.push(t);
+        if self.lava_hold.is_some_and(|h| h.target == t) {
+            self.lava_hold = None;
+        }
+        self.note(tick, format!("lava at {t:?} given up"), why);
+    }
+    // <<< lava hunt
 
     fn after_cast(
         &mut self,
@@ -6159,7 +6467,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
-                self.heading = (self.heading + 90.0) % 360.0;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
@@ -6198,7 +6506,7 @@ impl Plan {
             self.refused.clear();
             self.refused_areas.clear();
             self.stalled.clear();
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
             self.note(
                 tick,
                 format!("relocate ({} of {MAX_RELOCATIONS})", self.relocations),
@@ -6285,6 +6593,23 @@ impl Plan {
         None
     }
 
+    /// Did a reach walk to `log` find no route only for its rise rule: does a walk to within the
+    /// same range, height counted loosely (`Goal::Near`), find one?
+    fn too_high_only(&mut self, w: &World, log: Cell, tick: u64) -> bool {
+        let mut near = Walk::new(
+            log,
+            Goal::Near {
+                pos: log,
+                range: walk::GOAL_RANGE,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        let found = near.route_now(w, tick) && near.route == Some(path::Status::Found);
+        self.expanded += near.expanded;
+        found
+    }
+
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         // Marooned (every walk failed, water beside the feet): swim to a far shore
@@ -6307,7 +6632,7 @@ impl Plan {
             if self.explored.iter().any(|e| {
                 f64::from((e.0 - target.0).pow(2) + (e.2 - target.2).pow(2)).sqrt() < EXPLORED_NEAR
             }) {
-                self.heading = (self.heading + 90.0) % 360.0;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 continue;
             }
             let mut walk = Walk::new(
@@ -6325,7 +6650,7 @@ impl Plan {
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;
-            self.heading = (self.heading + 90.0) % 360.0;
+            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
         }
         // No way out ahead: back along the trail, the newest mark far enough away that a route
         // reaches (bots dug into dead ends by drops and water, every way ahead refused:
@@ -6718,40 +7043,127 @@ const COOK_TASKS: u32 = 60;
 /// The goal the cook phase hands the needs planner (overworld-leg wall 4), from what is held:
 /// while the coal and planks held burn for less than all the raw meat's cook time, the planks
 /// that cover it (crafted from logs; with no log, a gather); then, for the first raw kind, all
-/// of it cooked. `None` with nothing raw to cook.
+/// of it cooked. `None` with nothing raw to cook. This is the cook with the kit's iron pickaxe
+/// taken as held (`kit_iron_pickaxe` with uses to spare: none due), as overworld-leg walls 4
+/// and 8 test it; the planner calls `cook_goal_with` with the count really held.
 pub fn cook_goal(counts: &make::Counts, rules: &make::SurvivalRules) -> Option<make::Row> {
+    cook_goal_with(counts, rules, rules.kit_iron_pickaxe)
+}
+
+/// Ingots an iron pickaxe takes: its shaped recipe's three, with two sticks (`iron_pickaxe` in
+/// the generated recipes; `crates/plan/tests/iron_pickaxe.rs` reads it there).
+pub const IRON_PICKAXE_INGOTS: i32 = 3;
+
+/// Iron pickaxes the cook site makes (lava-portal wall 2): under `kit_iron_pickaxe` held with
+/// uses to spare (`fresh`), as many as the iron held beyond the kit's ingots (`kit_ingots`, less
+/// the shields made) makes, three ingots or raw iron each. Never more than is held: no trip for
+/// iron.
+pub fn iron_pickaxes_due(counts: &make::Counts, rules: &make::SurvivalRules, fresh: i32) -> i32 {
+    let n = |k: data::ItemKind| counts.get(&k).copied().unwrap_or(0).max(0);
+    let reserve = (rules.kit_ingots - n(data::ItemKind::Shield)).max(0);
+    let beyond = (n(data::ItemKind::IronIngot) + n(data::ItemKind::RawIron) - reserve).max(0);
+    (rules.kit_iron_pickaxe - fresh.max(0))
+        .max(0)
+        .min(beyond / IRON_PICKAXE_INGOTS)
+}
+
+/// Fuel ticks an iron pickaxe's sticks are charged: a plank's 300 (two sticks are a plank's
+/// craft, or two of the sticks over the reserve the cook counts as fuel; generated fuel table).
+const IRON_PICKAXE_STICK_FUEL: i32 = 300;
+
+/// Raw iron the cook smelts with `picks` iron pickaxes made: the kit's ingots (a shield made
+/// counts as its ingot) and three for each pickaxe, from what is held.
+fn cook_iron(counts: &make::Counts, rules: &make::SurvivalRules, picks: i32) -> i32 {
+    let n = |k: data::ItemKind| counts.get(&k).copied().unwrap_or(0);
+    (rules.kit_ingots + IRON_PICKAXE_INGOTS * picks
+        - n(data::ItemKind::IronIngot)
+        - n(data::ItemKind::Shield))
+    .clamp(0, n(data::ItemKind::RawIron).max(0))
+}
+
+/// The fuel ticks the cook still burns with `picks` iron pickaxes made: every raw piece's cook
+/// time, 200 a raw iron smelted, and the shields' planks (six a shield at a plank's 300 ticks, so
+/// the wood is held before the hut is closed: wall 11).
+fn cook_fuel_need(counts: &make::Counts, rules: &make::SurvivalRules, picks: i32) -> i32 {
+    let n = |k: data::ItemKind| counts.get(&k).copied().unwrap_or(0);
+    let iron = cook_iron(counts, rules, picks);
+    let shields = n(data::ItemKind::Shield);
+    eat::raw_held(counts, rules)
+        .iter()
+        .map(|(_, n, r)| n * i32::try_from(r.ticks).unwrap_or(200))
+        .sum::<i32>()
+        + iron * 200
+        + 6 * 300 * (rules.kit_shields - shields).clamp(0, n(data::ItemKind::IronIngot) + iron)
+}
+
+/// The iron pickaxes the cook makes (lava-portal wall 2): those due by the iron held
+/// (`iron_pickaxes_due`) that the fuel held or made where the bot stands
+/// (`home::fuel_ticks_held`: planks, coal, logs as their planks, sticks over the reserve) burns
+/// for beyond the cook without them: the pickaxe's smelts and its sticks. A pickaxe never adds a
+/// fuel gather (race 46148925674: four logs covered the meat and the shields exactly, the
+/// pickaxe's 600 ticks asked for a fifth, and the cook gave up on a gather with no way).
+pub fn iron_pickaxes_fuelled(
+    counts: &make::Counts,
+    rules: &make::SurvivalRules,
+    fresh: i32,
+) -> i32 {
+    let held = home::fuel_ticks_held(counts);
+    (1..=iron_pickaxes_due(counts, rules, fresh))
+        .rev()
+        .find(|p| cook_fuel_need(counts, rules, *p) + IRON_PICKAXE_STICK_FUEL * p <= held)
+        .unwrap_or(0)
+}
+
+/// `cook_goal` with `fresh` iron pickaxes held with `spare_uses` left: after the meat, the
+/// kit's ingots and an iron pickaxe's (`iron_pickaxes_fuelled`) smelted from raw iron; then the
+/// shields; then the pickaxe (lava-portal wall 2).
+pub fn cook_goal_with(
+    counts: &make::Counts,
+    rules: &make::SurvivalRules,
+    fresh: i32,
+) -> Option<make::Row> {
     let raw = eat::raw_held(counts, rules);
     // The kit's ingots (the shields'), from held raw iron, once the meat is done; a shield made
-    // counts as the ingot it took.
+    // counts as the ingot it took. An iron pickaxe due and fuelled adds its three.
     let ingots = counts.get(&data::ItemKind::IronIngot).copied().unwrap_or(0);
     let shields = counts.get(&data::ItemKind::Shield).copied().unwrap_or(0);
-    let raw_iron = counts.get(&data::ItemKind::RawIron).copied().unwrap_or(0);
-    let iron = (rules.kit_ingots - ingots - shields).clamp(0, raw_iron.max(0));
+    let pick_more = iron_pickaxes_fuelled(counts, rules, fresh);
+    let iron = cook_iron(counts, rules, pick_more);
     // Then the shields themselves, at the cook's table, from the ingots held (overworld-leg
     // wall 8): crafted under the open sky, not at a portal down a mine.
     let shield_more = (rules.kit_shields - shields).clamp(0, ingots.max(0));
     if raw.is_empty() && iron == 0 {
-        if shield_more == 0 {
+        if shield_more > 0 {
+            return Some(make::Row {
+                id: "cook-shield".to_owned(),
+                needs: Vec::new(),
+                provides: vec![(make::Need::parse("item:shield")?, shields + shield_more)],
+                holds: Vec::new(),
+                spares: Vec::new(),
+                wants: Vec::new(),
+                act: None,
+            });
+        }
+        if pick_more == 0 {
             return None;
         }
+        // The iron pickaxe at the cook's table (lava-portal wall 2): every dig after takes it
+        // over a stone one (`data::dig::best_tool`, iron 6 against stone 4).
+        let held = counts
+            .get(&data::ItemKind::IronPickaxe)
+            .copied()
+            .unwrap_or(0);
         return Some(make::Row {
-            id: "cook-shield".to_owned(),
+            id: "cook-pickaxe".to_owned(),
             needs: Vec::new(),
-            provides: vec![(make::Need::parse("item:shield")?, shields + shield_more)],
+            provides: vec![(make::Need::parse("item:iron_pickaxe")?, held + pick_more)],
             holds: Vec::new(),
             spares: Vec::new(),
             wants: Vec::new(),
             act: None,
         });
     }
-    let need: i32 = raw
-        .iter()
-        .map(|(_, n, r)| n * i32::try_from(r.ticks).unwrap_or(200))
-        .sum::<i32>()
-        + iron * 200
-        // The shields' planks too, six a shield at a plank's 300 ticks, so the wood is held
-        // before the hut is closed (wall 11): no walk to the trees from inside it.
-        + 6 * 300 * (rules.kit_shields - shields).clamp(0, ingots + iron);
+    let need = cook_fuel_need(counts, rules, pick_more);
     let planks = data::generated::tags::item_tag("planks").unwrap_or(&[]);
     let coals = data::generated::tags::item_tag("coals").unwrap_or(&[]);
     let burns = |k: &data::ItemKind| {
@@ -6843,6 +7255,26 @@ pub fn cook_goal(counts: &make::Counts, rules: &make::SurvivalRules) -> Option<m
         make::Need::parse(&format!("item:{name}"))?,
         cooked + n,
     ))
+}
+
+/// Iron pickaxes held (the cursor too) with `spare_uses` or more left, or of unknown wear: those
+/// with uses to spare, for `cook_goal_with`.
+pub fn fresh_iron_pickaxes(w: &World, spare_uses: i32) -> i32 {
+    let kind = data::ItemKind::IronPickaxe;
+    let slots = w
+        .inventory
+        .slots
+        .iter()
+        .filter(|(slot, (k, _))| {
+            **slot >= 1
+                && *k == kind
+                && w.inventory
+                    .uses_left(**slot)
+                    .is_none_or(|u| u >= spare_uses)
+        })
+        .count();
+    let carried = w.inventory.carried.is_some_and(|(k, _)| k == kind);
+    i32::try_from(slots).unwrap_or(i32::MAX) + i32::from(carried)
 }
 
 /// The most of a batch of `count` that `held` items of a fuel burning `fuel_ticks` each cook, at

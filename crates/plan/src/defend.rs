@@ -1016,6 +1016,7 @@ impl Defend {
                 sneak: false,
                 yaw,
                 pitch: c.pitch,
+                sprint: false,
             };
             return (c, act, status);
         }
@@ -1198,6 +1199,8 @@ impl Defend {
                             self.kind, self.foe
                         ));
                     }
+                    // A creeper keeps pace with a walk (issue 56, iron-kit walls 21, 28, 29): the
+                    // step asks to sprint, and the pace gate keeps it off lava, drops and water.
                     return (
                         Controls {
                             forward: true,
@@ -1205,6 +1208,7 @@ impl Defend {
                             sneak: false,
                             yaw,
                             pitch: None,
+                            sprint: true,
                         },
                         None,
                         DefendStatus::Running,
@@ -1267,6 +1271,9 @@ impl Defend {
                         DefendStatus::Running,
                     );
                 }
+                // Straight away asks to sprint as the route does (issue 56). A strike on the way
+                // ends the sprint (a knock-back hit, `Player.causeExtraKnockback`); the wish is
+                // held, so the body starts it again the next tick.
                 (
                     Controls {
                         forward: true,
@@ -1274,6 +1281,7 @@ impl Defend {
                         sneak: false,
                         yaw: away,
                         pitch: None,
+                        sprint: true,
                     },
                     strike,
                     DefendStatus::Running,
@@ -1375,6 +1383,7 @@ impl Defend {
                                 sneak: false,
                                 yaw,
                                 pitch: None,
+                                sprint: false,
                             },
                             act,
                             DefendStatus::Running,
@@ -1431,6 +1440,7 @@ impl Defend {
                                 sneak: false,
                                 yaw,
                                 pitch: None,
+                                sprint: false,
                             },
                             None,
                             DefendStatus::Running,
@@ -1489,6 +1499,7 @@ impl Defend {
                             sneak: false,
                             yaw: toward,
                             pitch: None,
+                            sprint: false,
                         },
                         None,
                         DefendStatus::Running,
