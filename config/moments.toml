@@ -35,6 +35,9 @@ landing = 0
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -75,6 +78,9 @@ landing = 1
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -115,6 +121,9 @@ landing = 2
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -155,6 +164,9 @@ landing = 3
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -195,6 +207,9 @@ landing = 4
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -235,6 +250,9 @@ landing = 5
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -275,6 +293,9 @@ landing = 6
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -315,6 +336,9 @@ landing = 7
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -355,6 +379,9 @@ landing = 8
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -395,6 +422,9 @@ landing = 9
 dx = -6
 dz = 0
 script = "jump:90"
+# The bodies end within 0.25 blocks: the square root of the server's 0.0625 squared "moved
+# wrongly" bound (config/sprint.toml [server]), so a jump's inertia cannot hide in a cell (56).
+position_tolerance = 0.25
 ticks = 160
 
 [[moment]]
@@ -1260,6 +1290,53 @@ script = "smelt:330"
 ticks = 400
 give = ["furnace 1", "raw_iron 2", "coal 1"]
 set = [["stone", 1, -1, 0], ["air", 1, 0, 0], ["air", 1, 1, 0]]
+
+# Issue 77's chest rows (`chest:<in>:<out>`, brain/ruststeve/design/chests.md): a given chest
+# placed east of the feet on laid stone, air over it (a full block over a chest stops it opening),
+# and opened. Then `in` shift-clicks of the first inventory slot holding anything (two stacks of
+# 64 cobblestone, one of 10, 3 string: the four given after the chest), then `out` of the first
+# chest slot holding anything, then the window closed. k00-half fetches back only the chest's first
+# two slots: the two 64s when the server fills the chest from slot 0 and keeps the 10 apart
+# (`ChestMenu.quickMoveStack`). k00-round fetches all four back.
+
+[[moment]]
+id = "k00-half"
+landing = 0
+dx = 20
+dz = 0
+script = "chest:4:2"
+ticks = 200
+give = ["chest 1", "cobblestone 64", "cobblestone 64", "cobblestone 10", "string 3"]
+set = [["stone", 1, -1, 0], ["air", 1, 0, 0], ["air", 1, 1, 0]]
+
+[[moment]]
+id = "k00-round"
+landing = 0
+dx = -20
+dz = 0
+script = "chest:4:4"
+ticks = 200
+give = ["chest 1", "cobblestone 64", "cobblestone 64", "cobblestone 10", "string 3"]
+set = [["stone", 1, -1, 0], ["air", 1, 0, 0], ["air", 1, 1, 0]]
+
+# Issue 77's task row (`plan:chest-trip`, the planner's development aim, 77-stash): the held chest
+# put down by the planner's Place task on a laid 5x5 stone floor with air over it, then its Stash
+# task (74 cobblestone, the 64 and the 10, never the other 64, and 3 string) and its Fetch task
+# back; met when the fetch ends. The outcome's counts are the whole kit back but the chest;
+# `notes` asks the path: the planner's stash and fetch ends (`stash done:`, `fetch done:`; the
+# window's close note says `stash done,` too, so the colon tells them apart), two closes, and the
+# aim met.
+
+[[moment]]
+id = "k01-task"
+landing = 0
+dx = 20
+dz = 20
+script = "plan:chest-trip"
+ticks = 600
+notes = [["stash done:", 1], ["fetch done:", 1], ["chest closed at", 2], ["chest trip met", 1]]
+give = ["chest 1", "cobblestone 64", "cobblestone 64", "cobblestone 10", "string 3"]
+set = [["stone", -2, -1, -2], ["stone", -2, -1, -1], ["stone", -2, -1, 0], ["stone", -2, -1, 1], ["stone", -2, -1, 2], ["stone", -1, -1, -2], ["stone", -1, -1, -1], ["stone", -1, -1, 0], ["stone", -1, -1, 1], ["stone", -1, -1, 2], ["stone", 0, -1, -2], ["stone", 0, -1, -1], ["stone", 0, -1, 0], ["stone", 0, -1, 1], ["stone", 0, -1, 2], ["stone", 1, -1, -2], ["stone", 1, -1, -1], ["stone", 1, -1, 0], ["stone", 1, -1, 1], ["stone", 1, -1, 2], ["stone", 2, -1, -2], ["stone", 2, -1, -1], ["stone", 2, -1, 0], ["stone", 2, -1, 1], ["stone", 2, -1, 2], ["air", -2, 0, -2], ["air", -2, 0, -1], ["air", -2, 0, 0], ["air", -2, 0, 1], ["air", -2, 0, 2], ["air", -1, 0, -2], ["air", -1, 0, -1], ["air", -1, 0, 0], ["air", -1, 0, 1], ["air", -1, 0, 2], ["air", 0, 0, -2], ["air", 0, 0, -1], ["air", 0, 0, 0], ["air", 0, 0, 1], ["air", 0, 0, 2], ["air", 1, 0, -2], ["air", 1, 0, -1], ["air", 1, 0, 0], ["air", 1, 0, 1], ["air", 1, 0, 2], ["air", 2, 0, -2], ["air", 2, 0, -1], ["air", 2, 0, 0], ["air", 2, 0, 1], ["air", 2, 0, 2], ["air", -2, 1, -2], ["air", -2, 1, -1], ["air", -2, 1, 0], ["air", -2, 1, 1], ["air", -2, 1, 2], ["air", -1, 1, -2], ["air", -1, 1, -1], ["air", -1, 1, 0], ["air", -1, 1, 1], ["air", -1, 1, 2], ["air", 0, 1, -2], ["air", 0, 1, -1], ["air", 0, 1, 0], ["air", 0, 1, 1], ["air", 0, 1, 2], ["air", 1, 1, -2], ["air", 1, 1, -1], ["air", 1, 1, 0], ["air", 1, 1, 1], ["air", 1, 1, 2], ["air", 2, 1, -2], ["air", 2, 1, -1], ["air", 2, 1, 0], ["air", 2, 1, 1], ["air", 2, 1, 2], ["air", -2, 2, -2], ["air", -2, 2, -1], ["air", -2, 2, 0], ["air", -2, 2, 1], ["air", -2, 2, 2], ["air", -1, 2, -2], ["air", -1, 2, -1], ["air", -1, 2, 0], ["air", -1, 2, 1], ["air", -1, 2, 2], ["air", 0, 2, -2], ["air", 0, 2, -1], ["air", 0, 2, 0], ["air", 0, 2, 1], ["air", 0, 2, 2], ["air", 1, 2, -2], ["air", 1, 2, -1], ["air", 1, 2, 0], ["air", 1, 2, 1], ["air", 1, 2, 2], ["air", 2, 2, -2], ["air", 2, 2, -1], ["air", 2, 2, 0], ["air", 2, 2, 1], ["air", 2, 2, 2]]
 
 # Issue 14a: buckets along the look and fluids (brain/ruststeve/design/buckets-and-fluids.md), five rows a
 # landing on 0 to 2, each facing east (yaw -90) from the start's eye: a water source in a stone pit
@@ -2669,3 +2746,61 @@ set = [["bedrock", 20, 30, 0]]
 summon = [["end_crystal", 20, 31, 0]]
 watch = [[20, 30, 0], [20, 29, 0]]
 # <<< E8
+
+# Sprint rows (issue 56, brain/ruststeve/design/physics.md), on landing 2, each at its own corner
+# 20 off the centre (beyond every other landing-2 row's ground), in a corridor laid from the feet.
+# Flat: a sprint south, 40 ticks (about 10 blocks at 5.612 a second). Jump: sprint-jumping south,
+# air three high for the hops. Wall: a sprint north into a wall 6 off: the collision stops the
+# sprint and the body stands against it. Food: at Normal (peaceful keeps the food full), a hunger
+# effect (255) empties the food in the first 100 ticks standing still; the sprint wished for after
+# it is refused (food 6 or under), so the body walks.
+
+[[moment]]
+id = "p02-sprint"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 20
+dz = 20
+script = "sprint:0"
+ticks = 40
+set = [["stone", 0, -1, 0], ["stone", 0, -1, 1], ["air", 0, 0, 1], ["air", 0, 1, 1], ["stone", 0, -1, 2], ["air", 0, 0, 2], ["air", 0, 1, 2], ["stone", 0, -1, 3], ["air", 0, 0, 3], ["air", 0, 1, 3], ["stone", 0, -1, 4], ["air", 0, 0, 4], ["air", 0, 1, 4], ["stone", 0, -1, 5], ["air", 0, 0, 5], ["air", 0, 1, 5], ["stone", 0, -1, 6], ["air", 0, 0, 6], ["air", 0, 1, 6], ["stone", 0, -1, 7], ["air", 0, 0, 7], ["air", 0, 1, 7], ["stone", 0, -1, 8], ["air", 0, 0, 8], ["air", 0, 1, 8], ["stone", 0, -1, 9], ["air", 0, 0, 9], ["air", 0, 1, 9], ["stone", 0, -1, 10], ["air", 0, 0, 10], ["air", 0, 1, 10], ["stone", 0, -1, 11], ["air", 0, 0, 11], ["air", 0, 1, 11], ["stone", 0, -1, 12], ["air", 0, 0, 12], ["air", 0, 1, 12], ["stone", 0, -1, 13], ["air", 0, 0, 13], ["air", 0, 1, 13], ["stone", 0, -1, 14], ["air", 0, 0, 14], ["air", 0, 1, 14], ["stone", 0, -1, 15], ["air", 0, 0, 15], ["air", 0, 1, 15], ["stone", 0, -1, 16], ["air", 0, 0, 16], ["air", 0, 1, 16]]
+
+[[moment]]
+id = "p02-sprint-jump"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -20
+dz = 20
+script = "sprintjump:0"
+ticks = 40
+set = [["stone", 0, -1, 0], ["stone", 0, -1, 1], ["air", 0, 0, 1], ["air", 0, 1, 1], ["air", 0, 2, 1], ["stone", 0, -1, 2], ["air", 0, 0, 2], ["air", 0, 1, 2], ["air", 0, 2, 2], ["stone", 0, -1, 3], ["air", 0, 0, 3], ["air", 0, 1, 3], ["air", 0, 2, 3], ["stone", 0, -1, 4], ["air", 0, 0, 4], ["air", 0, 1, 4], ["air", 0, 2, 4], ["stone", 0, -1, 5], ["air", 0, 0, 5], ["air", 0, 1, 5], ["air", 0, 2, 5], ["stone", 0, -1, 6], ["air", 0, 0, 6], ["air", 0, 1, 6], ["air", 0, 2, 6], ["stone", 0, -1, 7], ["air", 0, 0, 7], ["air", 0, 1, 7], ["air", 0, 2, 7], ["stone", 0, -1, 8], ["air", 0, 0, 8], ["air", 0, 1, 8], ["air", 0, 2, 8], ["stone", 0, -1, 9], ["air", 0, 0, 9], ["air", 0, 1, 9], ["air", 0, 2, 9], ["stone", 0, -1, 10], ["air", 0, 0, 10], ["air", 0, 1, 10], ["air", 0, 2, 10], ["stone", 0, -1, 11], ["air", 0, 0, 11], ["air", 0, 1, 11], ["air", 0, 2, 11], ["stone", 0, -1, 12], ["air", 0, 0, 12], ["air", 0, 1, 12], ["air", 0, 2, 12], ["stone", 0, -1, 13], ["air", 0, 0, 13], ["air", 0, 1, 13], ["air", 0, 2, 13], ["stone", 0, -1, 14], ["air", 0, 0, 14], ["air", 0, 1, 14], ["air", 0, 2, 14], ["stone", 0, -1, 15], ["air", 0, 0, 15], ["air", 0, 1, 15], ["air", 0, 2, 15], ["stone", 0, -1, 16], ["air", 0, 0, 16], ["air", 0, 1, 16], ["air", 0, 2, 16], ["stone", 0, -1, 17], ["air", 0, 0, 17], ["air", 0, 1, 17], ["air", 0, 2, 17], ["stone", 0, -1, 18], ["air", 0, 0, 18], ["air", 0, 1, 18], ["air", 0, 2, 18]]
+
+[[moment]]
+id = "p02-sprint-wall"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 20
+dz = -20
+script = "sprint:180"
+ticks = 40
+set = [["stone", 0, -1, 0], ["stone", 0, -1, -1], ["air", 0, 0, -1], ["air", 0, 1, -1], ["stone", 0, -1, -2], ["air", 0, 0, -2], ["air", 0, 1, -2], ["stone", 0, -1, -3], ["air", 0, 0, -3], ["air", 0, 1, -3], ["stone", 0, -1, -4], ["air", 0, 0, -4], ["air", 0, 1, -4], ["stone", 0, -1, -5], ["air", 0, 0, -5], ["air", 0, 1, -5], ["stone", 0, 0, -6], ["stone", 0, 1, -6]]
+
+[[moment]]
+id = "p02-sprint-food6"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -20
+dz = -20
+script = "sprint:180:100"
+ticks = 160
+difficulty = "normal"
+effects = [["hunger", 5, 255]]
+set = [["stone", 0, -1, 0], ["stone", 0, -1, -1], ["air", 0, 0, -1], ["air", 0, 1, -1], ["stone", 0, -1, -2], ["air", 0, 0, -2], ["air", 0, 1, -2], ["stone", 0, -1, -3], ["air", 0, 0, -3], ["air", 0, 1, -3], ["stone", 0, -1, -4], ["air", 0, 0, -4], ["air", 0, 1, -4], ["stone", 0, -1, -5], ["air", 0, 0, -5], ["air", 0, 1, -5], ["stone", 0, -1, -6], ["air", 0, 0, -6], ["air", 0, 1, -6], ["stone", 0, -1, -7], ["air", 0, 0, -7], ["air", 0, 1, -7], ["stone", 0, -1, -8], ["air", 0, 0, -8], ["air", 0, 1, -8], ["stone", 0, -1, -9], ["air", 0, 0, -9], ["air", 0, 1, -9], ["stone", 0, -1, -10], ["air", 0, 0, -10], ["air", 0, 1, -10], ["stone", 0, -1, -11], ["air", 0, 0, -11], ["air", 0, 1, -11], ["stone", 0, -1, -12], ["air", 0, 0, -12], ["air", 0, 1, -12], ["stone", 0, -1, -13], ["air", 0, 0, -13], ["air", 0, 1, -13], ["stone", 0, -1, -14], ["air", 0, 0, -14], ["air", 0, 1, -14], ["stone", 0, -1, -15], ["air", 0, 0, -15], ["air", 0, 1, -15], ["stone", 0, -1, -16], ["air", 0, 0, -16], ["air", 0, 1, -16]]

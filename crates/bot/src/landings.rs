@@ -171,6 +171,9 @@ pub fn run_one(
         | plan::Aim::Nether
         | plan::Aim::Race
         | plan::Aim::Base
+        // >>> stash (issue 77)
+        | plan::Aim::ChestTrip
+        // <<< stash
         | plan::Aim::Hold => 0.0,
     };
     let mut p = match table {
@@ -293,7 +296,7 @@ pub fn measure(
             let last = r
                 .plan
                 .as_ref()
-                .and_then(|p| p.events.last())
+                .and_then(|p| p.last_task_event())
                 .map_or(String::new(), |e| format!("{} ({})", e.what, e.why));
             format!("landing {}: {}", r.index, last)
         })

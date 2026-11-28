@@ -6,10 +6,11 @@ tags: [world, entities, metadata, inventory, slots]
 aliases: [kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
 lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+verifiedAgainst: ruststeve@bd9b55c clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
   - "ruststeve:crates/world/src/lib.rs#pub struct Pickup {"
+  - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"
   - "ruststeve:crates/world/tests/acts.rs#fn holding_and_pickups() {"
   - "ruststeve:crates/world/src/lib.rs#pub fn menu_slot(index: i32) -> Option<i16> {"
   - "ruststeve:crates/world/src/lib.rs#fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32) {"
@@ -22,6 +23,7 @@ related:
   - "[[world-value]]"
   - "[[wire-entity-metadata]]"
   - "[[wire-slots]]"
+  - "[[chests]]"
 ---
 
 # Entities and the inventory
@@ -36,7 +38,7 @@ related:
 ## The inventory (window 0)
 - `World::inventory: Inventory { slots: BTreeMap<menu slot, (ItemKind, count)>, state_id, carried, truncated }`: only slots holding at least one item are present, so no count is ever zero or negative.
 - `container_set_content` (window 0) replaces it, `container_set_slot` sets one menu slot, `set_player_inventory` sets one by inventory index, mapped by `Inventory::menu_slot`: 0-8 → 36-44, 9-35 stay, 36-39 armour (feet to head) → 8-5, 40 → 45.
-- Since issue 10a: `held` (the hotbar slot, set by `Act::Hold` and by the server's `set_held_slot`), `click` (the one pending click, cleared when window 0's state id moves, [[wire-container-click]]) with `clicks_sent`/`clicks_answered`, and `pickups`: the bot's own `take_item_entity`s (item entity, amount, tick), a ring of recent ones. `Entity::item` reads an item entity's stack at metadata index 8. `container_close` from the server drops the pending click. `set_cursor_item` (10b) sets the cursor; a click empties it first ([[wire-container-click]]). `window` (11a): a window besides the inventory, its last 36 slots mirrored into window 0's view ([[table-window]]).
+- Since issue 10a: `held` (the hotbar slot, set by `Act::Hold` and by the server's `set_held_slot`), `click` (the one pending click, cleared when window 0's state id moves, [[wire-container-click]]) with `clicks_sent`/`clicks_answered`, and `pickups`: the bot's own `take_item_entity`s (item entity, amount, tick), a ring of recent ones. `Entity::item` reads an item entity's stack at metadata index 8. `container_close` from the server drops the pending click. `set_cursor_item` (10b) sets the cursor; a click empties it first ([[wire-container-click]]). `window` (11a): a window besides the inventory, its last 36 slots mirrored into window 0's view ([[table-window]]). Since issue 77 a window also records the block it was opened from (`Window::block`, taken from the last `Act::UseOn` via `World::used_on`). A chest's window (`generic_9x3`/`generic_9x6`) passes its own slots to memory's chest record on every content and slot packet (`fold_chest`, [[chests]]).
 - Slots read the components clojurecraft reads (`max_stack_size`, `max_damage`, `damage`, `repair_cost`, `unbreakable`); any other ends the frame as `Slot::Truncated` (the item and count still right) and is counted in `truncated` ([[wire-slots]]).
 
 - An `end_crystal` removed is held in `crystals_removed` for `CRYSTAL_BLAST_TICKS` (20): an `explode` within `CRYSTAL_BLAST_NEAR` (1.0) of it, before or after (the server removes, then explodes: `EndCrystal.hurtServer`), is its destruction, recorded in memory against the spike within `CRYSTAL_SPIKE_NEAR` (2.0). A removal with no blast is an untracking, never a destruction (issue 20 part 2). A spike seen with no crystal for `CRYSTAL_ABSENT_TICKS` (400) running, the bot within 60 of the fountain and its column loaded (`crystals_absent`), is recorded gone too: a resume's re-send ends within about 80 ticks.
@@ -49,7 +51,7 @@ related:
 - `World::hits`: `damage_event`s naming the bot, the damage type by name and the cause and direct entities by kind when the world holds them; kept for a minute of server ticks (`HITS_KEPT_TICKS`), the window a case file reports.
 
 ## Air, fire, food and kills (issue 12a)
-- The bot's own `set_entity_data`: index 1 is the air supply (`Player.air`), index 0 bit 0 burning (`on_fire`); `set_health` carries food and saturation.
+- The bot's own `set_entity_data`: index 1 is the air supply (`Player.air`), index 0 bit 0 burning (`on_fire`) and bit 0x08 sprinting (`Player.sprinting`, the server's word on the sprint we reported, issue 56); `set_health` carries food and saturation.
 - `set_entity_motion` (an `LpVec3`) sets the body's velocity: the server's knockback.
 - `entity_event` 9 for the bot counts a finished use (`uses_finished`); 3 marks an entity dead, and counts a kill when the bot had struck it (`Act::Attack` sets `struck`). Deaths in view the bot did not cause are not kills.
 
@@ -60,7 +62,7 @@ related:
 - **Wear**: `Inventory.wear` holds each slot's `damage`/`max_damage` from its components, and `Inventory::uses_left(slot)` is max damage (the component, else `item_props::max_damage`) less damage; `None` for an item that does not wear. A pickaxe wearing out was invisible to the planner before (blaze wall 7). `Inventory.truncated_by` counts slots cut short by the component that stopped them.
 - **Entities** keep their `uuid`, the `velocity` the server last set (a fireball's heading), the newest 4 entity-event `statuses`, and the newest 4 damage events on them (`hurts`: type, and whether the bot dealt it). A real server sends no hurt animation for a mob, so a damage event naming the bot is how a swing is known to land.
 - **Entity data cut short** ends the packet's entries with `MetaValue::Unread(serializer)`; the world counts it in `metadata_unread` and keeps the value the entry would have replaced. Since issue 20b a `PARTICLE` entry of an area effect cloud reads whole (`MetaValue::Particle`: `dragon_breath` with its power, `entity_effect` with its colour), so the dragon's breath and fireball clouds are not cut short; any other particle kind still stops the read.
-- **What a mob shows**: `head_yaw` (`rotate_head`; `Entity::faces(target, degrees)` asks whether the head points at a position, yaw 0 toward +z, 90 toward -x), `equipment` by slot (`set_equipment`: 0 main hand, 1 off hand, 2-5 feet to head), `swung_at` (`animate` 0, the main-hand swing's tick), `power` (`projectile_power`, a fireball's), `passengers`, and `effects` and `attributes` by name (an attribute is its base plus the add-value modifiers). `Entity::blaze_charged` reads a blaze's metadata index 16, bit 0.
+- **What a mob shows**: `head_yaw` (`rotate_head`; `Entity::faces(target, degrees)` asks whether the head points at a position, yaw 0 toward +z, 90 toward -x), `equipment` by slot (`set_equipment`: 0 main hand, 1 off hand, 2-5 feet to head), `swung_at` (`animate` 0, the main-hand swing's tick), `power` (`projectile_power`, a fireball's), `passengers`, and `effects` and `attributes` by name (an attribute is the game's value from its base and every modifier, `protocol::Attribute::value`: the adds, then the base-multipliers, then each total-multiplier, so sprinting's multiply_total 0.3 on `movement_speed` shows; issue 56). `Entity::blaze_charged` reads a blaze's metadata index 16, bit 0.
 - **A body's yaw** (issue 20g): `Entity::yaw` is set by `move_entity_rot`, `move_entity_pos_rot` (`S2c::MoveEntity::yaw`, a 1/256-turn byte) and `teleport_entity` (relative under flag bit 3); `None` until one comes (`add_entity` and `entity_position_sync` are not read for it yet). The perched dragon's facing comes from it (`plan::dragon`).
 - **The bot's own**: `Player.effects` (amplifier and the server tick it ends; a duration of -1 never ends), `attributes`, `in_combat`, `experience`; `World::hurt_from` is its last hurt flash (tick and the yaw the blow came from).
 
