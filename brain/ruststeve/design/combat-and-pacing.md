@@ -6,7 +6,7 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@11f7722 clojurecraft@be85a92
+verifiedAgainst: ruststeve@1d3f369c clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -52,7 +52,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **`never_fight`** kinds (creeper) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
 
 ## Issue 15: neutral mobs
-- `neutral` kinds in the survival rules (`zombified_piglin`, `enderman`) are fought only once one of their kind has hit the bot within `PROVOKED_TICKS` 400 (`defend::provoked`, from the world's hit record): defending against a zombified piglin angered its group (9 of 112 deaths in the first nether race, 1 of 224 after). Piglins stay foes: with no gold worn they attack (32 of 224 deaths before the tunnels). Issue 17: an enderman is never a foe, provoked or not (`defend::NEVER_FOE`, in `foe` and `pressing`): 40 health and 7 a hit beat the bot in the open, and a provoked one is answered by a sealed pocket (`Plan::ender_threat`, [[planner]]).
+- `neutral` kinds in the survival rules (`zombified_piglin`, `enderman`) are fought only once one of their kind has hit the bot within `PROVOKED_TICKS` 400 (`defend::provoked`, from the world's hit record): defending against a zombified piglin angered its group (9 of 112 deaths in the first nether race, 1 of 224 after). Piglins stay foes: with no gold worn they attack (32 of 224 deaths before the tunnels). Issue 82: a calm `Piglin` (not aggressive, never a brute) is no foe while a `#piglin_safe_armor` piece is worn (`barter::calm_with_gold` in `foe_except`'s marked block; the jar: any golden piece keeps it neutral, parity 46184956418). The always-row had struck the barter's partner at the stand's mouth, 2 from the bot. `barter_step` notes `defend: piglin calm, gold worn` once a piglin, whether or not a barter is on ([[barter]]). Issue 17: an enderman is never a foe, provoked or not (`defend::NEVER_FOE`, in `foe` and `pressing`): 40 health and 7 a hit beat the bot in the open, and a provoked one is answered by a sealed pocket (`Plan::ender_threat`, [[planner]]).
 
 ## Issue 56: retreats sprint
 - A retreat from a `never_fight` kind always asks to sprint and skips the food budget: a creeper keeps pace with a walking bot (iron-kit walls 21, 28, 29). Other retreats sprint as walks do. The pace gate ([[sprint]]) still refuses lava, drops and water; a strike on the way ends the sprint and the held wish starts it again the next tick. A fight's close-in walks.
