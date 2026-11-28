@@ -1,0 +1,42 @@
+# Problem: every move turns the body (issue 70, strafe and back)
+
+**Status: the machine is in progress.** The lead wrote this file. Each worker appends its own section (measure and machine, parity, planner), and the lead keeps the walls and the races. `physics::Controls` has only forward, jump and sneak, so every dodge, retreat and fight's back-off turns the whole body to move. The End's dodges look away from the dragon to run, and a retreat turns its back on the creeper.
+
+## What the bot needs
+- A body that moves backward, left, right and on a diagonal as a 26.1.2 client does: the input vector, its scale, the diagonal, the sneak, and the rule that only a forward impulse sprints. The keys go to the server in `player_input`.
+- A planner that can say "move that way, look this way". The dodge keeps the dragon or the fireball in view, the retreat backs off facing the creeper, and a fight circles its target.
+
+## Risks
+- A wrong input vector goes unseen. The server never checks a move's speed (sprint.md, "Server checks"), so the parity rows are the only check.
+- Strafe costs the sprint. Vanilla sprints only with a forward impulse, so a pure sideways or backward move is at the walking pace. A dodge or retreat that faces the threat must not give up speed it needs.
+- A move that looks away from where it goes walks blind into what the eyes do not watch: lava, drops, a wall. Every safety check of the walk must keep reading the direction of travel, not the look.
+
+## Done, in world terms
+- Parity rows for backward, left, right and a diagonal on flat ground, plus a strafe stopped by a wall, with the table at "all but 2".
+- Unit tests: a dodge moves sideways with the look held on the threat, and a retreat backs off facing it.
+- From the crystals frontier, knock and charge deaths are lower than on 9e1cfa0, pooled over two 8-lane races. The baseline is 22 lanes: races 46108868213 (15) and 46110034183 (7).
+
+## The cold arrow deaths (lead, from the case files and senses of five cold races)
+The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's final code (v2 46157448809, v2b 46162586086) and 35 and 25 on its first sprint (v1 46142638883, v1 replicate 46170083955). The single cold baseline (46142641530, stack 201dfcfe, no sprint) had 19. The hunger fix did not bring them down.
+
+**Read.** Every arrow death's position (the case file's `where`) and every bot's 10-second senses rows were read for all five races. The deaths cluster in one place in the cold world: a cave under the spawn area, at y 4 to 17, x 10 to 60, z -70 to -10. Inside it is a knot of deaths at about (32, 4 to 5, -50) in four of the five races (9 deaths). A bot in that cave was shot from 24 different skeletons in one run (rs-l03-b10 of v2b). The box was drawn from the deaths, after the fact.
+
+| race | arm | arrow deaths | in the cave | outside it | bots that entered the cave | bot-minutes in the cave | cave deaths per cave-minute |
+|---|---|---|---|---|---|---|---|
+| 46142641530 | baseline (201dfcfe) | 19 | 6 | 13 | 20 | 38 | 0.16 |
+| 46142638883 | sprint v1 (865a088b) | 35 | 22 | 13 | 34 | 132 | 0.17 |
+| 46170083955 | sprint v1 replicate | 25 | 21 | 4 | 32 | 99 | 0.21 |
+| 46157448809 | sprint v2 (08655391) | 25 | 15 | 10 | 23 | 46 | 0.33 |
+| 46162586086 | sprint v2b (08655391) | 43 | 33 | 10 | 51 | 284 | 0.12 |
+
+**Answer: exposure to one cave, not the sprint's behaviour.**
+- Outside the cave, arrow deaths are no higher with sprint: 13 against 13, 4, 10 and 10.
+- Inside it, the four sprint races pooled have 91 deaths in 561 bot-minutes, 0.162 a minute. The baseline has 6 in 38, 0.158 a minute. Per minute spent there, the death rate is the same.
+- The whole difference is how many bots go into the cave and how long they stay: 20 bots and 38 minutes on the baseline, against 23 to 51 bots and 46 to 284 minutes with sprint. More sprinting bots live through the opening, reach the iron depth sooner and dig down into the same cave. The same world in every lane means the same cave in every lane.
+- Arrow hits taken per race (`hit arrow by skeleton` lines): 140 baseline; 160, 124, 170 and 229 with sprint. They follow the cave minutes.
+
+**Caveats.** There is one baseline race, and six deaths inside the cave give its rate a wide interval. The cave box was drawn after the deaths were seen. All five races are one world. Each lane holds 14 bots in the same world, so the bots of a lane are not independent.
+
+**What it means for the bot (not this issue's fix).** A place where the bot is shot again and again is a shooting gallery, and nothing makes the planner leave it: each death came at the end of 5 to 17 hits. The structural answer is a progress invariant on harm: arrow hits counted per area, and an area over a limit refused for mining for a while, as `flee_clear` refuses a creeper's ground. That belongs to #76 (bow against mobs: fight back at range) or a later wall. Strafe does not change it.
+
+## Walls (lead)
