@@ -8,6 +8,8 @@ From the `fortress` or `rods_7` snapshots, a bot that holds or can cheaply get g
 ## Done (world terms)
 The issue's bar: the parity row p01 passes on a real server; from the `fortress` or `rods_7` snapshots, the pearls stage's median ticks are lower and its deaths no higher than on the previous commit, pooled over two 8-lane races, judged on more than one world (typecraft and far-fortress).
 
+Pearls-stage median ticks lower: NOT MET, because the 26.1.2 table gives 0.064 pearls an ingot (probe 46181408588) and the gold reachable without X-ray buys 0 to ~1 pearl. #82 is judged instead on (main's decision under Bridger's delegation, 2026-11-28): (a) parity p01 on a real server (met: parity 46184956418); (b) the barter firing from a fortress snapshot with gold in hand, its ledger lines counted; (c) pearls-stage deaths no higher and median ticks no more than 10% worse, over 2x8 lanes on the typecraft fortress and far-fortress, far-fortress judged by pearls got k/n since its hunt route is typecraft-only. The gates below (wall 2's stack gate, the race gate) hold first.
+
 ## The starting bots (probe 46175303782, the player files)
 No snapshot bot holds a gold ingot or any gold armour; every feet slot is empty. rods_7 (typecraft, at the spawner): 6 nuggets each, no table, no wood. Typecraft fortress: 0 or 6 nuggets, a table and logs. Far-fortress fortress and spawner: no gold, a table, a wooden pickaxe.
 
