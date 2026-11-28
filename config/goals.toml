@@ -1189,3 +1189,79 @@ bow_radius = 48.0
 # the wood points went to 190 off and the way back was lost (race 46060386538).
 bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [1708, -32], [1608, 68], [1508, -32]]
 # <<< E8
+
+# >>> barter (82, docs/problems/barter.md, brain/ruststeve/design/barter.md): the barter's numbers.
+# The jar facts are probe 46181408588 (82-jar, docs/problems/barter-observe.md); numbers marked
+# "to be set by barter-observe.md" wait on its census or the parity rows p01 to p03.
+[barter]
+enabled = true
+# A calm adult piglin seen within this starts a barter: a piglin sees a player at 16 and walks to a
+# dropped ingot within 9 (the jar), and the stand is built within `stand_radius` of the feet.
+start_near = 24.0
+# Golden boots go on while any piglin or brute is within 16 (the jar: a piglin targets a player
+# without gold within 16) and come off for the best boots once none is within 24.
+piglin_near = 16.0
+piglin_clear = 24.0
+# `PiglinAi.angerNearbyPiglins`: every piglin within 16 of the player's box that sees it, when a
+# `#guarded_by_piglins` block breaks (the jar; anger lasts 600 ticks). onlyIfSeen until 82-jar's
+# probe 46182032410 says otherwise.
+anger_radius = 16.0
+# Seen-exposed gold within this of the feet (to be set by barter-observe.md's census): the shared
+# `exposed_near` reads 24 on the plane and 12 up or down.
+gold_radius = 24.0
+# The top-up's gate (the director's ruling, the jar's odds): a pearl is weight 10 of 469, 2 to 4,
+# so 0.064 pearls an ingot; the hunt made 3 pearls in 11,360 ticks (race 45621953332 lane 1), about
+# 3,790 ticks a pearl, so an ingot is worth 3,790 x 0.064 = about 240 ticks. Gold costing more is
+# never walked to: the barter throws what is held and what is cheap, never a long gold hunt.
+max_ticks_per_ingot = 240
+# Walking speed, 4.317 blocks a second (vanilla), 0.216 a tick: the walk's cost per block.
+walk_blocks_per_tick = 0.216
+# Nether gold ore drops 2 to 6 nuggets, no fortune (the jar's loot table): 4 on average.
+ore_nuggets = 4.0
+# The dig's reach from the eye (walk::REACH, 4.0).
+dig_reach = 4.0
+# The stand: within 12 on the plane and 4 up or down of the feet, the cheapest of the nearest 12
+# sites, at most 16 blocks placed (its shell is 12 at most), no lava within 3 of B.
+stand_radius = 12
+stand_dy = 4
+stand_choices = 12
+stand_blocks_max = 16
+lava_near = 3
+# Piglins avoid a repellent (soul fire, soul torches, lanterns, campfires) within 8 on the plane
+# and 4 up or down (the jar): no stand with one that near O.
+repellent_xz = 8
+repellent_y = 4
+# A calm piglin within 6 of O is given to: a dropped ingot is walked to within 9 (the jar), and a
+# right-click reaches 3 from B (82-machine's give chooses).
+give_reach = 6.0
+# A right-click reaches 3 from the eye (82-machine give::HAND_REACH, the player entity reach); farther
+# the ingot is dropped toward the piglin.
+hand_reach = 3.0
+# The ingot leaves the inventory within 40 ticks of the give (two round trips with room), or the
+# give goes again; 3 gives that leave it held end the barter.
+give_wait = 40
+give_tries = 3
+# A piglin admires gold 119 ticks (`PiglinAi.ADMIRE_DURATION`, the jar); its loot flies at 0.3 a
+# tick toward the bot and is picked up after 10 ticks: 40 more is waited for it.
+admire_ticks = 119
+loot_ticks = 40
+# The drop's look: 10 degrees up, so an ingot dropped from B's eye clears the sill (to be set by
+# the parity row p01).
+throw_pitch = -10.0
+# No throw, pick-up, gold mined or craft in 2,400 ticks ends the barter (two minutes: twenty
+# admire-and-loot rounds); 12,000 ticks a barter at most (about 3 pearls' worth of the hunt's time),
+# a new one no sooner than 2,400 ticks after the last ended, 3 in a run.
+stall_ticks = 2400
+cap_ticks = 12000
+again_ticks = 2400
+starts_max = 3
+# Piglin metadata 17 is the baby flag (the jar, 82-jar); a mob's flags byte is 15, aggressive bit 4
+# (`Mob.DATA_MOB_FLAGS_ID`).
+baby_index = 17
+flags_index = 15
+aggressive_bit = 4
+# A stand block every 10 ticks (the hunt's BUILD_EVERY: the update comes in a tick or two).
+build_every = 10
+# A standing condition is noted once a 600 ticks (the hunt's NOTE_EVERY).
+note_every = 600
+# <<< barter

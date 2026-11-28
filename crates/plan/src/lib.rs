@@ -14,6 +14,9 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 // <<< base
+// >>> barter (82)
+pub mod barter;
+// <<< barter
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 // <<< E8
@@ -973,6 +976,10 @@ pub struct Plan {
     #[serde(default)]
     pub pearls: pearls::PearlState,
     // <<< pearls
+    // >>> barter (82): the barter's stand, gives and counts (docs/problems/barter.md).
+    #[serde(default)]
+    pub barter: barter::BarterState,
+    // <<< barter
     // >>> base (P5, issue 18d): the forest base's steps.
     #[serde(default)]
     pub base: base::BaseState,
@@ -1152,6 +1159,9 @@ impl Plan {
             // >>> pearls
             pearls: pearls::PearlState::default(),
             // <<< pearls
+            // >>> barter (82)
+            barter: barter::BarterState::default(),
+            // <<< barter
             // >>> base
             base: base::BaseState::default(),
             // <<< base

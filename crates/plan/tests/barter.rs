@@ -1,0 +1,638 @@
+//! Issue 82 (docs/problems/barter.md, brain/ruststeve/design/barter.md): the barter's rows on
+//! hand-built Nether worlds. Gold counted; gold chosen only seen exposed and never with a piglin in
+//! the anger box; the stand's site and shell; the boots on before the first throw (the feet slot
+//! only) and the best boots back after; the throw, the pick-up, and the stops.
+
+use std::sync::Arc;
+
+use data::{BlockKind, EntityKind, ItemKind};
+use plan::barter::{self, BarterRules, Gold, Offer, Stand};
+use plan::{Aim, Plan, make};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use protocol::metadata::MetaValue;
+use world::{Act, Event, World};
+
+/// B, the bot's cell: the netherrack floor tops out at y 63.
+const B: [i32; 3] = [8, 64, 8];
+/// The stand's window faces east.
+const DIR: [i32; 2] = [1, 0];
+/// The piglin's id.
+const PIGLIN: i32 = 50;
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+/// A Nether column: netherrack to y 63, air above.
+fn column() -> Column {
+    let mut sections = vec![section(BlockKind::Netherrack); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    Column { min_y: 0, sections }
+}
+
+fn table() -> Arc<make::Table> {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/goals.toml"
+    ))
+    .unwrap_or_default();
+    let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+}
+
+fn rules() -> BarterRules {
+    table().barter.clone()
+}
+
+fn floor_world(feet: [i32; 3]) -> World {
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 3,
+        dimension: "minecraft:the_nether".to_owned(),
+        game_type: 0,
+    }));
+    let col = Arc::new(column());
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    let pos = Stand::centre(feet);
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w
+}
+
+fn set(w: &mut World, c: [i32; 3], k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (c[0], c[1], c[2]),
+        state: state(k),
+    }));
+}
+
+fn add(w: &mut World, id: i32, kind: EntityKind, at: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: kind.id(),
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+fn meta(w: &mut World, id: i32, entries: Vec<(u8, MetaValue)>) {
+    w.step(&Event::Packet(S2c::SetEntityData { id, entries }));
+}
+
+/// The world with the stand at B, toward east, built of cobblestone, and a calm adult piglin at O.
+fn built() -> (World, Stand) {
+    let mut w = floor_world(B);
+    let s = Stand::at(B, DIR);
+    for c in s.shell() {
+        set(&mut w, c, BlockKind::Cobblestone);
+    }
+    add(&mut w, PIGLIN, EntityKind::Piglin, Stand::centre(s.o));
+    (w, s)
+}
+
+/// A planner in a barter at its built stand: three ingots in slot 20, golden boots worn.
+fn trader(w: &mut World, s: Stand) -> Plan {
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.starts = 1;
+    p.barter.progress_at = 100;
+    p.barter.stand = Some(s);
+    p.barter.built = true;
+    p
+}
+
+fn notes(p: &Plan) -> Vec<String> {
+    p.events.iter().map(|e| e.what.clone()).collect()
+}
+
+fn noted(p: &Plan, prefix: &str) -> usize {
+    notes(p).iter().filter(|n| n.starts_with(prefix)).count()
+}
+
+fn clicks(acts: &[Act]) -> Vec<(i16, i8, i32)> {
+    acts.iter()
+        .filter_map(|a| match a {
+            Act::Click { slot, button, mode } => Some((*slot, *button, *mode)),
+            _ => None,
+        })
+        .collect()
+}
+
+// --- gold counting ---
+
+#[test]
+fn gold_is_counted_in_ingots_nuggets_and_blocks() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 20));
+    w.inventory.slots.insert(22, (ItemKind::GoldBlock, 1));
+    let g = Gold::held(&w);
+    assert_eq!((g.ingots, g.nuggets, g.blocks), (2, 20, 1));
+    // The recipes' own numbers: 9 nuggets an ingot, 9 ingots a block, 4 ingots the boots.
+    assert_eq!(barter::nuggets_per_ingot(), 9);
+    assert_eq!(barter::ingots_per_block(), 9);
+    assert_eq!(barter::boots_ingots(), 4);
+    assert_eq!(g.worth(), 2 + 9 + 2);
+}
+
+// --- the gold source: seen exposed only, never in a piglin's anger box ---
+
+/// A world with nether gold ore at `ore` and a stone pickaxe held.
+fn ore_world(ore: [i32; 3]) -> World {
+    let mut w = floor_world(B);
+    set(&mut w, ore, BlockKind::NetherGoldOre);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w
+}
+
+#[test]
+fn exposed_gold_ore_is_chosen() {
+    // In the floor's top, its upper face open to the air: seen.
+    let ore = [12, 63, 8];
+    let w = ore_world(ore);
+    let s = barter::source(&w, &rules(), &[]).unwrap();
+    assert_eq!(s.cell, ore);
+    assert_eq!(s.kind, BlockKind::NetherGoldOre);
+}
+
+#[test]
+fn unexposed_gold_ore_is_never_chosen() {
+    // Two below the floor's top: every face against netherrack, so never seen (no X-ray).
+    let w = ore_world([12, 61, 8]);
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
+    assert_eq!(barter::held_back(&w, &rules(), &[]), None);
+}
+
+#[test]
+fn a_gold_dig_with_a_piglin_in_the_anger_box_is_never_chosen() {
+    let ore = [12, 63, 8];
+    let mut w = ore_world(ore);
+    // 10 off and behind a wall: the anger needs no sight (probe 46182032410).
+    for y in 64..=66 {
+        for z in 4..=12 {
+            set(&mut w, [16, y, z], BlockKind::Cobblestone);
+        }
+    }
+    add(&mut w, PIGLIN, EntityKind::Piglin, [22.5, 64.0, 8.5]);
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
+    let (s, id, _) = barter::held_back(&w, &rules(), &[]).unwrap();
+    assert_eq!((s.cell, id), (ore, PIGLIN));
+}
+
+#[test]
+fn a_piglin_out_of_the_box_lets_the_dig_go() {
+    let ore = [12, 63, 8];
+    let mut w = ore_world(ore);
+    // 20 east of the ore's open face: past 16 plus the boxes.
+    add(&mut w, PIGLIN, EntityKind::Piglin, [32.5, 64.0, 8.5]);
+    assert_eq!(barter::source(&w, &rules(), &[]).map(|s| s.cell), Some(ore));
+}
+
+#[test]
+fn a_gold_block_needs_an_iron_pickaxe() {
+    let mut w = floor_world(B);
+    set(&mut w, [12, 63, 8], BlockKind::GoldBlock);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    assert_eq!(barter::source(&w, &rules(), &[]), None);
+    w.inventory.slots.insert(37, (ItemKind::IronPickaxe, 1));
+    assert_eq!(
+        barter::source(&w, &rules(), &[]).map(|s| s.kind),
+        Some(BlockKind::GoldBlock)
+    );
+}
+
+#[test]
+fn gold_past_the_ticks_an_ingot_is_never_walked_to() {
+    let ore = [12, 63, 8];
+    let w = ore_world(ore);
+    let r = BarterRules {
+        max_ticks_per_ingot: 10,
+        ..rules()
+    };
+    assert_eq!(barter::source(&w, &r, &[]), None);
+}
+
+// --- the stand ---
+
+#[test]
+fn the_stand_is_a_window_a_piglin_cannot_stand_in() {
+    let s = Stand::at(B, DIR);
+    let shell = s.shell();
+    assert_eq!(shell.len(), 12);
+    // The sill is full, the window over it open, the roof over the window full: one cell high.
+    assert!(shell.contains(&s.sill()));
+    assert!(!shell.contains(&s.window()));
+    assert!(shell.contains(&[s.m[0], s.m[1] + 2, s.m[2]]));
+    // B two high and O two high stay open.
+    for c in s.open() {
+        assert!(!shell.contains(&c), "{c:?}");
+    }
+    assert_eq!(s.o, [10, 64, 8]);
+}
+
+#[test]
+fn a_site_is_found_on_open_floor_toward_the_piglin() {
+    let w = floor_world(B);
+    let s = barter::site(&w, B, Some([20.5, 64.0, 8.5]), &[], &rules()).unwrap();
+    assert_eq!(s.b, B);
+    assert_eq!(s.dir, DIR);
+    assert_eq!(barter::missing(&w, &s).len(), 11);
+}
+
+#[test]
+fn a_site_near_a_repellent_is_refused() {
+    let mut w = floor_world(B);
+    let s = Stand::at(B, DIR);
+    set(&mut w, [14, 64, 8], BlockKind::SoulLantern);
+    let mut cells = plan::path::Cells::new(&w);
+    assert_eq!(
+        barter::refuse(&w, &mut cells, &s, &rules()),
+        Some("a piglin repellent near O")
+    );
+}
+
+#[test]
+fn the_stand_is_built_from_b_and_noted() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    add(&mut w, PIGLIN, EntityKind::Piglin, [14.5, 64.0, 8.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 100);
+    let acts = p.take_acts();
+    assert!(
+        acts.iter().any(|a| matches!(a, Act::UseOn { .. })),
+        "{acts:?}"
+    );
+    assert_eq!(noted(&p, "barter stand site at"), 1);
+    assert_eq!(noted(&p, "barter stand block at"), 1);
+    // Every block in place: the stand is noted built.
+    let s = p.barter.stand.unwrap();
+    for c in s.shell() {
+        set(&mut w, c, BlockKind::Cobblestone);
+    }
+    p.barter_step(&w, 120);
+    assert!(p.barter.built);
+    assert_eq!(noted(&p, "barter stand at"), 1, "{:?}", notes(&p));
+}
+
+// --- the throw and the pick-up ---
+
+#[test]
+fn a_calm_adult_piglin_by_o_is_given_one_ingot() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    let c = p.barter_step(&w, 200).unwrap();
+    assert_eq!(
+        p.barter.give,
+        Some(Offer {
+            entity: PIGLIN,
+            slot: 20,
+            hand: true
+        })
+    );
+    assert!((c.yaw - s.out_yaw()).abs() < 1e-9);
+    // The give in flight lets the give task run.
+    assert_eq!(p.barter_step(&w, 201), None);
+    // The ingot leaves: the throw is counted and the admire waited for.
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    assert!(p.barter_step(&w, 210).is_some());
+    assert_eq!(p.barter.thrown, 1);
+    assert_eq!(noted(&p, "barter gold thrown to piglin 50"), 1);
+    // A pearl the piglin threw back is picked up and noted.
+    add(&mut w, 60, EntityKind::Item, [8.5, 64.0, 8.5]);
+    meta(
+        &mut w,
+        60,
+        vec![(
+            8,
+            MetaValue::Item(protocol::slot::Slot::item(ItemKind::EnderPearl.id(), 2)),
+        )],
+    );
+    w.pickups.push(world::Pickup {
+        at_tick: 300,
+        item_entity: 60,
+        amount: 2,
+    });
+    p.barter_step(&w, 330);
+    assert_eq!(noted(&p, "barter got EnderPearl x2"), 1, "{:?}", notes(&p));
+    assert_eq!(p.barter.pearls_got, 2);
+    // No second give until the admire and the loot's flight are over.
+    assert!(p.barter.given.is_some());
+    p.barter.give = None;
+    p.barter_step(&w, 210 + 119 + 41);
+    p.barter_step(&w, 210 + 119 + 42);
+    assert!(p.barter.give.is_some(), "{:?}", notes(&p));
+}
+
+#[test]
+fn a_baby_an_admiring_piglin_or_none_gets_no_ingot() {
+    // A baby.
+    let (mut w, s) = built();
+    meta(&mut w, PIGLIN, vec![(17, MetaValue::Bool(true))]);
+    let mut p = trader(&mut w, s);
+    p.barter_step(&w, 200);
+    assert_eq!(p.barter.give, None);
+    // One admiring.
+    let (mut w, s) = built();
+    if let Some(e) = w.entities.get_mut(&PIGLIN) {
+        e.equipment.insert(1, ItemKind::GoldIngot);
+    }
+    let mut p = trader(&mut w, s);
+    p.barter_step(&w, 200);
+    assert_eq!(p.barter.give, None);
+}
+
+#[test]
+fn a_give_left_held_is_dropped_again_then_given_up() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    p.barter_step(&w, 200);
+    assert!(p.barter.give.is_some());
+    let r = rules();
+    p.barter.give = None;
+    p.barter_step(&w, 200 + r.give_wait + 1);
+    assert_eq!(p.barter.give.map(|o| o.hand), Some(false));
+    assert_eq!(noted(&p, "barter give again"), 1);
+    p.barter.give = None;
+    p.barter_step(&w, 200 + 2 * r.give_wait + 2);
+    p.barter.give = None;
+    p.barter_step(&w, 200 + 3 * r.give_wait + 3);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: throw"), 1, "{:?}", notes(&p));
+}
+
+// --- the boots: on before the first throw, the feet slot only; the best back after ---
+
+#[test]
+fn golden_boots_go_on_the_feet_before_the_first_throw() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::IronBoots, 1));
+    w.inventory.slots.insert(5, (ItemKind::IronHelmet, 1));
+    w.inventory.slots.insert(21, (ItemKind::GoldenBoots, 1));
+    // Pick the golden pair up.
+    p.barter_step(&w, 200);
+    let acts = p.take_acts();
+    assert_eq!(clicks(&acts), vec![(21, 0, 0)]);
+    assert_eq!(p.barter.give, None);
+    // On the feet; iron comes back on the cursor.
+    w.inventory.slots.remove(&21);
+    w.inventory.carried = Some((ItemKind::GoldenBoots, 1));
+    p.barter_step(&w, 201);
+    assert_eq!(clicks(&p.take_acts()), vec![(barter::FEET, 0, 0)]);
+    assert_eq!(noted(&p, "barter boots on"), 1);
+    assert_eq!(p.barter.give, None);
+    // The iron pair put down.
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.carried = Some((ItemKind::IronBoots, 1));
+    p.barter_step(&w, 202);
+    let down = clicks(&p.take_acts());
+    assert_eq!(down.len(), 1);
+    assert!(down[0].0 >= 9, "{down:?}");
+    assert_eq!(p.barter.give, None);
+    // Then the throw.
+    w.inventory
+        .slots
+        .insert(down[0].0, (ItemKind::IronBoots, 1));
+    w.inventory.carried = None;
+    p.barter_step(&w, 203);
+    assert!(p.barter.give.is_some());
+    // The head was never clicked.
+    assert_eq!(w.inventory.slots.get(&5), Some(&(ItemKind::IronHelmet, 1)));
+}
+
+#[test]
+fn the_best_boots_go_back_on_after_the_barter() {
+    let mut w = floor_world(B);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(5, (ItemKind::IronHelmet, 1));
+    w.inventory.slots.insert(22, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.boots_ours = true;
+    p.barter.ended = Some((100, "pearls held".to_owned()));
+    p.barter.starts = 1;
+    // No piglin near: iron picked up, onto the feet, the golden pair put down.
+    p.barter_step(&w, 200);
+    assert_eq!(clicks(&p.take_acts()), vec![(22, 0, 0)]);
+    w.inventory.slots.remove(&22);
+    w.inventory.carried = Some((ItemKind::IronBoots, 1));
+    p.barter_step(&w, 201);
+    assert_eq!(clicks(&p.take_acts()), vec![(barter::FEET, 0, 0)]);
+    assert_eq!(noted(&p, "barter boots off"), 1);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::IronBoots, 1));
+    w.inventory.carried = Some((ItemKind::GoldenBoots, 1));
+    p.barter_step(&w, 202);
+    let down = clicks(&p.take_acts());
+    assert_eq!(down.len(), 1);
+    assert!(down[0].0 >= 9 && down[0].0 != 5, "{down:?}");
+    // Done: nothing more.
+    w.inventory
+        .slots
+        .insert(down[0].0, (ItemKind::GoldenBoots, 1));
+    w.inventory.carried = None;
+    assert_eq!(p.barter_step(&w, 203), None);
+    assert!(!p.barter.boots_ours);
+    assert_eq!(w.inventory.slots.get(&5), Some(&(ItemKind::IronHelmet, 1)));
+}
+
+#[test]
+fn golden_boots_stay_on_while_a_piglin_is_near() {
+    let (mut w, _) = built();
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(22, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.boots_ours = true;
+    p.barter.ended = Some((100, "pearls held".to_owned()));
+    p.barter.starts = 3;
+    assert_eq!(p.barter_step(&w, 200), None);
+    assert!(clicks(&p.take_acts()).is_empty());
+}
+
+// --- the stops and the hand-back ---
+
+#[test]
+fn the_barter_ends_at_the_pearls_goal() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    w.inventory.slots.insert(30, (ItemKind::EnderPearl, 12));
+    p.barter_step(&w, 200);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: done"), 1);
+    // Handed back: the hunt's rows run (nothing from the barter).
+    assert_eq!(p.barter_step(&w, 201), None);
+}
+
+#[test]
+fn the_barter_ends_on_a_stall() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    let r = rules();
+    p.barter_step(&w, 100 + r.stall_ticks + 1);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: stall"), 1);
+}
+
+#[test]
+fn the_barter_ends_at_danger_health_or_a_brute_in_sight() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    w.player.health = Some(6.0);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter end: danger"), 1);
+    let (mut w, s) = built();
+    add(&mut w, 51, EntityKind::PiglinBrute, [12.5, 64.0, 8.5]);
+    let mut p = trader(&mut w, s);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter end: danger"), 1);
+    assert_eq!(p.barter.give, None);
+}
+
+#[test]
+fn the_barter_ends_when_the_gold_is_out() {
+    let (mut w, s) = built();
+    let mut p = trader(&mut w, s);
+    w.inventory.slots.remove(&20);
+    p.barter_step(&w, 200);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter end: out"), 1);
+}
+
+#[test]
+fn a_barter_starts_with_gold_and_a_calm_piglin_near() {
+    let (mut w, _) = built();
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(p.barter.on);
+    assert_eq!(noted(&p, "barter start"), 1);
+    // No gold and none seen: no start.
+    let (w, _) = built();
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+}
+
+// --- the gold dig ---
+
+#[test]
+fn a_gold_dig_stops_when_a_piglin_comes_into_the_box() {
+    let ore = [10, 63, 8];
+    let mut w = ore_world(ore);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 100);
+    assert_eq!(p.barter.dig.map(|d| d.0), Some(ore));
+    assert!(noted(&p, "barter task dig") == 1, "{:?}", notes(&p));
+    // A piglin walks into the box mid-dig: the dig stops before the block breaks.
+    add(&mut w, PIGLIN, EntityKind::Piglin, [20.5, 64.0, 8.5]);
+    p.barter_step(&w, 101);
+    assert_eq!(noted(&p, "barter dig held at"), 1, "{:?}", notes(&p));
+    assert_eq!(p.barter.dig, None);
+    assert!(p.barter.source_refused.contains(&ore));
+}
+
+#[test]
+fn a_gold_dig_done_is_noted_mined() {
+    let ore = [10, 63, 8];
+    let mut w = ore_world(ore);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.progress_at = 100;
+    p.barter_step(&w, 100);
+    assert!(p.barter.dig.is_some());
+    set(&mut w, ore, BlockKind::Air);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 4));
+    p.barter_step(&w, 140);
+    assert_eq!(
+        noted(&p, "barter gold mined NetherGoldOre"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.barter.mined, 1);
+}
+
+#[test]
+fn barter_rules_read_from_goals_toml() {
+    let r = rules();
+    assert_eq!(r.admire_ticks, 119);
+    assert_eq!(r.anger_radius, 16.0);
+    assert!(r.max_ticks_per_ingot > 0);
+}
+
+#[test]
+fn feet_step_never_clicks_the_head() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(5, (ItemKind::GoldenHelmet, 1));
+    w.inventory.slots.insert(21, (ItemKind::GoldenBoots, 1));
+    // Bare feet: a quick move of the boots, which the server puts on the feet.
+    assert_eq!(
+        barter::feet_step(&w, ItemKind::GoldenBoots),
+        barter::Feet::Click {
+            slot: 21,
+            button: 0,
+            mode: 1
+        }
+    );
+}
