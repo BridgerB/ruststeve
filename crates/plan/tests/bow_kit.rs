@@ -126,6 +126,9 @@ fn the_rules_load_from_the_real_goal_table() {
     assert_eq!(r.arrows, 16);
     assert_eq!(r.ticks, 12_000);
     assert_eq!(r.night_wait, 0, "the night is not walked");
+    assert!(r.night_hunt, "spiders by night (wall 4)");
+    assert_eq!(r.string_wait, 3_000);
+    assert_eq!(r.huts, 3);
     assert!(r.walks > 0 && r.webs > 0 && r.gravel_digs > 0);
     // The goal table itself still loads with the new table in it.
     let _ = table();
@@ -298,4 +301,230 @@ fn short_of_the_meat_stock_the_provisioning_hunt_takes_the_chicken_first() {
         told(&p)
     );
     assert!(p.bow_kit.begun.is_none(), "{:?}", told(&p));
+}
+
+// ---- wall 4: string from anywhere before the Nether, spiders by night, the give-up clock
+
+fn item(w: &mut World, id: i32, k: ItemKind, at: [f64; 3]) {
+    add(w, id, EntityKind::Item, at);
+    w.step(&Event::Packet(S2c::SetEntityData {
+        id,
+        entries: vec![(
+            8,
+            protocol::metadata::MetaValue::Item(protocol::slot::Slot::item(k.id(), 1)),
+        )],
+    }));
+}
+
+/// The day clock stopped at `t` (18,000 is midnight; `world::time` DUSK 12,542 to DAWN 23,460).
+fn at_time(w: &mut World, t: i64) {
+    w.day_clock = Some(world::DayClock {
+        total_ticks: t,
+        game_time: 0,
+        rate: 0.0,
+    });
+}
+
+/// The ready world by night with cobblestone for a hut.
+fn night_world() -> World {
+    let mut w = ready_world();
+    at_time(&mut w, 18_000);
+    w.inventory.slots.insert(15, (ItemKind::Cobblestone, 32));
+    w
+}
+
+#[test]
+fn string_from_a_kill_is_picked_up_before_the_nether() {
+    let mut w = ready_world();
+    item(&mut w, 60, ItemKind::String, [6.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    let n = notes(&p);
+    assert!(
+        n.iter().any(|x| x == "bow kit: string pickup"),
+        "{:?}",
+        told(&p)
+    );
+    assert!(
+        n.iter()
+            .any(|x| x == "bow kit: pick up String at (6, 64, 0)"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.pickups, 1);
+    assert_eq!(p.bow_kit.last_source, Some(bow_kit::Source::Pickup));
+}
+
+#[test]
+fn string_is_not_picked_up_with_a_foe_near_under_danger_with_a_bow_or_past_the_nether() {
+    let check = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        let t = p.bow_kit_string_step(w, 100);
+        assert!(t.is_none(), "{why}: {t:?} {:?}", told(&p));
+        assert_eq!(p.bow_kit.pickups, 0, "{why}");
+    };
+    let base = || {
+        let mut w = ready_world();
+        item(&mut w, 60, ItemKind::String, [6.5, 64.0, 0.5]);
+        w
+    };
+    let mut w = base();
+    add(&mut w, 61, EntityKind::Zombie, [2.5, 64.0, 0.5]);
+    check(&w, "a zombie 2 off");
+    let mut w = base();
+    w.player.health = Some(6.0);
+    check(&w, "under danger health");
+    let mut w = base();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    check(&w, "a bow held");
+    let mut w = base();
+    w.stage_reached = Some(world::stage::Stage::Nether);
+    check(&w, "past the Nether");
+    // Not the race: no pickup.
+    let w = base();
+    let mut p = Plan::with_table(Aim::Nether, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none());
+}
+
+#[test]
+fn by_night_a_spider_is_hunted_armoured_and_healthy() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night hunt Spider 51 for string"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.night_hunts, 1);
+    assert!(p.bow_kit.ended.is_none(), "no end at night: {:?}", told(&p));
+}
+
+/// By night with a guard failed: no hunt, a hut begun with the guard as its why.
+fn hut_not_hunt(w: &World, guard: &str) {
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(w, 100);
+    assert!(
+        !matches!(t, Some(Task::Hunt(_))),
+        "{guard}: {t:?} {:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.night_hunts, 0, "{guard}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: a hut for the night (1 of 3)" && e.why.contains(guard)),
+        "{guard}: {:?}",
+        told(&p)
+    );
+    assert!(p.bow_kit.ended.is_none(), "{guard}: {:?}", told(&p));
+}
+
+#[test]
+fn by_night_a_creeper_near_means_no_hunt_and_a_hut() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    hut_not_hunt(&w, "Creeper");
+}
+
+#[test]
+fn by_night_under_danger_health_no_hunt_and_a_hut() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    w.player.health = Some(7.0);
+    hut_not_hunt(&w, "under danger");
+}
+
+#[test]
+fn by_night_without_the_armour_worn_no_hunt_and_a_hut() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    // The helmet carried, not worn.
+    w.inventory.slots.remove(&5);
+    w.inventory.slots.insert(16, (ItemKind::IronHelmet, 1));
+    hut_not_hunt(&w, "armour not worn");
+}
+
+#[test]
+fn by_night_with_no_hut_to_build_the_kit_ends() {
+    let mut w = ready_world();
+    at_time(&mut w, 18_000);
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for t in 100..110 {
+        if p.bow_kit_task(&w, t).is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("night, no hut"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn no_string_source_in_sight_ends_the_kit_early() {
+    let mut w = ready_world();
+    add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_task(&w, 100).is_some());
+    assert!(p.bow_kit_task(&w, 2_000).is_some(), "{:?}", told(&p));
+    assert!(p.bow_kit_task(&w, 3_100).is_none());
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("no string in sight for 3000 ticks"),
+        "{:?}",
+        told(&p)
+    );
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("bow kit: no string in sight")
+                && e.why.contains("string by source: pickup 0, cobweb 0")),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn a_spider_in_sight_holds_the_give_up_clock() {
+    let mut w = ready_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_task(&w, 100).is_some());
+    let t = p.bow_kit_task(&w, 3_100);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(p.bow_kit.ended.is_none());
+}
+
+#[test]
+fn string_gained_is_counted_by_the_source_begun_last() {
+    let mut s = bow_kit::BowKitState::default();
+    s.credit(0);
+    s.last_source = Some(bow_kit::Source::Pickup);
+    s.credit(2);
+    s.last_source = Some(bow_kit::Source::NightHunt);
+    s.credit(3);
+    // A bow made takes 3: no gain.
+    s.credit(0);
+    s.last_source = Some(bow_kit::Source::Cobweb);
+    s.credit(1);
+    assert_eq!(
+        s.by_source,
+        bow_kit::BySource {
+            pickup: 2,
+            cobweb: 1,
+            day_hunt: 0,
+            night_hunt: 1,
+            other: 0
+        }
+    );
 }

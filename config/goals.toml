@@ -1236,8 +1236,19 @@ arrows = 16
 # The kit's clock: half a game day of overworld time (12,000 ticks), a first guess for the
 # snapshot run to judge from its noted cost; the end kit's bow phase took up to 18,000.
 ticks = 12000
-# The night is not walked: at dusk the kit ends (0 ticks sat out).
+# With `night_hunt` off, the night is not walked: at dusk the kit ends (0 ticks sat out).
 night_wait = 0
+# By night spiders are hunted, only with the iron armour worn, over danger_health and with no
+# creeper within flee_radius; else the night is sat out in a hut (bow-mobs.md wall 4: 4 of 4
+# far-fortress bots ended the kit "night" at dusk with 0 string, and spiders spawn by night).
+night_hunt = true
+# The early give-up: no spider, string lying or exposed cobweb in sight for this many ticks
+# ends the kit. Wall 4's 8 typecraft bots spent 1,526 to 4,130 ticks on 12 walks and found
+# none; 3,000 cuts the slow ones short and leaves a fast walker its walks.
+string_wait = 3000
+# Huts the kit may build (one a night, one more after leaving it for a spider), a bound on the
+# blocks spent: a hut is given up at 24 blocks (lib.rs HUT_MAX).
+huts = 3
 # Prey seen within 48 (the end kit's bow_radius), drops within 24 (end_kit_bow's pick-up).
 radius = 48.0
 pick_radius = 24.0
