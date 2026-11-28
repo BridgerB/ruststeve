@@ -39,6 +39,17 @@ The question, handed on from #56: cold arrow deaths were 25 and 43 on #56's fina
 
 **What it means for the bot (not this issue's fix).** A place where the bot is shot again and again is a shooting gallery, and nothing makes the planner leave it: each death came at the end of 5 to 17 hits. The structural answer is a progress invariant on harm: arrow hits counted per area, and an area over a limit refused for mining for a while, as `flee_clear` refuses a creeper's ground. That belongs to #76 (bow against mobs: fight back at range) or a later wall. Strafe does not change it.
 
+## The planner (70-planner)
+**What exists.** `plan::moves` turns a wanted way and a threat's bearing into a look and the four move keys (`hold`): the body goes exactly along the way; the threat within 90 degrees of it gives forward and a side with the sprint asked, the look 45 off the way toward the threat (the threat at most 45 off the look); past 90, a side, back and a side, or back, the look within 22.5 of the threat, no sprint. `relative(look, want)` is the nearest of the eight ways, ties toward forward. `Walk::look_at` holds a walk's eyes on a point; `None` is the old walk bit for bit. The End's fireball, charge and knock dodges and the pace in sight walk (and press straight on from water) with the look on the fireball while it is seen, else the dragon. Yaw only: the pitch stays `end_gaze`'s.
+
+**Reading the way of travel, not the look (the risk above).** Three checks read the yaw as the way and would walk blind under a held look: the pace gate's ground look-ahead (`sprint::judge_fed` → `ground_ahead`), its wall test's step-up (`step_up_ahead`), and `breath_ahead`'s point ahead. All three now read `moves::heading`, identical for a forward-only move (`a_strafe_reads_the_ground_along_its_way_not_its_look`: lava by the F+L line, not the facing's, refuses). `breath_ahead`'s hold lets go of every move key. The walk's own edge checks (`edge_sneak`, `lava_edge`, the End's void edge) read cells, not the yaw. `keep_look` and `end_gaze` change only the pitch. `shield::controls` clears only forward: harmless while only End moves hold a look.
+
+**The pace gate and dodges.** The gate judged a tick by the task in hand, not by the row that sent it: a dodge runs from `charge_step` ahead of every task, so under `Task::Idle` it was `Pace::Still` and its sprint was always cleared; under another task it was a walk on the food budget. A dodge now has its own pace, `Pace::Dodge` (a separate commit): it asks only with the wish, skips the food budget, is refused at the body's food floor ("sprint refused, food floor"), and keeps every ground rule.
+
+**Ledger.** "strafe: fireball dodge to [x, y, z], look held on the fireball (keys F+L, sprint asked)" once a dodge (charge and knock by name); "strafe: paced in sight to …, look held on the dragon (…)" once a strafe; `DragonState::strafe_ticks` and `strafe_sprint_ticks`. "sprint begun, dodge" counts dodges that sprinted.
+
+**Unverified.** Every claim above is from unit tests on hand-built worlds (`crates/plan/tests/strafe.rs`, `moves.rs`, `sprint.rs`); no race has run these dodges. Whether F+L with the threat 45 off the look dodges as well as the old face-the-way walk is the race's question (knock and charge deaths against 9e1cfa0). The retreat's look (L1/L3) and a fight's circling are not wired.
+
 ## Measured (70-machine, probe 46183736540, `javap -c -p -constants` of the 26.1.2 client jar)
 Every number is in `config/strafe.toml` with its class and method. The prose is `brain/ruststeve/design/strafe.md`.
 
@@ -84,6 +95,5 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Cause (from the code; the ledger lines fit it):** both batch collects (`Plan::decide`, `Plan::base_task`) were returned before `refused_now` was asked. A creeper's `dangers` entry never held the furnace, and a zombie set none.
 - **Fix:** `plan::retreat_loop` (brain [[retreat-loop]]). A gate in front of both collects holds a refused furnace. It counts returns to a furnace with a seen hostile within `flee_radius` of it, and the return past `retreat_returns` (1, goals.toml) holds the furnace while that foe stays within `flee_clear`. A danger entry refuses work by it, the batch is kept, and a bot by the foe walks out past `flee_clear` first. Every firing writes a note: "retreat loop: return", "… refused", "… out past", "… no way out", "… free again", and "collect held".
 - **Unverified:** how often each note fires in a race, and the death count after more than two retreats from one foe (L1's done condition).
-||||||| 09b030bb
 
 ## Walls (lead)
