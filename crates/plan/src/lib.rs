@@ -41,6 +41,9 @@ pub mod escape;
 // >>> eyes (Q3, issue 19c)
 pub mod eyes;
 // <<< eyes
+// >>> barter (82): `Task::Give`'s step.
+pub mod give;
+// <<< barter
 // >>> heading (E2, issue 17d)
 pub mod heading;
 // >>> home (Q2, issue 19d)
@@ -561,6 +564,10 @@ pub enum Task {
     /// The fight with the dragon and the way into the exit portal (`dragon`).
     Dragon(Box<dragon::Fight>),
     // <<< E5
+    // >>> barter (82)
+    /// One item given to a mob: held, looked along, dropped or right-clicked (`give`).
+    Give(give::Give),
+    // <<< barter
 }
 
 impl Task {
@@ -593,6 +600,7 @@ impl Task {
             // >>> E5
             Task::Dragon(_) => "dragon",
             // <<< E5
+            Task::Give(_) => "give", // barter (82)
         }
     }
 
@@ -623,6 +631,7 @@ impl Task {
             // >>> E5
             Task::Dragon(_) => None,
             // <<< E5
+            Task::Give(_) => None, // barter (82)
             Task::ToLog(w) | Task::Explore(w) => Some(w),
         }
     }
@@ -1573,6 +1582,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => false,
         };
         // A strike, a change of the held slot or a click to place a block is weighed by the
@@ -2115,6 +2125,7 @@ impl Plan {
             // >>> E5 (issue 20g): the one call site of `dragon::Plan::dragon_step`.
             Task::Dragon(_) => return self.dragon_step(w, tick),
             // <<< E5
+            Task::Give(_) => return self.give_step(w, tick), // barter (82)
             // `always` runs these (and ends them).
             Task::Escape(_) | Task::Defend(_) | Task::Eat(_) | Task::Hunt(_) => {
                 return Controls::default();
@@ -2179,6 +2190,7 @@ impl Plan {
                     Task::Throw(_) => {} // <<< eyes
                     // >>> E5
                     Task::Dragon(_) => {} // <<< E5
+                    Task::Give(_) => {} // barter (82)
                 }
                 Controls::default()
             }
@@ -2254,6 +2266,7 @@ impl Plan {
                     Task::Throw(_) => {} // <<< eyes
                     // >>> E5
                     Task::Dragon(_) => {} // <<< E5
+                    Task::Give(_) => {} // barter (82)
                 }
                 if give_up {
                     self.maroon = w.body.is_some_and(|b| wet(w, &b));
@@ -2563,6 +2576,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => None,
         };
         // >>> E5 (walls 39, 44): a meal in hand is cut when the dragon comes in the End, and any
@@ -2635,6 +2649,7 @@ impl Plan {
                     // >>> E5
                     Task::Dragon(_) => String::new(),
                     // <<< E5
+                    Task::Give(_) => String::new(), // barter (82)
                 };
                 self.retry_at = tick;
                 self.note(
@@ -2855,6 +2870,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => return None,
         };
         self.acts.extend(act);

@@ -1182,6 +1182,20 @@ pub enum C2s {
         yaw: f32,
         pitch: f32,
     },
+    // >>> barter (82)
+    /// Right-click an entity with a hand (issue 82: a gold ingot handed to a piglin). Field order
+    /// from 26.1.2's `ServerboundInteractPacket` record (javap, probe 46181340289): the entity id
+    /// (varint), the hand (`InteractionHand` by id: 0 main, 1 off), the hit point relative to
+    /// the entity's position (an `LpVec3`, `Vec3.LP_STREAM_CODEC`), and the sneak key
+    /// (`usingSecondaryAction`, which the server sets as the shift key first). The server
+    /// refuses it beyond the interaction range plus 3.0 from the entity's box.
+    Interact {
+        entity: i32,
+        hand: i32,
+        location: [f64; 3],
+        sneak: bool,
+    },
+    // <<< barter
 }
 
 /// The bits of `C2s::PlayerInput`: the constants of the game's `Input` record (`FLAG_FORWARD` 1,
@@ -1220,6 +1234,9 @@ impl C2s {
             | C2s::UseItemOn { .. }
             | C2s::Attack { .. }
             | C2s::UseItem { .. }
+            // >>> barter (82)
+            | C2s::Interact { .. }
+            // <<< barter
             | C2s::ContainerClick { .. }
             | C2s::ContainerClose { .. }
             | C2s::Swing { .. }
@@ -1401,6 +1418,19 @@ impl C2s {
                 w.f32(*pitch);
                 PlayOut::UseItem.id()
             }
+            // >>> barter (82)
+            C2s::Interact {
+                entity,
+                hand,
+                location,
+                sneak,
+            } => {
+                w.varint(*entity);
+                w.varint(*hand);
+                w.lpvec3(*location);
+                w.bool(*sneak);
+                PlayOut::Interact.id()
+            } // <<< barter
         };
         Ok((id, w.buf))
     }

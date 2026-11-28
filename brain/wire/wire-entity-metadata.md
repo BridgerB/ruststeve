@@ -3,10 +3,10 @@ title: Entity metadata
 description: How set-entity-data is laid out, which serializer ids are which, why the serializer table's order is load-bearing, and how to skim metadata safely.
 type: reference
 tags: [wire, entities, metadata]
-aliases: [set-entity-data, entity data serializers, read-metadata, index 255, health index 9]
+aliases: [set-entity-data, piglin metadata, aggressive flag, mob flags, entity data serializers, read-metadata, index 255, health index 9]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: clojurecraft@be85a92 steve@46c1264 ruststeve@81480c0
+verifiedAgainst: clojurecraft@be85a92 steve@46c1264 ruststeve@b27b3358
 sourceRefs:
   - "clojurecraft:src/clojurecraft/packet.clj#\"How the metadata values the bot steps over are written, by serializer id: the game's"
   - "clojurecraft:src/clojurecraft/packet.clj#(def metadata-end 255)"
@@ -48,6 +48,11 @@ The full serializer list (components, particles, block positions, variants) is n
 - **The evidence**: `replay cuts` on CI (probe 46152583531) re-read the recordings and matched each lane's coverage exactly. In race 46140744043 lane 2, 131 ITEM_STACK stops were 131 stacks cut at `potion_contents`, mostly thrown splash potions. In race 46124595679 lane 0 they were 44, matching its coverage, and that lane also had 8 inventory slots (tipped arrows).
 - **The fix**: `potion_contents` is now stepped over ([[wire-slots]]), and the test `a_thrown_potions_stack_reads_whole` uses a splash potion's real entity data.
 - After the fix (probe 46154529546, re-read at 045a313a) those lanes show no ITEM_STACK stop. The same lanes stop at `PARTICLES` (581 and 177, the same before and after). That stop is on purpose and listed apart in the coverage row (`SKIPPED_SERIALIZERS`), not a `!!`.
+
+## Issue 82: a piglin's state
+- **The indices** come from 26.1.2's `defineId` order (javap, probe 46181340289). Entity has 0-7 and LivingEntity 8-14. Mob has 15 (`DATA_MOB_FLAGS_ID`, a byte; bit 4 is aggressive). AbstractPiglin has 16 (immune to zombification, a boolean). Piglin has 17 (baby), 18 (charging a crossbow) and 19 (dancing), all booleans. A brute is its own kind (`EntityKind::PiglinBrute`) and defines nothing more.
+- **What the world reads**: `Entity::piglin` (a piglin or a brute); `Entity::baby` (a piglin's 17); `Entity::admiring` (a piglin with anything in its off hand, equipment slot 1: `PiglinAi` holds what it admires there and is otherwise empty-handed there); `Entity::aggressive` (a piglin's or brute's Mob flags bit 4).
+- **Anger is not sent.** The piglin's `ANGRY_AT` is brain memory. What the server sends is its sign: `PiglinAi.updateActivity` calls `setAggressive(brain.hasMemoryValue(ATTACK_TARGET))` every tick, so bit 4 is set once it has picked a target. A piglin angry at someone out of its sight shows nothing.
 
 ## See also
 - [[entities-and-inventory]] - ruststeve's skim (`protocol::metadata`): serializers looked up by name in the generated table, stopping at the first without a reader.
