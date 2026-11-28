@@ -529,8 +529,7 @@ shot_only = ["ghast"]
 # 3, DRAG 0.99); a ghast drifts at most about 0.25 a tick (archery.toml: an impulse of 0.1 every
 # 2 to 6 ticks under air drag 0.91), 4 blocks over the flight against its half width of 2 and the
 # box margin; the server's spread at 40 is 0.28 an axis (bow.rs). Under the ghast's own fireball
-# range of 64 (from vanilla Ghast$GhastShootFireballGoal, distanceToSqr < 4096: unverified, not
-# yet read from the 26.1.2 jar).
+# range of 64 (the 26.1.2 jar: Ghast$GhastShootFireballGoal.tick, distanceToSqr < 4096.0).
 shot_only_max_range = 40.0
 # <<< 76
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast

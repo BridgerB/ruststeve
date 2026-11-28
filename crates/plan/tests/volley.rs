@@ -853,3 +853,127 @@ fn a_fireball_at_the_bot_lets_a_ghast_draw_go_for_a_dodge() {
     assert_ne!(act, Some(Act::UseItem));
     assert_eq!(v.dodges, 1, "one fireball, one dodge");
 }
+
+/// The body's middle at `FEET` (defend's figure: 0.9 over the feet).
+const MID: [f64; 3] = [FEET[0], FEET[1] + 0.9, FEET[2]];
+
+/// A fireball of `kind` 8 east of the bot, `off` to the south of its middle, flying west.
+fn ball_west(w: &mut World, id: i32, kind: EntityKind, off: f64) {
+    add(w, id, kind, [FEET[0] + 8.0, MID[1], FEET[2] + off]);
+    w.entities.get_mut(&id).unwrap().velocity = Some([-1.0, 0.0, 0.0]);
+}
+
+/// Bow-mobs wall 3: the one finder (defend's and the volley's) takes a ghast's fireball within
+/// `LARGE_FIREBALL_CLEAR` (2: its blast's reach, the jar) and a blaze's within `DODGE_CLEAR`
+/// (1.5, measured); one passing wider of either is left.
+#[test]
+fn the_finder_takes_a_ghast_fireball_within_its_blast_reach() {
+    use plan::defend::{DODGE_CLEAR, LARGE_FIREBALL_CLEAR, fireball_in_line};
+    const { assert!(DODGE_CLEAR < 1.8 && 1.8 < LARGE_FIREBALL_CLEAR) };
+    let mut w = world();
+    ball_west(&mut w, 60, EntityKind::Fireball, 1.8);
+    let b = fireball_in_line(&w, MID, &[]).expect("a ghast fireball 1.8 off is in line");
+    assert_eq!((b.id, b.kind, b.known), (60, EntityKind::Fireball, true));
+    assert_eq!(
+        fireball_in_line(&w, MID, &[60]),
+        None,
+        "skipped once answered"
+    );
+    let mut w = world();
+    ball_west(&mut w, 61, EntityKind::SmallFireball, 1.8);
+    assert_eq!(
+        fireball_in_line(&w, MID, &[]),
+        None,
+        "a blaze's 1.8 off passes"
+    );
+    let mut w = world();
+    ball_west(&mut w, 62, EntityKind::Fireball, 2.5);
+    assert_eq!(
+        fireball_in_line(&w, MID, &[]),
+        None,
+        "a ghast's 2.5 off passes"
+    );
+    // No velocity heard: the spawn's is taken (it flies away here, so nothing).
+    let mut w = world();
+    add(
+        &mut w,
+        63,
+        EntityKind::Fireball,
+        [FEET[0] + 8.0, MID[1], FEET[2]],
+    );
+    let e = w.entities.get_mut(&63).unwrap();
+    e.velocity = None;
+    e.spawn_velocity = Some([1.0, 0.0, 0.0]);
+    assert_eq!(
+        fireball_in_line(&w, MID, &[]),
+        None,
+        "flying away by its spawn"
+    );
+}
+
+const BLAZE: i32 = 40;
+
+/// A blaze fight on the plain, 6 north of the bot, in the fight stance.
+fn blaze_fight(w: &mut World, r: &SurvivalRules) -> Defend {
+    add(
+        w,
+        BLAZE,
+        EntityKind::Blaze,
+        [FEET[0], FEET[1], FEET[2] - 6.0],
+    );
+    assert!(r.ranged.contains(&EntityKind::Blaze) && r.shooter_dodge);
+    let mut d = Defend::new(w, BLAZE, EntityKind::Blaze, r, 0);
+    d.stance = Stance::Fight;
+    d
+}
+
+/// Bow-mobs wall 3: defend's own dodge steps out of a ghast's fireball in a blaze fight, noted
+/// and counted apart from a blaze's.
+#[test]
+fn a_blaze_fight_dodges_a_ghast_fireball_in_line() {
+    let r = rules();
+    let mut w = world();
+    let mut d = blaze_fight(&mut w, &r);
+    ball_west(&mut w, 60, EntityKind::Fireball, 0.0);
+    let (c, _, s) = d.step(&w, &r, 1);
+    assert_eq!(s, DefendStatus::Running);
+    assert!(c.forward, "stepping out of the line");
+    assert_eq!((d.dodges, d.large_dodges), (1, 1));
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("dodge ghast fireball 60")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// A blaze's small fireball is dodged as before, and not counted as a ghast's.
+#[test]
+fn a_blaze_fight_still_dodges_a_small_fireball() {
+    let r = rules();
+    let mut w = world();
+    let mut d = blaze_fight(&mut w, &r);
+    ball_west(&mut w, 61, EntityKind::SmallFireball, 0.0);
+    let (c, _, _) = d.step(&w, &r, 1);
+    assert!(c.forward, "stepping out of the line");
+    assert_eq!((d.dodges, d.large_dodges), (1, 0));
+    assert!(
+        !d.notes
+            .iter()
+            .any(|n| n.starts_with("dodge ghast fireball")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// A ghast's fireball passing wide (2.5 off, past its blast's reach) is no dodge.
+#[test]
+fn a_ghast_fireball_passing_wide_is_no_dodge() {
+    let r = rules();
+    let mut w = world();
+    let mut d = blaze_fight(&mut w, &r);
+    ball_west(&mut w, 62, EntityKind::Fireball, 2.5);
+    d.step(&w, &r, 1);
+    assert_eq!((d.dodges, d.large_dodges), (0, 0));
+}
