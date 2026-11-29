@@ -70,6 +70,7 @@ pub struct Detour {
     pub arrive_range: f64,
     pub bar: f64,
     pub walks: u32,
+    pub note_from: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -574,6 +575,25 @@ impl Plan {
     /// detour in hand. A chest task or an `Enter` already chosen is left alone, and nothing is
     /// begun under danger.
     pub fn structures_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {
+        // The chosen task's reason, the tick's last note before the gate's: written again when
+        // the task goes ahead after the gate noted something, so the task ledger's reason stays
+        // its own (`track` takes the tick's last note; the stash gate's rule). Judge race
+        // 46226835620 read "start #69 walk-to-log: structure seen: ...".
+        let (before, reason) = (self.event_count, self.events.last().cloned());
+        let kept = chosen.clone();
+        let out = self.structures_choice(w, chosen, tick);
+        if self.event_count > before
+            && out == kept
+            && !matches!(out, Task::Idle)
+            && let Some(e) = reason.filter(|e| e.tick == tick)
+        {
+            self.note(tick, e.what, e.why);
+        }
+        out
+    }
+
+    /// The gate's own choice: the chosen task, a dig refused, or the detour's next task.
+    fn structures_choice(&mut self, w: &World, chosen: Task, tick: u64) -> Task {
         if matches!(
             chosen,
             Task::Stash(_) | Task::Fetch(_) | Task::Enter(_) | Task::Defend(_)
@@ -712,6 +732,11 @@ impl Plan {
         let key = (s.kind, s.anchor);
         let was = self.structures.noted.get(&key).copied();
         let bar = rules.detour.bar;
+        // A weak reading (one magma block in a cave) is not said: a structure is noted once it
+        // reaches `note_from`, and again once past the bar.
+        if s.confidence < rules.detour.note_from {
+            return;
+        }
         let first = was.is_none();
         let crossed = was.is_some_and(|c| c < bar) && s.confidence >= bar;
         if !first && !crossed {
