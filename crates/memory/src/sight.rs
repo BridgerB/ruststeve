@@ -19,7 +19,9 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
+use data::BlockKind;
 use data::generated::shapes::collision;
+use data::generated::tags::block_tag;
 use data::types::Collision;
 
 use crate::Cell;
@@ -163,15 +165,34 @@ impl Admitted {
     }
 }
 
-/// Whether sight passes through a block state: loaded, with no collision shape (air, water,
-/// lava, plants: the jar's collision table, datagen `shapes::collision`). Every shape stops it,
-/// glass and leaves too: what the table cannot tell apart counts as blocking, so the bot sees
-/// less, never more. The same cells `plan::scoop::exact_ray` lets a ray through.
+/// Whether sight passes through a block state, as a player's would in vanilla: loaded, and
+/// either with no collision shape (air, water, plants: the jar's collision table, datagen
+/// `shapes::collision`) but not lava, or in a see-through tag (`SEE_THROUGH`: leaves, glass; a
+/// player sees a trunk through its leaves and ore at a lake's bottom). Lava stops it (a player
+/// sees its surface, nothing under it). Everything else stops it. Datagen exports no occlusion
+/// flag (`canOcclude` is not in the jar's reports), so the see-through blocks come from the
+/// game's own tags, never a hand list. `plan::scoop::exact_ray` is the reach of a hand instead:
+/// leaves and glass stop it and lava does not (`clear`).
 pub fn passes(state: Option<u32>) -> bool {
-    state
-        .and_then(data::block_of_state)
-        .and_then(collision)
-        .is_some_and(|c| c == Collision::Empty)
+    let Some(kind) = state.and_then(data::block_of_state) else {
+        return false;
+    };
+    if kind == BlockKind::Lava {
+        return false;
+    }
+    collision(kind).is_some_and(|c| c == Collision::Empty || see_through(kind))
+}
+
+/// config/seen.toml `[sight] see_through`: the vanilla block tags (data/minecraft/tags/block,
+/// datagen `tags::BLOCK_TAGS`) whose blocks sight passes though they have a shape: `leaves` (every
+/// leaves block) and `impermeable` (glass, stained and tinted glass, barrier).
+pub const SEE_THROUGH: [&str; 2] = ["leaves", "impermeable"];
+
+/// Whether `kind` is in one of the `SEE_THROUGH` tags.
+pub fn see_through(kind: BlockKind) -> bool {
+    SEE_THROUGH
+        .iter()
+        .any(|t| block_tag(t).is_some_and(|blocks| blocks.contains(&kind)))
 }
 
 /// Whether the flood runs through a block state: loaded and no full cube (air, water, a slab).
@@ -272,8 +293,9 @@ fn most_cells(a: Cell, b: Cell) -> usize {
     usize::try_from(taxicab(a, b)).unwrap_or(usize::MAX)
 }
 
-/// `plan::scoop::exact_ray`'s test: every cell the segment enters before `target` passes sight
-/// (`passes`), with its traversal capped at `max` cells like scoop's.
+/// Every cell the segment enters before `target` passes sight (`passes`), with its traversal
+/// capped at `max` cells like `plan::scoop::exact_ray`'s. The two agree on air and rock; they
+/// part on leaves and glass (sight passes, the scoop's ray stops) and lava (the reverse).
 pub fn clear(at: At, from: [f64; 3], to: [f64; 3], target: Cell, max: usize) -> bool {
     ray_cells(from, to, max)
         .into_iter()
@@ -617,6 +639,81 @@ mod tests {
         assert!(!face_ray(&at, eye, (10, 62, 0), RAYS));
         // The air over it: in sight.
         assert!(ray(&at, eye, (10, 64, 0)));
+    }
+
+    #[test]
+    fn leaves_glass_and_water_pass_sight_and_lava_and_rock_stop_it() {
+        assert!(passes(Some(state(BlockKind::OakLeaves))));
+        assert!(passes(Some(state(BlockKind::Glass))));
+        assert!(passes(Some(state(BlockKind::Water))));
+        assert!(passes(Some(state(BlockKind::Air))));
+        assert!(!passes(Some(state(BlockKind::Lava))));
+        assert!(!passes(Some(state(BlockKind::Stone))));
+        assert!(!passes(Some(state(BlockKind::OakLog))));
+        assert!(!passes(None));
+    }
+
+    /// A log five off at eye height, behind a wall (x 4, y 64 to 67, z -1 to 1) of `wall`.
+    fn log_behind(wall: BlockKind) -> BTreeMap<Cell, BlockKind> {
+        let mut extra = BTreeMap::new();
+        extra.insert((5, 65, 0), BlockKind::OakLog);
+        for y in 64..=67 {
+            for z in -1..=1 {
+                extra.insert((4, y, z), wall);
+            }
+        }
+        extra
+    }
+
+    #[test]
+    fn a_log_behind_leaves_is_seen() {
+        let extra = log_behind(BlockKind::OakLeaves);
+        let at = world(&extra);
+        let eye = eye_at((0, 64, 0));
+        assert!(ray(&at, eye, (5, 65, 0)));
+    }
+
+    #[test]
+    fn a_log_behind_a_solid_block_is_unseen() {
+        let extra = log_behind(BlockKind::Stone);
+        let at = world(&extra);
+        let eye = eye_at((0, 64, 0));
+        assert!(!ray(&at, eye, (5, 65, 0)));
+        assert!(!face_ray(&at, eye, (5, 65, 0), RAYS));
+    }
+
+    /// A pool of `fluid` (x 1 to 8, y 61 to 63, z -2 to 2) cut in the ground, an iron ore under
+    /// its floor at (5, 60, 0).
+    fn ore_under(fluid: BlockKind) -> BTreeMap<Cell, BlockKind> {
+        let mut extra = BTreeMap::new();
+        for x in 1..=8 {
+            for y in 61..=63 {
+                for z in -2..=2 {
+                    extra.insert((x, y, z), fluid);
+                }
+            }
+        }
+        extra.insert((5, 60, 0), BlockKind::IronOre);
+        extra
+    }
+
+    #[test]
+    fn ore_at_a_lake_bottom_is_seen_through_the_water() {
+        let extra = ore_under(BlockKind::Water);
+        let at = world(&extra);
+        let eye = eye_at((0, 64, 0));
+        assert!(face_ray(&at, eye, (5, 60, 0), RAYS));
+    }
+
+    #[test]
+    fn ore_under_lava_is_unseen_and_the_lava_top_is_seen() {
+        let extra = ore_under(BlockKind::Lava);
+        let at = world(&extra);
+        let eye = eye_at((0, 64, 0));
+        assert!(!ray(&at, eye, (5, 60, 0)));
+        assert!(!face_ray(&at, eye, (5, 60, 0), RAYS));
+        // The pool's surface: its top face, under open air, is in sight.
+        assert!(face_ray(&at, eye, (5, 63, 0), RAYS));
     }
 
     #[test]

@@ -1404,7 +1404,16 @@ impl World {
                         .into_iter()
                         .filter(|c| at(*c).is_some_and(memory::fluid_source)),
                 );
-                hits.extend(hit);
+                // Lava stops sight: the source a ray stops on is a source seen, not a block.
+                match hit {
+                    Some(c) if at(c).is_some_and(memory::fluid_source) => {
+                        wet.insert(c);
+                    }
+                    Some(c) => {
+                        hits.insert(c);
+                    }
+                    None => {}
+                }
             }
             let (ex, ey, ez) = goals[1];
             let span = |v: i32| v.saturating_sub(sight::NEAR)..=v.saturating_add(sight::NEAR);
@@ -1426,7 +1435,12 @@ impl World {
                             continue;
                         }
                         if sight::ray(&at, eye, c) || sight::face_ray(&at, eye, c, sight::RAYS) {
-                            hits.insert(c);
+                            // A lava source's face in sight is a source seen.
+                            if s.is_some_and(memory::fluid_source) {
+                                wet.insert(c);
+                            } else {
+                                hits.insert(c);
+                            }
                         }
                     }
                 }

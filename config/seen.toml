@@ -17,6 +17,14 @@ rays = 8
 # Blocks (taxicab, to the eye's cell) past which the world's recording does not flood: a
 # best-first flood takes at least as many cells as the distance.
 flood_near = 24
+# Vanilla block tags (data/minecraft/tags/block, datagen tags::BLOCK_TAGS) whose blocks sight
+# passes though they have a collision shape, as a player sees: a trunk through its leaves, a room
+# through glass. Datagen exports no occlusion flag (canOcclude is not in the jar's reports), so
+# the game's own tags: leaves (every leaves block) and impermeable (glass, stained and tinted
+# glass, barrier). Every other shape stops sight, and so does lava (a player sees its surface,
+# nothing under it); water and the other shapeless cells pass. Without leaves, the walk
+# measure's "no log in view" went from 1 to 26 of 320 landings (CI 46203350507 vs 46185070521).
+see_through = ["leaves", "impermeable"]
 
 [look]
 # World ticks between looks round: vanilla's once-a-second rhythm (the status packet's 20).

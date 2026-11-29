@@ -342,4 +342,11 @@ fn the_seen_numbers_are_config_seen_toml() {
         Some(sight::TRAIL_PER_COLUMN as f64)
     );
     assert_eq!(get("plan", "searches"), Some(seen::SEARCHES as f64));
+    let see_through: Vec<&str> = t
+        .get("sight")
+        .and_then(|v| v.get("see_through"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(see_through, sight::SEE_THROUGH.to_vec());
 }
