@@ -462,6 +462,32 @@ fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
 }
 
+// >>> end (80)
+/// Neighbours of a landing's ground block that must be full at its level for it to be ground
+/// and not a column's top: 3 of 4 (an island's edge has 3; a 1-wide pillar beside another has 1).
+pub const LAND_WIDE: usize = 3;
+
+/// Whether a fall from cell `c` lands on wide ground: the first full block under it (within
+/// `GROUND_SEARCH`) has `LAND_WIDE` of its 4 side neighbours full. Race 46205952227 lane 0: the
+/// step-off from its pillar at (42, 82, 3) beside spike [42, 0] went east onto the bot's own
+/// second column, (43, 70, 3) a block wide, and stood 11 over the island with no cell out of a
+/// breath within 9 (probe 46210907911); west or south fell to the island.
+pub fn lands_wide(w: &World, c: Cell) -> bool {
+    let Some(g) = (c.1 - GROUND_SEARCH..c.1)
+        .rev()
+        .find(|y| full(kind(w, (c.0, *y, c.2))))
+    else {
+        return false;
+    };
+    Axis::ALL
+        .iter()
+        .map(|a| a.step())
+        .filter(|(dx, dz)| full(kind(w, (c.0 + dx, g, c.2 + dz))))
+        .count()
+        >= LAND_WIDE
+}
+// <<< end (80)
+
 /// The feet height of the first ground in column (x, z) down from `top`: a full block seen with
 /// an exposed face (no X-ray), the cells over it open. `None` over the void or unloaded.
 pub fn ground(w: &World, x: i32, z: i32, top: i32) -> Option<i32> {
@@ -2356,6 +2382,7 @@ impl Plan {
                 passable(kind(w, c))
                     && passable(kind(w, (c.0, c.1 + 1, c.2)))
                     && open(kind(w, (c.0, c.1 - 1, c.2)))
+                    && lands_wide(w, c) // end (80): onto the island, never a pillar's top
             });
             if clutch && let Some((dx, dz)) = side {
                 let edge = (feet.0 + dx, feet.1, feet.2 + dz);
@@ -3577,6 +3604,7 @@ impl Plan {
                 passable(kind(w, c))
                     && passable(kind(w, (c.0, c.1 + 1, c.2)))
                     && open(kind(w, (c.0, c.1 - 1, c.2)))
+                    && lands_wide(w, c) // end (80): onto the island, never a pillar's top
             })
         {
             let edge = (feet.0 + dx, feet.1, feet.2 + dz);
@@ -4131,6 +4159,7 @@ impl Plan {
                 passable(kind(w, c))
                     && passable(kind(w, (c.0, c.1 + 1, c.2)))
                     && open(kind(w, (c.0, c.1 - 1, c.2)))
+                    && lands_wide(w, c) // end (80): onto the island, never a pillar's top
             })
         };
         let (dx, dz, what) = match (toward_water, clutch) {
