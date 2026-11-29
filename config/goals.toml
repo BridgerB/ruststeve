@@ -1259,4 +1259,14 @@ pick_radius = 24.0
 walks = 12
 webs = 6
 gravel_digs = 20
+# The string expected from a source (wall 4b: the source is chosen by expected yield, cobwebs
+# first). A cobweb drops 1 string to anything but shears or silk touch; a spider or cave spider
+# 0 to 2 (a uniform count, mean 1), from the 26.1.2 jar's loot_table/blocks/cobweb.json and
+# loot_table/entities/spider.json (read 2026-11-28).
+web_yield = 1.0
+spider_yield = 1.0
+# A cave spider this near a seen spawner counts as the spawner's: the spawner's default spawn
+# range is 4 blocks out (BaseSpawner spawnRange), doubled for the wander after it spawns (a
+# choice, not measured).
+spawner_near = 8.0
 # <<< 76

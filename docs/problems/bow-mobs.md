@@ -85,3 +85,20 @@ A `ranged` foe the melee loop cannot reach, a blaze in flight, and a ghast are s
   3. A clock that ends the kit early once string is clearly not coming.
 - **Done, in world terms:** most bots that reach `ready` hold a bow, on two worlds, and the kit's ticks are counted.
 - **Status:** open. Both races were cancelled at 1:45 PM Denver, because no-bow fortress snapshots cannot judge the done condition.
+
+### 4b. String and gravel run out; under ground the kit never begins (snapshot races 46199999350 and 46200001709, 91501109, 2 lanes x 1 bot each, cap 24,000)
+- **Seen:** no bot made a bow; 0 deaths, every bot ended at the cap.
+  - **typecraft**, from the `ready` snapshot (race-45128866973 lane 6): both bots began the kit (ticks 180 and 500).
+    - Lane 0 killed a spider and picked up its string at 3,760 ("bow kit: pick up String ... string from a kill"): 1 string of 3, the only string in the race. Its kit then stopped after "look 9 of 12" at 4,520 with no closing note: the explore walk took it under ground, `bow_kit_task` returned `None` there without a word, and the flow climbed stairs ("the kit is made: up under the open sky before the cast") to the cap.
+    - Lane 1 ended "no string in sight for 3014 ticks" at 3,500: 0 string, 0 night hunts, 0 cobwebs.
+    - Gravel: both bots met "Gravel at ... refused (no walk (route Some(Partial)))". Lane 0 cut one gravel at 2,040, and at 2,820 the row ended "gave up: dig-gravel would be a trip" with gravel 1 and flint 0: the row planned 4 flint for its 6 feathers, so it asked for 3 more gravel mined instead of redigging the one held.
+  - **far-fortress**, from the `gear` snapshot (race-46127598383 lane 2): 0 "bow" lines in either ledger. Lane 0 spent its run under ground (water, the bank, a bucket), noted "not ready (no way up to the surface: on to the cast as it is)" at 10,960 and went into the Nether at 22,960 (ready, iron_kit and nether all counted then). The kit ran only under the open sky, so it never began. Its one ghast, at the Nether's door, put a fireball 5.9 off.
+- **Structural cause:** the kit's string plan took sources in a fixed order (pickup, the nearest spider or chicken, then cobwebs), and only under the open sky by day, so the richest sources, a mineshaft's cobwebs and a spawner's cave spiders, were never weighed; the row planned flint from gravel not yet mined; and the kit had ends that wrote nothing (under ground, and the flow's "ready" and "not ready").
+- **Fix (lead-76, this commit):**
+  1. **String by expected yield** (`bow_kit::rank_string`): every seen source ranked, cobwebs first (1 string each, sure, no fight: the jar's `blocks/cobweb.json`; the win line's string came from the stronghold's), then cave spiders by a seen spawner (`spawner_near` 8), then any spider (0 to 2, mean 1: `entities/spider.json`). Each pick is noted "bow kit: string source <class>" with its expected yield. Only cobwebs and spawners seen with a face to the air count (no X-ray).
+  2. **Cobwebs on the way down**: after the kit, until the Nether, a seen cobweb is cut ("bow kit: cobweb on the way"), and with 3 string the bow is made where the bot stands through the win line's room row (`end_portal::BOW_ROOM_ROW`, no trip for wood).
+  3. **Gravel**: a seen block with no walk is dug toward through the rock, as the win line's room does for its cobwebs ("bow kit: dig toward the Gravel at"); the arrows are planned from the flint and gravel held (`fed_feathers`), so one gravel asks one flint, redug.
+  4. **Under ground**: the kit begins and runs on what is in sight; with nothing in sight it notes "bow kit: paused under ground" once and the flow climbs; "bow kit: resumed under the open sky" when it is back.
+  5. **Every end writes its reason**: the flow's "ready" and "not ready" and leaving the overworld close the kit with its note (`Plan::bow_kit_close`).
+- **Not yet judged:** on a race. The give-up clock is unchanged (`string_wait` 3,000, data).
+- **Done, in world terms:** as wall 4.

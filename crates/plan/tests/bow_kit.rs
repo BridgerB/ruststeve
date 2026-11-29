@@ -261,12 +261,153 @@ fn the_clock_ends_it_and_counts_its_ticks() {
 }
 
 #[test]
-fn under_a_roof_the_kit_waits_for_the_sky() {
+fn under_a_roof_with_nothing_in_sight_the_kit_begins_and_pauses_for_the_sky() {
+    // Wall 4b: race 46200001709 lane 0 never stood under the sky, and the kit never began.
     let mut w = ready_world();
     set(&mut w, (0, 70, 0), BlockKind::Stone);
     let mut p = Plan::with_table(Aim::Race, table());
     assert!(p.bow_kit_task(&w, 100).is_none());
-    assert!(p.bow_kit.begun.is_none(), "not begun under rock");
+    assert!(p.bow_kit.begun.is_some(), "begun under rock");
+    assert!(p.bow_kit.paused);
+    let t = told(&p);
+    assert!(
+        t.iter()
+            .any(|x| x.starts_with("bow kit: begun: under ground before ready")),
+        "{t:?}"
+    );
+    assert!(
+        t.iter()
+            .any(|x| x.starts_with("bow kit: paused under ground")),
+        "{t:?}"
+    );
+    // Noted once a pause; the sky again resumes it.
+    assert!(p.bow_kit_task(&w, 120).is_none());
+    let pauses = notes(&p)
+        .iter()
+        .filter(|x| *x == "bow kit: paused under ground")
+        .count();
+    assert_eq!(pauses, 1);
+    let w = ready_world();
+    let _ = p.bow_kit_task(&w, 140);
+    assert!(!p.bow_kit.paused);
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: resumed under the open sky"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn under_ground_a_seen_cobweb_is_cut() {
+    let mut w = ready_world();
+    set(&mut w, (0, 70, 0), BlockKind::Stone);
+    set(&mut w, (4, 64, 0), BlockKind::Cobweb);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {:?}", told(&p));
+    assert!(!p.bow_kit.paused);
+}
+
+#[test]
+fn string_sources_rank_cobwebs_then_a_spawners_cave_spiders_then_spiders() {
+    let r = bow_kit::parse(bow_kit::GOALS_TOML).unwrap();
+    assert_eq!(r.web_yield, 1.0);
+    assert_eq!(r.spider_yield, 1.0);
+    let webs = [((20, 64, 0), 20.0), ((21, 64, 0), 21.0)];
+    let spawners = [(0, 30, 30)];
+    let spiders = [
+        (1, EntityKind::Spider, [3.5, 64.0, 0.5], 3.0),
+        (2, EntityKind::CaveSpider, [2.5, 30.0, 30.5], 40.0),
+        (3, EntityKind::CaveSpider, [1.5, 30.0, 29.5], 41.0),
+        (4, EntityKind::CaveSpider, [40.5, 30.0, 0.5], 5.0),
+    ];
+    let picks = bow_kit::rank_string(&r, 3, &webs, &spawners, &spiders);
+    let order: Vec<(bow_kit::StringClass, Option<i32>)> =
+        picks.iter().map(|p| (p.class, p.id)).collect();
+    use bow_kit::StringClass::*;
+    assert_eq!(
+        order,
+        vec![
+            (Cobweb, None),
+            (Cobweb, None),
+            (SpawnerCaveSpider, Some(2)),
+            (SpawnerCaveSpider, Some(3)),
+            (Spider, Some(1)),
+            (Spider, Some(4)),
+        ]
+    );
+    // Two webs seen: 2 string expected; two cave spiders by the spawner: 2; a spider: 1.
+    assert_eq!(picks[0].expected, 2.0);
+    assert_eq!(picks[2].expected, 2.0);
+    assert_eq!(picks[4].expected, 1.0);
+    // Capped at the need.
+    let one = bow_kit::rank_string(&r, 1, &webs, &spawners, &spiders);
+    assert_eq!(one[0].expected, 1.0);
+}
+
+#[test]
+fn a_cobweb_comes_before_a_nearer_spider_with_its_expected_yield_noted() {
+    let mut w = ready_world();
+    set(&mut w, (8, 64, 0), BlockKind::Cobweb);
+    add(&mut w, 51, EntityKind::Spider, [3.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {:?}", told(&p));
+    let t = told(&p);
+    assert!(
+        t.iter().any(|x| x.starts_with(
+            "bow kit: string source Cobweb: pick 1; expected yield 1.0 string for 3 wanted (1 cobwebs seen)"
+        )),
+        "{t:?}"
+    );
+    assert_eq!(p.bow_kit.picks, 1);
+}
+
+#[test]
+fn arrows_are_planned_from_the_flint_and_gravel_held() {
+    assert_eq!(bow_kit::fed_feathers(6, 0, 1), 1);
+    assert_eq!(bow_kit::fed_feathers(6, 2, 1), 3);
+    assert_eq!(bow_kit::fed_feathers(2, 0, 8), 2);
+    assert_eq!(bow_kit::fed_feathers(6, 0, 0), 0);
+}
+
+#[test]
+fn the_flow_closing_the_kit_writes_its_reason_once() {
+    let mut w = ready_world();
+    add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_task(&w, 100).is_some());
+    p.bow_kit_close(&w, 200, "no way up to the surface");
+    assert_eq!(p.bow_kit.why.as_deref(), Some("no way up to the surface"));
+    p.bow_kit_close(&w, 300, "again");
+    let ends = notes(&p)
+        .iter()
+        .filter(|x| x.starts_with("bow kit: no way up to the surface"))
+        .count();
+    assert_eq!(ends, 1);
+    assert_eq!(p.bow_kit.why.as_deref(), Some("no way up to the surface"));
+    // Never begun: nothing to close.
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit_close(&w, 200, "no way up to the surface");
+    assert!(q.bow_kit.ended.is_none());
+}
+
+#[test]
+fn after_the_kit_a_cobweb_on_the_way_down_is_cut_before_the_nether() {
+    let mut w = ready_world();
+    set(&mut w, (4, 64, 0), BlockKind::Cobweb);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p).iter().any(|x| x == "bow kit: cobweb on the way"),
+        "{:?}",
+        told(&p)
+    );
 }
 
 #[test]

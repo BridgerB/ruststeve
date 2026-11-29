@@ -4537,6 +4537,9 @@ impl Plan {
                     "ready".to_owned(),
                     format!("the kit, {logs} logs and {food} food points held under the open sky"),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "ready before the kit ended");
+                // <<< 76
                 return Flow::On;
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
@@ -4551,6 +4554,9 @@ impl Plan {
                     "not ready".to_owned(),
                     "no way up to the surface: on to the cast as it is".to_owned(),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "no way up to the surface");
+                // <<< 76
                 return Flow::On;
             }
         }

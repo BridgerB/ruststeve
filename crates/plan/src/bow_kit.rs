@@ -55,6 +55,12 @@ pub struct BowKitRules {
     pub walks: u32,
     pub webs: u32,
     pub gravel_digs: u32,
+    /// Expected string from one cobweb cut and one spider killed (wall 4b: the source is chosen
+    /// by expected yield, from the jar's loot tables).
+    pub web_yield: f64,
+    pub spider_yield: f64,
+    /// A cave spider this near a seen spawner counts as the spawner's (wall 4b).
+    pub spawner_near: f64,
 }
 
 impl Default for BowKitRules {
@@ -73,6 +79,9 @@ impl Default for BowKitRules {
             walks: 0,
             webs: 0,
             gravel_digs: 0,
+            web_yield: 1.0,
+            spider_yield: 1.0,
+            spawner_near: 8.0,
         }
     }
 }
@@ -152,6 +161,10 @@ pub struct BowKitState {
     pub pickups: u32,
     /// Night hunts begun.
     pub night_hunts: u32,
+    /// The kit is waiting under ground with nothing in sight (noted once a pause, wall 4b).
+    pub paused: bool,
+    /// String sources chosen by rank (wall 4b), each noted with its expected yield.
+    pub picks: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -221,6 +234,110 @@ impl Wants {
     };
 }
 
+/// A kind of string source, in the order the kit takes them (wall 4b): cobwebs first (a sure
+/// string each, no fight; the win line's string came from the stronghold's), then cave spiders
+/// by a seen spawner (it keeps making them), then any other spider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StringClass {
+    Cobweb,
+    SpawnerCaveSpider,
+    Spider,
+}
+
+/// One string source seen, with its expected yield (`rank_string`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StringPick {
+    pub class: StringClass,
+    /// The string expected from this source and its kind seen with it: a cobweb counts every
+    /// web seen, a spawner's cave spider every cave spider by that spawner; capped at the need.
+    pub expected: f64,
+    pub dist: f64,
+    /// The cobweb's cell, or the spider's feet cell.
+    pub cell: Cell,
+    /// The spider's entity id; `None` for a cobweb.
+    pub id: Option<i32>,
+    pub kind: Option<EntityKind>,
+}
+
+/// The string sources seen, best first (wall 4b): by class (`StringClass`), then the larger
+/// expected yield, then the nearer, then the cell. Pure: only what is passed in, which the caller
+/// takes from what was seen (cobwebs and spawners with a face to the air: no X-ray).
+/// `webs`: exposed cobwebs not refused, with their distance; `spawners`: exposed spawners;
+/// `spiders`: (id, kind, position, distance) of live spiders and cave spiders not refused.
+pub fn rank_string(
+    r: &BowKitRules,
+    need: i32,
+    webs: &[(Cell, f64)],
+    spawners: &[Cell],
+    spiders: &[(i32, EntityKind, [f64; 3], f64)],
+) -> Vec<StringPick> {
+    let need = f64::from(need.max(0));
+    let cap = |x: f64| x.min(need);
+    let web_all = cap(r.web_yield * webs.len() as f64);
+    let by_spawner = |p: [f64; 3]| {
+        spawners.iter().copied().find(|s| {
+            let c = [
+                f64::from(s.0) + 0.5,
+                f64::from(s.1) + 0.5,
+                f64::from(s.2) + 0.5,
+            ];
+            dist(c, p) <= r.spawner_near
+        })
+    };
+    let mut picks: Vec<StringPick> = webs
+        .iter()
+        .map(|(c, d)| StringPick {
+            class: StringClass::Cobweb,
+            expected: web_all,
+            dist: *d,
+            cell: *c,
+            id: None,
+            kind: None,
+        })
+        .collect();
+    for (id, kind, p, d) in spiders {
+        let spawner = (*kind == EntityKind::CaveSpider)
+            .then(|| by_spawner(*p))
+            .flatten();
+        let (class, expected) = match spawner {
+            Some(s) => {
+                let mates = spiders
+                    .iter()
+                    .filter(|x| x.1 == EntityKind::CaveSpider && by_spawner(x.2) == Some(s))
+                    .count();
+                (
+                    StringClass::SpawnerCaveSpider,
+                    cap(r.spider_yield * mates as f64),
+                )
+            }
+            None => (StringClass::Spider, cap(r.spider_yield)),
+        };
+        picks.push(StringPick {
+            class,
+            expected,
+            dist: *d,
+            cell: path::feet_cell(*p),
+            id: Some(*id),
+            kind: Some(*kind),
+        });
+    }
+    picks.sort_by(|a, b| {
+        a.class
+            .cmp(&b.class)
+            .then(b.expected.total_cmp(&a.expected))
+            .then(a.dist.total_cmp(&b.dist))
+            .then(a.cell.cmp(&b.cell))
+    });
+    picks
+}
+
+/// The feathers the arrows are planned from (wall 4b): no more than the flint and gravel held,
+/// so a row with one gravel asks for one flint (redug from it) rather than more gravel mined
+/// ("dig-gravel would be a trip", race 46199999350 lane 0).
+pub fn fed_feathers(feathers: i32, flint: i32, gravel: i32) -> i32 {
+    feathers.min(flint + gravel).max(0)
+}
+
 /// The night hunt's guards (wall 4): the iron helmet, chestplate and leggings worn (armour slots
 /// 5 to 7), the health over `danger_health`, and no never-fought kind within `flee_radius`. The
 /// first guard that fails, or `None`.
@@ -263,6 +380,14 @@ fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
+fn centre(c: Cell) -> [f64; 3] {
+    [
+        f64::from(c.0) + 0.5,
+        f64::from(c.1) + 0.5,
+        f64::from(c.2) + 0.5,
+    ]
+}
+
 /// Walled in: no side of the feet open at the feet and the head (a hut, or a nook in rock).
 pub fn closed_in(w: &World) -> bool {
     let Some(body) = w.body else {
@@ -280,6 +405,14 @@ pub fn closed_in(w: &World) -> bool {
 fn line(w: &World, r: &BowKitRules) -> String {
     format!("{} (arrows wanted {})", end_portal::bow_line(w), r.arrows)
 }
+
+/// The end kit's line alone.
+fn line_short(w: &World) -> String {
+    end_portal::bow_line(w)
+}
+
+/// `row_said` once the bow on the way is given up.
+const BOW_HERE_OVER: &str = "the bow on the way over";
 
 impl Plan {
     /// `[bow_kit]`, read once.
@@ -308,7 +441,7 @@ impl Plan {
     /// within its defend or flee range and the health over `danger_health`. Called by
     /// `nether_task` when the race chooses its next task; `None` when there is none to take.
     pub fn bow_kit_string_step(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if self.aim != Aim::Race || self.bow_kit.ended.is_some() {
+        if self.aim != Aim::Race {
             return None;
         }
         let overworld = w
@@ -319,10 +452,11 @@ impl Plan {
             .stage_reached
             .is_none_or(|s| s < world::stage::Stage::Nether);
         if !overworld || !before {
+            self.bow_kit_close(w, tick, "left the overworld before the kit ended");
             return None;
         }
         let string = craft::count(w, ItemKind::String);
-        if craft::count(w, ItemKind::Bow) >= 1 || string >= 3 {
+        if craft::count(w, ItemKind::Bow) >= 1 {
             return None;
         }
         let r = self.bow_kit_rules(tick);
@@ -330,6 +464,11 @@ impl Plan {
             return None;
         }
         self.bow_kit.credit(string);
+        // 3 string held on the way: the bow made where the bot stands, from what is held (the
+        // win line's room row, no trip for wood: `end_portal::BOW_ROOM_ROW`).
+        if string >= 3 {
+            return self.bow_kit_bow_here(w, tick);
+        }
         let rules = self.table.as_ref()?.survival.clone();
         if w.player.health.is_none_or(|h| h <= rules.danger_health) {
             return None;
@@ -337,17 +476,62 @@ impl Plan {
         if crate::cast::SightHold::of(&rules).near(w).is_some() {
             return None;
         }
-        let t = self.bow_kit_pick(w, &r, Wants::STRING, tick, "string from a kill")?;
-        self.bow_kit.pickups += 1;
+        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, tick, "string from a kill") {
+            self.bow_kit.pickups += 1;
+            self.note(
+                tick,
+                "bow kit: string pickup".to_owned(),
+                format!(
+                    "pickup {} begun before the Nether; {string} string of 3",
+                    self.bow_kit.pickups
+                ),
+            );
+            return Some(t);
+        }
+        // A seen cobweb on the way down (wall 4b: a mineshaft the caves cross), the sure source:
+        // no fight, so taken here; spiders stay with the kit's own guards.
+        let t = self.bow_kit_string_source(w, &r, 3 - string, false, tick)?;
         self.note(
             tick,
-            "bow kit: string pickup".to_owned(),
-            format!(
-                "pickup {} begun before the Nether; {string} string of 3",
-                self.bow_kit.pickups
-            ),
+            "bow kit: cobweb on the way".to_owned(),
+            format!("before the Nether; {string} string of 3"),
         );
         Some(t)
+    }
+
+    /// The bow alone from 3 string held, where the bot stands (the win line's room row: a
+    /// table placed or crafted from what is held, no trip for wood). Noted once when over.
+    fn bow_kit_bow_here(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.bow_kit.row_said.as_deref() == Some(BOW_HERE_OVER) {
+            return None;
+        }
+        let er = self.table.as_ref()?.end_kit.clone();
+        let row = crate::make::Row {
+            id: end_portal::BOW_ROOM_ROW.to_owned(),
+            needs: Vec::new(),
+            provides: crate::make::Need::parse("item:bow")
+                .map(|need| vec![(need, 1)])
+                .unwrap_or_default(),
+            holds: Vec::new(),
+            spares: Vec::new(),
+            wants: Vec::new(),
+            act: None,
+        };
+        match self.kit_row_step(w, &er, &row, tick) {
+            RowStep::Task(t) => {
+                self.note(tick, "bow kit: bow on the way".to_owned(), line_short(w));
+                Some(t.unwrap_or(Task::Idle))
+            }
+            RowStep::Over(why) => {
+                self.bow_kit.row_said = Some(BOW_HERE_OVER.to_owned());
+                self.note(
+                    tick,
+                    format!("bow kit: no bow on the way ({why})"),
+                    line_short(w),
+                );
+                None
+            }
+        }
     }
 
     /// The kit's task this tick, or `None` once it is over (or off, or not under the open sky:
@@ -357,23 +541,39 @@ impl Plan {
             return None;
         }
         let r = self.bow_kit_rules(tick);
-        // Under the kit's own hut's roof the kit goes on (it waits out the night there).
-        if !r.on || !(world::stage::open_sky(w) || self.bow_kit_hutted()) {
+        if !r.on {
             return None;
         }
+        // Under the kit's own hut's roof the kit is at the surface (it waits out the night
+        // there). Under ground it runs too, on what is in sight only (wall 4b: race 46200001709
+        // lane 0 never stood under the sky before "not ready" at 10,960, and the kit never began).
+        let sky = world::stage::open_sky(w) || self.bow_kit_hutted();
         let begun = match self.bow_kit.begun {
             Some(b) => b,
             None => {
                 self.bow_kit.begun = Some(tick);
                 let l = line(w, &r);
+                let at = if sky {
+                    "under the open sky"
+                } else {
+                    "under ground"
+                };
                 self.note(
                     tick,
                     "bow kit: begun".to_owned(),
-                    format!("under the open sky before ready; {l}"),
+                    format!("{at} before ready; {l}"),
                 );
                 tick
             }
         };
+        if sky && self.bow_kit.paused {
+            self.bow_kit.paused = false;
+            self.note(
+                tick,
+                "bow kit: resumed under the open sky".to_owned(),
+                line(w, &r),
+            );
+        }
         let n = |k: ItemKind| craft::count(w, k);
         let bow = n(ItemKind::Bow) >= 1;
         let arrows = n(ItemKind::Arrow);
@@ -400,7 +600,7 @@ impl Plan {
             }
         }
         let night = w.day_time().is_some_and(world::time::is_night);
-        if night || self.dusk_near(w, tick) {
+        if sky && (night || self.dusk_near(w, tick)) {
             if r.night_hunt {
                 return self.bow_kit_night(w, &r, want, tick);
             }
@@ -425,7 +625,15 @@ impl Plan {
         let sets = ((r.arrows - arrows).max(0) + 3) / 4;
         let makes_arrows = sets > 0 && feathers > 0 && flint + gravel > 0;
         if (makes_bow || makes_arrows)
-            && let Some(t) = self.bow_kit_make(w, &r, bow, arrows, string, feathers, tick)
+            && let Some(t) = self.bow_kit_make(
+                w,
+                &r,
+                bow,
+                arrows,
+                string,
+                fed_feathers(feathers, flint, gravel),
+                tick,
+            )
         {
             return Some(t);
         }
@@ -440,14 +648,20 @@ impl Plan {
             .table
             .as_ref()
             .map_or(8.0, |t| t.survival.danger_health);
-        if w.player.health.is_some_and(|h| h > danger)
-            && let Some(t) = self.bow_kit_hunt(w, &r, want, false, tick)
+        let healthy = w.player.health.is_some_and(|h| h > danger);
+        // String by rank (wall 4b): cobwebs first, then a spawner's cave spiders, then spiders.
+        if want.string
+            && let Some(t) = self.bow_kit_string_source(w, &r, 3 - string, healthy, tick)
         {
             return Some(t);
         }
-        if want.string
-            && self.bow_kit.webs < r.webs
-            && let Some(t) = self.bow_kit_dig(w, &r, BlockKind::Cobweb, tick)
+        let feathers_only = Wants {
+            string: false,
+            ..want
+        };
+        if healthy
+            && feathers_only.feathers
+            && let Some(t) = self.bow_kit_hunt(w, &r, feathers_only, false, tick)
         {
             return Some(t);
         }
@@ -456,6 +670,19 @@ impl Plan {
             && let Some(t) = self.bow_kit_dig(w, &r, BlockKind::Gravel, tick)
         {
             return Some(t);
+        }
+        if !sky {
+            // Nothing in sight under ground: the flow climbs to the sky, the kit goes on there
+            // (wall 4b: race 46199999350 lane 0's kit stopped at 4,520 with no note).
+            if !self.bow_kit.paused {
+                self.bow_kit.paused = true;
+                self.note(
+                    tick,
+                    "bow kit: paused under ground".to_owned(),
+                    format!("nothing in sight, no walks below the sky; {}", line(w, &r)),
+                );
+            }
+            return None;
         }
         if self.bow_kit.walks >= r.walks {
             return self.bow_kit_end(w, &r, tick, "no more walks");
@@ -610,6 +837,85 @@ impl Plan {
             }
         }
         None
+    }
+
+    /// String by rank (wall 4b, `rank_string`): the best source seen, noted with its expected
+    /// yield; a cobweb with no walk is dug toward, as the win line's room does
+    /// (`end_portal::bow_room_task`). Spiders only when `healthy`. `None` when no source is
+    /// taken.
+    fn bow_kit_string_source(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        need: i32,
+        healthy: bool,
+        tick: u64,
+    ) -> Option<Task> {
+        let body = w.body?;
+        let webs: Vec<(Cell, f64)> = if self.bow_kit.webs < r.webs {
+            crate::exposed_near(w, &[BlockKind::Cobweb])
+                .into_iter()
+                .filter(|c| !self.refused_now(*c, tick))
+                .map(|c| (c, dist(body.pos, centre(c))))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let spawners = crate::exposed_near(w, &[BlockKind::Spawner]);
+        let spiders: Vec<(i32, EntityKind, [f64; 3], f64)> = if healthy {
+            w.entities
+                .iter()
+                .filter(|(id, e)| {
+                    !e.dead
+                        && matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
+                        && !self.refused_prey.contains(id)
+                })
+                .map(|(id, e)| (*id, e.kind, e.pos, dist(body.pos, e.pos)))
+                .filter(|x| x.3 <= r.radius)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let picks = rank_string(r, need, &webs, &spawners, &spiders);
+        for p in picks.into_iter().take(crate::hunt::CANDIDATES) {
+            let what = match p.class {
+                StringClass::Cobweb => format!("{} cobwebs seen", webs.len()),
+                StringClass::SpawnerCaveSpider => "a cave spider by a seen spawner".to_owned(),
+                StringClass::Spider => "a spider (the jar's 0 to 2 string)".to_owned(),
+            };
+            let why = format!(
+                "expected yield {:.1} string for {need} wanted ({what}), {:.0} off",
+                p.expected, p.dist
+            );
+            let t = match (p.class, p.id, p.kind) {
+                (StringClass::Cobweb, _, _) => {
+                    self.bow_kit_dig_at(w, r, BlockKind::Cobweb, p.cell, &why, tick)
+                }
+                (_, Some(id), Some(kind)) => self.bow_kit_hunt_one(w, r, id, kind, false, tick),
+                _ => None,
+            };
+            if let Some(t) = t {
+                self.bow_kit.picks += 1;
+                self.note(
+                    tick,
+                    format!("bow kit: string source {:?}", p.class),
+                    format!("pick {}; {why}", self.bow_kit.picks),
+                );
+                return Some(t);
+            }
+        }
+        None
+    }
+
+    /// Ended by the flow before the kit ended itself (wall 4b: every end of the kit writes its
+    /// reason): the bot counted ready, went on not ready, or left the overworld. A no-op when the
+    /// kit never began or is over.
+    pub fn bow_kit_close(&mut self, w: &World, tick: u64, why: &str) {
+        if self.bow_kit.begun.is_none() || self.bow_kit.ended.is_some() {
+            return;
+        }
+        let r = self.bow_kit_rules(tick);
+        self.bow_kit_end(w, &r, tick, why);
     }
 
     /// The kit over, noted with what is held, the ticks spent and the string by source.
@@ -774,27 +1080,47 @@ impl Plan {
             .filter(|x| x.0 <= r.radius)
             .collect();
         prey.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (d, id, kind, item) in prey.into_iter().take(crate::hunt::CANDIDATES) {
-            let mut h = crate::hunt::Hunt::new(w, id, kind, tick);
-            h.extra = vec![ItemKind::Feather, ItemKind::String];
-            if h.reachable(w, tick) {
-                let l = line(w, r);
-                let what = if night {
-                    self.bow_kit.night_hunts += 1;
-                    self.bow_kit.last_source = Some(Source::NightHunt);
-                    format!("bow kit: night hunt {kind:?} {id} for {item}")
-                } else {
-                    if item == "string" {
-                        self.bow_kit.last_source = Some(Source::DayHunt);
-                    }
-                    format!("bow kit: hunt {kind:?} {id} for {item}")
-                };
-                self.note(tick, what, format!("{d:.0} off; {l}"));
-                return Some(Task::Hunt(Box::new(h)));
-            }
+        prey.into_iter()
+            .take(crate::hunt::CANDIDATES)
+            .find_map(|(_, id, kind, _)| self.bow_kit_hunt_one(w, r, id, kind, night, tick))
+    }
+
+    /// One chicken (feathers) or spider (string) hunted when a way to it is found, noted; else
+    /// refused as prey.
+    fn bow_kit_hunt_one(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        id: i32,
+        kind: EntityKind,
+        night: bool,
+        tick: u64,
+    ) -> Option<Task> {
+        let d = dist(w.body?.pos, w.entities.get(&id)?.pos);
+        let item = if kind == EntityKind::Chicken {
+            "feathers"
+        } else {
+            "string"
+        };
+        let mut h = crate::hunt::Hunt::new(w, id, kind, tick);
+        h.extra = vec![ItemKind::Feather, ItemKind::String];
+        if !h.reachable(w, tick) {
             self.refused_prey.push(id);
+            return None;
         }
-        None
+        let l = line(w, r);
+        let what = if night {
+            self.bow_kit.night_hunts += 1;
+            self.bow_kit.last_source = Some(Source::NightHunt);
+            format!("bow kit: night hunt {kind:?} {id} for {item}")
+        } else {
+            if item == "string" {
+                self.bow_kit.last_source = Some(Source::DayHunt);
+            }
+            format!("bow kit: hunt {kind:?} {id} for {item}")
+        };
+        self.note(tick, what, format!("{d:.0} off; {l}"));
+        Some(Task::Hunt(Box::new(h)))
     }
 
     /// The nearest block of `kind` seen with a face to the air (`exposed_near`), cut: a cobweb
@@ -809,6 +1135,21 @@ impl Plan {
         let c = crate::exposed_near(w, &[kind])
             .into_iter()
             .find(|c| !self.refused_now(*c, tick))?;
+        self.bow_kit_dig_at(w, r, kind, c, "the nearest seen", tick)
+    }
+
+    /// A seen block of `kind` at `c` cut: walked to, or, with no walk, dug toward through the
+    /// rock as the win line's room does for its cobwebs (wall 4b: "Gravel refused (route
+    /// Partial)" in both typecraft bots); refused only when neither is found.
+    fn bow_kit_dig_at(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        kind: BlockKind,
+        c: Cell,
+        why: &str,
+        tick: u64,
+    ) -> Option<Task> {
         let mut walk = Walk::to_dig(c, tick);
         let (tries, of) = if kind == BlockKind::Cobweb {
             self.bow_kit.webs += 1;
@@ -817,24 +1158,34 @@ impl Plan {
             self.bow_kit.gravel_digs += 1;
             (self.bow_kit.gravel_digs, r.gravel_digs)
         };
+        if kind == BlockKind::Cobweb {
+            self.bow_kit.last_source = Some(Source::Cobweb);
+        }
         if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
             self.walks += 1;
-            if kind == BlockKind::Cobweb {
-                self.bow_kit.last_source = Some(Source::Cobweb);
-            }
             let l = line(w, r);
             self.note(
                 tick,
                 format!("bow kit: cut {kind:?} at {c:?}"),
-                format!("try {tries} of {of}; {l}"),
+                format!("{why}; try {tries} of {of}; {l}"),
             );
             return Some(Task::ToLog(walk));
         }
         self.expanded += walk.expanded;
+        let no_walk = format!("no walk (route {:?})", walk.route);
+        let what = format!("the {kind:?}");
+        if let Some(t) = self.dig_toward(w, c, true, (&what, &no_walk), tick) {
+            self.note(
+                tick,
+                format!("bow kit: dig toward the {kind:?} at {c:?}"),
+                format!("{no_walk}; {why}; try {tries} of {of}"),
+            );
+            return Some(t);
+        }
         self.note(
             tick,
             format!("bow kit: {kind:?} at {c:?} refused"),
-            format!("no walk (route {:?}); try {tries} of {of}", walk.route),
+            format!("{no_walk}, no dig toward it; try {tries} of {of}"),
         );
         self.refuse(c, tick);
         None
