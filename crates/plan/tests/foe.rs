@@ -14,7 +14,7 @@ fn rules() -> plan::make::SurvivalRules {
 }
 
 fn spider_beside() -> World {
-    let mut w = World::new();
+    let mut w = ground();
     w.body = Some(physics::Body {
         pos: [0.5, 0.0, 0.5],
         ..physics::Body::default()
@@ -44,7 +44,7 @@ fn a_spider_within_reach_is_answered_unless_ignored() {
 }
 
 fn zombie_in_reach(health: f32) -> World {
-    let mut w = World::new();
+    let mut w = ground();
     w.body = Some(physics::Body {
         pos: [0.5, 0.0, 0.5],
         ..physics::Body::default()
@@ -89,7 +89,7 @@ fn a_retreat_strikes_only_over_the_danger_line() {
 }
 
 fn beside(kind: EntityKind, at: f64) -> World {
-    let mut w = World::new();
+    let mut w = ground();
     w.body = Some(physics::Body {
         pos: [0.5, 0.0, 0.5],
         ..physics::Body::default()
@@ -149,7 +149,7 @@ fn add(w: &mut World, id: i32, kind: EntityKind, pos: [f64; 3]) {
 }
 
 fn standing() -> World {
-    let mut w = World::new();
+    let mut w = ground();
     w.body = Some(physics::Body {
         pos: [0.5, 0.0, 0.5],
         ..physics::Body::default()
@@ -253,3 +253,43 @@ fn an_ignored_blaze_in_touch_is_answered() {
     let w = beside(EntityKind::Blaze, 4.0);
     assert_eq!(foe(&w, &r, &[118]), None, "out of touch it waits");
 }
+
+// >>> sight (issue 76): the foes stand in a held world, open air over stone, so the sight rule
+// judges them as it would in a race (an entity is a target only when seen).
+/// Stone under y 0, open air from y 0 up, 5 by 5 chunk columns round the origin.
+fn ground() -> World {
+    use protocol::chunk::{Column, Paletted, Section};
+    let state = |k: data::BlockKind| k.info().map(|i| i.default_state).unwrap_or(0);
+    let section = |k: data::BlockKind| Section {
+        block_count: if k == data::BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    };
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    let mut sections = vec![section(data::BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(data::BlockKind::Air), 20));
+    let col = std::sync::Arc::new(Column {
+        min_y: -64,
+        sections,
+    });
+    for x in -2..=2 {
+        for z in -2..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: std::sync::Arc::clone(&col),
+            }));
+        }
+    }
+    w
+}
+// <<< sight
