@@ -1807,6 +1807,9 @@ impl Plan {
             ),
         );
         // <<< seen (gen)
+        // >>> iron search (gen): the run's one total of the search (G3).
+        self.iron_close(at);
+        // <<< iron search (gen)
         // An escape cut by the run's end says what it tried (nether-walk.md: three bots died in
         // lava with the escape's seals and targets in no file).
         if let Task::Escape(e) = &self.task {

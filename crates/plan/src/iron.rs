@@ -139,7 +139,7 @@ impl Mode {
     pub fn name(self) -> &'static str {
         match self {
             Mode::Ore => "ore in sight",
-            Mode::Cave => "caves in sight",
+            Mode::Cave => "cave in sight",
             Mode::Strip => "strip",
         }
     }
@@ -503,7 +503,7 @@ impl IronSearch {
             let gave = raw - s.raw_at;
             if side.abs() > 1 || (feet.1 - s.from.1).abs() > 1 {
                 notes.push((
-                    format!("iron search: strip left after {} blocks", s.best),
+                    format!("iron search: strip: left after {} blocks", s.best),
                     format!(
                         "the feet at {feet:?} are off its line from {:?}; it gave {gave} raw iron",
                         s.from
@@ -526,7 +526,7 @@ impl IronSearch {
                     self.left = !self.left;
                     turn_to = Some(turn);
                     notes.push((
-                        format!("iron search: strip turned after {} blocks", s.best),
+                        format!("iron search: strip: turned after {} blocks", s.best),
                         format!(
                             "no exposed iron in sight along it; it gave {gave} raw iron; turn to {turn:?}"
                         ),
@@ -536,7 +536,7 @@ impl IronSearch {
                     self.left = !self.left;
                     turn_to = Some(turn);
                     notes.push((
-                        format!("iron search: strip stalled at {} blocks", s.best),
+                        format!("iron search: strip: stalled at {} blocks", s.best),
                         format!(
                             "{} tunnels in a row no further along; it gave {gave} raw iron; turn to {turn:?}",
                             s.stalls
@@ -550,7 +550,7 @@ impl IronSearch {
                     turn_to = Some(s.dir);
                     notes.push((
                         format!(
-                            "iron search: strip turned from open cells at {} blocks",
+                            "iron search: strip: turned from open cells at {} blocks",
                             s.best
                         ),
                         format!("no fresh rock on {:?} from {feet:?}", s.dir),
@@ -562,7 +562,7 @@ impl IronSearch {
         let Some(dir) = fresh_heading(w, feet, want, rules.fresh_ahead) else {
             self.counts.no_fresh += 1;
             notes.push((
-                "iron search: no fresh rock on any heading".to_owned(),
+                "iron search: strip: no fresh rock on any heading".to_owned(),
                 format!(
                     "every heading from {feet:?} is open, fluid or refused within {} blocks",
                     rules.fresh_ahead
@@ -580,7 +580,7 @@ impl IronSearch {
         });
         let (blocks, ore) = self.run.map_or((0, 0), |r| (r.blocks, r.ore));
         notes.push((
-            format!("iron search: strip begun on {dir:?} at {feet:?}"),
+            format!("iron search: strip: begun on {dir:?} at {feet:?}"),
             format!(
                 "no exposed iron in sight; fresh rock ahead ({} strips this run; {blocks} blocks \
                  since the last iron, {ore} ore seen in the mode)",
@@ -625,7 +625,7 @@ impl IronSearch {
             ore: 0,
         });
         Some((
-            format!("iron search: mode {}", mode.name()),
+            format!("iron search: mode now: {}", mode.name()),
             format!("from {was}"),
         ))
     }
@@ -769,6 +769,40 @@ impl IronSearch {
 }
 
 impl Plan {
+    /// The run's one total of the search, written at its close: the ore seen (each cell once,
+    /// by a look or `exposed_near`), and every path's count. A run that never searched says 0.
+    pub(crate) fn iron_close(&mut self, at: u64) {
+        let c = self.iron.counts;
+        self.note(
+            at,
+            format!("iron search: run total: ore seen {}", c.ore_seen),
+            format!(
+                "looks {}, ore seen by looks {}, caves seen by looks {}; ore in sight walked {}, \
+                 dug toward {}, given up {}; caves walked {}, dug toward {}; strips {}, turned \
+                 {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
+                 strip {}; boxed relocations {}",
+                c.looks,
+                c.ore_looked,
+                c.caves_looked,
+                c.ore_walked,
+                c.ore_cut,
+                c.ore_given_up,
+                c.caves_walked,
+                c.caves_cut,
+                c.strips,
+                c.turned_empty,
+                c.turned_stalled,
+                c.turned_open,
+                c.no_fresh,
+                c.rises,
+                c.spent_ore,
+                c.spent_cave,
+                c.spent_strip,
+                c.boxed_relocations
+            ),
+        );
+    }
+
     /// Iron cells `exposed_near` admitted for an iron row: the new ones are noted and counted as
     /// the mode's progress.
     pub(crate) fn iron_saw(&mut self, cells: &[(Cell, sight::Source)], tick: u64) {
@@ -779,7 +813,7 @@ impl Plan {
             let mode = self.iron.run.map_or("none", |r| r.mode.name());
             self.note(
                 tick,
-                format!("iron search: ore seen at {c:?}"),
+                format!("iron search: seen: ore at {c:?}"),
                 format!("in reach, seen by {by:?}; mode {mode}"),
             );
         }
@@ -811,14 +845,14 @@ impl Plan {
             for c in ore {
                 self.note(
                     tick,
-                    format!("iron search: ore seen at {c:?}"),
+                    format!("iron search: seen: ore at {c:?}"),
                     format!("by a look's ray, {} blocks off on the plane", flat(c, feet)),
                 );
             }
             for c in caves {
                 self.note(
                     tick,
-                    format!("iron search: cave seen at {c:?}"),
+                    format!("iron search: seen: cave at {c:?}"),
                     format!(
                         "by a look's ray, {} blocks off on the plane, inside iron's band",
                         flat(c, feet)
@@ -861,7 +895,7 @@ impl Plan {
             self.iron.counts.rises += 1;
             self.note(
                 tick,
-                format!("iron search: rise to the band from y {}", feet.1),
+                format!("iron search: strip: rise to the band from y {}", feet.1),
                 format!(
                     "no exposed iron in sight, the feet under y {}: deepslate digs twice as slow \
                      and the band thins",
@@ -893,7 +927,7 @@ impl Plan {
                 self.note(
                     tick,
                     format!(
-                        "iron search: stairs {} for fresh rock",
+                        "iron search: strip: stairs {} for fresh rock",
                         if down { "down" } else { "up" }
                     ),
                     format!("no fresh rock on any heading from {feet:?}"),
@@ -934,7 +968,7 @@ impl Plan {
                 push_kept(&mut self.iron.ore_given, c, ORE_KEPT);
                 self.note(
                     tick,
-                    format!("iron search: ore given up at {c:?}"),
+                    format!("iron search: ore in sight: given up at {c:?}"),
                     format!("{n} cuts toward it and no route yet"),
                 );
             }
@@ -962,7 +996,7 @@ impl Plan {
                 self.iron.counts.ore_walked += 1;
                 self.note(
                     tick,
-                    format!("iron search: ore in sight at {c:?}"),
+                    format!("iron search: ore in sight: walk to {c:?}"),
                     format!(
                         "{} blocks off on the plane, seen by a look, with a route",
                         flat(c, feet)
@@ -988,7 +1022,7 @@ impl Plan {
                 self.iron.counts.ore_cut += 1;
                 self.note(
                     tick,
-                    format!("iron search: dig toward ore at {first:?}"),
+                    format!("iron search: ore in sight: dig toward {first:?}"),
                     format!(
                         "seen by a look {} blocks off with no route (cut {} of {})",
                         flat(first, feet),
@@ -1005,7 +1039,7 @@ impl Plan {
                 push_kept(&mut self.iron.ore_given, first, ORE_KEPT);
                 self.note(
                     tick,
-                    format!("iron search: ore given up at {first:?}"),
+                    format!("iron search: ore in sight: given up at {first:?}"),
                     "no route and no cut toward it".to_owned(),
                 );
                 None
@@ -1023,7 +1057,7 @@ impl Plan {
                 self.iron.take_cave(c, rules);
                 self.note(
                     tick,
-                    format!("iron search: cave given up at {c:?}"),
+                    format!("iron search: cave in sight: given up at {c:?}"),
                     format!("{n} cuts toward it and no route yet"),
                 );
                 None
@@ -1066,7 +1100,7 @@ impl Plan {
             self.iron.take_cave(aim, rules);
             self.note(
                 tick,
-                format!("iron search: in the cave at {aim:?}"),
+                format!("iron search: cave in sight: reached {aim:?}"),
                 "its walls are in view now; look along it".to_owned(),
             );
             return None;
@@ -1079,7 +1113,7 @@ impl Plan {
             self.iron.counts.caves_walked += 1;
             self.note(
                 tick,
-                format!("iron search: cave in sight at {aim:?}"),
+                format!("iron search: cave in sight: walk into {aim:?}"),
                 format!("no exposed iron in sight; a cave seen {off} blocks off, with a route"),
             );
             return Some(Task::Explore(walk));
@@ -1097,7 +1131,7 @@ impl Plan {
                 self.iron.counts.caves_cut += 1;
                 self.note(
                     tick,
-                    format!("iron search: dig toward a cave at {aim:?}"),
+                    format!("iron search: cave in sight: dig toward {aim:?}"),
                     format!(
                         "no exposed iron in sight; a cave seen {off} blocks off with no route (cut \
                          {} of {})",
@@ -1112,7 +1146,7 @@ impl Plan {
                 self.iron.take_cave(aim, rules);
                 self.note(
                     tick,
-                    format!("iron search: cave refused at {aim:?}"),
+                    format!("iron search: cave in sight: refused at {aim:?}"),
                     "no route and no cut toward it".to_owned(),
                 );
                 None

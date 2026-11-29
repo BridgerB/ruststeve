@@ -110,7 +110,7 @@ fn a_strip_turns_after_its_length() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what.starts_with("iron search: strip begun"))
+            .any(|(what, _)| what.starts_with("iron search: strip: begun"))
     );
     // The strip cut 24 blocks east and showed nothing.
     tunnel_x(&mut w, 0, 24, 20, 0);
@@ -119,7 +119,7 @@ fn a_strip_turns_after_its_length() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what == "iron search: strip turned after 24 blocks")
+            .any(|(what, _)| what == "iron search: strip: turned after 24 blocks")
     );
     assert_eq!(s.counts.turned_empty, 1);
     // The next turn is the other way: strips step across new ground, never round a square.
@@ -147,7 +147,7 @@ fn a_stalled_strip_turns() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what.starts_with("iron search: strip stalled"))
+            .any(|(what, _)| what.starts_with("iron search: strip: stalled"))
     );
     assert_eq!(s.counts.turned_stalled, 1);
 }
@@ -164,7 +164,7 @@ fn a_strip_the_feet_left_is_ended_with_its_iron() {
     let (plan, notes) = s.next_strip(&w, (0, 20, 5), (1, 0), 5, &rules);
     assert_eq!(plan, StripPlan::Cut((1, 0)));
     assert!(notes.iter().any(
-        |(what, why)| what == "iron search: strip left after 0 blocks"
+        |(what, why)| what == "iron search: strip: left after 0 blocks"
             && why.contains("it gave 3 raw iron")
     ));
     assert_eq!(s.strip.map(|st| st.from), Some((0, 20, 5)));
@@ -185,7 +185,7 @@ fn open_cells_on_every_side_leave_no_fresh_heading() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what == "iron search: no fresh rock on any heading")
+            .any(|(what, _)| what == "iron search: strip: no fresh rock on any heading")
     );
     // Then stairs to another level: down from the depth, up from just over the rise line.
     assert!(iron::no_fresh_down((0, 16, 0), Some(16), &rules));
@@ -478,13 +478,13 @@ fn the_planner_walks_to_iron_a_look_saw_and_never_to_ore_in_rock() {
     assert!(
         p.events
             .iter()
-            .any(|e| e.what.starts_with("iron search: ore seen at"))
+            .any(|e| e.what.starts_with("iron search: seen: ore at"))
     );
     assert!(
         p.events
             .iter()
-            .any(|e| e.what.starts_with("iron search: ore in sight at")
-                || e.what.starts_with("iron search: dig toward ore at")),
+            .any(|e| e.what.starts_with("iron search: ore in sight: walk to")
+                || e.what.starts_with("iron search: ore in sight: dig toward")),
         "{:#?}",
         p.events
     );
@@ -683,7 +683,7 @@ fn the_search_never_holds_a_target_in_rock_it_has_not_seen() {
     assert!(
         p.events
             .iter()
-            .any(|e| e.what.starts_with("iron search: cave in sight at")),
+            .any(|e| e.what.starts_with("iron search: cave in sight: walk into")),
         "the seen cave is taken: {:#?}",
         p.events
     );

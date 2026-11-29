@@ -77,7 +77,7 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 - One sight rule (`memory::sight`, `plan::seen::source`) for every cell acted on.
 
 ### The fix (crates/plan/src/iron.rs)
-- **Looks round** every 100 ticks: 256 rays of `memory::sight::fan` out to 64, stopping where sight stops; ore a ray stops on is iron seen, a cave cell it passes in the band is a cave seen ("iron search: ore seen at …", "iron search: cave seen at …").
+- **Looks round** every 100 ticks: 256 rays of `memory::sight::fan` out to 64, stopping where sight stops; ore a ray stops on is iron seen, a cave cell it passes in the band is a cave seen ("iron search: seen: ore at …", "iron search: seen: cave at …").
 - **Mode order** ore in sight, caves in sight, then (at the depth only) the rise and the strip. Ore in sight comes before caves: a seen ore is a sure raw iron, a cave only a chance of one.
 - **Ore in sight**: walked to, or dug toward (stairs up allowed), 8 cuts then given up.
 - **Caves**: the looks' caves or `cave_near`'s rings, each now judged by `seen::source` (was `defend::sight`); sought above the depth too.
@@ -86,5 +86,5 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 - Tests: `crates/plan/tests/iron_search.rs`, section G3 (a look sees cliff iron and never the ore inside the cliff; a ravine floor from its edge and never a sealed cave; the planner walks to looked ore and never to ore in rock; each budget spends its mode; ore counted once; strip blocks counted; a spent strip relocates; a look takes caves apart and in reach; the whole search never holds a target in rock it has not seen).
 
 ### Unverified
-- No race yet on this branch; lead-69 judges from spawn on the 8 seeds, `iron-kit` k/n paired against main. The notes to count there: `iron search: ore seen`, `ore in sight`, `dig toward ore`, `cave seen`, `cave in sight`, `dig toward a`, `strip begun on`, `mode spent:`, `rise to the band`, `no fresh rock`.
+- No race yet on this branch; lead-69 judges from spawn on the 8 seeds, `iron-kit` k/n paired against main. The notes to count there, by prefix: `iron search: seen: ore`, `iron search: seen: cave`, `iron search: ore in sight:`, `iron search: cave in sight:`, `iron search: strip:`, `iron search: mode now:`, `iron search: mode spent:`, and the run's close `iron search: run total: ore seen N`.
 - The budgets are reasoned (comments in config/goals.toml), not measured; the first race's notes are their measure.
