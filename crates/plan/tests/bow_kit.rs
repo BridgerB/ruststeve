@@ -669,3 +669,106 @@ fn string_gained_is_counted_by_the_source_begun_last() {
         }
     );
 }
+
+/// A ready world by day (day time 1,000) with blocks for a hut, the kit begun at tick 100 and
+/// its give-up clock run out at 3,200 with nothing in sight (wall 4c).
+fn waiting() -> (World, Plan) {
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    w.inventory.slots.insert(15, (ItemKind::Cobblestone, 32));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    let t = p.bow_kit_task(&w, 3_200);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    (w, p)
+}
+
+#[test]
+fn by_day_the_give_up_clock_waits_for_the_night_instead_of_ending() {
+    let (_, p) = waiting();
+    assert!(p.bow_kit.ended.is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.night_from, Some(3_200));
+    let t = told(&p);
+    assert!(
+        t.iter().any(|x| x.starts_with(
+            "bow kit: waiting for the night: no string in sight for 3100 ticks; day time 1000, 11542 ticks to dusk, wait up to 12542, then the night hunt up to 10918"
+        )),
+        "{t:?}"
+    );
+}
+
+#[test]
+fn at_dusk_the_night_hunt_begins_and_hunts_only_with_the_guards_met() {
+    let (mut w, mut p) = waiting();
+    at_time(&mut w, 18_000);
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let t = p.bow_kit_task(&w, 3_400);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        told(&p)
+            .iter()
+            .any(|x| x.starts_with("bow kit: night hunt begun: 200 ticks waited; the guards met")),
+        "{:?}",
+        told(&p)
+    );
+    // Without the armour worn: no hunt, the hut.
+    let (mut w, mut p) = waiting();
+    at_time(&mut w, 18_000);
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    for s in [5, 6, 7] {
+        w.inventory.slots.remove(&s);
+    }
+    let t = p.bow_kit_task(&w, 3_400);
+    assert!(!matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        told(&p)
+            .iter()
+            .any(|x| x.starts_with("bow kit: night hunt begun")
+                && x.contains("the iron armour not worn: no hunt, the hut")),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn the_night_spent_with_no_string_ends_the_kit() {
+    let (mut w, mut p) = waiting();
+    at_time(&mut w, 18_000);
+    let _ = p.bow_kit_task(&w, 3_400);
+    assert_eq!(p.bow_kit.night_begun, Some(3_400));
+    assert!(p.bow_kit_task(&w, 3_400 + 10_918).is_none());
+    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night hunt over (10918 ticks spent)"),
+        "{:?}",
+        told(&p)
+    );
+    // Dawn ends it the same way.
+    let (mut w, mut p) = waiting();
+    at_time(&mut w, 18_000);
+    let _ = p.bow_kit_task(&w, 3_400);
+    at_time(&mut w, 24_000 + 1_000);
+    assert!(p.bow_kit_task(&w, 9_000).is_none());
+    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night hunt over (dawn)"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn no_dusk_within_the_wait_ends_the_kit() {
+    let (w, mut p) = waiting();
+    assert!(p.bow_kit_task(&w, 3_200 + 12_542).is_none());
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("no dusk within 12542 ticks"),
+        "{:?}",
+        told(&p)
+    );
+}

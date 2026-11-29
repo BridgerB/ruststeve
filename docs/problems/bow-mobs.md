@@ -102,3 +102,12 @@ A `ranged` foe the melee loop cannot reach, a blaze in flight, and a ghast are s
   5. **Every end writes its reason**: the flow's "ready" and "not ready" and leaving the overworld close the kit with its note (`Plan::bow_kit_close`).
 - **Not yet judged:** on a race. The give-up clock is unchanged (`string_wait` 3,000, data).
 - **Done, in world terms:** as wall 4.
+
+### 4c. The give-up clock ends the kit by day, before the spiders spawn (snapshot races 46206314545 and 46206316778, e21f22c8, 2 lanes x 1 bot each, cap 24,000)
+- **Seen:** no bot made a bow; 0 deaths, every bot ended at the cap. Against the 91501109 pair, wall 4b's flint fix worked: both typecraft bots dug toward gravel they had no walk to, and lane 0 redug 2 flint and made **8 arrows** at 3,040, the first before the Nether on #76 (it reached the Nether at 18,780 with them and no bow). Lane 1 redug 14 times for no flint (1 in 10 a try).
+  - String: 0 ranked picks (no cobweb or spider seen by day). Both kits ended "no string in sight for 3033 / 3243 ticks" at 3,300 and 3,460, by day; 0 night hunts.
+  - After its kit, lane 1 picked up string from kills 3 times (15,120 and 16,480) and ended with 2 of 3.
+  - far-fortress: both bots stranded in water (lane 1's kit began under ground and paused at 8,900, the wall 4b path). That stranding is #71's (Swimming) wall, recorded there by the director; not #76's.
+- **Structural cause:** the give-up clock ended the kit by day, about 3,000 ticks in. Surface spiders spawn at night, so the kit's night hunt, built for them, never ran.
+- **Fix (main's decision, 6:19 PM Denver):** when the give-up clock runs out by day with the day's clock known, the kit does not end. It notes "bow kit: waiting for the night", runs the day's other steps (feathers, flint) with no walk out, and at dusk runs the existing night hunt under its guards (iron armour worn, health over the danger line, no creeper within the flee radius, the hut its held retreat; no roaming for spiders), noted "bow kit: night hunt begun" with the guards' state. Bounds, from the jar's day timeline: `dusk_wait` 12,542 (a whole day's light) and `night_budget` 10,918 (dusk to dawn). With no string by dawn or the budget, "bow kit: night hunt over (...)" and the kit ends "the night gave no string": the bot goes on without a bow. With 3 string the hunt is over and the bow is made.
+- **Not yet judged:** on a race.

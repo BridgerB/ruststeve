@@ -1269,4 +1269,11 @@ spider_yield = 1.0
 # range is 4 blocks out (BaseSpawner spawnRange), doubled for the wander after it spawns (a
 # choice, not measured).
 spawner_near = 8.0
+# Wall 4c: when the give-up clock runs out by day the kit waits for the night and runs the night
+# hunt (its guards as above, the hut its held retreat) instead of ending. The longest wait is a
+# whole day's light, day time 0 to dusk: 12,542 ticks (world::time::DUSK, the 26.1.2 jar's
+# timeline/day.json `monsters_burn` false at 12542). The hunt's budget is one night, dusk to dawn:
+# 23,460 - 12,542 = 10,918 ticks (world::time::DAWN, the same track true again at 23460).
+dusk_wait = 12542
+night_budget = 10918
 # <<< 76

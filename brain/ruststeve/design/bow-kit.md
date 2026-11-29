@@ -1,12 +1,12 @@
 ---
 title: The pre-Nether bow kit
-description: How the race makes a bow and arrows before the Nether (plan::bow_kit, issue 76 walls 1, 4 and 4b) - when it runs (the clean flow's second surface phase, before ready), what it makes and hunts, what ends it, and the notes it writes.
+description: How the race makes a bow and arrows before the Nether (plan::bow_kit, issue 76 walls 1, 4, 4b and 4c) - when it runs (the clean flow's second surface phase, before ready), what it makes and hunts, what ends it, and the notes it writes.
 type: reference
 tags: [plan, bow, arrow, kit, ready, hunting, cobweb, string, night]
 aliases: [bow_kit, bow_kit_task, bow_kit_string_step, BowKitRules, BowKitState, "[bow_kit]", pre-Nether bow]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@663bca1
+verifiedAgainst: ruststeve@e21f22c
 sourceRefs:
   - "ruststeve:crates/plan/src/bow_kit.rs#pub fn bow_kit_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/bow_kit.rs#pub struct BowKitRules {"
@@ -45,7 +45,7 @@ No `fortress` snapshot held a bow, arrows, string or feathers (probe 46171938966
   A seen cobweb or gravel with no walk is dug toward through the rock, as the win line's room does (`Plan::dig_toward`, "bow kit: dig toward the <block> at"); it is refused only when neither is found.
   5. With nothing in sight, `explore_walk` looks further, up to `walks`.
 - **By night** (`night_hunt`; wall 4: 4 of 4 far-fortress bots had ended at dusk): string lying is picked up and a spider within 48 is hunted only while `night_guard` holds: iron helmet, chestplate and leggings worn (slots 5 to 7), health over `danger_health`, no never-fought kind (a creeper) within `flee_radius`. Failing a guard, or with no spider in reach, a hut is built (`Plan::hut_step`, the cook's and E8's hut, up to `huts` a kit) and the night waited out in it. A spider seen from the hut with the guards good again opens a wall cell, and the hunt runs on the next look. With no block for a hut the kit ends.
-- **Give-up clock** (`string_wait` 3,000): while string is wanted, no spider, string lying or exposed cobweb in sight (refused ones not counted) for that long ends the kit.
+- **Give-up clock** (`string_wait` 3,000): while string is wanted, no spider, string lying or exposed cobweb in sight (refused ones not counted) for that long ends the kit, except by day with the day's clock known, `night_hunt` on and the sky overhead (wall 4c: in race 46206314545 both kits ended by day about 3,000 ticks in, and 0 night hunts fired). Then the kit notes "bow kit: waiting for the night", keeps the day's other steps with no walk out (its own `ticks` clock no longer ends it), and at dusk notes "bow kit: night hunt begun" (the guards met, or the failing guard and the hut) and runs the night below. Bounds: `dusk_wait` 12,542 (a day's light, `world::time::DUSK`) for the wait, `night_budget` 10,918 (dusk to dawn) for the hunt. Dawn or the budget with string still wanted: "bow kit: night hunt over (dawn | N ticks spent)" and the end `the night gave no string`; 3 string: "night hunt over (3 string held)" and the bow is made.
 - **String by source**: each rise in string held is credited to the source of the last kit task begun (pickup, cobweb, day hunt, night hunt; `other` when none), `BowKitState::credit`.
 - **Ends** (one note, "bow kit: <why>, bow N, N string of 3, N feathers, arrows N of 16", its why giving the ticks spent, the tries, the huts, night hunts and pickups, and "string by source: ..."):
   - `held`: the bow and 16 arrows.
@@ -53,7 +53,8 @@ No `fortress` snapshot held a bow, arrows, string or feathers (probe 46171938966
   - `no bow`.
   - `night`: dusk, only with `night_hunt` off and `night_wait` 0.
   - `night, no hut` and `night, no more huts`.
-  - `no string in sight for N ticks`: the give-up clock.
+  - `no string in sight for N ticks`: the give-up clock, with no day clock known or under ground.
+  - `the night gave no string` and `no dusk within 12542 ticks`: after the wait (wall 4c).
   - `clock out`: `ticks` 12,000.
   - `no more walks`.
   - Closed by the flow (`bow_kit_close`, wall 4b: every end writes its reason): `ready before the kit ended`, `no way up to the surface` (the flow's "not ready"), `left the overworld before the kit ended`.

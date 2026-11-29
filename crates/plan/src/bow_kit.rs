@@ -61,6 +61,10 @@ pub struct BowKitRules {
     pub spider_yield: f64,
     /// A cave spider this near a seen spawner counts as the spawner's (wall 4b).
     pub spawner_near: f64,
+    /// After the give-up clock by day: the longest wait for dusk, and the night hunt's budget
+    /// (wall 4c).
+    pub dusk_wait: u64,
+    pub night_budget: u64,
 }
 
 impl Default for BowKitRules {
@@ -82,6 +86,8 @@ impl Default for BowKitRules {
             web_yield: 1.0,
             spider_yield: 1.0,
             spawner_near: 8.0,
+            dusk_wait: 0,
+            night_budget: 0,
         }
     }
 }
@@ -165,6 +171,10 @@ pub struct BowKitState {
     pub paused: bool,
     /// String sources chosen by rank (wall 4b), each noted with its expected yield.
     pub picks: u32,
+    /// The tick the give-up clock ran out by day and the kit began waiting for the night, and
+    /// the tick that night's hunt began (wall 4c).
+    pub night_from: Option<u64>,
+    pub night_begun: Option<u64>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -584,22 +594,48 @@ impl Plan {
             return self.bow_kit_end(w, &r, tick, "held");
         }
         let spent = tick.saturating_sub(begun);
-        if spent >= r.ticks {
+        // Waiting for the night, or in it, the kit's own clock does not end it: the wait and the
+        // night have their own budgets (wall 4c).
+        if spent >= r.ticks && self.bow_kit.night_from.is_none() {
             return self.bow_kit_end(w, &r, tick, "clock out");
         }
         let want = wants(&r, bow, arrows, string, feathers, flint, gravel);
+        let night = w.day_time().is_some_and(world::time::is_night);
         // The early give-up (wall 4: 12 walks cost 1,526 to 4,130 ticks and found no string):
-        // no spider, string lying or cobweb in sight for `string_wait`.
-        if want.string && r.string_wait > 0 {
+        // no spider, string lying or cobweb in sight for `string_wait`. With the day's clock
+        // known and `night_hunt` on, the kit then waits for the night instead of ending (wall
+        // 4c: in race 46206314545 both kits ended by day at about 3,000 ticks, before the
+        // spiders spawn, and 0 night hunts fired).
+        if want.string && r.string_wait > 0 && self.bow_kit.night_from.is_none() {
             let seen = *self.bow_kit.string_seen_at.get_or_insert(begun);
             if self.bow_kit_string_in_sight(w, &r, tick) {
                 self.bow_kit.string_seen_at = Some(tick);
             } else if tick.saturating_sub(seen) >= r.string_wait {
                 let why = format!("no string in sight for {} ticks", tick - seen);
-                return self.bow_kit_end(w, &r, tick, &why);
+                match w.day_time() {
+                    Some(t) if r.night_hunt && sky => {
+                        self.bow_kit.night_from = Some(tick);
+                        self.note(
+                            tick,
+                            "bow kit: waiting for the night".to_owned(),
+                            format!(
+                                "{why}; day time {t}, {} ticks to dusk, wait up to {}, then the night hunt up to {}; {}",
+                                world::time::ticks_to_dusk(t),
+                                r.dusk_wait,
+                                r.night_budget,
+                                line(w, &r)
+                            ),
+                        );
+                    }
+                    _ => return self.bow_kit_end(w, &r, tick, &why),
+                }
             }
         }
-        let night = w.day_time().is_some_and(world::time::is_night);
+        if let Some(from) = self.bow_kit.night_from
+            && let Some(t) = self.bow_kit_night_budget(w, &r, want, night, from, tick)
+        {
+            return t;
+        }
         if sky && (night || self.dusk_near(w, tick)) {
             if r.night_hunt {
                 return self.bow_kit_night(w, &r, want, tick);
@@ -683,6 +719,12 @@ impl Plan {
                 );
             }
             return None;
+        }
+        if self.bow_kit.night_from.is_some() {
+            // Waiting for the night by day: no walk out (the string search is over); the day's
+            // other steps above still run.
+            self.retry_at = tick + crate::RETRY_TICKS * 10;
+            return Some(Task::Idle);
         }
         if self.bow_kit.walks >= r.walks {
             return self.bow_kit_end(w, &r, tick, "no more walks");
@@ -905,6 +947,87 @@ impl Plan {
             }
         }
         None
+    }
+
+    /// The wait for the night and the night hunt's budgets (wall 4c), once the give-up clock has
+    /// run out by day at `from`. `Some(t)`: the kit's answer this tick; `None`: the flow below
+    /// goes on (the day's steps while waiting, `bow_kit_night` once dusk is near).
+    fn bow_kit_night_budget(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        want: Wants,
+        night: bool,
+        from: u64,
+        tick: u64,
+    ) -> Option<Option<Task>> {
+        if !want.string {
+            let why = "3 string held";
+            if self.bow_kit.night_begun.is_some() {
+                self.note(
+                    tick,
+                    format!("bow kit: night hunt over ({why})"),
+                    line(w, r),
+                );
+            }
+            self.bow_kit.night_from = None;
+            self.bow_kit.night_begun = None;
+            return None;
+        }
+        let Some(begun) = self.bow_kit.night_begun else {
+            if night {
+                self.bow_kit.night_begun = Some(tick);
+                let guard = self
+                    .table
+                    .as_ref()
+                    .map(|t| night_guard(w, &t.survival))
+                    .unwrap_or_else(|| Some("no table".to_owned()));
+                let how = guard.map_or(
+                    "the guards met: a spider in reach is hunted".to_owned(),
+                    |g| format!("{g}: no hunt, the hut"),
+                );
+                self.note(
+                    tick,
+                    "bow kit: night hunt begun".to_owned(),
+                    format!(
+                        "{} ticks waited; {how}; budget {}; {}",
+                        tick.saturating_sub(from),
+                        r.night_budget,
+                        line(w, r)
+                    ),
+                );
+                return None;
+            }
+            if tick.saturating_sub(from) >= r.dusk_wait {
+                let why = format!("no dusk within {} ticks", r.dusk_wait);
+                self.note(
+                    tick,
+                    format!("bow kit: night hunt over ({why})"),
+                    line(w, r),
+                );
+                return Some(self.bow_kit_end(w, r, tick, &why));
+            }
+            return None;
+        };
+        let over = if !night {
+            Some("dawn".to_owned())
+        } else if tick.saturating_sub(begun) >= r.night_budget {
+            Some(format!("{} ticks spent", r.night_budget))
+        } else {
+            None
+        };
+        let why = over?;
+        self.note(
+            tick,
+            format!("bow kit: night hunt over ({why})"),
+            format!(
+                "{} night hunts, {} huts; {}",
+                self.bow_kit.night_hunts,
+                self.bow_kit.huts,
+                line(w, r)
+            ),
+        );
+        Some(self.bow_kit_end(w, r, tick, "the night gave no string"))
     }
 
     /// Ended by the flow before the kit ended itself (wall 4b: every end of the kit writes its
