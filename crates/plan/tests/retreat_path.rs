@@ -362,6 +362,12 @@ fn a_held_route_that_closes_on_the_creeper_is_dropped_for_away_steps() {
         move_body(&mut w, &c);
         let after = w.body.unwrap().pos;
         assert!(
+            distance(after, foe) > r.fuse_range,
+            "tick {tick}: inside the fuse range, {:.3}: {:?}",
+            distance(after, foe),
+            d.notes
+        );
+        assert!(
             flat(after, foe) + 1e-9 >= flat(before, foe),
             "tick {tick}: {:.3} -> {:.3}: {:?}",
             flat(before, foe),
@@ -407,6 +413,15 @@ fn a_creeper_walking_in_is_never_walked_at_inside_never_close() {
             e.pos[0] += (to[0] - foe[0]) / gap * step;
             e.pos[2] += (to[2] - foe[2]) / gap * step;
         }
+        // The safety itself: never inside the creeper's fuse start (`fuse_range`, goals.toml:
+        // vanilla SwellGoal, its target within 3), whatever the steering.
+        let now = w.entities[&145].pos;
+        assert!(
+            distance(to, now) > r.fuse_range,
+            "tick {tick}: inside the fuse range, {:.3}: {:?}",
+            distance(to, now),
+            d.notes
+        );
     }
     assert!(
         d.notes
@@ -415,4 +430,8 @@ fn a_creeper_walking_in_is_never_walked_at_inside_never_close() {
         "{:?}",
         d.notes
     );
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
