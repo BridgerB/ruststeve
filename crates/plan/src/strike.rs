@@ -45,6 +45,10 @@ pub struct CritRules {
     pub never_jump_at: Vec<String>,
     /// Hostile mobs within reach (the target among them) at which no jump is taken.
     pub crowd: usize,
+    /// Blocks a blow's knockback carries a body in the air.
+    pub knock_reach: f64,
+    /// The deepest drop a body falls without harm.
+    pub safe_drop: i32,
 }
 
 impl CritRules {
@@ -403,10 +407,36 @@ fn jump_refused(
     {
         return Some(Plain::BlowBox);
     }
-    if crate::defend::edge(w, crate::path::feet_cell(body.pos)) {
+    if crate::defend::edge(w, crate::path::feet_cell(body.pos)) || knock_danger(w, body, rules) {
         return Some(Plain::Edge);
     }
     None
+}
+
+/// Is there lava, a void or a drop deeper than `safe_drop` within `knock_reach` of the feet? A
+/// body in the air takes a blow's knockback whole (`LivingEntity.knockback`: no lift off the
+/// ground, the horizontal push kept), so a jump beside any of these could end in it: on a bridge
+/// over lava that is the death never planned. Read from blocks seen only (no X-ray): a cell never
+/// seen counts as floor, as `defend::edge` reads it.
+fn knock_danger(w: &World, body: &Body, rules: &CritRules) -> bool {
+    let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+    let r = rules.knock_reach.ceil() as i32;
+    let seen = |c: crate::path::Cell| crate::cast::seen(w, c);
+    let floor = |c: crate::path::Cell| {
+        seen(c).is_none_or(|k| {
+            data::generated::shapes::collision(k) != Some(data::types::Collision::Empty)
+        })
+    };
+    let lava = |c: crate::path::Cell| seen(c) == Some(data::BlockKind::Lava);
+    (-r..=r)
+        .flat_map(|dx| (-r..=r).map(move |dz| (dx, dz)))
+        .filter(|(dx, dz)| f64::from(dx * dx + dz * dz).sqrt() <= rules.knock_reach)
+        .any(|(dx, dz)| {
+            let (x, z) = (fx + dx, fz + dz);
+            let depth = 1 + rules.safe_drop;
+            (fy - depth..=fy + 1).any(|y| lava((x, y, z)))
+                || !(1..=depth).any(|down| floor((x, fy - down, z)))
+        })
 }
 
 /// The blow now when the swing is charged, else a wait: with the target in reach a plain blow

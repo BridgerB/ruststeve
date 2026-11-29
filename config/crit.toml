@@ -47,3 +47,12 @@ never_jump_at = ["creeper"]
 # reach no jump is taken: a jump commits the body to its arc for 12 ticks, and a second foe in
 # reach strikes it there (the director's safety rule for issue 74).
 crowd = 2
+# A blow knocks a body by LivingEntity.knockback: strength 0.4 (hurtServer's `ldc 0.4000000059604645`),
+# the horizontal velocity set to half the old less 0.4 along the blow; off the ground no lift and
+# nothing taken off. In the air 0.4 a tick decays by the air inertia 0.91 (physics AIR_INERTIA):
+# 0.4 x (1 - 0.91^11) / 0.09 = 2.87 blocks over the 11 ticks a jump's arc has left after its
+# first. No jump is taken with lava, a void or a deeper drop within this of the feet.
+knock_reach = 3.0
+# Fall damage starts over 3 blocks (Attributes.SAFE_FALL_DISTANCE's default 3; the model's
+# SAFE_FALL): a column with no floor within 1 + this under the feet is a drop that hurts.
+safe_drop = 3

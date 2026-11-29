@@ -414,3 +414,43 @@ fn a_jump_that_carries_the_foe_out_of_reach_is_not_taken() {
     };
     never_jumps(&w, &middle, Plain::LeavesReach);
 }
+
+/// The director's safety rule: a bridge one block wide over lava (the bridge stone at y 63 along
+/// z 0, lava in every other cell from y 60 to 63 within 5), a wither skeleton in reach on it. An
+/// airborne body takes a blow's knockback whole, so no jump: plain blows only, "strike plain:
+/// edge".
+#[test]
+fn a_bridge_over_lava_is_struck_plain() {
+    let mut w = flat();
+    for x in -5..=5 {
+        for z in -5..=5 {
+            if z == 0 {
+                continue;
+            }
+            for y in 60..=63 {
+                set(&mut w, (x, y, z), BlockKind::Lava);
+            }
+        }
+    }
+    add(&mut w, 40, EntityKind::WitherSkeleton, [2.5, 64.0, 0.5]);
+    let skeleton = Target::of(
+        EntityKind::WitherSkeleton,
+        false,
+        [2.5, 64.0, 0.5],
+        0.35,
+        2.4,
+    );
+    never_jumps(&w, &skeleton, Plain::Edge);
+    let rules = rules();
+    let weapon = Weapon { item: None, due: 0 };
+    let s = strike::when(&w, &start(&w), &skeleton, &weapon, &guard(), &rules);
+    assert_eq!(s.note().as_deref(), Some("strike plain: edge"));
+}
+
+/// Lava 3 off on open ground (within the knockback's reach, no fall beside the feet): no jump.
+#[test]
+fn lava_within_a_knock_refuses_the_jump() {
+    let mut w = flat();
+    set(&mut w, (3, 63, 0), BlockKind::Lava);
+    never_jumps(&w, &ZOMBIE, Plain::Edge);
+}
