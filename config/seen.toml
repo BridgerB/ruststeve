@@ -70,3 +70,11 @@ per_column = 1024
 [plan]
 # Ore candidates one exposed_near call judges before it stops looking.
 searches = 24
+
+[entity]
+# The sight rule (issue 76): an entity is a target only when seen (plan::seen::entity_seen). The
+# farthest a mob is heard through rock, in blocks: the 26.1.2 jar's SoundEvent.getRange returns
+# its fixed range, else 16.0 (times the volume when the volume is over 1; read with javap
+# 2026-11-28). Only the safety exemption uses it: a mob unseen within it may be defended against
+# in place, walled off or fled from, never walked to.
+hearing = 16.0

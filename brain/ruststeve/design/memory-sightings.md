@@ -6,7 +6,7 @@ tags: [memory, sightings, no-xray, facts, world]
 aliases: [Memory, Sighting, Seen, watched kinds, exposed face, memory crate, facts with time]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@2094974 clojurecraft@be85a92
+verifiedAgainst: ruststeve@b310d7d clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#/// A block seen with an exposed face. Only `Seen::check` makes one."
   - "ruststeve:crates/memory/src/lib.rs#pub fn record_source(&mut self, seen: SeenSource) -> bool {"
@@ -46,6 +46,7 @@ The `memory` crate (core, no I/O) is clojurecraft's sighting store in Rust ([[cc
 - **Fixtures** (probe 46195475078): a wall's bricks or spawner "in view" must be in view by the rule. Bricks in a pocket shut in the rock were seen only through the rock; such walls now open a sight line, one wide so it is no walk (`stair_cut`'s crack, `bot/tests/tunnel.rs` `sight_line`), or put the target where a ray reaches it (`pillar_in_the_sea`'s spawner on the platform's near corner, the deck hid it further in), or are met when a tunnel opens on them (the search tunnel's gallery).
 - **Counts** (`Memory::admitted`): each new sighting and pool cell counts under its source; the planner's run note reads them ("seen cells admitted: eye flood N, ray N, walked N").
 - **The cost**: a landmark out of every ray and past the flood (a stronghold room round corners, a fortress hidden behind a hill) is recorded only when the bot comes near. The races measure it.
+- **Entities** (issue 76, the sight rule, [[strict-no-xray]]): memory keeps no entity sightings; an entity is judged at the moment a picker asks, by the same sources (`plan::seen::entity_seen`: its feet cell or the one over it admitted by `seen::source`, so the trail and the looks' rays count). The helper lives in `plan::seen`, not here, because memory cannot depend on plan.
 
 ## Gotchas
 - Water and lava are not watched as cells: clojurecraft found a fact per fluid cell froze a forest run (600,000 water cells). Fluids are per-chunk pools (below).
