@@ -120,3 +120,26 @@ A starving bot with no foe near goes looking for food, at any health, by routes 
 `crates/plan/tests/food.rs`: `at_danger_health_with_no_foe_it_still_goes_up_for_food`, `at_danger_health_with_a_foe_it_neither_goes_up_nor_strikes`, `at_danger_health_a_walk_over_powder_snow_is_refused`.
 - **The seed relay, pooled** (b168f144 against main 3cc8fc5b, all 8 seeds, 14 bots a lane, cap 72,000; races 46213510644 and 46214363674 against 46213513160 and 46214366003; lead-78-scripts/relay.ts): deaths 59 against 51; per 1,000 bot-ticks, before `stone_pickaxe` 0.012 against 0.010, from it to `iron_kit` 0.008 against 0.006. The rise is the faster opening's exposure, owned by night safety (#79), not #78. `iron_kit` is 0 of 112 in both arms (G3).
 - **Wardens, pale-garden** (wave 2, lane 2), all at the iron hunt's depth, y 7 to 13: ours rs-l02-b08 at 30,280 (`stairs: tunnel`, no exposed iron ore at its depth), rs-l02-b10 at 26,960 (pressing stone at a table at (228, 12, -75)), rs-l02-b11 at 40,300 (walking to iron ore at (66, 13, -62)); main rs-l02-b10 at 44,180 and rs-l02-b11 at 44,320 while "defend Warden 9725 (Fight)", rs-l02-b12 at 38,780 (`stairs: tunnel`), rs-l02-b13 at 45,040 (walking to iron ore at (-75, 7, -109)). Deep-dark exposure goes to G3 (a no-go zone round seen sculk); the defend row fighting a warden is a safety bug the director takes to main. Neither is #78's.
+
+### Deaths by cause, stage and night (the pooled seed relay; lead-78-scripts/death-table.ts)
+Night is the bot's own senses row at or before the death reading day time 13,000 to 23,000; bot-ticks are senses rows (200 ticks each) in the same split. Count (rate per 1,000 bot-ticks). Wardens are listed and left out of the totals (their fix is separate).
+
+| cause | ours pre-stone day | ours pre-stone night | ours stone-to-iron day | ours stone-to-iron night | main pre-stone day | main pre-stone night | main stone-to-iron day | main stone-to-iron night |
+|---|---|---|---|---|---|---|---|---|
+| bot-ticks | 1,444,000 | 553,600 | 2,283,200 | 1,849,200 | 1,921,800 | 1,108,400 | 2,100,600 | 1,597,600 |
+| skeleton | 0 | 6 | 7 | 6 | 0 | 9 | 3 | 3 |
+| zombie | 1 | 1 | 2 | 7 | 0 | 3 | 2 | 2 |
+| creeper | 1 | 2 | 1 | 3 | 3 | 4 | 2 | 1 |
+| husk | 0 | 6 | 0 | 0 | 0 | 3 | 0 | 0 |
+| spider | 1 | 0 | 0 | 3 | 0 | 3 | 0 | 1 |
+| parched | 0 | 3 | 0 | 0 | 0 | 2 | 0 | 0 |
+| drowned (mob) | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
+| drowning | 0 | 2 | 0 | 1 | 0 | 1 | 0 | 2 |
+| in wall | 0 | 0 | 2 | 0 | 0 | 1 | 1 | 0 |
+| falls, lava, starvation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **all but wardens** | 3 (0.0021) | 21 (0.0379) | 12 (0.0053) | 20 (0.0108) | 3 (0.0016) | 26 (0.0235) | 9 (0.0043) | 9 (0.0056) |
+| wardens (left out) | 0 | 0 | 2 | 1 | 0 | 0 | 0 | 4 |
+
+- **Night mobs dominate**: 41 of ours' 56 deaths (wardens left out) and 35 of main's 47 are at night. By day the rates are close (0.0021 against 0.0016 before `stone_pickaxe`, 0.0053 against 0.0043 after).
+- **What the faster opening adds** (a hypothesis until each bot is read): the first night falls in the mining stage for ours (1.85 million bot-ticks of stone-to-iron night against 1.60 million), and there ours dies at about twice main's rate: zombies 7 against 2, skeletons 6 against 3, spiders 3 against 1, creepers 3 against 1. Before `stone_pickaxe` at night, ours' remaining bots are the slow seeds' (badlands: husks 6 against 3, parched 3 against 2) at 0.038 against 0.024. No fall, lava or starvation death in either arm.
+- **Owners**: night safety, #79 beds and wall 4; not #78's food plan. Wardens go to the separate warden fix.
