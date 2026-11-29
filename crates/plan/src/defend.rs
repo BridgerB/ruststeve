@@ -1401,21 +1401,24 @@ impl Defend {
                     let took = open || walk.route_now(w, tick);
                     let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
                     // <<< strafe (70)
-                    // >>> strafe (70): inside `NEVER_CLOSE` a route that starts at the foe is
-                    // no route: never taken up, and the way out is judged.
-                    let first_closes = never
-                        && d <= NEVER_CLOSE
+                    // >>> strafe (70): a route from a never-fought foe that passes nearer it
+                    // than the bot stands, or inside `NEVER_CLOSE`, is no route: never taken up,
+                    // and the way out is judged. The whole route, not its first step (probe
+                    // 46216447540: a dead end's only route ran past the creeper; taken at 7.7, it
+                    // walked the bot at it and dropped at 6.0, then again, a loop at its fuse).
+                    let floor = flat_to_foe(body.pos).min(NEVER_CLOSE);
+                    let route_closes = never
                         && !way_shut
-                        && walk
-                            .waypoints
-                            .as_ref()
-                            .and_then(|p| p.first())
-                            .map(|c| flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5]))
-                            .is_some_and(|next| next < flat_to_foe(body.pos));
+                        && walk.waypoints.as_ref().is_some_and(|p| {
+                            p.iter().any(|c| {
+                                flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5])
+                                    < floor
+                            })
+                        });
                     // <<< strafe (70)
                     if took && steps == 0 {
                         arrived = true; // strafe (70)
-                    } else if took && first_closes {
+                    } else if took && route_closes {
                         // >>> strafe (70)
                         searched_none = true;
                         crate::retreat_out::say_only_route(
