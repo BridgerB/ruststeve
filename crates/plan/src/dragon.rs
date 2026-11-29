@@ -1009,8 +1009,31 @@ pub fn press_out(w: &World, feet: [f64; 3], from: [f64; 3], shun: Option<[f64; 3
     };
     let fc = cell_of(feet);
     let wet = in_water(w, fc) || in_water(w, [fc[0], fc[1] + 1, fc[2]]);
+    // >>> end (80): never pressed over a drop (race 46194819983 lane 3: on a ledge under the
+    // island's edge at y 45, "recover: pressed out of the breath" walked it off into the void, a
+    // fall of 45 and dead). A way open and floored is taken first; with none, the press goes on
+    // crouched, and a crouch stops at the edge (`physics::sneak_move`).
+    let dir = if floored(w, feet, dir) {
+        dir
+    } else {
+        let a = [dir[0], dir[1]];
+        let mut ways: Vec<[f64; 2]> = (0..8)
+            .map(|i| {
+                let t = f64::from(i) * std::f64::consts::FRAC_PI_4;
+                [t.cos(), t.sin()]
+            })
+            .collect();
+        ways.sort_by(|x, y| (y[0] * a[0] + y[1] * a[1]).total_cmp(&(x[0] * a[0] + x[1] * a[1])));
+        ways.iter()
+            .copied()
+            .find(|d| open(*d) && floored(w, feet, *d))
+            .unwrap_or(dir)
+    };
+    let sneak = !wet && !floored(w, feet, dir);
+    // <<< end (80)
     Controls {
         jump: wet,
+        sneak,
         ..toward(
             feet,
             [
@@ -1026,6 +1049,28 @@ pub fn press_out(w: &World, feet: [f64; 3], from: [f64; 3], shun: Option<[f64; 3
 /// middle gives no way (`press_out`).
 pub const PRESS_AHEAD: f64 = 3.0;
 pub const PRESS_MIDDLE: f64 = 0.5;
+
+// >>> end (80)
+/// Blocks under the feet' level a press's way may drop and still be floored: a fall of 3 costs no
+/// health (vanilla `LivingEntity.calculateFallDamage`: the safe fall distance 3).
+pub const PRESS_DROP: i32 = 3;
+
+/// Whether a press `dir` keeps ground under the body: a solid block within `PRESS_DROP` under the
+/// feet' level at every block along the way, out to `PRESS_AHEAD`.
+pub fn floored(w: &World, feet: [f64; 3], dir: [f64; 2]) -> bool {
+    let y = cell_of(feet)[1];
+    // Steps of a block from the first out to the press's aim.
+    let steps = PRESS_AHEAD as i32;
+    (1..=steps).all(|s| {
+        let c = cell_of([
+            feet[0] + dir[0] * f64::from(s),
+            feet[1],
+            feet[2] + dir[1] * f64::from(s),
+        ]);
+        (y - 1 - PRESS_DROP..y).any(|cy| w.solid(c[0], cy, c[2]).is_some())
+    })
+}
+// <<< end (80)
 
 /// Controls that walk straight from `feet` toward `to` on the plane.
 pub fn toward(feet: [f64; 3], to: [f64; 3]) -> Controls {
@@ -5242,7 +5287,19 @@ impl Plan {
                     ),
                 );
             }
-            return Some(press_out(w, feet, b.pos, view(w).map(|(_, v)| v.pos)));
+            let ctl = press_out(w, feet, b.pos, view(w).map(|(_, v)| v.pos));
+            // >>> end (80): a press with no floored way goes crouched, to the edge and no further
+            if ctl.sneak && self.dragon.recover_pressed_at == Some(tick) {
+                self.note(
+                    tick,
+                    format!("recover: press held at the edge at {:?}", cell_of(feet)),
+                    format!(
+                        "no way out of the cloud keeps ground within {PRESS_DROP} under the feet; crouched"
+                    ),
+                );
+            }
+            // <<< end (80)
+            return Some(ctl);
         }
         Some(stand)
     }
