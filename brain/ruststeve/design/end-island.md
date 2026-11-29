@@ -5,8 +5,8 @@ type: reference
 tags: [plan, end, bridge, bunker, gaze, void]
 aliases: [end, EndState, end_task, end_step, end_look, end_gaze, void_edge, void_column, bunker, Bunker, the bridge, BRIDGE_FLOOR, STOCK_WANTED, DRAGON_CLEAR, stock_dir]
 status: draft
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@9b5da2e
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@5e47172
 sourceRefs:
   - "ruststeve:crates/plan/src/end.rs#pub fn end_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end.rs#pub fn end_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
@@ -32,6 +32,7 @@ Issue 20e (agent E3, `docs/problems/end-island.md`). `Plan::end_step` runs ahead
 5. **The bunker**: begun only with the dragon over 64 off or perched; a post of two blocks on the ground beside the column, then four digs under the feet, the cell over the new head laid after each (`shaft_ops`, never open to the sky); the door (a three-step stair out) on another side. "end: bunker dug at". Sealed (roof and door laid back) on every return; opened (roof and stair dug) to leave.
 6. **Retreat, eat, heal**: under `RETREAT_HEALTH` 14 back to the bunker until `HEALED` 18; food under `FED` 18 with food held is eaten there. The walk in from outside waits for calm.
    - **Calm** (`Plan::calm`, the one gate shared with E4's climb): no dragon sent, the dragon holding (phase 0) at least `CALM_FROM` 40 off, or strafing (phase 1) at least `STRAFE_RANGE` 64 off (race 46099479836: five of sixteen climb stops were a strafe 73 to 104 off); `calm_why` names the failed test for the notes. No closing test (race 46079924222: a holding circle closes on part of every arc). It gates the walk in to heal and eat, the stock's first run and its resume after a strafe pause, the restock for the crystals, and the wooden pickaxes.
+- **A resume past the island** (issue 20's 3e883b4e, reverted by #93, restored under issue 80): a snapshot at or past `Island` (a stand on a spike or pillar) is taken as arrived and bridged, never a fresh arrival with a sky bridge; up a spike or pillar, E4's step-off runs first, onto wide ground only (`spikes::lands_wide`, [[end-crystals]]; `docs/problems/end-clutch.md`).
    - **Wooden pickaxes**: under `PICK_RESERVE` 40 uses with wood held, on calm open ground, the way home's wooden pickaxe run at a placed table, the table taken back ("end: wooden pickaxes at a placed table"); a surface dig is held for that reserve ("end: surface dig held for the pickaxe reserve").
 7. **The stock**: every run begins and ends at the bunker: stairs down `STOCK_DEPTH` 6 first (their foot kept), then three level arms from the foot, each run walked out to its tip and back (`stock_step`); until `STOCK_WANTED` 160 end stone or `STOCK_RUNS` 24; a run with no walk back ends the stock. From under the ground with no walk home, stairs up to hand over (`OUT_RUNS`).
 8. **The hand-offs**: while a crystal is alive E4's spikes task, then E5's `Plan::dragon_task` (`end_dragon`; the fight waits in `Plan.bunker` while the dragon flies); out by the bunker's stair first. With none ready the bot holds sealed in the bunker; with the crystals done and no bunker, the fight begins once the dragon perches or the site gives no task (race 46101740935 lane 1). In a pit more than one deep, whoever dug it, stairs out come first and no dig. The drowning guard fires only under 100 air or on a drown hit, never with a cloud on the feet (race 46103123144 lane 3). On the bow line (E8, [[end-bow]]) both crystal hand-offs, `end_spikes` and `open_task` before its end stone stock, ask `Plan::bow_task` first; the pillar gets the caged crystals and any the bow leaves.
