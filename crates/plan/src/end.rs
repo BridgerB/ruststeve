@@ -962,6 +962,26 @@ impl Plan {
             return None;
         }
         let body = w.body?;
+        // >>> exit (80): once the dragon is dead, the exit outranks every row of the End's
+        // (race 46221357439 lane 0: the fight handed back 200 ticks after the kill, inside the
+        // wait for the exit portal, and E3's "up a pillar" row held the bot to NoProgress; the
+        // dragon dead at 38,940, no win). The fight's `Want::Exit` walks into the portal.
+        if (self.dragon.dead || w.dragon_dead.is_some())
+            && !w.won
+            && let Some(t) = self.dragon_task(w, tick)
+        {
+            self.note(
+                tick,
+                "exit: the dragon dead, the exit first".to_owned(),
+                format!(
+                    "ahead of the End's rows; {} pillars standing, the feet at {:?}",
+                    self.spikes.pillars.len(),
+                    path::stand_cell(w, body.pos)
+                ),
+            );
+            return Some(t);
+        }
+        // <<< exit (80)
         let feet = path::stand_cell(w, body.pos);
         let floor = kind(w, (feet.0, feet.1 - 1, feet.2));
         // A resume past the island (a snapshot on a spike's stand, a pillar): no arrival and never a

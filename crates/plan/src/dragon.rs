@@ -2848,10 +2848,26 @@ impl Plan {
             }
         }
         let want = decide(w, &ask);
+        // >>> exit (80): with the dragon dead and the run not won the fight never hands back on
+        // its clock: the exit is in hand (race 46221357439 lane 0 handed back 200 ticks after
+        // the kill and never reached the portal). Noted once each `FIGHT_TICKS` it is kept.
+        let held = match &self.task {
+            Task::Dragon(f) => tick.saturating_sub(f.since),
+            _ => return Controls::default(),
+        };
+        let exit_in_hand = self.dragon.dead && !w.won && in_end(w);
+        if exit_in_hand && held > FIGHT_TICKS && held % FIGHT_TICKS == 1 {
+            self.note(
+                tick,
+                "dragon fight kept past its clock: the dragon dead".to_owned(),
+                format!("{held} ticks in the fight; the exit portal next"),
+            );
+        }
         let Task::Dragon(f) = &mut self.task else {
             return Controls::default();
         };
-        if w.won || !in_end(w) || tick.saturating_sub(f.since) > FIGHT_TICKS {
+        if w.won || !in_end(w) || (held > FIGHT_TICKS && !exit_in_hand) {
+            // <<< exit (80)
             self.task = Task::Idle;
             self.retry_at = tick;
             self.note(

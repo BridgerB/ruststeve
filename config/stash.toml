@@ -25,4 +25,4 @@ stages = ["nether", "fortress", "spawner", "rods_7", "endermen", "forest", "pear
 name = "end"
 from = "minecraft:overworld"
 portal = "end_portal"
-stages = ["end", "island", "crystals_5", "crystals_1", "crystals", "win"]
+stages = ["end", "island", "crystals_5", "crystals_1", "crystals", "dragon_dead", "win"]
