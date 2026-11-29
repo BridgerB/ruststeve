@@ -62,3 +62,21 @@ rs-l04-b12, cold, relay 46175459562 lane 4: starving from tick 42,780, killed by
 - Out from under rock: the best cover seen (ripe crops, an animal beyond the hunt's reach), else the look with its invariant ("food look over", then a rest of one `provision_ticks`).
 - Fed again: "food: fed again" with the ticks the trip took.
 Tests in `crates/plan/tests/food.rs`: the trip up, a zombie in range answered first with no food note, the stall ending the trip. Not yet raced.
+
+## Wall 3: the food plan's walk toward a far animal had no end
+
+### Needs
+The paired race (from spawn, typecraft, cold, badlands, jungle, 14 bots a lane, cap 24,000) judged 9c0a56e0 (race 46203958484) against its base, stack e51a7cf1 (race 46203964850). The opening's `stone_pickaxe` came earlier at the p25 (8,520 against 19,140) but the median barely moved (17,640 against 19,560), and 22 bots died against 2 (counted by lead-78-scripts/paired.ts from both releases' batches). The cause, in the ledgers:
+- **No invariant on the walk toward.** The cover "food: walk toward" (an animal beyond the hunt row's radius) returned before the look's counter, so the look never ended. 2,395 such walks; 28 of the 40 looks that ended did so on the 18,000-tick clock.
+- **A flip between two targets.** rs-l01-b07 (cold) walked toward one polar bear 37 off and another 59 off in turn, every 160 ticks, from 3,220 to the clock.
+- **Prey that fights back.** A polar bear drops fish, so `hunt::game` counted it as game. Polar bears killed four cold bots.
+- **No dusk stop.** rs-l02-b13 (badlands) walked toward far rabbits from 12,140 into the night; a creeper killed it at 13,580.
+
+### Done (world terms)
+Every walk the look makes counts in its invariant (dry unless food was gained), the look ends at dusk, it holds one animal until that animal is caught, gone or no longer a cover, and no animal that fights back is ever a cover or the hunt row's prey.
+
+### The fix
+`food::Look::target` (held), `Plan::cover_walk` (the held animal first, then the covers in rank order), every walk through `Look::walk`, `dusk_near` before any walk ("food look over (...; dusk)"), and `config/food.toml [plan] fights_back = ["polar_bear"]` read by `food::covers` and by `hunt::prey` (one marked line in hunt.rs). **A change to stack's behaviour:** the hunt row no longer hunts polar bears anywhere, opening or not. The look notes "hunt: skip polar_bear (fights back)" once per kind in view. Tests in `crates/plan/tests/food.rs`: b07's bears as no cover and no prey, the held target, walks toward counted dry, the look ending at dusk.
+
+### Last recorded failure
+rs-l01-b07, cold, race 46203958484 lane 1: two polar bears in turn from 3,220 to the clock; killed by a polar bear at 19,180.

@@ -42,6 +42,12 @@ under_rock_margin = 8
 # a stair task cuts six steps (lib.rs `stairs_to_surface` cuts toward a target 24 up), so four
 # without a rise is a dead end, not a slow climb.
 up_stall_tasks = 4
+# Wall 3 (docs/problems/food.md): animals that answer a hit, never a cover and never the hunt row's
+# prey. Of the creatures whose loot is safe food (data::generated::mobs Creature with a food drop),
+# the polar bear is the one that is a NeutralMob (PolarBear implements NeutralMob; its
+# HurtByTargetGoal answers a hit; 30 health, 6 damage a bite on Normal). Polar bears killed 4
+# bots of race 46203958484 (cold) that walked toward them as a food cover.
+fights_back = ["polar_bear"]
 
 # A leg: what it spends. rate_per_1000 is food points (hunger and saturation) a thousand ticks,
 # measured; hurt_hp is health expected to be healed over the leg (heal_per_hp each); sprint_m is

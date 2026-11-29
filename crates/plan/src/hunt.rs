@@ -119,10 +119,17 @@ pub fn prey(
     let Some(body) = w.body else {
         return Vec::new();
     };
+    // >>> food (78): never an animal that fights back (config/food.toml [plan] fights_back,
+    // docs/problems/food.md wall 3); the food plan notes "hunt: skip <kind> (fights back)".
+    let back = crate::food::fights_back_kinds();
+    // <<< food (78)
     let mut v: Vec<(f64, i32, EntityKind)> = w
         .entities
         .iter()
         .filter(|(id, e)| !e.dead && !refused.contains(id) && game(e.kind, rules))
+        // >>> food (78)
+        .filter(|(_, e)| !back.contains(&e.kind))
+        // <<< food (78)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= radius)
         .collect();

@@ -35,7 +35,7 @@ pub struct Exhaustion {
     pub heal_per_hp: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 pub struct PlanRules {
     pub walk_blocks_per_tick: f64,
     pub hunt_ticks: u64,
@@ -43,6 +43,8 @@ pub struct PlanRules {
     pub look_dry_walks: u32,
     pub under_rock_margin: i32,
     pub up_stall_tasks: u32,
+    /// Animals that answer a hit (wall 3): never a cover and never the hunt row's prey.
+    pub fights_back: Vec<String>,
 }
 
 /// What a leg is expected to spend: a measured rate over its ticks, the health expected to be
@@ -75,7 +77,24 @@ impl FoodRules {
                 c.block, c.item
             ));
         }
+        if let Some(k) = r
+            .plan
+            .fights_back
+            .iter()
+            .find(|k| EntityKind::from_name(k).is_none())
+        {
+            return Err(format!("food.toml: fights_back {k} is no entity"));
+        }
         Ok(r)
+    }
+
+    /// `[plan] fights_back` as kinds.
+    pub fn fights_back(&self) -> Vec<EntityKind> {
+        self.plan
+            .fights_back
+            .iter()
+            .filter_map(|k| EntityKind::from_name(k))
+            .collect()
     }
 
     /// The rules compiled in from `config/food.toml`.
@@ -100,6 +119,14 @@ impl FoodRules {
             })
             .collect()
     }
+}
+
+/// Wall 3: the animals that answer a hit, from `config/food.toml` (empty if the file does not
+/// read, which its own test forbids). The hunt row skips them (`hunt::prey`).
+pub fn fights_back_kinds() -> Vec<EntityKind> {
+    FoodRules::compiled()
+        .map(|r| r.fights_back())
+        .unwrap_or_default()
 }
 
 /// Food points (hunger and saturation) an item gives when eaten, if it is safe food.
@@ -253,10 +280,16 @@ pub fn covers(
         return Vec::new();
     };
     let walk = |d: f64| (d / food.plan.walk_blocks_per_tick).ceil() as u64;
+    let back = food.fights_back();
     let mut v: Vec<Cover> = w
         .entities
         .iter()
-        .filter(|(id, e)| !e.dead && !refused.contains(id) && crate::hunt::game(e.kind, rules))
+        .filter(|(id, e)| {
+            !e.dead
+                && !refused.contains(id)
+                && !back.contains(&e.kind)
+                && crate::hunt::game(e.kind, rules)
+        })
         .map(|(id, e)| {
             let d = distance(body.pos, e.pos);
             Cover::Hunt {
@@ -340,6 +373,13 @@ pub struct Look {
     pub over: bool,
     /// The plan was noted (once a stocking).
     pub noted: bool,
+    /// The animal the look walks toward, held until it is caught, gone or out of the covers
+    /// (wall 3: rs-l01-b07 turned between two polar bears every 160 ticks for 15,000).
+    #[serde(default)]
+    pub target: Option<i32>,
+    /// Kinds in view the look passed over because they fight back, noted once each.
+    #[serde(default)]
+    pub skipped: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -430,49 +470,43 @@ impl crate::Plan {
             );
             return done(self);
         }
-        // The best cover first: crops are this path's own; an animal in the hunt row's radius is
-        // left to it (it is in force whenever one is in view while provisioning).
-        let radius = self.hunt_radius(w, rules);
-        for c in &fp.covers {
-            match c {
-                Cover::Crops { cells, kind, .. } => {
-                    if let Some(t) = self.crop_task(w, cells, *kind, tick) {
-                        return Some(t);
-                    }
-                }
-                Cover::Hunt {
-                    entity, distance, ..
-                } => {
-                    if *distance <= radius {
-                        continue;
-                    }
-                    let Some(e) = w.entities.get(entity) else {
-                        continue;
-                    };
-                    let target = path::feet_cell(e.pos);
-                    let mut walk = Walk::new(
-                        target,
-                        Goal::Near {
-                            pos: target,
-                            range: radius / 2.0,
-                        },
-                        Arrive::Goal,
-                        tick,
-                    );
-                    if walk.route_now(w, tick) {
-                        self.walks += 1;
-                        self.note(
-                            tick,
-                            format!("food: walk toward {target:?}"),
-                            format!("the food plan's cover: {}", c.name()),
-                        );
-                        return Some(crate::Task::Explore(walk));
-                    }
-                    self.expanded += walk.expanded;
-                }
-            }
+        // Wall 3: no walk out at dusk (rs-l02-b13 walked toward far rabbits into the night and a
+        // creeper killed it at 13,580).
+        if self.dusk_near(w, tick) {
+            self.note(
+                tick,
+                "food look over".to_owned(),
+                format!("{}; dusk", fp.say()),
+            );
+            return done(self);
         }
-        match self.food_look.walk(fp.have, fp.covers.len(), &food.plan) {
+        let mut look = std::mem::take(&mut self.food_look);
+        self.note_fights_back(w, &food, &mut look, tick);
+        // A ripe crop in reach is dug: work, not a walk.
+        if let Some(t) = self.crop_in_reach(w, &fp.covers, tick) {
+            self.food_look = look;
+            return Some(t);
+        }
+        // Every walk counts (wall 3): one that gained no food is dry, whatever it went after.
+        let step = look.walk(fp.have, 0, &food.plan);
+        if step == LookStep::Walk {
+            let radius = self.hunt_radius(w, rules);
+            let t = self.cover_walk(
+                w,
+                &fp.covers,
+                radius,
+                &mut look,
+                "the food plan's cover",
+                tick,
+            );
+            self.food_look = look;
+            if t.is_some() {
+                return t;
+            }
+        } else {
+            self.food_look = look;
+        }
+        match step {
             LookStep::Over => {
                 self.note(
                     tick,
@@ -497,31 +531,136 @@ impl crate::Plan {
         }
     }
 
-    /// A ripe crop of the cover: dug when in reach, else walked to (the walk ends beside it and
-    /// the next choice digs it). Refused crops are skipped.
-    fn crop_task(
+    /// A ripe crop of any crops cover within reach of the eye: dug for its drop.
+    fn crop_in_reach(&mut self, w: &World, covers: &[Cover], tick: u64) -> Option<crate::Task> {
+        let body = w.body?;
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        let found = covers.iter().find_map(|c| match c {
+            Cover::Crops { cells, kind, .. } => cells
+                .iter()
+                .find(|c| {
+                    !self.refused_now(**c, tick) && distance(eye, centre(**c)) <= crate::walk::REACH
+                })
+                .map(|c| (*c, *kind)),
+            Cover::Hunt { .. } => None,
+        });
+        let (c, kind) = found?;
+        self.note(
+            tick,
+            format!("food: dig crop {kind:?} at {c:?}"),
+            "a ripe crop in reach, dug for its drop".to_owned(),
+        );
+        Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)))
+    }
+
+    /// The walk to the best cover (wall 3): the held animal while it is still a cover, else the
+    /// covers in rank order, ripe crops walked to beside, an animal beyond the hunt row's radius
+    /// walked toward (one in it is the hunt row's) and then held. A cover with no route is
+    /// refused (a crop cell) or let go (an animal).
+    fn cover_walk(
+        &mut self,
+        w: &World,
+        covers: &[Cover],
+        radius: f64,
+        look: &mut Look,
+        why: &str,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let held = look.target.and_then(|id| {
+            covers
+                .iter()
+                .find(|c| matches!(c, Cover::Hunt { entity, .. } if *entity == id))
+        });
+        if held.is_none() {
+            look.target = None;
+        }
+        for c in held.into_iter().chain(covers.iter()) {
+            match c {
+                Cover::Crops { cells, kind, .. } => {
+                    if let Some(t) = self.crop_walk(w, cells, *kind, tick) {
+                        return Some(t);
+                    }
+                }
+                Cover::Hunt {
+                    entity, distance, ..
+                } => {
+                    if *distance <= radius {
+                        continue;
+                    }
+                    let Some(e) = w.entities.get(entity) else {
+                        continue;
+                    };
+                    let target = path::feet_cell(e.pos);
+                    let mut walk = Walk::new(
+                        target,
+                        Goal::Near {
+                            pos: target,
+                            range: radius / 2.0,
+                        },
+                        Arrive::Goal,
+                        tick,
+                    );
+                    if walk.route_now(w, tick) {
+                        self.walks += 1;
+                        look.target = Some(*entity);
+                        self.note(
+                            tick,
+                            format!("food: walk toward {target:?}"),
+                            format!("{why}: {}; held, walk {} of the look", c.name(), look.walks),
+                        );
+                        return Some(crate::Task::Explore(walk));
+                    }
+                    self.expanded += walk.expanded;
+                    if look.target == Some(*entity) {
+                        look.target = None;
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Wall 3: each kind in view that fights back and would be game, noted once a look.
+    fn note_fights_back(&mut self, w: &World, food: &FoodRules, look: &mut Look, tick: u64) {
+        let rules = self.table.as_ref().map(|t| t.survival.clone());
+        let Some(rules) = rules else {
+            return;
+        };
+        for k in food.fights_back() {
+            let name = k.name().unwrap_or("?").to_owned();
+            if look.skipped.contains(&name) {
+                continue;
+            }
+            if w.entities
+                .values()
+                .any(|e| !e.dead && e.kind == k && crate::hunt::game(k, &rules))
+            {
+                look.skipped.push(name.clone());
+                self.note(
+                    tick,
+                    format!("hunt: skip {name} (fights back)"),
+                    "config/food.toml [plan] fights_back: never a cover, never the hunt's prey"
+                        .to_owned(),
+                );
+            }
+        }
+    }
+
+    /// A ripe crop of the cover walked to (the walk ends beside it and the next choice digs it).
+    /// Refused crops are skipped.
+    fn crop_walk(
         &mut self,
         w: &World,
         cells: &[Cell],
         kind: BlockKind,
         tick: u64,
     ) -> Option<crate::Task> {
-        let body = w.body?;
-        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
         let open: Vec<Cell> = cells
             .iter()
             .copied()
             .filter(|c| !self.refused_now(*c, tick))
             .collect();
         for c in &open {
-            if distance(eye, centre(*c)) <= crate::walk::REACH {
-                self.note(
-                    tick,
-                    format!("food: dig crop {kind:?} at {c:?}"),
-                    "a ripe crop in reach, dug for its drop".to_owned(),
-                );
-                return Some(crate::Task::Dig(crate::dig::Dig::new(w, *c, tick)));
-            }
             let mut walk = Walk::to_dig(*c, tick);
             if walk.route_now(w, tick) {
                 self.walks += 1;
@@ -685,55 +824,26 @@ impl crate::Plan {
             };
             return None;
         }
-        // The surface: the covers for a gap of the bar up to full.
+        // The surface: the covers for a gap of the bar up to full. Every walk counts (wall 3).
         let gap = f64::from(20 - w.player.food.unwrap_or(0));
-        for c in covers(w, rules, &food, gap, &self.refused_prey) {
-            match c {
-                Cover::Crops { cells, kind, .. } => {
-                    if let Some(t) = self.crop_task(w, &cells, kind, tick) {
-                        return Some(t);
-                    }
-                }
-                Cover::Hunt {
-                    entity, distance, ..
-                } => {
-                    if distance <= radius {
-                        continue;
-                    }
-                    let Some(e) = w.entities.get(&entity) else {
-                        continue;
-                    };
-                    let target = path::feet_cell(e.pos);
-                    let mut walk = Walk::new(
-                        target,
-                        Goal::Near {
-                            pos: target,
-                            range: radius / 2.0,
-                        },
-                        Arrive::Goal,
-                        tick,
-                    );
-                    if walk.route_now(w, tick) {
-                        self.walks += 1;
-                        self.note(
-                            tick,
-                            format!("food: walk toward {target:?}"),
-                            "up for food: an animal seen out of the hunt's reach".to_owned(),
-                        );
-                        return Some(crate::Task::Explore(walk));
-                    }
-                    self.expanded += walk.expanded;
-                }
-            }
+        let found = covers(w, rules, &food, gap, &self.refused_prey);
+        let mut look = std::mem::take(&mut self.food_up.look);
+        self.note_fights_back(w, &food, &mut look, tick);
+        if let Some(t) = self.crop_in_reach(w, &found, tick) {
+            self.food_up.look = look;
+            return Some(t);
         }
         let have = held(w, rules);
-        match self.food_up.look.walk(have, 0, &food.plan) {
-            LookStep::Walk => {
-                if let Some(t) = self.explore_walk(w, tick, "up for food: look for food") {
-                    return Some(t);
-                }
+        if look.walk(have, 0, &food.plan) == LookStep::Walk {
+            let t = self
+                .cover_walk(w, &found, radius, &mut look, "up for food", tick)
+                .or_else(|| self.explore_walk(w, tick, "up for food: look for food"));
+            self.food_up.look = look;
+            if t.is_some() {
+                return t;
             }
-            LookStep::Over => {}
+        } else {
+            self.food_up.look = look;
         }
         self.note(
             tick,

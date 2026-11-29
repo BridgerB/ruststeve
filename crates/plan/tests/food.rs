@@ -397,3 +397,135 @@ fn the_way_up_fails_fast_when_it_gains_no_height() {
     );
     assert!(p.food_up.rest_until > 0);
 }
+
+fn animal(w: &mut World, id: i32, kind: EntityKind, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: kind.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+fn clock(w: &mut World, day_time: i64) {
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: day_time,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: day_time,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+}
+
+/// The opening with 32 logs held, nothing to eat, by day.
+fn opening_world() -> World {
+    let mut w = world();
+    give(&mut w, 36, ItemKind::OakLog, 32);
+    w.held = 0;
+    clock(&mut w, 1000);
+    w
+}
+
+/// Wall 3, rs-l01-b07 (race 46203958484, cold): two polar bears 37 and 59 off were the food
+/// plan's covers, and the look turned between them every 160 ticks for 15,000. A polar bear
+/// fights back: it is no cover and no prey, and the look says so once.
+#[test]
+fn polar_bears_are_no_cover_and_no_prey() {
+    let r = rules();
+    let f = food_rules();
+    let mut w = opening_world();
+    animal(&mut w, 50, EntityKind::PolarBear, [37.5, 64.0, 0.5]);
+    animal(&mut w, 51, EntityKind::PolarBear, [-58.5, 64.0, 0.5]);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(p.covers.is_empty(), "{:?}", p.covers);
+    assert!(plan::hunt::prey(&w, &r, 24.0, &[]).is_empty());
+    let mut pl = race_plan();
+    for _ in 0..3 {
+        let _ = pl.step(&w);
+    }
+    let all = notes(&pl);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": hunt: skip polar_bear (fights back) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("food: walk toward")),
+        "{all:#?}"
+    );
+}
+
+/// Wall 3: the look holds its animal. With cow 61 held, the walk goes to it, not to cow 60,
+/// which now ranks first.
+#[test]
+fn the_look_holds_its_animal() {
+    let mut w = opening_world();
+    animal(&mut w, 60, EntityKind::Cow, [40.5, 64.0, 0.5]);
+    animal(&mut w, 61, EntityKind::Cow, [-60.5, 64.0, 0.5]);
+    let mut p = race_plan();
+    p.food_look.target = Some(61);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    let walks: Vec<&String> = all
+        .iter()
+        .filter(|n| n.contains("food: walk toward"))
+        .collect();
+    assert!(
+        walks
+            .first()
+            .is_some_and(|n| n.contains("food: walk toward (-61, 64, 0)")),
+        "{all:#?}"
+    );
+    assert_eq!(p.food_look.target, Some(61));
+}
+
+/// Wall 3: a walk toward an animal is a look walk like any other; with no food gained the look
+/// ends after `look_dry_walks` of them.
+#[test]
+fn walks_toward_an_animal_count_as_dry_look_walks() {
+    let f = food_rules();
+    let mut w = opening_world();
+    animal(&mut w, 60, EntityKind::Cow, [40.5, 64.0, 0.5]);
+    let mut p = race_plan();
+    p.food_look.have = Some(11.0);
+    p.food_look.walks = f.plan.look_dry_walks;
+    p.food_look.dry = f.plan.look_dry_walks - 1;
+    p.food_look.noted = true;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": food look over (") && n.contains("no food gained")),
+        "{all:#?}"
+    );
+    assert!(all.iter().any(|n| n.contains(": stocked (")), "{all:#?}");
+}
+
+/// Wall 3, rs-l02-b13 (race 46203958484, badlands): it walked toward far rabbits into the night
+/// and a creeper killed it at 13,580. At dusk the look ends and the stocking goes on.
+#[test]
+fn the_look_ends_at_dusk() {
+    let mut w = opening_world();
+    clock(&mut w, 12_500);
+    animal(&mut w, 60, EntityKind::Rabbit, [40.5, 64.0, 0.5]);
+    let mut p = race_plan();
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": food look over (") && n.contains("; dusk)")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("food: walk toward")),
+        "{all:#?}"
+    );
+}
