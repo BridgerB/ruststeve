@@ -6,7 +6,7 @@ tags: [plan, survival, retreat, progress-invariants, smelt, defend]
 aliases: [retreat path, retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@3051e64
+verifiedAgainst: ruststeve@be98189
 sourceRefs:
   - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
   - "ruststeve:config/goals.toml#retreat_returns = 1"
@@ -81,6 +81,10 @@ The flee search finds no route from a never-fought foe, or only a partial one th
   - each result, "<dig|wall|pillar> (x, y, z) broken / placed / budget spent (60 ticks) / given up, inside the fuse range / refused (…), …";
   - "none (<why>; …), …", once for each reason.
 - Unverified: 70-planner's tests (`crates/plan/tests/retreat_out.rs`) and a replan of b12 at 28600; whether one block of wall holds a creeper; the pillar's timing on the server.
+
+## A pressing foe never ends a creeper retreat (wall L4)
+
+The defend turns to a pressing foe once its own is farther than `defend_radius`, and a creeper retreat always is. Race 46214395151 rs-l02-b03 switched to a zombie with creepers at 7 and 8 and was blown up. Now `defend::never_fight_near` holds the switch while the defend's foe is a never-fought kind and one stands within `flee_radius` (8): noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. The zombie is not fled with the creeper: its own wall if the L3 pair shows deaths under the guard.
 
 ## What it does not do
 - Outside the granted blocks the defend (issue 76's file) is as before: its target, its stance and its away step.

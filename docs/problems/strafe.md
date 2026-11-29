@@ -146,3 +146,12 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 
 - The record is "Wall L3: the retreat's route (70-parity)" above: b13's flip-flop (fixed in ddc5a910, unit tests only), b12's death in a pocket closed to the walk (probe 46196836347), and the dig-out that is next.
 - **Done when:** a replan of b13 at 5600 holds the route; a replan of b12 at 28600 digs out and leaves the pocket. Then a short race from the nearest snapshot counts the new notes and the deaths to creepers.
+
+### L4: a pressing zombie ends a creeper retreat (race 46214395151, #74's fbc2f246, read-only)
+
+- **rs-l02-b03, a death:** it was retreating from creeper#1929 at 7760. At 7780 the ledger has "defend switched to Zombie 1648 from Creeper 1929 at 7.5", with creepers at 7 and 8. It fought the zombie (a crit, then plain strikes); creeper#1469's fuse was at 3 at 7840, and it died at 7860.
+- **Cause (from the code; the ledger lines fit it):** `Defend::step_inner`'s pressing switch turns to any hostile within `defend_radius` once the defend's own foe is farther than that. For a creeper retreat, its own foe is always farther than `defend_radius` (4), so the first zombie in reach ended the retreat while creepers stood at 7 and 8.
+- **Fix (lead-70, director's fence of 9:3x PM):** while the defend's foe is a never-fought kind and a live never-fought foe stands within `flee_radius` (8, goals.toml), the switch is held. It is noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. Tests: tests/retreat_path.rs, a zombie at 2 with the creeper at 7 (held, one note) and at 12 (turned to).
+- **Not in this fix:** fleeing the zombie with the creeper. The retreat moves away from the creeper and the zombie follows into it; zombie deaths under the guard, if the L3 pair shows them, are their own wall.
+- **Also on L3's ground (lead-74's read of the same race):** four never-fought retreats that never struck and died, rs-l01-b05 (9960), rs-l04-b04 (22400), rs-l06-b03 (9860), rs-l06-b13 (17580). The first two ledgers show "away steps … at 5.9", then "sprint refused, wall", then the fuse at 3: away steps into a wall with no way out asked, the shape `away_step_open` and the way out (L3) were built for. A hypothesis until the L3 pair is read.
+- **Done when:** the L3 snapshot pair counts the "defend held on" firings, the zombie and creeper deaths per arm.

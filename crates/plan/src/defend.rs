@@ -153,6 +153,10 @@ pub struct Defend {
     /// A retreat's way out of a pocket with no route away (wall L3: a dig, a wall, a pillar).
     #[serde(default)]
     pub way_out: crate::retreat_out::WayOut,
+    /// The pressing foe a switch was last held against while a never-fought foe stood within
+    /// `flee_radius` (wall L4): its note is written once a foe.
+    #[serde(default)]
+    pub held_for: Option<i32>,
     // <<< strafe (70)
 }
 
@@ -636,6 +640,21 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
     })
 }
 
+// >>> strafe (70): wall L4 (docs/problems/strafe.md). Race 46214395151 rs-l02-b03: a creeper
+// retreat at 7.5 switched to a pressing zombie, with creepers at 7 and 8, fought, and was blown up
+// at 7860. The nearest live never-fought foe within `flee_radius`, and its distance: while one
+// stands there, a running defend never turns to a pressing foe.
+pub fn never_fight_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
+    let body = w.body?;
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && rules.never_fight.contains(&e.kind))
+        .map(|(id, e)| (*id, distance(body.pos, e.pos)))
+        .filter(|(_, d)| *d <= rules.flee_radius)
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+}
+// <<< strafe (70)
+
 /// A fireball whose line passes this near the body's middle is stepped out of: clojurecraft
 /// measured 212 small fireballs, and every one of the 24 that hit passed within 1.4 blocks; none
 /// of 76 passing 1.5 or more away did (brain/oracle/architecture/cc-blaze-hunt.md).
@@ -823,6 +842,7 @@ impl Defend {
             // >>> strafe (70)
             route_held: 0,
             way_out: Default::default(),
+            held_for: None,
             // <<< strafe (70)
             notes: Vec::new(),
         }
@@ -1060,7 +1080,29 @@ impl Defend {
             .get(&self.foe)
             .filter(|e| !e.dead)
             .map(|e| distance(body.pos, e.pos));
+        // >>> strafe (70): wall L4. A never-fought foe's retreat is never dropped for a pressing
+        // foe while one stands within `flee_radius`; the hold is noted once a pressing foe.
+        let never_held = rules.never_fight.contains(&self.kind)
+            && own.is_none_or(|d| d > rules.defend_radius)
+            && never_fight_near(w, rules).is_some_and(|(nid, nd)| {
+                if let Some((pid, pkind)) = pressing(w, rules, self.foe)
+                    && self.held_for != Some(pid)
+                {
+                    self.held_for = Some(pid);
+                    self.notes.push(format!(
+                        "defend held on {:?} {} at {:.1}: {pkind:?} {pid} presses, a never-fought \
+                         foe ({nid}) within {:.1} at {nd:.1}",
+                        self.kind,
+                        self.foe,
+                        own.unwrap_or(f64::NAN),
+                        rules.flee_radius
+                    ));
+                }
+                true
+            });
+        // <<< strafe (70)
         if own.is_none_or(|d| d > rules.defend_radius)
+            && !never_held // strafe (70): wall L4
             && let Some((id, kind)) = pressing(w, rules, self.foe)
         {
             self.notes.push(format!(

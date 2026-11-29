@@ -750,3 +750,65 @@ fn a_far_creeper_s_route_that_passes_nearer_but_outside_never_close_is_taken() {
         d.notes
     );
 }
+
+/// `flat_with_creeper(at)` and a zombie 2 west of the feet, inside `defend_radius`: it presses.
+fn creeper_and_zombie(at: f64) -> World {
+    let mut w = flat_with_creeper(at);
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 1648,
+        uuid: [0; 16],
+        kind: EntityKind::Zombie.id(),
+        x: 6.5,
+        y: 64.0,
+        z: 8.5,
+        velocity: [0.0; 3],
+    }));
+    w
+}
+
+/// Wall L4 (race 46214395151 rs-l02-b03): a creeper retreat at 7.5 switched to a pressing zombie
+/// with creepers at 7 and 8, fought it, and was blown up. With a never-fought foe within
+/// `flee_radius` the retreat is held: no switch, noted once for that zombie.
+#[test]
+fn a_pressing_zombie_never_ends_a_creeper_retreat_with_the_creeper_near() {
+    let r = rules();
+    let w = creeper_and_zombie(7.0);
+    let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    for tick in 1..=10 {
+        d.step(&w, &r, tick);
+        assert_eq!(d.foe, 145, "tick {tick}: {:?}", d.notes);
+        assert_eq!(d.stance, Stance::Retreat, "tick {tick}");
+    }
+    let held: Vec<&String> = d
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("defend held on Creeper 145 at 7.0: Zombie 1648 presses"))
+        .collect();
+    assert_eq!(held.len(), 1, "{:?}", d.notes);
+    assert!(
+        !d.notes.iter().any(|n| n.starts_with("defend switched to")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// Off the guard the switch is as before (#76's): the creeper past `flee_radius`, the pressing
+/// zombie is turned to.
+#[test]
+fn a_pressing_zombie_is_turned_to_when_no_creeper_is_within_flee_radius() {
+    let r = rules();
+    assert!(12.0 > r.flee_radius);
+    let w = creeper_and_zombie(12.0);
+    let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
+    d.step(&w, &r, 1);
+    assert_eq!(d.foe, 1648, "{:?}", d.notes);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("defend switched to Zombie 1648 from Creeper 145 at 12.0")),
+        "{:?}",
+        d.notes
+    );
+    assert!(!d.notes.iter().any(|n| n.starts_with("defend held on")));
+}
