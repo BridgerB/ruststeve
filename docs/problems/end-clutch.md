@@ -59,3 +59,17 @@ A bot knocked off the ground by the dragon with a water bucket held lands in its
   - End deaths: 1/4, against main's 3/4.
   - Wins: 0/4, against main's 1/4. Three bots capped alive at 48,000, the dragon at 178.9, 46.6 and 7.1.
   - The new code fired: 12 "step-off refused: no wide side", 1 "press held at the edge", 15 clutch-downs, 4 resumes past the island.
+
+## The dragon dead and no exit (main 3cc8fc5b, race 46221357439 lane 0, rs-l00-b00)
+- **Needs:** with the dragon dead, the bot walks into the exit portal (`Want::Exit`) and the run reaches `win`, whatever row held it at the kill.
+- **Done (world terms):** every run whose ledger says "dragon dead" also says "credits" and "stage win", or writes why not.
+- **What happened** (cap 72,000, crystals_1 l0 snapshot):
+  - 37,940: task #58, the dragon fight, begins.
+  - 38,940: "dragon dead (entity event 3)", then "dragon: go [1, 62, -2] to the exit portal".
+  - 38,980: "dragon: hold waiting for the exit portal", 3.0 from the fountain.
+  - 39,140: "end #58 dragon after 1200 ticks: dragon fight hands back". The task's 1,200-tick hand-back came 200 ticks after the kill, inside the wait for the portal to light.
+  - Then, at 39,140, "end: up a pillar at (1, 63, -2), the crystals' task first (0 crystals alive, 3 pillars standing)".
+  - From there no task started again. The ledger shows only "spikes: no crystal left" (×22), "spikes: no way yet to the water left at (-10, 65, -10)" (×21) and "end: no more walks to the bunker", to "NoProgress for 24,000 ticks". The run never reached `win`.
+- **The fix arm's wins** (46221346167 lanes 0 and 1) killed the dragon 800 ticks into the dragon task, saw the portal within 200 ticks and exited inside the same task (lane 1: dead 21,360, "dragon: exit [2, 62, 1]" and "credits" at 21,560). The same hand-back would strand it too: the code is the same on both arms, and on b310d7d3 (#96 does not touch it).
+- **Cause (hypothesis, from the ledger):** after the hand-back, E3's "up a pillar" row (`end.rs`: `on_pillar` or `on_spike`, then `end_spikes`) runs ahead of `dragon_task` and keeps the bot on the crystals' rows with no crystal left, so `decide`'s `Want::Exit` never runs again. Why (1, 63, -2) beside the fountain reads as a pillar (a recorded pillar's column, or `tower` taking the exit portal's bedrock as a free-standing column) is unconfirmed. A `why` at 39,140 with a block slice would show it.
+- **Proposed fix (structural):** with the dragon seen dead and the run not won, the dragon task (the exit) goes ahead of E3's and E4's rows, and a hand-back with the dragon dead is never taken (a progress invariant: the exit's walk), noted when it fires.
