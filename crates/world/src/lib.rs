@@ -840,7 +840,29 @@ pub struct World {
     /// game time it came with and its rate. `day_time` runs it on from there.
     #[serde(default)]
     pub day_clock: Option<DayClock>,
+    // >>> food (78)
+    /// The last use of a held fishing rod (`Act::UseItem` with a rod in the main hand): a cast
+    /// when the bot had no bobber out, else a reel of that bobber. With the casts and reels
+    /// counted, for the ledger and so a reel is sent once per bite.
+    #[serde(default)]
+    pub last_rod: Option<RodUse>,
+    #[serde(default)]
+    pub rod_casts: u64,
+    #[serde(default)]
+    pub rod_reels: u64,
+    // <<< food (78)
 }
+
+// >>> food (78)
+/// A fishing rod used (`World::last_rod`).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RodUse {
+    /// World ticks when it went.
+    pub at_tick: u64,
+    /// The bobber it reeled in; `None` for a cast.
+    pub reeled: Option<i32>,
+}
+// <<< food (78)
 
 /// The overworld clock as last told (`protocol::OVERWORLD_CLOCK`).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -1078,6 +1100,30 @@ impl World {
     pub fn in_love(&self, e: &Entity) -> bool {
         e.in_love_until
             .is_some_and(|t| t > self.session.server_ticks)
+    }
+
+    /// A use of the held item: with a fishing rod in the main hand, a cast when the bot has no
+    /// bobber out and a reel of the one it has (`FishingRodItem.use`), recorded and counted.
+    fn rod_used(&mut self) {
+        let held = self.inventory.slots.get(&(36 + i16::from(self.held)));
+        if held.is_none_or(|(k, _)| *k != ItemKind::FishingRod) {
+            return;
+        }
+        let reeled = self.own_bobber().map(|(id, _)| id);
+        match reeled {
+            Some(_) => self.rod_reels += 1,
+            None => self.rod_casts += 1,
+        }
+        self.last_rod = Some(RodUse {
+            at_tick: self.ticks,
+            reeled,
+        });
+    }
+
+    /// Whether a reel of the bot's bobber `id` has gone already (the server's removal of it can
+    /// take a tick or two to come back: a second use meanwhile would cast again).
+    pub fn reeled(&self, id: i32) -> bool {
+        self.last_rod.is_some_and(|r| r.reeled == Some(id))
     }
     // <<< food (78)
 
@@ -1550,6 +1596,9 @@ impl World {
             }
             Act::UseItem => {
                 self.sequence_sent += 1;
+                // >>> food (78)
+                self.rod_used();
+                // <<< food (78)
                 // The server snaps the player to this rotation before the use
                 // (`handleUseItem`): a bucket goes along it, so it carries the look's pitch
                 // (issue 14a parity found every real bucket use level at pitch 0).

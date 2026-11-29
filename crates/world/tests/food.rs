@@ -2,10 +2,12 @@
 //! hook, and an animal's love.
 
 use data::BlockKind;
-use protocol::S2c;
 use protocol::metadata::MetaValue;
+use protocol::slot::Slot;
+use protocol::{C2s, S2c};
 use world::{
-    BOBBER_BITING, BOBBER_HOOKED, BlockPos, Bobber, CropAge, EVENT_LOVE, Event, LOVE_TICKS, World,
+    Act, BOBBER_BITING, BOBBER_HOOKED, BlockPos, Bobber, CropAge, EVENT_LOVE, Effect, Event,
+    LOVE_TICKS, World,
 };
 
 /// A world holding `state` at (1, 64, 1), as a `block_update` puts it there.
@@ -144,4 +146,30 @@ fn hearts_put_an_animal_in_love_for_its_love_time() {
     assert_eq!(w.entities[&20].in_love_until, Some(now + LOVE_TICKS));
     assert!(w.in_love(&w.entities[&20]));
     assert_eq!(w.entities[&21].in_love_until, None);
+}
+
+#[test]
+fn a_rod_use_casts_then_reels_its_bobber_once() {
+    let mut w = joined();
+    // A use with no rod held is not a rod's.
+    w.step(&Event::Act(Act::UseItem));
+    assert_eq!((w.rod_casts, w.rod_reels, w.last_rod), (0, 0, None));
+    w.step(&Event::Packet(S2c::ContainerSetSlot {
+        window: 0,
+        state_id: 1,
+        slot: 36,
+        item: Slot::item(data::ItemKind::FishingRod.id(), 1),
+    }));
+    let out = w.step(&Event::Act(Act::UseItem));
+    assert!(matches!(
+        out[..],
+        [Effect::Send(C2s::UseItem { hand: 0, .. })]
+    ));
+    assert_eq!((w.rod_casts, w.rod_reels), (1, 0));
+    assert_eq!(w.last_rod.map(|r| r.reeled), Some(None));
+    hook(&mut w, 31, 7);
+    assert!(!w.reeled(31));
+    w.step(&Event::Act(Act::UseItem));
+    assert_eq!((w.rod_casts, w.rod_reels), (1, 1));
+    assert!(w.reeled(31));
 }
