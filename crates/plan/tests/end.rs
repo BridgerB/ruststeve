@@ -1865,3 +1865,40 @@ fn a_resume_on_a_spike_top_past_the_island_never_bridges() {
         notes(&p)
     );
 }
+
+// >>> exit (80)
+#[test]
+fn with_the_dragon_dead_the_exit_comes_before_a_pillar_standing() {
+    // Race 46221357439 lane 0: the dragon dead at 38,940, E4's pillars standing; after the fight
+    // handed back, "end: up a pillar" held the bot and it never walked into the exit portal.
+    let mut w = world(4, 0..=7, [20.5, 74.0, 0.5]);
+    for y in 64..=73 {
+        set(&mut w, (20, y, 0), BlockKind::EndStone);
+    }
+    let mut p = racer();
+    p.end.bridged = true;
+    p.end.stock_over = true;
+    p.spikes.pillars.push(plan::spikes::PillarRec {
+        x: 20,
+        z: 0,
+        base: 63,
+    });
+    // The dragon alive: the pillar's row, as before.
+    assert!(!matches!(p.end_task(&w, 100), Some(plan::Task::Dragon(_))));
+    // Dead, the run not won: the fight (its `Want::Exit`) first, said.
+    p.dragon.dead = true;
+    assert!(
+        matches!(p.end_task(&w, 101), Some(plan::Task::Dragon(_))),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        noted(&p, "exit: the dragon dead, the exit first"),
+        "{:?}",
+        notes(&p)
+    );
+    // Won: no exit wanted.
+    w.won = true;
+    assert!(!matches!(p.end_task(&w, 102), Some(plan::Task::Dragon(_))));
+}
+// <<< exit (80)
