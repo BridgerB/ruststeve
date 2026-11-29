@@ -94,6 +94,12 @@ pub const HEARING: f64 = 16.0;
 /// own act (its kill's drops, a block it broke, an eye it threw) is known without it.
 pub fn entity_seen(w: &World, e: &world::Entity) -> bool {
     let f = crate::path::feet_cell(e.pos);
+    // No column held at the entity's cell (a hand-built test world with no chunks; in a race the
+    // server tracks entities only within the loaded view): no block known that could hide it, so
+    // nothing to judge, and it is not refused. Sealed means sealed by blocks the world holds.
+    if kind(w, f).is_none() {
+        return true;
+    }
     source(w, f).is_some() || source(w, (f.0, f.1 + 1, f.2)).is_some()
 }
 

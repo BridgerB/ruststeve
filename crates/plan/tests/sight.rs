@@ -162,13 +162,14 @@ fn the_food_hunt_never_chooses_a_sealed_animal_and_notes_it_once() {
 fn the_defend_never_chooses_a_sealed_foe_out_of_reach_and_takes_a_seen_one() {
     let r = rules();
     let mut w = world();
-    let deep = cave(&mut w, (4, 58, 0));
+    // Within defend_radius 4 (3.3 off) but sealed and out of a strike's reach (4.8 from the eye).
+    let deep = cave(&mut w, (1, 61, 1));
     add(&mut w, 70, EntityKind::Zombie, deep);
     let c71 = cave(&mut w, (-6, 56, 0));
     add(&mut w, 71, EntityKind::Skeleton, c71);
     let foe = plan::defend::foe_except(&w, &r, &[], &[]);
     assert!(foe.is_none(), "sealed foes chosen: {foe:?}");
-    add(&mut w, 72, EntityKind::Zombie, [5.5, 64.0, 0.5]);
+    add(&mut w, 72, EntityKind::Zombie, [3.5, 64.0, 0.5]);
     let foe = plan::defend::foe_except(&w, &r, &[], &[]);
     assert_eq!(foe.map(|f| f.0), Some(72));
 }
@@ -198,7 +199,9 @@ fn an_item_sealed_away_is_unseen_but_the_bots_own_drop_fallen_in_is_still_collec
     assert_eq!(d.drop, Some(ItemKind::Cobblestone));
     set(&mut w, target, BlockKind::Air);
     d.tries = 1;
-    let fell = cave(&mut w, (1, 60, 0));
+    // One cell sealed in the stone 2.7 from the broken block's centre (the dig's DROP_RANGE 3).
+    set(&mut w, (2, 61, 0), BlockKind::Air);
+    let fell = [2.5, 61.0, 0.5];
     item(&mut w, 91, ItemKind::Cobblestone, fell);
     assert!(!seen::entity_id_seen(&w, 91), "the drop is out of sight");
     let _ = d.step(&w, 10);
