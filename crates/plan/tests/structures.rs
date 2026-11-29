@@ -154,3 +154,37 @@ fn a_buried_marker_makes_no_structure() {
     let w = world(1, &[], [0.5, 64.0, 0.5]);
     assert!(w.memory.markers(OVERWORLD).is_empty());
 }
+
+/// Wall 5: a desert temple read from its markers refuses a dig of its floor over the hidden room,
+/// the room's air and its TNT; a cell three off the centre is dug as any. The gate refuses a dig
+/// chosen there, noted.
+#[test]
+fn a_dig_over_a_desert_temples_room_is_refused() {
+    let mut w = world(1, &[], [0.5, 64.0, 0.5]);
+    let blue = (8, 64, 8);
+    see(&mut w, blue, BlockKind::BlueTerracotta, 1);
+    see(&mut w, (9, 64, 8), BlockKind::OrangeTerracotta, 2);
+    see(&mut w, (2, 70, 8), BlockKind::CutSandstone, 3);
+    assert!(plan::structures::trap_refusal(&w, &[blue]).is_some());
+    assert!(plan::structures::trap_refusal(&w, &[(9, 64, 9)]).is_some());
+    assert!(
+        plan::structures::trap_refusal(&w, &[(8, 53, 8)]).is_some(),
+        "the plate"
+    );
+    assert!(
+        plan::structures::trap_refusal(&w, &[(7, 51, 9)]).is_some(),
+        "the TNT"
+    );
+    assert!(plan::structures::trap_refusal(&w, &[(11, 64, 8)]).is_none());
+    let mut p = Plan::with_table(Aim::Race, table());
+    let dig = plan::dig::Dig::new(&w, blue, 10);
+    let out = p.structures_gate(&w, Task::Dig(dig), 10);
+    assert!(matches!(out, Task::Idle));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("dig refused at") && e.why.contains("desert temple")),
+        "{:#?}",
+        p.events
+    );
+}

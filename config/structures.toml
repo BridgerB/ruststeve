@@ -61,11 +61,14 @@ radius = 40
 # a player's, never here). Beds also stand in igloos; hay bales in pillager outposts.
 markers = [["bell", 0.95], ["dirt_path", 0.6], ["#beds", 0.5], ["composter", 0.4], ["smithing_table", 0.5], ["fletching_table", 0.4], ["cartography_table", 0.4], ["lectern", 0.4], ["barrel", 0.3], ["smoker", 0.4], ["blast_furnace", 0.4], ["grindstone", 0.4], ["stonecutter", 0.4], ["loom", 0.4], ["hay_block", 0.3]]
 band = [-64, 320]
-# Expected chests near the markers seen, by kind: an estimate (a village has a house chest in
-# about half its houses and one smith in two to four villages; to be counted on the seeds by a
-# probe, docs/problems/structures.md). The house table is the plains one: the biome's own
-# house table is not known from the markers.
-tables = [["village/village_plains_house", 1.5], ["village/village_weaponsmith", 0.25], ["village/village_toolsmith", 0.15], ["village/village_armorer", 0.1], ["village/village_temple", 0.25], ["village/village_butcher", 0.2]]
+# Expected chests near the markers seen: each house pick's chests by table (the houses pool's
+# weights joined with each template's chest block entities, probe 46211509260: plains 0.149 a
+# pick, of them plains_house 0.069, weaponsmith 0.023, fisher 0.023, tannery 0.023,
+# cartographer 0.011) times 8 houses within the radius (an estimate: the jigsaw's size 6 and
+# max_distance_from_center 80 give a village of about 15 houses, half of them near the
+# markers seen). Plains is the commonest village and its pool is the one read; the biome is not
+# known from the markers (desert 0.181 a pick, taiga 0.316, with a toolsmith in both).
+tables = [["village/village_plains_house", 0.55], ["village/village_weaponsmith", 0.18], ["village/village_fisher", 0.18], ["village/village_tannery", 0.18], ["village/village_cartographer", 0.09]]
 
 [[structure]]
 kind = "shipwreck"
@@ -77,9 +80,9 @@ radius = 16
 # (sea level 63; wrecks lie on the ocean floor, 30 to 63, or beached).
 markers = [["#planks", 0.7]]
 band = [30, 70]
-# A whole wreck holds a supply, a treasure and a map chest; a broken one fewer (an estimate:
-# ShipwreckPieces' templates).
-tables = [["shipwreck_supply", 0.7], ["shipwreck_treasure", 0.7], ["shipwreck_map", 0.5]]
+# The 20 shipwreck templates' chest markers (probe 46211509260, their structure blocks'
+# metadata): a supply chest in 14, a treasure chest in 14, a map chest in 16.
+tables = [["shipwreck_supply", 0.7], ["shipwreck_treasure", 0.7], ["shipwreck_map", 0.8]]
 
 [[structure]]
 kind = "desert_temple"
@@ -120,6 +123,24 @@ tnt = [[-1, -13, -1], [1, -13, 1]]
 shaft = [[-1, -11, -1], [1, -1, 1]]
 chests = [[2, -11, 0], [-2, -11, 0], [0, -11, 2], [0, -11, -2]]
 
+# --- A ruined portal completed in place (plan::structures::ruin_choice, director 2026-11-28) ---
+[portal]
+# Frame blocks (obsidian or crying obsidian) a standard 4 by 5 frame must show, every one of its
+# ten cells seen, before it is a ruin to complete: an estimate (the ruined_portal templates leave
+# a frame part built; fewer than four is little better than a cast).
+min_frame = 4
+# Ticks a frame cell costs the cast: issue 83's lane 1 cast 10 fills in 5,460 ticks (124 ops,
+# docs/problems/lava-portal.md, the judge's first table): 546 a cell.
+cell_ticks = 546
+# Ticks a block of the walk to the ruin or the lava site: the detour's own (6, above).
+ticks_per_block = 6.0
+# A ruin needing pours takes its lava from a source within this of the frame (cast::LAVA_RADIUS).
+lava_radius = 48.0
+# Frame anchors (obsidian and crying obsidian seen) tried a look, the nearest first: a lava lake's
+# shore can hold hundreds of obsidian, and each anchor tries 40 frames (four facings, ten cells);
+# a look must stay well under a tick (a 130 ms look got a bot dropped: race 45350933958 lane 1).
+max_anchors = 64
+
 # --- What an item is worth to the run ---
 # ticks: what one costs the bot otherwise, while it is short. want: how many the run needs
 # before `until`; the worth is counted only while the stage reached is under `until`. Items
@@ -147,10 +168,9 @@ ticks = 400
 item = "obsidian"
 want = 10
 until = "nether"
-# 0 until the cast places held obsidian: it pours every frame block from lava and water
-# (plan::build, plan::cast), so obsidian in the pack saves nothing yet
-# (docs/problems/structures.md wall 2).
-ticks = 0
+# The cast puts held obsidian into a frame cell before its pours (build::with_held_obsidian):
+# each saves a cell's fill, pours and scoop, [portal] cell_ticks (546).
+ticks = 546
 
 [[worth]]
 item = "gold_ingot"
@@ -286,6 +306,14 @@ items = [["bread", 5.066], ["rotten_flesh", 5.066], ["redstone", 1.447], ["gold_
 [[table]]
 name = "village/village_butcher"
 items = [["porkchop", 1.286], ["beef", 1.286], ["mutton", 1.286], ["wheat", 1.286], ["coal", 0.643]]
+
+[[table]]
+name = "village/village_tannery"
+items = [["bread", 2.344], ["emerald", 0.469], ["leather", 0.375]]
+
+[[table]]
+name = "village/village_cartographer"
+items = [["paper", 2.700], ["bread", 2.250], ["map", 1.200], ["stick", 0.450], ["compass", 0.300]]
 
 [[table]]
 name = "village/village_fisher"

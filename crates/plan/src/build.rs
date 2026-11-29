@@ -65,6 +65,11 @@ pub enum Done {
     Dimension(String),
     Or(Vec<Done>),
     And(Vec<Done>),
+    // >>> structures (84): a place op of a held block is skipped when none is held.
+    /// No item of this kind held (issue 84): held obsidian goes into the frame before any pour,
+    /// and with none held the pours cast the cell as before.
+    NotHeld(ItemKind),
+    // <<< structures (84)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -95,6 +100,10 @@ pub enum Step {
     Light,
     Enter,
     Verify,
+    // >>> structures (84)
+    /// Held obsidian put into a frame cell before its pours (issue 84).
+    Held,
+    // <<< structures (84)
 }
 
 impl Step {
@@ -114,6 +123,9 @@ impl Step {
             Step::Light => "light",
             Step::Enter => "enter",
             Step::Verify => "verify",
+            // >>> structures (84)
+            Step::Held => "held",
+            // <<< structures (84)
         }
     }
 }
@@ -520,6 +532,47 @@ pub fn frame_plan(f: Frame, enter: bool, h: i32) -> Vec<Op> {
     out
 }
 
+// >>> structures (84): held obsidian into the frame before any pour (docs/problems/structures.md
+// wall 2, director 2026-11-28).
+fn name_item(k: ItemKind) -> &'static str {
+    k.name().unwrap_or("unknown")
+}
+
+/// The plan with, before each frame cell's lava pour, a place of held obsidian into the cell's
+/// hole: done once the cell is obsidian, or skipped when no obsidian is held (the pours then
+/// cast it as before). A crying obsidian cell is dug first by the cell's hole op (its done is
+/// obsidian or not solid), so it is replaced, never counted (`PortalShape`'s frame is
+/// obsidian alone).
+pub fn with_held_obsidian(plan: Vec<Op>, f: Frame) -> Vec<Op> {
+    let mut out = Vec::with_capacity(plan.len() + FRAME_CELLS.len());
+    for op in plan {
+        if op.kind == OpKind::Pour
+            && op.step == Step::Lava
+            && let Some(c) = op.cell
+        {
+            let hole = f.at((c.0, c.1, 0));
+            out.push(Op {
+                kind: OpKind::Place,
+                pos: Some(hole),
+                stand: op.stand,
+                item: Some(ItemKind::Obsidian),
+                aim: None,
+                into: None,
+                cell: Some(c),
+                face: None,
+                step: Step::Held,
+                done: Done::Or(vec![
+                    Done::Block(hole, BlockKind::Obsidian),
+                    Done::NotHeld(ItemKind::Obsidian),
+                ]),
+            });
+        }
+        out.push(op);
+    }
+    out
+}
+// <<< structures (84)
+
 // ---------------------------------------------------------------- reading the world
 
 fn kind_at(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
@@ -560,6 +613,9 @@ pub fn holds(w: &World, d: &Done) -> bool {
         Done::Dimension(name) => w.dimension.as_ref().is_some_and(|d| &d.name == name),
         Done::Or(ds) => ds.iter().any(|d| holds(w, d)),
         Done::And(ds) => ds.iter().all(|d| holds(w, d)),
+        // >>> structures (84)
+        Done::NotHeld(k) => crate::craft::count(w, *k) <= 0,
+        // <<< structures (84)
     }
 }
 
@@ -597,6 +653,9 @@ pub fn done_text(d: &Done) -> String {
                 .map(|d| format!(" {}", done_text(d)))
                 .collect::<String>()
         ),
+        // >>> structures (84)
+        Done::NotHeld(k) => format!("[:not-held :{}]", name_item(*k)),
+        // <<< structures (84)
     }
 }
 

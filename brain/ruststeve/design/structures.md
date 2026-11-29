@@ -24,6 +24,7 @@ related:
   - "[[memory-sightings]]"
   - "[[chests]]"
   - "[[strict-no-xray]]"
+  - "[[portal-cast]]"
 ---
 
 # Structures
@@ -48,7 +49,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 
 ## Loot and worth
 - The expected count of each item in one chest is read from the 26.1.2 jar's loot tables (probe 46208059851): mean rolls times weight share times mean count. A shipwreck's treasure chest holds 8.1 iron ingots and 12 nuggets; a weaponsmith's 1.5 ingots; a ruined portal's 0.6 flint and steel, 1.5 flint, 0.9 obsidian.
-- An item is worth `ticks` while the run is short of `want` before the stage `until`. Iron is 1,380 ticks an ingot until `ready` (docs/problems/seeds.md G3); food 375 ticks a hunger point until `ready` (G1). Armour, tools and buckets count as their ingots (`counts_as`). Obsidian and gold are worth 0 until something spends them (the cast pours every frame block; #82's barter is not merged).
+- An item is worth `ticks` while the run is short of `want` before the stage `until`. Iron is 1,380 ticks an ingot until `ready` (docs/problems/seeds.md G3); food 375 ticks a hunger point until `ready` (G1). Armour, tools and buckets count as their ingots (`counts_as`). Obsidian is worth the cast's 546 ticks a frame cell: the cast puts held obsidian into its frame before any pour, and a seen ruined portal's frame is completed in place when cheaper ([[portal-cast]]). Gold is worth 0 until something spends it (#82's barter is not merged).
 - A structure's worth is its confidence times the sum, over the items short, of the expected count capped at the shortfall times each item's worth.
 
 ## The detour
@@ -60,6 +61,10 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 ## The trap
 - From `DesertPyramidPiece.postProcess` (javap, probe 46208059851): under the blue terracotta at the floor's centre, a 3 by 3 shaft of air runs 11 down; the stone pressure plate is at its bottom's centre; 9 TNT lie two under the room's floor; the four chests stand two out from the plate. `trap_cells` gives those cells.
 - `path::classify` makes every pressure plate and tripwire `Awkward`: never a feet cell, never a landing.
+- A dig chosen on the floor over a temple's room, in the room's air or on its TNT is refused at the gate (`trap_refusal`, noted "dig refused at ..."), the cells from a temple read from markers seen (its blue terracotta). Stairs and tunnels do not ask it yet.
+
+## The ruined portal's frame
+- `PortalShape`'s frame is obsidian alone (`FRAME` is `state.is(Blocks.OBSIDIAN)`); ruined portals age 15% of their obsidian into crying obsidian at placement (`BlockAgeProcessor`, probe 46212205651; the templates hold none, probe 46211509260). `ruins` finds a seen frame, `ruin_choice` completes it when cheaper than a cast beside lava, crying cells dug and refilled ([[portal-cast]]).
 
 ## Limits
 - The world does not yet record markers: its hooks wait for gen-xray's true sight in main (director, 2026-11-28). Until then no marker is seen in a run and the gate never fires live.

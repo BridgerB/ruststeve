@@ -8,11 +8,13 @@ Issue 84 loots villages, ruined portals, shipwrecks and temples for early gear. 
 - **Done in world terms:** a temple's room enters memory only once a dig opens it to the bot's eye.
 - **Now:** markers use the shared seen path only (director, 2026-11-28); the desert temple's detour is refused by its rule in `config/structures.toml`, noted at every weighing. The sealed-room guard test goes in with the world hooks, `#[ignore]`d until gen-xray's true sight is in main, then un-ignored.
 
-## Wall 2. Obsidian in the pack saves nothing yet
+## Wall 2. Obsidian in the pack saved nothing (fixed, not raced)
 - **Needs:** a ruined portal's obsidian (0.9 a chest, the jar) and its frame to shorten the portal.
-- **Risk:** the cast pours every frame block from lava and water (`plan::build`, `plan::cast`); no task places held obsidian. Counting it would value a detour on loot nothing uses.
-- **Now:** obsidian's worth is 0. A ruined portal is chosen before the Nether on what is used: flint and steel (its ingot and flint), flint and food. The unit test says so.
-- **Done in world terms:** the cast puts a held obsidian block into its frame instead of a pour, and obsidian's worth becomes the cast's ticks a block (to be measured from the cast's ledger).
+- **Was:** the cast poured every frame block from lava and water (`plan::build`, `plan::cast`); no task placed held obsidian, so obsidian was worth 0.
+- **Fix** (director's fence, 2026-11-28: build.rs and cast.rs inside marked blocks): held obsidian goes into each frame cell before its pours (`build::with_held_obsidian`); a seen ruined portal's frame is completed in place when it costs fewer ticks than the cast beside lava (`structures::ruin_choice`); every cast says its choice once ("portal: complete the ruin", "place held obsidian" or "cast beside lava", with counts and distances). Obsidian is worth the cast's 546 ticks a cell (issue 83's lane 1: 10 fills in 5,460 ticks).
+- **Crying obsidian:** a ruin's crying cell is dug and replaced; its dig (about 834 ticks with an iron pickaxe, `incorrect_for_iron_tool`, no drop) is in the choice. The ruined portal templates hold none (probe 46211509260: 11 to 17 obsidian, 0 crying); the crying cells come at placement: `BlockAgeProcessor.maybeReplaceObsidian` turns an obsidian block crying with `PROBABILITY_OF_REPLACING_OBSIDIAN` 0.15, and `PortalShape`'s `FRAME` predicate is `state.is(Blocks.OBSIDIAN)` alone, so a crying cell never counts as frame (javap, probe 46212205651).
+- **Tests:** `crates/plan/tests/ruin_portal.rs`: held obsidian before any pour; the ruin over a lava site 60 blocks off; a crying cell dug and refilled; a frame in rock plans nothing.
+- **Not verified:** a real ruin's ground. The plan's room, floors and stair were written for a rock face; a ruin on open ground lays its floors and walls with fillers, untested on a server. The race judges it once the world records markers (wall 3).
 
 ## Wall 3. The world records no markers yet
 - **Needs:** `World::observe` and `observe_column` to pass each marker seen to `Memory::record_marker`.
@@ -20,9 +22,10 @@ Issue 84 loots villages, ruined portals, shipwrecks and temples for early gear. 
 - **Now:** the memory record, the planner and its tests are in; in a live run no marker is recorded, so the gate never fires and the race judge cannot run. The hooks follow gen-xray's merge into main.
 
 ## Wall 4. Estimates in the data
-- Village chests near the markers seen (1.5 house, 0.25 weaponsmith, 0.15 toolsmith, 0.1 armorer, 0.25 temple, 0.2 butcher) and a shipwreck's chests (0.7, 0.7, 0.5) are estimates. A probe can count chests per structure on the seeds (development knowledge for the data only, never a bot input).
+- Tightened from the jar (probe 46211509260): a village's chests per house pick come from its houses pool's weights and each template's chests (plains 0.149: house 0.069, weaponsmith, fisher and tannery 0.023 each, cartographer 0.011; desert 0.181 and taiga 0.316, both with a toolsmith); a shipwreck's from its 20 templates' chest markers (supply 14, treasure 14, map 16). Still estimates: the 8 houses near the markers seen (a village is about 15), and the plains pool read for every village (the biome is not known from the markers).
 - Flint's 400 ticks and the route factor 1.3 (6 ticks a block) are estimates; the trip's ledger lines measure both.
 - Gold is worth 0 on main (issue 82's barter is not merged).
 
-## Wall 5. The dig planner does not know the temple's shaft
+## Wall 5. The dig planner did not know the temple's shaft (part fixed)
 - `trap_cells` gives the plate, the TNT and the shaft from the blue terracotta, but no dig consults it: a dig of the floor's centre would drop the bot 11 blocks onto the plate. The plate itself is never a landing (`path::classify`), and the temple is never a detour target, so no task of this issue digs there; a mine row toward exposed ore on a temple floor could.
+- **Part fixed:** `structures::trap_zone` gives the floor's 3 by 3 over the room, the room's air and the TNT for a temple read from its markers; the gate refuses a `Dig` chosen there and notes "dig refused at ... a desert temple's trap" (`a_dig_over_a_desert_temples_room_is_refused`). Stairs and tunnels open cells through `stairs::refusal`, which does not ask it yet (not this issue's file). Inert until the world records markers (wall 3).

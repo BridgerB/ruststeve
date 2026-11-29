@@ -6,7 +6,7 @@ tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@b7e3efe clojurecraft@be85a92
+verifiedAgainst: ruststeve@dc9de71 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
   - "ruststeve:crates/plan/src/station.rs#pub fn station_among("
@@ -22,6 +22,8 @@ sourceRefs:
   - "ruststeve:crates/plan/tests/lava_first.rs#fn a_fresh_cast_with_no_lava_bucket_fills_one_first() {"
   - "ruststeve:crates/plan/tests/lava_first_landing.rs#fn from_the_landing_the_fill_succeeds() {"
   - "ruststeve:crates/plan/tests/one_water.rs#fn one_water_bucket_pours_scoops_back_and_lights() {"
+  - "ruststeve:crates/plan/src/build.rs#pub fn with_held_obsidian(plan: Vec<Op>, f: Frame) -> Vec<Op> {"
+  - "ruststeve:crates/plan/tests/ruin_portal.rs#fn held_obsidian_fills_each_cell_before_any_pour() {"
   - "clojurecraft:src/clojurecraft/build.clj#(defn cell-ops"
   - "clojurecraft:src/clojurecraft/build.clj#(defn choose-site"
 related:
@@ -105,6 +107,12 @@ Issue 14c. No bot mines obsidian; the frame is cast ([[mc-portal-cast]]). The ro
 - A checkpoint that puts bots at the same pool measures the crowd, not the cast: twelve places round five pools had three or four bots a pool on one server, digging each other's cells (wall 19).
 - A cast fills its lava bucket only when a pour needs it, after every room op before it: race 46139640077 lane 0 cut two rooms (68 and 50 ops, 6,040 ticks) and lost both at the first lava pour with 0 fills, the site's lava out of every scoop's reach. A fresh cast filled first from where it began (lava-portal.md wall 1) and gave up sites the room would have filled (wall 7: 5 failures against 2 fills in 4 bots); it now fills from the landing and falls back to room first. Not raced yet.
 - Three fixes reasoned from reach and geometry, with no bot's own lines to confirm them, were reverted after racing worse (walls 21, 23, 25). A cause is confirmed in a recording first, and its new path leaves a note so its firings can be counted.
+
+## Issue 84: held obsidian and a ruined portal
+- **Held obsidian first** (`build::with_held_obsidian`, wrapped round `frame_plan` by `Cast::new`; `frame_plan` itself stays clojurecraft's, so the differential still holds): before each frame cell's lava pour, a place of held obsidian into the cell's hole (`Step::Held`), done once the cell is obsidian or when none is held (`Done::NotHeld`), so a bot with no obsidian casts exactly as before. Lava first counts the obsidian held: a pour is left only when the cells still to cast outnumber it.
+- **A ruin completed in place** (`structures::ruin_choice`, the last word of `site_choice_report`): a standard frame through seen obsidian or crying obsidian, every cell seen, at least `[portal] min_frame` (4) frame blocks, none inside. Taken when its ticks (the walk at 6 a block, each crying cell's dig with the best pickaxe held, each cell neither obsidian nor filled from the pack at 546) are fewer than the lava site's (its walk and the ten cells less those the pack fills). A ruin needing pours takes the nearest seen lava within 48 of it; with none it is not chosen. The cast's plan then runs as anywhere: the obsidian cells are done, a crying cell's hole op digs it (`PortalShape`'s frame is obsidian alone) and the held obsidian or a pour fills it.
+- **The note** (`structures::portal_note`, once a cast on its first step): "portal: complete the ruin at ...", "portal: place held obsidian at the cast at ..." or "portal: cast beside lava at ...", with the frame's counts, the obsidian held, the pours, the distances and the ruin's ticks against the cast's.
+- Tests: `crates/plan/tests/ruin_portal.rs`. Not raced: the world records no ruined portal markers yet, and a real ruin's ground and room in front are not the rock face the plan was written for ([[structures]]).
 
 ## Limits
 - A cast spends one lava source a cell: a site's pool must hold ten (`spent`), and a pool's far sources are reached only across its flowing edge.

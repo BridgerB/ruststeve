@@ -131,6 +131,17 @@ pub struct Rules {
     pub food: Food,
     pub counts_as: Vec<CountsAs>,
     pub table: Vec<Table>,
+    pub portal: PortalRules,
+}
+
+/// `[portal]`: a ruined portal completed in place.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct PortalRules {
+    pub min_frame: usize,
+    pub cell_ticks: f64,
+    pub ticks_per_block: f64,
+    pub lava_radius: f64,
+    pub max_anchors: usize,
 }
 
 /// The rules from the compiled-in file.
@@ -436,6 +447,61 @@ pub fn trap_cells(rules: &Rules, blue: Cell) -> (Cell, Vec<Cell>, Vec<Cell>) {
     (at(t.plate), boxed(t.tnt), boxed(t.shaft))
 }
 
+/// The cells a dig never opens at a desert temple seen (docs/problems/structures.md wall 5): the
+/// 3 by 3 of the floor over its hidden room, the room's air down to the plate, and the TNT. A dig
+/// of the floor's centre drops the digger 11 blocks onto the plate. Known only from a temple read
+/// from markers seen (its blue terracotta), never from the room itself.
+pub fn trap_zone(rules: &Rules, w: &World, near: Cell) -> Vec<Cell> {
+    let Some(dim) = w.dimension.as_ref().map(|d| d.name.clone()) else {
+        return Vec::new();
+    };
+    let markers = w.memory.markers_near(&dim, near.0 >> 4, near.2 >> 4, 2);
+    if !markers.iter().any(|m| m.kind == BlockKind::BlueTerracotta) {
+        return Vec::new();
+    }
+    let temples: Vec<Seen> = read(rules, &dim, &markers)
+        .into_iter()
+        .filter(|s| s.kind == StructureKind::DesertTemple && s.confidence >= rules.detour.bar)
+        .collect();
+    let mut out = Vec::new();
+    for m in markers
+        .iter()
+        .filter(|m| m.kind == BlockKind::BlueTerracotta)
+    {
+        let rule_radius = rules
+            .structure
+            .iter()
+            .find(|r| r.kind == StructureKind::DesertTemple)
+            .map_or(16, |r| r.radius);
+        if !temples
+            .iter()
+            .any(|t| flat(t.anchor, m.pos) <= f64::from(rule_radius))
+        {
+            continue;
+        }
+        let (_, tnt, shaft) = trap_cells(rules, m.pos);
+        out.extend(tnt);
+        out.extend(shaft);
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                out.push((m.pos.0 + dx, m.pos.1, m.pos.2 + dz));
+            }
+        }
+    }
+    out
+}
+
+/// Why opening `cells` is refused at a desert temple's trap, if it is.
+pub fn trap_refusal(w: &World, cells: &[Cell]) -> Option<String> {
+    let rules = rules().ok()?;
+    let first = *cells.first()?;
+    let zone = trap_zone(&rules, w, first);
+    cells
+        .iter()
+        .find(|c| zone.contains(c))
+        .map(|c| format!("a desert temple's trap at {}", fmt_cell(*c)))
+}
+
 /// A detour in hand: the structure, its centre, the chests fetched from, the walks made, what
 /// it takes, and the tick it began.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -499,6 +565,20 @@ impl Plan {
             Task::Stash(_) | Task::Fetch(_) | Task::Enter(_) | Task::Defend(_)
         ) {
             return chosen;
+        }
+        // A dig chosen over a desert temple's hidden room is refused (wall 5): the drop onto its
+        // plate sets off its TNT.
+        if let Task::Dig(d) = &chosen
+            && let Some(why) = trap_refusal(w, &[d.target])
+        {
+            let target = d.target;
+            self.refuse(target, tick);
+            self.note(
+                tick,
+                format!("dig refused at {}", fmt_cell(target)),
+                format!("{why}: the floor drops onto the plate"),
+            );
+            return Task::Idle;
         }
         let rules = match rules() {
             Ok(r) => r,
@@ -786,6 +866,376 @@ fn parts(v: &Value) -> String {
     )
 }
 
+// ---------------------------------------------------------------- a ruined portal's frame
+
+/// A standard frame (4 by 5, its corners not needed) a ruined portal shows, every one of its ten
+/// cells seen (`cast::seen`, the shared seen rule: a cell inside rock is unseen, and a frame
+/// with an unseen cell is never one). `PortalShape`'s frame is obsidian alone, so crying obsidian
+/// counts toward finding the ruin but is dug and replaced in the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ruin {
+    pub frame: crate::build::Frame,
+    pub obsidian: usize,
+    pub crying: usize,
+    /// Frame cells holding anything else (air, a plant, stone): each needs obsidian.
+    pub missing: usize,
+    /// Open cells seen in the row in front of the frame on its facing's side: the side worked
+    /// from.
+    pub open_front: usize,
+}
+
+impl Ruin {
+    pub fn cells(&self) -> Vec<Cell> {
+        crate::build::FRAME_CELLS
+            .iter()
+            .map(|(dx, dy)| self.frame.at((*dx, *dy, 0)))
+            .collect()
+    }
+
+    /// Frame cells to fill with obsidian: the missing and the crying ones.
+    pub fn to_fill(&self) -> usize {
+        self.missing + self.crying
+    }
+}
+
+fn d3(a: Cell, b: Cell) -> f64 {
+    let (dx, dy, dz) = (
+        f64::from(a.0 - b.0),
+        f64::from(a.1 - b.1),
+        f64::from(a.2 - b.2),
+    );
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// The frame's bottom middle cell: where its distance is measured from.
+fn frame_foot(f: crate::build::Frame) -> Cell {
+    f.at((1, 0, 0))
+}
+
+/// The ruined portals' frames seen within `radius` of the feet, in the overworld: anchored on
+/// obsidian memory holds (a watched kind, seen exposed) and crying obsidian markers, each frame
+/// through such a cell tried in every facing, kept when its ten cells are all seen and at least
+/// `min_frame` hold obsidian or crying obsidian, and none of its six inside cells does. Most
+/// frame blocks first, then the nearest.
+pub fn ruins(w: &World, radius: f64, min_frame: usize, max_anchors: usize) -> Vec<Ruin> {
+    use crate::build::{FRAME_CELLS, Facing, Frame};
+    let (Some(body), Some(dim)) = (w.body, w.dimension.as_ref().map(|d| d.name.clone())) else {
+        return Vec::new();
+    };
+    if dim != memory::structures::OVERWORLD {
+        return Vec::new();
+    }
+    let at = crate::path::feet_cell(body.pos);
+    let r = (radius / 16.0).ceil() as i32;
+    let mut anchors: BTreeSet<Cell> = BTreeSet::new();
+    for cx in (at.0 >> 4) - r..=(at.0 >> 4) + r {
+        for cz in (at.2 >> 4) - r..=(at.2 >> 4) + r {
+            for s in w.memory.in_column(&dim, cx, cz) {
+                if data::block_of_state(s.state) == Some(BlockKind::Obsidian) {
+                    anchors.insert(s.pos);
+                }
+            }
+        }
+    }
+    for m in w.memory.markers_near(&dim, at.0 >> 4, at.2 >> 4, r) {
+        if m.kind == BlockKind::CryingObsidian {
+            anchors.insert(m.pos);
+        }
+    }
+    let mut near: Vec<Cell> = anchors
+        .into_iter()
+        .filter(|a| d3(*a, at) <= radius)
+        .collect();
+    near.sort_by(|a, b| d3(*a, at).total_cmp(&d3(*b, at)).then(a.cmp(b)));
+    near.truncate(max_anchors);
+    let mut found: BTreeMap<Vec<Cell>, Ruin> = BTreeMap::new();
+    for a in &near {
+        for facing in Facing::ALL {
+            let probe = Frame {
+                origin: (0, 0, 0),
+                facing,
+            };
+            for (dx, dy) in FRAME_CELLS {
+                let off = probe.at((dx, dy, 0));
+                let frame = Frame {
+                    origin: (a.0 - off.0, a.1 - off.1, a.2 - off.2),
+                    facing,
+                };
+                let Some(ruin) = read_frame(w, frame, min_frame) else {
+                    continue;
+                };
+                let mut key = ruin.cells();
+                key.sort_unstable();
+                let better = found
+                    .get(&key)
+                    .is_none_or(|was| ruin.open_front > was.open_front);
+                if better {
+                    found.insert(key, ruin);
+                }
+            }
+        }
+    }
+    let mut out: Vec<Ruin> = found.into_values().collect();
+    out.sort_by(|a, b| {
+        (b.obsidian + b.crying)
+            .cmp(&(a.obsidian + a.crying))
+            .then(d3(frame_foot(a.frame), at).total_cmp(&d3(frame_foot(b.frame), at)))
+            .then(a.frame.origin.cmp(&b.frame.origin))
+    });
+    out
+}
+
+/// One frame read through the seen rule, or `None` when a frame cell is unseen, too few hold
+/// frame blocks, or an inside cell holds one (the frame is not aligned with the ruin).
+fn read_frame(w: &World, frame: crate::build::Frame, min_frame: usize) -> Option<Ruin> {
+    let mut ruin = Ruin {
+        frame,
+        obsidian: 0,
+        crying: 0,
+        missing: 0,
+        open_front: 0,
+    };
+    // The frame blocks by kind alone first (one read a cell): most frames tried hold too few,
+    // and the seen rule's six neighbours are read only for those that may pass. It decides
+    // nothing the seen rule would not: a frame passes only with all ten cells seen, and a seen
+    // cell's kind is the kind read here (strict no X-ray: no choice rests on an unseen cell).
+    let blocks = crate::build::FRAME_CELLS
+        .iter()
+        .filter(|(dx, dy)| {
+            let c = frame.at((*dx, *dy, 0));
+            matches!(
+                w.block_at(world::BlockPos::new(c.0, c.1, c.2)),
+                Some(BlockKind::Obsidian | BlockKind::CryingObsidian)
+            )
+        })
+        .count();
+    if blocks < min_frame {
+        return None;
+    }
+    for (dx, dy) in crate::build::FRAME_CELLS {
+        match crate::cast::seen(w, frame.at((dx, dy, 0)))? {
+            BlockKind::Obsidian => ruin.obsidian += 1,
+            BlockKind::CryingObsidian => ruin.crying += 1,
+            _ => ruin.missing += 1,
+        }
+    }
+    if ruin.obsidian + ruin.crying < min_frame {
+        return None;
+    }
+    for dx in 1..=2 {
+        for dy in 1..=3 {
+            // Through the seen rule: an inside cell hidden in rock tells nothing.
+            let k = crate::cast::seen(w, frame.at((dx, dy, 0)));
+            if matches!(k, Some(BlockKind::Obsidian | BlockKind::CryingObsidian)) {
+                return None;
+            }
+        }
+    }
+    let solid =
+        |k: BlockKind| data::generated::shapes::collision(k) == Some(data::types::Collision::Full);
+    ruin.open_front = (0..4)
+        .flat_map(|dx| (0..5).map(move |dy| (dx, dy)))
+        .filter(|(dx, dy)| crate::cast::seen(w, frame.at((*dx, *dy, 1))).is_some_and(|k| !solid(k)))
+        .count();
+    Some(ruin)
+}
+
+/// Ticks to dig a crying obsidian cell with the best pickaxe held (`data::dig`, the server's
+/// rule: crying obsidian is in `incorrect_for_iron_tool`, so an iron pickaxe breaks it at a
+/// hundredth of its speed over the hardness, about 834 ticks, and drops nothing).
+fn crying_ticks(w: &World) -> f64 {
+    let picks = [
+        ItemKind::NetheritePickaxe,
+        ItemKind::DiamondPickaxe,
+        ItemKind::IronPickaxe,
+        ItemKind::StonePickaxe,
+        ItemKind::WoodenPickaxe,
+    ];
+    picks
+        .iter()
+        .filter(|p| crate::craft::count(w, **p) > 0)
+        .map(|p| Some(*p))
+        .chain(std::iter::once(None))
+        .filter_map(|t| crate::dig::break_ticks(BlockKind::CryingObsidian, t, false, true))
+        .min()
+        .map_or(f64::INFINITY, |t| t as f64)
+}
+
+/// What completing a ruin and casting beside lava would each cost, in ticks, from the feet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PortalCosts {
+    pub held: usize,
+    pub ruin_blocks: f64,
+    pub ruin_pours: usize,
+    pub ruin_ticks: f64,
+    /// The lava a ruin's pours take, when it needs any: the nearest seen to the frame.
+    pub ruin_lava: Option<Cell>,
+    pub lava_blocks: Option<f64>,
+    pub lava_ticks: Option<f64>,
+}
+
+/// The two costs for a ruin against a lava site (if any): the walk at `ticks_per_block`, each
+/// crying cell's dig, and every cell neither already obsidian nor filled from the pack at
+/// `cell_ticks`; the lava site casts the ten cells less those the pack fills.
+pub fn portal_costs(
+    w: &World,
+    p: &PortalRules,
+    ruin: &Ruin,
+    lava_site: Option<&crate::cast::Site>,
+) -> Option<PortalCosts> {
+    let at = crate::path::feet_cell(w.body?.pos);
+    let held = usize::try_from(crate::craft::count(w, ItemKind::Obsidian)).unwrap_or(0);
+    let ruin_blocks = d3(frame_foot(ruin.frame), at);
+    let ruin_pours = ruin.to_fill().saturating_sub(held);
+    let ruin_lava = if ruin_pours > 0 {
+        crate::cast::lava_sources(w)
+            .into_iter()
+            .filter(|l| d3(*l, frame_foot(ruin.frame)) <= p.lava_radius)
+            .min_by(|a, b| {
+                d3(*a, frame_foot(ruin.frame)).total_cmp(&d3(*b, frame_foot(ruin.frame)))
+            })
+    } else {
+        None
+    };
+    let ruin_ticks = ruin_blocks * p.ticks_per_block
+        + ruin.crying as f64 * crying_ticks(w)
+        + ruin_pours as f64 * p.cell_ticks;
+    let lava_blocks = lava_site.map(|s| d3(frame_foot(s.frame), at));
+    let cells = crate::build::FRAME_CELLS.len();
+    let lava_ticks = lava_blocks
+        .map(|d| d * p.ticks_per_block + cells.saturating_sub(held) as f64 * p.cell_ticks);
+    Some(PortalCosts {
+        held,
+        ruin_blocks,
+        ruin_pours,
+        ruin_ticks,
+        ruin_lava,
+        lava_blocks,
+        lava_ticks,
+    })
+}
+
+/// The ruin chosen over the cast beside lava (`cast::site_choice_report`'s last word): the
+/// cheapest seen ruin, not given up, whose pours (if any) have lava seen near it, taken when it
+/// costs fewer ticks than the lava site (or there is none). Its site's lava is that source, or
+/// the frame's foot when the pack fills every cell. Routed when a walk reaches its landing.
+pub fn ruin_choice(
+    w: &World,
+    given_up: &[Cell],
+    lava_site: Option<crate::cast::Site>,
+) -> Option<crate::cast::SiteChoice> {
+    let rules = rules().ok()?;
+    let p = &rules.portal;
+    let from = crate::path::feet_cell(w.body?.pos);
+    let refused = |c: Cell| {
+        given_up
+            .iter()
+            .any(|g| d3(*g, c) <= crate::cast::GIVE_UP_RADIUS)
+    };
+    let best = ruins(w, crate::cast::LAVA_RADIUS, p.min_frame, p.max_anchors)
+        .into_iter()
+        .filter(|r| !refused(r.frame.origin))
+        .filter_map(|r| portal_costs(w, p, &r, lava_site.as_ref()).map(|c| (r, c)))
+        .filter(|(_, c)| c.ruin_pours == 0 || c.ruin_lava.is_some())
+        .min_by(|a, b| a.1.ruin_ticks.total_cmp(&b.1.ruin_ticks))?;
+    let (ruin, costs) = best;
+    if costs.lava_ticks.is_some_and(|t| costs.ruin_ticks >= t) {
+        return None;
+    }
+    let site = crate::cast::Site {
+        frame: ruin.frame,
+        lava: costs.ruin_lava.unwrap_or(frame_foot(ruin.frame)),
+        h: 0,
+    };
+    let landing = ruin.frame.at(crate::build::landing(0));
+    let routed = crate::path::plan(
+        w,
+        from,
+        &crate::path::Goal::Block { pos: landing },
+        crate::path::Budget::Far.expansions(),
+    )
+    .status
+        == crate::path::Status::Found;
+    Some(crate::cast::SiteChoice {
+        site,
+        landing,
+        routed,
+    })
+}
+
+/// The portal choice's ledger note, once a cast (`cast::Cast::step`): completing a ruin, placing
+/// held obsidian, or casting beside lava, with the counts and the distances. `fresh`: a site
+/// chosen now (a cast resumed after a fetch shows its own frame part cast, never a ruin).
+pub fn portal_note(w: &World, site: &crate::cast::Site, fresh: bool) -> (String, String) {
+    let held = crate::craft::count(w, ItemKind::Obsidian);
+    let at = w.body.map(|b| crate::path::feet_cell(b.pos));
+    let off = at.map_or(0.0, |a| d3(frame_foot(site.frame), a));
+    let Ok(rules) = rules() else {
+        return (
+            "portal: cast".to_owned(),
+            "config/structures.toml could not be read".to_owned(),
+        );
+    };
+    let p = &rules.portal;
+    let here = read_frame(w, site.frame, p.min_frame).filter(|_| fresh);
+    if let Some(r) = here {
+        let costs = portal_costs(w, p, &r, None);
+        return (
+            format!(
+                "portal: complete the ruin at {} facing {}",
+                fmt_cell(site.frame.origin),
+                site.frame.facing.name()
+            ),
+            format!(
+                "obsidian {}, crying {} (dug and replaced), missing {}; {held} obsidian held, {} pours from {}; the ruin {off:.0} blocks off, {:.0} ticks",
+                r.obsidian,
+                r.crying,
+                r.missing,
+                costs.map_or(0, |c| c.ruin_pours),
+                fmt_cell(site.lava),
+                costs.map_or(0.0, |c| c.ruin_ticks)
+            ),
+        );
+    }
+    let ruins = ruins(w, crate::cast::LAVA_RADIUS, p.min_frame, p.max_anchors);
+    let against = ruins
+        .first()
+        .and_then(|r| portal_costs(w, p, r, Some(site)).map(|c| (r, c)))
+        .map_or_else(
+            || "no ruin seen".to_owned(),
+            |(r, c)| {
+                format!(
+                    "the ruin at {} ({} frame blocks, {:.0} blocks off) costs {:.0} ticks against {:.0}{}",
+                    fmt_cell(r.frame.origin),
+                    r.obsidian + r.crying,
+                    c.ruin_blocks,
+                    c.ruin_ticks,
+                    c.lava_ticks.unwrap_or(0.0),
+                    if c.ruin_pours > 0 && c.ruin_lava.is_none() {
+                        ", no lava seen near it"
+                    } else {
+                        ""
+                    }
+                )
+            },
+        );
+    let what = if held > 0 {
+        format!(
+            "portal: place held obsidian at the cast at {}",
+            fmt_cell(site.frame.origin)
+        )
+    } else {
+        format!("portal: cast beside lava at {}", fmt_cell(site.lava))
+    };
+    (
+        what,
+        format!(
+            "{held} obsidian held for {} frame cells; the site {off:.0} blocks off; {against}",
+            crate::build::FRAME_CELLS.len()
+        ),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -912,6 +1362,7 @@ mod tests {
         let mut held = BTreeMap::new();
         held.insert(ItemKind::IronIngot, 40);
         held.insert(ItemKind::Flint, 3);
+        held.insert(ItemKind::Obsidian, 10);
         let full = Want {
             held,
             food: 40,
