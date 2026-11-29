@@ -21,7 +21,7 @@ Every strike was a standing swing. A blow struck while falling is half as much a
 Pure. In: the world, the body, the target's box and kind, the swing's charge (ticks until a full one), the danger line, the blow boxes, the reach. Out: `Jump`, `Hit(Crit)`, `Hit(Plain(reason))` or `Wait(why)`.
 - The arc is the physics' own `step` with jump pressed, so a ceiling cuts it where the real one would.
 - It jumps on the ground when the arc's first tick that falls with the target in reach comes no earlier than the swing is charged (7 ticks on open ground): the blow loses no time to the jump.
-- It refuses the jump, and strikes plain when charged, for: the dragon, a target that is not living (a crystal), at or under the danger line, blind, in water, climbing, sprinting, a rise under `min_rise` (a 2-high ceiling), a blow box the arc would rise into, a fall beside the feet (`defend::edge`), or no falling tick in reach.
+- It refuses the jump, and strikes plain when charged, for: the dragon, a target that is not living (a crystal), a creeper (never fought, `never_jump_at`), at or under the danger line, two hostile mobs or more in reach (`crowd`), blind, in water, climbing, sprinting, a rise under `min_rise` (a 2-high ceiling), a blow box the arc would rise into, a fall beside the feet (`defend::edge`), or no falling tick in reach.
 - Each blow's ledger line: `strike crit` or `strike plain: <reason>` (`Strike::note`).
 
 ## Done in world terms
@@ -33,3 +33,7 @@ The c01 rows: the same zombie dies to three blows on the fall and lives through 
 
 ## Walls
 (none yet)
+
+## The callers
+- `plan::defend`'s Fight stance: every blow by the helper (a shooter's only with `shooter_crit`, replacing its `CRIT_LEAD` jump); each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`; the closing note's "swings falling" counts the crits.
+- Not wired: the hunt's swing (its task has no notes to write the blow's line to), the retreat's strike and the strike in passing (a retreat never jumps), the dragon (never crits).

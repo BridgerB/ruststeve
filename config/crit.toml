@@ -40,3 +40,10 @@ arc_ticks = 14
 blind_effect = "blindness"
 # LivingEntity.onClimbable: the block at blockPosition is in BlockTags.CLIMBABLE.
 climbable_tag = "climbable"
+# Kinds never jumped at: config/goals.toml [survival] never_fight (the creeper is never fought;
+# AGENTS.md section 6). Registry names (data::EntityKind::from_name).
+never_jump_at = ["creeper"]
+# With this many hostile mobs (category monster, the target among them) within the strike's
+# reach no jump is taken: a jump commits the body to its arc for 12 ticks, and a second foe in
+# reach strikes it there (the director's safety rule for issue 74).
+crowd = 2

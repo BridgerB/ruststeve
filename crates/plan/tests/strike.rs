@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use data::BlockKind;
+use data::{BlockKind, EntityKind};
 use physics::{Body, Controls};
 use plan::strike::{self, Blow, CritRules, Guard, Plain, Strike, Target, Weapon};
 use protocol::S2c;
@@ -19,6 +19,7 @@ const ZOMBIE: Target = Target {
     height: 1.95,
     living: true,
     dragon: false,
+    kind: Some(EntityKind::Zombie),
 };
 const REACH: f64 = 3.0;
 const DANGER: f32 = 8.0;
@@ -338,4 +339,63 @@ fn it_never_fires_on_a_dragon_part_or_id() {
     assert!(zombie.living && !zombie.dragon);
     let crystal = Target::of(data::EntityKind::EndCrystal, false, ZOMBIE.pos, 1.0, 2.0);
     assert!(!crystal.living);
+}
+
+fn add(w: &mut World, id: i32, kind: EntityKind, at: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: kind.id(),
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+/// Every swing due from 0 to 19 ticks, from the ground: never a jump, never a crit; a charged
+/// swing strikes plain for `why`.
+fn never_jumps(w: &World, target: &Target, why: Plain) {
+    let rules = rules();
+    for due in 0..20 {
+        let weapon = Weapon { item: None, due };
+        let s = strike::when(w, &start(w), target, &weapon, &guard(), &rules);
+        match s {
+            Strike::Hit(Blow::Plain(p)) => assert_eq!(p, why, "due {due}"),
+            Strike::Wait(_) => assert!(due > 0, "due {due}: {s:?}"),
+            Strike::Jump | Strike::Hit(Blow::Crit) => panic!("due {due}: {s:?}"),
+        }
+    }
+}
+
+/// The director's safety rule: under the danger line, never a jump (the same as
+/// `under_danger_health_the_blow_is_plain`, read over every charge).
+#[test]
+fn under_danger_never_a_jump() {
+    let mut w = flat();
+    w.player.health = Some(DANGER - 0.5);
+    never_jumps(&w, &ZOMBIE, Plain::Danger);
+}
+
+/// Two foes in reach (the target and a skeleton beside it): never a jump.
+#[test]
+fn two_foes_in_reach_never_a_jump() {
+    let mut w = flat();
+    add(&mut w, 30, EntityKind::Zombie, ZOMBIE.pos);
+    add(&mut w, 31, EntityKind::Skeleton, [0.5, 64.0, 2.5]);
+    never_jumps(&w, &ZOMBIE, Plain::Crowd);
+    // One foe alone in reach (a cow beside it is no foe): the jump is taken.
+    let mut w = flat();
+    add(&mut w, 30, EntityKind::Zombie, ZOMBIE.pos);
+    add(&mut w, 32, EntityKind::Cow, [0.5, 64.0, 2.5]);
+    let p = play(&w, start(&w), 13, &guard());
+    assert_eq!(p.blow.map(|b| b.1), Some(Blow::Crit));
+}
+
+/// A creeper is never fought, so never jumped at.
+#[test]
+fn a_creeper_is_never_jumped_at() {
+    let w = flat();
+    let creeper = Target::of(EntityKind::Creeper, false, ZOMBIE.pos, 0.3, 1.7);
+    never_jumps(&w, &creeper, Plain::NeverFight);
 }

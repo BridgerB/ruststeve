@@ -41,6 +41,10 @@ pub struct CritRules {
     pub blind_effect: String,
     /// The block tag a body climbs in (`LivingEntity.onClimbable`).
     pub climbable_tag: String,
+    /// Kinds never jumped at (the creeper: never fought).
+    pub never_jump_at: Vec<String>,
+    /// Hostile mobs within reach (the target among them) at which no jump is taken.
+    pub crowd: usize,
 }
 
 impl CritRules {
@@ -56,7 +60,8 @@ impl CritRules {
 
 /// What is struck: its box (feet centre, half width, height), whether it is a living entity (an
 /// end crystal is not: no blow on it is ever critical), and whether it is the dragon or one of its
-/// parts (no crit is worth a jump there: probe 46206137280).
+/// parts (no crit is worth a jump there: probe 46206137280), and its kind (a creeper is never
+/// fought, so never jumped at).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Target {
     pub pos: [f64; 3],
@@ -64,6 +69,7 @@ pub struct Target {
     pub height: f64,
     pub living: bool,
     pub dragon: bool,
+    pub kind: Option<data::EntityKind>,
 }
 
 impl Target {
@@ -86,6 +92,7 @@ impl Target {
             height,
             living: !part && data::generated::mobs::MOBS.iter().any(|m| m.entity == kind),
             dragon: kind == data::EntityKind::EnderDragon,
+            kind: Some(kind),
         }
     }
 
@@ -165,6 +172,12 @@ pub enum Plain {
     /// The dragon, part or id: a part never crits, and a crit on its id lands on its body
     /// for less than a plain blow on its head.
     Dragon,
+    /// The caller has crits off (a shooter's fight without `shooter_crit`).
+    Off,
+    /// A kind never jumped at (`never_jump_at`: the creeper, never fought).
+    NeverFight,
+    /// `crowd` hostile mobs or more within reach: a jump commits the body to its arc.
+    Crowd,
     /// No tick of the arc falls with the target in reach.
     NoFall,
 }
@@ -182,6 +195,9 @@ impl Plain {
             Plain::Blind => "blind",
             Plain::NotLiving => "not living",
             Plain::Dragon => "dragon",
+            Plain::Off => "crits off",
+            Plain::NeverFight => "never fought",
+            Plain::Crowd => "foes in reach",
             Plain::NoFall => "no fall in reach",
         }
     }
@@ -241,6 +257,32 @@ fn blind(w: &World, rules: &CritRules) -> bool {
         .is_some_and(|(_, until)| *until > w.session.server_ticks)
 }
 
+/// Live hostile mobs (category monster) whose box is within the strike's reach of the eye, each
+/// taken as a zombie-sized box (0.3 half width, 1.95 high): the target is one of them.
+fn foes_in_reach(w: &World, body: &Body, guard: &Guard) -> usize {
+    let eye = eye(body);
+    w.entities
+        .values()
+        .filter(|e| {
+            !e.dead
+                && data::generated::mobs::mob(e.kind)
+                    .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Monster)
+        })
+        .filter(|e| {
+            Target {
+                pos: e.pos,
+                half_width: 0.3,
+                height: 1.95,
+                living: true,
+                dragon: false,
+                kind: Some(e.kind),
+            }
+            .reach_from(eye)
+                <= guard.reach
+        })
+        .count()
+}
+
 /// The blow refused whatever the arc: the conditions of the body, the target and the health.
 fn refused(
     w: &World,
@@ -255,8 +297,19 @@ fn refused(
     if !target.living {
         return Some(Plain::NotLiving);
     }
+    if target.kind.is_some_and(|k| {
+        rules
+            .never_jump_at
+            .iter()
+            .any(|n| data::EntityKind::from_name(n) == Some(k))
+    }) {
+        return Some(Plain::NeverFight);
+    }
     if w.player.health.is_some_and(|h| h <= guard.danger_health) {
         return Some(Plain::Danger);
+    }
+    if foes_in_reach(w, body, guard) >= rules.crowd {
+        return Some(Plain::Crowd);
     }
     if blind(w, rules) {
         return Some(Plain::Blind);
@@ -352,7 +405,13 @@ fn jump_refused(
 
 /// The blow now when the swing is charged, else a wait: with the target in reach a plain blow
 /// for `why`.
-fn plain_now(body: &Body, target: &Target, weapon: &Weapon, guard: &Guard, why: Plain) -> Strike {
+pub fn plain_now(
+    body: &Body,
+    target: &Target,
+    weapon: &Weapon,
+    guard: &Guard,
+    why: Plain,
+) -> Strike {
     if weapon.due > 0 {
         Strike::Wait(Hold::Charging)
     } else if target.reach_from(eye(body)) <= guard.reach {
