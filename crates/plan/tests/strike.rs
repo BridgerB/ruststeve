@@ -399,3 +399,18 @@ fn a_creeper_is_never_jumped_at() {
     let creeper = Target::of(EntityKind::Creeper, false, ZOMBIE.pos, 0.3, 1.7);
     never_jumps(&w, &creeper, Plain::NeverFight);
 }
+
+/// A foe measured to its middle (defend's melee gate) 2.5 off: its middle is in reach standing
+/// (2.6) but not from the top of the jump (3.2), so the jump is not taken: the fight's own gate
+/// would end the strike on the rise and walk to close in (CI 46208353755).
+#[test]
+fn a_jump_that_carries_the_foe_out_of_reach_is_not_taken() {
+    let w = flat();
+    let middle = Target {
+        pos: [3.0, 64.9, 0.5],
+        half_width: 0.0,
+        height: 0.0,
+        ..ZOMBIE
+    };
+    never_jumps(&w, &middle, Plain::LeavesReach);
+}

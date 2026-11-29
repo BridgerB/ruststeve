@@ -172,12 +172,16 @@ pub enum Plain {
     /// The dragon, part or id: a part never crits, and a crit on its id lands on its body
     /// for less than a plain blow on its head.
     Dragon,
+    /// The caller struck plain after a charged swing waited too long for its fall.
+    Waited,
     /// The caller has crits off (a shooter's fight without `shooter_crit`).
     Off,
     /// A kind never jumped at (`never_jump_at`: the creeper, never fought).
     NeverFight,
     /// `crowd` hostile mobs or more within reach: a jump commits the body to its arc.
     Crowd,
+    /// The jump's rise would carry the target out of reach before its fall.
+    LeavesReach,
     /// No tick of the arc falls with the target in reach.
     NoFall,
 }
@@ -195,9 +199,11 @@ impl Plain {
             Plain::Blind => "blind",
             Plain::NotLiving => "not living",
             Plain::Dragon => "dragon",
+            Plain::Waited => "waited for the fall",
             Plain::Off => "crits off",
             Plain::NeverFight => "never fought",
             Plain::Crowd => "foes in reach",
+            Plain::LeavesReach => "out of reach on the rise",
             Plain::NoFall => "no fall in reach",
         }
     }
@@ -449,7 +455,16 @@ pub fn when(
             .iter()
             .position(|b| falls_in_reach(w, b, target, guard, rules))
             .map(|i| i as u64 + 1);
+        // A jump whose rise would carry the target out of reach is not taken: the caller's own
+        // reach gate would end the strike there and walk to close in (CI 46208353755: a defend
+        // that jumped every charged swing struck twice and died to a wither skeleton).
+        let leaves = |k: u64| {
+            path.iter()
+                .take(k as usize)
+                .any(|b| target.reach_from(eye(b)) > guard.reach)
+        };
         return match first {
+            Some(k) if leaves(k) => plain_now(body, target, weapon, guard, Plain::LeavesReach),
             Some(k) if weapon.due <= k => Strike::Jump,
             Some(_) => Strike::Wait(Hold::Charging),
             None => plain_now(body, target, weapon, guard, Plain::NoFall),

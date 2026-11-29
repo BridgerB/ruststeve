@@ -1476,18 +1476,33 @@ impl Defend {
                 // two foes in reach, at a creeper, at an edge or under a low ceiling. A shooter's
                 // fight jumps only with `shooter_crit`. The swing is the fight's own pacing.
                 let weapon = crate::strike::Weapon::of(w, self.last_swing, tick);
-                let (half, height) = if self.kind == EntityKind::Enderman {
-                    (ENDERMAN_HALF_WIDTH, ENDERMAN_HEIGHT)
+                // The fight's own reach gate above measures a melee foe from the eye to its
+                // middle (`target`), a shooter to its box: the helper is given the same measure,
+                // so no jump it takes carries the foe out of that gate.
+                let (at, half, height) = if shooter {
+                    (pos, SHOOTER_HALF_WIDTH, SHOOTER_HEIGHT)
                 } else {
-                    (SHOOTER_HALF_WIDTH, SHOOTER_HEIGHT)
+                    (target, 0.0, 0.0)
                 };
-                let target = crate::strike::Target::of(self.kind, false, pos, half, height);
+                let target = crate::strike::Target::of(self.kind, false, at, half, height);
                 let guard = crate::strike::Guard {
                     danger_health: rules.danger_health,
                     blow: &[],
                     reach: STRIKE_REACH,
                 };
                 let choice = match crate::strike::CritRules::compiled() {
+                    // A charged swing that has waited `CRIT_WAIT` twice over for its fall is
+                    // struck plain where it is (a progress invariant: a crit is never a reason
+                    // for no blow).
+                    Ok(_) if weapon.due == 0 && self.crit_wait >= 2 * CRIT_WAIT => {
+                        crate::strike::plain_now(
+                            &body,
+                            &target,
+                            &weapon,
+                            &guard,
+                            crate::strike::Plain::Waited,
+                        )
+                    }
                     Ok(cr) if !shooter || rules.shooter_crit => {
                         crate::strike::when(w, &body, &target, &weapon, &guard, &cr)
                     }
@@ -1498,6 +1513,11 @@ impl Defend {
                         &guard,
                         crate::strike::Plain::Off,
                     ),
+                };
+                self.crit_wait = if weapon.due == 0 {
+                    self.crit_wait + 1
+                } else {
+                    0
                 };
                 let face = Controls {
                     jump: face.jump || choice == crate::strike::Strike::Jump,
@@ -1511,6 +1531,7 @@ impl Defend {
                             .push(format!("{n} on {:?} {}", self.kind, self.foe));
                     }
                     self.falling_swings += u32::from(blow == crate::strike::Blow::Crit);
+                    self.crit_wait = 0;
                     self.last_swing = Some(tick);
                     self.swings += 1;
                     return (
