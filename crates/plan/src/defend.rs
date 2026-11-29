@@ -1198,9 +1198,18 @@ impl Defend {
                     && (d <= NEVER_CLOSE || self.way_out.standing_down)
                     && crate::retreat_out::shut(w, pos, body.pos);
                 if way_shut && !self.way_out.standing_down {
-                    let by = self
-                        .way_out
-                        .wall_at
+                    // The wall's cell: the try still placing it (the block can stand before its
+                    // "placed", CI 46211770077), else the last placed, else the ground's own.
+                    let placing = match &self.way_out.run {
+                        Some(crate::retreat_out::Try::Wall { cell, .. }) => Some(*cell),
+                        Some(
+                            crate::retreat_out::Try::Dig { .. }
+                            | crate::retreat_out::Try::Pillar { .. },
+                        )
+                        | None => None,
+                    };
+                    let by = placing
+                        .or(self.way_out.wall_at)
                         .map_or_else(|| "stone".to_owned(), |c| format!("{c:?}"));
                     self.notes.push(format!(
                         "retreat path: route closing ignored: way in shut by {by}"
