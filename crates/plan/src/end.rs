@@ -964,8 +964,6 @@ impl Plan {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
         let floor = kind(w, (feet.0, feet.1 - 1, feet.2));
-        // >>> end (80): 3e883b4e restored (reverted by #93) with the step-off onto wide ground only
-        // (`spikes::lands_wide`; race 46205952227 lane 0 stepped onto its own one-wide column).
         // A resume past the island (a snapshot on a spike's stand, a pillar): no arrival and never a
         // bridge (race 46108868213 lane 3: resumed atop spike [42, 0] at (42.5, 82, 3.5), taken for a
         // fresh arrival, a sky bridge west at y 81, knocked off, dead).
@@ -1001,7 +999,6 @@ impl Plan {
             }
             return Some(t);
         }
-        // <<< end (80)
         if !self.end.arrived {
             self.end.arrived = true;
             self.note(

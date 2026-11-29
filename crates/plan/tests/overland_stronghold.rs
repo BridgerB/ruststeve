@@ -428,6 +428,15 @@ fn a_brick_short_of_reach_is_stepped_to() {
         &[
             ((4, 29, 1), BlockKind::StoneBricks),
             ((5, 29, 1), BlockKind::Air),
+            // gen-xray: the face is seen only when its air joins the eye's. A gap one high at
+            // head height and down beside the brick: open to sight, no way to walk.
+            ((1, 31, 0), BlockKind::Air),
+            ((2, 31, 0), BlockKind::Air),
+            ((3, 31, 0), BlockKind::Air),
+            ((4, 31, 0), BlockKind::Air),
+            ((5, 31, 0), BlockKind::Air),
+            ((5, 31, 1), BlockKind::Air),
+            ((5, 30, 1), BlockKind::Air),
         ],
     );
     p.stronghold.descended = true;
@@ -471,6 +480,16 @@ fn a_brick_under_the_feet_is_dug_down_to() {
         &[
             ((0, 25, 0), BlockKind::StoneBricks),
             ((1, 25, 0), BlockKind::Air),
+            // gen-xray: joined to the eye's air by a gap at head height and a narrow shaft
+            // beside it (a drop of six, no walk down).
+            ((1, 31, 0), BlockKind::Air),
+            ((1, 31, 1), BlockKind::Air),
+            ((1, 30, 1), BlockKind::Air),
+            ((1, 29, 1), BlockKind::Air),
+            ((1, 28, 1), BlockKind::Air),
+            ((1, 27, 1), BlockKind::Air),
+            ((1, 26, 1), BlockKind::Air),
+            ((1, 25, 1), BlockKind::Air),
         ],
     );
     p.stronghold.descended = true;
@@ -511,10 +530,14 @@ fn the_standing_cell_is_in_the_stage_box() {
         let w = load(&s, [40.5, 64.0, 10.5]);
         let r = the_room(&w);
         let t = stronghold::stand_target(&w, &r, from, 7).expect("a standing cell");
-        let at = load(
+        let mut at = load(
             &s,
             [f64::from(t.0) + 0.5, f64::from(t.1), f64::from(t.2) + 0.5],
         );
+        // >>> seen (gen): standing there, the bot looks round (exposed means seen): the room's
+        // frames go on memory's record from its own eye.
+        at.look_round();
+        // <<< seen (gen)
         assert!(
             world::stage::in_portal_room(&at),
             "from {from:?}: {t:?} is outside the stage's box"

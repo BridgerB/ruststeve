@@ -198,6 +198,19 @@ fn a_buried_log_is_seen_only_once_uncovered() {
         z: 0,
         column: Arc::new(stone_column()),
     }));
+    // gen-xray: exposed means seen. The bot stands in the shaft it dug down to the stone over
+    // the log, and digs from there: its eye sees the log once the stone between is gone.
+    for c in [(5, 12, 5), (5, 13, 5)] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: c,
+            state: state(BlockKind::Air),
+        }));
+    }
+    w.body = Some(physics::Body {
+        pos: [5.5, 12.0, 5.5],
+        on_ground: true,
+        ..physics::Body::default()
+    });
     let log = (5, 10, 5);
     w.step(&Event::Packet(S2c::BlockUpdate {
         pos: log,

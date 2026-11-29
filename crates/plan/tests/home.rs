@@ -97,8 +97,14 @@ fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
 
 /// A sighting on record at `c` in `dim`, as if seen with an exposed face long ago.
 fn remember(w: &mut World, dim: &str, c: (i32, i32, i32), k: BlockKind) {
-    let seen =
-        memory::Seen::check(dim, c, state(k), [Some(0); 6]).unwrap_or_else(|| panic!("seen"));
+    let seen = memory::Seen::check(
+        dim,
+        c,
+        state(k),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
     w.memory.record(seen, 1);
 }
 

@@ -5,9 +5,14 @@ type: decision
 tags: [decision, xray, perception, memory]
 aliases: [strict no X-ray, no danger reads, unexposed lava, refusal-only reads]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@2094974
 sourceRefs:
+  - "ruststeve:crates/memory/src/sight.rs#pub fn admit(e: &Eye, c: Cell) -> Option<Source> {"
+  - "ruststeve:crates/plan/src/seen.rs#pub fn source(w: &World, c: Cell) -> Option<sight::Source> {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn look_round(&mut self) {"
+  - "ruststeve:crates/plan/src/lib.rs#pub fn exposed_near_seen(w: &World, kinds: &[data::BlockKind]) -> (Vec<Cell>, Vec<Cell>) {"
+  - "ruststeve:crates/bot/tests/seen_faces.rs#fn ore_facing_sealed_air_is_never_a_target() {"
   - "ruststeve:crates/memory/src/lib.rs#pub fn record_source(&mut self, seen: SeenSource) -> bool {"
 related:
   - "[[ruststeve/decisions/_moc|Decisions]]"
@@ -24,10 +29,22 @@ Bridger, 2026-11-15, asked while planning issue 14: ruststeve reads **only cells
 `brain/history/hist-no-xray.md` left "danger reads of unexposed blocks" open; v1 left the same question for a decision. This is that decision.
 
 ## How it is enforced
-- Memory: sightings and fluid pools are made only by `Seen::check` and `SeenSource::check` ([[memory-sightings]]).
+- Memory: sightings and fluid pools are made only by `Seen::check` and `SeenSource::check`, each with the source that saw it (below; [[memory-sightings]]).
 - The cast's site choice and block count read a cell through `seen`, which returns nothing for a cell inside rock; such a cell counts as rock ([[portal-cast]]).
 - Lava hidden behind a frame hole is met when a dig exposes it: the cast sees lava in its room and gives the site up.
 - The End's layout is fixed by the seed (the spikes, the arrival platform, the fountain): steering by it through config geography (`config/end.toml`) is allowed, each number commented with where it came from (Bridger, issue 20). The blocks themselves are still acted on only when seen exposed; the crystals and the dragon are entities the server sends.
+
+## "Exposed" means seen (gen-xray, 2026-11-28)
+- **The gap**: "a loaded, see-through neighbour" read from chunk data counted the air inside a pocket sealed in rock as seen, because that air is open to its own neighbours. A sealed cave's air was "seen", and an ore whose only open face was that air was exposed to every mine row (`exposed_near`, `cast::seen`). Found by the director while reviewing the iron search's cave seek (generality item B), whose first version read cave-shaped air the same way.
+- **The rule now** (`memory::sight::admit`, the one rule for the planner and for memory): a cell is seen only when a source admits it.
+  - **Ray**: a ray from the eye through the world's actual cells, stopping at the first cell that blocks sight; that cell's face is seen (a ray to a block's centre, or to a point a hair outside one of its faces toward the eye, `face_ray`). What passes is what a player sees through in vanilla (`sight::passes`, director's ruling 2026-11-28): air, water and plants (no collision shape, the jar's table), and leaves and glass from the vanilla tags `leaves` and `impermeable` (datagen exports no occlusion flag); lava and every other shape stop it. Out to the view distance (`RANGE` 128, config/seen.toml), at most 8 rays a judgement.
+  - **Flood**: the cell's open side joined to the eye's or the feet's cell through open cells, best-first, at most 512 cells. A flood that runs out answers "unseen". "Joined" is not line of sight: a face round a corner of the bot's own tunnel counts; a pocket sealed in rock never does.
+  - **Walked**: the cell is on the trail (`memory::sight::Trail`, kept by the world in `Memory`): the cells the bot stood in or beside, and the cells its looks' rays stopped on. A bot shut in its bunker under the End's floor knows the floor it walked by.
+- **The world** (`World::seen_by`, `look_round`): every sighting and pool cell needs a source (`Seen::check`, `SeenSource::check` take it). At a column's load or a block change a cell is judged while the tick's rays last (4,096), the flood only within 24 of the eye; each tick the feet's cells go on the trail; every 20 ticks, and at once on a teleport, a look round casts a fan of 512 rays out to the range (turned each look), a ray to every cell within 6 with an open face, and judges again the faces of watched cells, signs and fluid sources that no source saw when they loaded (the pending list, nearest first). A far landmark (a fortress across open air) is recorded when a ray reaches it; one round a corner past the flood, or buried, waits until the bot comes near. The director accepted that the fortress, stronghold and portal-room searches may get worse; the races measure it, and a drop is a cost, never fixed by loosening the rule.
+- **Rejected: the sky** (c396ad6d, 2026-11-28): "an open cell open to the sky is seen" was chunk knowledge, not sight (the director). It is gone; the five End `spikes` tests that needed it pass through the trail.
+- **The planner** (`plan::seen`): `cast::seen` and `exposed_near` ask `seen::source`; `exposed_near_seen` judges at most 24 blocks a call and returns the refused; `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))").
+- **Counts**: memory counts what each source admitted (`Memory::admitted`); `Plan::close` writes one note a run: "seen cells admitted: eye flood N, ray N, walked N", with the ore the mine weighed by source and the refusals.
+- **Guards**: `crates/memory/src/sight.rs` (rays stop at the first block; an ore behind one block of rock three off unseen; the trail remembers; the fan); `crates/plan/tests/seen.rs` (a sealed pocket's ore and air unseen; opened, seen; round a corner, seen; a sealed cave past the budget unseen; a ravine floor open to the sky with no ray unseen; an ore behind one block of rock three off unseen; a fortress across open air seen and recorded; the two ray traversals agree; config/seen.toml holds the numbers); `crates/bot/tests/seen_faces.rs` (the closed loop with sealed caves; and a ravine open to the sky beside the bot's chamber, no ravine ore a target before a ray or a join).
 
 ## What would change it
 Bridger's call only. The measure to watch is the given-up count in race case files: sites lost to hidden fluid are this decision's cost.
