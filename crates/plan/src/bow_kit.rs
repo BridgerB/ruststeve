@@ -605,7 +605,9 @@ impl Plan {
         // no spider, string lying or cobweb in sight for `string_wait`. With the day's clock
         // known and `night_hunt` on, the kit then waits for the night instead of ending (wall
         // 4c: in race 46206314545 both kits ended by day at about 3,000 ticks, before the
-        // spiders spawn, and 0 night hunts fired).
+        // spiders spawn, and 0 night hunts fired). Under ground too: the wait starts and the
+        // flow climbs to the sky (race 46212315589: both bots were in their gravel digs when the
+        // clock ran out, and a sky-only wait ended both kits).
         if want.string && r.string_wait > 0 && self.bow_kit.night_from.is_none() {
             let seen = *self.bow_kit.string_seen_at.get_or_insert(begun);
             if self.bow_kit_string_in_sight(w, &r, tick) {
@@ -613,7 +615,7 @@ impl Plan {
             } else if tick.saturating_sub(seen) >= r.string_wait {
                 let why = format!("no string in sight for {} ticks", tick - seen);
                 match w.day_time() {
-                    Some(t) if r.night_hunt && sky => {
+                    Some(t) if r.night_hunt => {
                         self.bow_kit.night_from = Some(tick);
                         self.note(
                             tick,

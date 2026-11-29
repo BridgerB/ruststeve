@@ -772,3 +772,23 @@ fn no_dusk_within_the_wait_ends_the_kit() {
         told(&p)
     );
 }
+
+#[test]
+fn under_ground_at_the_clock_the_wait_still_starts() {
+    // Race 46212315589: both bots were in their gravel digs when the clock ran out.
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    set(&mut w, (0, 70, 0), BlockKind::Stone);
+    let _ = p.bow_kit_task(&w, 3_200);
+    assert!(p.bow_kit.ended.is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.night_from, Some(3_200));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: waiting for the night"),
+        "{:?}",
+        told(&p)
+    );
+}
