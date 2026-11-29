@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use data::{BlockKind, EntityKind};
 use physics::{Body, Controls};
-use plan::strike::{self, Blow, CritRules, Guard, Plain, Strike, Target, Weapon};
+use plan::strike::{self, Blow, CritRules, FoeNext, Guard, Plain, Strike, Target, Weapon};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, World};
@@ -130,6 +130,7 @@ fn guard() -> Guard<'static> {
         danger_health: DANGER,
         blow: &[],
         reach: REACH,
+        foe_next: FoeNext::NotMelee,
     }
 }
 
@@ -453,4 +454,37 @@ fn lava_within_a_knock_refuses_the_jump() {
     let mut w = flat();
     set(&mut w, (3, 63, 0), BlockKind::Lava);
     never_jumps(&w, &ZOMBIE, Plain::Edge);
+}
+
+/// The director's rule: a melee foe whose swing comes every `foe_attack_every` ticks (20, the
+/// jar's MeleeAttackGoal) is jumped at only right after its swing, so its next blow lands after
+/// the body does; with no swing seen, the first blow is plain on the ground.
+#[test]
+fn the_bot_jumps_only_right_after_the_foes_swing() {
+    let w = flat();
+    let rules = rules();
+    let every = rules.foe_attack_every;
+    let weapon = Weapon { item: None, due: 0 };
+    let mut jumped_at = Vec::new();
+    for since in 0..every {
+        let g = Guard {
+            foe_next: FoeNext::Due(every - since),
+            ..guard()
+        };
+        match strike::when(&w, &start(&w), &ZOMBIE, &weapon, &g, &rules) {
+            Strike::Jump => jumped_at.push(since),
+            Strike::Hit(Blow::Plain(Plain::FoeDue)) => {}
+            s => panic!("{since} ticks after its swing: {s:?}"),
+        }
+    }
+    // A jump from flat ground lands on its 12th move: the blow 20 after the swing is due after
+    // that only within 7 ticks of the swing.
+    assert_eq!(jumped_at, (0..8).collect::<Vec<_>>());
+    let g = Guard {
+        foe_next: FoeNext::Unknown,
+        ..guard()
+    };
+    let s = strike::when(&w, &start(&w), &ZOMBIE, &weapon, &g, &rules);
+    assert_eq!(s, Strike::Hit(Blow::Plain(Plain::FoeDue)));
+    assert_eq!(s.note().as_deref(), Some("strike plain: foe's attack due"));
 }

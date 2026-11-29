@@ -49,6 +49,8 @@ pub struct CritRules {
     pub knock_reach: f64,
     /// The deepest drop a body falls without harm.
     pub safe_drop: i32,
+    /// Ticks between a melee mob's blows.
+    pub foe_attack_every: u64,
 }
 
 impl CritRules {
@@ -141,6 +143,17 @@ impl Weapon {
     }
 }
 
+/// When the foe's next melee blow can land, as the caller has seen its swings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FoeNext {
+    /// The foe deals no melee blow (a shooter's fight, a mob with no AI).
+    NotMelee,
+    /// A melee foe whose swing has not been seen yet: the first blow is taken on the ground.
+    Unknown,
+    /// A melee foe whose next blow can land in this many ticks (0: now).
+    Due(u64),
+}
+
 /// What the strike must keep clear of, and its reach.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Guard<'a> {
@@ -150,6 +163,9 @@ pub struct Guard<'a> {
     pub blow: &'a [Aabb],
     /// The strike's reach from the eye to the target's box.
     pub reach: f64,
+    /// The foe's next melee blow: a jump goes only when it cannot land while the body is in the
+    /// air (an airborne body takes the blow's knock whole; crits wall 1).
+    pub foe_next: FoeNext,
 }
 
 /// Why a strike is a plain one.
@@ -176,6 +192,9 @@ pub enum Plain {
     /// The dragon, part or id: a part never crits, and a crit on its id lands on its body
     /// for less than a plain blow on its head.
     Dragon,
+    /// A melee foe's next blow could land while the body is in the air, or none of its swings
+    /// has been seen yet.
+    FoeDue,
     /// The caller struck plain after a charged swing waited too long for its fall.
     Waited,
     /// The caller has crits off (a shooter's fight without `shooter_crit`).
@@ -203,6 +222,7 @@ impl Plain {
             Plain::Blind => "blind",
             Plain::NotLiving => "not living",
             Plain::Dragon => "dragon",
+            Plain::FoeDue => "foe's attack due",
             Plain::Waited => "waited for the fall",
             Plain::Off => "crits off",
             Plain::NeverFight => "never fought",
@@ -477,6 +497,19 @@ pub fn when(
         let path = arc(w, body, true, rules);
         if let Some(why) = jump_refused(w, body, &path, guard, rules) {
             return plain_now(body, target, weapon, guard, why);
+        }
+        // The foe's next blow must not land while the body is in the air: the arc's ticks up to
+        // the landing (its last tick, if it never lands within `arc_ticks`).
+        let aloft = path
+            .iter()
+            .position(|b| b.on_ground)
+            .map_or(path.len() as u64, |i| i as u64 + 1);
+        match guard.foe_next {
+            FoeNext::NotMelee => {}
+            FoeNext::Due(d) if d > aloft => {}
+            FoeNext::Unknown | FoeNext::Due(_) => {
+                return plain_now(body, target, weapon, guard, Plain::FoeDue);
+            }
         }
         // The first tick of the arc that falls in reach: the jump goes when the swing is charged
         // by then (`CRIT_LEAD`'s 7 ticks in the shooter's fight before), so the blow loses

@@ -571,6 +571,8 @@ fn crit_choice(w: &World, tick: u64) -> Option<(i32, plan::strike::Strike)> {
         danger_health: 0.0,
         blow: &[],
         reach: STRIKE_REACH,
+        // The row's zombie has no AI: it never swings.
+        foe_next: plan::strike::FoeNext::NotMelee,
     };
     Some((
         id,

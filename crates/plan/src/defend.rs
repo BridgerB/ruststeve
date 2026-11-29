@@ -108,6 +108,16 @@ pub struct Defend {
     pub crit_wait: u32,
     #[serde(default)]
     pub falling_swings: u32,
+    // >>> crit (74)
+    /// The tick (this fight's clock) a swing of the foe at the bot was last seen: its arm swing
+    /// (`animate` 0, `Entity::swung_at`) or a hit on the bot by its kind (`World::hits`).
+    #[serde(default)]
+    pub foe_swing_at: Option<u64>,
+    /// The server ticks of the foe's last arm swing and of the last hit by its kind, as last
+    /// read, and this fight's tick they were read at: a change is a new swing.
+    #[serde(default)]
+    pub foe_marks: (Option<u64>, Option<u64>, Option<u64>),
+    // <<< crit (74)
     /// The walk to the fight post, when it was last looked for, and whether this tick walked it
     /// (no dodge then: the route is the safe way).
     #[serde(default)]
@@ -773,6 +783,10 @@ impl Defend {
             given_up: false,
             crit_wait: 0,
             falling_swings: 0,
+            // >>> crit (74)
+            foe_swing_at: None,
+            foe_marks: (None, None, None),
+            // <<< crit (74)
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
@@ -1485,12 +1499,37 @@ impl Defend {
                     (target, 0.0, 0.0)
                 };
                 let target = crate::strike::Target::of(self.kind, false, at, half, height);
+                let crit_rules = crate::strike::CritRules::compiled();
+                // The foe's swings, read each tick of the strike: its arm swing or a hit on the
+                // bot by its kind, a change in either a new swing. A gap since the last read puts
+                // the swing at the earliest tick it could have been (the blow then due soonest).
+                let marks = (
+                    w.entities.get(&self.foe).and_then(|e| e.swung_at),
+                    w.hits
+                        .iter()
+                        .rev()
+                        .find(|h| h.cause == Some(self.kind))
+                        .map(|h| h.at_tick),
+                );
+                let (swung, hit, read_at) = self.foe_marks;
+                if read_at.is_some() && (marks.0 != swung || marks.1 != hit) {
+                    self.foe_swing_at = Some(read_at.map_or(tick, |r| (r + 1).min(tick)));
+                }
+                self.foe_marks = (marks.0, marks.1, Some(tick));
+                let foe_next = match (&crit_rules, self.foe_swing_at) {
+                    _ if shooter => crate::strike::FoeNext::NotMelee,
+                    (Ok(cr), Some(at)) => {
+                        crate::strike::FoeNext::Due((at + cr.foe_attack_every).saturating_sub(tick))
+                    }
+                    (Ok(_) | Err(_), _) => crate::strike::FoeNext::Unknown,
+                };
                 let guard = crate::strike::Guard {
                     danger_health: rules.danger_health,
                     blow: &[],
                     reach: STRIKE_REACH,
+                    foe_next,
                 };
-                let choice = match crate::strike::CritRules::compiled() {
+                let choice = match &crit_rules {
                     // A charged swing that has waited `CRIT_WAIT` twice over for its fall is
                     // struck plain where it is (a progress invariant: a crit is never a reason
                     // for no blow).
@@ -1504,7 +1543,7 @@ impl Defend {
                         )
                     }
                     Ok(cr) if !shooter || rules.shooter_crit => {
-                        crate::strike::when(w, &body, &target, &weapon, &guard, &cr)
+                        crate::strike::when(w, &body, &target, &weapon, &guard, cr)
                     }
                     Ok(_) | Err(_) => crate::strike::plain_now(
                         &body,

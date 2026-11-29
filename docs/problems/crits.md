@@ -21,7 +21,7 @@ Every strike was a standing swing. A blow struck while falling is half as much a
 Pure. In: the world, the body, the target's box and kind, the swing's charge (ticks until a full one), the danger line, the blow boxes, the reach. Out: `Jump`, `Hit(Crit)`, `Hit(Plain(reason))` or `Wait(why)`.
 - The arc is the physics' own `step` with jump pressed, so a ceiling cuts it where the real one would.
 - It jumps on the ground when the arc's first tick that falls with the target in reach comes no earlier than the swing is charged (7 ticks on open ground): the blow loses no time to the jump.
-- It refuses the jump, and strikes plain when charged, for: the dragon, a target that is not living (a crystal), a creeper (never fought, `never_jump_at`), at or under the danger line, two hostile mobs or more in reach (`crowd`), blind, in water, climbing, sprinting, a rise under `min_rise` (a 2-high ceiling), a blow box the arc would rise into, a fall beside the feet (`defend::edge`), or no falling tick in reach.
+- It refuses the jump, and strikes plain when charged, for: the dragon, a target that is not living (a crystal), a creeper (never fought, `never_jump_at`), at or under the danger line, two hostile mobs or more in reach (`crowd`), a melee foe whose next blow could land before the body does or whose swing has not been seen yet (`FoeNext`, `foe_attack_every` 20: "strike plain: foe's attack due"), blind, in water, climbing, sprinting, a rise under `min_rise` (a 2-high ceiling), a blow box the arc would rise into, a fall beside the feet (`defend::edge`), or no falling tick in reach.
 - Each blow's ledger line: `strike crit` or `strike plain: <reason>` (`Strike::note`).
 
 ## Done in world terms
@@ -35,7 +35,7 @@ The c01 rows: the same zombie dies to three blows on the fall and lives through 
 
 
 ## The callers
-- `plan::defend`'s Fight stance: every blow by the helper (a shooter's only with `shooter_crit`, replacing its `CRIT_LEAD` jump); each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`; the closing note's "swings falling" counts the crits.
+- `plan::defend`'s Fight stance: every blow by the helper (a shooter's only with `shooter_crit`, replacing its `CRIT_LEAD` jump), the foe's swings read each tick (its arm swing, a hit by its kind) into `foe_swing_at`; each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`; the closing note's "swings falling" counts the crits.
 - Not wired: the hunt's swing (its task has no notes to write the blow's line to), the retreat's strike and the strike in passing (a retreat never jumps), the dragon (never crits).
 ### 1. Jumping from the edge of reach loses the first blow (CI 46208353755, trace probe 46209849017)
 - **What happened**: with every charged swing a jump (91c8542e), `bot::nether_fight::a_fight_on_an_open_bridge_never_ends_in_lava` died to a wither skeleton: 2 swings, 1 landed, no kill.

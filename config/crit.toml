@@ -56,3 +56,9 @@ knock_reach = 3.0
 # Fall damage starts over 3 blocks (Attributes.SAFE_FALL_DISTANCE's default 3; the model's
 # SAFE_FALL): a column with no floor within 1 + this under the feet is a drop that hurts.
 safe_drop = 3
+# Ticks between a melee mob's blows: MeleeAttackGoal.resetAttackCooldown sets
+# ticksUntilNextAttack = adjustedTickDelay(20), and the goal updates every tick, so 20 (the model's
+# MELEE_EVERY, crates/sim/src/life.rs, read from the same jar). Zombies, husks, spiders and wither
+# skeletons attack through it. A jump goes only when the foe's next blow is due after the body
+# lands; with no swing of the foe seen yet the first blow is struck on the ground.
+foe_attack_every = 20
