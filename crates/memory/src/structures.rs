@@ -224,6 +224,9 @@ impl Memory {
 mod tests {
     use super::*;
 
+    /// Seen by a ray from the eye (the shared seen path's source, gen-xray).
+    const RAY: Option<crate::sight::Source> = Some(crate::sight::Source::Ray);
+
     fn state(kind: BlockKind) -> u32 {
         kind.info().map(|i| i.default_state).unwrap()
     }
@@ -243,8 +246,8 @@ mod tests {
         let mut m = Memory::new();
         let crying = state(BlockKind::CryingObsidian);
         // Buried in rock: no `Seen`, so no marker can be made at all.
-        assert!(Seen::check(OVERWORLD, (0, 60, 0), crying, buried()).is_none());
-        let seen = Seen::check(OVERWORLD, (0, 60, 0), crying, open()).unwrap();
+        assert!(Seen::check(OVERWORLD, (0, 60, 0), crying, buried(), RAY).is_none());
+        let seen = Seen::check(OVERWORLD, (0, 60, 0), crying, open(), RAY).unwrap();
         assert!(m.record_marker(&seen, open(), 100));
         assert!(
             !m.record_marker(&seen, open(), 120),
@@ -256,7 +259,7 @@ mod tests {
         assert_eq!(near[0].first_tick, 100);
         // Netherrack marks a ruined portal only in the overworld.
         let rack = state(BlockKind::Netherrack);
-        let in_nether = Seen::check(NETHER, (5, 60, 5), rack, open()).unwrap();
+        let in_nether = Seen::check(NETHER, (5, 60, 5), rack, open(), RAY).unwrap();
         assert!(!m.record_marker(&in_nether, open(), 130));
         assert!(m.markers(NETHER).is_empty());
     }
@@ -265,7 +268,7 @@ mod tests {
     fn planks_mark_only_with_water_beside() {
         let mut m = Memory::new();
         let planks = state(BlockKind::OakPlanks);
-        let dry = Seen::check(OVERWORLD, (3, 70, 3), planks, open()).unwrap();
+        let dry = Seen::check(OVERWORLD, (3, 70, 3), planks, open(), RAY).unwrap();
         assert!(
             !m.record_marker(&dry, open(), 1),
             "a house's planks mark nothing alone"
@@ -275,7 +278,7 @@ mod tests {
             n[1] = Some(state(BlockKind::Water));
             n
         };
-        let sea = Seen::check(OVERWORLD, (3, 50, 3), planks, wet).unwrap();
+        let sea = Seen::check(OVERWORLD, (3, 50, 3), planks, wet, RAY).unwrap();
         assert!(m.record_marker(&sea, wet, 2));
         assert_eq!(m.markers(OVERWORLD).len(), 1);
     }
@@ -286,7 +289,7 @@ mod tests {
         let path = state(BlockKind::DirtPath);
         for i in 0..(MARKERS_KEPT as i32 + 5) {
             let pos = (i % 16, 64, i / 16);
-            if let Some(seen) = Seen::check(OVERWORLD, pos, path, open()) {
+            if let Some(seen) = Seen::check(OVERWORLD, pos, path, open(), RAY) {
                 m.record_marker(&seen, open(), 10);
             }
         }

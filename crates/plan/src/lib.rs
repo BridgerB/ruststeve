@@ -75,6 +75,9 @@ pub mod portal_way;
 pub mod portal_shape;
 pub mod redig;
 pub mod scoop;
+// >>> seen (gen)
+pub mod seen;
+// <<< seen (gen)
 pub mod shield;
 pub mod smelt;
 // Issue 77: the chest tasks.
@@ -1031,6 +1034,24 @@ pub struct Plan {
     #[serde(default)]
     pub bow: bow::BowState,
     // <<< E8
+    // >>> seen (gen): blocks refused for an unseen open face, each said once (newest last).
+    #[serde(default)]
+    pub unseen_faces: Vec<Cell>,
+    /// The seen rule's counts for the run's note (`close`): blocks refused, the ore the mine
+    /// weighed by the source that saw it (each block once, `seen_ore_cells` the last
+    /// `UNSEEN_KEPT`), and memory's admissions as the world last held them and at the run's
+    /// first tick (a snapshot's resume counts from there).
+    #[serde(default)]
+    pub unseen_refused: u64,
+    #[serde(default)]
+    pub seen_ore: memory::sight::Admitted,
+    #[serde(default)]
+    pub seen_ore_cells: Vec<Cell>,
+    #[serde(default)]
+    pub seen_memory: memory::sight::Admitted,
+    #[serde(default)]
+    pub seen_memory_start: Option<memory::sight::Admitted>,
+    // <<< seen (gen)
     // >>> lane seed (gen): the run's tick seed, held for tie-breaks (`lane_seed`).
     #[serde(default)]
     pub lane: lane_seed::Draw,
@@ -1206,6 +1227,14 @@ impl Plan {
             // >>> E8
             bow: bow::BowState::default(),
             // <<< E8
+            // >>> seen (gen)
+            unseen_faces: Vec::new(),
+            unseen_refused: 0,
+            seen_ore: memory::sight::Admitted::default(),
+            seen_ore_cells: Vec::new(),
+            seen_memory: memory::sight::Admitted::default(),
+            seen_memory_start: None,
+            // <<< seen (gen)
             // >>> lane seed (gen)
             lane: lane_seed::Draw::default(),
             // <<< lane seed
@@ -1293,6 +1322,10 @@ impl Plan {
     /// dropped in the tick goes into the task ledger (issue 16e).
     pub fn step(&mut self, w: &World) -> Controls {
         let notes_before = self.event_count;
+        // >>> seen (gen): memory's admissions by source, for the run's count note.
+        self.seen_memory = w.memory.admitted();
+        self.seen_memory_start.get_or_insert(self.seen_memory);
+        // <<< seen (gen)
         // >>> lane seed (gen)
         self.lane_seed_watch(w);
         // <<< lane seed
@@ -1756,6 +1789,24 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> seen (gen): the run's one count note of the seen rule's sources.
+        let m = self
+            .seen_memory
+            .since(&self.seen_memory_start.unwrap_or_default());
+        let o = self.seen_ore;
+        self.note(
+            at,
+            format!(
+                "seen cells admitted: eye flood {}, ray {}, walked {}",
+                m.flood, m.ray, m.walked
+            ),
+            format!(
+                "memory's sightings this run, by the source that saw them; the ore the mine \
+                 weighed: eye flood {}, ray {}, walked {}; refused unseen {}",
+                o.flood, o.ray, o.walked, self.unseen_refused
+            ),
+        );
+        // <<< seen (gen)
         // An escape cut by the run's end says what it tried (nether-walk.md: three bots died in
         // lava with the escape's seals and targets in no file).
         if let Task::Escape(e) = &self.task {
@@ -5258,7 +5309,40 @@ impl Plan {
         depth: Option<i32>,
         tick: u64,
     ) -> Task {
-        let candidates: Vec<Cell> = exposed_near(w, blocks)
+        // >>> seen (gen): ore no source sees is refused, said once a cell; the ore seen is
+        // counted by its source, once a cell.
+        let (admitted, unseen) = exposed_near_admitted(w, blocks);
+        for c in unseen {
+            if !self.unseen_faces.contains(&c) {
+                self.unseen_faces.push(c);
+                self.unseen_refused += 1;
+                if self.unseen_faces.len() > UNSEEN_KEPT {
+                    self.unseen_faces.remove(0);
+                }
+                self.note(
+                    tick,
+                    format!(
+                        "{:?} at {c:?} refused",
+                        w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                    ),
+                    "its open face is unseen air (no ray reaches it, not joined to the eye, \
+                     not on the trail)"
+                        .to_owned(),
+                );
+            }
+        }
+        for (c, by) in &admitted {
+            if !self.seen_ore_cells.contains(c) {
+                self.seen_ore_cells.push(*c);
+                self.seen_ore.add(*by);
+                if self.seen_ore_cells.len() > UNSEEN_KEPT {
+                    self.seen_ore_cells.remove(0);
+                }
+            }
+        }
+        let near: Vec<Cell> = admitted.into_iter().map(|(c, _)| c).collect();
+        // <<< seen (gen)
+        let candidates: Vec<Cell> = near
             .into_iter()
             .filter(|c| !self.refused_now(*c, tick))
             .take(3)
@@ -6751,6 +6835,10 @@ pub const OPPORTUNITY_RADIUS: f64 = 6.0;
 pub const SEARCH_HEIGHT: i32 = 12;
 /// Exposed blocks found before the search stops (clojurecraft routes the nearest 3).
 pub const EXPOSED_WANTED: usize = 8;
+// >>> seen (gen)
+/// Blocks refused for an unseen face the planner remembers having said, so each is noted once.
+pub const UNSEEN_KEPT: usize = 256;
+// <<< seen (gen)
 
 /// Whether a log at height `log_y` with no walk to it is worth stairs up from feet at `feet_y`:
 /// more than 3 over the feet (nearer is a ledge or a bank, explored round), with `roof`, the
@@ -6784,15 +6872,35 @@ fn climb_to_log(feet_y: i32, log_y: i32, roof: Option<data::BlockKind>) -> bool 
 /// to the air, nearest first: read from the loaded terrain (stone is most of the world; only what
 /// is exposed now is worth a route), never a block with no open face (no X-ray).
 pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {
+    exposed_near_seen(w, kinds).0
+}
+
+// >>> seen (gen): "exposed" means seen (brain/ruststeve/decisions/strict-no-xray.md).
+/// `exposed_near`, and the blocks of the kinds with an air face that no source sees (a pocket
+/// sealed in rock, out of every ray, not joined to the eye, not on the trail: `seen::source`),
+/// refused. At most `seen::SEARCHES` blocks are judged a call; past that the rest are passed over
+/// unjudged (not chosen).
+pub fn exposed_near_seen(w: &World, kinds: &[data::BlockKind]) -> (Vec<Cell>, Vec<Cell>) {
+    let (near, refused) = exposed_near_admitted(w, kinds);
+    (near.into_iter().map(|(c, _)| c).collect(), refused)
+}
+
+/// `exposed_near_seen`, each block with the source that saw it.
+pub fn exposed_near_admitted(
+    w: &World,
+    kinds: &[data::BlockKind],
+) -> (Vec<(Cell, memory::sight::Source)>, Vec<Cell>) {
+    let mut refused: Vec<Cell> = Vec::new();
+    let mut searches = 0usize;
     let Some(body) = w.body else {
-        return Vec::new();
+        return (Vec::new(), refused);
     };
     let (fx, fy, fz) = path::feet_cell(body.pos);
     let at = |x: i32, y: i32, z: i32| w.block_at(world::BlockPos::new(x, y, z));
     let air = |k: Option<data::BlockKind>| {
         matches!(k, Some(data::BlockKind::Air | data::BlockKind::CaveAir))
     };
-    let mut found: Vec<(i32, Cell)> = Vec::new();
+    let mut found: Vec<(i32, Cell, memory::sight::Source)> = Vec::new();
     // Ring by ring outward (Chebyshev on the plane), stopping once the nearest few are in hand:
     // a whole-radius scan cost 0.4 s in one tick (issue 11b's sim measure).
     for r in 0..=SEARCH_RADIUS {
@@ -6806,7 +6914,7 @@ pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {
                     if !at(x, y, z).is_some_and(|k| kinds.contains(&k)) {
                         continue;
                     }
-                    let open = [
+                    let faces: Vec<Cell> = [
                         (1, 0, 0),
                         (-1, 0, 0),
                         (0, 1, 0),
@@ -6815,9 +6923,19 @@ pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {
                         (0, 0, -1),
                     ]
                     .iter()
-                    .any(|(ox, oy, oz)| air(at(x + ox, y + oy, z + oz)));
-                    if open {
-                        found.push((dx * dx + dy * dy + dz * dz, (x, y, z)));
+                    .map(|(ox, oy, oz)| (x + ox, y + oy, z + oz))
+                    .filter(|(a, b, c)| air(at(*a, *b, *c)))
+                    .collect();
+                    if faces.is_empty() {
+                        continue;
+                    }
+                    searches += 1;
+                    if searches > seen::SEARCHES {
+                        continue;
+                    }
+                    match seen::source(w, (x, y, z)) {
+                        Some(by) => found.push((dx * dx + dy * dy + dz * dz, (x, y, z), by)),
+                        None => refused.push((x, y, z)),
                     }
                 }
             }
@@ -6827,8 +6945,12 @@ pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {
         }
     }
     found.sort();
-    found.into_iter().map(|(_, c)| c).collect()
+    (
+        found.into_iter().map(|(_, c, by)| (c, by)).collect(),
+        refused,
+    )
 }
+// <<< seen (gen)
 
 /// The feet height the lava hunt's own stairs stop at: vanilla fills every cave below y -54 with
 /// lava, so y -54 is the lowest air and a tunnel there opens onto the lakes at their own level,

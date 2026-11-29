@@ -52,6 +52,11 @@ fn world(blocks: &[(Cell, BlockKind)], at: [f64; 3]) -> World {
         flags: 0,
     }));
     w.player.health = Some(20.0);
+    // The eye looks round (gen-xray): what memory holds is what its rays and flood saw.
+    for i in 0..4 {
+        w.ticks = i * memory::sight::LOOK_EVERY;
+        w.look_round();
+    }
     w
 }
 

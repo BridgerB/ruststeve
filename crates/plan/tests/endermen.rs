@@ -270,8 +270,14 @@ fn state(k: data::BlockKind) -> u32 {
 /// A block seen exposed (air above it) in memory, as the world records one.
 fn seen(w: &mut World, pos: (i32, i32, i32), k: data::BlockKind) {
     let air = Some(state(data::BlockKind::Air));
-    let s =
-        memory::Seen::check(NETHER, pos, state(k), [None, air, None, None, None, None]).unwrap();
+    let s = memory::Seen::check(
+        NETHER,
+        pos,
+        state(k),
+        [None, air, None, None, None, None],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap();
     w.memory.record_sign(&s);
     w.memory.record(s, 0);
 }

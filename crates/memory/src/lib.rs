@@ -3,9 +3,11 @@
 //! by chunk column. A port of clojurecraft's `memory.clj` sightings.
 //!
 //! **No X-ray, by construction.** A `Sighting` can only come from a `Seen`, and a `Seen` can only
-//! be made by `Seen::check`, which needs an exposed face: a loaded neighbour whose collision is not
-//! a full cube. A block buried in rock can be in a chunk the server sent and still never enter
-//! memory (brain/history/hist-no-xray.md).
+//! be made by `Seen::check`, which needs an exposed face (a loaded neighbour whose collision is not
+//! a full cube) and, since gen-xray, the `sight::Source` that saw it: a ray from the eye, the
+//! eye's flood, or the bot's trail (`sight`). A block buried in rock, or facing only a pocket
+//! sealed in rock, can be in a chunk the server sent and still never enter memory
+//! (brain/history/hist-no-xray.md, brain/ruststeve/decisions/strict-no-xray.md).
 
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -15,6 +17,10 @@ pub mod structures;
 // <<< structures (84)
 
 use std::collections::{BTreeMap, BTreeSet};
+
+// >>> seen (gen)
+pub mod sight;
+// <<< seen (gen)
 
 use data::generated::shapes::collision;
 use data::generated::tags::block_tag;
@@ -189,16 +195,20 @@ pub struct SeenSource {
     dimension: String,
     pos: Cell,
     fluid: Fluid,
+    by: sight::Source,
 }
 
 impl SeenSource {
-    /// `neighbours` in `neighbours`'s order: down, up, north, south, west, east.
+    /// `neighbours` in `neighbours`'s order: down, up, north, south, west, east; `by` the source
+    /// that saw it (gen-xray: `None`, unseen, makes none).
     pub fn check(
         dimension: &str,
         pos: Cell,
         state: u32,
         neighbours: [Option<u32>; 6],
+        by: Option<sight::Source>,
     ) -> Option<Self> {
+        let by = by?;
         let fluid = source_of(state)?;
         let exposed = match fluid {
             Fluid::Water => air(neighbours[1]),
@@ -208,6 +218,7 @@ impl SeenSource {
             dimension: dimension.to_owned(),
             pos,
             fluid,
+            by,
         })
     }
 }
@@ -218,22 +229,32 @@ pub struct Seen {
     dimension: String,
     pos: Cell,
     state: u32,
+    by: sight::Source,
 }
 
 impl Seen {
     /// The block at `pos` is seen if any of its six neighbours (their states; `None` where not
-    /// loaded) is see-through.
+    /// loaded) is see-through and a source saw it (`by`, gen-xray: `None` makes none; the
+    /// world judges it with `sight::admit`, a fixture names what it stands for).
     pub fn check(
         dimension: &str,
         pos: Cell,
         state: u32,
         neighbours: [Option<u32>; 6],
+        by: Option<sight::Source>,
     ) -> Option<Self> {
+        let by = by?;
         neighbours.iter().any(|n| see_through(*n)).then(|| Self {
             dimension: dimension.to_owned(),
             pos,
             state,
+            by,
         })
+    }
+
+    /// The source that saw it.
+    pub fn by(&self) -> sight::Source {
+        self.by
     }
 
     pub fn pos(&self) -> Cell {
@@ -313,6 +334,15 @@ pub struct Memory {
     /// (placed by the bot or seen exposed), gone when that cell is seen to hold something else.
     #[serde(default)]
     chests: BTreeMap<(String, Cell), ChestSeen>,
+    // >>> seen (gen)
+    /// The bot's trail (gen-xray): cells it stood in or beside and cells its rays reached, the
+    /// "walked" source of what it has seen (`sight::Trail`). Older stores read it as empty.
+    #[serde(default)]
+    trail: sight::Trail,
+    /// Sightings and pool cells admitted, by the source that saw them (`sight::Admitted`).
+    #[serde(default)]
+    admitted: sight::Admitted,
+    // <<< seen (gen)
     // >>> structures (84): markers of generated structures seen exposed (`structures::Markers`):
     // the facts the planner reads a village, a ruined portal or a temple from. Older stores read
     // it as empty.
@@ -498,6 +528,9 @@ impl Memory {
                     .insert(seen.pos);
             }
         }
+        // >>> seen (gen)
+        self.admitted.add(seen.by);
+        // <<< seen (gen)
         self.latest.insert(key, self.log.len());
         self.log.push(Sighting {
             dimension: seen.dimension,
@@ -518,7 +551,13 @@ impl Memory {
         if pool.len() >= POOL_CELLS {
             return false;
         }
-        pool.insert(seen.pos)
+        // >>> seen (gen)
+        let new = pool.insert(seen.pos);
+        if new {
+            self.admitted.add(seen.by);
+        }
+        new
+        // <<< seen (gen)
     }
 
     /// Whether a column's pool of a fluid is full.
@@ -714,6 +753,22 @@ impl Memory {
         self.chests.get(&(dimension.to_owned(), pos))
     }
 
+    // >>> seen (gen)
+    /// The bot's trail (`sight::Trail`).
+    pub fn trail(&self) -> &sight::Trail {
+        &self.trail
+    }
+
+    pub fn trail_mut(&mut self) -> &mut sight::Trail {
+        &mut self.trail
+    }
+
+    /// Sightings and pool cells admitted so far, by source.
+    pub fn admitted(&self) -> sight::Admitted {
+        self.admitted
+    }
+    // <<< seen (gen)
+
     /// Every chest on record in a dimension, in cell order.
     pub fn chests(&self, dimension: &str) -> Vec<(Cell, &ChestSeen)> {
         self.chests
@@ -877,7 +932,16 @@ mod tests {
         let mut m = Memory::new();
         assert!(watched(state(BlockKind::Chest)));
         // Buried: no exposed face, so never seen and never a chest.
-        assert!(Seen::check(ow, at, state(BlockKind::Chest), [stone; 6]).is_none());
+        assert!(
+            Seen::check(
+                ow,
+                at,
+                state(BlockKind::Chest),
+                [stone; 6],
+                Some(sight::Source::Walked)
+            )
+            .is_none()
+        );
         assert!(!m.chest_contents(ow, at, &[(ItemKind::Cobblestone, 64)], 5));
         assert!(m.chest(ow, at).is_none());
         let seen = Seen::check(
@@ -885,6 +949,7 @@ mod tests {
             at,
             state(BlockKind::Chest),
             [stone, air, stone, stone, stone, stone],
+            Some(sight::Source::Walked),
         )
         .unwrap();
         assert!(m.record(seen, 7));
@@ -903,7 +968,14 @@ mod tests {
         assert_eq!(c.opened_tick, Some(9));
         assert_eq!(m.chests(ow).len(), 1);
         assert!(m.chests("minecraft:the_nether").is_empty());
-        let dug = Seen::check(ow, at, state(BlockKind::Air), [air; 6]).unwrap();
+        let dug = Seen::check(
+            ow,
+            at,
+            state(BlockKind::Air),
+            [air; 6],
+            Some(sight::Source::Walked),
+        )
+        .unwrap();
         assert!(m.record(dug, 11));
         assert!(m.chest(ow, at).is_none());
     }
@@ -917,6 +989,7 @@ mod tests {
             dimension: nether.to_owned(),
             pos,
             state: state(kind),
+            by: sight::Source::Walked,
         };
         let mut m = Memory::new();
         assert!(m.record(seen((129, 64, 159), BlockKind::Spawner), 1));
@@ -946,7 +1019,7 @@ mod tests {
         let nether = "minecraft:the_nether";
         let air = Some(state(BlockKind::Air));
         let seen = |dim: &str, pos: Cell, kind: BlockKind| {
-            Seen::check(dim, pos, state(kind), [air; 6]).unwrap()
+            Seen::check(dim, pos, state(kind), [air; 6], Some(sight::Source::Walked)).unwrap()
         };
         let mut m = Memory::new();
         for x in 0..11 {
@@ -1006,14 +1079,54 @@ mod tests {
         assert_eq!(m.forests(), &[(0, 0)], "the overworld has no warped forest");
         let mut buried = [Some(state(BlockKind::Netherrack)); 6];
         assert_eq!(
-            Seen::check(nether, (0, 0, 0), state(BlockKind::WarpedNylium), buried),
+            Seen::check(
+                nether,
+                (0, 0, 0),
+                state(BlockKind::WarpedNylium),
+                buried,
+                Some(sight::Source::Walked)
+            ),
             None
         );
         buried[1] = air;
-        assert!(Seen::check(nether, (0, 0, 0), state(BlockKind::WarpedNylium), buried).is_some());
+        assert!(
+            Seen::check(
+                nether,
+                (0, 0, 0),
+                state(BlockKind::WarpedNylium),
+                buried,
+                Some(sight::Source::Walked)
+            )
+            .is_some()
+        );
     }
 
     /// The columns on record in one dimension, from the column index's range only.
+    /// gen-xray: an exposed face is not enough; with no source that saw it no `Seen` or
+    /// `SeenSource` is made, and each one recorded counts under its source.
+    #[test]
+    fn a_face_no_source_saw_makes_no_sighting() {
+        let ow = "minecraft:overworld";
+        let air = Some(state(BlockKind::Air));
+        let table = state(BlockKind::CraftingTable);
+        assert!(Seen::check(ow, (0, 64, 0), table, [air; 6], None).is_none());
+        let lava = state(BlockKind::Lava);
+        assert!(SeenSource::check(ow, (0, 64, 0), lava, [air; 6], None).is_none());
+        let mut m = Memory::new();
+        let seen = Seen::check(ow, (0, 64, 0), table, [air; 6], Some(sight::Source::Ray));
+        assert!(seen.is_some_and(|s| m.record(s, 1)));
+        let src = SeenSource::check(ow, (1, 64, 0), lava, [air; 6], Some(sight::Source::Flood));
+        assert!(src.is_some_and(|s| m.record_source(s)));
+        assert_eq!(
+            m.admitted(),
+            sight::Admitted {
+                flood: 1,
+                ray: 1,
+                walked: 0
+            }
+        );
+    }
+
     #[test]
     fn seen_columns_are_one_dimensions() {
         let rec = |m: &mut Memory, dim: &str, pos: Cell| {
@@ -1022,6 +1135,7 @@ mod tests {
                     dimension: dim.to_owned(),
                     pos,
                     state: state(BlockKind::NetherBricks),
+                    by: sight::Source::Walked,
                 },
                 1,
             )
@@ -1047,7 +1161,8 @@ mod tests {
                 "minecraft:overworld",
                 (0, 0, 0),
                 state(BlockKind::OakLog),
-                [stone; 6]
+                [stone; 6],
+                Some(sight::Source::Walked)
             ),
             None
         );
@@ -1059,7 +1174,8 @@ mod tests {
                 "minecraft:overworld",
                 (0, 0, 0),
                 state(BlockKind::OakLog),
-                n
+                n,
+                Some(sight::Source::Walked)
             ),
             None
         );
@@ -1074,7 +1190,8 @@ mod tests {
                 "minecraft:overworld",
                 (0, 0, 0),
                 state(BlockKind::OakLog),
-                n
+                n,
+                Some(sight::Source::Walked)
             )
             .is_some()
         );
@@ -1087,7 +1204,16 @@ mod tests {
         let log = state(BlockKind::OakLog);
         let air = state(BlockKind::Air);
         let mut m = Memory::new();
-        let seen = |s| Seen::check("minecraft:overworld", (1, 64, 1), s, n).unwrap();
+        let seen = |s| {
+            Seen::check(
+                "minecraft:overworld",
+                (1, 64, 1),
+                s,
+                n,
+                Some(sight::Source::Walked),
+            )
+            .unwrap()
+        };
         assert!(m.record(seen(log), 0));
         assert!(!m.record(seen(log), 20));
         assert!(m.record(seen(air), 40));
@@ -1128,7 +1254,14 @@ mod tests {
         let frame = state(BlockKind::EndPortalFrame);
         let mut n = [None; 6];
         n[1] = Some(air);
-        let seen = Seen::check("minecraft:overworld", (1650, 30, -14), frame, n).unwrap();
+        let seen = Seen::check(
+            "minecraft:overworld",
+            (1650, 30, -14),
+            frame,
+            n,
+            Some(sight::Source::Walked),
+        )
+        .unwrap();
         assert!(m.record(seen, 5));
         assert_eq!(
             m.indexed_in_column("minecraft:overworld", 103, -1, BlockKind::EndPortalFrame),

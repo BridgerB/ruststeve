@@ -10,6 +10,9 @@ use protocol::S2c;
 use sim::nether::nether_type;
 use world::{Event, World};
 
+/// Seen by a ray from the eye (the shared seen path's source, gen-xray).
+const RAY: Option<memory::sight::Source> = Some(memory::sight::Source::Ray);
+
 fn state(k: BlockKind) -> u32 {
     k.info().unwrap().default_state
 }
@@ -105,7 +108,7 @@ fn no_drop_lands_on_a_plate() {
 fn see(w: &mut World, pos: (i32, i32, i32), kind: BlockKind, tick: u64) {
     let air = Some(state(BlockKind::Air));
     let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
-    let seen = Seen::check(OVERWORLD, pos, state(kind), n).unwrap();
+    let seen = Seen::check(OVERWORLD, pos, state(kind), n, RAY).unwrap();
     assert!(w.memory.record_marker(&seen, n, tick));
 }
 
@@ -149,7 +152,13 @@ fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
 #[test]
 fn a_buried_marker_makes_no_structure() {
     let stone = Some(state(BlockKind::Stone));
-    let seen = Seen::check(OVERWORLD, (0, 30, 0), state(BlockKind::Bell), [stone; 6]);
+    let seen = Seen::check(
+        OVERWORLD,
+        (0, 30, 0),
+        state(BlockKind::Bell),
+        [stone; 6],
+        RAY,
+    );
     assert!(seen.is_none());
     let w = world(1, &[], [0.5, 64.0, 0.5]);
     assert!(w.memory.markers(OVERWORLD).is_empty());
