@@ -3193,3 +3193,74 @@ fn the_clutch_down_lands_on_the_island_never_a_pillars_top() {
     );
 }
 // <<< end (80)
+
+// >>> end (80)
+#[test]
+fn wide_ground_takes_an_islands_corner_and_edge_never_a_ridge_or_a_column() {
+    // The director's terms: a corner has 2 side neighbours, not 3, and is taken when the
+    // diagonal between them is ground too; a 1-wide ridge (2 opposite) and a column's top are not.
+    let mut w = world(2, [8.5, 64.0, 5.5]);
+    for x in 20..=23 {
+        for z in 20..=23 {
+            pillar(&mut w, (x, z), 64, 70, BlockKind::EndStone);
+        }
+    }
+    for z in 20..=22 {
+        pillar(&mut w, (30, z), 64, 70, BlockKind::EndStone);
+    }
+    pillar(&mut w, (40, 20), 64, 70, BlockKind::EndStone);
+    assert!(spikes::lands_wide(&w, (20, 75, 20)), "a corner");
+    assert!(spikes::lands_wide(&w, (20, 75, 21)), "an edge");
+    assert!(spikes::lands_wide(&w, (21, 75, 21)), "inside");
+    assert!(!spikes::lands_wide(&w, (30, 75, 21)), "a ridge");
+    assert!(!spikes::lands_wide(&w, (40, 75, 20)), "a column's top");
+    // A step of one either way is still the island's ground.
+    assert!(spikes::lands_wide(&w, (25, 75, 25)), "the flat island");
+}
+
+#[test]
+fn a_step_off_with_no_wide_side_is_refused_and_said() {
+    // Every clear side lands on a column's top: no step, and the note names the sides.
+    let mut w = world(2, [8.5, 70.0, 5.5]);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::EndStone);
+    for c in [(9, 5), (7, 5), (8, 4)] {
+        pillar(&mut w, c, 64, 65, BlockKind::CobbledDeepslate);
+    }
+    water(&mut w);
+    gone(&mut w);
+    dragon(&mut w, [8.5, 70.0, 35.5], 0);
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.pillars.push(PillarRec {
+        x: 8,
+        z: 5,
+        base: 64,
+    });
+    p.spikes_task(&w, 100);
+    assert!(
+        !notes(&p)
+            .iter()
+            .any(|n| n.starts_with("spikes: clutch down from")),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "spikes: step-off refused: no wide side"),
+        "{:?}",
+        notes(&p)
+    );
+}
+// <<< end (80)
+
+// >>> end (80)
+#[test]
+fn a_column_between_a_pillar_and_the_spike_is_no_corner() {
+    // Probe 46210907911's geometry: (43, 70, 3) had the climb pillar west and the spike's
+    // obsidian north, both walls far above it, so no corner: neither side is ground.
+    let mut w = world(2, [8.5, 64.0, 5.5]);
+    pillar(&mut w, (9, 5), 64, 65, BlockKind::CobbledDeepslate);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::CobbledDeepslate);
+    assert!(!spikes::lands_wide(&w, (9, 70, 5)));
+}
+// <<< end (80)
