@@ -5,8 +5,8 @@ type: reference
 tags: [world, chunks, overlay, fold, state]
 aliases: [World, World::step, block_at, state_at, overlay, chunk columns, Event, Effect, world crate]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@36b9952 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@53361c6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn step(&mut self, e: &Event) -> Vec<Effect> {"
   - "ruststeve:crates/world/src/lib.rs#pub fn state_at(&self, pos: BlockPos) -> Option<u32> {"
@@ -61,6 +61,9 @@ related:
 - `World::feet_biome()` reads the biome container of the section at the feet (index `((y>>2)&3)<<4 | ((z>>2)&3)<<2 | ((x>>2)&3)`), named by `biome_registry` (the `registry_data` packet for `minecraft:worldgen/biome`, entry names in the server's order) or, before it, the generated `BIOME` table (sorted by name, the order the server syncs). `biome_at` is private to the crate: the planner reads only its feet (Bridger, 2026-11-24). Tested on clojurecraft's real Nether columns (`biome::tests`).
 - `world::ticks(w, pos)`: the entity's chunk within `simulation_distance` of the body's chunk on both axes (the jar: entity-ticking chunks are a square, probe 45472254333); false with no body or no distance told. At distance 3 anything within 32 blocks ticks.
 - Chunk biome updates (`chunks_biomes`) are still only counted (`biome_updates`), not applied.
+
+## gen-xray: the look round
+- Each `Event::Tick` runs `World::look_round` before the body's tick: the tick's sight rays are renewed (`sight_rays_spent`), the feet's cells go on memory's trail, and every 20 ticks a fan of rays and a near look record what the eye sees. Every sighting is judged by `World::seen_by` ([[memory-sightings]], [[strict-no-xray]]).
 
 ## See also
 - [[world-model-fold]] - the design this implements.

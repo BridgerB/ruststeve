@@ -576,6 +576,9 @@ fn stronghold_and_portal_room_read_the_frame_ring() {
     w.step(&air_column(0, 0));
     w.step(&air_column(1, 0));
     w.step(&air_column(1, 1));
+    // gen-xray: exposed means seen, and no ray crosses a column the server never sent: the
+    // fourth column between the bot and the ring is sent too.
+    w.step(&air_column(0, 1));
     second(&mut w);
     assert_eq!(w.stage_reached, Some(Stage::InWorld));
     assert!(!Stage::Stronghold.holds(&w));
@@ -765,6 +768,8 @@ fn armed_counts_the_frames_with_an_eye() {
     w.step(&air_column(0, 0));
     w.step(&air_column(1, 0));
     w.step(&air_column(1, 1));
+    // gen-xray: the column between the bot and the ring, so a ray reaches it (as above).
+    w.step(&air_column(0, 1));
     for e in ring(20, 30, 20) {
         w.step(&e);
     }
