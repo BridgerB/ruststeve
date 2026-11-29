@@ -794,8 +794,8 @@ fn under_ground_at_the_clock_the_wait_still_starts() {
 }
 
 #[test]
-fn under_ground_with_no_hut_when_dark_the_climb_waits_for_dawn() {
-    // The director's term on wall 4c: never climb into a dark surface.
+fn under_ground_with_no_hut_when_dark_the_kit_ends_at_once() {
+    // Wall 4c faults 2 and the term: never climb into a dark surface, never sit out the night.
     let mut w = ready_world();
     at_time(&mut w, 1_000);
     let mut p = Plan::with_table(Aim::Race, table());
@@ -804,24 +804,16 @@ fn under_ground_with_no_hut_when_dark_the_climb_waits_for_dawn() {
     let _ = p.bow_kit_task(&w, 3_200);
     assert_eq!(p.bow_kit.night_from, Some(3_200));
     at_time(&mut w, 18_000);
-    let t = p.bow_kit_task(&w, 3_400);
-    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    assert!(p.bow_kit_task(&w, 3_400).is_none(), "{:?}", told(&p));
     assert!(p.bow_kit.night_begun.is_none());
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("the night gave no string (dark, under ground)")
+    );
     assert!(
         notes(&p)
             .iter()
             .any(|x| x == "bow kit: night up refused (dark, no hut)"),
-        "{:?}",
-        told(&p)
-    );
-    // At dawn the night is over and the kit ends with its reason.
-    at_time(&mut w, 24_000 + 1_000);
-    assert!(p.bow_kit_task(&w, 9_000).is_none());
-    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
-    assert!(
-        notes(&p)
-            .iter()
-            .any(|x| x == "bow kit: night hunt over (dawn, under ground, no hut)"),
         "{:?}",
         told(&p)
     );
@@ -847,19 +839,26 @@ fn deep_at(t: i64) -> (World, Plan) {
     (w, p)
 }
 
+/// The eta in the note "bow kit: climbing for the night (eta N, ...)".
+fn climb_eta(p: &Plan) -> Option<u64> {
+    notes(p).iter().find_map(|x| {
+        x.strip_prefix("bow kit: climbing for the night (eta ")?
+            .split(',')
+            .next()?
+            .parse()
+            .ok()
+    })
+}
+
 #[test]
 fn early_enough_the_wait_climbs_and_the_night_hunt_runs() {
     let (mut w, mut p) = deep_at(1_000);
     let t = p.bow_kit_task(&w, 3_200);
     assert!(t.is_none(), "the flow climbs: {t:?} {:?}", told(&p));
     assert!(p.bow_kit.ended.is_none());
-    assert!(
-        notes(&p)
-            .iter()
-            .any(|x| x == "bow kit: climbing for the night (eta 2160, dusk at 12542)"),
-        "{:?}",
-        told(&p)
-    );
+    // 24 blocks of dirt up the column: never the stale sky height's 0.
+    let eta = climb_eta(&p).unwrap_or(0);
+    assert!(eta >= 24 * 90, "eta {eta}: {:?}", told(&p));
     // Up on the surface by night: the night hunt runs.
     w.body = Some(physics::Body {
         pos: FEET,
@@ -879,11 +878,10 @@ fn early_enough_the_wait_climbs_and_the_night_hunt_runs() {
 }
 
 #[test]
-fn too_late_to_be_up_before_dark_the_wait_stays_down_for_dawn() {
-    // Day time 11,000: 1,542 ticks to dusk, 342 before the margin; the climb's eta is 2,160.
-    let (mut w, mut p) = deep_at(11_000);
-    let t = p.bow_kit_task(&w, 3_200);
-    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+fn too_late_to_be_up_before_dark_the_kit_ends_with_no_climb() {
+    // Day time 11,000: 1,542 ticks to dusk, 342 before the margin; 24 blocks up take more.
+    let (w, mut p) = deep_at(11_000);
+    assert!(p.bow_kit_task(&w, 3_200).is_none(), "{:?}", told(&p));
     let n = notes(&p);
     assert!(
         n.iter()
@@ -895,11 +893,67 @@ fn too_late_to_be_up_before_dark_the_wait_stays_down_for_dawn() {
             .any(|x| x.starts_with("bow kit: climbing for the night")),
         "{n:?}"
     );
-    // It stays down through the night, and the dawn after it ends the kit.
-    at_time(&mut w, 18_000);
-    assert!(matches!(p.bow_kit_task(&w, 8_000), Some(Task::Idle)));
-    assert!(p.bow_kit.ended.is_none());
-    at_time(&mut w, 24_000 + 1_000);
-    assert!(p.bow_kit_task(&w, 15_000).is_none());
-    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("the night gave no string (dark, under ground)")
+    );
+}
+
+#[test]
+fn when_the_land_rises_under_the_bot_the_eta_reads_the_column_not_the_stale_height() {
+    // Race 46220686534 lane 1: the last sky height was y 68, the land rose to y 77, eta 0.
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    assert_eq!(p.bow_kit.sky_y, Some(64));
+    // A rise of 12 over the feet: stone from y 66 to y 75 over the column.
+    for y in 66..=75 {
+        set(&mut w, (0, y, 0), BlockKind::Stone);
+    }
+    assert!(plan::bow_kit::column_up(&w, (0, 64, 0)).is_none_or(|u| u == 12));
+    let _ = p.bow_kit_task(&w, 3_200);
+    let eta = climb_eta(&p).unwrap_or(0);
+    assert!(eta >= 12 * 90, "eta {eta}: {:?}", told(&p));
+    // The same rise too late in the day: refused early, the kit over.
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    for y in 66..=75 {
+        set(&mut w, (0, y, 0), BlockKind::Stone);
+    }
+    at_time(&mut w, 11_000);
+    assert!(p.bow_kit_task(&w, 3_200).is_none());
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("the night gave no string (dark, under ground)"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn the_night_wait_holds_back_a_dig_and_notes_it() {
+    let (mut w, mut p) = waiting();
+    set(&mut w, (4, 64, 0), BlockKind::Cobweb);
+    let t = p.bow_kit_task(&w, 3_300);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|x| x == "bow kit: dig held back by the night wait (Cobweb at (4, 64, 0))"),
+        "{n:?}"
+    );
+    assert!(
+        !n.iter().any(|x| x.starts_with("bow kit: cut Cobweb")),
+        "{n:?}"
+    );
+    // Noted once a cell.
+    let _ = p.bow_kit_task(&w, 3_400);
+    let held = notes(&p)
+        .iter()
+        .filter(|x| x.starts_with("bow kit: dig held back"))
+        .count();
+    assert_eq!(held, 1);
 }

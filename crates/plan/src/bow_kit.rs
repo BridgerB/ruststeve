@@ -182,10 +182,13 @@ pub struct BowKitState {
     pub night_up_refused: bool,
     /// The dark seen since the refusal: the next light is the dawn that ends the kit.
     pub refused_dark: bool,
-    /// The feet height last seen under the open sky, and whether the night wait's climb from
-    /// under ground was begun (noted once).
+    /// The feet height last seen under the open sky (kept for the record; the climb's eta reads
+    /// the column as seen, `column_up`), and whether the night wait's climb from under ground was
+    /// begun (noted once).
     pub sky_y: Option<i32>,
     pub climb_noted: bool,
+    /// The last dig the night wait held back (noted once a cell, wall 4c fault 1).
+    pub held_dig: Option<Cell>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -399,6 +402,32 @@ pub fn night_guard(w: &World, rules: &crate::make::SurvivalRules) -> Option<Stri
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+/// The blocks up from the feet to stand on the bot's own column's top, as seen (wall 4c fault
+/// 3): the column over the head up to `world::stage::SKY_CHECK` (the span `open_sky` judges),
+/// leaves and logs counted as sky as there. 0 with nothing solid over the head; `None` when a
+/// solid block up there is one no source sees (`seen::source`: no X-ray), the height unknown.
+pub fn column_up(w: &World, feet: Cell) -> Option<i32> {
+    let tree = |k: BlockKind| {
+        ["leaves", "logs"]
+            .iter()
+            .filter_map(|t| data::generated::tags::block_tag(t))
+            .any(|ks| ks.contains(&k))
+    };
+    let mut top: Option<i32> = None;
+    for dy in 2..(2 + world::stage::SKY_CHECK) {
+        let c: Cell = (feet.0, feet.1 + dy, feet.2);
+        match w.block_at(world::BlockPos::new(c.0, c.1, c.2)) {
+            None | Some(BlockKind::Air | BlockKind::CaveAir) => {}
+            Some(k) if tree(k) => {}
+            Some(_) => {
+                crate::seen::source(w, c)?;
+                top = Some(c.1);
+            }
+        }
+    }
+    Some(top.map_or(0, |t| t + 1 - feet.1))
 }
 
 fn centre(c: Cell) -> [f64; 3] {
@@ -702,6 +731,35 @@ impl Plan {
         if let Some(t) = self.bow_kit_pick(w, &r, want, tick, "lying") {
             return Some(t);
         }
+        // Waiting for the night by day (wall 4c fault 1): only the make, pickups lying in sight
+        // and the climb run; no dig, no hunt, no walk (race 46220686534 lane 1's wait dug toward
+        // gravel at 5,080 and went back under ground before dusk). A dig held back is noted.
+        if self.bow_kit.night_from.is_some() {
+            let held = [
+                (want.string, BlockKind::Cobweb),
+                (want.flint, BlockKind::Gravel),
+            ]
+            .into_iter()
+            .filter(|x| x.0)
+            .find_map(|(_, k)| {
+                crate::exposed_near(w, &[k])
+                    .into_iter()
+                    .find(|c| !self.refused_now(*c, tick))
+                    .map(|c| (k, c))
+            });
+            if let Some((k, c)) = held
+                && self.bow_kit.held_dig != Some(c)
+            {
+                self.bow_kit.held_dig = Some(c);
+                self.note(
+                    tick,
+                    format!("bow kit: dig held back by the night wait ({k:?} at {c:?})"),
+                    line(w, &r),
+                );
+            }
+            self.retry_at = tick + crate::RETRY_TICKS * 10;
+            return Some(Task::Idle);
+        }
         let danger = self
             .table
             .as_ref()
@@ -999,51 +1057,37 @@ impl Plan {
             return None;
         }
         let Some(begun) = self.bow_kit.night_begun else {
-            // Refused (below): the bot stays where it is until the dark has come and gone; at
-            // dawn the night is over and the kit ends.
-            if self.bow_kit.night_up_refused {
-                if dark {
-                    self.bow_kit.refused_dark = true;
-                } else if self.bow_kit.refused_dark {
-                    let why = "dawn, under ground, no hut";
-                    self.note(
-                        tick,
-                        format!("bow kit: night hunt over ({why})"),
-                        line(w, r),
-                    );
-                    return Some(self.bow_kit_end(w, r, tick, "the night gave no string"));
-                }
-                self.retry_at = tick + crate::RETRY_TICKS * 10;
-                return Some(Some(Task::Idle));
-            }
             // Under ground by day: the climb starts early enough to stand on the surface before
-            // the dusk margin (main's term on wall 4c). Its eta is the blocks up to the last
-            // height seen under the sky times `climb_block_ticks`; unknown, the climb starts now.
+            // the dusk margin (main's term on wall 4c). Its eta is the blocks up the bot's own
+            // column as seen (`column_up`, wall 4c fault 3: race 46220686534 lane 1's eta read 0
+            // from a stale sky height while the land rose 9 blocks) times `climb_block_ticks`;
+            // with a solid block up there that no source sees, the longest climb is assumed
+            // (`SKY_CHECK` blocks), so a refusal is decided early.
             if !dark
                 && !sky
                 && let Some(t) = w.day_time()
                 && let Some(b) = w.body
             {
-                let feet = path::feet_cell(b.pos).1;
-                let up = self.bow_kit.sky_y.map(|s| (s - feet).max(0));
-                let eta = up.map(|u| u64::try_from(u).unwrap_or(0) * r.climb_block_ticks);
+                let feet = path::feet_cell(b.pos);
+                let (up, seen) = match column_up(w, feet) {
+                    Some(u) => (u, "seen"),
+                    None => (world::stage::SKY_CHECK, "unseen, the longest assumed"),
+                };
+                let eta = u64::try_from(up).unwrap_or(0) * r.climb_block_ticks;
                 let left =
                     u64::try_from((world::time::ticks_to_dusk(t) - crate::DUSK_MARGIN).max(0))
                         .unwrap_or(0);
-                if eta.is_none_or(|e| e <= left) {
+                if eta <= left {
                     if !self.bow_kit.climb_noted {
                         self.bow_kit.climb_noted = true;
-                        let eta_text = eta.map_or("unknown".to_owned(), |e| e.to_string());
                         self.note(
                             tick,
                             format!(
-                                "bow kit: climbing for the night (eta {eta_text}, dusk at {})",
+                                "bow kit: climbing for the night (eta {eta}, dusk at {})",
                                 world::time::DUSK
                             ),
                             format!(
-                                "{} blocks up to y {:?} at {} ticks a block; day time {t}, {left} ticks before the dusk margin",
-                                up.map_or("unknown".to_owned(), |u| u.to_string()),
-                                self.bow_kit.sky_y,
+                                "{up} blocks up the column ({seen}) at {} ticks a block; day time {t}, {left} ticks before the dusk margin",
                                 r.climb_block_ticks
                             ),
                         );
@@ -1053,21 +1097,22 @@ impl Plan {
                 }
             }
             // Too late to be up before dark, or dark already, with no hut: the bot never climbs
-            // into a dark surface; it stays where it is, and at dawn the night is over.
+            // into a dark surface, and it never sits out the night under ground either (wall 4c
+            // fault 2: races 46220686534 and 46220689423 idled 11,800 and 7,400 ticks to dawn
+            // for nothing): the kit ends at once and the run goes on (main's decision).
             if !sky && (dark || !self.bow_kit.climb_noted) {
                 self.bow_kit.night_up_refused = true;
-                self.bow_kit.refused_dark = dark;
                 self.note(
                     tick,
                     "bow kit: night up refused (dark, no hut)".to_owned(),
-                    format!(
-                        "day time {:?}; waits for dawn; {}",
-                        w.day_time(),
-                        line(w, r)
-                    ),
+                    format!("day time {:?}; {}", w.day_time(), line(w, r)),
                 );
-                self.retry_at = tick + crate::RETRY_TICKS * 10;
-                return Some(Some(Task::Idle));
+                return Some(self.bow_kit_end(
+                    w,
+                    r,
+                    tick,
+                    "the night gave no string (dark, under ground)",
+                ));
             }
             if night {
                 self.bow_kit.night_begun = Some(tick);
