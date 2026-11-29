@@ -1276,6 +1276,21 @@ impl Plan {
                 self.end_kit_wood(w, r, tick)
             }
             KitPhase::Row => {
+                // >>> pumpkin (issue 80, main's option 1): no shears detour without the 2 iron
+                // held already (race 46221362912: from `armed` with 1 ingot both bots looked for
+                // ore, found none in reach and gave the pumpkin up; a detour for iron is a trip).
+                let iron =
+                    craft::count(w, ItemKind::IronIngot) + craft::count(w, ItemKind::RawIron);
+                if self.shears_still_wanted(w, r) && iron < 2 {
+                    self.pumpkin_given_up(
+                        w,
+                        KitPhase::Pumpkin,
+                        &format!("{iron} iron held, no shears detour (2 wanted)"),
+                        tick,
+                    );
+                    self.end_portal.shears_given_up = true;
+                }
+                // <<< pumpkin
                 // >>> pumpkin (issue 80): the shears are the row's too (`shears_first`).
                 if kit_held(w, r) && !self.shears_still_wanted(w, r) {
                     // <<< pumpkin

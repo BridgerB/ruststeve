@@ -366,8 +366,9 @@ fn armed_row(s: &Stage) -> (World, Plan) {
     (w, p)
 }
 
+// >>> pumpkin (issue 80, main's option 1): no shears detour without 2 iron held.
 #[test]
-fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
+fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
     let ore: Cell = (1614, 64, -32);
     let mut s = ground();
     s.set(ore, BlockKind::IronOre);
@@ -386,14 +387,21 @@ fn the_shears_iron_is_mined_from_an_exposed_ore_in_reach() {
     give(&mut w, 14, ItemKind::Stick, 6);
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
+    // Race 46221362912: the ore's detour is a trip; with 1 iron the pumpkin is given up at
+    // once, said, and the row goes on without the shears.
     assert!(
-        ev.iter()
-            .any(|e| e == "end kit: mine iron for the shears at (1614, 64, -32)"),
+        !ev.iter()
+            .any(|e| e.starts_with("end kit: mine iron for the shears")),
         "{t:?} {ev:#?}"
     );
-    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {ev:#?}");
-    assert_eq!(p.end_portal.phase, KitPhase::Row);
+    assert!(
+        ev.iter()
+            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"),
+        "{t:?} {ev:#?}"
+    );
+    assert!(p.end_portal.shears_given_up);
 }
+// <<< pumpkin
 
 #[test]
 fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
@@ -417,7 +425,7 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     );
     assert!(
         ev.iter()
-            .any(|e| e == "pumpkin given up: no iron ore in reach for the shears (1 iron held)"),
+            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"), // pumpkin (issue 80): the guard
         "{ev:#?}"
     );
     // No craft of the shears' chain inside the row: every note before the row is over. (The bow

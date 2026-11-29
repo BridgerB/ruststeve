@@ -73,3 +73,12 @@ A bot knocked off the ground by the dragon with a water bucket held lands in its
 - **The fix arm's wins** (46221346167 lanes 0 and 1) killed the dragon 800 ticks into the dragon task, saw the portal within 200 ticks and exited inside the same task (lane 1: dead 21,360, "dragon: exit [2, 62, 1]" and "credits" at 21,560). The same hand-back would strand it too: the code is the same on both arms, and on b310d7d3 (#96 does not touch it).
 - **Cause (hypothesis, from the ledger):** after the hand-back, E3's "up a pillar" row (`end.rs`: `on_pillar` or `on_spike`, then `end_spikes`) runs ahead of `dragon_task` and keeps the bot on the crystals' rows with no crystal left, so `decide`'s `Want::Exit` never runs again. Why (1, 63, -2) beside the fountain reads as a pillar (a recorded pillar's column, or `tower` taking the exit portal's bedrock as a free-standing column) is unconfirmed. A `why` at 39,140 with a block slice would show it.
 - **Proposed fix (structural):** with the dragon seen dead and the run not won, the dragon task (the exit) goes ahead of E3's and E4's rows, and a hand-back with the dragon dead is never taken (a progress invariant: the exit's walk), noted when it fires.
+
+## Candidate wall: E4's dig-down on a 1-wide pillar top has no cell out of a breath cloud (not fixed here)
+- Race 46221346167 lane 0 (rs-l00-b00, 5002a7bd, crystals_1 l0 snapshot, cap 72,000), ticks 1,580 to 1,620:
+  - It pillared up to (42, 82, 3) beside spike [42, 0], struck crystal 43 at 1,500, then "spikes: down by the dig, calm" and dug at (42, 81, 3).
+  - 1,580: "hold ended by a breath at (42, 81, 3)", a fireball's cloud on the pillar top.
+  - 1,600 to 1,620: "in the breath, no way out" ×5, two hits of 6.0 (health 20 to 8). "charge: dig at [43, 80, 4] failed: Gone", off the edge; the clutch caught it at (43, 59, 5) ("poured late"), then "recover: health 8.0 under 10".
+- No step-off fired (0 "clutch down from", 0 "step-off refused"), and neither `lands_wide`, whom nor `press_out` played a part. The stand is 1 wide by design, so no cell is out of a cloud within 9.
+- It won (dragon dead at 37,560), at the cost of 12 health and a recover. The time lost is not separable from the files.
+- Not this PR's. A candidate for issue 20's pillar work: a dig-down that sees a fireball coming takes the clutch's drop instead of the next block.
