@@ -490,6 +490,14 @@ fn the_planner_walks_to_iron_a_look_saw_and_never_to_ore_in_rock() {
     );
     assert_eq!(p.iron.run.map(|r| r.mode), Some(Mode::Ore));
     assert!(p.iron.counts.looks > 0 && p.iron.counts.ore_seen > 0);
+    // The task's reason is the tick's last note: the pick, with the mode change before it.
+    let last = p.events.last().map(|e| e.what.clone()).unwrap_or_default();
+    assert!(
+        last.starts_with("iron search: ore in sight:"),
+        "last note {last}"
+    );
+    let n = p.events.len();
+    assert_eq!(p.events[n - 2].what, "iron search: mode now: ore in sight");
 }
 
 #[test]

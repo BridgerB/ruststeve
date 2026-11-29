@@ -1094,14 +1094,14 @@ impl Plan {
             }
         }
         if let Some(t) = self.iron_ore(w, feet, kinds, &rules, tick) {
-            self.iron_enter(Mode::Ore, raw, tick);
+            self.iron_enter(Mode::Ore, raw, tick, true);
             return Some(t);
         }
         if tick >= self.iron.cave_rest_until
             && let Some(t) = self.iron_cave(w, feet, &rules, tick)
         {
             self.iron.strip = None;
-            self.iron_enter(Mode::Cave, raw, tick);
+            self.iron_enter(Mode::Cave, raw, tick, true);
             return Some(t);
         }
         if !deep {
@@ -1121,7 +1121,7 @@ impl Plan {
             );
             return Some(Task::Stairs(Box::new(Stairs::up(pref, tick))));
         }
-        self.iron_enter(Mode::Strip, raw, tick);
+        self.iron_enter(Mode::Strip, raw, tick, false);
         let (plan, notes) = self.iron.next_strip(w, feet, pref, raw, &rules);
         for (what, why) in notes {
             self.note(tick, what, why);
@@ -1158,9 +1158,16 @@ impl Plan {
         }
     }
 
-    fn iron_enter(&mut self, mode: Mode, raw: i32, tick: u64) {
+    /// The mode in hand is `mode`; a change is noted. `picked`: the pick's own note was just
+    /// written, and the change goes before it, so the task's reason (the tick's last note) is the
+    /// pick (race 46231410438: tasks started "iron search: mode now: cave in sight").
+    fn iron_enter(&mut self, mode: Mode, raw: i32, tick: u64, picked: bool) {
         if let Some((what, why)) = self.iron.enter(mode, raw, tick) {
             self.note(tick, what, why);
+            let n = self.events.len();
+            if picked && n >= 2 {
+                self.events.swap(n - 1, n - 2);
+            }
         }
     }
 
