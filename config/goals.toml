@@ -1199,7 +1199,9 @@ enabled = true
 # neighbour rule (a face next to any air, sealed pockets too: wall 2), so a dig toward it is X-ray
 # until gen-xray's seen rule is merged. Off, the barter trades only gold in hand (ingots, nuggets
 # made into ingots at a table, the boots from that gold). Turned on only after gen-xray stacks.
-dig_gold = false
+# wip-82-race only (director, 2026-11-28): on for spawn-start races, whose memory is all recorded
+# under gen-xray (main b310d7d3); never from a pre-gen-xray snapshot until issue-gen-seeded.
+dig_gold = true
 # A calm adult piglin seen within 32 starts a barter: the census (82-jar, probes 46181770684 and
 # 46182212010) saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never
 # within 16; the stand faces it and waits for it (`partner_wait`).
