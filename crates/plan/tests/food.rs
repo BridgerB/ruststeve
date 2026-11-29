@@ -620,3 +620,48 @@ fn at_danger_health_a_walk_over_powder_snow_is_refused() {
         "{all:#?}"
     );
 }
+
+/// Wall 5 row (c), rs-l02-b11 (race 46214363674): after a dry trip, at food 0 with nothing held,
+/// the bot waits: no stairs down and no walk to ore in the rest, and the wait is noted once.
+#[test]
+fn at_food_zero_a_dry_trip_s_rest_never_hands_back_a_dig() {
+    let mut w = under_rock_world();
+    w.player.food = Some(0);
+    w.player.health = Some(1.0);
+    give(&mut w, 36, ItemKind::StonePickaxe, 1);
+    let mut p = stocked_plan();
+    p.food_up.rest_until = 50_000;
+    for t in 0..20 {
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": food: wait at food 0 ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("stairs down") || n.contains("walk to Some(")),
+        "no dig: {all:#?}"
+    );
+}
+
+/// Wall 5 row (c): with food 1 the rest is the rest as before (a hungry bot that is not starving
+/// may dig on), so the wait is for food 0 only.
+#[test]
+fn above_food_zero_the_rest_is_as_before() {
+    let mut w = under_rock_world();
+    w.player.food = Some(1);
+    let mut p = stocked_plan();
+    p.food_up.rest_until = 50_000;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("food: wait at food 0")),
+        "{all:#?}"
+    );
+}

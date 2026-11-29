@@ -693,6 +693,9 @@ pub struct Up {
     /// The stairs' target up, and the targets tried (as `Plan::stairs_to_surface` keeps its own).
     pub target: Option<Cell>,
     pub tries: u8,
+    /// Waiting at food 0 (wall 5 row c): noted once a wait.
+    #[serde(default)]
+    pub waiting: bool,
 }
 
 /// Under rock, judged from what the bot has walked and seen, never from unseen chunk data: the
@@ -714,6 +717,25 @@ pub fn under_rock(w: &World, origin: [f64; 3], margin: i32) -> bool {
     let roof = w.block_at(world::BlockPos::new(x, y + 2, z));
     y < start - margin
         && roof.is_some_and(|k| !matches!(k, BlockKind::Air | BlockKind::CaveAir) && !tree(k))
+}
+
+impl crate::Plan {
+    /// Wall 5 row (c): a wait at food 0, no dig and no stair down; the always-rows (an escape,
+    /// defend, eat, hunt) still answer. Noted once a wait.
+    fn food_wait(&mut self, w: &World, why: &str, tick: u64) -> crate::Task {
+        if !self.food_up.waiting {
+            self.food_up.waiting = true;
+            self.note(
+                tick,
+                "food: wait at food 0".to_owned(),
+                format!(
+                    "{why}; health {:?}, nothing to eat held: no dig and no stair down until food comes or the next trip",
+                    w.player.health
+                ),
+            );
+        }
+        crate::Task::Idle
+    }
 }
 
 /// Ticks a trip up for food that found nothing waits before the next: one `provision_ticks`
@@ -750,6 +772,22 @@ impl crate::Plan {
             .as_ref()
             .is_some_and(|d| d.name == "minecraft:overworld");
         let starved = crate::eat::hungry(w, rules) && crate::eat::best_food(w, rules).is_none();
+        // Wall 5 row (c) (race 46214363674, rs-l02-b11: a dry trip at 24,960, then stairs down
+        // for iron at food 0 and health 1): at food 0 with nothing held the rest after a dry
+        // trip, and dusk, hold the bot where it stands instead of handing it back to a dig.
+        let empty = overworld && starved && w.player.food == Some(0);
+        if empty && crate::defend::foe(w, rules, &[]).is_none() {
+            let why = if tick < self.food_up.rest_until {
+                Some("the last trip came back dry or had no way up")
+            } else if self.dusk_near(w, tick) {
+                Some("dusk")
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                return Some(self.food_wait(w, why, tick));
+            }
+        }
         if !overworld || !starved || tick < self.food_up.rest_until {
             if self.food_up.since.is_some() && !starved {
                 self.note(
@@ -787,6 +825,7 @@ impl crate::Plan {
                 ),
             );
         }
+        self.food_up.waiting = false;
         if self.food_up.since.is_none() {
             self.food_up.since = Some(tick);
             self.note(
