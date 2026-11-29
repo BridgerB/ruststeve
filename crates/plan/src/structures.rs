@@ -493,8 +493,19 @@ pub fn trap_zone(rules: &Rules, w: &World, near: Cell) -> Vec<Cell> {
 
 /// Why opening `cells` is refused at a desert temple's trap, if it is.
 pub fn trap_refusal(w: &World, cells: &[Cell]) -> Option<String> {
-    let rules = rules().ok()?;
     let first = *cells.first()?;
+    // The cheap question first (a stair's refusal asks this for every cell it opens): no blue
+    // terracotta on record near, no temple, and the rules are never read.
+    let dim = w.dimension.as_ref()?.name.as_str();
+    if !w
+        .memory
+        .markers_near(dim, first.0 >> 4, first.2 >> 4, 2)
+        .iter()
+        .any(|m| m.kind == BlockKind::BlueTerracotta)
+    {
+        return None;
+    }
+    let rules = rules().ok()?;
     let zone = trap_zone(&rules, w, first);
     cells
         .iter()
@@ -537,6 +548,9 @@ pub struct StructuresState {
     pub looked: u64,
     /// The rules could not be read: said once.
     pub unread: bool,
+    /// The rules, read once (not kept in a snapshot: read again after a resume).
+    #[serde(skip)]
+    pub rules: Option<std::sync::Arc<Rules>>,
 }
 
 fn feet(w: &World) -> Option<Cell> {
@@ -580,8 +594,15 @@ impl Plan {
             );
             return Task::Idle;
         }
-        let rules = match rules() {
-            Ok(r) => r,
+        let loaded = match self.structures.rules.clone() {
+            Some(r) => Ok(r),
+            None => rules().map(std::sync::Arc::new),
+        };
+        let rules = match loaded {
+            Ok(r) => {
+                self.structures.rules = Some(std::sync::Arc::clone(&r));
+                r
+            }
             Err(e) => {
                 if !self.structures.unread {
                     self.structures.unread = true;

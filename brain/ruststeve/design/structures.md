@@ -61,7 +61,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 ## The trap
 - From `DesertPyramidPiece.postProcess` (javap, probe 46208059851): under the blue terracotta at the floor's centre, a 3 by 3 shaft of air runs 11 down; the stone pressure plate is at its bottom's centre; 9 TNT lie two under the room's floor; the four chests stand two out from the plate. `trap_cells` gives those cells.
 - `path::classify` makes every pressure plate and tripwire `Awkward`: never a feet cell, never a landing.
-- A dig chosen on the floor over a temple's room, in the room's air or on its TNT is refused at the gate (`trap_refusal`, noted "dig refused at ..."), the cells from a temple read from markers seen (its blue terracotta). Stairs and tunnels do not ask it yet.
+- A dig chosen on the floor over a temple's room, in the room's air or on its TNT is refused at the gate (`trap_refusal`, noted "dig refused at ..."), the cells from a temple read from markers seen (its blue terracotta). `stairs::refusal` asks it too, so stairs, tunnels and the portal way go round the room. Inert with no blue terracotta marker on record near (checked before the rules are read).
 
 ## The ruined portal's frame
 - `PortalShape`'s frame is obsidian alone (`FRAME` is `state.is(Blocks.OBSIDIAN)`); ruined portals age 15% of their obsidian into crying obsidian at placement (`BlockAgeProcessor`, probe 46212205651; the templates hold none, probe 46211509260). `ruins` finds a seen frame, `ruin_choice` completes it when cheaper than a cast beside lava, crying cells dug and refilled ([[portal-cast]]).

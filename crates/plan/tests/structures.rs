@@ -188,3 +188,58 @@ fn a_dig_over_a_desert_temples_room_is_refused() {
         p.events
     );
 }
+
+/// A tunnel along y 55 from (0, 55, 8) toward (20, 55, 8), its straight way through the room
+/// under a temple whose blue terracotta is at (8, 63, 8). The planner's own loop: a step the
+/// staircase refuses is blocked and the route searched again (`Travel::blocked`).
+fn tunnel_past(w: &World) -> (Vec<(i32, i32, i32)>, usize) {
+    let mut blocked = std::collections::BTreeSet::new();
+    for _ in 0..64 {
+        let route =
+            plan::tunnel::route(w, (0, 55, 8), &[(20, 55, 8)], &blocked, false, 20_000).unwrap();
+        let refused = route
+            .cells
+            .windows(2)
+            .find(|s| plan::tunnel::step_refusal(w, s[0], s[1]).is_some());
+        match refused {
+            Some(s) => {
+                blocked.insert(s[1]);
+            }
+            None => return (route.cells, blocked.len()),
+        }
+    }
+    unreachable!("the route never cleared")
+}
+
+fn in_room(c: (i32, i32, i32)) -> bool {
+    (7..=9).contains(&c.0) && (7..=9).contains(&c.2) && (51..=63).contains(&c.1)
+}
+
+/// Wall 5, the staircase's refusal (director, 2026-11-28): past a temple seen (its blue terracotta
+/// a marker on record), a tunnel refuses the room's cells and goes round them; with no marker the
+/// same cells are tunnelled through.
+#[test]
+fn a_tunnel_past_a_seen_temple_goes_round_its_room() {
+    let open = [((0, 55, 8), BlockKind::Air), ((0, 56, 8), BlockKind::Air)];
+    let mut w = world(1, &open, [0.5, 55.0, 8.5]);
+    let (plain, _) = tunnel_past(&w);
+    assert!(
+        plain
+            .iter()
+            .any(|c| in_room(*c) || in_room((c.0, c.1 + 1, c.2))),
+        "with no marker the straight way runs through: {plain:?}"
+    );
+    assert!(plan::stairs::refusal(&w, &[(8, 55, 8)], (8, 54, 8)).is_none());
+    see(&mut w, (8, 63, 8), BlockKind::BlueTerracotta, 1);
+    see(&mut w, (10, 63, 8), BlockKind::OrangeTerracotta, 2);
+    let why = plan::stairs::refusal(&w, &[(8, 55, 8)], (8, 54, 8)).unwrap();
+    assert!(why.contains("desert temple"), "{why}");
+    let (round, blocks) = tunnel_past(&w);
+    assert!(blocks > 0, "some step was refused");
+    assert!(
+        !round
+            .iter()
+            .any(|c| in_room(*c) || in_room((c.0, c.1 + 1, c.2))),
+        "the route enters the room: {round:?}"
+    );
+}
