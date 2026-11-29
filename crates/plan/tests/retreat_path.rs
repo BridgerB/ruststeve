@@ -691,3 +691,64 @@ fn with_no_way_out_the_plan_says_so_once_and_never_stands() {
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
+
+/// Stone from (-2, 63, -2) to (30, 67, 42), carved two high at y 64: a tunnel from the feet at
+/// (16.5, 64, 0.5) west to x 12, then north from (12, 64, 0) to z 40. A creeper at the origin,
+/// 16 off. The only way away first runs west, nearer the creeper (12 at the turn), then north.
+fn detour() -> World {
+    let mut w = tunnels(false);
+    let mut put = |x: i32, y: i32, z: i32, k: BlockKind| {
+        let pos = world::BlockPos::new(x, y, z);
+        let state = k.info().map_or(0, |i| i.default_state);
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
+    };
+    for x in 8..=24 {
+        put(x, 64, 0, BlockKind::Stone);
+        put(x, 65, 0, BlockKind::Stone);
+    }
+    for (x, z) in (12..=16).map(|x| (x, 0)).chain((0..=40).map(|z| (12, z))) {
+        put(x, 64, z, BlockKind::Air);
+        put(x, 65, z, BlockKind::Air);
+    }
+    let pos = [16.5, 64.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w
+}
+
+/// The director's check on 9b666a2c (8:36 PM): the whole-route rule refuses a route that passes
+/// inside `NEVER_CLOSE`, or nearer than the bot stands only while the bot is inside it, never a
+/// route that passes nearer at range. With the creeper 16 off, the route that turns at 12 is
+/// taken, not refused for a way out the bot does not need.
+#[test]
+fn a_far_creeper_s_route_that_passes_nearer_but_outside_never_close_is_taken() {
+    let r = rules();
+    let w = detour();
+    let mut d = Defend::new(&w, 3147, EntityKind::Creeper, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    d.step(&w, &r, 1);
+    assert!(d.flee.is_some(), "routed at 16: {:?}", d.notes);
+    let route = d
+        .flee
+        .as_ref()
+        .and_then(|(walk, _)| walk.waypoints.clone())
+        .unwrap_or_default();
+    let foe = [0.5, 64.0, 0.5];
+    let near = route
+        .iter()
+        .map(|c| flat([f64::from(c.0) + 0.5, 64.0, f64::from(c.2) + 0.5], foe))
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        near < 16.0 && near > plan::defend::NEVER_CLOSE,
+        "the route passes nearer than 16 but outside 6: {near} {route:?}"
+    );
+    assert!(
+        !d.notes.iter().any(|n| n.contains("only route closes")),
+        "no way out asked: {:?}",
+        d.notes
+    );
+}
