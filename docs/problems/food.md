@@ -80,3 +80,23 @@ Every walk the look makes counts in its invariant (dry unless food was gained), 
 
 ### Last recorded failure
 rs-l01-b07, cold, race 46203958484 lane 1: two polar bears in turn from 3,220 to the clock; killed by a polar bear at 19,180.
+
+## The paired re-race (bb413a50 against stack e51a7cf1)
+Race 46210141401 (issue-78-food bb413a50) against race 46210143770 (stack e51a7cf1): from spawn on typecraft, cold, badlands and jungle, 14 bots a lane, cap 24,000, revive on. Counted by lead-78-scripts/paired.ts and deaths-phase.ts from both releases' batches.
+
+| | bb413a50 | stack |
+|---|---|---|
+| `stone_pickaxe` k/n | 38/56 | 36/56 |
+| `stone_pickaxe` median tick | 6,860 | 19,360 |
+| typecraft / cold / badlands / jungle median | 9,640 / 4,640 / 13,280 / 6,320 | 19,420 / 19,260 / 19,220 / 19,340 |
+| opening look, median ticks | 460 | 6,740 |
+| "food: walk toward" walks | 52 | - |
+| looks ended: invariant / dusk / clock | 23 / 21 / 0 | - |
+| "hunt: skip polar_bear (fights back)" | 14 | - |
+| runs starved | 0 | 0 |
+| deaths (at night) | 38 (35) | 22 (18) |
+
+Walls 1 and 3 hold in world terms: the table-to-stone wait is gone on every seed, and the look ends on its own invariant or at dusk.
+
+## Wall 4 (risk, not #78's to fix): more of the cap spent mining, more deaths there
+Before `stone_pickaxe` the two arms die at the same rate (0.016 against 0.015 deaths per 1,000 bot-ticks). After it, bb413a50 spends 596,000 bot-ticks against stack's 177,000, because it gets there 12,500 ticks sooner, and 26 bots die there against 4 (20 skeleton arrows, 7 creepers, 5 witches across the arm). The hypothesis: the stage after `stone_pickaxe` is as dangerous as it was (the skeleton cave of docs/problems/strafe.md's shooting gallery, issue #70), and the bot now lives more of the first night in it. None of these are food deaths; none starved. A second sample of the same base differed widely (2 deaths in race 46203964850, 22 in 46210143770), so the gap is not yet measured well. The seed relay from spawn at cap 72,000 is the judge for #78's own bar (starved, time under `hungry_below`).
