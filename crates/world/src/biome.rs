@@ -223,6 +223,13 @@ mod tests {
             z: -2,
             column: Arc::new(Column { min_y: 0, sections }),
         }));
+        // gen-xray: exposed means seen. The bot stands on the floor and looks round.
+        w.body = Some(physics::Body {
+            pos: [56.5, 41.0, -23.5],
+            on_ground: true,
+            ..physics::Body::default()
+        });
+        w.look_round();
         let signs = w.memory.biome_signs_in_column(3, -2);
         assert_eq!(signs.warped, memory::SIGNS_KEPT);
         assert_eq!(w.memory.forest_known(), Some((3, -2)));

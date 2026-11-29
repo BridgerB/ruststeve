@@ -83,8 +83,14 @@ fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
 }
 
 fn remember(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
-    let seen = memory::Seen::check(home::NETHER, c, state(k), [Some(0); 6])
-        .unwrap_or_else(|| panic!("seen"));
+    let seen = memory::Seen::check(
+        home::NETHER,
+        c,
+        state(k),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
     w.memory.record(seen, 1);
 }
 

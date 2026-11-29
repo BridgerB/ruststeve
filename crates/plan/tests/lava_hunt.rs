@@ -70,6 +70,10 @@ fn world() -> World {
     stand(&mut w, A);
     w.player.health = Some(20.0);
     w.player.food = Some(20);
+    // >>> seen (gen): the bot looked round once where it stands (the world's look round):
+    // exposed means seen, and memory keeps what its eye saw from here.
+    w.look_round();
+    // <<< seen (gen)
     w
 }
 
