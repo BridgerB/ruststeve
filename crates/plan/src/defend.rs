@@ -1190,7 +1190,28 @@ impl Defend {
                 // Inside `NEVER_CLOSE` a route whose next waypoint is nearer the foe on the plane
                 // than the body is dropped for the away steps, as before the hold.
                 let flat_to_foe = |p: [f64; 3]| (p[0] - pos[0]).hypot(p[2] - pos[2]);
-                let closes = if never && d <= NEVER_CLOSE {
+                // The closing check stands down only while the foe's way in is shut (a wall
+                // placed, or no open way of seen cells two high), read again each tick: its
+                // distance through stone is no step toward it (CI 46210049272: b12's stairs, under
+                // a wall, read as closing on the creeper above and were never walked).
+                let way_shut = never
+                    && (d <= NEVER_CLOSE || self.way_out.standing_down)
+                    && crate::retreat_out::shut(w, pos, body.pos);
+                if way_shut && !self.way_out.standing_down {
+                    let by = self
+                        .way_out
+                        .wall_at
+                        .map_or_else(|| "stone".to_owned(), |c| format!("{c:?}"));
+                    self.notes.push(format!(
+                        "retreat path: route closing ignored: way in shut by {by}"
+                    ));
+                    self.way_out.standing_down = true;
+                } else if !way_shut && self.way_out.standing_down {
+                    let n = path_note("route closing checked again: way in open", d);
+                    self.notes.push(n);
+                    self.way_out.standing_down = false;
+                }
+                let closes = if never && d <= NEVER_CLOSE && !way_shut {
                     self.flee
                         .as_ref()
                         .and_then(|(walk, _)| walk.waypoints.as_ref()?.get(walk.at).copied())
@@ -1254,9 +1275,13 @@ impl Defend {
                 // it, so the way out (a wall in its way in, a dig away) is judged now, before it
                 // closes (70-parity's corridor: away steps ran into the dead end, the creeper on).
                 if closes.is_some() && step_away.is_none() {
-                    self.notes.push(format!(
-                        "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
-                    ));
+                    crate::retreat_out::say_only_route(
+                        &mut self.way_out,
+                        &mut self.notes,
+                        format!(
+                            "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                        ),
+                    );
                     let (_, run) =
                         self.way_out
                             .now(w, &body, pos, out, tick, &mut self.notes, &out_label);
@@ -1371,6 +1396,7 @@ impl Defend {
                     // no route: never taken up, and the way out is judged.
                     let first_closes = never
                         && d <= NEVER_CLOSE
+                        && !way_shut
                         && walk
                             .waypoints
                             .as_ref()
@@ -1383,9 +1409,13 @@ impl Defend {
                     } else if took && first_closes {
                         // >>> strafe (70)
                         searched_none = true;
-                        self.notes.push(format!(
-                            "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
-                        ));
+                        crate::retreat_out::say_only_route(
+                            &mut self.way_out,
+                            &mut self.notes,
+                            format!(
+                                "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                            ),
+                        );
                         // <<< strafe (70)
                     } else if took {
                         // >>> strafe (70): a route taken up (not a replan of one in use).

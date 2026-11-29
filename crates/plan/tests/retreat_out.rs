@@ -232,7 +232,11 @@ fn cells(note: &str) -> Vec<(i32, i32, i32)> {
 struct Run {
     acts: Vec<(u64, Act)>,
     notes: Vec<String>,
+    /// The tick each note was said in, by index.
+    noted_at: Vec<u64>,
     idle: Vec<u64>,
+    /// The least feet-to-creeper distance after any tick.
+    closest: Option<f64>,
     /// Each idle tick as the body had it: the tick, the feet, the velocity, on the ground, the
     /// yaw sent (to tell a fall down a stair from a stand).
     trace: Vec<String>,
@@ -321,11 +325,24 @@ fn a_bot_standing_still_with_no_key_is_idle_and_a_fall_is_not() {
 /// slot, a finished dig breaks its block, and (when `place`) a click places a cobblestone where
 /// it points. The creeper stands where it was put.
 fn drive(w: &mut World, d: &mut Defend, r: &SurvivalRules, ticks: u64, place: bool) -> Run {
+    drive_with(w, d, r, ticks, place, &mut |_, _| {})
+}
+
+/// `drive`, with `hook` run on the world at the top of each tick (a block taken away mid-run).
+fn drive_with(
+    w: &mut World,
+    d: &mut Defend,
+    r: &SurvivalRules,
+    ticks: u64,
+    place: bool,
+    hook: &mut dyn FnMut(&mut World, u64),
+) -> Run {
     let mut run = Run::default();
     let mut in_try = false;
     let mut spoken = false;
     for t in 1..=ticks {
         w.ticks = t;
+        hook(w, t);
         let Some(body) = w.body else { break };
         let (c, act, status) = d.step(w, r, t);
         for n in std::mem::take(&mut d.notes) {
@@ -336,6 +353,7 @@ fn drive(w: &mut World, d: &mut Defend, r: &SurvivalRules, ticks: u64, place: bo
             }
             spoken |= said(&n).is_some();
             run.notes.push(n);
+            run.noted_at.push(t);
         }
         if status == DefendStatus::Done {
             run.done_at = Some(t);
@@ -380,6 +398,12 @@ fn drive(w: &mut World, d: &mut Defend, r: &SurvivalRules, ticks: u64, place: bo
         };
         w.body = Some(next);
         w.player.pos = Some(next.pos);
+        if let Some(e) = w.entities.get(&CREEPER) {
+            let gap = distance(next.pos, e.pos);
+            if run.closest.is_none_or(|g| gap < g) {
+                run.closest = Some(gap);
+            }
+        }
     }
     run
 }
@@ -695,5 +719,52 @@ fn b12_walls_the_tunnel_then_digs_the_stairs_open() {
         run.idle,
         run.notes,
         run.trace
+    );
+}
+
+/// The wall case (v) placed: CI 46210049272's run, "wall (62, 21, -52) … placed".
+const WALL: (i32, i32, i32) = (62, 21, -52);
+
+/// The closing check stands down only while the creeper's way in stays shut (the director's
+/// terms, 6:28 PM): case (v)'s wall placed and the stairs dug, the bot climbing down; the wall
+/// taken away mid-climb (as a blast or another way would), the check is read again that very
+/// tick, and no tick comes inside the fuse range.
+#[test]
+fn the_closing_check_comes_back_the_tick_the_wall_goes() {
+    let r = rules();
+    let mut w = pocket(TIP, 16, false);
+    let mut d = retreat(&w, &r);
+    let mut taken: Option<u64> = None;
+    let run = drive_with(&mut w, &mut d, &r, 500, true, &mut |w, t| {
+        let climbing = w.body.is_some_and(|b| b.pos[1] < 18.0);
+        let walled = w.block_at(world::BlockPos::new(WALL.0, WALL.1, WALL.2))
+            == Some(BlockKind::Cobblestone);
+        if taken.is_none() && climbing && walled {
+            set(w, WALL, BlockKind::Air);
+            taken = Some(t);
+        }
+    });
+    let at = taken.unwrap_or_else(|| panic!("never mid-climb under the wall: {:?}", run.notes));
+    let ignored = run
+        .notes
+        .iter()
+        .position(|n| n == "retreat path: route closing ignored: way in shut by (62, 21, -52)");
+    assert!(ignored.is_some(), "the stand-down noted: {:?}", run.notes);
+    let again = run
+        .notes
+        .iter()
+        .position(|n| n.starts_with("retreat path: route closing checked again: way in open, "));
+    let again = again.unwrap_or_else(|| panic!("the check back: {:?}", run.notes));
+    assert_eq!(
+        run.noted_at[again], at,
+        "the same tick the wall went: {:?}",
+        run.notes
+    );
+    assert!(ignored < Some(again), "{:?}", run.notes);
+    let closest = run.closest.unwrap_or(f64::MAX);
+    assert!(
+        closest > r.fuse_range,
+        "inside the fuse range, {closest:.3}: {:?}",
+        run.notes
     );
 }
