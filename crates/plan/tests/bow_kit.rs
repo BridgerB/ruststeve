@@ -826,3 +826,80 @@ fn under_ground_with_no_hut_when_dark_the_climb_waits_for_dawn() {
         told(&p)
     );
 }
+
+/// The kit begun at tick 100 under the sky at y 64, then at tick 3,200 the bot 24 blocks down
+/// (y 40, in the dirt) at day time `t` when the give-up clock runs out.
+fn deep_at(t: i64) -> (World, Plan) {
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    w.inventory.slots.insert(15, (ItemKind::Cobblestone, 32));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    assert_eq!(p.bow_kit.sky_y, Some(64));
+    at_time(&mut w, t);
+    let deep = [0.5, 40.0, 0.5];
+    w.body = Some(physics::Body {
+        pos: deep,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(deep);
+    (w, p)
+}
+
+#[test]
+fn early_enough_the_wait_climbs_and_the_night_hunt_runs() {
+    let (mut w, mut p) = deep_at(1_000);
+    let t = p.bow_kit_task(&w, 3_200);
+    assert!(t.is_none(), "the flow climbs: {t:?} {:?}", told(&p));
+    assert!(p.bow_kit.ended.is_none());
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: climbing for the night (eta 2160, dusk at 12542)"),
+        "{:?}",
+        told(&p)
+    );
+    // Up on the surface by night: the night hunt runs.
+    w.body = Some(physics::Body {
+        pos: FEET,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(FEET);
+    at_time(&mut w, 18_000);
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let t = p.bow_kit_task(&w, 5_400);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p).iter().any(|x| x == "bow kit: night hunt begun"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn too_late_to_be_up_before_dark_the_wait_stays_down_for_dawn() {
+    // Day time 11,000: 1,542 ticks to dusk, 342 before the margin; the climb's eta is 2,160.
+    let (mut w, mut p) = deep_at(11_000);
+    let t = p.bow_kit_task(&w, 3_200);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|x| x == "bow kit: night up refused (dark, no hut)"),
+        "{n:?}"
+    );
+    assert!(
+        !n.iter()
+            .any(|x| x.starts_with("bow kit: climbing for the night")),
+        "{n:?}"
+    );
+    // It stays down through the night, and the dawn after it ends the kit.
+    at_time(&mut w, 18_000);
+    assert!(matches!(p.bow_kit_task(&w, 8_000), Some(Task::Idle)));
+    assert!(p.bow_kit.ended.is_none());
+    at_time(&mut w, 24_000 + 1_000);
+    assert!(p.bow_kit_task(&w, 15_000).is_none());
+    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
+}

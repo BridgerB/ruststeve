@@ -1276,4 +1276,8 @@ spawner_near = 8.0
 # 23,460 - 12,542 = 10,918 ticks (world::time::DAWN, the same track true again at 23460).
 dusk_wait = 12542
 night_budget = 10918
+# The night wait's climb from under ground starts early enough to be up before the dusk margin:
+# its eta is the blocks up times this. Measured: race 46212315589 lane 1 climbed its stairs from
+# y 65 to y 84 (19 blocks) between ticks 3,380 and 5,020 (1,640 ticks, 86 a block); rounded up.
+climb_block_ticks = 90
 # <<< 76
