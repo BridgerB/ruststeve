@@ -812,3 +812,35 @@ fn a_pressing_zombie_is_turned_to_when_no_creeper_is_within_flee_radius() {
     );
     assert!(!d.notes.iter().any(|n| n.starts_with("defend held on")));
 }
+
+/// Wall L4, widened (race 46223696211 rs-l00-b13): a bot fighting a zombie when a creeper walks
+/// in to 6 turns to the creeper in Retreat, noted once, and sends no swing; the zombie pressing
+/// at 2 is then held off by the L4 guard.
+#[test]
+fn a_fight_turns_to_a_creeper_that_walks_into_flee_radius() {
+    let r = rules();
+    let w = creeper_and_zombie(6.0);
+    let mut d = Defend::new(&w, 1648, EntityKind::Zombie, &r, 0);
+    assert_eq!(d.stance, Stance::Fight, "{:?}", d.notes);
+    for tick in 1..=10 {
+        let (_, act, _) = d.step(&w, &r, tick);
+        assert!(
+            !matches!(act, Some(world::Act::Attack { .. })),
+            "tick {tick}: a swing: {:?}",
+            d.notes
+        );
+        assert_eq!(d.foe, 145, "tick {tick}: {:?}", d.notes);
+        assert_eq!(d.stance, Stance::Retreat, "tick {tick}");
+    }
+    let turned = d
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("defend turned to Creeper 145 at 6.0 from Zombie 1648"))
+        .count();
+    assert_eq!(turned, 1, "{:?}", d.notes);
+    assert!(
+        !d.notes.iter().any(|n| n.starts_with("defend switched to")),
+        "{:?}",
+        d.notes
+    );
+}

@@ -84,7 +84,7 @@ The flee search finds no route from a never-fought foe, or only a partial one th
 
 ## A pressing foe never ends a creeper retreat (wall L4)
 
-The defend turns to a pressing foe once its own is farther than `defend_radius`, and a creeper retreat always is. Race 46214395151 rs-l02-b03 switched to a zombie with creepers at 7 and 8 and was blown up. Now `defend::never_fight_near` holds the switch while the defend's foe is a never-fought kind and one stands within `flee_radius` (8): noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. The zombie is not fled with the creeper: its own wall if the L3 pair shows deaths under the guard.
+The defend turns to a pressing foe once its own is farther than `defend_radius`, and a creeper retreat always is. Race 46214395151 rs-l02-b03 switched to a zombie with creepers at 7 and 8 and was blown up. Now `defend::never_fight_near` holds the switch while the defend's foe is a never-fought kind and one stands within `flee_radius` (8): noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. Widened (race 46223696211 rs-l00-b13, a fight that switched fighters with a creeper at its fuse): a never-fought foe within `flee_radius` is turned to in Retreat whatever the defend was fighting, "defend turned to …". The zombie is not fled with the creeper: its own wall if the L3 pair shows deaths under the guard.
 
 ## What it does not do
 - Outside the granted blocks the defend (issue 76's file) is as before: its target, its stance and its away step.

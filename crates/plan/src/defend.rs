@@ -1073,6 +1073,30 @@ impl Defend {
         let Some(body) = w.body else {
             return (still, None, DefendStatus::Done);
         };
+        // >>> strafe (70): wall L4, widened (race 46223696211 rs-l00-b13: fighting a zombie and
+        // a spider, it switched to the spider with creeper#455 at its fuse and died at 3700). A
+        // never-fought foe within `flee_radius` is the defend's foe, whatever it was fighting:
+        // turned to in Retreat, noted.
+        if !rules.never_fight.contains(&self.kind)
+            && let Some((nid, nd)) = never_fight_near(w, rules)
+            && let Some(nkind) = w.entities.get(&nid).map(|e| e.kind)
+        {
+            self.notes.push(format!(
+                "defend turned to {nkind:?} {nid} at {nd:.1} from {:?} {}: a never-fought foe \
+                 within {:.1}",
+                self.kind, self.foe, rules.flee_radius
+            ));
+            self.foe = nid;
+            self.kind = nkind;
+            self.stance = Stance::Retreat;
+            self.last_health = mob_health(w, nid);
+            self.last_hit_at = tick;
+            self.faced_at = None;
+            self.flee = None;
+            self.cover = None;
+            self.no_way = 0;
+        }
+        // <<< strafe (70)
         // A foe pressing the bot comes first: the defend turns to it while its own is farther
         // than `defend_radius` or gone (blaze-fight wall 6).
         let own = w
