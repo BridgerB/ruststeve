@@ -95,6 +95,15 @@ pub struct WayOut {
     /// "no way out" said this retreat.
     #[serde(default)]
     pub stated: bool,
+    /// "the only route closes" said this retreat (CI 46210049272: it was said every tick).
+    #[serde(default)]
+    pub only_said: bool,
+    /// The closing check stands down while the foe's way in is shut; noted when it begins.
+    #[serde(default)]
+    pub standing_down: bool,
+    /// The cell the last wall was placed in.
+    #[serde(default)]
+    pub wall_at: Option<Cell>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -268,6 +277,20 @@ fn dig_cell(w: &World, body: &physics::Body, foe: [f64; 3]) -> Option<(Cell, u64
 
 /// The foe's open way in to the bot (feet cells whose head is open too, six-connected, seen),
 /// listed from the bot's feet out to the foe's cell; empty when there is none.
+/// Whether the foe at `foe` has no open way in to the body at `body` (`way_in` empty, seen cells
+/// only): its distance through stone is no step toward it.
+pub fn shut(w: &World, foe: [f64; 3], body: [f64; 3]) -> bool {
+    way_in(w, feet_cell(foe), feet_cell(body)).is_empty()
+}
+
+/// "the only route closes" said once a retreat.
+pub fn say_only_route(way: &mut WayOut, notes: &mut Vec<String>, note: String) {
+    if !way.only_said {
+        notes.push(note);
+        way.only_said = true;
+    }
+}
+
 fn way_in(w: &World, from: Cell, to: Cell) -> Vec<Cell> {
     let passable = |c: Cell| open(w, c) && open(w, (c.0, c.1 + 1, c.2));
     let near = |c: Cell| {
@@ -538,7 +561,9 @@ impl WayOut {
                 ..
             } => {
                 if full(kind(w, *cell)) {
+                    let at = *cell;
                     self.opened = true;
+                    self.wall_at = Some(at);
                     return end(self, notes, "placed");
                 }
                 if *clicked {
