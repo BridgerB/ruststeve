@@ -1,0 +1,72 @@
+# The seen rule (gen-xray, brain/ruststeve/decisions/strict-no-xray.md): "exposed" means seen. A
+# cell is seen only when a source admits it: a ray from the eye, the eye's flood, or the bot's
+# trail (memory::sight). The code's constants are these; plan's test
+# `the_seen_numbers_are_config_seen_toml` holds them equal.
+
+[sight]
+# The farthest a ray sees, in blocks: the race servers' view distance (config/race.toml
+# view_distance = 8 chunk columns, 128 blocks); nothing past it is sent.
+range = 128.0
+# Cells one flood takes before it answers "unseen": a cave's way to the eye is tens of cells when
+# the face is in view (48 blocks off, the farthest anything is sought, is about 60 cells
+# best-first in the open); a sealed pocket ends the flood when its last cell is taken.
+budget = 512
+# Rays one judgement of a block casts: its centre and up to three faces toward the eye, with room
+# to spare (a block shows at most three faces to a point).
+rays = 8
+# Blocks (taxicab, to the eye's cell) past which the world's recording does not flood: a
+# best-first flood takes at least as many cells as the distance.
+flood_near = 24
+# Vanilla block tags (data/minecraft/tags/block, datagen tags::BLOCK_TAGS) whose blocks sight
+# passes though they have a collision shape, as a player sees: a trunk through its leaves, a room
+# through glass. Datagen exports no occlusion flag (canOcclude is not in the jar's reports), so
+# the game's own tags: leaves (every leaves block) and impermeable (glass, stained and tinted
+# glass, barrier). Every other shape stops sight, and so does lava (a player sees its surface,
+# nothing under it); water and the other shapeless cells pass. Without leaves, the walk
+# measure's "no log in view" went from 1 to 26 of 320 landings (CI 46203350507 vs 46185070521).
+see_through = ["leaves", "impermeable"]
+
+[look]
+# World ticks between looks round: vanilla's once-a-second rhythm (the status packet's 20).
+every = 20
+# Rays a look round casts out to the range: about 9 degrees apart (4 pi / 512 steradians each),
+# turned by the golden angle each look so looks in turn fill in between.
+fan = 512
+# Blocks round the eye whose every cell with an open face a look round casts a ray to: the
+# reach of 4.5 and a stand's width more.
+near = 6
+# Rays the world's recording may cast in one tick as columns arrive and blocks change; past it a
+# cell waits for a look round (a 289-column view is a few hundred thousand faces).
+load_rays = 4096
+# Faces no source saw when judged (a watched block, a biome sign, a fluid source), kept a chunk
+# column to judge again at each look: a forest column's logs, a valley's sign faces.
+pending_per_column = 256
+# Pending faces one look round judges again, nearest first (8 rays each at most): 1,024 slowed
+# a closed-loop tunnel test elevenfold (probe 46189238352), so 256.
+pending_per_look = 256
+# Of those, the nearest that may flood too (a flood takes up to 512 cells).
+pending_floods = 16
+# Biome-sign faces kept pending a column, apart from the rest: a soul sand floor filled the shared
+# list and a fortress's bricks found no room (probe 46189238352, "a soul sand flat"). A whole
+# floor layer (16 by 16), so the look keeps the nearest seen: at 64 only the first rows scanned
+# waited and a nylium floor gave no anchors by the bot (probe 46198319533, plan::pearls).
+signs_pending_per_column = 256
+# Sign faces one look judges again, by ray only (the shared list judged 256).
+signs_pending_per_look = 256
+# Fluid-source faces wait apart too (a lava sea is thousands): judged again a look, and the
+# nearest that may flood.
+sources_pending_per_look = 128
+sources_pending_floods = 8
+# An eye past these has no sight (a body thrown out of the world by bad data): vanilla's world
+# border (WorldBorder, 29,999,984) and its build range (DimensionType y -2,032 to 2,031).
+max_xz = 29999984.0
+max_y = 2032.0
+
+[trail]
+# Trail cells kept per chunk column and record (walked, rayed), the first ones: the trail stays
+# a small record however long the run.
+per_column = 1024
+
+[plan]
+# Ore candidates one exposed_near call judges before it stops looking.
+searches = 24

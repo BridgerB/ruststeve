@@ -858,6 +858,25 @@ pub struct World {
     #[serde(default)]
     pub rod_reels: u64,
     // <<< food (78)
+    // >>> seen (gen)
+    /// Rays the seen rule's judgements spent this tick (`memory::sight::LOAD_RAYS` a tick):
+    /// renewed by the look round each tick.
+    #[serde(default)]
+    pub sight_rays_spent: usize,
+    /// Look rounds so far: turns the pending lists' far window (`rejudge`).
+    #[serde(default)]
+    pub sight_looks: u64,
+    /// Faces of watched cells, signs and fluid sources that no source saw when judged, by chunk
+    /// column: judged again at each look round, nearest first (`look_round`).
+    #[serde(default)]
+    pub sight_pending: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
+    /// The same for fluid sources and for biome signs, each apart, so a lava sea's sources or a
+    /// valley's thousands of sign faces never crowd out a fortress's bricks.
+    #[serde(default)]
+    pub sight_pending_sources: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
+    #[serde(default)]
+    pub sight_pending_signs: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
+    // <<< seen (gen)
 }
 
 // >>> food (78)
@@ -986,7 +1005,7 @@ impl World {
 
     /// Fold one event; return what the shell must do, in order.
     pub fn step(&mut self, e: &Event) -> Vec<Effect> {
-        match e {
+        let out = match e {
             Event::Tick { now_ms, seed } => {
                 self.now_ms = *now_ms;
                 self.seed = *seed;
@@ -1014,7 +1033,11 @@ impl World {
                     .map(Effect::from)
                     .collect()
             }
-        }
+        };
+        // >>> seen (gen)
+        self.seen_hook(e);
+        // <<< seen (gen)
+        out
     }
 
     /// What collides at a block, for physics: a full cube, a flat box's top, or nothing. An
@@ -1319,6 +1342,14 @@ impl World {
     /// exposed face now: the only way a sighting is made (no X-ray, memory's `Seen`). A biome
     /// sign with an exposed face is kept in memory's sign record too (issue 17b).
     fn observe(&mut self, pos: BlockPos) {
+        // >>> seen (gen)
+        self.observe_with(pos, None);
+    }
+
+    /// `observe`, with the source already known (a look round's ray), or judged here when
+    /// `None` (`seen_by`).
+    fn observe_with(&mut self, pos: BlockPos, known: Option<memory::sight::Source>) {
+        // <<< seen (gen)
         let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
             return;
         };
@@ -1335,7 +1366,22 @@ impl World {
         }
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
-        if let Some(seen) = Seen::check(&dim, cell, state, neighbours) {
+        // >>> seen (gen): exposed means seen (brain/ruststeve/decisions/strict-no-xray.md). A
+        // face no source sees now waits on the pending list for a look round's ray.
+        let face = neighbours.iter().any(|n| memory::sight::open(*n));
+        let by = if face {
+            known.or_else(|| self.seen_by(cell, true))
+        } else {
+            None
+        };
+        let of = if watched {
+            memory::sight::Pending::Watched
+        } else {
+            memory::sight::Pending::Sign
+        };
+        self.pend(cell, face && by.is_none(), of);
+        // <<< seen (gen)
+        if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by) {
             if sign {
                 self.memory.record_sign(&seen);
             }
@@ -1344,6 +1390,252 @@ impl World {
             }
         }
     }
+
+    // >>> seen (gen): the seen rule's judgement and the look round (gen-xray,
+    // brain/ruststeve/decisions/strict-no-xray.md).
+    /// The body's eye, and the feet's and the eye's cells (the flood's goals).
+    /// A body past the world's bounds (`memory::sight::in_bounds`) has no eye.
+    fn sight_eye(&self) -> Option<([f64; 3], [memory::Cell; 2])> {
+        let b = self.body?;
+        let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+        if !memory::sight::in_bounds(eye) {
+            return None;
+        }
+        Some((
+            eye,
+            [memory::sight::cell_of(b.pos), memory::sight::cell_of(eye)],
+        ))
+    }
+
+    /// The pending list of a kind of cell.
+    fn pending_of(
+        &mut self,
+        of: memory::sight::Pending,
+    ) -> &mut BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>> {
+        match of {
+            memory::sight::Pending::Watched => &mut self.sight_pending,
+            memory::sight::Pending::Source => &mut self.sight_pending_sources,
+            memory::sight::Pending::Sign => &mut self.sight_pending_signs,
+        }
+    }
+
+    /// A cell with a face no source sees now goes on its kind's pending list (`waiting`), at
+    /// most `Pending::per_column` a column. One seen, or with no face, comes off every list.
+    fn pend(&mut self, cell: memory::Cell, waiting: bool, of: memory::sight::Pending) {
+        let key = (cell.0 >> 4, cell.2 >> 4);
+        if waiting {
+            let cap = of.per_column();
+            let set = self.pending_of(of).entry(key).or_default();
+            if set.len() < cap {
+                set.insert(cell);
+            }
+            return;
+        }
+        for list in [
+            &mut self.sight_pending,
+            &mut self.sight_pending_sources,
+            &mut self.sight_pending_signs,
+        ] {
+            if let Some(set) = list.get_mut(&key) {
+                set.remove(&cell);
+                if set.is_empty() {
+                    list.remove(&key);
+                }
+            }
+        }
+    }
+
+    /// One pending list judged again, at most `Pending::per_look`: the nearest half, and a window
+    /// of the rest that turns a look (`sight_looks`), so faces near the eye that no source will
+    /// see (a pillar's far side) never starve a far one that a ray reaches (a spawner on the
+    /// deck, probe 46197202457). The nearest `Pending::floods` take the near flood too; a column
+    /// gone drops its own.
+    fn rejudge(&mut self, of: memory::sight::Pending, from: memory::Cell) {
+        use memory::sight;
+        let loaded: std::collections::BTreeSet<(i32, i32)> =
+            self.columns.keys().map(|c| (c.x, c.z)).collect();
+        let list = self.pending_of(of);
+        list.retain(|k, _| loaded.contains(k));
+        let mut due: Vec<(i64, memory::Cell)> = list
+            .values()
+            .flatten()
+            .map(|c| (sight::taxicab(from, *c), *c))
+            .collect();
+        due.sort_unstable();
+        let near = of.per_look() / 2;
+        let rest = due.split_off(near.min(due.len()));
+        if !rest.is_empty() {
+            let window = of.per_look() - near;
+            let turns = u64::try_from(rest.len().div_ceil(window.max(1))).unwrap_or(1);
+            let start = usize::try_from(self.sight_looks % turns.max(1)).unwrap_or(0) * window;
+            due.extend(rest.into_iter().skip(start).take(window));
+        }
+        for (i, (_, c)) in due.into_iter().enumerate() {
+            self.sight_rays_spent = 0;
+            if let Some(by) = self.seen_by(c, i < of.floods()) {
+                self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(by));
+                self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(by));
+                // Seen: nothing more to wait for, whatever the cell holds now.
+                self.pend(c, false, of);
+            }
+        }
+        self.sight_rays_spent = 0;
+    }
+
+    /// Which source sees `cell` now (`memory::sight::admit`): the trail always; a ray and, within
+    /// `FLOOD_NEAR` of the eye, the flood only while this tick's rays last (`LOAD_RAYS`): past
+    /// them a cell waits for a look round. With no body there is no eye: the trail only.
+    fn seen_by(&mut self, cell: memory::Cell, flood: bool) -> Option<memory::sight::Source> {
+        use memory::sight;
+        let dim = self.dimension.as_ref().map(|d| d.name.clone())?;
+        let live = self.sight_rays_spent < sight::LOAD_RAYS;
+        let (eye, goals, rays) = match self.sight_eye() {
+            Some((eye, goals)) => (eye, goals, live),
+            None => ([0.0; 3], [cell; 2], false),
+        };
+        let near = sight::taxicab(goals[1], cell) <= i64::from(sight::FLOOD_NEAR);
+        let by = {
+            let at = |c: memory::Cell| self.state_at(BlockPos::new(c.0, c.1, c.2));
+            let e = sight::Eye {
+                at: &at,
+                eye,
+                goals,
+                trail: self.memory.trail(),
+                dimension: &dim,
+                rays,
+                flood: flood && rays && near,
+            };
+            sight::admit(&e, cell)
+        };
+        if rays {
+            self.sight_rays_spent += sight::RAYS;
+        }
+        by
+    }
+
+    /// The hook in `step`: each tick the tick's rays are renewed and the cells the body stands in
+    /// and beside go on the trail (`walk`), and every `LOOK_EVERY` ticks the bot looks round
+    /// (`look_round`); a teleport (the server placing the body: arrival, a portal) is a look round
+    /// at once.
+    fn seen_hook(&mut self, e: &Event) {
+        match e {
+            Event::Tick { .. } => {
+                self.sight_rays_spent = 0;
+                if self.ticks.is_multiple_of(memory::sight::LOOK_EVERY) {
+                    self.look_round();
+                } else {
+                    self.walk();
+                }
+            }
+            Event::Packet(S2c::PlayerPosition { .. }) => self.look_round(),
+            Event::Packet(_) | Event::Controls(_) | Event::Act(_) => {}
+        }
+    }
+
+    /// The cells the body stands in and beside put on the trail (`Trail::walk`), each new one
+    /// observed (seen walked).
+    fn walk(&mut self) {
+        let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
+            return;
+        };
+        let Some((_, goals)) = self.sight_eye() else {
+            return;
+        };
+        let new = self.memory.trail_mut().walk(&dim, goals[0]);
+        for c in new {
+            self.observe(BlockPos::new(c.0, c.1, c.2));
+            self.observe_source(BlockPos::new(c.0, c.1, c.2));
+        }
+    }
+
+    /// A look round, now: the walk (`walk`), a fan of `FAN` rays out to `RANGE` (turned by the
+    /// tick, each look between the last's), a ray to every cell within `NEAR` of the eye with an
+    /// open face, and the pending faces judged again, nearest first. Each cell a ray stops on goes
+    /// on the trail and is observed as seen by a ray; each fluid source a ray passed, too.
+    pub fn look_round(&mut self) {
+        use memory::sight;
+        self.sight_rays_spent = 0;
+        self.sight_looks = self.sight_looks.wrapping_add(1);
+        self.walk();
+        let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
+            return;
+        };
+        let Some((eye, goals)) = self.sight_eye() else {
+            return;
+        };
+        let (hits, wet) = {
+            let at = |c: memory::Cell| self.state_at(BlockPos::new(c.0, c.1, c.2));
+            let mut hits: std::collections::BTreeSet<memory::Cell> =
+                std::collections::BTreeSet::new();
+            let mut wet: std::collections::BTreeSet<memory::Cell> =
+                std::collections::BTreeSet::new();
+            for d in sight::fan(sight::FAN, self.ticks / sight::LOOK_EVERY) {
+                let (passed, hit) = sight::cast(&at, eye, d);
+                wet.extend(
+                    passed
+                        .into_iter()
+                        .filter(|c| at(*c).is_some_and(memory::fluid_source)),
+                );
+                // Lava stops sight: the source a ray stops on is a source seen, not a block.
+                match hit {
+                    Some(c) if at(c).is_some_and(memory::fluid_source) => {
+                        wet.insert(c);
+                    }
+                    Some(c) => {
+                        hits.insert(c);
+                    }
+                    None => {}
+                }
+            }
+            let (ex, ey, ez) = goals[1];
+            let span = |v: i32| v.saturating_sub(sight::NEAR)..=v.saturating_add(sight::NEAR);
+            for x in span(ex) {
+                for y in span(ey) {
+                    for z in span(ez) {
+                        let c = (x, y, z);
+                        let s = at(c);
+                        if s.is_none() {
+                            continue;
+                        }
+                        if sight::passes(s) {
+                            if s.is_some_and(memory::fluid_source) && sight::ray(&at, eye, c) {
+                                wet.insert(c);
+                            }
+                            continue;
+                        }
+                        if !memory::neighbours(c).iter().any(|n| sight::passes(at(*n))) {
+                            continue;
+                        }
+                        if sight::ray(&at, eye, c) || sight::face_ray(&at, eye, c, sight::RAYS) {
+                            // A lava source's face in sight is a source seen.
+                            if s.is_some_and(memory::fluid_source) {
+                                wet.insert(c);
+                            } else {
+                                hits.insert(c);
+                            }
+                        }
+                    }
+                }
+            }
+            (hits, wet)
+        };
+        for c in hits {
+            self.memory.trail_mut().ray_hit(&dim, c);
+            self.observe_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
+        }
+        for c in wet {
+            self.observe_source_with(BlockPos::new(c.0, c.1, c.2), Some(sight::Source::Ray));
+        }
+        // The pending faces, nearest first: the watched cells' and sources', then the signs'.
+        for of in [
+            sight::Pending::Watched,
+            sight::Pending::Source,
+            sight::Pending::Sign,
+        ] {
+            self.rejudge(of, goals[1]);
+        }
+    }
+    // <<< seen (gen)
 
     /// A column's biome signs with an exposed face (issue 17b), sections tested by palette
     /// first; a sign whose record in the column is full (`memory::SIGNS_KEPT`) is skipped, so a
@@ -1387,7 +1679,14 @@ impl World {
                         self.state_at(BlockPos::new(x, y, z))
                     }
                 });
-                if let Some(seen) = Seen::check(&dim, cell, state, neighbours)
+                // >>> seen (gen)
+                if !neighbours.iter().any(|n| memory::sight::open(*n)) {
+                    continue;
+                }
+                let by = self.seen_by(cell, true);
+                self.pend(cell, by.is_none(), memory::sight::Pending::Sign);
+                // <<< seen (gen)
+                if let Some(seen) = Seen::check(&dim, cell, state, neighbours, by)
                     && self.memory.record_sign(&seen)
                 {
                     full[ix(kind)] = self.memory.signs_full(&dim, at.x, at.z, kind);
@@ -1409,6 +1708,13 @@ impl World {
     /// Keep or forget a fluid source at `pos` in memory's pools (issue 14b): kept only when
     /// `SeenSource::check` finds it exposed; a cell that holds no source now is forgotten.
     fn observe_source(&mut self, pos: BlockPos) {
+        // >>> seen (gen)
+        self.observe_source_with(pos, None);
+    }
+
+    /// `observe_source`, with the source already known or judged here (`seen_by`).
+    fn observe_source_with(&mut self, pos: BlockPos, known: Option<memory::sight::Source>) {
+        // <<< seen (gen)
         let Some(dim) = self.dimension.as_ref().map(|d| d.name.clone()) else {
             return;
         };
@@ -1422,7 +1728,16 @@ impl World {
         }
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
-        if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours) {
+        // >>> seen (gen)
+        let face = neighbours.iter().any(|n| memory::sight::open(*n));
+        let by = if face {
+            known.or_else(|| self.seen_by(cell, true))
+        } else {
+            None
+        };
+        self.pend(cell, face && by.is_none(), memory::sight::Pending::Source);
+        // <<< seen (gen)
+        if let Some(seen) = memory::SeenSource::check(&dim, cell, state, neighbours, by) {
             self.memory.record_source(seen);
         }
     }

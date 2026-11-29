@@ -104,6 +104,10 @@ fn world() -> World {
     w.inventory.slots.insert(39, (ItemKind::FlintAndSteel, 1));
     w.inventory.slots.insert(40, (ItemKind::Cobblestone, 32));
     w.held = 0;
+    // >>> seen (gen): the bot looked round once where it stands (the world's look round):
+    // exposed means seen, and memory keeps what its eye saw from here.
+    w.look_round();
+    // <<< seen (gen)
     w
 }
 
