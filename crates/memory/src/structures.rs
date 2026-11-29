@@ -126,6 +126,17 @@ fn water(state: Option<u32>) -> bool {
     state.and_then(data::block_of_state) == Some(BlockKind::Water)
 }
 
+/// Whether the world should judge this cell as a marker: a marker kind in `dimension`, and
+/// planks only with water on a face. Asked before the seen rule spends a ray on it (a village's
+/// dry planks are never one).
+pub fn wants(dimension: &str, state: u32, neighbours: &[Option<u32>; 6]) -> bool {
+    let Some(kind) = data::block_of_state(state) else {
+        return false;
+    };
+    marker_kind(dimension, kind)
+        && (!PLANKS_NEED_WATER || !in_tag("planks", kind) || neighbours.iter().any(|n| water(*n)))
+}
+
 impl Memory {
     /// Record a marker seen exposed (only a `Seen` can be one: no X-ray). `neighbours` are the
     /// six states `Seen::check` was given, in `neighbours`'s order: planks count only with water

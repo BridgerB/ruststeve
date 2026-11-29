@@ -252,3 +252,56 @@ fn a_tunnel_past_a_seen_temple_goes_round_its_room() {
         "the route enters the room: {round:?}"
     );
 }
+
+fn look(w: &mut World) {
+    for i in 0..4 {
+        w.ticks = i * memory::sight::LOOK_EVERY;
+        w.look_round();
+    }
+}
+
+/// The world's hooks (wall 3): a ruined portal's crying obsidian and netherrack in view on the
+/// surface are recorded as the eye looks round, and the gate notes the portal seen.
+#[test]
+fn markers_in_view_are_recorded_and_the_structure_noted() {
+    let blocks = [
+        ((6, 64, 2), BlockKind::CryingObsidian),
+        ((7, 64, 2), BlockKind::Netherrack),
+        ((6, 65, 2), BlockKind::Obsidian),
+    ];
+    let mut w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    look(&mut w);
+    let kinds: Vec<BlockKind> = w.memory.markers(OVERWORLD).iter().map(|m| m.kind).collect();
+    assert!(kinds.contains(&BlockKind::CryingObsidian), "{kinds:?}");
+    assert!(kinds.contains(&BlockKind::Netherrack), "{kinds:?}");
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("structure seen: ruined portal")),
+        "{:#?}",
+        p.events
+    );
+}
+
+/// Strict no X-ray (wall 1): crying obsidian and a bell beside an air pocket sealed in stone
+/// under the bot are never markers, however the eye looks round; the same blocks on the surface
+/// are.
+#[test]
+fn a_marker_in_a_sealed_pocket_is_never_recorded() {
+    let mut blocks = vec![
+        ((4, 50, 4), BlockKind::Air),
+        ((5, 50, 4), BlockKind::Air),
+        ((3, 50, 4), BlockKind::CryingObsidian),
+        ((6, 50, 4), BlockKind::Bell),
+    ];
+    blocks.push(((4, 49, 4), BlockKind::BlueTerracotta));
+    let mut w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    look(&mut w);
+    assert!(
+        w.memory.markers(OVERWORLD).is_empty(),
+        "{:?}",
+        w.memory.markers(OVERWORLD)
+    );
+}

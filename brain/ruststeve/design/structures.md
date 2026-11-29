@@ -6,9 +6,10 @@ tags: [structures, loot, memory, plan, traps, no-xray]
 aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@dc9de71
+verifiedAgainst: ruststeve@be65f3e
 sourceRefs:
   - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
+  - "ruststeve:crates/world/src/structures.rs#pub(crate) fn observe_column_markers("
   - "ruststeve:crates/memory/src/structures.rs#pub const OVERWORLD_MARKERS: [BlockKind; 23] = ["
   - "ruststeve:crates/plan/src/structures.rs#pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {"
   - "ruststeve:crates/plan/src/structures.rs#pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {"
@@ -67,7 +68,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 - `PortalShape`'s frame is obsidian alone (`FRAME` is `state.is(Blocks.OBSIDIAN)`); ruined portals age 15% of their obsidian into crying obsidian at placement (`BlockAgeProcessor`, probe 46212205651; the templates hold none, probe 46211509260). `ruins` finds a seen frame, `ruin_choice` completes it when cheaper than a cast beside lava, crying cells dug and refilled ([[portal-cast]]).
 
 ## Limits
-- The world does not yet record markers: its hooks wait for gen-xray's true sight in main (director, 2026-11-28). Until then no marker is seen in a run and the gate never fires live.
+- The world records markers through gen-xray's seen rule (`observe_with`, `observe_column_markers`): a face judged by `seen_by`, pending on the signs' list until a look round's ray sees it. A marker in a sealed pocket is never recorded.
 - Village chest counts per structure are estimates; docs/problems/structures.md has the walls.
 
 ## See also

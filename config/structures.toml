@@ -95,9 +95,8 @@ band = [-64, 320]
 # Four chests in the hidden room (DesertPyramidPiece.postProcess: one each way, probe
 # 46208059851).
 tables = [["desert_pyramid", 4.0]]
-# Its chests are in a room sealed in rock: memory's seen path still counts a sealed pocket's
-# faces (gen-xray, brain/ruststeve/decisions/strict-no-xray.md), and no safe way down is built
-# (the shaft drops onto the plate). Refused until both are in main (director, 2026-11-28).
+# Its chests are in a room sealed in rock, seen only once a dig opens it (gen-xray's true sight,
+# #95), and no safe way down is built: the shaft drops onto the plate (director, 2026-11-28).
 refuse = "the hidden room is sealed and no safe way down exists yet"
 
 [[structure]]

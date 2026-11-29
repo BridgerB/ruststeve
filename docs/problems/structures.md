@@ -6,7 +6,7 @@ Issue 84 loots villages, ruined portals, shipwrecks and temples for early gear. 
 - **Needs:** a marker, and a chest, kept only when the bot could have seen it.
 - **Risk:** memory's `Seen::check` counts a face open to any non-full neighbour, and the air of a pocket sealed in rock is such a neighbour (gen-xray, `brain/ruststeve/decisions/strict-no-xray.md`, "Not yet covered"). A desert temple's hidden room is such a pocket: its chests and its plate would be "seen" from chunk data alone.
 - **Done in world terms:** a temple's room enters memory only once a dig opens it to the bot's eye.
-- **Now:** markers use the shared seen path only (director, 2026-11-28); the desert temple's detour is refused by its rule in `config/structures.toml`, noted at every weighing. The sealed-room guard test goes in with the world hooks, `#[ignore]`d until gen-xray's true sight is in main, then un-ignored.
+- **Now:** gen-xray's true sight is in main (#95) and the markers go through it: `a_marker_in_a_sealed_pocket_is_never_recorded` passes with no `#[ignore]`. The desert temple's detour stays refused by its rule in `config/structures.toml` (no safe way down into the room is built), noted at every weighing.
 
 ## Wall 2. Obsidian in the pack saved nothing (fixed, not raced)
 - **Needs:** a ruined portal's obsidian (0.9 a chest, the jar) and its frame to shorten the portal.
@@ -16,10 +16,10 @@ Issue 84 loots villages, ruined portals, shipwrecks and temples for early gear. 
 - **Tests:** `crates/plan/tests/ruin_portal.rs`: held obsidian before any pour; the ruin over a lava site 60 blocks off; a crying cell dug and refilled; a frame in rock plans nothing.
 - **Not verified:** a real ruin's ground. The plan's room, floors and stair were written for a rock face; a ruin on open ground lays its floors and walls with fillers, untested on a server. The race judges it once the world records markers (wall 3).
 
-## Wall 3. The world records no markers yet
+## Wall 3. The world recorded no markers (fixed, not raced)
 - **Needs:** `World::observe` and `observe_column` to pass each marker seen to `Memory::record_marker`.
-- **Risk:** those functions are where gen-xray's true sight lands; two changes there conflict (director, 2026-11-28).
-- **Now:** the memory record, the planner and its tests are in; in a live run no marker is recorded, so the gate never fires and the race judge cannot run. The hooks follow gen-xray's merge into main.
+- **Was:** those functions are where gen-xray's true sight landed; the hooks waited for it (director, 2026-11-28).
+- **Fix** (after #95 in main, the director's fence): `observe_with` and `observe_column_markers` judge a marker's open face with gen's `seen_by`, pend it on the signs' list when no source sees it now, and keep it only through `Seen::check`. Tests: a crying obsidian portal in view is recorded and noted "structure seen"; the same kinds beside a sealed pocket never are.
 
 ## Wall 4. Estimates in the data
 - Tightened from the jar (probe 46211509260): a village's chests per house pick come from its houses pool's weights and each template's chests (plains 0.149: house 0.069, weaponsmith, fisher and tannery 0.023 each, cartographer 0.011; desert 0.181 and taiga 0.316, both with a toolsmith); a shipwreck's from its 20 templates' chest markers (supply 14, treasure 14, map 16). Still estimates: the 8 houses near the markers seen (a village is about 15), and the plains pool read for every village (the biome is not known from the markers).
