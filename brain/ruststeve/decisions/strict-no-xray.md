@@ -6,10 +6,11 @@ tags: [decision, xray, perception, memory]
 aliases: [strict no X-ray, no danger reads, unexposed lava, refusal-only reads]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@2094974
+verifiedAgainst: ruststeve@b310d7d
 sourceRefs:
   - "ruststeve:crates/memory/src/sight.rs#pub fn admit(e: &Eye, c: Cell) -> Option<Source> {"
   - "ruststeve:crates/plan/src/seen.rs#pub fn source(w: &World, c: Cell) -> Option<sight::Source> {"
+  - "ruststeve:crates/plan/src/seen.rs#pub fn entity_seen(w: &World, e: &world::Entity) -> bool {"
   - "ruststeve:crates/world/src/lib.rs#pub fn look_round(&mut self) {"
   - "ruststeve:crates/plan/src/lib.rs#pub fn exposed_near_seen(w: &World, kinds: &[data::BlockKind]) -> (Vec<Cell>, Vec<Cell>) {"
   - "ruststeve:crates/bot/tests/seen_faces.rs#fn ore_facing_sealed_air_is_never_a_target() {"
@@ -45,6 +46,15 @@ Bridger, 2026-11-15, asked while planning issue 14: ruststeve reads **only cells
 - **The planner** (`plan::seen`): `cast::seen` and `exposed_near` ask `seen::source`; `exposed_near_seen` judges at most 24 blocks a call and returns the refused; `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))").
 - **Counts**: memory counts what each source admitted (`Memory::admitted`); `Plan::close` writes one note a run: "seen cells admitted: eye flood N, ray N, walked N", with the ore the mine weighed by source and the refusals.
 - **Guards**: `crates/memory/src/sight.rs` (rays stop at the first block; an ore behind one block of rock three off unseen; the trail remembers; the fan); `crates/plan/tests/seen.rs` (a sealed pocket's ore and air unseen; opened, seen; round a corner, seen; a sealed cave past the budget unseen; a ravine floor open to the sky with no ray unseen; an ore behind one block of rock three off unseen; a fortress across open air seen and recorded; the two ray traversals agree; config/seen.toml holds the numbers); `crates/bot/tests/seen_faces.rs` (the closed loop with sealed caves; and a ravine open to the sky beside the bot's chamber, no ravine ore a target before a ray or a join).
+
+## Entities: a target only when seen (the sight rule, issue 76, 2026-11-28)
+- **The gap**: the server tracks mobs through rock, so the world's entity list holds cave mobs the bot cannot see. A target picker that took the nearest by straight distance chose them: race 46220686534 lane 0's bow kit hunted four spiders 23 to 40 blocks under its feet in sealed caves, every hunt "NoPath", 0 swings (probe 46226098800, `why` with positions).
+- **The rule** (main's decision): choosing an entity as a goal needs sight, under the blocks' rule. `plan::seen::entity_seen(w, e)` is true when the entity's feet cell or the cell over it is admitted by `seen::source` (trail, rays, flood); `entity_id_seen(w, id)` by id. One helper, in `plan::seen` beside `source`, because memory cannot depend on plan.
+- **The pickers routed** (add-only `>>> sight` blocks): the food hunt (`hunt::prey`), the end kit's bow-line hunt and its drop pickup (`end_portal`), the enderman approach (`endermen`), and the defend's choices (`defend::foe_except`, `defend::pressing`): a shooter chosen at range only when seen; a near foe only when seen or already in reach (`STRIKE_REACH`) within hearing, struck where the bot stands, never walked to. Already sight-checked, left: the pearl hunt's provoke (`line_open`, eye to eye). Left as they are: the End crystals' `bow_targets` (open air; the shot's flight check stops on an unseen cell).
+- **Own acts are known**: the bot's own kill's drops (the hunt's collect, within `DROP_RANGE` of where its prey died), the block it broke (`Dig::drop_entity`, within `DROP_RANGE` of the cell), the eye it threw (`eyes`): no sight asked, so a drop fallen into a sealed cell is still collected.
+- **Safety reactions are exempt within hearing**: `seen::HEARING` 16 (the jar's `SoundEvent.getRange`, config/seen.toml `[entity] hearing`). A flee, a wall-off, a cover, a wait or a hold reacts to a mob it hears; none walks toward one.
+- **Notes**: `Plan::note_unseen` writes "not in sight, never a target: <Kind> <id>" once per entity (every 20 ticks at most) at each picker.
+- **Guards**: `crates/plan/tests/sight.rs`: a mob sealed in a cave unseen, on the surface or down an open shaft seen; each picker family refuses the sealed one and takes the seen one; the sweep of sealed caves round the bot with a mob of every picked kind, no picker returning one; the own drop fallen into a sealed cell still collected.
 
 ## What would change it
 Bridger's call only. The measure to watch is the given-up count in race case files: sites lost to hidden fluid are this decision's cost.

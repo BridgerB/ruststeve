@@ -491,6 +491,17 @@ pub fn foe(w: &World, rules: &SurvivalRules, ignored: &[i32]) -> Option<(i32, En
     foe_except(w, rules, ignored, &[])
 }
 
+// >>> sight (issue 76, the sight rule): a foe is chosen only when seen; a mob unseen within
+// hearing (`seen::HEARING`) is fought only when it is already in reach, struck where the bot
+// stands, never walked to (main's ruling: defend in place, wall off or flee, never path toward).
+fn sight_or_reach(w: &World, body: &physics::Body, e: &world::Entity) -> bool {
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    crate::seen::entity_seen(w, e)
+        || (distance(eye, e.pos) <= STRIKE_REACH
+            && distance(body.pos, e.pos) <= crate::seen::HEARING)
+}
+// <<< sight
+
 /// `foe`, never a mob of `never`'s kinds, hit or not (issue 18: in the hunt a magma cube is
 /// never fought: a no-heal bot loses every trade, and the hunt seals a pocket instead; race
 /// 45586888479 lane 2 was hit by one and then fought it as "provoked").
@@ -542,6 +553,13 @@ pub fn foe_except(
         })
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.defend_radius)
+        // >>> sight (issue 76): judged after the radius, only the near.
+        .filter(|(_, id, _)| {
+            w.entities
+                .get(id)
+                .is_some_and(|e| sight_or_reach(w, &body, e))
+        })
+        // <<< sight
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k));
     if near.is_some() {
@@ -560,6 +578,9 @@ pub fn foe_except(
         .filter(|(_, e)| e.pos[1] - (body.pos[1] + physics::EYE_HEIGHT) <= STRIKE_REACH)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.ranged_radius)
+        // >>> sight (issue 76): a shooter chosen at range only when seen.
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        // <<< sight
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k))
 }
@@ -608,6 +629,13 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
             })
             .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
             .filter(|(d, _, _)| *d <= radius)
+            // >>> sight (issue 76): judged after the radius, only the near.
+            .filter(|(_, id, _)| {
+                w.entities
+                    .get(id)
+                    .is_some_and(|e| sight_or_reach(w, &body, e))
+            })
+            // <<< sight
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
             .map(|(_, id, k)| (id, k))
     };

@@ -1355,10 +1355,18 @@ impl Plan {
         .filter(|x| x.0)
         .map(|x| x.1)
         .collect();
+        // >>> sight (issue 76): items in range the pickup may not choose, noted.
+        self.note_unseen(w, tick, 24.0, "the bow's drop", &|e| {
+            e.item().is_some_and(|(k, _)| wanted.contains(&k))
+        });
+        // <<< sight
         let lying = w
             .entities
             .values()
             .filter(|e| !e.dead && e.item().is_some_and(|(k, _)| wanted.contains(&k)))
+            // >>> sight (issue 76): an item walked to only when seen.
+            .filter(|e| crate::seen::entity_seen(w, e))
+            // <<< sight
             .map(|e| e.pos)
             .filter(|p| {
                 (0..3)
@@ -1389,6 +1397,14 @@ impl Plan {
                 self.refuse(c, tick);
             }
         }
+        // >>> sight (issue 76): prey in range the bow line's hunt may not choose, noted.
+        self.note_unseen(w, tick, r.bow_radius, "the bow line's prey", &|e| {
+            matches!(
+                e.kind,
+                EntityKind::Chicken | EntityKind::Spider | EntityKind::CaveSpider
+            )
+        });
+        // <<< sight
         // The nearest chicken or spider seen, with a walk to it.
         let kinds: Vec<(EntityKind, &str)> = [
             (want_feathers, EntityKind::Chicken, "feathers"),
@@ -1409,6 +1425,9 @@ impl Plan {
             .entities
             .iter()
             .filter(|(id, e)| !e.dead && !self.refused_prey.contains(id))
+            // >>> sight (issue 76): prey only when seen.
+            .filter(|(_, e)| crate::seen::entity_seen(w, e))
+            // <<< sight
             .filter_map(|(id, e)| {
                 kinds
                     .iter()
