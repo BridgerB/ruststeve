@@ -329,7 +329,7 @@ fn endermen_holds_within_32_of_one_that_ticks() {
     assert_eq!(world::stage::enderman_near(&w).map(|(id, _)| id), Some(41));
     assert_eq!(w.stage_reached, Some(Stage::Endermen));
     assert_eq!(Stage::from_name("endermen"), Some(Stage::Endermen));
-    assert_eq!(Stage::ALL.len(), 27);
+    assert_eq!(Stage::ALL.len(), 28); // exit (80): dragon_dead accreted
 }
 
 /// An enderman near but frozen (its chunk beyond the simulation distance) does not count, and
@@ -659,6 +659,11 @@ fn the_end_stages_sit_in_order() {
     assert!(Stage::End < Stage::Island && Stage::Island < Stage::Crystals5);
     assert!(Stage::Crystals5 < Stage::Crystals1 && Stage::Crystals1 < Stage::Crystals);
     assert!(Stage::Crystals < Stage::Win);
+    // >>> exit (80)
+    assert!(Stage::Crystals < Stage::DragonDead && Stage::DragonDead < Stage::Win);
+    assert_eq!(Stage::DragonDead.name(), "dragon_dead");
+    assert_eq!(Stage::from_name("dragon_dead"), Some(Stage::DragonDead));
+    // <<< exit (80)
     for (s, n) in [
         (Stage::Armed, "armed"),
         (Stage::Island, "island"),
