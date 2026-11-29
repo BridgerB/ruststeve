@@ -40,6 +40,7 @@ fn run() -> Result<(), String> {
     let mut blocks: Option<[i32; 3]> = None;
     let mut radius: i32 = 3;
     let mut ys: Option<(i32, i32)> = None;
+    let mut seen_kinds: Vec<data::BlockKind> = Vec::new();
     let mut it = args.iter().filter(|a| a.as_str() != "--force");
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -60,6 +61,13 @@ fn run() -> Result<(), String> {
                 let (lo, hi) = v.split_once(',').ok_or("--ys needs lo,hi")?;
                 let n = |s: &str| s.trim().parse::<i32>().map_err(|e| format!("--ys: {e}"));
                 ys = Some((n(lo)?, n(hi)?));
+            }
+            "--seen" => {
+                for name in it.next().ok_or("--seen needs block names")?.split(',') {
+                    let k = data::BlockKind::from_name(name.trim())
+                        .ok_or_else(|| format!("--seen: no block {name}"))?;
+                    seen_kinds.push(k);
+                }
             }
             "--at" => {
                 at = Some(At::Ticks(
@@ -104,6 +112,13 @@ fn run() -> Result<(), String> {
         let ys = ys.unwrap_or((c[1] - 2, c[1] + 3));
         print!("{}", replay::slice(&name_at, c, radius, ys, &feet));
     }
+    if !seen_kinds.is_empty() {
+        print_seen(
+            &folder.world,
+            &seen_kinds,
+            if radius == 3 { 64 } else { radius },
+        );
+    }
     if notes.is_empty() {
         println!("planner: no decisions recorded (a run with no aim, or none made yet)");
     } else {
@@ -117,6 +132,62 @@ fn run() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// `--seen` (issue 76 wall 4c: was a mineshaft's cobweb in sight?): every block of the kinds in
+/// the world the bot held, within `radius` on the plane and every height, with its distance,
+/// whether the seen rule admits it now (`plan::seen::source`: the trail, the eye's rays, the
+/// flood; else "unseen", a block the bot may not act on), and memory's first sighting of the
+/// cell for the kinds memory watches (a spawner; cobwebs and rails are not watched: "-").
+fn print_seen(w: &World, kinds: &[data::BlockKind], radius: i32) {
+    let Some(b) = w.body.map(|b| b.pos).or(w.player.pos) else {
+        println!("seen: no body");
+        return;
+    };
+    let (fx, fz) = (b[0].floor() as i32, b[2].floor() as i32);
+    let dim = w.dimension.as_ref().map_or("", |d| d.name.as_str());
+    let first = |c: (i32, i32, i32)| {
+        w.memory
+            .log()
+            .iter()
+            .filter(|s| s.dimension == dim && s.pos == c)
+            .map(|s| s.at_tick)
+            .min()
+    };
+    let mut found: Vec<(f64, (i32, i32, i32), data::BlockKind)> = Vec::new();
+    for x in (fx - radius)..=(fx + radius) {
+        for z in (fz - radius)..=(fz + radius) {
+            for y in -64..320 {
+                if let Some(k) = w.block_at(BlockPos::new(x, y, z))
+                    && kinds.contains(&k)
+                {
+                    let d = ((f64::from(x) + 0.5 - b[0]).powi(2)
+                        + (f64::from(y) + 0.5 - b[1]).powi(2)
+                        + (f64::from(z) + 0.5 - b[2]).powi(2))
+                    .sqrt();
+                    found.push((d, (x, y, z), k));
+                }
+            }
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let admitted: Vec<bool> = found
+        .iter()
+        .map(|(_, c, _)| plan::seen::source(w, *c).is_some())
+        .collect();
+    println!(
+        "seen {:?} within {radius}: {} in the world held, {} admitted as seen",
+        kinds,
+        found.len(),
+        admitted.iter().filter(|a| **a).count()
+    );
+    for ((d, c, k), a) in found.iter().zip(&admitted).take(40) {
+        println!(
+            "  {k:?} at {c:?}, {d:.1} off, {}, first sighted {}",
+            if *a { "seen" } else { "unseen" },
+            first(*c).map_or("-".to_owned(), |t| format!("tick {t}"))
+        );
+    }
 }
 
 fn print_world(w: &World, events: u64) {
