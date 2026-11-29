@@ -232,11 +232,12 @@ fn lava_at_the_door_of_a_stair_cut_is_sealed_out() {
 
 /// The next leg (A3's): from the foot of a brick pillar in the lava sea, where the bridged walk
 /// arrives, up to the fortress's deck and along it to the blaze spawner. The stage first: the
-/// bot is at the fortress there, sees the spawner, and is not at it.
+/// bot is at the fortress there, sees the spawner within ten looks round (200 ticks: the
+/// pending faces are judged a window a look), and is not at it.
 #[test]
 fn the_pillar_is_at_the_fortress_with_its_spawner_in_view() {
     let wall = walls::pillar_in_the_sea();
-    let run = bot::lockstep::run(wall.sim(CONFIG).unwrap(), "rs-nether", 1, 5, 0, |_, _| {
+    let run = bot::lockstep::run(wall.sim(CONFIG).unwrap(), "rs-nether", 1, 200, 0, |_, _| {
         physics::Controls::default()
     });
     let w = &run.world;
@@ -244,6 +245,76 @@ fn the_pillar_is_at_the_fortress_with_its_spawner_in_view() {
     assert!(!world::stage::at_spawner(w));
     let spawners = world::stage::kind_near(w, data::BlockKind::Spawner, 8);
     assert_eq!(spawners.first().copied(), wall.spawner);
+}
+
+/// The no-X-ray guard of the pillar: the spawner where it first stood, on the platform's far
+/// side (41, 65, 46), where the deck hides it from the shelf (a ray to it meets the deck at
+/// (37, 63, 42)). It is never on record and never planned toward.
+#[test]
+fn a_spawner_the_deck_hides_is_unseen_and_unplanned() {
+    let mut wall = walls::pillar_in_the_sea();
+    // The deck, 32 over the sea (`pillar_in_the_sea`).
+    let deck = sim::nether::LAVA_SEA + 32;
+    wall.stage
+        .set((37, deck + 1, 42), data::BlockKind::Air)
+        .set((37, deck + 2, 42), data::BlockKind::Air)
+        .bricks((41, 41), (deck + 1, deck + 1), (46, 46))
+        .set((41, deck + 2, 46), data::BlockKind::Spawner);
+    wall.spawner = Some((41, deck + 2, 46));
+    // The ray from the eye on the shelf to the spawner's west face stops first on the deck.
+    let start = wall.start;
+    let eye = [
+        f64::from(start.0) + 0.5,
+        f64::from(start.1) + physics::EYE_HEIGHT,
+        f64::from(start.2) + 0.5,
+    ];
+    let face = [40.999, f64::from(deck + 2) + 0.5, 46.5];
+    let first = memory::sight::ray_cells(eye, face, 512)
+        .into_iter()
+        .find(|c| !memory::sight::passes(Some(wall.stage.state_at(*c))));
+    assert_eq!(first, Some((37, deck, 42)), "the ray meets the deck first");
+    let kit = [(ItemKind::StonePickaxe, 1), (ItemKind::Cobblestone, 128)];
+    let c = cross_with(Aim::Race, wall, &kit, 400);
+    let spawners = world::stage::kind_near(&c.run.world, data::BlockKind::Spawner, 8);
+    assert!(
+        spawners.is_empty(),
+        "seen through the deck: {spawners:?}\n{}",
+        c.story()
+    );
+    assert!(
+        !c.ledger.iter().any(|l| l.contains("toward the spawner")),
+        "planned toward an unseen spawner\n{}",
+        c.story()
+    );
+    assert!(c.reached_at.is_none(), "{}", c.story());
+}
+
+/// The no-X-ray guard of the stair cut: the same wall with its crack shut, the bricks' pocket
+/// sealed 12 blocks into the rock as the wall was first laid. In the first 100 ticks (too few to
+/// dig there) the bricks are never on record and nothing is planned toward them.
+#[test]
+fn stair_cut_bricks_shut_in_the_rock_are_unseen_and_unplanned() {
+    let mut wall = walls::stair_cut();
+    let foot = wall.start.1;
+    wall.stage.fill(
+        (0, 0),
+        (foot + 1, foot + 1),
+        (1, 11),
+        data::BlockKind::Netherrack,
+    );
+    let c = cross(wall, &KIT, 100);
+    let seen = world::stage::bricks_near(&c.run.world, 8);
+    assert!(
+        !seen.contains(&c.wall.bricks),
+        "seen through the rock: {seen:?}\n{}",
+        c.story()
+    );
+    assert!(
+        !c.ledger.iter().any(|l| l.contains("toward the fortress")),
+        "planned toward unseen bricks\n{}",
+        c.story()
+    );
+    assert!(c.reached_at.is_none(), "{}", c.story());
 }
 
 #[test]

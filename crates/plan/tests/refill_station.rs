@@ -112,6 +112,16 @@ fn world(wall: BlockKind) -> World {
         set(&mut w, c, BlockKind::Lava);
     }
     set(&mut w, (-1, 63, 4), BlockKind::Lava);
+    // >>> seen (gen): exposed means seen. The bot saw the pool from the stand before the wall
+    // stood in the way (in the read it knew the pool from its walk there), and memory keeps it.
+    let pos = [0.5, 64.0, 4.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.look_round();
+    // <<< seen (gen)
     if wall != BlockKind::Air {
         for z in -12..=20 {
             set(&mut w, (-1, 64, z), wall);
