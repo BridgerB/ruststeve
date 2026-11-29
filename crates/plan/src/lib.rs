@@ -4329,6 +4329,11 @@ impl Plan {
         let Some(body) = w.body else {
             return Task::Idle;
         };
+        // >>> food (78): wall 6, no walk to a log after dusk; a shelter instead (food::night).
+        if let Some(t) = self.night_wood(w, tick) {
+            return t;
+        }
+        // <<< food (78)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;

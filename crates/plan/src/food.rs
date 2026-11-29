@@ -15,6 +15,10 @@ use crate::make::SurvivalRules;
 use crate::path::{self, Cell, Goal};
 use crate::walk::{Arrive, Walk};
 
+// The night after dusk on the wood gather (wall 6), its own file beside this one.
+#[path = "night.rs"]
+pub mod night;
+
 pub const FOOD_TOML: &str = include_str!("../../../config/food.toml");
 
 /// `config/food.toml`.
@@ -24,6 +28,7 @@ pub struct FoodRules {
     pub plan: PlanRules,
     pub leg: Vec<Leg>,
     pub crop: Vec<CropRow>,
+    pub night: night::NightRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
@@ -693,6 +698,9 @@ pub struct Up {
     /// The stairs' target up, and the targets tried (as `Plan::stairs_to_surface` keeps its own).
     pub target: Option<Cell>,
     pub tries: u8,
+    /// Wall 6: the night's shelter, kept across the trip's resets.
+    #[serde(default)]
+    pub night: night::Night,
     /// Waiting at food 0 (wall 5 row c): noted once a wait.
     #[serde(default)]
     pub waiting: bool,
@@ -802,7 +810,10 @@ impl crate::Plan {
                 );
             }
             if !starved {
-                self.food_up = Up::default();
+                self.food_up = Up {
+                    night: std::mem::take(&mut self.food_up.night),
+                    ..Up::default()
+                };
             }
             return None;
         }
@@ -873,6 +884,7 @@ impl crate::Plan {
             );
             self.food_up = Up {
                 rest_until: tick + rules.provision_ticks * UP_REST_CLOCKS,
+                night: std::mem::take(&mut self.food_up.night),
                 ..Up::default()
             };
             return None;
@@ -928,6 +940,7 @@ impl crate::Plan {
         );
         self.food_up = Up {
             rest_until: tick + rules.provision_ticks * UP_REST_CLOCKS,
+            night: std::mem::take(&mut self.food_up.night),
             ..Up::default()
         };
         None

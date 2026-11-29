@@ -82,3 +82,17 @@ mean_count = 2.71
 block = "beetroots"
 item = "beetroot"
 mean_count = 1.0
+
+# Wall 6 (docs/problems/food.md): the night after dusk on the wood gather (crates/plan/src/night.rs).
+[night]
+# A block breaks by hand in at most this many ticks to be dug in: dirt, sand, red sand and gravel
+# take 15 to 18 by hand (hardness 0.5 to 0.6, data::dig::break_ticks), terracotta 125
+# (hardness 1.25, no drop by hand); 40 is two seconds.
+dig_max_ticks = 40
+# The shaft's depth under the feet: three, so a pocket two high opens beside its foot with the
+# ground's own blocks over it (a zombie is two high and cannot follow into a one-wide sealed
+# pocket).
+shaft = 3
+# The cook hut's own numbers (plan lib.rs HUT_MAX 24, SHELTER_EVERY_TICKS 10).
+hut_max = 24
+place_every = 10
