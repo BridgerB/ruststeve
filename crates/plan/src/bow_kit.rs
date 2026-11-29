@@ -175,6 +175,8 @@ pub struct BowKitState {
     /// the tick that night's hunt began (wall 4c).
     pub night_from: Option<u64>,
     pub night_begun: Option<u64>,
+    /// Under ground with no hut when the dark came: the climb refused until dawn (wall 4c).
+    pub night_up_refused: bool,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -633,10 +635,12 @@ impl Plan {
                 }
             }
         }
-        if let Some(from) = self.bow_kit.night_from
-            && let Some(t) = self.bow_kit_night_budget(w, &r, want, night, from, tick)
-        {
-            return t;
+        if let Some(from) = self.bow_kit.night_from {
+            let dark = night || self.dusk_near(w, tick);
+            if let Some(t) = self.bow_kit_night_budget(w, &r, want, (night, dark, sky), from, tick)
+            {
+                return t;
+            }
         }
         if sky && (night || self.dusk_near(w, tick)) {
             if r.night_hunt {
@@ -953,13 +957,15 @@ impl Plan {
 
     /// The wait for the night and the night hunt's budgets (wall 4c), once the give-up clock has
     /// run out by day at `from`. `Some(t)`: the kit's answer this tick; `None`: the flow below
-    /// goes on (the day's steps while waiting, `bow_kit_night` once dusk is near).
+    /// goes on (the day's steps while waiting, `bow_kit_night` once dusk is near). `night`: the
+    /// day time is night; `dark`: night or dusk near; `sky`: under the open sky or in the kit's
+    /// hut.
     fn bow_kit_night_budget(
         &mut self,
         w: &World,
         r: &BowKitRules,
         want: Wants,
-        night: bool,
+        (night, dark, sky): (bool, bool, bool),
         from: u64,
         tick: u64,
     ) -> Option<Option<Task>> {
@@ -977,6 +983,34 @@ impl Plan {
             return None;
         }
         let Some(begun) = self.bow_kit.night_begun else {
+            // The climb to the sky is the day's (the director's term on wall 4c): still under
+            // ground with no hut when dusk is near or past, the bot never climbs into a dark
+            // surface; it stays where it is, and at dawn the night is over.
+            if dark && !sky {
+                if !self.bow_kit.night_up_refused {
+                    self.bow_kit.night_up_refused = true;
+                    self.note(
+                        tick,
+                        "bow kit: night up refused (dark, no hut)".to_owned(),
+                        format!(
+                            "day time {:?}; waits for dawn; {}",
+                            w.day_time(),
+                            line(w, r)
+                        ),
+                    );
+                }
+                self.retry_at = tick + crate::RETRY_TICKS * 10;
+                return Some(Some(Task::Idle));
+            }
+            if self.bow_kit.night_up_refused {
+                let why = "dawn, under ground, no hut";
+                self.note(
+                    tick,
+                    format!("bow kit: night hunt over ({why})"),
+                    line(w, r),
+                );
+                return Some(self.bow_kit_end(w, r, tick, "the night gave no string"));
+            }
             if night {
                 self.bow_kit.night_begun = Some(tick);
                 let guard = self

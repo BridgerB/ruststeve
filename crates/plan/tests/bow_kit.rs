@@ -792,3 +792,37 @@ fn under_ground_at_the_clock_the_wait_still_starts() {
         told(&p)
     );
 }
+
+#[test]
+fn under_ground_with_no_hut_when_dark_the_climb_waits_for_dawn() {
+    // The director's term on wall 4c: never climb into a dark surface.
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    set(&mut w, (0, 70, 0), BlockKind::Stone);
+    let _ = p.bow_kit_task(&w, 3_200);
+    assert_eq!(p.bow_kit.night_from, Some(3_200));
+    at_time(&mut w, 18_000);
+    let t = p.bow_kit_task(&w, 3_400);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    assert!(p.bow_kit.night_begun.is_none());
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night up refused (dark, no hut)"),
+        "{:?}",
+        told(&p)
+    );
+    // At dawn the night is over and the kit ends with its reason.
+    at_time(&mut w, 24_000 + 1_000);
+    assert!(p.bow_kit_task(&w, 9_000).is_none());
+    assert_eq!(p.bow_kit.why.as_deref(), Some("the night gave no string"));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night hunt over (dawn, under ground, no hut)"),
+        "{:?}",
+        told(&p)
+    );
+}
