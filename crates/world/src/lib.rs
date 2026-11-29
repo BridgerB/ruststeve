@@ -111,7 +111,67 @@ pub struct Entity {
     /// Its attributes as the server sent them (base plus add-value modifiers).
     #[serde(default)]
     pub attributes: BTreeMap<String, f64>,
+    // >>> food (78)
+    /// A fishing bobber's angler, hooked entity and bite (`S2c::AddFishingHook`, then its
+    /// metadata); `None` for anything else.
+    #[serde(default)]
+    pub bobber: Option<Bobber>,
+    /// An animal in love: the server tick its love runs out (entity event 18, the hearts
+    /// `Animal.setInLove` broadcasts, plus `LOVE_TICKS`); `None` until one comes. The server
+    /// also sends 18 for a parent just after a birth (`Animal.spawnChildFromBreeding`, after
+    /// `resetLove`): a pair that has just bred reads in love too, while on its cooldown. The
+    /// hearts themselves are the client's own particles (`Animal.handleEntityEvent`): no
+    /// particle packet comes (probe 46204458717).
+    #[serde(default)]
+    pub in_love_until: Option<u64>,
+    // <<< food (78)
 }
+
+// >>> food (78)
+/// A fishing bobber as the server describes it (issue 78).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bobber {
+    /// The angler's entity id, from the bobber's `add_entity` data; `None` when the data is the
+    /// bobber's own id, which the server sends for a hook with no owner
+    /// (`FishingHook.getAddEntityPacket`, probe 46204458717).
+    pub owner: Option<i32>,
+    /// The entity on the hook (`FishingHook.DATA_HOOKED_ENTITY`, sent as id + 1, 0 for none).
+    pub hooked: Option<i32>,
+    /// A fish is on (`FishingHook.DATA_BITING`): a use now reels in a catch.
+    pub biting: bool,
+}
+
+/// A bobber's hooked-entity data index (`FishingHook.DATA_HOOKED_ENTITY`, an int): the first
+/// after `Entity`'s eight (0 flags to 7 frozen ticks), `Projectile` defining none (probe
+/// 46204458717: `javap` of the three classes' static initialisers, the 26.1.2 jar).
+pub const BOBBER_HOOKED: u8 = 8;
+/// A bobber's bite data index (`FishingHook.DATA_BITING`, a boolean).
+pub const BOBBER_BITING: u8 = 9;
+/// An animal's love time from the hearts on (`Animal.setInLove`: `inLove = 600`).
+pub const LOVE_TICKS: u64 = 600;
+/// The entity event an animal's love broadcasts (`Animal.setInLove`, hearts in
+/// `Animal.handleEntityEvent`).
+pub const EVENT_LOVE: i8 = 18;
+
+impl Bobber {
+    /// Read its hooked entity and bite from its metadata.
+    fn read(&mut self, metadata: &BTreeMap<u8, MetaValue>) {
+        if let Some(MetaValue::Int(v)) = metadata.get(&BOBBER_HOOKED) {
+            self.hooked = (*v > 0).then(|| v - 1);
+        }
+        if let Some(MetaValue::Bool(b)) = metadata.get(&BOBBER_BITING) {
+            self.biting = *b;
+        }
+    }
+}
+
+/// A creature by the game's own category (cows, sheep, pigs, chickens): the kinds whose
+/// entity event 18 is love's hearts. Others send 18 for their own ends.
+fn is_animal(kind: EntityKind) -> bool {
+    data::generated::mobs::mob(kind)
+        .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Creature)
+}
+// <<< food (78)
 
 /// Sounds and level events kept (the newest): a minute of a fight is well under this.
 pub const SOUNDS_KEPT: usize = 64;
@@ -787,7 +847,29 @@ pub struct World {
     /// game time it came with and its rate. `day_time` runs it on from there.
     #[serde(default)]
     pub day_clock: Option<DayClock>,
+    // >>> food (78)
+    /// The last use of a held fishing rod (`Act::UseItem` with a rod in the main hand): a cast
+    /// when the bot had no bobber out, else a reel of that bobber. With the casts and reels
+    /// counted, for the ledger and so a reel is sent once per bite.
+    #[serde(default)]
+    pub last_rod: Option<RodUse>,
+    #[serde(default)]
+    pub rod_casts: u64,
+    #[serde(default)]
+    pub rod_reels: u64,
+    // <<< food (78)
 }
+
+// >>> food (78)
+/// A fishing rod used (`World::last_rod`).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RodUse {
+    /// World ticks when it went.
+    pub at_tick: u64,
+    /// The bobber it reeled in; `None` for a cast.
+    pub reeled: Option<i32>,
+}
+// <<< food (78)
 
 /// The overworld clock as last told (`protocol::OVERWORLD_CLOCK`).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -1008,6 +1090,47 @@ impl World {
         let age = values.get(index)?.parse().ok()?;
         let max = values.last()?.parse().ok()?;
         Some(CropAge { kind, age, max })
+    }
+
+    /// The bot's own fishing bobber in the world, by id: the one whose angler is the player
+    /// (`Bobber::owner`). A rod use casts when there is none and reels it in when there is one
+    /// (`FishingRodItem.use`): `Act::UseItem` either way, never held.
+    pub fn own_bobber(&self) -> Option<(i32, &Entity)> {
+        let me = self.player.entity_id?;
+        self.entities
+            .iter()
+            .find(|(_, e)| !e.dead && e.bobber.is_some_and(|b| b.owner == Some(me)))
+            .map(|(id, e)| (*id, e))
+    }
+
+    /// Whether an animal is in love now (`Entity::in_love_until` not yet passed).
+    pub fn in_love(&self, e: &Entity) -> bool {
+        e.in_love_until
+            .is_some_and(|t| t > self.session.server_ticks)
+    }
+
+    /// A use of the held item: with a fishing rod in the main hand, a cast when the bot has no
+    /// bobber out and a reel of the one it has (`FishingRodItem.use`), recorded and counted.
+    fn rod_used(&mut self) {
+        let held = self.inventory.slots.get(&(36 + i16::from(self.held)));
+        if held.is_none_or(|(k, _)| *k != ItemKind::FishingRod) {
+            return;
+        }
+        let reeled = self.own_bobber().map(|(id, _)| id);
+        match reeled {
+            Some(_) => self.rod_reels += 1,
+            None => self.rod_casts += 1,
+        }
+        self.last_rod = Some(RodUse {
+            at_tick: self.ticks,
+            reeled,
+        });
+    }
+
+    /// Whether a reel of the bot's bobber `id` has gone already (the server's removal of it can
+    /// take a tick or two to come back: a second use meanwhile would cast again).
+    pub fn reeled(&self, id: i32) -> bool {
+        self.last_rod.is_some_and(|r| r.reeled == Some(id))
     }
     // <<< food (78)
 
@@ -1480,6 +1603,9 @@ impl World {
             }
             Act::UseItem => {
                 self.sequence_sent += 1;
+                // >>> food (78)
+                self.rod_used();
+                // <<< food (78)
                 // The server snaps the player to this rotation before the use
                 // (`handleUseItem`): a bucket goes along it, so it carries the look's pitch
                 // (issue 14a parity found every real bucket use level at pitch 0).
@@ -1702,10 +1828,41 @@ impl World {
                             passengers: Vec::new(),
                             effects: BTreeMap::new(),
                             attributes: BTreeMap::new(),
+                            // >>> food (78)
+                            bobber: None,
+                            in_love_until: None,
+                            // <<< food (78)
                         },
                     );
                 }
             }
+            // >>> food (78)
+            S2c::AddFishingHook {
+                id,
+                uuid,
+                x,
+                y,
+                z,
+                velocity,
+                owner,
+            } => {
+                self.fold(&S2c::AddEntity {
+                    id: *id,
+                    uuid: *uuid,
+                    kind: EntityKind::FishingBobber.id(),
+                    x: *x,
+                    y: *y,
+                    z: *z,
+                    velocity: *velocity,
+                });
+                if let Some(e) = self.entities.get_mut(id) {
+                    e.bobber = Some(Bobber {
+                        owner: (*owner != *id).then_some(*owner),
+                        ..Bobber::default()
+                    });
+                }
+            }
+            // <<< food (78)
             S2c::RemoveEntities { ids } => {
                 for id in ids {
                     if let Some(e) = self.entities.remove(id)
@@ -1794,6 +1951,11 @@ impl World {
                             }
                         }
                         e.last_seen = tick;
+                        // >>> food (78)
+                        if let Some(b) = e.bobber.as_mut() {
+                            b.read(&e.metadata);
+                        }
+                        // <<< food (78)
                     }
                     None => self.unknown_entity_updates += 1,
                 }
@@ -1954,6 +2116,11 @@ impl World {
                     e.statuses.push((tick, *status));
                     let over = e.statuses.len().saturating_sub(ENTITY_STATUSES_KEPT);
                     e.statuses.drain(..over);
+                    // >>> food (78)
+                    if *status == EVENT_LOVE && is_animal(e.kind) {
+                        e.in_love_until = Some(tick + LOVE_TICKS);
+                    }
+                    // <<< food (78)
                 }
                 if Some(*id) == self.player.entity_id {
                     if *status == 9 {
@@ -2374,6 +2541,10 @@ mod blaze_charge {
             passengers: Vec::new(),
             effects: BTreeMap::new(),
             attributes: BTreeMap::new(),
+            // >>> food (78)
+            bobber: None,
+            in_love_until: None,
+            // <<< food (78)
         }
     }
 
