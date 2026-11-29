@@ -267,21 +267,38 @@ fn unseen_air_ahead_is_rock_to_a_strip() {
 
 #[test]
 fn no_fresh_rock_twice_at_one_place_hands_it_to_the_relocation() {
+    let rules = IronRules::default();
     let mut s = IronSearch::default();
     assert!(
-        !s.boxed_again((0, 12, 0)),
+        !s.boxed_again((0, 12, 0), 0, &rules),
         "the first: stairs to another level"
     );
     assert!(
-        s.boxed_again((0, 12, 0)),
-        "the second in a row there: relocate"
+        s.boxed_again((0, 12, 0), 20, &rules),
+        "the second there: relocate"
     );
-    assert!(!s.boxed_again((0, 12, 0)), "and the count starts again");
-    assert!(!s.boxed_again((5, 12, 0)));
     assert!(
-        !s.boxed_again((0, 12, 0)),
-        "another place between: not in a row"
+        !s.boxed_again((0, 12, 0), 40, &rules),
+        "and the count starts again"
     );
+    // A place far off is another place.
+    assert!(!s.boxed_again((30, 12, 0), 60, &rules));
+    // Race 46231410438's round: no fresh rock at a cell, stairs down six, a strip begun, the mine
+    // walked the bot back up, and no fresh rock two blocks from the first, 1,000 ticks on.
+    let mut s = IronSearch::default();
+    assert!(!s.boxed_again((9, 15, -99), 6820, &rules));
+    assert!(
+        !s.boxed_again((9, 9, -105), 7200, &rules),
+        "six down: another level"
+    );
+    assert!(
+        s.boxed_again((11, 15, -100), 7820, &rules),
+        "back near the first, though a strip was begun between"
+    );
+    // Long after, the same place is judged again.
+    let mut s = IronSearch::default();
+    assert!(!s.boxed_again((0, 12, 0), 0, &rules));
+    assert!(!s.boxed_again((0, 12, 0), rules.boxed_ticks + 1, &rules));
 }
 
 #[test]

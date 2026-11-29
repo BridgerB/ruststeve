@@ -95,6 +95,11 @@ pub struct IronRules {
     pub strip_ticks: u64,
     /// No iron target, cave or tunnel within this of a sculk block seen (the deep dark).
     pub dark_margin: i32,
+    /// A "no fresh rock" within this (on the plane and in height) of an earlier one is the same
+    /// place.
+    pub boxed_near: i32,
+    /// ... if the earlier one was at most this many ticks before.
+    pub boxed_ticks: u64,
 }
 
 impl Default for IronRules {
@@ -123,6 +128,8 @@ impl Default for IronRules {
             strip_budget: 96,
             strip_ticks: 6000,
             dark_margin: 16,
+            boxed_near: 6,
+            boxed_ticks: 3000,
         }
     }
 }
@@ -214,6 +221,11 @@ pub struct IronSearch {
     /// relocation at once (race 46168732551: bots boxed by an aquifer at y 11 to 16 noted it every
     /// 20 ticks, their stairs failing `Boxed` on water, until twelve failures relocated them).
     pub boxed_at: Option<Cell>,
+    /// The places of the recent "no fresh rock"s and their ticks, at most `BOXED_KEPT`: one near
+    /// an earlier one, though strips were begun between, hands the place to the relocation (race
+    /// 46231410438: bots went down their own staircase for fresh rock, began a strip, were walked
+    /// back up by the mine, and found no fresh rock at the same cell again, 1,000 ticks a round).
+    pub boxed: Vec<(Cell, u64)>,
     pub counts: IronCounts,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
@@ -266,6 +278,9 @@ impl Dark {
         }
     }
 }
+
+/// Recent "no fresh rock" places kept: a place is judged on the last few.
+pub const BOXED_KEPT: usize = 16;
 
 /// Sculk kept no nearer each other than this: a deep dark's floor is sculk wall to wall, and the
 /// margin (16) dwarfs it.
@@ -706,10 +721,20 @@ impl IronSearch {
 
     /// A "no fresh rock" at `feet`: true when the last one was here too (the place is spent),
     /// else it is remembered.
-    pub fn boxed_again(&mut self, feet: Cell) -> bool {
-        if self.boxed_at == Some(feet) {
+    pub fn boxed_again(&mut self, feet: Cell, tick: u64, rules: &IronRules) -> bool {
+        let again = self.boxed.iter().any(|(c, t)| {
+            flat(*c, feet) <= rules.boxed_near
+                && (c.1 - feet.1).abs() <= rules.boxed_near
+                && tick.saturating_sub(*t) <= rules.boxed_ticks
+        });
+        if again {
+            self.boxed.clear();
             self.boxed_at = None;
             return true;
+        }
+        self.boxed.push((feet, tick));
+        if self.boxed.len() > BOXED_KEPT {
+            self.boxed.remove(0);
         }
         self.boxed_at = Some(feet);
         false
@@ -1131,11 +1156,13 @@ impl Plan {
                 self.iron.boxed_at = None;
                 Some(Task::Stairs(Box::new(Stairs::level(dir, tick))))
             }
-            StripPlan::NoFresh if self.iron.boxed_again(feet) => {
+            StripPlan::NoFresh if self.iron.boxed_again(feet, tick, &rules) => {
                 self.iron.counts.boxed_relocations += 1;
                 self.give_up(
                     tick,
-                    format!("no fresh rock twice in a row at {feet:?}: the place is spent"),
+                    format!(
+                        "iron search: strip: no fresh rock again near {feet:?}: the place is spent"
+                    ),
                 );
                 Some(Task::Idle)
             }
