@@ -494,16 +494,19 @@ fn walks_at(c: &physics::Controls, body: [f64; 3], foe: [f64; 3]) -> bool {
 }
 
 /// Replan probe 46207973042 (b13 at 5600 on c3eca0f2): the route taken at 8.0 ran at the creeper
-/// and the hold kept it to 4.4. Here the route is taken 7 off, east toward the junction; the
-/// creeper is then 5.5 off, inside `NEVER_CLOSE`, and the route's next waypoint is nearer it:
-/// the route is dropped for the away steps, noted, and no tick ends nearer than it began.
+/// and the hold kept it to 4.4. Here the route is taken with the creeper 15.5 off, east toward
+/// the junction (its nearest waypoint 9.5 off, outside `NEVER_CLOSE`, so 9b666a2c's whole-route
+/// rule takes it); the creeper is then 5.5 off, inside `NEVER_CLOSE`, and the route's next
+/// waypoint is nearer it: the route is dropped for the away steps, noted, and no tick ends nearer
+/// than it began. (Taken 7 off, as before probe 46220986520, the route ran past the creeper and is
+/// now refused before it is held.)
 #[test]
 fn a_held_route_that_closes_on_the_creeper_is_dropped_for_away_steps() {
     let r = rules();
-    let mut w = junction(11.5);
+    let mut w = junction(20.0);
     let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
     d.step(&w, &r, 1);
-    assert!(d.flee.is_some(), "routed 7 off: {:?}", d.notes);
+    assert!(d.flee.is_some(), "routed 15.5 off: {:?}", d.notes);
     d.notes.clear();
     w.entities.get_mut(&145).unwrap().pos = [10.0, 64.0, 0.5];
     let foe = [10.0, 64.0, 0.5];
@@ -570,13 +573,8 @@ fn a_creeper_walking_in_is_never_walked_at_inside_never_close() {
         "inside the fuse range at tick {at}, {closest:.3}: {:?}",
         seen.notes
     );
-    assert!(
-        seen.notes
-            .iter()
-            .any(|n| n.starts_with("retreat path: route closes on Creeper 145 (")),
-        "{:?}",
-        seen.notes
-    );
+    // The route east runs past the creeper, so since 9b666a2c it is refused before it is held
+    // (probe 46220986520): "the only route closes", not a held route's drop.
     assert!(
         seen.notes
             .iter()
