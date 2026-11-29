@@ -529,3 +529,94 @@ fn the_look_ends_at_dusk() {
         "{all:#?}"
     );
 }
+
+/// Wall 5 (race 46214363674, pale-garden rs-l02-b11 at health 1 and food 0 from 30,600): a
+/// starving bot under the danger line with no foe near goes up for food, and says so.
+#[test]
+fn at_danger_health_with_no_foe_it_still_goes_up_for_food() {
+    let mut w = under_rock_world();
+    w.player.health = Some(1.0);
+    w.player.food = Some(0);
+    let mut p = stocked_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": food: up at danger health, no foe (")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains(": food: up for food (")),
+        "{all:#?}"
+    );
+}
+
+/// Wall 5: at health 1 with a zombie in range the bot neither goes up nor strikes: defend's
+/// retreat under the danger line has no strike, and no food note fires.
+#[test]
+fn at_danger_health_with_a_foe_it_neither_goes_up_nor_strikes() {
+    let mut w = under_rock_world();
+    w.player.health = Some(1.0);
+    w.player.food = Some(0);
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 78,
+        uuid: [0; 16],
+        kind: EntityKind::Zombie.id(),
+        x: 2.0,
+        y: 40.0,
+        z: 0.5,
+        velocity: [0.0; 3],
+    }));
+    let mut p = stocked_plan();
+    let mut attacks = 0;
+    for _ in 0..40 {
+        let _ = p.step(&w);
+        attacks += p
+            .take_acts()
+            .iter()
+            .filter(|a| matches!(a, world::Act::Attack { .. }))
+            .count();
+    }
+    let all = notes(&p);
+    assert_eq!(attacks, 0, "{all:#?}");
+    assert!(
+        !all.iter().any(|n| n.contains(": food:")),
+        "no food note: {all:#?}"
+    );
+}
+
+/// Wall 5's third rule: at health 1 a walk over powder snow is refused, with the reason. The bot
+/// stands on the surface (the run began there), starving, inside a ring of powder snow two out:
+/// every walk away crosses it.
+#[test]
+fn at_danger_health_a_walk_over_powder_snow_is_refused() {
+    let mut w = opening_world();
+    w.inventory.slots.clear();
+    w.player.health = Some(1.0);
+    w.player.food = Some(0);
+    w.player.saturation = Some(0.0);
+    for x in -2..=2 {
+        for z in -2..=2 {
+            if i32::max(i32::abs(x), i32::abs(z)) == 2 {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, 63, z),
+                    state: state(BlockKind::PowderSnow),
+                }));
+            }
+        }
+    }
+    let mut p = stocked_plan();
+    p.origin = Some([0.5, 64.0, 0.5]);
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": food: no safe way at danger health (")
+                && n.contains("powder snow")),
+        "{all:#?}"
+    );
+}

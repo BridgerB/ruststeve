@@ -735,9 +735,13 @@ impl crate::Plan {
         origin: [f64; 3],
         tick: u64,
     ) -> Option<crate::Task> {
-        if w.player.health.is_some_and(|h| h <= rules.danger_health)
-            || crate::defend::foe(w, rules, &[]).is_some()
-        {
+        // Wall 5 (race 46214363674, pale-garden rs-l02-b11): low health alone never stands the
+        // trip down. A starving bot on Normal is always at or under the danger line (starvation
+        // takes health to 1), and standing down left it mining on at 1 health. The trip never
+        // strikes: a foe in range stands it down, and defend's stance under the danger line is a
+        // retreat that never strikes (defend.rs `stance_for`, `Stance::Retreat`'s
+        // `in_danger` gate; tests/foe.rs `a_retreat_strikes_only_over_the_danger_line`).
+        if crate::defend::foe(w, rules, &[]).is_some() {
             return None;
         }
         let food = FoodRules::compiled().ok()?;
@@ -773,6 +777,16 @@ impl crate::Plan {
             return None;
         }
         let rock = under_rock(w, origin, food.plan.under_rock_margin);
+        if self.food_up.since.is_none() && crate::defend::in_danger(w, rules) {
+            self.note(
+                tick,
+                "food: up at danger health, no foe".to_owned(),
+                format!(
+                    "health {:?} at or under {}, food {:?}: starving, with no foe in range",
+                    w.player.health, rules.danger_health, w.player.food
+                ),
+            );
+        }
         if self.food_up.since.is_none() {
             self.food_up.since = Some(tick);
             self.note(
@@ -839,6 +853,24 @@ impl crate::Plan {
                 .cover_walk(w, &found, radius, &mut look, "up for food", tick)
                 .or_else(|| self.explore_walk(w, tick, "up for food: look for food"));
             self.food_up.look = look;
+            // Wall 5: at danger health a fall of four, a lava edge or powder snow kills; such a
+            // walk is refused, with the reason.
+            let t = match t {
+                Some(task) if crate::defend::in_danger(w, rules) => {
+                    match unsafe_at_danger(w, &task) {
+                        Some(why) => {
+                            self.note(
+                                tick,
+                                "food: no safe way at danger health".to_owned(),
+                                format!("health {:?}: the walk {why}", w.player.health),
+                            );
+                            None
+                        }
+                        None => Some(task),
+                    }
+                }
+                other => other,
+            };
             if t.is_some() {
                 return t;
             }
@@ -910,4 +942,39 @@ impl crate::Plan {
         }
         None
     }
+}
+
+/// Wall 5: why a walk would hurt a bot at danger health, if it would. The route already never
+/// drops more than `path::MAX_FALL` (3: fall damage starts above 3) and never enters a cell
+/// beside or over lava (path.rs's rule); these are checked again on the waypoints, and powder
+/// snow, which a route reads as clear, is refused here.
+pub fn unsafe_at_danger(w: &World, task: &crate::Task) -> Option<String> {
+    // Only walks are judged here; every other task (a dig, a stair, a craft) has no route.
+    let (crate::Task::Explore(walk) | crate::Task::ToLog(walk)) = task else {
+        return None;
+    };
+    let at = |c: Cell| w.block_at(world::BlockPos::new(c.0, c.1, c.2));
+    let cells = walk.waypoints.as_deref().unwrap_or_default();
+    let mut from = w.body.map(|b| path::feet_cell(b.pos));
+    for c in cells {
+        if let Some(f) = from
+            && f.1 - c.1 > path::MAX_FALL
+        {
+            return Some(format!("drops {} at {c:?}", f.1 - c.1));
+        }
+        from = Some(*c);
+        let powder = [c, &(c.0, c.1 - 1, c.2)]
+            .iter()
+            .any(|x| at(**x) == Some(BlockKind::PowderSnow));
+        if powder {
+            return Some(format!("crosses powder snow at {c:?}"));
+        }
+        let lava = [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)]
+            .iter()
+            .any(|(dx, dy, dz)| at((c.0 + dx, c.1 + dy, c.2 + dz)) == Some(BlockKind::Lava));
+        if lava {
+            return Some(format!("passes beside lava at {c:?}"));
+        }
+    }
+    None
 }
