@@ -1478,7 +1478,7 @@ impl Defend {
                 let weapon = crate::strike::Weapon::of(w, self.last_swing, tick);
                 // The fight's own reach gate above measures a melee foe from the eye to its
                 // middle (`target`), a shooter to its box: the helper is given the same measure,
-                // so no jump it takes carries the foe out of that gate.
+                // so it jumps only with the foe in that reach from every tick of the rise.
                 let (at, half, height) = if shooter {
                     (pos, SHOOTER_HALF_WIDTH, SHOOTER_HEIGHT)
                 } else {

@@ -32,8 +32,14 @@ The c01 rows: the same zombie dies to three blows on the fall and lives through 
 - The model applies no armour to mobs (a zombie's 2): its blows run 1.6% over the real ones. The c01 rows' margins (17.7 or 18 against 20; 26.6 or 27 against 20) hold either way.
 
 ## Walls
-(none yet)
+
 
 ## The callers
 - `plan::defend`'s Fight stance: every blow by the helper (a shooter's only with `shooter_crit`, replacing its `CRIT_LEAD` jump); each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`; the closing note's "swings falling" counts the crits.
 - Not wired: the hunt's swing (its task has no notes to write the blow's line to), the retreat's strike and the strike in passing (a retreat never jumps), the dragon (never crits).
+### 1. Jumping from the edge of reach loses the first blow (CI 46208353755, trace probe 46209849017)
+- **What happened**: with every charged swing a jump (91c8542e), `bot::nether_fight::a_fight_on_an_open_bridge_never_ends_in_lava` died to a wither skeleton: 2 swings, 1 landed, no kill.
+- **First hypothesis, refuted**: that the rise lifted the eye out of defend's eye-to-middle reach gate. The trace (the same fight at 91c8542e, one line a tick: scratch branch wip-74-trace, never evidence) shows the gate held on every tick of each rise (2.84 down to 2.41).
+- **Read from the trace**: the bot jumped as soon as the foe's middle came within 3 (2.99 at tick 24, 2.72 at 46, 2.82 at 67). In the 7 ticks to the fall the skeleton closed and hit the bot in the air each time (20 to 14.9 at 31, 16.4 to 11.3 at 52, 12.1 to 7.0 at 73), and an airborne body takes the knock whole: out to 4.2 from the foe, then a walk back in. The third hit put it under the danger line before its swing; the retreat from a wither skeleton (as fast as the bot) does not get away, and it died at tick 246.
+- **Fix** (a9b70878, f49efcc8): `strike::when` takes no jump whose rise carries the target out of the caller's reach (`Plain::LeavesReach`; defend passes its own measure, a melee foe's middle): from the edge of reach the bot strikes first, plain. No jump with lava, a void or a harmful drop within the knock's 3 blocks (`Plain::Edge`). A charged swing that waited twice `CRIT_WAIT` is struck plain (`Plain::Waited`).
+- **Judged**: probe 46209480918 on a9b70878, 53 of 53 (the bridge fights, blaze_fight, defend, shield, plan strike and spawner).

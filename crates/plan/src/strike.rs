@@ -485,9 +485,11 @@ pub fn when(
             .iter()
             .position(|b| falls_in_reach(w, b, target, guard, rules))
             .map(|i| i as u64 + 1);
-        // A jump whose rise would carry the target out of reach is not taken: the caller's own
-        // reach gate would end the strike there and walk to close in (CI 46208353755: a defend
-        // that jumped every charged swing struck twice and died to a wither skeleton).
+        // A jump whose rise would carry the target out of reach is not taken: from the edge of
+        // reach its ticks in the air let a melee foe close and strike first, and that blow knocks
+        // an airborne body back whole (trace probe 46209849017, CI 46208353755: jumps from 2.99,
+        // 2.72 and 2.82 off a wither skeleton, each hit in the air and knocked out to 4.2, two
+        // swings in the fight, dead). Close in, a plain blow first.
         let leaves = |k: u64| {
             path.iter()
                 .take(k as usize)
