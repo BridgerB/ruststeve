@@ -6,6 +6,7 @@
 //! cargo run -p replay --bin replan -- <file.rsr> --at <ticks> --route <x,y,z> [--range 2] [--nodes 6000] [--force]
 //! cargo run -p replay --bin replan -- <file.rsr> --at <ticks> --steps <n> [--goal race] [--goals config/goals.toml] [--force]
 //! cargo run -p replay --bin replan -- <file.rsr> --at <ticks> --steps <n> --heading [--force]
+//! cargo run -p replay --bin replan -- <file.rsr> --at <ticks> --steps <n> --seed <u64> [--goal race]
 //! ```
 //!
 //! `--heading` steps a planner holding `hold` whose only work is the heading
@@ -18,7 +19,9 @@
 //! that no move enters, each with the reason. `--steps` runs `Plan::step` that many times with a
 //! new planner (the recording does not hold the planner) and prints its notes: open loop, the
 //! body moved by the client's own physics under the controls, the blocks as they were (no
-//! server answers a dig or a click).
+//! server answers a dig or a click). `--seed` puts that tick seed on the folded world before the
+//! first step, in place of the recorded one: the new planner breaks its lane-seed ties by it
+//! (`plan::lane_seed`), so two seeds on one moment show what the seed alone changes.
 //!
 //! A tool for reading a recording: it prints blocks the bot had loaded, seen or not. Nothing
 //! here reaches the bot.
@@ -55,6 +58,9 @@ struct Args {
     goal: String,
     goals: String,
     heading: bool,
+    // >>> lane seed (gen)
+    seed: Option<u64>,
+    // <<< lane seed
 }
 
 fn args() -> Result<Args, String> {
@@ -71,6 +77,7 @@ fn args() -> Result<Args, String> {
         goal: "race".to_owned(),
         goals: "config/goals.toml".to_owned(),
         heading: false,
+        seed: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -95,6 +102,7 @@ fn args() -> Result<Args, String> {
             "--steps" => a.steps = Some(num(&value("--steps")?)?),
             "--goal" => a.goal = value("--goal")?,
             "--goals" => a.goals = value("--goals")?,
+            "--seed" => a.seed = Some(num(&value("--seed")?)?),
             other if other.starts_with("--") => return Err(format!("unknown flag {other}")),
             other => file = Some(other.to_owned()),
         }
@@ -362,6 +370,15 @@ fn steps(mut world: World, n: u64, clock: u64, a: &Args) -> Result<(), String> {
         "{n} steps of a new planner for --goal {} (open loop: the body moves, the blocks do not):",
         a.goal
     );
+    // >>> lane seed (gen): the tick seed the new planner holds, in place of the recorded one.
+    if let Some(s) = a.seed {
+        println!(
+            "tick seed {s:#018x} in place of the recorded {:#018x}",
+            world.seed
+        );
+        world.seed = s;
+    }
+    // <<< lane seed
     let mut seen = 0u64;
     let mut last_controls = None;
     let mut times: Vec<f64> = Vec::new();
