@@ -200,12 +200,10 @@ fn a_portal_is_never_stepped_into() {
     );
 }
 
-/// The planner, closed loop: nether bricks in a pocket under the ground 30 blocks off, no walk to
-/// them, and a wall of lava shut in the rock between. The tunnel is cut, the steps beside the
-/// lava are refused and blocked, the route goes round, and the fortress is met alive. The bricks
-/// are seen down a crack from the spawn (`sight_line`), its cells in the lava left lava.
-#[test]
-fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
+/// The hidden-lava wall: nether bricks in a pocket under the ground 30 blocks off, no walk to
+/// them, a wall of lava shut in the rock between, and a crack from the spawn's eye to the bricks
+/// (`sight_line`) whose cells in the lava are `in_lava`.
+fn hidden_lava_wall(in_lava: BlockKind) -> Vec<(Cell, BlockKind)> {
     let mut set = vec![
         ((30, 50, 6), BlockKind::NetherBricks),
         ((29, 50, 6), BlockKind::Air),
@@ -215,11 +213,64 @@ fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
     let lava = filled([15, 15], [44, 62], [-2, 12], BlockKind::Lava);
     let is_lava = |c: Cell| lava.iter().any(|(l, _)| *l == c);
     // The flat world spawns the body at the centre of (0, 64, 0).
-    let crack = sight_line(eye_at((0, 64, 0)), [29.999, 50.5, 6.5], |c| {
-        c.1 <= 63 && !is_lava(c)
-    });
+    let crack = sight_line(eye_at((0, 64, 0)), [29.999, 50.5, 6.5], |c| c.1 <= 63);
     set.extend(lava.iter().copied());
-    set.extend(crack.into_iter().map(|c| (c, BlockKind::Air)));
+    // Later cells win (`model` sets them in order).
+    set.extend(crack.into_iter().map(|c| {
+        if is_lava(c) {
+            (c, in_lava)
+        } else {
+            (c, BlockKind::Air)
+        }
+    }));
+    set
+}
+
+/// The no-X-ray guard of the hidden-lava wall: the same bricks seen only through the lava (the
+/// crack's cells in the lava left lava) stay unseen and nothing is planned toward them in the
+/// start's first 200 ticks; with those cells glass, the same start sees them (so the guard is
+/// not empty). Lava stops sight (`memory::sight::passes`).
+#[test]
+fn bricks_seen_only_through_lava_are_unseen_and_unplanned() {
+    let start = |in_lava: BlockKind| {
+        let mut m = model(&hidden_lava_wall(in_lava));
+        m.dimension = "minecraft:the_nether".to_owned();
+        let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+        let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+        let mut p = Plan::with_table(Aim::Fortress, table);
+        let mut sim = Sim::new(CONFIG, m).seeded(1);
+        sim.survival.give((data::ItemKind::StonePickaxe, 1));
+        let mut notes = Vec::new();
+        let mut seen = 0;
+        let run = bot::lockstep::run_acting(sim, "rs-tu", 1, 200, 20, |w, _| {
+            let c = p.step(w);
+            notes.extend(
+                p.events_since(seen)
+                    .iter()
+                    .map(|e| format!("{} ({})", e.what, e.why)),
+            );
+            seen = p.event_count;
+            (c, p.take_acts())
+        });
+        (world::stage::bricks_near(&run.world, 8), notes)
+    };
+    let (bricks, notes) = start(BlockKind::Lava);
+    assert!(bricks.is_empty(), "seen through the lava: {bricks:?}");
+    assert!(
+        !notes.iter().any(|n| n.contains("toward the fortress")),
+        "planned toward bricks seen through lava: {notes:#?}"
+    );
+    let (bricks, _) = start(BlockKind::Glass);
+    assert!(!bricks.is_empty(), "the glass crack shows the bricks");
+}
+
+/// The planner, closed loop, on the hidden-lava wall: the tunnel is cut, the steps beside the
+/// lava are refused and blocked, the route goes round, and the fortress is met alive. Lava stops
+/// sight (vanilla), so where the crack crosses the lava it is glass: sight passes glass, and the
+/// glass holds the lava back.
+#[test]
+fn the_planner_tunnels_to_bricks_no_walk_reaches_round_hidden_lava() {
+    let set = hidden_lava_wall(BlockKind::Glass);
     let mut m = model(&set);
     m.dimension = "minecraft:the_nether".to_owned();
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
