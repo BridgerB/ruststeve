@@ -257,6 +257,66 @@ impl Run {
     }
 }
 
+/// Under this a body's horizontal speed (blocks a tick) is a stand: a walk released slows by
+/// the ground's friction, 0.6 × 0.91 a tick (`LivingEntity.travel`), from a walk's 0.216
+/// (config/sprint.toml) to under this in about 5 ticks.
+const STILL: f64 = 0.01;
+
+/// A tick stood idle: no key, no act, and the body not moving: on the ground and under `STILL`
+/// across. A body off the ground is falling (probe 46204401947: the ticks that read idle in
+/// cases i and v were each stair step's fall and landing, y 18.92 to 12.23). Its vertical speed
+/// on the ground is no sign of a move: gravity's 0.08 × 0.98, collided away each tick, leaves
+/// -0.0784 there (b12's server truth: a creeper standing, Motion [0.0, -0.0784, 0.0]).
+fn idle(c: &physics::Controls, act: Option<&Act>, body: &physics::Body) -> bool {
+    let keys = c.forward || c.back || c.left || c.right || c.jump;
+    let across = body.vel[0].hypot(body.vel[2]);
+    !keys && act.is_none() && body.on_ground && across < STILL
+}
+
+/// The idle rule still catches a stand: a body on the ground, still, no key and no act near a
+/// creeper is idle; the same body falling down a step, or landing with its speed across, is not
+/// (probe 46204401947, case i: t 33 falling, t 38 landing).
+#[test]
+fn a_bot_standing_still_with_no_key_is_idle_and_a_fall_is_not() {
+    let still = physics::Controls::default();
+    let stand = physics::Body {
+        pos: FEET,
+        vel: [0.0, -0.0784, 0.0],
+        on_ground: true,
+        ..physics::Body::default()
+    };
+    assert!(
+        idle(&still, None, &stand),
+        "standing still with no key is idle"
+    );
+    let falling = physics::Body {
+        pos: [62.40, 17.41, -55.65],
+        vel: [-0.019, -0.517, 0.015],
+        on_ground: false,
+        ..physics::Body::default()
+    };
+    assert!(!idle(&still, None, &falling), "a fall down a step moves");
+    let landing = physics::Body {
+        pos: [62.48, 17.00, -56.41],
+        vel: [0.023, -0.078, -0.136],
+        on_ground: true,
+        ..physics::Body::default()
+    };
+    assert!(
+        !idle(&still, None, &landing),
+        "a landing with speed across moves"
+    );
+    let walk = physics::Controls {
+        forward: true,
+        ..still
+    };
+    assert!(!idle(&walk, None, &stand), "a key held is no stand");
+    assert!(
+        !idle(&still, Some(&Act::Swing), &stand),
+        "an act is no stand"
+    );
+}
+
 /// Drive `d` for `ticks` ticks from tick 1, playing its acts back on `w`: a hold selects the
 /// slot, a finished dig breaks its block, and (when `place`) a click places a cobblestone where
 /// it points. The creeper stands where it was put.
@@ -281,8 +341,7 @@ fn drive(w: &mut World, d: &mut Defend, r: &SurvivalRules, ticks: u64, place: bo
             run.done_at = Some(t);
             break;
         }
-        let keys = c.forward || c.back || c.left || c.right || c.jump;
-        if spoken && !in_try && !keys && act.is_none() {
+        if spoken && !in_try && idle(&c, act.as_ref(), &body) {
             run.idle.push(t);
             run.trace.push(format!(
                 "t {t} pos {:.2},{:.2},{:.2} vel {:.3},{:.3},{:.3} ground {} yaw {:.0}",
