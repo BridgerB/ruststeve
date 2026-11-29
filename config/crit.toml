@@ -62,3 +62,8 @@ safe_drop = 3
 # skeletons attack through it. A jump goes only when the foe's next blow is due after the body
 # lands; with no swing of the foe seen yet the first blow is struck on the ground.
 foe_attack_every = 20
+# A never_jump_at kind within this of the feet cancels any crit and its wait at once: the
+# never-fight retreat answers a creeper from config/goals.toml [survival] flee_radius 8 (its fuse
+# starts at 3 blocks), and a body in a jump's arc, or waiting on one, is not yet backing away
+# (race 46214395151, rs-l02-b03: a crit jump with creepers at 7 and 8, then the blast).
+never_jump_within = 8.0

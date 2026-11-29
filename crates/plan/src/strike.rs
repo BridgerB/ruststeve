@@ -51,6 +51,8 @@ pub struct CritRules {
     pub safe_drop: i32,
     /// Ticks between a melee mob's blows.
     pub foe_attack_every: u64,
+    /// A `never_jump_at` kind within this of the feet cancels any crit and its wait.
+    pub never_jump_within: f64,
 }
 
 impl CritRules {
@@ -199,6 +201,9 @@ pub enum Plain {
     Waited,
     /// The caller has crits off (a shooter's fight without `shooter_crit`).
     Off,
+    /// A `never_jump_at` kind (a creeper) within `never_jump_within` of the body: no jump and no
+    /// wait for a fall while one is near (a retreat may be called for at any tick).
+    CreeperNear,
     /// A kind never jumped at (`never_jump_at`: the creeper, never fought).
     NeverFight,
     /// `crowd` hostile mobs or more within reach: a jump commits the body to its arc.
@@ -225,6 +230,7 @@ impl Plain {
             Plain::FoeDue => "foe's attack due",
             Plain::Waited => "waited for the fall",
             Plain::Off => "crits off",
+            Plain::CreeperNear => "creeper near",
             Plain::NeverFight => "never fought",
             Plain::Crowd => "foes in reach",
             Plain::LeavesReach => "out of reach on the rise",
@@ -334,6 +340,20 @@ fn refused(
             .any(|n| data::EntityKind::from_name(n) == Some(k))
     }) {
         return Some(Plain::NeverFight);
+    }
+    if w.entities.values().any(|e| {
+        !e.dead
+            && rules
+                .never_jump_at
+                .iter()
+                .any(|n| data::EntityKind::from_name(n) == Some(e.kind))
+            && (0..3)
+                .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+                <= rules.never_jump_within
+    }) {
+        return Some(Plain::CreeperNear);
     }
     if w.player.health.is_some_and(|h| h <= guard.danger_health) {
         return Some(Plain::Danger);

@@ -488,3 +488,28 @@ fn the_bot_jumps_only_right_after_the_foes_swing() {
     assert_eq!(s, Strike::Hit(Blow::Plain(Plain::FoeDue)));
     assert_eq!(s.note().as_deref(), Some("strike plain: foe's attack due"));
 }
+
+/// A creeper within `never_jump_within` (8, the never-fight retreat's flee radius) cancels any
+/// crit and its wait at once: no jump from the ground, no wait in the air for the fall
+/// ("strike plain: creeper near"); one at 9 does not (race 46214395151, rs-l02-b03).
+#[test]
+fn a_creeper_near_cancels_the_crit_and_its_wait() {
+    let mut w = flat();
+    add(&mut w, 50, EntityKind::Creeper, [-6.5, 64.0, 0.5]);
+    never_jumps(&w, &ZOMBIE, Plain::CreeperNear);
+    let rules = rules();
+    let rising = Body {
+        pos: [0.5, 64.42, 0.5],
+        vel: [0.0, 0.3332, 0.0],
+        on_ground: false,
+        ..Body::default()
+    };
+    let weapon = Weapon { item: None, due: 0 };
+    let s = strike::when(&w, &rising, &ZOMBIE, &weapon, &guard(), &rules);
+    assert_eq!(s, Strike::Hit(Blow::Plain(Plain::CreeperNear)));
+    assert_eq!(s.note().as_deref(), Some("strike plain: creeper near"));
+    let mut far = flat();
+    add(&mut far, 50, EntityKind::Creeper, [-8.5, 64.0, 0.5]);
+    let p = play(&far, start(&far), 13, &guard());
+    assert_eq!(p.blow.map(|b| b.1), Some(Blow::Crit));
+}
