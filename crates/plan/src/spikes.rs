@@ -463,15 +463,30 @@ fn full(k: Option<BlockKind>) -> bool {
 }
 
 // >>> end (80)
-/// Neighbours of a landing's ground block that must be full at its level for it to be ground
-/// and not a column's top: 3 of 4 (an island's edge has 3; a 1-wide pillar beside another has 1).
+/// Side neighbours of a landing's ground block that must be ground for it to be the island and
+/// not a column's top: 3 of 4, or 2 side by side with the diagonal between them ground too (an
+/// island's corner). A 1-wide column beside another has 1; a 1-wide ridge has 2 opposite.
 pub const LAND_WIDE: usize = 3;
 
-/// Whether a fall from cell `c` lands on wide ground: the first full block under it (within
-/// `GROUND_SEARCH`) has `LAND_WIDE` of its 4 side neighbours full. Race 46205952227 lane 0: the
-/// step-off from its pillar at (42, 82, 3) beside spike [42, 0] went east onto the bot's own
-/// second column, (43, 70, 3) a block wide, and stood 11 over the island with no cell out of a
-/// breath within 9 (probe 46210907911); west or south fell to the island.
+/// A block the bot knows is full: seen with an exposed face (`cast::seen`), never chunk data
+/// under the surface (no X-ray); an unknown or unloaded cell is not full.
+fn known_full(w: &World, c: Cell) -> bool {
+    crate::cast::seen(w, c).is_some_and(|k| full(Some(k)))
+}
+
+/// Whether the column (x, z) has known ground within a step of level `g`: its top, a full
+/// block with no full block on it, at `g - 1`, `g` or `g + 1` (a slope's step either way is
+/// still the island's ground; a wall beside the landing, a spike's or a pillar's side, is not).
+fn ground_near(w: &World, x: i32, z: i32, g: i32) -> bool {
+    (g - 1..=g + 1).any(|y| known_full(w, (x, y, z)) && !full(kind(w, (x, y + 1, z))))
+}
+
+/// Whether a fall from cell `c` lands on wide ground: the first known full block under it
+/// (within `GROUND_SEARCH`) has `LAND_WIDE` of its 4 side neighbours ground near its level, or
+/// 2 adjacent ones with their diagonal (a corner). Race 46205952227 lane 0: the step-off from
+/// its pillar at (42, 82, 3) beside spike [42, 0] went east onto the bot's own second column,
+/// (43, 70, 3) a block wide, and stood 15 or more over the island with no cell out of a breath
+/// within 9 (probe 46210907911); west or south fell to the island.
 pub fn lands_wide(w: &World, c: Cell) -> bool {
     let Some(g) = (c.1 - GROUND_SEARCH..c.1)
         .rev()
@@ -479,12 +494,21 @@ pub fn lands_wide(w: &World, c: Cell) -> bool {
     else {
         return false;
     };
-    Axis::ALL
+    if !known_full(w, (c.0, g, c.2)) {
+        return false;
+    }
+    let sides: Vec<(i32, i32)> = Axis::ALL
         .iter()
         .map(|a| a.step())
-        .filter(|(dx, dz)| full(kind(w, (c.0 + dx, g, c.2 + dz))))
-        .count()
-        >= LAND_WIDE
+        .filter(|(dx, dz)| ground_near(w, c.0 + dx, c.2 + dz, g))
+        .collect();
+    match sides.as_slice() {
+        s if s.len() >= LAND_WIDE => true,
+        [(ax, az), (bx, bz)] if ax + bx != 0 || az + bz != 0 => {
+            ground_near(w, c.0 + ax + bx, c.2 + az + bz, g)
+        }
+        _ => false,
+    }
 }
 // <<< end (80)
 
@@ -3626,6 +3650,37 @@ impl Plan {
             self.retry_at = tick + 1;
             return Some(Task::Idle);
         }
+        // >>> end (80): a step-off refused for want of wide ground is said, with the sides; the way
+        // down is then the dig (calm) or the wait on the top, never a fall onto a column.
+        if let Next::DigDown(_) = n
+            && body.on_ground
+            && self
+                .spikes
+                .pillars
+                .iter()
+                .any(|r| (r.x, r.z) == (feet.0, feet.2) && feet.1 > r.base + 4)
+        {
+            let clear: Vec<(i32, i32)> = Axis::ALL
+                .iter()
+                .map(|a| a.step())
+                .filter(|(dx, dz)| {
+                    let c = (feet.0 + dx, feet.1, feet.2 + dz);
+                    passable(kind(w, c))
+                        && passable(kind(w, (c.0, c.1 + 1, c.2)))
+                        && open(kind(w, (c.0, c.1 - 1, c.2)))
+                })
+                .collect();
+            if !clear.is_empty() {
+                self.spikes_note(
+                    tick,
+                    "spikes: step-off refused: no wide side".to_owned(),
+                    format!(
+                        "from {feet:?}, sides {clear:?} clear but none lands on known wide ground; the dig down when calm, else the wait on the top"
+                    ),
+                );
+            }
+        }
+        // <<< end (80)
         if !body.on_ground || self.spikes_up_high(w) {
             return None;
         }
