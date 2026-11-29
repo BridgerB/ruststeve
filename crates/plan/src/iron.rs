@@ -1,30 +1,43 @@
 //! The iron search (brain/ruststeve/design/iron-search.md, docs/problems/iron-search.md): what an
-//! iron row does at its depth with no exposed iron in sight, before the old level tunnel.
+//! iron row does with no exposed iron in reach of `exposed_near`, the way a speedrunner finds iron
+//! without X-ray, as an ordered set of modes, each with a progress invariant and a ledger note.
 //!
 //! The old tunnel was the same tunnel every time: `Stairs::level` on the held heading, which a
 //! tunnel that ends "done" never turns. At a face it could not cut it turned inside the task, back
 //! into its own open tunnel, and walked it, each step counted as a stair: 2,727 of 3,711 "cut 6
-//! stairs" tunnels of race 46130982111 ended in under 100 ticks with nothing dug, and rs-l00-b00
-//! walked one six-block corridor for its last 13,600 ticks. In order, the search:
+//! stairs" tunnels of race 46130982111 ended in under 100 ticks with nothing dug. #78's relay on
+//! main (46213513160, no search) spent 159,020 of typecraft's bot ticks after the stone pickaxe
+//! in such tunnels, and no bot made the kit. In order, the search:
 //!
-//! 1. **Rises to the band**: feet under `rise_below` cut stairs up (deepslate digs twice as slow,
-//!    and the middle band thins to nothing at y -24).
-//! 2. **Takes a cave seen**: open cells in a cross with room over them and a floor under them (a
-//!    one-wide tunnel never makes one), beyond the 24 blocks `exposed_near` reads and within
-//!    `cave_reach`, with a clear line of sight from the eye through cells seen open
-//!    (`defend::sight`): walked to, or dug toward with no route. A cave sealed behind rock is air
-//!    in the chunk data and is never sought. Its walls are then read from inside.
-//! 3. **Cuts a strip in fresh rock**: only on a heading whose next `fresh_ahead` columns are rock
-//!    and whose first step is not refused. A strip ends after `strip_len` blocks, or after
-//!    `strip_stalls` tunnels in a row no further along, and turns a quarter, left and right in turn.
-//! 4. **With no fresh rock on any heading**, stairs to another level, never the shuttle.
+//! 0. **Looks round** every `look_every` ticks: a fan of `look_rays` rays from the eye out to
+//!    `look_reach` (`memory::sight::fan`, stopping where `memory::sight::passes` stops, the rule
+//!    the world's own looks follow). Iron ore a ray stops on is iron seen (a cliff, a hillside, a
+//!    ravine's wall); a cave cell a ray passes through, inside iron's band, is a cave seen (a cave
+//!    mouth, a ravine's floor), from the surface and while descending.
+//! 1. **Ore in sight** (`Mode::Ore`): iron the looks saw beyond `exposed_near`'s window is walked
+//!    to, or dug toward with no route (`ore_cuts` tasks a block, then given up).
+//! 2. **Caves in sight** (`Mode::Cave`): open cells in a cross with room over them and a floor
+//!    under them (a one-wide tunnel never makes one), from the looks or `cave_near`'s rings, each
+//!    admitted by `plan::seen::source` (a ray, the eye's flood or the trail): walked into, or dug
+//!    toward with no route. Their walls are then read from inside by `exposed_near`.
+//! 3. **A strip at the band** (`Mode::Strip`, at the row's depth only): feet under `rise_below`
+//!    rise first (deepslate digs twice as slow); then a level tunnel only on a heading whose next
+//!    `fresh_ahead` columns hold nothing seen open (the bot's own tunnel is walked, so it is never
+//!    cut again), turned after `strip_len` blocks or `strip_stalls` tunnels no further along,
+//!    left and right in turn, so strips step across new rock. With no fresh rock on any heading,
+//!    stairs to another level, never the shuttle.
+//! 4. **A progress invariant per mode** (`Run`): ticks (and, for the strip, blocks cut) since the
+//!    mode last showed iron (an ore seen or a raw iron gained). Past its budget (`ore_budget`,
+//!    `cave_budget`, `strip_budget` and `strip_ticks`) the mode is spent: ore in sight is given
+//!    up, caves rest `cave_rest` ticks, a strip hands the place to the relocation.
 //!
-//! Strict no X-ray: a cave counts only when seen along a line of open cells, and a strip's fresh
-//! rock counts air the eye has no line to as rock (`defend::sight`); ore is still only taken through
-//! `exposed_near`.
-//! Every choice writes a ledger note.
+//! Strict no X-ray: every cell the search acts on was admitted by the one sight rule
+//! (`memory::sight`, through a look's rays or `plan::seen::source`); air the bot has no sight of
+//! counts as rock, and ore is mined only through `exposed_near`, which judges it again. Every
+//! choice writes a ledger note beginning "iron search:".
 
 use data::{BlockKind, ItemKind};
+use memory::sight;
 use world::{BlockPos, World};
 
 use crate::path::{self, Cell, Goal};
@@ -60,12 +73,32 @@ pub struct IronRules {
     pub cave_cuts: u32,
     /// Lines of sight traced to cave candidates in one search, nearest first.
     pub cave_rays: u32,
+    /// Ticks between two looks round.
+    pub look_every: u64,
+    /// Rays in one look round.
+    pub look_rays: u32,
+    /// How far a look's rays go, in blocks.
+    pub look_reach: f64,
+    /// Iron seen by a look is sought within this on the plane.
+    pub ore_reach: i32,
+    /// Dig-toward tasks spent on one ore in sight with no route before it is given up.
+    pub ore_cuts: u32,
+    /// Ticks the ore-in-sight mode runs with no ore seen and no raw iron gained.
+    pub ore_budget: u64,
+    /// Ticks the cave mode runs with no ore seen and no raw iron gained.
+    pub cave_budget: u64,
+    /// Ticks the caves rest once their mode is spent.
+    pub cave_rest: u64,
+    /// Strip blocks cut with no ore seen and no raw iron gained before the place is spent.
+    pub strip_budget: u32,
+    /// Ticks the strip mode runs with no ore seen and no raw iron gained.
+    pub strip_ticks: u64,
 }
 
 impl Default for IronRules {
     fn default() -> Self {
         Self {
-            rise_below: 0,
+            rise_below: 8,
             strip_len: 24,
             strip_stalls: 2,
             fresh_ahead: 3,
@@ -77,8 +110,52 @@ impl Default for IronRules {
             cave_every: 200,
             cave_cuts: 8,
             cave_rays: 64,
+            look_every: 100,
+            look_rays: 256,
+            look_reach: 64.0,
+            ore_reach: 64,
+            ore_cuts: 8,
+            ore_budget: 2400,
+            cave_budget: 2400,
+            cave_rest: 6000,
+            strip_budget: 96,
+            strip_ticks: 6000,
         }
     }
+}
+
+/// The search's modes, in the order they are tried. Closed: matched with no wildcard arm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Mode {
+    /// Iron seen by a look, beyond `exposed_near`'s window.
+    Ore,
+    /// A cave or ravine seen.
+    Cave,
+    /// A strip in fresh rock at the band.
+    Strip,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Ore => "ore in sight",
+            Mode::Cave => "caves in sight",
+            Mode::Strip => "strip",
+        }
+    }
+}
+
+/// A mode in hand and its progress: since when it runs, the tick and the raw iron of its last
+/// progress (an ore seen or a raw iron gained), the strip blocks cut since then, and the ore it
+/// has seen in all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Run {
+    pub mode: Mode,
+    pub from: u64,
+    pub quiet_from: u64,
+    pub raw_at: i32,
+    pub blocks: u32,
+    pub ore: u32,
 }
 
 /// A strip in hand: its heading, where it began, the furthest along it the feet have been, the
@@ -105,6 +182,16 @@ pub struct IronCounts {
     pub turned_stalled: u32,
     pub no_fresh: u32,
     pub boxed_relocations: u32,
+    pub looks: u32,
+    pub ore_seen: u32,
+    pub ore_looked: u32,
+    pub caves_looked: u32,
+    pub ore_walked: u32,
+    pub ore_cut: u32,
+    pub ore_given_up: u32,
+    pub spent_ore: u32,
+    pub spent_cave: u32,
+    pub spent_strip: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -125,10 +212,30 @@ pub struct IronSearch {
     /// 20 ticks, their stairs failing `Boxed` on water, until twelve failures relocated them).
     pub boxed_at: Option<Cell>,
     pub counts: IronCounts,
+    /// The mode in hand and its progress.
+    pub run: Option<Run>,
+    /// The tick the next look round may run.
+    pub look_next: u64,
+    /// Iron a look saw, not yet taken or given up, at most `ORE_KEPT`.
+    pub ore: Vec<Cell>,
+    /// The iron being dug toward and the tasks spent on it.
+    pub ore_aim: Option<(Cell, u32)>,
+    /// Iron given up, at most `ORE_KEPT`.
+    pub ore_given: Vec<Cell>,
+    /// Every iron cell seen (by a look or `exposed_near`), at most `KNOWN_KEPT`: each counted once.
+    pub ore_known: Vec<Cell>,
+    /// Cave cells a look saw, not yet taken, at most `CAVES_KEPT`.
+    pub caves_seen: Vec<Cell>,
+    /// Caves rest until this tick once their mode is spent.
+    pub cave_rest_until: u64,
 }
 
 /// Caves remembered as taken: a run reaches a few dozen at most.
 pub const CAVES_KEPT: usize = 64;
+/// Ore in sight remembered as targets, and as given up: a look sees a few veins at most.
+pub const ORE_KEPT: usize = 64;
+/// Iron cells remembered as seen, for counting each once: a geared run mines about 30.
+pub const KNOWN_KEPT: usize = 512;
 
 /// What the strip planner chose, with the ledger notes it owes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,6 +244,13 @@ pub enum StripPlan {
     Cut((i32, i32)),
     /// No heading has fresh rock ahead.
     NoFresh,
+}
+
+/// What one look round saw: iron ore its rays stopped on and cave cells they passed through.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub ore: Vec<Cell>,
+    pub caves: Vec<Cell>,
 }
 
 /// The iron rows: their blocks name iron ore.
@@ -159,6 +273,27 @@ fn open(k: Option<BlockKind>) -> bool {
 
 fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
+}
+
+fn flat(a: Cell, b: Cell) -> i32 {
+    (a.0 - b.0).abs().max((a.2 - b.2).abs())
+}
+
+fn d2(a: Cell, b: Cell) -> i32 {
+    (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) + (a.2 - b.2).pow(2)
+}
+
+fn push_kept(v: &mut Vec<Cell>, c: Cell, kept: usize) {
+    v.push(c);
+    if v.len() > kept {
+        v.remove(0);
+    }
+}
+
+/// The eye over the feet of the body.
+fn eye_of(w: &World) -> Option<[f64; 3]> {
+    w.body
+        .map(|b| [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]])
 }
 
 /// Feet under `rise_below`: cut stairs up toward the band first.
@@ -184,29 +319,20 @@ pub fn left((dx, dz): (i32, i32)) -> (i32, i32) {
     (dz, -dx)
 }
 
-/// A cell seen open from the eye: no full block, and the line from the eye to its middle crosses
-/// only cells seen open (`defend::sight`). Air the bot has no line to (a pocket sealed in the
-/// rock ahead) counts as rock.
-fn seen_open(w: &World, eye: [f64; 3], (x, y, z): Cell) -> bool {
-    !full(kind(w, (x, y, z)))
-        && crate::defend::sight(
-            w,
-            eye,
-            [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5],
-        )
+/// A cell seen open: no full block, and the one sight rule admits it (`seen::source`: a ray, the
+/// eye's flood or the trail). Air the bot has no sight of (a pocket sealed in the rock ahead)
+/// counts as rock.
+fn seen_open(w: &World, c: Cell) -> bool {
+    !full(kind(w, c)) && crate::seen::source(w, c).is_some()
 }
 
 /// A heading is fresh from `feet` when none of the feet and head cells of its next `ahead`
-/// columns is seen open from the eye (unseen air is rock, so it neither steers the strip toward
-/// it nor away from it) and its first level step is not refused by the stairs' own rules.
+/// columns is seen open (unseen air is rock, so it neither steers the strip toward it nor away
+/// from it; the bot's own tunnel is on its trail, so it is never fresh) and its first level step
+/// is not refused by the stairs' own rules.
 pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {
     let (x, y, z) = feet;
     let (dx, dz) = dir;
-    let eye = [
-        f64::from(x) + 0.5,
-        f64::from(y) + physics::EYE_HEIGHT,
-        f64::from(z) + 0.5,
-    ];
     let to = (x + dx, y, z + dz);
     let cells = [(x + dx, y + 1, z + dz), to];
     if stairs::refusal(w, &cells, (to.0, to.1 - 1, to.2)).is_some() {
@@ -217,7 +343,7 @@ pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {
             let c = (x + dx * k, y + h, z + dz * k);
             w.columns
                 .contains_key(&BlockPos::new(c.0, c.1, c.2).chunk())
-                && !seen_open(w, eye, c)
+                && !seen_open(w, c)
         })
     })
 }
@@ -241,22 +367,18 @@ pub fn cave_cell(w: &World, (x, y, z): Cell) -> bool {
             .all(|(dx, dz)| open(kind(w, (x + dx, y, z + dz))))
 }
 
-/// Whether the cave cell is seen from the eye: the line from the eye to the cell's middle crosses
-/// only cells seen open (`defend::sight`: a cell never seen exposed is rock). A cave sealed
-/// behind rock is air in the chunk data, never seen, and is not sought.
-pub fn cave_seen(w: &World, eye: [f64; 3], (x, y, z): Cell) -> bool {
-    crate::defend::sight(
-        w,
-        eye,
-        [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5],
-    )
+/// Whether the cave cell is seen: the one sight rule admits it (`seen::source`: a ray from the
+/// eye, the eye's flood through open cells, or the trail). A cave sealed behind rock is air in
+/// the chunk data, never seen, and is not sought. `_eye` is kept for the callers; the rule finds
+/// the eye itself.
+pub fn cave_seen(w: &World, _eye: [f64; 3], c: Cell) -> bool {
+    crate::seen::source(w, c).is_some()
 }
 
-/// The nearest cave cell seen from the eye, from `cave_from` to `cave_reach` blocks off on the
-/// plane (Chebyshev, every second column), within `SEARCH_HEIGHT` of the feet and inside the
-/// band, and not within `cave_apart` of a cave already taken. A candidate is acted on only once
-/// `cave_seen` says the bot sees it; at most `cave_rays` lines are traced a search, nearest
-/// first.
+/// The nearest cave cell seen, from `cave_from` to `cave_reach` blocks off on the plane
+/// (Chebyshev, every second column), within `SEARCH_HEIGHT` of the feet and inside the band, and
+/// not within `cave_apart` of a cave already taken. A candidate is acted on only once `cave_seen`
+/// says the bot sees it; at most `cave_rays` candidates are judged a search, nearest first.
 pub fn cave_near(
     w: &World,
     feet: Cell,
@@ -268,15 +390,10 @@ pub fn cave_near(
     let (fx, fy, fz) = feet;
     let lo = (fy - crate::SEARCH_HEIGHT).max(rules.cave_low);
     let hi = (fy + crate::SEARCH_HEIGHT).min(rules.cave_high);
-    let near_taken = |c: Cell| {
-        taken.iter().any(|t| {
-            (t.0 - c.0)
-                .abs()
-                .max((t.1 - c.1).abs())
-                .max((t.2 - c.2).abs())
-                <= rules.cave_apart
-        })
-    };
+    if lo > hi {
+        return None;
+    }
+    let near_taken = |c: Cell| near_any(taken, c, rules.cave_apart);
     // Ring by ring outward, so the first ring with a cave holds the nearest few.
     for r in (rules.cave_from..=rules.cave_reach).step_by(2) {
         let mut found: Vec<(i32, Cell)> = Vec::new();
@@ -307,11 +424,68 @@ pub fn cave_near(
     None
 }
 
+/// Whether `c` is within `apart` (Chebyshev, in three dimensions) of any of `cells`.
+fn near_any(cells: &[Cell], c: Cell, apart: i32) -> bool {
+    cells.iter().any(|t| {
+        (t.0 - c.0)
+            .abs()
+            .max((t.1 - c.1).abs())
+            .max((t.2 - c.2).abs())
+            <= apart
+    })
+}
+
+/// One look round from `eye`: `look_rays` rays of the fan `memory::sight::fan` (turned by `turn`,
+/// so looks in turn fill in between each other) out to `look_reach`, each stopping at the first
+/// cell sight does not pass (`memory::sight::passes`, the world's own rule) or at the edge of the
+/// loaded world. A ray that stops on a block of `kinds` saw that ore; the first cave cell a ray
+/// passes through inside the band, at least `cave_from` off on the plane, is a cave seen. Nothing
+/// behind the first block a ray meets is read: a pocket sealed in rock is never in a look.
+pub fn look(w: &World, eye: [f64; 3], turn: u64, rules: &IronRules, kinds: &[BlockKind]) -> Look {
+    let mut out = Look::default();
+    let from = sight::cell_of(eye);
+    let at = |c: Cell| w.state_at(BlockPos::new(c.0, c.1, c.2));
+    for d in sight::fan(rules.look_rays as usize, turn) {
+        let to = [
+            eye[0] + d[0] * rules.look_reach,
+            eye[1] + d[1] * rules.look_reach,
+            eye[2] + d[2] * rules.look_reach,
+        ];
+        let max = usize::try_from(sight::taxicab(from, sight::cell_of(to)))
+            .unwrap_or(0)
+            .saturating_add(1);
+        let mut cave = false;
+        for c in sight::ray_cells(eye, to, max) {
+            let s = at(c);
+            if s.is_none() {
+                break;
+            }
+            if !sight::passes(s) {
+                if kind(w, c).is_some_and(|k| kinds.contains(&k)) && !out.ore.contains(&c) {
+                    out.ore.push(c);
+                }
+                break;
+            }
+            if !cave
+                && (rules.cave_low..=rules.cave_high).contains(&c.1)
+                && flat(c, from) >= rules.cave_from
+                && cave_cell(w, c)
+            {
+                cave = true;
+                if !out.caves.contains(&c) {
+                    out.caves.push(c);
+                }
+            }
+        }
+    }
+    out
+}
+
 impl IronSearch {
     /// The strip's next tunnel from `feet`, with the notes to write. A strip the feet have left
     /// (more than a block off its line or its height) is ended; one that ran `strip_len` or made
     /// no progress for `strip_stalls` tunnels is ended and turned; a heading with open cells
-    /// ahead is turned from.
+    /// ahead is turned from. The blocks it gains count toward the strip mode's budget.
     pub fn next_strip(
         &mut self,
         w: &World,
@@ -329,7 +503,7 @@ impl IronSearch {
             let gave = raw - s.raw_at;
             if side.abs() > 1 || (feet.1 - s.from.1).abs() > 1 {
                 notes.push((
-                    format!("strip left after {} blocks", s.best),
+                    format!("iron search: strip left after {} blocks", s.best),
                     format!(
                         "the feet at {feet:?} are off its line from {:?}; it gave {gave} raw iron",
                         s.from
@@ -337,6 +511,10 @@ impl IronSearch {
                 ));
             } else {
                 if along > s.best {
+                    let gained = u32::try_from(along - s.best).unwrap_or(0);
+                    if let Some(r) = self.run.as_mut() {
+                        r.blocks = r.blocks.saturating_add(gained);
+                    }
                     s.best = along;
                     s.stalls = 0;
                 } else {
@@ -348,7 +526,7 @@ impl IronSearch {
                     self.left = !self.left;
                     turn_to = Some(turn);
                     notes.push((
-                        format!("strip turned after {} blocks", s.best),
+                        format!("iron search: strip turned after {} blocks", s.best),
                         format!(
                             "no exposed iron in sight along it; it gave {gave} raw iron; turn to {turn:?}"
                         ),
@@ -358,7 +536,7 @@ impl IronSearch {
                     self.left = !self.left;
                     turn_to = Some(turn);
                     notes.push((
-                        format!("strip turned, stalled at {} blocks", s.best),
+                        format!("iron search: strip stalled at {} blocks", s.best),
                         format!(
                             "{} tunnels in a row no further along; it gave {gave} raw iron; turn to {turn:?}",
                             s.stalls
@@ -371,7 +549,10 @@ impl IronSearch {
                     self.counts.turned_open += 1;
                     turn_to = Some(s.dir);
                     notes.push((
-                        format!("strip turned from open cells ahead at {} blocks", s.best),
+                        format!(
+                            "iron search: strip turned from open cells at {} blocks",
+                            s.best
+                        ),
                         format!("no fresh rock on {:?} from {feet:?}", s.dir),
                     ));
                 }
@@ -381,7 +562,7 @@ impl IronSearch {
         let Some(dir) = fresh_heading(w, feet, want, rules.fresh_ahead) else {
             self.counts.no_fresh += 1;
             notes.push((
-                "no fresh rock on any heading".to_owned(),
+                "iron search: no fresh rock on any heading".to_owned(),
                 format!(
                     "every heading from {feet:?} is open, fluid or refused within {} blocks",
                     rules.fresh_ahead
@@ -397,10 +578,12 @@ impl IronSearch {
             stalls: 0,
             raw_at: raw,
         });
+        let (blocks, ore) = self.run.map_or((0, 0), |r| (r.blocks, r.ore));
         notes.push((
-            format!("strip begun on {dir:?} at {feet:?}"),
+            format!("iron search: strip begun on {dir:?} at {feet:?}"),
             format!(
-                "no exposed iron in sight; fresh rock ahead ({} strips this run)",
+                "no exposed iron in sight; fresh rock ahead ({} strips this run; {blocks} blocks \
+                 since the last iron, {ore} ore seen in the mode)",
                 self.counts.strips
             ),
         ));
@@ -418,44 +601,276 @@ impl IronSearch {
         false
     }
 
-    fn take_cave(&mut self, c: Cell) {
-        self.caves.push(c);
-        if self.caves.len() > CAVES_KEPT {
-            self.caves.remove(0);
+    /// A cave taken (walked to, reached, refused or given up): kept, and the look's cave cells
+    /// round it dropped.
+    pub fn take_cave(&mut self, c: Cell, rules: &IronRules) {
+        push_kept(&mut self.caves, c, CAVES_KEPT);
+        self.caves_seen
+            .retain(|s| !near_any(&[c], *s, rules.cave_apart));
+    }
+
+    /// The mode in hand is `mode` from now: a new run when it was another (with a note), the
+    /// same run otherwise.
+    pub fn enter(&mut self, mode: Mode, raw: i32, tick: u64) -> Option<(String, String)> {
+        if self.run.is_some_and(|r| r.mode == mode) {
+            return None;
         }
+        let was = self.run.map_or("none", |r| r.mode.name());
+        self.run = Some(Run {
+            mode,
+            from: tick,
+            quiet_from: tick,
+            raw_at: raw,
+            blocks: 0,
+            ore: 0,
+        });
+        Some((
+            format!("iron search: mode {}", mode.name()),
+            format!("from {was}"),
+        ))
+    }
+
+    /// Progress for the mode in hand: a raw iron gained since its last progress.
+    pub fn progress(&mut self, raw: i32, tick: u64) {
+        if let Some(r) = self.run.as_mut()
+            && raw > r.raw_at
+        {
+            r.raw_at = raw;
+            r.quiet_from = tick;
+            r.blocks = 0;
+        }
+    }
+
+    /// Iron cells seen (by a look or `exposed_near`): the new ones, each counted once, are
+    /// progress for the mode in hand.
+    pub fn saw(&mut self, cells: &[Cell], tick: u64) -> Vec<Cell> {
+        let mut new = Vec::new();
+        for c in cells {
+            if self.ore_known.contains(c) {
+                continue;
+            }
+            push_kept(&mut self.ore_known, *c, KNOWN_KEPT);
+            self.counts.ore_seen += 1;
+            new.push(*c);
+        }
+        if !new.is_empty()
+            && let Some(r) = self.run.as_mut()
+        {
+            r.ore = r
+                .ore
+                .saturating_add(u32::try_from(new.len()).unwrap_or(u32::MAX));
+            r.quiet_from = tick;
+            r.blocks = 0;
+        }
+        new
+    }
+
+    /// A look's sightings taken in: the iron within `ore_reach` on the plane becomes a target
+    /// (unless given up), the caves within `cave_reach` and not near one taken or kept become
+    /// cave targets. Returns the iron new to the search and the caves added.
+    pub fn take_look(
+        &mut self,
+        l: &Look,
+        feet: Cell,
+        rules: &IronRules,
+        tick: u64,
+    ) -> (Vec<Cell>, Vec<Cell>) {
+        // Only iron in reach counts: ore out of reach is no progress for a mode that cannot act
+        // on it.
+        let in_reach: Vec<Cell> = l
+            .ore
+            .iter()
+            .copied()
+            .filter(|c| flat(*c, feet) <= rules.ore_reach)
+            .collect();
+        let new = self.saw(&in_reach, tick);
+        for c in &in_reach {
+            if !self.ore.contains(c) && !self.ore_given.contains(c) {
+                push_kept(&mut self.ore, *c, ORE_KEPT);
+            }
+        }
+        let mut caves = Vec::new();
+        for c in &l.caves {
+            if flat(*c, feet) > rules.cave_reach
+                || near_any(&self.caves, *c, rules.cave_apart)
+                || near_any(&self.caves_seen, *c, rules.cave_apart)
+            {
+                continue;
+            }
+            push_kept(&mut self.caves_seen, *c, CAVES_KEPT);
+            caves.push(*c);
+        }
+        self.counts.ore_looked += u32::try_from(new.len()).unwrap_or(0);
+        self.counts.caves_looked += u32::try_from(caves.len()).unwrap_or(0);
+        (new, caves)
+    }
+
+    /// The mode in hand, if it is past its budget with no progress: its run ends and what it held
+    /// is given up (ore in sight), rested (caves) or ended (the strip; the caller relocates),
+    /// with the note to write.
+    pub fn spent(&mut self, rules: &IronRules, tick: u64) -> Option<(Mode, String, String)> {
+        let r = self.run?;
+        let quiet = tick.saturating_sub(r.quiet_from);
+        let (over, budget) = match r.mode {
+            Mode::Ore => (
+                quiet >= rules.ore_budget,
+                format!("{} ticks", rules.ore_budget),
+            ),
+            Mode::Cave => (
+                quiet >= rules.cave_budget,
+                format!("{} ticks", rules.cave_budget),
+            ),
+            Mode::Strip => (
+                r.blocks >= rules.strip_budget || quiet >= rules.strip_ticks,
+                format!(
+                    "{} blocks or {} ticks",
+                    rules.strip_budget, rules.strip_ticks
+                ),
+            ),
+        };
+        if !over {
+            return None;
+        }
+        self.run = None;
+        let to = match r.mode {
+            Mode::Ore => {
+                self.counts.spent_ore += 1;
+                let ore = std::mem::take(&mut self.ore);
+                for c in ore {
+                    push_kept(&mut self.ore_given, c, ORE_KEPT);
+                }
+                self.ore_aim = None;
+                "the ore in sight given up; to the caves and the strip"
+            }
+            Mode::Cave => {
+                self.counts.spent_cave += 1;
+                self.cave_rest_until = tick + rules.cave_rest;
+                self.cave_aim = None;
+                "the caves rest; to the strip"
+            }
+            Mode::Strip => {
+                self.counts.spent_strip += 1;
+                self.strip = None;
+                "relocate"
+            }
+        };
+        Some((
+            r.mode,
+            format!("iron search: mode spent: {}", r.mode.name()),
+            format!(
+                "{quiet} ticks and {} strip blocks since the last iron (budget {budget}), {} ore \
+                 seen in its {} ticks; {to}",
+                r.blocks,
+                r.ore,
+                tick.saturating_sub(r.from)
+            ),
+        ))
     }
 }
 
 impl Plan {
-    /// The iron search at the row's depth (module docs); `None` leaves the old tunnel.
-    pub(crate) fn iron_search(
+    /// Iron cells `exposed_near` admitted for an iron row: the new ones are noted and counted as
+    /// the mode's progress.
+    pub(crate) fn iron_saw(&mut self, cells: &[(Cell, sight::Source)], tick: u64) {
+        let only: Vec<Cell> = cells.iter().map(|(c, _)| *c).collect();
+        let new = self.iron.saw(&only, tick);
+        for c in new {
+            let by = cells.iter().find(|(o, _)| *o == c).map(|(_, s)| *s);
+            let mode = self.iron.run.map_or("none", |r| r.mode.name());
+            self.note(
+                tick,
+                format!("iron search: ore seen at {c:?}"),
+                format!("in reach, seen by {by:?}; mode {mode}"),
+            );
+        }
+    }
+
+    /// The iron search (module docs); `None` leaves the mine's own stairs down (above the depth)
+    /// or its old tunnel. `deep`: the feet at the row's depth, where the strip runs.
+    pub fn iron_search(
         &mut self,
         w: &World,
+        kinds: &[BlockKind],
         pref: (i32, i32),
         depth: Option<i32>,
+        deep: bool,
         tick: u64,
     ) -> Option<Task> {
         let rules = IronRules::default();
         let body = w.body?;
         let feet = path::feet_cell(body.pos);
         let raw = crate::craft::count(w, ItemKind::RawIron);
+        self.iron.progress(raw, tick);
+        if tick >= self.iron.look_next
+            && let Some(eye) = eye_of(w)
+        {
+            self.iron.look_next = tick + rules.look_every;
+            self.iron.counts.looks += 1;
+            let l = look(w, eye, tick / rules.look_every.max(1), &rules, kinds);
+            let (ore, caves) = self.iron.take_look(&l, feet, &rules, tick);
+            for c in ore {
+                self.note(
+                    tick,
+                    format!("iron search: ore seen at {c:?}"),
+                    format!("by a look's ray, {} blocks off on the plane", flat(c, feet)),
+                );
+            }
+            for c in caves {
+                self.note(
+                    tick,
+                    format!("iron search: cave seen at {c:?}"),
+                    format!(
+                        "by a look's ray, {} blocks off on the plane, inside iron's band",
+                        flat(c, feet)
+                    ),
+                );
+            }
+        }
+        if let Some((mode, what, why)) = self.iron.spent(&rules, tick) {
+            self.note(tick, what, why);
+            match mode {
+                Mode::Ore | Mode::Cave => {}
+                Mode::Strip => {
+                    self.give_up(
+                        tick,
+                        format!(
+                            "iron search: the strip's budget spent at {feet:?} with no iron: the \
+                             place is spent"
+                        ),
+                    );
+                    return Some(Task::Idle);
+                }
+            }
+        }
+        if let Some(t) = self.iron_ore(w, feet, kinds, &rules, tick) {
+            self.iron_enter(Mode::Ore, raw, tick);
+            return Some(t);
+        }
+        if tick >= self.iron.cave_rest_until
+            && let Some(t) = self.iron_cave(w, feet, &rules, tick)
+        {
+            self.iron.strip = None;
+            self.iron_enter(Mode::Cave, raw, tick);
+            return Some(t);
+        }
+        if !deep {
+            return None;
+        }
         if below_band(feet, &rules) {
             self.iron.strip = None;
             self.iron.counts.rises += 1;
             self.note(
                 tick,
-                format!("rise toward iron's band from y {}", feet.1),
+                format!("iron search: rise to the band from y {}", feet.1),
                 format!(
-                    "no exposed iron in sight, the feet under y {}: deepslate digs twice as slow and the band thins",
+                    "no exposed iron in sight, the feet under y {}: deepslate digs twice as slow \
+                     and the band thins",
                     rules.rise_below
                 ),
             );
             return Some(Task::Stairs(Box::new(Stairs::up(pref, tick))));
         }
-        if let Some(t) = self.iron_cave(w, feet, &rules, tick) {
-            self.iron.strip = None;
-            return Some(t);
-        }
+        self.iron_enter(Mode::Strip, raw, tick);
         let (plan, notes) = self.iron.next_strip(w, feet, pref, raw, &rules);
         for (what, why) in notes {
             self.note(tick, what, why);
@@ -477,7 +892,10 @@ impl Plan {
                 let down = no_fresh_down(feet, depth, &rules);
                 self.note(
                     tick,
-                    format!("stairs {} for fresh rock", if down { "down" } else { "up" }),
+                    format!(
+                        "iron search: stairs {} for fresh rock",
+                        if down { "down" } else { "up" }
+                    ),
                     format!("no fresh rock on any heading from {feet:?}"),
                 );
                 Some(Task::Stairs(Box::new(if down {
@@ -489,16 +907,123 @@ impl Plan {
         }
     }
 
-    /// A cave seen beyond `exposed_near`'s reach: walked into, or dug toward with no route.
+    fn iron_enter(&mut self, mode: Mode, raw: i32, tick: u64) {
+        if let Some((what, why)) = self.iron.enter(mode, raw, tick) {
+            self.note(tick, what, why);
+        }
+    }
+
+    /// Iron a look saw, beyond `exposed_near`'s window: walked to, or dug toward with no route.
+    fn iron_ore(
+        &mut self,
+        w: &World,
+        feet: Cell,
+        kinds: &[BlockKind],
+        rules: &IronRules,
+        tick: u64,
+    ) -> Option<Task> {
+        let is_ore = |c: Cell| kind(w, c).is_some_and(|k| kinds.contains(&k));
+        self.iron.ore.retain(|c| is_ore(*c));
+        if let Some((c, n)) = self.iron.ore_aim
+            && (n >= rules.ore_cuts || !is_ore(c))
+        {
+            self.iron.ore_aim = None;
+            self.iron.ore.retain(|o| *o != c);
+            if is_ore(c) {
+                self.iron.counts.ore_given_up += 1;
+                push_kept(&mut self.iron.ore_given, c, ORE_KEPT);
+                self.note(
+                    tick,
+                    format!("iron search: ore given up at {c:?}"),
+                    format!("{n} cuts toward it and no route yet"),
+                );
+            }
+        }
+        let mut targets: Vec<Cell> = self
+            .iron
+            .ore
+            .iter()
+            .copied()
+            .filter(|c| !self.refused_now(*c, tick))
+            .collect();
+        targets.sort_by_key(|c| (d2(*c, feet), *c));
+        // The aim in hand first: a dig toward it is not undone by a nearer one seen meanwhile.
+        if let Some((c, _)) = self.iron.ore_aim
+            && let Some(i) = targets.iter().position(|t| *t == c)
+        {
+            let held = targets.remove(i);
+            targets.insert(0, held);
+        }
+        let first = *targets.first()?;
+        for c in targets.iter().take(3).copied() {
+            let mut walk = Walk::to_dig(c, tick);
+            if walk.route_now(w, tick) {
+                self.walks += 1;
+                self.iron.counts.ore_walked += 1;
+                self.note(
+                    tick,
+                    format!("iron search: ore in sight at {c:?}"),
+                    format!(
+                        "{} blocks off on the plane, seen by a look, with a route",
+                        flat(c, feet)
+                    ),
+                );
+                return Some(Task::ToLog(walk));
+            }
+            self.expanded += walk.expanded;
+        }
+        let cuts = match self.iron.ore_aim {
+            Some((c, n)) if c == first => n,
+            Some(_) | None => 0,
+        };
+        match self.dig_toward(
+            w,
+            first,
+            true,
+            ("iron ore", "iron ore seen by a look with no walk to it"),
+            tick,
+        ) {
+            Some(t) => {
+                self.iron.ore_aim = Some((first, cuts + 1));
+                self.iron.counts.ore_cut += 1;
+                self.note(
+                    tick,
+                    format!("iron search: dig toward ore at {first:?}"),
+                    format!(
+                        "seen by a look {} blocks off with no route (cut {} of {})",
+                        flat(first, feet),
+                        cuts + 1,
+                        rules.ore_cuts
+                    ),
+                );
+                Some(t)
+            }
+            None => {
+                self.iron.ore_aim = None;
+                self.iron.ore.retain(|o| *o != first);
+                self.iron.counts.ore_given_up += 1;
+                push_kept(&mut self.iron.ore_given, first, ORE_KEPT);
+                self.note(
+                    tick,
+                    format!("iron search: ore given up at {first:?}"),
+                    "no route and no cut toward it".to_owned(),
+                );
+                None
+            }
+        }
+    }
+
+    /// A cave seen beyond `exposed_near`'s reach (by a look, or `cave_near`'s rings judged by the
+    /// sight rule): walked into, or dug toward with no route.
     fn iron_cave(&mut self, w: &World, feet: Cell, rules: &IronRules, tick: u64) -> Option<Task> {
         let held = match self.iron.cave_aim {
             Some((c, n)) if n < rules.cave_cuts => Some((c, n)),
             Some((c, n)) => {
                 self.iron.cave_aim = None;
-                self.iron.take_cave(c);
+                self.iron.take_cave(c, rules);
                 self.note(
                     tick,
-                    format!("cave at {c:?} given up"),
+                    format!("iron search: cave given up at {c:?}"),
                     format!("{n} cuts toward it and no route yet"),
                 );
                 None
@@ -508,25 +1033,40 @@ impl Plan {
         let (aim, cuts) = match held {
             Some(h) => h,
             None => {
-                if tick < self.iron.cave_next {
-                    return None;
-                }
-                self.iron.cave_next = tick + rules.cave_every;
-                {
-                    let eye = w
-                        .body
-                        .map(|b| [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]])?;
-                    (cave_near(w, feet, eye, rules, &self.iron.caves)?, 0)
+                // A cave a look saw, still a cave and in reach, nearest first.
+                let taken = self.iron.caves.clone();
+                self.iron.caves_seen.retain(|c| {
+                    cave_cell(w, *c)
+                        && flat(*c, feet) <= rules.cave_reach
+                        && !near_any(&taken, *c, rules.cave_apart)
+                });
+                let looked = self
+                    .iron
+                    .caves_seen
+                    .iter()
+                    .copied()
+                    .filter(|c| !self.refused_now(*c, tick))
+                    .min_by_key(|c| (d2(*c, feet), *c));
+                match looked {
+                    Some(c) => (c, 0),
+                    None => {
+                        if tick < self.iron.cave_next {
+                            return None;
+                        }
+                        self.iron.cave_next = tick + rules.cave_every;
+                        let eye = eye_of(w)?;
+                        (cave_near(w, feet, eye, rules, &self.iron.caves)?, 0)
+                    }
                 }
             }
         };
-        let flat = (aim.0 - feet.0).abs().max((aim.2 - feet.2).abs());
-        if flat <= 3 && (aim.1 - feet.1).abs() <= 2 {
+        let off = flat(aim, feet);
+        if off <= 3 && (aim.1 - feet.1).abs() <= 2 {
             self.iron.cave_aim = None;
-            self.iron.take_cave(aim);
+            self.iron.take_cave(aim, rules);
             self.note(
                 tick,
-                format!("in the cave at {aim:?}"),
+                format!("iron search: in the cave at {aim:?}"),
                 "its walls are in view now; look along it".to_owned(),
             );
             return None;
@@ -535,12 +1075,12 @@ impl Plan {
         if walk.route_now(w, tick) {
             self.walks += 1;
             self.iron.cave_aim = None;
-            self.iron.take_cave(aim);
+            self.iron.take_cave(aim, rules);
             self.iron.counts.caves_walked += 1;
             self.note(
                 tick,
-                format!("walk into the cave at {aim:?}"),
-                format!("no exposed iron in sight; a cave seen {flat} blocks off, with a route"),
+                format!("iron search: cave in sight at {aim:?}"),
+                format!("no exposed iron in sight; a cave seen {off} blocks off, with a route"),
             );
             return Some(Task::Explore(walk));
         }
@@ -557,9 +1097,10 @@ impl Plan {
                 self.iron.counts.caves_cut += 1;
                 self.note(
                     tick,
-                    format!("dig toward a cave at {aim:?}"),
+                    format!("iron search: dig toward a cave at {aim:?}"),
                     format!(
-                        "no exposed iron in sight; a cave seen {flat} blocks off with no route (cut {} of {})",
+                        "no exposed iron in sight; a cave seen {off} blocks off with no route (cut \
+                         {} of {})",
                         cuts + 1,
                         rules.cave_cuts
                     ),
@@ -568,10 +1109,10 @@ impl Plan {
             }
             None => {
                 self.iron.cave_aim = None;
-                self.iron.take_cave(aim);
+                self.iron.take_cave(aim, rules);
                 self.note(
                     tick,
-                    format!("cave at {aim:?} refused"),
+                    format!("iron search: cave refused at {aim:?}"),
                     "no route and no cut toward it".to_owned(),
                 );
                 None

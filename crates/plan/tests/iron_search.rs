@@ -3,11 +3,19 @@
 //! its length and after stalling, a strip the feet left is ended, a box of open cells has no fresh
 //! heading, a cave beyond view is found and a one-wide tunnel is not, the rise under the band and
 //! the stairs' way with no fresh rock, and `[iron]` in config/goals.toml equal to the defaults.
+//!
+//! G3 (the honest search): a look sees iron on a cliff and not the ore one block inside it, a
+//! ravine's floor from its edge and not a sealed cave; the planner walks to ore a look saw and
+//! never to ore inside rock; each mode's budget spends it and hands over (ore given up, caves
+//! rested, the strip relocated); ore seen is counted once and is progress; the strip counts the
+//! blocks it cuts; and the whole search, run on a world of sealed caves and sealed ore round a
+//! chamber, never holds a target in rock it has not seen.
 
 use std::sync::Arc;
 
 use data::BlockKind;
-use plan::iron::{self, IronRules, IronSearch, StripPlan};
+use plan::iron::{self, IronRules, IronSearch, Mode, Run, StripPlan};
+use plan::{Aim, Plan, Task};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, World};
@@ -102,7 +110,7 @@ fn a_strip_turns_after_its_length() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what.starts_with("strip begun"))
+            .any(|(what, _)| what.starts_with("iron search: strip begun"))
     );
     // The strip cut 24 blocks east and showed nothing.
     tunnel_x(&mut w, 0, 24, 20, 0);
@@ -111,7 +119,7 @@ fn a_strip_turns_after_its_length() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what == "strip turned after 24 blocks")
+            .any(|(what, _)| what == "iron search: strip turned after 24 blocks")
     );
     assert_eq!(s.counts.turned_empty, 1);
     // The next turn is the other way: strips step across new ground, never round a square.
@@ -139,7 +147,7 @@ fn a_stalled_strip_turns() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what.starts_with("strip turned, stalled"))
+            .any(|(what, _)| what.starts_with("iron search: strip stalled"))
     );
     assert_eq!(s.counts.turned_stalled, 1);
 }
@@ -156,7 +164,8 @@ fn a_strip_the_feet_left_is_ended_with_its_iron() {
     let (plan, notes) = s.next_strip(&w, (0, 20, 5), (1, 0), 5, &rules);
     assert_eq!(plan, StripPlan::Cut((1, 0)));
     assert!(notes.iter().any(
-        |(what, why)| what == "strip left after 0 blocks" && why.contains("it gave 3 raw iron")
+        |(what, why)| what == "iron search: strip left after 0 blocks"
+            && why.contains("it gave 3 raw iron")
     ));
     assert_eq!(s.strip.map(|st| st.from), Some((0, 20, 5)));
 }
@@ -176,7 +185,7 @@ fn open_cells_on_every_side_leave_no_fresh_heading() {
     assert!(
         notes
             .iter()
-            .any(|(what, _)| what == "no fresh rock on any heading")
+            .any(|(what, _)| what == "iron search: no fresh rock on any heading")
     );
     // Then stairs to another level: down from the depth, up from just over the rise line.
     assert!(iron::no_fresh_down((0, 16, 0), Some(16), &rules));
@@ -279,7 +288,11 @@ fn no_fresh_rock_twice_at_one_place_hands_it_to_the_relocation() {
 fn under_the_band_the_search_rises() {
     let rules = IronRules::default();
     assert!(iron::below_band((0, -23, 0), &rules));
-    assert!(!iron::below_band((0, 0, 0), &rules));
+    assert!(
+        iron::below_band((0, 7, 0), &rules),
+        "deepslate mixes in up to y 8"
+    );
+    assert!(!iron::below_band((0, 8, 0), &rules));
     assert!(iron::is_iron_row(&[
         BlockKind::IronOre,
         BlockKind::DeepslateIronOre
@@ -303,3 +316,377 @@ fn the_config_holds_the_defaults() {
         .unwrap_or_else(|e| panic!("[iron]: {e}"));
     assert_eq!(r, IronRules::default());
 }
+
+// >>> G3: the honest search (looks, ore in sight, the modes' budgets, the no-X-ray guards).
+
+const IRON: [BlockKind; 2] = [BlockKind::IronOre, BlockKind::DeepslateIronOre];
+
+fn place_body(w: &mut World, pos: [f64; 3]) {
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+}
+
+fn eye(pos: [f64; 3]) -> [f64; 3] {
+    [pos[0], pos[1] + physics::EYE_HEIGHT, pos[2]]
+}
+
+/// Every look round from `eye` for the turns `0..turns`, together: a still bot's looks fill in
+/// between each other.
+fn looks(w: &World, eye: [f64; 3], turns: u64) -> iron::Look {
+    let rules = IronRules::default();
+    let mut all = iron::Look::default();
+    for t in 0..turns {
+        let l = iron::look(w, eye, t, &rules, &IRON);
+        for c in l.ore {
+            if !all.ore.contains(&c) {
+                all.ore.push(c);
+            }
+        }
+        for c in l.caves {
+            if !all.caves.contains(&c) {
+                all.caves.push(c);
+            }
+        }
+    }
+    all
+}
+
+/// A cliff on the surface at x 30 to 33 (stone from y 64 to 72, z -6 to 6): iron ore in its west
+/// face at `face`, and iron ore one block inside it, behind the face's stone.
+fn cliff(w: &mut World, face: &[(i32, i32, i32)]) -> (i32, i32, i32) {
+    for x in 30..=33 {
+        for y in 64..=72 {
+            for z in -6..=6 {
+                set(w, (x, y, z), BlockKind::Stone);
+            }
+        }
+    }
+    for c in face {
+        set(w, *c, BlockKind::IronOre);
+    }
+    let inside = (32, 66, 0);
+    set(w, inside, BlockKind::IronOre);
+    inside
+}
+
+#[test]
+fn a_look_sees_iron_on_a_cliff_and_never_the_ore_inside_it() {
+    let mut w = world();
+    let pos = [0.5, 64.0, 0.5];
+    place_body(&mut w, pos);
+    let face = [(30, 66, 0), (30, 67, 0), (30, 66, 1), (30, 67, 1)];
+    let inside = cliff(&mut w, &face);
+    let seen = looks(&w, eye(pos), 128);
+    assert!(
+        seen.ore.iter().any(|c| face.contains(c)),
+        "the cliff's face ore is in some look: {:?}",
+        seen.ore
+    );
+    assert!(
+        !seen.ore.contains(&inside),
+        "the ore inside the cliff is never in a look"
+    );
+    assert!(seen.ore.iter().all(|c| face.contains(c)));
+}
+
+#[test]
+fn a_look_sees_a_ravine_floor_from_its_edge_and_never_a_sealed_cave() {
+    let mut w = world();
+    // A ravine open to the sky: x 20 to 50, z -2 to 2, its floor at y 40.
+    for x in 20..=50 {
+        for z in -2..=2 {
+            for y in 40..=63 {
+                carve(&mut w, (x, y, z));
+            }
+        }
+    }
+    // A cave sealed in the rock on the other side, in the band.
+    for x in -32..=-28 {
+        for z in -2..=2 {
+            for y in 40..=42 {
+                carve(&mut w, (x, y, z));
+            }
+        }
+    }
+    assert!(iron::cave_cell(&w, (-30, 40, 0)), "a cave by its shape");
+    let pos = [19.5, 64.0, 0.5];
+    place_body(&mut w, pos);
+    let seen = looks(&w, eye(pos), 64);
+    assert!(
+        seen.caves.iter().any(|c| c.0 >= 43 && c.1 == 40),
+        "the ravine's floor, 24 or more off, is in some look: {:?}",
+        seen.caves
+    );
+    assert!(
+        seen.caves.iter().all(|c| c.0 >= 20 && c.1 <= 56),
+        "only the ravine, inside the band: {:?}",
+        seen.caves
+    );
+}
+
+/// The cells the planner aims at now.
+fn aims(p: &Plan) -> Vec<(i32, i32, i32)> {
+    let mut out = Vec::new();
+    match &p.task {
+        Task::ToLog(w) | Task::Explore(w) => out.push(w.target),
+        _ => {}
+    }
+    if let Some((c, _, _)) = p.toward {
+        out.push(c);
+    }
+    out.extend(p.iron.cave_aim.map(|(c, _)| c));
+    out.extend(p.iron.ore_aim.map(|(c, _)| c));
+    out.extend(p.iron.ore.iter().copied());
+    out.extend(p.iron.caves_seen.iter().copied());
+    out
+}
+
+#[test]
+fn the_planner_walks_to_iron_a_look_saw_and_never_to_ore_in_rock() {
+    let mut w = world();
+    let pos = [0.5, 64.0, 0.5];
+    place_body(&mut w, pos);
+    // Face ore at the cliff's foot, 30 off: out of exposed_near's 24.
+    let face = [(30, 64, 0), (30, 65, 0), (30, 64, 1), (30, 65, 1)];
+    let inside = cliff(&mut w, &face);
+    let mut p = Plan::new(Aim::IronKit);
+    let mut chose = None;
+    for k in 0..160u64 {
+        let tick = k * 100;
+        let t = p.iron_search(&w, &IRON, (1, 0), Some(16), false, tick);
+        assert!(
+            !aims(&p).contains(&inside),
+            "tick {tick}: aimed at the ore inside the cliff"
+        );
+        if let Some(t) = t {
+            p.task = t;
+            chose = Some(tick);
+            break;
+        }
+    }
+    assert!(chose.is_some(), "no choice in 160 looks: {:#?}", p.events);
+    let aimed = aims(&p);
+    assert!(
+        aimed.iter().any(|c| face.contains(c)),
+        "aims {aimed:?}, events {:#?}",
+        p.events
+    );
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("iron search: ore seen at"))
+    );
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("iron search: ore in sight at")
+                || e.what.starts_with("iron search: dig toward ore at")),
+        "{:#?}",
+        p.events
+    );
+    assert_eq!(p.iron.run.map(|r| r.mode), Some(Mode::Ore));
+    assert!(p.iron.counts.looks > 0 && p.iron.counts.ore_seen > 0);
+}
+
+#[test]
+fn each_mode_past_its_budget_is_spent_and_hands_over() {
+    let rules = IronRules::default();
+    // Ore in sight: past its ticks, the targets are given up.
+    let mut s = IronSearch {
+        ore: vec![(40, 60, 0)],
+        ..IronSearch::default()
+    };
+    assert!(s.enter(Mode::Ore, 0, 0).is_some(), "a new mode is noted");
+    assert!(s.enter(Mode::Ore, 0, 10).is_none(), "the same mode is not");
+    assert!(s.spent(&rules, rules.ore_budget - 1).is_none());
+    let (mode, what, why) = s
+        .spent(&rules, rules.ore_budget)
+        .unwrap_or_else(|| panic!("ore mode not spent"));
+    assert_eq!(mode, Mode::Ore);
+    assert_eq!(what, "iron search: mode spent: ore in sight");
+    assert!(why.contains("0 ore"), "{why}");
+    assert!(s.ore.is_empty() && s.ore_given == vec![(40, 60, 0)]);
+    assert_eq!(s.run, None);
+    // A look does not bring a given-up ore back.
+    let l = iron::Look {
+        ore: vec![(40, 60, 0)],
+        caves: vec![],
+    };
+    s.take_look(&l, (0, 60, 0), &rules, 3000);
+    assert!(s.ore.is_empty());
+    // Caves: past their ticks, they rest.
+    let mut s = IronSearch::default();
+    s.enter(Mode::Cave, 0, 100);
+    let spent = s.spent(&rules, 100 + rules.cave_budget).map(|x| x.0);
+    assert_eq!(spent, Some(Mode::Cave));
+    assert_eq!(s.cave_rest_until, 100 + rules.cave_budget + rules.cave_rest);
+    // The strip: past its blocks with no iron, or past its ticks.
+    let mut s = IronSearch::default();
+    s.enter(Mode::Strip, 0, 0);
+    if let Some(r) = s.run.as_mut() {
+        r.blocks = rules.strip_budget - 1;
+    }
+    assert!(s.spent(&rules, 10).is_none());
+    if let Some(r) = s.run.as_mut() {
+        r.blocks = rules.strip_budget;
+    }
+    assert_eq!(s.spent(&rules, 10).map(|x| x.0), Some(Mode::Strip));
+    assert_eq!(s.counts.spent_strip, 1);
+    let mut s = IronSearch::default();
+    s.enter(Mode::Strip, 0, 0);
+    assert_eq!(
+        s.spent(&rules, rules.strip_ticks).map(|x| x.0),
+        Some(Mode::Strip)
+    );
+}
+
+#[test]
+fn ore_seen_is_counted_once_and_is_progress() {
+    let mut s = IronSearch::default();
+    s.enter(Mode::Strip, 0, 0);
+    if let Some(r) = s.run.as_mut() {
+        r.blocks = 50;
+    }
+    assert_eq!(s.saw(&[(1, 20, 3)], 500), vec![(1, 20, 3)]);
+    let r = s.run.unwrap_or_else(|| panic!("no run"));
+    assert_eq!((r.quiet_from, r.blocks, r.ore), (500, 0, 1));
+    assert!(s.saw(&[(1, 20, 3)], 600).is_empty(), "the same ore again");
+    assert_eq!(s.counts.ore_seen, 1);
+    assert_eq!(s.run.map(|r| r.quiet_from), Some(500));
+    // A raw iron gained is progress too.
+    s.progress(1, 700);
+    assert_eq!(s.run.map(|r| (r.quiet_from, r.raw_at)), Some((700, 1)));
+    s.progress(1, 800);
+    assert_eq!(s.run.map(|r| r.quiet_from), Some(700));
+}
+
+#[test]
+fn the_strip_counts_the_blocks_it_cuts() {
+    let mut w = world();
+    let rules = IronRules::default();
+    let mut s = IronSearch::default();
+    s.enter(Mode::Strip, 0, 0);
+    s.next_strip(&w, (0, 20, 0), (1, 0), 0, &rules);
+    tunnel_x(&mut w, 0, 10, 20, 0);
+    s.next_strip(&w, (10, 20, 0), (1, 0), 0, &rules);
+    assert_eq!(s.run.map(|r| r.blocks), Some(10));
+    // No further along: no blocks.
+    s.next_strip(&w, (10, 20, 0), (1, 0), 0, &rules);
+    assert_eq!(s.run.map(|r| r.blocks), Some(10));
+}
+
+#[test]
+fn a_spent_strip_hands_the_place_to_the_relocation() {
+    let w = world();
+    let rules = IronRules::default();
+    let mut p = Plan::new(Aim::IronKit);
+    p.iron.run = Some(Run {
+        mode: Mode::Strip,
+        from: 0,
+        quiet_from: 0,
+        raw_at: 0,
+        blocks: rules.strip_budget,
+        ore: 0,
+    });
+    let t = p.iron_search(&w, &IRON, (1, 0), Some(16), true, 10);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "iron search: mode spent: strip"),
+        "{:#?}",
+        p.events
+    );
+    assert!(p.events.iter().any(|e| e.what.starts_with("relocate (")));
+    assert_eq!(p.iron.counts.spent_strip, 1);
+}
+
+#[test]
+fn a_look_takes_only_caves_in_reach_and_apart() {
+    let rules = IronRules::default();
+    let mut s = IronSearch::default();
+    let l = iron::Look {
+        ore: vec![(100, 20, 0), (40, 20, 0)],
+        caves: vec![(30, 20, 0), (33, 20, 0), (0, 20, 60)],
+    };
+    let (ore, caves) = s.take_look(&l, (0, 20, 0), &rules, 0);
+    assert_eq!(
+        ore,
+        vec![(40, 20, 0)],
+        "only the one in reach is seen as progress"
+    );
+    assert_eq!(
+        s.ore,
+        vec![(40, 20, 0)],
+        "only the one in reach is a target"
+    );
+    assert_eq!(
+        caves,
+        vec![(30, 20, 0)],
+        "one cave of two together; none past the reach"
+    );
+    // Taken, the cave and its neighbours leave the look's list.
+    s.take_cave((31, 20, 0), &rules);
+    assert!(s.caves_seen.is_empty());
+}
+
+#[test]
+fn the_search_never_holds_a_target_in_rock_it_has_not_seen() {
+    let mut w = world();
+    // A cave the bot sees, along a corridor east to a room at (30, 20, 0).
+    tunnel_x(&mut w, 0, 28, 20, 0);
+    room(&mut w, 30, 0);
+    // Caves sealed in the rock south, west and north, and sealed ore round the chamber.
+    let sealed_rooms = [(0, 30), (-30, 0), (0, -30)];
+    for (x, z) in sealed_rooms {
+        room(&mut w, x, z);
+    }
+    let sealed_ore = [
+        (4, 20, 4),
+        (-4, 20, -4),
+        (5, 23, 0),
+        (0, 22, 5),
+        (20, 20, 3),
+    ];
+    for c in sealed_ore {
+        set(&mut w, c, BlockKind::IronOre);
+    }
+    let in_sealed = |c: (i32, i32, i32)| {
+        sealed_rooms
+            .iter()
+            .any(|(x, z)| (c.0 - x).abs() <= 3 && (c.2 - z).abs() <= 3 && (19..=23).contains(&c.1))
+            || sealed_ore
+                .iter()
+                .any(|o| (o.0 - c.0).abs() <= 1 && (o.1 - c.1).abs() <= 1 && (o.2 - c.2).abs() <= 1)
+    };
+    let mut p = Plan::new(Aim::IronKit);
+    let mut chose = 0;
+    for k in 0..40u64 {
+        let tick = k * 100;
+        if let Some(t) = p.iron_search(&w, &IRON, (1, 0), Some(16), true, tick) {
+            p.task = t;
+            chose += 1;
+        }
+        for c in aims(&p) {
+            assert!(
+                !in_sealed(c),
+                "tick {tick}: a target {c:?} in sealed rock; {:#?}",
+                p.events
+            );
+        }
+    }
+    assert!(chose > 0);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("iron search: cave in sight at")),
+        "the seen cave is taken: {:#?}",
+        p.events
+    );
+    assert!(p.iron.ore_known.iter().all(|c| !in_sealed(*c)));
+}
+// <<< G3

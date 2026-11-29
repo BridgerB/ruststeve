@@ -1194,10 +1194,12 @@ bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [
 # iron in sight (plan::iron). The old level tunnel walked its own tunnel again: 2,727 of 3,711
 # "cut 6 stairs" tunnels of race 46130982111 ended in under 100 ticks with nothing dug.
 [iron]
-# Under y 0 the rock is deepslate (hardness 3 against stone's 1.5: twice the dig) and the middle
-# band (y -24 to 56, peak 16) thins to nothing at -24; race 46130982111's bots ended at y -53 to
-# 15, median about -23. Feet under this cut stairs up.
-rise_below = 0
+# Deepslate (hardness 3 against stone's 1.5: twice the dig) fills the rock under y 0 and mixes
+# with stone up to y 8 (vanilla's deepslate gradient, the noise settings' `deepslate` rule); the
+# middle band (y -24 to 56, peak 16) thins to nothing at -24, and race 46130982111's bots ended at
+# y -53 to 15, median about -23. Feet under this cut stairs up, so strips run in stone round the
+# band's peak (the brief's y 16: the iron rows' depth).
+rise_below = 8
 # exposed_near's SEARCH_RADIUS (24): a strip this long has its start out of view of its end.
 strip_len = 24
 # Two tunnels in a row no further along: rs-l00-b00 of race 46130982111 ran 343 tunnels that cut
@@ -1224,4 +1226,36 @@ cave_cuts = 8
 # the first version). A line of 48 blocks crosses about 100 cells, so 64 bound a search to about
 # 6,400 cell reads on top of the ring scan.
 cave_rays = 64
+# The looks round (G3, the honest search): a fan of rays from the eye, stopping where sight stops
+# (memory::sight::passes), the world's own rule. Every 100 ticks: five looks of the world's own
+# every-20-ticks fan, so the search's fan costs a fifth of a look a tick.
+look_every = 100
+# Half the world's fan (memory::sight::FAN 512): 256 rays out to 64 blocks read at most about
+# 28,000 cells a look (a ray of 64 crosses at most 110), turned each look (sight::fan's turn) so
+# looks in turn fill in between each other.
+look_rays = 256
+# Twice exposed_near's SEARCH_RADIUS (24) and past cave_reach (48): mountain iron on a cliff and a
+# ravine's walls are seen from farther than the near search reads; half the view distance (128).
+look_reach = 64.0
+# Iron a look saw is sought within this on the plane: the look's own reach.
+ore_reach = 64
+# Dig-toward tasks of six steps on one ore in sight with no route: 8 × 6 = 48 blocks, as cave_cuts.
+ore_cuts = 8
+# The progress invariant per mode (the brief's item 4): ticks with no ore seen and no raw iron
+# gained before the mode is spent. A walk of 64 blocks takes about 300 ticks and a dig toward ore
+# 48 blocks off about 1,900 (a stair step of two stone cells with a stone pickaxe is about 30
+# ticks: docs/problems/iron-kit.md wall 27); 2,400 is the dig and a margin.
+ore_budget = 2400
+# The same for the caves: a cave 48 off dug toward, then its walls read.
+cave_budget = 2400
+# Caves rest this long once spent (five minutes): the strip runs meanwhile.
+cave_rest = 6000
+# Strip blocks with no ore seen and no raw iron gained before the place is spent and relocated.
+# Vanilla's middle iron (ore_iron_middle: 10 veins a chunk, size 9, triangular from -24 to 56)
+# puts about one vein in a one-wide tunnel's sight every 30 blocks at y 16 (an estimate: veins a
+# block of rock at the peak times the tunnel's sight cross-section, not measured); 96 is three.
+strip_budget = 96
+# The strip's ticks with no iron: 96 blocks at about 30 ticks a step is about 2,900 ticks, and a
+# strip that stalls cuts no blocks; twice that.
+strip_ticks = 6000
 # <<< iron search (gen)

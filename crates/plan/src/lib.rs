@@ -5337,6 +5337,11 @@ impl Plan {
                 }
             }
         }
+        // >>> iron search (gen): the iron an iron row sees is the search's progress.
+        if iron::is_iron_row(blocks) {
+            self.iron_saw(&admitted, tick);
+        }
+        // <<< iron search (gen)
         let near: Vec<Cell> = admitted.into_iter().map(|(c, _)| c).collect();
         // <<< seen (gen)
         let candidates: Vec<Cell> = near
@@ -5420,11 +5425,11 @@ impl Plan {
         // At the row's depth, the lowest feet height its stairs go to (clojurecraft's
         // `:goal/depth`), tunnel along instead (issue 13b; docs/problems/iron-kit.md wall 1).
         let deep = depth.is_some_and(|d| w.body.is_some_and(|b| b.pos[1] <= f64::from(d)));
-        // >>> iron search (gen): an iron row at its depth searches before the old tunnel, which
-        // walked its own tunnel again (docs/problems/iron-search.md).
-        if deep
-            && iron::is_iron_row(blocks)
-            && let Some(t) = self.iron_search(w, dir, depth, tick)
+        // >>> iron search (gen): an iron row searches before the old tunnel, which walked its own
+        // tunnel again, and before the stairs down: ore and caves in sight on the way down, a
+        // strip at its depth (docs/problems/iron-search.md).
+        if iron::is_iron_row(blocks)
+            && let Some(t) = self.iron_search(w, blocks, dir, depth, deep, tick)
         {
             return t;
         }

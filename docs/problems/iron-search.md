@@ -62,3 +62,29 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 - **Read here (typecraft's 14 ledgers)**: no strip tunnel ended under 100 ticks (0 of 135). The fast ones left are "stairs down" above the depth (141 of 263, 7,600 ticks): bots back from the surface walking down their own staircase, which is the way down, not a shuttle.
 - **"No fresh rock" is one place, again and again**: 92 of the notes in this race, most of them repeats at one feet cell (12 at (155, 11, -136), 12 at (151, 15, -137), 10 at (152, 15, -140)). These were bots boxed by an aquifer at y 11 to 16 round (150, -137). Every staircase failed `Boxed` on water ("water at" 348 times in those refusals), every 20 ticks, until twelve failures in a row relocated them.
 - **Fix**: a second "no fresh rock" in a row at the same feet hands the place straight to the relocation (`IronSearch::boxed_again`, noted as "relocate (n of 6) (no fresh rock twice in a row at …: the place is spent)"). Test: `no_fresh_rock_twice_at_one_place_hands_it_to_the_relocation`.
+
+## G3: the honest search (issue-g3-iron, after gen-xray)
+
+### The wall
+- **#78's relay** (from spawn, `goal=race`, cap 72,000, 14 bots a seed): `iron_kit` 0/56 on main (3cc8fc5b, wave 1 46213513160: typecraft, far-stronghold, far-fortress, badlands) and 0/56 with the food fix; `gear` 7/56 on main. The race goal asks gear first (about 22 iron), so the kit's iron comes after it.
+- **Read here (46213513160 lane 0, typecraft, 14 ledgers, main without the search)**: after the stone pickaxe the bots spent 159,020 ticks in `tunnel (no exposed … in sight, at its depth)`, 97,700 walking to ore, 55,540 in stairs down; they gained 0 to 37 raw iron each (about 20 typical) in some 50,000 ticks. 1,433 walks (to ore and to logs) failed `NoPath`. 3 of 14 reached gear.
+- **gen-xray** (PR #95) made sight honest, which removes ore and caves the old rule counted as exposed: the search must find iron by what the bot sees.
+
+### Needs
+- Ore on cliffs, hillsides and ravine walls seen from the surface, farther than `exposed_near`'s 24 blocks and its 12 up or down.
+- Caves and ravines seen from the surface and while descending, not only at the depth.
+- Every mode on a budget of iron seen or gained per tick (and per strip block), handing over when spent.
+- One sight rule (`memory::sight`, `plan::seen::source`) for every cell acted on.
+
+### The fix (crates/plan/src/iron.rs)
+- **Looks round** every 100 ticks: 256 rays of `memory::sight::fan` out to 64, stopping where sight stops; ore a ray stops on is iron seen, a cave cell it passes in the band is a cave seen ("iron search: ore seen at …", "iron search: cave seen at …").
+- **Mode order** ore in sight, caves in sight, then (at the depth only) the rise and the strip. Ore in sight comes before caves: a seen ore is a sure raw iron, a cave only a chance of one.
+- **Ore in sight**: walked to, or dug toward (stairs up allowed), 8 cuts then given up.
+- **Caves**: the looks' caves or `cave_near`'s rings, each now judged by `seen::source` (was `defend::sight`); sought above the depth too.
+- **The strip's fresh rock** asks `seen::source` (was `defend::sight`); the rise line is y 8 (deepslate's gradient ends there; was 0).
+- **Budgets** (`[iron]` in config/goals.toml): ore 2,400 ticks, caves 2,400 ticks then a rest of 6,000, the strip 96 blocks or 6,000 ticks, each counted from the mode's last iron seen or gained; spent: "iron search: mode spent: …", and the strip relocates.
+- Tests: `crates/plan/tests/iron_search.rs`, section G3 (a look sees cliff iron and never the ore inside the cliff; a ravine floor from its edge and never a sealed cave; the planner walks to looked ore and never to ore in rock; each budget spends its mode; ore counted once; strip blocks counted; a spent strip relocates; a look takes caves apart and in reach; the whole search never holds a target in rock it has not seen).
+
+### Unverified
+- No race yet on this branch; lead-69 judges from spawn on the 8 seeds, `iron-kit` k/n paired against main. The notes to count there: `iron search: ore seen`, `ore in sight`, `dig toward ore`, `cave seen`, `cave in sight`, `dig toward a`, `strip begun on`, `mode spent:`, `rise to the band`, `no fresh rock`.
+- The budgets are reasoned (comments in config/goals.toml), not measured; the first race's notes are their measure.
