@@ -66,6 +66,11 @@ fn world(ground: &[BlockKind], day_time: i64) -> World {
         }],
     }));
     stand(&mut w, [0.5, top, 0.5]);
+    // The sight rule's looks, as the world runs them on the bot's moves: the log is seen by a
+    // ray (no X-ray), so the wood gather has it.
+    for _ in 0..64 {
+        w.look_round();
+    }
     w.player.health = Some(20.0);
     w.player.food = Some(20);
     w.player.saturation = Some(5.0);
@@ -99,9 +104,7 @@ fn notes(p: &plan::Plan) -> Vec<String> {
         .collect()
 }
 
-/// By day the wood gather goes out for wood: a walk to a log, or with none seen yet an explore
-/// for one (a log in a hand-built world is seen only through the sight rule's rays and memory,
-/// which a planner step alone does not run).
+/// By day the wood gather walks to the log it has seen.
 #[test]
 fn by_day_the_log_walk_is_taken() {
     let w = world(&[BlockKind::Stone; 4], 1_000);
@@ -114,7 +117,7 @@ fn by_day_the_log_walk_is_taken() {
     let all = notes(&p);
     assert!(
         all.iter()
-            .any(|n| n.contains(": walk to log (") || n.contains("no log in view at least")),
+            .any(|n| n.contains(": walk to log (20, 64, 0) (")),
         "{all:#?}"
     );
     assert!(
@@ -138,7 +141,7 @@ fn at_dusk_the_log_walk_is_refused_and_noted_once() {
     let all = notes(&p);
     assert_eq!(
         all.iter()
-            .filter(|n| n.contains(": wood: no log walk after dusk ("))
+            .filter(|n| n.contains(": wood: no log walk after dusk (Some((20, 64, 0)) at 20) ("))
             .count(),
         1,
         "{all:#?}"
