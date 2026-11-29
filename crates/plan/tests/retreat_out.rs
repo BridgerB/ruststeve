@@ -233,6 +233,9 @@ struct Run {
     acts: Vec<(u64, Act)>,
     notes: Vec<String>,
     idle: Vec<u64>,
+    /// Each idle tick as the body had it: the tick, the feet, the velocity, on the ground, the
+    /// yaw sent (to tell a fall down a stair from a stand).
+    trace: Vec<String>,
     done_at: Option<u64>,
 }
 
@@ -281,6 +284,17 @@ fn drive(w: &mut World, d: &mut Defend, r: &SurvivalRules, ticks: u64, place: bo
         let keys = c.forward || c.back || c.left || c.right || c.jump;
         if spoken && !in_try && !keys && act.is_none() {
             run.idle.push(t);
+            run.trace.push(format!(
+                "t {t} pos {:.2},{:.2},{:.2} vel {:.3},{:.3},{:.3} ground {} yaw {:.0}",
+                body.pos[0],
+                body.pos[1],
+                body.pos[2],
+                body.vel[0],
+                body.vel[1],
+                body.vel[2],
+                body.on_ground,
+                c.yaw
+            ));
         }
         if let Some(a) = act {
             match a {
@@ -405,9 +419,10 @@ fn a_far_creeper_and_no_route_digs_the_stairs_open_and_walks_them() {
     );
     assert!(
         run.idle.is_empty(),
-        "idle at {:?}: {:?}",
+        "idle at {:?}: {:?}; trace {:?}",
         run.idle,
-        run.notes
+        run.notes,
+        run.trace
     );
 }
 
@@ -466,9 +481,10 @@ fn a_creeper_inside_the_fuse_range_is_walled_off_and_nothing_is_dug() {
     );
     assert!(
         run.idle.is_empty(),
-        "idle at {:?}: {:?}",
+        "idle at {:?}: {:?}; trace {:?}",
         run.idle,
-        run.notes
+        run.notes,
+        run.trace
     );
 }
 
@@ -502,9 +518,10 @@ fn no_block_to_wall_with_pillars_or_says_none_and_is_never_idle() {
     );
     assert!(
         run.idle.is_empty(),
-        "idle at {:?}: {:?}",
+        "idle at {:?}: {:?}; trace {:?}",
         run.idle,
-        run.notes
+        run.notes,
+        run.trace
     );
 }
 
@@ -535,9 +552,10 @@ fn the_tries_are_capped_then_none() {
     assert_eq!(spent.len(), 1, "{notes:?}");
     assert!(
         run.idle.is_empty(),
-        "idle at {:?}: {:?}",
+        "idle at {:?}: {:?}; trace {:?}",
         run.idle,
-        run.notes
+        run.notes,
+        run.trace
     );
 }
 
@@ -614,8 +632,9 @@ fn b12_walls_the_tunnel_then_digs_the_stairs_open() {
     );
     assert!(
         run.idle.is_empty(),
-        "idle at {:?}: {:?}",
+        "idle at {:?}: {:?}; trace {:?}",
         run.idle,
-        run.notes
+        run.notes,
+        run.trace
     );
 }
