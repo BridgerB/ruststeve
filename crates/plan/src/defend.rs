@@ -1151,7 +1151,28 @@ impl Defend {
                 // `route_held_within`; the hold is noted once, with its ticks, when it ends.
                 // The hold lasts while the route does and the foe is past the lower line; its
                 // ticks are those it mattered in, inside `NEVER_CLOSE`.
-                let holding = never && had_route && d > rules.route_held_within;
+                // The hold never walks at the foe (replan probe 46207973042, b13 at 5600 on
+                // c3eca0f2: a route held from 8.0 closed to 4.4, the bot facing the creeper).
+                // Inside `NEVER_CLOSE` a route whose next waypoint is nearer the foe on the plane
+                // than the body is dropped for the away steps, as before the hold.
+                let flat_to_foe = |p: [f64; 3]| (p[0] - pos[0]).hypot(p[2] - pos[2]);
+                let closes = if never && d <= NEVER_CLOSE {
+                    self.flee
+                        .as_ref()
+                        .and_then(|(walk, _)| walk.waypoints.as_ref()?.get(walk.at).copied())
+                        .map(|c| flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5]))
+                        .filter(|next| *next < flat_to_foe(body.pos))
+                } else {
+                    None
+                };
+                if let Some(next) = closes {
+                    self.notes.push(format!(
+                        "retreat path: route closes on {kind:?} {foe} ({:.1} -> {next:.1}), away steps",
+                        flat_to_foe(body.pos)
+                    ));
+                    self.flee = None;
+                }
+                let holding = never && had_route && closes.is_none() && d > rules.route_held_within;
                 if holding {
                     if d <= NEVER_CLOSE {
                         self.route_held += 1;

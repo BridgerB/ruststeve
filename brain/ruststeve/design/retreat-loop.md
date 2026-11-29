@@ -14,6 +14,7 @@ sourceRefs:
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_retreat_notes_its_route_then_its_away_steps() {"
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_about_six_off_never_flips_the_route() {"
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn the_defends_flee_takes_the_open_tunnel_not_the_pocket() {"
+  - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_held_route_that_closes_on_the_creeper_is_dropped_for_away_steps() {"
   - "ruststeve:config/goals.toml#route_held_within = 4.5"
   - "ruststeve:crates/plan/src/retreat_out.rs#pub struct WayOut {"
   - "ruststeve:config/goals.toml#way_out_tries = 4"
@@ -57,6 +58,7 @@ Race 46157448809's five creeper deaths in a retreat could not be read for which 
 Granted by the director for issue 70, in `// >>> strafe (70)` blocks of the `Stance::Retreat` arm and the `route_held` field:
 - **Ground that runs on.** The flee route asks for `Goal::AwayOpen` (range `flee_clear` less `CLEAR_MARGIN`, plus 5: 21 for a creeper; run `away_run` 3). Found none, it asks for the plain `Goal::Away` as before. Race 46157448809 rs-l00-b12 was cut from a smelt, so the retreat loop's walk-out never ran for it.
 - **A route in use is held.** With a never-fought foe, a route in use is left for away steps only within `route_held_within` (4.5, config/goals.toml); with no route the line stays `NEVER_CLOSE` (6). In rs-l00-b13 at tick 5600, one line at 6 swapped the route for away steps and back 8 times in 82 ticks, the creeper at 5.9 to 8.0, and each swap dropped the route. `route_held` counts the held ticks inside 6; the note fires once when the hold ends.
+- **The hold never walks at the foe.** Inside `NEVER_CLOSE`, a route whose next waypoint is nearer the foe on the plane than the body is dropped for the away steps: "retreat path: route closes on <kind> <id> (<d> -> <d'>), away steps". Replan probe 46207973042 (b13 at 5600, on c3eca0f2) showed a held route closing from 8.0 to 4.4 while the bot faced the creeper.
 - Tests: a creeper at 5.9 to 6.1 for five ticks keeps the route and writes nothing, and at 4 one hold note (4 ticks) and the away steps. In a stone block with a dead-end tunnel east and an open one north, the flee goes north ("open run 3"); with only the dead end it takes the plain route ("no open run: plain away").
 - Not a fix for rs-l00-b12's death: there the pocket was closed to the walk (the replan's `--route` from (61, 19, -55) expands 7 nodes; the stairs down start at (62, 19, -56) under stone at the head). The way out below is.
 
