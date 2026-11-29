@@ -5,9 +5,10 @@ type: reference
 tags: [observability, case-files, events, snapshots]
 aliases: [case files, senses, ledger, snapshot stream, coverage, flight recorder, tracing]
 status: verified
-lastUpdated: 2026-11-24
-verifiedAgainst: ruststeve@064c33e clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@9fdf0b6 clojurecraft@be85a92
 sourceRefs:
+  - "ruststeve:crates/observe/src/lib.rs#fn food_facts(prev: &Snapshot, next: &mut Snapshot, w: &World, out: &mut Vec<Fact>) {"
   - "ruststeve:FUNCTIONAL.md#Observability here means one thing: at any tick, a human can see what the bot believed, what it decided, why, and what actually happened, and compare them."
   - "clojurecraft:LOOP.md#Full observability is the rule (Bridger, Nov 6: \"otherwise you are a ship in the night\")."
   - "clojurecraft:docs/HANDOFF-RUSTSTEVE.md#Case files and the steve contract. Killer, first hit, intent and why for every ending; per-second senses rows; the Postgres schema steve reads."
@@ -64,6 +65,8 @@ The files were whole and were still misread twice in one night (race 45204423376
 - **No loss of health is silent.** A fall in health with no damage event of its own (none within `HIT_WINDOW`, 10 client ticks, that an earlier fall had not taken) is `Fact::HealthDrop` with the nearest hostile and whether the bot burned; the case counts them. New blows are told from the newest blow's stamp (`Snapshot::hit_mark`), not from the length of `World::hits`, which stands still once the world prunes it.
 - `replay ledger <rsr> --force [--raw] [--senses N] [--story]` prints all of it for any recording.
 - **The day clock** (issue 16, `docs/problems/day-clock.md`): the ledger says `night fell (day time T)` at dusk (or when a bot joins at night) and `day broke (day time T)` at dawn (`Fact::Night`, `Fact::Day`), and each senses row keeps `day_time` and prints `day T` (` night` added after dusk). An old recording read with `replay ledger` gets both, since the time is decoded from the recorded `set_time` bytes.
+
+- **Food** (issue 78, `Fact::Forage`): `fish cast` (a rod use with no bobber out, `World::rod_casts`), `fish bite` (the bot's own bobber's data 9 went true), `fish catch <item> x<n>` (an item gained within `CATCH_TICKS`, 60 world ticks, of a reel), `crop <kind> <age>/<max> at x,y,z` (a food crop with an open face, by `plan::exposed_near`'s rule, within `CROP_WATCH` 16 and `CROP_HEIGHT` 4 of the feet, scanned once a second, the nearest `CROPS_KEPT` 64, told once per cell per age) and `love <kind> <id>` (entity event 18). A recorded format: `Forage` grows by accretion. Tests: `crates/observe/tests/food.rs`.
 
 ## What was dropped
 Rerun and an in-process axum debug endpoint (`FUNCTIONAL.md`): ruststeve ships no viewer; steve is the front end, reading the SurrealDB insight store ([[data-out]]). Replays and the `why` binary are the REPL substitute.
