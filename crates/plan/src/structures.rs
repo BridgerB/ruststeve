@@ -1187,21 +1187,23 @@ pub fn ruin_choice(
 /// The portal choice's ledger note, once a cast (`cast::Cast::step`): completing a ruin, placing
 /// held obsidian, or casting beside lava, with the counts and the distances. `fresh`: a site
 /// chosen now (a cast resumed after a fetch shows its own frame part cast, never a ruin).
-pub fn portal_note(w: &World, site: &crate::cast::Site, fresh: bool) -> (String, String) {
+/// `None` for a plain cast, no obsidian held and no ruin seen: there is no choice to say, and
+/// the planner's own "cast at" note stands (a cast's notes are otherwise its own steps').
+pub fn portal_note(w: &World, site: &crate::cast::Site, fresh: bool) -> Option<(String, String)> {
     let held = crate::craft::count(w, ItemKind::Obsidian);
     let at = w.body.map(|b| crate::path::feet_cell(b.pos));
     let off = at.map_or(0.0, |a| d3(frame_foot(site.frame), a));
     let Ok(rules) = rules() else {
-        return (
+        return Some((
             "portal: cast".to_owned(),
             "config/structures.toml could not be read".to_owned(),
-        );
+        ));
     };
     let p = &rules.portal;
     let here = read_frame(w, site.frame, p.min_frame).filter(|_| fresh);
     if let Some(r) = here {
         let costs = portal_costs(w, p, &r, None);
-        return (
+        return Some((
             format!(
                 "portal: complete the ruin at {} facing {}",
                 fmt_cell(site.frame.origin),
@@ -1216,9 +1218,12 @@ pub fn portal_note(w: &World, site: &crate::cast::Site, fresh: bool) -> (String,
                 fmt_cell(site.lava),
                 costs.map_or(0.0, |c| c.ruin_ticks)
             ),
-        );
+        ));
     }
     let ruins = ruins(w, crate::cast::LAVA_RADIUS, p.min_frame, p.max_anchors);
+    if held <= 0 && ruins.is_empty() {
+        return None;
+    }
     let against = ruins
         .first()
         .and_then(|r| portal_costs(w, p, r, Some(site)).map(|c| (r, c)))
@@ -1248,13 +1253,13 @@ pub fn portal_note(w: &World, site: &crate::cast::Site, fresh: bool) -> (String,
     } else {
         format!("portal: cast beside lava at {}", fmt_cell(site.lava))
     };
-    (
+    Some((
         what,
         format!(
             "{held} obsidian held for {} frame cells; the site {off:.0} blocks off; {against}",
             crate::build::FRAME_CELLS.len()
         ),
-    )
+    ))
 }
 
 #[cfg(test)]

@@ -158,7 +158,7 @@ fn the_ruin_is_completed_rather_than_a_farther_lava_pool_cast() {
     assert_eq!((r.obsidian, r.crying, r.missing), (6, 0, 4));
     let choice = ruin_choice(&w, &[], Some(far_site())).unwrap();
     assert_eq!(frame_cells(choice.site.frame), frame_cells(RUIN));
-    let (what, why) = portal_note(&w, &choice.site, true);
+    let (what, why) = portal_note(&w, &choice.site, true).unwrap();
     assert!(what.starts_with("portal: complete the ruin at"), "{what}");
     assert!(why.contains("obsidian 6, crying 0"), "{why}");
     assert!(why.contains("4 obsidian held, 0 pours"), "{why}");
@@ -171,7 +171,7 @@ fn with_no_obsidian_held_and_no_lava_near_the_ruin_is_not_chosen() {
     let w = world(&ruin_blocks(None), [0.5, 64.0, 0.5]);
     assert_eq!(ruins(&w, 48.0, 4, 64).len(), 1);
     assert!(ruin_choice(&w, &[], Some(far_site())).is_none());
-    let (what, why) = portal_note(&w, &far_site(), true);
+    let (what, why) = portal_note(&w, &far_site(), true).unwrap();
     assert!(what.starts_with("portal: cast beside lava at"), "{what}");
     assert!(why.contains("no lava seen near it"), "{why}");
 }
@@ -207,7 +207,7 @@ fn a_crying_obsidian_cell_is_dug_and_replaced() {
         .find(|o| o.kind == OpKind::Dig && o.step == Step::Hole && o.pos == Some(kept))
         .unwrap();
     assert!(holds(&w, &dig.done));
-    let (_, why) = portal_note(&w, &choice.site, true);
+    let (_, why) = portal_note(&w, &choice.site, true).unwrap();
     assert!(why.contains("crying 1 (dug and replaced)"), "{why}");
 }
 

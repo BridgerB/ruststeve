@@ -833,12 +833,14 @@ impl Cast {
         // >>> structures (84): the choice's note, once, on the cast's first step.
         if !self.choice_noted {
             self.choice_noted = true;
-            let n =
-                crate::structures::portal_note(w, &self.site, self.lava_first != LavaFirst::Off);
-            if self.note.is_none() {
-                self.note = Some(n);
-            } else {
-                self.later_note = Some(n);
+            if let Some(n) =
+                crate::structures::portal_note(w, &self.site, self.lava_first != LavaFirst::Off)
+            {
+                if self.note.is_none() {
+                    self.note = Some(n);
+                } else {
+                    self.later_note = Some(n);
+                }
             }
         }
         // <<< structures (84)
