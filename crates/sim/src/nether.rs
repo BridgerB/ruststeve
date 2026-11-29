@@ -501,7 +501,9 @@ pub mod walls {
     /// one-wide stairs (three steps south and down from a two-high doorway), and a lava source
     /// set beside the doorway as the run begins. It reaches the cell beside the bot's head in
     /// about 50 ticks and its feet in 70. Bricks stand in a pocket 13 blocks on, the way the
-    /// bot was digging.
+    /// bot was digging, seen down a crack one high at head height (strict no X-ray: a pocket
+    /// shut in the rock is never seen, so the crack is how the bot knows the way; one high, it
+    /// is no walk).
     pub fn stair_cut() -> Wall {
         let mut stage = Stage::new(2, super::ROOF - 1, super::ROOF);
         let foot = LAVA_SEA;
@@ -511,6 +513,7 @@ pub mod walls {
             .air((0, 0), (foot + 1, foot + 3), (-1, -1))
             .air((0, 0), (foot, foot + 2), (0, 0))
             .air((0, 0), (foot, foot + 2), (12, 12))
+            .air((0, 0), (foot + 1, foot + 1), (1, 11))
             .bricks((0, 0), (foot, foot + 2), (13, 13));
         Wall {
             name: "a stair cut with lava at the door",
@@ -526,8 +529,11 @@ pub mod walls {
     /// cobblestone it laid at the foot of a brick pillar that stands in the lava sea, already
     /// "at the fortress" (within 6 of bricks). The fortress proper is up and away: the pillar
     /// carries a bridge 32 over the sea that runs 40 east and then 40 south to a platform with
-    /// the blaze spawner (the real one was 68 east and 30 up). Nothing joins the shelf to the
-    /// deck but the pillar's face and what the bot builds or cuts.
+    /// the blaze spawner (the real one was 68 east and 30 up), on the platform's near corner:
+    /// from the shelf the deck hides any spawner further in: a sight ray to its old place at
+    /// (41, 65, 46) meets the deck at (37, 63, 42) (proved in bot/tests/nether_walls.rs,
+    /// `a_spawner_the_deck_hides_is_unseen_and_unplanned`). Nothing joins the shelf to
+    /// the deck but the pillar's face and what the bot builds or cuts.
     pub fn pillar_in_the_sea() -> Wall {
         let sea = LAVA_SEA;
         let deck = sea + 32;
@@ -539,15 +545,15 @@ pub mod walls {
             .bridge((0, 42), (0, 2), deck)
             .bridge((40, 42), (0, 44), deck)
             .bridge((37, 45), (42, 50), deck)
-            .bricks((41, 41), (deck + 1, deck + 1), (46, 46))
-            .set((41, deck + 2, 46), BlockKind::Spawner);
+            .bricks((37, 37), (deck + 1, deck + 1), (42, 42))
+            .set((37, deck + 2, 42), BlockKind::Spawner);
         Wall {
             name: "a brick pillar in the lava sea",
             stage,
             start: (-2, sea + 1, 1),
             bricks: (0, sea + 1, 1),
             wake: Vec::new(),
-            spawner: Some((41, deck + 2, 46)),
+            spawner: Some((37, deck + 2, 42)),
         }
     }
 

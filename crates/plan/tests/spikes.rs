@@ -133,6 +133,32 @@ const R2: Spike = Spike {
     caged: false,
 };
 
+// >>> seen (gen)
+/// gen-xray: the bot stood at each of `feet` and looked round there (the world's look round:
+/// the cells it stands in and beside go on the walked trail, and its rays' cells on the rayed
+/// one), then is put back where it was. "Exposed" means seen: a bot shut in its bunker or its
+/// walled stand knows the floor and the spike it walked by and looked at only from the trail.
+fn walked(w: &mut World, feet: &[(i32, i32, i32)]) {
+    let back = w.body.map(|b| b.pos);
+    for (i, f) in feet.iter().enumerate() {
+        at(
+            w,
+            [f64::from(f.0) + 0.5, f64::from(f.1), f64::from(f.2) + 0.5],
+        );
+        w.ticks = i as u64 * memory::sight::LOOK_EVERY;
+        w.look_round();
+    }
+    w.ticks = 0;
+    if let Some(p) = back {
+        at(w, p);
+    }
+}
+
+/// The feet of the four approaches to the spike round (8, 8) on the floor (`spikes::stand`):
+/// walked by on the way to a bunker.
+const APPROACH_FEET: [(i32, i32, i32); 4] = [(8, 64, 5), (11, 64, 8), (8, 64, 11), (5, 64, 8)];
+// <<< seen (gen)
+
 /// The pillar along north (column (8, 5)) up to the stand, its guard ring and its wall built.
 fn walled() -> World {
     let mut w = world(2, [8.5, 70.0, 5.5]);
@@ -140,6 +166,9 @@ fn walled() -> World {
     for c in [(9, 69, 5), (7, 69, 5), (8, 69, 4)] {
         set(&mut w, c, BlockKind::EndStone);
     }
+    // >>> seen (gen): it looked round from the stand before the wall went up.
+    walked(&mut w, &[(8, 70, 5)]);
+    // <<< seen (gen)
     for c in [
         (8, 70, 6),
         (8, 71, 6),
@@ -1473,10 +1502,18 @@ fn shut_in_a_pocket_the_bot_digs_out_at_once() {
     // Race 45949063425 lane 1: sealed in its bunker, each approach was walked at and refused,
     // 40 ticks each, before the dig-out began.
     let mut w = world(2, [13.5, 61.0, 0.5]);
+    // >>> seen (gen): it walked the floor by the approaches before it dug in, and knows the
+    // spike from the End's geography as a race does (config/end.toml, set by the shell).
+    walked(&mut w, &APPROACH_FEET);
+    let st = SpikeState {
+        geography: vec![R2],
+        ..SpikeState::default()
+    };
+    // <<< seen (gen)
     set(&mut w, (13, 61, 0), BlockKind::Air);
     set(&mut w, (13, 62, 0), BlockKind::Air);
     assert!(spikes::shut_in(&w, (13, 61, 0)));
-    match spikes::next(&w, &SpikeState::default(), 0) {
+    match spikes::next(&w, &st, 0) {
         Next::DigOut { .. } => {}
         n => panic!("{n:?}"),
     }
@@ -2022,6 +2059,9 @@ fn a_dig_out_stair_with_a_step_floor_missing_gets_the_floor_put() {
     // Frontier race 45988967677 lane 1: surface mining had dug the first step's floor, the stair
     // read as open, and its walk failed NoPath every 200 ticks for 2,700.
     let mut w = world(2, [13.5, 57.0, 0.5]);
+    // >>> seen (gen): the floor by the approaches walked before the dig-in (as above).
+    walked(&mut w, &APPROACH_FEET);
+    // <<< seen (gen)
     for c in [
         (13, 57, 0),
         (13, 58, 0),
@@ -2041,6 +2081,9 @@ fn a_dig_out_stair_with_a_step_floor_missing_gets_the_floor_put() {
     let all = Axis::ALL.map(|a| (8, 8, a, u64::MAX));
     let st = SpikeState {
         refused: all.to_vec(),
+        // >>> seen (gen)
+        geography: vec![R2],
+        // <<< seen (gen)
         ..SpikeState::default()
     };
     assert_eq!(

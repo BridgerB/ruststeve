@@ -79,6 +79,9 @@ fn floor_world(feet: [i32; 3]) -> World {
     w.player.pos = Some(pos);
     w.player.health = Some(12.5);
     w.player.food = Some(17);
+    // >>> seen (gen): the bot looked round once where it stands (exposed means seen).
+    w.look_round();
+    // <<< seen (gen)
     w
 }
 
