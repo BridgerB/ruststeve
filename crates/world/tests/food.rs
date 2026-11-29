@@ -173,3 +173,11 @@ fn a_rod_use_casts_then_reels_its_bobber_once() {
     assert_eq!((w.rod_casts, w.rod_reels), (1, 1));
     assert!(w.reeled(31));
 }
+
+#[test]
+fn a_hook_with_no_owner_names_itself() {
+    let mut w = joined();
+    hook(&mut w, 32, 32);
+    assert_eq!(w.entities[&32].bobber.and_then(|b| b.owner), None);
+    assert!(w.own_bobber().is_none());
+}

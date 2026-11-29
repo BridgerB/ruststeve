@@ -6,7 +6,7 @@ tags: [parity, sim, measurement, capture, moments, real]
 aliases: [position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@653ac07
+verifiedAgainst: ruststeve@9c0a56e
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -110,6 +110,9 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Rows `e09-pour-D-K` (E4's clutch window): e06's fall onto end stone from D = 8, 15, 25, 40, 60, with one use only (`pour:<yaw>:<walk>:<before>`), on the tick the body's own fall predicts a landing `before` ticks on, or (0, `-reach`) on the first tick the eye is within the bucket's 4.5 of the ground; `-drop` has no bucket. Their real.end report gives, per use, the position it went from (a tick's acts go out before its move, so it is the last position the server heard), the eye over the ground there, the fall's ticks, the landing, the watched cells turning to water and the health lost.
 - Rows `e07-bow-24` and `e07-bow-40` (E8's bow line, `docs/problems/end-bow.md`): an end crystal on bedrock over an obsidian column 24 or 40 east of a bot on a stone floor with a bow and arrows; script `bow:<at>` aims by `plan::bow::aim` (the jar's flight, the low arc through the box's middle), uses the bow at tick `at` and lets go `DRAW_HOLD` (24) ticks later; the real.end report says whether the crystal was removed and what its blast did at that range. `e07-bow-high` (a crystal on a spike 30 high, 20 east, for the high arc down over its top edge): the high arc missed (parity 46099772712, aimed at -83.4) while the low arcs hit 2 of 2, so the high arc is off (`bow::HIGH_ARC` false).
 - `moments --only <prefixes>` and parity.yml's `only` and `tolerance` inputs run a few rows in minutes instead of the table's hour.
+
+## Food rows (issue 78)
+- `f01-fish` and `f02-crop` on landing 3, 40 off its centre (`docs/problems/food.md`). `f01-fish`: a rod given, a basin of water from 2 to 12 east; script `fish:<at>:<yaw>:<pitch>` casts at tick `at` and reels once on the bot's own bobber's bite ([[entities-and-inventory]]); the catch is the class's inventory. `f02-crop`: wheat at age 0 on farmland east of the feet, bone meal used on it by `light:`; the report's cell lines give the age before and after. The model has no fishing and no bonemeal: both rows are read from the real side and run with `only` and `tolerance`.
 
 ## See also
 - [[server-model]] - what the model models.

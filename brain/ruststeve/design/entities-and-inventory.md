@@ -5,13 +5,16 @@ type: reference
 tags: [world, entities, metadata, inventory, slots]
 aliases: [kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@bd9b55c clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@9c0a56e clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
   - "ruststeve:crates/world/src/lib.rs#pub struct Pickup {"
   - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"
   - "ruststeve:crates/world/tests/acts.rs#fn holding_and_pickups() {"
+  - "ruststeve:crates/world/src/lib.rs#pub struct Bobber {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn own_bobber(&self) -> Option<(i32, &Entity)> {"
+  - "ruststeve:crates/world/tests/food.rs#fn the_bots_bobber_bites_and_hooks() {"
   - "ruststeve:crates/world/src/lib.rs#pub fn menu_slot(index: i32) -> Option<i16> {"
   - "ruststeve:crates/world/src/lib.rs#fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32) {"
   - "ruststeve:crates/protocol/src/metadata.rs#pub fn read_metadata(r: &mut Reader<'_>) -> Result<Vec<(u8, MetaValue)>, ParseError> {"
@@ -65,6 +68,12 @@ related:
 - **What a mob shows**: `head_yaw` (`rotate_head`; `Entity::faces(target, degrees)` asks whether the head points at a position, yaw 0 toward +z, 90 toward -x), `equipment` by slot (`set_equipment`: 0 main hand, 1 off hand, 2-5 feet to head), `swung_at` (`animate` 0, the main-hand swing's tick), `power` (`projectile_power`, a fireball's), `passengers`, and `effects` and `attributes` by name (an attribute is the game's value from its base and every modifier, `protocol::Attribute::value`: the adds, then the base-multipliers, then each total-multiplier, so sprinting's multiply_total 0.3 on `movement_speed` shows; issue 56). `Entity::blaze_charged` reads a blaze's metadata index 16, bit 0.
 - **A body's yaw** (issue 20g): `Entity::yaw` is set by `move_entity_rot`, `move_entity_pos_rot` (`S2c::MoveEntity::yaw`, a 1/256-turn byte) and `teleport_entity` (relative under flag bit 3); `None` until one comes (`add_entity` and `entity_position_sync` are not read for it yet). The perched dragon's facing comes from it (`plan::dragon`).
 - **The bot's own**: `Player.effects` (amplifier and the server tick it ends; a duration of -1 never ends), `attributes`, `in_combat`, `experience`; `World::hurt_from` is its last hurt flash (tick and the yaw the blow came from).
+
+## Issue 78: the bobber, the rod and love
+- **A fishing bobber** comes as `S2c::AddFishingHook` (a `fishing_bobber`'s `add_entity`, read to its end): the world adds it as any entity and sets `Entity::bobber` to `Bobber { owner, hooked, biting }`, the owner from the packet's data (the angler's entity id, `FishingHook.getAddEntityPacket`; the hook's own id when it has none, read as no owner). Its `set_entity_data` then reads `hooked` at index 8 (`DATA_HOOKED_ENTITY`, an int sent as id + 1, 0 for none) and `biting` at 9 (`DATA_BITING`, a boolean), the two after `Entity`'s eight, `Projectile` defining none (probe 46204458717, the jar's static initialisers). `World::own_bobber` is the bobber whose owner is the player.
+- **The rod** is `Act::UseItem`, one press, never held (`FishingRodItem.use`: a cast with no hook out, a retrieve of the one out). With a rod in the main hand the world records the use (`World::last_rod`: `RodUse { at_tick, reeled }`) and counts `rod_casts` and `rod_reels`; `World::reeled(id)` says that bobber's reel has gone, so a second use before the server's removal comes back does not cast again.
+- **Love**: entity event 18 (`EVENT_LOVE`, `Animal.setInLove`'s hearts) on a creature (the generated mob table's `Creature` category) sets `Entity::in_love_until` to the server tick plus `LOVE_TICKS` (600, `inLove`); `World::in_love` asks it. The server sends 18 for a parent just after a birth too (`spawnChildFromBreeding`, after `resetLove`), so a pair that has just bred reads in love; the hearts are the client's own particles, no particle packet comes. Breeding itself (an `interact` with the food) waits for #82's packet.
+- Crop ages are `World::crop_age` ([[world-value]]). Tests: `crates/world/tests/food.rs`, `crates/protocol/tests/food.rs`.
 
 ## See also
 - [[world-value]] - the world these live in.

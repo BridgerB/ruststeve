@@ -117,7 +117,11 @@ pub struct Entity {
     #[serde(default)]
     pub bobber: Option<Bobber>,
     /// An animal in love: the server tick its love runs out (entity event 18, the hearts
-    /// `Animal.setInLove` broadcasts, plus `LOVE_TICKS`); `None` until one comes.
+    /// `Animal.setInLove` broadcasts, plus `LOVE_TICKS`); `None` until one comes. The server
+    /// also sends 18 for a parent just after a birth (`Animal.spawnChildFromBreeding`, after
+    /// `resetLove`): a pair that has just bred reads in love too, while on its cooldown. The
+    /// hearts themselves are the client's own particles (`Animal.handleEntityEvent`): no
+    /// particle packet comes (probe 46204458717).
     #[serde(default)]
     pub in_love_until: Option<u64>,
     // <<< food (78)
@@ -127,7 +131,9 @@ pub struct Entity {
 /// A fishing bobber as the server describes it (issue 78).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Bobber {
-    /// The angler's entity id, from the bobber's `add_entity` data.
+    /// The angler's entity id, from the bobber's `add_entity` data; `None` when the data is the
+    /// bobber's own id, which the server sends for a hook with no owner
+    /// (`FishingHook.getAddEntityPacket`, probe 46204458717).
     pub owner: Option<i32>,
     /// The entity on the hook (`FishingHook.DATA_HOOKED_ENTITY`, sent as id + 1, 0 for none).
     pub hooked: Option<i32>,
@@ -136,7 +142,8 @@ pub struct Bobber {
 }
 
 /// A bobber's hooked-entity data index (`FishingHook.DATA_HOOKED_ENTITY`, an int): the first
-/// after `Entity`'s eight (0 flags to 7 frozen ticks; an item's stack is 8 the same way).
+/// after `Entity`'s eight (0 flags to 7 frozen ticks), `Projectile` defining none (probe
+/// 46204458717: `javap` of the three classes' static initialisers, the 26.1.2 jar).
 pub const BOBBER_HOOKED: u8 = 8;
 /// A bobber's bite data index (`FishingHook.DATA_BITING`, a boolean).
 pub const BOBBER_BITING: u8 = 9;
@@ -1850,7 +1857,7 @@ impl World {
                 });
                 if let Some(e) = self.entities.get_mut(id) {
                     e.bobber = Some(Bobber {
-                        owner: Some(*owner),
+                        owner: (*owner != *id).then_some(*owner),
                         ..Bobber::default()
                     });
                 }
