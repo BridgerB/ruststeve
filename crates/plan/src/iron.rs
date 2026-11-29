@@ -93,6 +93,8 @@ pub struct IronRules {
     pub strip_budget: u32,
     /// Ticks the strip mode runs with no ore seen and no raw iron gained.
     pub strip_ticks: u64,
+    /// No iron target, cave or tunnel within this of a sculk block seen (the deep dark).
+    pub dark_margin: i32,
 }
 
 impl Default for IronRules {
@@ -120,6 +122,7 @@ impl Default for IronRules {
             cave_rest: 6000,
             strip_budget: 96,
             strip_ticks: 6000,
+            dark_margin: 16,
         }
     }
 }
@@ -228,7 +231,47 @@ pub struct IronSearch {
     pub caves_seen: Vec<Cell>,
     /// Caves rest until this tick once their mode is spent.
     pub cave_rest_until: u64,
+    /// Sculk seen (the deep dark: a look's rays stopped on it or passed a vein), no two within
+    /// `SCULK_APART`, at most `SCULK_KEPT`.
+    pub sculk: Vec<Cell>,
+    /// Cells already noted as refused for the deep dark (ore, caves), each said once, at most
+    /// `ORE_KEPT`.
+    pub dark_said: Vec<Cell>,
+    pub dark: DarkCounts,
 }
+
+/// The deep dark's counts: sculk seen (kept), and what its margin refused.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct DarkCounts {
+    pub sculk: u32,
+    pub ore: u32,
+    pub caves: u32,
+    pub headings: u32,
+    pub relocations: u32,
+}
+
+/// What the deep dark's margin refused. Closed: matched with no wildcard arm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dark {
+    Ore,
+    Cave,
+}
+
+impl Dark {
+    pub fn name(self) -> &'static str {
+        match self {
+            Dark::Ore => "ore",
+            Dark::Cave => "cave",
+        }
+    }
+}
+
+/// Sculk kept no nearer each other than this: a deep dark's floor is sculk wall to wall, and the
+/// margin (16) dwarfs it.
+pub const SCULK_APART: i32 = 2;
+/// Sculk cells kept: a deep dark seen whole at two apart.
+pub const SCULK_KEPT: usize = 512;
 
 /// Caves remembered as taken: a run reaches a few dozen at most.
 pub const CAVES_KEPT: usize = 64;
@@ -251,6 +294,40 @@ pub enum StripPlan {
 pub struct Look {
     pub ore: Vec<Cell>,
     pub caves: Vec<Cell>,
+    /// Sculk a ray stopped on, or a sculk vein it passed (a vein has no shape: sight passes it).
+    pub sculk: Vec<Cell>,
+}
+
+/// The deep dark's blocks: sculk, its sensors (both), its shrieker, its catalyst and its vein. A
+/// shrieker a player sets off calls the warden; a sensor hears steps and digs (vanilla's
+/// vibrations).
+pub fn is_sculk(k: BlockKind) -> bool {
+    matches!(
+        k,
+        BlockKind::Sculk
+            | BlockKind::SculkSensor
+            | BlockKind::CalibratedSculkSensor
+            | BlockKind::SculkShrieker
+            | BlockKind::SculkCatalyst
+            | BlockKind::SculkVein
+    )
+}
+
+/// The first of `sculk` within `margin` of `c` (straight-line distance, as vibrations travel).
+pub fn dark_near(sculk: &[Cell], c: Cell, margin: i32) -> Option<Cell> {
+    sculk.iter().copied().find(|s| d2(*s, c) <= margin * margin)
+}
+
+/// The first sculk within the margin of the next `STAIR_DEPTH` cells of a level tunnel on `dir`
+/// from `feet` (the cells a strip's next task would cut).
+pub fn dark_ahead(sculk: &[Cell], feet: Cell, dir: (i32, i32), margin: i32) -> Option<Cell> {
+    (1..=stairs::STAIR_DEPTH as i32).find_map(|k| {
+        dark_near(
+            sculk,
+            (feet.0 + dir.0 * k, feet.1, feet.2 + dir.1 * k),
+            margin,
+        )
+    })
 }
 
 /// The iron rows: their blocks name iron ore.
@@ -455,16 +532,28 @@ pub fn look(w: &World, eye: [f64; 3], turn: u64, rules: &IronRules, kinds: &[Blo
             .unwrap_or(0)
             .saturating_add(1);
         let mut cave = false;
+        let sculk = |c: Cell, out: &mut Look| {
+            if !out.sculk.contains(&c) {
+                out.sculk.push(c);
+            }
+        };
         for c in sight::ray_cells(eye, to, max) {
             let s = at(c);
             if s.is_none() {
                 break;
             }
+            let k = kind(w, c);
             if !sight::passes(s) {
-                if kind(w, c).is_some_and(|k| kinds.contains(&k)) && !out.ore.contains(&c) {
+                if k.is_some_and(|k| kinds.contains(&k)) && !out.ore.contains(&c) {
                     out.ore.push(c);
                 }
+                if k.is_some_and(is_sculk) {
+                    sculk(c, &mut out);
+                }
                 break;
+            }
+            if k.is_some_and(is_sculk) {
+                sculk(c, &mut out);
             }
             if !cave
                 && (rules.cave_low..=rules.cave_high).contains(&c.1)
@@ -542,7 +631,9 @@ impl IronSearch {
                             s.stalls
                         ),
                     ));
-                } else if fresh(w, feet, s.dir, rules.fresh_ahead) {
+                } else if fresh(w, feet, s.dir, rules.fresh_ahead)
+                    && dark_ahead(&self.sculk, feet, s.dir, rules.dark_margin).is_none()
+                {
                     self.strip = Some(s);
                     return (StripPlan::Cut(s.dir), notes);
                 } else {
@@ -559,7 +650,30 @@ impl IronSearch {
             }
         }
         let want = turn_to.unwrap_or(pref);
-        let Some(dir) = fresh_heading(w, feet, want, rules.fresh_ahead) else {
+        let mut dark = None;
+        let found = [want, right(want), left(want), right(right(want))]
+            .into_iter()
+            .filter(|d| fresh(w, feet, *d, rules.fresh_ahead))
+            .find(
+                |d| match dark_ahead(&self.sculk, feet, *d, rules.dark_margin) {
+                    Some(sc) => {
+                        dark.get_or_insert((*d, sc));
+                        false
+                    }
+                    None => true,
+                },
+            );
+        if let Some((d, sc)) = dark {
+            self.dark.headings += 1;
+            notes.push((
+                format!("iron search: deep dark: heading {d:?} refused"),
+                format!(
+                    "a strip from {feet:?} would cut within {} of sculk seen at {sc:?}",
+                    rules.dark_margin
+                ),
+            ));
+        }
+        let Some(dir) = found else {
             self.counts.no_fresh += 1;
             notes.push((
                 "iron search: strip: no fresh rock on any heading".to_owned(),
@@ -607,6 +721,23 @@ impl IronSearch {
         push_kept(&mut self.caves, c, CAVES_KEPT);
         self.caves_seen
             .retain(|s| !near_any(&[c], *s, rules.cave_apart));
+    }
+
+    /// Sculk a look saw: kept when none kept is within `SCULK_APART`. Returns the ones that
+    /// begin a new deep dark (none kept within the margin before), to be said.
+    pub fn take_sculk(&mut self, cells: &[Cell], rules: &IronRules) -> Vec<Cell> {
+        let mut new = Vec::new();
+        for c in cells {
+            if dark_near(&self.sculk, *c, SCULK_APART).is_some() {
+                continue;
+            }
+            if dark_near(&self.sculk, *c, rules.dark_margin).is_none() {
+                new.push(*c);
+            }
+            push_kept(&mut self.sculk, *c, SCULK_KEPT);
+            self.dark.sculk += 1;
+        }
+        new
     }
 
     /// The mode in hand is `mode` from now: a new run when it was another (with a note), the
@@ -780,7 +911,8 @@ impl Plan {
                 "looks {}, ore seen by looks {}, caves seen by looks {}; ore in sight walked {}, \
                  dug toward {}, given up {}; caves walked {}, dug toward {}; strips {}, turned \
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
-                 strip {}; boxed relocations {}",
+                 strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
+                 refused {}, headings refused {}, relocations {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -798,8 +930,97 @@ impl Plan {
                 c.spent_ore,
                 c.spent_cave,
                 c.spent_strip,
-                c.boxed_relocations
+                c.boxed_relocations,
+                self.iron.dark.sculk,
+                self.iron.dark.ore,
+                self.iron.dark.caves,
+                self.iron.dark.headings,
+                self.iron.dark.relocations
             ),
+        );
+    }
+
+    /// A look round when one is due (`look_every`): the ore, caves and sculk it saw are taken in
+    /// and the new ones noted. Called by the mine for an iron row each choice, and by the search.
+    pub fn iron_look(&mut self, w: &World, kinds: &[BlockKind], tick: u64) {
+        let rules = IronRules::default();
+        if tick < self.iron.look_next {
+            return;
+        }
+        let (Some(eye), Some(body)) = (eye_of(w), w.body) else {
+            return;
+        };
+        let feet = path::feet_cell(body.pos);
+        self.iron.look_next = tick + rules.look_every;
+        self.iron.counts.looks += 1;
+        let l = look(w, eye, tick / rules.look_every.max(1), &rules, kinds);
+        for c in self.iron.take_sculk(&l.sculk, &rules) {
+            self.note(
+                tick,
+                format!("iron search: deep dark: sculk seen at {c:?}"),
+                format!(
+                    "by a look's ray, {} blocks off on the plane: no iron target, cave or tunnel \
+                     within {}",
+                    flat(c, feet),
+                    rules.dark_margin
+                ),
+            );
+        }
+        let (ore, caves) = self.iron.take_look(&l, feet, &rules, tick);
+        for c in ore {
+            self.note(
+                tick,
+                format!("iron search: seen: ore at {c:?}"),
+                format!("by a look's ray, {} blocks off on the plane", flat(c, feet)),
+            );
+        }
+        for c in caves {
+            self.note(
+                tick,
+                format!("iron search: seen: cave at {c:?}"),
+                format!(
+                    "by a look's ray, {} blocks off on the plane, inside iron's band",
+                    flat(c, feet)
+                ),
+            );
+        }
+    }
+
+    /// The ore `exposed_near` admitted for an iron row, less what lies within the margin of
+    /// sculk seen: each of those is refused (the mine's walks and digs pass it by) and said once.
+    pub fn iron_dark(
+        &mut self,
+        cells: &[(Cell, sight::Source)],
+        tick: u64,
+    ) -> Vec<(Cell, sight::Source)> {
+        let rules = IronRules::default();
+        let mut kept = Vec::new();
+        for (c, by) in cells {
+            match dark_near(&self.iron.sculk, *c, rules.dark_margin) {
+                Some(sc) => {
+                    self.refuse(*c, tick);
+                    self.dark_refused(*c, sc, Dark::Ore, &rules, tick);
+                }
+                None => kept.push((*c, *by)),
+            }
+        }
+        kept
+    }
+
+    /// A target refused for the deep dark, said once a cell.
+    fn dark_refused(&mut self, c: Cell, sc: Cell, what: Dark, rules: &IronRules, tick: u64) {
+        if self.iron.dark_said.contains(&c) {
+            return;
+        }
+        push_kept(&mut self.iron.dark_said, c, ORE_KEPT);
+        match what {
+            Dark::Cave => self.iron.dark.caves += 1,
+            Dark::Ore => self.iron.dark.ore += 1,
+        }
+        self.note(
+            tick,
+            format!("iron search: deep dark: {} refused at {c:?}", what.name()),
+            format!("sculk seen at {sc:?}, within {}", rules.dark_margin),
         );
     }
 
@@ -835,30 +1056,26 @@ impl Plan {
         let feet = path::feet_cell(body.pos);
         let raw = crate::craft::count(w, ItemKind::RawIron);
         self.iron.progress(raw, tick);
-        if tick >= self.iron.look_next
-            && let Some(eye) = eye_of(w)
-        {
-            self.iron.look_next = tick + rules.look_every;
-            self.iron.counts.looks += 1;
-            let l = look(w, eye, tick / rules.look_every.max(1), &rules, kinds);
-            let (ore, caves) = self.iron.take_look(&l, feet, &rules, tick);
-            for c in ore {
-                self.note(
-                    tick,
-                    format!("iron search: seen: ore at {c:?}"),
-                    format!("by a look's ray, {} blocks off on the plane", flat(c, feet)),
-                );
-            }
-            for c in caves {
-                self.note(
-                    tick,
-                    format!("iron search: seen: cave at {c:?}"),
-                    format!(
-                        "by a look's ray, {} blocks off on the plane, inside iron's band",
-                        flat(c, feet)
-                    ),
-                );
-            }
+        self.iron_look(w, kinds, tick);
+        // The deep dark: feet within the margin of sculk seen leave the place, whatever the
+        // mode (#78's relay: all 7 warden deaths were at iron depth in pale-garden's deep dark).
+        if let Some(sc) = dark_near(&self.iron.sculk, feet, rules.dark_margin) {
+            self.iron.dark.relocations += 1;
+            self.iron.strip = None;
+            self.iron.run = None;
+            self.note(
+                tick,
+                format!("iron search: deep dark: relocate from {feet:?}"),
+                format!(
+                    "sculk seen at {sc:?}, within {} of the feet: no iron mode works here",
+                    rules.dark_margin
+                ),
+            );
+            self.give_up(
+                tick,
+                format!("iron search: deep dark at {feet:?}, sculk seen at {sc:?}"),
+            );
+            return Some(Task::Idle);
         }
         if let Some((mode, what, why)) = self.iron.spent(&rules, tick) {
             self.note(tick, what, why);
@@ -958,6 +1175,20 @@ impl Plan {
     ) -> Option<Task> {
         let is_ore = |c: Cell| kind(w, c).is_some_and(|k| kinds.contains(&k));
         self.iron.ore.retain(|c| is_ore(*c));
+        let dark: Vec<(Cell, Cell)> = self
+            .iron
+            .ore
+            .iter()
+            .filter_map(|c| dark_near(&self.iron.sculk, *c, rules.dark_margin).map(|s| (*c, s)))
+            .collect();
+        for (c, sc) in dark {
+            self.iron.ore.retain(|o| *o != c);
+            push_kept(&mut self.iron.ore_given, c, ORE_KEPT);
+            if self.iron.ore_aim.is_some_and(|(a, _)| a == c) {
+                self.iron.ore_aim = None;
+            }
+            self.dark_refused(c, sc, Dark::Ore, rules, tick);
+        }
         if let Some((c, n)) = self.iron.ore_aim
             && (n >= rules.ore_cuts || !is_ore(c))
         {
@@ -1067,6 +1298,19 @@ impl Plan {
         let (aim, cuts) = match held {
             Some(h) => h,
             None => {
+                // Caves a look saw in the dark are taken (never sought) and said.
+                let dark: Vec<(Cell, Cell)> = self
+                    .iron
+                    .caves_seen
+                    .iter()
+                    .filter_map(|c| {
+                        dark_near(&self.iron.sculk, *c, rules.dark_margin).map(|s| (*c, s))
+                    })
+                    .collect();
+                for (c, sc) in dark {
+                    self.iron.take_cave(c, rules);
+                    self.dark_refused(c, sc, Dark::Cave, rules, tick);
+                }
                 // A cave a look saw, still a cave and in reach, nearest first.
                 let taken = self.iron.caves.clone();
                 self.iron.caves_seen.retain(|c| {
@@ -1094,6 +1338,12 @@ impl Plan {
                 }
             }
         };
+        if let Some(sc) = dark_near(&self.iron.sculk, aim, rules.dark_margin) {
+            self.iron.cave_aim = None;
+            self.iron.take_cave(aim, rules);
+            self.dark_refused(aim, sc, Dark::Cave, rules, tick);
+            return None;
+        }
         let off = flat(aim, feet);
         if off <= 3 && (aim.1 - feet.1).abs() <= 2 {
             self.iron.cave_aim = None;

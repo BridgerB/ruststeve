@@ -5340,9 +5340,12 @@ impl Plan {
                 }
             }
         }
-        // >>> iron search (gen): the iron an iron row sees is the search's progress.
+        // >>> iron search (gen): an iron row looks round (ore, caves, sculk); ore within the
+        // deep dark's margin of sculk seen is refused; the rest is the search's progress.
         if iron::is_iron_row(blocks) {
-            self.iron_saw(&admitted, tick);
+            self.iron_look(w, blocks, tick);
+            let lit = self.iron_dark(&admitted, tick);
+            self.iron_saw(&lit, tick);
         }
         // <<< iron search (gen)
         let near: Vec<Cell> = admitted.into_iter().map(|(c, _)| c).collect();

@@ -1258,4 +1258,10 @@ strip_budget = 96
 # The strip's ticks with no iron: 96 blocks at about 30 ticks a step is about 2,900 ticks, and a
 # strip that stalls cuts no blocks; twice that.
 strip_ticks = 6000
+# The deep dark (#78's relay: all 7 warden deaths were on pale-garden at iron depth, y 7 to 13):
+# no iron target, cave or strip tunnel within this of sculk seen, and feet within it relocate.
+# Vanilla's vibration ranges: a sculk sensor hears within 8 blocks, a calibrated one within 16
+# (the sensors' vibration listener radius), and a shrieker is set off by a sensor's tendrils clicking
+# within 8 of it (SculkShriekerBlockEntity's listener): 16 is a sensor's 8 and a shrieker's 8 beyond.
+dark_margin = 16
 # <<< iron search (gen)

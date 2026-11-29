@@ -515,6 +515,7 @@ fn each_mode_past_its_budget_is_spent_and_hands_over() {
     let l = iron::Look {
         ore: vec![(40, 60, 0)],
         caves: vec![],
+        sculk: vec![],
     };
     s.take_look(&l, (0, 60, 0), &rules, 3000);
     assert!(s.ore.is_empty());
@@ -612,6 +613,7 @@ fn a_look_takes_only_caves_in_reach_and_apart() {
     let l = iron::Look {
         ore: vec![(100, 20, 0), (40, 20, 0)],
         caves: vec![(30, 20, 0), (33, 20, 0), (0, 20, 60)],
+        sculk: vec![],
     };
     let (ore, caves) = s.take_look(&l, (0, 20, 0), &rules, 0);
     assert_eq!(
@@ -690,3 +692,135 @@ fn the_search_never_holds_a_target_in_rock_it_has_not_seen() {
     assert!(p.iron.ore_known.iter().all(|c| !in_sealed(*c)));
 }
 // <<< G3
+
+// >>> G3: the deep dark (#78's relay: all 7 warden deaths at iron depth in pale-garden's deep
+// dark). Sculk seen keeps every iron target, cave and tunnel at the margin; sculk unseen steers
+// nothing.
+
+/// The chamber round the feet (a room 5 by 5 by 3) with iron in its east wall at (3, 20, 0),
+/// its face open to the room.
+fn chamber() -> World {
+    let mut w = world();
+    room(&mut w, 0, 0);
+    set(&mut w, (3, 20, 0), BlockKind::IronOre);
+    w
+}
+
+/// Looks round at ten ticks in turn.
+fn look_a_while(p: &mut Plan, w: &World) {
+    for k in 0..10u64 {
+        p.iron_look(w, &IRON, k * 100);
+    }
+}
+
+#[test]
+fn seen_sculk_beside_seen_ore_refuses_the_ore() {
+    let mut w = chamber();
+    // A sculk sensor on the chamber's floor, in plain view.
+    set(&mut w, (-2, 20, -2), BlockKind::SculkSensor);
+    let mut p = Plan::new(Aim::IronKit);
+    look_a_while(&mut p, &w);
+    assert!(
+        p.iron.sculk.contains(&(-2, 20, -2)),
+        "the sensor is seen: {:?}",
+        p.iron.sculk
+    );
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "iron search: deep dark: sculk seen at (-2, 20, -2)")
+    );
+    let ore = (3, 20, 0);
+    let lit = p.iron_dark(&[(ore, memory::sight::Source::Ray)], 1000);
+    assert!(lit.is_empty(), "the ore within the margin is refused");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "iron search: deep dark: ore refused at (3, 20, 0)"),
+        "{:#?}",
+        p.events
+    );
+    assert_eq!(p.iron.dark.ore, 1);
+    // Said once.
+    p.iron_dark(&[(ore, memory::sight::Source::Ray)], 1100);
+    assert_eq!(p.iron.dark.ore, 1);
+}
+
+#[test]
+fn sculk_never_seen_steers_nothing() {
+    let mut w = chamber();
+    // A sculk sensor sealed in the rock three blocks behind the west wall: in the chunk data,
+    // never in sight.
+    set(&mut w, (-6, 20, 0), BlockKind::SculkSensor);
+    let mut p = Plan::new(Aim::IronKit);
+    look_a_while(&mut p, &w);
+    assert!(p.iron.sculk.is_empty(), "{:?}", p.iron.sculk);
+    let ore = (3, 20, 0);
+    let lit = p.iron_dark(&[(ore, memory::sight::Source::Ray)], 1000);
+    assert_eq!(lit.len(), 1, "the ore is not refused");
+    assert!(
+        !p.events
+            .iter()
+            .any(|e| e.what.starts_with("iron search: deep dark")),
+        "{:#?}",
+        p.events
+    );
+    // And the search runs as anywhere: no relocation for unseen sculk.
+    let t = p.iron_search(&w, &IRON, (1, 0), Some(16), true, 1000);
+    assert!(!matches!(t, Some(Task::Idle)), "{t:?}");
+}
+
+#[test]
+fn feet_in_the_margin_of_seen_sculk_relocate() {
+    let mut w = chamber();
+    set(&mut w, (-2, 20, -2), BlockKind::SculkShrieker);
+    let mut p = Plan::new(Aim::IronKit);
+    let t = p.iron_search(&w, &IRON, (1, 0), Some(16), true, 0);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "iron search: deep dark: relocate from (0, 20, 0)"),
+        "{:#?}",
+        p.events
+    );
+    assert!(p.events.iter().any(|e| e.what.starts_with("relocate (")));
+    assert_eq!(p.iron.dark.relocations, 1);
+}
+
+#[test]
+fn a_strip_never_heads_within_the_margin_of_seen_sculk() {
+    let w = world();
+    let rules = IronRules::default();
+    let mut s = IronSearch {
+        sculk: vec![(22, 20, 0)],
+        ..IronSearch::default()
+    };
+    // East, the strip's sixth step would be 16 from the sculk: refused; a quarter right, south,
+    // stays past the margin.
+    assert_eq!(
+        iron::dark_ahead(&s.sculk, (0, 20, 0), (1, 0), rules.dark_margin),
+        Some((22, 20, 0))
+    );
+    let (plan, notes) = s.next_strip(&w, (0, 20, 0), (1, 0), 0, &rules);
+    assert_eq!(plan, StripPlan::Cut((0, 1)));
+    assert!(
+        notes
+            .iter()
+            .any(|(what, _)| what == "iron search: deep dark: heading (1, 0) refused"),
+        "{notes:?}"
+    );
+    assert_eq!(s.dark.headings, 1);
+}
+
+#[test]
+fn sculk_is_kept_apart_and_said_once_a_deep_dark() {
+    let rules = IronRules::default();
+    let mut s = IronSearch::default();
+    let new = s.take_sculk(&[(0, 10, 0), (1, 10, 0), (5, 10, 0), (40, 10, 0)], &rules);
+    assert_eq!(new, vec![(0, 10, 0), (40, 10, 0)], "one note a deep dark");
+    assert_eq!(s.sculk, vec![(0, 10, 0), (5, 10, 0), (40, 10, 0)]);
+    assert!(iron::is_sculk(BlockKind::SculkVein));
+    assert!(!iron::is_sculk(BlockKind::Stone));
+}
+// <<< G3 deep dark
