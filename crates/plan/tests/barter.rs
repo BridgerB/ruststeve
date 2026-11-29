@@ -795,10 +795,9 @@ fn no_partner_by_o_ends_the_wait() {
 }
 
 #[test]
-#[ignore = "barter.md wall 2: sealed-pocket faces count until gen-xray's seen rule stacks"]
 fn gold_ore_beside_a_sealed_air_pocket_is_never_chosen() {
     // A pocket of air shut in the netherrack, never seen and never walked: the ore beside it has
-    // an "exposed" face only by today's rule (a face next to any air).
+    // an "exposed" face by the old rule (a face next to any air); no source of gen-xray's sees it.
     let mut w = floor_world(B);
     w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
     set(&mut w, [12, 57, 8], BlockKind::Air);

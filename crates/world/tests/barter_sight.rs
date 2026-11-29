@@ -1,8 +1,8 @@
 //! Issue 82: gold goes through memory's shared seen rule, with no check of its own
 //! (`memory::BARTER_WATCHED` only widens `memory::watched`). A nether gold ore beside a sealed air
 //! pocket (air enclosed by rock on every side, never seen or walked) must never enter memory.
-//! Today's rule counts any air neighbour as a face, so this fails until gen-xray's seen rule (eye
-//! sight plus walked cells) stacks: docs/problems/barter.md wall 2.
+//! The exposed-face rule alone counted any air neighbour as a face; gen-xray's seen rule (a ray,
+//! the eye's flood or the walked trail must see the cell) closes it: docs/problems/barter.md wall 2.
 
 use std::sync::Arc;
 
@@ -16,7 +16,6 @@ fn state(kind: BlockKind) -> u32 {
 }
 
 #[test]
-#[ignore = "barter.md wall 2: sealed-pocket faces count until gen-xray's seen rule stacks"]
 fn a_gold_ore_beside_a_sealed_pocket_is_never_remembered() {
     let (rack, ore, air) = (
         state(BlockKind::Netherrack),
