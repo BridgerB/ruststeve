@@ -3152,3 +3152,44 @@ fn a_clutch_with_no_landing_notes_it_once() {
     );
 }
 // <<< end (80)
+
+// >>> end (80)
+#[test]
+fn the_clutch_down_lands_on_the_island_never_a_pillars_top() {
+    // Race 46205952227 lane 0 (the crystals l1 resume, probe 46210907911): on its pillar at
+    // (42, 82, 3) beside spike [42, 0], with a second column a block wide at (43, 70, 3) east of
+    // it, the step-off went east onto that column's top, 11 over the island, and stood there with
+    // no cell out of a breath within 9. Here: the pillar at (8, 64..69, 5) beside the spike, a
+    // second column (9, 64..65, 5) east; the step goes west, onto the island.
+    let mut w = world(2, [8.5, 70.0, 5.5]);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::EndStone);
+    pillar(&mut w, (9, 5), 64, 65, BlockKind::CobbledDeepslate);
+    water(&mut w);
+    gone(&mut w);
+    dragon(&mut w, [8.5, 70.0, 35.5], 0);
+    assert!(!spikes::lands_wide(&w, (9, 70, 5)), "a column's top");
+    assert!(spikes::lands_wide(&w, (7, 70, 5)), "the island");
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.pillars.push(PillarRec {
+        x: 8,
+        z: 5,
+        base: 64,
+    });
+    assert_eq!(p.spikes_task(&w, 100), Some(Task::Idle));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "spikes: clutch down from (8, 70, 5)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        matches!(
+            p.spikes.doing,
+            Some(spikes::Doing::Step { to: (7, 70, 5), .. })
+        ),
+        "{:?}",
+        p.spikes.doing
+    );
+}
+// <<< end (80)
