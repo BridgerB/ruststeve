@@ -5,8 +5,8 @@ type: reference
 tags: [plan, path, astar, routes, core]
 aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, budget, expansions, start_cell]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@1e310b4 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -37,6 +37,9 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 ## Gotchas
 - Traps and the Nether's wary blocks (crimson forest) are not ported yet: they come with the issues that meet them.
 - A 6,000-node search costs tens of milliseconds; the planner asks at most a few per tick (the CPU budget, [[planner]]).
+
+## Issue 84: traps
+- `classify` makes every pressure plate (the `pressure_plates` tag) and tripwire `Awkward` (`structures::trap`): never a feet cell, never a landing, so a desert temple's plate over its TNT is never stepped on (`crates/plan/tests/structures.rs`, [[structures]]).
 
 ## Issue 16: the Nether walk (docs/problems/nether-walk.md)
 - **Soul sand is ground**: `classify` answers `Solid` for it (a box 0.875 high the physics stands on). Feet resting on it floor to the soul sand's own cell, so `plan` searches from the cell over it and the walk reads its node with `stand_cell`; `feet_cell` is unchanged for every other task (a global lift of the feet's cell broke the tunnel's stairs on soul sand and was taken out). Feet at a soul sand top (y + 0.875) stand in the cell over it whatever is under the centre's column (a body over the edge of a dug cell rests on the soul sand beside: race 45777976793's dig-in aimed at air 336 times). Magma stays `Awkward`.

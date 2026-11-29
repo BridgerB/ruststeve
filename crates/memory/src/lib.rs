@@ -10,6 +10,10 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+// >>> structures (84): structure markers seen exposed (brain/ruststeve/design/structures.md).
+pub mod structures;
+// <<< structures (84)
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use data::generated::shapes::collision;
@@ -309,6 +313,12 @@ pub struct Memory {
     /// (placed by the bot or seen exposed), gone when that cell is seen to hold something else.
     #[serde(default)]
     chests: BTreeMap<(String, Cell), ChestSeen>,
+    // >>> structures (84): markers of generated structures seen exposed (`structures::Markers`):
+    // the facts the planner reads a village, a ruined portal or a temple from. Older stores read
+    // it as empty.
+    #[serde(default)]
+    structures: structures::Markers,
+    // <<< structures (84)
 }
 
 /// A chest the bot knows of (issue 77, brain/ruststeve/design/chests.md). Its contents are only

@@ -1,0 +1,972 @@
+//! Structures (issue 84, brain/ruststeve/design/structures.md): a village, a ruined portal, a
+//! shipwreck or a desert temple read from the markers memory has seen exposed
+//! (`memory::structures`), what its chests are expected to hold (the jar's loot tables,
+//! `config/structures.toml`), and the detour to it, taken only when that loot is worth more
+//! ticks to the stages ahead than the walk there and back costs. Every reading and every
+//! decision, taken or refused, writes a ledger note with its numbers.
+//!
+//! Traps: a pressure plate or a tripwire is never a cell a route enters (`trap`, read by
+//! `path::classify`); a desert temple's detour is refused until its hidden room can be reached
+//! without the drop onto its plate.
+//!
+//! **No X-ray.** Only markers memory holds (each seen with an exposed face) and chests memory
+//! holds are read; nothing here looks at chunk data.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use data::{BlockKind, ItemKind};
+use memory::structures::Marker;
+use world::World;
+use world::stage::Stage;
+
+use crate::path::Cell;
+use crate::stash::Fetch;
+use crate::walk::Walk;
+use crate::{Plan, Task};
+
+/// The rules, compiled in (commit-pinned; an edit needs a rebuild).
+pub const STRUCTURES_TOML: &str = include_str!("../../../config/structures.toml");
+
+/// Whether a block is a trap a route never enters nor lands on: any pressure plate (a desert
+/// temple's stone plate sits over 9 TNT, `DesertPyramidPiece`) and tripwire (a jungle
+/// temple's arrows).
+pub fn trap(kind: BlockKind) -> bool {
+    kind == BlockKind::Tripwire
+        || data::generated::tags::block_tag("pressure_plates").is_some_and(|t| t.contains(&kind))
+}
+
+/// The structures the planner reads. A closed set: each has its row in structures.toml.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum StructureKind {
+    RuinedPortal,
+    Village,
+    Shipwreck,
+    DesertTemple,
+    Bastion,
+}
+
+impl StructureKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            StructureKind::RuinedPortal => "ruined portal",
+            StructureKind::Village => "village",
+            StructureKind::Shipwreck => "shipwreck",
+            StructureKind::DesertTemple => "desert temple",
+            StructureKind::Bastion => "bastion",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Detour {
+    pub every_ticks: u64,
+    pub look_columns: i32,
+    pub ticks_per_block: f64,
+    pub legs: f64,
+    pub open_ticks: f64,
+    pub arrive_range: f64,
+    pub bar: f64,
+    pub walks: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct StructureRule {
+    pub kind: StructureKind,
+    pub dimension: String,
+    pub radius: i32,
+    pub markers: Vec<(String, f64)>,
+    pub band: (i32, i32),
+    pub tables: Vec<(String, f64)>,
+    #[serde(default)]
+    pub refuse: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Trap {
+    pub plate: (i32, i32, i32),
+    pub tnt: [(i32, i32, i32); 2],
+    pub shaft: [(i32, i32, i32); 2],
+    pub chests: Vec<(i32, i32, i32)>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Worth {
+    pub item: String,
+    pub want: i64,
+    pub until: String,
+    pub ticks: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Food {
+    pub want: i64,
+    pub until: String,
+    pub ticks_per_point: f64,
+    pub items: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct CountsAs {
+    pub item: String,
+    #[serde(rename = "as")]
+    pub counts: Vec<(String, i64)>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Table {
+    pub name: String,
+    pub items: Vec<(String, f64)>,
+}
+
+/// config/structures.toml.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Rules {
+    pub detour: Detour,
+    pub structure: Vec<StructureRule>,
+    pub trap: Trap,
+    pub worth: Vec<Worth>,
+    pub food: Food,
+    pub counts_as: Vec<CountsAs>,
+    pub table: Vec<Table>,
+}
+
+/// The rules from the compiled-in file.
+pub fn rules() -> Result<Rules, String> {
+    toml::from_str(STRUCTURES_TOML).map_err(|e| format!("config/structures.toml: {e}"))
+}
+
+fn item(name: &str) -> Option<ItemKind> {
+    ItemKind::from_name(name)
+}
+
+/// Whether a marker kind answers a rule's marker name (`#tag` or a block name).
+fn names(name: &str, kind: BlockKind) -> bool {
+    match name.strip_prefix('#') {
+        Some(tag) => data::generated::tags::block_tag(tag).is_some_and(|t| t.contains(&kind)),
+        None => BlockKind::from_name(name) == Some(kind),
+    }
+}
+
+/// A structure as read from its markers: its kind, its first marker (`anchor`, the oldest seen:
+/// the structure's name in the ledger), the markers' centre, each marker name's count and the
+/// confidence they give.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Seen {
+    pub kind: StructureKind,
+    pub anchor: Cell,
+    pub centre: Cell,
+    pub counts: BTreeMap<String, usize>,
+    pub confidence: f64,
+    pub first_tick: u64,
+}
+
+fn flat(a: Cell, b: Cell) -> f64 {
+    let (dx, dz) = (f64::from(a.0 - b.0), f64::from(a.2 - b.2));
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// The structures of one dimension read from markers: for each rule, the markers it names in
+/// its band, oldest first, each joined to the first structure of that kind whose anchor is
+/// within `radius` (horizontal), else the anchor of a new one. Deterministic: the markers come
+/// in memory's order and are sorted by tick, then cell.
+pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
+    let mut sorted: Vec<&Marker> = markers.iter().collect();
+    sorted.sort_by_key(|m| (m.first_tick, m.pos));
+    let mut out: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
+    for rule in rules.structure.iter().filter(|r| r.dimension == dimension) {
+        for m in &sorted {
+            if m.pos.1 < rule.band.0 || m.pos.1 > rule.band.1 {
+                continue;
+            }
+            let Some((name, _)) = rule.markers.iter().find(|(n, _)| names(n, m.kind)) else {
+                continue;
+            };
+            let found = out.iter_mut().find(|(s, _)| {
+                s.kind == rule.kind && flat(s.anchor, m.pos) <= f64::from(rule.radius)
+            });
+            match found {
+                Some((_, cells)) => cells.push((name.clone(), m.pos)),
+                None => out.push((
+                    Seen {
+                        kind: rule.kind,
+                        anchor: m.pos,
+                        centre: m.pos,
+                        counts: BTreeMap::new(),
+                        confidence: 0.0,
+                        first_tick: m.first_tick,
+                    },
+                    vec![(name.clone(), m.pos)],
+                )),
+            }
+        }
+    }
+    out.into_iter()
+        .map(|(mut s, cells)| {
+            for (name, _) in &cells {
+                *s.counts.entry(name.clone()).or_insert(0) += 1;
+            }
+            let n = cells.len().max(1) as i64;
+            let sum = cells.iter().fold((0i64, 0i64, 0i64), |a, (_, c)| {
+                (
+                    a.0 + i64::from(c.0),
+                    a.1 + i64::from(c.1),
+                    a.2 + i64::from(c.2),
+                )
+            });
+            let mean = |v: i64| i32::try_from(v.div_euclid(n)).unwrap_or(0);
+            s.centre = (mean(sum.0), mean(sum.1), mean(sum.2));
+            let rule = rules.structure.iter().find(|r| r.kind == s.kind);
+            let miss: f64 = s
+                .counts
+                .keys()
+                .filter_map(|name| {
+                    rule.and_then(|r| r.markers.iter().find(|(n, _)| n == name))
+                        .map(|(_, w)| 1.0 - w.clamp(0.0, 1.0))
+                })
+                .product();
+            s.confidence = 1.0 - miss;
+            s
+        })
+        .collect()
+}
+
+/// What the run still wants and holds, for the worth of a structure's loot.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Want {
+    /// Each base item's count held, with what stands for it (`counts_as`).
+    pub held: BTreeMap<ItemKind, i64>,
+    /// Hunger points of safe food held (`world::stage::safe_food`).
+    pub food: i64,
+    /// The stage reached, if any.
+    pub reached: Option<Stage>,
+}
+
+impl Want {
+    pub fn of(rules: &Rules, w: &World) -> Self {
+        let mut held: BTreeMap<ItemKind, i64> = BTreeMap::new();
+        for row in &rules.worth {
+            if let Some(k) = item(&row.item) {
+                *held.entry(k).or_insert(0) += w.inventory.count(k);
+            }
+        }
+        for row in &rules.counts_as {
+            let Some(k) = item(&row.item) else {
+                continue;
+            };
+            let n = w.inventory.count(k);
+            for (base, per) in &row.counts {
+                if let Some(b) = item(base) {
+                    *held.entry(b).or_insert(0) += n * per;
+                }
+            }
+        }
+        Self {
+            held,
+            food: world::stage::safe_food(w),
+            reached: w.stage_reached,
+        }
+    }
+}
+
+/// A structure's expected loot against what the run wants: its worth in ticks (confidence
+/// times the sum, over the items the stages ahead are short of, of the expected count capped at
+/// the shortfall times each item's worth) and the kinds to take from its chests.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Value {
+    pub ticks: f64,
+    pub take: Vec<(ItemKind, i32)>,
+    /// Each item's share of the worth, for the ledger: name and ticks.
+    pub parts: Vec<(String, f64)>,
+}
+
+fn before(reached: Option<Stage>, until: &str) -> bool {
+    match Stage::from_name(until) {
+        Some(u) => reached.is_none_or(|r| r < u),
+        None => false,
+    }
+}
+
+/// The worth of one structure's expected loot.
+pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
+    let Some(rule) = rules.structure.iter().find(|r| r.kind == s.kind) else {
+        return Value::default();
+    };
+    // Expected count of each item over the structure's chests.
+    let mut expected: BTreeMap<String, f64> = BTreeMap::new();
+    for (table, chests) in &rule.tables {
+        let Some(t) = rules.table.iter().find(|t| &t.name == table) else {
+            continue;
+        };
+        for (name, n) in &t.items {
+            *expected.entry(name.clone()).or_insert(0.0) += n * chests;
+        }
+    }
+    // Each base item's expected count, with what stands for it, and which loot items feed it.
+    let mut base: BTreeMap<String, (f64, BTreeSet<String>)> = BTreeMap::new();
+    for (name, n) in &expected {
+        if rules.worth.iter().any(|w| &w.item == name) {
+            let e = base.entry(name.clone()).or_default();
+            e.0 += n;
+            e.1.insert(name.clone());
+        }
+        if let Some(row) = rules.counts_as.iter().find(|c| &c.item == name) {
+            for (b, per) in &row.counts {
+                let e = base.entry(b.clone()).or_default();
+                e.0 += n * *per as f64;
+                e.1.insert(name.clone());
+            }
+        }
+    }
+    let mut out = Value::default();
+    let mut take: BTreeSet<String> = BTreeSet::new();
+    for row in &rules.worth {
+        let Some((n, from)) = base.get(&row.item) else {
+            continue;
+        };
+        if row.ticks <= 0.0 || !before(want.reached, &row.until) {
+            continue;
+        }
+        let held = item(&row.item)
+            .and_then(|k| want.held.get(&k).copied())
+            .unwrap_or(0);
+        let short = (row.want - held).max(0) as f64;
+        let useful = n.min(short);
+        if useful <= 0.0 {
+            continue;
+        }
+        let t = useful * row.ticks * s.confidence;
+        out.ticks += t;
+        out.parts.push((row.item.clone(), t));
+        take.extend(from.iter().cloned());
+    }
+    if before(want.reached, &rules.food.until) {
+        let short = (rules.food.want - want.food).max(0) as f64;
+        let mut points = 0.0;
+        for name in &rules.food.items {
+            let (Some(n), Some(k)) = (expected.get(name), item(name)) else {
+                continue;
+            };
+            let Some(f) = data::generated::item_props::food_of(k) else {
+                continue;
+            };
+            points += n * f64::from(f.nutrition);
+            take.insert(name.clone());
+        }
+        let useful = points.min(short);
+        if useful > 0.0 {
+            let t = useful * rules.food.ticks_per_point * s.confidence;
+            out.ticks += t;
+            out.parts.push(("food".to_owned(), t));
+        } else {
+            for name in &rules.food.items {
+                take.remove(name);
+            }
+        }
+    }
+    // A chest gives what it holds: every useful kind is taken, a stack at most.
+    out.take = take
+        .iter()
+        .filter_map(|n| item(n))
+        .map(|k| (k, 64))
+        .collect();
+    out
+}
+
+/// The detour's cost in ticks: the walk there and back from the feet, and each chest's opening.
+pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
+    let chests: f64 = rules
+        .structure
+        .iter()
+        .find(|r| r.kind == s.kind)
+        .map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
+    let d = &rules.detour;
+    flat(feet, s.centre) * d.ticks_per_block * d.legs + chests.ceil() * d.open_ticks
+}
+
+/// What the detour rule says of one structure.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Decision {
+    /// Worth more than its walk.
+    Take { value: Value, cost: f64 },
+    /// Worth less than (or as much as) its walk.
+    Refuse { value: Value, cost: f64 },
+    /// Never taken: its rule's reason.
+    Barred(String),
+}
+
+/// The detour rule for one structure: refused by its rule's reason, else taken when its loot's
+/// worth is more than its cost.
+pub fn decide(rules: &Rules, s: &Seen, feet: Cell, want: &Want) -> Decision {
+    if let Some(why) = rules
+        .structure
+        .iter()
+        .find(|r| r.kind == s.kind)
+        .and_then(|r| r.refuse.clone())
+    {
+        return Decision::Barred(why);
+    }
+    let value = value(rules, s, want);
+    let cost = cost(rules, s, feet);
+    if value.ticks > cost && !value.take.is_empty() {
+        Decision::Take { value, cost }
+    } else {
+        Decision::Refuse { value, cost }
+    }
+}
+
+/// The cells of a desert temple's trap from its blue terracotta (structures.toml's `[trap]`):
+/// the plate, the TNT and the room's air over the plate.
+pub fn trap_cells(rules: &Rules, blue: Cell) -> (Cell, Vec<Cell>, Vec<Cell>) {
+    let at = |(dx, dy, dz): (i32, i32, i32)| (blue.0 + dx, blue.1 + dy, blue.2 + dz);
+    let boxed = |[a, b]: [(i32, i32, i32); 2]| {
+        let mut v = Vec::new();
+        for x in a.0..=b.0 {
+            for y in a.1..=b.1 {
+                for z in a.2..=b.2 {
+                    v.push(at((x, y, z)));
+                }
+            }
+        }
+        v
+    };
+    let t = &rules.trap;
+    (at(t.plate), boxed(t.tnt), boxed(t.shaft))
+}
+
+/// A detour in hand: the structure, its centre, the chests fetched from, the walks made, what
+/// it takes, and the tick it began.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Trip {
+    pub kind: StructureKind,
+    pub anchor: Cell,
+    pub centre: Cell,
+    pub radius: i32,
+    pub take: Vec<(ItemKind, i32)>,
+    pub chests: BTreeSet<Cell>,
+    pub walks: u32,
+    pub began: u64,
+    /// What was held of each kind taken when the trip began: the ledger's "got".
+    pub held_before: BTreeMap<ItemKind, i64>,
+}
+
+/// The planner's structure state (a `Plan` field).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StructuresState {
+    /// Structures noted as seen, by kind and anchor, with the confidence last noted.
+    pub noted: BTreeMap<(StructureKind, Cell), f64>,
+    /// Detours weighed, by kind and anchor: the stage reached when weighed (weighed again once
+    /// the run passes another stage, as what it wants changes).
+    pub weighed: BTreeMap<(StructureKind, Cell), Option<Stage>>,
+    /// Structures a detour went to: never again.
+    pub visited: BTreeSet<(StructureKind, Cell)>,
+    /// The detour in hand.
+    pub trip: Option<Trip>,
+    /// The tick of the last look at the markers.
+    pub looked: u64,
+    /// The rules could not be read: said once.
+    pub unread: bool,
+}
+
+fn feet(w: &World) -> Option<Cell> {
+    w.body.map(|b| crate::path::feet_cell(b.pos))
+}
+
+fn fmt_cell(c: Cell) -> String {
+    format!("({}, {}, {})", c.0, c.1, c.2)
+}
+
+fn fmt_take(take: &[(ItemKind, i32)]) -> String {
+    take.iter()
+        .map(|(k, _)| k.name().unwrap_or("?"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl Plan {
+    /// The one call site, as the planner chooses an idle task (after the stash gate): notes
+    /// every structure first seen, weighs a detour to each seen well enough, and runs the
+    /// detour in hand. A chest task or an `Enter` already chosen is left alone, and nothing is
+    /// begun under danger.
+    pub fn structures_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {
+        if matches!(
+            chosen,
+            Task::Stash(_) | Task::Fetch(_) | Task::Enter(_) | Task::Defend(_)
+        ) {
+            return chosen;
+        }
+        let rules = match rules() {
+            Ok(r) => r,
+            Err(e) => {
+                if !self.structures.unread {
+                    self.structures.unread = true;
+                    self.note(
+                        tick,
+                        "structures: the rules could not be read".to_owned(),
+                        e,
+                    );
+                }
+                return chosen;
+            }
+        };
+        if let Some(t) = self.structure_trip(w, &rules, tick) {
+            return t;
+        }
+        if tick < self.structures.looked + rules.detour.every_ticks {
+            return chosen;
+        }
+        self.structures.looked = tick;
+        let (Some(dim), Some(at)) = (w.dimension.as_ref().map(|d| d.name.clone()), feet(w)) else {
+            return chosen;
+        };
+        let r = rules.detour.look_columns;
+        let markers = w.memory.markers_near(&dim, at.0 >> 4, at.2 >> 4, r);
+        let seen = read(&rules, &dim, &markers);
+        for s in &seen {
+            self.note_structure(&rules, s, tick);
+        }
+        if self.structure_danger(w).is_some() {
+            return chosen;
+        }
+        let want = Want::of(&rules, w);
+        for s in seen.iter().filter(|s| s.confidence >= rules.detour.bar) {
+            let key = (s.kind, s.anchor);
+            if self.structures.visited.contains(&key)
+                || self.structures.weighed.get(&key) == Some(&want.reached)
+            {
+                continue;
+            }
+            self.structures.weighed.insert(key, want.reached);
+            let name = format!(
+                "{} at {} (confidence {:.2})",
+                s.kind.name(),
+                fmt_cell(s.centre),
+                s.confidence
+            );
+            match decide(&rules, s, at, &want) {
+                Decision::Barred(why) => {
+                    self.note(tick, format!("structure detour refused: {name}"), why);
+                }
+                Decision::Refuse { value, cost } => {
+                    self.note(
+                        tick,
+                        format!("structure detour refused: {name}"),
+                        format!(
+                            "its loot is worth {:.0} ticks, the walk costs {cost:.0}{}",
+                            value.ticks,
+                            parts(&value)
+                        ),
+                    );
+                }
+                Decision::Take { value, cost } => {
+                    self.note(
+                        tick,
+                        format!("structure detour taken: {name}"),
+                        format!(
+                            "its loot is worth {:.0} ticks, the walk costs {cost:.0}{}; take {}",
+                            value.ticks,
+                            parts(&value),
+                            fmt_take(&value.take)
+                        ),
+                    );
+                    let radius = rules
+                        .structure
+                        .iter()
+                        .find(|x| x.kind == s.kind)
+                        .map_or(16, |x| x.radius);
+                    let held_before = value
+                        .take
+                        .iter()
+                        .map(|(k, _)| (*k, w.inventory.count(*k)))
+                        .collect();
+                    self.structures.trip = Some(Trip {
+                        kind: s.kind,
+                        anchor: s.anchor,
+                        centre: s.centre,
+                        radius,
+                        take: value.take.clone(),
+                        chests: BTreeSet::new(),
+                        walks: 0,
+                        began: tick,
+                        held_before,
+                    });
+                    if let Some(t) = self.structure_trip(w, &rules, tick) {
+                        return t;
+                    }
+                    return chosen;
+                }
+            }
+        }
+        chosen
+    }
+
+    /// A structure first seen, or its confidence first past the detour's bar: one note each.
+    fn note_structure(&mut self, rules: &Rules, s: &Seen, tick: u64) {
+        let key = (s.kind, s.anchor);
+        let was = self.structures.noted.get(&key).copied();
+        let bar = rules.detour.bar;
+        let first = was.is_none();
+        let crossed = was.is_some_and(|c| c < bar) && s.confidence >= bar;
+        if !first && !crossed {
+            return;
+        }
+        self.structures.noted.insert(key, s.confidence);
+        let markers = s
+            .counts
+            .iter()
+            .map(|(n, c)| format!("{n} {c}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let what = if first {
+            format!(
+                "structure seen: {} at {}, confidence {:.2}",
+                s.kind.name(),
+                fmt_cell(s.centre),
+                s.confidence
+            )
+        } else {
+            format!(
+                "structure sure: {} at {}, confidence {:.2} past {bar}",
+                s.kind.name(),
+                fmt_cell(s.centre),
+                s.confidence
+            )
+        };
+        self.note(tick, what, format!("markers seen exposed: {markers}"));
+    }
+
+    /// Danger that stops a detour: under the danger line, or a foe in range.
+    fn structure_danger(&self, w: &World) -> Option<String> {
+        let rules = &self.table.as_ref()?.survival;
+        if crate::defend::in_danger(w, rules) {
+            return Some(format!(
+                "health {:.1} at or under the danger line {}",
+                w.player.health.unwrap_or(0.0),
+                rules.danger_health
+            ));
+        }
+        crate::defend::foe(w, rules, &[]).map(|(id, k)| format!("a foe in range ({k:?} {id})"))
+    }
+
+    /// The detour in hand, a step at each idle choice: a chest memory holds within the
+    /// structure's radius not yet fetched from, else the walk there (at most `walks`), else the
+    /// end (noted with what it got). `None` once it is over or dropped.
+    fn structure_trip(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
+        let trip = self.structures.trip.clone()?;
+        if let Some(why) = self.structure_danger(w) {
+            self.structure_trip_end(w, &trip, tick, format!("dropped: {why}"));
+            return None;
+        }
+        let dim = w.dimension.as_ref()?.name.clone();
+        let at = feet(w)?;
+        let near = |c: Cell| flat(c, trip.centre) <= f64::from(trip.radius);
+        let chest = w
+            .memory
+            .chests(&dim)
+            .into_iter()
+            .map(|(c, _)| c)
+            .filter(|c| near(*c) && !trip.chests.contains(c))
+            .min_by(|a, b| flat(*a, at).total_cmp(&flat(*b, at)));
+        if let Some(c) = chest {
+            if let Some(t) = self.structures.trip.as_mut() {
+                t.chests.insert(c);
+            }
+            if let Some(f) = Fetch::new(w, c, &trip.take, tick) {
+                self.note(
+                    tick,
+                    format!("structure chest: fetch from {}", fmt_cell(c)),
+                    format!(
+                        "the {} at {}: take {}",
+                        trip.kind.name(),
+                        fmt_cell(trip.centre),
+                        fmt_take(&trip.take)
+                    ),
+                );
+                return Some(Task::Fetch(Box::new(f)));
+            }
+        }
+        let arrived = flat(at, trip.centre) <= rules.detour.arrive_range;
+        if !arrived && trip.walks < rules.detour.walks {
+            if let Some(t) = self.structures.trip.as_mut() {
+                t.walks += 1;
+            }
+            let mut walk = Walk::far(trip.centre, rules.detour.arrive_range, tick);
+            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                self.note(
+                    tick,
+                    format!(
+                        "structure walk: to the {} at {}",
+                        trip.kind.name(),
+                        fmt_cell(trip.centre)
+                    ),
+                    format!(
+                        "walk {} of {}, {:.0} blocks off",
+                        trip.walks + 1,
+                        rules.detour.walks,
+                        flat(at, trip.centre)
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.structure_trip_end(w, &trip, tick, "no route there".to_owned());
+            return None;
+        }
+        let why = if arrived {
+            format!(
+                "arrived, {} chests seen and fetched from",
+                trip.chests.len()
+            )
+        } else {
+            format!("{} walks ended short of it", trip.walks)
+        };
+        self.structure_trip_end(w, &trip, tick, why);
+        None
+    }
+
+    fn structure_trip_end(&mut self, w: &World, trip: &Trip, tick: u64, why: String) {
+        let got = trip
+            .held_before
+            .iter()
+            .filter_map(|(k, n)| {
+                let d = w.inventory.count(*k) - n;
+                (d > 0).then(|| format!("{d} {}", k.name().unwrap_or("?")))
+            })
+            .collect::<Vec<_>>();
+        let got = if got.is_empty() {
+            "nothing".to_owned()
+        } else {
+            got.join(", ")
+        };
+        self.note(
+            tick,
+            format!(
+                "structure detour over: the {} at {}, got {got}",
+                trip.kind.name(),
+                fmt_cell(trip.centre)
+            ),
+            format!("{why}, {} ticks", tick.saturating_sub(trip.began)),
+        );
+        self.structures.visited.insert((trip.kind, trip.anchor));
+        self.structures.trip = None;
+    }
+}
+
+fn parts(v: &Value) -> String {
+    if v.parts.is_empty() {
+        return String::new();
+    }
+    format!(
+        " ({})",
+        v.parts
+            .iter()
+            .map(|(n, t)| format!("{n} {t:.0}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn marker(kind: BlockKind, pos: Cell, first_tick: u64) -> Marker {
+        Marker {
+            kind,
+            pos,
+            first_tick,
+        }
+    }
+
+    fn portal_markers(at: Cell) -> Vec<Marker> {
+        let (x, y, z) = at;
+        vec![
+            marker(BlockKind::CryingObsidian, (x, y, z), 10),
+            marker(BlockKind::Netherrack, (x + 2, y - 1, z), 12),
+            marker(BlockKind::Obsidian, (x - 1, y, z + 1), 14),
+        ]
+    }
+
+    #[test]
+    fn the_rules_read_and_every_name_is_a_kind() {
+        let r = rules().unwrap();
+        for s in &r.structure {
+            for (n, _) in &s.markers {
+                let known = match n.strip_prefix('#') {
+                    Some(tag) => data::generated::tags::block_tag(tag).is_some(),
+                    None => BlockKind::from_name(n).is_some(),
+                };
+                assert!(known, "marker {n}");
+            }
+            for (t, _) in &s.tables {
+                assert!(r.table.iter().any(|x| &x.name == t), "table {t}");
+            }
+        }
+        for t in &r.table {
+            for (n, _) in &t.items {
+                assert!(item(n).is_some(), "item {n} in {}", t.name);
+            }
+        }
+        for w in &r.worth {
+            assert!(item(&w.item).is_some(), "worth {}", w.item);
+            assert!(Stage::from_name(&w.until).is_some(), "until {}", w.until);
+        }
+        for c in &r.counts_as {
+            assert!(item(&c.item).is_some(), "counts_as {}", c.item);
+        }
+        for f in &r.food.items {
+            assert!(item(f).is_some_and(|k| data::generated::item_props::food_of(k).is_some()));
+        }
+    }
+
+    #[test]
+    fn markers_read_as_one_ruined_portal_with_its_confidence() {
+        let r = rules().unwrap();
+        let seen = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((60, 70, 0)),
+        );
+        assert_eq!(seen.len(), 1);
+        let s = &seen[0];
+        assert_eq!(s.kind, StructureKind::RuinedPortal);
+        assert_eq!(s.anchor, (60, 70, 0));
+        // 1 - (0.1 * 0.3 * 0.8)
+        assert!((s.confidence - 0.976).abs() < 1e-9, "{}", s.confidence);
+        // In the Nether the same blocks are no ruined portal.
+        assert!(read(&r, "minecraft:the_nether", &portal_markers((60, 70, 0))).is_empty());
+    }
+
+    /// The issue's done line: a ruined portal seen 60 blocks away is chosen when the bot lacks
+    /// obsidian (before the Nether: no portal yet, so its flint and steel, flint and food are
+    /// wanted); once the Nether is reached it is refused, both numbers said.
+    #[test]
+    fn a_ruined_portal_60_blocks_away_is_chosen_when_the_bot_lacks_obsidian() {
+        let r = rules().unwrap();
+        let seen = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((60, 70, 0)),
+        );
+        let s = &seen[0];
+        let feet = (0, 70, 0);
+        let lacking = Want {
+            held: BTreeMap::new(),
+            food: 0,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let d = decide(&r, s, feet, &lacking);
+        let Decision::Take { value, cost } = &d else {
+            unreachable!("chosen, not {d:?}")
+        };
+        assert!(value.ticks > *cost, "{} > {cost}", value.ticks);
+        assert!(value.take.contains(&(ItemKind::FlintAndSteel, 64)));
+        assert!((cost - (60.0 * 6.0 * 2.0 + 100.0)).abs() < 1.0, "{cost}");
+        let past = Want {
+            held: BTreeMap::new(),
+            food: 40,
+            reached: Some(Stage::Nether),
+        };
+        assert!(matches!(
+            decide(&r, s, feet, &past),
+            Decision::Refuse { .. }
+        ));
+    }
+
+    #[test]
+    fn a_portal_far_off_is_refused_and_a_full_pack_wants_nothing() {
+        let r = rules().unwrap();
+        let seen = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((900, 70, 0)),
+        );
+        let lacking = Want {
+            reached: Some(Stage::StonePickaxe),
+            ..Want::default()
+        };
+        assert!(matches!(
+            decide(&r, &seen[0], (0, 70, 0), &lacking),
+            Decision::Refuse { .. }
+        ));
+        let mut held = BTreeMap::new();
+        held.insert(ItemKind::IronIngot, 40);
+        held.insert(ItemKind::Flint, 3);
+        let full = Want {
+            held,
+            food: 40,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let near = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((20, 70, 0)),
+        );
+        let v = value(&r, &near[0], &full);
+        assert_eq!(v.ticks, 0.0, "{v:?}");
+    }
+
+    #[test]
+    fn a_desert_temple_and_a_bastion_are_barred() {
+        let r = rules().unwrap();
+        let temple = vec![
+            marker(BlockKind::BlueTerracotta, (100, 64, 100), 1),
+            marker(BlockKind::OrangeTerracotta, (101, 64, 100), 2),
+            marker(BlockKind::CutSandstone, (95, 70, 100), 3),
+        ];
+        let seen = read(&r, memory::structures::OVERWORLD, &temple);
+        assert_eq!(seen[0].kind, StructureKind::DesertTemple);
+        assert!(matches!(
+            decide(&r, &seen[0], (90, 64, 90), &Want::default()),
+            Decision::Barred(_)
+        ));
+        let bastion = vec![marker(BlockKind::GildedBlackstone, (0, 40, 0), 1)];
+        let seen = read(&r, "minecraft:the_nether", &bastion);
+        assert!(matches!(
+            decide(&r, &seen[0], (5, 40, 5), &Want::default()),
+            Decision::Barred(_)
+        ));
+    }
+
+    #[test]
+    fn a_shipwreck_is_worth_its_iron_before_the_gear() {
+        let r = rules().unwrap();
+        let hull: Vec<Marker> = (0..6)
+            .map(|i| marker(BlockKind::OakPlanks, (40 + i, 55, 10), 5))
+            .collect();
+        let seen = read(&r, memory::structures::OVERWORLD, &hull);
+        assert_eq!(seen[0].kind, StructureKind::Shipwreck);
+        let v = value(
+            &r,
+            &seen[0],
+            &Want {
+                reached: Some(Stage::StonePickaxe),
+                food: 40,
+                ..Want::default()
+            },
+        );
+        assert!(v.take.contains(&(ItemKind::IronIngot, 64)), "{v:?}");
+        assert!(v.ticks > 5000.0, "{v:?}");
+        // Planks deep under ground (a flooded mineshaft) are no wreck.
+        let shaft: Vec<Marker> = (0..6)
+            .map(|i| marker(BlockKind::OakPlanks, (40 + i, 10, 10), 5))
+            .collect();
+        assert!(read(&r, memory::structures::OVERWORLD, &shaft).is_empty());
+    }
+
+    #[test]
+    fn the_trap_cells_are_under_the_blue_terracotta() {
+        let r = rules().unwrap();
+        let (plate, tnt, shaft) = trap_cells(&r, (100, 64, 100));
+        assert_eq!(plate, (100, 53, 100));
+        assert_eq!(tnt.len(), 9);
+        assert!(tnt.contains(&(99, 51, 101)));
+        assert_eq!(shaft.len(), 99);
+        assert!(shaft.contains(&plate), "the plate stands in the room's air");
+        assert!(trap(BlockKind::StonePressurePlate));
+        assert!(trap(BlockKind::OakPressurePlate));
+        assert!(trap(BlockKind::Tripwire));
+        assert!(!trap(BlockKind::Stone));
+    }
+}

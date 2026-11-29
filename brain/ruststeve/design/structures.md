@@ -1,0 +1,70 @@
+---
+title: Structures
+description: How ruststeve reads a village, a ruined portal, a shipwreck, a desert temple or a bastion from marker blocks it has seen exposed (never from structure data), what the jar's loot tables say its chests hold, when a detour to its chests is worth the walk, and how a pressure plate is never stepped on (issue 84).
+type: reference
+tags: [structures, loot, memory, plan, traps, no-xray]
+aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
+status: verified
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@1e310b4
+sourceRefs:
+  - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
+  - "ruststeve:crates/memory/src/structures.rs#pub const OVERWORLD_MARKERS: [BlockKind; 23] = ["
+  - "ruststeve:crates/plan/src/structures.rs#pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {"
+  - "ruststeve:crates/plan/src/structures.rs#pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {"
+  - "ruststeve:crates/plan/src/structures.rs#pub fn decide(rules: &Rules, s: &Seen, feet: Cell, want: &Want) -> Decision {"
+  - "ruststeve:crates/plan/src/structures.rs#pub fn structures_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {"
+  - "ruststeve:crates/plan/src/structures.rs#pub fn trap(kind: BlockKind) -> bool {"
+  - "ruststeve:crates/plan/src/path.rs#k if crate::structures::trap(k) => return Class::Awkward,"
+  - "ruststeve:config/structures.toml#kind = \"ruined_portal\""
+  - "ruststeve:config/structures.toml#plate = [0, -11, 0]"
+  - "ruststeve:crates/plan/tests/structures.rs#fn a_desert_temple_plate_is_never_stepped_on() {"
+related:
+  - "[[ruststeve/design/_moc|Design]]"
+  - "[[memory-sightings]]"
+  - "[[chests]]"
+  - "[[strict-no-xray]]"
+---
+
+# Structures
+
+Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure chest and a village smith's, flint and steel at a ruined portal, bread in every village house. The bot finds them the way it finds anything, by what it has seen.
+
+## Key files
+- `crates/memory/src/structures.rs`: the markers memory keeps (`Markers`, `record_marker`, `forget_marker`, `markers_near`).
+- `crates/plan/src/structures.rs`: reading markers as structures, the worth of their loot, the detour rule, the gate and the trip, the trap predicate.
+- `config/structures.toml`: every structure's markers and weights, its chests, the loot tables' expected counts, each item's worth, the detour's numbers, the desert temple's trap layout.
+- `crates/plan/tests/structures.rs`: the plate and the 60-block ruined portal through the gate.
+
+## Markers, seen only
+- A marker is a block only a structure places in its dimension: crying obsidian, netherrack, magma, gold blocks and obsidian for a ruined portal; a bell, dirt paths, beds and job blocks for a village; planks with water on a face for a shipwreck; blue and orange terracotta, cut and chiseled sandstone for a desert temple; gilded blackstone and polished blackstone bricks for a bastion; pressure plates and tripwire anywhere.
+- `Memory::record_marker` takes a `Seen` (the shared seen path, [[memory-sightings]]): a marker buried in rock is never kept. Never chunk data alone, heightmaps, structure starts or any server structure info ([[strict-no-xray]]). Planks count only with water on a face, so a village's houses mark nothing alone.
+- At most `MARKERS_KEPT` (32) cells a kind and chunk column, the first seen, each with its first tick. A cell seen to hold something else leaves the record. Older stores read the record as empty.
+
+## Reading a structure
+- `read`: for each rule of the dimension, the markers it names inside its y band, oldest first, each joined to the first structure of that kind whose first marker is within `radius`, else a new one. The centre is the markers' mean.
+- Confidence is 1 minus the product of (1 minus weight) over the distinct marker names seen: crying obsidian alone is 0.9, a bell 0.95, a dirt path 0.6.
+- The planner notes each structure once when first seen ("structure seen: ...", with its markers) and once when its confidence passes the bar (0.6).
+
+## Loot and worth
+- The expected count of each item in one chest is read from the 26.1.2 jar's loot tables (probe 46208059851): mean rolls times weight share times mean count. A shipwreck's treasure chest holds 8.1 iron ingots and 12 nuggets; a weaponsmith's 1.5 ingots; a ruined portal's 0.6 flint and steel, 1.5 flint, 0.9 obsidian.
+- An item is worth `ticks` while the run is short of `want` before the stage `until`. Iron is 1,380 ticks an ingot until `ready` (docs/problems/seeds.md G3); food 375 ticks a hunger point until `ready` (G1). Armour, tools and buckets count as their ingots (`counts_as`). Obsidian and gold are worth 0 until something spends them (the cast pours every frame block; #82's barter is not merged).
+- A structure's worth is its confidence times the sum, over the items short, of the expected count capped at the shortfall times each item's worth.
+
+## The detour
+- `structures_gate` runs after the stash gate as the planner chooses an idle task, every 20 ticks. A chest task, an `Enter` or a defence already chosen is left alone; nothing is weighed under danger.
+- Cost: the straight distance to the centre times 6 ticks a block times 2 (there and back), plus 100 ticks a chest. Taken when the worth is more; one note per decision, taken or refused, with both numbers and each item's share. A structure is weighed again only after the stage changes.
+- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre (at most two walks); then the trip ends with a note of what it got. Danger drops it, noted.
+- Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes).
+
+## The trap
+- From `DesertPyramidPiece.postProcess` (javap, probe 46208059851): under the blue terracotta at the floor's centre, a 3 by 3 shaft of air runs 11 down; the stone pressure plate is at its bottom's centre; 9 TNT lie two under the room's floor; the four chests stand two out from the plate. `trap_cells` gives those cells.
+- `path::classify` makes every pressure plate and tripwire `Awkward`: never a feet cell, never a landing.
+
+## Limits
+- The world does not yet record markers: its hooks wait for gen-xray's true sight in main (director, 2026-11-28). Until then no marker is seen in a run and the gate never fires live.
+- Village chest counts per structure are estimates; docs/problems/structures.md has the walls.
+
+## See also
+- [[chests]] - the Fetch the trip uses.
+- [[memory-sightings]] - the seen rule.

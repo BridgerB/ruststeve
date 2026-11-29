@@ -1,0 +1,296 @@
+# Structures (issue 84, brain/ruststeve/design/structures.md): what a seen structure is, what its
+# chests hold, what that is worth to the run, and when a detour to it is taken. Compiled into the
+# planner (include_str!, commit-pinned): an edit needs a rebuild.
+#
+# The bot knows a structure only from markers memory has seen with an exposed face
+# (memory::structures, the shared seen path): never from unseen chunk data, heightmaps,
+# structure starts or anything the server says about its structures (strict no X-ray).
+
+# --- The detour rule (plan::structures) ---
+[detour]
+# A detour is weighed this often while the planner chooses (the stage ladder's own
+# STAGE_EVERY_TICKS, 20).
+every_ticks = 20
+# Markers are read in the chunk columns within this of the feet: 6 columns is 96 blocks, past
+# the issue's 60-block case and inside a 10-chunk view distance (race.toml's server).
+look_columns = 6
+# Ticks a block of the walk there and back: the walk's 4.317 blocks a second (physics, vanilla's
+# walking speed 0.1 at 20 ticks: 4.63 ticks a block) times 1.3 for a route's bends over the
+# straight line (an estimate; the walk's own ledger lines will measure it).
+ticks_per_block = 6.0
+# The walk is there and back: the detour leaves the task it was choosing and comes back to it.
+legs = 2.0
+# Ticks to open a chest and move what is wanted: issue 77's k01-task on a real server opened,
+# moved three kinds and closed in 15 plan ticks (parity 46128707215); 100 leaves room for the
+# approach's last steps.
+open_ticks = 100
+# Within this of a structure's centre the walk there is over and its chests are looked for.
+arrive_range = 6.0
+# A structure whose confidence is under this is never weighed (one weak marker alone).
+bar = 0.6
+# At most this many walks toward one structure before the detour gives it up (a progress
+# invariant: two walks that end short mean no route).
+walks = 2
+
+# --- What each structure is, from its markers ---
+# markers: [block name or #tag, weight]. A structure's confidence is 1 minus the product of
+# (1 minus weight) over the distinct marker names seen within `radius` of its first marker.
+# radius: blocks (horizontal) a structure's markers span from its first marker. band: the y
+# range a marker counts in. tables: [loot table, expected chests a structure of this kind
+# holds]. refuse: a reason the detour is never taken.
+
+[[structure]]
+kind = "ruined_portal"
+dimension = "minecraft:overworld"
+# The largest templates (ruined_portal/giant_portal_*) are about 15 blocks across.
+radius = 16
+# Crying obsidian and netherrack grow in no overworld feature (the 26.1.2 jar's worldgen):
+# strong alone. Magma also floors ocean ravines; obsidian forms where lava meets water; gold
+# blocks are a portal's or a buried hoard's.
+markers = [["crying_obsidian", 0.9], ["netherrack", 0.7], ["gold_block", 0.4], ["magma_block", 0.3], ["obsidian", 0.2]]
+band = [-64, 320]
+# One chest a ruined portal (RuinedPortalPiece places one, probe 46208059851).
+tables = [["ruined_portal", 1.0]]
+
+[[structure]]
+kind = "village"
+dimension = "minecraft:overworld"
+# A village's houses spread about 80 blocks; the bot loots the houses near the markers it saw.
+radius = 40
+# A bell is placed only by a village's meeting point; paths and job blocks are villages' (and
+# a player's, never here). Beds also stand in igloos; hay bales in pillager outposts.
+markers = [["bell", 0.95], ["dirt_path", 0.6], ["#beds", 0.5], ["composter", 0.4], ["smithing_table", 0.5], ["fletching_table", 0.4], ["cartography_table", 0.4], ["lectern", 0.4], ["barrel", 0.3], ["smoker", 0.4], ["blast_furnace", 0.4], ["grindstone", 0.4], ["stonecutter", 0.4], ["loom", 0.4], ["hay_block", 0.3]]
+band = [-64, 320]
+# Expected chests near the markers seen, by kind: an estimate (a village has a house chest in
+# about half its houses and one smith in two to four villages; to be counted on the seeds by a
+# probe, docs/problems/structures.md). The house table is the plains one: the biome's own
+# house table is not known from the markers.
+tables = [["village/village_plains_house", 1.5], ["village/village_weaponsmith", 0.25], ["village/village_toolsmith", 0.15], ["village/village_armorer", 0.1], ["village/village_temple", 0.25], ["village/village_butcher", 0.2]]
+
+[[structure]]
+kind = "shipwreck"
+dimension = "minecraft:overworld"
+# A wreck is at most about 30 blocks long (the shipwreck templates).
+radius = 16
+# Planks with water on a face (memory keeps planks only then): a hull in the sea. A flooded
+# mineshaft is planks in water too, deep under ground: the band keeps markers near the sea
+# (sea level 63; wrecks lie on the ocean floor, 30 to 63, or beached).
+markers = [["#planks", 0.7]]
+band = [30, 70]
+# A whole wreck holds a supply, a treasure and a map chest; a broken one fewer (an estimate:
+# ShipwreckPieces' templates).
+tables = [["shipwreck_supply", 0.7], ["shipwreck_treasure", 0.7], ["shipwreck_map", 0.5]]
+
+[[structure]]
+kind = "desert_temple"
+dimension = "minecraft:overworld"
+# A desert pyramid is 21 by 21 (DesertPyramidPiece's width and depth, probe 46208059851).
+radius = 16
+# Orange terracotta also bands the badlands, but never with blue terracotta or cut sandstone.
+markers = [["blue_terracotta", 0.8], ["orange_terracotta", 0.4], ["cut_sandstone", 0.4], ["chiseled_sandstone", 0.4]]
+band = [-64, 320]
+# Four chests in the hidden room (DesertPyramidPiece.postProcess: one each way, probe
+# 46208059851).
+tables = [["desert_pyramid", 4.0]]
+# Its chests are in a room sealed in rock: memory's seen path still counts a sealed pocket's
+# faces (gen-xray, brain/ruststeve/decisions/strict-no-xray.md), and no safe way down is built
+# (the shaft drops onto the plate). Refused until both are in main (director, 2026-11-28).
+refuse = "the hidden room is sealed and no safe way down exists yet"
+
+[[structure]]
+kind = "bastion"
+dimension = "minecraft:the_nether"
+radius = 32
+markers = [["gilded_blackstone", 0.9], ["polished_blackstone_bricks", 0.6], ["chiseled_polished_blackstone", 0.6]]
+band = [-64, 320]
+tables = [["bastion_other", 2.0], ["bastion_bridge", 1.0]]
+# Piglin brutes guard it and never turn neutral (probe 46181408588): a detour there is a fight.
+refuse = "piglin brutes guard it: a detour there is a fight"
+
+# --- The trap ---
+# A desert temple's hidden room, from DesertPyramidPiece.postProcess (javap, probe 46208059851):
+# offsets from the blue terracotta at the floor's centre (10, 0, 10 in the piece). The room's
+# air runs 3 by 3 from 1 to 11 under it (9..11, -11..-1, 9..11); the stone pressure plate is at
+# its bottom's centre; 9 TNT are two under the room's floor (9..11, -13, 9..11); the four chests
+# stand 2 out from the plate at its height, in alcoves. A dig of the floor over the room drops
+# the digger 11 blocks onto the plate.
+[trap]
+plate = [0, -11, 0]
+tnt = [[-1, -13, -1], [1, -13, 1]]
+shaft = [[-1, -11, -1], [1, -1, 1]]
+chests = [[2, -11, 0], [-2, -11, 0], [0, -11, 2], [0, -11, -2]]
+
+# --- What an item is worth to the run ---
+# ticks: what one costs the bot otherwise, while it is short. want: how many the run needs
+# before `until`; the worth is counted only while the stage reached is under `until`. Items
+# that stand for others (iron armour for its ingots) are in [[counts_as]].
+
+[[worth]]
+item = "iron_ingot"
+# Gear, the iron pickaxe, two buckets and the flint and steel: 5 + 8 + 7 + 2 + 3 + 6 + 1 iron
+# (world::stage::Stage::Ready).
+want = 32
+until = "ready"
+# docs/problems/seeds.md G3: from stone_pickaxe, gear's median 34,500 run ticks on typecraft
+# (race 46130982111, 2 of 14) for about 25 iron: 1,380 a ingot. Most bots never gear at all.
+ticks = 1380
+
+[[worth]]
+item = "flint"
+want = 1
+until = "nether"
+# An estimate: gravel drops flint one dig in ten (the gravel loot table); ten digs of gravel
+# seen near, about 40 ticks each.
+ticks = 400
+
+[[worth]]
+item = "obsidian"
+want = 10
+until = "nether"
+# 0 until the cast places held obsidian: it pours every frame block from lava and water
+# (plan::build, plan::cast), so obsidian in the pack saves nothing yet
+# (docs/problems/structures.md wall 2).
+ticks = 0
+
+[[worth]]
+item = "gold_ingot"
+want = 4
+until = "pearls_12"
+# 0 on main: nothing spends gold yet (issue 82's barter and gold boots are not merged).
+ticks = 0
+
+# Food: hunger points of safe food (world::stage::safe_food) up to the ready stocking's
+# READY_FOOD (32). docs/problems/seeds.md G1: the opening hunt explores 18,000 ticks for 48
+# food points and most bots find none; 18,000 / 48 = 375 ticks a point is the least it costs.
+[food]
+want = 32
+until = "ready"
+ticks_per_point = 375
+# The safe foods the loot tables hold (world::stage::safe_food leaves out rotten flesh, spider eyes,
+# poisonous potatoes, suspicious stew and golden apples); each counts its nutrition (the jar).
+items = ["bread", "apple", "potato", "carrot", "golden_carrot", "baked_potato", "cooked_porkchop", "porkchop", "beef", "mutton", "cod", "salmon", "sweet_berries"]
+
+# What an item stands for when held: its worth is the worth of what it counts as.
+[[counts_as]]
+item = "flint_and_steel"
+as = [["iron_ingot", 1], ["flint", 1]]
+[[counts_as]]
+item = "iron_pickaxe"
+as = [["iron_ingot", 3]]
+[[counts_as]]
+item = "iron_sword"
+as = [["iron_ingot", 2]]
+[[counts_as]]
+item = "iron_helmet"
+as = [["iron_ingot", 5]]
+[[counts_as]]
+item = "iron_chestplate"
+as = [["iron_ingot", 8]]
+[[counts_as]]
+item = "iron_leggings"
+as = [["iron_ingot", 7]]
+[[counts_as]]
+item = "iron_boots"
+as = [["iron_ingot", 4]]
+[[counts_as]]
+item = "iron_shovel"
+as = [["iron_ingot", 1]]
+[[counts_as]]
+item = "bucket"
+as = [["iron_ingot", 3]]
+[[counts_as]]
+item = "water_bucket"
+as = [["iron_ingot", 3]]
+[[counts_as]]
+item = "raw_iron"
+as = [["iron_ingot", 1]]
+
+# --- The loot tables: the expected count of each item in one chest ---
+# From the 26.1.2 jar's data/minecraft/loot_table/chests/*.json (probe 46208059851): for each
+# pool, the mean rolls times the entry's weight over the pool's total weight times the mean
+# count (uniform counts are whole numbers, min to max). Only items the run can use are listed;
+# the rest of each table is in the probe's artifact.
+
+[[table]]
+name = "ruined_portal"
+items = [["iron_nugget", 8.141], ["gold_nugget", 3.166], ["flint", 1.508], ["obsidian", 0.905], ["flint_and_steel", 0.603], ["fire_charge", 0.603], ["golden_carrot", 0.603], ["gold_ingot", 0.377], ["golden_apple", 0.226], ["golden_boots", 0.226], ["golden_pickaxe", 0.226], ["gold_block", 0.023]]
+
+[[table]]
+name = "shipwreck_supply"
+items = [["wheat", 7.854], ["rotten_flesh", 5.610], ["carrot", 3.250], ["coal", 2.321], ["potato", 2.167], ["poisonous_potato", 2.167], ["pumpkin", 0.310], ["leather_helmet", 0.232], ["leather_chestplate", 0.232], ["leather_leggings", 0.232], ["leather_boots", 0.232], ["tnt", 0.116]]
+
+[[table]]
+name = "shipwreck_treasure"
+items = [["iron_nugget", 12.031], ["iron_ingot", 8.100], ["emerald", 3.600], ["gold_nugget", 2.406], ["gold_ingot", 0.900], ["diamond", 0.150]]
+
+[[table]]
+name = "shipwreck_map"
+items = [["paper", 8.684], ["feather", 2.368], ["book", 1.184], ["map", 1.079], ["compass", 0.079], ["clock", 0.079]]
+
+[[table]]
+name = "desert_pyramid"
+items = [["bone", 5.118], ["rotten_flesh", 5.118], ["gunpowder", 3.600], ["string", 3.600], ["sand", 3.600], ["gold_ingot", 0.820], ["iron_ingot", 0.547], ["golden_apple", 0.243], ["diamond", 0.121]]
+
+[[table]]
+name = "nether_bridge"
+items = [["gold_ingot", 1.154], ["nether_wart", 0.962], ["iron_ingot", 0.577], ["diamond", 0.385], ["obsidian", 0.231], ["golden_chestplate", 0.192], ["flint_and_steel", 0.192]]
+
+[[table]]
+name = "bastion_treasure"
+items = [["gold_ingot", 2.333], ["iron_ingot", 2.333], ["gold_block", 1.361], ["iron_block", 1.361], ["crying_obsidian", 1.556], ["diamond", 0.536]]
+
+[[table]]
+name = "bastion_other"
+items = [["arrow", 5.923], ["golden_carrot", 1.551], ["iron_nugget", 1.346], ["obsidian", 1.346], ["gold_nugget", 1.346], ["string", 1.346], ["gold_ingot", 0.700], ["iron_ingot", 0.700], ["cooked_porkchop", 0.269], ["iron_sword", 0.200], ["golden_boots", 0.200], ["crossbow", 0.167]]
+
+[[table]]
+name = "bastion_bridge"
+items = [["arrow", 6.600], ["iron_nugget", 2.400], ["gold_nugget", 2.400], ["string", 2.100], ["leather", 1.200], ["gold_ingot", 0.750], ["iron_ingot", 0.750], ["crossbow", 0.115], ["golden_boots", 0.115]]
+
+[[table]]
+name = "village/village_weaponsmith"
+items = [["iron_ingot", 1.542], ["bread", 1.542], ["apple", 1.542], ["obsidian", 1.285], ["gold_ingot", 0.514], ["diamond", 0.308], ["iron_pickaxe", 0.257], ["iron_sword", 0.257], ["iron_chestplate", 0.257], ["iron_helmet", 0.257], ["iron_leggings", 0.257], ["iron_boots", 0.257]]
+
+[[table]]
+name = "village/village_toolsmith"
+items = [["stick", 4.151], ["bread", 3.113], ["iron_ingot", 1.557], ["iron_pickaxe", 0.519], ["iron_shovel", 0.519], ["diamond", 0.208], ["gold_ingot", 0.208], ["coal", 0.208]]
+
+[[table]]
+name = "village/village_armorer"
+items = [["bread", 3.750], ["iron_ingot", 1.500], ["iron_helmet", 0.375], ["emerald", 0.375]]
+
+[[table]]
+name = "village/village_plains_house"
+items = [["potato", 5.116], ["apple", 3.837], ["bread", 3.198], ["emerald", 0.640], ["gold_nugget", 0.256], ["feather", 0.128]]
+
+[[table]]
+name = "village/village_savanna_house"
+items = [["wheat_seeds", 3.587], ["bread", 2.989], ["emerald", 0.598], ["bucket", 0.120], ["torch", 0.179]]
+
+[[table]]
+name = "village/village_taiga_house"
+items = [["potato", 4.074], ["spruce_log", 3.056], ["bread", 2.546], ["sweet_berries", 2.037], ["iron_nugget", 0.306]]
+
+[[table]]
+name = "village/village_snowy_house"
+items = [["potato", 4.151], ["bread", 2.594], ["coal", 1.297], ["furnace", 0.104]]
+
+[[table]]
+name = "village/village_desert_house"
+items = [["wheat", 6.111], ["bread", 3.819], ["emerald", 0.306]]
+
+[[table]]
+name = "village/village_temple"
+items = [["bread", 5.066], ["rotten_flesh", 5.066], ["redstone", 1.447], ["gold_ingot", 0.724], ["emerald", 0.724]]
+
+[[table]]
+name = "village/village_butcher"
+items = [["porkchop", 1.286], ["beef", 1.286], ["mutton", 1.286], ["wheat", 1.286], ["coal", 0.643]]
+
+[[table]]
+name = "village/village_fisher"
+items = [["cod", 1.091], ["coal", 1.091], ["salmon", 0.545], ["water_bucket", 0.545]]
+
+[[table]]
+name = "village/village_fletcher"
+items = [["feather", 1.565], ["flint", 1.565], ["stick", 1.565], ["arrow", 0.522]]

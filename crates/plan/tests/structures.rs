@@ -1,0 +1,156 @@
+//! Issue 84 (brain/ruststeve/design/structures.md): structures read from seen markers, the loot
+//! detour, and the trap. Hand-built worlds, no bot and no server.
+
+use data::BlockKind;
+use memory::Seen;
+use memory::structures::OVERWORLD;
+use plan::path::{Cells, Goal, Status, plan};
+use plan::{Aim, Plan, Task};
+use protocol::S2c;
+use sim::nether::nether_type;
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().unwrap().default_state
+}
+
+fn table() -> std::sync::Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    std::sync::Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+/// A flat overworld (grass at y 63, feet at 64) with `blocks` set, the player at `at`.
+fn world(radius: i32, blocks: &[((i32, i32, i32), BlockKind)], at: [f64; 3]) -> World {
+    let mut m = sim::flat_world(radius, 63).unwrap();
+    for ((x, y, z), k) in blocks {
+        m.set_block(*x, *y, *z, state(*k)).unwrap();
+    }
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: nether_type(),
+        dimension: OVERWORLD.to_owned(),
+        game_type: 0,
+    }));
+    for ((x, z), c) in &m.columns {
+        w.step(&Event::Packet(S2c::LevelChunkWithLight {
+            x: *x,
+            z: *z,
+            column: c.column.clone(),
+        }));
+    }
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+    w.player.health = Some(20.0);
+    w
+}
+
+/// The issue's done line: a desert temple's plate is never stepped on. A route across a floor
+/// with the plate on the straight line goes round it; a goal on the plate has no route; the
+/// plate's cell is never a place to stand, so no drop lands on it.
+#[test]
+fn a_desert_temple_plate_is_never_stepped_on() {
+    let plate = (3, 64, 0);
+    let w = world(
+        1,
+        &[(plate, BlockKind::StonePressurePlate)],
+        [0.5, 64.0, 0.5],
+    );
+    let route = plan(&w, (0, 64, 0), &Goal::Block { pos: (6, 64, 0) }, 4000);
+    assert_eq!(route.status, Status::Found, "{route:?}");
+    assert!(
+        !route.waypoints.contains(&plate),
+        "the route steps on the plate: {:?}",
+        route.waypoints
+    );
+    let onto = plan(&w, (0, 64, 0), &Goal::Block { pos: plate }, 4000);
+    assert_ne!(
+        onto.status,
+        Status::Found,
+        "a route onto the plate: {onto:?}"
+    );
+    let mut cells = Cells::new(&w);
+    assert!(
+        !cells.standable(plate),
+        "the plate's cell is no place to stand"
+    );
+    assert!(cells.standable((3, 64, 1)), "the floor beside it is");
+}
+
+/// The same plate at the bottom of a pit: the drop into the pit's only cell is never taken.
+#[test]
+fn no_drop_lands_on_a_plate() {
+    let plate = (3, 61, 0);
+    let mut blocks = vec![(plate, BlockKind::StonePressurePlate)];
+    // A 1 by 1 pit three deep at (3, 61..63, 0): grass and the two cells under it dug.
+    blocks.extend([(3, 63, 0), (3, 62, 0)].map(|c| (c, BlockKind::Air)));
+    let w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    let into = plan(&w, (0, 64, 0), &Goal::Xz { pos: (3, 0, 0) }, 4000);
+    assert!(
+        into.status != Status::Found || !into.waypoints.contains(&plate),
+        "the route drops onto the plate: {into:?}"
+    );
+}
+
+fn see(w: &mut World, pos: (i32, i32, i32), kind: BlockKind, tick: u64) {
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, pos, state(kind), n).unwrap();
+    assert!(w.memory.record_marker(&seen, n, tick));
+}
+
+/// The issue's done line, through the planner's gate: a ruined portal seen 60 blocks away,
+/// with no obsidian, no flint and steel and no food held, is taken (noted with both numbers,
+/// the trip begun); its first sighting is noted once.
+#[test]
+fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
+    let mut w = world(5, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (60, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (62, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (59, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    let notes: Vec<String> = p
+        .events
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect();
+    let seen = notes
+        .iter()
+        .filter(|n| n.starts_with("structure seen: ruined portal"))
+        .count();
+    assert_eq!(seen, 1, "{notes:#?}");
+    let taken = notes
+        .iter()
+        .find(|n| n.starts_with("structure detour taken: ruined portal"))
+        .unwrap_or_else(|| unreachable!("no detour taken: {notes:#?}"));
+    assert!(taken.contains("the walk costs"), "{taken}");
+    assert!(
+        p.structures.trip.is_some() || notes.iter().any(|n| n.contains("structure detour over"))
+    );
+    // Weighed once at this stage: the next look says nothing new.
+    let before = p.events.len();
+    p.structures.trip = None;
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
+}
+
+/// A marker buried in rock is never seen, so no structure is read from it.
+#[test]
+fn a_buried_marker_makes_no_structure() {
+    let stone = Some(state(BlockKind::Stone));
+    let seen = Seen::check(OVERWORLD, (0, 30, 0), state(BlockKind::Bell), [stone; 6]);
+    assert!(seen.is_none());
+    let w = world(1, &[], [0.5, 64.0, 0.5]);
+    assert!(w.memory.markers(OVERWORLD).is_empty());
+}

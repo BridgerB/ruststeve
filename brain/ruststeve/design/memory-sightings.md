@@ -5,8 +5,8 @@ type: reference
 tags: [memory, sightings, no-xray, facts, world]
 aliases: [Memory, Sighting, Seen, watched kinds, exposed face, memory crate, facts with time]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@bd9b55c clojurecraft@be85a92
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@1e310b4 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#/// A block seen with an exposed face. Only `Seen::check` makes one."
   - "ruststeve:crates/memory/src/lib.rs#pub fn record_source(&mut self, seen: SeenSource) -> bool {"
@@ -60,6 +60,9 @@ The `memory` crate (core, no I/O) is clojurecraft's sighting store in Rust ([[cc
 ## Issue 20 part 2: crystals destroyed
 
 - `crystals_destroyed` (`record_crystal_destroyed`): the End's spikes (centre columns, `world::stage::SPIKES`) whose crystal was seen destroyed, a removal with its blast at its spot (the world decides, `World::crystal_removed` and `crystal_blast`), or a spike seen bare for `CRYSTAL_ABSENT_TICKS` (400) running with the bot within 60 of the fountain (`crystals_absent_tick`: a development start's RCON kill). It lives in memory so a snapshot's resume keeps the count; older stores read it as empty. The stages `crystals_5`, `crystals_1` and `crystals` count from it, never from the crystals tracked (race 46044026128: a resume's re-send read as "5 left" on tick 40 in every lane).
+
+## Issue 84: structure markers
+- `Memory::record_marker` (`memory::structures`) keeps blocks only a structure places (crying obsidian, a bell, dirt paths, beds, blue terracotta, gilded blackstone, pressure plates, planks with water on a face), each from a `Seen` only, at most `MARKERS_KEPT` (32) a kind and column, with its first tick. A cell seen to hold something else leaves the record (`forget_marker`). The planner reads structures from them ([[structures]]). Markers are not sightings: they do not enter the log. The world does not record them yet (its hooks follow gen-xray in main).
 
 ## See also
 - [[hist-no-xray]] - why the rule.
