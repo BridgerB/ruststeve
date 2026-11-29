@@ -450,6 +450,9 @@ pub struct Trip {
     pub began: u64,
     /// What was held of each kind taken when the trip began: the ledger's "got".
     pub held_before: BTreeMap<ItemKind, i64>,
+    /// The trip waited under danger (said once).
+    #[serde(default)]
+    pub paused: bool,
 }
 
 /// The planner's structure state (a `Plan` field).
@@ -591,6 +594,7 @@ impl Plan {
                         walks: 0,
                         began: tick,
                         held_before,
+                        paused: false,
                     });
                     if let Some(t) = self.structure_trip(w, &rules, tick) {
                         return t;
@@ -655,8 +659,23 @@ impl Plan {
     /// end (noted with what it got). `None` once it is over or dropped.
     fn structure_trip(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
         let trip = self.structures.trip.clone()?;
+        // Under danger the trip waits (the planner's own choice goes ahead: a defence, an
+        // escape); it is said once a trip, and the trip goes on once the danger has passed.
         if let Some(why) = self.structure_danger(w) {
-            self.structure_trip_end(w, &trip, tick, format!("dropped: {why}"));
+            if !trip.paused {
+                if let Some(t) = self.structures.trip.as_mut() {
+                    t.paused = true;
+                }
+                self.note(
+                    tick,
+                    format!(
+                        "structure detour waits: the {} at {}",
+                        trip.kind.name(),
+                        fmt_cell(trip.centre)
+                    ),
+                    why,
+                );
+            }
             return None;
         }
         let dim = w.dimension.as_ref()?.name.clone();

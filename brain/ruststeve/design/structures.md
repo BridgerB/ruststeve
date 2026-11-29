@@ -54,7 +54,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 ## The detour
 - `structures_gate` runs after the stash gate as the planner chooses an idle task, every 20 ticks. A chest task, an `Enter` or a defence already chosen is left alone; nothing is weighed under danger.
 - Cost: the straight distance to the centre times 6 ticks a block times 2 (there and back), plus 100 ticks a chest. Taken when the worth is more; one note per decision, taken or refused, with both numbers and each item's share. A structure is weighed again only after the stage changes.
-- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre (at most two walks); then the trip ends with a note of what it got. Danger drops it, noted.
+- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre (at most two walks); then the trip ends with a note of what it got. Under danger it waits (noted once) and the planner's own choice goes ahead. The structure walk is an `Explore`, so its end counts as an explore (the explored list, a far walk's fail count).
 - Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes).
 
 ## The trap
