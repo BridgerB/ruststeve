@@ -297,6 +297,40 @@ pub fn away_step(w: &World, body: &physics::Body, foe: [f64; 3]) -> Option<f64> 
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, yaw)| yaw)
 }
+
+// >>> strafe (70): wall L3, never into a dead end.
+/// `away_step` whose step has ground that runs on `run` steps farther from `foe` past it
+/// (`path::open_run`, `Goal::AwayOpen`'s own test): away steps walked a bot into a corridor's
+/// dead end while the creeper came on behind (70-parity's corridor tests; b12's pocket). `None`
+/// when no step of the sixteen has such a run: the retreat then routes, or finds its way out.
+pub fn away_step_open(w: &World, body: &physics::Body, foe: [f64; 3], run: u32) -> Option<f64> {
+    let now = distance(body.pos, foe);
+    let start = crate::path::feet_cell(body.pos);
+    let foe_cell = crate::path::feet_cell(foe);
+    let mut cells = crate::path::Cells::new(w);
+    (0..16)
+        .map(|i| f64::from(i) * 22.5)
+        .filter_map(|yaw| {
+            let rad = yaw.to_radians();
+            let p = [
+                body.pos[0] - rad.sin() * 1.2,
+                body.pos[1],
+                body.pos[2] + rad.cos() * 1.2,
+            ];
+            let c = crate::path::feet_cell(p);
+            let open = cells.at(c) != crate::path::Class::Solid
+                && cells.at((c.0, c.1 + 1, c.2)) != crate::path::Class::Solid;
+            let gain = distance(p, foe) - now;
+            (open
+                && gain >= 0.3
+                && safe_ahead(w, body, yaw)
+                && crate::path::open_run(&mut cells, c, foe_cell, run, start))
+            .then_some((gain, yaw))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, yaw)| yaw)
+}
+// <<< strafe (70)
 // <<< E2
 
 fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
@@ -1211,6 +1245,25 @@ impl Defend {
                         crate::retreat_out::Outcome::Idle => {}
                     }
                 }
+                // The step away, only onto ground that runs on (`away_step_open`): into a dead
+                // end it is no way away.
+                let step_away = (never && d <= NEVER_CLOSE)
+                    .then(|| away_step_open(w, &body, pos, rules.away_run))
+                    .flatten();
+                // A route dropped for closing on the foe, and no step away: the only way runs at
+                // it, so the way out (a wall in its way in, a dig away) is judged now, before it
+                // closes (70-parity's corridor: away steps ran into the dead end, the creeper on).
+                if closes.is_some() && step_away.is_none() {
+                    self.notes.push(format!(
+                        "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                    ));
+                    let (_, run) =
+                        self.way_out
+                            .now(w, &body, pos, out, tick, &mut self.notes, &out_label);
+                    if let Some((c, act)) = run {
+                        return (c, act, DefendStatus::Running);
+                    }
+                }
                 // <<< strafe (70)
                 // >>> E2 (issue 20, docs/problems/end-portal.md wall 12): a creeper near is never
                 // struck and never walked back past: each tick the step of the sixteen that most
@@ -1221,7 +1274,8 @@ impl Defend {
                     && d <= NEVER_CLOSE
                     && !holding // strafe (70)
                     && !self.way_out.opened // strafe (70): a way just opened is walked by route
-                    && let Some(yaw) = away_step(w, &body, pos)
+                    && let Some(yaw) = step_away
+                // strafe (70): onto ground that runs on
                 {
                     self.away_steps += 1;
                     self.flee = None;
@@ -1313,8 +1367,26 @@ impl Defend {
                     let took = open || walk.route_now(w, tick);
                     let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
                     // <<< strafe (70)
+                    // >>> strafe (70): inside `NEVER_CLOSE` a route that starts at the foe is
+                    // no route: never taken up, and the way out is judged.
+                    let first_closes = never
+                        && d <= NEVER_CLOSE
+                        && walk
+                            .waypoints
+                            .as_ref()
+                            .and_then(|p| p.first())
+                            .map(|c| flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5]))
+                            .is_some_and(|next| next < flat_to_foe(body.pos));
+                    // <<< strafe (70)
                     if took && steps == 0 {
                         arrived = true; // strafe (70)
+                    } else if took && first_closes {
+                        // >>> strafe (70)
+                        searched_none = true;
+                        self.notes.push(format!(
+                            "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                        ));
+                        // <<< strafe (70)
                     } else if took {
                         // >>> strafe (70): a route taken up (not a replan of one in use).
                         if !had_route {
@@ -1350,21 +1422,14 @@ impl Defend {
                             })
                 });
                 if never && searched_now && no_room && !arrived {
-                    let mut said = Vec::new();
-                    let started = self
-                        .way_out
-                        .start(w, &body, pos, out, tick, &mut said, &out_label);
-                    self.notes.append(&mut said);
+                    let (started, run) =
+                        self.way_out
+                            .now(w, &body, pos, out, tick, &mut self.notes, &out_label);
                     if started {
                         self.flee = None;
-                        let mut said = Vec::new();
-                        let r = self
-                            .way_out
-                            .step(w, &body, pos, out, tick, &mut said, &out_label);
-                        self.notes.append(&mut said);
-                        if let crate::retreat_out::Outcome::Running(c, act) = r {
-                            return (c, act, DefendStatus::Running);
-                        }
+                    }
+                    if let Some((c, act)) = run {
+                        return (c, act, DefendStatus::Running);
                     }
                 }
                 // <<< strafe (70)
