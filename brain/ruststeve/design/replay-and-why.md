@@ -5,8 +5,8 @@ type: how-to
 tags: [replay, why, recording, debugging]
 aliases: [replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
-lastUpdated: 2026-11-24
-verifiedAgainst: ruststeve@adfcb00
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@c5018a2
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
@@ -23,7 +23,7 @@ related:
 1. Record: `cargo run -p bot -- --seconds 120 --record target/recordings/<name>.rsr` against `xtask server` ([[connection]]).
 2. Verify: `cargo run -p replay -- verify <file>` folds every event and compares effects and checkpoints; it prints one line for the fold from the start and one for each of two refolds, and fails on any mismatch (`replay::verify`, below).
 3. Look: `cargo run -p replay -- export <file>` prints one record per line (packets as hex, controls as their fields, checkpoints as a summary) for grep and diff.
-4. Ask: `cargo run -p replay --bin why -- <file> --at <server ticks>` (or `--event <n>`) folds to that moment, starting from the last checkpoint before it, and prints the dimension, the player's position, health and footing, the ten nearest entities with their health, the inventory and nearby sightings. The planner's branches print here once there is a planner (issue 09).
+4. Ask: `cargo run -p replay --bin why -- <file> --at <server ticks>` (or `--event <n>`) folds to that moment, starting from the last checkpoint before it, and prints the dimension, the player's position, health and footing, the ten nearest entities with their health and position (issue 76: a hunt's NoPath is read against the prey's cell), the inventory and nearby sightings. The planner's branches print here once there is a planner (issue 09).
 
 ## Verify is linear (issue 16, `docs/problems/race-tooling.md` wall 2)
 - One fold from the start compares every step's effects and every checkpoint's world. A checkpoint that matches proves a fold from it would go as the running one does, so only the middle checkpoint and the last are folded again (they prove `Folder::from_checkpoint`). The first version folded again from every checkpoint: a three-hour recording has 180, and the lane's replay took most of an hour.

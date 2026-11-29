@@ -150,7 +150,15 @@ fn print_world(w: &World, events: u64) {
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
     println!("{} entities; nearest:", w.entities.len());
     for (d, e) in near.iter().take(10) {
-        println!("  {:?} at {d:.1} blocks, health {:?}", e.kind, e.health());
+        // The position too (issue 76 wall 4c: a hunt's NoPath is read against the prey's cell).
+        println!(
+            "  {:?} at {d:.1} blocks, health {:?}, at ({:.1}, {:.1}, {:.1})",
+            e.kind,
+            e.health(),
+            e.pos[0],
+            e.pos[1],
+            e.pos[2]
+        );
     }
     println!("inventory: {} stacks", w.inventory.slots.len());
     for (slot, (item, n)) in &w.inventory.slots {
