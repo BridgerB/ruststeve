@@ -2929,3 +2929,47 @@ fn the_flames_wait_is_at_the_head_stands_distance_and_the_fights_bunker_far_out_
     assert!(dragon::bunker_barred([14, 58, 2]));
     assert!(!dragon::bunker_barred([30, 61, 2]));
 }
+
+// >>> end (80)
+#[test]
+fn a_press_out_of_the_breath_never_walks_off_a_ledge() {
+    // Race 46194819983 lane 3: on a ledge under the island's edge at y 45, in a cloud with no
+    // dodge cell, "recover: pressed out of the breath" walked it off into the void (a fall of 45,
+    // dead). With no way that keeps ground, the press goes crouched (a crouch stops at the edge).
+    let feet = [12.5, 64.0, 0.5];
+    let mut w = end_at(feet);
+    for x in 6..=18 {
+        for z in -6..=6 {
+            if (x, z) == (12, 0) {
+                continue;
+            }
+            for y in 56..64 {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, y, z),
+                    state: state(BlockKind::Air),
+                }));
+            }
+        }
+    }
+    let c = dragon::press_out(&w, feet, [12.5, 64.0, -1.5], None);
+    assert!(c.sneak, "a ledge over a drop: crouched: {c:?}");
+    // On open ground the press is not crouched.
+    let o = end_at(feet);
+    let c = dragon::press_out(&o, feet, [12.5, 64.0, -1.5], None);
+    assert!(!c.sneak, "{c:?}");
+    assert!(c.yaw.abs() < 1.0, "{c:?}");
+    // One floored way out of four open ones: taken, not the drop straight away.
+    let mut s = end_at(feet);
+    for z in 1..=4 {
+        for y in 56..64 {
+            s.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (12, y, z),
+                state: state(BlockKind::Air),
+            }));
+        }
+    }
+    let c = dragon::press_out(&s, feet, [12.5, 64.0, -1.5], None);
+    assert!(!c.sneak, "{c:?}");
+    assert!(c.yaw.abs() > 1.0, "not straight over the drop at +z: {c:?}");
+}
+// <<< end (80)

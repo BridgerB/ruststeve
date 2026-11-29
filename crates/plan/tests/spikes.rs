@@ -1788,6 +1788,7 @@ fn a_clutch_landed_in_its_own_water_takes_it_back() {
         poured: None,
         landed_at: None,
         sent_at: Some(95),
+        held_back: None,
     });
     assert!(p.spikes_clutch(&w, 100).is_some());
     assert!(
@@ -1874,6 +1875,7 @@ fn every_clutch_landing_takes_its_water_back_wherever_it_went() {
         poured: Some((20, 64, 20)),
         landed_at: None,
         sent_at: Some(95),
+        held_back: None,
     };
     // In the cell poured over: taken back.
     let w = landed((20, 64, 20));
@@ -2023,6 +2025,7 @@ fn a_water_bucket_in_hand_is_no_sign_the_clutchs_water_is_back() {
         poured: Some((20, 64, 20)),
         landed_at: None,
         sent_at: Some(95),
+        held_back: None,
     });
     assert!(p.spikes_clutch(&w, 100).is_some(), "{:?}", notes(&p));
     assert!(
@@ -2353,6 +2356,7 @@ fn the_clutchs_water_counts_as_taken_back_only_with_more_water_buckets() {
         poured: Some((20, 64, 20)),
         landed_at: None,
         sent_at: Some(95),
+        held_back: None,
     });
     p.spikes_clutch(&w, 100);
     assert!(p.take_acts().contains(&Act::UseItem));
@@ -2384,6 +2388,7 @@ fn no_clutch_pour_while_rising() {
         poured: None,
         landed_at: None,
         sent_at: None,
+        held_back: None,
     });
     at(&mut w, [20.5, 65.0, 20.5]);
     if let Some(b) = w.body.as_mut() {
@@ -3056,3 +3061,249 @@ fn a_resumed_bot_on_a_pillar_of_no_record_comes_down() {
         notes(&p)
     );
 }
+
+// >>> end (80)
+/// Held item, the landing ground and its block, feet, fall speed, busy, resend, the reason.
+type HeldCase = (
+    Option<ItemKind>,
+    Option<(f64, Option<BlockKind>)>,
+    f64,
+    f64,
+    bool,
+    bool,
+    Option<&'static str>,
+);
+
+#[test]
+fn a_clutch_says_why_no_pour_went() {
+    // Race 46194819983 lanes 1 and 3: two clutches ended in a fall's death with no "pour sent"
+    // and no line saying why. Each check of the pour, in its order, has its reason.
+    let water = Some(ItemKind::WaterBucket);
+    let g = Some((60.0, Some(BlockKind::EndStone)));
+    let cases: [HeldCase; 9] = [
+        (
+            Some(ItemKind::CookedPorkchop),
+            g,
+            62.0,
+            -1.0,
+            false,
+            false,
+            Some("the water bucket not in hand yet"),
+        ),
+        (
+            water,
+            None,
+            62.0,
+            -1.0,
+            false,
+            false,
+            Some("no landing predicted under the fall"),
+        ),
+        (
+            water,
+            Some((60.0, Some(BlockKind::Water))),
+            62.0,
+            -1.0,
+            false,
+            false,
+            Some("water already at the landing"),
+        ),
+        (water, g, 62.0, 0.4, false, false, Some("rising")),
+        (
+            water,
+            g,
+            59.5,
+            -1.0,
+            false,
+            false,
+            Some("under the predicted ground"),
+        ),
+        (
+            water,
+            g,
+            63.0,
+            -1.0,
+            false,
+            false,
+            Some("over the pour's reach"),
+        ),
+        (
+            water,
+            g,
+            62.0,
+            -1.0,
+            false,
+            true,
+            Some("the last pour too recent"),
+        ),
+        (
+            water,
+            g,
+            62.0,
+            -1.0,
+            true,
+            false,
+            Some("another act this tick"),
+        ),
+        (water, g, 62.0, -1.0, false, false, None),
+    ];
+    for (held, ground, feet, vy, busy, resend, want) in cases {
+        assert_eq!(
+            spikes::clutch_held_back(held, ground, feet, vy, busy, resend),
+            want,
+            "{held:?} {ground:?} {feet} {vy} {busy} {resend}"
+        );
+    }
+}
+
+#[test]
+fn a_clutch_with_no_landing_notes_it_once() {
+    // Lane 3 at 9,380: falling under the island's edge with no ground known under it. The clutch
+    // writes why no pour goes, once, not every tick.
+    let mut w = world(2, [20.5, 64.0, 20.5]);
+    if let Some(d) = w.dimension.as_mut() {
+        d.name = "minecraft:the_end".to_owned();
+    }
+    w.inventory.slots.insert(36, (ItemKind::WaterBucket, 1));
+    w.held = 0;
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.clutch = Some(spikes::Clutch {
+        since: 90,
+        from_y: 80.0,
+        poured: None,
+        landed_at: None,
+        sent_at: None,
+        held_back: None,
+    });
+    // Over the void: nothing under the column within the search.
+    at(&mut w, [200.5, 40.0, 200.5]);
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+        b.vel = [0.0, -0.6, 0.0];
+    }
+    p.spikes_clutch(&w, 100);
+    p.spikes_clutch(&w, 101);
+    let held: Vec<String> = notes(&p)
+        .into_iter()
+        .filter(|n| n.starts_with("spikes: clutch no pour yet:"))
+        .collect();
+    assert_eq!(
+        held,
+        vec!["spikes: clutch no pour yet: no landing predicted under the fall".to_owned()],
+        "{:?}",
+        notes(&p)
+    );
+}
+// <<< end (80)
+
+// >>> end (80)
+#[test]
+fn the_clutch_down_lands_on_the_island_never_a_pillars_top() {
+    // Race 46205952227 lane 0 (the crystals l1 resume, probe 46210907911): on its pillar at
+    // (42, 82, 3) beside spike [42, 0], with a second column a block wide at (43, 70, 3) east of
+    // it, the step-off went east onto that column's top, 11 over the island, and stood there with
+    // no cell out of a breath within 9. Here: the pillar at (8, 64..69, 5) beside the spike, a
+    // second column (9, 64..65, 5) east; the step goes west, onto the island.
+    let mut w = world(2, [8.5, 70.0, 5.5]);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::EndStone);
+    pillar(&mut w, (9, 5), 64, 65, BlockKind::CobbledDeepslate);
+    water(&mut w);
+    gone(&mut w);
+    dragon(&mut w, [8.5, 70.0, 35.5], 0);
+    assert!(!spikes::lands_wide(&w, (9, 70, 5)), "a column's top");
+    assert!(spikes::lands_wide(&w, (7, 70, 5)), "the island");
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.pillars.push(PillarRec {
+        x: 8,
+        z: 5,
+        base: 64,
+    });
+    assert_eq!(p.spikes_task(&w, 100), Some(Task::Idle));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "spikes: clutch down from (8, 70, 5)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        matches!(
+            p.spikes.doing,
+            Some(spikes::Doing::Step { to: (7, 70, 5), .. })
+        ),
+        "{:?}",
+        p.spikes.doing
+    );
+}
+// <<< end (80)
+
+// >>> end (80)
+#[test]
+fn wide_ground_takes_an_islands_corner_and_edge_never_a_ridge_or_a_column() {
+    // The director's terms: a corner has 2 side neighbours, not 3, and is taken when the
+    // diagonal between them is ground too; a 1-wide ridge (2 opposite) and a column's top are not.
+    let mut w = world(2, [8.5, 64.0, 5.5]);
+    for x in 20..=23 {
+        for z in 20..=23 {
+            pillar(&mut w, (x, z), 64, 70, BlockKind::EndStone);
+        }
+    }
+    for z in 20..=22 {
+        pillar(&mut w, (30, z), 64, 70, BlockKind::EndStone);
+    }
+    pillar(&mut w, (40, 20), 64, 70, BlockKind::EndStone);
+    assert!(spikes::lands_wide(&w, (20, 75, 20)), "a corner");
+    assert!(spikes::lands_wide(&w, (20, 75, 21)), "an edge");
+    assert!(spikes::lands_wide(&w, (21, 75, 21)), "inside");
+    assert!(!spikes::lands_wide(&w, (30, 75, 21)), "a ridge");
+    assert!(!spikes::lands_wide(&w, (40, 75, 20)), "a column's top");
+    // A step of one either way is still the island's ground.
+    assert!(spikes::lands_wide(&w, (25, 75, 25)), "the flat island");
+}
+
+#[test]
+fn a_step_off_with_no_wide_side_is_refused_and_said() {
+    // Every clear side lands on a column's top: no step, and the note names the sides.
+    let mut w = world(2, [8.5, 70.0, 5.5]);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::EndStone);
+    for c in [(9, 5), (7, 5), (8, 4)] {
+        pillar(&mut w, c, 64, 65, BlockKind::CobbledDeepslate);
+    }
+    water(&mut w);
+    gone(&mut w);
+    dragon(&mut w, [8.5, 70.0, 35.5], 0);
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.pillars.push(PillarRec {
+        x: 8,
+        z: 5,
+        base: 64,
+    });
+    p.spikes_task(&w, 100);
+    assert!(
+        !notes(&p)
+            .iter()
+            .any(|n| n.starts_with("spikes: clutch down from")),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "spikes: step-off refused: no wide side"),
+        "{:?}",
+        notes(&p)
+    );
+}
+// <<< end (80)
+
+// >>> end (80)
+#[test]
+fn a_column_between_a_pillar_and_the_spike_is_no_corner() {
+    // Probe 46210907911's geometry: (43, 70, 3) had the climb pillar west and the spike's
+    // obsidian north, both walls far above it, so no corner: neither side is ground.
+    let mut w = world(2, [8.5, 64.0, 5.5]);
+    pillar(&mut w, (9, 5), 64, 65, BlockKind::CobbledDeepslate);
+    pillar(&mut w, (8, 5), 64, 69, BlockKind::CobbledDeepslate);
+    assert!(!spikes::lands_wide(&w, (9, 70, 5)));
+}
+// <<< end (80)
