@@ -92,6 +92,9 @@ pub struct WayOut {
     /// route ends or a try says none.
     #[serde(default)]
     pub opened: bool,
+    /// "no way out" said this retreat.
+    #[serde(default)]
+    pub stated: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -185,6 +188,18 @@ fn dig_ticks(w: &World, body: &physics::Body, k: BlockKind) -> Option<u64> {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let finish = (t as f64 * crate::dig::FINISH_MARGIN * crate::dig::slowdown(w)).ceil() as u64;
     Some(finish + crate::dig::FINISH_EXTRA_TICKS + 1)
+}
+
+/// Whether no tool held gets the block at `cell` faster than the hand: the dig is by hand.
+fn by_hand(w: &World, cell: Cell) -> bool {
+    let items: Vec<ItemKind> = w
+        .inventory
+        .slots
+        .values()
+        .chain(w.inventory.carried.iter())
+        .map(|(i, _)| *i)
+        .collect();
+    kind(w, cell).is_none_or(|k| data::dig::best_tool(k, items).is_none())
 }
 
 /// The cells the body can stand in round the feet, walking on the level (two high, a floor),
@@ -366,8 +381,11 @@ impl WayOut {
                     self.tries += 1;
                     self.said = None;
                     let way = if shut { ", its way in shut" } else { "" };
+                    // No tool for it: a soft block (dirt, sand, gravel, leaves) is still dug,
+                    // by hand, when `dig::break_ticks` with none beats the foe's coming.
+                    let how = if by_hand(w, cell) { " by hand" } else { "" };
                     notes.push(format!(
-                        "retreat way out: dig {cell:?}, {label}, dig {t} ticks{way}"
+                        "retreat way out: dig {cell:?}{how}, {label}, dig {t} ticks{way}"
                     ));
                     self.run = Some(Try::Dig {
                         dig: Box::new(dig),
@@ -382,6 +400,7 @@ impl WayOut {
         let Some(item) = wall_item(w) else {
             why.push("no full block carried".to_owned());
             self.none(notes, &why.join("; "), label);
+            self.no_way_out(notes, &why.join("; "), shut);
             return false;
         };
         match wall_cell(w, body, foe) {
@@ -427,7 +446,38 @@ impl WayOut {
             .to_owned(),
         );
         self.none(notes, &why.join("; "), label);
+        self.no_way_out(notes, &why.join("; "), shut);
         false
+    }
+
+    /// No dig, no wall, no pillar, no route and no step away, the foe's way in open: said once a
+    /// retreat, as a wall to read (docs/problems/strafe.md), never as a plan.
+    fn no_way_out(&mut self, notes: &mut Vec<String>, why: &str, shut: bool) {
+        if !shut && !self.stated {
+            notes.push(format!("retreat way out: no way out: {why}"));
+            self.stated = true;
+        }
+    }
+
+    /// `start`, and the try's first tick when one started: whether one did, and what to send.
+    #[allow(clippy::too_many_arguments)]
+    pub fn now(
+        &mut self,
+        w: &World,
+        body: &physics::Body,
+        foe: [f64; 3],
+        n: Numbers,
+        tick: u64,
+        notes: &mut Vec<String>,
+        label: &str,
+    ) -> (bool, Option<(Controls, Option<Act>)>) {
+        if !self.start(w, body, foe, n, tick, notes, label) {
+            return (false, None);
+        }
+        match self.step(w, body, foe, n, tick, notes, label) {
+            Outcome::Running(c, act) => (true, Some((c, act))),
+            Outcome::Ended | Outcome::Idle => (true, None),
+        }
     }
 
     /// One tick of the try running.

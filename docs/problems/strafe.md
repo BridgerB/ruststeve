@@ -106,6 +106,21 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **Fix (b13):** a route in use is left for away steps only within `route_held_within` (4.5, goals.toml). Its note fires once when the hold ends: "retreat path: route held n ticks inside 6.0, then …".
 - **Read (the hold's safety, replan probe 46207973042 on c3eca0f2, b13 at 5600):** the route taken at 8.0 (25 steps) walked at the creeper (keys F and F+R facing it, 5631 to 5642), and the hold kept it to 4.4 ("route held 16 ticks inside 6.0, then away steps" at 5647). Before the hold, the away steps had taken over at 6.0.
 - **Fix:** inside `NEVER_CLOSE`, a route whose next waypoint is nearer the foe on the plane than the body is dropped for the away steps: "retreat path: route closes on <kind> <id> (<d> -> <d'>), away steps". Outside 6 the route is as before, and there is no new threshold. Tests (`retreat_path.rs`): b13's geometry, a corridor whose only way away runs toward the creeper; and a creeper walking in at `creeper_pace`. In both, no tick inside 6 walks at it.
+- **The gap after it (from the code, 6c79edcb):** in a dead-end corridor whose only way away runs toward the creeper, the closing route was dropped, the away steps walked into the dead end, and the way out was never asked. The search found a route each time (the closing one), so a creeper walking in reached a bot with nothing to stop it.
+- **Fix (director's terms, 5:51 to 6:03 PM):**
+  - **Away steps onto ground that runs on.** `defend::away_step_open` takes only a step with `away_run` steps farther from the foe past it (`path::open_run`). It never walks into a dead end while an open run lies elsewhere.
+  - **The only route.** A route dropped for closing with no such step, or a route found whose first waypoint closes inside `NEVER_CLOSE`, is the only route. The way out is judged at once: "retreat way out: the only route closes on <kind> <id> at <d>". With b12's kit that means a wall in the way in.
+  - **By hand.** With no tool, a soft block on the away side is still dug ("dig (x, y, z) by hand, …") when `dig::break_ticks` beats the creeper's coming.
+- **Tests (`retreat_path.rs`, the corridor at 0.215859 a tick):**
+  - with the kit, a wall goes in between and the bot never comes inside `fuse_range`;
+  - a dirt dead end is dug by hand and left;
+  - an open branch on the away side is taken, not the dead end;
+  - with nothing carried in stone, see the wall below.
+
+### Wall: no way out (70-parity)
+- **What:** a never-fought foe walking into a dead end in stone, the bot carrying no block and no tool, with no route that does not run at it and no step away. No dig (stone by hand is past `way_out_ticks`), no wall, no pillar. A creeper is never fought, so nothing in the plan keeps it off.
+- **The plan says it, once a retreat:** "retreat way out: no way out: <reasons>". The test (`with_no_way_out_the_plan_says_so_once_and_never_stands`) asserts that note and that the bot never stands idle. It claims nothing about the distance.
+- **Open:** prevention upstream. Never be in a dead end without a block or a pickaxe when a creeper is about; that is the kit rule, and a count of this note across races says how often it bites.
 - **Read (b12):** rs-l00-b12 did not stall forever. It died at 28660, at 20 health ("death.attack.explosion.player creeper"), after 1300, 1200 and 1120 ticks of `defend stalled` standing in its smelting pocket at (61, 19, -55).
   - The creeper was at server-truth Pos (62.5, 22, -50.8), the dead end of the bot's own one-wide tunnel, about 5 off ("creeper at 5", ticks 27220 to 28580).
   - At 28620 it came to 1.2 ("away steps, never struck") with its fuse lit.

@@ -254,12 +254,34 @@ fn with_no_open_run_the_flee_falls_back_to_the_plain_way_away() {
     assert!(d.flee.is_some(), "the plain route is walked");
 }
 
-/// Stone from (-2, 63, -2) to (30, 67, 42), carved two high at the feet's height (64): a
-/// corridor east along z 0 from x 2 to x 14, and a tunnel north from (10, 64, 0) to z 40. The
-/// feet at (4.5, 64, 0.5), a creeper east down the corridor at `x`: the only way away runs east
-/// toward it, to the junction, before it turns north (b13's geometry at 5600: the route held
-/// from 8.0 walked at the creeper to 4.4).
-fn junction(x: f64) -> World {
+/// The corridor's west end.
+#[derive(Clone, Copy, PartialEq)]
+enum End {
+    /// A dead end: stone from x 1 west.
+    Stone,
+    /// Dirt at the feet's height at x 1, air over it, and the corridor on west to x -20.
+    Dirt,
+}
+
+/// The corridor world's parts.
+#[derive(Clone, Copy)]
+struct Corridor {
+    /// The creeper's x, on the corridor's line.
+    creeper: f64,
+    /// The tunnel north from the junction at x 10, toward the creeper.
+    north: bool,
+    /// A side branch north at x 3, on the away side.
+    branch: bool,
+    end: End,
+    /// b12's kit: a stone pickaxe and 64 cobblestone in the hotbar.
+    kit: bool,
+}
+
+/// Stone from (-22, 63, -2) to (30, 67, 42), carved two high at the feet's height (64): a
+/// corridor east along z 0 from x 2 to x 22, and, as `c` asks, a tunnel north from (10, 64, 0)
+/// and a branch north from (3, 64, 0), each to z 40, and the west end. The feet at (4.5, 64,
+/// 0.5), a creeper east down the corridor.
+fn corridor(c: Corridor) -> World {
     let mut w = World::new();
     w.step(&Event::Packet(S2c::Login {
         entity_id: 1,
@@ -274,23 +296,44 @@ fn junction(x: f64) -> World {
         let state = k.info().map_or(0, |i| i.default_state);
         w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
     };
-    for x in -2..=30 {
+    for x in -22..=30 {
         for y in 63..=67 {
             for z in -2..=42 {
                 put(x, y, z, BlockKind::Stone);
             }
         }
     }
-    let mut air = |x: i32, z: i32| {
+    let air = |put: &mut dyn FnMut(i32, i32, i32, BlockKind), x: i32, z: i32| {
         put(x, 64, z, BlockKind::Air);
         put(x, 65, z, BlockKind::Air);
     };
-    for x in 2..=14 {
-        air(x, 0);
+    for x in 2..=22 {
+        air(&mut put, x, 0);
     }
     for z in 0..=40 {
-        air(10, z);
+        if c.north {
+            air(&mut put, 10, z);
+        }
+        if c.branch {
+            air(&mut put, 3, z);
+        }
     }
+    if c.end == End::Dirt {
+        put(1, 64, 0, BlockKind::Dirt);
+        put(1, 65, 0, BlockKind::Air);
+        for x in -20..=0 {
+            air(&mut put, x, 0);
+        }
+    }
+    if c.kit {
+        w.inventory
+            .slots
+            .insert(36, (data::ItemKind::StonePickaxe, 1));
+        w.inventory
+            .slots
+            .insert(37, (data::ItemKind::Cobblestone, 64));
+    }
+    let x = c.creeper;
     let pos = [4.5, 64.0, 0.5];
     w.body = Some(physics::Body {
         pos,
@@ -310,6 +353,119 @@ fn junction(x: f64) -> World {
         velocity: [0.0; 3],
     }));
     w
+}
+
+/// b13's geometry at 5600 (the route held from 8.0 walked at the creeper to 4.4): the corridor's
+/// dead end west, the tunnel north at the junction, nothing carried. The only way away runs east
+/// toward the creeper, to the junction, before it turns north.
+fn junction(x: f64) -> World {
+    corridor(Corridor {
+        creeper: x,
+        north: true,
+        branch: false,
+        end: End::Stone,
+        kit: false,
+    })
+}
+
+/// What a corridor run saw, tick by tick.
+#[derive(Default)]
+struct Seen {
+    notes: Vec<String>,
+    /// Ticks inside `NEVER_CLOSE` whose controls walked at the creeper.
+    walked_at: Vec<u64>,
+    /// The least bot-to-creeper distance after any tick, and its tick.
+    closest: Option<(f64, u64)>,
+    /// Ticks stood idle: no key, no act, on the ground and still (`retreat_out.rs`'s rule).
+    idle: Vec<u64>,
+    /// Cells a click placed cobblestone in, with the creeper's x and the bot's x then.
+    walls: Vec<((i32, i32, i32), f64, f64)>,
+    done_at: Option<u64>,
+}
+
+/// The cell a click on `pos`'s `face` places into (faces: 0 down, 1 up, 2 north, 3 south, 4
+/// west, 5 east).
+fn beside((x, y, z): (i32, i32, i32), face: i8) -> Option<(i32, i32, i32)> {
+    match face {
+        0 => Some((x, y - 1, z)),
+        1 => Some((x, y + 1, z)),
+        2 => Some((x, y, z - 1)),
+        3 => Some((x, y, z + 1)),
+        4 => Some((x - 1, y, z)),
+        5 => Some((x + 1, y, z)),
+        _ => None,
+    }
+}
+
+fn set(w: &mut World, (x, y, z): (i32, i32, i32), k: BlockKind) {
+    let pos = world::BlockPos::new(x, y, z);
+    let state = k.info().map_or(0, |i| i.default_state);
+    w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
+}
+
+/// Drive a creeper retreat in a corridor for `ticks`, playing its acts back on `w` (a hold
+/// selects the slot, a finished dig breaks the block, a click places cobblestone where it
+/// points) and the body by physics. With `walks`, the creeper walks at the bot at
+/// `creeper_pace` each tick, never into a solid cell (its own feet and head), and stops 1 off.
+fn drive(w: &mut World, r: &plan::make::SurvivalRules, ticks: u64, walks: bool) -> Seen {
+    let mut d = Defend::new(w, 145, EntityKind::Creeper, r, 0);
+    let mut seen = Seen::default();
+    for tick in 1..=ticks {
+        let Some(body) = w.body else { break };
+        let foe = w.entities[&145].pos;
+        let (c, act, status) = d.step(w, r, tick);
+        seen.notes.append(&mut d.notes);
+        if status == plan::defend::DefendStatus::Done {
+            seen.done_at = Some(tick);
+            break;
+        }
+        if flat(body.pos, foe) <= plan::defend::NEVER_CLOSE && walks_at(&c, body.pos, foe) {
+            seen.walked_at.push(tick);
+        }
+        let keys = c.forward || c.back || c.left || c.right || c.jump;
+        if !keys && act.is_none() && body.on_ground && body.vel[0].hypot(body.vel[2]) < 0.01 {
+            seen.idle.push(tick);
+        }
+        match act {
+            Some(world::Act::Hold { slot }) => w.held = slot,
+            Some(world::Act::Dig {
+                step: world::DigStep::Finish,
+                pos,
+                ..
+            }) => set(w, (pos.x, pos.y, pos.z), BlockKind::Air),
+            Some(world::Act::UseOn { pos, face }) => {
+                if let Some(cell) = beside((pos.x, pos.y, pos.z), face) {
+                    set(w, cell, BlockKind::Cobblestone);
+                    seen.walls.push((cell, foe[0], body.pos[0]));
+                }
+            }
+            _ => {}
+        }
+        move_body(w, &c);
+        let to = w.body.unwrap().pos;
+        if walks {
+            let gap = flat(to, foe);
+            if gap > 1.0 {
+                let step = r.creeper_pace.min(gap - 1.0);
+                let next = [
+                    foe[0] + (to[0] - foe[0]) / gap * step,
+                    foe[1],
+                    foe[2] + (to[2] - foe[2]) / gap * step,
+                ];
+                let cell = plan::path::feet_cell(next);
+                let free = w.solid(cell.0, cell.1, cell.2).is_none()
+                    && w.solid(cell.0, cell.1 + 1, cell.2).is_none();
+                if free {
+                    w.entities.get_mut(&145).unwrap().pos = next;
+                }
+            }
+        }
+        let gap = distance(to, w.entities[&145].pos);
+        if seen.closest.is_none_or(|(g, _)| gap < g) {
+            seen.closest = Some((gap, tick));
+        }
+    }
+    seen
 }
 
 fn flat(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -384,51 +540,151 @@ fn a_held_route_that_closes_on_the_creeper_is_dropped_for_away_steps() {
     assert!(dropped[0].ends_with("), away steps"), "{dropped:?}");
 }
 
-/// The same corridor with the creeper walking at the bot at `creeper_pace` (0.215859 a tick,
-/// the stated upper bound): outside `NEVER_CLOSE` the route may run toward the junction, but
-/// inside it no tick walks at the creeper, and the drop is noted.
+/// The dead-end corridor with b12's kit and the creeper walking at the bot at `creeper_pace`
+/// (0.215859 a tick, the stated upper bound). By the code before this commit the bot died here:
+/// the closing route was dropped, the away steps ran into the dead end, and the way out was never
+/// asked, for the search found a route each time. Now a closing route with no step away is the
+/// only route, and the way out goes at once: a wall in the way in, between the bot and the
+/// creeper. No tick inside `NEVER_CLOSE` walks at it, and none ends inside its fuse start
+/// (`fuse_range`, goals.toml: vanilla SwellGoal, its target within 3).
 #[test]
 fn a_creeper_walking_in_is_never_walked_at_inside_never_close() {
     let r = rules();
-    let mut w = junction(11.5);
-    let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
-    for tick in 1..=40 {
-        let body = w.body.unwrap().pos;
-        let foe = w.entities[&145].pos;
-        let (c, _, _) = d.step(&w, &r, tick);
-        if flat(body, foe) <= plan::defend::NEVER_CLOSE {
-            assert!(
-                !walks_at(&c, body, foe),
-                "tick {tick} at {:.2}: walks at the creeper: {:?}",
-                flat(body, foe),
-                d.notes
-            );
-        }
-        move_body(&mut w, &c);
-        let to = w.body.unwrap().pos;
-        let gap = flat(to, foe);
-        if gap > 1.0 {
-            let step = r.creeper_pace.min(gap - 1.0);
-            let e = w.entities.get_mut(&145).unwrap();
-            e.pos[0] += (to[0] - foe[0]) / gap * step;
-            e.pos[2] += (to[2] - foe[2]) / gap * step;
-        }
-        // The safety itself: never inside the creeper's fuse start (`fuse_range`, goals.toml:
-        // vanilla SwellGoal, its target within 3), whatever the steering.
-        let now = w.entities[&145].pos;
-        assert!(
-            distance(to, now) > r.fuse_range,
-            "tick {tick}: inside the fuse range, {:.3}: {:?}",
-            distance(to, now),
-            d.notes
-        );
-    }
+    let mut w = corridor(Corridor {
+        creeper: 11.5,
+        north: true,
+        branch: false,
+        end: End::Stone,
+        kit: true,
+    });
+    let seen = drive(&mut w, &r, 60, true);
     assert!(
-        d.notes
+        seen.walked_at.is_empty(),
+        "walked at it at {:?}: {:?}",
+        seen.walked_at,
+        seen.notes
+    );
+    let (closest, at) = seen.closest.unwrap();
+    assert!(
+        closest > r.fuse_range,
+        "inside the fuse range at tick {at}, {closest:.3}: {:?}",
+        seen.notes
+    );
+    assert!(
+        seen.notes
             .iter()
             .any(|n| n.starts_with("retreat path: route closes on Creeper 145 (")),
         "{:?}",
-        d.notes
+        seen.notes
+    );
+    assert!(
+        seen.notes
+            .iter()
+            .any(|n| n.starts_with("retreat way out: the only route closes on Creeper 145 at ")),
+        "{:?}",
+        seen.notes
+    );
+    assert!(
+        seen.walls.iter().any(|(c, foe, bot)| c.1 == 64
+            && c.2 == 0
+            && f64::from(c.0) + 0.5 > *bot
+            && f64::from(c.0) + 0.5 < *foe),
+        "a wall in the way in, between the bot and the creeper: {:?}: {:?}",
+        seen.walls,
+        seen.notes
+    );
+}
+
+/// The corridor's west end dirt at the feet's height, the corridor on beyond, nothing carried,
+/// the creeper walking in from 16 off: the dirt is dug by hand (`dig::break_ticks` with no tool,
+/// beating the creeper's coming), the bot leaves through it, and no tick ends inside the fuse
+/// start.
+#[test]
+fn a_soft_dead_end_is_dug_by_hand_and_left() {
+    let r = rules();
+    let mut w = corridor(Corridor {
+        creeper: 20.5,
+        north: false,
+        branch: false,
+        end: End::Dirt,
+        kit: false,
+    });
+    let seen = drive(&mut w, &r, 120, true);
+    assert!(
+        seen.notes
+            .iter()
+            .any(|n| n.starts_with("retreat way out: dig (1, 64, 0) by hand, Creeper 145 at ")),
+        "{:?}",
+        seen.notes
+    );
+    assert!(
+        seen.walked_at.is_empty(),
+        "walked at it at {:?}: {:?}",
+        seen.walked_at,
+        seen.notes
+    );
+    let (closest, at) = seen.closest.unwrap();
+    assert!(
+        closest > r.fuse_range,
+        "inside the fuse range at tick {at}, {closest:.3}: {:?}",
+        seen.notes
+    );
+    let end = w.body.unwrap().pos;
+    assert!(end[0] < 1.0, "through the dirt: {end:?}: {:?}", seen.notes);
+}
+
+/// Away steps never walk into a dead end the bot cannot leave while ground that runs on lies
+/// elsewhere (`away_step_open`): the dead-end corridor with an open branch north at x 3, nothing
+/// carried, the creeper walking in. The bot takes the branch, and no tick ends inside the fuse
+/// start.
+#[test]
+fn the_open_branch_is_taken_not_the_dead_end() {
+    let r = rules();
+    let mut w = corridor(Corridor {
+        creeper: 11.5,
+        north: true,
+        branch: true,
+        end: End::Stone,
+        kit: false,
+    });
+    let seen = drive(&mut w, &r, 80, true);
+    assert!(
+        seen.walked_at.is_empty(),
+        "walked at it at {:?}: {:?}",
+        seen.walked_at,
+        seen.notes
+    );
+    let (closest, at) = seen.closest.unwrap();
+    assert!(
+        closest > r.fuse_range,
+        "inside the fuse range at tick {at}, {closest:.3}: {:?}",
+        seen.notes
+    );
+    let end = w.body.unwrap().pos;
+    assert!(end[2] > 3.0, "up the branch: {end:?}: {:?}", seen.notes);
+}
+
+/// The dead end in stone, nothing carried, the creeper walking in: no dig (stone by hand is past
+/// `way_out_ticks`), no block to wall or pillar with, no step away and no route that does not
+/// run at it. The plan says so, once, as a wall to read ("retreat way out: no way out: …",
+/// docs/problems/strafe.md), and never stands idle. Nothing here is claimed about the distance.
+#[test]
+fn with_no_way_out_the_plan_says_so_once_and_never_stands() {
+    let r = rules();
+    let mut w = junction(11.5);
+    let seen = drive(&mut w, &r, 60, true);
+    let said: Vec<&String> = seen
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("retreat way out: no way out: "))
+        .collect();
+    assert_eq!(said.len(), 1, "{:?}", seen.notes);
+    assert!(said[0].contains("no full block carried"), "{said:?}");
+    assert!(
+        seen.idle.is_empty(),
+        "idle at {:?}: {:?}",
+        seen.idle,
+        seen.notes
     );
 }
 
