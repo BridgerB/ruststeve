@@ -1056,7 +1056,10 @@ pub fn search_weighted(
         }
         closed.insert(node);
         let hn = goal.heuristic(node);
-        if hn < best_h {
+        // Issue 72: a route that falls short never stops hung on a ladder or vine, so its best
+        // node is one with a floor (race 46933812470: a jungle bot in the canopy cut every
+        // partial route back off its vines to its own cell and stood 23,000 ticks).
+        if hn < best_h && (!cells.hangable(node) || cells.standable(node)) {
             best = node;
             best_h = hn;
         }
