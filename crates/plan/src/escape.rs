@@ -252,10 +252,13 @@ impl Traps {
             (true, false) => self.afloat + 1,
         };
         self.dry = if dry_land(w, body) { self.dry + 1 } else { 0 };
-        self.soaked = if body.in_water && self.dry == 0 {
+        // Cleared only by dry land: a bob out of the water at the surface holds the count.
+        self.soaked = if self.dry > 0 {
+            0
+        } else if body.in_water || floating {
             self.soaked + 1
         } else {
-            0
+            self.soaked
         };
         let held = self
             .kind
