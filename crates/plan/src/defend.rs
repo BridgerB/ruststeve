@@ -1136,7 +1136,14 @@ impl Defend {
                 ));
                 self.dig_in = Some(crate::dig_in::DigIn::held(w, tick));
             } else {
-                match crate::dig_in::DigIn::new(w, tick, s.dig_in_ticks, s.dig_max_ticks) {
+                match crate::dig_in::DigIn::new(
+                    w,
+                    tick,
+                    s.dig_in_ticks,
+                    s.dig_max_ticks,
+                    s.depth,
+                    s.lava_level,
+                ) {
                     Ok(di) => {
                         self.notes.push(format!(
                             "dig in: {} melee foes within {:.0} ({} within {:.0}), health {:?}{}: {} under {:?}",

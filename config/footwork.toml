@@ -45,6 +45,11 @@ depth = 3
 # A block under the feet is dug in only when it breaks in this many ticks with the tools held
 # (stone with a wooden pickaxe is 23, dirt by hand 15; data::dig::break_ticks).
 dig_max_ticks = 40
+# Deep in the overworld unseen lava is common: a shaft whose floor would reach this y or lower is
+# never dug (a pillar instead), whatever "never seen is rock" says. The overworld's aquifers fill
+# caves with lava at y -55 and under (vanilla's lava level -54; the director's figure for issue
+# 75, not read from the jar).
+lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
 

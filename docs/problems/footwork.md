@@ -11,7 +11,7 @@ A fight with a melee mob was approach, strike, stand: the bot faced the mob in r
 ## The swarm (race 46855683980, #76 typecraft rs-l00-b00, tick 13,800)
 Five spiders at night round the bot at its crafting table. The defend began as a Fight on one spider, turned to a retreat at 14,000 (its sprint refused by a wall), then switched foe between two spiders 24 times; each switch rebuilt the stance with `stance_for`, a Fight above the danger line. Health went from 20 to 0.2 in 900 ticks, then death. A spider runs faster than the bot walks and climbs any wall or pillar: no route away answers five of them.
 - 3 or more melee foes within 6 make the stance a Retreat, wherever it is decided.
-- Under the danger line or in a swarm, with a melee foe within 3, the bot digs a shaft one wide and three deep under its feet, seals it with a held block over its head, and eats there when hungry. Each dig is checked on seen cells (no lava or water seen beside or under, no drop seen under); a dig that is not safe turns to a pillar of held blocks two high.
+- Under the danger line or in a swarm, with a melee foe within 3, the bot digs a shaft one wide and three deep under its feet, seals it with a held block over its head, and eats there when hungry. Each dig is checked on seen cells (no lava or water seen beside or under, no drop seen under); a dig that is not safe turns to a pillar of held blocks two high, and so does any shaft whose floor would reach the overworld's lava-lake level (y -54), where unseen lava is common.
 
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.

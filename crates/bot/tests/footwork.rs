@@ -548,7 +548,7 @@ fn lava_beside_the_floor_turns_the_dig_to_a_pillar() {
     give(&mut w, ItemKind::Cobblestone, 16, 36);
     let why = plan::dig_in::refuse(&w, (0, 63, 0), 40).expect("refused");
     assert!(why.contains("Lava"), "{why}");
-    let di = plan::dig_in::DigIn::new(&w, 0, 200, 40).unwrap();
+    let di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
     assert_eq!(di.phase, plan::dig_in::Phase::Pillar { placed: 0 });
     assert!(
         di.notes.iter().any(|n| n.contains("a pillar instead")),
@@ -576,6 +576,35 @@ fn a_drop_seen_under_the_floor_is_never_dug_into() {
     } else {
         panic!("a dig over a seen drop");
     }
-    let err = plan::dig_in::DigIn::new(&w, 0, 200, 40).unwrap_err();
+    let err = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap_err();
     assert!(err.contains("too few blocks"), "{err}");
+}
+
+/// Deep in the overworld (a shaft's floor at or under the lava-lake level, -54) no shaft is dug,
+/// however sound the seen cells: a pillar instead. The same floor higher up is dug.
+#[test]
+fn under_the_lava_lake_level_a_pillar_not_a_shaft() {
+    let deep = |ground: i32| {
+        let m = flat_world(2, ground).unwrap();
+        let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+            physics::Controls::default()
+        })
+        .world;
+        give(&mut w, ItemKind::Cobblestone, 16, 36);
+        w
+    };
+    // Feet at -51: the floor three down at -54.
+    let w = deep(-52);
+    assert_eq!(plan::path::feet_cell(w.body.unwrap().pos).1, -51);
+    let di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Pillar { placed: 0 });
+    assert!(
+        di.notes.iter().any(|n| n.contains("lava-lake level")),
+        "{:?}",
+        di.notes
+    );
+    // Feet at -50: the floor at -53, over the line: dug.
+    let w = deep(-51);
+    let di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Dig);
 }

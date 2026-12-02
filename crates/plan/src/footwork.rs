@@ -49,6 +49,8 @@ pub struct Swarm {
     pub depth: i32,
     pub dig_max_ticks: u64,
     pub dig_in_ticks: u64,
+    /// In the overworld, no shaft whose floor reaches this y or lower.
+    pub lava_level: i32,
 }
 
 /// The melee foes (kinds footwork answers, alive) within `radius` of the feet, nearest first:

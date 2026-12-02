@@ -203,15 +203,31 @@ fn centre(c: Cell) -> [f64; 3] {
 
 impl DigIn {
     /// A dig-in from the feet's cell, giving up `ticks` on: a dig when the block under the feet
-    /// can be dug (`refuse`) and a block is held for the seal, else a pillar when blocks and room
-    /// allow. `Err`: neither (why, for the note).
-    pub fn new(w: &World, tick: u64, ticks: u64, max_ticks: u64) -> Result<Self, String> {
+    /// can be dug (`refuse`), a block is held for the seal and the shaft's floor (`depth` down)
+    /// is over `lava_level` in the overworld, else a pillar when blocks and room allow. `Err`: neither (why, for the note).
+    pub fn new(
+        w: &World,
+        tick: u64,
+        ticks: u64,
+        max_ticks: u64,
+        depth: i32,
+        lava_level: i32,
+    ) -> Result<Self, String> {
         let body = w.body.ok_or("no body")?;
         let mouth = feet_cell(body.pos);
         let item = seal_item(w);
         let under = (mouth.0, mouth.1 - 1, mouth.2);
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let floor = mouth.1 - depth;
         let dig_refused = match item {
             None => Some("no block held for the seal".to_owned()),
+            // Deep down, unseen lava is common: no shaft there.
+            Some(_) if overworld && floor <= lava_level => Some(format!(
+                "its floor at y {floor} is at or under the lava-lake level {lava_level}"
+            )),
             Some(_) => refuse(w, under, max_ticks),
         };
         let mut notes = Vec::new();
