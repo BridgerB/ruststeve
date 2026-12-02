@@ -5,8 +5,8 @@ type: reference
 tags: [sim, model, server, body, closed-loop]
 aliases: [arrow, bow draw, walker, Sim::walk, arrow_hits, air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits, sprint, player_command, sprint exhaustion, checkMovementStatistics]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@e51a7cf clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@8f79d2bc clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
   - "ruststeve:crates/sim/src/arrow.rs#pub(crate) fn tick_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {"
@@ -107,6 +107,7 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 ## Limits
 - Capture, simrace and the parity table: [[parity-table]]. Mob movement, mob attacks, drops and knockback on the player come with 12c and 12d.
 - Drop rolls are the model's own seeded randomness, never vanilla's `RandomSource`: a chance drop (a sapling, a seed) is not an outcome the table can compare.
+- A ladder collides as its 3/16 box by facing in the move checks (issue 72, `physics::Shaped`), as the server's shape has it, and a climbable at the feet resets the fall each tick (`handleOnClimbable`; parity 46921937640 found the sim hurt on the slide down); scaffolding's context-dependent shape is not modelled (72b).
 - Item collision is per cell (no partial shapes sideways). Seagrass and kelp, which turn to water, are not popped. Item merging is not modelled.
 - The server-side move uses the bot's own collision (`land_tick`), not vanilla's `Entity.collide` order (y, then the larger of x and z first): the parity table is what says whether it matters.
 - `chunk_batch_start` goes out as its id with an empty body; the bot counts it unknown.
