@@ -45,7 +45,7 @@ count = 3
 radius = 6.0
 # Under the danger line or in a swarm, a melee foe within this of the feet is not outrun (a
 # spider runs faster than the bot walks): the bot digs in instead. Two of its reaches.
-dig_in_within = 0.0
+dig_in_within = 3.0
 # The shaft's depth: three blocks. Two already put the top of the bot's box (1.8) 0.2 under the
 # floor the mobs stand on, out of every attack box (they grow sideways only,
 # Mob.getAttackBoundingBox); the third leaves a cell over the head with a shaft wall on each side,
