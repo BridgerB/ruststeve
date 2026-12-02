@@ -1566,7 +1566,8 @@ quiet_ticks = 120
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No
 # fortress snapshot held a bow, arrows, string or feathers (probe 46171938966). Loot from the
 # 26.1.2 jar (probe 46174518379): a spider or cave spider drops 0 to 2 string, a chicken 0 to 2
-# feathers, a cobweb 1 string to anything but shears (blocks/cobweb.json), gravel flint at 0.1
+# feathers, a cobweb 1 string to a sword (blocks/cobweb.json; by hand nothing: the block needs the
+# correct tool, a sword or shears, and shears drop the cobweb), gravel flint at 0.1
 # (blocks/gravel.json); 3 string make the bow, one flint, stick and feather 4 arrows.
 [bow_kit]
 on = true
@@ -1628,4 +1629,8 @@ climb_block_ticks = 90
 # follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
 # would come at the bot anyway; a guess at the detour, judged on the paired races.
 string_reach = 16.0
+# Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
+# at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
+# by a fight.
+web_sword_acts = 8
 # <<< 76
