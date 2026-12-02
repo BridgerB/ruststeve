@@ -77,3 +77,12 @@ A bot knocked off the ground by the dragon with a water bucket held lands in its
 - **A candidate cause of earlier stalls, not fixed here:** `end.rs`'s "up a pillar" row (`let up = on_pillar(..) || on_spike(..) || !self.spikes.pillars.is_empty()`) is true whenever any pillar of E4's record still stands, wherever the feet are, before the kill too. Its `end_spikes` then holds the bot on the crystals' rows. Lane 0 had 3 pillars standing.
 - **The fix (issue-80-exit, from main b310d7d3):** with the dragon dead and the run not won, `end_task` begins the fight first (its `Want::Exit`), ahead of every row of the End's, noted "exit: the dragon dead, the exit first". The fight never hands back on its clock then, noted "dragon fight kept past its clock: the dragon dead". A stage `dragon_dead` (between `crystals` and `win`) counts the kill in k/n.
   - Tests: `with_the_dragon_dead_the_exit_comes_before_a_pillar_standing`, `the_fight_never_hands_back_on_its_clock_with_the_dragon_dead`, and the stage order in `the_end_stages_sit_in_order`.
+
+## Candidate wall: E4's dig-down on a 1-wide pillar top has no cell out of a breath cloud (not fixed here)
+- Race 46221346167 lane 0 (rs-l00-b00, 5002a7bd, crystals_1 l0 snapshot, cap 72,000), ticks 1,580 to 1,620:
+  - It pillared up to (42, 82, 3) beside spike [42, 0], struck crystal 43 at 1,500, then "spikes: down by the dig, calm" and dug at (42, 81, 3).
+  - 1,580: "hold ended by a breath at (42, 81, 3)", a fireball's cloud on the pillar top.
+  - 1,600 to 1,620: "in the breath, no way out" ×5, two hits of 6.0 (health 20 to 8). "charge: dig at [43, 80, 4] failed: Gone", off the edge; the clutch caught it at (43, 59, 5) ("poured late"), then "recover: health 8.0 under 10".
+- No step-off fired (0 "clutch down from", 0 "step-off refused"), and neither `lands_wide`, whom nor `press_out` played a part. The stand is 1 wide by design, so no cell is out of a cloud within 9.
+- It won (dragon dead at 37,560), at the cost of 12 health and a recover. The time lost is not separable from the files.
+- Not this PR's. A candidate for issue 20's pillar work: a dig-down that sees a fireball coming takes the clutch's drop instead of the next block.

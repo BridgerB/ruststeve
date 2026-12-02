@@ -81,6 +81,9 @@ pub mod scoop;
 // >>> seen (gen)
 pub mod seen;
 // <<< seen (gen)
+// >>> seeded (gen)
+pub mod seeded;
+// <<< seeded (gen)
 pub mod shield;
 pub mod smelt;
 // Issue 77: the chest tasks.
@@ -93,6 +96,9 @@ pub mod sprint;
 // <<< sprint
 pub mod stairs;
 pub mod station;
+// >>> crit (74): when a strike is a critical one.
+pub mod strike;
+// <<< crit (74)
 // >>> stronghold (Q4, issue 19f)
 pub mod stronghold;
 // <<< stronghold
@@ -1062,6 +1068,10 @@ pub struct Plan {
     #[serde(default)]
     pub food_up: food::Up,
     // <<< food (78)
+    // >>> seeded (gen): the notes of a snapshot's seeded memory (`seeded_watch`).
+    #[serde(default)]
+    pub seeded: seeded::SeededNotes,
+    // <<< seeded (gen)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1244,6 +1254,9 @@ impl Plan {
             food_look: food::Look::default(),
             food_up: food::Up::default(),
             // <<< food (78)
+            // >>> seeded (gen)
+            seeded: seeded::SeededNotes::default(),
+            // <<< seeded (gen)
             acts: Vec::new(),
         }
     }
@@ -1332,6 +1345,9 @@ impl Plan {
         // >>> lane seed (gen)
         self.lane_seed_watch(w);
         // <<< lane seed
+        // >>> seeded (gen)
+        self.seeded_watch(w);
+        // <<< seeded (gen)
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
@@ -1792,6 +1808,19 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> seeded (gen): the seeded cells no source of this run ever admitted.
+        if self.seeded.told.is_some() {
+            self.note(
+                at,
+                format!(
+                    "memory: seeded sightings untrusted at the end: {}",
+                    self.seeded.left
+                ),
+                "seeded from the snapshot and never seen this run: no planner acted on them"
+                    .to_owned(),
+            );
+        }
+        // <<< seeded (gen)
         // >>> seen (gen): the run's one count note of the seen rule's sources.
         let m = self
             .seen_memory
@@ -2424,7 +2453,9 @@ impl Plan {
             && w.dimension
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:the_nether")
-            && let Some(slot) = unworn_armour(&w.inventory.slots)
+            // >>> pumpkin (issue 80): the helmet stays off while the pumpkin is wanted.
+            && let Some(slot) = unworn_armour_kept(&w.inventory.slots, self.helmet_off(w))
+        // <<< pumpkin
         {
             self.equip_at = tick + EQUIP_TICKS;
             self.acts.push(world::Act::Click {
@@ -3257,10 +3288,16 @@ impl Plan {
             self.note(tick, format!("drop {kind:?} from slot {slot}"), why);
             return;
         }
+        // >>> pumpkin (issue 80): the head's clicks first; the helmet kept off while it is wanted.
+        if self.pumpkin_head(w, tick) {
+            return;
+        }
+        let helmet_off = self.helmet_off(w);
+        // <<< pumpkin
         let worn = |slot: i16| w.inventory.slots.contains_key(&slot);
         let piece = w.inventory.slots.iter().find_map(|(slot, (k, _))| {
             let to = match k {
-                data::ItemKind::IronHelmet => 5,
+                data::ItemKind::IronHelmet if !helmet_off => 5, // pumpkin (issue 80)
                 data::ItemKind::IronChestplate => 6,
                 data::ItemKind::IronLeggings => 7,
                 data::ItemKind::IronBoots => 8,
@@ -7611,6 +7648,26 @@ pub fn unworn_armour(
         (*slot >= 9 && !slots.contains_key(&to)).then_some(*slot)
     })
 }
+
+// >>> pumpkin (issue 80)
+/// `unworn_armour`, with the iron helmet left off when `helmet_off` (the carved pumpkin wanted
+/// on the head, `Plan::helmet_off`).
+pub fn unworn_armour_kept(
+    slots: &std::collections::BTreeMap<i16, (data::ItemKind, i32)>,
+    helmet_off: bool,
+) -> Option<i16> {
+    slots.iter().find_map(|(slot, (k, _))| {
+        let to = match k {
+            data::ItemKind::IronHelmet if !helmet_off => 5,
+            data::ItemKind::IronChestplate => 6,
+            data::ItemKind::IronLeggings => 7,
+            data::ItemKind::IronBoots => 8,
+            _ => return None,
+        };
+        (*slot >= 9 && !slots.contains_key(&to)).then_some(*slot)
+    })
+}
+// <<< pumpkin
 
 /// The main slot to drop, with its kind, when fewer than `JUNK_FREE_SLOTS` are free: the first
 /// stack of a junk kind whose drop still leaves that kind's `keep` held. None with room to spare.
