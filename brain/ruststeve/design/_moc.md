@@ -51,6 +51,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[food-and-hunting]] - eating when hungry, and hunting an animal when there is nothing to eat.
 - [[smelting]] - the furnace window, the model's furnace, the smelt task.
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
+- [[potions]] - water bottles made before the Nether, awkward and fire resistance brewed at a placed stand, fire resistance drunk in lava or fire (issue 85).
 - [[structures]] - a village, ruined portal, shipwreck or temple read from markers seen exposed; its loot from the jar; the detour when worth the walk; the plate never stepped on.
 - [[keep-rule]] - what a full pack drops first: config/keep.toml's needs by stage, ranked least needed first; the want line.
 - [[portal-cast]] - the cast as a build plan, its executor, the site beside lava, refills, the portal row and kit start.

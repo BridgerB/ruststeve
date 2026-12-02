@@ -40,8 +40,26 @@ pub(crate) fn put_down_slot(w: &World) -> Option<i16> {
 
 /// The next step toward holding `item`.
 pub fn toward(w: &World, item: ItemKind) -> Hold {
+    toward_where(w, &|k, _| k == item)
+}
+
+/// The next step toward holding a potion: a `Potion` whose `potion_contents` names `potion`
+/// (issue 85: a water bottle, an awkward and a fire resistance potion are one item kind).
+pub fn toward_potion(w: &World, potion: u32) -> Hold {
+    toward_where(w, &|k, p| k == ItemKind::Potion && p == Some(potion))
+}
+
+/// The next step toward holding a stack `wanted` says yes to, by its item and the potion it
+/// names (the cursor's by `carried_potion`, a slot's by `Inventory::potions`).
+pub fn toward_where(w: &World, wanted: &dyn Fn(ItemKind, Option<u32>) -> bool) -> Hold {
+    let at = |s: i16| {
+        w.inventory
+            .slots
+            .get(&s)
+            .is_some_and(|(k, _)| wanted(*k, w.inventory.potions.get(&s).copied()))
+    };
     let busy = w.click.is_some() || w.window.is_some();
-    if held_item(w) == Some(item) {
+    if at(hotbar(w.held)) {
         // The swap's last click: what came back on the cursor goes down before the item counts
         // as held (blaze.md wall 17: a pickaxe swapped out for the bucket stayed on the cursor,
         // in no slot, and the cast paused for want of it for ever).
@@ -58,12 +76,7 @@ pub fn toward(w: &World, item: ItemKind) -> Hold {
     if busy {
         return Hold::Wait;
     }
-    if let Some(i) = (0u8..9).find(|i| {
-        w.inventory
-            .slots
-            .get(&hotbar(*i))
-            .is_some_and(|(k, _)| *k == item)
-    }) {
+    if let Some(i) = (0u8..9).find(|i| at(hotbar(*i))) {
         return Hold::Act(Act::Hold { slot: i });
     }
     let click = |slot| {
@@ -74,9 +87,9 @@ pub fn toward(w: &World, item: ItemKind) -> Hold {
         })
     };
     // In the main inventory: a swap through the cursor into the hotbar's last slot.
-    let source = (9i16..=35).find(|s| w.inventory.slots.get(s).is_some_and(|(k, _)| *k == item));
+    let source = (9i16..=35).find(|s| at(*s));
     match (w.inventory.carried, source) {
-        (Some((k, _)), _) if k == item => click(SWAP_SLOT),
+        (Some((k, _)), _) if wanted(k, w.inventory.carried_potion) => click(SWAP_SLOT),
         (Some(_), _) => match (
             (9i16..=35).find(|s| !w.inventory.slots.contains_key(s)),
             source,

@@ -1,0 +1,1346 @@
+//! Brewing and drinking (issue 85, docs/problems/potions.md, brain/ruststeve/design/potions.md).
+//!
+//! Every number is from the 26.1.2 jar (`config/brewing.toml`, probe 46885827994): a brew is 400
+//! ticks, one blaze powder is 20 brews, a potion is drunk in 32 ticks. The bot brews three water
+//! bottles into awkward potions with nether wart, and those into fire resistance with magma
+//! cream, at a brewing stand it places; it drinks fire resistance when lava or fire is on it or at
+//! its door, and healing at the danger line.
+//!
+//! - [`Brew`]: one brew at a placed stand, believing only the window (a smelt's shape): fuel,
+//!   the bottles one by one (a potion stacks to one), the ingredient, the wait, the results out.
+//! - [`Drink`]: a potion held and used, done when its effect shows or the server says the use
+//!   finished.
+//! - [`drink_why`]: when a potion held saves a death.
+
+use data::ItemKind;
+use world::{Act, BlockPos, World};
+
+use crate::hold::{self, Hold};
+use crate::walk::{TaskStatus, Walk};
+use crate::{Cell, Task, craft};
+
+pub const BREWING_TOML: &str = include_str!("../../../config/brewing.toml");
+
+/// The brewing stand's window (`BrewingStandMenu`): the three potion slots, the ingredient, the
+/// fuel, then the inventory's main 27 and hotbar 9.
+pub const BOTTLES: [i16; 3] = [0, 1, 2];
+pub const INGREDIENT: i16 = 3;
+pub const FUEL: i16 = 4;
+pub const STORE: std::ops::RangeInclusive<i16> = 5..=40;
+/// The window's properties (`BrewingStandBlockEntity.DATA_BREW_TIME`, `DATA_FUEL_USES`).
+pub const BREW_TIME: i16 = 0;
+pub const FUEL_USES: i16 = 1;
+/// Ticks to wait for the window after opening, and opens tried (a smelt's).
+pub const OPEN_TICKS: u64 = crate::smelt::OPEN_TICKS;
+pub const MAX_OPENS: u32 = crate::smelt::MAX_OPENS;
+pub const CLICK_PATIENCE_TICKS: u64 = crate::smelt::CLICK_PATIENCE_TICKS;
+pub const MAX_MISSES: u32 = crate::smelt::MAX_MISSES;
+/// Past the brew time, how long the results may take (a smelt's slack, 5 s).
+pub const BREW_SLACK_TICKS: u64 = crate::smelt::COOK_SLACK_TICKS;
+/// The progress invariant: a brew is about twenty clicks; more than this is a loop.
+pub const MAX_CLICKS: u32 = 60;
+/// Past the drinking time, how long the server's answer may take (an eat's 3 s).
+pub const ANSWER_TICKS: u64 = crate::eat::ANSWER_TICKS;
+
+/// A brewing mix from `PotionBrewing.addVanillaMixes`: `from` with `ingredient` brews `to`.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Mix {
+    pub from: String,
+    pub ingredient: String,
+    pub to: String,
+}
+
+/// A potion's effect and its length (`Potions`).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct EffectRow {
+    pub potion: String,
+    pub effect: String,
+    pub ticks: u64,
+}
+
+/// `config/brewing.toml`.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Rules {
+    pub brew_ticks: u64,
+    pub fuel_uses: i32,
+    pub drink_ticks: u64,
+    #[serde(default)]
+    pub mix: Vec<Mix>,
+    #[serde(default)]
+    pub effect: Vec<EffectRow>,
+    pub bottles: i32,
+    pub sand_reach: f64,
+    pub detour_cap_ticks: u64,
+    pub extra_rods: i32,
+    pub wart_reach: f64,
+}
+
+impl Rules {
+    /// The rules as written; a file that does not parse is no brewing at all (every count 0),
+    /// never a guess (`rules_parse` holds it to the file).
+    pub fn load() -> Self {
+        toml::from_str(BREWING_TOML).unwrap_or_default()
+    }
+
+    /// The mix that brews `to`.
+    pub fn mix_for(&self, to: &str) -> Option<&Mix> {
+        self.mix.iter().find(|m| m.to == to)
+    }
+}
+
+/// A potion's id in the `minecraft:potion` registry.
+pub fn potion_id(name: &str) -> Option<u32> {
+    data::generated::registries::POTION
+        .iter()
+        .position(|n| *n == name)
+        .and_then(|i| u32::try_from(i).ok())
+}
+
+/// The potions held that are `name`: the inventory's slots and the cursor.
+pub fn potions_held(w: &World, name: &str) -> i32 {
+    let Some(id) = potion_id(name) else {
+        return 0;
+    };
+    let slots = w
+        .inventory
+        .slots
+        .iter()
+        .filter(|(s, (k, _))| {
+            **s >= 1 && *k == ItemKind::Potion && w.inventory.potions.get(s) == Some(&id)
+        })
+        .map(|(_, (_, n))| *n)
+        .sum::<i32>();
+    let carried = match w.inventory.carried {
+        Some((ItemKind::Potion, n)) if w.inventory.carried_potion == Some(id) => n,
+        Some(_) | None => 0,
+    };
+    slots + carried
+}
+
+/// The effect is on the player now (its end past the server's clock).
+pub fn effect_on(w: &World, effect: &str) -> bool {
+    w.player
+        .effects
+        .get(effect)
+        .is_some_and(|(_, until)| *until > w.session.server_ticks)
+}
+
+/// The fire resistance potions, the long one last (drunk first: the short one, kept longer).
+pub const FIRE_POTIONS: [&str; 2] = ["fire_resistance", "long_fire_resistance"];
+/// The healing potions, the strong one last.
+pub const HEALING_POTIONS: [&str; 2] = ["healing", "strong_healing"];
+
+/// Why a potion held is drunk now, and which: fire resistance with lava or fire on the body or
+/// lava at the door and no fire resistance on; healing at or under the danger line. `None` when
+/// nothing held saves anything now.
+pub fn drink_why(w: &World, danger_health: f32) -> Option<(&'static str, String)> {
+    let body = w.body?;
+    let fire = FIRE_POTIONS
+        .into_iter()
+        .find(|p| potions_held(w, p) > 0)
+        .filter(|_| !effect_on(w, "fire_resistance"));
+    if let Some(p) = fire {
+        let feet = crate::path::feet_cell(body.pos);
+        let why = if body.in_lava {
+            Some("in lava".to_owned())
+        } else if w.player.on_fire {
+            Some("on fire".to_owned())
+        } else {
+            crate::escape::lava_door_at(w, feet).map(|c| format!("lava at the door, {c:?}"))
+        };
+        if let Some(why) = why {
+            return Some((p, why));
+        }
+    }
+    let health = w.player.health?;
+    if health <= danger_health
+        && let Some(p) = HEALING_POTIONS.into_iter().find(|p| potions_held(w, p) > 0)
+    {
+        return Some((
+            p,
+            format!("health {health:.1} at the danger line {danger_health}"),
+        ));
+    }
+    None
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum DrinkFailure {
+    /// The potion is no longer held.
+    Missing,
+    /// No answer from the server in the drinking time and `ANSWER_TICKS`.
+    NoAnswer,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrinkStatus {
+    Running,
+    Done,
+    Failed(DrinkFailure),
+}
+
+/// A potion drunk (an eat's shape, held by the potion it names).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Drink {
+    pub potion: String,
+    /// The effect it gives, when it gives one that lasts (`[[effect]]`).
+    pub effect: Option<String>,
+    pub uses_before: u64,
+    pub held_before: i32,
+    pub used_at: Option<u64>,
+    pub started: u64,
+    pub drink_ticks: u64,
+}
+
+impl Drink {
+    pub fn new(w: &World, rules: &Rules, potion: &str, tick: u64) -> Self {
+        let base = potion
+            .trim_start_matches("long_")
+            .trim_start_matches("strong_");
+        Self {
+            potion: potion.to_owned(),
+            effect: rules
+                .effect
+                .iter()
+                .find(|e| e.potion == base)
+                .map(|e| e.effect.clone()),
+            uses_before: w.player.uses_finished,
+            held_before: potions_held(w, potion),
+            used_at: None,
+            started: tick,
+            drink_ticks: rules.drink_ticks.max(1),
+        }
+    }
+
+    pub fn step(&mut self, w: &World, tick: u64) -> (Option<Act>, DrinkStatus) {
+        if w.player.uses_finished > self.uses_before
+            || self.effect.as_deref().is_some_and(|e| effect_on(w, e))
+        {
+            return (None, DrinkStatus::Done);
+        }
+        if let Some(at) = self.used_at {
+            let slow = crate::dig::slowdown(w);
+            if (tick.saturating_sub(at) as f64) > (self.drink_ticks + ANSWER_TICKS) as f64 * slow {
+                return (
+                    Some(Act::ReleaseUse),
+                    DrinkStatus::Failed(DrinkFailure::NoAnswer),
+                );
+            }
+            return (None, DrinkStatus::Running);
+        }
+        let Some(id) = potion_id(&self.potion) else {
+            return (None, DrinkStatus::Failed(DrinkFailure::Missing));
+        };
+        match hold::toward_potion(w, id) {
+            Hold::Held => {
+                self.used_at = Some(tick);
+                (Some(Act::UseItem), DrinkStatus::Running)
+            }
+            Hold::Act(a) => (Some(a), DrinkStatus::Running),
+            Hold::Wait => (None, DrinkStatus::Running),
+            Hold::Missing => (None, DrinkStatus::Failed(DrinkFailure::Missing)),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BrewStage {
+    Approach,
+    Open { since: u64 },
+    Fuel,
+    Bottles,
+    Ingredient,
+    Wait { since: u64 },
+    Take,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BrewFailure {
+    /// No way to the stand, or it would not open.
+    Unopened,
+    /// The fuel, the bottles or the ingredient is not held.
+    Missing,
+    /// A potion slot or the ingredient slot holds something else.
+    Occupied,
+    StaleWindow,
+    TooManyClicks,
+    /// The results did not come in the brew time and the slack.
+    Slow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrewStatus {
+    Running,
+    Done,
+    Failed(BrewFailure),
+}
+
+/// One brew at a placed stand: up to three `from` potions with `ingredient` into `to`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Brew {
+    pub stand: Cell,
+    pub from: u32,
+    pub to: u32,
+    pub ingredient: ItemKind,
+    pub brew_ticks: u64,
+    pub stage: BrewStage,
+    pub walk: Option<Walk>,
+    pub opens: u32,
+    pub clicks: u32,
+    pub misses: u32,
+    pub started: u64,
+    /// Bottles in the stand when the brew began.
+    pub loaded: i32,
+}
+
+impl Brew {
+    pub fn new(stand: Cell, mix: &Mix, rules: &Rules, tick: u64) -> Option<Self> {
+        Some(Self {
+            stand,
+            from: potion_id(&mix.from)?,
+            to: potion_id(&mix.to)?,
+            ingredient: ItemKind::from_name(&mix.ingredient)?,
+            brew_ticks: rules.brew_ticks,
+            stage: BrewStage::Approach,
+            walk: None,
+            opens: 0,
+            clicks: 0,
+            misses: 0,
+            started: tick,
+            loaded: 0,
+        })
+    }
+
+    fn slot(w: &World, s: i16) -> Option<(ItemKind, i32)> {
+        w.window.as_ref().and_then(|win| win.slots.get(&s).copied())
+    }
+
+    fn potion_in(w: &World, s: i16) -> Option<u32> {
+        match Self::slot(w, s) {
+            Some((ItemKind::Potion, _)) => w
+                .window
+                .as_ref()
+                .and_then(|win| win.potions.get(&s).copied()),
+            Some(_) | None => None,
+        }
+    }
+
+    fn property(w: &World, p: i16) -> i16 {
+        w.window
+            .as_ref()
+            .and_then(|win| win.properties.get(&p).copied())
+            .unwrap_or(0)
+    }
+
+    fn click(&mut self, slot: i16, button: i8, mode: i32) -> (Option<Act>, BrewStatus) {
+        self.clicks += 1;
+        if self.clicks > MAX_CLICKS {
+            return (None, BrewStatus::Failed(BrewFailure::TooManyClicks));
+        }
+        (Some(Act::Click { slot, button, mode }), BrewStatus::Running)
+    }
+
+    /// Put the cursor down in the inventory: on a stack of the same item with room, else an
+    /// empty slot.
+    fn put_down(&mut self, w: &World) -> (Option<Act>, BrewStatus) {
+        let Some((k, _)) = w.inventory.carried else {
+            return (None, BrewStatus::Running);
+        };
+        let max = data::generated::item_props::max_stack(k);
+        let same = STORE
+            .clone()
+            .find(|s| Self::slot(w, *s).is_some_and(|(h, n)| h == k && n < max));
+        let empty = STORE.clone().find(|s| Self::slot(w, *s).is_none());
+        match same.filter(|_| k != ItemKind::Potion).or(empty) {
+            Some(s) => self.click(s, 0, 0),
+            None => (None, BrewStatus::Failed(BrewFailure::Missing)),
+        }
+    }
+
+    /// One of `item` into `slot`: the stack picked up, one right-clicked in; `None` once the slot
+    /// holds it. The rest goes back by the next tick's `put_down`.
+    fn one_into(
+        &mut self,
+        w: &World,
+        slot: i16,
+        item: ItemKind,
+    ) -> Option<(Option<Act>, BrewStatus)> {
+        match Self::slot(w, slot) {
+            Some((k, _)) if k == item => return None,
+            Some(_) => return Some((None, BrewStatus::Failed(BrewFailure::Occupied))),
+            None => {}
+        }
+        match w.inventory.carried {
+            Some((k, _)) if k == item => Some(self.click(slot, 1, 0)),
+            Some(_) => Some(self.put_down(w)),
+            None => match STORE
+                .clone()
+                .find(|s| Self::slot(w, *s).is_some_and(|(k, _)| k == item))
+            {
+                Some(s) => Some(self.click(s, 0, 0)),
+                None => Some((None, BrewStatus::Failed(BrewFailure::Missing))),
+            },
+        }
+    }
+
+    fn approach(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, BrewStatus) {
+        let still = physics::Controls::default();
+        let Some(body) = w.body else {
+            return (still, None, BrewStatus::Failed(BrewFailure::Unopened));
+        };
+        let t = self.stand;
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        let c = [
+            f64::from(t.0) + 0.5,
+            f64::from(t.1) + 0.5,
+            f64::from(t.2) + 0.5,
+        ];
+        let d = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
+        if d <= crate::walk::REACH {
+            self.walk = None;
+            self.stage = BrewStage::Open { since: 0 };
+            return (still, None, BrewStatus::Running);
+        }
+        if self.walk.is_none() {
+            let mut wk = Walk::to_block(t, tick);
+            if !wk.route_now(w, tick) {
+                return (still, None, BrewStatus::Failed(BrewFailure::Unopened));
+            }
+            self.walk = Some(wk);
+        }
+        let Some(wk) = self.walk.as_mut() else {
+            return (still, None, BrewStatus::Running);
+        };
+        match wk.step(w, tick) {
+            (controls, TaskStatus::Running) => (controls, None, BrewStatus::Running),
+            (_, TaskStatus::Done) => {
+                self.walk = None;
+                self.stage = BrewStage::Open { since: 0 };
+                (still, None, BrewStatus::Running)
+            }
+            (_, TaskStatus::Failed(_)) => (still, None, BrewStatus::Failed(BrewFailure::Unopened)),
+        }
+    }
+
+    /// One tick: the walk's controls, the act, how it stands. The window is closed as it ends.
+    pub fn step(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, BrewStatus) {
+        let (c, act, status) = self.step_inner(w, tick);
+        match (status, act, w.window.is_some()) {
+            (BrewStatus::Done | BrewStatus::Failed(_), None, true) => {
+                (c, Some(Act::CloseWindow), status)
+            }
+            _ => (c, act, status),
+        }
+    }
+
+    fn step_inner(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, BrewStatus) {
+        let still = physics::Controls::default();
+        match self.stage {
+            BrewStage::Approach => return self.approach(w, tick),
+            BrewStage::Open { since } => {
+                if w.window.is_some() && w.click.is_none() {
+                    self.stage = BrewStage::Fuel;
+                } else if since == 0 || tick.saturating_sub(since) > OPEN_TICKS {
+                    if self.opens >= MAX_OPENS {
+                        return (still, None, BrewStatus::Failed(BrewFailure::Unopened));
+                    }
+                    self.opens += 1;
+                    self.stage = BrewStage::Open { since: tick.max(1) };
+                    let t = self.stand;
+                    let act = Act::UseOn {
+                        pos: BlockPos::new(t.0, t.1, t.2),
+                        face: 1,
+                    };
+                    return (still, Some(act), BrewStatus::Running);
+                } else {
+                    return (still, None, BrewStatus::Running);
+                }
+            }
+            BrewStage::Fuel
+            | BrewStage::Bottles
+            | BrewStage::Ingredient
+            | BrewStage::Wait { .. }
+            | BrewStage::Take
+                if w.window.is_none() =>
+            {
+                self.stage = BrewStage::Open { since: 0 };
+                return (still, None, BrewStatus::Running);
+            }
+            BrewStage::Fuel
+            | BrewStage::Bottles
+            | BrewStage::Ingredient
+            | BrewStage::Wait { .. }
+            | BrewStage::Take => {}
+        }
+        if let Some(c) = w.click {
+            if tick.saturating_sub(c.at_tick) <= CLICK_PATIENCE_TICKS {
+                return (still, None, BrewStatus::Running);
+            }
+            self.misses += 1;
+            if self.misses >= MAX_MISSES {
+                return (still, None, BrewStatus::Failed(BrewFailure::StaleWindow));
+            }
+            return (still, Some(Act::Resync), BrewStatus::Running);
+        }
+        let (act, status) = self.stages(w, tick);
+        (still, act, status)
+    }
+
+    /// The `from` potions in the stand's potion slots.
+    fn bottles_in(&self, w: &World) -> i32 {
+        BOTTLES
+            .iter()
+            .filter(|s| Self::potion_in(w, **s) == Some(self.from))
+            .count() as i32
+    }
+
+    fn stages(&mut self, w: &World, tick: u64) -> (Option<Act>, BrewStatus) {
+        match self.stage {
+            BrewStage::Approach | BrewStage::Open { .. } => (None, BrewStatus::Running),
+            BrewStage::Fuel => {
+                let fuelled = Self::property(w, FUEL_USES) > 0
+                    || Self::slot(w, FUEL).is_some_and(|(k, _)| k == ItemKind::BlazePowder);
+                if fuelled {
+                    if w.inventory.carried.is_some() {
+                        return self.put_down(w);
+                    }
+                    self.stage = BrewStage::Bottles;
+                    return self.stages(w, tick);
+                }
+                match self.one_into(w, FUEL, ItemKind::BlazePowder) {
+                    Some(r) => r,
+                    None => {
+                        self.stage = BrewStage::Bottles;
+                        self.stages(w, tick)
+                    }
+                }
+            }
+            BrewStage::Bottles => {
+                let carried_from = matches!(w.inventory.carried, Some((ItemKind::Potion, _)))
+                    && w.inventory.carried_potion == Some(self.from);
+                // A finished potion of an earlier brew in a potion slot comes out first.
+                if !carried_from
+                    && let Some(s) = BOTTLES.iter().find(|s| {
+                        Self::slot(w, **s).is_some() && Self::potion_in(w, **s) != Some(self.from)
+                    })
+                {
+                    if w.inventory.carried.is_some() {
+                        return self.put_down(w);
+                    }
+                    return self.click(*s, 0, 1);
+                }
+                let empty = BOTTLES.iter().find(|s| Self::slot(w, **s).is_none());
+                if carried_from {
+                    return match empty {
+                        Some(s) => self.click(*s, 0, 0),
+                        None => self.put_down(w),
+                    };
+                }
+                if w.inventory.carried.is_some() {
+                    return self.put_down(w);
+                }
+                let source = STORE.clone().find(|s| {
+                    Self::slot(w, *s).is_some_and(|(k, _)| k == ItemKind::Potion)
+                        && w.window.as_ref().and_then(|win| win.potions.get(s)) == Some(&self.from)
+                });
+                match (empty, source) {
+                    (Some(_), Some(s)) => self.click(s, 0, 0),
+                    _ => {
+                        self.loaded = self.bottles_in(w);
+                        if self.loaded == 0 {
+                            return (None, BrewStatus::Failed(BrewFailure::Missing));
+                        }
+                        self.stage = BrewStage::Ingredient;
+                        self.stages(w, tick)
+                    }
+                }
+            }
+            BrewStage::Ingredient => {
+                if Self::slot(w, INGREDIENT).is_some_and(|(k, _)| k == self.ingredient)
+                    || Self::property(w, BREW_TIME) > 0
+                {
+                    if w.inventory.carried.is_some() {
+                        return self.put_down(w);
+                    }
+                    self.stage = BrewStage::Wait { since: tick };
+                    return (None, BrewStatus::Running);
+                }
+                match self.one_into(w, INGREDIENT, self.ingredient) {
+                    Some(r) => r,
+                    None => {
+                        self.stage = BrewStage::Wait { since: tick };
+                        (None, BrewStatus::Running)
+                    }
+                }
+            }
+            BrewStage::Wait { since } => {
+                if w.inventory.carried.is_some() {
+                    return self.put_down(w);
+                }
+                if self.bottles_in(w) == 0 {
+                    self.stage = BrewStage::Take;
+                    return self.stages(w, tick);
+                }
+                let limit =
+                    (self.brew_ticks as f64 * crate::dig::slowdown(w)) as u64 + BREW_SLACK_TICKS;
+                if tick.saturating_sub(since) > limit {
+                    return (None, BrewStatus::Failed(BrewFailure::Slow));
+                }
+                (None, BrewStatus::Running)
+            }
+            BrewStage::Take => {
+                if w.inventory.carried.is_some() {
+                    return self.put_down(w);
+                }
+                match BOTTLES
+                    .iter()
+                    .find(|s| Self::potion_in(w, **s) == Some(self.to))
+                {
+                    Some(s) => self.click(*s, 0, 1),
+                    None => (None, BrewStatus::Done),
+                }
+            }
+        }
+    }
+}
+
+/// Our own: tasks the Nether's brewing leg may begin, and its ticks from the first, before it is
+/// given up (a progress invariant: a leg that loops ends, noted). Six thousand ticks is five
+/// minutes: a wart walk, two crafts, two placings and two brews of 400 ticks fit three times.
+pub const LEG_TASKS: u32 = 40;
+pub const LEG_CAP_TICKS: u64 = 6_000;
+/// Our own: tasks the overworld's bottle detour may begin (its ticks are `detour_cap_ticks`).
+pub const DETOUR_TASKS: u32 = 30;
+/// Our own: a leg waiting on unsafe ground says so at most this often.
+const WAIT_NOTE_TICKS: u64 = 600;
+
+/// What the potions hold across ticks (`Plan::potions`): the drink under way, the legs' state,
+/// and the counts the ledger and the summary read.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Leg {
+    pub rules: Rules,
+    pub drink: Option<Drink>,
+    pub drink_retry_at: u64,
+    pub drunk: u32,
+    pub drinks_failed: u32,
+    /// Potions out of the stand, and brews that failed.
+    pub brewed: i32,
+    pub brews_failed: u32,
+    /// The Nether's brewing leg.
+    pub over: bool,
+    pub started: Option<u64>,
+    pub tasks: u32,
+    pub wait_noted_at: u64,
+    pub table_placed: bool,
+    /// The overworld's bottle detour.
+    pub bottles_over: bool,
+    pub bottles_started: Option<u64>,
+    pub bottles_tasks: u32,
+}
+
+impl Leg {
+    pub fn new() -> Self {
+        Self {
+            rules: Rules::load(),
+            ..Self::default()
+        }
+    }
+}
+
+/// The crafting recipe whose result is `item`.
+pub fn recipe_for(item: ItemKind) -> Option<&'static data::types::Recipe> {
+    data::generated::recipes::RECIPES
+        .iter()
+        .find(|r| r.result == item)
+}
+
+fn in_dimension(w: &World, name: &str) -> bool {
+    w.dimension.as_ref().is_some_and(|d| d.name == name)
+}
+
+fn dist(w: &World, c: Cell) -> f64 {
+    w.body.map_or(f64::MAX, |b| {
+        let p = [
+            f64::from(c.0) + 0.5,
+            f64::from(c.1) + 0.5,
+            f64::from(c.2) + 0.5,
+        ];
+        (0..3)
+            .map(|i| (b.pos[i] - p[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    })
+}
+
+/// Cells of `kinds` seen exposed (strict no X-ray: the sight rules of `mine`) within `reach`.
+fn seen_within(w: &World, kinds: &[data::BlockKind], reach: f64) -> Vec<Cell> {
+    crate::exposed_near_admitted(w, kinds)
+        .0
+        .into_iter()
+        .map(|(c, _)| c)
+        .filter(|c| dist(w, *c) <= reach)
+        .collect()
+}
+
+impl crate::Plan {
+    /// A drink under way, or one begun because a potion held saves a death now: ahead of every
+    /// always-row (`always`). `Some` holds the body still while it drinks.
+    pub(crate) fn drink_step(&mut self, w: &World, tick: u64) -> Option<physics::Controls> {
+        let still = physics::Controls::default();
+        if let Some(d) = self.potions.drink.as_mut() {
+            let (act, status) = d.step(w, tick);
+            let potion = d.potion.clone();
+            self.acts.extend(act);
+            match status {
+                DrinkStatus::Running => return Some(still),
+                DrinkStatus::Done => {
+                    self.potions.drunk += 1;
+                    self.potions.drink = None;
+                    self.note(
+                        tick,
+                        format!("drank {potion}"),
+                        format!(
+                            "health {:?}; {} drunk in the run; {} fire resistance left",
+                            w.player.health,
+                            self.potions.drunk,
+                            FIRE_POTIONS.iter().map(|p| potions_held(w, p)).sum::<i32>()
+                        ),
+                    );
+                }
+                DrinkStatus::Failed(f) => {
+                    self.potions.drinks_failed += 1;
+                    self.potions.drink = None;
+                    self.potions.drink_retry_at = tick + crate::RETRY_TICKS;
+                    self.note(
+                        tick,
+                        format!("drink {potion} failed: {f:?}"),
+                        "the rows go on".to_owned(),
+                    );
+                }
+            }
+            return None;
+        }
+        if tick < self.potions.drink_retry_at || w.window.is_some() || w.inventory.carried.is_some()
+        {
+            return None;
+        }
+        let danger = self.table.as_ref()?.survival.danger_health;
+        let (potion, why) = drink_why(w, danger)?;
+        self.note(
+            tick,
+            format!("drink {potion}"),
+            format!(
+                "{why}; health {:?}; cut {}",
+                w.player.health,
+                self.task.name()
+            ),
+        );
+        self.potions.drink = Some(Drink::new(w, &self.potions.rules, potion, tick));
+        self.drink_step(w, tick)
+    }
+
+    /// Water or awkward potions held and the Nether's brewing not over: the race's rods take
+    /// `extra_rods` more (a stand, the fuel).
+    pub(crate) fn brewing_wanted(&self, w: &World) -> bool {
+        self.aim == crate::Aim::Race
+            && !self.potions.over
+            && potions_held(w, "water") + potions_held(w, "awkward") > 0
+    }
+
+    /// The blaze rods the race holds out for (`RODS_WANTED`, and the brewing's when it is wanted).
+    pub(crate) fn rods_wanted(&self, w: &World) -> i32 {
+        crate::RODS_WANTED
+            + if self.brewing_wanted(w) {
+                self.potions.rules.extra_rods
+            } else {
+                0
+            }
+    }
+
+    /// The potions' task, if one is due: the bottle detour in the overworld before the Nether,
+    /// the brewing in the Nether once the rods are held and the spawner left.
+    pub(crate) fn potions_task(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.aim != crate::Aim::Race {
+            return None;
+        }
+        if in_dimension(w, "minecraft:the_nether") {
+            return self.brew_leg(w, tick);
+        }
+        if in_dimension(w, "minecraft:overworld") {
+            return self.bottles_leg(w, tick);
+        }
+        None
+    }
+
+    fn brew_over(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        self.potions.over = true;
+        self.note(
+            tick,
+            format!("brewing over: {why}"),
+            format!(
+                "{} brewed in {} tasks; held: water {}, awkward {}, fire resistance {}",
+                self.potions.brewed,
+                self.potions.tasks,
+                potions_held(w, "water"),
+                potions_held(w, "awkward"),
+                FIRE_POTIONS.iter().map(|p| potions_held(w, p)).sum::<i32>()
+            ),
+        );
+        if std::mem::take(&mut self.potions.table_placed) {
+            return self.carry_table(w, tick);
+        }
+        None
+    }
+
+    /// The Nether's brewing (issue 85): nether wart seen, a stand made and placed, blaze powder
+    /// for fuel, the water brewed awkward, the awkward brewed fire resistant with magma cream.
+    fn brew_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if self.potions.over {
+            return None;
+        }
+        let water = potions_held(w, "water");
+        let awkward = potions_held(w, "awkward");
+        if water + awkward == 0 {
+            return self.brew_over(w, tick, "no water bottle or awkward potion held");
+        }
+        // The rods first and out of the blazes' sight (the spawner task's leave walk).
+        if !self.ender.left {
+            return None;
+        }
+        let started = *self.potions.started.get_or_insert(tick);
+        if self.potions.tasks == 0 && tick == started {
+            self.note(
+                tick,
+                "brewing begins".to_owned(),
+                format!(
+                    "{water} water, {awkward} awkward held; {} rods, {} magma cream",
+                    craft::count(w, ItemKind::BlazeRod),
+                    craft::count(w, ItemKind::MagmaCream)
+                ),
+            );
+        }
+        if tick.saturating_sub(started) > LEG_CAP_TICKS || self.potions.tasks >= LEG_TASKS {
+            return self.brew_over(w, tick, "the leg's cap");
+        }
+        if let Some(why) = crate::cover::unsafe_to_work(w) {
+            if tick >= self.potions.wait_noted_at {
+                self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(tick, "brewing waits for safe ground".to_owned(), why);
+            }
+            return None;
+        }
+        let reach = self.potions.rules.wart_reach;
+        if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
+            let seen = seen_within(w, &[B::NetherWart], reach);
+            match seen.first() {
+                Some(c) => {
+                    self.potions.tasks += 1;
+                    self.note(
+                        tick,
+                        format!("nether wart for brewing at {c:?}"),
+                        format!("{} seen within {reach}", seen.len()),
+                    );
+                    return Some(self.mine(w, &[B::NetherWart], None, tick));
+                }
+                None if awkward == 0 => {
+                    return self.brew_over(w, tick, "no nether wart seen");
+                }
+                None => {}
+            }
+        }
+        let rods = craft::count(w, ItemKind::BlazeRod);
+        let Some(stand) = self.near_block(w, B::BrewingStand, tick) else {
+            if craft::count(w, ItemKind::BrewingStand) > 0 {
+                let p = crate::place::Place::new(B::BrewingStand, tick)?;
+                self.potions.tasks += 1;
+                self.note(
+                    tick,
+                    "place the brewing stand".to_owned(),
+                    "held".to_owned(),
+                );
+                return Some(Task::Place(p));
+            }
+            if rods < 1 {
+                return self.brew_over(w, tick, "no blaze rod for a stand");
+            }
+            let Some(table) = self.at_hand(w, B::CraftingTable, tick) else {
+                if craft::count(w, ItemKind::CraftingTable) > 0
+                    && let Some(p) = crate::place::Place::new(B::CraftingTable, tick)
+                {
+                    self.potions.tasks += 1;
+                    self.potions.table_placed = true;
+                    self.note(
+                        tick,
+                        "place CraftingTable for a brewing stand".to_owned(),
+                        "one held".to_owned(),
+                    );
+                    return Some(Task::Place(p));
+                }
+                return self.brew_over(w, tick, "no crafting table at hand or held");
+            };
+            let r = recipe_for(ItemKind::BrewingStand)?;
+            self.potions.tasks += 1;
+            self.note(
+                tick,
+                format!("craft a brewing stand at {table:?}"),
+                format!("{rods} rods held"),
+            );
+            return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
+        };
+        if craft::count(w, ItemKind::BlazePowder) == 0 && self.potions.brewed == 0 {
+            if rods < 1 {
+                return self.brew_over(w, tick, "no blaze rod for fuel");
+            }
+            let r = recipe_for(ItemKind::BlazePowder)?;
+            self.potions.tasks += 1;
+            self.note(
+                tick,
+                "craft blaze powder for the stand's fuel".to_owned(),
+                format!("{rods} rods held"),
+            );
+            return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        let mix = if water > 0 && craft::count(w, ItemKind::NetherWart) > 0 {
+            self.potions.rules.mix_for("awkward").cloned()
+        } else if awkward > 0 && craft::count(w, ItemKind::MagmaCream) > 0 {
+            self.potions.rules.mix_for("fire_resistance").cloned()
+        } else {
+            None
+        };
+        let Some(mix) = mix else {
+            let why = if awkward > 0 {
+                "awkward held, no magma cream"
+            } else {
+                "nothing left to brew"
+            };
+            return self.brew_over(w, tick, why);
+        };
+        let b = Brew::new(stand, &mix, &self.potions.rules, tick)?;
+        self.potions.tasks += 1;
+        self.note(
+            tick,
+            format!("brew {} from {} with {}", mix.to, mix.from, mix.ingredient),
+            format!("at the stand {stand:?}; {water} water, {awkward} awkward held"),
+        );
+        Some(Task::Brew(Box::new(b)))
+    }
+
+    /// The one call site's step of a `Task::Brew`.
+    pub(crate) fn brew_step(&mut self, w: &World, tick: u64) -> physics::Controls {
+        let Task::Brew(b) = &mut self.task else {
+            return physics::Controls::default();
+        };
+        let (c, act, status) = b.step(w, tick);
+        let (loaded, to) = (b.loaded, b.to);
+        self.acts.extend(act);
+        let name = data::generated::registries::POTION
+            .get(usize::try_from(to).unwrap_or(usize::MAX))
+            .copied()
+            .unwrap_or("unknown");
+        match status {
+            BrewStatus::Running => return c,
+            BrewStatus::Done => {
+                self.potions.brewed += loaded;
+                self.note(
+                    tick,
+                    format!("brewed {loaded} {name}"),
+                    format!("{} brewed in the run", self.potions.brewed),
+                );
+            }
+            BrewStatus::Failed(f) => {
+                self.potions.brews_failed += 1;
+                *self.failures.entry(format!("brew {f:?}")).or_default() += 1;
+                self.retry_at = tick + crate::RETRY_TICKS;
+                self.note(
+                    tick,
+                    format!("brew {name} failed: {f:?}"),
+                    format!("{} brews failed", self.potions.brews_failed),
+                );
+            }
+        }
+        self.task = Task::Idle;
+        physics::Controls::default()
+    }
+
+    fn bottles_over(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        self.potions.bottles_over = true;
+        self.note(
+            tick,
+            format!("bottle detour over: {why}"),
+            format!(
+                "{} water bottles held after {} tasks, {} ticks",
+                potions_held(w, "water"),
+                self.potions.bottles_tasks,
+                self.potions
+                    .bottles_started
+                    .map_or(0, |s| tick.saturating_sub(s))
+            ),
+        );
+        None
+    }
+
+    /// The overworld's bottle detour (issue 85; main, 2026-12-02: only when cheap): sand seen
+    /// within `sand_reach`, a furnace already placed near, a water source on record: three sand
+    /// dug, smelted to glass, crafted into three bottles, filled. Capped at `detour_cap_ticks`.
+    fn bottles_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if self.potions.bottles_over
+            || w.stage_reached
+                .is_some_and(|s| s >= world::stage::Stage::Nether)
+        {
+            return None;
+        }
+        let want = self.potions.rules.bottles;
+        let water = potions_held(w, "water");
+        if water >= want {
+            return self.bottles_over(w, tick, "the bottles are filled");
+        }
+        let reach = self.potions.rules.sand_reach;
+        let sands = [B::Sand, B::RedSand];
+        let furnace = self.near_block(w, B::Furnace, tick);
+        let source = crate::scoop::sources(w).first().copied();
+        // The cheap gates first: no furnace up or no water on record, no sand search.
+        if self.potions.bottles_started.is_none() && (furnace.is_none() || source.is_none()) {
+            return None;
+        }
+        let sand_seen = seen_within(w, &sands, reach);
+        let Some(started) = self.potions.bottles_started else {
+            let (Some(f), Some(s), Some(sand)) = (furnace, source, sand_seen.first()) else {
+                return None;
+            };
+            self.potions.bottles_started = Some(tick);
+            self.note(
+                tick,
+                "bottle detour begins".to_owned(),
+                format!(
+                    "sand at {sand:?} within {reach}, the furnace at {f:?}, water at {s:?}; \
+                     capped at {} ticks",
+                    self.potions.rules.detour_cap_ticks
+                ),
+            );
+            return self.bottles_leg(w, tick);
+        };
+        if tick.saturating_sub(started) > self.potions.rules.detour_cap_ticks
+            || self.potions.bottles_tasks >= DETOUR_TASKS
+        {
+            return self.bottles_over(w, tick, "the detour's cap");
+        }
+        let bottles = craft::count(w, ItemKind::GlassBottle);
+        let glass = craft::count(w, ItemKind::Glass);
+        let sand = craft::count(w, ItemKind::Sand) + craft::count(w, ItemKind::RedSand);
+        let per = recipe_for(ItemKind::GlassBottle).map_or(3, |r| i32::from(r.count));
+        self.potions.bottles_tasks += 1;
+        if bottles > 0 {
+            let Some(s) = source else {
+                return self.bottles_over(w, tick, "no water source on record");
+            };
+            let mut scoop = crate::scoop::Scoop::bottle(s, tick);
+            if !scoop.route_now(w, tick) {
+                return self.bottles_over(w, tick, "no stand to fill a bottle from");
+            }
+            self.note(
+                tick,
+                format!("fill a glass bottle at {s:?}"),
+                format!("{water} of {want} water bottles held"),
+            );
+            return Some(Task::Scoop(Box::new(scoop)));
+        }
+        // One bottle recipe is three glass and makes `per` bottles.
+        if glass >= 3 {
+            let Some(table) = self.at_hand(w, B::CraftingTable, tick) else {
+                if craft::count(w, ItemKind::CraftingTable) > 0
+                    && let Some(p) = crate::place::Place::new(B::CraftingTable, tick)
+                {
+                    self.note(
+                        tick,
+                        "place CraftingTable for glass bottles".to_owned(),
+                        "one held".to_owned(),
+                    );
+                    return Some(Task::Place(p));
+                }
+                return self.bottles_over(w, tick, "no crafting table at hand or held");
+            };
+            let r = recipe_for(ItemKind::GlassBottle)?;
+            self.note(
+                tick,
+                format!("craft {per} glass bottles at {table:?}"),
+                format!("{glass} glass held"),
+            );
+            return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
+        }
+        if sand >= 3 - glass {
+            let Some(f) = furnace else {
+                return self.bottles_over(w, tick, "the furnace is gone");
+            };
+            let r = data::generated::recipes::SMELTING
+                .iter()
+                .find(|r| r.result == ItemKind::Glass)?;
+            let n = 3 - glass;
+            let Some(sm) = crate::smelt::Smelt::new(w, f, r, n, tick) else {
+                return self.bottles_over(w, tick, "no sand to smelt");
+            };
+            self.note(
+                tick,
+                format!("smelt {n} sand into glass at {f:?}"),
+                format!("{sand} sand, {glass} glass held"),
+            );
+            return Some(Task::Smelt(Box::new(sm)));
+        }
+        if sand_seen.is_empty() {
+            return self.bottles_over(w, tick, "no sand seen within reach");
+        }
+        self.note(
+            tick,
+            "dig sand for glass bottles".to_owned(),
+            format!("{} seen within {reach}; {sand} held", sand_seen.len()),
+        );
+        Some(self.mine(w, &sands, None, tick))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use world::Window;
+
+    #[test]
+    fn rules_parse() {
+        let r = Rules::load();
+        assert_eq!(r.brew_ticks, 400);
+        assert_eq!(r.fuel_uses, 20);
+        assert_eq!(r.drink_ticks, 32);
+        assert_eq!(r.bottles, 3);
+        let awkward = r.mix_for("awkward").map(|m| m.ingredient.as_str());
+        assert_eq!(awkward, Some("nether_wart"));
+        let fire = r
+            .mix_for("fire_resistance")
+            .map(|m| (m.from.as_str(), m.ingredient.as_str()));
+        assert_eq!(fire, Some(("awkward", "magma_cream")));
+        for m in &r.mix {
+            assert!(
+                potion_id(&m.from).is_some() && potion_id(&m.to).is_some(),
+                "{m:?}"
+            );
+            assert!(ItemKind::from_name(&m.ingredient).is_some(), "{m:?}");
+        }
+    }
+
+    fn id(name: &str) -> u32 {
+        potion_id(name).unwrap_or(u32::MAX)
+    }
+
+    fn stand_window(w: &mut World) {
+        w.window = Some(Window {
+            id: 2,
+            menu: 11,
+            size: 41,
+            ..Window::default()
+        });
+    }
+
+    fn put(w: &mut World, s: i16, k: ItemKind, n: i32, potion: Option<&str>) {
+        let win = w.window.as_mut().unwrap();
+        win.slots.insert(s, (k, n));
+        if let Some(p) = potion {
+            win.potions.insert(s, id(p));
+        }
+    }
+
+    fn brew() -> Brew {
+        let r = Rules::load();
+        let mut b = Brew::new((0, 64, 0), r.mix_for("awkward").unwrap(), &r, 0).unwrap();
+        b.stage = BrewStage::Fuel;
+        b
+    }
+
+    /// A stand with no fuel: the powder is picked up, one right-clicked into the fuel slot.
+    #[test]
+    fn fuel_goes_in_first_one_powder() {
+        let mut w = World::new();
+        stand_window(&mut w);
+        put(&mut w, 10, ItemKind::BlazePowder, 2, None);
+        let mut b = brew();
+        assert_eq!(
+            b.stages(&w, 10).0,
+            Some(Act::Click {
+                slot: 10,
+                button: 0,
+                mode: 0
+            })
+        );
+        w.inventory.carried = Some((ItemKind::BlazePowder, 2));
+        assert_eq!(
+            b.stages(&w, 11).0,
+            Some(Act::Click {
+                slot: FUEL,
+                button: 1,
+                mode: 0
+            })
+        );
+        // In: the rest goes back, then the bottles.
+        put(&mut w, FUEL, ItemKind::BlazePowder, 1, None);
+        w.inventory.carried = Some((ItemKind::BlazePowder, 1));
+        assert_eq!(
+            b.stages(&w, 12).0,
+            Some(Act::Click {
+                slot: 10,
+                button: 0,
+                mode: 0
+            })
+        );
+        assert_eq!(b.stage, BrewStage::Fuel);
+    }
+
+    /// The water bottles go in one by one, never an awkward potion held, then the wart.
+    #[test]
+    fn water_bottles_then_the_wart() {
+        let mut w = World::new();
+        stand_window(&mut w);
+        put(&mut w, FUEL, ItemKind::BlazePowder, 1, None);
+        put(&mut w, 6, ItemKind::Potion, 1, Some("awkward"));
+        put(&mut w, 7, ItemKind::Potion, 1, Some("water"));
+        put(&mut w, 8, ItemKind::NetherWart, 3, None);
+        let mut b = brew();
+        assert_eq!(
+            b.stages(&w, 1).0,
+            Some(Act::Click {
+                slot: 7,
+                button: 0,
+                mode: 0
+            })
+        );
+        assert_eq!(b.stage, BrewStage::Bottles);
+        w.inventory.carried = Some((ItemKind::Potion, 1));
+        w.inventory.carried_potion = Some(id("water"));
+        w.window.as_mut().unwrap().slots.remove(&7);
+        assert_eq!(
+            b.stages(&w, 2).0,
+            Some(Act::Click {
+                slot: 0,
+                button: 0,
+                mode: 0
+            })
+        );
+        w.inventory.carried = None;
+        w.inventory.carried_potion = None;
+        put(&mut w, 0, ItemKind::Potion, 1, Some("water"));
+        // No more water held: one loaded, on to the wart.
+        assert_eq!(
+            b.stages(&w, 3).0,
+            Some(Act::Click {
+                slot: 8,
+                button: 0,
+                mode: 0
+            })
+        );
+        assert_eq!((b.stage, b.loaded), (BrewStage::Ingredient, 1));
+        w.inventory.carried = Some((ItemKind::NetherWart, 3));
+        assert_eq!(
+            b.stages(&w, 4).0,
+            Some(Act::Click {
+                slot: INGREDIENT,
+                button: 1,
+                mode: 0
+            })
+        );
+    }
+
+    /// Brewed: the bottle slots hold the result, shift-clicked out; then done.
+    #[test]
+    fn the_results_come_out_and_it_is_done() {
+        let mut w = World::new();
+        stand_window(&mut w);
+        put(&mut w, 1, ItemKind::Potion, 1, Some("awkward"));
+        let mut b = brew();
+        b.stage = BrewStage::Wait { since: 0 };
+        assert_eq!(
+            b.stages(&w, 420).0,
+            Some(Act::Click {
+                slot: 1,
+                button: 0,
+                mode: 1
+            })
+        );
+        assert_eq!(b.stage, BrewStage::Take);
+        w.window.as_mut().unwrap().slots.remove(&1);
+        assert_eq!(b.stages(&w, 421), (None, BrewStatus::Done));
+    }
+
+    /// Still water in the stand past the brew time and the slack: `Slow`.
+    #[test]
+    fn a_brew_that_never_comes_is_slow() {
+        let mut w = World::new();
+        stand_window(&mut w);
+        put(&mut w, 1, ItemKind::Potion, 1, Some("water"));
+        let mut b = brew();
+        b.stage = BrewStage::Wait { since: 0 };
+        assert_eq!(b.stages(&w, 300), (None, BrewStatus::Running));
+        assert_eq!(
+            b.stages(&w, 400 + BREW_SLACK_TICKS + 1),
+            (None, BrewStatus::Failed(BrewFailure::Slow))
+        );
+    }
+
+    fn body_at(w: &mut World, in_lava: bool) {
+        w.body = Some(physics::Body {
+            pos: [0.5, 64.0, 0.5],
+            in_lava,
+            ..physics::Body::default()
+        });
+    }
+
+    fn hold_potion(w: &mut World, s: i16, p: &str) {
+        w.inventory.slots.insert(s, (ItemKind::Potion, 1));
+        w.inventory.potions.insert(s, id(p));
+    }
+
+    /// Fire resistance is drunk in lava or on fire, not when it is on already or not held; a
+    /// healing potion at the danger line.
+    #[test]
+    fn when_a_potion_is_drunk() {
+        let mut w = World::new();
+        body_at(&mut w, true);
+        assert_eq!(drink_why(&w, 6.0), None);
+        hold_potion(&mut w, 40, "fire_resistance");
+        assert_eq!(drink_why(&w, 6.0).map(|(p, _)| p), Some("fire_resistance"));
+        w.player
+            .effects
+            .insert("fire_resistance".to_owned(), (0, 100));
+        assert_eq!(drink_why(&w, 6.0), None);
+        w.session.server_ticks = 101;
+        assert!(drink_why(&w, 6.0).is_some(), "the effect ran out");
+        body_at(&mut w, false);
+        assert_eq!(drink_why(&w, 6.0), None);
+        w.player.on_fire = true;
+        assert!(drink_why(&w, 6.0).is_some_and(|(_, why)| why == "on fire"));
+        w.player.on_fire = false;
+        hold_potion(&mut w, 41, "healing");
+        w.player.health = Some(8.0);
+        assert_eq!(drink_why(&w, 6.0), None);
+        w.player.health = Some(5.0);
+        assert_eq!(drink_why(&w, 6.0).map(|(p, _)| p), Some("healing"));
+    }
+
+    /// A drink holds the potion by what it names, uses it, and is done when the effect shows.
+    #[test]
+    fn a_drink_holds_the_named_potion_and_ends_on_its_effect() {
+        let mut w = World::new();
+        hold_potion(&mut w, 36, "awkward");
+        hold_potion(&mut w, 37, "fire_resistance");
+        let r = Rules::load();
+        let mut d = Drink::new(&w, &r, "fire_resistance", 0);
+        assert_eq!(d.effect.as_deref(), Some("fire_resistance"));
+        assert_eq!(
+            d.step(&w, 1),
+            (Some(Act::Hold { slot: 1 }), DrinkStatus::Running)
+        );
+        w.held = 1;
+        assert_eq!(d.step(&w, 2), (Some(Act::UseItem), DrinkStatus::Running));
+        assert_eq!(d.step(&w, 20), (None, DrinkStatus::Running));
+        w.player
+            .effects
+            .insert("fire_resistance".to_owned(), (0, 3600));
+        assert_eq!(d.step(&w, 34), (None, DrinkStatus::Done));
+    }
+}
