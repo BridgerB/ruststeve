@@ -4997,6 +4997,11 @@ impl Plan {
         // only: it begins with most of the reserve held, and a bot resumed at noon that looked
         // for three would still be on the surface after dark.
         if first {
+            // >>> beds (79): a sheep looked for once, with the logs held (`bed::bed_look`).
+            if let Some(t) = self.bed_look(w, tick) {
+                return Flow::Task(Box::new(t));
+            }
+            // <<< beds (79)
             if let Some(t) = self.opening_food(w, rules, tick, spent) {
                 return Flow::Task(Box::new(t));
             }

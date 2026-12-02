@@ -638,3 +638,61 @@ fn with_no_sheep_of_the_colour_held_any_colour_is_hunted() {
         "{all:#?}"
     );
 }
+
+fn look_plan() -> plan::Plan {
+    let mut p = race_plan();
+    p.stocked = false;
+    p
+}
+
+fn look_server() -> Server {
+    Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    }
+}
+
+/// At the first stocking, logs held, no sheep in sight and the day long: an explore walk for one.
+#[test]
+fn logs_held_and_no_sheep_in_sight_a_look_is_walked() {
+    let mut w = world(1_000);
+    give(&mut w, 40, ItemKind::OakLog, 64);
+    give(&mut w, 41, ItemKind::Bread, 8);
+    let mut p = look_plan();
+    run(&mut w, &mut p, &mut look_server(), 0, 3);
+    let all = notes(&p);
+    assert!(has(&all, "bed: look for sheep 1 of "), "{all:#?}");
+    assert_eq!(p.beds.looks, 1);
+}
+
+/// With a sheep in sight the look is the hunt, and no walk is counted.
+#[test]
+fn a_sheep_in_sight_at_the_stocking_is_hunted_not_looked_for() {
+    let mut w = world(1_000);
+    add_mob(&mut w, 60, EntityKind::Sheep, [6.5, 64.0, 0.5]);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    give(&mut w, 40, ItemKind::OakLog, 64);
+    give(&mut w, 41, ItemKind::Bread, 8);
+    let mut p = look_plan();
+    run(&mut w, &mut p, &mut look_server(), 0, 3);
+    let all = notes(&p);
+    assert!(has(&all, "bed: hunt sheep 60"), "{all:#?}");
+    assert_eq!(p.beds.looks, 0);
+}
+
+/// Late in the day the look is over before it walks.
+#[test]
+fn late_in_the_day_no_look_is_walked() {
+    let mut w = world(9_000);
+    give(&mut w, 40, ItemKind::OakLog, 64);
+    give(&mut w, 41, ItemKind::Bread, 8);
+    let mut p = look_plan();
+    run(&mut w, &mut p, &mut look_server(), 0, 3);
+    let all = notes(&p);
+    assert!(has(&all, "bed: sheep look over"), "{all:#?}");
+    assert_eq!(p.beds.looks, 0);
+}
