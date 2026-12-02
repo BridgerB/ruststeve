@@ -108,6 +108,16 @@ pub struct Defend {
     pub crit_wait: u32,
     #[serde(default)]
     pub falling_swings: u32,
+    // >>> crit (74)
+    /// The tick (this fight's clock) a swing of the foe at the bot was last seen: its arm swing
+    /// (`animate` 0, `Entity::swung_at`) or a hit on the bot by its kind (`World::hits`).
+    #[serde(default)]
+    pub foe_swing_at: Option<u64>,
+    /// The server ticks of the foe's last arm swing and of the last hit by its kind, as last
+    /// read, and this fight's tick they were read at: a change is a new swing.
+    #[serde(default)]
+    pub foe_marks: (Option<u64>, Option<u64>, Option<u64>),
+    // <<< crit (74)
     /// The walk to the fight post, when it was last looked for, and whether this tick walked it
     /// (no dodge then: the route is the safe way).
     #[serde(default)]
@@ -901,6 +911,10 @@ impl Defend {
             given_up: false,
             crit_wait: 0,
             falling_swings: 0,
+            // >>> crit (74)
+            foe_swing_at: None,
+            foe_marks: (None, None, None),
+            // <<< crit (74)
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
@@ -1629,44 +1643,95 @@ impl Defend {
                     return (face, None, DefendStatus::Running);
                 }
                 let faced = *self.faced_at.get_or_insert(tick);
-                let ready =
-                    (crate::hunt::swing_ticks(w) * crate::dig::slowdown(w)).ceil() as u64 + 1;
-                // A shooter is struck on the way down from a jump: a falling blow is a critical
-                // one, half as much again (9 for 6 with an iron sword: a blaze's 20 in three
-                // blows, not four; blaze-fight wall 8). The jump goes `CRIT_LEAD` ticks before
-                // the swing is ready; a swing ready on the ground or on the way up waits for the
-                // fall at most `CRIT_WAIT` ticks.
-                let due = self
-                    .last_swing
-                    .map_or(0, |t| (t + ready).saturating_sub(tick));
-                let falling = !body.on_ground && body.vel[1] < 0.0;
-                let crit = shooter && rules.shooter_crit;
-                let face = if crit
-                    && body.on_ground
-                    && due <= CRIT_LEAD
-                    && !edge(w, crate::path::feet_cell(body.pos))
-                {
-                    Controls { jump: true, ..face }
+                // >>> crit (74)
+                // Each blow as `strike::when` says (docs/problems/crits.md): a jump timed so the
+                // charged swing lands on the arc's fall, a critical one, half as much again (9 for
+                // 6 with an iron sword: a blaze's 20 in three blows, not four; blaze-fight wall
+                // 8), or a plain blow with its reason. Never a jump under the danger line, with
+                // two foes in reach, at a creeper, at an edge or under a low ceiling. A shooter's
+                // fight jumps only with `shooter_crit`. The swing is the fight's own pacing.
+                let weapon = crate::strike::Weapon::of(w, self.last_swing, tick);
+                // The fight's own reach gate above measures a melee foe from the eye to its
+                // middle (`target`), a shooter to its box: the helper is given the same measure,
+                // so it jumps only with the foe in that reach from every tick of the rise.
+                let (at, half, height) = if shooter {
+                    (pos, SHOOTER_HALF_WIDTH, SHOOTER_HEIGHT)
                 } else {
-                    face
+                    (target, 0.0, 0.0)
                 };
-                if crit
-                    && tick > faced
-                    && due == 0
-                    && !body.on_ground
-                    && !falling
-                    && self.crit_wait < CRIT_WAIT
-                {
-                    self.crit_wait += 1;
-                    return (face, None, DefendStatus::Running);
+                let target = crate::strike::Target::of(self.kind, false, at, half, height);
+                let crit_rules = crate::strike::CritRules::compiled();
+                // The foe's swings, read each tick of the strike: its arm swing or a hit on the
+                // bot by its kind, a change in either a new swing. A gap since the last read puts
+                // the swing at the earliest tick it could have been (the blow then due soonest).
+                let marks = (
+                    w.entities.get(&self.foe).and_then(|e| e.swung_at),
+                    w.hits
+                        .iter()
+                        .rev()
+                        .find(|h| h.cause == Some(self.kind))
+                        .map(|h| h.at_tick),
+                );
+                let (swung, hit, read_at) = self.foe_marks;
+                if read_at.is_some() && (marks.0 != swung || marks.1 != hit) {
+                    self.foe_swing_at = Some(read_at.map_or(tick, |r| (r + 1).min(tick)));
                 }
+                self.foe_marks = (marks.0, marks.1, Some(tick));
+                let foe_next = match (&crit_rules, self.foe_swing_at) {
+                    _ if shooter => crate::strike::FoeNext::NotMelee,
+                    (Ok(cr), Some(at)) => {
+                        crate::strike::FoeNext::Due((at + cr.foe_attack_every).saturating_sub(tick))
+                    }
+                    (Ok(_) | Err(_), _) => crate::strike::FoeNext::Unknown,
+                };
+                let guard = crate::strike::Guard {
+                    danger_health: rules.danger_health,
+                    blow: &[],
+                    reach: STRIKE_REACH,
+                    foe_next,
+                };
+                let choice = match &crit_rules {
+                    // A charged swing that has waited `CRIT_WAIT` twice over for its fall is
+                    // struck plain where it is (a progress invariant: a crit is never a reason
+                    // for no blow).
+                    Ok(_) if weapon.due == 0 && self.crit_wait >= 2 * CRIT_WAIT => {
+                        crate::strike::plain_now(
+                            &body,
+                            &target,
+                            &weapon,
+                            &guard,
+                            crate::strike::Plain::Waited,
+                        )
+                    }
+                    Ok(cr) if !shooter || rules.shooter_crit => {
+                        crate::strike::when(w, &body, &target, &weapon, &guard, cr)
+                    }
+                    Ok(_) | Err(_) => crate::strike::plain_now(
+                        &body,
+                        &target,
+                        &weapon,
+                        &guard,
+                        crate::strike::Plain::Off,
+                    ),
+                };
+                self.crit_wait = if weapon.due == 0 {
+                    self.crit_wait + 1
+                } else {
+                    0
+                };
+                let face = Controls {
+                    jump: face.jump || choice == crate::strike::Strike::Jump,
+                    ..face
+                };
                 if tick > faced
-                    && self
-                        .last_swing
-                        .is_none_or(|t| tick.saturating_sub(t) >= ready)
+                    && let crate::strike::Strike::Hit(blow) = choice
                 {
+                    if let Some(n) = choice.note() {
+                        self.notes
+                            .push(format!("{n} on {:?} {}", self.kind, self.foe));
+                    }
+                    self.falling_swings += u32::from(blow == crate::strike::Blow::Crit);
                     self.crit_wait = 0;
-                    self.falling_swings += u32::from(falling);
                     self.last_swing = Some(tick);
                     self.swings += 1;
                     return (
@@ -1675,6 +1740,7 @@ impl Defend {
                         DefendStatus::Running,
                     );
                 }
+                // <<< crit (74)
                 (face, None, DefendStatus::Running)
             }
         }
