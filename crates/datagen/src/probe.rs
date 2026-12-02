@@ -46,6 +46,11 @@ pub struct Material {
 pub struct Mob {
     pub max_health: f64,
     pub category: String,
+    /// `EntityType.getWidth`, `getHeight` (the type's default dimensions) and
+    /// `EntityType.updateInterval` (ticks between move packets).
+    pub width: f64,
+    pub height: f64,
+    pub update_interval: i64,
 }
 
 pub struct Probe {
@@ -640,11 +645,17 @@ fn probe_mobs<'a>(r: &mut Reflect<'a, '_>) -> Result<BTreeMap<String, Mob>> {
         let h = r.invoke(&supplier, "getValue", &[&max_health])?;
         let cat = r.invoke(&t, "getCategory", &[])?;
         let cat_name = r.invoke(&cat, "getName", &[])?;
+        let width = r.invoke(&t, "getWidth", &[])?;
+        let height = r.invoke(&t, "getHeight", &[])?;
+        let interval = r.invoke(&t, "updateInterval", &[])?;
         out.insert(
             name,
             Mob {
                 max_health: r.f64(&h)?,
                 category: r.rust_string(&cat_name)?,
+                width: r.f64(&width)?,
+                height: r.f64(&height)?,
+                update_interval: r.i64(&interval)?,
             },
         );
     }

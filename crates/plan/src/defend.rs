@@ -155,6 +155,17 @@ pub struct Defend {
     /// What the fight did that the ledger should hold, taken by the planner each tick.
     #[serde(default)]
     pub notes: Vec<String>,
+    // >>> 76 (volley; sprint wall L2)
+    /// Begun for the bow (`volley::shot_foe`): a shooter the melee loop leaves, shot.
+    #[serde(default)]
+    pub by_bow: bool,
+    /// Times a creeper within `flee_radius` took the defend from another foe (sprint wall L2).
+    #[serde(default)]
+    pub creeper_ranks: u32,
+    /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
+    #[serde(default)]
+    pub large_dodges: u32,
+    // <<< 76
     // >>> strafe (70)
     /// Ticks in a row a retreat's route was held with a never-fought foe inside `NEVER_CLOSE`
     /// but past `route_held_within` (wall L3's flip): noted once when the hold ends.
@@ -640,6 +651,9 @@ pub fn foe_except(
                 && hostile(e.kind)
                 && !NEVER_FOE.contains(&e.kind)
                 && !never.contains(&e.kind)
+                // Issue 76 (bow-mobs wall 3): a shot_only kind (a ghast, a Monster) is the bow's
+                // alone, never a melee foe, not even in touch: `volley::shot_foe` takes it.
+                && !rules.shot_only.contains(&e.kind)
                 && (!rules.neutral.contains(&e.kind) || provoked(w, e.kind))
                 // A foe a fight never struck nor was hurt by (a spider in a pit 4.5 under the eye,
                 // fought 96 times: blaze wall 15) waits, unless its kind hits the bot.
@@ -686,6 +700,22 @@ pub fn foe_except(
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k))
 }
+
+// >>> 76 (sprint wall L2)
+/// The nearest live never-fight kind (a creeper) within `flee_radius` of `pos`, with its distance.
+pub fn creeper_within(
+    w: &World,
+    rules: &SurvivalRules,
+    pos: [f64; 3],
+) -> Option<(i32, EntityKind, f64)> {
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && rules.never_fight.contains(&e.kind))
+        .map(|(id, e)| (*id, e.kind, distance(pos, e.pos)))
+        .filter(|(_, _, d)| *d <= rules.flee_radius)
+        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+}
+// <<< 76
 
 /// Server ticks a hit keeps its dealer the pressing foe: two swings of a wither skeleton.
 pub const PRESSING_TICKS: u64 = 40;
@@ -762,11 +792,81 @@ pub const DODGE_TICKS: u64 = 8;
 /// Fireballs farther than this are not looked at.
 pub const DODGE_RANGE: f64 = 30.0;
 
+// >>> 76 (bow-mobs wall 3: a ghast's fireball dodged by defend too)
+/// A ghast's fireball (`minecraft:fireball`, `LargeFireball`) bursts where it lands, and its blast
+/// hurts out to twice its power: the 26.1.2 jar, `Ghast$GhastShootFireballGoal` passes
+/// `Ghast.getExplosionPower()` (1 unless the NBT says otherwise) to `LargeFireball`, whose
+/// `onHit` calls `Level.explode` with it; `ServerExplosion.hurtEntities` takes `radius × 2` as
+/// its reach (as `sim::end` models the crystal's). So a line within 2 of the body is stepped out
+/// of, not the small fireball's measured 1.5. The reach is to the feet from the burst; the line
+/// is judged against the middle, so this is the reach, not a margin over it.
+pub const LARGE_FIREBALL_CLEAR: f64 = 2.0;
+
+/// The clearance a fireball of this kind is stepped out of within.
+pub fn clear_of(kind: EntityKind) -> f64 {
+    if kind == EntityKind::Fireball {
+        LARGE_FIREBALL_CLEAR
+    } else {
+        DODGE_CLEAR
+    }
+}
+
+/// A fireball whose line passes within its kind's clearance of the body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InLine {
+    pub id: i32,
+    pub kind: EntityKind,
+    /// From the ball to the body's middle.
+    pub far: f64,
+    /// The way to step out of its line (`dodge_side`).
+    pub side: [f64; 2],
+    /// The server had sent its velocity (or the spawn's): not taken to fly at the body.
+    pub known: bool,
+}
+
+/// The nearest live fireball (a ghast's `fireball` or a blaze's `small_fireball`) within
+/// `DODGE_RANGE` of the body's middle `mid` whose line passes within `clear_of` its kind, not in
+/// `skip`: the one finder both defend's dodge and the volley's bar use. Its line is judged on the
+/// velocity heard, else the spawn's; one with neither, or a still one, is taken to fly at `mid`.
+pub fn fireball_in_line(w: &World, mid: [f64; 3], skip: &[i32]) -> Option<InLine> {
+    w.entities
+        .iter()
+        .filter(|(id, e)| {
+            !e.dead
+                && matches!(e.kind, EntityKind::Fireball | EntityKind::SmallFireball)
+                && !skip.contains(id)
+        })
+        .map(|(id, e)| (distance(e.pos, mid), *id, e))
+        .filter(|(d, _, _)| *d <= DODGE_RANGE)
+        .filter_map(|(far, id, e)| {
+            let v = e.velocity.or(e.spawn_velocity);
+            dodge_side_within(mid, e.pos, v, clear_of(e.kind)).map(|side| InLine {
+                id,
+                kind: e.kind,
+                far,
+                side,
+                known: v.is_some(),
+            })
+        })
+        .min_by(|a, b| a.far.total_cmp(&b.far).then(a.id.cmp(&b.id)))
+}
+// <<< 76
+
 /// The way to step out of a fireball's line, on the plane (a unit vector), or `None` when it
 /// will pass `DODGE_CLEAR` or more from `mid` or is flying away. `velocity` unknown (the server
 /// has sent none yet): it is taken to fly straight at `mid`. A line through the body is left to
 /// the left of its heading.
 pub fn dodge_side(mid: [f64; 3], ball: [f64; 3], velocity: Option<[f64; 3]>) -> Option<[f64; 2]> {
+    dodge_side_within(mid, ball, velocity, DODGE_CLEAR)
+}
+
+/// `dodge_side` with the clearance given (`clear_of` the ball's kind).
+pub fn dodge_side_within(
+    mid: [f64; 3],
+    ball: [f64; 3],
+    velocity: Option<[f64; 3]>,
+    clear: f64,
+) -> Option<[f64; 2]> {
     let rel = [mid[0] - ball[0], mid[1] - ball[1], mid[2] - ball[2]];
     let v = velocity
         .filter(|v| (v[0] * v[0] + v[2] * v[2]).sqrt() > 0.05)
@@ -780,7 +880,7 @@ pub fn dodge_side(mid: [f64; 3], ball: [f64; 3], velocity: Option<[f64; 3]>) -> 
         return None;
     }
     let off = [rel[0] - v[0] * t, rel[1] - v[1] * t, rel[2] - v[2] * t];
-    if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2]).sqrt() >= DODGE_CLEAR {
+    if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2]).sqrt() >= clear {
         return None;
     }
     let flat = (off[0] * off[0] + off[2] * off[2]).sqrt();
@@ -962,6 +1062,11 @@ impl Defend {
             swarm_noted: false,
             // <<< footwork (75)
             notes: Vec::new(),
+            // >>> 76
+            by_bow: false,
+            creeper_ranks: 0,
+            large_dodges: 0,
+            // <<< 76
         }
     }
 
@@ -1063,26 +1168,15 @@ impl Defend {
             }
             self.dodging = None;
         }
-        let mid = middle(body.pos);
-        let seen = self.dodged.clone();
-        let (id, side) = w
-            .entities
-            .iter()
-            .filter(|(id, e)| !e.dead && e.kind == EntityKind::SmallFireball && !seen.contains(id))
-            .filter(|(_, e)| distance(e.pos, mid) <= DODGE_RANGE)
-            .filter_map(|(id, e)| {
-                dodge_side(mid, e.pos, e.velocity)
-                    .map(|s| (distance(e.pos, mid), *id, s, e.velocity.is_some()))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-            .map(|(_, id, s, known)| {
-                self.dodges_known += u32::from(known);
-                (id, s)
-            })?;
-        self.dodged.push(id);
+        // Issue 76: a ghast's fireball too, through the finder the volley uses (it was the small
+        // fireball alone, on the heard velocity alone).
+        let ball = fireball_in_line(w, middle(body.pos), &self.dodged)?;
+        self.dodges_known += u32::from(ball.known);
+        self.dodged.push(ball.id);
         if self.dodged.len() > 64 {
             self.dodged.remove(0);
         }
+        let side = ball.side;
         let yaw_of = |s: [f64; 2]| (-s[0]).atan2(s[1]).to_degrees().rem_euclid(360.0);
         let yaw = [side, [-side[0], -side[1]]]
             .into_iter()
@@ -1090,6 +1184,15 @@ impl Defend {
             .find(|y| safe_step(w, body.pos, *y))?;
         self.dodging = Some((tick + DODGE_TICKS, yaw));
         self.dodges += 1;
+        // >>> 76: a ghast's fireball dodged is counted and noted apart from a blaze's.
+        if ball.kind == EntityKind::Fireball {
+            self.large_dodges += 1;
+            self.notes.push(format!(
+                "dodge ghast fireball {}: {:.1} off, its line within {LARGE_FIREBALL_CLEAR} of the body, fighting {:?} {}; {DODGE_TICKS} ticks along yaw {yaw:.0}; {} ghast-fireball dodges of {}",
+                ball.id, ball.far, self.kind, self.foe, self.large_dodges, self.dodges
+            ));
+        }
+        // <<< 76
         Some(yaw)
     }
 
@@ -1350,6 +1453,14 @@ impl Defend {
         let Some(body) = w.body else {
             return (still, None, DefendStatus::Done);
         };
+        // >>> 76 (sprint wall L2, docs/problems/sprint.md): a creeper inside `flee_radius`
+        // outranks any fight and any foe pressing the bot. Cold v2 (race 46157448809) lost 8 of 13
+        // creeper deaths to a defend that fought a skeleton, zombie or witch, or switched to one
+        // "it presses the bot", while a creeper lit its fuse a few blocks off. Since #70 (wall L4,
+        // below) the turn itself is strafe's; this block keeps the count and the note.
+        let creeper = creeper_within(w, rules, body.pos);
+        let before = (self.foe, self.kind, self.stance);
+        // <<< 76
         // >>> strafe (70): wall L4, widened (race 46223696211 rs-l00-b13: fighting a zombie and
         // a spider, it switched to the spider with creeper#455 at its fuse and died at 3700). A
         // never-fought foe within `flee_radius` is the defend's foe, whatever it was fighting:
@@ -1374,6 +1485,23 @@ impl Defend {
             self.no_way = 0;
         }
         // <<< strafe (70)
+        // >>> 76 (L2): the turn to a never-fought foe counted and noted as the creeper rank.
+        if self.foe != before.0 && rules.never_fight.contains(&self.kind) {
+            self.creeper_ranks += 1;
+            let d = w.entities.get(&self.foe).map_or(0.0, |e| {
+                (0..3)
+                    .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt()
+            });
+            self.notes.push(format!(
+                "creeper ranks first: {:?} {} at {d:.1} takes the defend from {:?} {} ({:?}); rank {}",
+                self.kind, self.foe, before.1, before.0, before.2, self.creeper_ranks
+            ));
+            self.post = None;
+            self.by_bow = false;
+        }
+        // <<< 76
         // A foe pressing the bot comes first: the defend turns to it while its own is farther
         // than `defend_radius` or gone (blaze-fight wall 6).
         let own = w
@@ -1403,6 +1531,9 @@ impl Defend {
             });
         // <<< strafe (70)
         if own.is_none_or(|d| d > rules.defend_radius)
+            // >>> 76 (L2): never away from a creeper still inside its radius.
+            && creeper.is_none()
+            // <<< 76
             && !never_held // strafe (70): wall L4
             && let Some((id, kind)) = pressing(w, rules, self.foe)
         {

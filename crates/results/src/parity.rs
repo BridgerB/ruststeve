@@ -101,6 +101,12 @@ pub struct Moment {
     /// health, and the full block states of the `watch` cells at the end.
     #[serde(default)]
     pub report: bool,
+    /// The row's `summon`s walk (issue 76, `b02-bow-walk`): `[step, ticks]`, `step` blocks
+    /// along +x every tick for `ticks` ticks from where each was put, then still. In real a
+    /// repeating command block teleports them (`tp @s ~step ~ ~`, the server's
+    /// `--command-blocks`); in the model `Sim::walk`.
+    #[serde(default)]
+    pub walk: Option<(f64, u64)>,
     /// Blocks the real and sim bodies may end apart (issue 56): a row that has one compares the
     /// final position too, not only the floored cell, so an error of a jump's or a ledge's
     /// inertia cannot hide inside a block. The rows give their own, each with its source.
@@ -210,6 +216,10 @@ pub struct Outcome {
     /// The end portal frames memory holds at the end, for a row that asks (issue 19, y03).
     #[serde(default)]
     pub frames: Option<FramesOutcome>,
+    /// The entities the bot's arrows hurt (issue 76): those holding an `arrow` damage event the
+    /// bot caused, at the end.
+    #[serde(default)]
+    pub arrowed: u32,
 }
 
 /// The end portal frames the bot's memory holds (sightings: an exposed face in chunk data), and
@@ -320,6 +330,7 @@ pub fn compare_within(
                     ("mobs", a.mobs != b.mobs),
                     ("eye", a.eye != b.eye),
                     ("frames", a.frames != b.frames),
+                    ("arrowed", a.arrowed != b.arrowed),
                 ]
                 .into_iter()
                 .filter_map(|(n, d)| d.then_some(n))
