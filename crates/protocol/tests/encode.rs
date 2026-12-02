@@ -430,3 +430,46 @@ fn add_entity_carries_its_spawn_velocity() {
         }
     }
 }
+
+// >>> barter (82)
+/// Issue 82: a right-click on an entity is 26.1.2's `ServerboundInteractPacket` (javap, probe
+/// 46181340289): entity id, hand, the hit point as an LpVec3, the sneak flag; packet id 26.
+#[test]
+fn an_interact_carries_its_entity_hand_point_and_sneak() {
+    let (id, body) = protocol::C2s::Interact {
+        entity: 300,
+        hand: 0,
+        location: [0.0, 1.0, 0.0],
+        sneak: false,
+    }
+    .encode()
+    .unwrap();
+    assert_eq!(id, 26);
+    let mut r = protocol::bytes::Reader::new(&body);
+    assert_eq!(r.varint().unwrap(), 300);
+    assert_eq!(r.varint().unwrap(), 0);
+    let at = r.lpvec3().unwrap();
+    assert!(
+        (at[1] - 1.0).abs() < 1e-3 && at[0].abs() < 1e-3 && at[2].abs() < 1e-3,
+        "{at:?}"
+    );
+    assert!(!r.bool().unwrap());
+    assert_eq!(r.remaining(), 0);
+}
+
+/// Issue 82: one held item dropped is `player_action` status 4 (`DROP_ITEM`, the action enum's
+/// ordinal in 26.1.2; the server's `drop(false)` takes one from the selected slot), its block
+/// position and face unread.
+#[test]
+fn a_drop_of_one_is_player_action_four() {
+    let (_, body) = protocol::C2s::PlayerAction {
+        status: 4,
+        pos: (0, 0, 0),
+        face: 0,
+        sequence: 0,
+    }
+    .encode()
+    .unwrap();
+    assert_eq!(body, vec![4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+}
+// <<< barter

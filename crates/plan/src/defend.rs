@@ -651,6 +651,11 @@ pub fn foe_except(
                 && hostile(e.kind)
                 && !NEVER_FOE.contains(&e.kind)
                 && !never.contains(&e.kind)
+                // >>> barter (82): a calm piglin is no foe while a `#piglin_safe_armor` piece is
+                // worn (the jar: any golden piece keeps it neutral; parity 46184956418); a brute
+                // or an aggressive piglin always is. Noted once a piglin by `barter_step`.
+                && !crate::barter::calm_with_gold(w, e)
+                // <<< barter
                 // Issue 76 (bow-mobs wall 3): a shot_only kind (a ghast, a Monster) is the bow's
                 // alone, never a melee foe, not even in touch: `volley::shot_foe` takes it.
                 && !rules.shot_only.contains(&e.kind)
@@ -741,6 +746,7 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
                     && !NEVER_FOE.contains(&e.kind)
                     && !rules.ranged.contains(&e.kind)
                     && !rules.never_fight.contains(&e.kind)
+                    && !crate::barter::calm_with_gold(w, e) // barter (82): never a calm piglin in gold
                     && want(e)
             })
             .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
