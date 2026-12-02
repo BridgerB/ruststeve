@@ -104,6 +104,9 @@ pub struct Stall {
     pub changes: u32,
     /// Land the across mode tried, the newest last (`across.keep` of them).
     pub tried: Vec<Cell>,
+    /// Where and which way the climb mode began its stairs, since the mark last grew.
+    #[serde(default)]
+    pub climbed: Vec<(Cell, (i32, i32))>,
 }
 
 /// What the explore does when the farthest from the start stops growing: a closed set.
@@ -327,6 +330,7 @@ impl Plan {
             s.mark = d;
             s.mark_at = tick;
             s.fired_at = 0;
+            s.climbed.clear();
             return None;
         }
         let since = tick.saturating_sub(s.mark_at);
@@ -403,10 +407,16 @@ impl Plan {
             );
             return Some(Task::Swim(Box::new(e), tick));
         }
-        if let Some(dir) = outward(feet, origin)
-            .into_iter()
-            .find(|q| wall_along(w, feet, *q, &rules.climb))
-        {
+        // A way climbed near here without the mark growing is not climbed again: rs-l00-b09 (race
+        // 46943714587) began the same failing stair at (-190, 72, 91) five times.
+        if let Some(dir) = outward(feet, origin).into_iter().find(|q| {
+            !self.explore_stall.climbed.iter().any(|(c, d)| {
+                d == q
+                    && f64::from((c.0 - feet.0).abs().max((c.2 - feet.2).abs()))
+                        <= rules.across.near
+            }) && wall_along(w, feet, *q, &rules.climb)
+        }) {
+            self.explore_stall.climbed.push((feet, dir));
             // The leg after the climb goes on the same way: with the heading left as it was,
             // rs-l00-b00 (race 46943714587) walked back down from the top of its stairs at
             // (-222, 66, 69) and climbed the same ones again, five climbs that way to dusk.
@@ -633,6 +643,13 @@ mod tests {
         assert_eq!(s, vec!["explore stalled: climb along (1, 0)".to_owned()]);
         // The next leg goes on the way the stairs went, whatever the heading was.
         assert_eq!(quarter(p.heading), (1, 0));
+        // Still here at the next change: the same wall is not climbed again, another is.
+        let t1 = 100 + r.stall.ticks + r.stall.again;
+        let task = p.explore_stalled(&w, FEET, t1);
+        assert!(
+            matches!(&task, Some(Task::Stairs(st)) if st.up && st.dir != (1, 0)),
+            "{task:?}"
+        );
     }
 
     /// The feet on a 3 by 3 stone island in water two deep out to 6 blocks (y 62 and 63), stone
