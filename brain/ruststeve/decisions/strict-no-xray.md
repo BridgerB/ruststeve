@@ -6,7 +6,7 @@ tags: [decision, xray, perception, memory]
 aliases: [strict no X-ray, no danger reads, unexposed lava, refusal-only reads]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@2094974
+verifiedAgainst: ruststeve@b310d7d
 sourceRefs:
   - "ruststeve:crates/memory/src/sight.rs#pub fn admit(e: &Eye, c: Cell) -> Option<Source> {"
   - "ruststeve:crates/plan/src/seen.rs#pub fn source(w: &World, c: Cell) -> Option<sight::Source> {"
@@ -45,6 +45,13 @@ Bridger, 2026-11-15, asked while planning issue 14: ruststeve reads **only cells
 - **The planner** (`plan::seen`): `cast::seen` and `exposed_near` ask `seen::source`; `exposed_near_seen` judges at most 24 blocks a call and returns the refused; `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))").
 - **Counts**: memory counts what each source admitted (`Memory::admitted`); `Plan::close` writes one note a run: "seen cells admitted: eye flood N, ray N, walked N", with the ore the mine weighed by source and the refusals.
 - **Guards**: `crates/memory/src/sight.rs` (rays stop at the first block; an ore behind one block of rock three off unseen; the trail remembers; the fan); `crates/plan/tests/seen.rs` (a sealed pocket's ore and air unseen; opened, seen; round a corner, seen; a sealed cave past the budget unseen; a ravine floor open to the sky with no ray unseen; an ore behind one block of rock three off unseen; a fortress across open air seen and recorded; the two ray traversals agree; config/seen.toml holds the numbers); `crates/bot/tests/seen_faces.rs` (the closed loop with sealed caves; and a ravine open to the sky beside the bot's chamber, no ravine ore a target before a ray or a join).
+
+## A snapshot's seeded memory is untrusted until seen (gen-seeded, 2026-11-28)
+- **The hole**: a race seeds a snapshot's memory at its first tick (`bot::run`). A snapshot from before gen-xray held sightings no source ever admitted: probe 46229738153 on race 46220689423 found six spawners 74 to 135 blocks off, deep in rock at y -19 to 31, held as known. Any planner reading memory could act on them: an X-ray inherited through the seed.
+- **The rule** (`Memory::distrust_seeded`, main's option (c)): at seed, before the run's first checkpoint, every seeded sighting, fluid source and biome sign leaves the indexes for `untrusted`; no planner can act on one. A source of this run seeing the cell admits it (`record`, `record_source`, `record_sign`), and the fresh sighting is used.
+- **Kept, as the bot's own acts**: chests it opened, and their cells; a lit portal its own walked trail passes within 3 of (`PORTAL_TRAIL_NEAR`: within 2 of the frame), with that frame's obsidian; the trail; the crystals it saw destroyed. Another bot's portal on the same server is untrusted until seen. Snapshots from before gen-xray have no trail, so none of their portals is trusted.
+- **Notes**: "memory: seeded memory: N sightings, N sources, N signs untrusted until seen; N lit portals trusted …", the first 64 held cells ("memory: seeded sighting untrusted (<kind> at <cell>, not seen yet this run)"), each admitted ("memory: seeded sighting admitted (<kind> at <cell>)"), and at the close the count never seen.
+- **Guards**: `crates/memory/tests/seeded.rs`, `crates/plan/tests/seeded_memory.rs` (a seeded spawner sealed in rock never found; another bot's lit portal through rock refused; the bot's own portal 60 off, out of sight, the way home).
 
 ## What would change it
 Bridger's call only. The measure to watch is the given-up count in race case files: sites lost to hidden fluid are this decision's cost.

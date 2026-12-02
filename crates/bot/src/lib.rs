@@ -550,6 +550,11 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     };
     if let Some(m) = memory {
         run.world.memory = m;
+        // >>> seeded (gen): a snapshot's sightings are untrusted until a source of this run sees
+        // them (a pre-gen-xray snapshot held spawners deep in rock as known; the planner notes
+        // the counts on its first tick).
+        run.world.memory.distrust_seeded();
+        // <<< seeded (gen)
         // A snapshot's memory from before the kind index: built here, or every spawner and
         // fortress look scans the sightings (about 130 ms in a fortress, race 45350933958 lane 1).
         run.world.memory.reindex();
