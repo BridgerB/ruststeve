@@ -9,7 +9,7 @@ lastUpdated: 2026-12-02
 verifiedAgainst: ruststeve@e49ef40d
 sourceRefs:
   - "ruststeve:crates/plan/src/brew.rs#pub struct Brew {"
-  - "ruststeve:crates/plan/src/brew.rs#pub fn drink_why(w: &World, danger_health: f32) -> Option<(&'static str, String)> {"
+  - "ruststeve:crates/plan/src/brew.rs#pub fn lava_near(w: &World, feet: Cell, n: i32) -> Option<Cell> {"
   - "ruststeve:crates/plan/src/brew.rs#fn brew_leg(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/brew.rs#fn bottles_leg(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/scoop.rs#pub fn bottle(target: Cell, tick: u64) -> Self {"
@@ -42,7 +42,8 @@ A water bottle, an awkward potion and a fire resistance potion are one item, `po
 - **More rods**: while water or awkward potions are held, the spawner holds out for `RODS_WANTED + extra_rods` rods (`rods_wanted`): one rod makes the stand, the other makes the fuel.
 - **The brewing** (`brew_leg`, the Nether, after the leave walk) runs on safe ground only (`cover::unsafe_to_work`). It digs nether wart seen within `wart_reach` (`mine`, so strict no X-ray), then crafts a stand at a table it places and places the stand, which memory watches. It crafts blaze powder, brews the water awkward, then brews the awkward fire resistant if magma cream is held. The leg is capped at `LEG_CAP_TICKS` and `LEG_TASKS`. At the end it carries the table along again and writes "brewing over: why" with the counts.
 - **The brew** (`Brew`) uses the shape of a smelt and believes only the window. It puts in one powder unless the stand is already fuelled, then the `from` potions one at a time (a potion stacks to one), then one ingredient. It waits for the brew time and its slack, then shift-clicks each result out.
-- **The drink** (`drink_step`, ahead of every always-row) drinks fire resistance when the body is in lava, is on fire, or has lava at its door and the effect is not on. It drinks healing at the danger line. It holds the potion by what the potion names (`hold::toward_potion`). The drink is done when the effect shows or the use finishes. Its notes are "drink <potion>" and then "drank <potion>".
+- **The drink** (`drink_step`, ahead of every always-row) drinks fire resistance, when the effect is not on, before the lava reaches the body. The triggers, in order: alight out of lava; in lava (the last resort); lava at the door; seen lava within `lava_near` of the feet (`lava_near`, exposed faces only); a blaze spawner on record within `spawner_near`; a task named in `lava_work` (a cast). A drink begun in lava cost 15.5 -> 6.6 health in development race 46896620420 (main, 2026-12-02: drink earlier). It drinks healing at the danger line. It holds the potion by what the potion names (`hold::toward_potion`) and is done when the effect shows or the use finishes. Its notes are "drink <potion>" with the reason, then "drank <potion>".
+- **Proven on a real server**, with development starts only: `dev-brew` (race 46891802635) brewed 3 awkward potions, then 3 fire resistance, at a stand it crafted and placed. `dev-drink` (race 46896620420) drank in lava, the effect came on, and no lava hit landed after it.
 
 ## Not reached
 - **Healing** needs a glistering melon slice: a melon slice from a jungle or a village farm, and gold nuggets. No stage passes a melon.

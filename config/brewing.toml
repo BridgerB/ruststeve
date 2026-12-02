@@ -30,6 +30,16 @@ bottles = 3
 sand_reach = 24.0
 detour_cap_ticks = 3000
 
+# Our own (main, 2026-12-02: a drink begun in lava cost 15.5 -> 6.6 health in race 46896620420,
+# so drink before): fire resistance is drunk with seen lava within `lava_near` blocks of the feet
+# (on the plane, two under to one over: a bridge's or a tunnel's side), with a blaze spawner on
+# record within `spawner_near` (the blazes' fireballs set the body alight), and while a task named
+# in `lava_work` runs (a cast pours and scoops lava beside the bot). 3 is a step and a half from a
+# lava edge; 8 is the spawner's room (SPAWNER_NEAR in world::stage is 8 too).
+lava_near = 3
+spawner_near = 8.0
+lava_work = ["cast"]
+
 # Our own: blaze rods the brewing takes beyond the race's own (plan::RODS_WANTED): one for the
 # stand, one for two blaze powder (one to fuel 20 brews, one spare).
 extra_rods = 2

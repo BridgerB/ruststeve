@@ -73,6 +73,10 @@ pub struct Rules {
     pub detour_cap_ticks: u64,
     pub extra_rods: i32,
     pub wart_reach: f64,
+    pub lava_near: i32,
+    pub spawner_near: f64,
+    #[serde(default)]
+    pub lava_work: Vec<String>,
 }
 
 impl Rules {
@@ -130,10 +134,37 @@ pub const FIRE_POTIONS: [&str; 2] = ["fire_resistance", "long_fire_resistance"];
 /// The healing potions, the strong one last.
 pub const HEALING_POTIONS: [&str; 2] = ["healing", "strong_healing"];
 
-/// Why a potion held is drunk now, and which: fire resistance with lava or fire on the body or
-/// lava at the door and no fire resistance on; healing at or under the danger line. `None` when
-/// nothing held saves anything now.
-pub fn drink_why(w: &World, danger_health: f32) -> Option<(&'static str, String)> {
+/// Seen lava (a face exposed: strict no X-ray) within `n` of the feet on the plane, from two
+/// under the feet to one over: the nearest.
+pub fn lava_near(w: &World, feet: Cell, n: i32) -> Option<Cell> {
+    let mut best: Option<(i32, Cell)> = None;
+    for dx in -n..=n {
+        for dz in -n..=n {
+            for dy in -2..=1 {
+                let c = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
+                let d = dx * dx + dy * dy + dz * dz;
+                if w.block_at(BlockPos::new(c.0, c.1, c.2)) == Some(data::BlockKind::Lava)
+                    && crate::escape::exposed(w, c)
+                    && best.is_none_or(|(bd, bc)| d < bd || (d == bd && c < bc))
+                {
+                    best = Some((d, c));
+                }
+            }
+        }
+    }
+    best.map(|(_, c)| c)
+}
+
+/// Why a potion held is drunk now, and which: fire resistance, with none on, before the lava
+/// reaches the body where it can (alight, lava at the door or near, the blaze spawner, a lava
+/// task under way: `task` is the planner's task name), and in lava as the last of them; healing
+/// at or under the danger line. `None` when nothing held saves anything now.
+pub fn drink_why(
+    w: &World,
+    rules: &Rules,
+    danger_health: f32,
+    task: &str,
+) -> Option<(&'static str, String)> {
     let body = w.body?;
     let fire = FIRE_POTIONS
         .into_iter()
@@ -141,12 +172,25 @@ pub fn drink_why(w: &World, danger_health: f32) -> Option<(&'static str, String)
         .filter(|_| !effect_on(w, "fire_resistance"));
     if let Some(p) = fire {
         let feet = crate::path::feet_cell(body.pos);
-        let why = if body.in_lava {
-            Some("in lava".to_owned())
-        } else if w.player.on_fire {
+        let spawner = || {
+            world::stage::kind_near(w, data::BlockKind::Spawner, 1)
+                .into_iter()
+                .find(|c| crate::brew::dist(w, *c) <= rules.spawner_near)
+        };
+        let why = if w.player.on_fire && !body.in_lava {
             Some("on fire".to_owned())
+        } else if body.in_lava {
+            Some("in lava".to_owned())
+        } else if let Some(c) = crate::escape::lava_door_at(w, feet) {
+            Some(format!("lava at the door, {c:?}"))
+        } else if let Some(c) = lava_near(w, feet, rules.lava_near) {
+            Some(format!("lava within {} at {c:?}", rules.lava_near))
+        } else if let Some(c) = spawner() {
+            Some(format!("the blaze spawner at {c:?}"))
+        } else if rules.lava_work.iter().any(|t| t == task) {
+            Some(format!("lava work: {task}"))
         } else {
-            crate::escape::lava_door_at(w, feet).map(|c| format!("lava at the door, {c:?}"))
+            None
         };
         if let Some(why) = why {
             return Some((p, why));
@@ -658,7 +702,7 @@ fn in_dimension(w: &World, name: &str) -> bool {
     w.dimension.as_ref().is_some_and(|d| d.name == name)
 }
 
-fn dist(w: &World, c: Cell) -> f64 {
+pub(crate) fn dist(w: &World, c: Cell) -> f64 {
     w.body.map_or(f64::MAX, |b| {
         let p = [
             f64::from(c.0) + 0.5,
@@ -725,7 +769,7 @@ impl crate::Plan {
             return None;
         }
         let danger = self.table.as_ref()?.survival.danger_health;
-        let (potion, why) = drink_why(w, danger)?;
+        let (potion, why) = drink_why(w, &self.potions.rules, danger, self.task.name())?;
         self.note(
             tick,
             format!("drink {potion}"),
@@ -1306,25 +1350,71 @@ mod tests {
     fn when_a_potion_is_drunk() {
         let mut w = World::new();
         body_at(&mut w, true);
-        assert_eq!(drink_why(&w, 6.0), None);
+        assert_eq!(drink_why(&w, &Rules::load(), 6.0, "idle"), None);
         hold_potion(&mut w, 40, "fire_resistance");
-        assert_eq!(drink_why(&w, 6.0).map(|(p, _)| p), Some("fire_resistance"));
+        assert_eq!(
+            drink_why(&w, &Rules::load(), 6.0, "idle").map(|(p, _)| p),
+            Some("fire_resistance")
+        );
         w.player
             .effects
             .insert("fire_resistance".to_owned(), (0, 100));
-        assert_eq!(drink_why(&w, 6.0), None);
+        assert_eq!(drink_why(&w, &Rules::load(), 6.0, "idle"), None);
         w.session.server_ticks = 101;
-        assert!(drink_why(&w, 6.0).is_some(), "the effect ran out");
+        assert!(
+            drink_why(&w, &Rules::load(), 6.0, "idle").is_some(),
+            "the effect ran out"
+        );
         body_at(&mut w, false);
-        assert_eq!(drink_why(&w, 6.0), None);
+        assert_eq!(drink_why(&w, &Rules::load(), 6.0, "idle"), None);
         w.player.on_fire = true;
-        assert!(drink_why(&w, 6.0).is_some_and(|(_, why)| why == "on fire"));
+        assert!(
+            drink_why(&w, &Rules::load(), 6.0, "idle").is_some_and(|(_, why)| why == "on fire")
+        );
         w.player.on_fire = false;
         hold_potion(&mut w, 41, "healing");
         w.player.health = Some(8.0);
-        assert_eq!(drink_why(&w, 6.0), None);
+        assert_eq!(drink_why(&w, &Rules::load(), 6.0, "idle"), None);
         w.player.health = Some(5.0);
-        assert_eq!(drink_why(&w, 6.0).map(|(p, _)| p), Some("healing"));
+        assert_eq!(
+            drink_why(&w, &Rules::load(), 6.0, "idle").map(|(p, _)| p),
+            Some("healing")
+        );
+    }
+
+    /// Main, 2026-12-02: drunk before the lava reaches the body. Alight out of lava, seen lava
+    /// three off, a lava task: each is a reason; lava four off and unseen lava are not.
+    #[test]
+    fn fire_resistance_is_drunk_before_the_lava() {
+        let r = Rules::load();
+        let mut w = World::new();
+        body_at(&mut w, false);
+        hold_potion(&mut w, 40, "fire_resistance");
+        w.player.health = Some(20.0);
+        w.player.on_fire = true;
+        assert!(drink_why(&w, &r, 6.0, "stairs").is_some_and(|(_, why)| why == "on fire"));
+        w.player.on_fire = false;
+        assert_eq!(drink_why(&w, &r, 6.0, "stairs"), None);
+        assert!(drink_why(&w, &r, 6.0, "cast").is_some_and(|(_, why)| why == "lava work: cast"));
+        // Lava three east of the feet (0, 64, 0), open to air over it: seen, near.
+        let put = |w: &mut World, (x, y, z): Cell, b: data::BlockKind| {
+            let pos = BlockPos::new(x, y, z);
+            let state = b.info().map_or(0, |i| i.default_state);
+            w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
+        };
+        put(&mut w, (4, 63, 0), data::BlockKind::Lava);
+        put(&mut w, (4, 64, 0), data::BlockKind::Air);
+        assert_eq!(
+            drink_why(&w, &r, 6.0, "stairs"),
+            None,
+            "four off is not near"
+        );
+        put(&mut w, (3, 63, 0), data::BlockKind::Lava);
+        put(&mut w, (3, 64, 0), data::BlockKind::Air);
+        assert!(
+            drink_why(&w, &r, 6.0, "stairs")
+                .is_some_and(|(_, why)| why.starts_with("lava within 3"))
+        );
     }
 
     /// A drink holds the potion by what it names, uses it, and is done when the effect shows.
