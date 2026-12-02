@@ -2798,10 +2798,26 @@ impl Plan {
             }
         }
         let want = decide(w, &ask);
+        // >>> exit (80): with the dragon dead and the run not won the fight never hands back on
+        // its clock: the exit is in hand (race 46221357439 lane 0 handed back 200 ticks after
+        // the kill and never reached the portal). Noted once each `FIGHT_TICKS` it is kept.
+        let held = match &self.task {
+            Task::Dragon(f) => tick.saturating_sub(f.since),
+            _ => return Controls::default(),
+        };
+        let exit_in_hand = self.dragon.dead && !w.won && in_end(w);
+        if exit_in_hand && held > FIGHT_TICKS && held % FIGHT_TICKS == 1 {
+            self.note(
+                tick,
+                "dragon fight kept past its clock: the dragon dead".to_owned(),
+                format!("{held} ticks in the fight; the exit portal next"),
+            );
+        }
         let Task::Dragon(f) = &mut self.task else {
             return Controls::default();
         };
-        if w.won || !in_end(w) || tick.saturating_sub(f.since) > FIGHT_TICKS {
+        if w.won || !in_end(w) || (held > FIGHT_TICKS && !exit_in_hand) {
+            // <<< exit (80)
             self.task = Task::Idle;
             self.retry_at = tick;
             self.note(
@@ -4693,7 +4709,9 @@ impl Plan {
         if let Some(c) = self.ender_water_step(w, tick) {
             return Some(c);
         }
-        let Some(id) = crate::endermen::angry(w) else {
+        // >>> pumpkin (issue 80): only an enderman angry at the bot is held from.
+        let Some(id) = self.angry_at_bot(w, Some(crate::endermen::Skip::Hold)) else {
+            // <<< pumpkin
             self.dragon.ender_walk = None;
             self.dragon.ender_hold = None;
             // Down a notch from an enderman: out once it is calm, by the roof and the step.
@@ -4754,7 +4772,17 @@ impl Plan {
         }
         let capped = self.dragon.ender_capped;
         // One at a time only (wall 46: race 46063334187 lane 7 fought 3 or 4 at once and lost).
-        let single = angry_endermen(w, body.pos).0 <= 1;
+        // >>> pumpkin (issue 80): the bot's only.
+        let single = if self.end_rules().whom {
+            self.angry_at_bot_near(w, body.pos, ENDER_WATER_NEAR, None)
+                .len()
+                <= 1
+        } else {
+            // >>> end (80): no whom rule, every angry one
+            angry_endermen(w, body.pos).0 <= 1
+            // <<< end (80)
+        };
+        // <<< pumpkin
         // Struck from the covered cell's edge in reach, over the line (40 health, the sword's 6).
         if covered && in_reach && above && single {
             self.dragon.ender_walk = None;
@@ -4925,7 +4953,21 @@ impl Plan {
         let body = w.body?;
         let feet = body.pos;
         let fc = cell_of(feet);
-        let (n, hurt) = angry_endermen(w, feet);
+        // >>> pumpkin (issue 80): the water for endermen angry at the bot only; one the dragon hurt
+        // is the dragon's (the jar's hurt-by target), so a dragon hurt calls for no pour (race
+        // 46063334187 lane 7, wall 46: the four the charge angered at 13,160 hit the bot only from
+        // 13,380, after its strikes at 13,280 to 13,360 made them its own).
+        let (n, hurt) = if self.end_rules().whom {
+            let n = self
+                .angry_at_bot_near(w, feet, ENDER_WATER_NEAR, Some(crate::endermen::Skip::Pour))
+                .len();
+            (n, false)
+        } else {
+            // >>> end (80): no whom rule, every angry one and its hurt
+            angry_endermen(w, feet)
+            // <<< end (80)
+        };
+        // <<< pumpkin
         let held = |k: ItemKind| crate::craft::count(w, k);
         let look = |to: [f64; 3]| {
             let eye = [feet[0], feet[1] + physics::EYE_HEIGHT, feet[2]];
@@ -5362,7 +5404,9 @@ impl Plan {
     /// is passed over for it.
     pub fn dragon_first_step(&mut self, w: &World, tick: u64) -> bool {
         let first = self.dragon_first(w);
-        if first && let Some(id) = crate::endermen::angry(w) {
+        // >>> pumpkin (issue 80)
+        if first && let Some(id) = self.angry_at_bot(w, None) {
+            // <<< pumpkin
             self.dragon.first_skips += 1;
             if tick >= self.dragon.first_noted_at + FIRST_NOTE_TICKS || self.dragon.first_skips == 1
             {

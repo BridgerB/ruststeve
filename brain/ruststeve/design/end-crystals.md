@@ -6,7 +6,7 @@ tags: [plan, end, crystals, pillar, strike, dragon]
 aliases: [spikes, Spike, StandPlan, spikes_task, spikes_step, SpikeState, pillar and strike, end crystal, guard ring, bars_shield, rise_jump, rise_click]
 status: draft
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@5e47172 clojurecraft@be85a92
+verifiedAgainst: ruststeve@6c0f8b0 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/spikes.rs#pub fn stand(spike: &Spike, axis: Axis) -> StandPlan {"
   - "ruststeve:crates/plan/src/spikes.rs#pub fn next(w: &World, st: &SpikeState, tick: u64) -> Next {"
