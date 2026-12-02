@@ -1004,11 +1004,15 @@ fn with_dig_off_and_no_gold_the_hunt_runs() {
     p.step(&w);
     assert!(!p.barter.on);
     assert!(p.pearls.started, "the hunt's rows ran: {:?}", notes(&p));
+    // The one barter note is why it did not start.
     assert!(
-        notes(&p).iter().all(|n| !n.starts_with("barter")),
+        notes(&p)
+            .iter()
+            .all(|n| !n.starts_with("barter") || n == "barter not started: gold short"),
         "{:?}",
         notes(&p)
     );
+    assert_eq!(noted(&p, "barter not started: gold short"), 1);
 }
 
 #[test]
