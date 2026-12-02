@@ -3,7 +3,7 @@ title: The race and its results
 description: How ruststeve is measured - the race binary and race.yml (one server per runner, a lane of bots, caps in server ticks), the shared race config, checkpoint starts as data applied over RCON, the stage ladder, endings, case and batch files, coverage, the k/n summary and each stage's median tick.
 type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
-aliases: [stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
+aliases: [food line, FoodCounts, stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
 lastUpdated: 2026-11-28
 verifiedAgainst: ruststeve@314363a clojurecraft@be85a92
@@ -16,6 +16,7 @@ sourceRefs:
   - "ruststeve:crates/results/src/story.rs#pub fn stage_ticks(l: &Ledger) -> Vec<(world::Stage, u64)> {"
   - "ruststeve:crates/results/src/lib.rs#pub fn signature(&self) -> [String; 4] {"
   - "ruststeve:crates/results/src/config.rs#pub fn start_commands(start: &Start, bot: &str, index: usize) -> Vec<String> {"
+  - "ruststeve:crates/results/src/food.rs#pub fn food_counts(l: &Ledger, rows: &[Senses], hungry_below: i32) -> FoodCounts {"
   - "ruststeve:config/race.toml#bots_per_server = 14"
   - "ruststeve:config/starts.toml#kit = [[\"crafting_table\", 1], [\"oak_log\", 4]]"
   - "ruststeve:.github/workflows/race.yml#./target/release/race --lane \"$LANE\""
@@ -123,3 +124,4 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 ## See also
 - [[observability]] - what every run produces.
 - [[data-out]] - where the files go next (the insight store, 07b).
+- Issue 78: **a run's food line** (`results::food`). `food::food_counts` reads food gained by source from the ledger's `Fact::Item` rises of a food item, at its hunger plus saturation from the generated food components: `crop` for a crop's drop (`config/food.toml` `[[crop]]`), `fish` for the `#fishes` tag, `cook` while a smelt task runs, `hunt` while a hunt runs, else `picked up`; food spent from the senses rows (a row every 10 s), the sum of every fall in food plus saturation from one row to the next over the rows' span (a meal or a respawn is a rise and adds nothing), as points a 1,000 ticks; and the rows with food under `[survival] hungry_below` (goals.toml) of the rows with a food reading. It goes into `Story::food` (`#[serde(default)]`: an older story reads `None`) and the case's "food:" section after the onsets. The race summary has no pooled food line yet: it needs a `Row` field.

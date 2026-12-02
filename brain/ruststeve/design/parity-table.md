@@ -117,6 +117,9 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Rows `e07-bow-24` and `e07-bow-40` (E8's bow line, `docs/problems/end-bow.md`): an end crystal on bedrock over an obsidian column 24 or 40 east of a bot on a stone floor with a bow and arrows; script `bow:<at>` aims by `plan::bow::aim` (the jar's flight, the low arc through the box's middle), uses the bow at tick `at` and lets go `DRAW_HOLD` (24) ticks later; the real.end report says whether the crystal was removed and what its blast did at that range. `e07-bow-high` (a crystal on a spike 30 high, 20 east, for the high arc down over its top edge): the high arc missed (parity 46099772712, aimed at -83.4) while the low arcs hit 2 of 2, so the high arc is off (`bow::HIGH_ARC` false).
 - `moments --only <prefixes>` and parity.yml's `only` and `tolerance` inputs run a few rows in minutes instead of the table's hour.
 
+## Food rows (issue 78)
+- `f01-fish` and `f02-crop` on landing 3, 40 off its centre (`docs/problems/food.md`). `f01-fish`: a rod given, a basin of water from 2 to 12 east; script `fish:<at>:<yaw>:<pitch>` casts at tick `at` and reels once on the bot's own bobber's bite ([[entities-and-inventory]]); the catch is the class's inventory. `f02-crop`: wheat at age 0 on farmland east of the feet, bone meal used on it by `light:`; the report's cell lines give the age before and after. The model has no fishing and no bonemeal: both rows are read from the real side and run with `only` and `tolerance`.
+
 ## See also
 - [[server-model]] - what the model models.
 - [[measurement-rules]] - why the table gates sim numbers.

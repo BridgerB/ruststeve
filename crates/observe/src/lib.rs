@@ -611,6 +611,27 @@ pub struct Snapshot {
     /// Issue 56: the sprint last reported to the server (`World::sent_sprinting`).
     #[serde(default)]
     pub sprinting: bool,
+    // >>> food (78)
+    /// The bot's own fishing bobber (`World::own_bobber`) and whether it bites.
+    #[serde(default)]
+    pub bobber: Option<i32>,
+    #[serde(default)]
+    pub biting: bool,
+    /// `World::rod_casts` and `World::rod_reels`.
+    #[serde(default)]
+    pub rod_casts: u64,
+    #[serde(default)]
+    pub rod_reels: u64,
+    /// Food crops seen with an exposed face within `CROP_WATCH`, by cell, with their age: the
+    /// nearest `CROPS_KEPT`, scanned every `CROP_EVERY` world ticks and carried by `diff`
+    /// between scans.
+    #[serde(default)]
+    pub crops: BTreeMap<[i32; 3], u8>,
+    /// Animals in love by id, with the server tick their love runs out
+    /// (`world::Entity::in_love_until`).
+    #[serde(default)]
+    pub loves: BTreeMap<i32, u64>,
+    // <<< food (78)
 }
 
 /// A fact for the ledger.
@@ -912,7 +933,155 @@ pub enum Fact {
         on: bool,
         why: String,
     },
+    // >>> food (78)
+    /// Issue 78: food from fishing, crops and animals (`Forage`). A recorded format: grown by
+    /// accretion, never renamed.
+    Forage(Forage),
+    // <<< food (78)
 }
+
+// >>> food (78)
+/// What the bot saw of food it can grow or catch (issue 78, `Fact::Forage`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Forage {
+    /// A rod cast (`World::rod_casts` rose): how many so far.
+    Cast { casts: u64 },
+    /// The bot's own bobber began to bite (its data 9 went true): a reel now catches.
+    Bite { bobber: i32 },
+    /// An item gained within `CATCH_TICKS` of a reel: the catch.
+    Catch { item: String, count: i32 },
+    /// A food crop seen with an exposed face, new or at a new age.
+    Crop {
+        kind: String,
+        age: u8,
+        max: u8,
+        cell: [i32; 3],
+    },
+    /// An animal's hearts (entity event 18): in love, or just bred.
+    Love { id: i32, kind: EntityKind },
+}
+
+/// Crops are looked for within this many blocks of the feet on the plane, and `CROP_HEIGHT` up
+/// or down: a field in view, not the planner's whole search (`plan::SEARCH_RADIUS` 24), for a
+/// scan the ledger can take once a second.
+pub const CROP_WATCH: i32 = 16;
+pub const CROP_HEIGHT: i32 = 4;
+/// World ticks between crop scans: once a second, as `world::stage::STAGE_EVERY_TICKS` scans.
+pub const CROP_EVERY: u64 = 20;
+/// Crops kept (the nearest): a village's fields can be hundreds of cells; a bound on the
+/// snapshot and on the facts one scan writes.
+pub const CROPS_KEPT: usize = 64;
+/// An item gained this many world ticks or less after a reel is its catch: the caught item
+/// flies to the angler in about 10 (parity 46204997044, f01-fish: reeled at 513, the salmon
+/// 5 blocks out at 520, in the inventory by 530).
+pub const CATCH_TICKS: u64 = 60;
+
+/// The food crops within `CROP_WATCH` that show a face to the air, nearest first, at most
+/// `CROPS_KEPT`: the same rule as `plan::exposed_near` (a block of the kind with `air` or
+/// `cave_air` on one of its six faces), so the ledger never names a crop the planner may not
+/// see (no X-ray).
+fn crops_seen(w: &World) -> BTreeMap<[i32; 3], u8> {
+    let Some(feet) = feet(w) else {
+        return BTreeMap::new();
+    };
+    let [fx, fy, fz] = feet_cell(feet);
+    let air = |x: i32, y: i32, z: i32| {
+        matches!(
+            w.block_at(world::BlockPos::new(x, y, z)),
+            Some(BlockKind::Air | BlockKind::CaveAir)
+        )
+    };
+    let mut found: Vec<(i32, [i32; 3], u8)> = Vec::new();
+    for dx in -CROP_WATCH..=CROP_WATCH {
+        for dz in -CROP_WATCH..=CROP_WATCH {
+            for dy in -CROP_HEIGHT..=CROP_HEIGHT {
+                let (x, y, z) = (fx + dx, fy + dy, fz + dz);
+                let Some(c) = w.crop_age(world::BlockPos::new(x, y, z)) else {
+                    continue;
+                };
+                let open = [
+                    (1, 0, 0),
+                    (-1, 0, 0),
+                    (0, 1, 0),
+                    (0, -1, 0),
+                    (0, 0, 1),
+                    (0, 0, -1),
+                ]
+                .iter()
+                .any(|(ox, oy, oz)| air(x + ox, y + oy, z + oz));
+                if open {
+                    found.push((dx * dx + dy * dy + dz * dz, [x, y, z], c.age));
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+        .into_iter()
+        .take(CROPS_KEPT)
+        .map(|(_, cell, age)| (cell, age))
+        .collect()
+}
+
+/// Issue 78's facts between two snapshots (`diff`'s tail): the rod, the bite, the catch, crops
+/// seen and animals in love.
+fn food_facts(prev: &Snapshot, next: &mut Snapshot, w: &World, out: &mut Vec<Fact>) {
+    if next.rod_casts > prev.rod_casts {
+        out.push(Fact::Forage(Forage::Cast {
+            casts: next.rod_casts,
+        }));
+    }
+    if let Some(b) = next.bobber
+        && next.biting
+        && !(prev.biting && prev.bobber == Some(b))
+    {
+        out.push(Fact::Forage(Forage::Bite { bobber: b }));
+    }
+    let reeled = w
+        .last_rod
+        .is_some_and(|r| r.reeled.is_some() && w.ticks.saturating_sub(r.at_tick) <= CATCH_TICKS);
+    if reeled {
+        for (item, n) in &next.items {
+            let was = prev.items.get(item).copied().unwrap_or(0);
+            if *n > was && item != "fishing_rod" {
+                out.push(Fact::Forage(Forage::Catch {
+                    item: item.clone(),
+                    count: n - was,
+                }));
+            }
+        }
+    }
+    if w.ticks.is_multiple_of(CROP_EVERY) {
+        next.crops = crops_seen(w);
+        for (cell, age) in &next.crops {
+            if prev.crops.get(cell) == Some(age) {
+                continue;
+            }
+            let c = w.crop_age(world::BlockPos::new(cell[0], cell[1], cell[2]));
+            if let Some(c) = c {
+                out.push(Fact::Forage(Forage::Crop {
+                    kind: c.kind.name().unwrap_or("unknown").to_owned(),
+                    age: c.age,
+                    max: c.max,
+                    cell: *cell,
+                }));
+            }
+        }
+    } else {
+        next.crops = prev.crops.clone();
+    }
+    for (id, until) in &next.loves {
+        if prev.loves.get(id) != Some(until)
+            && let Some(e) = w.entities.get(id)
+        {
+            out.push(Fact::Forage(Forage::Love {
+                id: *id,
+                kind: e.kind,
+            }));
+        }
+    }
+}
+// <<< food (78)
 
 /// A fact and the server tick it was seen.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1140,6 +1309,20 @@ pub fn snapshot(w: &World) -> Snapshot {
         // <<< E1
         sprint_server: w.player.sprinting,
         sprinting: w.sent_sprinting,
+        // >>> food (78)
+        bobber: w.own_bobber().map(|(id, _)| id),
+        biting: w
+            .own_bobber()
+            .is_some_and(|(_, e)| e.bobber.is_some_and(|b| b.biting)),
+        rod_casts: w.rod_casts,
+        rod_reels: w.rod_reels,
+        crops: BTreeMap::new(),
+        loves: w
+            .entities
+            .iter()
+            .filter_map(|(id, e)| e.in_love_until.map(|t| (*id, t)))
+            .collect(),
+        // <<< food (78)
     }
 }
 
@@ -1662,6 +1845,9 @@ pub fn diff(prev: &Snapshot, next: &mut Snapshot, w: &World) -> Vec<Stamped> {
         }
     }
     end_facts(prev, next, w, &mut out);
+    // >>> food (78)
+    food_facts(prev, next, w, &mut out);
+    // <<< food (78)
     out.into_iter().map(|fact| Stamped { at, fact }).collect()
 }
 
@@ -2509,6 +2695,22 @@ impl Fact {
             }
             Fact::Sprint { on: true, why } => format!("sprint on ({why})"),
             Fact::Sprint { on: false, why } => format!("sprint off ({why})"),
+            // >>> food (78)
+            Fact::Forage(Forage::Cast { .. }) => "fish cast".to_owned(),
+            Fact::Forage(Forage::Bite { .. }) => "fish bite".to_owned(),
+            Fact::Forage(Forage::Catch { item, count }) => format!("fish catch {item} x{count}"),
+            Fact::Forage(Forage::Crop {
+                kind,
+                age,
+                max,
+                cell,
+            }) => format!(
+                "crop {kind} {age}/{max} at {},{},{}",
+                cell[0], cell[1], cell[2]
+            ),
+            Fact::Forage(Forage::Love { id, kind }) => {
+                format!("love {} {id}", kind.name().unwrap_or("unknown"))
+            } // <<< food (78)
         }
     }
 }
