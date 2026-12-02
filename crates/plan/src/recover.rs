@@ -61,6 +61,8 @@ pub struct WalkRules {
     pub overrun: f64,
     pub pickup_ticks: u64,
     pub trail_leg: f64,
+    /// The trip is taken only when what fell is worth more than its cost times this.
+    pub risk: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -70,6 +72,8 @@ pub struct Danger {
     #[serde(default)]
     pub refuse_killers: Vec<(String, String)>,
     pub lava_near: i32,
+    /// Sculk memory holds within this of the death's feet cell refuses the trip (the deep dark).
+    pub sculk_near: i32,
     pub pack: usize,
     pub pack_radius: f64,
 }
@@ -95,6 +99,8 @@ pub struct Now {
     pub pack: Vec<EntityKind>,
     /// Lava memory holds within `lava_near` of the death's feet cell.
     pub lava_near: bool,
+    /// Sculk memory holds within `sculk_near` of it.
+    pub sculk_near: bool,
 }
 
 impl Now {
@@ -115,7 +121,8 @@ impl Now {
             reached: w.stage_reached,
             min_y: w.dimension.as_ref().and_then(|d| d.min_y),
             pack: pack_at(rules, w, died.pos),
-            lava_near: lava_at(rules, w, died),
+            lava_near: seen_near(w, died, rules.danger.lava_near, &LAVA),
+            sculk_near: seen_near(w, died, rules.danger.sculk_near, &SCULK),
         }
     }
 }
@@ -131,17 +138,25 @@ pub fn pack_at(rules: &Rules, w: &World, at: [f64; 3]) -> Vec<EntityKind> {
         .collect()
 }
 
-/// Lava memory holds (seen exposed) within `lava_near` of the death's feet cell.
-fn lava_at(rules: &Rules, w: &World, died: &DiedAt) -> bool {
+const LAVA: [data::BlockKind; 1] = [data::BlockKind::Lava];
+
+/// The deep dark's blocks: a sensor or a shrieker that hears the bot calls the warden.
+const SCULK: [data::BlockKind; 6] = [
+    data::BlockKind::Sculk,
+    data::BlockKind::SculkVein,
+    data::BlockKind::SculkSensor,
+    data::BlockKind::CalibratedSculkSensor,
+    data::BlockKind::SculkShrieker,
+    data::BlockKind::SculkCatalyst,
+];
+
+/// Whether memory holds one of `kinds` (seen exposed) within `r` of the death's feet cell.
+fn seen_near(w: &World, died: &DiedAt, r: i32, kinds: &[data::BlockKind]) -> bool {
     let (x, y, z) = path::feet_cell(died.pos);
-    let r = rules.danger.lava_near;
     (-r..=r).any(|dx| {
         (-r..=r).any(|dy| {
             (-r..=r).any(|dz| {
-                matches!(
-                    crate::seen::seen(w, (x + dx, y + dy, z + dz)),
-                    Some(data::BlockKind::Lava)
-                )
+                crate::seen::seen(w, (x + dx, y + dy, z + dz)).is_some_and(|k| kinds.contains(&k))
             })
         })
     })
@@ -168,6 +183,8 @@ pub enum Refusal {
     Killer(String),
     /// Lava memory holds at the place.
     Lava,
+    /// Sculk memory holds at the place: the deep dark.
+    Sculk,
     /// The death was in another dimension.
     Elsewhere(String),
     /// Nothing fell that a stage ahead is short of.
@@ -185,10 +202,11 @@ impl Refusal {
             Refusal::Void => "the death was below the world's floor".to_owned(),
             Refusal::Killer(why) => why.clone(),
             Refusal::Lava => "lava memory holds at the death's place".to_owned(),
+            Refusal::Sculk => "sculk memory holds at the death's place: the deep dark".to_owned(),
             Refusal::Elsewhere(d) => format!("the death was in {d}"),
             Refusal::Nothing => "nothing fell that a stage ahead is short of".to_owned(),
             Refusal::NotWorth { value, cost } => {
-                format!("worth {value:.0} ticks against a walk of {cost:.0}")
+                format!("worth {value:.0} ticks, not more than the trip's {cost:.0} times the risk")
             }
             Refusal::Window { cost, left } => {
                 format!("a walk of {cost:.0} ticks against {left} left of the drops' window")
@@ -346,6 +364,9 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     if now.lava_near {
         return Judgement::Refuse(Refusal::Lava);
     }
+    if now.sculk_near {
+        return Judgement::Refuse(Refusal::Sculk);
+    }
     let fell: BTreeMap<ItemKind, i64> =
         died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();
     let (value, parts) = value(rules, worth, &fell, now);
@@ -353,7 +374,7 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
         return Judgement::Refuse(Refusal::Nothing);
     }
     let cost = cost(rules, died, now);
-    if value <= cost {
+    if value <= cost * rules.walk.risk {
         return Judgement::Refuse(Refusal::NotWorth { value, cost });
     }
     let age = now.server_tick.saturating_sub(died.server_tick);
@@ -548,10 +569,22 @@ impl Plan {
         match judge(rules, &worth, &died, &now) {
             Judgement::Refuse(r) => {
                 self.recover.refused += 1;
+                // Every judgement says its worth and cost, refused or taken.
+                let fell: BTreeMap<ItemKind, i64> =
+                    died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();
+                let (v, parts) = value(rules, &worth, &fell, &now);
+                let c = cost(rules, &died, &now);
                 self.note(
                     tick,
                     format!("recovery refused at {place} ({killer})"),
-                    format!("{}; held {}", r.text(), fmt_held(&died.held)),
+                    format!(
+                        "{}; worth {v:.0} ticks ({}) against a trip of {c:.0} times the risk {}; \
+                         held {}",
+                        r.text(),
+                        fmt_parts(&parts),
+                        rules.walk.risk,
+                        fmt_held(&died.held)
+                    ),
                 );
             }
             Judgement::Go {
@@ -565,9 +598,10 @@ impl Plan {
                     tick,
                     format!("recovery taken: back to {place} ({killer})"),
                     format!(
-                        "worth {value:.0} ticks ({}) against a walk of {cost:.0}, {left} ticks \
-                         left of the drops' window; held {}",
+                        "worth {value:.0} ticks ({}) against a trip of {cost:.0} times the risk \
+                         {}, {left} ticks left of the drops' window; held {}",
                         fmt_parts(&parts),
+                        rules.walk.risk,
                         fmt_held(&died.held)
                     ),
                 );

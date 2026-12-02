@@ -42,6 +42,7 @@ fn now() -> Now {
         min_y: Some(-64),
         pack: Vec::new(),
         lava_near: false,
+        sculk_near: false,
     }
 }
 
@@ -91,6 +92,21 @@ fn a_death_in_lava_is_refused() {
         judge(&r, &worth(), &d, &n),
         Judgement::Refuse(Refusal::Lava)
     );
+    // The deep dark: sculk memory holds at the place.
+    let d = died("death.attack.mob", Some("zombie"), [10.5, -40.0, 0.5], &KIT);
+    let mut n = now();
+    n.sculk_near = true;
+    assert_eq!(
+        judge(&r, &worth(), &d, &n),
+        Judgement::Refuse(Refusal::Sculk)
+    );
+    let d = died("death.attack.onFire", None, [10.5, 12.0, 0.5], &KIT);
+    let mut n = now();
+    n.lava_near = true;
+    assert_eq!(
+        judge(&r, &worth(), &d, &n),
+        Judgement::Refuse(Refusal::Lava)
+    );
 }
 
 #[test]
@@ -107,16 +123,14 @@ fn a_zombie_at_night_now_gone_is_taken() {
             // 50 blocks at 12 ticks a block.
             assert!((cost - 600.0).abs() < 1e-6, "{cost}");
             assert_eq!(left, 5_800);
-            assert!(value > cost, "{value} {parts:?}");
+            assert!(value > cost * 2.4, "{value} {parts:?}");
             let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
-            for want in [
-                "iron_ingot",
-                "stone_pickaxe",
-                "#logs",
-                "cobblestone",
-                "food",
-            ] {
+            for want in ["iron_ingot", "food"] {
                 assert!(names.contains(&want), "{want} in {names:?}");
+            }
+            // Wood and stone are remade on the way: worth nothing.
+            for not in ["stone_pickaxe", "#logs", "cobblestone"] {
+                assert!(!names.contains(&not), "{not} in {names:?}");
             }
         }
         other => panic!("{other:?}"),
@@ -185,12 +199,23 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::Nothing)
     );
-    // Two logs (680 ticks) are not worth a walk of 200 blocks (2,400 ticks).
+    // Logs and a stone pickaxe are worth nothing; two iron ingots (2,760 ticks) are not worth
+    // a walk of 200 blocks (2,400 ticks) times the risk 2.4.
+    let d = died(
+        "death.attack.mob",
+        Some("zombie"),
+        [10.5, 64.0, 0.5],
+        &[(ItemKind::OakLog, 20), (ItemKind::StonePickaxe, 2)],
+    );
+    assert_eq!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Refuse(Refusal::Nothing)
+    );
     let d = died(
         "death.attack.mob",
         Some("zombie"),
         [260.5, 64.0, 0.5],
-        &[(ItemKind::OakLog, 2)],
+        &[(ItemKind::IronIngot, 2)],
     );
     assert!(matches!(
         judge(&r, &worth(), &d, &now()),

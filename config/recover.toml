@@ -48,6 +48,10 @@ pickup_ticks = 300
 # feet. A trail point is at most 200 ticks of walking from the next (about 17 blocks at 12 ticks
 # a block); 24 lets a leg take one point and skip a bend.
 trail_leg = 24.0
+# The risk: a trip is taken only when what fell is worth more than its cost times this. Of race
+# 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
+# its worth, so it pays only past 12/5 = 2.4 times its cost.
+risk = 2.4
 
 # --- The danger ---
 [danger]
@@ -69,6 +73,10 @@ refuse = [
 refuse_killers = [
   ["warden", "a warden holds the deep dark: two trips back to one died again"],
 ]
+# Sculk memory holds within this many blocks of the death's feet cell refuses the trip: the deep
+# dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
+# reach and a step more. Race 46904788745's main arm lost four bots to wardens.
+sculk_near = 12
 # Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
 # death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's
 # "never by the same path into lava").
@@ -85,46 +93,39 @@ pack_radius = 16.0
 # leaves out. ticks: what one costs the bot otherwise, while it is short; want: how many the run
 # needs before `until`. An item name beginning with # is an item tag.
 
-[[worth]]
-item = "#logs"
-# The first log at 342 run ticks on the win's lineage (docs/problems/seeds.md, the seeds
-# baseline's first row): its walk and its dig.
-want = 8
-until = "ready"
-ticks = 340
+# Wood, stone (its tools too), dirt and coal are worth nothing here: the bot remakes them on its way (the
+# director's rule for #81, 2026-12-02: race 46905476005's trips cost 8,248 ticks lost a death
+# against 6,710 with none, chasing logs and stone). Only what takes long to remake is priced.
 
 [[worth]]
-item = "cobblestone"
-# The stone pickaxe came 984 ticks after the table on the win's lineage (4,975 to 5,959,
-# docs/problems/seeds.md): a wooden pickaxe and three stone; about 100 ticks a stone with the walk
-# down to it (an estimate).
-want = 16
-until = "nether"
-ticks = 100
+item = "diamond"
+# An estimate: no race bot has mined one (none seen exposed in the iron search, G3); a
+# diamond is rarer than iron by the ore's veins (7 a chunk against 20 a chunk in the jar's
+# placed features), so at least twice an ingot's 1,380.
+want = 3
+until = "win"
+ticks = 3000
 
 [[worth]]
-item = "stone_pickaxe"
-# The same 984 ticks from the table to the stone pickaxe (docs/problems/seeds.md).
-want = 2
-until = "iron_kit"
-ticks = 984
+item = "blaze_rod"
+# An estimate: seven rods are the fortress leg's end; the win's lineage took the Nether to its
+# 7 rods in about 3 snapshots of relay legs (crates/results/lineage/typecraft.toml), a few
+# thousand ticks a rod. Never weighed on a spawn race.
+want = 7
+until = "pearls_12"
+ticks = 2000
 
 [[worth]]
-item = "coal"
-# An estimate: coal seen exposed is mined on the way like stone; about twice a stone's walk.
-want = 8
-until = "ready"
-ticks = 200
+item = "ender_pearl"
+# An estimate: the warped forest's pearl hunt (issue 18) took its 12 pearls over relay legs of
+# 36,000 ticks; about 1,500 a pearl.
+want = 12
+until = "overworld"
+ticks = 1500
 
-[[counts_as]]
-item = "crafting_table"
-as = [["#logs", 1]]
-[[counts_as]]
-item = "wooden_pickaxe"
-as = [["#logs", 1]]
-[[counts_as]]
-item = "stone_sword"
-as = [["cobblestone", 1]]
-[[counts_as]]
-item = "furnace"
-as = [["cobblestone", 8]]
+[[worth]]
+item = "ender_eye"
+# A rod's half (a rod makes two powder) and a pearl.
+want = 12
+until = "end"
+ticks = 2500
