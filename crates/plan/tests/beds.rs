@@ -221,7 +221,9 @@ impl Server {
                 | Act::UseItem
                 | Act::ReleaseUse
                 | Act::Respawn
-                | Act::UseOffHand => {}
+                | Act::UseOffHand
+                | Act::DropOne
+                | Act::Interact { .. } => {}
             }
         }
     }

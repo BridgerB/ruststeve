@@ -5,8 +5,8 @@ type: reference
 tags: [plan, pearls, endermen, burrow, combat, rules]
 aliases: [burrow, pearls hunt, provoke, pearls_task, pearls_step, keep_off_except, B M O]
 status: draft
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4
+lastUpdated: 2026-11-28
+verifiedAgainst: ruststeve@a73053b
 sourceRefs:
   - "ruststeve:crates/plan/src/burrow.rs#pub fn site_avoiding("
   - "ruststeve:crates/plan/src/burrow.rs#pub fn missing(w: &World, b: &Burrow) -> Vec<[i32; 3]> {"
@@ -40,6 +40,7 @@ In the way home (issue 19d, [[way-home]]) the hunt runs on as the top-up: `pearl
 - **Invariants**, each a note: 3 provokes per enderman then skipped 2,400; no health fall in 200 ticks in reach; parked (out of reach 600: noted, held in B; never a look from M with one angry), "enderman N on the roof"; a fight over 2,400 given up with the mouth sealed; a kill per 12,000 else the burrow moves 32+, two moves without a kill end the hunt sealed in; hits, weapon uses, filler and pickaxe uses per pearl in each kill's note; a weapon at 10 uses or fewer switched; one step out of B a 1,200 ticks without a kill or pickup between (clojurecraft bounced 119 to 1,241 times a run).
 - **In B** between strikes the bot presses back against the back wall (`press_back`, 0.1 or more behind B's middle): on a real server it drifted 0.14 toward M and the gap to the enderman's reach fell from 0.37 to 0.23 (P4's parity row e04). The weapon is held from the fight's start: a switch resets the attack strength.
 - **Outside the burrow** an angry enderman still gets issue 17's sealed pocket (`Plan::ender_threat` yields only to a bot in its built burrow); in the hunt the eyes-down hold is the rows'.
+- **The barter first** (issue 82, [[barter]]): `Plan::barter_step` runs just ahead of `pearls_step`; while a barter is on (`barter_on`), the hunt's rows, and their piglin pocket, wait, since they would fight the barter. The hunt is the barter's fallback: with the barter off or ended, the hunt runs as before.
 
 ## Since the first races (issue 18, races 45534591345 to 45551462309)
 - **Start**: a bot resumed in the warped forest with its rods goes straight to `EnderPhase::Hunt` ("resumed in the forest: on to the hunt"), no issue-17 pocket; the hunt runs in `EnderPhase::Hunt` alone (`Plan::hunting`); `ender_threat` always yields in the hunt: angry with no burrow built, the build goes on at B, else a pocket for `threat_hold_ticks` at most.

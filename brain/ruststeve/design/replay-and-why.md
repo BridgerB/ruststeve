@@ -11,6 +11,7 @@ sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
   - "ruststeve:crates/record/src/lib.rs#pub fn check_commit(header: &Header, own: &str, force: bool) -> Result<(), String> {"
+  - "ruststeve:crates/replay/src/bin/memkinds.rs#fn kinds(w: &World) -> BTreeMap<(String, String), u64> {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[recordings]]"
@@ -37,6 +38,9 @@ related:
 - `... --bin why -- <file.rsr> --at <ticks> --blocks x,y,z --radius 15 --ys lo,hi [--force]`: a 31 by 31 slice a layer; short codes in the grid, every block's full name and count in the legend, `*` the centre, `@` the bot's feet. Without `--radius` and `--ys`: 3 each way, 2 under to 3 over.
 - `... --bin seen -- <file.rsr> [--kinds pumpkin,carved_pumpkin] [--every 200] [--chunks 6] [--at x,y,z] [--force]` (issue 80): every cell of the kinds seen with an exposed face (`plan::cast::seen`) in the loaded overworld columns near the feet, looked at every `--every` ticks; each cell at its first sight (tick, the bot's distance, the distance from `--at` or from the feet at the first look) and a summary (counts within 32, 64, 96). Sections whose palette cannot hold the kind are skipped.
 - These print blocks the bot had loaded, seen or not: tools for reading a run, never an input to the bot.
+
+## Memory under today's rule: memkinds (issue 82)
+`memkinds <file.rsr> ...` folds the world from the start, taking a resumed run's recorded start state and never a later checkpoint. So every sighting is the current watched rule applied to the recorded packets. It prints the sightings and cells on record at the start and at the end, and the cells on record by dimension and block kind. Issue 82 used it to count the gold that `memory::BARTER_WATCHED` adds to a Nether run ([[memory-sightings]]).
 
 ## Rules
 - Run a recording at its own commit: check out the header's `commit` first. `replay` and `why` refuse another commit's file unless `--force`, because a fold with newer code drifts.
