@@ -550,6 +550,19 @@ impl Sim {
         })
     }
 
+    /// A climbable block in the feet's cell (`LivingEntity.onClimbable`, issue 72).
+    fn on_climbable(&self, [x, y, z]: [f64; 3]) -> bool {
+        let state = self.state_at(x.floor() as i32, y.floor() as i32, z.floor() as i32);
+        state.is_some_and(|s| {
+            physics::Climb::of(
+                data::block_of_state(s)
+                    .and_then(data::BlockKind::name)
+                    .unwrap_or(""),
+                data::state_property(s, "facing"),
+            ) != physics::Climb::None
+        })
+    }
+
     /// Solid boxes strictly inside `b`.
     fn collisions(&self, b: physics::Aabb) -> Vec<physics::Aabb> {
         let solid = |x, y, z| self.solid(x, y, z);
@@ -646,6 +659,12 @@ impl Sim {
     fn fall(&mut self, dy: f64, on_ground: bool) -> Result<Vec<Wire>, EncodeError> {
         let mut out = Vec::new();
         if self.in_water(self.pos) {
+            self.fall_distance = 0.0;
+            return Ok(out);
+        }
+        // Issue 72: on a ladder or vine `handleOnClimbable` resets the fall each tick (parity run
+        // 46921937640: the real p05-ladder-down slid ten blocks unhurt, the sim was hurt).
+        if self.on_climbable(self.pos) {
             self.fall_distance = 0.0;
             return Ok(out);
         }
