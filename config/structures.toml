@@ -27,7 +27,7 @@ open_ticks = 100
 # Within this of a structure's centre the walk there is over and its chests are looked for.
 arrive_range = 6.0
 # A structure whose confidence is under this is never weighed (one weak marker alone).
-bar = 0.6
+bar = 2.0
 # A structure is noted seen from this confidence on: judge race 46226835620 noted single magma
 # blocks in caves (y 1 to 33, confidence 0.3) as ruined portals.
 note_from = 0.5
