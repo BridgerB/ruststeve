@@ -3268,7 +3268,7 @@ id = "p06-boat-straight"
 # Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
 # (config/sprint.toml [server], config/boat.toml [server]).
 position_tolerance = 0.25
-landing = 8
+landing = 4
 dx = -40
 dz = -46
 script = "boat:straight"
