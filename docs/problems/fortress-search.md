@@ -45,3 +45,25 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **The north fortress was struck at 13,260** (rs-l01-b00). The west line at z 10 to 18 passes 210 blocks north of the west fortress at (-647, 52, 225) and saw nothing in rock. The ac9e57d bots met that fortress only through a warped-forest cavern at y 90, which the band now keeps them under.
 - **The walk never found a route** in rock: 0 walks and 0 far walks, against 13 to 41 "no open way" notes a bot (None or Partial).
 - **12 of those 14 bots saw a warped forest's blocks.** So: wood for the reserve, item 3 above.
+
+### 2. Wood, then the band's cap (races 46923331619 and 46932064245)
+- **40409a2a, with wood** (race 46923331619): 1 of 16, at 41,140, with 7 deaths: six to piglins (two of them within 600 ticks of the arrival) and a ghast's fireball. The wood path fired in 2 bots. One dug 5 stems and made 6 pickaxes; those two bots cut 23 to 25 legs, against 10 to 12 for the others. The other bots never had a stem within 24 when they ran short.
+- **Routes still climbed over the band:** routes to a leg target at y 62 rose to 70 to 75 and ended at 67, "within reach" of the target. The north bots crossed z -304 to -396 at y 67 to 75, over the bricks at 58. Fixed in d9bb5763 by topping the route's box at the band (`travel_tunnel_capped`).
+- **d9bb5763** (race 46932064245): 1 of 16, at 12,480, with 2 deaths (a piglin, a ghast's fireball). The legs now run at y 52 to 62. Of the 16 bots, the one that took the north line found the north fortress. The rest went west along z 0 to 60, past the west fortress 165 to 225 blocks to the south, and saw nothing in rock.
+
+### The judge (each arm 4 lanes of 4 bots, cap 48,000; the same snapshots)
+| world (snapshot) | arm | run | fortress k/n | ticks to the fortress (median, p25 to p75) | deaths (all, the run) |
+|---|---|---|---|---|---|
+| far-fortress (race 46226837408 lane 1) | main 731dacbe | 46897215568 | 0/16 | - | 3 |
+| far-fortress | cdda1ab0 (reserve, band, walk) | 46907034154 | 2/16 | 13,260 and 34,560 | 4 |
+| far-fortress | 40409a2a (+ wood) | 46923331619 | 1/16 | 41,140 | 7 |
+| far-fortress | d9bb5763 (+ the band's cap) | 46932064245 | 1/16 | 12,480 | 2 |
+| typecraft (race 46213510644 lane 0) | main 731dacbe | 46913236412 | 11/16 | 5,400 (2,880 to 6,760) | 5 |
+| typecraft | d9bb5763 | 46927805278 | 12/16 | 2,960 (2,400 to 5,900) | 8 |
+
+- **On typecraft, most deaths come after the fortress**, at the spawner stage, which this change does not touch. Within 2,420 ticks of the arrival, before any search, a ghast's lava killed one bot and a hoglin another.
+- **Only two worlds.** These are the only post-gen-xray Nether snapshots (typecraft and far-fortress). No other seed has reached the Nether since.
+
+## What is left
+The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
+
