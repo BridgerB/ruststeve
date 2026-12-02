@@ -199,6 +199,9 @@ pub struct BowKitState {
     pub holds: u32,
     pub left_hut: Option<u64>,
     pub hut_exits: u32,
+    /// Explore walks asked for and not found (race 46834676968: twelve failed asks ended three
+    /// kits "no more walks" by day, about 1,500 ticks in, with no walk made).
+    pub walk_fails: u32,
     // <<< string
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
@@ -818,19 +821,58 @@ impl Plan {
             return Some(Task::Idle);
         }
         if self.bow_kit.walks >= r.walks {
+            // >>> string (4d): the walks spent by day with string still wanted and the day's
+            // clock known: the night's spiders are waited for, as the give-up clock does (wall
+            // 4c), instead of ending the kit by day.
+            if want.string
+                && r.night_hunt
+                && let Some(t) = w.day_time()
+            {
+                self.bow_kit.night_from = Some(tick);
+                self.note(
+                    tick,
+                    "bow kit: waiting for the night".to_owned(),
+                    format!(
+                        "no more walks ({} of {}); day time {t}, {} ticks to dusk, wait up to {}, then the night hunt up to {}; {}",
+                        self.bow_kit.walks,
+                        r.walks,
+                        world::time::ticks_to_dusk(t),
+                        r.dusk_wait,
+                        r.night_budget,
+                        line(w, &r)
+                    ),
+                );
+                self.retry_at = tick + crate::RETRY_TICKS * 10;
+                return Some(Task::Idle);
+            }
+            // <<< string
             return self.bow_kit_end(w, &r, tick, "no more walks");
         }
-        self.bow_kit.walks += 1;
         let why = format!(
             "bow kit: nothing in sight, look {} of {}; {}",
-            self.bow_kit.walks,
+            self.bow_kit.walks + 1,
             r.walks,
             line(w, &r)
         );
         if let Some(t) = self.explore_walk(w, tick, &why) {
+            self.bow_kit.walks += 1;
             return Some(t);
         }
-        self.retry_at = tick + crate::RETRY_TICKS;
+        // >>> string (4d): a walk not found is no walk made: counted and noted, not spent.
+        self.bow_kit.walk_fails += 1;
+        self.note(
+            tick,
+            "bow kit: no explore walk found".to_owned(),
+            format!(
+                "ask {} (walks made {} of {}); {}",
+                self.bow_kit.walk_fails,
+                self.bow_kit.walks,
+                r.walks,
+                line(w, &r)
+            ),
+        );
+        self.retry_at = tick + crate::RETRY_TICKS * 10;
+        // <<< string
         Some(Task::Idle)
     }
 
