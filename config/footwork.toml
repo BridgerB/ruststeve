@@ -18,6 +18,16 @@ player_height = 1.8
 # the body 0.216 a tick (config/strafe.toml straight_walk 4.317 / 20): half a block is four
 # ticks of a zombie's closing.
 margin = 0.5
+# The step (docs/problems/footwork.md; blows probe 46975449462): a foe a block or two under or
+# over the bot strikes a few ticks on. A mob jumps a one-block step (1.25 at the top of a jump,
+# physics), and falls three blocks unhurt (config/crit.toml safe_drop).
+climb = 1.25
+drop = 3.0
+# Out of the bot's reach (3) and nearer its own than this: let it come. A zombie's gap at a
+# strike from 3 is 1.57, so this covers the last block and a half of its closing. Ours.
+let_come = 1.5
+# Cave spiders, 0.3 apart in gap, swap places each jump: half a block is no flicker. Ours.
+turn = 0.5
 # MeleeAttackGoal.checkAndPerformAttack: canPerformAttack (ticksUntilNextAttack <= 0, the attack
 # box meets the target's, line of sight) then resetAttackCooldown (adjustedTickDelay(20)), then
 # swing(MAIN_HAND) (the animate packet the bot reads) and doHurtTarget: a blow every 20 ticks

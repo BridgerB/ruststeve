@@ -205,10 +205,17 @@ pub struct Defend {
     pub dug_in_ticks: u32,
     #[serde(default)]
     pub swarm_noted: bool,
+    /// Ticks in a row an approaching foe out of reach has been let come.
+    #[serde(default)]
+    pub let_come: u64,
     // <<< footwork (75)
 }
 
 // >>> footwork (75)
+/// Ticks a foe out of reach is let come before it is closed in on: a zombie covers the last block
+/// and a half in about 13 (0.12 a tick, config/footwork.toml); three times that.
+const LET_COME_TICKS: u64 = 40;
+
 /// What a fight's footing did (`footwork::choose`), for the fight's note: ticks of each move
 /// in the foe's reach, the episodes of each (a change into it), and the blows the foe's kind
 /// landed on the bot while the fight was in reach.
@@ -1066,6 +1073,7 @@ impl Defend {
             dig_in_failed: false,
             dug_in_ticks: 0,
             swarm_noted: false,
+            let_come: 0,
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1342,13 +1350,14 @@ impl Defend {
         }
         if changed && f.mv != Move::Hold {
             self.notes.push(format!(
-                "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}",
+                "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}{}",
                 f.mv.word(),
                 self.kind,
                 self.foe,
                 f.gap,
                 f.due
-                    .map_or("not seen yet".to_owned(), |n| format!("due in {n}"))
+                    .map_or("not seen yet".to_owned(), |n| format!("due in {n}")),
+                if f.off_level { ", off its level" } else { "" }
             ));
         }
         self.foot = Some(f.mv);
@@ -1559,6 +1568,32 @@ impl Defend {
             self.cover = None;
             self.no_way = 0;
         }
+        // >>> footwork (75): a foe in contact is turned to from one farther off (docs/problems/
+        // footwork.md "Two foes"; the pressing switch above waits for its own to leave the radius).
+        if self.stance == Stance::Fight
+            && !rules.ranged.contains(&self.kind)
+            && let Ok(fr) = crate::footwork::FootRules::compiled()
+            && let Some(own_gap) = crate::footwork::gap(w, self.foe, &fr)
+            && let Some((id, kind)) = pressing(w, rules, self.foe)
+            && let Some(near) = crate::footwork::gap(w, id, &fr)
+            && near < fr.margin
+            && near + fr.turn < own_gap
+        {
+            self.notes.push(format!(
+                "footwork: turned to {kind:?} {id} at {near:+.2} from {:?} {} at {own_gap:+.2}",
+                self.kind, self.foe
+            ));
+            self.foe = id;
+            self.kind = kind;
+            self.stance = stance_for(w, kind, rules);
+            self.last_health = mob_health(w, id);
+            self.last_hit_at = tick;
+            self.faced_at = None;
+            self.foot = None;
+            self.foe_swing_at = w.entities.get(&id).and_then(|e| e.swung_at);
+            self.foe_marks = (self.foe_swing_at, None, None);
+        }
+        // <<< footwork (75)
         // Seven rods held: a blaze is fought no longer; the spawner task walks the bot away
         // (two model seeds held 7 and died at the spawner afterwards).
         if self.kind == EntityKind::Blaze
@@ -2233,6 +2268,47 @@ impl Defend {
                         );
                     }
                 }
+                // >>> footwork (75): a melee foe coming is met from where the bot stands, backing
+                // out of its reach when it must (docs/problems/footwork.md "The close-in").
+                if out_of_reach
+                    && !shooter
+                    && let Ok(fr) = crate::footwork::FootRules::compiled()
+                    && crate::footwork::gap(w, self.foe, &fr).is_some_and(|g| g < fr.let_come)
+                    && let Some(f) = crate::footwork::choose(
+                        w,
+                        &body,
+                        &crate::footwork::Foe {
+                            pos,
+                            kind: self.kind,
+                            next: crate::strike::FoeNext::Unknown,
+                        },
+                        self.side,
+                        crate::shield::held(w),
+                        &fr,
+                    )
+                {
+                    self.faced_at = None;
+                    if self.let_come == 0 {
+                        self.notes.push(format!(
+                            "footwork: let {:?} {} come, {:+.2} outside its reach",
+                            self.kind, self.foe, f.gap
+                        ));
+                    }
+                    self.let_come += 1;
+                    let f = match f.mv {
+                        crate::footwork::Move::Circle(_) => crate::footwork::Footing {
+                            mv: crate::footwork::Move::Hold,
+                            ..f
+                        },
+                        _ => f,
+                    };
+                    // A foe that does not come is closed in on after all.
+                    if self.let_come <= LET_COME_TICKS {
+                        let c = self.footwork(f, toward, face);
+                        return (c, None, DefendStatus::Running);
+                    }
+                }
+                // <<< footwork (75)
                 if out_of_reach {
                     // Close in, facing it, unless lava or a deep drop lies between: then wait for
                     // it facing it (wall 29). A shooter's fight steps only onto a floor, never
@@ -2293,6 +2369,7 @@ impl Defend {
                     );
                 }
                 self.no_way = 0;
+                self.let_come = 0;
                 if let Some(wp) = crate::hunt::weapon(w) {
                     match hold::toward(w, wp) {
                         Hold::Held | Hold::Missing => {}

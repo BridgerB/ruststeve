@@ -32,6 +32,14 @@ pub struct FootRules {
     pub player_height: f64,
     /// Blocks outside the mob's reach the bot keeps when its blow is due.
     pub margin: f64,
+    /// A foe this far under the bot's reach in height (a step it can jump) is answered as if level.
+    pub climb: f64,
+    /// A foe this far over the bot's head (a drop it takes in its stride) is answered as if level.
+    pub drop: f64,
+    /// A foe out of the bot's reach but this near its own reach is not walked at: it comes.
+    pub let_come: f64,
+    /// A foe at hand is turned to from one whose gap is this much wider.
+    pub turn: f64,
     /// A blow due within this many ticks is "due": the bot gets out of reach first.
     pub blow_window: u64,
     /// The kinds footwork answers, with their boxes.
@@ -195,6 +203,8 @@ pub struct Footing {
     pub mv: Move,
     pub gap: f64,
     pub due: Option<u64>,
+    /// Its box is not in height with the bot's yet: a step under or a drop over it.
+    pub off_level: bool,
 }
 
 /// Whether the body can step along `yaw`: no lava, fire or deep drop ahead (the fight's own
@@ -225,6 +235,17 @@ pub struct Foe {
     pub next: FoeNext,
 }
 
+/// How far the bot stands outside the reach of the mob `id` (negative: inside), on the wider of
+/// the two axes. `None`: no such mob, or a kind footwork does not answer.
+pub fn gap(w: &World, id: i32, rules: &FootRules) -> Option<f64> {
+    let body = w.body?;
+    let e = w.entities.get(&id).filter(|e| !e.dead)?;
+    let axis = (e.pos[0] - body.pos[0])
+        .abs()
+        .max((e.pos[2] - body.pos[2]).abs());
+    Some(axis - rules.its_reach(e.kind)?)
+}
+
 /// The footing against a melee `foe`, the bot circling to `side`, with a shield in the off
 /// hand or not. `None` when footwork has no say:
 /// a kind it does not answer, a foe that deals no melee blow, the body off the ground or in
@@ -248,8 +269,11 @@ pub fn choose(
         return None;
     }
     // The attack box is grown sideways only: a mob whose box does not overlap the bot's in
-    // height cannot strike it whatever the distance.
-    if foe[1] >= body.pos[1] + rules.player_height || foe[1] + height <= body.pos[1] {
+    // height cannot strike it, but one a step under or a drop over it is in height within a few
+    // ticks (docs/problems/footwork.md "The step").
+    if foe[1] >= body.pos[1] + rules.player_height + rules.drop
+        || foe[1] + height + rules.climb <= body.pos[1]
+    {
         return None;
     }
     let due = match next {
@@ -281,5 +305,11 @@ pub fn choose(
     } else {
         Move::Hold
     };
-    Some(Footing { mv, gap, due })
+    let off_level = foe[1] >= body.pos[1] + rules.player_height || foe[1] + height <= body.pos[1];
+    Some(Footing {
+        mv,
+        gap,
+        due,
+        off_level,
+    })
 }

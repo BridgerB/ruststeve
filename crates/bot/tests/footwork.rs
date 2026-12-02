@@ -162,6 +162,72 @@ fn fight(w: &World) -> Defend {
     d
 }
 
+/// A zombie a step or two under the bot, or a drop over it, is backed out from as a level one is
+/// (blows probe 46975449462: the fight stood still, or walked off the edge, until it struck).
+#[test]
+fn a_zombie_off_the_level_is_answered() {
+    let w = floor(false);
+    for y in [61.2, 66.0] {
+        let f = choose(&w, [1.7, y, 0.5], FoeNext::Unknown, false);
+        assert!(matches!(f.mv, Move::Back(_)), "{y}: {f:?}");
+        assert!(f.off_level);
+    }
+    let body = w.body.unwrap();
+    for y in [60.0, 69.0] {
+        let foe = Foe {
+            pos: [1.7, y, 0.5],
+            kind: EntityKind::Zombie,
+            next: FoeNext::Unknown,
+        };
+        let f = footwork::choose(&w, &body, &foe, Side::Left, false, &foot_rules());
+        assert_eq!(f, None, "{y}");
+    }
+}
+
+/// A zombie just out of the bot's reach is let come, not walked at; one that does not come is
+/// closed in on.
+#[test]
+fn a_zombie_coming_is_let_come() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 62.5, 1.5]);
+    let mut d = fight(&w);
+    let (c, _, _) = d.step(&w, &r, 1);
+    assert!(!c.forward, "let come: {c:?}");
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: let Zombie")),
+        "{:?}",
+        d.notes
+    );
+    let mut forward = false;
+    for t in 2..60 {
+        forward |= d.step(&w, &r, t).0.forward;
+    }
+    assert!(forward, "closed in on after the wait: {:?}", d.notes);
+}
+
+/// With one zombie in contact and the fight on another farther off, the fight turns.
+#[test]
+fn a_foe_in_contact_is_turned_to() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 64.0, 0.5]);
+    let mut d = fight(&w);
+    let _ = d.step(&w, &r, 1);
+    add(&mut w, ZOMBIE + 1, EntityKind::Zombie, [0.5, 64.0, 1.4]);
+    let _ = d.step(&w, &r, 2);
+    assert_eq!(d.foe, ZOMBIE + 1);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: turned to Zombie")),
+        "{:?}",
+        d.notes
+    );
+}
+
 /// The fight in reach of a zombie whose swing is read: struck while its blow is spent (no step
 /// back), backed out of its reach once its next blow is due. So the blow it would trade lands
 /// on air: the zombie is struck without being hit back.
