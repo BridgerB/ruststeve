@@ -163,6 +163,9 @@ impl Progress {
                 | observe::Fact::GazeNearMiss { .. } => {} // <<< E1
                 // A sprint is how the bot moves, not where it got.
                 observe::Fact::SprintServer { .. } | observe::Fact::Sprint { .. } => {}
+                // >>> food (78)
+                // A cast, a bite, a crop or hearts seen is not progress by itself; a catch is an Item.
+                observe::Fact::Forage(..) => {} // <<< food (78)
             }
         }
         if place.is_some_and(|p| self.regions.insert(region(p))) {

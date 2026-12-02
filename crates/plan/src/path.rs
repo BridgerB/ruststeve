@@ -750,6 +750,12 @@ pub enum Goal {
     /// route under a log 3 up ended at a cell the arrival refused, and the walk turned on the
     /// spot until NoProgress).
     Reach { pos: Cell, range: f64, rise: i32 },
+    // >>> strafe (70): wall L3 (docs/problems/sprint.md).
+    /// `Away`, ending only where the ground runs on: from the goal cell, `run` more steps each
+    /// farther from `pos` (`open_run`). A route away from a foe never ends in a pocket with the
+    /// foe behind (race 46157448809 rs-l00-b12 stood boxed 2,300 ticks with a creeper at 5).
+    AwayOpen { pos: Cell, range: f64, run: u32 },
+    // <<< strafe (70)
 }
 
 /// Is a block at height `pos_y` within `rise` over feet at `feet_y`? The one rule a reach walk's
@@ -783,6 +789,8 @@ impl Goal {
             Goal::Block { pos } => node == pos,
             Goal::Xz { pos } => node.0 == pos.0 && node.2 == pos.2,
             Goal::Away { pos, range } => flat_distance(node, pos) > range,
+            // The run past the cell is asked by the search, which holds the cells (`open_run`).
+            Goal::AwayOpen { pos, range, .. } => flat_distance(node, pos) > range, // strafe (70)
             Goal::Afar { pos, range } => octile(node, pos) > range,
             Goal::Plane { pos, range } => octile(node, pos) <= range,
             Goal::Reach { pos, range, rise } => {
@@ -804,6 +812,7 @@ impl Goal {
             Goal::Block { pos } => flat_distance(node, pos),
             Goal::Xz { pos } => octile(node, pos),
             Goal::Away { pos, range } => (range - flat_distance(node, pos)).max(0.0),
+            Goal::AwayOpen { pos, range, .. } => (range - flat_distance(node, pos)).max(0.0), // strafe (70)
             Goal::Afar { pos, range } => (range - octile(node, pos)).max(0.0),
             Goal::Plane { pos, range } => (octile(node, pos) - range).max(0.0),
             Goal::Reach { pos, range, rise } => {
@@ -927,7 +936,13 @@ pub fn search_weighted(
         if closed.contains(&node) {
             continue;
         }
-        if goal.done(node) {
+        // >>> strafe (70): an `AwayOpen` goal cell must have its run past it.
+        let runs_on = match *goal {
+            Goal::AwayOpen { pos, run, .. } => open_run(cells, node, pos, run, start),
+            _ => true,
+        };
+        // <<< strafe (70)
+        if goal.done(node) && runs_on {
             return done(Status::Found, &parents, node, &g, expanded);
         }
         closed.insert(node);
@@ -954,6 +969,29 @@ pub fn search_weighted(
         expanded += 1;
     }
 }
+
+// >>> strafe (70): wall L3.
+/// Whether the ground runs on from `node`: `run` steps, each to a neighbour farther from `pos`
+/// than the last (the farthest one taken), none shunned or blocked.
+pub fn open_run(cells: &mut Cells<'_>, node: Cell, pos: Cell, run: u32, start: Cell) -> bool {
+    let mut at = node;
+    for _ in 0..run {
+        let here = flat_distance(at, pos);
+        let next = neighbors(cells, at)
+            .into_iter()
+            .map(|s| s.node)
+            .filter(|n| !cells.shunned(*n, start) && !cells.blocked(*n))
+            .map(|n| (flat_distance(n, pos), n))
+            .filter(|(d, _)| *d > here)
+            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        match next {
+            Some((_, n)) => at = n,
+            None => return false,
+        }
+    }
+    true
+}
+// <<< strafe (70)
 
 /// The node a player at feet position `pos` stands in: each coordinate floored.
 pub fn feet_cell([x, y, z]: [f64; 3]) -> Cell {
@@ -1140,3 +1178,84 @@ mod bridge_item_tests {
         assert_eq!(bridge_blocks(&w), 228, "the cursor's stack counts");
     }
 }
+
+// >>> strafe (70): wall L3.
+#[cfg(test)]
+mod away_open_tests {
+    use super::*;
+
+    fn put(w: &mut World, (x, y, z): Cell, b: BlockKind) {
+        let pos = BlockPos::new(x, y, z);
+        let state = b.info().map_or(0, |i| i.default_state);
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
+    }
+
+    /// Stone from (-4, 63, -4) to (16, 67, 16), carved at the feet's height (64, two high): a
+    /// tunnel east from (1, 64, 0) that ends at x 7 (a pocket), and one north from (3, 64, 0)
+    /// to z 14. The foe is at the origin.
+    fn tunnels() -> World {
+        let mut w = World::new();
+        for x in -4..=16 {
+            for y in 63..=67 {
+                for z in -4..=16 {
+                    put(&mut w, (x, y, z), BlockKind::Stone);
+                }
+            }
+        }
+        let mut air = |c: Cell| {
+            put(&mut w, c, BlockKind::Air);
+            put(&mut w, (c.0, c.1 + 1, c.2), BlockKind::Air);
+        };
+        for x in 0..=7 {
+            air((x, 64, 0));
+        }
+        for z in 0..=14 {
+            air((3, 64, z));
+        }
+        w
+    }
+
+    /// Race 46157448809 rs-l00-b12: boxed with a creeper behind. `Away` takes the nearest cell
+    /// past its range, in the east pocket; `AwayOpen` (3 steps of run) ends up the north tunnel.
+    #[test]
+    fn an_open_away_route_never_ends_in_the_pocket() {
+        let w = tunnels();
+        let start = (3, 64, 0);
+        let foe = (0, 64, 0);
+        let away = search(
+            &mut Cells::new(&w),
+            start,
+            &Goal::Away {
+                pos: foe,
+                range: 5.0,
+            },
+            4000,
+        );
+        assert_eq!(away.status, Status::Found);
+        let end = away.waypoints.last().copied();
+        assert_eq!(
+            end.map(|c| c.2),
+            Some(0),
+            "the plain route ends east: {end:?}"
+        );
+        let mut cells = Cells::new(&w);
+        assert!(end.is_some_and(|c| !open_run(&mut cells, c, foe, 3, start)));
+        let open = search(
+            &mut Cells::new(&w),
+            start,
+            &Goal::AwayOpen {
+                pos: foe,
+                range: 5.0,
+                run: 3,
+            },
+            4000,
+        );
+        assert_eq!(open.status, Status::Found);
+        let end = open.waypoints.last().copied();
+        assert!(
+            end.is_some_and(|c| c.0 == 3 && c.2 >= 4),
+            "the open route goes north: {end:?}"
+        );
+    }
+}
+// <<< strafe (70)

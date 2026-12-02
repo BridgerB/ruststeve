@@ -467,10 +467,31 @@ pub enum Script {
     /// and let go `plan::bow::DRAW_HOLD` ticks later: does an arrow from the ground destroy it?
     Bow { at: u64 },
     // <<< E8
+    // >>> food (78)
+    /// Issue 78's f01 (`fish:<at>:<yaw>:<pitch>`): standing still looking along `yaw` and
+    /// `pitch`, use the held fishing rod at tick `at` (a cast), then use it once more when the
+    /// bot's own bobber bites (a reel, `World::reeled` keeping it to one): is a catch counted?
+    Fish { at: u64, yaw: f64, pitch: f32 },
+    // <<< food (78)
     /// Issue 56's p02 rows (`sprint:<yaw>`, `sprint:<yaw>:<from>`, `sprintjump:<yaw>`): standing
     /// still until script tick `from`, then forward along `yaw` with the sprint key held (and
     /// jump, for a sprint-jump). The body sprints only while `physics::sprint_allowed` holds.
     SprintForward { yaw: f64, jump: bool, from: u64 },
+    /// Issue 70's p03 rows (`keys:<keys>:<yaw>`): facing `yaw` from the start, the move keys
+    /// held every tick, the body moving relative to the look (`physics::Controls`'s `back`,
+    /// `left`, `right` beside `forward`). `<keys>` is one or more of `f` (forward), `b` (back),
+    /// `l` (left), `r` (right) and `s` (the sprint key: the body sprints only while
+    /// `physics::sprint_allowed` holds, so never without a forward impulse), each at most once,
+    /// named in that order: `keys:b:90` backs east facing west, `keys:l:0` strafes east facing
+    /// south, `keys:r:180` strafes east facing north, `keys:fl:0` walks south-east facing south.
+    Keys {
+        yaw: f64,
+        forward: bool,
+        back: bool,
+        left: bool,
+        right: bool,
+        sprint: bool,
+    },
     // >>> crit (74)
     /// Issue 74's c01 rows (`crit:<mode>`): `CRIT_BLOWS` full-charge blows on the nearest mob
     /// within `CRIT_NEAR` of the feet, in the way `mode` names.
@@ -752,6 +773,7 @@ impl Script {
                     yaw: [0.0, 90.0, 0.0, 90.0][side as usize],
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 }
             }
             Script::Straight { yaw } => Controls {
@@ -761,6 +783,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::JumpForward { yaw } => Controls {
                 forward: true,
@@ -769,6 +792,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SneakForward { yaw } => Controls {
                 forward: true,
@@ -777,11 +801,28 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SprintForward { yaw, jump, from } => Controls {
                 forward: tick >= from,
                 jump: jump && tick >= from,
                 sprint: tick >= from,
+                yaw,
+                ..Controls::default()
+            },
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => Controls {
+                forward,
+                back,
+                left,
+                right,
+                sprint,
                 yaw,
                 ..Controls::default()
             },
@@ -827,6 +868,13 @@ impl Script {
                 pitch: Some(90.0),
                 ..Controls::default()
             },
+            // >>> food (78)
+            Script::Fish { yaw, pitch, .. } => Controls {
+                yaw,
+                pitch: Some(pitch),
+                ..Controls::default()
+            },
+            // <<< food (78)
             Script::Use { yaw, pitch, .. } => Controls {
                 yaw,
                 pitch: Some(pitch),
@@ -839,6 +887,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
         }
     }
@@ -1110,6 +1159,18 @@ impl Script {
                 near.map(|(_, id)| vec![Act::Attack { entity: id }])
                     .unwrap_or_default()
             }
+            // >>> food (78)
+            Script::Fish { at, .. } => {
+                let bite = w
+                    .own_bobber()
+                    .filter(|(id, e)| e.bobber.is_some_and(|b| b.biting) && !w.reeled(*id));
+                if tick == at || (tick > at && bite.is_some()) {
+                    vec![Act::UseItem]
+                } else {
+                    Vec::new()
+                }
+            }
+            // <<< food (78)
             Script::Eat { at } | Script::Use { at, .. } | Script::Fetch { at, .. } => {
                 if tick == at {
                     vec![Act::UseItem]
@@ -1145,6 +1206,7 @@ impl Script {
             | Script::JumpForward { .. }
             | Script::SneakForward { .. }
             | Script::SprintForward { .. }
+            | Script::Keys { .. }
             | Script::Crouch
             | Script::Still => Vec::new(),
         }
@@ -1166,6 +1228,27 @@ impl Script {
                     format!("{verb}:{yaw}:{from}")
                 }
             }
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => {
+                let keys: String = [
+                    (forward, 'f'),
+                    (back, 'b'),
+                    (left, 'l'),
+                    (right, 'r'),
+                    (sprint, 's'),
+                ]
+                .iter()
+                .filter(|(held, _)| *held)
+                .map(|(_, c)| *c)
+                .collect();
+                format!("keys:{keys}:{yaw}")
+            }
             Script::Crouch => "crouch".to_owned(),
             Script::DigDown { finish } => format!("dig:{finish}"),
             Script::Craft(c) => format!("craft:{}", c.name()),
@@ -1174,6 +1257,9 @@ impl Script {
             Script::Smelt { take } => format!("smelt:{take}"),
             Script::Chest { stash, fetch } => format!("chest:{stash}:{fetch}"),
             Script::Use { at, yaw, pitch } => format!("use:{at}:{yaw}:{pitch}"),
+            // >>> food (78)
+            Script::Fish { at, yaw, pitch } => format!("fish:{at}:{yaw}:{pitch}"),
+            // <<< food (78)
             Script::Light {
                 at,
                 dx,
@@ -1213,6 +1299,7 @@ impl Script {
                 Some(Script::DigDown { finish: f as u64 })
             }
             _ => Self::parse_sprint(s)
+                .or_else(|| Self::parse_keys(s))
                 .or_else(|| Self::parse_use(s))
                 .or_else(|| Self::parse_craft(s))
                 // >>> crit (74)
@@ -1243,6 +1330,25 @@ impl Script {
         Some(Script::SprintForward { yaw, jump, from })
     }
 
+    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s`, none twice.
+    fn parse_keys(s: &str) -> Option<Script> {
+        let (keys, yaw) = s.strip_prefix("keys:")?.split_once(':')?;
+        let held = |c: char| keys.chars().filter(|k| *k == c).count();
+        let known = keys.chars().all(|k| "fblrs".contains(k));
+        let once = "fblrs".chars().all(|c| held(c) <= 1);
+        if keys.is_empty() || !known || !once {
+            return None;
+        }
+        Some(Script::Keys {
+            yaw: yaw.parse().ok()?,
+            forward: held('f') == 1,
+            back: held('b') == 1,
+            left: held('l') == 1,
+            right: held('r') == 1,
+            sprint: held('s') == 1,
+        })
+    }
+
     fn parse_use(s: &str) -> Option<Script> {
         if let Some(rest) = s.strip_prefix("use:") {
             let mut p = rest.split(':');
@@ -1251,6 +1357,18 @@ impl Script {
             let pitch = p.next()?.parse().ok()?;
             return p.next().is_none().then_some(Script::Use { at, yaw, pitch });
         }
+        // >>> food (78)
+        if let Some(rest) = s.strip_prefix("fish:") {
+            let mut p = rest.split(':');
+            let at = p.next()?.parse().ok()?;
+            let yaw = p.next()?.parse().ok()?;
+            let pitch = p.next()?.parse().ok()?;
+            return p
+                .next()
+                .is_none()
+                .then_some(Script::Fish { at, yaw, pitch });
+        }
+        // <<< food (78)
         let rest = s.strip_prefix("light:")?;
         let v: Vec<&str> = rest.split(':').collect();
         let [at, dx, dy, dz, face] = v.as_slice() else {
@@ -1439,10 +1557,46 @@ mod tests {
                 before: 3,
             },
             Script::Bow { at: 10 },
+            Script::Keys {
+                yaw: 90.0,
+                forward: false,
+                back: true,
+                left: false,
+                right: false,
+                sprint: false,
+            },
+            Script::Keys {
+                yaw: 0.0,
+                forward: true,
+                back: false,
+                left: true,
+                right: false,
+                sprint: true,
+            },
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
         }
         assert_eq!(Script::parse("straight"), None);
+    }
+
+    #[test]
+    fn keys_name_their_keys_once_each() {
+        assert_eq!(
+            Script::parse("keys:lf:0").map(Script::name),
+            Some("keys:fl:0".to_owned())
+        );
+        let held = Script::parse("keys:r:180").map(|s| s.controls(7));
+        assert_eq!(
+            held,
+            Some(Controls {
+                right: true,
+                yaw: 180.0,
+                ..Controls::default()
+            })
+        );
+        for bad in ["keys::0", "keys:ff:0", "keys:x:0", "keys:b", "keys:b:west"] {
+            assert_eq!(Script::parse(bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -1454,4 +1608,56 @@ mod tests {
         // From rest 21 up (e06): moves of 0, 0.0784, 0.155, ...; the 26th passes the ground.
         assert_eq!(super::ticks_to_land(21.0, 0.0, 0.0), Some(26));
     }
+
+    // >>> food (78)
+    #[test]
+    fn fish_casts_then_reels_once_on_its_own_bite() {
+        use protocol::S2c;
+        use protocol::metadata::MetaValue;
+        use world::Event;
+        let s = Script::Fish {
+            at: 20,
+            yaw: 270.0,
+            pitch: 10.0,
+        };
+        assert_eq!(Script::parse(&s.name()), Some(s));
+        let mut w = World::new();
+        w.step(&Event::Packet(S2c::Login {
+            entity_id: 7,
+            view_distance: 8,
+            simulation_distance: 3,
+            dimension_type: 0,
+            dimension: "minecraft:overworld".to_owned(),
+            game_type: 0,
+        }));
+        w.step(&Event::Packet(S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 1,
+            slot: 36,
+            item: protocol::slot::Slot::item(data::ItemKind::FishingRod.id(), 1),
+        }));
+        assert!(s.acts(19, &w).is_empty());
+        assert_eq!(s.acts(20, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        w.step(&Event::Packet(S2c::AddFishingHook {
+            id: 31,
+            uuid: [1; 16],
+            x: 4.5,
+            y: 62.0,
+            z: 0.5,
+            velocity: [0.0; 3],
+            owner: 7,
+        }));
+        assert!(s.acts(21, &w).is_empty(), "no bite yet");
+        w.step(&Event::Packet(S2c::SetEntityData {
+            id: 31,
+            entries: vec![(world::BOBBER_BITING, MetaValue::Bool(true))],
+        }));
+        assert_eq!(s.acts(300, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        // The bobber still shows its bite until the server's removal comes: no second use.
+        assert!(s.acts(301, &w).is_empty());
+        assert_eq!((w.rod_casts, w.rod_reels), (1, 1));
+    }
+    // <<< food (78)
 }

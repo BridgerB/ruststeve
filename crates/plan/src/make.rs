@@ -353,6 +353,35 @@ pub struct Survival {
     /// the mob was waits a while (a creeper follows from 16).
     #[serde(default = "flee_clear")]
     pub flee_clear: f64,
+    // >>> strafe (70): wall L1, the retreat loop (`retreat_loop`).
+    /// Collects of a batch made with the same foe within `flee_radius` of the furnace; the
+    /// next is held while that foe stays within `flee_clear` of it.
+    #[serde(default = "retreat_returns")]
+    pub retreat_returns: u32,
+    /// Steps a route away from a foe must run on past its end (`path::Goal::AwayOpen`).
+    #[serde(default = "away_run")]
+    pub away_run: u32,
+    /// A retreat's route in use is left for away steps only within this of a never-fought foe
+    /// (`defend::NEVER_CLOSE` is the line without a route).
+    #[serde(default = "route_held_within")]
+    pub route_held_within: f64,
+    /// A retreat's way out of a pocket (`retreat_out`): tries a retreat, ticks a try, the
+    /// creeper's pace bound (blocks a tick) and its fuse range.
+    #[serde(default = "way_out_tries")]
+    pub way_out_tries: u32,
+    #[serde(default = "way_out_ticks")]
+    pub way_out_ticks: u64,
+    #[serde(default = "creeper_pace")]
+    pub creeper_pace: f64,
+    #[serde(default = "fuse_range")]
+    pub fuse_range: f64,
+    /// Wall L6: a retreat from a fought kind held back this many ticks with no gain of
+    /// `retreat_stall_gain` (the foe's distance or the feet) and no blow either way ends.
+    #[serde(default = "retreat_stall_ticks")]
+    pub retreat_stall_ticks: u64,
+    #[serde(default = "retreat_stall_gain")]
+    pub retreat_stall_gain: f64,
+    // <<< strafe (70)
     /// Issue 17 (docs/problems/endermen-leave.md): under this health, with a ticking blaze or
     /// ghast seeing the bot, it rests in cover before the next leg of travel (0: never).
     #[serde(default)]
@@ -380,6 +409,49 @@ fn flee_radius() -> f64 {
 fn flee_clear() -> f64 {
     20.0
 }
+
+// >>> strafe (70)
+/// One return, then the hold: config/goals.toml `retreat_returns` says why.
+fn retreat_returns() -> u32 {
+    1
+}
+
+/// Three steps of run: config/goals.toml `away_run` says why.
+fn away_run() -> u32 {
+    3
+}
+
+/// Inside a creeper's fuse range by 1.5: config/goals.toml `route_held_within` says why.
+fn route_held_within() -> f64 {
+    4.5
+}
+
+/// config/goals.toml `way_out_tries`, `way_out_ticks`, `creeper_pace` and `fuse_range` say why.
+fn way_out_tries() -> u32 {
+    4
+}
+
+fn way_out_ticks() -> u64 {
+    60
+}
+
+fn creeper_pace() -> f64 {
+    0.215859
+}
+
+fn fuse_range() -> f64 {
+    3.0
+}
+
+/// config/goals.toml `retreat_stall_ticks` and `retreat_stall_gain` say why.
+fn retreat_stall_ticks() -> u64 {
+    600
+}
+
+fn retreat_stall_gain() -> f64 {
+    1.0
+}
+// <<< strafe (70)
 
 fn yes() -> bool {
     true
@@ -444,6 +516,15 @@ impl Default for Survival {
             shooter_crit: true,
             flee_radius: flee_radius(),
             flee_clear: flee_clear(),
+            retreat_returns: retreat_returns(),     // strafe (70)
+            away_run: away_run(),                   // strafe (70)
+            route_held_within: route_held_within(), // strafe (70)
+            way_out_tries: way_out_tries(),         // strafe (70)
+            way_out_ticks: way_out_ticks(),         // strafe (70)
+            creeper_pace: creeper_pace(),           // strafe (70)
+            fuse_range: fuse_range(),               // strafe (70)
+            retreat_stall_ticks: retreat_stall_ticks(), // strafe (70): wall L6
+            retreat_stall_gain: retreat_stall_gain(), // strafe (70): wall L6
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -491,6 +572,15 @@ pub struct SurvivalRules {
     pub shooter_crit: bool,
     pub flee_radius: f64,
     pub flee_clear: f64,
+    pub retreat_returns: u32,     // strafe (70): wall L1
+    pub away_run: u32,            // strafe (70): wall L3
+    pub route_held_within: f64,   // strafe (70): wall L3's flip
+    pub way_out_tries: u32,       // strafe (70): wall L3's way out
+    pub way_out_ticks: u64,       // strafe (70)
+    pub creeper_pace: f64,        // strafe (70)
+    pub fuse_range: f64,          // strafe (70)
+    pub retreat_stall_ticks: u64, // strafe (70): wall L6
+    pub retreat_stall_gain: f64,  // strafe (70): wall L6
     /// Issue 17: the travel health, the pickaxe reserve and the forest wait (config/goals.toml).
     pub travel_health: f32,
     pub pickaxe_reserve: i32,
@@ -814,6 +904,15 @@ impl Table {
                 shooter_crit: g.survival.shooter_crit,
                 flee_radius: g.survival.flee_radius,
                 flee_clear: g.survival.flee_clear,
+                retreat_returns: g.survival.retreat_returns, // strafe (70)
+                away_run: g.survival.away_run,               // strafe (70)
+                route_held_within: g.survival.route_held_within, // strafe (70)
+                way_out_tries: g.survival.way_out_tries,     // strafe (70)
+                way_out_ticks: g.survival.way_out_ticks,     // strafe (70)
+                creeper_pace: g.survival.creeper_pace,       // strafe (70)
+                fuse_range: g.survival.fuse_range,           // strafe (70)
+                retreat_stall_ticks: g.survival.retreat_stall_ticks, // strafe (70): wall L6
+                retreat_stall_gain: g.survival.retreat_stall_gain, // strafe (70): wall L6
                 travel_health: g.survival.travel_health,
                 pickaxe_reserve: g.survival.pickaxe_reserve,
                 forest_wait_ticks: g.survival.forest_wait_ticks,

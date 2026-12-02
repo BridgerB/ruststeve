@@ -83,6 +83,12 @@ pub enum Pace {
     Retreat { never_fight: bool },
     /// Out of water, lava or fire.
     Escape,
+    // >>> strafe (70)
+    /// An End dodge (a fireball's, a charge's, a knock's) or the pace in sight: safety, not
+    /// travel, whatever task is in hand (`DragonState::dodge_tick`). No food budget; the body's
+    /// floor and every ground rule hold.
+    Dodge,
+    // <<< strafe
     /// A fight's close-in: a sprinting blow is never a critical (`Player.canCriticalAttack`).
     Fight,
     /// A step-by-step move, which keeps walking.
@@ -159,6 +165,7 @@ impl Pace {
             Pace::Retreat { never_fight: true } => "never-fight retreat",
             Pace::Retreat { never_fight: false } => "retreat",
             Pace::Escape => "escape",
+            Pace::Dodge => "dodge",
             Pace::Fight => "fight",
             Pace::Step(_) => "step",
         }
@@ -217,6 +224,14 @@ pub fn judge_fed(w: &World, hungry_below: i32, edible: bool, pace: Pace, c: &Con
             }
             false
         }
+        // >>> strafe (70): a dodge asks with its wish, never on the budget.
+        Pace::Dodge => {
+            if !c.sprint {
+                return Verdict::NotAsked;
+            }
+            false
+        }
+        // <<< strafe
         // A retreat from a `never_fight` kind always asks.
         Pace::Retreat { never_fight } => {
             if !c.sprint && !never_fight {
@@ -231,10 +246,20 @@ pub fn judge_fed(w: &World, hungry_below: i32, edible: bool, pace: Pace, c: &Con
     if body.in_water || body.eye_in_water {
         return Verdict::Refused(Refusal::Swim);
     }
-    if let Some(r) = ground_ahead(w, &body, c.yaw) {
+    // strafe (70): the ground read along the way the keys move the body, not the look.
+    if let Some(r) = ground_ahead(w, &body, crate::moves::heading(c).unwrap_or(c.yaw)) {
         return Verdict::Refused(r);
     }
     if !budgeted {
+        // >>> strafe (70): a dodge is refused at the body's food floor here, so the ledger says so.
+        if pace == Pace::Dodge
+            && w.player
+                .food
+                .is_some_and(|f| f <= physics::SPRINT_FOOD_FLOOR)
+        {
+            return Verdict::Refused(Refusal::FoodFloor);
+        }
+        // <<< strafe
         return Verdict::Sprint;
     }
     if w.player
@@ -381,15 +406,30 @@ pub struct PaceState {
 
 impl PaceState {
     /// A stop or a refusal at `pos`: the hold, doubled for each sprint already stopped in the
-    /// task when this one ends a sprint.
-    fn stop(&mut self, tick: u64, pos: Option<[f64; 3]>) {
+    /// task when this one ends a sprint, unless `double` is false (a never-fight retreat).
+    fn stop(&mut self, tick: u64, pos: Option<[f64; 3]>, double: bool) {
         if self.last {
             self.stops += 1;
         }
-        let doublings = self.stops.saturating_sub(1).min(MAX_DOUBLINGS);
+        // >>> strafe (70): wall L3, a never-fight retreat's hold is never doubled.
+        let doublings = self.doublings(double);
+        // <<< strafe (70)
         self.held_until = tick + (HOLD_TICKS << doublings);
         self.stopped_at = pos.or(self.stopped_at);
     }
+
+    // >>> strafe (70): wall L3 (docs/problems/sprint.md). Race 46157448809 rs-l02-b04: a
+    // creeper retreat's holds doubled to 40, 80 and 160 ticks while the creeper closed from 10
+    // to 2 at a walk. Only the base hold and the clear rule hold a never-fight retreat.
+    /// The doublings of the next hold: none when `double` is false.
+    fn doublings(&self, double: bool) -> u32 {
+        if double {
+            self.stops.saturating_sub(1).min(MAX_DOUBLINGS)
+        } else {
+            0
+        }
+    }
+    // <<< strafe (70)
 
     /// Is a sprint held back at `pos` on `tick`?
     fn held(&self, tick: u64, pos: Option<[f64; 3]>) -> bool {
@@ -408,6 +448,12 @@ impl Plan {
         // A task with no pace of its own moves only by a walk inside it: a plain walk when that
         // walk asked to sprint.
         let inner = if c.sprint { Pace::Walk } else { Pace::Still };
+        // >>> strafe (70): this tick's move is an End dodge's, whatever the task (a dodge runs
+        // ahead of every task: under `Task::Idle` it was `Still` and never sprinted).
+        if self.dragon.dodge_tick == Some(w.ticks) {
+            return (Pace::Dodge, None);
+        }
+        // <<< strafe
         match &self.task {
             Task::Idle => (Pace::Still, None),
             Task::ToLog(walk) => (walk.pace(Pace::Walk), walk_left(walk)),
@@ -480,7 +526,7 @@ impl Plan {
                 if w.body.is_some_and(|b| {
                     b.horizontal_collision
                         && !b.minor_horizontal_collision
-                        && !step_up_ahead(w, &b, c.yaw)
+                        && !step_up_ahead(w, &b, crate::moves::heading(&c).unwrap_or(c.yaw))
                 }) =>
             {
                 Verdict::Refused(Refusal::Wall)
@@ -488,13 +534,32 @@ impl Plan {
             v => v,
         };
         let pos = w.body.map(|b| b.pos);
+        // >>> strafe (70): wall L3, a never-fight retreat's hold is never doubled.
+        let double = pace != Pace::Retreat { never_fight: true };
+        let stops_before = self.pace.stops;
+        // <<< strafe (70)
         // A refusal, or a sprint ended because the task stopped asking (no forward, a fight), is
         // a stop: held for a while and until the body is clear of where it was.
         match verdict {
-            Verdict::Refused(_) => self.pace.stop(tick, pos),
-            Verdict::NotAsked if self.pace.last => self.pace.stop(tick, pos),
+            Verdict::Refused(_) => self.pace.stop(tick, pos, double),
+            Verdict::NotAsked if self.pace.last => self.pace.stop(tick, pos, double),
             Verdict::NotAsked | Verdict::Sprint => {}
         }
+        // >>> strafe (70): each stop of a never-fight retreat that a walk's would double, noted.
+        if !double && self.pace.stops > stops_before && self.pace.stops > 1 {
+            self.note(
+                tick,
+                format!("{NOTE}hold not doubled, never-fight retreat"),
+                format!(
+                    "{}: stop {} in the task, held {HOLD_TICKS} ticks, not {}; at {:?}",
+                    self.task.name(),
+                    self.pace.stops,
+                    HOLD_TICKS << self.pace.doublings(true),
+                    pos.map(path::feet_cell)
+                ),
+            );
+        }
+        // <<< strafe (70)
         // A stop holds: no sprint asked until it is out, and nothing more noted.
         if verdict == Verdict::Sprint && self.pace.held(tick, pos) {
             c.sprint = false;
@@ -516,7 +581,7 @@ impl Plan {
                     self.task.name(),
                     pace.words(),
                     self.pace.stops,
-                    HOLD_TICKS << self.pace.stops.min(MAX_DOUBLINGS),
+                    HOLD_TICKS << (self.pace.stops.min(MAX_DOUBLINGS) * u32::from(double)), // strafe (70)
                     pos.map(path::feet_cell)
                 ),
             );
@@ -740,6 +805,80 @@ mod tests {
         assert_eq!(judge(&w, HUNGRY, Pace::Walk, &back), Verdict::Sprint);
     }
 
+    // >>> strafe (70)
+    /// The ground is read along the way the keys move the body, not the look: facing south-east
+    /// (yaw -45) with forward and left held the body goes east (+x), and lava by that line (not
+    /// by the facing's) refuses the sprint; the same look walked forward sprints.
+    #[test]
+    fn a_strafe_reads_the_ground_along_its_way_not_its_look() {
+        let mut w = flat();
+        // Beside the floor of (2, 64, 0), the travel line's second cell; the facing's one cell,
+        // (1, 64, 1), has no lava beside its floor.
+        put(&mut w, (3, 63, 0), BlockKind::Lava);
+        let strafe = Controls {
+            forward: true,
+            left: true,
+            yaw: -45.0,
+            sprint: true,
+            ..Controls::default()
+        };
+        assert_eq!(
+            judge(&w, HUNGRY, Pace::Walk, &strafe),
+            Verdict::Refused(Refusal::Lava)
+        );
+        let facing = Controls {
+            left: false,
+            ..strafe
+        };
+        assert_eq!(judge(&w, HUNGRY, Pace::Walk, &facing), Verdict::Sprint);
+    }
+    // <<< strafe
+
+    // >>> strafe (70)
+    /// A dodge sprints with the food under `hungry_below`, never without the wish, never at the
+    /// body's floor, never along lava; through the gate, under `Task::Idle`, it is noted as a
+    /// dodge.
+    #[test]
+    fn a_dodge_sprints_off_the_budget_but_not_under_the_floor() {
+        let mut w = flat();
+        w.player.food = Some(10);
+        w.player.saturation = Some(0.0);
+        assert_eq!(judge(&w, HUNGRY, Pace::Dodge, &ahead()), Verdict::Sprint);
+        assert_eq!(
+            judge(&w, HUNGRY, Pace::Walk, &ahead()),
+            Verdict::Refused(Refusal::Budget)
+        );
+        let no_wish = Controls {
+            sprint: false,
+            ..ahead()
+        };
+        assert_eq!(judge(&w, HUNGRY, Pace::Dodge, &no_wish), Verdict::NotAsked);
+        let mut lava = flat();
+        put(&mut lava, (1, 63, 1), BlockKind::Lava);
+        assert_eq!(
+            judge(&lava, HUNGRY, Pace::Dodge, &ahead()),
+            Verdict::Refused(Refusal::Lava)
+        );
+        let mut plan = Plan::new(crate::Aim::Table);
+        assert!(matches!(plan.task, Task::Idle));
+        // Idle, no dodge: nothing asked.
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        w.ticks = 1;
+        plan.dragon.dodge_tick = Some(1);
+        assert!(plan.pace_gate(&w, ahead()).sprint);
+        assert!(plan.events.iter().any(|e| e.what == "sprint begun, dodge"));
+        w.ticks = 2;
+        plan.dragon.dodge_tick = Some(2);
+        w.player.food = Some(6);
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        assert!(
+            plan.events
+                .iter()
+                .any(|e| e.what == "sprint refused, food floor")
+        );
+    }
+    // <<< strafe
+
     #[test]
     fn a_drop_or_water_ahead_refuses() {
         // A hole ahead open past `SAFE_DROP` is a drop.
@@ -941,6 +1080,61 @@ mod tests {
         );
         assert_eq!(plan.pace.stops, 2);
     }
+
+    // >>> strafe (70): wall L3.
+    /// Race 46157448809 rs-l02-b04: a creeper retreat's holds doubled to 160 ticks while the
+    /// creeper closed. In a never-fight retreat, three stops each hold `HOLD_TICKS`, never more;
+    /// the stops a walk would double are noted.
+    #[test]
+    fn a_never_fight_retreat_holds_its_sprint_at_the_base() {
+        let goals: crate::make::Goals =
+            toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+        let table = std::sync::Arc::new(crate::make::Table::new(&goals).unwrap());
+        let mut w = flat();
+        w.step(&world::Event::Packet(protocol::S2c::AddEntity {
+            id: 145,
+            uuid: [0; 16],
+            kind: data::EntityKind::Creeper.id(),
+            x: 0.5,
+            y: 64.0,
+            z: -4.5,
+            velocity: [0.0; 3],
+        }));
+        let mut plan = Plan::with_table(crate::Aim::Table, table.clone());
+        let d = crate::defend::Defend::new(&w, 145, data::EntityKind::Creeper, &table.survival, 0);
+        assert_eq!(d.stance, crate::defend::Stance::Retreat);
+        plan.task = Task::Defend(Box::new(d));
+        let off = Controls {
+            forward: false,
+            ..ahead()
+        };
+        let mut t = 1;
+        for stop in 1..=3 {
+            // Clear of the last stop, its base hold out: the sprint starts again.
+            w.body = w.body.map(|b| physics::Body {
+                pos: [0.5, 64.0, 0.5 + 4.0 * f64::from(stop)],
+                ..b
+            });
+            w.ticks = t;
+            assert!(
+                plan.pace_gate(&w, ahead()).sprint,
+                "stop {stop}: {:?}",
+                plan.events
+            );
+            w.ticks = t + 1;
+            assert!(!plan.pace_gate(&w, off).sprint);
+            assert_eq!(plan.pace.stops, stop);
+            assert_eq!(plan.pace.held_until, t + 1 + HOLD_TICKS, "stop {stop}");
+            t += 1 + HOLD_TICKS;
+        }
+        let held = plan
+            .events
+            .iter()
+            .filter(|e| e.what == "sprint hold not doubled, never-fight retreat")
+            .count();
+        assert_eq!(held, 2, "stops 2 and 3: {:?}", plan.events);
+    }
+    // <<< strafe (70)
 
     /// After a pace note, what the bot is doing and why still name the task (race 46132613146).
     #[test]

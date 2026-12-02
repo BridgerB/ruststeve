@@ -90,6 +90,9 @@ impl State {
             | S2c::Respawn { .. }
             | S2c::SetHealth { .. }
             | S2c::AddEntity { .. }
+            // >>> food (78)
+            | S2c::AddFishingHook { .. }
+            // <<< food (78)
             | S2c::RemoveEntities { .. }
             | S2c::MoveEntity { .. }
             | S2c::MoveEntityRot { .. }
