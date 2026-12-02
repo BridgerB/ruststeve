@@ -32,3 +32,11 @@ Two bots on bf1e1d8a from the same snapshot (cap 96,000), both with the pumpkin 
 - **Run:** race 46943275877. The bot came back to the portal room (tick 51,800, "down over, over next"). At 52,960, with 3 melee foes within 6, the defend dug in and sealed over its head at (1632, 14, -39). Health went 19 to 0 from 52,960 to 53,480 by silverfish, with four porkchops eaten; death "mob silverfish".
 - **Cause:** the swarm rule (issue 75) turned three silverfish into a retreat and a dig-in, with 0 cells dug (the bot dropped to its depth through cells already open). A silverfish is 0.4 wide, and a one-wide cell leaves 0.4 beside the body's 0.6: two came down with it, at 1 block in the ledger the whole time, and it ate while they bit (4 health of food, 23 of bites).
 - **Fix (80b):** `footwork::fits_beside` (silverfish, endermite) are no part of the swarm, so they are fought ("small swarm fought: N foes"); a dig-in with one within `dig_in_within` is refused ("dig in refused: ... fits beside"), and a held shaft with one within 1.0 is left ("dig in broken"), where a retreat strikes above the danger line. Tests in `crates/bot/tests/footwork.rs`.
+
+## The re-race on walls 3 and 4 (80b, a932efa0)
+- **ON, race 46977586034** (from the same `portal_room` snapshot, pumpkin on, cap 96,000): shears at 26,300, the pumpkin carved at 47,620 and worn at 48,060, the way down spent once (49,100), "small swarm fought" twice by the room (51,940 and 52,100: three silverfish each, fought, no dig-in, no death), into the End at 57,620: the first bot to wear a carved pumpkin into the End. Island at 72,960, `crystals_5` by the cap. Neither wall 3's note nor its stall fired: this bot's way in had no brick overhead.
+- **OFF, race 46986826160** (`pumpkin = false`, now a real switch): no pumpkin phase, back in the room at 60,980, then ended "stuck" at 66,520 (below).
+
+## Wall 5. Crafts that fail twelve times in a row end the run
+- **Runs:** race 46986826160 (OFF): twelve "craft crafting_table failed: StaleWindow" in the bow-room row, "stuck" at 66,520. Race 46975049219 (the fix from the stuck snapshot of 46943280938): six "craft oak_planks missing with every ingredient held" with dirt on the cursor ("cursor put down (Dirt 7)" twice), "stuck" at 12,860.
+- **Not confirmed:** what fills the cursor or stales the window (a full pack is a guess). **Not fixed here.**
