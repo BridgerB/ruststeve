@@ -1214,16 +1214,17 @@ fn no_gather_while_a_task_runs_or_with_enough_gold_or_switched_off() {
 
 #[test]
 fn a_far_gold_ore_is_not_gathered() {
-    // Wall 4: the gather never walks. 5 east (out of `dig_reach`, cheap by the barter's own
-    // price) and 16 east: neither is gathered, no task begun.
-    for ore in [[13, 63, 8], [24, 63, 8]] {
-        let w = ore_world(ore);
-        assert!(barter::source(&w, &rules(), &[]).is_some());
-        let mut p = Plan::with_table(Aim::Race, table());
-        p.barter_step(&w, 100);
-        assert_eq!(noted(&p, "barter gather"), 0, "{ore:?}");
-        assert!(matches!(p.task, Task::Idle), "{ore:?}");
-    }
+    // 16 east, alone: past `gather_ticks_per_ingot`, within the barter's own price.
+    let w = ore_world([24, 63, 8]);
+    let src = barter::source(&w, &rules(), &[]).unwrap();
+    assert!(
+        src.ticks_per_ingot > rules().gather_ticks_per_ingot,
+        "{src:?}"
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+    assert!(matches!(p.task, Task::Idle));
 }
 
 #[test]
@@ -1248,4 +1249,92 @@ fn golden_boots_are_made_early_from_nuggets_at_a_held_table() {
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter boots early"), 0);
+}
+
+// --- the gather's walk (wall 4): one walk a cluster, no piglin near the gold, a way back ---
+
+/// An ore 5 east on the open floor, out of reach: a walk, every move level, so reversible.
+#[test]
+fn a_gold_ore_out_of_reach_is_walked_to_on_a_level_route() {
+    let w = ore_world([13, 63, 8]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(
+        matches!(p.task, Task::Explore(_)),
+        "{:?} / {:?}",
+        p.task,
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre at [13, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    let Task::Explore(walk) = &p.task else {
+        return;
+    };
+    assert_eq!(barter::no_way_back(walk), None);
+}
+
+#[test]
+fn a_gather_walk_with_a_piglin_near_the_gold_is_refused() {
+    let mut w = ore_world([13, 63, 8]);
+    // 20 past the ore: within piglin_clear (24) of the gold.
+    add(&mut w, PIGLIN, EntityKind::Piglin, [33.5, 64.0, 8.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    assert_eq!(
+        noted(&p, "barter gather walk refused: piglin near"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn a_cluster_walked_to_once_and_still_out_of_reach_is_given_up() {
+    let ore = [13, 63, 8];
+    let w = ore_world(ore);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.approaches.insert(ore, 1);
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter gather cluster given up at [13, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(p.barter.source_refused.contains(&ore));
+    assert!(matches!(p.task, Task::Idle));
+}
+
+/// The ore in the wall of a pit two deep: the only way to it is a fall of 2, never climbed back.
+#[test]
+fn a_gather_walk_down_a_drop_with_no_climb_back_is_refused() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    for x in 11..=14 {
+        for z in 6..=10 {
+            set(&mut w, [x, 62, z], BlockKind::Air);
+            set(&mut w, [x, 63, z], BlockKind::Air);
+        }
+    }
+    let ore = [15, 62, 8];
+    set(&mut w, ore, BlockKind::NetherGoldOre);
+    assert!(
+        barter::source(&w, &rules(), &[]).is_some(),
+        "the ore is seen"
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!matches!(p.task, Task::Explore(_)), "{:?}", p.task);
+    assert_eq!(
+        noted(&p, "barter gather walk refused: no way back"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(p.barter.source_refused.contains(&ore));
 }

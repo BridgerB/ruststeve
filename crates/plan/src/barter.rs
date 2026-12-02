@@ -733,6 +733,21 @@ pub fn survey(w: &World, r: &BarterRules, cells: &[[i32; 3]], refused: &[[i32; 3
     out
 }
 
+/// The first move of `walk`'s route that cannot be walked back: a fall of more than one block
+/// (a jump climbs one), as the cell it lands in and how far; `None` when every move reverses.
+pub fn no_way_back(walk: &Walk) -> Option<(Cell, i32)> {
+    let cells: Vec<Cell> = walk
+        .more
+        .from
+        .into_iter()
+        .chain(walk.waypoints.iter().flatten().copied())
+        .collect();
+    cells.windows(2).find_map(|p| match p {
+        [a, b] if a.1 - b.1 > 1 => Some((*b, a.1 - b.1)),
+        _ => None,
+    })
+}
+
 /// A piglin's eye: its feet plus its eye height (`EntityType.PIGLIN`, 1.79 of 1.95).
 fn eye_of(e: &Entity) -> [f64; 3] {
     [e.pos[0], e.pos[1] + 1.79, e.pos[2]]
@@ -1269,7 +1284,10 @@ impl Plan {
         let need = Self::ingots_needed(w, r);
         let sv = self.barter_survey(w, tick, r);
         let table = self.table_possible(w, tick);
-        let sight = if table && self.mining_allowed(w, tick, r) {
+        // With the supply on (`gather`), a start counts gold in hand only: race 46834522024's 3
+        // starts each counted ore in sight that other bots dug or no route reached, ended `out`
+        // in 59 to 659 ticks with no ingot thrown, and spent a start of `starts_max`.
+        let sight = if !r.gather && table && self.mining_allowed(w, tick, r) {
             sv.ingots(r)
         } else {
             0
@@ -1691,9 +1709,8 @@ impl Plan {
         if g.worth() >= r.gather_ingots {
             return None;
         }
-        // Only gold within `dig_reach` of the eye, dug from where the bot stands: no walk (wall
-        // 4, race 46834522024: walks to a guarded cluster left 8 of 14 bots in one ledge nook on
-        // a cliff face, every route out refused, to the cap).
+        // Gold within `dig_reach` of the eye first, dug from where the bot stands; a walk only
+        // when none is, and only a safe one (`gather_walk`, wall 4).
         let _ = self.barter_survey(w, tick, r);
         let near: Vec<[i32; 3]> = self
             .barter
@@ -1709,21 +1726,136 @@ impl Plan {
                 dist(eye, mid) <= r.dig_reach
             })
             .collect();
-        let s = survey(w, r, &near, &self.barter.source_refused)
+        let reach = survey(w, r, &near, &self.barter.source_refused)
             .best
-            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot)?;
+            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
         if !self.mining_allowed(w, tick, r) {
             return None;
         }
+        if let Some(s) = reach {
+            self.note(
+                tick,
+                format!("barter gather {:?} at {:?}", s.kind, s.cell),
+                format!(
+                    "within reach, {} ticks an ingot; {g:?} held, {} mined in the run",
+                    s.ticks_per_ingot, self.barter.mined
+                ),
+            );
+            return Some(self.barter_gold(w, tick, r, s, eye));
+        }
+        let s = survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
+            .best
+            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot)?;
+        self.gather_walk(w, tick, r, s)
+    }
+
+    /// The gather's walk to a seen source out of reach (wall 4: the first gather walked to any
+    /// cheap source, and 8 of 14 bots of race 46834522024 ended in one cliff-ledge nook beside a
+    /// piglin-guarded cluster, every route out refused, to the cap). Three rules, each noted
+    /// when it refuses:
+    /// - **one walk a cluster**: a source already walked to and still out of reach gives up its
+    ///   clump (the cells within `clump_radius`; the walk's own progress invariant ended the
+    ///   walk short of it): `barter gather cluster given up`;
+    /// - **no piglin near the gold**: a live piglin or brute within `piglin_clear` of the cell
+    ///   (its dig would anger it, gold worn or not; the dig guard would stop it there):
+    ///   `barter gather walk refused: piglin near`;
+    /// - **a way back**: a found route only, every move reversible (no drop of more than one
+    ///   block: a jump climbs one), so the bot can always walk out the way it came:
+    ///   `barter gather walk refused: no way back`.
+    fn gather_walk(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        s: Source,
+    ) -> Option<Option<Controls>> {
+        let clump = |c: [i32; 3], cells: &[[i32; 3]]| -> Vec<[i32; 3]> {
+            cells
+                .iter()
+                .copied()
+                .filter(|o| (0..3).all(|i| (o[i] - c[i]).abs() <= r.clump_radius))
+                .collect()
+        };
+        if self.barter.approaches.get(&s.cell).copied().unwrap_or(0) >= 1 {
+            let gone = clump(s.cell, &self.barter.gold_cells);
+            self.barter.source_refused.extend(gone.iter().copied());
+            self.note(
+                tick,
+                format!("barter gather cluster given up at {:?}", s.cell),
+                format!(
+                    "walked to once and still out of reach: {} cells of its clump refused",
+                    gone.len()
+                ),
+            );
+            return Some(Some(Controls::default()));
+        }
+        let mid = [
+            f64::from(s.cell[0]) + 0.5,
+            f64::from(s.cell[1]) + 0.5,
+            f64::from(s.cell[2]) + 0.5,
+        ];
+        if let Some((id, d)) = w
+            .entities
+            .iter()
+            .filter(|(_, e)| {
+                !e.dead && matches!(e.kind, EntityKind::Piglin | EntityKind::PiglinBrute)
+            })
+            .map(|(id, e)| (*id, dist(e.pos, mid)))
+            .filter(|(_, d)| *d <= r.piglin_clear)
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "gather piglin",
+                "barter gather walk refused: piglin near".to_owned(),
+                format!(
+                    "{:?} at {:?}: piglin {id} {d:.1} off the gold, within {}",
+                    s.kind, s.cell, r.piglin_clear
+                ),
+            );
+            return None;
+        }
+        let mut walk = Walk::to_dig(cell(s.cell), tick);
+        let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        let drop = if found { no_way_back(&walk) } else { None };
+        if !found || drop.is_some() {
+            let gone = clump(s.cell, &self.barter.gold_cells);
+            self.barter.source_refused.extend(gone.iter().copied());
+            let why = match drop {
+                Some((at, fall)) => format!("a drop of {fall} at {at:?}: no climb back"),
+                None => "no whole route".to_owned(),
+            };
+            self.note(
+                tick,
+                "barter gather walk refused: no way back".to_owned(),
+                format!(
+                    "{:?} at {:?}, {} cells of its clump refused: {why}",
+                    s.kind,
+                    s.cell,
+                    gone.len()
+                ),
+            );
+            return Some(Some(Controls::default()));
+        }
+        *self.barter.approaches.entry(s.cell).or_default() += 1;
+        self.barter.dig = Some((s.cell, s.kind));
+        self.walks += 1;
         self.note(
             tick,
             format!("barter gather {:?} at {:?}", s.kind, s.cell),
             format!(
-                "{} ticks an ingot (at most {}); {g:?} held, {} mined in the run",
-                s.ticks_per_ingot, r.gather_ticks_per_ingot, self.barter.mined
+                "a walk of {} moves, every one reversible; {} ticks an ingot",
+                walk.waypoints.as_ref().map_or(0, Vec::len),
+                s.ticks_per_ingot
             ),
         );
-        Some(self.barter_gold(w, tick, r, s, eye))
+        self.barter_begin(
+            tick,
+            Task::Explore(walk),
+            format!("barter walk to {:?} at {:?}", s.kind, s.cell),
+        );
+        Some(None)
     }
 
     /// Row 6: a gold block to ingots (2x2), nine nuggets to an ingot at a table, golden boots at a

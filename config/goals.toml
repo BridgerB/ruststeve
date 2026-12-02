@@ -1363,9 +1363,9 @@ note_every = 600
 # The gold supply out of a barter (docs/problems/barter.md wall 3): race 46818611742 (far-fortress
 # nether snapshot, 14 bots) started no barter, no bot dug gold, one picked up 7 nuggets; memkinds
 # saw 17 to 24 nether gold ores a bot by a run's end (probe 46233459694), passed by. On: between
-# tasks in the Nether, a seen ore within dig_reach is dug from where the bot stands (never walked
-# to: wall 4, race 46834522024 left 8 of 14 bots in a cliff nook), and the boots made once their 4
-# ingots are held (a bot of that race with no gold died to two piglins).
+# tasks in the Nether, a seen ore within dig_reach is dug from where the bot stands, else one walked
+# to by a safe walk only (wall 4: race 46834522024 left 8 of 14 bots in a cliff nook), and the
+# boots made once their 4 ingots are held (a bot of that race with no gold died to two piglins).
 gather = true
 # A detour, not a hunt: a lone ore (4 nuggets, 0.44 of an ingot) within about 12 blocks at the
 # walk's 0.216 blocks a tick, or a clump farther; two thirds of the barter's own 240.
