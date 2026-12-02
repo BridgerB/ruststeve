@@ -204,6 +204,11 @@ pub struct IronCounts {
     pub spent_strip: u32,
     /// Walks to looked ore refused: the route ran out of ground out of reach of it.
     pub ore_short: u32,
+    /// Level tunnels of the other mine rows (coal, gravel) at their depth: on the held heading
+    /// into fresh rock, turned to a fresh one, and none fresh (relocated).
+    pub tunnel_fresh: u32,
+    pub tunnel_turned: u32,
+    pub tunnel_spent: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -440,6 +445,17 @@ pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {
                 && !seen_open(w, c)
         })
     })
+}
+
+/// The bearing (degrees, the planner's `heading`) of a cardinal: south (0, 1) is 0, west 90,
+/// north 180, east 270, as `Plan::mine` reads it back.
+pub fn heading_of(dir: (i32, i32)) -> f64 {
+    match dir {
+        (-1, 0) => 90.0,
+        (0, -1) => 180.0,
+        (1, 0) => 270.0,
+        _ => 0.0,
+    }
 }
 
 /// The first fresh heading of `pref`, then a quarter to each side, then back.
@@ -939,7 +955,8 @@ impl Plan {
                  dug toward {}, given up {}; caves walked {}, dug toward {}; strips {}, turned \
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
                  strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
-                 refused {}, headings refused {}, relocations {}; ore walks ending short {}",
+                 refused {}, headings refused {}, relocations {}; ore walks ending short {}; \
+                 other rows' tunnels fresh {} turned {} spent {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -963,7 +980,10 @@ impl Plan {
                 self.iron.dark.caves,
                 self.iron.dark.headings,
                 self.iron.dark.relocations,
-                c.ore_short
+                c.ore_short,
+                c.tunnel_fresh,
+                c.tunnel_turned,
+                c.tunnel_spent
             ),
         );
     }
@@ -1184,6 +1204,57 @@ impl Plan {
                 } else {
                     Stairs::up(pref, tick)
                 })))
+            }
+        }
+    }
+
+    /// The heading of a level tunnel at a mine row's depth, for the rows the search does not run
+    /// (coal, gravel): the held heading while its rock ahead is fresh, else the first fresh one,
+    /// held from then on; with none, the place is spent and handed to the relocation, and the old
+    /// heading is cut once more. Judge race 46231410438: 629 of 767 coal tunnels ended in under
+    /// 100 ticks having cut nothing, the old tunnel walking the bot's own tunnel again.
+    pub fn fresh_tunnel(
+        &mut self,
+        w: &World,
+        blocks: &[BlockKind],
+        dir: (i32, i32),
+        tick: u64,
+    ) -> (i32, i32) {
+        let rules = IronRules::default();
+        let Some(body) = w.body else {
+            return dir;
+        };
+        let feet = path::feet_cell(body.pos);
+        match fresh_heading(w, feet, dir, rules.fresh_ahead) {
+            Some(d) if d == dir => {
+                self.iron.counts.tunnel_fresh += 1;
+                dir
+            }
+            Some(d) => {
+                self.iron.counts.tunnel_turned += 1;
+                self.heading = heading_of(d);
+                self.note(
+                    tick,
+                    format!("fresh tunnel: turned to {d:?} from {dir:?}"),
+                    format!(
+                        "open cells or a refused step ahead of the held heading; mining {:?}",
+                        blocks.first()
+                    ),
+                );
+                d
+            }
+            None => {
+                self.iron.counts.tunnel_spent += 1;
+                self.relocate = true;
+                self.note(
+                    tick,
+                    format!("fresh tunnel: no fresh rock on any heading at {feet:?}"),
+                    format!(
+                        "mining {:?}: the place is spent; relocate after this tunnel",
+                        blocks.first()
+                    ),
+                );
+                dir
             }
         }
     }

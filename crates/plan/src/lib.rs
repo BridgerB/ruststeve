@@ -5476,6 +5476,13 @@ impl Plan {
         }
         // <<< iron search (gen)
         if deep {
+            // >>> fresh tunnel (G3): the other rows' tunnels go into fresh rock, not their own.
+            let dir = if blocks.is_empty() || iron::is_iron_row(blocks) {
+                dir
+            } else {
+                self.fresh_tunnel(w, blocks, dir, tick)
+            };
+            // <<< fresh tunnel
             self.note(
                 tick,
                 "tunnel".to_owned(),

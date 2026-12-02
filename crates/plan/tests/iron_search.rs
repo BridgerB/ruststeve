@@ -873,3 +873,48 @@ fn a_dig_walk_whose_ground_runs_out_out_of_reach_is_short() {
     assert!(plan::walk::in_reach_from((5, 20, 0), (7, 21, 1)));
     assert!(!plan::walk::in_reach_from((5, 20, 0), (3, 30, 0)));
 }
+
+/// Judge race 46231410438: 629 of 767 coal tunnels at the row's depth ended in under 100 ticks
+/// having cut nothing, walking the bot's own tunnel again. The other rows' tunnels now go into
+/// fresh rock: on the held heading while it is fresh, turned (and held) when it is not, and with
+/// no fresh heading the place goes to the relocation.
+#[test]
+fn the_other_rows_tunnel_into_fresh_rock() {
+    let coal = [BlockKind::CoalOre, BlockKind::DeepslateCoalOre];
+    let mut w = world();
+    // The bot's own tunnel runs west from the feet.
+    tunnel_x(&mut w, -8, 0, 20, 0);
+    let mut p = Plan::new(Aim::IronKit);
+    // East is fresh rock: held.
+    assert_eq!(p.fresh_tunnel(&w, &coal, (1, 0), 10), (1, 0));
+    assert_eq!(p.iron.counts.tunnel_fresh, 1);
+    // West is its own tunnel: turned a quarter, and the heading held from then on.
+    let d = p.fresh_tunnel(&w, &coal, (-1, 0), 20);
+    assert_ne!(d, (-1, 0));
+    assert_eq!(iron::heading_of(d), p.heading);
+    assert_eq!(p.iron.counts.tunnel_turned, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("fresh tunnel: turned to")),
+        "{:#?}",
+        p.events
+    );
+    // Boxed in open cells it has seen on every side: spent, relocated.
+    let mut w = world();
+    for x in -4..=4 {
+        for z in -4..=4 {
+            carve(&mut w, (x, 20, z));
+            carve(&mut w, (x, 21, z));
+        }
+    }
+    let mut p = Plan::new(Aim::IronKit);
+    assert_eq!(p.fresh_tunnel(&w, &coal, (1, 0), 30), (1, 0));
+    assert_eq!(p.iron.counts.tunnel_spent, 1);
+    assert!(p.relocate);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("fresh tunnel: no fresh rock"))
+    );
+}
