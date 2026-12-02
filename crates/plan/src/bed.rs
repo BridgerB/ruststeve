@@ -258,50 +258,76 @@ const SIDES: [(i32, i32, i32); 6] = [
     (0, 0, -1),
 ];
 
-/// The bed's head from its foot: the idle look is south (yaw 0, +z), so a bed placed then faces
-/// south.
-pub fn head_of(foot: Cell) -> Cell {
-    (foot.0, foot.1, foot.2 + 1)
+/// The four ways a bed can face: the step from foot to head on the plane, and the look's yaw that
+/// faces it (Notchian: south +z is 0, west -x 90, north -z 180, east +x -90).
+/// BedBlock.getStateForPlacement takes the player's horizontal direction as the bed's facing.
+pub const FACINGS: [((i32, i32), f64); 4] = [
+    ((0, 1), 0.0),
+    ((-1, 0), 90.0),
+    ((0, -1), 180.0),
+    ((1, 0), -90.0),
+];
+
+/// The bed's head from its foot, facing `d`.
+pub fn head_of(foot: Cell, d: (i32, i32)) -> Cell {
+    (foot.0 + d.0, foot.1, foot.2 + d.1)
 }
 
-/// Where a bed goes: a foot cell and the head south of it, both air, free over both, solid full
+/// The facing whose look is `yaw` (the nearest of the four).
+pub fn facing_of(yaw: f64) -> (i32, i32) {
+    let a = (yaw.rem_euclid(360.0) / 90.0).round() as i32 % 4;
+    match a {
+        0 => (0, 1),
+        1 => (-1, 0),
+        2 => (0, -1),
+        _ => (1, 0),
+    }
+}
+
+/// Where a bed goes: a foot cell and the head beside it (any of the four facings, a mine's
+/// one-wide tunnel too), both air, free over both, solid full
 /// floor under both, no lava beside, not where the body stands, the bed in reach from where the
 /// body stands and the floor's top within the hand's reach. Nearest the feet first.
-pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell)> {
+pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {
     let body = w.body?;
     let feet = path::feet_cell(body.pos);
     let taken = crate::cover::occupied(body.pos);
     let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
     let r = rules.spot_radius;
-    let mut v: Vec<(i32, Cell)> = Vec::new();
+    let mut v: Vec<(i32, usize, Cell)> = Vec::new();
     for dy in [0, -1, 1] {
         for dx in -r..=r {
             for dz in -r..=r {
-                let foot = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
-                let head = head_of(foot);
-                let ok = [foot, head].iter().all(|c| {
-                    let up = (c.0, c.1 + 1, c.2);
-                    air(kind(w, *c))
-                        && free(kind(w, up))
-                        && full(kind(w, (c.0, c.1 - 1, c.2)))
-                        && !taken.contains(c)
-                        && !SIDES.iter().any(|(sx, sy, sz)| {
-                            kind(w, (c.0 + sx, c.1 + sy, c.2 + sz)) == Some(BlockKind::Lava)
-                        })
-                });
-                let click = [
-                    f64::from(foot.0) + 0.5,
-                    f64::from(foot.1),
-                    f64::from(foot.2) + 0.5,
-                ];
-                if ok && in_reach(body.pos, foot, head, rules) && distance(eye, click) <= 4.5 {
-                    v.push((dx * dx + dy * dy + dz * dz, foot));
+                for (fi, (d, _)) in FACINGS.iter().enumerate() {
+                    let foot = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
+                    let head = head_of(foot, *d);
+                    let ok = [foot, head].iter().all(|c| {
+                        let up = (c.0, c.1 + 1, c.2);
+                        air(kind(w, *c))
+                            && free(kind(w, up))
+                            && full(kind(w, (c.0, c.1 - 1, c.2)))
+                            && !taken.contains(c)
+                            && !SIDES.iter().any(|(sx, sy, sz)| {
+                                kind(w, (c.0 + sx, c.1 + sy, c.2 + sz)) == Some(BlockKind::Lava)
+                            })
+                    });
+                    let click = [
+                        f64::from(foot.0) + 0.5,
+                        f64::from(foot.1),
+                        f64::from(foot.2) + 0.5,
+                    ];
+                    if ok && in_reach(body.pos, foot, head, rules) && distance(eye, click) <= 4.5 {
+                        v.push((dx * dx + dy * dy + dz * dz, fi, foot));
+                    }
                 }
             }
         }
     }
     v.sort();
-    v.first().map(|(_, f)| (*f, head_of(*f)))
+    v.first().map(|(_, fi, f)| {
+        let (d, yaw) = FACINGS[*fi];
+        (*f, head_of(*f, d), yaw)
+    })
 }
 
 /// What the server said on the action bar since `since` (a server tick) about a bed: its
@@ -339,9 +365,9 @@ pub enum Stage {
     #[default]
     Idle,
     /// The idle look going out before the bed is placed at `foot`.
-    Settle { foot: Cell, since: u64 },
+    Settle { foot: Cell, head: Cell, since: u64 },
     /// Placed: the block update awaited.
-    Placing { foot: Cell, since: u64 },
+    Placing { foot: Cell, head: Cell, since: u64 },
     /// Used: the sleeping pose or a refusal awaited (since a server tick).
     Used { since: u64, at: u64 },
     /// Asleep since a server tick.
@@ -391,9 +417,15 @@ pub struct Beds {
     /// The wool kept off the junk list, said once.
     #[serde(default)]
     pub wool_kept_noted: bool,
+    /// The idle look's yaw while a bed is placed (`FACINGS`); `None` otherwise.
+    #[serde(default)]
+    pub face: Option<f64>,
     /// The table kept for the bed's craft, said once.
     #[serde(default)]
     pub table_kept_noted: bool,
+    /// The day the dark found a bed held away from the wood gather, said once a night.
+    #[serde(default)]
+    pub anywhere_noted: Option<i64>,
 }
 
 fn overworld(w: &World) -> bool {
@@ -414,6 +446,7 @@ impl crate::Plan {
     }
 
     fn bed_give_up(&mut self, w: &World, why: &str, tick: u64) -> Option<crate::Task> {
+        self.beds.face = None;
         self.beds.given_up = Some(w.day_count().unwrap_or(0));
         self.beds.stage = Stage::Idle;
         self.note(
@@ -489,13 +522,19 @@ impl crate::Plan {
                 if bed_held(w).is_none() {
                     return self.bed_give_up(w, "no bed held", tick);
                 }
-                let Some((foot, _)) = spot(w, &rules) else {
+                let Some((foot, head, yaw)) = spot(w, &rules) else {
                     return self.bed_give_up(w, "no free 2x1 on solid floor in reach", tick);
                 };
-                self.beds.stage = Stage::Settle { foot, since: tick };
+                // The idle look turns to the bed's facing (`Plan::step`'s idle controls).
+                self.beds.face = Some(yaw);
+                self.beds.stage = Stage::Settle {
+                    foot,
+                    head,
+                    since: tick,
+                };
                 Some(crate::Task::Idle)
             }
-            Stage::Settle { foot, since } => {
+            Stage::Settle { foot, head, since } => {
                 let Some(bed) = bed_held(w) else {
                     return self.bed_give_up(w, "no bed held", tick);
                 };
@@ -514,13 +553,17 @@ impl crate::Plan {
                             face: 1,
                         });
                         self.beds.tries += 1;
-                        self.beds.stage = Stage::Placing { foot, since: tick };
+                        self.beds.stage = Stage::Placing {
+                            foot,
+                            head,
+                            since: tick,
+                        };
                         self.note(
                             tick,
                             format!("bed: place {bed:?} at {foot:?}"),
                             format!(
-                                "dusk: a free 2x1 on solid floor, its head {:?} south",
-                                head_of(foot)
+                                "night: a free 2x1 on solid floor, its head {head:?}, the look at yaw {:?}",
+                                self.beds.face
                             ),
                         );
                     }
@@ -532,14 +575,14 @@ impl crate::Plan {
                 }
                 Some(crate::Task::Idle)
             }
-            Stage::Placing { foot, since } => {
-                let head = head_of(foot);
+            Stage::Placing { foot, head, since } => {
                 if is_bed_block(kind(w, foot)) && is_bed_block(kind(w, head)) {
                     let item = kind(w, foot)
                         .and_then(|k| k.name())
                         .and_then(ItemKind::from_name)
                         .unwrap_or(ItemKind::WhiteBed);
                     self.beds.placed = Some((foot, head, item));
+                    self.beds.face = None;
                     self.beds.placings += 1;
                     self.beds.stage = Stage::Idle;
                     self.note(
@@ -551,6 +594,7 @@ impl crate::Plan {
                 }
                 if tick > since + rules.confirm_ticks {
                     self.beds.stage = Stage::Idle;
+                    self.beds.face = None;
                     self.beds.refusals += 1;
                     self.note(
                         tick,
@@ -685,6 +729,36 @@ impl crate::Plan {
             format!("day time {day_time}, the foot {foot:?}"),
         );
         Some(crate::Task::Idle)
+    }
+
+    /// Wherever the bot is in the overworld when it is dark (a mine at night too: issue 78's rows
+    /// run only in the wood gather, and race 46855843636's bots held beds through nights
+    /// underground): a bed held or placed is slept in; after the dark, the morning's pick-up.
+    /// Asked at every choice of the goal flow (`Plan::decide`).
+    pub(crate) fn bed_anywhere(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        let rules = BedRules::compiled().ok()?;
+        let day_time = w.day_time()?;
+        if !overworld(w) {
+            return None;
+        }
+        if sleep_time(day_time, &rules) {
+            if !self.bed_wanted(w) {
+                return None;
+            }
+            if self.beds.anywhere_noted != w.day_count() {
+                self.beds.anywhere_noted = w.day_count();
+                self.note(
+                    tick,
+                    "bed: dark, a bed held or placed".to_owned(),
+                    format!("day time {day_time}: the bed before the goal's next step"),
+                );
+            }
+            return self.bed_night(w, tick);
+        }
+        if self.beds.placed.is_some() || matches!(self.beds.stage, Stage::Asleep { .. }) {
+            return self.bed_morning(w, tick);
+        }
+        None
     }
 
     /// The morning after a bed night: a skip counted, the bed dug at its head and its drop

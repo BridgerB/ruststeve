@@ -142,6 +142,8 @@ struct Server {
     players: i32,
     refuse: Option<&'static str>,
     acts: Vec<Act>,
+    /// The look the planner last sent (a bed faces it).
+    yaw: f64,
 }
 
 impl Server {
@@ -200,7 +202,7 @@ impl Server {
                     };
                     assert_eq!(face, 1, "a bed goes on a floor's top");
                     let foot = (pos.x, pos.y + 1, pos.z);
-                    for cell in [foot, bed::head_of(foot)] {
+                    for cell in [foot, bed::head_of(foot, bed::facing_of(self.yaw))] {
                         w.step(&Event::Packet(S2c::BlockUpdate {
                             pos: cell,
                             state: state(b),
@@ -236,7 +238,7 @@ fn run(w: &mut World, p: &mut plan::Plan, s: &mut Server, from: u64, steps: u64)
     for t in from..from + steps {
         w.ticks = t;
         w.session.server_ticks = t;
-        let _ = p.step(w);
+        s.yaw = p.step(w).yaw;
         s.serve(w, p);
     }
 }
@@ -257,6 +259,7 @@ fn a_bed_held_at_night_is_placed_slept_in_and_picked_up_after_a_skip() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 40);
     let all = notes(&p);
@@ -302,6 +305,7 @@ fn a_zombie_near_refuses_the_bed_and_the_shelter_takes_over() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 40);
     let all = notes(&p);
@@ -323,6 +327,7 @@ fn the_servers_refusal_is_read_and_the_bed_given_up() {
         players: 1,
         refuse: Some("block.minecraft.bed.not_safe"),
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 40);
     let all = notes(&p);
@@ -348,6 +353,7 @@ fn a_night_that_will_not_pass_gets_the_bot_up_to_shelter() {
         players: 14,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 40);
     let all = notes(&p);
@@ -372,6 +378,7 @@ fn before_the_dark_the_bed_waits() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 40);
     let all = notes(&p);
@@ -390,6 +397,7 @@ fn no_bed_in_the_nether() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 20);
     let all = notes(&p);
@@ -435,6 +443,7 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 3);
     let all = notes(&p);
@@ -458,6 +467,7 @@ fn three_wool_begin_the_beds_craft() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 3);
     let all = notes(&p);
@@ -566,6 +576,7 @@ fn with_a_table_near_the_bed_is_crafted_at_it() {
         players: 1,
         refuse: None,
         acts: Vec::new(),
+        yaw: 0.0,
     };
     run(&mut w, &mut p, &mut s, 0, 3);
     let all = notes(&p);
@@ -573,4 +584,27 @@ fn with_a_table_near_the_bed_is_crafted_at_it() {
         has(&all, ": bed: craft white_bed at the table (2, 64, 0)"),
         "{all:#?}"
     );
+}
+
+/// In a one-wide tunnel running east and west, the bed lies along it: facing east or west, the
+/// look turned to it.
+#[test]
+fn in_a_one_wide_tunnel_the_bed_lies_along_it() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(13_000);
+    for x in -6..=6 {
+        for z in [-1, 1] {
+            for y in 64..=65 {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, y, z),
+                    state: state(BlockKind::Stone),
+                }));
+            }
+        }
+    }
+    let (foot, head, yaw) = bed::spot(&w, &rules).unwrap();
+    assert_eq!(foot.2, 0);
+    assert_eq!(head.2, 0);
+    assert_eq!((head.0 - foot.0).abs(), 1);
+    assert_eq!(bed::head_of(foot, bed::facing_of(yaw)), head);
 }

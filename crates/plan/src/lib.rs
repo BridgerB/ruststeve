@@ -2182,6 +2182,9 @@ impl Plan {
             Task::Idle => (
                 Controls {
                     sneak: idle_sneak,
+                    // >>> beds (79): the look a bed is placed along.
+                    yaw: self.beds.face.unwrap_or_default(),
+                    // <<< beds (79)
                     ..Controls::default()
                 },
                 TaskStatus::Running,
@@ -4811,6 +4814,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): the bed wherever the dark finds the bot.
+        if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
