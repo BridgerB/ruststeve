@@ -78,6 +78,9 @@ pub mod scoop;
 // >>> seen (gen)
 pub mod seen;
 // <<< seen (gen)
+// >>> seeded (gen)
+pub mod seeded;
+// <<< seeded (gen)
 pub mod shield;
 pub mod smelt;
 // Issue 77: the chest tasks.
@@ -1059,6 +1062,10 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> seeded (gen): the notes of a snapshot's seeded memory (`seeded_watch`).
+    #[serde(default)]
+    pub seeded: seeded::SeededNotes,
+    // <<< seeded (gen)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1240,6 +1247,9 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            // >>> seeded (gen)
+            seeded: seeded::SeededNotes::default(),
+            // <<< seeded (gen)
             acts: Vec::new(),
         }
     }
@@ -1328,6 +1338,9 @@ impl Plan {
         // >>> lane seed (gen)
         self.lane_seed_watch(w);
         // <<< lane seed
+        // >>> seeded (gen)
+        self.seeded_watch(w);
+        // <<< seeded (gen)
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
@@ -1788,6 +1801,19 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> seeded (gen): the seeded cells no source of this run ever admitted.
+        if self.seeded.told.is_some() {
+            self.note(
+                at,
+                format!(
+                    "memory: seeded sightings untrusted at the end: {}",
+                    self.seeded.left
+                ),
+                "seeded from the snapshot and never seen this run: no planner acted on them"
+                    .to_owned(),
+            );
+        }
+        // <<< seeded (gen)
         // >>> seen (gen): the run's one count note of the seen rule's sources.
         let m = self
             .seen_memory

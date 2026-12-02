@@ -56,6 +56,13 @@ Bridger, 2026-11-15, asked while planning issue 14: ruststeve reads **only cells
 - **Notes**: `Plan::note_unseen` writes "not in sight, never a target: <Kind> <id>" once per entity (every 20 ticks at most) at each picker.
 - **Guards**: `crates/plan/tests/sight.rs`: a mob sealed in a cave unseen, on the surface or down an open shaft seen; each picker family refuses the sealed one and takes the seen one; the sweep of sealed caves round the bot with a mob of every picked kind, no picker returning one; the own drop fallen into a sealed cell still collected.
 
+## A snapshot's seeded memory is untrusted until seen (gen-seeded, 2026-11-28)
+- **The hole**: a race seeds a snapshot's memory at its first tick (`bot::run`). A snapshot from before gen-xray held sightings no source ever admitted: probe 46229738153 on race 46220689423 found six spawners 74 to 135 blocks off, deep in rock at y -19 to 31, held as known. Any planner reading memory could act on them: an X-ray inherited through the seed.
+- **The rule** (`Memory::distrust_seeded`, main's option (c)): at seed, before the run's first checkpoint, every seeded sighting, fluid source and biome sign leaves the indexes for `untrusted`; no planner can act on one. A source of this run seeing the cell admits it (`record`, `record_source`, `record_sign`), and the fresh sighting is used.
+- **Kept, as the bot's own acts**: chests it opened, and their cells; a lit portal its own walked trail passes within 3 of (`PORTAL_TRAIL_NEAR`: within 2 of the frame), with that frame's obsidian; the trail; the crystals it saw destroyed. Another bot's portal on the same server is untrusted until seen. Snapshots from before gen-xray have no trail, so none of their portals is trusted.
+- **Notes**: "memory: seeded memory: N sightings, N sources, N signs untrusted until seen; N lit portals trusted …", the first 64 held cells ("memory: seeded sighting untrusted (<kind> at <cell>, not seen yet this run)"), each admitted ("memory: seeded sighting admitted (<kind> at <cell>)"), and at the close the count never seen.
+- **Guards**: `crates/memory/tests/seeded.rs`, `crates/plan/tests/seeded_memory.rs` (a seeded spawner sealed in rock never found; another bot's lit portal through rock refused; the bot's own portal 60 off, out of sight, the way home).
+
 ## What would change it
 Bridger's call only. The measure to watch is the given-up count in race case files: sites lost to hidden fluid are this decision's cost.
 
