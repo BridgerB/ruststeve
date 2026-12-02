@@ -263,6 +263,12 @@ impl Pair {
     }
 
     fn step(&mut self, acts: Vec<Act>) {
+        self.step_with(physics::Controls::default(), acts);
+    }
+
+    /// One tick with the planner's controls applied to the body.
+    fn step_with(&mut self, controls: physics::Controls, acts: Vec<Act>) {
+        self.w.step(&Event::Controls(controls));
         let mut to_bot = self.sim.step(&In::Tick).unwrap();
         for a in acts {
             for e in self.w.step(&Event::Act(a)) {
@@ -314,9 +320,9 @@ fn run(p: &mut Pair, plan: &mut Plan, ticks: u32) -> Vec<&'static str> {
                 (_, false) => {}
             }
         }
-        plan.step(&p.w);
+        let c = plan.step(&p.w);
         let acts = plan.take_acts();
-        p.step(acts);
+        p.step_with(c, acts);
     }
     begun
 }
@@ -395,9 +401,7 @@ fn a_pack_at_the_place_holds_the_trip_and_the_window_ends_it() {
         "{log}"
     );
     // The window: past 6,000 server ticks the trip is over, noted.
-    if let Some(t) = plan.recover.trip.as_mut() {
-        t.died.server_tick = p.w.session.server_ticks.saturating_sub(6_000);
-    }
+    p.w.session.server_ticks += 6_000;
     let _ = plan.recover_gate(&p.w, Task::Idle, p.tick);
     let log = ledger(&plan);
     assert!(log.contains("recovery over: 0 of 9 items back"), "{log}");
