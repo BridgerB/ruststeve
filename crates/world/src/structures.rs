@@ -62,6 +62,15 @@ impl World {
                 {
                     continue;
                 }
+                // The load's rays go to the ores first: a marker spends them only while half are
+                // left, else it waits for the look round.
+                if self.sight_rays_spent + memory::structures::MARKER_RAYS_LEFT
+                    >= memory::sight::LOAD_RAYS
+                {
+                    self.pend(cell, true, memory::sight::Pending::Sign);
+                    self.memory.marker_deferred();
+                    continue;
+                }
                 let seen_by = self.seen_by(cell, true);
                 self.pend(cell, seen_by.is_none(), memory::sight::Pending::Sign);
                 if let Some(seen) = Seen::check(&dim, cell, state, neighbours, seen_by) {

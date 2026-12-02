@@ -1632,9 +1632,6 @@ impl World {
         };
         self.observe_column_sources(at, &column);
         self.observe_column_signs(at, &column);
-        // >>> structures (84)
-        self.observe_column_markers(at, &column);
-        // <<< structures (84)
         let (bx, bz) = (at.x * 16, at.z * 16);
         let mut cells = Vec::new();
         // >>> E1 (issue 20b): the End's kinds are watched in the End only.
@@ -1700,6 +1697,10 @@ impl World {
         for c in cells {
             self.observe(c);
         }
+        // >>> structures (84): markers after the column's ores, so they never take the load's
+        // rays first (`memory::structures::MARKER_RAYS_LEFT`).
+        self.observe_column_markers(at, &column);
+        // <<< structures (84)
     }
 
     fn set_block(&mut self, (x, y, z): (i32, i32, i32), state: u32) {

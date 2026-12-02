@@ -407,3 +407,44 @@ fn a_trip_with_no_way_waits_and_ends_at_its_second_strike() {
         .unwrap_or_else(|| unreachable!("{:#?}", p.events));
     assert!(over.why.contains("no route there"), "{}", over.why);
 }
+
+/// The load's rays go to the ores first (judge race 46226835620's cold lane): a column that
+/// arrives when half the tick's rays are spent leaves its markers to the look round, counted,
+/// and the look round records them; the gate says the count.
+#[test]
+fn markers_wait_for_the_look_round_when_the_loads_rays_are_short() {
+    let mut w = world(1, &[], [0.5, 64.0, 0.5]);
+    let mut m = sim::flat_world(1, 63).unwrap();
+    m.set_block(6, 64, 2, state(BlockKind::CryingObsidian))
+        .unwrap();
+    m.set_block(7, 64, 2, state(BlockKind::Netherrack)).unwrap();
+    w.sight_rays_spent = memory::sight::LOAD_RAYS - memory::structures::MARKER_RAYS_LEFT;
+    let c = m
+        .columns
+        .get(&(0, 0))
+        .unwrap_or_else(|| unreachable!("no column (0, 0)"));
+    w.step(&Event::Packet(S2c::LevelChunkWithLight {
+        x: 0,
+        z: 0,
+        column: c.column.clone(),
+    }));
+    assert!(
+        w.memory.markers_deferred() >= 2,
+        "{}",
+        w.memory.markers_deferred()
+    );
+    assert!(w.memory.markers(OVERWORLD).is_empty());
+    w.sight_rays_spent = 0;
+    look(&mut w);
+    let kinds: Vec<BlockKind> = w.memory.markers(OVERWORLD).iter().map(|m| m.kind).collect();
+    assert!(kinds.contains(&BlockKind::CryingObsidian), "{kinds:?}");
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    assert!(
+        p.events.iter().any(|e| e
+            .what
+            .starts_with("structure markers left to the look round")),
+        "{:#?}",
+        p.events
+    );
+}

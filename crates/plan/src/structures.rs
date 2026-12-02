@@ -567,6 +567,10 @@ pub struct StructuresState {
     pub looked: u64,
     /// The rules could not be read: said once.
     pub unread: bool,
+    /// Marker faces left to the look round when last said (`Memory::markers_deferred`): said
+    /// again each time the count doubles.
+    #[serde(default)]
+    pub deferred_said: u64,
     /// The rules, read once (not kept in a snapshot: read again after a resume).
     #[serde(skip)]
     pub rules: Option<std::sync::Arc<Rules>>,
@@ -660,6 +664,17 @@ impl Plan {
             return chosen;
         }
         self.structures.looked = tick;
+        // The world's marker faces left to the look round so the load's rays go to the ores
+        // (`memory::structures::MARKER_RAYS_LEFT`): said at the first, then at each doubling.
+        let deferred = w.memory.markers_deferred();
+        if deferred > 0 && deferred >= self.structures.deferred_said.saturating_mul(2).max(1) {
+            self.structures.deferred_said = deferred;
+            self.note(
+                tick,
+                format!("structure markers left to the look round: {deferred}"),
+                "a column's load spent half its rays: the ores were judged first".to_owned(),
+            );
+        }
         let (Some(dim), Some(at)) = (w.dimension.as_ref().map(|d| d.name.clone()), feet(w)) else {
             return chosen;
         };

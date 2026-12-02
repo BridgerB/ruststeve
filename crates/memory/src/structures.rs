@@ -99,7 +99,18 @@ type Column = BTreeMap<Cell, (BlockKind, u64)>;
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Markers {
     by_column: BTreeMap<(String, i32, i32), Column>,
+    /// Marker faces a column's load left to the look round, the load's rays kept for ores
+    /// (`MARKER_RAYS_LEFT`): counted for the ledger.
+    #[serde(default)]
+    deferred: u64,
 }
+
+/// A column's markers are judged by ray at its load only while more than this many of the
+/// tick's load rays are left (`sight::LOAD_RAYS`, 4,096): half, so the ores of every column
+/// loaded later in the tick keep at least 256 judgements (`RAYS` 8 each). Past it a marker face
+/// waits for the look round (every `LOOK_EVERY` 20 ticks). Judge race 46226835620's cold lane
+/// mined half main's raw iron (86 against 172) with markers judged before the ores at each load.
+pub const MARKER_RAYS_LEFT: usize = crate::sight::LOAD_RAYS / 2;
 
 fn in_tag(tag: &str, kind: BlockKind) -> bool {
     block_tag(tag).is_some_and(|t| t.contains(&kind))
@@ -170,6 +181,16 @@ impl Memory {
         }
         column.insert(seen.pos, (kind, at_tick));
         true
+    }
+
+    /// A marker face left to the look round at a column's load (`MARKER_RAYS_LEFT`).
+    pub fn marker_deferred(&mut self) {
+        self.structures.deferred += 1;
+    }
+
+    /// Marker faces left to the look round so far.
+    pub fn markers_deferred(&self) -> u64 {
+        self.structures.deferred
     }
 
     /// A cell seen to hold something other than its marker (dug, burned, replaced): out of the
