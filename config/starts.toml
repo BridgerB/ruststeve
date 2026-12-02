@@ -371,3 +371,24 @@ setup = [
   "execute in minecraft:the_end positioned -41.5 89 -0.5 run tag @e[type=minecraft:end_crystal,sort=nearest,limit=1,distance=..4] add keep",
   "execute in minecraft:the_end run kill @e[type=minecraft:end_crystal,tag=!keep]",
 ]
+
+# >>> potions (issue 85)
+# A DEVELOPMENT start for the brewing (issue 85, 2026-12-02; never issue-85 evidence, never the
+# frontier: a made-up kit): the stand's window, the brews and the drink tried on a real server
+# before any race reaches them (no real Nether snapshot holds a bottle: docs/problems/potions.md
+# wall 1). Race it only with
+# `snapshot=race-46868574843/snapshot-fortress-46868574843-race-46868574843-lane-0.tar.zst`
+# (a real bot at a far fortress, honest memory). The kit adds what the overworld detour and the
+# fight would have brought: three water bottles, nine rods (the race's seven and the brewing's
+# two), a nether wart and one magma cream (one brew of three bottles takes one of each).
+[[start]]
+name = "dev-brew"
+stage = "fortress"
+place = "spawn"
+setup = [
+  "give {bot} minecraft:potion[minecraft:potion_contents={potion:\"minecraft:water\"}] 3",
+  "give {bot} minecraft:blaze_rod 9",
+  "give {bot} minecraft:nether_wart 1",
+  "give {bot} minecraft:magma_cream 1",
+]
+# <<< potions
