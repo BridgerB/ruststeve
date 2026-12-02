@@ -13,6 +13,10 @@
 # sets wasTouchingWater from EntityFluidInteraction.isInFluid(WATER) over that box; isInWater()
 # is wasTouchingWater. A body is in water by any touch of the deflated box (the 1.12 rule,
 # clojurecraft's, contracted it 0.4 from top and bottom).
+# EntityFluidInteraction.update (probe 46824817325): over the cells the box overlaps, a fluid
+# counts where cellY + FluidState.getHeight >= the box's minY; its height is the most of that
+# top less minY; the eyes are in it when the eye's cell is the fluid's and cellY <= getEyeY() <=
+# top (no offset: physics::eye_in_water's rule).
 deflate = 0.001
 # Entity.getFluidJumpThreshold: getEyeHeight() < 0.4 ? 0.0 : 0.4. The player's eye is 1.62.
 jump_threshold = 0.4

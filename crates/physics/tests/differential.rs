@@ -365,7 +365,13 @@ fn every_step_from_clojurecraft_state_agrees() {
             prev = body_of(w);
         }
     }
-    assert_eq!(ticks, want.len(), "every expected tick was run");
+    // Every expected tick but the water scenarios' (`VANILLA_WATER`, left out by design).
+    let water: usize = scenarios()
+        .iter()
+        .filter(|s| has_water(s))
+        .map(|s| s.ticks.len())
+        .sum();
+    assert_eq!(ticks + water, want.len(), "every expected tick was run");
     assert!(
         parted > 0,
         "the inertia rules never part: the test tests nothing"
