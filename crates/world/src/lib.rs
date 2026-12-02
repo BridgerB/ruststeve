@@ -1211,10 +1211,10 @@ impl World {
     /// factors from the generated table (soul sand 0.4, honey 0.4 and 0.5), and whether it is
     /// water or a bubble column. An unloaded block is plain.
     pub fn surface(&self, x: i32, y: i32, z: i32) -> Surface {
-        let Some(block) = self
-            .state_at(BlockPos::new(x, y, z))
-            .and_then(data::block_of_state)
-        else {
+        let Some(state) = self.state_at(BlockPos::new(x, y, z)) else {
+            return Surface::PLAIN;
+        };
+        let Some(block) = data::block_of_state(state) else {
             return Surface::PLAIN;
         };
         let m = movement(block);
@@ -1222,6 +1222,11 @@ impl World {
             speed_factor: f64::from(m.speed_factor),
             jump_factor: f64::from(m.jump_factor),
             wet: matches!(block, BlockKind::Water | BlockKind::BubbleColumn),
+            // Issue 72: climbable, with a ladder's facing.
+            climb: physics::Climb::of(
+                block.name().unwrap_or(""),
+                data::state_property(state, "facing"),
+            ),
         }
     }
 

@@ -553,7 +553,23 @@ impl Sim {
     /// Solid boxes strictly inside `b`.
     fn collisions(&self, b: physics::Aabb) -> Vec<physics::Aabb> {
         let solid = |x, y, z| self.solid(x, y, z);
-        physics::solid_boxes(&solid, b)
+        // Issue 72: a ladder collides as its thin box, as the server's shape has it.
+        let surface = |x, y, z| physics::Surface {
+            climb: self.state_at(x, y, z).map_or(physics::Climb::None, |s| {
+                physics::Climb::of(
+                    data::block_of_state(s)
+                        .and_then(data::BlockKind::name)
+                        .unwrap_or(""),
+                    data::state_property(s, "facing"),
+                )
+            }),
+            ..physics::Surface::PLAIN
+        };
+        let shaped = physics::Shaped {
+            solid: &solid,
+            surface: &surface,
+        };
+        physics::solid_boxes(&shaped, b)
             .into_iter()
             .filter(|c| (0..3).all(|axis| physics::overlaps(&b, c, axis)))
             .collect()

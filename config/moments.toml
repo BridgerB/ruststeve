@@ -3059,3 +3059,59 @@ script = "keys:f:270"
 ticks = 100
 breathe = false
 fill = [["stone", -2, -1, -2, 13, 2, 2], ["water", -1, 0, -1, 12, 1, 1]]
+
+# Climb rows (issue 72, docs/problems/climb.md), on landing 2, 30 west of the centre (east of the
+# p04 swim rows' boxes, which end at 35 west), 12 apart, each in a closed stone column laid from
+# the feet. Up: a ladder 10 high facing north (its wall the column's south side) from the feet,
+# jump held (`keys:j`), under a roof that holds the head at the top. Down: the feet in the top
+# cell of a ladder 11 high, nothing pressed: a slide to the floor at 0.15 a tick. Hold: the same
+# ladder, sneaking (`crouch`): the rung holds after the settle's slide. Vine: twisting vines 10
+# high on the floor, jump held, under the same roof.
+
+[[moment]]
+id = "p05-ladder-up"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = -40
+script = "keys:j:0"
+ticks = 120
+fill = [["stone", -1, -1, -1, 1, 11, 1], ["ladder", 0, 0, 0, 0, 9, 0], ["air", 0, 10, 0, 0, 10, 0]]
+
+[[moment]]
+id = "p05-ladder-down"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = -28
+script = "still"
+ticks = 120
+fill = [["stone", -1, -11, -1, 1, 2, 1], ["ladder", 0, -10, 0, 0, 0, 0], ["air", 0, 1, 0, 0, 1, 0]]
+
+[[moment]]
+id = "p05-ladder-hold"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = -16
+script = "crouch"
+ticks = 60
+fill = [["stone", -1, -11, -1, 1, 2, 1], ["ladder", 0, -10, 0, 0, 0, 0], ["air", 0, 1, 0, 0, 1, 0]]
+
+[[moment]]
+id = "p05-vine-up"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = -4
+script = "keys:j:0"
+ticks = 120
+fill = [["stone", -1, -1, -1, 1, 11, 1], ["twisting_vines", 0, 0, 0, 0, 9, 0], ["air", 0, 10, 0, 0, 10, 0]]
