@@ -165,6 +165,12 @@ These come from the full relay on the seeds baseline: issue-69-seeds at 4a1bda89
 
   This is backlog for #71 (swim) and the water walk.
 - **The relay:** shore left the relay after leg 1 (`relay-shore.toml`: stage `spawn`, `stalled = true`).
+- **Read again on main 5ac8d01f (2026-12-02, race 46906365366: shore, spawn, 1 lane x 14, cap 18,000):** log 0/14. The log at (157, 104, -26) above was a sighting from before gen-xray (X-ray memory). Honest bots see no log from the spawn, and every bot explored. The explore leg was `Goal::Afar` from the feet, any cell 44 blocks away, and the cheapest such cell was where the last leg began. So each bot paced between two points about 40 apart (rs-l00-b01: (47, 68, 6) and (64, 68, -31), seven times). All 14 stayed in x -9 to 75, z 0 to 80, on stony shore and badlands. Legs "toward" the heading failed `NoProgress` on a target the route never went to, and "explored to" named that target, not where the bot stood.
+- **Fix (issue-g2-shore, `plan::explore::wood_explore`):** the leg is `Goal::Ahead` along the heading's quarter, so a leg that ends is ground gained on that axis. Each leg's note counts the legs and the farthest the bot has stood from its start.
+- **Judged (race 46911032862 on e8e5ece1 against 46906365366 on 7d5b2738; same seed and inputs, the bot code otherwise main):** log 8/14 against 0/14, first log at a median of 2,460 ticks (p25 2,340, p75 2,760), and 8/14 to `stone_pickaxe` (median 8,380). The farthest from the start was 338 to 349 for the bots that went far.
+- **What is left (6 of 14 with no log):**
+  - Two bots stood in the water at (69, 63, 17). Every leg there routes a step or two, then fails `NoPath` (223 and 221 legs): a route cannot start in water on main. This is #71's wading and swimming.
+  - Four reached the badlands' terracotta round (135 to 186, 63, 130 to 143), 143 to 160 from the start. Their legs failed `NoPath` in 20 to 60 ticks on every quarter, and one relocate swam across once. There, "farthest from the start" stopped growing for 30 to 90 legs: a progress invariant on the explore as a whole, which ends the legs and climbs or swims when it stops growing, is the next step.
 
 ### G3. The iron for gear: most bots never see enough exposed iron
 - **Stage:** `stone_pickaxe` → `gear`. Gear is an iron helmet, chestplate, leggings and sword (`world::Stage::Gear`, `crates/world/src/stage.rs:538`), about 22 iron plus the pickaxe's.
