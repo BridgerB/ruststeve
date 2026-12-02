@@ -5,7 +5,7 @@ type: decision
 tags: [decision, xray, perception, memory]
 aliases: [strict no X-ray, no danger reads, unexposed lava, refusal-only reads]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-01
 verifiedAgainst: ruststeve@b310d7d
 sourceRefs:
   - "ruststeve:crates/memory/src/sight.rs#pub fn admit(e: &Eye, c: Cell) -> Option<Source> {"
@@ -50,11 +50,18 @@ Bridger, 2026-11-15, asked while planning issue 14: ruststeve reads **only cells
 ## Entities: a target only when seen (the sight rule, issue 76, 2026-11-28)
 - **The gap**: the server tracks mobs through rock, so the world's entity list holds cave mobs the bot cannot see. A target picker that took the nearest by straight distance chose them: race 46220686534 lane 0's bow kit hunted four spiders 23 to 40 blocks under its feet in sealed caves, every hunt "NoPath", 0 swings (probe 46226098800, `why` with positions).
 - **The rule** (main's decision): choosing an entity as a goal needs sight, under the blocks' rule. `plan::seen::entity_seen(w, e)` is true when the entity's feet cell or the cell over it is admitted by `seen::source` (trail, rays, flood); `entity_id_seen(w, id)` by id. One helper, in `plan::seen` beside `source`, because memory cannot depend on plan.
-- **The pickers routed** (add-only `>>> sight` blocks): the food hunt (`hunt::prey`), the end kit's bow-line hunt and its drop pickup (`end_portal`), the enderman approach (`endermen`), and the defend's choices (`defend::foe_except`, `defend::pressing`): a shooter chosen at range only when seen; a near foe only when seen or already in reach (`STRIKE_REACH`) within hearing, struck where the bot stands, never walked to. Already sight-checked, left: the pearl hunt's provoke (`line_open`, eye to eye). Left as they are: the End crystals' `bow_targets` (open air; the shot's flight check stops on an unseen cell).
+- **The pickers routed** (add-only `>>> sight` blocks): the food hunt (`hunt::prey`), the end kit's bow-line hunt, its drop pickup and the carved pumpkin's pickup (`end_portal`), the enderman approach (`endermen`), and the defend's choices (`defend::foe_except`, `defend::pressing`): a shooter chosen at range only when seen; a near foe only when seen or already in reach (`STRIKE_REACH`) within hearing, struck where the bot stands, never walked to. Already sight-checked, left: the pearl hunt's provoke (`line_open`, eye to eye). Left as they are: the End crystals' `bow_targets` (open air; the shot's flight check stops on an unseen cell).
 - **Own acts are known**: the bot's own kill's drops (the hunt's collect, within `DROP_RANGE` of where its prey died), the block it broke (`Dig::drop_entity`, within `DROP_RANGE` of the cell), the eye it threw (`eyes`): no sight asked, so a drop fallen into a sealed cell is still collected.
 - **Safety reactions are exempt within hearing**: `seen::HEARING` 16 (the jar's `SoundEvent.getRange`, config/seen.toml `[entity] hearing`). A flee, a wall-off, a cover, a wait or a hold reacts to a mob it hears; none walks toward one.
 - **Notes**: `Plan::note_unseen` writes "not in sight, never a target: <Kind> <id>" once per entity (every 20 ticks at most) at each picker.
 - **Guards**: `crates/plan/tests/sight.rs`: a mob sealed in a cave unseen, on the surface or down an open shaft seen; each picker family refuses the sealed one and takes the seen one; the sweep of sealed caves round the bot with a mob of every picked kind, no picker returning one; the own drop fallen into a sealed cell still collected.
+
+## A snapshot's seeded memory is untrusted until seen (gen-seeded, 2026-11-28)
+- **The hole**: a race seeds a snapshot's memory at its first tick (`bot::run`). A snapshot from before gen-xray held sightings no source ever admitted: probe 46229738153 on race 46220689423 found six spawners 74 to 135 blocks off, deep in rock at y -19 to 31, held as known. Any planner reading memory could act on them: an X-ray inherited through the seed.
+- **The rule** (`Memory::distrust_seeded`, main's option (c)): at seed, before the run's first checkpoint, every seeded sighting, fluid source and biome sign leaves the indexes for `untrusted`; no planner can act on one. A source of this run seeing the cell admits it (`record`, `record_source`, `record_sign`), and the fresh sighting is used.
+- **Kept, as the bot's own acts**: chests it opened, and their cells; a lit portal its own walked trail passes within 3 of (`PORTAL_TRAIL_NEAR`: within 2 of the frame), with that frame's obsidian; the trail; the crystals it saw destroyed. Another bot's portal on the same server is untrusted until seen. Snapshots from before gen-xray have no trail, so none of their portals is trusted.
+- **Notes**: "memory: seeded memory: N sightings, N sources, N signs untrusted until seen; N lit portals trusted …", the first 64 held cells ("memory: seeded sighting untrusted (<kind> at <cell>, not seen yet this run)"), each admitted ("memory: seeded sighting admitted (<kind> at <cell>)"), and at the close the count never seen.
+- **Guards**: `crates/memory/tests/seeded.rs`, `crates/plan/tests/seeded_memory.rs` (a seeded spawner sealed in rock never found; another bot's lit portal through rock refused; the bot's own portal 60 off, out of sight, the way home).
 
 ## What would change it
 Bridger's call only. The measure to watch is the given-up count in race case files: sites lost to hidden fluid are this decision's cost.
