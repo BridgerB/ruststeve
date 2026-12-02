@@ -234,6 +234,8 @@ pub struct Cells<'a> {
     // >>> overland (Q4, issue 19e): a bridge may be laid over water (a river), in any dimension.
     water: bool,
     // <<< overland
+    /// May a route wade and swim (issue 71, `Cells::wading`): the walker's own searches.
+    wade: bool,
 }
 
 impl<'a> Cells<'a> {
@@ -247,6 +249,7 @@ impl<'a> Cells<'a> {
             shun: Vec::new(),
             blocked: BTreeSet::new(),
             water: false,
+            wade: false,
         }
     }
 
@@ -280,6 +283,35 @@ impl<'a> Cells<'a> {
     /// Is `c` one a route may not enter.
     pub fn blocked(&self, c: Cell) -> bool {
         self.blocked.contains(&c)
+    }
+
+    /// The same cells, and a route may also wade and swim (issue 71,
+    /// docs/problems/swim.md): a feet cell of water with the head's cell clear is a node, over a
+    /// floor (wading, `wadeable`) or over more water (swimming at the surface, `swimmable`).
+    /// Plain `plan` stays clojurecraft's (liquids are walls); the walker turns this on.
+    pub fn wading(mut self) -> Self {
+        self.wade = true;
+        self
+    }
+
+    /// Water at the feet a route may be in: wading on, water there, no lava beside or under.
+    fn wet(&mut self, c: Cell) -> bool {
+        self.wade && self.at(c) == Class::Water && !self.lava_near(c)
+    }
+
+    /// A 1-deep water cell over a floor with the head in air: stood in, at water's pace.
+    pub fn wadeable(&mut self, (x, y, z): Cell) -> bool {
+        self.wet((x, y, z)) && self.floor((x, y - 1, z)) && self.clear((x, y + 1, z))
+    }
+
+    /// A water surface over deeper water with the head in air: swum, holding jump to stay up.
+    pub fn swimmable(&mut self, (x, y, z): Cell) -> bool {
+        self.wet((x, y, z)) && self.at((x, y - 1, z)) == Class::Water && self.clear((x, y + 1, z))
+    }
+
+    /// A node a route may hold: standable dry, or (wading on) waded or swum.
+    pub fn node(&mut self, c: Cell) -> bool {
+        self.standable(c) || self.wadeable(c) || self.swimmable(c)
     }
 
     /// The cells for a far search (`plan_far`): it may bridge, and it keeps clear of the mobs
@@ -332,6 +364,10 @@ impl<'a> Cells<'a> {
     /// 0.581 of the plain pace (`physics::pace_factor`), so a cell there costs 1.72 cells; 1 on
     /// every other floor a route takes.
     pub fn pace(&mut self, (x, y, z): Cell) -> f64 {
+        // Water at the feet (issue 71): a walk or a swim settles at the liquid's pace.
+        if self.wade && self.at((x, y, z)) == Class::Water {
+            return 1.0 / physics::water_pace_factor();
+        }
         if self.world.block_at(BlockPos::new(x, y - 1, z)) == Some(BlockKind::SoulSand) {
             let factor = data::generated::movement::movement(BlockKind::SoulSand).speed_factor;
             1.0 / physics::pace_factor(f64::from(factor))
@@ -351,7 +387,7 @@ impl<'a> Cells<'a> {
 
     /// A waypoint a route may still use: standable, or (a bridge's) clear with a floor to lay.
     pub fn usable(&mut self, c: Cell, kind: MoveKind) -> bool {
-        self.standable(c)
+        self.node(c)
             || (kind == MoveKind::Bridge
                 && self.clear_over(c)
                 && self.clear((c.0, c.1 + 1, c.2))
@@ -551,6 +587,10 @@ enum Need {
     Layable,
     /// Clear with no lava beside, whatever is under: over a floor still to lay.
     ClearOver,
+    /// The feet's cell of a move: clear, or (wading on) water with no lava near (issue 71).
+    Feet,
+    /// A water surface over deeper water, the head in air (`Cells::swimmable`).
+    Swim,
 }
 
 /// A move along +x; `MOVES` turns it to every direction.
@@ -572,10 +612,12 @@ pub enum MoveKind {
     /// One cell on the level onto a floor laid first: a held block placed against the side of
     /// the block under the feet (docs/problems/nether-walk.md).
     Bridge,
+    /// One cell on the level across a water surface, swimming (issue 71).
+    Swim,
 }
 
 /// clojurecraft's `templates`, in its order.
-const TEMPLATES: [Move; 5] = [
+const TEMPLATES: [Move; 6] = [
     Move {
         id: MoveKind::Walk,
         to: (1, 0, 0),
@@ -583,7 +625,7 @@ const TEMPLATES: [Move; 5] = [
         fall: false,
         needs: &[
             (Need::Floor, (1, -1, 0)),
-            (Need::Clear, (1, 0, 0)),
+            (Need::Feet, (1, 0, 0)),
             (Need::Clear, (1, 1, 0)),
         ],
     },
@@ -595,7 +637,7 @@ const TEMPLATES: [Move; 5] = [
         needs: &[
             (Need::Clear, (0, 2, 0)),
             (Need::Floor, (1, 0, 0)),
-            (Need::Clear, (1, 1, 0)),
+            (Need::Feet, (1, 1, 0)),
             (Need::Clear, (1, 2, 0)),
         ],
     },
@@ -617,11 +659,11 @@ const TEMPLATES: [Move; 5] = [
         fall: false,
         needs: &[
             (Need::Floor, (1, -1, 1)),
-            (Need::Clear, (1, 0, 1)),
+            (Need::Feet, (1, 0, 1)),
             (Need::Clear, (1, 1, 1)),
-            (Need::Clear, (1, 0, 0)),
+            (Need::Feet, (1, 0, 0)),
             (Need::Clear, (1, 1, 0)),
-            (Need::Clear, (0, 0, 1)),
+            (Need::Feet, (0, 0, 1)),
             (Need::Clear, (0, 1, 1)),
         ],
     },
@@ -635,6 +677,15 @@ const TEMPLATES: [Move; 5] = [
             (Need::ClearOver, (1, 0, 0)),
             (Need::Clear, (1, 1, 0)),
         ],
+    },
+    // Issue 71: across a water surface, the head in air (only with `Cells::wading`). Last, so
+    // clojurecraft's templates keep their order.
+    Move {
+        id: MoveKind::Swim,
+        to: (1, 0, 0),
+        cost: WALK_COST,
+        fall: false,
+        needs: &[(Need::Swim, (1, 0, 0))],
     },
 ];
 
@@ -661,6 +712,10 @@ fn landing(cells: &mut Cells<'_>, (x, y, z): Cell) -> Option<(Cell, i32)> {
     for fall in 1..=MAX_FALL {
         let feet = (x, y - fall, z);
         let below = (x, y - fall - 1, z);
+        // Into water (issue 71, wading on): the water takes the fall.
+        if cells.wadeable(feet) || cells.swimmable(feet) {
+            return Some((feet, fall));
+        }
         if !cells.clear(feet) {
             return None;
         }
@@ -689,6 +744,8 @@ pub fn neighbors(cells: &mut Cells<'_>, (x, y, z): Cell) -> Vec<Step> {
                     Need::NotFloor => !cells.floor(c),
                     Need::Layable => cells.layable(c),
                     Need::ClearOver => cells.clear_over(c),
+                    Need::Feet => cells.clear(c) || cells.wet(c),
+                    Need::Swim => cells.swimmable(c),
                 }
             });
             if !ok {
@@ -1051,7 +1108,8 @@ fn rests(pos: [f64; 3]) -> Vec<Cell> {
 
 /// Where a search from the feet begins (clojurecraft's `start-cell`).
 fn start_cell(cells: &mut Cells<'_>, from: Cell, under_box: &[Cell]) -> Option<Cell> {
-    if cells.standable(from) {
+    // Issue 71: with wading on, a route starts in water too (`Cells::node`).
+    if cells.node(from) {
         return Some(from);
     }
     let (x, y, z) = from;
@@ -1064,7 +1122,7 @@ fn start_cell(cells: &mut Cells<'_>, from: Cell, under_box: &[Cell]) -> Option<C
         .iter()
         .copied()
         .chain(near)
-        .find(|c| cells.standable(*c))
+        .find(|c| cells.node(*c))
 }
 
 /// A route for the feet from `from` toward `goal` (clojurecraft's `plan`): pure and
