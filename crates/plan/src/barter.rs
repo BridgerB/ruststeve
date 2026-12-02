@@ -1671,7 +1671,8 @@ impl Plan {
 
     /// Whether the planner's own safety rows have nothing to answer, so the barter may begin
     /// work (a gather, a start): health at or over `engage_health` (the rest's line), no shooter
-    /// in range (`cover::shooters`), and no hit in `quiet_ticks`. Race 46874463690 lane 1: a
+    /// in range (`cover::shooters`' kinds and ranges, a calm piglin not one), and no hit in
+    /// `quiet_ticks`. Race 46874463690 lane 1: a
     /// skeleton shooting every 60 ticks, the gather dug seven ores between its arrows ahead of
     /// the cover row, from 17.5 health to 7.9 before the bot took cover, and it died. Noted once
     /// a `note_every` when it holds the barter back: `barter held: not quiet`.
@@ -1681,7 +1682,20 @@ impl Plan {
             .as_ref()
             .map_or(18.0, |t| t.survival.engage_health);
         let health = w.player.health.unwrap_or(0.0);
-        let shooters = crate::cover::shooters(w).len();
+        // `cover::shooters`'s kinds and ranges, but a calm piglin (an adult, not aggressive) is
+        // the barter's partner, not a shooter: counted, it would hold every start.
+        let body_pos = w.body.map_or([0.0; 3], |b| b.pos);
+        let shooters = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && !calm(e))
+            .filter(|e| {
+                let d = dist(e.pos, body_pos);
+                (crate::cover::FAR_SHOOTERS.contains(&e.kind) && d <= crate::cover::COVER_RANGE)
+                    || (crate::cover::NEAR_SHOOTERS.contains(&e.kind)
+                        && d <= crate::cover::NEAR_RANGE)
+            })
+            .count();
         let hit = w
             .hits
             .iter()
