@@ -30,6 +30,9 @@ use protocol::{C2s, Out, PlayerCommandAction, S2c, Session};
 pub mod biome;
 pub mod stage;
 pub mod time;
+// >>> structures (84): structure markers seen as a column arrives (`observe_column_markers`).
+mod structures;
+// <<< structures (84)
 pub use biome::{BIOME_REGISTRY, ticks};
 pub use stage::Stage;
 
@@ -1373,13 +1376,29 @@ impl World {
         let cell = (pos.x, pos.y, pos.z);
         self.memory
             .forget_sign(&dim, cell, data::block_of_state(state));
+        // >>> structures (84): a marker the cell no longer holds leaves the record.
+        self.memory
+            .forget_marker(&dim, cell, data::block_of_state(state));
+        // <<< structures (84)
         let sign = memory::is_sign(state);
         let watched = memory::watched_in(&dim, state) || self.memory.on_record(&dim, cell);
-        if !sign && !watched {
+        // >>> structures (84): a structure's marker (planks only with water on a face), judged as a
+        // sign is: a marker-only cell pends on the signs' list (`of` below), whose look round
+        // only judges the cell again through here. The kind first: no other cell reads its
+        // neighbours before the early return.
+        let maybe_marker = memory::structures::is_marker(&dim, state);
+        if !sign && !watched && !maybe_marker {
             return;
         }
+        // <<< structures (84)
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
+        // >>> structures (84)
+        let marker = maybe_marker && memory::structures::wants(&dim, state, &neighbours);
+        if !sign && !watched && !marker {
+            return;
+        }
+        // <<< structures (84)
         // >>> seen (gen): exposed means seen (brain/ruststeve/decisions/strict-no-xray.md). A
         // face no source sees now waits on the pending list for a look round's ray.
         let face = neighbours.iter().any(|n| memory::sight::open(*n));
@@ -1399,6 +1418,12 @@ impl World {
             if sign {
                 self.memory.record_sign(&seen);
             }
+            // >>> structures (84)
+            if marker {
+                self.memory
+                    .record_marker(&seen, neighbours, self.session.server_ticks);
+            }
+            // <<< structures (84)
             if watched {
                 self.memory.record(seen, self.session.server_ticks);
             }
@@ -1858,6 +1883,10 @@ impl World {
         for c in cells {
             self.observe(c);
         }
+        // >>> structures (84): markers after the column's ores, so they never take the load's
+        // rays first (`memory::structures::MARKER_RAYS_LEFT`).
+        self.observe_column_markers(at, &column);
+        // <<< structures (84)
     }
 
     fn set_block(&mut self, (x, y, z): (i32, i32, i32), state: u32) {

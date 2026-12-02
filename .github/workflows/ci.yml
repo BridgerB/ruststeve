@@ -51,7 +51,10 @@ jobs:
 
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
+    # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests): 35 leaves
+    # room for both. Set in issue 84 PR.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: rustup show

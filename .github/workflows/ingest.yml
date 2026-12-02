@@ -125,8 +125,19 @@ jobs:
         run: |
           set -euo pipefail
           tar --zstd -cf insight.surrealkv.tar.zst -C store insight
-          if ! gh release view insight-latest > /dev/null 2>&1; then
-            gh release create insight-latest --prerelease --title "insight store (latest)" \
-              --notes "The SurrealDB 4 insight store built by ingest from every race. Schema: schema/insight-v1.surql. Open read-only with @surrealdb/node at surrealkv://<unpacked>/insight?versioned=true, namespace ruststeve, database insight."
+          # `gh release view` has called a release that exists missing (race.yml's publish, races
+          # 46812595637 and 46803690712): one REST lookup, its error printed, and a create that
+          # finds the tag taken goes on; the upload is tried 3 times.
+          if ! out="$(gh api "repos/${{ github.repository }}/releases/tags/insight-latest" --jq '.id' 2>&1)"; then
+            echo "insight-latest lookup: $out"
+            if ! out="$(gh release create insight-latest --prerelease --title "insight store (latest)" \
+              --notes "The SurrealDB 4 insight store built by ingest from every race. Schema: schema/insight-v1.surql. Open read-only with @surrealdb/node at surrealkv://<unpacked>/insight?versioned=true, namespace ruststeve, database insight." 2>&1)"; then
+              echo "insight-latest create: $out"
+              case "$out" in *"already exists"*) ;; *) exit 1 ;; esac
+            fi
           fi
-          gh release upload insight-latest insight.surrealkv.tar.zst --clobber
+          for i in 1 2 3; do
+            if gh release upload insight-latest insight.surrealkv.tar.zst --clobber; then break; fi
+            if [ "$i" -eq 3 ]; then exit 1; fi
+            sleep 30
+          done
