@@ -1147,3 +1147,102 @@ fn loot_a_piglin_takes_back_is_noted_not_got() {
     p.barter_step(&w, 312);
     assert_eq!(noted(&p, "barter loot taken back"), 1);
 }
+
+// --- the gold supply out of a barter (wall 3) ---
+
+#[test]
+fn a_seen_gold_ore_near_is_gathered_between_tasks() {
+    // Out of a barter (no piglin near), the task in hand done: the ore 2 east is walked to or
+    // dug, noted `barter gather`; its dig done is `barter gold mined`.
+    let ore = [10, 63, 8];
+    let mut w = ore_world(ore);
+    assert!(rules().gather);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.barter_step(&w, 100).is_none());
+    assert!(!p.barter.on);
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre at [10, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        matches!(p.task, Task::Dig(_) | Task::Explore(_)),
+        "{:?}",
+        p.task
+    );
+    assert_eq!(p.barter.dig, Some((ore, BlockKind::NetherGoldOre)));
+    set(&mut w, ore, BlockKind::Air);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 4));
+    p.barter_step(&w, 140);
+    assert_eq!(
+        noted(&p, "barter gold mined NetherGoldOre"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn no_gather_while_a_task_runs_or_with_enough_gold_or_switched_off() {
+    let ore = [10, 63, 8];
+    // A task in hand: never cut for gold.
+    let w = ore_world(ore);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::Dig(plan::dig::Dig::new(&w, (8, 63, 9), 90));
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+    // Gold enough held (`gather_ingots`).
+    let mut w = ore_world(ore);
+    w.inventory
+        .slots
+        .insert(20, (ItemKind::GoldIngot, rules().gather_ingots));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+    // The switch off.
+    let w = ore_world(ore);
+    let mut t = (*table()).clone();
+    t.barter.gather = false;
+    let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+}
+
+#[test]
+fn a_far_gold_ore_is_not_gathered() {
+    // 16 east, alone: past `gather_ticks_per_ingot`, within the barter's own price.
+    let w = ore_world([24, 63, 8]);
+    let s = barter::source(&w, &rules(), &[]).unwrap();
+    assert!(s.ticks_per_ingot > rules().gather_ticks_per_ingot, "{s:?}");
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+}
+
+#[test]
+fn golden_boots_are_made_early_from_nuggets_at_a_held_table() {
+    // 36 nuggets (4 ingots) and a table held, no boots, no piglin: the boots come first.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots early"), 1, "{:?}", notes(&p));
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?}",
+        p.task
+    );
+    // Golden boots held: no early boots.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots early"), 0);
+}

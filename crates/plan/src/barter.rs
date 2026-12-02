@@ -5,7 +5,7 @@
 //!
 //! | # | Row id | When | Act |
 //! |---|---|---|---|
-//! | 1 | `off` | no barter on (out of the Nether, the pearls at the goal, none to trade with, too little gold) | the boots rule only: golden on with a piglin near, the best boots back once none is |
+//! | 1 | `off` | no barter on (out of the Nether, the pearls at the goal, none to trade with, too little gold) | the supply between tasks (`barter_supply`: the boots made early, a cheap seen ore gathered), then the boots rule: golden on with a piglin near, the best boots back once none is |
 //! | 2 | `danger` | health at or under `danger_health`, a hit from a piglin or a brute, a brute or an angry piglin within `anger_radius` | `barter end`; never a fight |
 //! | 3 | `done` | `pearls_wanted` pearls held | `barter end` |
 //! | 4 | `stall` | no throw, pick-up, gold mined or craft in `stall_ticks`, or past `cap_ticks` | `barter end` |
@@ -96,6 +96,9 @@ pub struct BarterRules {
     pub starts_max: u32,
     pub build_every: u64,
     pub note_every: u64,
+    pub gather: bool,
+    pub gather_ticks_per_ingot: u64,
+    pub gather_ingots: i32,
 }
 
 impl Default for BarterRules {
@@ -141,6 +144,9 @@ impl Default for BarterRules {
             starts_max: 3,
             build_every: 10,
             note_every: 600,
+            gather: false,
+            gather_ticks_per_ingot: 160,
+            gather_ingots: 20,
         }
     }
 }
@@ -1068,7 +1074,10 @@ impl Plan {
         }
         self.barter_pickups(w, tick);
         if !self.barter.on && !self.barter_start(w, tick, &r) {
-            // 1. off: the boots rule only.
+            // 1. off: the gold supply (`barter_supply`), then the boots rule.
+            if let Some(c) = self.barter_supply(w, tick, &r) {
+                return c;
+            }
             return self.boots_rule(w, tick, &r);
         }
         let feet = arr(path::stand_cell(w, body.pos));
@@ -1117,7 +1126,7 @@ impl Plan {
             return self.barter_end(w, tick, Row::Out, why);
         }
         // 6. craft.
-        if let Some(c) = self.barter_craft(w, tick, &r) {
+        if let Some(c) = self.barter_craft(w, tick, Self::ingots_needed(w, &r)) {
             return c;
         }
         let g = Gold::held(w);
@@ -1635,13 +1644,76 @@ impl Plan {
         }
     }
 
+    /// Row 1's supply, out of a barter (docs/problems/barter.md wall 3: the barter never started
+    /// because no bot gathered gold; the census's 17 to 24 seen ores a run were passed by). With
+    /// `gather` on, in the Nether, under the pearls' goal, no barter danger, and the task in hand
+    /// done (between tasks only, so no task is cut):
+    /// - **boots early**: no piglin-safe piece worn or golden boots held, and the gold held makes
+    ///   the boots' ingots: the nuggets to ingots and the boots crafted (`barter_craft` with the
+    ///   boots' need), so a piglin met later stays neutral (race 46818611742: a bot with no gold
+    ///   died to two piglins);
+    /// - **gather**: under `gather_ingots` held, a seen gold source at no more than
+    ///   `gather_ticks_per_ingot` (`survey`'s price, the anger box kept) walked to and dug, as
+    ///   row 8 does in a barter (`barter gather`, then `barter gold mined`).
+    ///
+    /// The dig in hand is watched every tick (`barter_dig_watch`). `None` lets the planner run.
+    fn barter_supply(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
+        let body = w.body?;
+        self.barter_dig_watch(w, tick, r, body.pos);
+        if !r.gather
+            || !r.dig_gold
+            || !in_nether(w)
+            || !matches!(self.task, Task::Idle)
+            || craft::count(w, ItemKind::EnderPearl) >= self.pearls_wanted()
+        {
+            return None;
+        }
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        if self.barter_danger(w, r, eye).is_some() {
+            return None;
+        }
+        let g = Gold::held(w);
+        let boots = safe_armour(w) || craft::count(w, ItemKind::GoldenBoots) > 0;
+        if !boots && self.table_at_hand(w, tick) && self.ingots_reachable(w, tick) >= boots_ingots()
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "boots early",
+                "barter boots early".to_owned(),
+                format!("{g:?} held: golden boots made before any barter, so piglins stay neutral"),
+            );
+            if let Some(c) = self.barter_craft(w, tick, boots_ingots()) {
+                return Some(c);
+            }
+        }
+        if g.worth() >= r.gather_ingots {
+            return None;
+        }
+        let sv = self.barter_survey(w, tick, r);
+        let s = sv
+            .best
+            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot)?;
+        if !self.mining_allowed(w, tick, r) {
+            return None;
+        }
+        self.note(
+            tick,
+            format!("barter gather {:?} at {:?}", s.kind, s.cell),
+            format!(
+                "{} ticks an ingot (at most {}); {g:?} held, {} mined in the run",
+                s.ticks_per_ingot, r.gather_ticks_per_ingot, self.barter.mined
+            ),
+        );
+        Some(self.barter_gold(w, tick, r, s, eye))
+    }
+
     /// Row 6: a gold block to ingots (2x2), nine nuggets to an ingot at a table, golden boots at a
     /// table when no safe piece is worn or held and the ingots held cover the boots and
     /// `trades_min` throws; a held table placed first, else one made from planks or logs.
-    fn barter_craft(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
+    fn barter_craft(&mut self, w: &World, tick: u64, need: i32) -> Option<Option<Controls>> {
         let g = Gold::held(w);
         let boots = safe_armour(w) || craft::count(w, ItemKind::GoldenBoots) > 0;
-        let need = Self::ingots_needed(w, r);
         let (id, table) = if g.blocks > 0 && g.ingots < need {
             ("gold_ingot_from_gold_block", false)
         } else if g.nuggets >= nuggets_per_ingot() {
