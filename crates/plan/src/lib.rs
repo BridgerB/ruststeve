@@ -13,10 +13,14 @@ pub mod arrival;
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
+pub mod bed; // beds (79)
 // <<< base
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 // <<< E8
+// >>> potions (issue 85)
+pub mod brew;
+// <<< potions
 pub mod build;
 // >>> pearls (P3, issue 18e/f)
 pub mod burrow;
@@ -120,6 +124,12 @@ pub mod strike;
 pub mod stronghold;
 // <<< stronghold
 pub mod tunnel;
+// >>> 76 (volley)
+pub mod volley;
+// <<< 76
+// >>> 76 (bow_kit)
+pub mod bow_kit;
+// <<< 76
 pub mod walk;
 
 use std::collections::BTreeMap;
@@ -570,6 +580,10 @@ pub enum Task {
     Stash(Box<stash::Stash>),
     Fetch(Box<stash::Fetch>),
     // <<< stash
+    // >>> potions (issue 85)
+    /// One brew at a placed brewing stand (`brew`).
+    Brew(Box<brew::Brew>),
+    // <<< potions
     /// Place a block and dig it again for its chance drop (flint, issue 13b).
     Redig(Box<redig::Redig>),
     /// A bucket filled at a surface water source (issue 14b).
@@ -613,6 +627,9 @@ impl Task {
             Task::Stash(_) => "stash",
             Task::Fetch(_) => "fetch",
             // <<< stash
+            // >>> potions (issue 85)
+            Task::Brew(_) => "brew",
+            // <<< potions
             Task::Redig(_) => "redig",
             Task::Scoop(_) => "scoop",
             Task::Cast(_) => "cast",
@@ -641,6 +658,7 @@ impl Task {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -938,6 +956,10 @@ pub struct Plan {
     #[serde(default)]
     pub stash: stash::StashState,
     // <<< stash
+    // >>> potions (issue 85): the drink under way, the brewing and the bottle detour (`brew`).
+    #[serde(default)]
+    pub potions: brew::Leg,
+    // <<< potions
     // >>> structures (84): the structures seen and noted, the detours weighed, the trip in hand
     // (`structures`).
     #[serde(default)]
@@ -1061,6 +1083,14 @@ pub struct Plan {
     #[serde(default)]
     pub bow: bow::BowState,
     // <<< E8
+    // >>> 76 (the bow against mobs, docs/problems/bow-mobs.md): the shot at a mob and its counts.
+    #[serde(default)]
+    pub volley: volley::VolleyState,
+    // <<< 76
+    // >>> 76 (bow_kit): the pre-Nether bow kit's clock, tries and notes (bow-mobs.md wall 1).
+    #[serde(default)]
+    pub bow_kit: bow_kit::BowKitState,
+    // <<< 76
     // >>> seen (gen): blocks refused for an unseen open face, each said once (newest last).
     #[serde(default)]
     pub unseen_faces: Vec<Cell>,
@@ -1115,6 +1145,10 @@ pub struct Plan {
     #[serde(default)]
     pub seeded: seeded::SeededNotes,
     // <<< seeded (gen)
+    // >>> beds (79): the bed's wool, craft, night and morning (`bed::Beds`).
+    #[serde(default)]
+    pub beds: bed::Beds,
+    // <<< beds (79)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1224,6 +1258,9 @@ impl Plan {
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
             // <<< stash
+            // >>> potions (issue 85)
+            potions: brew::Leg::new(),
+            // <<< potions
             // >>> structures (84)
             structures: structures::StructuresState::default(),
             // >>> G4
@@ -1285,6 +1322,12 @@ impl Plan {
             // >>> E8
             bow: bow::BowState::default(),
             // <<< E8
+            // >>> 76
+            volley: volley::VolleyState::default(),
+            // <<< 76
+            // >>> 76 (bow_kit)
+            bow_kit: bow_kit::BowKitState::default(),
+            // <<< 76
             // >>> seen (gen)
             unseen_faces: Vec::new(),
             unseen_refused: 0,
@@ -1314,6 +1357,7 @@ impl Plan {
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
+            beds: bed::Beds::default(), // beds (79)
             acts: Vec::new(),
         }
     }
@@ -1334,6 +1378,7 @@ impl Plan {
         // >>> stash (issue 77): what is wanted is fetched from the home chest.
         self.stash.fetch_due = true;
         // <<< stash
+        self.beds.respawn_due = true; // beds (79)
         self.note(
             tick,
             format!("died ({killer}) and respawned"),
@@ -1405,6 +1450,9 @@ impl Plan {
         // >>> seeded (gen)
         self.seeded_watch(w);
         // <<< seeded (gen)
+        // >>> beds (79): where a respawn put the body, against the bed's respawn point.
+        self.bed_respawn_watch(w);
+        // <<< beds (79)
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
@@ -1757,6 +1805,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -1877,6 +1926,14 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> beds (79): the run's bed counts, once.
+        let beds = self.bed_counts();
+        self.note(
+            at,
+            format!("beds: {beds}"),
+            "the run's bed counts (issue 79)".to_owned(),
+        );
+        // <<< beds (79)
         // >>> seeded (gen): the seeded cells no source of this run ever admitted.
         if self.seeded.told.is_some() {
             self.note(
@@ -2216,6 +2273,9 @@ impl Plan {
             Task::Idle => (
                 Controls {
                     sneak: idle_sneak,
+                    // >>> beds (79): the look a bed is placed along.
+                    yaw: self.beds.face.unwrap_or_default(),
+                    // <<< beds (79)
                     ..Controls::default()
                 },
                 TaskStatus::Running,
@@ -2260,6 +2320,9 @@ impl Plan {
             // >>> stash (issue 77): the one call site of `stash::Plan::chest_step`.
             Task::Stash(_) | Task::Fetch(_) => return self.chest_step(w, tick),
             // <<< stash
+            // >>> potions (issue 85): the one call site of `brew::Plan::brew_step`.
+            Task::Brew(_) => return self.brew_step(w, tick),
+            // <<< potions
             Task::Redig(r) => {
                 let (c, act, status) = r.step(w, tick);
                 self.acts.extend(act);
@@ -2408,6 +2471,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -2509,6 +2573,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -2547,6 +2612,11 @@ impl Plan {
         if table.always.is_empty() {
             return None;
         }
+        // >>> potions (issue 85): a potion that saves a death is drunk ahead of every row.
+        if let Some(c) = self.drink_step(w, tick) {
+            return Some(c);
+        }
+        // <<< potions
         // Armour held and not worn goes on here in the Nether, ahead of the rows: `equip` runs
         // only when a task is chosen, and a defend cuts in before that (blaze-fight wall 1: three
         // bots fought their first blazes bare and put the armour on 220 ticks later).
@@ -2579,6 +2649,30 @@ impl Plan {
             && !end_portal::over_portal(w, body.pos);
         // <<< E2
         let trap = self.traps.tick(w, body, door);
+        // Issue 71: in water too long without dry land is a trap however it swims.
+        if self.traps.soaked == escape::SOAK_AFTER_TICKS {
+            self.note(
+                tick,
+                "escape: soaked, in water too long".to_owned(),
+                format!(
+                    "{} ticks in water without dry land at {:?}",
+                    escape::SOAK_AFTER_TICKS,
+                    path::feet_cell(body.pos)
+                ),
+            );
+        }
+        // Issue 71: afloat but swimming on with the eyes out is no trap; each such swim is noted.
+        if self.traps.swimming == 1 {
+            self.note(
+                tick,
+                "escape: afloat but swimming on, no trap".to_owned(),
+                format!(
+                    "eyes out, {:.3} a tick on the plane (at least {})",
+                    body.vel[0].hypot(body.vel[2]),
+                    escape::SWIM_PACE
+                ),
+            );
+        }
         let rules = &table.survival;
         let mut ignored: Vec<i32> = self
             .ignored_foes
@@ -2586,8 +2680,20 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
+        // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
+        let soft = ignored.clone();
+        self.volley.watch(w, rules, tick);
+        if !matches!(self.task, Task::Defend(_)) {
+            self.volley.let_go_outside(self.task.name());
+            self.acts.append(&mut self.volley.acts);
+        }
+        for (what, why) in std::mem::take(&mut self.volley.notes) {
+            self.note(tick, what, why);
+        }
+        // <<< 76
         // Seven rods held: no blaze is gone after any more (the spawner task walks away).
-        if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
+        if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             ignored.extend(
                 w.entities
                     .iter()
@@ -2799,6 +2905,19 @@ impl Plan {
         } else {
             &[]
         };
+        // >>> 76 (volley): ignored for any reason but the leave-alone; on the way home no shooter
+        // is gone after at all (the trip's cover takes it).
+        let hard: Vec<i32> = ignored
+            .iter()
+            .copied()
+            .filter(|id| !soft.contains(id))
+            .collect();
+        let shot = |state: &volley::VolleyState| {
+            (!home_trip)
+                .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
+                .flatten()
+        };
+        // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
         // cuts it, and a foe or hunger waits for the far shore (wall 24).
@@ -2823,6 +2942,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -2849,6 +2969,9 @@ impl Plan {
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
+                        // >>> 76
+                        || shot(&self.volley).is_some()
+                    // <<< 76
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -2870,6 +2993,11 @@ impl Plan {
                             || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
                             .is_empty()
+                        // >>> string (76, 4d): a seen spider in the dark, during any task.
+                        || (hunt_may_cut(&self.task)
+                            && tick >= self.always_retry_at
+                            && self.string_chance(w, tick).is_some())
+                    // <<< string
                 }
             };
             if in_force {
@@ -2891,6 +3019,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -2961,18 +3090,37 @@ impl Plan {
                         defend::hostile(e.kind)
                     });
                     // <<< sight
-                    defend::foe_except(w, rules, &ignored, never_kinds).map(|(foe, kind)| {
-                        let d = defend::Defend::new(w, foe, kind, rules, tick);
-                        self.note(
-                            tick,
-                            format!("defend {kind:?} {foe} ({:?})", d.stance),
-                            format!(
-                                "a hostile within {}; health {:?}; cut {cut}",
-                                rules.defend_radius, w.player.health
-                            ),
-                        );
-                        Task::Defend(Box::new(d))
-                    })
+                    match defend::foe_except(w, rules, &ignored, never_kinds) {
+                        Some((foe, kind)) => {
+                            let d = defend::Defend::new(w, foe, kind, rules, tick);
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} ({:?})", d.stance),
+                                format!(
+                                    "a hostile within {}; health {:?}; cut {cut}",
+                                    rules.defend_radius, w.player.health
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(d)))
+                        }
+                        // >>> 76 (volley): a shooter the melee leaves, shot from here.
+                        None => shot(&self.volley).map(|(foe, kind)| {
+                            let mut d = defend::Defend::new(w, foe, kind, rules, tick);
+                            d.by_bow = true;
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} (by the bow)"),
+                                format!(
+                                    "a shooter the melee cannot reach (or a shot_only kind) within {}; health {:?}; {} arrows; cut {cut}",
+                                    volley::max_range(kind, rules),
+                                    w.player.health,
+                                    bow::arrows(w)
+                                ),
+                            );
+                            Task::Defend(Box::new(d))
+                        }),
+                        // <<< 76
+                    }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {
                     self.note(
@@ -2985,17 +3133,22 @@ impl Plan {
                     );
                     Task::Eat(eat::Eat::new(w, f, tick))
                 }),
-                make::Always::Hunt => self.choose_prey(w, rules, tick).map(|h| {
-                    self.note(
-                        tick,
-                        format!("hunt {:?} {}", h.kind, h.prey),
-                        format!(
-                            "food {:?} and nothing edible held; cut {cut}",
-                            w.player.food
-                        ),
-                    );
-                    Task::Hunt(Box::new(h))
-                }),
+                // >>> string (76, 4d): the string chance first, noted by the kit.
+                make::Always::Hunt => match self.string_hunt(w, tick) {
+                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    // <<< string
+                    None => self.choose_prey(w, rules, tick).map(|h| {
+                        self.note(
+                            tick,
+                            format!("hunt {:?} {}", h.kind, h.prey),
+                            format!(
+                                "food {:?} and nothing edible held; cut {cut}",
+                                w.player.food
+                            ),
+                        );
+                        Task::Hunt(Box::new(h))
+                    }),
+                },
             };
             let Some(task) = task else {
                 self.always_retry_at = tick + RETRY_TICKS;
@@ -3023,7 +3176,34 @@ impl Plan {
             }
             Task::Defend(d) => {
                 let (sent, landed) = (d.swings, d.landed);
-                let (mut c, act, status) = d.step(w, rules, tick);
+                // >>> 76 (volley): an arrow that hurt the foe is a blow landed (its patience and
+                // wall 30's leave-alone read it); the volley takes the tick when it has a shot.
+                if self.volley.hit_now.contains(&d.foe) {
+                    d.last_hit_at = tick;
+                }
+                let (c, act, status) = match self.volley.step(w, rules, d, tick) {
+                    Some(r) => r,
+                    None => d.step(w, rules, tick),
+                };
+                // After the fight, with no foe near, arrows and bows lying in sight are picked up
+                // on a found route, the defend held until the walk ends.
+                let (mut c, act, status) = if status == defend::DefendStatus::Done {
+                    let quiet = defend::foe_except(w, rules, &ignored, never_kinds).is_none()
+                        && defend::nearest_foe(w, rules.ranged_radius).is_none();
+                    match self.volley.collect(w, rules, quiet, tick) {
+                        Some(c) => (c, act, defend::DefendStatus::Running),
+                        None => (c, act, status),
+                    }
+                } else {
+                    (c, act, status)
+                };
+                self.acts.append(&mut self.volley.acts);
+                said.extend(
+                    std::mem::take(&mut self.volley.notes)
+                        .into_iter()
+                        .map(|(what, why)| format!("{what}: {why}")),
+                );
+                // <<< 76
                 // >>> Q8 (issue 19): a fight at a lava edge sneaks: the server holds a sneaking
                 // body on its block, its own steps and a knock-back (race 45758211666 lane 2 was
                 // hit into the lava sea fighting small cubes on the island by the join).
@@ -3032,7 +3212,7 @@ impl Plan {
                     d.edge_sneak_ticks += 1;
                 }
                 // <<< Q8
-                said = std::mem::take(&mut d.notes);
+                said.extend(std::mem::take(&mut d.notes));
                 self.swings_sent += u64::from(d.swings.saturating_sub(sent));
                 self.swings_landed += u64::from(d.landed.saturating_sub(landed));
                 let ended = match status {
@@ -3094,7 +3274,18 @@ impl Plan {
                             d.foot_counts.stands,
                             d.foot_counts.stand_ticks,
                             d.dug_in_ticks
+                        )
+                        // >>> 76
+                        + &format!(
+                            ", {} creeper ranks{}; volley {} shots, {} hits, {} misses, {} kills",
+                            d.creeper_ranks,
+                            if d.by_bow { ", by the bow" } else { "" },
+                            self.volley.shots,
+                            self.volley.hits,
+                            self.volley.misses,
+                            self.volley.kills
                         )))
+                        // <<< 76
                     }
                 };
                 (c, act, ended)
@@ -3130,6 +3321,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -3314,6 +3506,9 @@ impl Plan {
             Some(k) => k.junk(reached, &ctx),
             None => self.junk_lists(&ctx),
         };
+        // >>> beds (79): wool is no junk while a bed is wanted and none is held.
+        let junk = self.bed_keep_wool(w, junk, tick);
+        // <<< beds (79)
         // The least needed stack goes first; the fallback keeps the old slot order.
         let rank = |kind: data::ItemKind, held: i32| {
             table
@@ -3485,6 +3680,11 @@ impl Plan {
             return t;
         }
         // <<< overland and stronghold
+        // >>> potions (issue 85): the bottle detour before the Nether, the brewing after the rods.
+        if let Some(t) = self.potions_task(w, tick) {
+            return t;
+        }
+        // <<< potions
         if w.dimension
             .as_ref()
             .is_some_and(|d| d.name == "minecraft:the_nether")
@@ -3504,7 +3704,7 @@ impl Plan {
                 // (issue 17: the leave walk, then the endermen).
                 if w.stage_reached
                     .is_some_and(|s| s >= world::stage::Stage::Fortress)
-                    || craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED
+                    || craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
                 {
                     return self.spawner_task(w, tick);
                 }
@@ -3514,6 +3714,12 @@ impl Plan {
             self.note(tick, "nether met".to_owned(), "through a portal".to_owned());
             return Task::Idle;
         }
+        // >>> 76 (bow_kit): string lying from a spider killed, picked up while safe before the
+        // Nether (bow-mobs.md wall 4).
+        if let Some(t) = self.bow_kit_string_step(w, tick) {
+            return t;
+        }
+        // <<< 76
         let seen = world::stage::kind_near(w, data::BlockKind::NetherPortal, PORTAL_CHUNKS);
         let cells: Vec<Cell> = self
             .portal
@@ -3978,7 +4184,8 @@ impl Plan {
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
     /// At the spawner the bot holds its ground: the `defend` row fights the blazes that come.
     fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
-        if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
+        // potions (issue 85): two more rods while the brewing is wanted.
+        if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             // Held: out of the blazes' reach before the aim is met, not stood among them (in the
             // whole-stage model two seeds held 7 rods at ticks 2,537 and 2,099 and died at 3,440
             // and 10,540, still at the spawner; the defend row leaves blazes alone from now).
@@ -4493,6 +4700,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): by day, wool from a sheep seen and the bed crafted.
+        if let Some(t) = self.bed_day(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
@@ -4638,6 +4850,12 @@ impl Plan {
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
+            // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            if let Some(t) = self.bow_kit_task(w, tick) {
+                return Flow::Task(Box::new(t));
+            }
+            // <<< 76
             if world::stage::Stage::Ready.holds(w)
                 // >>> stash (issue 77): not ready while the home chest's logs are wanted.
                 && self.chest_logs(w) == 0
@@ -4654,6 +4872,9 @@ impl Plan {
                     "ready".to_owned(),
                     format!("the kit, {logs} logs and {food} food points held under the open sky"),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "ready before the kit ended");
+                // <<< 76
                 return Flow::On;
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
@@ -4668,6 +4889,9 @@ impl Plan {
                     "not ready".to_owned(),
                     "no way up to the surface: on to the cast as it is".to_owned(),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "no way up to the surface");
+                // <<< 76
                 return Flow::On;
             }
         }
@@ -4878,6 +5102,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): the bed wherever the dark finds the bot.
+        if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -5467,6 +5696,11 @@ impl Plan {
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach
     /// with none held is dug and taken along (a table left behind costs a log).
     fn carry_table(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // >>> beds (79): the table placed for the bed stays until the bed is made.
+        if self.bed_keeps_table(w, tick) {
+            return None;
+        }
+        // <<< beds (79)
         if held(w)
             .get(&data::ItemKind::CraftingTable)
             .copied()

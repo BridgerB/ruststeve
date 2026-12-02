@@ -406,7 +406,54 @@ pub struct Survival {
     /// Ticks the bot waits in its nook in a soul sand valley before it goes on.
     #[serde(default)]
     pub valley_wait_ticks: u64,
+    // >>> 76 (volley)
+    /// Issue 76 (crate::volley): shooters the melee loop cannot reach are shot with the bow.
+    #[serde(default)]
+    pub bow_shoot: bool,
+    /// A bow with fewer uses left is never drawn (it breaks on the release).
+    #[serde(default = "bow_min_uses")]
+    pub bow_min_uses: i32,
+    /// Misses on one foe before it is left alone a while.
+    #[serde(default = "volley_misses")]
+    pub volley_misses: u32,
+    /// No shot at a mob farther than this.
+    #[serde(default = "volley_max_range")]
+    pub volley_max_range: f64,
+    /// Arrows and bows within this of the feet are picked up after a fight.
+    #[serde(default = "volley_pick_radius")]
+    pub volley_pick_radius: f64,
+    /// Kinds shot with the bow and never fought in melee (a ghast): not in `ranged`, which the
+    /// melee defend chases, and skipped by `defend::foe_except`'s near branch, so not even one
+    /// within `defend_radius` is a melee foe.
+    #[serde(default)]
+    pub shot_only: Vec<String>,
+    /// No shot at a `shot_only` mob farther than this.
+    #[serde(default = "shot_only_max_range")]
+    pub shot_only_max_range: f64,
+    // <<< 76
 }
+
+// >>> 76 (volley)
+fn bow_min_uses() -> i32 {
+    2
+}
+
+fn volley_misses() -> u32 {
+    4
+}
+
+fn volley_max_range() -> f64 {
+    24.0
+}
+
+fn volley_pick_radius() -> f64 {
+    12.0
+}
+
+fn shot_only_max_range() -> f64 {
+    40.0
+}
+// <<< 76
 
 fn flee_radius() -> f64 {
     8.0
@@ -536,6 +583,15 @@ impl Default for Survival {
             forest_wait_ticks: 0,
             travel_way: Vec::new(),
             valley_wait_ticks: 0,
+            // >>> 76 (volley)
+            bow_shoot: false,
+            bow_min_uses: bow_min_uses(),
+            volley_misses: volley_misses(),
+            volley_max_range: volley_max_range(),
+            volley_pick_radius: volley_pick_radius(),
+            shot_only: Vec::new(),
+            shot_only_max_range: shot_only_max_range(),
+            // <<< 76
         }
     }
 }
@@ -604,6 +660,15 @@ pub struct SurvivalRules {
     pub kit_shields: i32,
     pub kit_iron_pickaxe: i32,
     pub spare_pickaxes: i32,
+    // >>> 76 (volley)
+    pub bow_shoot: bool,
+    pub bow_min_uses: i32,
+    pub volley_misses: u32,
+    pub volley_max_range: f64,
+    pub volley_pick_radius: f64,
+    pub shot_only: Vec<data::EntityKind>,
+    pub shot_only_max_range: f64,
+    // <<< 76
 }
 
 /// An always-row of `config/goals.toml` (clojurecraft's `:goal/always?` rows): a trap it
@@ -928,6 +993,20 @@ impl Table {
                 forest_wait_ticks: g.survival.forest_wait_ticks,
                 travel_way: g.survival.travel_way.clone(),
                 valley_wait_ticks: g.survival.valley_wait_ticks,
+                // >>> 76 (volley)
+                bow_shoot: g.survival.bow_shoot,
+                bow_min_uses: g.survival.bow_min_uses,
+                volley_misses: g.survival.volley_misses,
+                volley_max_range: g.survival.volley_max_range,
+                volley_pick_radius: g.survival.volley_pick_radius,
+                shot_only: g
+                    .survival
+                    .shot_only
+                    .iter()
+                    .map(entity)
+                    .collect::<Result<_, _>>()?,
+                shot_only_max_range: g.survival.shot_only_max_range,
+                // <<< 76
             },
             base: g.base.clone(),
             // >>> overland and stronghold (Q4)

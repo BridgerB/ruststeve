@@ -503,6 +503,39 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# >>> 76 (volley, docs/problems/bow-mobs.md): the bow against mobs (plan::volley). bow_shoot: a
+# shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
+# flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
+bow_shoot = true
+# A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
+# hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
+bow_min_uses = 2
+# Misses on one foe before it is left alone FAILURE_MEMORY_TICKS: the crystal shot's bow::MISSES
+# (4), the figure the End's open crystals were judged on (docs/problems/end-bow.md).
+volley_misses = 4
+# No shot farther: the server's spread is 0.0070 of the range an axis (triangle(0, 0.0172275),
+# bow.rs), 0.17 at 24 against a mob's half width 0.3 and the margin; nearer than the crystal's 64
+# because a mob moves and its box is a third the width.
+volley_max_range = 24.0
+# Arrows and bows lying within this after a fight are walked to on a found route, no foe near: a
+# player's arrow sticks where it misses, at the target's range or under it; half the shot range
+# keeps the walk short.
+volley_pick_radius = 12.0
+# Shot with the bow, never fought in melee and never in `ranged` (whose kinds the defend chases):
+# a ghast floats out of any strike, has 10 health (Ghast.createAttributes max_health 10.0) and a
+# full-draw arrow does 5 to 6 (2 hits, a crit 1): config/archery.toml (probe 46171938966). Its
+# fireball is never aimed at: an arrow does not return it (archery.toml
+# arrow_returns_ghast_fireball = false); a draw lets go for a dodge instead (volley Bar::Fireball).
+# Never a melee foe, not even within defend_radius: defend::foe_except's near branch skips
+# shot_only kinds (the director's term, bow-mobs wall 3).
+shot_only = ["ghast"]
+# No shot at a shot_only mob farther than this: an arrow takes about 16 ticks to 40 (bow.rs SPEED
+# 3, DRAG 0.99); a ghast drifts at most about 0.25 a tick (archery.toml: an impulse of 0.1 every
+# 2 to 6 ticks under air drag 0.91), 4 blocks over the flight against its half width of 2 and the
+# box margin; the server's spread at 40 is 0.28 an axis (bow.rs). Under the ghast's own fireball
+# range of 64 (the 26.1.2 jar: Ghast$GhastShootFireballGoal.tick, distanceToSqr < 4096.0).
+shot_only_max_range = 40.0
+# <<< 76
 # >>> strafe (70): wall L1 (docs/problems/sprint.md). A batch is collected at most this many times
 # with the same hostile within flee_radius of the furnace; the next collect is held while that
 # foe stays within flee_clear of it, and the bot walks out past flee_clear. Each return is met by
@@ -1457,3 +1490,71 @@ whom_behaviour = false
 whom = true
 # <<< end (80)
 # <<< pumpkin
+
+# >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
+# made under the open sky in the race's second surface phase, before the bot counts as ready. No
+# fortress snapshot held a bow, arrows, string or feathers (probe 46171938966). Loot from the
+# 26.1.2 jar (probe 46174518379): a spider or cave spider drops 0 to 2 string, a chicken 0 to 2
+# feathers, a cobweb 1 string to anything but shears (blocks/cobweb.json), gravel flint at 0.1
+# (blocks/gravel.json); 3 string make the bow, one flint, stick and feather 4 arrows.
+[bow_kit]
+on = true
+# 16 arrows to start (issue 76 plan): four blazes at 4 hits each at full draw
+# (config/archery.toml: 20 health, 5 or 6 a hit); the bow stage's own bar,
+# world::stage::BOW_ARROWS, is 8. A bow with fewer still counts as ready; the count is noted.
+arrows = 16
+# The kit's clock: half a game day of overworld time (12,000 ticks), a first guess for the
+# snapshot run to judge from its noted cost; the end kit's bow phase took up to 18,000.
+ticks = 12000
+# With `night_hunt` off, the night is not walked: at dusk the kit ends (0 ticks sat out).
+night_wait = 0
+# By night spiders are hunted, only with the iron armour worn, over danger_health and with no
+# creeper within flee_radius; else the night is sat out in a hut (bow-mobs.md wall 4: 4 of 4
+# far-fortress bots ended the kit "night" at dusk with 0 string, and spiders spawn by night).
+night_hunt = true
+# The early give-up: no spider, string lying or exposed cobweb in sight for this many ticks
+# ends the kit. Wall 4's 8 typecraft bots spent 1,526 to 4,130 ticks on 12 walks and found
+# none; 3,000 cut the slow ones short. Now 600 (main's decision, 2026-12-02, bow-mobs.md 4d): the
+# paired race 46863918471 against 46863927857 showed the kit's cost as its first 3,300 ticks, 3,000
+# of them this wait with nothing in sight; string after the kit comes off-task (string_reach), so
+# the wait only covers a source about to come in sight. 600 is 30 s, a judgement, judged on the
+# next paired race.
+string_wait = 600
+# Huts the kit may build (one a night, one more after leaving it for a spider), a bound on the
+# blocks spent: a hut is given up at 24 blocks (lib.rs HUT_MAX).
+huts = 3
+# Prey seen within 48 (the end kit's bow_radius), drops within 24 (end_kit_bow's pick-up).
+radius = 48.0
+pick_radius = 24.0
+# Explore walks with nothing in sight, cobwebs and gravel cut: bounds on the tries, so a world
+# with no spiders or chickens near costs walks, not the clock alone.
+walks = 12
+webs = 6
+gravel_digs = 20
+# The string expected from a source (wall 4b: the source is chosen by expected yield, cobwebs
+# first). A cobweb drops 1 string to anything but shears or silk touch; a spider or cave spider
+# 0 to 2 (a uniform count, mean 1), from the 26.1.2 jar's loot_table/blocks/cobweb.json and
+# loot_table/entities/spider.json (read 2026-11-28).
+web_yield = 1.0
+spider_yield = 1.0
+# A cave spider this near a seen spawner counts as the spawner's: the spawner's default spawn
+# range is 4 blocks out (BaseSpawner spawnRange), doubled for the wander after it spawns (a
+# choice, not measured).
+spawner_near = 8.0
+# Wall 4c: when the give-up clock runs out by day the kit waits for the night and runs the night
+# hunt (its guards as above, the hut its held retreat) instead of ending. The longest wait is a
+# whole day's light, day time 0 to dusk: 12,542 ticks (world::time::DUSK, the 26.1.2 jar's
+# timeline/day.json `monsters_burn` false at 12542). The hunt's budget is one night, dusk to dawn:
+# 23,460 - 12,542 = 10,918 ticks (world::time::DAWN, the same track true again at 23460).
+dusk_wait = 12542
+night_budget = 10918
+# The night wait's climb from under ground starts early enough to be up before the dusk margin:
+# its eta is the blocks up times this. Measured: race 46212315589 lane 1 climbed its stairs from
+# y 65 to y 84 (19 blocks) between ticks 3,380 and 5,020 (1,640 ticks, 86 a block); rounded up.
+climb_block_ticks = 90
+# String is opportunistic (main's decision, 2026-12-02; bow-mobs.md 4d): a seen spider in the
+# dark this near is hunted during any task, with the night guards met. 16: a spider's own
+# follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
+# would come at the bot anyway; a guess at the detour, judged on the paired races.
+string_reach = 16.0
+# <<< 76

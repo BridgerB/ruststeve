@@ -69,7 +69,8 @@ pub fn digs(t: &Task) -> bool {
         | Task::Eat(_)
         | Task::Hunt(_)
         | Task::Throw(_)
-        | Task::Dragon(_) => false,
+        | Task::Dragon(_)
+        | Task::Brew(_) => false,
     }
 }
 

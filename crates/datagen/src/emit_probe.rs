@@ -301,15 +301,26 @@ pub fn mobs_rs(g: &Game, p: &Probe) -> Result<String> {
         s,
         "/// Every entity type the game gives attributes to (the living ones): base max health"
     )?;
-    writeln!(s, "/// (`MAX_HEALTH`) and category. Sorted by entity id.")?;
+    writeln!(
+        s,
+        "/// (`MAX_HEALTH`), category, box (`EntityType.getWidth`, `getHeight`) and ticks between"
+    )?;
+    writeln!(
+        s,
+        "/// move packets (`EntityType.updateInterval`). Sorted by entity id."
+    )?;
     writeln!(s, "pub static MOBS: [Mob; {}] = [", rows.len())?;
     for (_, entity, m) in &rows {
         writeln!(
             s,
-            "    Mob {{ entity: EntityKind::{}, max_health: {:?}, category: MobCategory::{} }},",
+            "    Mob {{ entity: EntityKind::{}, max_health: {:?}, category: MobCategory::{}, width: {:?}, height: {:?}, update_interval: {} }},",
             pascal(entity),
             m.max_health,
-            pascal(&m.category)
+            pascal(&m.category),
+            // The game holds them as floats: printed at f32 precision (0.6, not 0.6000000238).
+            m.width as f32,
+            m.height as f32,
+            m.update_interval
         )?;
     }
     writeln!(s, "];\n")?;

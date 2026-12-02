@@ -155,6 +155,7 @@ fn one(a: &Args, config: sim::Config, seed: u64) -> Result<Case, String> {
         items_lost: BTreeMap::new(),
         swings_sent: 0,
         swings_landed: 0,
+        volley: None,
         health: w.player.health,
         pos: w.body.map(|b| b.pos),
         dimension: w.dimension.as_ref().map(|d| d.name.clone()),
