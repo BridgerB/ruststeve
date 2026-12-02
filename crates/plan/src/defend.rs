@@ -108,6 +108,16 @@ pub struct Defend {
     pub crit_wait: u32,
     #[serde(default)]
     pub falling_swings: u32,
+    // >>> crit (74)
+    /// The tick (this fight's clock) a swing of the foe at the bot was last seen: its arm swing
+    /// (`animate` 0, `Entity::swung_at`) or a hit on the bot by its kind (`World::hits`).
+    #[serde(default)]
+    pub foe_swing_at: Option<u64>,
+    /// The server ticks of the foe's last arm swing and of the last hit by its kind, as last
+    /// read, and this fight's tick they were read at: a change is a new swing.
+    #[serde(default)]
+    pub foe_marks: (Option<u64>, Option<u64>, Option<u64>),
+    // <<< crit (74)
     /// The walk to the fight post, when it was last looked for, and whether this tick walked it
     /// (no dodge then: the route is the safe way).
     #[serde(default)]
@@ -145,7 +155,37 @@ pub struct Defend {
     /// What the fight did that the ledger should hold, taken by the planner each tick.
     #[serde(default)]
     pub notes: Vec<String>,
+    // >>> strafe (70)
+    /// Ticks in a row a retreat's route was held with a never-fought foe inside `NEVER_CLOSE`
+    /// but past `route_held_within` (wall L3's flip): noted once when the hold ends.
+    #[serde(default)]
+    pub route_held: u32,
+    /// A retreat's way out of a pocket with no route away (wall L3: a dig, a wall, a pillar).
+    #[serde(default)]
+    pub way_out: crate::retreat_out::WayOut,
+    /// The pressing foe a switch was last held against while a never-fought foe stood within
+    /// `flee_radius` (wall L4): its note is written once a foe.
+    #[serde(default)]
+    pub held_for: Option<i32>,
+    /// Where a held-back retreat's stall was last marked (wall L6): reset by a gain or a blow.
+    #[serde(default)]
+    pub stall: Option<StallMark>,
+    // <<< strafe (70)
 }
+
+// >>> strafe (70): wall L6
+/// A held-back retreat's mark (wall L6): the tick, the foe's distance, the feet, the bot's health
+/// and the blows landed then. A gain of `retreat_stall_gain` on the distance or the feet, or a
+/// blow either way, marks again; `retreat_stall_ticks` from the mark with none ends the retreat.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StallMark {
+    pub tick: u64,
+    pub d: f64,
+    pub feet: [f64; 3],
+    pub health: Option<f32>,
+    pub landed: u32,
+}
+// <<< strafe (70)
 
 /// A blaze's box (vanilla `EntityType.BLAZE`: 0.6 wide, 1.8 high).
 const SHOOTER_HALF_WIDTH: f64 = 0.3;
@@ -288,6 +328,40 @@ pub fn away_step(w: &World, body: &physics::Body, foe: [f64; 3]) -> Option<f64> 
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, yaw)| yaw)
 }
+
+// >>> strafe (70): wall L3, never into a dead end.
+/// `away_step` whose step has ground that runs on `run` steps farther from `foe` past it
+/// (`path::open_run`, `Goal::AwayOpen`'s own test): away steps walked a bot into a corridor's
+/// dead end while the creeper came on behind (70-parity's corridor tests; b12's pocket). `None`
+/// when no step of the sixteen has such a run: the retreat then routes, or finds its way out.
+pub fn away_step_open(w: &World, body: &physics::Body, foe: [f64; 3], run: u32) -> Option<f64> {
+    let now = distance(body.pos, foe);
+    let start = crate::path::feet_cell(body.pos);
+    let foe_cell = crate::path::feet_cell(foe);
+    let mut cells = crate::path::Cells::new(w);
+    (0..16)
+        .map(|i| f64::from(i) * 22.5)
+        .filter_map(|yaw| {
+            let rad = yaw.to_radians();
+            let p = [
+                body.pos[0] - rad.sin() * 1.2,
+                body.pos[1],
+                body.pos[2] + rad.cos() * 1.2,
+            ];
+            let c = crate::path::feet_cell(p);
+            let open = cells.at(c) != crate::path::Class::Solid
+                && cells.at((c.0, c.1 + 1, c.2)) != crate::path::Class::Solid;
+            let gain = distance(p, foe) - now;
+            (open
+                && gain >= 0.3
+                && safe_ahead(w, body, yaw)
+                && crate::path::open_run(&mut cells, c, foe_cell, run, start))
+            .then_some((gain, yaw))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, yaw)| yaw)
+}
+// <<< strafe (70)
 // <<< E2
 
 fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
@@ -480,6 +554,17 @@ pub fn foe(w: &World, rules: &SurvivalRules, ignored: &[i32]) -> Option<(i32, En
     foe_except(w, rules, ignored, &[])
 }
 
+// >>> sight (issue 76, the sight rule): a foe is chosen only when seen; a mob unseen within
+// hearing (`seen::HEARING`) is fought only when it is already in reach, struck where the bot
+// stands, never walked to (main's ruling: defend in place, wall off or flee, never path toward).
+fn sight_or_reach(w: &World, body: &physics::Body, e: &world::Entity) -> bool {
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    crate::seen::entity_seen(w, e)
+        || (distance(eye, e.pos) <= STRIKE_REACH
+            && distance(body.pos, e.pos) <= crate::seen::HEARING)
+}
+// <<< sight
+
 /// `foe`, never a mob of `never`'s kinds, hit or not (issue 18: in the hunt a magma cube is
 /// never fought: a no-heal bot loses every trade, and the hunt seals a pocket instead; race
 /// 45586888479 lane 2 was hit by one and then fought it as "provoked").
@@ -528,6 +613,13 @@ pub fn foe_except(
         })
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.defend_radius)
+        // >>> sight (issue 76): judged after the radius, only the near.
+        .filter(|(_, id, _)| {
+            w.entities
+                .get(id)
+                .is_some_and(|e| sight_or_reach(w, &body, e))
+        })
+        // <<< sight
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k));
     if near.is_some() {
@@ -546,6 +638,9 @@ pub fn foe_except(
         .filter(|(_, e)| e.pos[1] - (body.pos[1] + physics::EYE_HEIGHT) <= STRIKE_REACH)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.ranged_radius)
+        // >>> sight (issue 76): a shooter chosen at range only when seen.
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        // <<< sight
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k))
 }
@@ -578,6 +673,13 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
             })
             .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
             .filter(|(d, _, _)| *d <= radius)
+            // >>> sight (issue 76): judged after the radius, only the near.
+            .filter(|(_, id, _)| {
+                w.entities
+                    .get(id)
+                    .is_some_and(|e| sight_or_reach(w, &body, e))
+            })
+            // <<< sight
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
             .map(|(_, id, k)| (id, k))
     };
@@ -592,6 +694,21 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
         })
     })
 }
+
+// >>> strafe (70): wall L4 (docs/problems/strafe.md). Race 46214395151 rs-l02-b03: a creeper
+// retreat at 7.5 switched to a pressing zombie, with creepers at 7 and 8, fought, and was blown up
+// at 7860. The nearest live never-fought foe within `flee_radius`, and its distance: while one
+// stands there, a running defend never turns to a pressing foe.
+pub fn never_fight_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
+    let body = w.body?;
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && rules.never_fight.contains(&e.kind))
+        .map(|(id, e)| (*id, distance(body.pos, e.pos)))
+        .filter(|(_, d)| *d <= rules.flee_radius)
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+}
+// <<< strafe (70)
 
 /// A fireball whose line passes this near the body's middle is stepped out of: clojurecraft
 /// measured 212 small fireballs, and every one of the 24 that hit passed within 1.4 blocks; none
@@ -773,10 +890,20 @@ impl Defend {
             given_up: false,
             crit_wait: 0,
             falling_swings: 0,
+            // >>> crit (74)
+            foe_swing_at: None,
+            foe_marks: (None, None, None),
+            // <<< crit (74)
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
             sweeps_held: 0,
+            // >>> strafe (70)
+            route_held: 0,
+            way_out: Default::default(),
+            held_for: None,
+            stall: None,
+            // <<< strafe (70)
             notes: Vec::new(),
         }
     }
@@ -989,6 +1116,7 @@ impl Defend {
                 yaw,
                 pitch: c.pitch,
                 sprint: false,
+                ..Controls::default()
             };
             return (c, act, status);
         }
@@ -1005,6 +1133,30 @@ impl Defend {
         let Some(body) = w.body else {
             return (still, None, DefendStatus::Done);
         };
+        // >>> strafe (70): wall L4, widened (race 46223696211 rs-l00-b13: fighting a zombie and
+        // a spider, it switched to the spider with creeper#455 at its fuse and died at 3700). A
+        // never-fought foe within `flee_radius` is the defend's foe, whatever it was fighting:
+        // turned to in Retreat, noted.
+        if !rules.never_fight.contains(&self.kind)
+            && let Some((nid, nd)) = never_fight_near(w, rules)
+            && let Some(nkind) = w.entities.get(&nid).map(|e| e.kind)
+        {
+            self.notes.push(format!(
+                "defend turned to {nkind:?} {nid} at {nd:.1} from {:?} {}: a never-fought foe \
+                 within {:.1}",
+                self.kind, self.foe, rules.flee_radius
+            ));
+            self.foe = nid;
+            self.kind = nkind;
+            self.stance = Stance::Retreat;
+            self.last_health = mob_health(w, nid);
+            self.last_hit_at = tick;
+            self.faced_at = None;
+            self.flee = None;
+            self.cover = None;
+            self.no_way = 0;
+        }
+        // <<< strafe (70)
         // A foe pressing the bot comes first: the defend turns to it while its own is farther
         // than `defend_radius` or gone (blaze-fight wall 6).
         let own = w
@@ -1012,7 +1164,29 @@ impl Defend {
             .get(&self.foe)
             .filter(|e| !e.dead)
             .map(|e| distance(body.pos, e.pos));
+        // >>> strafe (70): wall L4. A never-fought foe's retreat is never dropped for a pressing
+        // foe while one stands within `flee_radius`; the hold is noted once a pressing foe.
+        let never_held = rules.never_fight.contains(&self.kind)
+            && own.is_none_or(|d| d > rules.defend_radius)
+            && never_fight_near(w, rules).is_some_and(|(nid, nd)| {
+                if let Some((pid, pkind)) = pressing(w, rules, self.foe)
+                    && self.held_for != Some(pid)
+                {
+                    self.held_for = Some(pid);
+                    self.notes.push(format!(
+                        "defend held on {:?} {} at {:.1}: {pkind:?} {pid} presses, a never-fought \
+                         foe ({nid}) within {:.1} at {nd:.1}",
+                        self.kind,
+                        self.foe,
+                        own.unwrap_or(f64::NAN),
+                        rules.flee_radius
+                    ));
+                }
+                true
+            });
+        // <<< strafe (70)
         if own.is_none_or(|d| d > rules.defend_radius)
+            && !never_held // strafe (70): wall L4
             && let Some((id, kind)) = pressing(w, rules, self.foe)
         {
             self.notes.push(format!(
@@ -1124,6 +1298,133 @@ impl Defend {
                 } else {
                     self.retreat_strike(w, &body, target, tick)
                 };
+                // >>> strafe (70): wall L3's coverage (docs/problems/sprint.md). Which path moves
+                // the retreat, noted when it changes: before, only the first away step was, and a
+                // routed flee or a straight one wrote nothing (race 46157448809).
+                let had_route = self.flee.is_some();
+                let (kind, foe) = (self.kind, self.foe);
+                let path_note =
+                    |path: &str, d: f64| format!("retreat path: {path}, {kind:?} {foe} at {d:.1}");
+                // Wall L3's flip (race 46157448809 rs-l00-b13, tick 5600): one line both ways,
+                // `NEVER_CLOSE`, swapped a route for away steps and back 8 times in 82 ticks, each
+                // swap dropping the route. A route in use is held inside it down to
+                // `route_held_within`; the hold is noted once, with its ticks, when it ends.
+                // The hold lasts while the route does and the foe is past the lower line; its
+                // ticks are those it mattered in, inside `NEVER_CLOSE`.
+                // The hold never walks at the foe (replan probe 46207973042, b13 at 5600 on
+                // c3eca0f2: a route held from 8.0 closed to 4.4, the bot facing the creeper).
+                // Inside `NEVER_CLOSE` a route whose next waypoint is nearer the foe on the plane
+                // than the body is dropped for the away steps, as before the hold.
+                let flat_to_foe = |p: [f64; 3]| (p[0] - pos[0]).hypot(p[2] - pos[2]);
+                // The closing check stands down only while the foe's way in is shut (a wall
+                // placed, or no open way of seen cells two high), read again each tick: its
+                // distance through stone is no step toward it (CI 46210049272: b12's stairs, under
+                // a wall, read as closing on the creeper above and were never walked).
+                let way_shut = never
+                    && (d <= NEVER_CLOSE || self.way_out.standing_down)
+                    && crate::retreat_out::shut(w, pos, body.pos);
+                if way_shut && !self.way_out.standing_down {
+                    // The wall's cell: the try still placing it (the block can stand before its
+                    // "placed", CI 46211770077), else the last placed, else the ground's own.
+                    let placing = match &self.way_out.run {
+                        Some(crate::retreat_out::Try::Wall { cell, .. }) => Some(*cell),
+                        Some(
+                            crate::retreat_out::Try::Dig { .. }
+                            | crate::retreat_out::Try::Pillar { .. },
+                        )
+                        | None => None,
+                    };
+                    let by = placing
+                        .or(self.way_out.wall_at)
+                        .map_or_else(|| "stone".to_owned(), |c| format!("{c:?}"));
+                    self.notes.push(format!(
+                        "retreat path: route closing ignored: way in shut by {by}"
+                    ));
+                    self.way_out.standing_down = true;
+                } else if !way_shut && self.way_out.standing_down {
+                    let n = path_note("route closing checked again: way in open", d);
+                    self.notes.push(n);
+                    self.way_out.standing_down = false;
+                }
+                let closes = if never && d <= NEVER_CLOSE && !way_shut {
+                    self.flee
+                        .as_ref()
+                        .and_then(|(walk, _)| walk.waypoints.as_ref()?.get(walk.at).copied())
+                        .map(|c| flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5]))
+                        .filter(|next| *next < flat_to_foe(body.pos))
+                } else {
+                    None
+                };
+                if let Some(next) = closes {
+                    self.notes.push(format!(
+                        "retreat path: route closes on {kind:?} {foe} ({:.1} -> {next:.1}), away steps",
+                        flat_to_foe(body.pos)
+                    ));
+                    self.flee = None;
+                }
+                let holding = never && had_route && closes.is_none() && d > rules.route_held_within;
+                if holding {
+                    if d <= NEVER_CLOSE {
+                        self.route_held += 1;
+                    }
+                } else if self.route_held > 0 {
+                    let then = if had_route {
+                        "away steps"
+                    } else {
+                        "the route ended"
+                    };
+                    let n = path_note(
+                        &format!(
+                            "route held {} ticks inside {NEVER_CLOSE:.1}, then {then}",
+                            self.route_held
+                        ),
+                        d,
+                    );
+                    self.notes.push(n);
+                    self.route_held = 0;
+                }
+                // A way out of a pocket under way (`retreat_out`: a dig, a wall or a pillar) runs
+                // to its end; its end searches again at once.
+                let out = crate::retreat_out::Numbers::of(rules);
+                let out_label = format!("{kind:?} {foe} at {d:.1}");
+                if never {
+                    let mut said = Vec::new();
+                    let r = self
+                        .way_out
+                        .step(w, &body, pos, out, tick, &mut said, &out_label);
+                    self.notes.append(&mut said);
+                    match r {
+                        crate::retreat_out::Outcome::Running(c, act) => {
+                            return (c, act, DefendStatus::Running);
+                        }
+                        crate::retreat_out::Outcome::Ended => self.fled_at = None,
+                        crate::retreat_out::Outcome::Idle => {}
+                    }
+                }
+                // The step away, only onto ground that runs on (`away_step_open`): into a dead
+                // end it is no way away.
+                let step_away = (never && d <= NEVER_CLOSE)
+                    .then(|| away_step_open(w, &body, pos, rules.away_run))
+                    .flatten();
+                // A route dropped for closing on the foe, and no step away: the only way runs at
+                // it, so the way out (a wall in its way in, a dig away) is judged now, before it
+                // closes (70-parity's corridor: away steps ran into the dead end, the creeper on).
+                if closes.is_some() && step_away.is_none() {
+                    crate::retreat_out::say_only_route(
+                        &mut self.way_out,
+                        &mut self.notes,
+                        format!(
+                            "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                        ),
+                    );
+                    let (_, run) =
+                        self.way_out
+                            .now(w, &body, pos, out, tick, &mut self.notes, &out_label);
+                    if let Some((c, act)) = run {
+                        return (c, act, DefendStatus::Running);
+                    }
+                }
+                // <<< strafe (70)
                 // >>> E2 (issue 20, docs/problems/end-portal.md wall 12): a creeper near is never
                 // struck and never walked back past: each tick the step of the sixteen that most
                 // opens the distance from where it is now, onto a safe floor (race 45886255606
@@ -1131,10 +1432,19 @@ impl Defend {
                 // 9.3 to 3.4 in 20 ticks, dead at 20 health).
                 if never
                     && d <= NEVER_CLOSE
-                    && let Some(yaw) = away_step(w, &body, pos)
+                    && !holding // strafe (70)
+                    && !self.way_out.opened // strafe (70): a way just opened is walked by route
+                    && let Some(yaw) = step_away
+                // strafe (70): onto ground that runs on
                 {
                     self.away_steps += 1;
                     self.flee = None;
+                    // >>> strafe (70)
+                    if self.away_steps == 1 || had_route {
+                        let n = path_note("away steps", d);
+                        self.notes.push(n);
+                    }
+                    // <<< strafe (70)
                     if self.away_steps == 1 {
                         self.notes.push(format!(
                             "{:?} {} at {d:.1}: away steps, never struck (yaw {yaw:.0})",
@@ -1151,6 +1461,7 @@ impl Defend {
                             yaw,
                             pitch: None,
                             sprint: true,
+                            ..Controls::default()
                         },
                         None,
                         DefendStatus::Running,
@@ -1176,43 +1487,197 @@ impl Defend {
                 if moved {
                     self.flee = None;
                 }
+                // >>> strafe (70)
+                let first_search = self.fled_at.is_none();
+                let mut searched_none = false;
+                // A route of no steps is the bot at the goal already, not a route: never taken up,
+                // never noted, never a way out (70-planner's case i: "routed (route 0 steps)" and
+                // "straight" in turn at 17.7, a note each search).
+                let mut arrived = false;
+                // <<< strafe (70)
                 if self.flee.is_none()
                     && self
                         .fled_at
                         .is_none_or(|t| tick.saturating_sub(t) >= FLEE_RETRY_TICKS)
                 {
                     self.fled_at = Some(tick);
-                    let mut walk = crate::walk::Walk::new(
-                        foe_cell,
-                        crate::path::Goal::Away {
+                    // >>> strafe (70): wall L3 in the defend's own flee. First to ground that
+                    // runs on `away_run` steps past the range (`Goal::AwayOpen`), never a pocket;
+                    // none found, the plain way away as before. Race 46157448809 rs-l00-b12: a
+                    // smelt cut by a creeper never reached the retreat loop's walk-out.
+                    let range = reach + CLEAR_MARGIN + 1.0;
+                    let flee_walk = |goal| {
+                        crate::walk::Walk::new(foe_cell, goal, crate::walk::Arrive::Goal, tick)
+                    };
+                    let mut walk = flee_walk(crate::path::Goal::AwayOpen {
+                        pos: foe_cell,
+                        range,
+                        run: rules.away_run,
+                    });
+                    let open =
+                        walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                    if !open {
+                        walk = flee_walk(crate::path::Goal::Away {
                             pos: foe_cell,
-                            range: reach + CLEAR_MARGIN + 1.0,
-                        },
-                        crate::walk::Arrive::Goal,
-                        tick,
-                    );
-                    if walk.route_now(w, tick) {
+                            range,
+                        });
+                    }
+                    // <<< strafe (70)
+                    // >>> strafe (70)
+                    let took = open || walk.route_now(w, tick);
+                    let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
+                    // <<< strafe (70)
+                    // >>> strafe (70): a route from a never-fought foe that passes nearer it
+                    // than the bot stands, or inside `NEVER_CLOSE`, is no route: never taken up,
+                    // and the way out is judged. The whole route, not its first step (probe
+                    // 46216447540: a dead end's only route ran past the creeper; taken at 7.7, it
+                    // walked the bot at it and dropped at 6.0, then again, a loop at its fuse).
+                    let floor = flat_to_foe(body.pos).min(NEVER_CLOSE);
+                    let route_closes = never
+                        && !way_shut
+                        && walk.waypoints.as_ref().is_some_and(|p| {
+                            p.iter().any(|c| {
+                                flat_to_foe([f64::from(c.0) + 0.5, 0.0, f64::from(c.2) + 0.5])
+                                    < floor
+                            })
+                        });
+                    // <<< strafe (70)
+                    if took && steps == 0 {
+                        arrived = true; // strafe (70)
+                    } else if took && route_closes {
+                        // >>> strafe (70)
+                        searched_none = true;
+                        crate::retreat_out::say_only_route(
+                            &mut self.way_out,
+                            &mut self.notes,
+                            format!(
+                                "retreat way out: the only route closes on {kind:?} {foe} at {d:.1}"
+                            ),
+                        );
+                        // <<< strafe (70)
+                    } else if took {
+                        // >>> strafe (70): a route taken up (not a replan of one in use).
+                        if !had_route {
+                            let end = if open {
+                                format!("open run {}", rules.away_run)
+                            } else {
+                                "no open run: plain away".to_owned()
+                            };
+                            let n = path_note(&format!("routed (route {steps} steps, {end})"), d);
+                            self.notes.push(n);
+                        }
+                        // <<< strafe (70)
                         self.flee = Some((walk, foe_cell));
+                    } else {
+                        searched_none = true; // strafe (70)
                     }
                 }
+                // >>> strafe (70): no route away, from a never-fought foe, at this tick's search
+                // (none found, or only a partial one that ends no farther than `ROOM_BLOCKS` from
+                // where the bot stands): a way out of the pocket, at once (race 46157448809
+                // rs-l00-b12 stood 3,600 ticks so).
+                let searched_now = searched_none || self.fled_at == Some(tick);
+                let no_room = self.flee.as_ref().is_none_or(|(walk, _)| {
+                    walk.route != Some(crate::path::Status::Found)
+                        && walk
+                            .waypoints
+                            .as_ref()
+                            .and_then(|p| p.last())
+                            .is_none_or(|end| {
+                                let end = [f64::from(end.0) + 0.5, 0.0, f64::from(end.2) + 0.5];
+                                let flat = |p: [f64; 3]| (p[0] - pos[0]).hypot(p[2] - pos[2]);
+                                flat(end) <= flat(body.pos) + crate::retreat_out::ROOM_BLOCKS
+                            })
+                });
+                if never && searched_now && no_room && !arrived {
+                    let (started, run) =
+                        self.way_out
+                            .now(w, &body, pos, out, tick, &mut self.notes, &out_label);
+                    if started {
+                        self.flee = None;
+                    }
+                    if let Some((c, act)) = run {
+                        return (c, act, DefendStatus::Running);
+                    }
+                }
+                // <<< strafe (70)
+                // >>> strafe (70)
+                let mut route_ended = false;
+                // <<< strafe (70)
                 if let Some((walk, _)) = &mut self.flee {
                     let (c, status) = walk.step(w, tick);
                     if status == crate::walk::TaskStatus::Running {
                         return (c, strike, DefendStatus::Running);
                     }
                     self.flee = None;
+                    route_ended = true; // strafe (70)
+                    self.way_out.opened = false; // strafe (70): the way the dig opened is walked
                 }
+                // >>> strafe (70): straight or held back, from a route that ended or was dropped,
+                // from the defend's first search, or after away steps, when a search finds none.
+                let to_plain = route_ended
+                    || (had_route && self.flee.is_none())
+                    || (searched_none && (first_search || self.away_steps > 0));
+                // <<< strafe (70)
                 // No route: straight away from it, jumping what is in the way, unless lava or a
                 // deep drop lies that way: then stand (wall 29).
                 let away = (toward + 180.0) % 360.0;
                 if !safe_ahead(w, &body, away) {
+                    // >>> strafe (70)
+                    if to_plain || self.held_back == 0 {
+                        let n = path_note("held back", d);
+                        self.notes.push(n);
+                    }
+                    // <<< strafe (70)
                     self.held_back += 1;
+                    // >>> strafe (70): wall L6 (race 46803680664, lane 2: three bots shut in by
+                    // the way out's walls stood held back from Spider 30 at 7.2, 19,000 ticks to
+                    // the cap). A retreat from a fought kind that gains nothing and sees no blow
+                    // either way for `retreat_stall_ticks` ends; the planner leaves a foe never
+                    // struck alone a while unless its kind hits the bot. Never from a
+                    // never-fought kind: there the retreat is the only answer.
+                    if !never {
+                        let now = StallMark {
+                            tick,
+                            d,
+                            feet: body.pos,
+                            health: w.player.health,
+                            landed: self.landed,
+                        };
+                        let mark = *self.stall.get_or_insert(now);
+                        let gain = rules.retreat_stall_gain;
+                        let gained = d > mark.d + gain || distance(body.pos, mark.feet) > gain;
+                        let blow = self.landed > mark.landed
+                            || now
+                                .health
+                                .zip(mark.health)
+                                .is_some_and(|(hp, then)| hp < then);
+                        if gained || blow {
+                            self.stall = Some(now);
+                        } else if tick.saturating_sub(mark.tick) >= rules.retreat_stall_ticks {
+                            self.notes.push(format!(
+                                "retreat given up: held back {} ticks, {kind:?} {foe} at {d:.1} \
+                                 (from {:.1}), no gain and no blow either way",
+                                tick.saturating_sub(mark.tick),
+                                mark.d
+                            ));
+                            self.stall = None;
+                            return (still, None, DefendStatus::Done);
+                        }
+                    }
+                    // <<< strafe (70)
                     return (
                         Controls { yaw: away, ..still },
                         strike,
                         DefendStatus::Running,
                     );
                 }
+                // >>> strafe (70)
+                if to_plain {
+                    let n = path_note("straight", d);
+                    self.notes.push(n);
+                }
+                // <<< strafe (70)
                 // Straight away asks to sprint as the route does (issue 56). A strike on the way
                 // ends the sprint (a knock-back hit, `Player.causeExtraKnockback`); the wish is
                 // held, so the body starts it again the next tick.
@@ -1224,6 +1689,7 @@ impl Defend {
                         yaw: away,
                         pitch: None,
                         sprint: true,
+                        ..Controls::default()
                     },
                     strike,
                     DefendStatus::Running,
@@ -1326,6 +1792,7 @@ impl Defend {
                                 yaw,
                                 pitch: None,
                                 sprint: false,
+                                ..Controls::default()
                             },
                             act,
                             DefendStatus::Running,
@@ -1383,6 +1850,7 @@ impl Defend {
                                 yaw,
                                 pitch: None,
                                 sprint: false,
+                                ..Controls::default()
                             },
                             None,
                             DefendStatus::Running,
@@ -1442,6 +1910,7 @@ impl Defend {
                             yaw: toward,
                             pitch: None,
                             sprint: false,
+                            ..Controls::default()
                         },
                         None,
                         DefendStatus::Running,
@@ -1468,44 +1937,95 @@ impl Defend {
                     return (face, None, DefendStatus::Running);
                 }
                 let faced = *self.faced_at.get_or_insert(tick);
-                let ready =
-                    (crate::hunt::swing_ticks(w) * crate::dig::slowdown(w)).ceil() as u64 + 1;
-                // A shooter is struck on the way down from a jump: a falling blow is a critical
-                // one, half as much again (9 for 6 with an iron sword: a blaze's 20 in three
-                // blows, not four; blaze-fight wall 8). The jump goes `CRIT_LEAD` ticks before
-                // the swing is ready; a swing ready on the ground or on the way up waits for the
-                // fall at most `CRIT_WAIT` ticks.
-                let due = self
-                    .last_swing
-                    .map_or(0, |t| (t + ready).saturating_sub(tick));
-                let falling = !body.on_ground && body.vel[1] < 0.0;
-                let crit = shooter && rules.shooter_crit;
-                let face = if crit
-                    && body.on_ground
-                    && due <= CRIT_LEAD
-                    && !edge(w, crate::path::feet_cell(body.pos))
-                {
-                    Controls { jump: true, ..face }
+                // >>> crit (74)
+                // Each blow as `strike::when` says (docs/problems/crits.md): a jump timed so the
+                // charged swing lands on the arc's fall, a critical one, half as much again (9 for
+                // 6 with an iron sword: a blaze's 20 in three blows, not four; blaze-fight wall
+                // 8), or a plain blow with its reason. Never a jump under the danger line, with
+                // two foes in reach, at a creeper, at an edge or under a low ceiling. A shooter's
+                // fight jumps only with `shooter_crit`. The swing is the fight's own pacing.
+                let weapon = crate::strike::Weapon::of(w, self.last_swing, tick);
+                // The fight's own reach gate above measures a melee foe from the eye to its
+                // middle (`target`), a shooter to its box: the helper is given the same measure,
+                // so it jumps only with the foe in that reach from every tick of the rise.
+                let (at, half, height) = if shooter {
+                    (pos, SHOOTER_HALF_WIDTH, SHOOTER_HEIGHT)
                 } else {
-                    face
+                    (target, 0.0, 0.0)
                 };
-                if crit
-                    && tick > faced
-                    && due == 0
-                    && !body.on_ground
-                    && !falling
-                    && self.crit_wait < CRIT_WAIT
-                {
-                    self.crit_wait += 1;
-                    return (face, None, DefendStatus::Running);
+                let target = crate::strike::Target::of(self.kind, false, at, half, height);
+                let crit_rules = crate::strike::CritRules::compiled();
+                // The foe's swings, read each tick of the strike: its arm swing or a hit on the
+                // bot by its kind, a change in either a new swing. A gap since the last read puts
+                // the swing at the earliest tick it could have been (the blow then due soonest).
+                let marks = (
+                    w.entities.get(&self.foe).and_then(|e| e.swung_at),
+                    w.hits
+                        .iter()
+                        .rev()
+                        .find(|h| h.cause == Some(self.kind))
+                        .map(|h| h.at_tick),
+                );
+                let (swung, hit, read_at) = self.foe_marks;
+                if read_at.is_some() && (marks.0 != swung || marks.1 != hit) {
+                    self.foe_swing_at = Some(read_at.map_or(tick, |r| (r + 1).min(tick)));
                 }
+                self.foe_marks = (marks.0, marks.1, Some(tick));
+                let foe_next = match (&crit_rules, self.foe_swing_at) {
+                    _ if shooter => crate::strike::FoeNext::NotMelee,
+                    (Ok(cr), Some(at)) => {
+                        crate::strike::FoeNext::Due((at + cr.foe_attack_every).saturating_sub(tick))
+                    }
+                    (Ok(_) | Err(_), _) => crate::strike::FoeNext::Unknown,
+                };
+                let guard = crate::strike::Guard {
+                    danger_health: rules.danger_health,
+                    blow: &[],
+                    reach: STRIKE_REACH,
+                    foe_next,
+                };
+                let choice = match &crit_rules {
+                    // A charged swing that has waited `CRIT_WAIT` twice over for its fall is
+                    // struck plain where it is (a progress invariant: a crit is never a reason
+                    // for no blow).
+                    Ok(_) if weapon.due == 0 && self.crit_wait >= 2 * CRIT_WAIT => {
+                        crate::strike::plain_now(
+                            &body,
+                            &target,
+                            &weapon,
+                            &guard,
+                            crate::strike::Plain::Waited,
+                        )
+                    }
+                    Ok(cr) if !shooter || rules.shooter_crit => {
+                        crate::strike::when(w, &body, &target, &weapon, &guard, cr)
+                    }
+                    Ok(_) | Err(_) => crate::strike::plain_now(
+                        &body,
+                        &target,
+                        &weapon,
+                        &guard,
+                        crate::strike::Plain::Off,
+                    ),
+                };
+                self.crit_wait = if weapon.due == 0 {
+                    self.crit_wait + 1
+                } else {
+                    0
+                };
+                let face = Controls {
+                    jump: face.jump || choice == crate::strike::Strike::Jump,
+                    ..face
+                };
                 if tick > faced
-                    && self
-                        .last_swing
-                        .is_none_or(|t| tick.saturating_sub(t) >= ready)
+                    && let crate::strike::Strike::Hit(blow) = choice
                 {
+                    if let Some(n) = choice.note() {
+                        self.notes
+                            .push(format!("{n} on {:?} {}", self.kind, self.foe));
+                    }
+                    self.falling_swings += u32::from(blow == crate::strike::Blow::Crit);
                     self.crit_wait = 0;
-                    self.falling_swings += u32::from(falling);
                     self.last_swing = Some(tick);
                     self.swings += 1;
                     return (
@@ -1514,6 +2034,7 @@ impl Defend {
                         DefendStatus::Running,
                     );
                 }
+                // <<< crit (74)
                 (face, None, DefendStatus::Running)
             }
         }

@@ -1,0 +1,69 @@
+# Critical hits (issue 74, plan::strike, docs/problems/crits.md). Read from the 26.1.2 server jar
+# with javap, probe 46205419906 (2026-11-28).
+#
+# Player.attack: damage = ATTACK_DAMAGE x baseDamageScaleFactor (0.2 + s x s x 0.8, s the charge
+# getAttackStrengthScale(0.5) = clamp((attackStrengthTicker + 0.5) / delay, 0, 1), delay
+# getCurrentItemAttackStrengthDelay = 20 / ATTACK_SPEED) plus the item's bonus; then, when
+# s > 0.9 and canCriticalAttack(target), times 1.5; then the enchantments' part is added. A crit
+# calls ServerPlayer.crit, which sends ClientboundAnimatePacket(target, 4) to the player and those
+# tracking it, and plays PLAYER_ATTACK_CRIT. A crit is never a sweep (isSweepAttack: not crit).
+#
+# Player.canCriticalAttack(target): fallDistance > 0, not onGround, not onClimbable, not isInWater,
+# not isMobilityRestricted (Player: hasEffect(BLINDNESS)), not isPassenger, target instanceof
+# LivingEntity, not isSprinting. A sprint hit (isSprinting and s > 0.9) is a knockback hit instead.
+#
+# The server's fallDistance and onGround come from our moves (ServerGamePacketListenerImpl
+# .handleMovePlayer -> Entity.doCheckFallDamage -> checkFallDamage): out of water a move down by
+# dy takes fallDistance up by -(float)dy; a move with onGround resets it (after fallOn); a move
+# up (dy > 0 from the last good position) resets it too. So only a move down, not landing, makes
+# a crit of the next attack: the bot sends a tick's attack before its move, so the server judges
+# it on the last move sent.
+
+# Player.attack: `fload_2; ldc 1.5f; fmul`.
+multiplier = 1.5
+# Player.attack: `getAttackStrengthScale(0.5) > 0.9f` (the same test gates a sprint hit,
+# config/sprint.toml sprint_hit_strength_above).
+strength_above = 0.9
+# canCriticalAttack: `fallDistance > 0.0`.
+fall_above = 0.0
+# A jump rises 1.25 in the open (physics: 0.42 up, then (v - 0.08) x 0.98 a tick: 1.2522 at the
+# sixth tick). A 2-high space leaves 0.2 of it before the head meets the ceiling, too short a fall
+# to time; a 3-high one leaves 1.2. A jump that cannot rise this far is not taken.
+min_rise = 1.0
+# A ready swing in the air waits this many ticks at most for a falling tick in reach (the
+# shooter's fight's CRIT_WAIT, plan::defend, blaze-fight wall 8).
+wait_ticks = 8
+# Ticks of the arc predicted: a jump from flat ground lands on its 12th move; 14 covers a landing
+# one block lower.
+arc_ticks = 14
+# Player.isMobilityRestricted: MobEffects.BLINDNESS (data::generated::registries::MOB_EFFECT).
+blind_effect = "blindness"
+# LivingEntity.onClimbable: the block at blockPosition is in BlockTags.CLIMBABLE.
+climbable_tag = "climbable"
+# Kinds never jumped at: config/goals.toml [survival] never_fight (the creeper is never fought;
+# AGENTS.md section 6). Registry names (data::EntityKind::from_name).
+never_jump_at = ["creeper"]
+# With this many hostile mobs (category monster, the target among them) within the strike's
+# reach no jump is taken: a jump commits the body to its arc for 12 ticks, and a second foe in
+# reach strikes it there (the director's safety rule for issue 74).
+crowd = 2
+# A blow knocks a body by LivingEntity.knockback: strength 0.4 (hurtServer's `ldc 0.4000000059604645`),
+# the horizontal velocity set to half the old less 0.4 along the blow; off the ground no lift and
+# nothing taken off. In the air 0.4 a tick decays by the air inertia 0.91 (physics AIR_INERTIA):
+# 0.4 x (1 - 0.91^11) / 0.09 = 2.87 blocks over the 11 ticks a jump's arc has left after its
+# first. No jump is taken with lava, a void or a deeper drop within this of the feet.
+knock_reach = 3.0
+# Fall damage starts over 3 blocks (Attributes.SAFE_FALL_DISTANCE's default 3; the model's
+# SAFE_FALL): a column with no floor within 1 + this under the feet is a drop that hurts.
+safe_drop = 3
+# Ticks between a melee mob's blows: MeleeAttackGoal.resetAttackCooldown sets
+# ticksUntilNextAttack = adjustedTickDelay(20), and the goal updates every tick, so 20 (the model's
+# MELEE_EVERY, crates/sim/src/life.rs, read from the same jar). Zombies, husks, spiders and wither
+# skeletons attack through it. A jump goes only when the foe's next blow is due after the body
+# lands; with no swing of the foe seen yet the first blow is struck on the ground.
+foe_attack_every = 20
+# A never_jump_at kind within this of the feet cancels any crit and its wait at once: the
+# never-fight retreat answers a creeper from config/goals.toml [survival] flee_radius 8 (its fuse
+# starts at 3 blocks), and a body in a jump's arc, or waiting on one, is not yet backing away
+# (race 46214395151, rs-l02-b03: a crit jump with creepers at 7 and 8, then the blast).
+never_jump_within = 8.0

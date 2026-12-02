@@ -1600,6 +1600,11 @@ set = [["stone", 0, -1, 0], ["stone", 0, -1, 1], ["soul_sand", 0, -1, 2], ["soul
 # - e02-ticks: the same 30 east (within 3 chunks): it ticks and falls.
 # - e00-stare: an enderman penned 12 east, the bot looking at its eye (pitch -4.43): it is angered
 #   (creepy) and, stared at within 16, frozen in place.
+# - e00-pumpkin: e00-stare's pen and look with a carved pumpkin on the bot's head (issue 80,
+#   `EnderMan.isBeingStaredBy` checks the head for #gaze_disguise_equipment first,
+#   brain/game/mc-pumpkin.md): neutral, never stared. Landing 3, 40 west and 40 north, clear of
+#   y01-throw-3 (40 away) and e03-aside's enderman; its own stone basin, open to the sky (the
+#   terrain there is not e00-stare's).
 # - e03-aside: the same look 15 degrees aside: neutral.
 
 [[moment]]
@@ -1610,6 +1615,19 @@ dz = 40
 script = "use:100000:-90:-4.43"
 ticks = 40
 difficulty = "normal"
+mobs = [["enderman", 12, 0, 0]]
+set = [["stone", 0, -1, 0], ["air", 0, 0, 0], ["air", 0, 1, 0], ["air", 1, 0, 0], ["air", 1, 1, 0], ["air", 1, 2, 0], ["air", 2, 0, 0], ["air", 2, 1, 0], ["air", 2, 2, 0], ["air", 3, 0, 0], ["air", 3, 1, 0], ["air", 3, 2, 0], ["air", 4, 0, 0], ["air", 4, 1, 0], ["air", 4, 2, 0], ["air", 5, 0, 0], ["air", 5, 1, 0], ["air", 5, 2, 0], ["air", 6, 0, 0], ["air", 6, 1, 0], ["air", 6, 2, 0], ["air", 7, 0, 0], ["air", 7, 1, 0], ["air", 7, 2, 0], ["air", 8, 0, 0], ["air", 8, 1, 0], ["air", 8, 2, 0], ["air", 9, 0, 0], ["air", 9, 1, 0], ["air", 9, 2, 0], ["air", 10, 0, 0], ["air", 10, 1, 0], ["air", 10, 2, 0], ["stone", 12, -1, 0], ["air", 12, 0, 0], ["air", 12, 1, 0], ["air", 12, 2, 0], ["stone", 12, 3, 0], ["stone", 11, 0, 0], ["air", 11, 1, 0], ["air", 11, 2, 0], ["stone", 11, 3, 0], ["stone", 13, 0, 0], ["stone", 13, 1, 0], ["stone", 13, 2, 0], ["stone", 13, 3, 0], ["stone", 11, 0, -1], ["stone", 11, 0, 1], ["stone", 11, 1, -1], ["stone", 11, 1, 1], ["stone", 11, 2, -1], ["stone", 11, 2, 1], ["stone", 11, 3, -1], ["stone", 11, 3, 1], ["stone", 12, 0, -1], ["stone", 12, 0, 1], ["stone", 12, 1, -1], ["stone", 12, 1, 1], ["stone", 12, 2, -1], ["stone", 12, 2, 1], ["stone", 12, 3, -1], ["stone", 12, 3, 1], ["stone", 13, 0, -1], ["stone", 13, 0, 1], ["stone", 13, 1, -1], ["stone", 13, 1, 1], ["stone", 13, 2, -1], ["stone", 13, 2, 1], ["stone", 13, 3, -1], ["stone", 13, 3, 1]]
+
+[[moment]]
+id = "e00-pumpkin"
+landing = 3
+dx = -40
+dz = -40
+script = "use:100000:-90:-4.43"
+ticks = 40
+difficulty = "normal"
+armor = ["carved_pumpkin"]
+fill = [["stone", -3, -2, -4, 15, 5, 4], ["air", -2, 0, -3, 14, 5, 3]]
 mobs = [["enderman", 12, 0, 0]]
 set = [["stone", 0, -1, 0], ["air", 0, 0, 0], ["air", 0, 1, 0], ["air", 1, 0, 0], ["air", 1, 1, 0], ["air", 1, 2, 0], ["air", 2, 0, 0], ["air", 2, 1, 0], ["air", 2, 2, 0], ["air", 3, 0, 0], ["air", 3, 1, 0], ["air", 3, 2, 0], ["air", 4, 0, 0], ["air", 4, 1, 0], ["air", 4, 2, 0], ["air", 5, 0, 0], ["air", 5, 1, 0], ["air", 5, 2, 0], ["air", 6, 0, 0], ["air", 6, 1, 0], ["air", 6, 2, 0], ["air", 7, 0, 0], ["air", 7, 1, 0], ["air", 7, 2, 0], ["air", 8, 0, 0], ["air", 8, 1, 0], ["air", 8, 2, 0], ["air", 9, 0, 0], ["air", 9, 1, 0], ["air", 9, 2, 0], ["air", 10, 0, 0], ["air", 10, 1, 0], ["air", 10, 2, 0], ["stone", 12, -1, 0], ["air", 12, 0, 0], ["air", 12, 1, 0], ["air", 12, 2, 0], ["stone", 12, 3, 0], ["stone", 11, 0, 0], ["air", 11, 1, 0], ["air", 11, 2, 0], ["stone", 11, 3, 0], ["stone", 13, 0, 0], ["stone", 13, 1, 0], ["stone", 13, 2, 0], ["stone", 13, 3, 0], ["stone", 11, 0, -1], ["stone", 11, 0, 1], ["stone", 11, 1, -1], ["stone", 11, 1, 1], ["stone", 11, 2, -1], ["stone", 11, 2, 1], ["stone", 11, 3, -1], ["stone", 11, 3, 1], ["stone", 12, 0, -1], ["stone", 12, 0, 1], ["stone", 12, 1, -1], ["stone", 12, 1, 1], ["stone", 12, 2, -1], ["stone", 12, 2, 1], ["stone", 12, 3, -1], ["stone", 12, 3, 1], ["stone", 13, 0, -1], ["stone", 13, 0, 1], ["stone", 13, 1, -1], ["stone", 13, 1, 1], ["stone", 13, 2, -1], ["stone", 13, 2, 1], ["stone", 13, 3, -1], ["stone", 13, 3, 1]]
 
@@ -2786,3 +2804,158 @@ ticks = 160
 difficulty = "normal"
 effects = [["hunger", 5, 255]]
 set = [["stone", 0, -1, 0], ["stone", 0, -1, -1], ["air", 0, 0, -1], ["air", 0, 1, -1], ["stone", 0, -1, -2], ["air", 0, 0, -2], ["air", 0, 1, -2], ["stone", 0, -1, -3], ["air", 0, 0, -3], ["air", 0, 1, -3], ["stone", 0, -1, -4], ["air", 0, 0, -4], ["air", 0, 1, -4], ["stone", 0, -1, -5], ["air", 0, 0, -5], ["air", 0, 1, -5], ["stone", 0, -1, -6], ["air", 0, 0, -6], ["air", 0, 1, -6], ["stone", 0, -1, -7], ["air", 0, 0, -7], ["air", 0, 1, -7], ["stone", 0, -1, -8], ["air", 0, 0, -8], ["air", 0, 1, -8], ["stone", 0, -1, -9], ["air", 0, 0, -9], ["air", 0, 1, -9], ["stone", 0, -1, -10], ["air", 0, 0, -10], ["air", 0, 1, -10], ["stone", 0, -1, -11], ["air", 0, 0, -11], ["air", 0, 1, -11], ["stone", 0, -1, -12], ["air", 0, 0, -12], ["air", 0, 1, -12], ["stone", 0, -1, -13], ["air", 0, 0, -13], ["air", 0, 1, -13], ["stone", 0, -1, -14], ["air", 0, 0, -14], ["air", 0, 1, -14], ["stone", 0, -1, -15], ["air", 0, 0, -15], ["air", 0, 1, -15], ["stone", 0, -1, -16], ["air", 0, 0, -16], ["air", 0, 1, -16]]
+
+# >>> food (78)
+# Issue 78's food rows (docs/problems/food.md), on landing 3, 40 off its centre where no other row
+# lays or digs. Real side first: the server model has no fishing and no bonemeal, so the sim side
+# differs; these rows run with parity.yml's `only` and `tolerance` and are read from the real side.
+# - f01-fish: a stone basin filled with water from 2 to 12 east of the feet (4 deep, 9 wide), open
+#   air over it, a fishing rod given (hotbar 0, held). `fish:20:270:0`: cast east, level, at tick 20
+#   (the hook leaves at about 0.6 a tick and lands some 4 blocks out), then reel once on the bot's
+#   own bobber's bite (`world::BOBBER_BITING`). The jar's wait (FishingHook: 100 to 600 ticks, the
+#   fish's approach 20 to 80, the bite 20 to 40) fits in 1,200. The catch is the class's inventory:
+#   fish, junk or treasure, the gameplay/fishing loot table's roll.
+# - f02-crop: wheat at age 0 on farmland east of the feet, bone meal given; `light:20:1:0:0:1` uses it
+#   on the wheat's top at tick 20. The report's cell lines are the wheat's state before and after
+#   (age 0 to 2 to 5, CropBlock.getBonemealAgeIncrease), the states `World::crop_age` reads.
+
+[[moment]]
+id = "f01-fish"
+landing = 3
+dx = -40
+dz = 40
+script = "fish:20:270:0"
+ticks = 1200
+give = ["fishing_rod 1"]
+report = true
+fill = [["stone", -2, -5, -5, 13, -1, 5], ["water", 2, -4, -4, 12, -1, 4], ["air", -2, 0, -5, 13, 6, 5]]
+
+[[moment]]
+id = "f02-crop"
+landing = 3
+dx = 40
+dz = 40
+script = "light:20:1:0:0:1"
+ticks = 60
+give = ["bone_meal 1"]
+report = true
+fill = [["air", -1, 0, -1, 2, 3, 1], ["stone", -1, -1, -1, 2, -1, 1]]
+set = [["farmland", 1, -1, 0], ["wheat[age=0]", 1, 0, 0]]
+watch = [[1, 0, 0]]
+# <<< food (78)
+
+# Strafe and back rows (issue 70, docs/problems/strafe.md), on landing 2, 50 east of the centre
+# (beyond every other landing-2 row's ground: the nearest, e03-strike, ends at 42), each 12 apart
+# in its own sealed box laid from the feet (a stone shell, then air inside: the box's ground and
+# walls are the same whatever the surface was). The body faces one way and moves another
+# (`keys:<keys>:<yaw>`, `physics::Controls`'s back, left and right). Back: facing west, the back
+# key, 40 ticks east down a corridor three wide (about 8 blocks at a walk). Left: facing south,
+# the left key, east. Right: facing north, the right key, east. Diagonal: facing south, forward
+# and left, south-east across a room. Strafe wall: facing south, the left key, east into a wall 4
+# off: the collision stops the body and it stands against the wall.
+
+[[moment]]
+id = "p03-back"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -24
+script = "keys:b:90"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-left"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-right"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 0
+script = "keys:r:180"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-strafe-wall"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 4, -1, 2], ["stone", -2, 3, -2, 4, 3, 2], ["stone", -2, 0, -2, 4, 2, -2], ["stone", -2, 0, 2, 4, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 4, 0, -1, 4, 2, 1], ["air", -1, 0, -1, 3, 2, 1]]
+
+[[moment]]
+id = "p03-diagonal"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 24
+script = "keys:fl:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 13, -1, 13], ["stone", -2, 3, -2, 13, 3, 13], ["stone", -2, 0, -2, 13, 2, -2], ["stone", -2, 0, 13, 13, 2, 13], ["stone", -2, 0, -1, -2, 2, 12], ["stone", 13, 0, -1, 13, 2, 12], ["air", -1, 0, -1, 12, 2, 12]]
+
+# Issue 74's crit rows (docs/problems/crits.md, config/crit.toml): a zombie with no AI 1 east of
+# the feet, inside a stone box (floor at -1, roof at 4: shade, so it never burns, and no water
+# can flow in), on Normal; an iron sword, three full-charge blows 24 ticks apart (script
+# `crit:<mode>`, bot::script::CritMode). A plain blow is 6 x 0.984 (the zombie's armour 2) = 5.9
+# and three leave it alive; a critical one is 8.86 and three kill it (probe 46205419906). The
+# class's `kills` says which the server dealt, real against the model.
+# - c01-crit: each blow on the fall of a jump `plan::strike::when` chose: it dies.
+# - c01-plain: each blow standing: it lives.
+# - c01-sprint: each blow on the fall of a jump while sprinting round it: never a crit, it lives.
+
+[[moment]]
+id = "c01-crit"
+landing = 3
+dx = 25
+dz = 25
+script = "crit:jump"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]
+
+[[moment]]
+id = "c01-plain"
+landing = 3
+dx = -25
+dz = 25
+script = "crit:plain"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]
+
+[[moment]]
+id = "c01-sprint"
+landing = 3
+dx = 25
+dz = -25
+script = "crit:sprint"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]

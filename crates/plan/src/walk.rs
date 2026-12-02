@@ -199,6 +199,16 @@ pub struct More {
     /// and the pace gate says why (`sprint::Step`, issue 56). Cleared each tick.
     #[serde(default)]
     pub step: Option<crate::sprint::Step>,
+    // >>> strafe (70): a move while looking elsewhere (`plan::moves`).
+    /// A point the eyes hold while the walk moves (a dodge's dragon or fireball, a retreat's
+    /// foe): the walk goes the same way with the keys `moves::hold` gives. `None`: the walk faces
+    /// where it goes, as it always did.
+    #[serde(default)]
+    pub look: Option<[f64; 3]>,
+    /// The hold this tick's move was made with, while `look` is set (the caller's ledger note).
+    #[serde(default)]
+    pub held: Option<crate::moves::Hold>,
+    // <<< strafe
 }
 
 /// A side of `feet` drops to lava: the cell beside its floor is lava, or open with lava within
@@ -553,8 +563,29 @@ impl Walk {
             || (ahead.is_empty() && self.route != Some(Status::Found))
     }
 
-    /// One tick: the controls to press and how the walk stands.
+    // >>> strafe (70)
+    /// Hold the eyes on `point` while walking (`More::look`); `None` lets go.
+    pub fn look_at(&mut self, point: Option<[f64; 3]>) {
+        self.more.look = point;
+    }
+
+    /// One tick: the controls to press and how the walk stands. With a look held
+    /// (`More::look`) a running walk's move goes the same way with the eyes on that point
+    /// (`moves::watching`); without one the controls are the walk's own.
     pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {
+        self.more.held = None;
+        let (c, status) = self.step_facing(w, tick);
+        let (Some(look), Some(body), TaskStatus::Running) = (self.more.look, w.body, status) else {
+            return (c, status);
+        };
+        let (c, held) = crate::moves::watching(c, yaw_to(body.pos, look));
+        self.more.held = held;
+        (c, status)
+    }
+    // <<< strafe
+
+    /// One tick, facing the way the walk goes.
+    fn step_facing(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {
         let Some(body) = w.body else {
             return (Controls::default(), TaskStatus::Failed(Failure::TargetLost));
         };
@@ -811,6 +842,7 @@ fn toward(body: physics::Body, point: [f64; 3]) -> Controls {
         yaw: yaw_to(body.pos, point),
         pitch: None,
         sprint: true,
+        ..Controls::default()
     }
 }
 

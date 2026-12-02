@@ -31,8 +31,8 @@ use world::World;
 const SETTLE: u64 = bot::SETTLE_TICKS;
 /// The table's stated tolerance: all but 2 of the moments match in every field (48 of issue
 /// 08's 50; 78 of 80 with issue 10b's dig and craft rows; 103 of 105 with issue 11a's stone and
-/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md).
-const TOLERANCE: usize = 183;
+/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md).
+const TOLERANCE: usize = 188;
 /// A placed mob that ends farther than this from where it was put moved (it ticked).
 const MOB_MOVED: f64 = 0.5;
 /// An enderman's creepy flag (`EnderMan.DATA_CREEPY`, entity data 17).
@@ -212,10 +212,12 @@ fn eye_report(
 }
 
 /// A piece of armour's equipment slot, window 0 slot and armour points (vanilla's
-/// `ArmorMaterials.IRON`: helmet 2, chestplate 6, leggings 5, boots 2).
+/// `ArmorMaterials.IRON`: helmet 2, chestplate 6, leggings 5, boots 2). A carved pumpkin is
+/// worn on the head with no armour (issue 80, `brain/game/mc-pumpkin.md`).
 fn armor_piece(item: &str) -> Option<(&'static str, usize, f32)> {
     match item {
         "iron_helmet" => Some(("head", 5, 2.0)),
+        "carved_pumpkin" => Some(("head", 5, 0.0)),
         "iron_chestplate" => Some(("chest", 6, 6.0)),
         "iron_leggings" => Some(("legs", 7, 5.0)),
         "iron_boots" => Some(("feet", 8, 2.0)),

@@ -59,7 +59,10 @@ In the End a side whose floor neighbour and every cell under it to the dimension
 
 ## G3: a dig walk that runs out of ground (docs/problems/iron-search.md)
 A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends short of its goal. When the search ran out of ground (`Status::None`) and the route's end has the block out of `REACH`, `enclosed_short` says so and the mine (and the iron search's ore in sight) refuse the walk ("walk to … refused: ends short"): judge race 46231410438's rs-l00-b00 walked 13 blocks short of iron 24 up, back up its own stairs. A dig walk that fails at a cell with the block within reach (`in_reach_from`) digs it from there ("dig … from the walk's end") instead of refusing its area.
+## Issue 70: a walk that looks elsewhere ([[strafe-moves]])
+`Walk::look_at(Some(point))` holds the eyes on a point while the walk goes on: each running tick the walk's own move (`step_facing`, unchanged) is turned by `moves::watching` into the same way with the look at the point's bearing, the keys from `moves::hold` (forward and a side with the sprint where the point lies within 90 of the way; a side, back and a side, or back with no sprint past that). `More::held` is the hold made, for the caller's ledger note. With no look (`None`, every walk but the End's dodges and pace) the controls are the walk's own, bit for bit (`a_walk_with_no_look_is_the_walk_it_was`). The walk's edge checks read cells, never the yaw.
 
 ## See also
+- [[strafe-moves]] - the keys and the look.
 - [[pathfinding]] - the routes.
 - [[expectations-and-watchdog]] - the general mechanism.

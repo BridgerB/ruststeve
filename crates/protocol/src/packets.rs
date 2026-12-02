@@ -437,6 +437,20 @@ pub enum S2c {
     SetSimulationDistance {
         distance: i32,
     },
+    // >>> food (78)
+    /// A fishing bobber appeared (issue 78): `add_entity` for the `fishing_bobber` type, read
+    /// to its end, so its data, the angler's entity id (`FishingHook.getAddEntityPacket`), is
+    /// kept. Every other type stays `AddEntity`, its rotations and data an ignored tail.
+    AddFishingHook {
+        id: i32,
+        uuid: [u8; 16],
+        x: f64,
+        y: f64,
+        z: f64,
+        velocity: [f64; 3],
+        owner: i32,
+    },
+    // <<< food (78)
     Unknown {
         state: State,
         id: u32,
@@ -703,6 +717,27 @@ pub fn decode(state: State, id: u32, body: &[u8]) -> Result<S2c, ParseError> {
                 food: r.varint()?,
                 saturation: r.f32()?,
             },
+            // >>> food (78)
+            Some(PlayIn::AddEntity) if is_fishing_hook(body) => {
+                // ClientboundAddEntityPacket.write: id, uuid, type, position, velocity, then
+                // pitch, yaw and head yaw as bytes, then the type's data.
+                let id = r.varint()?;
+                let uuid = r.uuid()?;
+                let _kind = r.varint()?;
+                let (x, y, z) = (finite(r.f64()?)?, finite(r.f64()?)?, finite(r.f64()?)?);
+                let velocity = r.lpvec3()?;
+                let _rotations = (r.u8()?, r.u8()?, r.u8()?);
+                S2c::AddFishingHook {
+                    id,
+                    uuid,
+                    x,
+                    y,
+                    z,
+                    velocity,
+                    owner: r.varint()?,
+                }
+            }
+            // <<< food (78)
             Some(PlayIn::AddEntity) => S2c::AddEntity {
                 id: r.varint()?,
                 uuid: r.uuid()?,
@@ -1507,6 +1542,16 @@ fn finite(v: f64) -> Result<f64, ParseError> {
     }
 }
 
+// >>> food (78)
+/// Whether an `add_entity` body is a fishing bobber's: its type, after the id and the uuid, by
+/// the generated entity table.
+fn is_fishing_hook(body: &[u8]) -> bool {
+    let mut r = Reader::new(body);
+    let kind = r.varint().and_then(|_| r.uuid()).and_then(|_| r.varint());
+    kind.is_ok_and(|k| u32::try_from(k).ok() == Some(data::EntityKind::FishingBobber.id()))
+}
+// <<< food (78)
+
 impl S2c {
     /// The packet id and its fields, for the server model (brain/ruststeve/design/server-model.md):
     /// the inverse of `decode` for every packet the model sends, so the bot reads the model's
@@ -1675,6 +1720,30 @@ impl S2c {
                 w.varint(0);
                 PlayIn::AddEntity.id()
             }
+            // >>> food (78)
+            S2c::AddFishingHook {
+                id,
+                uuid,
+                x,
+                y,
+                z,
+                velocity,
+                owner,
+            } => {
+                w.varint(*id);
+                w.uuid(uuid);
+                w.varint(data::EntityKind::FishingBobber.id() as i32);
+                w.f64(*x);
+                w.f64(*y);
+                w.f64(*z);
+                w.lpvec3(*velocity);
+                w.u8(0);
+                w.u8(0);
+                w.u8(0);
+                w.varint(*owner);
+                PlayIn::AddEntity.id()
+            }
+            // <<< food (78)
             S2c::RemoveEntities { ids } => {
                 w.varint(i32::try_from(ids.len()).map_err(|_| EncodeError::TooLong)?);
                 for id in ids {

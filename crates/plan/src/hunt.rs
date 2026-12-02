@@ -119,12 +119,24 @@ pub fn prey(
     let Some(body) = w.body else {
         return Vec::new();
     };
+    // >>> food (78): never an animal that fights back (config/food.toml [plan] fights_back,
+    // docs/problems/food.md wall 3); the food plan notes "hunt: skip <kind> (fights back)".
+    let back = crate::food::fights_back_kinds();
+    // <<< food (78)
     let mut v: Vec<(f64, i32, EntityKind)> = w
         .entities
         .iter()
         .filter(|(id, e)| !e.dead && !refused.contains(id) && game(e.kind, rules))
+        // >>> food (78)
+        .filter(|(_, e)| !back.contains(&e.kind))
+        // <<< food (78)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= radius)
+        // >>> sight (issue 76): an animal is prey only when seen (the server tracks mobs
+        // through rock: race 46220686534 lane 0 hunted cave mobs 26 to 33 under its feet).
+        // After the radius, so only the near are judged.
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        // <<< sight
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|(_, id, k)| (id, k)).collect()

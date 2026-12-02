@@ -31,7 +31,7 @@ pub type Cell = (i32, i32, i32);
 /// bricks). A position on record is then followed through every change. Water and lava are not
 /// cells here: clojurecraft found one fact per fluid cell froze a forest run (600,000 water
 /// cells); fluids become per-chunk pools later.
-const WATCHED: [BlockKind; 20] = [
+const WATCHED: [BlockKind; 21] = [
     BlockKind::CraftingTable,
     BlockKind::Furnace,
     // A chest (issue 77, brain/ruststeve/design/chests.md): one the bot placed (the server's
@@ -62,6 +62,10 @@ const WATCHED: [BlockKind; 20] = [
     BlockKind::InfestedCrackedStoneBricks,
     BlockKind::InfestedChiseledStoneBricks,
     BlockKind::InfestedDeepslate,
+    // >>> pumpkin (issue 80): a pumpkin seen exposed, sheared in place for the carved pumpkin the
+    // End's leg wears (its carving then followed as a change at the position).
+    BlockKind::Pumpkin,
+    // <<< pumpkin
 ];
 
 /// The End's kinds (issue 20b), watched in the End only: end stone is the island's ground and
@@ -339,7 +343,64 @@ pub struct Memory {
     #[serde(default)]
     admitted: sight::Admitted,
     // <<< seen (gen)
+    // >>> seeded (gen)
+    /// What a snapshot seeded that no source of this run has admitted (gen-seeded,
+    /// `distrust_seeded`): out of every index, so no planner acts on it until it is seen.
+    #[serde(default)]
+    untrusted: Untrusted,
+    /// Seeded cells admitted this run, oldest first, for the planner's notes. Append-only.
+    #[serde(default)]
+    admitted_seeded: Vec<SeededCell>,
+    // <<< seeded (gen)
 }
+
+// >>> seeded (gen)
+/// A snapshot's seeded cells no source of this run has admitted, by dimension and cell, and
+/// the counts `distrust_seeded` made.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+struct Untrusted {
+    #[serde(default)]
+    sightings: BTreeMap<(String, Cell), u32>,
+    #[serde(default)]
+    sources: BTreeMap<(String, Cell), Fluid>,
+    #[serde(default)]
+    signs: BTreeMap<(String, Cell), BlockKind>,
+    #[serde(default)]
+    counts: Option<SeedCounts>,
+}
+
+/// A seeded cell: where, and the kind it held.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SeededCell {
+    pub dimension: String,
+    pub pos: Cell,
+    pub kind: Option<BlockKind>,
+}
+
+/// What `distrust_seeded` did at seed: cells made untrusted, and the bot's own acts kept.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SeedCounts {
+    pub sightings: usize,
+    pub sources: usize,
+    pub signs: usize,
+    pub portals_trusted: usize,
+    pub portals_untrusted: usize,
+    pub chests_trusted: usize,
+}
+
+/// How near (Chebyshev, to a portal cell) the bot's own walked trail must pass for a seeded lit
+/// portal to be its own (director, 2026-11-28: "within 2 blocks of its frame"; the frame is one
+/// block outside the portal cells, and a body crossing stands in them).
+pub const PORTAL_TRAIL_NEAR: i32 = 3;
+
+/// The block of a fluid's source.
+fn fluid_block(f: Fluid) -> BlockKind {
+    match f {
+        Fluid::Water => BlockKind::Water,
+        Fluid::Lava => BlockKind::Lava,
+    }
+}
+// <<< seeded (gen)
 
 /// A chest the bot knows of (issue 77, brain/ruststeve/design/chests.md). Its contents are only
 /// what its window showed, never guessed: `None` until it is opened.
@@ -474,6 +535,16 @@ impl Memory {
     /// returns whether it was.
     pub fn record(&mut self, seen: Seen, at_tick: u64) -> bool {
         let key = (seen.dimension.clone(), seen.pos);
+        // >>> seeded (gen): a seeded cell a source of this run saw is admitted (it is out of
+        // `latest`, so the sighting below is appended and used).
+        if self.untrusted.sightings.remove(&key).is_some() {
+            self.admitted_seeded.push(SeededCell {
+                dimension: seen.dimension.clone(),
+                pos: seen.pos,
+                kind: data::block_of_state(seen.state),
+            });
+        }
+        // <<< seeded (gen)
         if let Some(i) = self.latest.get(&key)
             && self.log.get(*i).is_some_and(|s| s.state == seen.state)
         {
@@ -533,6 +604,20 @@ impl Memory {
 
     /// Keep an exposed source in its pool (issue 14b); returns whether it was added.
     pub fn record_source(&mut self, seen: SeenSource) -> bool {
+        // >>> seeded (gen)
+        if self
+            .untrusted
+            .sources
+            .remove(&(seen.dimension.clone(), seen.pos))
+            .is_some()
+        {
+            self.admitted_seeded.push(SeededCell {
+                dimension: seen.dimension.clone(),
+                pos: seen.pos,
+                kind: Some(fluid_block(seen.fluid)),
+            });
+        }
+        // <<< seeded (gen)
         let (x, _, z) = seen.pos;
         let pool = self
             .pools
@@ -655,6 +740,157 @@ impl Memory {
         self.by_kind = by_kind;
         self.unindexed = false;
     }
+
+    // >>> seeded (gen)
+    /// Distrust what a snapshot seeded (gen-seeded, [[strict-no-xray]]): its sightings may
+    /// predate the seen rule (an old snapshot held six spawners 74 to 135 blocks off deep in
+    /// rock, never seen: probe 46229738153 on race 46220689423), so every seeded sighting, fluid
+    /// source and biome sign leaves the indexes for `untrusted` until a source of this run
+    /// admits it (`record`, `record_source`, `record_sign`). Kept, as the bot's own acts: a
+    /// chest it opened (it stood at it) and its sighting; a lit portal its own walked trail passes
+    /// within `PORTAL_TRAIL_NEAR` of (one it lit or crossed; another bot's on the same server is
+    /// not), with that frame's obsidian; the trail and the crystals it saw destroyed. Called once,
+    /// at seed, before the run's first checkpoint, so the log stays append-only within a run.
+    pub fn distrust_seeded(&mut self) -> SeedCounts {
+        let mut counts = SeedCounts::default();
+        let log = std::mem::take(&mut self.log);
+        let latest = std::mem::take(&mut self.latest);
+        let kind_at = |i: usize| log.get(i).and_then(|s| data::block_of_state(s.state));
+        let portal_cells: BTreeSet<(String, Cell)> = latest
+            .iter()
+            .filter(|(_, i)| kind_at(**i) == Some(BlockKind::NetherPortal))
+            .map(|(k, _)| k.clone())
+            .collect();
+        // Each lit portal, its face-joined portal cells: trusted whole or not at all.
+        let mut own_portal: BTreeSet<(String, Cell)> = BTreeSet::new();
+        let mut grouped: BTreeSet<(String, Cell)> = BTreeSet::new();
+        for start in &portal_cells {
+            if !grouped.insert(start.clone()) {
+                continue;
+            }
+            let mut group = vec![start.clone()];
+            let mut stack = vec![start.clone()];
+            while let Some((d, c)) = stack.pop() {
+                for n in neighbours(c) {
+                    let k = (d.clone(), n);
+                    if portal_cells.contains(&k) && grouped.insert(k.clone()) {
+                        group.push(k.clone());
+                        stack.push(k);
+                    }
+                }
+            }
+            if group
+                .iter()
+                .any(|(d, c)| self.walked_near(d, *c, PORTAL_TRAIL_NEAR))
+            {
+                counts.portals_trusted += 1;
+                own_portal.extend(group);
+            } else {
+                counts.portals_untrusted += 1;
+            }
+        }
+        let mut keep: BTreeSet<(String, Cell)> = BTreeSet::new();
+        for (k, i) in &latest {
+            let kind = kind_at(*i);
+            let frame = kind == Some(BlockKind::Obsidian)
+                && neighbours(k.1)
+                    .iter()
+                    .any(|n| own_portal.contains(&(k.0.clone(), *n)));
+            let opened = kind == Some(BlockKind::Chest)
+                && self.chests.get(k).is_some_and(|c| c.opened_tick.is_some());
+            if own_portal.contains(k) || frame || opened {
+                keep.insert(k.clone());
+            } else if let Some(s) = log.get(*i) {
+                self.untrusted.sightings.insert(k.clone(), s.state);
+                counts.sightings += 1;
+            }
+        }
+        self.log = log
+            .into_iter()
+            .filter(|s| keep.contains(&(s.dimension.clone(), s.pos)))
+            .collect();
+        self.latest = self.refold_latest();
+        self.by_column = BTreeMap::new();
+        self.kinds = BTreeSet::new();
+        for ((d, pos), i) in &self.latest {
+            self.by_column
+                .entry((d.clone(), pos.0 >> 4, pos.2 >> 4))
+                .or_default()
+                .insert(*pos);
+            if let Some(k) = self.log.get(*i).and_then(|s| data::block_of_state(s.state)) {
+                self.kinds.insert(k);
+            }
+        }
+        self.reindex();
+        self.chests.retain(|_, c| c.opened_tick.is_some());
+        counts.chests_trusted = self.chests.len();
+        for ((d, _, _, fluid), cells) in std::mem::take(&mut self.pools) {
+            for c in cells {
+                self.untrusted.sources.insert((d.clone(), c), fluid);
+                counts.sources += 1;
+            }
+        }
+        for ((d, _, _, kind), cells) in std::mem::take(&mut self.signs) {
+            for c in cells {
+                self.untrusted.signs.insert((d.clone(), c), kind);
+                counts.signs += 1;
+            }
+        }
+        // Known forests and valleys were counted from the signs: known again as they are seen.
+        self.forests.clear();
+        self.soul_valleys.clear();
+        self.untrusted.counts = Some(counts);
+        counts
+    }
+
+    /// Whether the walked trail holds a cell within `r` (Chebyshev) of `c`.
+    fn walked_near(&self, dimension: &str, c: Cell, r: i32) -> bool {
+        (-r..=r).any(|dx| {
+            (-r..=r).any(|dy| {
+                (-r..=r).any(|dz| self.trail.walked(dimension, (c.0 + dx, c.1 + dy, c.2 + dz)))
+            })
+        })
+    }
+
+    /// The counts `distrust_seeded` made at seed, if it ran.
+    pub fn seed_counts(&self) -> Option<SeedCounts> {
+        self.untrusted.counts
+    }
+
+    /// Seeded cells admitted this run, oldest first (append-only: a reader keeps its own place).
+    pub fn admitted_seeded(&self) -> &[SeededCell] {
+        &self.admitted_seeded
+    }
+
+    /// Seeded cells no source of this run has admitted yet.
+    pub fn untrusted_cells(&self) -> Vec<SeededCell> {
+        let sightings = self
+            .untrusted
+            .sightings
+            .iter()
+            .map(|((d, c), s)| SeededCell {
+                dimension: d.clone(),
+                pos: *c,
+                kind: data::block_of_state(*s),
+            });
+        let sources = self.untrusted.sources.iter().map(|((d, c), f)| SeededCell {
+            dimension: d.clone(),
+            pos: *c,
+            kind: Some(fluid_block(*f)),
+        });
+        let signs = self.untrusted.signs.iter().map(|((d, c), k)| SeededCell {
+            dimension: d.clone(),
+            pos: *c,
+            kind: Some(*k),
+        });
+        sightings.chain(sources).chain(signs).collect()
+    }
+
+    /// How many seeded cells are still untrusted.
+    pub fn untrusted_len(&self) -> usize {
+        self.untrusted.sightings.len() + self.untrusted.sources.len() + self.untrusted.signs.len()
+    }
+    // <<< seeded (gen)
 
     /// The positions in one chunk column whose latest sighting is `kind`, from the index: `None`
     /// when `kind` is not one of `INDEXED` or the store predates the index (scan `in_column`).
@@ -788,6 +1024,20 @@ impl Memory {
         let Some(sign) = sign_of(kind) else {
             return false;
         };
+        // >>> seeded (gen)
+        if self
+            .untrusted
+            .signs
+            .remove(&(seen.dimension.clone(), seen.pos))
+            .is_some()
+        {
+            self.admitted_seeded.push(SeededCell {
+                dimension: seen.dimension.clone(),
+                pos: seen.pos,
+                kind: Some(kind),
+            });
+        }
+        // <<< seeded (gen)
         let (x, _, z) = seen.pos;
         let (cx, cz) = (x >> 4, z >> 4);
         let cells = self

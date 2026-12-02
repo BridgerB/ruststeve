@@ -467,11 +467,210 @@ pub enum Script {
     /// and let go `plan::bow::DRAW_HOLD` ticks later: does an arrow from the ground destroy it?
     Bow { at: u64 },
     // <<< E8
+    // >>> food (78)
+    /// Issue 78's f01 (`fish:<at>:<yaw>:<pitch>`): standing still looking along `yaw` and
+    /// `pitch`, use the held fishing rod at tick `at` (a cast), then use it once more when the
+    /// bot's own bobber bites (a reel, `World::reeled` keeping it to one): is a catch counted?
+    Fish { at: u64, yaw: f64, pitch: f32 },
+    // <<< food (78)
     /// Issue 56's p02 rows (`sprint:<yaw>`, `sprint:<yaw>:<from>`, `sprintjump:<yaw>`): standing
     /// still until script tick `from`, then forward along `yaw` with the sprint key held (and
     /// jump, for a sprint-jump). The body sprints only while `physics::sprint_allowed` holds.
     SprintForward { yaw: f64, jump: bool, from: u64 },
+    /// Issue 70's p03 rows (`keys:<keys>:<yaw>`): facing `yaw` from the start, the move keys
+    /// held every tick, the body moving relative to the look (`physics::Controls`'s `back`,
+    /// `left`, `right` beside `forward`). `<keys>` is one or more of `f` (forward), `b` (back),
+    /// `l` (left), `r` (right) and `s` (the sprint key: the body sprints only while
+    /// `physics::sprint_allowed` holds, so never without a forward impulse), each at most once,
+    /// named in that order: `keys:b:90` backs east facing west, `keys:l:0` strafes east facing
+    /// south, `keys:r:180` strafes east facing north, `keys:fl:0` walks south-east facing south.
+    Keys {
+        yaw: f64,
+        forward: bool,
+        back: bool,
+        left: bool,
+        right: bool,
+        sprint: bool,
+    },
+    // >>> crit (74)
+    /// Issue 74's c01 rows (`crit:<mode>`): `CRIT_BLOWS` full-charge blows on the nearest mob
+    /// within `CRIT_NEAR` of the feet, in the way `mode` names.
+    Crit { mode: CritMode },
+    // <<< crit (74)
 }
+
+// >>> crit (74)
+/// How the c01 rows strike (docs/problems/crits.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum CritMode {
+    /// Standing, looking at the mob: each blow when the swing is charged (`crit:plain`).
+    Plain,
+    /// As `plan::strike::when` says: a jump, and each blow on the arc's fall (`crit:jump`).
+    Jump,
+    /// Sprint-jumping round the mob, each blow charged on the fall of a jump while sprinting
+    /// (`crit:sprint`): never a crit (`canCriticalAttack`: not sprinting).
+    Sprint,
+}
+
+impl CritMode {
+    fn name(self) -> &'static str {
+        match self {
+            CritMode::Plain => "plain",
+            CritMode::Jump => "jump",
+            CritMode::Sprint => "sprint",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Self> {
+        match s {
+            "plain" => Some(CritMode::Plain),
+            "jump" => Some(CritMode::Jump),
+            "sprint" => Some(CritMode::Sprint),
+            _ => None,
+        }
+    }
+}
+
+/// Blows a c01 row strikes: three of an iron sword's plain 5.9 on a zombie (armour 2) leave it
+/// alive at 2.3; three crits of 8.86 kill it (probe 46205419906).
+pub const CRIT_BLOWS: u64 = 3;
+/// The blows are due at script ticks `CRIT_FIRST`, then every `CRIT_EVERY` (a script holds no
+/// state, and the world's last attack is in server ticks a `set_time` apart): 24 is two jumps'
+/// arcs, over an iron sword's 12.5-tick charge and the mob's 20 ticks of invulnerability, so each
+/// blow is full and lands whole.
+const CRIT_FIRST: u64 = 10;
+const CRIT_EVERY: u64 = 24;
+/// The row's mob is looked for within this of the feet (summoned 1 off; knocked on by each blow).
+const CRIT_NEAR: f64 = 5.0;
+/// The sprint row's circle round the mob: its radius, and how hard the heading turns back to it.
+const CRIT_CIRCLE: f64 = 1.6;
+const CRIT_CIRCLE_PULL: f64 = 1.0;
+
+/// Ticks until the row's next blow is due.
+fn crit_due(tick: u64) -> u64 {
+    if tick < CRIT_FIRST {
+        CRIT_FIRST - tick
+    } else {
+        (CRIT_EVERY - (tick - CRIT_FIRST) % CRIT_EVERY) % CRIT_EVERY
+    }
+}
+
+/// The c01 row's mob: the nearest live mob (never a player: attacking one kicks) within
+/// `CRIT_NEAR`, as a strike target with a zombie's box.
+fn crit_target(w: &World, feet: [f64; 3]) -> Option<(i32, plan::strike::Target)> {
+    let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - feet[i]).powi(2)).sum::<f64>();
+    w.entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead
+                && e.kind != data::EntityKind::Player
+                && data::generated::mobs::MOBS
+                    .iter()
+                    .any(|m| m.entity == e.kind)
+        })
+        .map(|(id, e)| (*id, e.kind, e.pos))
+        .filter(|(_, _, p)| d(*p) <= CRIT_NEAR * CRIT_NEAR)
+        .min_by(|a, b| d(a.2).total_cmp(&d(b.2)))
+        .map(|(id, kind, pos)| (id, plan::strike::Target::of(kind, false, pos, 0.3, 1.95)))
+}
+
+/// What `plan::strike::when` says this tick for a c01 row (`None` with no body, mob or rules).
+/// The sprint row asks it for a body not sprinting: it jumps and strikes when a walking body
+/// would crit, so the only difference the server sees is the sprint.
+fn crit_choice(w: &World, tick: u64) -> Option<(i32, plan::strike::Strike)> {
+    let body = physics::Body {
+        sprinting: false,
+        ..w.body?
+    };
+    let (id, target) = crit_target(w, body.pos)?;
+    let rules = plan::strike::CritRules::compiled().ok()?;
+    let weapon = plan::strike::Weapon {
+        item: plan::dig::held_item(w),
+        due: crit_due(tick),
+    };
+    let guard = plan::strike::Guard {
+        danger_health: 0.0,
+        blow: &[],
+        reach: STRIKE_REACH,
+        // The row's zombie has no AI: it never swings.
+        foe_next: plan::strike::FoeNext::NotMelee,
+    };
+    Some((
+        id,
+        plan::strike::when(w, &body, &target, &weapon, &guard, &rules),
+    ))
+}
+
+fn crit_controls(mode: CritMode, tick: u64, w: &World) -> Controls {
+    let Some(body) = w.body else {
+        return Controls::default();
+    };
+    let Some((_, target)) = crit_target(w, body.pos) else {
+        return Controls::default();
+    };
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    let (yaw, pitch) = look_at(eye, [target.pos[0], target.pos[1] + 1.0, target.pos[2]]);
+    let jump = crit_choice(w, tick).is_some_and(|(_, s)| s == plan::strike::Strike::Jump);
+    match mode {
+        CritMode::Plain => Controls {
+            yaw,
+            pitch: Some(pitch),
+            ..Controls::default()
+        },
+        CritMode::Jump => Controls {
+            yaw,
+            pitch: Some(pitch),
+            jump,
+            ..Controls::default()
+        },
+        CritMode::Sprint => {
+            // Round the mob counter-clockwise: the tangent, turned in or out by how far the
+            // body is off the circle.
+            let r = [body.pos[0] - target.pos[0], body.pos[2] - target.pos[2]];
+            let len = r[0].hypot(r[1]).max(1e-6);
+            let out = [r[0] / len, r[1] / len];
+            let pull = CRIT_CIRCLE_PULL * (CRIT_CIRCLE - len);
+            let dir = [-out[1] + pull * out[0], out[0] + pull * out[1]];
+            // A sprint hit ends the server's sprint (`causeExtraKnockback`); the vanilla client
+            // ends its own too and starts again the next tick with the key held. The tick after
+            // each blow lets go of the key, so the next blow is sprinting on both sides.
+            let after_blow = tick > CRIT_FIRST && crit_due(tick) == CRIT_EVERY - 1;
+            Controls {
+                forward: true,
+                jump,
+                sprint: !after_blow,
+                yaw: (-dir[0]).atan2(dir[1]).to_degrees(),
+                pitch: Some(pitch),
+                ..Controls::default()
+            }
+        }
+    }
+}
+
+fn crit_acts(mode: CritMode, tick: u64, w: &World) -> Vec<Act> {
+    if w.attacks_sent >= CRIT_BLOWS {
+        return Vec::new();
+    }
+    let (Some(body), Some((id, choice))) = (w.body, crit_choice(w, tick)) else {
+        return Vec::new();
+    };
+    let in_reach = crit_target(w, body.pos).is_some_and(|(_, t)| {
+        t.reach_from([body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]]) <= STRIKE_REACH
+    });
+    let strike = match mode {
+        CritMode::Plain => crit_due(tick) == 0 && body.on_ground && in_reach,
+        CritMode::Jump => matches!(choice, plan::strike::Strike::Hit(_)),
+        CritMode::Sprint => {
+            body.sprinting && matches!(choice, plan::strike::Strike::Hit(_)) && in_reach
+        }
+    };
+    if strike {
+        vec![Act::Attack { entity: id }, Act::Swing]
+    } else {
+        Vec::new()
+    }
+}
+// <<< crit (74)
 
 // >>> E8 (issue 20, the bow line)
 /// The nearest live end crystal within 64 of the feet, and the bow's aim at it from there.
@@ -555,6 +754,9 @@ impl Script {
                     None => Controls::default(),
                 }
             }
+            // >>> crit (74)
+            Script::Crit { mode } => crit_controls(mode, tick, w),
+            // <<< crit (74)
             other => other.controls(tick),
         }
     }
@@ -571,6 +773,7 @@ impl Script {
                     yaw: [0.0, 90.0, 0.0, 90.0][side as usize],
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 }
             }
             Script::Straight { yaw } => Controls {
@@ -580,6 +783,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::JumpForward { yaw } => Controls {
                 forward: true,
@@ -588,6 +792,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SneakForward { yaw } => Controls {
                 forward: true,
@@ -596,11 +801,28 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SprintForward { yaw, jump, from } => Controls {
                 forward: tick >= from,
                 jump: jump && tick >= from,
                 sprint: tick >= from,
+                yaw,
+                ..Controls::default()
+            },
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => Controls {
+                forward,
+                back,
+                left,
+                right,
+                sprint,
                 yaw,
                 ..Controls::default()
             },
@@ -616,6 +838,9 @@ impl Script {
             | Script::Chest { .. }
             | Script::Light { .. }
             | Script::Burrow(_) => Controls::default(),
+            // >>> crit (74): `steer` reads the world for these.
+            Script::Crit { .. } => Controls::default(),
+            // <<< crit (74)
             Script::Break { dx, dy, dz, .. } => {
                 // Look at the block's middle from the eye (feet + 1.62, the cell's middle).
                 let (fx, fy, fz) = (
@@ -643,6 +868,13 @@ impl Script {
                 pitch: Some(90.0),
                 ..Controls::default()
             },
+            // >>> food (78)
+            Script::Fish { yaw, pitch, .. } => Controls {
+                yaw,
+                pitch: Some(pitch),
+                ..Controls::default()
+            },
+            // <<< food (78)
             Script::Use { yaw, pitch, .. } => Controls {
                 yaw,
                 pitch: Some(pitch),
@@ -655,6 +887,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
         }
     }
@@ -662,6 +895,9 @@ impl Script {
     /// What the script does to the world this tick, read from what the world holds.
     pub fn acts(self, tick: u64, w: &World) -> Vec<Act> {
         match self {
+            // >>> crit (74)
+            Script::Crit { mode } => crit_acts(mode, tick, w),
+            // <<< crit (74)
             Script::Burrow(mode) => burrow_acts(mode, tick, w),
             Script::Crystal { every } => {
                 let Some(body) = w.body else {
@@ -923,6 +1159,18 @@ impl Script {
                 near.map(|(_, id)| vec![Act::Attack { entity: id }])
                     .unwrap_or_default()
             }
+            // >>> food (78)
+            Script::Fish { at, .. } => {
+                let bite = w
+                    .own_bobber()
+                    .filter(|(id, e)| e.bobber.is_some_and(|b| b.biting) && !w.reeled(*id));
+                if tick == at || (tick > at && bite.is_some()) {
+                    vec![Act::UseItem]
+                } else {
+                    Vec::new()
+                }
+            }
+            // <<< food (78)
             Script::Eat { at } | Script::Use { at, .. } | Script::Fetch { at, .. } => {
                 if tick == at {
                     vec![Act::UseItem]
@@ -958,6 +1206,7 @@ impl Script {
             | Script::JumpForward { .. }
             | Script::SneakForward { .. }
             | Script::SprintForward { .. }
+            | Script::Keys { .. }
             | Script::Crouch
             | Script::Still => Vec::new(),
         }
@@ -979,6 +1228,27 @@ impl Script {
                     format!("{verb}:{yaw}:{from}")
                 }
             }
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => {
+                let keys: String = [
+                    (forward, 'f'),
+                    (back, 'b'),
+                    (left, 'l'),
+                    (right, 'r'),
+                    (sprint, 's'),
+                ]
+                .iter()
+                .filter(|(held, _)| *held)
+                .map(|(_, c)| *c)
+                .collect();
+                format!("keys:{keys}:{yaw}")
+            }
             Script::Crouch => "crouch".to_owned(),
             Script::DigDown { finish } => format!("dig:{finish}"),
             Script::Craft(c) => format!("craft:{}", c.name()),
@@ -987,6 +1257,9 @@ impl Script {
             Script::Smelt { take } => format!("smelt:{take}"),
             Script::Chest { stash, fetch } => format!("chest:{stash}:{fetch}"),
             Script::Use { at, yaw, pitch } => format!("use:{at}:{yaw}:{pitch}"),
+            // >>> food (78)
+            Script::Fish { at, yaw, pitch } => format!("fish:{at}:{yaw}:{pitch}"),
+            // <<< food (78)
             Script::Light {
                 at,
                 dx,
@@ -1004,6 +1277,9 @@ impl Script {
             // >>> E8
             Script::Bow { at } => format!("bow:{at}"),
             // <<< E8
+            // >>> crit (74)
+            Script::Crit { mode } => format!("crit:{}", mode.name()),
+            // <<< crit (74)
         }
     }
 
@@ -1023,10 +1299,22 @@ impl Script {
                 Some(Script::DigDown { finish: f as u64 })
             }
             _ => Self::parse_sprint(s)
+                .or_else(|| Self::parse_keys(s))
                 .or_else(|| Self::parse_use(s))
-                .or_else(|| Self::parse_craft(s)),
+                .or_else(|| Self::parse_craft(s))
+                // >>> crit (74)
+                .or_else(|| Self::parse_crit(s)),
+            // <<< crit (74)
         }
     }
+
+    // >>> crit (74)
+    /// `crit:<plain|jump|sprint>`.
+    fn parse_crit(s: &str) -> Option<Script> {
+        let mode = CritMode::parse(s.strip_prefix("crit:")?)?;
+        Some(Script::Crit { mode })
+    }
+    // <<< crit (74)
 
     /// `sprint:<yaw>[:<from>]`, `sprintjump:<yaw>[:<from>]`.
     fn parse_sprint(s: &str) -> Option<Script> {
@@ -1042,6 +1330,25 @@ impl Script {
         Some(Script::SprintForward { yaw, jump, from })
     }
 
+    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s`, none twice.
+    fn parse_keys(s: &str) -> Option<Script> {
+        let (keys, yaw) = s.strip_prefix("keys:")?.split_once(':')?;
+        let held = |c: char| keys.chars().filter(|k| *k == c).count();
+        let known = keys.chars().all(|k| "fblrs".contains(k));
+        let once = "fblrs".chars().all(|c| held(c) <= 1);
+        if keys.is_empty() || !known || !once {
+            return None;
+        }
+        Some(Script::Keys {
+            yaw: yaw.parse().ok()?,
+            forward: held('f') == 1,
+            back: held('b') == 1,
+            left: held('l') == 1,
+            right: held('r') == 1,
+            sprint: held('s') == 1,
+        })
+    }
+
     fn parse_use(s: &str) -> Option<Script> {
         if let Some(rest) = s.strip_prefix("use:") {
             let mut p = rest.split(':');
@@ -1050,6 +1357,18 @@ impl Script {
             let pitch = p.next()?.parse().ok()?;
             return p.next().is_none().then_some(Script::Use { at, yaw, pitch });
         }
+        // >>> food (78)
+        if let Some(rest) = s.strip_prefix("fish:") {
+            let mut p = rest.split(':');
+            let at = p.next()?.parse().ok()?;
+            let yaw = p.next()?.parse().ok()?;
+            let pitch = p.next()?.parse().ok()?;
+            return p
+                .next()
+                .is_none()
+                .then_some(Script::Fish { at, yaw, pitch });
+        }
+        // <<< food (78)
         let rest = s.strip_prefix("light:")?;
         let v: Vec<&str> = rest.split(':').collect();
         let [at, dx, dy, dz, face] = v.as_slice() else {
@@ -1190,6 +1509,17 @@ mod tests {
                 from: 0,
             },
             Script::Crouch,
+            // >>> crit (74)
+            Script::Crit {
+                mode: CritMode::Plain,
+            },
+            Script::Crit {
+                mode: CritMode::Jump,
+            },
+            Script::Crit {
+                mode: CritMode::Sprint,
+            },
+            // <<< crit (74)
             Script::DigDown { finish: 30 },
             Script::Craft(Craft::Planks),
             Script::Craft(Craft::Sticks),
@@ -1227,10 +1557,46 @@ mod tests {
                 before: 3,
             },
             Script::Bow { at: 10 },
+            Script::Keys {
+                yaw: 90.0,
+                forward: false,
+                back: true,
+                left: false,
+                right: false,
+                sprint: false,
+            },
+            Script::Keys {
+                yaw: 0.0,
+                forward: true,
+                back: false,
+                left: true,
+                right: false,
+                sprint: true,
+            },
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
         }
         assert_eq!(Script::parse("straight"), None);
+    }
+
+    #[test]
+    fn keys_name_their_keys_once_each() {
+        assert_eq!(
+            Script::parse("keys:lf:0").map(Script::name),
+            Some("keys:fl:0".to_owned())
+        );
+        let held = Script::parse("keys:r:180").map(|s| s.controls(7));
+        assert_eq!(
+            held,
+            Some(Controls {
+                right: true,
+                yaw: 180.0,
+                ..Controls::default()
+            })
+        );
+        for bad in ["keys::0", "keys:ff:0", "keys:x:0", "keys:b", "keys:b:west"] {
+            assert_eq!(Script::parse(bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -1242,4 +1608,56 @@ mod tests {
         // From rest 21 up (e06): moves of 0, 0.0784, 0.155, ...; the 26th passes the ground.
         assert_eq!(super::ticks_to_land(21.0, 0.0, 0.0), Some(26));
     }
+
+    // >>> food (78)
+    #[test]
+    fn fish_casts_then_reels_once_on_its_own_bite() {
+        use protocol::S2c;
+        use protocol::metadata::MetaValue;
+        use world::Event;
+        let s = Script::Fish {
+            at: 20,
+            yaw: 270.0,
+            pitch: 10.0,
+        };
+        assert_eq!(Script::parse(&s.name()), Some(s));
+        let mut w = World::new();
+        w.step(&Event::Packet(S2c::Login {
+            entity_id: 7,
+            view_distance: 8,
+            simulation_distance: 3,
+            dimension_type: 0,
+            dimension: "minecraft:overworld".to_owned(),
+            game_type: 0,
+        }));
+        w.step(&Event::Packet(S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 1,
+            slot: 36,
+            item: protocol::slot::Slot::item(data::ItemKind::FishingRod.id(), 1),
+        }));
+        assert!(s.acts(19, &w).is_empty());
+        assert_eq!(s.acts(20, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        w.step(&Event::Packet(S2c::AddFishingHook {
+            id: 31,
+            uuid: [1; 16],
+            x: 4.5,
+            y: 62.0,
+            z: 0.5,
+            velocity: [0.0; 3],
+            owner: 7,
+        }));
+        assert!(s.acts(21, &w).is_empty(), "no bite yet");
+        w.step(&Event::Packet(S2c::SetEntityData {
+            id: 31,
+            entries: vec![(world::BOBBER_BITING, MetaValue::Bool(true))],
+        }));
+        assert_eq!(s.acts(300, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        // The bobber still shows its bite until the server's removal comes: no second use.
+        assert!(s.acts(301, &w).is_empty());
+        assert_eq!((w.rod_casts, w.rod_reels), (1, 1));
+    }
+    // <<< food (78)
 }

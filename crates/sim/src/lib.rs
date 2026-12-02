@@ -326,7 +326,10 @@ impl Sim {
                 self.on_move(pos, flags & 1 != 0)
             }
             // The keys held: a server keeps the shift key (`handlePlayerInput`:
-            // `setShiftKeyDown`), which is what spares the player on magma.
+            // `setShiftKeyDown`), which is what spares the player on magma. It keeps the rest
+            // (`setLastClientInput`) and moves nothing by them: the forward, back and strafe
+            // flags (issue 70) change nothing here, the move judge takes the client's moves
+            // (javap of the 26.1.2 jar, probe 46183736540).
             (Phase::Play, C2s::PlayerInput { flags }) => {
                 self.survival.life.sneaking = flags & protocol::packets::INPUT_SHIFT != 0;
                 Ok(Vec::new())

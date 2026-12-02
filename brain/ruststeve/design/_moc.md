@@ -3,7 +3,7 @@ title: Design
 type: moc
 tags: [moc, design]
 status: verified
-lastUpdated: 2026-11-27
+lastUpdated: 2026-11-28
 related:
   - "[[ruststeve/_moc|ruststeve]]"
 ---
@@ -31,6 +31,8 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[memory-sightings]] - watched blocks remembered as sightings with time, only when seen with an exposed face.
 - [[physics]] - the body moves: a bit-exact port of clojurecraft's physics step, the movement packets, zero server corrections live.
 - [[sprint]] - sprinting from the 26.1.2 jars: the speed modifier, the jump boost, the start and stop rules, the command packet, its exhaustion.
+- [[strafe-moves]] - moving while looking elsewhere: the four move keys from a wanted way and a threat, the walk's held look, the End's dodges watching the dragon (issue 70).
+- [[strafe]] - backward, sideways and diagonal moves from the 26.1.2 client jar: the key vector, the square map, the sprint only with forward.
 - [[race-and-results]] - the race on runners, starts as data, the stage ladder, case and batch files, coverage, k/n.
 - [[seeds]] - the fixed list of worlds the bot is measured on (config/seeds.toml), `xtask seeds`/`seed`/`server --seed`, and what is fitted to `typecraft` (issue 69).
 - [[relay]] - race.yml across seeds: the seed input, lanes per seed, the per-seed frontier, and the relay's legs from each seed's furthest snapshot (issue 69).
@@ -57,6 +59,8 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[veins-and-flint]] - mining ore to a depth, the vein, flint from gravel.
 - [[iron-search]] - iron at its depth with none in sight: rise out of deepslate, caves seen beyond view, strips in fresh rock turned on their progress.
 - [[combat-and-pacing]] - answering hostile mobs: paced swings, the danger line, backing away.
+- [[retreat-loop]] - a work site the bot keeps going back to with its foe beside it: counted, held, walked out of (wall L1).
+- [[critical-hits]] - when a strike is a critical one: the jar's test, the jump timed to land the charged swing on the fall, its refusals, the model's crit and the c01 rows (issue 74).
 - [[overland-and-stronghold]] - the overworld walk to the eyes' fix and the dig into the portal room (issue 19e/f).
 - [[end-portal]] - from the portal room to the End: the kit made on the surface, the frames filled, the step in (issue 20c/d).
 - [[eyes-of-ender]] - the eyes made in the 2x2 grid, thrown and read into lines, crossed into a fix (issue 19c).

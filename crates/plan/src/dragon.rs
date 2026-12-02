@@ -1081,6 +1081,41 @@ pub fn toward(feet: [f64; 3], to: [f64; 3]) -> Controls {
     }
 }
 
+// >>> strafe (70)
+/// The point a dodge keeps its eyes on, and its name for the ledger: the fireball `id` while it
+/// is seen, else the dragon; `None` with neither in view.
+pub fn dodge_threat(w: &World, id: Option<i32>) -> Option<([f64; 3], &'static str)> {
+    let fireball = id
+        .and_then(|i| w.entities.get(&i))
+        .filter(|e| e.kind == EntityKind::DragonFireball && !e.dead);
+    match fireball {
+        Some(e) => Some((e.pos, "the fireball")),
+        None => view(w).map(|(_, v)| (v.pos, "the dragon")),
+    }
+}
+
+/// `c`, a move straight on (`toward`), made with the eyes on `threat` (`moves::watching`).
+pub fn toward_watching(
+    c: Controls,
+    feet: [f64; 3],
+    threat: Option<[f64; 3]>,
+) -> (Controls, Option<crate::moves::Hold>) {
+    match threat {
+        Some(t) => crate::moves::watching(c, crate::walk::yaw_to(feet, t)),
+        None => (c, None),
+    }
+}
+
+/// The name a dodge goes by in the ledger.
+fn dodge_kind(id: i32) -> &'static str {
+    match id {
+        CHARGE => "charge",
+        KNOCK => "knock",
+        _ => "fireball",
+    }
+}
+// <<< strafe
+
 /// The dragon's clouds alone (`breaths` less the fireballs in flight).
 pub fn clouds_only(w: &World) -> Vec<Breath> {
     breaths(w)
@@ -2460,6 +2495,21 @@ pub struct DragonState {
     pub dug_failed: Vec<[i32; 3]>,
     #[serde(default)]
     pub breath_out_noted_at: Option<u64>,
+    // >>> strafe (70): the dodges' eyes held on the threat (`moves::hold`).
+    /// The dodge (by `dodges`) last noted as strafed, and whether this strafe's pace was; ticks
+    /// moved with the look held, and those with the sprint asked.
+    #[serde(default)]
+    pub strafe_noted_dodge: Option<u32>,
+    #[serde(default)]
+    pub strafe_noted_pace: bool,
+    #[serde(default)]
+    pub strafe_ticks: u64,
+    #[serde(default)]
+    pub strafe_sprint_ticks: u64,
+    /// The tick a dodge or a pace leg last sent a move: the pace gate's `Pace::Dodge`.
+    #[serde(default)]
+    pub dodge_tick: Option<u64>,
+    // <<< strafe
 }
 
 /// The fight in hand: a task (`Task::Dragon`).
@@ -3497,6 +3547,9 @@ impl Plan {
             self.dragon.strafe_notch = None;
             self.dragon.hidden_since = None;
             self.dragon.strafe_seen_noted = false;
+            // >>> strafe (70)
+            self.dragon.strafe_noted_pace = false;
+            // <<< strafe
             self.dragon.unseen_since = None;
             self.dragon.unseen_noted = false;
             self.dragon.unseen_rise_from = None;
@@ -4078,9 +4131,15 @@ impl Plan {
             self.dragon.dodge_walk = None;
             return Some(stand);
         }
+        // >>> strafe (70): the eyes on the fireball (while it flies) or the dragon as it goes.
+        let threat = dodge_threat(w, self.dragon.dodge_id);
+        let kind = dodge_kind(id);
         if self.dragon.dodge_straight {
-            return Some(toward(feet, mid(c)));
+            let (ctl, held) = toward_watching(toward(feet, mid(c)), feet, threat.map(|t| t.0));
+            self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+            return Some(ctl);
         }
+        // <<< strafe
         if self
             .dragon
             .dodge_walk
@@ -4095,14 +4154,23 @@ impl Plan {
             ));
         }
         let wk = self.dragon.dodge_walk.as_mut()?;
+        // >>> strafe (70)
+        wk.look_at(threat.map(|t| t.0));
+        // <<< strafe
         let (ctl, status) = wk.step(w, tick);
+        let held = wk.more.held;
         let (acts, said) = wk.take_out();
         self.acts.extend(acts);
         for (what, why) in said {
             self.note(tick, what, why);
         }
         match status {
-            TaskStatus::Running => Some(ctl),
+            TaskStatus::Running => {
+                // >>> strafe (70)
+                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+                // <<< strafe
+                Some(ctl)
+            }
             TaskStatus::Done => {
                 self.dragon.dodge_walk = None;
                 Some(stand)
@@ -4117,10 +4185,56 @@ impl Plan {
                     format!("fireball: the dodge to {c:?} failed: {e:?}"),
                     "pressed straight on toward it".to_owned(),
                 );
-                Some(toward(feet, mid(c)))
+                // >>> strafe (70)
+                let (ctl, held) = toward_watching(toward(feet, mid(c)), feet, threat.map(|t| t.0));
+                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+                Some(ctl)
+                // <<< strafe
             }
         }
     }
+
+    // >>> strafe (70)
+    /// A dodge's tick moved with its eyes held on `threat` (`held`, `None` when it did not):
+    /// counted, and noted once a dodge with its keys and whether the sprint was asked.
+    fn strafe_dodge(
+        &mut self,
+        tick: u64,
+        kind: &str,
+        to: [i32; 3],
+        threat: Option<&str>,
+        held: Option<crate::moves::Hold>,
+    ) {
+        self.dragon.dodge_tick = Some(tick);
+        let Some(h) = held else {
+            return;
+        };
+        self.dragon.strafe_ticks += 1;
+        if h.sprint {
+            self.dragon.strafe_sprint_ticks += 1;
+        }
+        if self.dragon.strafe_noted_dodge == Some(self.dragon.dodges) {
+            return;
+        }
+        self.dragon.strafe_noted_dodge = Some(self.dragon.dodges);
+        let way = h.look + h.keys.offset().unwrap_or(0.0);
+        self.note(
+            tick,
+            format!(
+                "strafe: {kind} dodge to {to:?}, look held on {} ({})",
+                threat.unwrap_or("the threat"),
+                h.words()
+            ),
+            format!(
+                "look {:.0}, way {:.0}; {} ticks strafed in the run, {} with the sprint asked",
+                h.look,
+                crate::moves::wrap(way),
+                self.dragon.strafe_ticks,
+                self.dragon.strafe_sprint_ticks
+            ),
+        );
+    }
+    // <<< strafe
 
     /// The bunker as a place to go: none while a crystal is alive (the crystal phase is fought on
     /// the surface, in sight; frontier race 45978279345 lane 7 died walking into it under a cloud).
@@ -4212,10 +4326,17 @@ impl Plan {
         let Some(c) = self.dragon.pace_to else {
             return self.strafe_stood(tick, fc, stand);
         };
+        // >>> strafe (70): the eyes on the dragon through the leg.
+        let dragon_at = view(w).map(|(_, v)| v.pos);
+        // <<< strafe
         // From water no walk plans: straight on toward the leg's end (wall 33).
         if in_water(w, fc) {
             self.dragon.pace_walk = None;
-            return toward(feet, mid(c));
+            // >>> strafe (70)
+            let (ctl, held) = toward_watching(toward(feet, mid(c)), feet, dragon_at);
+            self.strafe_pace(tick, c, held);
+            return ctl;
+            // <<< strafe
         }
         let cell: Cell = (c[0], c[1], c[2]);
         if self
@@ -4234,14 +4355,23 @@ impl Plan {
         let Some(wk) = self.dragon.pace_walk.as_mut() else {
             return stand;
         };
+        // >>> strafe (70)
+        wk.look_at(dragon_at);
+        // <<< strafe
         let (ctl, status) = wk.step(w, tick);
+        let held = wk.more.held;
         let (acts, said) = wk.take_out();
         self.acts.extend(acts);
         for (what, why) in said {
             self.note(tick, what, why);
         }
         match status {
-            TaskStatus::Running => ctl,
+            TaskStatus::Running => {
+                // >>> strafe (70)
+                self.strafe_pace(tick, c, held);
+                // <<< strafe
+                ctl
+            }
             TaskStatus::Done | TaskStatus::Failed(_) => {
                 self.dragon.pace_walk = None;
                 self.dragon.pace_to = None;
@@ -4249,6 +4379,41 @@ impl Plan {
             }
         }
     }
+
+    // >>> strafe (70)
+    /// A pace leg's tick moved with the eyes held on the dragon: counted, and noted once a strafe
+    /// (as the pace itself is) with its keys.
+    fn strafe_pace(&mut self, tick: u64, to: [i32; 3], held: Option<crate::moves::Hold>) {
+        self.dragon.dodge_tick = Some(tick);
+        let Some(h) = held else {
+            return;
+        };
+        self.dragon.strafe_ticks += 1;
+        if h.sprint {
+            self.dragon.strafe_sprint_ticks += 1;
+        }
+        if self.dragon.strafe_noted_pace {
+            return;
+        }
+        self.dragon.strafe_noted_pace = true;
+        let way = h.look + h.keys.offset().unwrap_or(0.0);
+        self.note(
+            tick,
+            format!(
+                "strafe: paced in sight to {to:?}, look held on the dragon ({})",
+                h.words()
+            ),
+            format!(
+                "look {:.0}, way {:.0}; {} legs in the run; {} ticks strafed, {} with the sprint asked",
+                h.look,
+                crate::moves::wrap(way),
+                self.dragon.pace_legs,
+                self.dragon.strafe_ticks,
+                self.dragon.strafe_sprint_ticks
+            ),
+        );
+    }
+    // <<< strafe
 
     /// Stood where the feet are in a strafe, in sight, noted once a strafe.
     fn strafe_stood(&mut self, tick: u64, fc: [i32; 3], stand: Controls) -> Controls {
@@ -4607,7 +4772,12 @@ impl Plan {
     /// heading inside one, the feet not) waits at the edge instead, noted every
     /// `AHEAD_NOTE_TICKS`: a cloud lasts a while and the walk goes on once it is gone.
     pub fn breath_ahead(&mut self, w: &World, c: Controls) -> Controls {
-        if !c.forward || !in_end(w) {
+        // >>> strafe (70): the way the keys move the body, not the look (forward only: the yaw).
+        let Some(way) = crate::moves::heading(&c) else {
+            return c;
+        };
+        // <<< strafe
+        if !in_end(w) {
             return c;
         }
         let Some(feet) = w.body.map(|b| b.pos) else {
@@ -4621,7 +4791,7 @@ impl Plan {
         if clouds.is_empty() || breath_on(&clouds, feet).is_some() {
             return c;
         }
-        let r = c.yaw.to_radians();
+        let r = way.to_radians();
         let ahead = [
             feet[0] - r.sin() * AHEAD,
             feet[1],
@@ -4685,6 +4855,11 @@ impl Plan {
         }
         Controls {
             forward: false,
+            // >>> strafe (70): every move key let go.
+            back: false,
+            left: false,
+            right: false,
+            // <<< strafe
             jump: false,
             ..c
         }
@@ -4709,7 +4884,9 @@ impl Plan {
         if let Some(c) = self.ender_water_step(w, tick) {
             return Some(c);
         }
-        let Some(id) = crate::endermen::angry(w) else {
+        // >>> pumpkin (issue 80): only an enderman angry at the bot is held from.
+        let Some(id) = self.angry_at_bot(w, Some(crate::endermen::Skip::Hold)) else {
+            // <<< pumpkin
             self.dragon.ender_walk = None;
             self.dragon.ender_hold = None;
             // Down a notch from an enderman: out once it is calm, by the roof and the step.
@@ -4770,7 +4947,17 @@ impl Plan {
         }
         let capped = self.dragon.ender_capped;
         // One at a time only (wall 46: race 46063334187 lane 7 fought 3 or 4 at once and lost).
-        let single = angry_endermen(w, body.pos).0 <= 1;
+        // >>> pumpkin (issue 80): the bot's only.
+        let single = if self.end_rules().whom {
+            self.angry_at_bot_near(w, body.pos, ENDER_WATER_NEAR, None)
+                .len()
+                <= 1
+        } else {
+            // >>> end (80): no whom rule, every angry one
+            angry_endermen(w, body.pos).0 <= 1
+            // <<< end (80)
+        };
+        // <<< pumpkin
         // Struck from the covered cell's edge in reach, over the line (40 health, the sword's 6).
         if covered && in_reach && above && single {
             self.dragon.ender_walk = None;
@@ -4941,7 +5128,21 @@ impl Plan {
         let body = w.body?;
         let feet = body.pos;
         let fc = cell_of(feet);
-        let (n, hurt) = angry_endermen(w, feet);
+        // >>> pumpkin (issue 80): the water for endermen angry at the bot only; one the dragon hurt
+        // is the dragon's (the jar's hurt-by target), so a dragon hurt calls for no pour (race
+        // 46063334187 lane 7, wall 46: the four the charge angered at 13,160 hit the bot only from
+        // 13,380, after its strikes at 13,280 to 13,360 made them its own).
+        let (n, hurt) = if self.end_rules().whom {
+            let n = self
+                .angry_at_bot_near(w, feet, ENDER_WATER_NEAR, Some(crate::endermen::Skip::Pour))
+                .len();
+            (n, false)
+        } else {
+            // >>> end (80): no whom rule, every angry one and its hurt
+            angry_endermen(w, feet)
+            // <<< end (80)
+        };
+        // <<< pumpkin
         let held = |k: ItemKind| crate::craft::count(w, k);
         let look = |to: [f64; 3]| {
             let eye = [feet[0], feet[1] + physics::EYE_HEIGHT, feet[2]];
@@ -5378,7 +5579,9 @@ impl Plan {
     /// is passed over for it.
     pub fn dragon_first_step(&mut self, w: &World, tick: u64) -> bool {
         let first = self.dragon_first(w);
-        if first && let Some(id) = crate::endermen::angry(w) {
+        // >>> pumpkin (issue 80)
+        if first && let Some(id) = self.angry_at_bot(w, None) {
+            // <<< pumpkin
             self.dragon.first_skips += 1;
             if tick >= self.dragon.first_noted_at + FIRST_NOTE_TICKS || self.dragon.first_skips == 1
             {
