@@ -6,7 +6,7 @@ tags: [sim, model, server, body, closed-loop]
 aliases: [air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits, sprint, player_command, sprint exhaustion, checkMovementStatistics]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@cef498c clojurecraft@be85a92
+verifiedAgainst: ruststeve@e51a7cf clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
   - "ruststeve:crates/sim/src/lib.rs#pub fn step(&mut self, input: &In) -> Result<Vec<Wire>, EncodeError> {"
@@ -154,3 +154,6 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 ## See also
 - [[cc-sim]] - clojurecraft's model, the original.
 - [[body-boundary]] - the seam the model plugs into.
+
+## Issue 74: critical blows
+- `on_attack` multiplies a blow by `CRIT_MULTIPLIER` 1.5 when the charge is over 0.9 and `Sim::crit` holds (fallen more than 0, off the ground, no climbable block at the feet, not in water, not sprinting; blindness and riding are not modelled), and sends `animate` 4 for the target with a blow that hurt (`ServerPlayer.crit`). The dragon's parts never crit (`EnderDragonPart` is no `LivingEntity`): `strike_dragon` has no multiplier. See [[critical-hits]].

@@ -59,6 +59,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[veins-and-flint]] - mining ore to a depth, the vein, flint from gravel.
 - [[combat-and-pacing]] - answering hostile mobs: paced swings, the danger line, backing away.
 - [[retreat-loop]] - a work site the bot keeps going back to with its foe beside it: counted, held, walked out of (wall L1).
+- [[critical-hits]] - when a strike is a critical one: the jar's test, the jump timed to land the charged swing on the fall, its refusals, the model's crit and the c01 rows (issue 74).
 - [[overland-and-stronghold]] - the overworld walk to the eyes' fix and the dig into the portal room (issue 19e/f).
 - [[end-portal]] - from the portal room to the End: the kit made on the surface, the frames filled, the step in (issue 20c/d).
 - [[eyes-of-ender]] - the eyes made in the 2x2 grid, thrown and read into lines, crossed into a fix (issue 19c).

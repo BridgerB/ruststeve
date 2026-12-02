@@ -2856,3 +2856,49 @@ dz = 24
 script = "keys:fl:0"
 ticks = 40
 fill = [["stone", -2, -1, -2, 13, -1, 13], ["stone", -2, 3, -2, 13, 3, 13], ["stone", -2, 0, -2, 13, 2, -2], ["stone", -2, 0, 13, 13, 2, 13], ["stone", -2, 0, -1, -2, 2, 12], ["stone", 13, 0, -1, 13, 2, 12], ["air", -1, 0, -1, 12, 2, 12]]
+
+# Issue 74's crit rows (docs/problems/crits.md, config/crit.toml): a zombie with no AI 1 east of
+# the feet, inside a stone box (floor at -1, roof at 4: shade, so it never burns, and no water
+# can flow in), on Normal; an iron sword, three full-charge blows 24 ticks apart (script
+# `crit:<mode>`, bot::script::CritMode). A plain blow is 6 x 0.984 (the zombie's armour 2) = 5.9
+# and three leave it alive; a critical one is 8.86 and three kill it (probe 46205419906). The
+# class's `kills` says which the server dealt, real against the model.
+# - c01-crit: each blow on the fall of a jump `plan::strike::when` chose: it dies.
+# - c01-plain: each blow standing: it lives.
+# - c01-sprint: each blow on the fall of a jump while sprinting round it: never a crit, it lives.
+
+[[moment]]
+id = "c01-crit"
+landing = 3
+dx = 25
+dz = 25
+script = "crit:jump"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]
+
+[[moment]]
+id = "c01-plain"
+landing = 3
+dx = -25
+dz = 25
+script = "crit:plain"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]
+
+[[moment]]
+id = "c01-sprint"
+landing = 3
+dx = 25
+dz = -25
+script = "crit:sprint"
+ticks = 70
+difficulty = "normal"
+give = ["iron_sword 1"]
+fill = [["stone", -4, -1, -4, 4, 4, 4], ["air", -3, 0, -3, 3, 3, 3]]
+summon = [["zombie", 1, 0, 0]]
