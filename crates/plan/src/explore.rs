@@ -1,5 +1,5 @@
 //! The wood explore (G2, docs/problems/seeds.md): with no log in view, a leg along the held
-//! compass quarter, never back over ground already explored.
+//! compass quarter.
 //!
 //! The leg used to be `Goal::Afar` from the feet: any cell 44 blocks away, in any direction. On
 //! the `shore` seed (race 46906365366, 14 of 14 bots, no log in 4,800 ticks) the cheapest such
@@ -11,8 +11,9 @@
 //!   `EXPLORE_DISTANCE` 48, as far again aside at most), so a leg that ends is ground gained
 //!   on that axis, and the walk's progress invariant (`walk::PATIENCE_TICKS` without getting
 //!   closer to the target) fails a leg that stops gaining.
-//! - **Never paces**: a leg whose end would be within `EXPLORED_NEAR` of a leg end already
-//!   reached is not walked; the heading turns a quarter (the lane seed's side) instead.
+//! - **Turns, never paces**: a leg with no route turns the heading a quarter (the lane seed's
+//!   side), as before. A skip of legs ending near an explored end was tried and fired 0 times
+//!   in race 46911032862 (its legs fail `NoPath` first), so it is not kept.
 //! - **Counted**: each leg's start note says the farthest the bot has stood from its start
 //!   on the plane, so a ledger shows whether the explore is getting anywhere.
 //!
@@ -23,7 +24,7 @@ use world::World;
 
 use crate::path::{self, Cell, Goal};
 use crate::walk::{Arrive, Walk};
-use crate::{CANDIDATES_PER_TICK, EXPLORE_DISTANCE, EXPLORED_NEAR, Plan, Task};
+use crate::{CANDIDATES_PER_TICK, EXPLORE_DISTANCE, Plan, Task};
 
 /// The compass step of a heading in the planner's degrees (0 is +z, 90 is -x, 180 is -z, 270
 /// is +x: `choose`'s `[x - sin d, z + cos d]`). Headings are quarters (`lane_seed::QUARTERS`
@@ -40,13 +41,6 @@ pub fn quarter(heading: f64) -> (i32, i32) {
 /// The cell `d` blocks along `dir` from `from`, at its height.
 pub fn ahead_of(from: Cell, dir: (i32, i32), d: i32) -> Cell {
     (from.0 + dir.0 * d, from.1, from.2 + dir.1 * d)
-}
-
-/// Is `target` within `EXPLORED_NEAR` of a leg end already reached, on the plane?
-pub fn explored_near(explored: &[Cell], target: Cell) -> bool {
-    explored.iter().any(|e| {
-        f64::from((e.0 - target.0).pow(2) + (e.2 - target.2).pow(2)).sqrt() < EXPLORED_NEAR
-    })
 }
 
 impl Plan {
@@ -67,18 +61,6 @@ impl Plan {
         for _ in 0..CANDIDATES_PER_TICK {
             let dir = quarter(self.heading);
             let target = ahead_of(feet, dir, EXPLORE_DISTANCE);
-            if explored_near(&self.explored, target) {
-                self.note(
-                    tick,
-                    format!("explore: ground ahead already explored, {target:?}"),
-                    format!(
-                        "a leg end within {EXPLORED_NEAR} of it was reached; heading {} turns",
-                        self.heading
-                    ),
-                );
-                self.heading = self.turned();
-                continue;
-            }
             let mut walk = Walk::new(
                 target,
                 Goal::Ahead {
@@ -96,7 +78,7 @@ impl Plan {
                     tick,
                     format!("explore toward {target:?}"),
                     format!(
-                        "no log in view at least {min_distance} blocks from the start with a way; heading {}, leg {} along it, farthest from the start {:.0}",
+                        "no log in view at least {min_distance} blocks from the start with a way; heading {}, leg {}, farthest from the start {:.0}",
                         self.heading, self.explore_legs, self.explore_reach
                     ),
                 );
@@ -124,10 +106,8 @@ mod tests {
     }
 
     #[test]
-    fn explored_ends_are_not_walked_again() {
-        let explored = vec![(54, 67, 9), (64, 68, -31)];
-        assert!(explored_near(&explored, (50, 67, 7)));
-        assert!(!explored_near(&explored, (110, 68, 24)));
+    fn a_leg_ends_along_the_quarter() {
         assert_eq!(ahead_of((62, 68, 17), (1, 0), 48), (110, 68, 17));
+        assert_eq!(ahead_of((62, 68, 17), quarter(180.0), 48), (62, 68, -31));
     }
 }
