@@ -101,7 +101,14 @@ jobs:
           RELAY_FROM: ${{ inputs.relay_from }}
         run: |
           set -euo pipefail
-          gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev
+          # Tried 5 times: the release lookup has failed on a release that exists (the snapshot
+          # download above says when).
+          for i in 1 2 3 4 5; do
+            if gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev --clobber; then break; fi
+            if [ "$i" -eq 5 ]; then exit 1; fi
+            gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.id' || true
+            sleep $(( i * 15 ))
+          done
           for f in prev/relay-*.toml; do echo "== $f"; cat "$f"; done
 
       - id: m
@@ -230,7 +237,22 @@ jobs:
           asset="${SNAPSHOT#*/}"
           echo "snapshot ($SOURCE, seed $SEED): $tag $asset"
           mkdir -p snap target/server
-          gh release download "$tag" -p "$asset" -D snap
+          # gh's release lookup has said "release not found" for a release that exists (race
+          # 46857393878: 7 of 8 lanes failed so on race-46101740935; publish's lookup the same,
+          # races 46812595637 and 46803690712): the download is tried 5 times, 15-75 s apart,
+          # with one REST lookup of the release and the token's limit printed on a failure.
+          got=false
+          for i in 1 2 3 4 5; do
+            if gh release download "$tag" -p "$asset" -D snap --clobber; then got=true; break; fi
+            echo "::warning::lane $LANE: snapshot download try $i of 5 failed: $tag $asset"
+            gh api "repos/$GH_REPO/releases/tags/$tag" --jq '"release \(.tag_name): id \(.id), \(.assets | length) assets"' || true
+            gh api rate_limit --jq '.resources.core' || true
+            sleep $(( i * 15 ))
+          done
+          if [ "$got" != true ]; then
+            echo "::error::lane $LANE: snapshot $tag/$asset not downloaded after 5 tries"
+            exit 1
+          fi
           tar --zstd -xf "snap/$asset" -C snap
           dir="$(dirname "$(find snap -name snap.toml | head -n 1)")"
           cat "$dir/snap.toml"
@@ -680,7 +702,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELAY_FROM: ${{ inputs.relay_from }}
-        run: gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev
+        # Tried 5 times, as the leg's own relay download.
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            if gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev --clobber; then break; fi
+            if [ "$i" -eq 5 ]; then exit 1; fi
+            gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.id' || true
+            sleep $(( i * 15 ))
+          done
 
       - id: r
         name: Each seed's furthest stage
