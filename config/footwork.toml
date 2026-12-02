@@ -36,14 +36,17 @@ radius = 6.0
 # Under the danger line or in a swarm, a melee foe within this of the feet is not outrun (a
 # spider runs faster than the bot walks): the bot digs in instead. Two of its reaches.
 dig_in_within = 3.0
-# The shaft's depth: two blocks puts the top of the bot's box (1.8) 0.2 under the floor the mobs
-# stand on, out of every attack box (they grow sideways only, Mob.getAttackBoundingBox).
-depth = 2
+# The shaft's depth: three blocks. Two already put the top of the bot's box (1.8) 0.2 under the
+# floor the mobs stand on, out of every attack box (they grow sideways only,
+# Mob.getAttackBoundingBox); the third leaves a cell over the head with a shaft wall on each side,
+# so a held block can be placed there against one (the mouth has nothing to place against) and
+# the bot is sealed in a cell one wide and two high.
+depth = 3
 # A block under the feet is dug in only when it breaks in this many ticks with the tools held
 # (stone with a wooden pickaxe is 23, dirt by hand 15; data::dig::break_ticks).
 dig_max_ticks = 40
-# The dig-in gives up this many ticks after it began (two blocks and the falls, with room).
-dig_in_ticks = 160
+# The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
+dig_in_ticks = 200
 
 # The melee kinds footwork answers, with their boxes: EntityType.<clinit>, each kind's
 # Builder.sized(width, height) (all read in probe 46833225147; the player's 0.6 x 1.8 too).

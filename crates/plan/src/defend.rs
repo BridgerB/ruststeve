@@ -1097,8 +1097,9 @@ impl Defend {
     /// brings it there) and a full swing is ready; no neutral mob in the sweep.
     // >>> footwork (75)
     /// Under the danger line or in a melee swarm, with a melee foe within `dig_in_within`: dig
-    /// in (`dig_in`), then hold in the shaft facing the foe. `None`: the retreat goes on as
-    /// before (no such press, or the dig-in refused or failed: noted once).
+    /// in (`dig_in`: a shaft, sealed over the head, or a pillar where no dig is safe), then hold
+    /// there, eating when hungry. `None`: the retreat goes on as before (no such press, or the
+    /// dig-in refused or failed: noted once).
     fn dig_in_step(
         &mut self,
         w: &World,
@@ -1108,10 +1109,6 @@ impl Defend {
     ) -> Option<(Controls, Option<Act>, DefendStatus)> {
         let fr = crate::footwork::FootRules::compiled().ok()?;
         let s = &fr.swarm;
-        let face = Controls {
-            yaw: toward,
-            ..Controls::default()
-        };
         if self.dig_in.is_none() {
             if self.dig_in_failed {
                 return None;
@@ -1122,53 +1119,70 @@ impl Defend {
             if !(danger || swarm.is_some()) || near.is_empty() {
                 return None;
             }
-            // Already in a shaft one wide (a dig-in of an earlier defend): held there.
-            if crate::dig_in::in_shaft(w) {
-                if self.dug_in_ticks == 0 {
-                    self.notes.push(format!(
-                        "held in a shaft: {} melee foes within {:.0}, health {:?}",
-                        near.len(),
-                        s.dig_in_within,
-                        w.player.health
-                    ));
-                }
-                self.dug_in_ticks += 1;
-                return Some((face, None, DefendStatus::Running));
-            }
             let body = w.body?;
-            let under = crate::path::feet_cell([body.pos[0], body.pos[1] - 1.0, body.pos[2]]);
-            if let Some(why) = crate::dig_in::refuse(w, under, s.dig_max_ticks) {
-                self.dig_in_failed = true;
-                self.notes.push(format!("dig in refused: {why}"));
-                return None;
-            }
-            self.dig_in = crate::dig_in::DigIn::new(w, tick, s.dig_in_ticks);
-            self.notes.push(format!(
-                "dig in: {} melee foes within {:.0} ({} within {:.0}), health {:?}{}: a shaft {} deep under {:?}",
-                crate::footwork::melee_near(w, &fr, s.radius).len(),
-                s.radius,
-                near.len(),
-                s.dig_in_within,
-                w.player.health,
-                if danger { ", under the danger line" } else { "" },
-                s.depth,
-                crate::path::feet_cell(body.pos)
-            ));
-        }
-        let di = self.dig_in.as_mut()?;
-        match di.step(w, tick, s.depth, s.dig_max_ticks) {
-            crate::dig_in::Status::Running(c, act) => Some((c, act, DefendStatus::Running)),
-            crate::dig_in::Status::In => {
-                if self.dug_in_ticks == 0 {
-                    self.notes.push(format!(
-                        "dug in at {:?}, {} cells dug, health {:?}",
-                        w.body.map(|b| crate::path::feet_cell(b.pos)),
-                        di.dug,
-                        w.player.health
-                    ));
+            // Already in a shaft one wide (a dig-in of an earlier defend): held there, eating
+            // when hungry; never dug deeper.
+            if crate::dig_in::in_shaft(w) {
+                self.notes.push(format!(
+                    "held in a shaft{}: {} melee foes within {:.0}, health {:?}",
+                    if crate::dig_in::sealed(w) {
+                        ", sealed"
+                    } else {
+                        ""
+                    },
+                    near.len(),
+                    s.dig_in_within,
+                    w.player.health
+                ));
+                self.dig_in = Some(crate::dig_in::DigIn::held(w, tick));
+            } else {
+                match crate::dig_in::DigIn::new(w, tick, s.dig_in_ticks, s.dig_max_ticks) {
+                    Ok(di) => {
+                        self.notes.push(format!(
+                            "dig in: {} melee foes within {:.0} ({} within {:.0}), health {:?}{}: {} under {:?}",
+                            crate::footwork::melee_near(w, &fr, s.radius).len(),
+                            s.radius,
+                            near.len(),
+                            s.dig_in_within,
+                            w.player.health,
+                            if danger { ", under the danger line" } else { "" },
+                            match di.phase {
+                                crate::dig_in::Phase::Pillar { .. } => "a pillar".to_owned(),
+                                _ => format!("a shaft {} deep, then sealed", s.depth),
+                            },
+                            crate::path::feet_cell(body.pos)
+                        ));
+                        self.dig_in = Some(di);
+                    }
+                    Err(why) => {
+                        self.dig_in_failed = true;
+                        self.notes.push(format!("dig in refused: {why}"));
+                        return None;
+                    }
                 }
-                self.dug_in_ticks += 1;
-                Some((face, None, DefendStatus::Running))
+            }
+        }
+        let food = crate::eat::best_food(w, rules);
+        let di = self.dig_in.as_mut()?;
+        let status = di.step(w, tick, s.depth, s.dig_max_ticks, food);
+        self.notes.append(&mut di.notes);
+        match status {
+            crate::dig_in::Status::Running(c, act) => {
+                let holding = matches!(
+                    di.phase,
+                    crate::dig_in::Phase::Sealed
+                        | crate::dig_in::Phase::Open
+                        | crate::dig_in::Phase::OnPillar
+                );
+                if holding {
+                    self.dug_in_ticks += 1;
+                }
+                let c = if holding && c.pitch.is_none() {
+                    Controls { yaw: toward, ..c }
+                } else {
+                    c
+                };
+                Some((c, act, DefendStatus::Running))
             }
             crate::dig_in::Status::Failed(why) => {
                 self.notes.push(format!("dig in failed: {why}"));

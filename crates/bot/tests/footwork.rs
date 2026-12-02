@@ -64,6 +64,11 @@ fn add(w: &mut World, id: i32, kind: EntityKind, pos: [f64; 3]) {
     }));
 }
 
+/// Blocks or food in the first hotbar slot (window slot 36).
+fn give(w: &mut World, item: ItemKind, n: i32, slot: i16) {
+    w.inventory.slots.insert(slot, (item, n));
+}
+
 fn with_shield(mut w: World) -> World {
     w.inventory
         .slots
@@ -335,6 +340,7 @@ fn a_swarm_is_never_fought() {
 fn b00s_swarm_digs_in_under_the_feet() {
     let r = rules();
     let mut w = floor(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
     spiders(&mut w, 1);
     let mut d = Defend::new(&w, 20, EntityKind::Spider, &r, 0);
     assert_eq!(d.stance, Stance::Fight);
@@ -389,6 +395,7 @@ fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
     let r = rules();
     let mut w = floor(false);
     add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
     w.player.health = Some(r.danger_health - 1.0);
     let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
     assert_eq!(d.stance, Stance::Retreat);
@@ -438,4 +445,137 @@ fn in_a_shaft_the_swarm_is_waited_out() {
     }
     assert!(d.notes.iter().any(|n| n.starts_with("held in a shaft")));
     assert!(d.dug_in_ticks >= 4);
+}
+
+/// The bot three down in a shaft one wide (cut under (0, 64, 0): cells 63, 62 and 61), as a
+/// dig-in leaves it; `seal`: a block over its head at 63.
+fn shaft(seal: bool) -> World {
+    let mut m = flat_world(2, 63).unwrap();
+    for y in 61..=63 {
+        m.set_block(0, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    assert_eq!(plan::path::feet_cell(w.body.unwrap().pos), (0, 61, 0));
+    if seal {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, 63, 0),
+            state: state(BlockKind::Cobblestone),
+        }));
+    }
+    w
+}
+
+/// Down, the block goes over the head, placed against a shaft wall (the mouth has nothing to
+/// place against).
+#[test]
+fn down_the_shaft_is_sealed_over_the_head() {
+    let mut w = shaft(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 36);
+    let mut di = plan::dig_in::DigIn::held(&w, 0);
+    di.phase = plan::dig_in::Phase::Seal;
+    let mut placed = None;
+    for t in 1..6 {
+        if let plan::dig_in::Status::Running(_, Some(Act::UseOn { pos, face })) =
+            di.step(&w, t, 3, 40, None)
+        {
+            placed = Some(((pos.x, pos.y, pos.z), face));
+            break;
+        }
+    }
+    let (on, face) = placed.expect("a click to place the seal");
+    assert_eq!(
+        on.1, 63,
+        "against a shaft wall at the level over the head: {on:?}"
+    );
+    assert_eq!(
+        on.0.abs() + on.2.abs(),
+        1,
+        "a wall beside the column: {on:?}"
+    );
+    assert!((2..=5).contains(&face), "a side face: {face}");
+    // The block shows: sealed, noted.
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (0, 63, 0),
+        state: state(BlockKind::Cobblestone),
+    }));
+    let _ = di.step(&w, 20, 3, 40, None);
+    assert_eq!(di.phase, plan::dig_in::Phase::Sealed);
+    assert!(
+        di.notes.iter().any(|n| n.starts_with("sealed in: ")),
+        "{:?}",
+        di.notes
+    );
+}
+
+/// Sealed and hungry, the bot eats: the safest moment to.
+#[test]
+fn sealed_in_the_bot_eats() {
+    let mut w = shaft(true);
+    assert!(plan::dig_in::sealed(&w));
+    give(&mut w, ItemKind::Bread, 4, 36);
+    w.player.food = Some(12);
+    let mut di = plan::dig_in::DigIn::held(&w, 0);
+    assert_eq!(di.phase, plan::dig_in::Phase::Sealed);
+    let mut acts = Vec::new();
+    for t in 1..4 {
+        if let plan::dig_in::Status::Running(_, Some(a)) =
+            di.step(&w, t, 3, 40, Some(ItemKind::Bread))
+        {
+            acts.push(a);
+        }
+    }
+    assert!(acts.contains(&Act::UseItem), "{acts:?}");
+    assert!(
+        di.notes.iter().any(|n| n.starts_with("eat Bread dug in")),
+        "{:?}",
+        di.notes
+    );
+}
+
+/// A cell under the feet not known safe is never dug into: lava seen beside it, and the dig-in
+/// turns to a pillar of held blocks.
+#[test]
+fn lava_beside_the_floor_turns_the_dig_to_a_pillar() {
+    let mut m = flat_world(2, 63).unwrap();
+    m.set_block(1, 63, 0, state(BlockKind::Lava)).unwrap();
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    give(&mut w, ItemKind::Cobblestone, 16, 36);
+    let why = plan::dig_in::refuse(&w, (0, 63, 0), 40).expect("refused");
+    assert!(why.contains("Lava"), "{why}");
+    let di = plan::dig_in::DigIn::new(&w, 0, 200, 40).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Pillar { placed: 0 });
+    assert!(
+        di.notes.iter().any(|n| n.contains("a pillar instead")),
+        "{:?}",
+        di.notes
+    );
+}
+
+/// A drop seen under the floor is no safe dig either; with too few blocks for a pillar the
+/// dig-in is refused, and the retreat goes on.
+#[test]
+fn a_drop_seen_under_the_floor_is_never_dug_into() {
+    let mut m = flat_world(2, 63).unwrap();
+    // A cave under the floor, seen through an opening beside the bot.
+    for (x, y) in [(0, 62), (1, 62), (1, 63)] {
+        m.set_block(x, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    give(&mut w, ItemKind::Cobblestone, 1, 36);
+    if let Some(why) = plan::dig_in::refuse(&w, (0, 63, 0), 40) {
+        assert!(why.contains("drop") || why.contains("not seen"), "{why}");
+    } else {
+        panic!("a dig over a seen drop");
+    }
+    let err = plan::dig_in::DigIn::new(&w, 0, 200, 40).unwrap_err();
+    assert!(err.contains("too few blocks"), "{err}");
 }
