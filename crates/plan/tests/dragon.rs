@@ -2973,3 +2973,39 @@ fn a_press_out_of_the_breath_never_walks_off_a_ledge() {
     assert!(c.yaw.abs() > 1.0, "not straight over the drop at +z: {c:?}");
 }
 // <<< end (80)
+
+// >>> exit (80)
+#[test]
+fn the_fight_never_hands_back_on_its_clock_with_the_dragon_dead() {
+    // Race 46221357439 lane 0: the fight began at 37,940, the dragon died at 38,940, and at
+    // 39,140 the fight's 1,200-tick clock handed back inside the wait for the exit portal.
+    let mut w = end_at([12.5, 64.0, 0.5]);
+    let mut p = Plan::new(Aim::Race);
+    p.task = plan::Task::Dragon(Box::new(dragon::Fight::new(0)));
+    p.dragon.dead = true;
+    w.ticks = dragon::FIGHT_TICKS + 1;
+    p.step(&w);
+    assert!(matches!(p.task, plan::Task::Dragon(_)), "{:?}", p.task);
+    let what: Vec<String> = p.events_since(0).iter().map(|e| e.what.clone()).collect();
+    assert!(
+        !what.iter().any(|e| e == "dragon fight hands back"),
+        "{what:?}"
+    );
+    assert!(
+        what.iter()
+            .any(|e| e == "dragon fight kept past its clock: the dragon dead"),
+        "{what:?}"
+    );
+    // The dragon alive: the clock hands back, as before.
+    let mut q = Plan::new(Aim::Race);
+    q.task = plan::Task::Dragon(Box::new(dragon::Fight::new(0)));
+    q.step(&w);
+    assert!(
+        q.events_since(0)
+            .iter()
+            .any(|e| e.what == "dragon fight hands back"),
+        "{:?}",
+        q.events_since(0)
+    );
+}
+// <<< exit (80)
