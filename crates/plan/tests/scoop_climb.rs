@@ -128,7 +128,9 @@ fn under_rock_with_no_water_on_record_the_scoop_climbs() {
         set(&mut w, (8, y, 8), BlockKind::Air);
     }
     let mut p = Plan::with_table(Aim::Race, table());
-    run(&mut p, &mut w, 100, 3);
+    // The first choice is the climb (later ticks may begin a craft the test world never
+    // answers: probe 46923287433 saw the home chest's planks next).
+    run(&mut p, &mut w, 100, 1);
     assert!(climbed(&p) >= 1, "{:#?}", notes(&p));
     assert!(matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
     assert!(
