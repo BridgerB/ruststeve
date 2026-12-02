@@ -1317,7 +1317,7 @@ pumpkin_points = []
 # instant damage is magic, which armour does not cut. Against that: a stare angers an enderman for
 # good (docs/problems/end.md: the 17 stares of races 45994686575 and 45988967677; walls 42 and 48,
 # a single angry enderman beat a full-iron bot). 0.8 a bite is less than one angry enderman.
-dragon_helmet = false
+dragon_helmet = true
 # From armed the pack holds the boots and 1 ingot (race 46164460791: "pumpkin given up: 1 iron
 # held, the shears want 2" in both lanes), so the end-kit row mines the shears' one iron from an
 # ore already in the mine's reach with an exposed face (exposed_near, 24 across, 12 up or down):
