@@ -541,6 +541,15 @@ way_out_ticks = 60
 creeper_pace = 0.215859
 # A creeper's fuse starts with its target within 3 (vanilla SwellGoal); no dig is stood at inside it.
 fuse_range = 3.0
+# Wall L6 (docs/problems/strafe.md): a retreat from a kind that is fought (not never_fight) ends
+# when it has been held back retreat_stall_ticks with no gain of retreat_stall_gain blocks (the
+# foe's distance, or the feet's own place) and no blow either way (a hit on the bot, a blow landed).
+# Race 46803680664 (L3 pair, lane 2): three bots shut in by the way out's walls stood held back
+# from Spider 30 at 7.2 for 19,000 ticks to the cap. 600 is defend::FIGHT_TICKS, the most a fight
+# takes before it gives up; 1.0 is one block, under which a step was not taken. The foe, never
+# struck and the bot unhurt, is then left alone FAILURE_MEMORY_TICKS unless its kind hits the bot.
+retreat_stall_ticks = 600
+retreat_stall_gain = 1.0
 # <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in

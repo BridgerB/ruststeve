@@ -167,8 +167,25 @@ pub struct Defend {
     /// `flee_radius` (wall L4): its note is written once a foe.
     #[serde(default)]
     pub held_for: Option<i32>,
+    /// Where a held-back retreat's stall was last marked (wall L6): reset by a gain or a blow.
+    #[serde(default)]
+    pub stall: Option<StallMark>,
     // <<< strafe (70)
 }
+
+// >>> strafe (70): wall L6
+/// A held-back retreat's mark (wall L6): the tick, the foe's distance, the feet, the bot's health
+/// and the blows landed then. A gain of `retreat_stall_gain` on the distance or the feet, or a
+/// blow either way, marks again; `retreat_stall_ticks` from the mark with none ends the retreat.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StallMark {
+    pub tick: u64,
+    pub d: f64,
+    pub feet: [f64; 3],
+    pub health: Option<f32>,
+    pub landed: u32,
+}
+// <<< strafe (70)
 
 /// A blaze's box (vanilla `EntityType.BLAZE`: 0.6 wide, 1.8 high).
 const SHOOTER_HALF_WIDTH: f64 = 0.3;
@@ -857,6 +874,7 @@ impl Defend {
             route_held: 0,
             way_out: Default::default(),
             held_for: None,
+            stall: None,
             // <<< strafe (70)
             notes: Vec::new(),
         }
@@ -1584,6 +1602,42 @@ impl Defend {
                     }
                     // <<< strafe (70)
                     self.held_back += 1;
+                    // >>> strafe (70): wall L6 (race 46803680664, lane 2: three bots shut in by
+                    // the way out's walls stood held back from Spider 30 at 7.2, 19,000 ticks to
+                    // the cap). A retreat from a fought kind that gains nothing and sees no blow
+                    // either way for `retreat_stall_ticks` ends; the planner leaves a foe never
+                    // struck alone a while unless its kind hits the bot. Never from a
+                    // never-fought kind: there the retreat is the only answer.
+                    if !never {
+                        let now = StallMark {
+                            tick,
+                            d,
+                            feet: body.pos,
+                            health: w.player.health,
+                            landed: self.landed,
+                        };
+                        let mark = *self.stall.get_or_insert(now);
+                        let gain = rules.retreat_stall_gain;
+                        let gained = d > mark.d + gain || distance(body.pos, mark.feet) > gain;
+                        let blow = self.landed > mark.landed
+                            || now
+                                .health
+                                .zip(mark.health)
+                                .is_some_and(|(hp, then)| hp < then);
+                        if gained || blow {
+                            self.stall = Some(now);
+                        } else if tick.saturating_sub(mark.tick) >= rules.retreat_stall_ticks {
+                            self.notes.push(format!(
+                                "retreat given up: held back {} ticks, {kind:?} {foe} at {d:.1} \
+                                 (from {:.1}), no gain and no blow either way",
+                                tick.saturating_sub(mark.tick),
+                                mark.d
+                            ));
+                            self.stall = None;
+                            return (still, None, DefendStatus::Done);
+                        }
+                    }
+                    // <<< strafe (70)
                     return (
                         Controls { yaw: away, ..still },
                         strike,
