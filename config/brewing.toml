@@ -16,6 +16,28 @@ drink_ticks = 32
 # glass.json: #smelts_to_glass (sand, red sand) smelts to glass in 200 ticks.
 # Those four are in data::generated::recipes; they are not repeated here.
 
+# Our own: how many bottles a brew fills (the stand's three potion slots, BrewingStandMenu
+# slots 0 to 2), and so how many water bottles the overworld detour makes (one glass bottle
+# recipe, 3 glass).
+bottles = 3
+
+# Our own: the overworld bottle detour is taken only when it is cheap (main, 2026-12-02): sand
+# seen exposed within `sand_reach` blocks of the feet, a furnace already placed, and the whole
+# detour (dig, smelt, craft, fill) capped at `detour_cap_ticks`; past the cap it is given up,
+# noted, and never tried again in the run. 24 blocks is scoop::SEARCH_RADIUS (a water source
+# counts as near within it); 3,000 ticks is 2.5 minutes: three sand dug, 600 ticks of smelting,
+# two crafts and three fills.
+sand_reach = 24.0
+detour_cap_ticks = 3000
+
+# Our own: blaze rods the brewing takes beyond the race's own (plan::RODS_WANTED): one for the
+# stand, one for two blaze powder (one to fuel 20 brews, one spare).
+extra_rods = 2
+# Our own: nether wart seen within `wart_reach` blocks of the feet is walked to and dug (a
+# fortress's garden rooms are inside its bounds; FORTRESS_CHUNKS reach further).
+wart_reach = 48.0
+
+# Tables last: in TOML every key after a [[table]] header is that table's.
 # The mixes the bot brews, from PotionBrewing.addVanillaMixes (the order is the jar's):
 # `addMix(WATER, NETHER_WART, AWKWARD)`; `addStartMix(MAGMA_CREAM, FIRE_RESISTANCE)` (a start mix
 # brews from AWKWARD); `addStartMix(GLISTERING_MELON_SLICE, HEALING)`;
@@ -52,24 +74,3 @@ ticks = 3600
 potion = "slow_falling"
 effect = "slow_falling"
 ticks = 1800
-
-# Our own: how many bottles a brew fills (the stand's three potion slots, BrewingStandMenu
-# slots 0 to 2), and so how many water bottles the overworld detour makes (one glass bottle
-# recipe, 3 glass).
-bottles = 3
-
-# Our own: the overworld bottle detour is taken only when it is cheap (main, 2026-12-02): sand
-# seen exposed within `sand_reach` blocks of the feet, a furnace already placed, and the whole
-# detour (dig, smelt, craft, fill) capped at `detour_cap_ticks`; past the cap it is given up,
-# noted, and never tried again in the run. 24 blocks is scoop::SEARCH_RADIUS (a water source
-# counts as near within it); 3,000 ticks is 2.5 minutes: three sand dug, 600 ticks of smelting,
-# two crafts and three fills.
-sand_reach = 24.0
-detour_cap_ticks = 3000
-
-# Our own: blaze rods the brewing takes beyond the race's own (plan::RODS_WANTED): one for the
-# stand, one for two blaze powder (one to fuel 20 brews, one spare).
-extra_rods = 2
-# Our own: nether wart seen within `wart_reach` blocks of the feet is walked to and dug (a
-# fortress's garden rooms are inside its bounds; FORTRESS_CHUNKS reach further).
-wart_reach = 48.0
