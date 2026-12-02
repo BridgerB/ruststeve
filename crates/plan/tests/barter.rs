@@ -1338,3 +1338,29 @@ fn a_gather_walk_down_a_drop_with_no_climb_back_is_refused() {
     );
     assert!(p.barter.source_refused.contains(&ore));
 }
+
+// --- quiet first (wall 5): no barter work while hurt or shot at ---
+
+#[test]
+fn no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh() {
+    let ore = [10, 63, 8];
+    // A skeleton 10 off: a shooter in range.
+    let mut w = ore_world(ore);
+    add(&mut w, 60, EntityKind::Skeleton, [18.5, 64.0, 8.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter held: not quiet"), 1, "{:?}", notes(&p));
+    // Hurt under engage_health, nothing near.
+    let mut w = ore_world(ore);
+    w.player.health = Some(12.0);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0);
+    assert_eq!(noted(&p, "barter held: not quiet"), 1);
+    // Quiet: the gather goes.
+    let w = ore_world(ore);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+}

@@ -1421,4 +1421,9 @@ gather_ticks_per_ingot = 160
 # Gather stops at 20 ingots' worth held: the boots' 4 and 16 throws, about one pearl at the jar's
 # 0.064 an ingot (probe 46181408588).
 gather_ingots = 20
+# The barter begins work (a gather, a start) only with no hit in this many ticks, health at
+# engage_health and no shooter in range (wall 5): race 46874463690 lane 1's skeleton shot every 60
+# ticks (arrows at 780, 840, 900, 960, 1020, 1080) while the gather dug between them; two
+# intervals.
+quiet_ticks = 120
 # <<< barter

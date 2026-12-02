@@ -99,6 +99,7 @@ pub struct BarterRules {
     pub gather: bool,
     pub gather_ticks_per_ingot: u64,
     pub gather_ingots: i32,
+    pub quiet_ticks: u64,
 }
 
 impl Default for BarterRules {
@@ -147,6 +148,7 @@ impl Default for BarterRules {
             gather: false,
             gather_ticks_per_ingot: 160,
             gather_ingots: 20,
+            quiet_ticks: 120,
         }
     }
 }
@@ -1323,6 +1325,9 @@ impl Plan {
             }
             return false;
         }
+        if !self.barter_quiet(w, tick, r) {
+            return false;
+        }
         self.barter.on = true;
         self.barter.started = Some(tick);
         self.barter.starts += 1;
@@ -1664,6 +1669,41 @@ impl Plan {
         }
     }
 
+    /// Whether the planner's own safety rows have nothing to answer, so the barter may begin
+    /// work (a gather, a start): health at or over `engage_health` (the rest's line), no shooter
+    /// in range (`cover::shooters`), and no hit in `quiet_ticks`. Race 46874463690 lane 1: a
+    /// skeleton shooting every 60 ticks, the gather dug seven ores between its arrows ahead of
+    /// the cover row, from 17.5 health to 7.9 before the bot took cover, and it died. Noted once
+    /// a `note_every` when it holds the barter back: `barter held: not quiet`.
+    fn barter_quiet(&mut self, w: &World, tick: u64, r: &BarterRules) -> bool {
+        let engage = self
+            .table
+            .as_ref()
+            .map_or(18.0, |t| t.survival.engage_health);
+        let health = w.player.health.unwrap_or(0.0);
+        let shooters = crate::cover::shooters(w).len();
+        let hit = w
+            .hits
+            .iter()
+            .filter(|h| h.at_tick <= tick && tick - h.at_tick < r.quiet_ticks)
+            .map(|h| h.at_tick)
+            .max();
+        if health >= engage && shooters == 0 && hit.is_none() {
+            return true;
+        }
+        self.barter_note(
+            tick,
+            r.note_every,
+            "not quiet",
+            "barter held: not quiet".to_owned(),
+            format!(
+                "health {health:.1} (engage {engage}), {shooters} shooters in range, last hit {}",
+                hit.map_or_else(|| "none".to_owned(), |t| format!("at {t}"))
+            ),
+        );
+        false
+    }
+
     /// Row 1's supply, out of a barter (docs/problems/barter.md wall 3: the barter never started
     /// because no bot gathered gold; the census's 17 to 24 seen ores a run were passed by). With
     /// `gather` on, in the Nether, under the pearls' goal, no barter danger, and the task in hand
@@ -1690,7 +1730,7 @@ impl Plan {
             return None;
         }
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
-        if self.barter_danger(w, r, eye).is_some() {
+        if self.barter_danger(w, r, eye).is_some() || !self.barter_quiet(w, tick, r) {
             return None;
         }
         let g = Gold::held(w);
