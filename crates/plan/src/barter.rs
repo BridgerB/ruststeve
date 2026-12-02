@@ -1067,11 +1067,13 @@ impl Plan {
     /// The nearest calm piglin within `range` of `from` the bot sees (`seen::entity_seen`,
     /// the sight rule of #102: a piglin behind rock is never a partner).
     fn calm_piglin(w: &World, from: [f64; 3], range: f64) -> Option<(i32, [f64; 3])> {
+        // The sight test last: it casts rays, so only for a calm piglin within range.
         w.entities
             .iter()
-            .filter(|(_, e)| calm(e) && crate::seen::entity_seen(w, e))
-            .map(|(id, e)| (*id, e.pos, dist(e.pos, from)))
-            .filter(|(_, _, d)| *d <= range)
+            .filter(|(_, e)| calm(e))
+            .map(|(id, e)| (*id, e, dist(e.pos, from)))
+            .filter(|(_, e, d)| *d <= range && crate::seen::entity_seen(w, e))
+            .map(|(id, e, d)| (id, e.pos, d))
             .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
             .map(|(id, p, _)| (id, p))
     }
@@ -1693,8 +1695,7 @@ impl Plan {
         }
         let g = Gold::held(w);
         let boots = safe_armour(w) || craft::count(w, ItemKind::GoldenBoots) > 0;
-        if !boots && self.table_at_hand(w, tick) && self.ingots_reachable(w, tick) >= boots_ingots()
-        {
+        if !boots && g.worth() >= boots_ingots() && self.table_at_hand(w, tick) {
             self.barter_note(
                 tick,
                 r.note_every,
