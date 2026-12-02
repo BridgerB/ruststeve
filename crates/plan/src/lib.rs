@@ -6629,7 +6629,19 @@ impl Plan {
             });
             let Some(c) = close else { continue };
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3)
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    format!(
+                        "{} wants it: the ground the bot can stand on runs out out of reach of it",
+                        r.id
+                    ),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,
