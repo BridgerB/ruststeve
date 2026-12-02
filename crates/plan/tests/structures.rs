@@ -148,6 +148,36 @@ fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
     assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
 }
 
+/// Wall 8: a village gone to is never gone to again, though its first marker and its centre
+/// change as the bot moves and more of it is seen.
+#[test]
+fn a_village_gone_to_is_never_weighed_again_from_another_marker() {
+    let mut w = world(5, &[], [0.5, 64.0, 0.5]);
+    for x in [30, 50, 70] {
+        see(&mut w, (x, 64, 0), BlockKind::DirtPath, 10);
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    let taken = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure detour taken: village"))
+            .count()
+    };
+    assert_eq!(taken(&p), 1);
+    p.structures.trip = None;
+    p.structures
+        .visited
+        .insert((plan::structures::StructureKind::Village, (50, 64, 0)));
+    p.structures.weighed.clear();
+    // More of it, with an older marker than any before: another anchor.
+    for x in [20, 85] {
+        see(&mut w, (x, 64, 0), BlockKind::DirtPath, 5);
+    }
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    assert_eq!(taken(&p), 1, "{:#?}", p.events);
+}
+
 /// A marker buried in rock is never seen, so no structure is read from it.
 #[test]
 fn a_buried_marker_makes_no_structure() {

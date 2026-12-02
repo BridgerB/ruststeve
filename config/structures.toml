@@ -71,6 +71,9 @@ kind = "village"
 dimension = "minecraft:overworld"
 # A village's houses spread about 80 blocks; the bot loots the houses near the markers it saw.
 radius = 40
+# One village however far its houses spread: a marker joins within 40 of the markers so far, not of
+# the first alone (race 46975865258: seed 100's one village read as about ten, 124 trips).
+chain = true
 # A bell is placed only by a village's meeting point; paths and job blocks are villages' (and
 # a player's, never here). Beds also stand in igloos; hay bales in pillager outposts.
 markers = [["bell", 0.95], ["dirt_path", 0.6], ["#beds", 0.5], ["composter", 0.4], ["smithing_table", 0.5], ["fletching_table", 0.4], ["cartography_table", 0.4], ["lectern", 0.4], ["barrel", 0.3], ["smoker", 0.4], ["blast_furnace", 0.4], ["grindstone", 0.4], ["stonecutter", 0.4], ["loom", 0.4], ["hay_block", 0.3]]
