@@ -590,11 +590,14 @@ fn a_barter_starts_with_gold_and_a_calm_piglin_near() {
     p.barter_step(&w, 100);
     assert!(p.barter.on);
     assert_eq!(noted(&p, "barter start"), 1);
-    // No gold and none seen: no start.
+    // No gold and none seen: no start, and the note says why, once a note_every.
     let (w, _) = built();
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
     assert!(!p.barter.on);
+    assert_eq!(noted(&p, "barter not started: gold short"), 1);
+    p.barter_step(&w, 101);
+    assert_eq!(noted(&p, "barter not started: gold short"), 1);
 }
 
 /// The sight rule (#102): a calm piglin sealed in the rock under the floor is never a partner,

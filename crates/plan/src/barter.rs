@@ -1278,6 +1278,19 @@ impl Plan {
                         sv.cheap
                     ),
                 );
+            } else {
+                // A seen partner but too little gold: why the barter never starts, counted.
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "gold short",
+                    "barter not started: gold short".to_owned(),
+                    format!(
+                        "a calm piglin {id} {:.1} off; {:?} held, {reach} ingots reachable and {sight} in sight of {need} needed",
+                        dist(p, body.pos),
+                        Gold::held(w)
+                    ),
+                );
             }
             return false;
         }
