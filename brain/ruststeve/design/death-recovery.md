@@ -44,6 +44,7 @@ Issue 81. A death ended every frontier race (`revive=false`). With `revive=true`
 - **The ledger.** `recovery taken` or `recovery refused`, each with its worth (by part), its cost, the risk and the reason, `recovery waits`, `recovery walk`, `recovery walk ended no nearer`, `recovery drop`, `recovery drop given up`, `recovery over: N of M items back`, `re-equip`. `RecoverState` counts deaths judged, taken, refused, trips with items back, and items back.
 
 ## Limits
+- **With the cave rule no trip is taken in a spawn race so far.** Round 5 (74b2ef88, races 46947567011 and 46947575587, 56 bots): 32 deaths, 32 refused, 0 taken. The cave rule refused 26 (17 deep, 7 no open sky, 2 night), 19 of them worth more than cost times risk. Deaths 32 against main's 40 (bb74cd43, races 46946520734 and 46946526437), gear 33 against 33: the trips did not run, so neither number is theirs. The trip code is proven by the tests and by rounds 2 to 4 only.
 - The race's ledger reads the trip only through these notes; the race summary does not yet count recovered runs.
 - A death in the Nether or the End respawns the bot in the overworld: refused as another dimension.
 - The window is counted from the death on the server's clock; drops in an unloaded chunk last longer than the trip believes.
