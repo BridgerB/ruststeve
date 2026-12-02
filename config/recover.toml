@@ -43,6 +43,11 @@ nearer = 2.0
 overrun = 2.0
 # Ticks a walk onto one drop may take before that drop is given up (dig.rs COLLECT_TICKS).
 pickup_ticks = 300
+# The trail (the planner's own positions every 200 ticks, TRAIL_EVERY, 60 kept): with no route
+# found all the way to the place, the walk takes the furthest trail point within this of the
+# feet. A trail point is at most 200 ticks of walking from the next (about 17 blocks at 12 ticks
+# a block); 24 lets a leg take one point and skip a bend.
+trail_leg = 24.0
 
 # --- The danger ---
 [danger]
@@ -57,6 +62,12 @@ refuse = [
   # physics): a place that drowned it is deep water it does not get out of. Race 46889956217
   # rs-l00-b08 drowned at y 13 and found no path to its pickaxe lying there.
   ["death.attack.drown", "the drops lie in the water that drowned the bot"],
+]
+# Killers whose place is never gone back to. A warden (500 health, the deep dark) killed four
+# bots in race 46904788745's main arm, and the two trips back to one in race 46905476005
+# (rs-l02-b00, rs-l02-b04) each ended in a second death by it.
+refuse_killers = [
+  ["warden", "a warden holds the deep dark: two trips back to one died again"],
 ]
 # Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
 # death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's

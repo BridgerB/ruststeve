@@ -153,6 +153,17 @@ fn the_void_another_dimension_and_fire_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::Gone(_))
     ));
+    // A warden's place is never gone back to.
+    let d = died(
+        "death.attack.sonic_boom",
+        Some("warden"),
+        [10.5, -40.0, 0.5],
+        &KIT,
+    );
+    assert!(matches!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Refuse(Refusal::Killer(_))
+    ));
     let d = died("death.attack.inFire", None, [10.5, 64.0, 0.5], &KIT);
     assert!(matches!(
         judge(&r, &worth(), &d, &now()),
