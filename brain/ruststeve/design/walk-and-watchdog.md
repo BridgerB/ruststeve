@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@a863ed0a clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@d2b1e6e3 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -64,6 +64,9 @@ A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends shor
 
 ## Issue 71: in water (docs/problems/swim.md)
 - Every walk's cells wade and swim ([[pathfinding]]). Swimming (in water with the eyes under, off the ground, or over more water) the walk holds jump, a swim up that keeps the head out, unless the next waypoint is under the feet; a wade on a floor with the eyes out just walks (in thin water a held jump hops on and on), and the bank's lift takes the body onto a bank with no key, and a water waypoint counts as reached with the feet within `SWIM_REACH` (1.0) of its floor line, the body bobbing. A route that does not reach its goal is cut back to its last dry node when it starts on dry ground or passes any (a bot does not swim out to wait), noted "walk: partial route cut back out of water"; one all in water is kept. Notes: "walk: route through water" (cells waded and swum, each route) and "walk: swim up in water" (once a walk).
+
+## Issue 72: climbing
+- Up a `MoveKind::Climb` waypoint the walk holds jump (a climb lifts 0.2 a tick on a climbable), the body kept in its cell; down one no key, a slide at 0.15. Notes: "walk: route climbs" (cells per route) and "walk: climb" (once a walk).
 
 ## See also
 - [[strafe-moves]] - the keys and the look.
