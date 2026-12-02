@@ -543,6 +543,10 @@ pub enum Act {
     /// Start using the off-hand item (`use_item` with hand 1), aimed by the body's look: a
     /// shield is raised and stays up until `ReleaseUse` (docs/problems/shield.md).
     UseOffHand,
+    // >>> beds (79)
+    /// Get out of the bed (`player_command` STOP_SLEEPING, `handlePlayerCommand` wakes the player).
+    LeaveBed,
+    // <<< beds (79)
 }
 
 /// A window the server opened (`open_screen`, issue 11a): its id, menu type (an index into
@@ -676,6 +680,20 @@ pub struct Player {
     /// Experience: level and total points.
     #[serde(default)]
     pub experience: Option<(i32, i32)>,
+    // >>> beds (79)
+    /// The bed it sleeps in, as the server last said (its own entity data index 14,
+    /// `LivingEntity.SLEEPING_POS_ID`, an optional block pos): `Some` while asleep.
+    #[serde(default)]
+    pub sleeping: Option<(i32, i32, i32)>,
+    /// Its pose (index 6, `Entity.DATA_POSE`; 2 is `Pose.SLEEPING`), `None` before it is sent.
+    #[serde(default)]
+    pub pose: Option<i32>,
+    /// The server said the respawn point is set (`block.minecraft.set_spawn`, sent by
+    /// `ServerPlayer.setRespawnPosition` from a bed's use): the server tick, and the block the
+    /// last `UseOn` went to (the bed).
+    #[serde(default)]
+    pub respawn_set: Option<(u64, Option<BlockPos>)>,
+    // <<< beds (79)
 }
 
 /// The world value.
@@ -1006,6 +1024,25 @@ impl World {
         let ran = (since as f64 * f64::from(c.rate)).floor() as i64;
         Some(time::of_day(c.total_ticks.saturating_add(ran)))
     }
+
+    // >>> beds (79)
+    /// The days the overworld clock has run, `day_time`'s clock divided by `DAY_TICKS`: one
+    /// number for a whole day and the night that follows it up to midnight, so a night is named
+    /// by its dusk's day. `None` before any `set_time` with the overworld clock.
+    pub fn day_count(&self) -> Option<i64> {
+        let c = self.day_clock?;
+        let since = self
+            .game_time
+            .unwrap_or(c.game_time)
+            .saturating_sub(c.game_time);
+        let ran = (since as f64 * f64::from(c.rate)).floor() as i64;
+        Some(
+            c.total_ticks
+                .saturating_add(ran)
+                .div_euclid(time::DAY_TICKS),
+        )
+    }
+    // <<< beds (79)
 
     /// Night now (`time::is_night`); `None` while the time is unknown.
     pub fn is_night(&self) -> Option<bool> {
@@ -1945,6 +1982,16 @@ impl World {
                     pitch: self.controls.pitch.unwrap_or(self.player.pitch),
                 })]
             }
+            // >>> beds (79)
+            Act::LeaveBed => match self.player.entity_id {
+                Some(entity) => vec![Effect::Send(C2s::PlayerCommand {
+                    entity,
+                    action: PlayerCommandAction::StopSleeping,
+                    data: 0,
+                })],
+                None => Vec::new(),
+            },
+            // <<< beds (79)
             Act::UseOffHand => {
                 self.sequence_sent += 1;
                 vec![Effect::Send(C2s::UseItem {
@@ -2259,6 +2306,10 @@ impl World {
                 for (index, value) in entries {
                     match (index, value) {
                         (1, MetaValue::Int(air)) => self.player.air = Some(*air),
+                        // >>> beds (79)
+                        (6, MetaValue::Pose(p)) => self.player.pose = Some(*p),
+                        (14, MetaValue::BlockPos(at)) => self.player.sleeping = *at,
+                        // <<< beds (79)
                         (0, MetaValue::Byte(flags)) => {
                             self.player.on_fire = flags & 1 == 1;
                             self.player.sprinting = Some(flags & FLAG_SPRINTING != 0);
@@ -2715,6 +2766,11 @@ impl World {
             }
             S2c::SystemChat { text, overlay } => {
                 let via = if *overlay { "action_bar" } else { "system" };
+                // >>> beds (79)
+                if text.starts_with("block.minecraft.set_spawn") {
+                    self.player.respawn_set = Some((self.session.server_ticks, self.used_on));
+                }
+                // <<< beds (79)
                 self.say(via, text);
             }
             S2c::ActionBar { text } => self.say("action_bar", text),

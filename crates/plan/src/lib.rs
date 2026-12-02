@@ -13,6 +13,7 @@ pub mod arrival;
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
+pub mod bed; // beds (79)
 // <<< base
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
@@ -1089,6 +1090,10 @@ pub struct Plan {
     #[serde(default)]
     pub seeded: seeded::SeededNotes,
     // <<< seeded (gen)
+    // >>> beds (79): the bed's wool, craft, night and morning (`bed::Beds`).
+    #[serde(default)]
+    pub beds: bed::Beds,
+    // <<< beds (79)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1279,6 +1284,7 @@ impl Plan {
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
+            beds: bed::Beds::default(), // beds (79)
             acts: Vec::new(),
         }
     }
@@ -1834,6 +1840,14 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> beds (79): the run's bed counts, once.
+        let beds = self.bed_counts();
+        self.note(
+            at,
+            format!("beds: {beds}"),
+            "the run's bed counts (issue 79)".to_owned(),
+        );
+        // <<< beds (79)
         // >>> seeded (gen): the seeded cells no source of this run ever admitted.
         if self.seeded.told.is_some() {
             self.note(
@@ -4405,6 +4419,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): by day, wool from a sheep seen and the bed crafted.
+        if let Some(t) = self.bed_day(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
