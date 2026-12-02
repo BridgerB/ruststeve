@@ -503,6 +503,54 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# >>> strafe (70): wall L1 (docs/problems/sprint.md). A batch is collected at most this many times
+# with the same hostile within flee_radius of the furnace; the next collect is held while that
+# foe stays within flee_clear of it, and the bot walks out past flee_clear. Each return is met by
+# a retreat, and L1 is done when no bot dies after more than two retreats from one foe: one
+# return, so the retreat that cut the smelt and the one after it. Race 46142641530 rs-l00-b00 went
+# back to a zombie at its furnace four times and died; 46121815604 rs-l06-b00 six times to a
+# creeper.
+retreat_returns = 1
+# Wall L3 (docs/problems/sprint.md): a route away from a foe (`Goal::AwayOpen`) ends only where the
+# ground runs on this many steps farther from it: the pace gate reads sprint::LOOK_AHEAD (2) blocks
+# along the facing, and one more keeps the end cell off a wall the sprint would stop at. Race
+# 46157448809 rs-l00-b12 stood boxed 2,300 ticks with a creeper at 5.
+away_run = 3
+# Wall L3's flip (docs/problems/sprint.md): a retreat's route in use is left for away steps only
+# within this of a never_fight foe; with no route the line is defend::NEVER_CLOSE (6). A creeper's
+# fuse starts at 3 (vanilla SwellGoal: its target within 3); 1.5 over it is a judgement, checked by
+# the replan at race 46157448809 rs-l00-b13 tick 5600, where one line at 6 swapped the route for
+# away steps and back 8 times in 82 ticks with the creeper at 5.9 to 8.0.
+route_held_within = 4.5
+# Wall L3's way out (crates/plan/src/retreat_out.rs): with no route away from a never_fight foe,
+# the retreat digs the one block that opens a step away, else walls the foe's way in with a carried
+# block, else pillars one up. Race 46157448809 rs-l00-b12 stood 3,600 ticks in a pocket closed to
+# the walk, a creeper 5 off, and died. way_out_tries: tries a retreat, each a new block (b12 needed
+# one; 4 leaves three more for a second step or a wall that was not enough). way_out_ticks: a try
+# fails past this: a stone block with a wooden pickaxe is 1.5 / 2 * 30 = 23 ticks (data::dig),
+# 28 with the dig's finish margin; 60 is twice that, and a wall's click and its block update
+# (place::CONFIRM_TICKS 40) fit too.
+way_out_tries = 4
+way_out_ticks = 60
+# The creeper's pace bound, blocks a tick, for "can the dig end before it is inside fuse_range":
+# NOT YET MEASURED. The player's measured walk, config/sprint.toml steady_walk_per_tick 0.215859,
+# stands in as a conservative upper bound (a creeper keeps pace with a walk: issue 56, iron-kit walls
+# 21, 28, 29). The derived figure is 0.138: crates/sim/src/life.rs's ground speed (movement_speed x
+# goal speed)^2 / 0.454, with Creeper.createAttributes' movement_speed 0.25 and its MeleeAttackGoal
+# speed 1.0, both from memory, to confirm by javap probe (docs/problems/strafe.md).
+creeper_pace = 0.215859
+# A creeper's fuse starts with its target within 3 (vanilla SwellGoal); no dig is stood at inside it.
+fuse_range = 3.0
+# Wall L6 (docs/problems/strafe.md): a retreat from a kind that is fought (not never_fight) ends
+# when it has been held back retreat_stall_ticks with no gain of retreat_stall_gain blocks (the
+# foe's distance, or the feet's own place) and no blow either way (a hit on the bot, a blow landed).
+# Race 46803680664 (L3 pair, lane 2): three bots shut in by the way out's walls stood held back
+# from Spider 30 at 7.2 for 19,000 ticks to the cap. 600 is defend::FIGHT_TICKS, the most a fight
+# takes before it gives up; 1.0 is one block, under which a step was not taken. The foe, never
+# struck and the bot unhurt, is then left alone FAILURE_MEMORY_TICKS unless its kind hits the bot.
+retreat_stall_ticks = 600
+retreat_stall_gain = 1.0
+# <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in
 # iron (docs/problems/blaze-fight.md), so 14 leaves the danger line of 8 one hit away (the plan's

@@ -257,6 +257,11 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
         if infested(kind(w, *c)) {
             return Some(format!("{INFESTED_AT} {c:?}"));
         }
+        // >>> structures (84): never a cell over a seen desert temple's room (the drop onto its plate).
+        if let Some(why) = crate::structures::trap_refusal(w, &[*c]) {
+            return Some(why);
+        }
+        // <<< structures (84)
         for (dx, dy, dz) in SIDES {
             let n = (c.0 + dx, c.1 + dy, c.2 + dz);
             if fluid(kind(w, n)) == Some("lava") {

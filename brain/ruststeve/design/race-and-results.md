@@ -3,10 +3,10 @@ title: The race and its results
 description: How ruststeve is measured - the race binary and race.yml (one server per runner, a lane of bots, caps in server ticks), the shared race config, checkpoint starts as data applied over RCON, the stage ladder, endings, case and batch files, coverage, the k/n summary and each stage's median tick.
 type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
-aliases: [stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
+aliases: [food line, FoodCounts, stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@314363a clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@14a3f24 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
   - "ruststeve:crates/bot/src/lib.rs#pub fn run(opts: Opts) -> Result<Outcome, String> {"
@@ -16,6 +16,7 @@ sourceRefs:
   - "ruststeve:crates/results/src/story.rs#pub fn stage_ticks(l: &Ledger) -> Vec<(world::Stage, u64)> {"
   - "ruststeve:crates/results/src/lib.rs#pub fn signature(&self) -> [String; 4] {"
   - "ruststeve:crates/results/src/config.rs#pub fn start_commands(start: &Start, bot: &str, index: usize) -> Vec<String> {"
+  - "ruststeve:crates/results/src/food.rs#pub fn food_counts(l: &Ledger, rows: &[Senses], hungry_below: i32) -> FoodCounts {"
   - "ruststeve:config/race.toml#bots_per_server = 14"
   - "ruststeve:config/starts.toml#kit = [[\"crafting_table\", 1], [\"oak_log\", 4]]"
   - "ruststeve:.github/workflows/race.yml#./target/release/race --lane \"$LANE\""
@@ -54,6 +55,7 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 
 ## The lane's time and files (issue 16, `docs/problems/race-tooling.md`)
 - **A lane never loses its files.** The server log and `upload-artifact` run straight after the race, before the replay. The race is ended from the job's start: bots end `Cut` 10 minutes before the job's limit (`minutes`), `timeout` kills the race 7 minutes before it, and the race step's own limit is the job's less 9. Before, the replay ran first and unbounded, and a lane at the job limit uploaded nothing.
+- **Publish survives a lookup that fails** (2026-12-02): `gh release view` once called a release that existed missing (gh's lookup is REST by tag plus a GraphQL draft lookup and says "not found" when the REST call fails in any way), its error was thrown away, and the create after it failed 422 "tag_name already exists" (races 46812595637, 46812599121, 46803690712; the lanes' uploads said "release not found" in the same minutes). The tag was never at fault: it is `race-<run id>`, one per run. Publish now looks the release up with one REST call and prints its error, a create that finds the tag taken goes on, and the lookup, the upload and the edit are each tried 5 times, 15 to 75 s apart, with the token's limit printed on a failure; a re-run of `publish` updates the same release (`--clobber`). The lane's `verify-lane-N.txt` upload is tried 3 times, and `ingest.yml` makes `insight-latest` the same way.
 - **The replay never fails a lane.** It runs last, at most 5 minutes, with `continue-on-error`; its result is a line in the job summary, a warning when it fails and `verify-lane-N.txt` on the release ([[replay-and-why]]).
 - **While the race runs**: every 2,400 ticks each bot rewrites `progress-<bot>.txt` and, beside it, `<bot>.ledger.txt`, `<bot>.senses.txt` and `<bot>.case.txt` (`bot::evidence`; the case text starts `RUNNING` and holds the story so far, and the run's end writes the real case over it). The lane uploads `progress-lane-N.txt` and `evidence-lane-N.tar.zst` to the release every 5 minutes (10 with more than 8 lanes: the workflow token has 1,000 requests an hour), and a snapshot within 30 seconds of its `snap.toml`. Read them with `gh release download race-<id> -p 'evidence-lane-*' -p 'progress-lane-*'`.
 - **Each lane reports its seconds** (setup, race, after the race, job) in the job summary.
@@ -124,3 +126,4 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 ## See also
 - [[observability]] - what every run produces.
 - [[data-out]] - where the files go next (the insight store, 07b).
+- Issue 78: **a run's food line** (`results::food`). `food::food_counts` reads food gained by source from the ledger's `Fact::Item` rises of a food item, at its hunger plus saturation from the generated food components: `crop` for a crop's drop (`config/food.toml` `[[crop]]`), `fish` for the `#fishes` tag, `cook` while a smelt task runs, `hunt` while a hunt runs, else `picked up`; food spent from the senses rows (a row every 10 s), the sum of every fall in food plus saturation from one row to the next over the rows' span (a meal or a respawn is a rise and adds nothing), as points a 1,000 ticks; and the rows with food under `[survival] hungry_below` (goals.toml) of the rows with a food reading. It goes into `Story::food` (`#[serde(default)]`: an older story reads `None`) and the case's "food:" section after the onsets. The race summary has no pooled food line yet: it needs a `Row` field.

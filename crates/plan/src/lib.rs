@@ -47,6 +47,9 @@ pub mod eyes;
 // >>> barter (82): `Task::Give`'s step.
 pub mod give;
 // <<< barter
+// >>> food (78): the food plan per leg (docs/problems/food.md).
+pub mod food;
+// <<< food (78)
 // >>> heading (E2, issue 17d)
 pub mod heading;
 // >>> home (Q2, issue 19d)
@@ -67,6 +70,9 @@ pub mod keep;
 pub mod ledger;
 pub mod look;
 pub mod make;
+// >>> strafe (70): a move while looking elsewhere.
+pub mod moves;
+// <<< strafe
 // >>> overland (Q4, issue 19e)
 pub mod overland;
 // <<< overland
@@ -80,6 +86,8 @@ pub mod portal_way;
 // <<< Q6
 pub mod portal_shape;
 pub mod redig;
+pub mod retreat_loop; // strafe (70): wall L1
+pub mod retreat_out; // strafe (70): wall L3's way out
 pub mod scoop;
 // >>> seen (gen)
 pub mod seen;
@@ -99,6 +107,9 @@ pub mod sprint;
 // <<< sprint
 pub mod stairs;
 pub mod station;
+// >>> structures (84): seen structures read from their markers, the loot detour, traps.
+pub mod structures;
+// <<< structures (84)
 // >>> crit (74): when a strike is a critical one.
 pub mod strike;
 // <<< crit (74)
@@ -930,6 +941,11 @@ pub struct Plan {
     #[serde(default)]
     pub stash: stash::StashState,
     // <<< stash
+    // >>> structures (84): the structures seen and noted, the detours weighed, the trip in hand
+    // (`structures`).
+    #[serde(default)]
+    pub structures: structures::StructuresState,
+    // <<< structures (84)
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1078,6 +1094,21 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> food (78): the opening look for food and its progress invariant (`food::Look`).
+    #[serde(default)]
+    pub food_look: food::Look,
+    // Wall 2: a hungry bot gone up from under rock for food (`food::Up`).
+    #[serde(default)]
+    pub food_up: food::Up,
+    // <<< food (78)
+    // >>> strafe (70): wall L1, returns to a foe's work site counted (`retreat_loop`).
+    #[serde(default)]
+    pub retreat: retreat_loop::RetreatLoop,
+    // <<< strafe (70)
+    // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
+    #[serde(default)]
+    pub facing: moves::RetreatFacing,
+    // <<< strafe
     // >>> seeded (gen): the notes of a snapshot's seeded memory (`seeded_watch`).
     #[serde(default)]
     pub seeded: seeded::SeededNotes,
@@ -1191,6 +1222,9 @@ impl Plan {
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
             // <<< stash
+            // >>> structures (84)
+            structures: structures::StructuresState::default(),
+            // <<< structures (84)
             relocations: 0,
             toward: None,
             travel: tunnel::Travel::default(),
@@ -1266,6 +1300,12 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            // >>> food (78)
+            food_look: food::Look::default(),
+            food_up: food::Up::default(),
+            // <<< food (78)
+            retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
@@ -1382,8 +1422,12 @@ impl Plan {
         self.track(w.session.server_ticks, notes_before);
         // >>> sprint (issue 56): the pace gate, last, on the controls as sent. Its notes come after
         // `track`, so they are never read as a task's reason.
-        self.pace_gate(w, c)
+        let c = self.pace_gate(w, c);
         // <<< sprint
+        // >>> strafe (70): a never-fight retreat the gate left walking faces its foe
+        // (`moves`); after the gate, so it reads the verdict.
+        self.retreat_facing(w, c)
+        // <<< strafe
     }
 
     // >>> lane seed (gen)
@@ -2146,6 +2190,9 @@ impl Plan {
             // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
             let chosen = self.stash_gate(w, chosen, tick);
             // <<< stash
+            // >>> structures (84): a detour to a seen structure when its loot is worth the walk.
+            let chosen = self.structures_gate(w, chosen, tick);
+            // <<< structures (84)
             self.begin(chosen);
         }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
@@ -4402,6 +4449,11 @@ impl Plan {
         let Some(body) = w.body else {
             return Task::Idle;
         };
+        // >>> food (78): wall 6, no walk to a log after dusk; a shelter instead (food::night).
+        if let Some(t) = self.night_wood(w, tick) {
+            return t;
+        }
+        // <<< food (78)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
@@ -4663,11 +4715,17 @@ impl Plan {
         if logs < want && spent < rules.provision_ticks * 2 {
             return Flow::Stock;
         }
-        // The second stocking looks for one `provision_ticks` only: it begins with most of the
-        // reserve held, and a bot resumed at noon that looked for three would still be on the
-        // surface after dark.
-        let look = rules.provision_ticks * if first { 3 } else { 1 };
-        if food < rules.food_reserve && spent < look {
+        // >>> food (78): the first stocking asks the food plan for the opening leg (G1,
+        // docs/problems/food.md wall 1: it looked for `food_reserve` 48 in the pack, the
+        // Nether's number, on an 18,000-tick clock alone, and 111 of 112 bots of relay
+        // 46175459562 ran the clock out). The second stocking looks for one `provision_ticks`
+        // only: it begins with most of the reserve held, and a bot resumed at noon that looked
+        // for three would still be on the surface after dark.
+        if first {
+            if let Some(t) = self.opening_food(w, rules, tick, spent) {
+                return Flow::Task(Box::new(t));
+            }
+        } else if food < rules.food_reserve && spent < rules.provision_ticks {
             let why = format!(
                 "provisions {food} of {}: look for animals",
                 rules.food_reserve
@@ -4676,6 +4734,7 @@ impl Plan {
                 return Flow::Task(Box::new(t));
             }
         }
+        // <<< food (78)
         self.provision_since = None;
         if first {
             self.stocked = true;
@@ -4767,6 +4826,14 @@ impl Plan {
             self.note(tick, "stuck".to_owned(), "no goal table".to_owned());
             return Task::Idle;
         };
+        // >>> food (78): wall 2 (docs/problems/food.md): hungry under rock with nothing safe held
+        // and no animal in view, up for food. A choice reaches here only with no always-row in
+        // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
+        // range or health at the danger line.
+        if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
+            return t;
+        }
+        // <<< food (78)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -4827,7 +4894,14 @@ impl Plan {
             return t;
         }
         // A batch left cooking is collected before anything else (issue 13b).
-        if let Some((furnace, result, count)) = self.batch {
+        // >>> strafe (70): unless its furnace is held (wall L1, `retreat_loop`).
+        let gate = self.batch.map(|(f, _, _)| self.collect_gate(w, f, tick));
+        if let Some(retreat_loop::Gate::Out(t)) = gate {
+            return *t;
+        }
+        let furnace_held = matches!(gate, Some(retreat_loop::Gate::Held));
+        // <<< strafe (70)
+        if !furnace_held && let Some((furnace, result, count)) = self.batch {
             self.note(
                 tick,
                 format!("collect {count} {result:?} at {furnace:?}"),

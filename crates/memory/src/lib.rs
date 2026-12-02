@@ -12,6 +12,10 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+// >>> structures (84): structure markers seen exposed (brain/ruststeve/design/structures.md).
+pub mod structures;
+// <<< structures (84)
+
 use std::collections::{BTreeMap, BTreeSet};
 
 // >>> seen (gen)
@@ -358,6 +362,12 @@ pub struct Memory {
     #[serde(default)]
     admitted: sight::Admitted,
     // <<< seen (gen)
+    // >>> structures (84): markers of generated structures seen exposed (`structures::Markers`):
+    // the facts the planner reads a village, a ruined portal or a temple from. Older stores read
+    // it as empty.
+    #[serde(default)]
+    structures: structures::Markers,
+    // <<< structures (84)
     // >>> seeded (gen)
     /// What a snapshot seeded that no source of this run has admitted (gen-seeded,
     /// `distrust_seeded`): out of every index, so no planner acts on it until it is seen.

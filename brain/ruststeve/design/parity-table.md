@@ -1,12 +1,12 @@
 ---
 title: The parity table
-description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 235 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
+description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 251 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
 type: reference
 tags: [parity, sim, measurement, capture, moments, real]
-aliases: [barter rows, p01-barter-hand, piglin rows, barter script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
+aliases: [barter rows, p01-barter-hand, piglin rows, barter script, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@4131b59
+verifiedAgainst: ruststeve@09b030b
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -35,7 +35,7 @@ A sim number counts only after the model agrees with a real server at the same m
 ## Key files
 - `crates/bot/src/bin/capture.rs`, `src/captured.rs`: captured worlds.
 - `crates/bot/src/bin/moments.rs` (`real`, `sim`, `compare`), `crates/results/src/parity.rs`.
-- `config/landings.toml` (11 landings), `config/moments.toml` (235 moments).
+- `config/landings.toml` (11 landings), `config/moments.toml` (247 moments).
 - `.github/workflows/parity.yml`; `crates/bot/src/bin/simrace.rs` and `simrace.yml` for sim races.
 
 ## How it works
@@ -106,6 +106,10 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Tolerance 176 of 178; then 179 of 181 with the portal room rows (`y04` differs until silverfish are modelled: `TOLERANCE` 179). The End rows below have not moved the constant: they run with parity.yml's `only` and `tolerance` inputs.
 - Tolerance 183 with issue 56's four p02 sprint rows (`TOLERANCE` 183; full parity 46121838127 on 8643d925 matched 219 of 239). **m00-3 is a timing row**, beside y04: when it lands from a fall that hurts and jumps on the next tick, the real server's `set_entity_motion` for the hurt reaches the client either before that jump or after it, depending on how the client's and server's ticks line up. The model (`bot::lockstep::run_acting`) always delivers it after. In 46121838127 the real motion for the tick-65 landing came after tick 66 and cancelled that tick's jump, while the one for the tick-34 landing came before tick 35. Sim ended about 5 ticks ahead, 1.162 blocks off (docs/problems/sprint.md, S3). The row keeps its position tolerance, so a run where it does match shows it.
 
+## Strafe rows (issue 70)
+- Rows `p03-back`, `p03-left`, `p03-right`, `p03-strafe-wall` and `p03-diagonal` (`docs/problems/strafe.md`), on landing 2 at 50 east of the centre, 12 apart, each in its own sealed stone box laid by `fill` (floor, roof and four walls first, then the air inside, so the feet are never buried and no water or sand comes in, whatever the surface was). The body faces one way and moves another: script `keys:<keys>:<yaw>` (`Script::Keys`), `<keys>` one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, refused without a forward impulse), each once. Back faces west and backs east; left faces south and strafes east; right faces north and strafes east; the diagonal faces south and walks forward and left, south-east; the wall row strafes left into a wall 4 east and stands against it. 40 ticks each, position tolerance 0.25 like the p02 rows: the server never checks a move's speed, so where the body ended is the only check of the input vector.
+- `TOLERANCE` 188: 183 and the five p03 rows.
+
 ## End rows (issue 20)
 - Rows `e01-frame` to `e06-drop` (`docs/problems/end-model.md`), development setups laid by RCON in the overworld (never evidence), 40 off their landing's centre, at Normal, in full iron with boots. They measure the End's dangerous geometry before any race: an eye into a frame and the portal lit, the portal's arrival, a crystal struck by reach through a wall or its cage, the enderman's stare cone, the perched dragon's head and its blow, the water clutch.
 - New row fields: `lift` (the start stands that many over the surface; the real side stands it on the ground first, lays the row, then lifts it), `summon_nbt` (more NBT for the real `summon`s: a dragon's phase and yaw), `report` (writes `<id>.<real|sim>.end.txt`: health at each change, hits, blasts, crystals, dragons and endermen with their health, the dimension, the watched cells' full block states). `set` and `fill` take a block with properties as a command does (`iron_bars[north=true,south=true]`).
@@ -121,6 +125,8 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - **Judged on the real side only.** The model has no piglin brain: its piglin is a plain summon, so these rows always differ, and they run with `-f only=p01-barter,p02-barter,p03-barter -f tolerance=0` (#56's sprint rows hold other p00 to p02 ids). p01's pass is the real report showing the thrown trade's stacks. p02's is full health and never aggressive with boots, against hurt and aggressive without. p03's is aggressive and hurt after the break.
 - **The first real run** (parity 46184956418, d49ba53f) passed every row. p01-barter-hand: the piglin admired the handed ingot from tick 81, threw gravel x13 at tick 200 (119 ticks, the admire time) and the bot picked it up. p01-barter-drop: the dropped ingot was taken at tick 111, when its 40-tick pickup delay ended, and a fire charge came back 119 ticks later. p02-barter-boots stayed neutral at full health. p02-barter-bare turned aggressive at tick 36 and hit four times. p03-barter-block turned aggressive the tick after the gold block broke and hit four times. The p01 pen does not hold the piglin (it admired outside it); the trade does not need it.
 - **p04-barter-window** tests 82-plan's stand (`plan::barter::Stand`, mouth east): B two high, a full-block sill at M's feet with the window over it, a roof over both, the piglin free at O. `barter:<at>:auto` gives the way the plan does: a right-click when the piglin's middle is within `HAND_REACH`, else a drop. The report names each thrown stack's cell from the bot's feet as it moves (B (0 0 0), the top of the sill (1 1 0), O (2 0 0)) and who took it, from `World::item_takes`: the bot, a piglin, or no one.
+## Food rows (issue 78)
+- `f01-fish` and `f02-crop` on landing 3, 40 off its centre (`docs/problems/food.md`). `f01-fish`: a rod given, a basin of water from 2 to 12 east; script `fish:<at>:<yaw>:<pitch>` casts at tick `at` and reels once on the bot's own bobber's bite ([[entities-and-inventory]]); the catch is the class's inventory. `f02-crop`: wheat at age 0 on farmland east of the feet, bone meal used on it by `light:`; the report's cell lines give the age before and after. The model has no fishing and no bonemeal: both rows are read from the real side and run with `only` and `tolerance`.
 
 ## See also
 - [[server-model]] - what the model models.

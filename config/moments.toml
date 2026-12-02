@@ -2931,6 +2931,115 @@ difficulty = "normal"
 effects = [["hunger", 5, 255]]
 set = [["stone", 0, -1, 0], ["stone", 0, -1, -1], ["air", 0, 0, -1], ["air", 0, 1, -1], ["stone", 0, -1, -2], ["air", 0, 0, -2], ["air", 0, 1, -2], ["stone", 0, -1, -3], ["air", 0, 0, -3], ["air", 0, 1, -3], ["stone", 0, -1, -4], ["air", 0, 0, -4], ["air", 0, 1, -4], ["stone", 0, -1, -5], ["air", 0, 0, -5], ["air", 0, 1, -5], ["stone", 0, -1, -6], ["air", 0, 0, -6], ["air", 0, 1, -6], ["stone", 0, -1, -7], ["air", 0, 0, -7], ["air", 0, 1, -7], ["stone", 0, -1, -8], ["air", 0, 0, -8], ["air", 0, 1, -8], ["stone", 0, -1, -9], ["air", 0, 0, -9], ["air", 0, 1, -9], ["stone", 0, -1, -10], ["air", 0, 0, -10], ["air", 0, 1, -10], ["stone", 0, -1, -11], ["air", 0, 0, -11], ["air", 0, 1, -11], ["stone", 0, -1, -12], ["air", 0, 0, -12], ["air", 0, 1, -12], ["stone", 0, -1, -13], ["air", 0, 0, -13], ["air", 0, 1, -13], ["stone", 0, -1, -14], ["air", 0, 0, -14], ["air", 0, 1, -14], ["stone", 0, -1, -15], ["air", 0, 0, -15], ["air", 0, 1, -15], ["stone", 0, -1, -16], ["air", 0, 0, -16], ["air", 0, 1, -16]]
 
+# >>> food (78)
+# Issue 78's food rows (docs/problems/food.md), on landing 3, 40 off its centre where no other row
+# lays or digs. Real side first: the server model has no fishing and no bonemeal, so the sim side
+# differs; these rows run with parity.yml's `only` and `tolerance` and are read from the real side.
+# - f01-fish: a stone basin filled with water from 2 to 12 east of the feet (4 deep, 9 wide), open
+#   air over it, a fishing rod given (hotbar 0, held). `fish:20:270:0`: cast east, level, at tick 20
+#   (the hook leaves at about 0.6 a tick and lands some 4 blocks out), then reel once on the bot's
+#   own bobber's bite (`world::BOBBER_BITING`). The jar's wait (FishingHook: 100 to 600 ticks, the
+#   fish's approach 20 to 80, the bite 20 to 40) fits in 1,200. The catch is the class's inventory:
+#   fish, junk or treasure, the gameplay/fishing loot table's roll.
+# - f02-crop: wheat at age 0 on farmland east of the feet, bone meal given; `light:20:1:0:0:1` uses it
+#   on the wheat's top at tick 20. The report's cell lines are the wheat's state before and after
+#   (age 0 to 2 to 5, CropBlock.getBonemealAgeIncrease), the states `World::crop_age` reads.
+
+[[moment]]
+id = "f01-fish"
+landing = 3
+dx = -40
+dz = 40
+script = "fish:20:270:0"
+ticks = 1200
+give = ["fishing_rod 1"]
+report = true
+fill = [["stone", -2, -5, -5, 13, -1, 5], ["water", 2, -4, -4, 12, -1, 4], ["air", -2, 0, -5, 13, 6, 5]]
+
+[[moment]]
+id = "f02-crop"
+landing = 3
+dx = 40
+dz = 40
+script = "light:20:1:0:0:1"
+ticks = 60
+give = ["bone_meal 1"]
+report = true
+fill = [["air", -1, 0, -1, 2, 3, 1], ["stone", -1, -1, -1, 2, -1, 1]]
+set = [["farmland", 1, -1, 0], ["wheat[age=0]", 1, 0, 0]]
+watch = [[1, 0, 0]]
+# <<< food (78)
+
+# Strafe and back rows (issue 70, docs/problems/strafe.md), on landing 2, 50 east of the centre
+# (beyond every other landing-2 row's ground: the nearest, e03-strike, ends at 42), each 12 apart
+# in its own sealed box laid from the feet (a stone shell, then air inside: the box's ground and
+# walls are the same whatever the surface was). The body faces one way and moves another
+# (`keys:<keys>:<yaw>`, `physics::Controls`'s back, left and right). Back: facing west, the back
+# key, 40 ticks east down a corridor three wide (about 8 blocks at a walk). Left: facing south,
+# the left key, east. Right: facing north, the right key, east. Diagonal: facing south, forward
+# and left, south-east across a room. Strafe wall: facing south, the left key, east into a wall 4
+# off: the collision stops the body and it stands against the wall.
+
+[[moment]]
+id = "p03-back"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -24
+script = "keys:b:90"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-left"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-right"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 0
+script = "keys:r:180"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-strafe-wall"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 4, -1, 2], ["stone", -2, 3, -2, 4, 3, 2], ["stone", -2, 0, -2, 4, 2, -2], ["stone", -2, 0, 2, 4, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 4, 0, -1, 4, 2, 1], ["air", -1, 0, -1, 3, 2, 1]]
+
+[[moment]]
+id = "p03-diagonal"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 24
+script = "keys:fl:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 13, -1, 13], ["stone", -2, 3, -2, 13, 3, 13], ["stone", -2, 0, -2, 13, 2, -2], ["stone", -2, 0, 13, 13, 2, 13], ["stone", -2, 0, -1, -2, 2, 12], ["stone", 13, 0, -1, 13, 2, 12], ["air", -1, 0, -1, 12, 2, 12]]
+
 # Issue 74's crit rows (docs/problems/crits.md, config/crit.toml): a zombie with no AI 1 east of
 # the feet, inside a stone box (floor at -1, roof at 4: shade, so it never burns, and no water
 # can flow in), on Normal; an iron sword, three full-charge blows 24 ticks apart (script

@@ -21,13 +21,18 @@ use physics::{Body, Controls, Fluid, FluidKind, Surface};
 use protocol::chunk::Column;
 use protocol::metadata::MetaValue;
 use protocol::nbt::Death;
-use protocol::packets::{INPUT_FORWARD, INPUT_JUMP, INPUT_SHIFT, INPUT_SPRINT};
+use protocol::packets::{
+    INPUT_BACKWARD, INPUT_FORWARD, INPUT_JUMP, INPUT_LEFT, INPUT_RIGHT, INPUT_SHIFT, INPUT_SPRINT,
+};
 use protocol::slot::{Slot, Wear};
 use protocol::{C2s, Out, PlayerCommandAction, S2c, Session};
 
 pub mod biome;
 pub mod stage;
 pub mod time;
+// >>> structures (84): structure markers seen as a column arrives (`observe_column_markers`).
+mod structures;
+// <<< structures (84)
 pub use biome::{BIOME_REGISTRY, ticks};
 pub use stage::Stage;
 
@@ -111,7 +116,67 @@ pub struct Entity {
     /// Its attributes as the server sent them (base plus add-value modifiers).
     #[serde(default)]
     pub attributes: BTreeMap<String, f64>,
+    // >>> food (78)
+    /// A fishing bobber's angler, hooked entity and bite (`S2c::AddFishingHook`, then its
+    /// metadata); `None` for anything else.
+    #[serde(default)]
+    pub bobber: Option<Bobber>,
+    /// An animal in love: the server tick its love runs out (entity event 18, the hearts
+    /// `Animal.setInLove` broadcasts, plus `LOVE_TICKS`); `None` until one comes. The server
+    /// also sends 18 for a parent just after a birth (`Animal.spawnChildFromBreeding`, after
+    /// `resetLove`): a pair that has just bred reads in love too, while on its cooldown. The
+    /// hearts themselves are the client's own particles (`Animal.handleEntityEvent`): no
+    /// particle packet comes (probe 46204458717).
+    #[serde(default)]
+    pub in_love_until: Option<u64>,
+    // <<< food (78)
 }
+
+// >>> food (78)
+/// A fishing bobber as the server describes it (issue 78).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Bobber {
+    /// The angler's entity id, from the bobber's `add_entity` data; `None` when the data is the
+    /// bobber's own id, which the server sends for a hook with no owner
+    /// (`FishingHook.getAddEntityPacket`, probe 46204458717).
+    pub owner: Option<i32>,
+    /// The entity on the hook (`FishingHook.DATA_HOOKED_ENTITY`, sent as id + 1, 0 for none).
+    pub hooked: Option<i32>,
+    /// A fish is on (`FishingHook.DATA_BITING`): a use now reels in a catch.
+    pub biting: bool,
+}
+
+/// A bobber's hooked-entity data index (`FishingHook.DATA_HOOKED_ENTITY`, an int): the first
+/// after `Entity`'s eight (0 flags to 7 frozen ticks), `Projectile` defining none (probe
+/// 46204458717: `javap` of the three classes' static initialisers, the 26.1.2 jar).
+pub const BOBBER_HOOKED: u8 = 8;
+/// A bobber's bite data index (`FishingHook.DATA_BITING`, a boolean).
+pub const BOBBER_BITING: u8 = 9;
+/// An animal's love time from the hearts on (`Animal.setInLove`: `inLove = 600`).
+pub const LOVE_TICKS: u64 = 600;
+/// The entity event an animal's love broadcasts (`Animal.setInLove`, hearts in
+/// `Animal.handleEntityEvent`).
+pub const EVENT_LOVE: i8 = 18;
+
+impl Bobber {
+    /// Read its hooked entity and bite from its metadata.
+    fn read(&mut self, metadata: &BTreeMap<u8, MetaValue>) {
+        if let Some(MetaValue::Int(v)) = metadata.get(&BOBBER_HOOKED) {
+            self.hooked = (*v > 0).then(|| v - 1);
+        }
+        if let Some(MetaValue::Bool(b)) = metadata.get(&BOBBER_BITING) {
+            self.biting = *b;
+        }
+    }
+}
+
+/// A creature by the game's own category (cows, sheep, pigs, chickens): the kinds whose
+/// entity event 18 is love's hearts. Others send 18 for their own ends.
+fn is_animal(kind: EntityKind) -> bool {
+    data::generated::mobs::mob(kind)
+        .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Creature)
+}
+// <<< food (78)
 
 /// Sounds and level events kept (the newest): a minute of a fight is well under this.
 pub const SOUNDS_KEPT: usize = 64;
@@ -282,6 +347,24 @@ impl Entity {
     }
     // <<< barter
 }
+
+// >>> food (78)
+/// A food crop's growth (`World::crop_age`): wheat, carrots and potatoes grow 0 to 7,
+/// beetroots 0 to 3 (the blocks report's `age` values).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CropAge {
+    pub kind: BlockKind,
+    pub age: u8,
+    pub max: u8,
+}
+
+impl CropAge {
+    /// Grown: its age is the highest (`CropBlock.isMaxAge`).
+    pub fn ripe(self) -> bool {
+        self.age >= self.max
+    }
+}
+// <<< food (78)
 
 /// Window 0: the player's inventory by menu slot (0 craft result, 1-4 grid, 5-8 armour, 9-35
 /// main, 36-44 hotbar, 45 offhand).
@@ -836,6 +919,17 @@ pub struct World {
     /// game time it came with and its rate. `day_time` runs it on from there.
     #[serde(default)]
     pub day_clock: Option<DayClock>,
+    // >>> food (78)
+    /// The last use of a held fishing rod (`Act::UseItem` with a rod in the main hand): a cast
+    /// when the bot had no bobber out, else a reel of that bobber. With the casts and reels
+    /// counted, for the ledger and so a reel is sent once per bite.
+    #[serde(default)]
+    pub last_rod: Option<RodUse>,
+    #[serde(default)]
+    pub rod_casts: u64,
+    #[serde(default)]
+    pub rod_reels: u64,
+    // <<< food (78)
     // >>> seen (gen)
     /// Rays the seen rule's judgements spent this tick (`memory::sight::LOAD_RAYS` a tick):
     /// renewed by the look round each tick.
@@ -856,6 +950,17 @@ pub struct World {
     pub sight_pending_signs: BTreeMap<(i32, i32), std::collections::BTreeSet<memory::Cell>>,
     // <<< seen (gen)
 }
+
+// >>> food (78)
+/// A fishing rod used (`World::last_rod`).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RodUse {
+    /// World ticks when it went.
+    pub at_tick: u64,
+    /// The bobber it reeled in; `None` for a cast.
+    pub reeled: Option<i32>,
+}
+// <<< food (78)
 
 /// The overworld clock as last told (`protocol::OVERWORLD_CLOCK`).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -1052,12 +1157,89 @@ impl World {
         Some(Fluid { kind, level })
     }
 
-    /// The keys held, as the server is told them: forward, jump, shift and sprint from the
-    /// controls. The bot has no backward or strafe key. The sprint bit is the key held
+    // >>> food (78)
+    /// A food crop's growth at a block (issue 78): its kind, its `age` and the highest age, read
+    /// from the generated block state table as `fluid` reads `level` (the state's offset from
+    /// the block's first state, the last property counting fastest), never a literal state id.
+    /// `None` for an unloaded block or any block but wheat, carrots, potatoes and beetroots.
+    pub fn crop_age(&self, pos: BlockPos) -> Option<CropAge> {
+        let state = self.state_at(pos)?;
+        let kind = data::block_of_state(state)?;
+        if !matches!(
+            kind,
+            BlockKind::Wheat | BlockKind::Carrots | BlockKind::Potatoes | BlockKind::Beetroots
+        ) {
+            return None;
+        }
+        let info = kind.info()?;
+        let offset = state.checked_sub(info.first_state)?;
+        let at = info.properties.iter().position(|p| p.name == "age")?;
+        let after: usize = info
+            .properties
+            .iter()
+            .skip(at + 1)
+            .map(|p| p.values.len().max(1))
+            .product();
+        let values = info.properties.get(at)?.values;
+        let index = usize::try_from(offset).ok()? / after % values.len().max(1);
+        let age = values.get(index)?.parse().ok()?;
+        let max = values.last()?.parse().ok()?;
+        Some(CropAge { kind, age, max })
+    }
+
+    /// The bot's own fishing bobber in the world, by id: the one whose angler is the player
+    /// (`Bobber::owner`). A rod use casts when there is none and reels it in when there is one
+    /// (`FishingRodItem.use`): `Act::UseItem` either way, never held.
+    pub fn own_bobber(&self) -> Option<(i32, &Entity)> {
+        let me = self.player.entity_id?;
+        self.entities
+            .iter()
+            .find(|(_, e)| !e.dead && e.bobber.is_some_and(|b| b.owner == Some(me)))
+            .map(|(id, e)| (*id, e))
+    }
+
+    /// Whether an animal is in love now (`Entity::in_love_until` not yet passed).
+    pub fn in_love(&self, e: &Entity) -> bool {
+        e.in_love_until
+            .is_some_and(|t| t > self.session.server_ticks)
+    }
+
+    /// A use of the held item: with a fishing rod in the main hand, a cast when the bot has no
+    /// bobber out and a reel of the one it has (`FishingRodItem.use`), recorded and counted.
+    fn rod_used(&mut self) {
+        let held = self.inventory.slots.get(&(36 + i16::from(self.held)));
+        if held.is_none_or(|(k, _)| *k != ItemKind::FishingRod) {
+            return;
+        }
+        let reeled = self.own_bobber().map(|(id, _)| id);
+        match reeled {
+            Some(_) => self.rod_reels += 1,
+            None => self.rod_casts += 1,
+        }
+        self.last_rod = Some(RodUse {
+            at_tick: self.ticks,
+            reeled,
+        });
+    }
+
+    /// Whether a reel of the bot's bobber `id` has gone already (the server's removal of it can
+    /// take a tick or two to come back: a second use meanwhile would cast again).
+    pub fn reeled(&self, id: i32) -> bool {
+        self.last_rod.is_some_and(|r| r.reeled == Some(id))
+    }
+    // <<< food (78)
+
+    /// The keys held, as the server is told them: forward, backward, left, right, jump, shift and
+    /// sprint from the controls (`Input`'s flags 1, 2, 4, 8, 16, 32, 64; issue 70 added the back
+    /// and strafe keys). The server keeps them and reads only shift (`handlePlayerInput`). The
+    /// sprint bit is the key held
     /// (`KeyboardInput.tick` builds the `Input` from `keySprint.isDown()`), not whether the
     /// body sprints: that is `player_command`'s (`report_sprint`).
     pub fn input_flags(controls: &Controls) -> u8 {
         (if controls.forward { INPUT_FORWARD } else { 0 })
+            | (if controls.back { INPUT_BACKWARD } else { 0 })
+            | (if controls.left { INPUT_LEFT } else { 0 })
+            | (if controls.right { INPUT_RIGHT } else { 0 })
             | (if controls.jump { INPUT_JUMP } else { 0 })
             | (if controls.sneak { INPUT_SHIFT } else { 0 })
             | (if controls.sprint { INPUT_SPRINT } else { 0 })
@@ -1254,13 +1436,29 @@ impl World {
         let cell = (pos.x, pos.y, pos.z);
         self.memory
             .forget_sign(&dim, cell, data::block_of_state(state));
+        // >>> structures (84): a marker the cell no longer holds leaves the record.
+        self.memory
+            .forget_marker(&dim, cell, data::block_of_state(state));
+        // <<< structures (84)
         let sign = memory::is_sign(state);
         let watched = memory::watched_in(&dim, state) || self.memory.on_record(&dim, cell);
-        if !sign && !watched {
+        // >>> structures (84): a structure's marker (planks only with water on a face), judged as a
+        // sign is: a marker-only cell pends on the signs' list (`of` below), whose look round
+        // only judges the cell again through here. The kind first: no other cell reads its
+        // neighbours before the early return.
+        let maybe_marker = memory::structures::is_marker(&dim, state);
+        if !sign && !watched && !maybe_marker {
             return;
         }
+        // <<< structures (84)
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
+        // >>> structures (84)
+        let marker = maybe_marker && memory::structures::wants(&dim, state, &neighbours);
+        if !sign && !watched && !marker {
+            return;
+        }
+        // <<< structures (84)
         // >>> seen (gen): exposed means seen (brain/ruststeve/decisions/strict-no-xray.md). A
         // face no source sees now waits on the pending list for a look round's ray.
         let face = neighbours.iter().any(|n| memory::sight::open(*n));
@@ -1280,6 +1478,12 @@ impl World {
             if sign {
                 self.memory.record_sign(&seen);
             }
+            // >>> structures (84)
+            if marker {
+                self.memory
+                    .record_marker(&seen, neighbours, self.session.server_ticks);
+            }
+            // <<< structures (84)
             if watched {
                 self.memory.record(seen, self.session.server_ticks);
             }
@@ -1739,6 +1943,10 @@ impl World {
         for c in cells {
             self.observe(c);
         }
+        // >>> structures (84): markers after the column's ores, so they never take the load's
+        // rays first (`memory::structures::MARKER_RAYS_LEFT`).
+        self.observe_column_markers(at, &column);
+        // <<< structures (84)
     }
 
     fn set_block(&mut self, (x, y, z): (i32, i32, i32), state: u32) {
@@ -1813,6 +2021,9 @@ impl World {
             }
             Act::UseItem => {
                 self.sequence_sent += 1;
+                // >>> food (78)
+                self.rod_used();
+                // <<< food (78)
                 // The server snaps the player to this rotation before the use
                 // (`handleUseItem`): a bucket goes along it, so it carries the look's pitch
                 // (issue 14a parity found every real bucket use level at pitch 0).
@@ -2057,10 +2268,41 @@ impl World {
                             passengers: Vec::new(),
                             effects: BTreeMap::new(),
                             attributes: BTreeMap::new(),
+                            // >>> food (78)
+                            bobber: None,
+                            in_love_until: None,
+                            // <<< food (78)
                         },
                     );
                 }
             }
+            // >>> food (78)
+            S2c::AddFishingHook {
+                id,
+                uuid,
+                x,
+                y,
+                z,
+                velocity,
+                owner,
+            } => {
+                self.fold(&S2c::AddEntity {
+                    id: *id,
+                    uuid: *uuid,
+                    kind: EntityKind::FishingBobber.id(),
+                    x: *x,
+                    y: *y,
+                    z: *z,
+                    velocity: *velocity,
+                });
+                if let Some(e) = self.entities.get_mut(id) {
+                    e.bobber = Some(Bobber {
+                        owner: (*owner != *id).then_some(*owner),
+                        ..Bobber::default()
+                    });
+                }
+            }
+            // <<< food (78)
             S2c::RemoveEntities { ids } => {
                 for id in ids {
                     if let Some(e) = self.entities.remove(id)
@@ -2149,6 +2391,11 @@ impl World {
                             }
                         }
                         e.last_seen = tick;
+                        // >>> food (78)
+                        if let Some(b) = e.bobber.as_mut() {
+                            b.read(&e.metadata);
+                        }
+                        // <<< food (78)
                     }
                     None => self.unknown_entity_updates += 1,
                 }
@@ -2315,6 +2562,11 @@ impl World {
                     e.statuses.push((tick, *status));
                     let over = e.statuses.len().saturating_sub(ENTITY_STATUSES_KEPT);
                     e.statuses.drain(..over);
+                    // >>> food (78)
+                    if *status == EVENT_LOVE && is_animal(e.kind) {
+                        e.in_love_until = Some(tick + LOVE_TICKS);
+                    }
+                    // <<< food (78)
                 }
                 if Some(*id) == self.player.entity_id {
                     if *status == 9 {
@@ -2736,6 +2988,10 @@ mod blaze_charge {
             passengers: Vec::new(),
             effects: BTreeMap::new(),
             attributes: BTreeMap::new(),
+            // >>> food (78)
+            bobber: None,
+            in_love_until: None,
+            // <<< food (78)
         }
     }
 

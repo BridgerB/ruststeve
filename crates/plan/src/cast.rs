@@ -406,6 +406,11 @@ pub struct Cast {
     /// wall 4, then the fallback, wall 7): taken on the next call, so neither is lost.
     #[serde(default)]
     later_note: Option<(String, String)>,
+    // >>> structures (84): the portal choice said once a cast (place held, complete the ruin,
+    // or cast), with its counts and distances.
+    #[serde(default)]
+    choice_noted: bool,
+    // <<< structures (84)
 }
 
 fn eye(b: &physics::Body) -> [f64; 3] {
@@ -521,7 +526,12 @@ impl Cast {
     pub fn new(site: Site, tick: u64) -> Self {
         Self {
             site,
-            plan: frame_plan(site.frame, false, site.h),
+            // >>> structures (84): held obsidian into each frame cell before its pours.
+            plan: crate::build::with_held_obsidian(
+                frame_plan(site.frame, false, site.h),
+                site.frame,
+            ),
+            // <<< structures (84)
             op: None,
             work: Work::Idle,
             tries: 0,
@@ -550,6 +560,9 @@ impl Cast {
             awaited: None,
             note: None,
             later_note: None,
+            // >>> structures (84)
+            choice_noted: false,
+            // <<< structures (84)
         }
     }
 
@@ -577,9 +590,18 @@ impl Cast {
 
     /// Whether a lava pour of the plan is still to do.
     fn lava_pour_left(&self, w: &World) -> bool {
-        self.plan.iter().any(|o| {
-            o.kind == OpKind::Pour && o.item == Some(ItemKind::LavaBucket) && !holds(w, &o.done)
-        })
+        // >>> structures (84): a cell the held obsidian fills needs no lava: a pour is left only
+        // when the cells still to cast outnumber the obsidian held.
+        let left = self
+            .plan
+            .iter()
+            .filter(|o| {
+                o.kind == OpKind::Pour && o.item == Some(ItemKind::LavaBucket) && !holds(w, &o.done)
+            })
+            .count();
+        let held = usize::try_from(crate::craft::count(w, ItemKind::Obsidian)).unwrap_or(0);
+        left > held
+        // <<< structures (84)
     }
 
     /// The lava bucket filled first: `None` once nothing is left to fill (the op worked as
@@ -808,6 +830,20 @@ impl Cast {
         let Some(body) = w.body else {
             return (still, None, CastStatus::Running);
         };
+        // >>> structures (84): the choice's note, once, on the cast's first step.
+        if !self.choice_noted {
+            self.choice_noted = true;
+            if let Some(n) =
+                crate::structures::portal_note(w, &self.site, self.lava_first != LavaFirst::Off)
+            {
+                if self.note.is_none() {
+                    self.note = Some(n);
+                } else {
+                    self.later_note = Some(n);
+                }
+            }
+        }
+        // <<< structures (84)
         let Some((i, op)) = next_op(w, &self.plan).and_then(|o| {
             self.plan
                 .iter()
@@ -2185,6 +2221,13 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
             routed: true,
         })
         .or(best);
+    // >>> structures (84): a seen ruined portal completed in place when it costs fewer ticks
+    // than the cast beside lava (its distance, its crying cells replaced, its pours).
+    if let Some(ruin) = crate::structures::ruin_choice(w, given_up, choice.as_ref().map(|c| c.site))
+    {
+        return (Some(ruin), report);
+    }
+    // <<< structures (84)
     (choice, report)
 }
 
