@@ -1,0 +1,86 @@
+# Brewing and drinking (issue 85, plan::brew, docs/problems/potions.md).
+# Read from the 26.1.2 server jar with javap and its data files, probe 46885827994 (2026-12-02):
+# each value names the class, method or file it was read from.
+
+# BrewingStandBlockEntity.serverTick: `sipush 400; putfield brewTime` when a brew starts, counted
+# down a tick at a time (DATA_BREW_TIME = 0 is the window's property for it).
+brew_ticks = 400
+# BrewingStandBlockEntity.FUEL_USES = 20: one item of the `brewing_fuel` tag (blaze powder) is
+# twenty brews (DATA_FUEL_USES = 1 is the window's property for the uses left).
+fuel_uses = 20
+# Consumables.DEFAULT_DRINK: `ldc 1.6f` seconds, the potion's consume time: 32 ticks.
+drink_ticks = 32
+# Recipe data/minecraft/recipe/blaze_powder.json: one blaze rod, shapeless, makes 2 blaze powder.
+# brewing_stand.json: a blaze rod over three of #stone_crafting_materials (a table recipe).
+# glass_bottle.json: three glass in a V (a table recipe) make 3 glass bottles.
+# glass.json: #smelts_to_glass (sand, red sand) smelts to glass in 200 ticks.
+# Those four are in data::generated::recipes; they are not repeated here.
+
+# Our own: how many bottles a brew fills (the stand's three potion slots, BrewingStandMenu
+# slots 0 to 2), and so how many water bottles the overworld detour makes (one glass bottle
+# recipe, 3 glass).
+bottles = 3
+
+# Our own: the overworld bottle detour is taken only when it is cheap (main, 2026-12-02): sand
+# seen exposed within `sand_reach` blocks of the feet, a furnace already placed, and the whole
+# detour (dig, smelt, craft, fill) capped at `detour_cap_ticks`; past the cap it is given up,
+# noted, and never tried again in the run. 24 blocks is scoop::SEARCH_RADIUS (a water source
+# counts as near within it); 3,000 ticks is 2.5 minutes: three sand dug, 600 ticks of smelting,
+# two crafts and three fills.
+sand_reach = 24.0
+detour_cap_ticks = 3000
+
+# Our own (main, 2026-12-02: a drink begun in lava cost 15.5 -> 6.6 health in race 46896620420,
+# so drink before): fire resistance is drunk with seen lava within `lava_near` blocks of the feet
+# (on the plane, two under to one over: a bridge's or a tunnel's side), with a blaze spawner on
+# record within `spawner_near` (the blazes' fireballs set the body alight), and while a task named
+# in `lava_work` runs (a cast pours and scoops lava beside the bot). 3 is a step and a half from a
+# lava edge; 8 is the spawner's room (SPAWNER_NEAR in world::stage is 8 too).
+lava_near = 3
+spawner_near = 8.0
+lava_work = ["cast"]
+
+# Our own: blaze rods the brewing takes beyond the race's own (plan::RODS_WANTED): one for the
+# stand, one for two blaze powder (one to fuel 20 brews, one spare).
+extra_rods = 2
+# Our own: nether wart seen within `wart_reach` blocks of the feet is walked to and dug (a
+# fortress's garden rooms are inside its bounds; FORTRESS_CHUNKS reach further).
+wart_reach = 48.0
+
+# Tables last: in TOML every key after a [[table]] header is that table's.
+# The mixes the bot brews, from PotionBrewing.addVanillaMixes (the order is the jar's):
+# `addMix(WATER, NETHER_WART, AWKWARD)`; `addStartMix(MAGMA_CREAM, FIRE_RESISTANCE)` (a start mix
+# brews from AWKWARD); `addStartMix(GLISTERING_MELON_SLICE, HEALING)`;
+# `addMix(AWKWARD, PHANTOM_MEMBRANE, SLOW_FALLING)`. Potions are `minecraft:potion` registry names
+# (data::generated::registries::POTION).
+[[mix]]
+from = "water"
+ingredient = "nether_wart"
+to = "awkward"
+
+[[mix]]
+from = "awkward"
+ingredient = "magma_cream"
+to = "fire_resistance"
+
+[[mix]]
+from = "awkward"
+ingredient = "glistering_melon_slice"
+to = "healing"
+
+[[mix]]
+from = "awkward"
+ingredient = "phantom_membrane"
+to = "slow_falling"
+
+# Potions.FIRE_RESISTANCE: `new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 3600)`; the long
+# one 9600 (with redstone). Potions.SLOW_FALLING 1800. Potions.HEALING is instant.
+[[effect]]
+potion = "fire_resistance"
+effect = "fire_resistance"
+ticks = 3600
+
+[[effect]]
+potion = "slow_falling"
+effect = "slow_falling"
+ticks = 1800

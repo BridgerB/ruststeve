@@ -417,6 +417,40 @@ impl Entity {
             Some(_) | None => 0,
         }
     }
+
+    // >>> barter (82): a piglin's state as the server sends it (brain/wire/wire-entity-metadata.md).
+    // Indices from 26.1.2's `defineId` order (javap, probe 46181340289): Entity 0-7,
+    // LivingEntity 8-14, Mob 15 (`DATA_MOB_FLAGS_ID`, a byte), AbstractPiglin 16
+    // (`DATA_IMMUNE_TO_ZOMBIFICATION`), Piglin 17 (`DATA_BABY_ID`), 18 (charging a crossbow),
+    // 19 (dancing). A brute is its own kind (`EntityKind::PiglinBrute`) and defines nothing more.
+
+    /// A piglin or a brute.
+    pub fn piglin(&self) -> bool {
+        matches!(self.kind, EntityKind::Piglin | EntityKind::PiglinBrute)
+    }
+
+    /// A baby piglin (index 17): it takes gold and never trades. False for anything else, and
+    /// before the server says.
+    pub fn baby(&self) -> bool {
+        self.kind == EntityKind::Piglin
+            && matches!(self.metadata.get(&17), Some(MetaValue::Bool(true)))
+    }
+
+    /// A piglin admiring: something in its off hand (equipment slot 1). `PiglinAi` holds the
+    /// item it admires there for its admire time and throws its trade when it lets go; a calm
+    /// piglin's off hand is otherwise empty.
+    pub fn admiring(&self) -> bool {
+        self.kind == EntityKind::Piglin && self.equipment.contains_key(&1)
+    }
+
+    /// A piglin or brute with an attack target: the Mob flags' bit 4 (index 15), which
+    /// `PiglinAi.updateActivity` sets every tick to whether its brain holds `ATTACK_TARGET`
+    /// (`Mob.setAggressive`). The anger itself (`ANGRY_AT`) is brain memory the server never
+    /// sends; this is its sign once it has picked a target.
+    pub fn aggressive(&self) -> bool {
+        self.piglin() && matches!(self.metadata.get(&15), Some(MetaValue::Byte(b)) if b & 4 != 0)
+    }
+    // <<< barter
 }
 
 // >>> food (78)
@@ -456,9 +490,31 @@ pub struct Inventory {
     /// wearing out was invisible, blaze wall 7). A slot not here is unworn.
     #[serde(default)]
     pub wear: BTreeMap<i16, Wear>,
+    /// The potion each slot's stack names (issue 85): a water bottle, an awkward potion and a
+    /// fire resistance potion are all `Potion`, told apart only by this. A slot not here names
+    /// none. Ids are the `minecraft:potion` registry's (`registries::POTION`).
+    #[serde(default)]
+    pub potions: BTreeMap<i16, u32>,
+    /// The potion the stack on the cursor names.
+    #[serde(default)]
+    pub carried_potion: Option<u32>,
 }
 
 impl Inventory {
+    /// The cursor as the server sent it: its stack and the potion it names.
+    fn set_carried(&mut self, s: Option<Slot>) {
+        self.carried = s.and_then(Self::stack);
+        self.carried_potion = s.and_then(Slot::potion).filter(|_| self.carried.is_some());
+    }
+
+    /// The potion the stack in `slot` names, by registry name (issue 85).
+    pub fn potion_at(&self, slot: i16) -> Option<&'static str> {
+        let id = *self.potions.get(&slot)?;
+        data::generated::registries::POTION
+            .get(usize::try_from(id).ok()?)
+            .copied()
+    }
+
     fn stack(s: Slot) -> Option<(ItemKind, i32)> {
         let (item, count) = s.stack()?;
         (count > 0).then(|| (ItemKind::from_id(item), count))
@@ -491,12 +547,21 @@ impl Inventory {
                 self.wear.remove(&slot);
             }
         }
+        match s.potion() {
+            Some(p) if self.slots.contains_key(&slot) => {
+                self.potions.insert(slot, p);
+            }
+            Some(_) | None => {
+                self.potions.remove(&slot);
+            }
+        }
     }
 
     /// Every slot emptied (a whole-window refresh).
     fn clear(&mut self) {
         self.slots.clear();
         self.wear.clear();
+        self.potions.clear();
     }
 
     /// Uses left on the stack in `slot`: its max damage (the component, else the item's
@@ -651,6 +716,18 @@ pub enum Act {
     /// Start using the off-hand item (`use_item` with hand 1), aimed by the body's look: a
     /// shield is raised and stays up until `ReleaseUse` (docs/problems/shield.md).
     UseOffHand,
+    // >>> barter (82)
+    /// Drop one item of the selected hotbar slot (`player_action` status 4, `DROP_ITEM`): the
+    /// server's `drop(false)` throws it from the eye less 0.3, 0.3 a tick along the look the
+    /// server last heard (so the look goes out a tick before), with up to 0.02 of random spread
+    /// and 0.1 up, and a pickup delay of 40 ticks (`LivingEntity.createItemStackToDrop`).
+    DropOne,
+    /// Right-click an entity with the main hand (`interact`, issue 82: a gold ingot handed to a
+    /// piglin), within the server's reach of its box.
+    Interact {
+        entity: i32,
+    },
+    // <<< barter
     // >>> beds (79)
     /// Get out of the bed (`player_command` STOP_SLEEPING, `handlePlayerCommand` wakes the player).
     LeaveBed,
@@ -675,6 +752,9 @@ pub struct Window {
     /// a chest's window says nothing of its block).
     #[serde(default)]
     pub block: Option<BlockPos>,
+    /// The potion each of its slots' stacks names (issue 85: a brewing stand's bottles).
+    #[serde(default)]
+    pub potions: BTreeMap<i16, u32>,
 }
 
 impl Window {
@@ -910,6 +990,13 @@ pub struct World {
     #[serde(default)]
     pub last_attack: Option<(u64, i32)>,
     // <<< E1
+    // >>> barter (82)
+    /// Single items dropped (`Act::DropOne`) and entity right-clicks (`Act::Interact`) sent.
+    #[serde(default)]
+    pub drops_sent: u64,
+    #[serde(default)]
+    pub interacts_sent: u64,
+    // <<< barter
     /// Chat and the screen's text, newest last (`SOUNDS_KEPT`).
     #[serde(default)]
     pub chat: Vec<ChatLine>,
@@ -951,6 +1038,13 @@ pub struct World {
     /// Pickups by the bot in the last minute of server ticks, oldest first.
     #[serde(default)]
     pub pickups: Vec<Pickup>,
+    // >>> barter (82)
+    /// Every item entity picked up near the bot in the last minute of server ticks, by anyone,
+    /// oldest first: (server tick, the item entity, the collector) from `take_item_entity`. A
+    /// piglin taking back what it threw, or another mob taking a drop, shows here.
+    #[serde(default)]
+    pub item_takes: Vec<(u64, i32, i32)>,
+    // <<< barter
     /// The click waiting for the server's answer: answered when window 0's state id moves.
     #[serde(default)]
     pub click: Option<PendingClick>,
@@ -2079,6 +2173,7 @@ impl World {
                 // cursor is forgotten here and a `set_cursor_item` restores it when it holds
                 // something (clojurecraft's `click` does the same).
                 self.inventory.carried = None;
+                self.inventory.carried_potion = None;
                 vec![Effect::Send(C2s::ContainerClick {
                     window,
                     state_id,
@@ -2143,6 +2238,28 @@ impl World {
                     pitch: self.controls.pitch.unwrap_or(self.player.pitch),
                 })]
             }
+            // >>> barter (82)
+            Act::DropOne => {
+                self.drops_sent += 1;
+                vec![Effect::Send(C2s::PlayerAction {
+                    status: 4,
+                    pos: (0, 0, 0),
+                    face: 0,
+                    sequence: 0,
+                })]
+            }
+            Act::Interact { entity } => {
+                self.interacts_sent += 1;
+                // The hit point on the entity, from its position: the middle of an adult
+                // piglin's 1.95 height. `Mob.mobInteract` never reads it.
+                vec![Effect::Send(C2s::Interact {
+                    entity,
+                    hand: 0,
+                    location: [0.0, 0.975, 0.0],
+                    sneak: false,
+                })]
+            }
+            // <<< barter
             Act::ReleaseUse => vec![Effect::Send(C2s::PlayerAction {
                 status: 5,
                 pos: (0, 0, 0),
@@ -2500,11 +2617,15 @@ impl World {
                     w.state_id = *state_id;
                     w.size = i16::try_from(slots.len()).unwrap_or(0);
                     w.slots.clear();
+                    w.potions.clear();
                     let mut mirror = Vec::new();
                     for (i, s) in slots.iter().enumerate() {
                         let Ok(i) = i16::try_from(i) else { continue };
                         if let Some(stack) = Inventory::stack(*s) {
                             w.slots.insert(i, stack);
+                            if let Some(p) = s.potion() {
+                                w.potions.insert(i, p);
+                            }
                         }
                         if let Some(inv) = w.inventory_slot(i) {
                             mirror.push((inv, *s));
@@ -2513,7 +2634,7 @@ impl World {
                     for (inv, s) in mirror {
                         self.inventory.put(inv, s);
                     }
-                    self.inventory.carried = carried.and_then(Inventory::stack);
+                    self.inventory.set_carried(*carried);
                     self.window_moved(*window, *state_id);
                     self.fold_chest();
                 } else if *window == 0 {
@@ -2525,7 +2646,7 @@ impl World {
                             self.inventory.put(i, *s);
                         }
                     }
-                    self.inventory.carried = carried.and_then(Inventory::stack);
+                    self.inventory.set_carried(*carried);
                 }
             }
             S2c::ContainerSetSlot {
@@ -2539,6 +2660,10 @@ impl World {
                     match Inventory::stack(*item) {
                         Some(stack) => w.slots.insert(*slot, stack),
                         None => w.slots.remove(slot),
+                    };
+                    match item.potion().filter(|_| w.slots.contains_key(slot)) {
+                        Some(p) => w.potions.insert(*slot, p),
+                        None => w.potions.remove(slot),
                     };
                     let inv = w.inventory_slot(*slot);
                     if let Some(inv) = inv {
@@ -2609,6 +2734,12 @@ impl World {
                 collector,
                 amount,
             } => {
+                // >>> barter (82)
+                let now = self.session.server_ticks;
+                self.item_takes
+                    .retain(|(t, _, _)| t + HITS_KEPT_TICKS >= now);
+                self.item_takes.push((now, *item, *collector));
+                // <<< barter
                 if Some(*collector) == self.player.entity_id {
                     let tick = self.session.server_ticks;
                     self.pickups.retain(|p| p.at_tick + HITS_KEPT_TICKS >= tick);
@@ -2690,7 +2821,7 @@ impl World {
             }
             // The cursor carries no state id: it never answers a click on its own (the slot the
             // click emptied or filled does).
-            S2c::SetCursorItem { item } => self.inventory.carried = Inventory::stack(*item),
+            S2c::SetCursorItem { item } => self.inventory.set_carried(Some(*item)),
             S2c::PlayerCombatKill { player_id, death } => {
                 if Some(*player_id) == self.player.entity_id {
                     self.death = Some(death.clone());
@@ -3497,5 +3628,188 @@ mod body_tests {
         assert!(w.won);
         w.fold(&S2c::SetSimulationDistance { distance: 3 });
         assert_eq!(w.simulation_distance, Some(3));
+    }
+}
+
+// >>> barter (82)
+#[cfg(test)]
+mod barter_tests {
+    use super::*;
+
+    fn piglin(w: &mut World, id: i32, kind: EntityKind) {
+        w.fold(&S2c::AddEntity {
+            id,
+            uuid: [0; 16],
+            kind: kind.id(),
+            x: 0.0,
+            y: 64.0,
+            z: 0.0,
+            velocity: [0.0; 3],
+        });
+    }
+
+    /// Issue 82: a piglin's baby flag (17), its anger's sign (the Mob flags' bit 4 at 15) and
+    /// its admiring (an off-hand item) read from what the server sends; a brute is never a baby
+    /// nor admiring, and nothing else is aggressive by these indices.
+    #[test]
+    fn a_piglins_baby_anger_and_admiring_are_read() {
+        let mut w = World::new();
+        piglin(&mut w, 7, EntityKind::Piglin);
+        let e = &w.entities[&7];
+        assert!(!e.baby() && !e.aggressive() && !e.admiring());
+        w.fold(&S2c::SetEntityData {
+            id: 7,
+            entries: vec![(15, MetaValue::Byte(4)), (17, MetaValue::Bool(true))],
+        });
+        w.fold(&S2c::SetEquipment {
+            id: 7,
+            items: vec![(1, protocol::slot::Slot::item(ItemKind::GoldIngot.id(), 1))],
+        });
+        let e = &w.entities[&7];
+        assert!(e.baby() && e.aggressive() && e.admiring());
+        w.fold(&S2c::SetEquipment {
+            id: 7,
+            items: vec![(1, protocol::slot::Slot::Empty)],
+        });
+        w.fold(&S2c::SetEntityData {
+            id: 7,
+            entries: vec![(15, MetaValue::Byte(0))],
+        });
+        let e = &w.entities[&7];
+        assert!(!e.aggressive() && !e.admiring());
+        piglin(&mut w, 8, EntityKind::PiglinBrute);
+        w.fold(&S2c::SetEntityData {
+            id: 8,
+            entries: vec![(15, MetaValue::Byte(4)), (17, MetaValue::Bool(true))],
+        });
+        let b = &w.entities[&8];
+        assert!(b.piglin() && b.aggressive() && !b.baby());
+        piglin(&mut w, 9, EntityKind::Zombie);
+        w.fold(&S2c::SetEntityData {
+            id: 9,
+            entries: vec![(15, MetaValue::Byte(4))],
+        });
+        assert!(!w.entities[&9].aggressive());
+    }
+
+    /// Issue 82: a drop of one is `player_action` 4 and a right-click is `interact` on the main
+    /// hand, each counted.
+    #[test]
+    fn a_drop_and_an_interact_are_sent_and_counted() {
+        let mut w = World::new();
+        assert_eq!(
+            w.step(&Event::Act(Act::DropOne)),
+            vec![Effect::Send(C2s::PlayerAction {
+                status: 4,
+                pos: (0, 0, 0),
+                face: 0,
+                sequence: 0,
+            })]
+        );
+        assert_eq!(
+            w.step(&Event::Act(Act::Interact { entity: 7 })),
+            vec![Effect::Send(C2s::Interact {
+                entity: 7,
+                hand: 0,
+                location: [0.0, 0.975, 0.0],
+                sneak: false,
+            })]
+        );
+        assert_eq!((w.drops_sent, w.interacts_sent), (1, 1));
+    }
+
+    /// Issue 82: a pickup by anyone (a piglin taking back its throw) is kept, the collector with
+    /// it, as well as the bot's own.
+    #[test]
+    fn every_item_take_is_kept_with_its_collector() {
+        let mut w = World::new();
+        w.fold(&S2c::TakeItemEntity {
+            item: 40,
+            collector: 7,
+            amount: 1,
+        });
+        assert_eq!(w.item_takes, vec![(0, 40, 7)]);
+        assert!(w.pickups.is_empty());
+    }
+}
+// <<< barter
+
+#[cfg(test)]
+mod potion_tests {
+    use super::*;
+
+    fn potion(p: u32, count: i32) -> Slot {
+        Slot::Potion {
+            item: ItemKind::Potion.id(),
+            count,
+            potion: p,
+        }
+    }
+
+    fn id(name: &str) -> u32 {
+        data::generated::registries::POTION
+            .iter()
+            .position(|n| *n == name)
+            .and_then(|i| u32::try_from(i).ok())
+            .unwrap_or(u32::MAX)
+    }
+
+    /// Issue 85: the potion a slot names is kept in the inventory, in an open window and on the
+    /// cursor, and forgotten when the slot empties or holds a plain item.
+    #[test]
+    fn potions_are_kept_by_slot_window_and_cursor() {
+        let mut w = World::new();
+        w.fold(&S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 1,
+            slot: 36,
+            item: potion(id("fire_resistance"), 1),
+        });
+        assert_eq!(w.inventory.potion_at(36), Some("fire_resistance"));
+        w.fold(&S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 2,
+            slot: 36,
+            item: Slot::item(ItemKind::GlassBottle.id(), 1),
+        });
+        assert_eq!(w.inventory.potion_at(36), None);
+        w.fold(&S2c::OpenScreen {
+            window: 3,
+            menu: 11,
+        });
+        let mut slots = vec![Slot::Empty; 41];
+        slots[0] = potion(id("water"), 1);
+        slots[3] = Slot::item(ItemKind::NetherWart.id(), 1);
+        slots[5] = potion(id("awkward"), 1);
+        w.fold(&S2c::ContainerSetContent {
+            window: 3,
+            state_id: 4,
+            slots,
+            carried: Some(potion(id("water"), 1)),
+        });
+        let win = w
+            .window
+            .as_ref()
+            .map(|x| x.potions.clone())
+            .unwrap_or_default();
+        assert_eq!(win.get(&0).copied(), Some(id("water")));
+        assert_eq!(win.get(&3), None);
+        // Window slot 5 is the inventory's first main slot (9).
+        assert_eq!(w.inventory.potion_at(9), Some("awkward"));
+        assert_eq!(w.inventory.carried_potion, Some(id("water")));
+        w.fold(&S2c::ContainerSetSlot {
+            window: 3,
+            state_id: 5,
+            slot: 0,
+            item: potion(id("awkward"), 1),
+        });
+        let win = w
+            .window
+            .as_ref()
+            .map(|x| x.potions.clone())
+            .unwrap_or_default();
+        assert_eq!(win.get(&0).copied(), Some(id("awkward")));
+        w.fold(&S2c::SetCursorItem { item: Slot::Empty });
+        assert_eq!(w.inventory.carried_potion, None);
     }
 }

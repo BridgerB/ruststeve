@@ -52,6 +52,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[beds]] - wool from a seen sheep, the bed crafted, placed and slept in at night ahead of the hut, the respawn point (issue 79).
 - [[smelting]] - the furnace window, the model's furnace, the smelt task.
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
+- [[potions]] - water bottles made before the Nether, awkward and fire resistance brewed at a placed stand, fire resistance drunk in lava or fire (issue 85).
 - [[structures]] - a village, ruined portal, shipwreck or temple read from markers seen exposed; its loot from the jar; the detour when worth the walk; the plate never stepped on.
 - [[keep-rule]] - what a full pack drops first: config/keep.toml's needs by stage, ranked least needed first; the want line.
 - [[portal-cast]] - the cast as a build plan, its executor, the site beside lava, refills, the portal row and kit start.
@@ -67,6 +68,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[end-portal]] - from the portal room to the End: the kit made on the surface, the frames filled, the step in (issue 20c/d).
 - [[eyes-of-ender]] - the eyes made in the 2x2 grid, thrown and read into lines, crossed into a fix (issue 19c).
 - [[pearl-hunt]] - ender pearls from a burrow an enderman cannot reach into: provoke, strike, collect, move on.
+- [[barter]] - ender pearls traded from piglins for gold, a top-up to the hunt: gold seen exposed, golden boots, a window stand.
 - [[way-home]] - from 12 pearls in the forest back through the entry portal to the overworld surface, fed (issue 19d).
 - [[end-island]] - the End from the arrival platform: a pillar to the bridge's height, the bridge west over the void with rails, the bunker in the end stone, the stock (issue 20e).
 - [[overworld-arrival]] - the climb from the overworld portal by the lava sea: a sealed shaft straight up in rock, the pickaxe run's table at hand (issue 19).

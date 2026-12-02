@@ -379,7 +379,18 @@ mod tests {
         assert_eq!(r.varint(), Ok(2652));
         assert_eq!(id("ITEM_STACK"), 7);
         let entries = read_metadata(&mut r).unwrap();
-        assert_eq!(entries, vec![(8, MetaValue::Item(Slot::item(1292, 1)))]);
+        // Issue 85: the potion it names (16) is kept.
+        assert_eq!(
+            entries,
+            vec![(
+                8,
+                MetaValue::Item(Slot::Potion {
+                    item: 1292,
+                    count: 1,
+                    potion: 16
+                })
+            )]
+        );
         assert_eq!(unread(&entries), None);
         assert_eq!(r.remaining(), 0);
     }
