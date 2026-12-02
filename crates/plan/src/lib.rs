@@ -47,7 +47,8 @@ pub mod end_portal;
 // <<< E2
 pub mod escape;
 // >>> eyes (Q3, issue 19c)
-pub mod eyes;
+pub mod explore;
+pub mod eyes; // wood explore (G2)
 // <<< eyes
 // >>> barter (82): `Task::Give`'s step.
 pub mod give;
@@ -783,6 +784,14 @@ pub struct Plan {
     /// cycled six targets a whole race looking for water: docs/problems/portal.md wall 3).
     #[serde(default)]
     pub explored: Vec<Cell>,
+    // >>> wood explore (G2)
+    /// The wood explore's legs begun, and the farthest the feet stood from `origin` on the
+    /// plane when one began (`explore::wood_explore` notes both on every leg).
+    #[serde(default)]
+    pub explore_legs: u32,
+    #[serde(default)]
+    pub explore_reach: f64,
+    // <<< wood explore (G2)
     /// The lit portal's inside cell, once seen (issue 14c; issue 15 walks back to it).
     #[serde(default)]
     pub portal: Option<Cell>,
@@ -1199,6 +1208,8 @@ impl Plan {
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
             explored: Vec::new(),
+            explore_legs: 0,    // wood explore (G2)
+            explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
             event_count: 0,
@@ -4792,35 +4803,10 @@ impl Plan {
         }
         // <<< canopy
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
-        // explore, which finds others, before counting a failed choice.
-        for _ in 0..CANDIDATES_PER_TICK {
-            let (s, c) = self.heading.to_radians().sin_cos();
-            let d = f64::from(EXPLORE_DISTANCE);
-            let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
-            let target = path::feet_cell(p);
-            let mut walk = Walk::new(
-                target,
-                Goal::Afar {
-                    pos: path::feet_cell(body.pos),
-                    range: d - 4.0,
-                },
-                Arrive::Goal,
-                tick,
-            );
-            if walk.route_now(w, tick) {
-                self.walks += 1;
-                self.note(
-                    tick,
-                    format!("explore toward {target:?}"),
-                    format!(
-                        "no log in view at least {min_distance} blocks from the start with a way; heading {}",
-                        self.heading
-                    ),
-                );
-                return Task::Explore(walk);
-            }
-            self.expanded += walk.expanded;
-            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+        // explore, which finds others, before counting a failed choice. A leg along the held
+        // quarter, never back over explored ground (G2: `explore::wood_explore`).
+        if let Some(t) = self.wood_explore(w, body.pos, min_distance, tick) {
+            return t;
         }
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
