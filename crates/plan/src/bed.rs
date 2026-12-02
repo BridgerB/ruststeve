@@ -865,8 +865,17 @@ impl crate::Plan {
             return None;
         }
         let colour = wool.map(|(k, _)| k);
-        let held = wool.map_or(0, |(_, n)| n);
-        let sheep = sheep_for_wool(w, &rules, colour, &self.beds.refused_sheep);
+        let mut held = wool.map_or(0, |(_, n)| n);
+        let mut sheep = sheep_for_wool(w, &rules, colour, &self.beds.refused_sheep);
+        // No sheep of the colour held in sight: any colour (race 46869430570: two bots held two
+        // light gray and a brown wool from the food row's kills and saw only white sheep; the
+        // colour held most of a rare colour is a bed never made).
+        if sheep.is_empty() && colour.is_some() {
+            sheep = sheep_for_wool(w, &rules, None, &self.beds.refused_sheep);
+            if let Some((_, k)) = sheep.first() {
+                held = crate::craft::count(w, *k);
+            }
+        }
         for (id, k) in sheep.into_iter().take(hunt_candidates()) {
             let mut h = crate::hunt::Hunt::new(w, id, EntityKind::Sheep, tick);
             h.extra = vec![k];

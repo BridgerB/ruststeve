@@ -608,3 +608,31 @@ fn in_a_one_wide_tunnel_the_bed_lies_along_it() {
     assert_eq!((head.0 - foot.0).abs(), 1);
     assert_eq!(bed::head_of(foot, bed::facing_of(yaw)), head);
 }
+
+/// Two light gray wool held and only a white sheep in sight: the white one is hunted (a rare
+/// colour held is not a bed never made).
+#[test]
+fn with_no_sheep_of_the_colour_held_any_colour_is_hunted() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(1_000);
+    add_mob(&mut w, 70, EntityKind::Sheep, [6.5, 64.0, 0.5]);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    give(&mut w, 37, ItemKind::LightGrayWool, 2);
+    give(&mut w, 40, ItemKind::Bread, 8);
+    assert!(bed::sheep_for_wool(&w, &rules, Some(ItemKind::LightGrayWool), &[]).is_empty());
+    let mut p = log_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: hunt sheep 70 for WhiteWool (0 of 3"),
+        "{all:#?}"
+    );
+}
