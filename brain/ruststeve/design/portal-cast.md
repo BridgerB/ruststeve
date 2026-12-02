@@ -5,8 +5,8 @@ type: reference
 tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@07c2a89 clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@871b2dfa clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
   - "ruststeve:crates/plan/src/station.rs#pub fn station_among("
@@ -74,7 +74,7 @@ Issue 14c. No bot mines obsidian; the frame is cast ([[mc-portal-cast]]). The ro
 - **The aim**: `portal` holds the kit the cast spends (a water bucket, a bucket for the lava, flint and steel, a pickaxe); once held, the cast; met when a portal block shows in the frame. The lit frame is kept (`Plan.portal`) for issue 15 to walk back to.
 - **The `kit` start** (Bridger, 2026-11-15): an iron pickaxe, two buckets, flint and steel, a stone pickaxe and sword, a table, 8 sticks, 16 cobblestone, spread 128.
 
-- **Lava station** (`crates/plan/src/station.rs`, clojurecraft's `station-among`): a stand at h 1 to 6 over the room's floor, four to nine in front of the frame and up to eight aside of the landing's column, firm floor, dry round, lava below the feet in reach. A lava refill scoops any station source already in reach, else walks to the stand (off its height, to the landing at it; at its height, digs the straight way's first block), there scoops through a clear face or digs the line to a source below the feet. A way never digs the frame's rock or a cell the plan places (wall 20: a way through the room's floor undid its place op 360 times). Two failed walks or digs and the cast refills from the nearest sources instead (wall 18).
+- **Lava station** (`crates/plan/src/station.rs`, clojurecraft's `station-among`): a stand at h 1 to 6 over the room's floor, four to nine in front of the frame and up to eight aside of the landing's column, firm floor, dry round, lava below the feet in reach. A lava refill scoops any station source already in reach, else walks to the stand (off its height, to the landing at it; at its height, digs the straight way's first block), there scoops through a clear face or digs the line to a source below the feet. A way never digs the frame's rock or a cell the plan places (wall 20: a way through the room's floor undid its place op 360 times). The lava a dig or a stand must keep clear of is lava **known** (`station::lava`): in sight now, or a source memory's pools keep (`Memory::holds_source`); sight stops at lava, so a pool's cell behind other lava is out of sight from the stand (fix-flood-lava). Two failed walks or digs and the cast refills from the nearest sources instead (wall 18).
 - **The `lava` start** (Bridger, 2026-11-16: work from a checkpoint): the kit with the water bucket filled, at fourteen places beside lava on the race seed, one bot a pool a lane, cap 24,000 ([[race-and-results]]).
 
 ## Evidence

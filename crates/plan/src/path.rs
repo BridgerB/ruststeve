@@ -25,6 +25,11 @@ pub const MAX_FALL: i32 = 3;
 pub const WALK_COST: f64 = 1.0;
 /// One cell up.
 pub const JUMP_COST: f64 = 2.0;
+/// One cell up a ladder or vine (issue 72): a climb rises about 0.12 a tick (`physics::CLIMB_SPEED`
+/// less a tick of gravity and drag), 2.35 blocks a second against a walk's 4.3.
+pub const CLIMB_COST: f64 = 1.8;
+/// One cell down one: a slide at `physics::CLIMB_CLAMP`, 3 blocks a second.
+pub const CLIMB_DOWN_COST: f64 = 1.5;
 /// One cell on the level, cornerwise.
 pub const DIAGONAL_COST: f64 = std::f64::consts::SQRT_2;
 /// Added to the walk cost for each block of a drop.
@@ -182,6 +187,9 @@ pub fn classify(state: Option<u32>) -> Class {
         BlockKind::Water => return Class::Water,
         BlockKind::Lava => return Class::Lava,
         BlockKind::Fire | BlockKind::SoulFire => return Class::Awkward,
+        // A ladder's box is the 3/16 against its wall (issue 72, `physics::ladder_box`): the
+        // body stands and climbs in its cell.
+        BlockKind::Ladder => return Class::Clear,
         // >>> structures (84): a pressure plate or a tripwire is never entered nor landed on: a
         // desert temple's stone plate sets off the TNT under it (`DesertPyramidPiece`, the
         // 26.1.2 jar; config/structures.toml's trap), a jungle temple's tripwire its arrows.
@@ -309,9 +317,33 @@ impl<'a> Cells<'a> {
         self.wet((x, y, z)) && self.at((x, y - 1, z)) == Class::Water && self.clear((x, y + 1, z))
     }
 
-    /// A node a route may hold: standable dry, or (wading on) waded or swum.
+    /// A node a route may hold: standable dry, or (wading on) waded, swum or hung on.
     pub fn node(&mut self, c: Cell) -> bool {
-        self.standable(c) || self.wadeable(c) || self.swimmable(c)
+        self.standable(c) || self.wadeable(c) || self.swimmable(c) || self.hangable(c)
+    }
+
+    /// A climbable block in the cell (issue 72, `BlockTags.CLIMBABLE`; scaffolding is 72b's),
+    /// with the walker's cells only.
+    pub fn climbable(&mut self, (x, y, z): Cell) -> bool {
+        self.wade
+            && matches!(
+                self.world.block_at(BlockPos::new(x, y, z)),
+                Some(
+                    BlockKind::Ladder
+                        | BlockKind::Vine
+                        | BlockKind::WeepingVines
+                        | BlockKind::WeepingVinesPlant
+                        | BlockKind::TwistingVines
+                        | BlockKind::TwistingVinesPlant
+                        | BlockKind::CaveVines
+                        | BlockKind::CaveVinesPlant
+                )
+            )
+    }
+
+    /// A climbable cell the body can hold, with its head's cell clear: a node with no floor.
+    pub fn hangable(&mut self, (x, y, z): Cell) -> bool {
+        self.climbable((x, y, z)) && self.clear((x, y, z)) && self.clear((x, y + 1, z))
     }
 
     /// The cells for a far search (`plan_far`): it may bridge, and it keeps clear of the mobs
@@ -614,6 +646,8 @@ pub enum MoveKind {
     Bridge,
     /// One cell on the level across a water surface, swimming (issue 71).
     Swim,
+    /// One cell up or down a ladder or vine (issue 72).
+    Climb,
 }
 
 /// clojurecraft's `templates`, in its order.
@@ -712,8 +746,11 @@ fn landing(cells: &mut Cells<'_>, (x, y, z): Cell) -> Option<(Cell, i32)> {
     for fall in 1..=MAX_FALL {
         let feet = (x, y - fall, z);
         let below = (x, y - fall - 1, z);
-        // Into water (issue 71, wading on): the water takes the fall.
-        if cells.wadeable(feet) || cells.swimmable(feet) {
+        // Into water (issue 71, wading on): the water takes the fall. Onto a ladder or vine
+        // (issue 72) only a step down, into a shaft's top from its rim: from higher, a body held
+        // by no key slides on (race 46927370190: two jungle bots dropped five onto a vine over
+        // bamboo, with no floor a route stands on, and stayed there).
+        if cells.wadeable(feet) || cells.swimmable(feet) || (fall == 1 && cells.hangable(feet)) {
             return Some((feet, fall));
         }
         if !cells.clear(feet) {
@@ -733,6 +770,21 @@ fn landing(cells: &mut Cells<'_>, (x, y, z): Cell) -> Option<(Cell, i32)> {
 /// (clojurecraft's `moves` is `(for [m templates rot rotations] ...)`).
 pub fn neighbors(cells: &mut Cells<'_>, (x, y, z): Cell) -> Vec<Step> {
     let mut out = Vec::new();
+    // Issue 72: up and down a ladder or vine, the walker's cells only (`Cells::climbable`).
+    if cells.climbable((x, y, z)) && cells.hangable((x, y + 1, z)) {
+        out.push(Step {
+            node: (x, y + 1, z),
+            cost: CLIMB_COST,
+            kind: MoveKind::Climb,
+        });
+    }
+    if cells.hangable((x, y - 1, z)) {
+        out.push(Step {
+            node: (x, y - 1, z),
+            cost: CLIMB_DOWN_COST,
+            kind: MoveKind::Climb,
+        });
+    }
     for m in &TEMPLATES {
         for r in 0..4 {
             let ok = m.needs.iter().all(|(need, off)| {
@@ -1004,7 +1056,10 @@ pub fn search_weighted(
         }
         closed.insert(node);
         let hn = goal.heuristic(node);
-        if hn < best_h {
+        // Issue 72: a route that falls short never stops hung on a ladder or vine, so its best
+        // node is one with a floor (race 46933812470: a jungle bot in the canopy cut every
+        // partial route back off its vines to its own cell and stood 23,000 ticks).
+        if hn < best_h && (!cells.hangable(node) || cells.standable(node)) {
             best = node;
             best_h = hn;
         }
