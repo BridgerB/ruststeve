@@ -457,7 +457,7 @@ impl Walk {
         } else {
             self.cells(w).blocking(self.more.blocked.clone())
         };
-        let r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
+        let mut r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
         self.expanded += u64::from(r.expanded);
         // A reach walk's goal is its arrival's rule (`Goal::Reach`): a found route that ends
         // where the arrival cannot hold is a bug of the goal, said if it ever comes.
@@ -471,8 +471,28 @@ impl Walk {
                 format!("{:?} more than {PICKUP_RISE} over it", self.target),
             ));
         }
-        // Issue 71: a route through water says how much it wades and swims.
+        // Issue 71: a route that does not reach its goal never ends in water when it starts on
+        // dry ground or passes any: it is cut back to its last dry node (a bot does not swim out
+        // to wait for chunks; bot::escape's pit test went back into the pit it had left). One
+        // all in water is kept: a bot in spread water still moves (wall 33).
         let mut cells = self.cells(w);
+        let mut wet = |c: Cell| cells.wadeable(c) || cells.swimmable(c);
+        let dry_from = r.from.is_some_and(|c| !wet(c));
+        let dry_on = r.waypoints.iter().any(|c| !wet(*c));
+        if r.status != Status::Found && (dry_from || dry_on) {
+            let before = r.waypoints.len();
+            while r.waypoints.last().is_some_and(|c| wet(*c)) {
+                r.waypoints.pop();
+                r.kinds.pop();
+            }
+            if r.waypoints.len() < before {
+                self.more.said.push((
+                    "walk: partial route cut back out of water".to_owned(),
+                    format!("{before} cells to {}; {:?}", r.waypoints.len(), r.status),
+                ));
+            }
+        }
+        // Issue 71: a route through water says how much it wades and swims.
         let wade = r.waypoints.iter().filter(|c| cells.wadeable(**c)).count();
         let swim = r.waypoints.iter().filter(|c| cells.swimmable(**c)).count();
         if wade + swim > 0 {

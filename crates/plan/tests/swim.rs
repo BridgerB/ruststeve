@@ -231,3 +231,24 @@ fn afloat_swimming_on_with_the_eyes_out_is_no_trap() {
     }
     assert_eq!(kind, Some(plan::escape::TrapKind::Water));
 }
+
+#[test]
+fn in_water_too_long_is_a_trap_however_it_swims() {
+    // A bot wading a sealed pocket on explores that go nowhere (bot::escape's pocket test): 600
+    // ticks in water without dry land springs the trap, swimming or not.
+    let mut w = world([2.5, 63.4, 8.5]);
+    pond(&mut w, (8, 8), 7, 3);
+    let swim = physics::Body {
+        pos: [8.5, 63.4, 8.5],
+        vel: [0.078, 0.0, 0.0],
+        in_water: true,
+        ..physics::Body::default()
+    };
+    let mut t = plan::escape::Traps::default();
+    let mut kinds = Vec::new();
+    for _ in 0..plan::escape::SOAK_AFTER_TICKS {
+        kinds.push(t.tick(&w, &swim, false));
+    }
+    assert!(kinds[..kinds.len() - 1].iter().all(Option::is_none));
+    assert_eq!(kinds.last(), Some(&Some(plan::escape::TrapKind::Water)));
+}

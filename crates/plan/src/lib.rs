@@ -2487,6 +2487,18 @@ impl Plan {
             && !end_portal::over_portal(w, body.pos);
         // <<< E2
         let trap = self.traps.tick(w, body, door);
+        // Issue 71: in water too long without dry land is a trap however it swims.
+        if self.traps.soaked == escape::SOAK_AFTER_TICKS {
+            self.note(
+                tick,
+                "escape: soaked, in water too long".to_owned(),
+                format!(
+                    "{} ticks in water without dry land at {:?}",
+                    escape::SOAK_AFTER_TICKS,
+                    path::feet_cell(body.pos)
+                ),
+            );
+        }
         // Issue 71: afloat but swimming on with the eyes out is no trap; each such swim is noted.
         if self.traps.swimming == 1 {
             self.note(

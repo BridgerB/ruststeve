@@ -103,7 +103,16 @@ pub struct Traps {
     /// afloat count waits while they run. The planner notes each run as it starts.
     #[serde(default)]
     pub swimming: u32,
+    /// Ticks in water since dry land, swimming or not (issue 71): `SOAK_AFTER_TICKS` of them is
+    /// a trap, the bound on a swim on purpose.
+    #[serde(default)]
+    pub soaked: u32,
 }
+
+/// In water this long without dry land (30 s, a swim of about 60 blocks at water's pace) is a
+/// trap however it swims (issue 71): a bot that wades a sealed pocket on explores that go
+/// nowhere, its head out, is taken to a bank or a notch.
+pub const SOAK_AFTER_TICKS: u32 = 600;
 
 /// Afloat with the eyes out and moving at least this fast on the plane, blocks a tick, is a swim
 /// on purpose, not a trap (issue 71): a steady swim keeps 0.078 a tick after water's drag
@@ -243,12 +252,20 @@ impl Traps {
             (true, false) => self.afloat + 1,
         };
         self.dry = if dry_land(w, body) { self.dry + 1 } else { 0 };
+        self.soaked = if body.in_water && self.dry == 0 {
+            self.soaked + 1
+        } else {
+            0
+        };
         let held = self
             .kind
             .filter(|k| *k != TrapKind::Fire && self.dry < DRY_TICKS_TO_CLEAR);
         self.kind = if body.in_lava || at_door {
             Some(TrapKind::Lava)
-        } else if self.wet >= TRAP_AFTER_TICKS || self.afloat >= AFLOAT_AFTER_TICKS {
+        } else if self.wet >= TRAP_AFTER_TICKS
+            || self.afloat >= AFLOAT_AFTER_TICKS
+            || self.soaked >= SOAK_AFTER_TICKS
+        {
             Some(TrapKind::Water)
         } else if touching_fire(w, body.pos) {
             Some(TrapKind::Fire)
