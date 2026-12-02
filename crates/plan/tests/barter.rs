@@ -591,6 +591,48 @@ fn a_barter_starts_with_gold_and_a_calm_piglin_near() {
     assert!(!p.barter.on);
 }
 
+/// The sight rule (#102): a calm piglin sealed in the rock under the floor is never a partner,
+/// and is noted once as out of sight; the same piglin on the floor starts the barter.
+#[test]
+fn a_piglin_out_of_sight_never_starts_a_barter() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    // A two-high pocket 4 east and 6 down, netherrack on every side.
+    set(&mut w, [12, 58, 8], BlockKind::Air);
+    set(&mut w, [12, 59, 8], BlockKind::Air);
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([12, 58, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on);
+    assert_eq!(noted(&p, "not in sight, never a target: Piglin 50"), 1);
+    p.barter_step(&w, 120);
+    assert_eq!(noted(&p, "not in sight, never a target: Piglin 50"), 1);
+    // The same piglin on the floor, 4 east in the open: seen, the barter starts.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([12, 64, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(p.barter.on);
+    assert_eq!(noted(&p, "not in sight"), 0);
+}
+
 // --- the gold dig ---
 
 #[test]

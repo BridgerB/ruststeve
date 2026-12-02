@@ -1026,8 +1026,8 @@ impl Plan {
     }
 
     /// The gold seen (`seen_gold`), read again once a `gold_every`, and what it offers. Nothing
-    /// with `dig_gold` off: the gold memory holds was recorded under the old neighbour rule, so a
-    /// dig toward it is X-ray until gen-xray's seen rule is merged (barter.md's race gate).
+    /// with `dig_gold` off (gold in hand only). On, memory's gold is seen gold only: gen-xray's
+    /// source rule for new sightings, gen-seeded's distrust for a snapshot's (barter.md's gate).
     fn barter_survey(&mut self, w: &World, tick: u64, r: &BarterRules) -> Survey {
         if !r.dig_gold {
             return Survey::default();
@@ -1043,11 +1043,12 @@ impl Plan {
         survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
     }
 
-    /// The nearest calm piglin within `range` of `from`.
+    /// The nearest calm piglin within `range` of `from` the bot sees (`seen::entity_seen`,
+    /// the sight rule of #102: a piglin behind rock is never a partner).
     fn calm_piglin(w: &World, from: [f64; 3], range: f64) -> Option<(i32, [f64; 3])> {
         w.entities
             .iter()
-            .filter(|(_, e)| calm(e))
+            .filter(|(_, e)| calm(e) && crate::seen::entity_seen(w, e))
             .map(|(id, e)| (*id, e.pos, dist(e.pos, from)))
             .filter(|(_, _, d)| *d <= range)
             .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
@@ -1249,6 +1250,9 @@ impl Plan {
         let Some(body) = w.body else {
             return false;
         };
+        // A calm piglin in range but out of sight is noted once (`not in sight, never a
+        // target: Piglin <id>`, "a barter partner"), never started on.
+        self.note_unseen(w, tick, r.start_near, "a barter partner", &calm);
         let Some((id, p)) = Self::calm_piglin(w, body.pos, r.start_near) else {
             return false;
         };
