@@ -70,6 +70,10 @@ pub struct Rules {
     pub effect: Vec<EffectRow>,
     pub bottles: i32,
     pub sand_reach: f64,
+    #[serde(default)]
+    pub fill_reach: f64,
+    #[serde(default)]
+    pub look_ticks: u64,
     pub detour_cap_ticks: u64,
     pub extra_rods: i32,
     pub wart_reach: f64,
@@ -655,6 +659,10 @@ pub const LEG_TASKS: u32 = 40;
 pub const LEG_CAP_TICKS: u64 = 6_000;
 /// Our own: tasks the overworld's bottle detour may begin (its ticks are `detour_cap_ticks`).
 pub const DETOUR_TASKS: u32 = 30;
+/// Our own: the most ticks one bottle task is charged (a fight that cut it is not the bottles').
+const BOTTLE_TASK_TICKS: u64 = 1_200;
+/// Our own: smelts of the glass begun before the bottles are given up.
+const BOTTLE_SMELTS: u32 = 3;
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -680,6 +688,23 @@ pub struct Leg {
     pub bottles_over: bool,
     pub bottles_started: Option<u64>,
     pub bottles_tasks: u32,
+    /// Issue 85b: ticks its tasks took, the tick the last one was handed out, the next look, the
+    /// smelts begun, and what it put down to take along again.
+    #[serde(default)]
+    pub bottles_spent: u64,
+    #[serde(default)]
+    pub bottles_last: Option<u64>,
+    #[serde(default)]
+    pub bottles_look_at: u64,
+    #[serde(default)]
+    pub bottles_smelts: u32,
+    #[serde(default)]
+    pub bottles_table: bool,
+    #[serde(default)]
+    pub bottles_furnace: bool,
+    /// Issue 85b: rods the brewing has turned into a stand and powder.
+    #[serde(default)]
+    pub rods_spent: i32,
 }
 
 impl Leg {
@@ -795,7 +820,7 @@ impl crate::Plan {
     pub(crate) fn rods_wanted(&self, w: &World) -> i32 {
         crate::RODS_WANTED
             + if self.brewing_wanted(w) {
-                self.potions.rules.extra_rods
+                (self.potions.rules.extra_rods - self.potions.rods_spent).max(0)
             } else {
                 0
             }
@@ -836,6 +861,72 @@ impl crate::Plan {
         None
     }
 
+    /// Whether every brew up to fire resistance can be done from what is held (issue 85b).
+    fn brew_ready(&self, w: &World, water: i32, awkward: i32, tick: u64) -> bool {
+        let stand = craft::count(w, ItemKind::BrewingStand) > 0
+            || self
+                .near_block(w, data::BlockKind::BrewingStand, tick)
+                .is_some();
+        let fuel = craft::count(w, ItemKind::BlazePowder) > 0 || self.potions.brewed > 0;
+        let rods = i32::from(!stand) + i32::from(!fuel);
+        craft::count(w, ItemKind::MagmaCream) > 0
+            && (awkward > 0 || (water > 0 && craft::count(w, ItemKind::NetherWart) > 0))
+            && craft::count(w, ItemKind::BlazeRod) >= rods
+    }
+
+    /// A walk onto an item of `kinds` lying within `ROD_REACH`, on a found route; each tried once
+    /// a while.
+    fn pick_up_near(&mut self, w: &World, kinds: &[ItemKind], tick: u64) -> Option<Task> {
+        let c = w
+            .entities
+            .values()
+            .filter(|e| e.item().is_some_and(|(k, _)| kinds.contains(&k)))
+            .map(|e| crate::path::feet_cell(e.pos))
+            .find(|c| dist(w, *c) <= crate::ROD_REACH && !self.refused_now(*c, tick))?;
+        let goal = crate::path::Goal::Near { pos: c, range: 1.0 };
+        let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+        self.refuse(c, tick);
+        if !(walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found)) {
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("pick up {kinds:?} at {c:?}"),
+            "lying near, for the potions".to_owned(),
+        );
+        Some(Task::Explore(walk))
+    }
+
+    /// Before the brewing (issue 85b): nether wart seen near and magma cream lying near, with a
+    /// found route, on safe ground.
+    fn brew_gather(&mut self, w: &World, water: i32, tick: u64) -> Option<Task> {
+        if tick < self.potions.bottles_look_at {
+            return None;
+        }
+        self.potions.bottles_look_at = tick + self.potions.rules.look_ticks;
+        if self.potions.tasks >= LEG_TASKS || crate::cover::unsafe_to_work(w).is_some() {
+            return None;
+        }
+        if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {
+            self.potions.tasks += 1;
+            return Some(t);
+        }
+        if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
+            let reach = self.potions.rules.sand_reach;
+            let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
+            let (c, t) = self.walk_to_dig(w, &seen, tick)?;
+            self.potions.tasks += 1;
+            self.note(
+                tick,
+                format!("nether wart for brewing at {c:?}"),
+                format!("{} seen within {reach}, before the rods", seen.len()),
+            );
+            return Some(t);
+        }
+        None
+    }
+
     /// The Nether's brewing (issue 85): nether wart seen, a stand made and placed, blaze powder
     /// for fuel, the water brewed awkward, the awkward brewed fire resistant with magma cream.
     fn brew_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -853,9 +944,11 @@ impl crate::Plan {
             };
             return self.brew_over(w, tick, why);
         }
-        // The rods first and out of the blazes' sight (the spawner task's leave walk).
-        if !self.ender.left {
-            return None;
+        // The rods first and out of the blazes' sight (the spawner task's leave walk); or at once
+        // when everything the brews need is held (issue 85b), so the potion is drunk for the
+        // blazes too.
+        if !self.ender.left && !self.brew_ready(w, water, awkward, tick) {
+            return self.brew_gather(w, water, tick);
         }
         let started = *self.potions.started.get_or_insert(tick);
         if self.potions.tasks == 0 && tick == started {
@@ -933,6 +1026,7 @@ impl crate::Plan {
             };
             let r = recipe_for(ItemKind::BrewingStand)?;
             self.potions.tasks += 1;
+            self.potions.rods_spent += 1;
             self.note(
                 tick,
                 format!("craft a brewing stand at {table:?}"),
@@ -946,6 +1040,7 @@ impl crate::Plan {
             }
             let r = recipe_for(ItemKind::BlazePowder)?;
             self.potions.tasks += 1;
+            self.potions.rods_spent += 1;
             self.note(
                 tick,
                 "craft blaze powder for the stand's fuel".to_owned(),
@@ -1032,122 +1127,166 @@ impl crate::Plan {
         None
     }
 
-    /// The overworld's bottle detour (issue 85; main, 2026-12-02: only when cheap): sand seen
-    /// within `sand_reach`, a furnace already placed near, a water source on record: three sand
-    /// dug, smelted to glass, crafted into three bottles, filled. Capped at `detour_cap_ticks`.
+    /// The overworld's water bottles (issue 85, 85b), each step taken only where it costs little:
+    /// sand with a short walk, smelted at a furnace at hand or held, crafted at a table at hand or
+    /// held, filled at water near. No step needs another's place: the one detour that asked for
+    /// sand, water and a remembered furnace at once began 15 times and filled none (9 of 15 had
+    /// their sand and walked to a furnace down an old mine: docs/problems/potions.md wall 3). Its
+    /// tasks' ticks are capped at `detour_cap_ticks` in all.
     fn bottles_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
-        use data::BlockKind as B;
+        if let Some(from) = self.potions.bottles_last.take() {
+            self.potions.bottles_spent += tick.saturating_sub(from).min(BOTTLE_TASK_TICKS);
+        }
         if self.potions.bottles_over
             || w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Nether)
+            || !crate::holds_pickaxe(w)
         {
             return None;
         }
-        let want = self.potions.rules.bottles;
-        let water = potions_held(w, "water");
-        if water >= want {
-            return self.bottles_over(w, tick, "the bottles are filled");
+        if let Some(t) = self.bottles_take_back(w, tick) {
+            self.potions.bottles_tasks += 1;
+            self.potions.bottles_last = Some(tick);
+            return Some(t);
         }
-        let reach = self.potions.rules.sand_reach;
-        let sands = [B::Sand, B::RedSand];
-        let furnace = self.near_block(w, B::Furnace, tick);
-        let source = crate::scoop::sources(w).first().copied();
-        // The cheap gates first: no furnace up or no water on record, no sand search.
-        if self.potions.bottles_started.is_none() && (furnace.is_none() || source.is_none()) {
+        if potions_held(w, "water") >= self.potions.rules.bottles {
             return None;
         }
-        let sand_seen = seen_within(w, &sands, reach);
-        let Some(started) = self.potions.bottles_started else {
-            let (Some(f), Some(s), Some(sand)) = (furnace, source, sand_seen.first()) else {
-                return None;
-            };
-            self.potions.bottles_started = Some(tick);
-            self.note(
-                tick,
-                "bottle detour begins".to_owned(),
-                format!(
-                    "sand at {sand:?} within {reach}, the furnace at {f:?}, water at {s:?}; \
-                     capped at {} ticks",
-                    self.potions.rules.detour_cap_ticks
-                ),
-            );
-            return self.bottles_leg(w, tick);
-        };
-        if tick.saturating_sub(started) > self.potions.rules.detour_cap_ticks
+        if tick < self.potions.bottles_look_at {
+            return None;
+        }
+        self.potions.bottles_look_at = tick + self.potions.rules.look_ticks;
+        if self.potions.bottles_spent > self.potions.rules.detour_cap_ticks
             || self.potions.bottles_tasks >= DETOUR_TASKS
         {
             return self.bottles_over(w, tick, "the detour's cap");
         }
-        let bottles = craft::count(w, ItemKind::GlassBottle);
+        let t = self.bottles_next(w, tick)?;
+        self.potions.bottles_started.get_or_insert(tick);
+        self.potions.bottles_tasks += 1;
+        self.potions.bottles_last = Some(tick);
+        self.potions.bottles_look_at = tick;
+        Some(t)
+    }
+
+    /// The table or furnace put down for the bottles, dug back once its craft or smelt is done.
+    fn bottles_take_back(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let glass = craft::count(w, ItemKind::Glass);
+        if self.potions.bottles_table && glass < 3 {
+            self.potions.bottles_table = false;
+            if let Some(t) = self.carry_table(w, tick) {
+                return Some(t);
+            }
+        }
+        if self.potions.bottles_furnace && glass >= 3 {
+            self.potions.bottles_furnace = false;
+            let f = self.at_hand(w, B::Furnace, tick);
+            if craft::count(w, ItemKind::Furnace) == 0
+                && let Some(f) = f
+            {
+                self.note(
+                    tick,
+                    format!("dig the furnace {f:?}"),
+                    "placed for the glass: taken along".to_owned(),
+                );
+                return Some(Task::Dig(crate::dig::Dig::new(w, f, tick)));
+            }
+        }
+        None
+    }
+
+    /// The next bottle step that is cheap here, if one is.
+    fn bottles_next(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let want = self.potions.rules.bottles;
+        let water = potions_held(w, "water");
         let glass = craft::count(w, ItemKind::Glass);
         let sand = craft::count(w, ItemKind::Sand) + craft::count(w, ItemKind::RedSand);
-        let per = recipe_for(ItemKind::GlassBottle).map_or(3, |r| i32::from(r.count));
-        self.potions.bottles_tasks += 1;
-        if bottles > 0 {
-            let Some(s) = source else {
-                return self.bottles_over(w, tick, "no water source on record");
-            };
-            let mut scoop = crate::scoop::Scoop::bottle(s, tick);
-            if !scoop.route_now(w, tick) {
-                return self.bottles_over(w, tick, "no stand to fill a bottle from");
-            }
-            self.note(
-                tick,
-                format!("fill a glass bottle at {s:?}"),
-                format!("{water} of {want} water bottles held"),
-            );
-            return Some(Task::Scoop(Box::new(scoop)));
-        }
-        // One bottle recipe is three glass and makes `per` bottles.
-        if glass >= 3 {
-            let Some(table) = self.at_hand(w, B::CraftingTable, tick) else {
-                if craft::count(w, ItemKind::CraftingTable) > 0
-                    && let Some(p) = crate::place::Place::new(B::CraftingTable, tick)
-                {
+        if craft::count(w, ItemKind::GlassBottle) > 0 {
+            for s in crate::scoop::sources(w).into_iter().take(3) {
+                if dist(w, s) > self.potions.rules.fill_reach {
+                    break;
+                }
+                let mut scoop = crate::scoop::Scoop::bottle(s, tick);
+                if scoop.route_now(w, tick) {
                     self.note(
                         tick,
-                        "place CraftingTable for glass bottles".to_owned(),
-                        "one held".to_owned(),
+                        format!("fill a glass bottle at {s:?}"),
+                        format!("{water} of {want} water bottles held"),
                     );
-                    return Some(Task::Place(p));
+                    return Some(Task::Scoop(Box::new(scoop)));
                 }
-                return self.bottles_over(w, tick, "no crafting table at hand or held");
-            };
-            let r = recipe_for(ItemKind::GlassBottle)?;
-            self.note(
-                tick,
-                format!("craft {per} glass bottles at {table:?}"),
-                format!("{glass} glass held"),
-            );
-            return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
+            }
+            return None;
         }
-        if sand >= 3 - glass {
-            let Some(f) = furnace else {
-                return self.bottles_over(w, tick, "the furnace is gone");
-            };
-            let r = data::generated::recipes::SMELTING
-                .iter()
-                .find(|r| r.result == ItemKind::Glass)?;
-            let n = 3 - glass;
-            let Some(sm) = crate::smelt::Smelt::new(w, f, r, n, tick) else {
-                return self.bottles_over(w, tick, "no sand to smelt");
-            };
+        if glass >= 3 {
+            if let Some(table) = self.at_hand(w, B::CraftingTable, tick) {
+                let r = recipe_for(ItemKind::GlassBottle)?;
+                self.note(
+                    tick,
+                    format!("craft {} glass bottles at {table:?}", r.count),
+                    format!("{glass} glass held"),
+                );
+                return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
+            }
+            if craft::count(w, ItemKind::CraftingTable) == 0 {
+                return None;
+            }
+            let p = crate::place::Place::new(B::CraftingTable, tick)?;
+            self.potions.bottles_table = true;
             self.note(
                 tick,
-                format!("smelt {n} sand into glass at {f:?}"),
-                format!("{sand} sand, {glass} glass held"),
+                "place CraftingTable for glass bottles".to_owned(),
+                "one held".to_owned(),
             );
-            return Some(Task::Smelt(Box::new(sm)));
+            return Some(Task::Place(p));
+        }
+        if sand + glass >= 3 {
+            if self.potions.bottles_smelts >= BOTTLE_SMELTS {
+                return self.bottles_over(w, tick, "its smelts failed");
+            }
+            if crate::smelt::fuels_held(w).is_empty() {
+                return None;
+            }
+            if let Some(f) = self.at_hand(w, B::Furnace, tick) {
+                let r = data::generated::recipes::SMELTING
+                    .iter()
+                    .find(|r| r.result == ItemKind::Glass)?;
+                let n = 3 - glass;
+                let sm = crate::smelt::Smelt::new(w, f, r, n, tick)?;
+                self.potions.bottles_smelts += 1;
+                self.note(
+                    tick,
+                    format!("smelt {n} sand into glass at {f:?}"),
+                    format!("{sand} sand, {glass} glass held"),
+                );
+                return Some(Task::Smelt(Box::new(sm)));
+            }
+            if craft::count(w, ItemKind::Furnace) == 0 {
+                return None;
+            }
+            let p = crate::place::Place::new(B::Furnace, tick)?;
+            self.potions.bottles_furnace = true;
+            self.note(
+                tick,
+                "place Furnace for glass".to_owned(),
+                format!("one held; {sand} sand"),
+            );
+            return Some(Task::Place(p));
+        }
+        if let Some(t) = self.pick_up_near(w, &[ItemKind::Sand, ItemKind::RedSand], tick) {
+            return Some(t);
         }
         // Only sand with a walk to it: a dig toward sand behind rock, or stairs down for it, is no
         // cheap detour (race 46903394570: 1,006 ticks spent so, none dug).
-        let Some((c, t)) = self.walk_to_dig(w, &sand_seen, tick) else {
-            return self.bottles_over(w, tick, "no sand seen with a walk to it");
-        };
+        let reach = self.potions.rules.sand_reach;
+        let seen = seen_within(w, &[B::Sand, B::RedSand], reach);
+        let (c, t) = self.walk_to_dig(w, &seen, tick)?;
         self.note(
             tick,
             format!("dig sand for glass bottles at {c:?}"),
-            format!("{} seen within {reach}; {sand} held", sand_seen.len()),
+            format!("{} seen within {reach}; {sand} held", seen.len()),
         );
         Some(t)
     }
@@ -1464,5 +1603,85 @@ mod tests {
             .effects
             .insert("fire_resistance".to_owned(), (0, 3600));
         assert_eq!(d.step(&w, 34), (None, DrinkStatus::Done));
+    }
+
+    fn give(w: &mut World, s: i16, k: ItemKind, n: i32) {
+        w.inventory.slots.insert(s, (k, n));
+    }
+
+    /// Issue 85b: sand is smelted at a furnace held, put down here, never at one remembered
+    /// elsewhere; with neither, or no fuel, no task.
+    #[test]
+    fn sand_waits_for_a_furnace_at_hand_or_held() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Sand, 3);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "no furnace");
+        give(&mut w, 38, ItemKind::Furnace, 1);
+        assert!(p.bottles_leg(&w, 200).is_none(), "no fuel");
+        give(&mut w, 39, ItemKind::Coal, 2);
+        assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Place(_))));
+        assert!(p.potions.bottles_furnace);
+    }
+
+    /// Issue 85b: bare after a respawn (no pickaxe), no bottle step at all.
+    #[test]
+    fn a_bare_bot_makes_no_bottles() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 37, ItemKind::Sand, 3);
+        give(&mut w, 38, ItemKind::Furnace, 1);
+        give(&mut w, 39, ItemKind::Coal, 2);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none());
+    }
+
+    /// Issue 85b: glass is crafted at a table held, put down here.
+    #[test]
+    fn glass_is_crafted_at_a_held_table() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Glass, 3);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "no table");
+        give(&mut w, 38, ItemKind::CraftingTable, 1);
+        assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Place(_))));
+        assert!(p.potions.bottles_table);
+    }
+
+    /// Issue 85b: the tasks' ticks past the cap end the bottles for the run.
+    #[test]
+    fn the_bottles_end_at_their_ticks() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.bottles_spent = p.potions.rules.detour_cap_ticks;
+        p.potions.bottles_last = Some(0);
+        assert!(p.bottles_leg(&w, 50).is_none());
+        assert!(p.potions.bottles_over);
+    }
+
+    /// Issue 85b: the brew is ready before the spawner is left once two rods, the wart and the
+    /// cream are held with the water; the rods it spends are no longer held out for.
+    #[test]
+    fn brewing_is_ready_with_all_held() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        hold_potion(&mut w, 36, "water");
+        give(&mut w, 37, ItemKind::NetherWart, 1);
+        give(&mut w, 38, ItemKind::BlazeRod, 2);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(!p.brew_ready(&w, 1, 0, 0), "no cream");
+        give(&mut w, 39, ItemKind::MagmaCream, 1);
+        assert!(p.brew_ready(&w, 1, 0, 0));
+        give(&mut w, 38, ItemKind::BlazeRod, 1);
+        assert!(!p.brew_ready(&w, 1, 0, 0), "one rod");
+        assert_eq!(p.rods_wanted(&w), crate::RODS_WANTED + 2);
+        p.potions.rods_spent = 2;
+        assert_eq!(p.rods_wanted(&w), crate::RODS_WANTED);
     }
 }
