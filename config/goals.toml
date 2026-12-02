@@ -463,7 +463,11 @@ junk = [
 # race 44789031743) until an armoured bot met one: it walks as fast as the bot, so backing away
 # never ends, and 2 of 2 died with no swing after 700 and 900 ticks of it (race 45334573113,
 # docs/problems/spawner.md wall 1). Fought within defend_radius now, as a zombie is.
-never_fight = ["creeper"]
+# Wardens (issue 70 lead, the fleet safety fix): vanilla `Warden.createAttributes` gives 500
+# health and 30 attack damage (a stone-sword bot kills it in about 100 hits and dies in one or
+# two); main 3cc8fc5b fought one twice in race 46214366003 (pale garden, lane 2, rs-l02-b10 at
+# 44,180 and rs-l02-b11 at 44,320) and both bots died.
+never_fight = ["creeper", "warden"]
 # Mobs that shoot: answered within ranged_radius, closed in on and fought (skeleton arrows were
 # the top killer underground in the iron races: docs/problems/iron-kit.md wall 16).
 # Blazes too (issue 16): they shoot from up to 48, and are closed on and struck the same way.
