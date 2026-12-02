@@ -28,6 +28,9 @@ Every number is in `config/swim.toml` with the class and method it was read from
 - The air rule: `Plan::drown_guard`, the End's guard, now holds in every dimension: the eyes in water with the air under 100, or a drown hit within 40 ticks, and the head goes out (a swim up pressing into a side whose top is open, or the cell over the head dug). Its notes are "air: head out of the water at …" and "air: dig up out of the water at …" outside the End ("end: …" in it).
 - Parity: rows `p04-swim-up`, `p04-swim-across`, `p04-wade-out`, `p04-air`; the outcome class gains `air` (full, losing, out).
 
+## Parity
+- **First run** (46835062117, rows only, 9053d408): 2 of 4. `p04-swim-up` and `p04-swim-across` ended 0.2 and 0.36 apart, the real bot out of the water and the model's in: at an open surface the bob is a phase the two sides need not share. Both rows now swim under a roof one over the water, the head held against it. `p04-wade-out` agreed but never left the water on either side: with forward alone the bank's lift asks the box 0.6 up free of water too, which on the floor of 1-deep water it never is. Jump swims the box up first (the row is now `keys:fj:270`), and the escape keeps jump held on the floor of shallow water.
+
 ## Not done
 - The swim pose (a sprint under water) is not modelled: the body never sprints in water, the slower and legal half.
 - Currents (`applyCurrentTo`, 0.014) are not modelled: in flowing water a player is pushed and the bot is not.

@@ -849,11 +849,14 @@ impl Escape {
         (
             Controls {
                 forward: !there,
-                // Issue 71: pressing into the wall with the eyes out, jump is let go: under the
-                // jar's rules the bank's lift (0.3, the only one) asks the box free 0.6 up, which
-                // under a notch two high holds only once the feet sink 0.4 under its floor; a held
-                // jump kept them bobbing at the surface (bot::escape's pit tests).
-                jump: (body.in_water && (body.eye_in_water || !body.horizontal_collision))
+                // Issue 71: afloat, pressing into the wall with the eyes out, jump is let go: under
+                // the jar's rules the bank's lift (0.3, the only one) asks the box free of solids
+                // and water 0.6 up, which under a notch two high holds only once the feet sink 0.4
+                // under its floor; a held jump kept them bobbing at the surface (bot::escape's pit
+                // tests). On the floor of shallow water jump stays held: it swims the box up out of
+                // the water the lift asks it free of (parity 46835062117, p04-wade-out).
+                jump: (body.in_water
+                    && (body.eye_in_water || !body.horizontal_collision || body.on_ground))
                     || body.in_lava
                     || (!body.in_water && body.horizontal_collision),
                 sneak: false,
