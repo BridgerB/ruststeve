@@ -177,6 +177,30 @@ pub struct MobOutcome {
     pub cell: Option<[i32; 3]>,
 }
 
+/// The air supply's class at the end (issue 71): full (300, or never sent), losing (under 300
+/// and over 0), or out (0 or under, a drowning). A class, not the count: the real side's count
+/// is the last the server sent, a tick or two behind the model's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Air {
+    #[default]
+    Full,
+    Losing,
+    Out,
+}
+
+/// The full air supply (the player's metadata index 1; `LivingEntity.getMaxAirSupply`, 300).
+pub const FULL_AIR: i32 = 300;
+
+/// The class of an air count as the bot's world holds it (`World::player.air`).
+pub fn air_class(air: Option<i32>) -> Air {
+    match air {
+        None => Air::Full,
+        Some(a) if a >= FULL_AIR => Air::Full,
+        Some(a) if a <= 0 => Air::Out,
+        Some(_) => Air::Losing,
+    }
+}
+
 /// The outcome class of a moment: what the table compares, field by field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outcome {
@@ -210,6 +234,9 @@ pub struct Outcome {
     /// The end portal frames memory holds at the end, for a row that asks (issue 19, y03).
     #[serde(default)]
     pub frames: Option<FramesOutcome>,
+    /// The air supply's class at the end (issue 71's swim rows; full for results from before).
+    #[serde(default)]
+    pub air: Air,
 }
 
 /// The end portal frames the bot's memory holds (sightings: an exposed face in chunk data), and
@@ -320,6 +347,7 @@ pub fn compare_within(
                     ("mobs", a.mobs != b.mobs),
                     ("eye", a.eye != b.eye),
                     ("frames", a.frames != b.frames),
+                    ("air", a.air != b.air),
                 ]
                 .into_iter()
                 .filter_map(|(n, d)| d.then_some(n))
