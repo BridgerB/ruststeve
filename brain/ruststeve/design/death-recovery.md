@@ -1,0 +1,55 @@
+---
+title: Death recovery
+description: After an unplanned death and the respawn, whether the bot walks back for what it dropped (the drops' worth in ticks against the walk, the 6,000-tick window, lava, fire, the void and a mob pack), and the trip back under a progress invariant that picks up the drops it sees (issue 81).
+type: reference
+tags: [recovery, death, respawn, plan, items, no-xray]
+aliases: [death recovery, recovery, DiedAt, died_at, recover_gate, RecoverState, recover.toml, revive, respawn recovery, drops despawn, ItemEntity.LIFETIME]
+status: draft
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@e82a5ac
+sourceRefs:
+  - "ruststeve:crates/world/src/lib.rs#pub struct DiedAt {"
+  - "ruststeve:crates/plan/src/recover.rs#pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {"
+  - "ruststeve:crates/plan/src/recover.rs#pub fn value("
+  - "ruststeve:crates/plan/src/recover.rs#pub fn recover_gate(&mut self, w: &World, chosen: Task, tick: u64) -> (Task, bool) {"
+  - "ruststeve:config/recover.toml#lifetime = 6000"
+  - "ruststeve:crates/plan/tests/recover.rs#fn a_zombie_at_night_now_gone_is_taken() {"
+related:
+  - "[[ruststeve/design/_moc|Design]]"
+  - "[[structures]]"
+  - "[[chests]]"
+  - "[[planner]]"
+  - "[[world-value]]"
+  - "[[strict-no-xray]]"
+---
+
+# Death recovery
+
+Issue 81. A death ended every frontier race (`revive=false`). With `revive=true` the bot respawns and plays on, and on a server without `keep_inventory` (race.yml's servers) everything it held lies where it died for 6,000 ticks. A player goes back for it. Never a death as a plan: this decides only what the bot does once one has happened.
+
+## Key files
+- `crates/world/src/lib.rs`: `DiedAt` and `World::died_at`, taken at the bot's own `player_combat_kill`.
+- `crates/plan/src/recover.rs`: the judgement (`judge`, `value`, `cost`), the gate and the trip (`Plan::recover_gate`), the state (`RecoverState`).
+- `config/recover.toml`: the window, the walk, the danger and the early worth rows, each number with its source.
+- `crates/plan/tests/recover.rs`: each refusal on hand-built deaths, and the trip on the server model.
+
+## How it works
+- **The record.** `ServerPlayer.die` sends `ClientboundPlayerCombatKillPacket` before `dropAllDeathLoot` (the 26.1.2 jar, probe 46884555133), so when the world steps that packet its slots still hold what is about to fall. `DiedAt` keeps the feet's position, the dimension, the world tick and the server tick, every stack held (armour and off hand), and the death message's key and killer. The respawn keeps it; the next death replaces it. The place is the bot's own position, never anything read about the world it was not sent about itself.
+- **The judgement**, once a death, at the first choice after the respawn (`RecoverState::judged` holds the death's server tick). In order: a key in `[danger] refuse` (lava, inFire, outOfWorld: items in lava or fire burn, `ItemEntity.hurtServer`); a place below the dimension's floor (the void); another dimension; lava memory holds within `lava_near` of the feet cell (an onFire death at a lava edge: the issue's "never by the same path into lava"); nothing worth it; worth no more than the walk; the walk plus `margin` past the window. Else taken.
+- **Worth, in ticks.** The rows of `config/structures.toml` (`[[worth]]`, `[[counts_as]]`, `[food]`: iron, flint, obsidian, gold, food) and `config/recover.toml`'s rows for an early death (logs as the `#logs` tag, cobblestone, the stone pickaxe, coal; a table, a wooden pickaxe, a stone sword and a furnace counted as what they are made of). For each row the run needs before its `until` stage: what fell, less what is held again, capped at the shortfall, times the row's ticks. **Cost**: the straight line from the respawn to the place times 6 ticks a block (the structures' walk figure).
+- **The window.** `ItemEntity.LIFETIME` is 6,000 (probe 46884555133), counted on the server's clock from the death: the least the drops last (they age only while their chunk ticks).
+- **The gate.** `Plan::recover_gate` runs at each idle choice, ahead of the chest fetch and the structures' detour (drops despawn; a chest keeps); when it answers a task of its own those two gates are passed over. A defence, an escape, a swim, a meal, a portal's entry or the dragon fight chosen goes ahead.
+- **The trip**, mirrored on the structures' detour: over when the window closes or the dimension changes; under the danger line or with a foe in range it waits (noted once a wait); `pack` (3, footwork's swarm count) hostile mobs seen within `pack_radius` of the place hold it the same way. Out of `scatter` (8 blocks: a death's drop is thrown at up to 0.5 blocks a tick, `LivingEntity.createItemStackToDrop`) of the place, a far walk (`Walk::far`, `Task::Explore`) under the progress invariant: a walk ending no `nearer` than the best, or a search finding no way, is a strike, and `walks` strikes or `overrun` times the cost spent end it. Within `scatter`, the nearest drop seen (`seen::entity_seen`) within `scatter` of the place is walked onto (`Goal::Pickup`); one walked to past `pickup_ticks` is given up. With none left in sight the trip is over.
+- **The end** notes what came back (the rise over what was held when the trip began, of the kinds that fell), the ticks since the death and on the trip, and the drops walked to. Armour back sets `equip_at` to now: `equip` puts it on at once, noted `re-equip`.
+- **The ledger.** `recovery taken` or `recovery refused` (with worth, cost and window, or the reason), `recovery waits`, `recovery walk`, `recovery walk ended no nearer`, `recovery drop`, `recovery drop given up`, `recovery over: N of M items back`, `re-equip`. `RecoverState` counts deaths judged, taken, refused, trips with items back, and items back.
+
+## Limits
+- The race's ledger reads the trip only through these notes; the race summary does not yet count recovered runs.
+- A death in the Nether or the End respawns the bot in the overworld: refused as another dimension.
+- The window is counted from the death on the server's clock; drops in an unloaded chunk last longer than the trip believes.
+- The cost is a straight line; the trip's end note records the real ticks, to measure it.
+
+## See also
+- [[structures]] - the detour whose trip and worth rows the recovery reuses.
+- [[chests]] - the fetch after a respawn, which runs after the recovery.
+- [[planner]] - the gates at each idle choice.
