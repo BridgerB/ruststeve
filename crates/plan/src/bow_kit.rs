@@ -903,22 +903,12 @@ impl Plan {
     }
 
     // >>> string (4d, main's decision 2026-12-02): string is opportunistic.
-    /// Waiting for the night by day: the run goes on (the flow's next step), noted once; at dusk
-    /// under the sky the kit holds ground (`bow_kit_night`).
+    /// Waiting for the night by day: the kit is closed, "bow kit: the run goes on by day" (main's
+    /// decision, 2026-12-02: race 46855683980's kits held the run, typecraft reached iron_kit 1 of
+    /// 4 against main's 3 and 4 of 4); string after it comes off-task only (`string_hunt`).
     fn bow_kit_day_free(&mut self, w: &World, r: &BowKitRules, tick: u64) -> Option<Task> {
-        if !self.bow_kit.day_free {
-            self.bow_kit.day_free = true;
-            self.note(
-                tick,
-                "bow kit: the run goes on by day".to_owned(),
-                format!(
-                    "waiting for the night, never idle; day time {:?}; {}",
-                    w.day_time(),
-                    line(w, r)
-                ),
-            );
-        }
-        None
+        self.bow_kit.day_free = true;
+        self.bow_kit_end(w, r, tick, "the run goes on by day")
     }
 
     /// A spider to take string from off-task: in the race before the Nether, no bow held, under
