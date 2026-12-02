@@ -25,6 +25,18 @@ pub const HUNT_TICKS: u64 = 1200;
 pub const COLLECT_TICKS: u64 = 300;
 /// Drops are looked for this near where the animal died.
 pub const DROP_RANGE: f64 = 4.0;
+// >>> string (issue 76, docs/problems/bow-mobs.md 4d): a sighted hunt.
+/// A sighted hunt's prey out of sight this long ends it `Unseen`: five looks round
+/// (`memory::sight::LOOK_EVERY` 20 ticks) without it.
+pub const SIGHT_LOST_TICKS: u64 = 100;
+/// Cells round the prey's feet a stand is looked for in, on the plane: the strike reach rounded
+/// up.
+pub const STAND_SPAN: i32 = 3;
+/// Cells under and over the prey's feet a stand is looked for in: an eye 1.62 over the feet
+/// reaches a middle 3 off, so a floor up to 4 under the prey and 1 over it.
+pub const STAND_UNDER: i32 = 4;
+pub const STAND_OVER: i32 = 1;
+// <<< string
 /// Animals asked for a route each choice (clojurecraft's `candidates`).
 pub const CANDIDATES: usize = 3;
 
@@ -38,7 +50,69 @@ pub enum HuntFailure {
     Lost,
     /// Over `HUNT_TICKS`.
     Slow,
+    // >>> string (issue 76, 4d): the walk's failures named (`NoPath` stays the first route's).
+    /// The prey moved and no route reached its new place.
+    ReAim,
+    /// The walk ran past its own deadline.
+    Deadline,
+    /// The walk's target was lost.
+    TargetLost,
+    /// A sighted hunt: no seen standable cell within strike reach of the prey.
+    NoStand,
+    /// A sighted hunt: the prey out of sight for `SIGHT_LOST_TICKS`.
+    Unseen,
+    // <<< string
 }
+
+// >>> string (issue 76, 4d)
+/// How a hunt walks to its prey. A closed set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Approach {
+    /// Within `APPROACH_RANGE` of the prey's feet (`Goal::Near`): the food hunt's.
+    #[default]
+    Near,
+    /// To a seen standable cell within strike reach of the prey (`stand_cells`), the prey
+    /// followed only while seen (`seen::entity_seen`): the bow kit's spiders (race
+    /// 46220686534: four spider hunts lost their way to caves 23 to 40 under the bot).
+    Sighted,
+}
+
+/// The cells a strike reaches the prey at `at` from, nearest the bot's feet `from` first (then
+/// by cell, so the order is fixed): standable, seen (`seen::source` admits the floor or the
+/// cell), the eye within `STRIKE_REACH` of the prey's middle. At most `max`.
+pub fn stand_cells(w: &World, at: [f64; 3], from: [f64; 3], max: usize) -> Vec<Cell> {
+    let feet = feet_cell(at);
+    let target = middle(at);
+    let mut cells = crate::path::Cells::new(w);
+    let mut v: Vec<(f64, Cell)> = Vec::new();
+    for dy in -STAND_UNDER..=STAND_OVER {
+        for dx in -STAND_SPAN..=STAND_SPAN {
+            for dz in -STAND_SPAN..=STAND_SPAN {
+                let c: Cell = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
+                let eye = [
+                    f64::from(c.0) + 0.5,
+                    f64::from(c.1) + physics::EYE_HEIGHT,
+                    f64::from(c.2) + 0.5,
+                ];
+                if distance(eye, target) > STRIKE_REACH || !cells.standable(c) {
+                    continue;
+                }
+                let centre = [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5];
+                v.push((distance(centre, from), c));
+            }
+        }
+    }
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.into_iter()
+        .map(|(_, c)| c)
+        .filter(|c| {
+            crate::seen::source(w, (c.0, c.1 - 1, c.2)).is_some()
+                || crate::seen::source(w, *c).is_some()
+        })
+        .take(max)
+        .collect()
+}
+// <<< string
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HuntStatus {
@@ -76,6 +150,12 @@ pub struct Hunt {
     #[serde(default)]
     pub extra: Vec<ItemKind>,
     // <<< E8
+    // >>> string (issue 76, 4d): how it walks, and the tick the prey was last seen.
+    #[serde(default)]
+    pub approach: Approach,
+    #[serde(default)]
+    pub seen_at: u64,
+    // <<< string
 }
 
 /// The foods a kind of animal drops that are safe, or cook into a safe one (a chicken's: never
@@ -183,19 +263,63 @@ impl Hunt {
             kills_before: w.kills,
             started: tick,
             extra: Vec::new(),
+            approach: Approach::Near,
+            seen_at: tick,
         }
     }
 
+    // >>> string (issue 76, 4d)
+    /// A sighted hunt (`Approach::Sighted`) of a prey seen now.
+    pub fn sighted(w: &World, prey: i32, kind: EntityKind, tick: u64) -> Self {
+        Self {
+            approach: Approach::Sighted,
+            ..Self::new(w, prey, kind, tick)
+        }
+    }
+
+    /// A route to beside the prey's last seen place: `approach` for `Near`; for `Sighted`, the
+    /// first of `CANDIDATES` stand cells (`stand_cells`) a route reaches. `Err` names why none.
+    fn route(&self, w: &World, tick: u64) -> Result<(Walk, Cell), HuntFailure> {
+        let cell = feet_cell(self.last_seen);
+        match self.approach {
+            Approach::Near => {
+                let mut walk = approach(cell, tick);
+                if walk.route_now(w, tick) {
+                    Ok((walk, cell))
+                } else {
+                    Err(HuntFailure::NoPath)
+                }
+            }
+            Approach::Sighted => {
+                let from = w.body.map_or(self.last_seen, |b| b.pos);
+                let stands = stand_cells(w, self.last_seen, from, CANDIDATES);
+                if stands.is_empty() {
+                    return Err(HuntFailure::NoStand);
+                }
+                stands
+                    .into_iter()
+                    .find_map(|s| {
+                        let mut walk = Walk::new(s, Goal::Block { pos: s }, Arrive::Goal, tick);
+                        walk.route_now(w, tick).then_some((walk, cell))
+                    })
+                    .ok_or(HuntFailure::NoPath)
+            }
+        }
+    }
+    // <<< string
+
     /// Can a walk reach beside it now? (the churn invariant: no hunt starts without a way).
     pub fn reachable(&mut self, w: &World, tick: u64) -> bool {
-        let cell = feet_cell(self.last_seen);
-        let mut walk = approach(cell, tick);
-        let ok = walk.route_now(w, tick);
-        if ok {
-            self.walk = Some(walk);
-            self.aimed = Some(cell);
+        // >>> string (issue 76, 4d): the route by the hunt's approach.
+        match self.route(w, tick) {
+            Ok((walk, cell)) => {
+                self.walk = Some(walk);
+                self.aimed = Some(cell);
+                true
+            }
+            Err(_) => false,
         }
-        ok
+        // <<< string
     }
 
     pub fn step(
@@ -216,9 +340,19 @@ impl Hunt {
             .get(&self.prey)
             .filter(|e| !e.dead)
             .map(|e| e.pos);
-        if let Some(p) = alive {
+        // >>> string (issue 76, 4d): a sighted hunt follows its prey only while it is seen.
+        let sighted = self.approach == Approach::Sighted;
+        let in_sight = !sighted || crate::seen::entity_id_seen(w, self.prey);
+        if let Some(p) = alive
+            && in_sight
+        {
             self.last_seen = p;
+            self.seen_at = tick;
         }
+        if sighted && alive.is_some() && tick.saturating_sub(self.seen_at) > SIGHT_LOST_TICKS {
+            return (still, None, HuntStatus::Failed(HuntFailure::Unseen));
+        }
+        // <<< string
         if !matches!(self.stage, HuntStage::Collect { .. }) && alive.is_none() {
             if w.kills > self.kills_before {
                 self.stage = HuntStage::Collect {
@@ -282,7 +416,7 @@ impl Hunt {
             }
             HuntStage::Approach | HuntStage::Strike => {
                 let target = middle(self.last_seen);
-                if distance(eye, target) <= STRIKE_REACH {
+                if distance(eye, target) <= STRIKE_REACH && in_sight {
                     self.stage = HuntStage::Strike;
                     self.walk = None;
                     let face = Controls {
@@ -318,12 +452,22 @@ impl Hunt {
                     (d(a.0, cell.0).powi(2) + d(a.2, cell.2).powi(2)).sqrt() > RE_AIM
                 });
                 if moved || self.walk.is_none() {
-                    let mut walk = approach(cell, tick);
-                    if !walk.route_now(w, tick) {
-                        return (still, None, HuntStatus::Failed(HuntFailure::NoPath));
+                    // >>> string (issue 76, 4d): the route by the approach; a failed re-aim named.
+                    match self.route(w, tick) {
+                        Ok((walk, at)) => {
+                            self.walk = Some(walk);
+                            self.aimed = Some(at);
+                        }
+                        Err(f) => {
+                            let f = if f == HuntFailure::NoPath && self.aimed.is_some() && moved {
+                                HuntFailure::ReAim
+                            } else {
+                                f
+                            };
+                            return (still, None, HuntStatus::Failed(f));
+                        }
                     }
-                    self.walk = Some(walk);
-                    self.aimed = Some(cell);
+                    // <<< string
                 }
                 let Some(walk) = self.walk.as_mut() else {
                     return (still, None, HuntStatus::Running);
@@ -339,9 +483,16 @@ impl Hunt {
                     TaskStatus::Failed(Failure::NoProgress) => {
                         (still, None, HuntStatus::Failed(HuntFailure::NoProgress))
                     }
-                    TaskStatus::Failed(
-                        Failure::NoPath | Failure::Deadline | Failure::TargetLost,
-                    ) => (still, None, HuntStatus::Failed(HuntFailure::NoPath)),
+                    // >>> string (issue 76, 4d): each walk failure named.
+                    TaskStatus::Failed(Failure::NoPath) => {
+                        (still, None, HuntStatus::Failed(HuntFailure::NoPath))
+                    }
+                    TaskStatus::Failed(Failure::Deadline) => {
+                        (still, None, HuntStatus::Failed(HuntFailure::Deadline))
+                    }
+                    TaskStatus::Failed(Failure::TargetLost) => {
+                        (still, None, HuntStatus::Failed(HuntFailure::TargetLost))
+                    } // <<< string
                 }
             }
         }

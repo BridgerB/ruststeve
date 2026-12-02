@@ -189,6 +189,17 @@ pub struct BowKitState {
     pub climb_noted: bool,
     /// The last dig the night wait held back (noted once a cell, wall 4c fault 1).
     pub held_dig: Option<Cell>,
+    // >>> string (4d, docs/problems/bow-mobs.md): seen spiders, retargets, holding ground.
+    /// The prey of the kit's last hunt, and the hunts begun after one ended without it.
+    pub hunted: Option<(i32, EntityKind)>,
+    pub retargets: u32,
+    /// Holding ground by night (noted once a stand), the stands begun, and the hut last left
+    /// to hold ground (its `hut_at`), with the huts left.
+    pub holding: bool,
+    pub holds: u32,
+    pub left_hut: Option<u64>,
+    pub hut_exits: u32,
+    // <<< string
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -834,6 +845,9 @@ impl Plan {
                 && e.item().is_some_and(|(k, _)| k == ItemKind::String)
                 && dist(body.pos, e.pos) <= r.pick_radius
                 && !self.refused_now(path::feet_cell(e.pos), tick)
+                // >>> string (4d): lying string counts only when seen.
+                && crate::seen::entity_seen(w, e)
+            // <<< string
         });
         self.bow_kit_spider_near(w, r)
             || lying
@@ -843,7 +857,8 @@ impl Plan {
                     .any(|c| !self.refused_now(*c, tick)))
     }
 
-    /// A spider or cave spider within `radius`, not refused.
+    /// A spider or cave spider within `radius`, not refused, seen (4d: the server tracks spiders
+    /// through rock; race 46220686534's were in caves 23 to 40 under the bot).
     fn bow_kit_spider_near(&self, w: &World, r: &BowKitRules) -> bool {
         let Some(body) = w.body else {
             return false;
@@ -853,8 +868,21 @@ impl Plan {
                 && matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
                 && !self.refused_prey.contains(id)
                 && dist(body.pos, e.pos) <= r.radius
+                // >>> string (4d)
+                && crate::seen::entity_seen(w, e)
+            // <<< string
         })
     }
+
+    // >>> string (4d)
+    /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
+    /// never a target: Spider <id>").
+    fn bow_kit_note_unseen_spiders(&mut self, w: &World, r: &BowKitRules, tick: u64) {
+        self.note_unseen(w, tick, r.radius, "a spider for string", &|e| {
+            matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
+        });
+    }
+    // <<< string
 
     /// The night (wall 4: four bots ended the kit at dusk): a spider hunted while the guards
     /// hold (`night_guard`), else the night waited out in a hut.
@@ -870,13 +898,20 @@ impl Plan {
         let walled = self.bow_kit_hutted() && closed_in(w);
         if want.string && guard.is_none() {
             if walled {
-                // A spider in reach of the hut: out by a wall cell, the hunt on the next look.
-                if self.bow_kit_spider_near(w, r)
-                    && self.bow_kit.huts < r.huts
-                    && let Some(t) = self.bow_kit_hut_exit(w, "a spider in sight", tick)
+                // >>> string (4d): a shut hut sees no spider (no ray leaves it; race B's three
+                // nights in huts hunted none): with the guards met, out by a wall cell to hold
+                // ground, each hut left once.
+                let first = self.bow_kit.left_hut != self.bow_kit.hut_at;
+                if let Some(t) =
+                    self.bow_kit_hut_exit(w, "the guards met: out to hold ground", tick)
                 {
+                    if first {
+                        self.bow_kit.left_hut = self.bow_kit.hut_at;
+                        self.bow_kit.hut_exits += 1;
+                    }
                     return Some(t);
                 }
+                // <<< string
             } else {
                 if let Some(t) = self.bow_kit_pick(w, r, Wants::STRING, tick, "lying by night") {
                     return Some(t);
@@ -884,6 +919,25 @@ impl Plan {
                 if let Some(t) = self.bow_kit_hunt(w, r, Wants::STRING, true, tick) {
                     return Some(t);
                 }
+                // >>> string (4d): hold ground under the sky, so a spider that sees the bot
+                // comes to it (a spider hunts a player it sees within 16), seen as it comes.
+                if !self.bow_kit.holding {
+                    self.bow_kit.holding = true;
+                    self.bow_kit.holds += 1;
+                    self.note(
+                        tick,
+                        "bow kit: holding ground for spiders".to_owned(),
+                        format!(
+                            "the guards met; stand {}; day time {:?}; {}",
+                            self.bow_kit.holds,
+                            w.day_time(),
+                            line(w, r)
+                        ),
+                    );
+                }
+                self.retry_at = tick + crate::RETRY_TICKS;
+                return Some(Task::Idle);
+                // <<< string
             }
         }
         if walled {
@@ -899,6 +953,9 @@ impl Plan {
             self.hut_done = false;
             self.hut_blocks = 0;
             self.bow_kit.huts += 1;
+            // >>> string (4d): a hut ends the stand.
+            self.bow_kit.holding = false;
+            // <<< string
             self.bow_kit.hut_at = Some(tick);
             let why = guard.unwrap_or_else(|| {
                 if want.string {
@@ -984,6 +1041,11 @@ impl Plan {
             Vec::new()
         };
         let spawners = crate::exposed_near(w, &[BlockKind::Spawner]);
+        // >>> string (4d): unseen spiders noted, never ranked.
+        if healthy {
+            self.bow_kit_note_unseen_spiders(w, r, tick);
+        }
+        // <<< string
         let spiders: Vec<(i32, EntityKind, [f64; 3], f64)> = if healthy {
             w.entities
                 .iter()
@@ -994,6 +1056,9 @@ impl Plan {
                 })
                 .map(|(id, e)| (*id, e.kind, e.pos, dist(body.pos, e.pos)))
                 .filter(|x| x.3 <= r.radius)
+                // >>> string (4d): after the radius, so only the near are judged.
+                .filter(|x| crate::seen::entity_id_seen(w, x.0))
+                // <<< string
                 .collect()
         } else {
             Vec::new()
@@ -1282,6 +1347,9 @@ impl Plan {
                     .map(|(k, _)| (dist(e.pos, body.pos), *id, k, e.pos))
             })
             .filter(|x| x.0 <= r.pick_radius)
+            // >>> string (4d): an item is walked to only when seen.
+            .filter(|x| crate::seen::entity_id_seen(w, x.1))
+            // <<< string
             .collect();
         lying.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for (d, _, kind, p) in lying {
@@ -1320,6 +1388,11 @@ impl Plan {
         tick: u64,
     ) -> Option<Task> {
         let body = w.body?;
+        // >>> string (4d): unseen spiders noted, never hunted.
+        if want.string {
+            self.bow_kit_note_unseen_spiders(w, r, tick);
+        }
+        // <<< string
         let kinds: Vec<(EntityKind, &str)> = [
             (want.feathers && !night, EntityKind::Chicken, "feathers"),
             (want.string, EntityKind::Spider, "string"),
@@ -1340,6 +1413,9 @@ impl Plan {
                     .map(|k| (dist(e.pos, body.pos), *id, e.kind, k.1))
             })
             .filter(|x| x.0 <= r.radius)
+            // >>> string (4d): a chicken or a spider is prey only when seen.
+            .filter(|x| crate::seen::entity_id_seen(w, x.1))
+            // <<< string
             .collect();
         prey.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         prey.into_iter()
@@ -1364,7 +1440,10 @@ impl Plan {
         } else {
             "string"
         };
-        let mut h = crate::hunt::Hunt::new(w, id, kind, tick);
+        // >>> string (4d): a sighted hunt: to a seen stand within reach, the prey followed only
+        // while seen.
+        let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
+        // <<< string
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         if !h.reachable(w, tick) {
             self.refused_prey.push(id);
@@ -1381,6 +1460,23 @@ impl Plan {
             }
             format!("bow kit: hunt {kind:?} {id} for {item}")
         };
+        // >>> string (4d): the last hunt's prey gone without a kill: the next seen one, noted.
+        if let Some((old, old_kind)) = self.bow_kit.hunted
+            && old != id
+            && self.refused_prey.contains(&old)
+        {
+            self.bow_kit.retargets += 1;
+            self.note(
+                tick,
+                format!("bow kit: retarget after {old_kind:?} {old}"),
+                format!(
+                    "now {kind:?} {id}, {d:.0} off; retarget {}",
+                    self.bow_kit.retargets
+                ),
+            );
+        }
+        self.bow_kit.hunted = Some((id, kind));
+        // <<< string
         self.note(tick, what, format!("{d:.0} off; {l}"));
         Some(Task::Hunt(Box::new(h)))
     }

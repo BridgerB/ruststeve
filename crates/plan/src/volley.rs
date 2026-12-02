@@ -235,6 +235,10 @@ pub enum Bar {
     Rods,
     /// Left alone after `volley_misses` misses.
     Refused,
+    // >>> string (issue 76, 4d): the sight rule.
+    /// The foe is not seen (`seen::entity_seen`) when a draw would begin.
+    Unseen,
+    // <<< string
 }
 
 /// The most uses left on a bow held, if any is held.
@@ -310,6 +314,12 @@ pub fn bar(
     if refused {
         return Some(Bar::Refused);
     }
+    // >>> string (issue 76, 4d): no draw begun on a foe out of sight (the server tracks mobs
+    // through rock).
+    if start && !crate::seen::entity_id_seen(w, foe) {
+        return Some(Bar::Unseen);
+    }
+    // <<< string
     None
 }
 

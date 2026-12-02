@@ -957,3 +957,207 @@ fn the_night_wait_holds_back_a_dig_and_notes_it() {
         .count();
     assert_eq!(held, 1);
 }
+
+// ---- 4d: the string fix on the sight rule (docs/problems/bow-mobs.md 4d)
+
+/// A cave two high carved at (x, y, z) and (x, y + 1, z), sealed in the dirt; the feet there.
+fn cave(w: &mut World, (x, y, z): (i32, i32, i32)) -> [f64; 3] {
+    set(w, (x, y, z), BlockKind::Air);
+    set(w, (x, y + 1, z), BlockKind::Air);
+    [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
+}
+
+/// Dirt round the two cells at (x, 64, z) and over them: a mob there is shut from sight.
+fn box_in(w: &mut World, (x, z): (i32, i32)) {
+    for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        for y in [64, 65] {
+            set(w, (x + dx, y, z + dz), BlockKind::Dirt);
+        }
+    }
+    set(w, (x, 66, z), BlockKind::Dirt);
+}
+
+#[test]
+fn a_spider_sealed_in_a_cave_under_the_bot_is_noted_and_never_hunted() {
+    let mut w = ready_world();
+    let deep = cave(&mut w, (5, 50, 0));
+    add(&mut w, 51, EntityKind::Spider, deep);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    assert!(!matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "not in sight, never a target: Spider 51"
+                && e.why.starts_with("a spider for string; 15 off, 14 below")),
+        "{:?}",
+        told(&p)
+    );
+    // Never asked a route: not refused, so seen later it may be hunted.
+    assert!(!p.refused_prey.contains(&51));
+    // A spider on the surface is hunted, by the sighted approach.
+    add(&mut w, 52, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    let Some(Task::Hunt(h)) = t else {
+        panic!("{t:?} {:?}", told(&p));
+    };
+    assert_eq!(h.prey, 52);
+    assert_eq!(h.approach, plan::hunt::Approach::Sighted);
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: hunt Spider 52 for string"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn a_sighted_hunt_walks_to_a_seen_stand_within_strike_reach() {
+    let mut w = ready_world();
+    let at = [10.5, 64.0, 0.5];
+    let stands = plan::hunt::stand_cells(&w, at, FEET, 3);
+    assert_eq!(stands.len(), 3, "{stands:?}");
+    let reach = |c: (i32, i32, i32)| {
+        let eye = [
+            f64::from(c.0) + 0.5,
+            f64::from(c.1) + physics::EYE_HEIGHT,
+            f64::from(c.2) + 0.5,
+        ];
+        let mid = [at[0], at[1] + 0.5, at[2]];
+        (0..3)
+            .map(|i| (eye[i] - mid[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    for c in &stands {
+        assert_eq!(c.1, 64, "on the grass: {c:?}");
+        assert!(reach(*c) <= plan::hunt::STRIKE_REACH, "{c:?}");
+    }
+    // The nearest the bot first.
+    assert_eq!(stands[0], (8, 64, 0), "{stands:?}");
+    // A spider shut in rock under the bot has no seen stand: no route asked.
+    let deep = cave(&mut w, (5, 50, 0));
+    assert!(plan::hunt::stand_cells(&w, deep, FEET, 3).is_empty());
+    add(&mut w, 51, EntityKind::Spider, deep);
+    let mut h = plan::hunt::Hunt::sighted(&w, 51, EntityKind::Spider, 100);
+    assert!(!h.reachable(&w, 100));
+}
+
+#[test]
+fn a_sighted_hunt_follows_only_what_it_sees_and_ends_unseen() {
+    let rules = table().survival.clone();
+    let mut w = ready_world();
+    add(&mut w, 52, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let mut h = plan::hunt::Hunt::sighted(&w, 52, EntityKind::Spider, 100);
+    assert!(h.reachable(&w, 100));
+    let (_, _, s) = h.step(&w, &rules, 101);
+    assert_eq!(s, plan::hunt::HuntStatus::Running);
+    assert_eq!(h.seen_at, 101);
+    // Shut in: still walked toward where it was last seen, for a while.
+    box_in(&mut w, (10, 0));
+    let (_, _, s) = h.step(&w, &rules, 150);
+    assert_eq!(s, plan::hunt::HuntStatus::Running);
+    assert_eq!(h.seen_at, 101, "not followed out of sight");
+    let (_, _, s) = h.step(&w, &rules, 101 + plan::hunt::SIGHT_LOST_TICKS + 1);
+    assert_eq!(
+        s,
+        plan::hunt::HuntStatus::Failed(plan::hunt::HuntFailure::Unseen)
+    );
+}
+
+#[test]
+fn a_lost_spider_is_followed_by_the_next_seen_one_with_a_retarget_note() {
+    let mut w = ready_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Spider, [-12.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let Some(Task::Hunt(h)) = p.bow_kit_task(&w, 100) else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 51);
+    // The hunt failed (the flow refuses its prey): the next seen spider.
+    p.refused_prey.push(51);
+    let t = p.bow_kit_task(&w, 200);
+    assert!(
+        matches!(&t, Some(Task::Hunt(h)) if h.prey == 52),
+        "{t:?} {:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.retargets, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: retarget after Spider 51"
+                && e.why.starts_with("now Spider 52, 13 off")),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn by_night_with_the_guards_met_and_no_spider_seen_the_bot_holds_ground() {
+    let mut w = night_world();
+    // A spider sealed under the feet is never a reason to leave.
+    let deep = cave(&mut w, (5, 50, 0));
+    add(&mut w, 51, EntityKind::Spider, deep);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_task(&w, 100);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    let t = p.bow_kit_task(&w, 200);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    let held: Vec<String> = notes(&p)
+        .into_iter()
+        .filter(|x| x == "bow kit: holding ground for spiders")
+        .collect();
+    assert_eq!(held.len(), 1, "{:?}", told(&p));
+    assert_eq!(p.bow_kit.holds, 1);
+    assert_eq!(p.bow_kit.huts, 0, "no hut with the guards met");
+    // A spider comes into sight: hunted from the stand.
+    add(&mut w, 53, EntityKind::Spider, [6.5, 64.0, 0.5]);
+    let t = p.bow_kit_task(&w, 300);
+    assert!(
+        matches!(&t, Some(Task::Hunt(h)) if h.prey == 53),
+        "{t:?} {:?}",
+        told(&p)
+    );
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: night hunt Spider 53 for string"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn in_the_hut_with_the_guards_met_again_the_bot_digs_out_to_hold_ground() {
+    let mut w = night_world();
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.bow_kit_task(&w, 100);
+    assert_eq!(p.bow_kit.huts, 1, "{:?}", told(&p));
+    assert!(!p.bow_kit.holding);
+    // The hut stands; the creeper is gone.
+    for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        for y in [64, 65] {
+            set(&mut w, (dx, y, dz), BlockKind::Cobblestone);
+        }
+    }
+    set(&mut w, (0, 66, 0), BlockKind::Cobblestone);
+    p.hut_blocks = 9;
+    p.hut_done = true;
+    w.step(&Event::Packet(S2c::RemoveEntities { ids: vec![52] }));
+    let t = p.bow_kit_task(&w, 200);
+    assert!(matches!(t, Some(Task::Dig(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("bow kit: out of the hut, dig")
+                && e.why.starts_with("the guards met: out to hold ground")),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.hut_exits, 1);
+}
