@@ -5,8 +5,8 @@ type: reference
 tags: [world, chunks, overlay, fold, state]
 aliases: [World, World::step, block_at, state_at, overlay, chunk columns, Event, Effect, world crate]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@53361c6 clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@4c0b0a1b clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn step(&mut self, e: &Event) -> Vec<Effect> {"
   - "ruststeve:crates/world/src/lib.rs#pub fn state_at(&self, pos: BlockPos) -> Option<u32> {"
@@ -66,6 +66,9 @@ related:
 
 ## gen-xray: the look round
 - Each `Event::Tick` runs `World::look_round` before the body's tick: the tick's sight rays are renewed (`sight_rays_spent`), the feet's cells go on memory's trail, and every 20 ticks a fan of rays and a near look record what the eye sees. Every sighting is judged by `World::seen_by` ([[memory-sightings]], [[strict-no-xray]]).
+
+## Issue 73: riding a boat
+- `World::riding` (the boat's entity id and `physics::boat::Boat`) is set by `set_passengers` with the bot first, on a boat that is neither a raft nor a chest boat, and cleared when the bot is no longer its first passenger, the boat is removed, the dimension changes or the bot respawns. While riding a tick is the boat's: `paddle_boat`, `move_player_rot`, `move_vehicle`, the rider placed on the seat. `boarded` and `boat_corrections` count. A boat found, not placed, starts at the bot's yaw: `add_entity`'s yaw is not read.
 
 ## See also
 - [[world-model-fold]] - the design this implements.
