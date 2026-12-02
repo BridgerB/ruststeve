@@ -50,6 +50,11 @@ fn churned(p: &Plan) -> Option<String> {
         .events
         .iter()
         .filter(|e| !plan::sprint::is_note(&e.what))
+        // >>> wood explore (G2): the walk's own notes ("walk: route through water", #71) are
+        // facts about a route, not a task ended: a G2 leg along its quarter routes through
+        // water at its first tick (CI 46923549531, seed 0 at tick 1490).
+        .filter(|e| !e.what.starts_with("walk: "))
+        // <<< wood explore (G2)
         .collect();
     tasks.windows(2).find_map(|e| {
         let (a, b) = (&e[0], &e[1]);
