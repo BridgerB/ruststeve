@@ -3100,6 +3100,7 @@ impl Plan {
             yaw,
             pitch: Some(crate::endermen::EYES_DOWN),
             sprint: false,
+            ..Controls::default()
         })
     }
 

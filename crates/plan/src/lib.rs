@@ -64,6 +64,9 @@ pub mod keep;
 pub mod ledger;
 pub mod look;
 pub mod make;
+// >>> strafe (70): a move while looking elsewhere.
+pub mod moves;
+// <<< strafe
 // >>> overland (Q4, issue 19e)
 pub mod overland;
 // <<< overland
@@ -77,6 +80,8 @@ pub mod portal_way;
 // <<< Q6
 pub mod portal_shape;
 pub mod redig;
+pub mod retreat_loop; // strafe (70): wall L1
+pub mod retreat_out; // strafe (70): wall L3's way out
 pub mod scoop;
 // >>> seen (gen)
 pub mod seen;
@@ -1072,6 +1077,14 @@ pub struct Plan {
     #[serde(default)]
     pub food_up: food::Up,
     // <<< food (78)
+    // >>> strafe (70): wall L1, returns to a foe's work site counted (`retreat_loop`).
+    #[serde(default)]
+    pub retreat: retreat_loop::RetreatLoop,
+    // <<< strafe (70)
+    // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
+    #[serde(default)]
+    pub facing: moves::RetreatFacing,
+    // <<< strafe
     // >>> seeded (gen): the notes of a snapshot's seeded memory (`seeded_watch`).
     #[serde(default)]
     pub seeded: seeded::SeededNotes,
@@ -1261,6 +1274,8 @@ impl Plan {
             food_look: food::Look::default(),
             food_up: food::Up::default(),
             // <<< food (78)
+            retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
@@ -1377,8 +1392,12 @@ impl Plan {
         self.track(w.session.server_ticks, notes_before);
         // >>> sprint (issue 56): the pace gate, last, on the controls as sent. Its notes come after
         // `track`, so they are never read as a task's reason.
-        self.pace_gate(w, c)
+        let c = self.pace_gate(w, c);
         // <<< sprint
+        // >>> strafe (70): a never-fight retreat the gate left walking faces its foe
+        // (`moves`); after the gate, so it reads the verdict.
+        self.retreat_facing(w, c)
+        // <<< strafe
     }
 
     // >>> lane seed (gen)
@@ -4826,7 +4845,14 @@ impl Plan {
             return t;
         }
         // A batch left cooking is collected before anything else (issue 13b).
-        if let Some((furnace, result, count)) = self.batch {
+        // >>> strafe (70): unless its furnace is held (wall L1, `retreat_loop`).
+        let gate = self.batch.map(|(f, _, _)| self.collect_gate(w, f, tick));
+        if let Some(retreat_loop::Gate::Out(t)) = gate {
+            return *t;
+        }
+        let furnace_held = matches!(gate, Some(retreat_loop::Gate::Held));
+        // <<< strafe (70)
+        if !furnace_held && let Some((furnace, result, count)) = self.batch {
             self.note(
                 tick,
                 format!("collect {count} {result:?} at {furnace:?}"),

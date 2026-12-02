@@ -810,6 +810,7 @@ pub fn step_to(pos: [f64; 3], c: [i32; 3]) -> (Controls, bool) {
             pitch: Some(0.0),
             jump: false,
             sprint: false,
+            ..Controls::default()
         },
         false,
     )
@@ -824,6 +825,7 @@ pub fn run_to(pos: [f64; 3], c: [i32; 3]) -> Controls {
         pitch: Some(0.0),
         jump: false,
         sprint: false,
+        ..Controls::default()
     }
 }
 
@@ -857,6 +859,7 @@ pub fn press_back(w: &World, pos: [f64; 3], b: Burrow, c: Controls) -> Controls 
         pitch: Some(0.0),
         jump: false,
         sprint: false,
+        ..Controls::default()
     }
 }
 

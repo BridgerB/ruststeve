@@ -477,6 +477,21 @@ pub enum Script {
     /// still until script tick `from`, then forward along `yaw` with the sprint key held (and
     /// jump, for a sprint-jump). The body sprints only while `physics::sprint_allowed` holds.
     SprintForward { yaw: f64, jump: bool, from: u64 },
+    /// Issue 70's p03 rows (`keys:<keys>:<yaw>`): facing `yaw` from the start, the move keys
+    /// held every tick, the body moving relative to the look (`physics::Controls`'s `back`,
+    /// `left`, `right` beside `forward`). `<keys>` is one or more of `f` (forward), `b` (back),
+    /// `l` (left), `r` (right) and `s` (the sprint key: the body sprints only while
+    /// `physics::sprint_allowed` holds, so never without a forward impulse), each at most once,
+    /// named in that order: `keys:b:90` backs east facing west, `keys:l:0` strafes east facing
+    /// south, `keys:r:180` strafes east facing north, `keys:fl:0` walks south-east facing south.
+    Keys {
+        yaw: f64,
+        forward: bool,
+        back: bool,
+        left: bool,
+        right: bool,
+        sprint: bool,
+    },
     // >>> crit (74)
     /// Issue 74's c01 rows (`crit:<mode>`): `CRIT_BLOWS` full-charge blows on the nearest mob
     /// within `CRIT_NEAR` of the feet, in the way `mode` names.
@@ -758,6 +773,7 @@ impl Script {
                     yaw: [0.0, 90.0, 0.0, 90.0][side as usize],
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 }
             }
             Script::Straight { yaw } => Controls {
@@ -767,6 +783,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::JumpForward { yaw } => Controls {
                 forward: true,
@@ -775,6 +792,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SneakForward { yaw } => Controls {
                 forward: true,
@@ -783,11 +801,28 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
             Script::SprintForward { yaw, jump, from } => Controls {
                 forward: tick >= from,
                 jump: jump && tick >= from,
                 sprint: tick >= from,
+                yaw,
+                ..Controls::default()
+            },
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => Controls {
+                forward,
+                back,
+                left,
+                right,
+                sprint,
                 yaw,
                 ..Controls::default()
             },
@@ -852,6 +887,7 @@ impl Script {
                 yaw,
                 pitch: None,
                 sprint: false,
+                ..Controls::default()
             },
         }
     }
@@ -1170,6 +1206,7 @@ impl Script {
             | Script::JumpForward { .. }
             | Script::SneakForward { .. }
             | Script::SprintForward { .. }
+            | Script::Keys { .. }
             | Script::Crouch
             | Script::Still => Vec::new(),
         }
@@ -1190,6 +1227,27 @@ impl Script {
                 } else {
                     format!("{verb}:{yaw}:{from}")
                 }
+            }
+            Script::Keys {
+                yaw,
+                forward,
+                back,
+                left,
+                right,
+                sprint,
+            } => {
+                let keys: String = [
+                    (forward, 'f'),
+                    (back, 'b'),
+                    (left, 'l'),
+                    (right, 'r'),
+                    (sprint, 's'),
+                ]
+                .iter()
+                .filter(|(held, _)| *held)
+                .map(|(_, c)| *c)
+                .collect();
+                format!("keys:{keys}:{yaw}")
             }
             Script::Crouch => "crouch".to_owned(),
             Script::DigDown { finish } => format!("dig:{finish}"),
@@ -1241,6 +1299,7 @@ impl Script {
                 Some(Script::DigDown { finish: f as u64 })
             }
             _ => Self::parse_sprint(s)
+                .or_else(|| Self::parse_keys(s))
                 .or_else(|| Self::parse_use(s))
                 .or_else(|| Self::parse_craft(s))
                 // >>> crit (74)
@@ -1269,6 +1328,25 @@ impl Script {
             None => (rest.parse().ok()?, 0),
         };
         Some(Script::SprintForward { yaw, jump, from })
+    }
+
+    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s`, none twice.
+    fn parse_keys(s: &str) -> Option<Script> {
+        let (keys, yaw) = s.strip_prefix("keys:")?.split_once(':')?;
+        let held = |c: char| keys.chars().filter(|k| *k == c).count();
+        let known = keys.chars().all(|k| "fblrs".contains(k));
+        let once = "fblrs".chars().all(|c| held(c) <= 1);
+        if keys.is_empty() || !known || !once {
+            return None;
+        }
+        Some(Script::Keys {
+            yaw: yaw.parse().ok()?,
+            forward: held('f') == 1,
+            back: held('b') == 1,
+            left: held('l') == 1,
+            right: held('r') == 1,
+            sprint: held('s') == 1,
+        })
     }
 
     fn parse_use(s: &str) -> Option<Script> {
@@ -1479,10 +1557,46 @@ mod tests {
                 before: 3,
             },
             Script::Bow { at: 10 },
+            Script::Keys {
+                yaw: 90.0,
+                forward: false,
+                back: true,
+                left: false,
+                right: false,
+                sprint: false,
+            },
+            Script::Keys {
+                yaw: 0.0,
+                forward: true,
+                back: false,
+                left: true,
+                right: false,
+                sprint: true,
+            },
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
         }
         assert_eq!(Script::parse("straight"), None);
+    }
+
+    #[test]
+    fn keys_name_their_keys_once_each() {
+        assert_eq!(
+            Script::parse("keys:lf:0").map(Script::name),
+            Some("keys:fl:0".to_owned())
+        );
+        let held = Script::parse("keys:r:180").map(|s| s.controls(7));
+        assert_eq!(
+            held,
+            Some(Controls {
+                right: true,
+                yaw: 180.0,
+                ..Controls::default()
+            })
+        );
+        for bad in ["keys::0", "keys:ff:0", "keys:x:0", "keys:b", "keys:b:west"] {
+            assert_eq!(Script::parse(bad), None, "{bad}");
+        }
     }
 
     #[test]

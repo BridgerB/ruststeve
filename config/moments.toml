@@ -2844,6 +2844,76 @@ set = [["farmland", 1, -1, 0], ["wheat[age=0]", 1, 0, 0]]
 watch = [[1, 0, 0]]
 # <<< food (78)
 
+# Strafe and back rows (issue 70, docs/problems/strafe.md), on landing 2, 50 east of the centre
+# (beyond every other landing-2 row's ground: the nearest, e03-strike, ends at 42), each 12 apart
+# in its own sealed box laid from the feet (a stone shell, then air inside: the box's ground and
+# walls are the same whatever the surface was). The body faces one way and moves another
+# (`keys:<keys>:<yaw>`, `physics::Controls`'s back, left and right). Back: facing west, the back
+# key, 40 ticks east down a corridor three wide (about 8 blocks at a walk). Left: facing south,
+# the left key, east. Right: facing north, the right key, east. Diagonal: facing south, forward
+# and left, south-east across a room. Strafe wall: facing south, the left key, east into a wall 4
+# off: the collision stops the body and it stands against the wall.
+
+[[moment]]
+id = "p03-back"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -24
+script = "keys:b:90"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-left"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = -12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-right"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 0
+script = "keys:r:180"
+ticks = 40
+fill = [["stone", -2, -1, -2, 15, -1, 2], ["stone", -2, 3, -2, 15, 3, 2], ["stone", -2, 0, -2, 15, 2, -2], ["stone", -2, 0, 2, 15, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 15, 0, -1, 15, 2, 1], ["air", -1, 0, -1, 14, 2, 1]]
+
+[[moment]]
+id = "p03-strafe-wall"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 12
+script = "keys:l:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 4, -1, 2], ["stone", -2, 3, -2, 4, 3, 2], ["stone", -2, 0, -2, 4, 2, -2], ["stone", -2, 0, 2, 4, 2, 2], ["stone", -2, 0, -1, -2, 2, 1], ["stone", 4, 0, -1, 4, 2, 1], ["air", -1, 0, -1, 3, 2, 1]]
+
+[[moment]]
+id = "p03-diagonal"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = 50
+dz = 24
+script = "keys:fl:0"
+ticks = 40
+fill = [["stone", -2, -1, -2, 13, -1, 13], ["stone", -2, 3, -2, 13, 3, 13], ["stone", -2, 0, -2, 13, 2, -2], ["stone", -2, 0, 13, 13, 2, 13], ["stone", -2, 0, -1, -2, 2, 12], ["stone", 13, 0, -1, 13, 2, 12], ["air", -1, 0, -1, 12, 2, 12]]
+
 # Issue 74's crit rows (docs/problems/crits.md, config/crit.toml): a zombie with no AI 1 east of
 # the feet, inside a stone box (floor at -1, roof at 4: shade, so it never burns, and no water
 # can flow in), on Normal; an iron sword, three full-charge blows 24 ticks apart (script

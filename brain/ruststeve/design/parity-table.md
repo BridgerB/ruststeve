@@ -1,12 +1,12 @@
 ---
 title: The parity table
-description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 235 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
+description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 251 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
 type: reference
 tags: [parity, sim, measurement, capture, moments, real]
-aliases: [position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
+aliases: [p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@4131b59
+verifiedAgainst: ruststeve@09b030b
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -34,7 +34,7 @@ A sim number counts only after the model agrees with a real server at the same m
 ## Key files
 - `crates/bot/src/bin/capture.rs`, `src/captured.rs`: captured worlds.
 - `crates/bot/src/bin/moments.rs` (`real`, `sim`, `compare`), `crates/results/src/parity.rs`.
-- `config/landings.toml` (11 landings), `config/moments.toml` (235 moments).
+- `config/landings.toml` (11 landings), `config/moments.toml` (247 moments).
 - `.github/workflows/parity.yml`; `crates/bot/src/bin/simrace.rs` and `simrace.yml` for sim races.
 
 ## How it works
@@ -104,6 +104,10 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - The class gains `eye`: seen, on the line (the line from its first place to its farthest on the plane within 1 degree of the bearing to the stronghold), ended, and for a fetch row none left on the ground. Drop or shatter is the jar's 4 in 5 roll: an ender eye held is out of the inventory class, and the end is written in `<id>.<real|sim>.eye.txt` with every place, the line, its error and the flight's numbers.
 - Tolerance 176 of 178; then 179 of 181 with the portal room rows (`y04` differs until silverfish are modelled: `TOLERANCE` 179). The End rows below have not moved the constant: they run with parity.yml's `only` and `tolerance` inputs.
 - Tolerance 183 with issue 56's four p02 sprint rows (`TOLERANCE` 183; full parity 46121838127 on 8643d925 matched 219 of 239). **m00-3 is a timing row**, beside y04: when it lands from a fall that hurts and jumps on the next tick, the real server's `set_entity_motion` for the hurt reaches the client either before that jump or after it, depending on how the client's and server's ticks line up. The model (`bot::lockstep::run_acting`) always delivers it after. In 46121838127 the real motion for the tick-65 landing came after tick 66 and cancelled that tick's jump, while the one for the tick-34 landing came before tick 35. Sim ended about 5 ticks ahead, 1.162 blocks off (docs/problems/sprint.md, S3). The row keeps its position tolerance, so a run where it does match shows it.
+
+## Strafe rows (issue 70)
+- Rows `p03-back`, `p03-left`, `p03-right`, `p03-strafe-wall` and `p03-diagonal` (`docs/problems/strafe.md`), on landing 2 at 50 east of the centre, 12 apart, each in its own sealed stone box laid by `fill` (floor, roof and four walls first, then the air inside, so the feet are never buried and no water or sand comes in, whatever the surface was). The body faces one way and moves another: script `keys:<keys>:<yaw>` (`Script::Keys`), `<keys>` one or more of `f`, `b`, `l`, `r` and `s` (the sprint key, refused without a forward impulse), each once. Back faces west and backs east; left faces south and strafes east; right faces north and strafes east; the diagonal faces south and walks forward and left, south-east; the wall row strafes left into a wall 4 east and stands against it. 40 ticks each, position tolerance 0.25 like the p02 rows: the server never checks a move's speed, so where the body ended is the only check of the input vector.
+- `TOLERANCE` 188: 183 and the five p03 rows.
 
 ## End rows (issue 20)
 - Rows `e01-frame` to `e06-drop` (`docs/problems/end-model.md`), development setups laid by RCON in the overworld (never evidence), 40 off their landing's centre, at Normal, in full iron with boots. They measure the End's dangerous geometry before any race: an eye into a frame and the portal lit, the portal's arrival, a crystal struck by reach through a wall or its cage, the enderman's stare cone, the perched dragon's head and its blow, the water clutch.
