@@ -689,12 +689,14 @@ impl Walk {
             pos[2].floor() as i32,
         )) == Some(data::BlockKind::SoulSand);
         let mut c = follow(body, next, soul);
-        // Issue 71: in water, jump is held to swim up (vanilla's `jumpInLiquid`), so a swim
-        // keeps the head over the surface and a wade rises to a bank's lift; never toward a
-        // waypoint under the feet.
-        if (body.in_water || water_at(w, path::feet_cell(pos)))
-            && f64::from(next.1) >= pos[1].floor()
-        {
+        // Issue 71: swimming, jump is held to swim up (vanilla's `jumpInLiquid`), so the head
+        // stays over the surface: in water with the eyes under, off the ground, or over more
+        // water. A wade on a floor with the eyes out walks (in thin water a held jump would hop
+        // on and on); a bank's lift needs no key. Never toward a waypoint under the feet.
+        let feet = path::feet_cell(pos);
+        let swimming = body.in_water
+            && (body.eye_in_water || !body.on_ground || water_at(w, (feet.0, feet.1 - 1, feet.2)));
+        if swimming && f64::from(next.1) >= pos[1].floor() {
             c.jump = true;
             if !self.more.swam {
                 self.more.swam = true;
