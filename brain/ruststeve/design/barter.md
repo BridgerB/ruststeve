@@ -5,8 +5,8 @@ type: reference
 tags: [plan, pearls, piglins, barter, gold, rules]
 aliases: [barter, barter_step, piglin trade, window stand, golden boots, Task::Give]
 status: draft
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@a2aceb05
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@bcd451ca
 sourceRefs:
   - "ruststeve:crates/plan/src/barter.rs#pub fn barter_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Option<(i32, f64)> {"

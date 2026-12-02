@@ -50,3 +50,17 @@ No throw in that race: b00 made golden boots from 38 nuggets (`barter boots earl
 Solo races (bots = 1, main's ruling: a lane's bots share one world's ore and piglins) from the typecraft fortress snapshot. Barter a16f0c90 (46854883748, 4 lanes) and 0345130c (46874463690, 3 lanes) lost 6 of 7 bots: five to skeleton arrows, one to a hoglin. Main 60240e1a (46852229917, 4 lanes) lost 1 of 4, to a hoglin. Every bot of both arms met a skeleton near tick 800. In 46874463690 lane 1, the skeleton shot every 60 ticks (780 to 1,260). The bot stayed Idle between tasks, and `barter_supply` runs ahead of the planner's own choice, so it dug seven ores at the cluster in reach (nuggets 0 to 17). It went from 17.5 to 7.9 health before the cover row could choose `take cover` at 1,280, then walked back to the gold at 1,380 and died at 1,840. The base bots took cover at once. The barter's danger check (`barter_danger`) looked only at danger health (8), piglin hits and brutes.
 
 Fix (`barter_quiet`, `[barter] quiet_ticks` 120): the barter begins no work, neither a gather nor a start, unless health is at `engage_health` (the rest's line), no shooter is in range (`cover::shooters`), and no hit landed in the last `quiet_ticks`. It notes `barter held: not quiet` once a `note_every`. Test: `no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh`. Far-fortress (nether snapshot, solo): barter a16f0c90 46859347828 lost 1 of 4 (fire) and main 46868574843 lost 2 of 4 (piglins: arrow, blow). There the gather was held back by the pickaxe reserve.
+
+### The judge, solo (2026-12-02)
+
+Main's ruling: judge solo (bots = 1, 4 lanes an arm), since a lane's 14 bots share one world's ore and piglins. Snapshots: typecraft fortress race-46213510644 lane 0 (b168f144, before gen-xray, its seeded memory distrusted by #101) and far-fortress nether race-46226837408 lane 1 (07c2a897, gen-xray). Cap 72,000.
+
+| arm | commit | runs | deaths | gold | starts, throws, pearls |
+|---|---|---|---|---|---|
+| main, typecraft | 60240e1a | 46852229917, 46885501744 | 3 of 8 (skeleton, 2 hoglin) | none | - |
+| barter, typecraft | 5fdb27ee (quiet rule) | 46892439300 | 3 of 4 (2 skeleton, 1 piglin) | 10 ores dug in 1 run, 33 nuggets | 0, 0, 0 |
+| barter, typecraft, before the quiet rule | a16f0c90, 0345130c | 46854883748, 46874463690 | 6 of 7 | 8 + 13 ores, up to 19 nuggets | 0, 0, 0 |
+| main, far-fortress | 60240e1a | 46868574843 | 2 of 4 (2 piglin) | none | - |
+| barter, far-fortress | a16f0c90 | 46859347828 | 1 of 4 (fire) | none: the pickaxe reserve held every dig | 0, 0, 0 |
+
+On the final code, the ledgers trace none of the three typecraft deaths to a barter act. Lane 0 died at 1,640 to a skeleton and a piglin, with only `barter held: not quiet` written. Lane 2 held 33 nuggets (3 short of the boots) when piglin 80, last near its dig at 23 blocks, shot it dead 1,700 ticks later. Lane 3 died to a skeleton. The first heading decides much of it: bots sent toward (14, 67, 90) died in 5 of 6 runs, and the barter arms drew it 6 times in 11, main once in 8. The headings are not paired between arms. Pearls-stage median ticks: no run of either arm reached rods within the cap, so the pearls stage was never entered.
