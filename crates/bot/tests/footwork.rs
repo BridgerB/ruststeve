@@ -180,10 +180,11 @@ fn a_zombie_is_struck_while_its_blow_is_spent_and_left_before_the_next() {
         !c.back && !c.left && !c.right,
         "holds while its blow is spent: {c:?}"
     );
-    assert_eq!(
-        act,
-        Some(Act::Attack { entity: ZOMBIE }),
-        "strikes while its blow is spent"
+    // The strike goes now: plain, or a crit jump (its blow is spent long enough for the arc,
+    // `strike::when`) whose swing lands on the fall.
+    assert!(
+        act == Some(Act::Attack { entity: ZOMBIE }) || c.jump,
+        "strikes while its blow is spent: {act:?} {c:?}"
     );
     // 13 ticks on, its next blow is due within the window: out again.
     let (c, _, _) = d.step(&w, &r, 15);

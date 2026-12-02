@@ -3,16 +3,18 @@ title: Combat and pacing
 description: How the bot answers hostile mobs (plan::defend, issue 12d, the core of clojurecraft's combat.clj) - the defend always-row, a fight with swings paced by the weapon's cooldown and the look sent a tick before the swing, the danger line and the creeper under which it backs away instead, and the progress invariants that end a fight.
 type: reference
 tags: [plan, combat, defend, survival, always-rows, pacing]
-aliases: [defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
+aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@a588924 clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@14a3f24 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
   - "ruststeve:crates/plan/src/hunt.rs#pub fn swing_ticks(w: &World) -> f64 {"
   - "ruststeve:config/goals.toml#danger_health = 8.0"
   - "ruststeve:crates/plan/src/shield.rs#pub fn should_raise(w: &World) -> bool {"
+  - "ruststeve:crates/plan/src/footwork.rs#pub fn choose("
+  - "ruststeve:config/footwork.toml#attack_reach = 0.8282856"
   - "ruststeve:crates/bot/tests/defend.rs#fn under_the_danger_line_it_backs_away_instead() {"
   - "clojurecraft:resources/clojurecraft/goals.edn#:goal/doc \"answer a hostile mob within 4 blocks\""
 related:
@@ -97,3 +99,10 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 
 ## Issue 74: critical hits
 - `plan::strike::when` ([[critical-hits]]) says for a fight's tick whether to jump, strike (a crit, or plain with the reason) or wait: the jump goes so the charged swing lands on the arc's fall, never under the danger line, under a low ceiling, into a blow box, at an edge, sprinting, in water or climbing, and never for the dragon. The Fight stance's strike takes it for every fight (a shooter's only with `shooter_crit`; it replaces the shooter's `CRIT_LEAD` jump of blaze-fight wall 8), and never jumps with two foes in reach or at a creeper; each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`, and the closing note's "swings falling" counts the crits. The hunt's swing does not take it yet.
+
+## Issue 75: footwork (docs/problems/footwork.md)
+- A melee mob strikes when its attack box (its own box grown sideways by `DEFAULT_ATTACK_REACH` = sqrt(2.04) - 0.6 = 0.828, not upward) meets the player's box and its 20-tick cooldown is spent; it swings (`animate` 0) the tick it strikes (`MeleeAttackGoal.checkAndPerformAttack`, probe 46833225147). The player strikes from 3 blocks, so a zombie (0.6 wide) reaches 1.43 per axis from centre to centre and the bot about 2.9: `plan::footwork` keeps the bot in the band between. Numbers in `config/footwork.toml`, boxes per kind from `EntityType`.
+- `footwork::choose` for a melee fight in reach (not a shooter, on the ground, not in water, the mob's box level with the bot's): inside the mob's reach plus `margin` 0.5 with its blow due within `blow_window` 8 ticks (or none of its swings seen yet), **back out** (back and the circled side's key, else straight back, else the other side: the first way with no lava, fire or deep drop and its feet and head cells seen open); with no way back, **guard** with a shield in the off hand (the defend sets `guard_yaw`, the planner hands it to the shield as `shield::Duty::guard`, which raises it ahead of the fight's strike and lowers it when the guard ends), else **stand** and trade. Outside the reach plus margin: **circle** (a side key) while the charge fills, the strike going when it is ready. Inside its reach with its blow spent: **hold** and strike. A crit jump is not taken while backing out.
+- Ledger: `footwork: <move> on <kind> <id>, <gap> outside its reach, its blow due in <n>` on each change of move (hold is not noted); the fight's `defended:` note ends with `footwork: N blows of its kind taken in reach, backed out N times (N ticks), circled, guarded, stood`; the shield writes `shield raised against a melee blow` and `shield lowered after N ticks of a melee guard`.
+- The shield also goes up for an **arrow** in flight (`ThreatKind::Arrow`, `shield::arrow_in`: in 24 blocks, faster than 0.3 a tick, its line within 1.2 of the bot's middle). A raised shield now slows the back and side keys as it does the forward one (one tick in five: the client scales the whole input while using an item).
+
