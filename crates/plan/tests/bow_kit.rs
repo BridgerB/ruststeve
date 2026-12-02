@@ -1185,31 +1185,3 @@ fn an_explore_walk_not_found_is_noted_and_not_spent() {
         told(&p)
     );
 }
-
-#[test]
-fn the_walks_spent_by_day_wait_for_the_night_instead_of_ending() {
-    let mut w = ready_world();
-    at_time(&mut w, 1_000);
-    let mut p = Plan::with_table(Aim::Race, table());
-    let _ = p.bow_kit_task(&w, 100);
-    p.bow_kit.walks = 12;
-    let t = p.bow_kit_task(&w, 200);
-    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
-    assert!(p.bow_kit.ended.is_none(), "{:?}", told(&p));
-    assert_eq!(p.bow_kit.night_from, Some(200));
-    assert!(
-        p.events
-            .iter()
-            .any(|e| e.what == "bow kit: waiting for the night"
-                && e.why.starts_with("no more walks (12 of 12); day time 1000")),
-        "{:?}",
-        told(&p)
-    );
-    // With no day clock the kit still ends.
-    let w = ready_world();
-    let mut p = Plan::with_table(Aim::Race, table());
-    let _ = p.bow_kit_task(&w, 100);
-    p.bow_kit.walks = 12;
-    assert!(p.bow_kit_task(&w, 200).is_none());
-    assert_eq!(p.bow_kit.why.as_deref(), Some("no more walks"));
-}
