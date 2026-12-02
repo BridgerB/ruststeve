@@ -626,14 +626,28 @@ jobs:
           # when the REST call fails in any way. So: one REST lookup, its error printed; a create
           # that finds the tag taken goes on; every call is tried 5 times, 15-75 s apart, with
           # the token's limit printed on a failure. A re-run of this job updates the same release.
+          # The 422 came back on races 46885866069 to 46885882057 (4 of 4, refs with the fix): the
+          # lookup said 403 "API rate limit exceeded for installation", the repository's workflow
+          # token at 0 of 5,000 until 13:28:06Z, and the 3.75 minutes of tries ended before it.
+          # So a try that finds the token at 0 waits for its reset (at most an hour), then tries.
           tag="race-${{ github.run_id }}"
           retry() {
-            local i
+            local i wait left reset
             for i in 1 2 3 4 5; do
               if "$@"; then return 0; fi
               echo "::warning::publish: try $i of 5 failed: $1 ${2:-}"
-              gh api rate_limit --jq '.resources.core' || true
-              sleep $(( i * 15 ))
+              wait=$(( i * 15 ))
+              # rate_limit is not counted against the limit.
+              if read -r left reset < <(gh api rate_limit --jq '.resources.core | "\(.remaining) \(.reset)"'); then
+                echo "token: $left requests left, reset at $(date -u -d "@$reset" +%H:%M:%SZ)"
+                if [ "$left" -eq 0 ]; then
+                  wait=$(( reset - $(date +%s) + 10 ))
+                  if [ "$wait" -gt 3610 ]; then wait=3610; fi
+                  if [ "$wait" -lt 15 ]; then wait=15; fi
+                  echo "::warning::publish: the workflow token is at 0; waiting $wait s for its reset"
+                fi
+              fi
+              sleep "$wait"
             done
             return 1
           }
