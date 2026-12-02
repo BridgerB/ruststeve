@@ -77,7 +77,48 @@ pub struct Duty {
     pub placing: bool,
     /// The fight has a mob in reach and strikes it (what, for the ledger).
     pub striking: Option<String>,
+    // >>> footwork (75)
+    /// The fight asks the shield up against a melee blow due, with no way back out of the
+    /// mob's reach (`footwork::Move::Guard`): it goes before `striking`.
+    pub guard: Option<Guard>,
+    // <<< footwork (75)
 }
+
+// >>> footwork (75)
+/// A melee blow the fight wants blocked: the yaw to hold the shield toward, and what, for the
+/// ledger.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Guard {
+    pub yaw: f64,
+    pub why: String,
+}
+
+/// Blocks within which an arrow in flight counts: a bow's arrow flies about 3 blocks a tick, so
+/// 24 is 8 ticks, the 5 a raise needs and a few more.
+pub const ARROW_RANGE: f64 = 24.0;
+/// An arrow counts when its line passes this near the bot's middle (half the body's height and
+/// a margin: the shield stops all that comes from the front half).
+pub const ARROW_PASS: f64 = 1.2;
+/// Blocks a tick under which an arrow is taken as stuck or spent: one in the ground moves not
+/// at all; a bow's arrow leaves at up to 3.
+pub const ARROW_MIN_SPEED: f64 = 0.3;
+
+/// Ticks until an arrow at `pos` moving at `velocity` passes `mid`, when it is closing on it and
+/// its line passes within `ARROW_PASS`.
+pub fn arrow_in(pos: [f64; 3], velocity: [f64; 3], mid: [f64; 3]) -> Option<f64> {
+    let speed2: f64 = velocity.iter().map(|v| v * v).sum();
+    if speed2 < ARROW_MIN_SPEED * ARROW_MIN_SPEED {
+        return None;
+    }
+    let to: [f64; 3] = [mid[0] - pos[0], mid[1] - pos[1], mid[2] - pos[2]];
+    let t = (0..3).map(|i| to[i] * velocity[i]).sum::<f64>() / speed2;
+    if t <= 0.0 {
+        return None;
+    }
+    let miss2: f64 = (0..3).map(|i| (to[i] - velocity[i] * t).powi(2)).sum();
+    (miss2 <= ARROW_PASS * ARROW_PASS).then_some(t)
+}
+// <<< footwork (75)
 
 /// Ticks until a fireball at `pos` moving at `velocity` reaches `mid`, `None` when it is not
 /// closing. One with no velocity yet closes at `ASSUMED_SPEED`.
@@ -173,6 +214,10 @@ pub enum ThreatKind {
     Blaze,
     /// A small fireball in range that is not flying away.
     Fireball,
+    // >>> footwork (75)
+    /// An arrow in flight whose line passes the bot (`arrow_in`), in `ARROW_RANGE`.
+    Arrow,
+    // <<< footwork (75)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -354,6 +399,18 @@ pub fn threats(w: &World) -> Vec<Threat> {
                     distance: d,
                 })
             }
+            // >>> footwork (75)
+            EntityKind::Arrow | EntityKind::SpectralArrow => {
+                let d = distance(e.pos, mid);
+                let v = e.velocity.or(e.spawn_velocity)?;
+                (d <= ARROW_RANGE && arrow_in(e.pos, v, mid).is_some()).then_some(Threat {
+                    id: *id,
+                    kind: ThreatKind::Arrow,
+                    pos: e.pos,
+                    distance: d,
+                })
+            }
+            // <<< footwork (75)
             EntityKind::Blaze if e.blaze_charged() => {
                 let at = [e.pos[0], e.pos[1] + 0.9, e.pos[2]];
                 let d = distance(at, mid);
@@ -400,16 +457,26 @@ pub fn controls(c: physics::Controls, yaw: f64, tick: u64) -> physics::Controls 
         let go = tick.is_multiple_of(SLOW_EVERY);
         return physics::Controls {
             forward: go,
+            back: c.back && go,   // footwork (75)
+            left: c.left && go,   // footwork (75)
+            right: c.right && go, // footwork (75)
             jump: c.jump && go,
             ..c
         };
     }
+    // >>> footwork (75): the back and side keys are slowed as the forward one (the client scales
+    // the whole input while using an item), one tick in `SLOW_EVERY`.
+    let go = tick.is_multiple_of(SLOW_EVERY);
     physics::Controls {
         forward: false,
+        back: c.back && go,
+        left: c.left && go,
+        right: c.right && go,
         jump: false,
         yaw,
         ..c
     }
+    // <<< footwork (75)
 }
 
 /// What the holder asks of the tick.
@@ -478,6 +545,13 @@ pub struct Shield {
     pub places_held_up: u32,
     /// Strikes the defend counted that the raised shield dropped (given back to the defend).
     pub strikes_held: u32,
+    // >>> footwork (75)
+    /// Raises for a melee blow the fight asked guarded, and the ticks held up for one.
+    pub guards: u32,
+    pub guard_ticks: u32,
+    /// Whether the shield is up for a melee guard now.
+    pub guarding_melee: bool,
+    // <<< footwork (75)
 }
 
 impl Shield {
@@ -498,7 +572,7 @@ impl Shield {
         let mut due: Vec<Threat> = all
             .into_iter()
             .filter(|t| match t.kind {
-                ThreatKind::Fireball => true,
+                ThreatKind::Fireball | ThreatKind::Arrow => true,
                 ThreatKind::Blaze => self
                     .charged_since
                     .get(&t.id)
@@ -508,7 +582,7 @@ impl Shield {
         // Fireballs first, the nearest first (as `threats` has them); then the blaze charged
         // longest: its volley comes first.
         due.sort_by_key(|t| match t.kind {
-            ThreatKind::Fireball => 0,
+            ThreatKind::Fireball | ThreatKind::Arrow => 0,
             ThreatKind::Blaze => 1 + self.charged_since.get(&t.id).copied().unwrap_or(tick),
         });
         due
@@ -696,6 +770,50 @@ impl Shield {
                 }
             }
         }
+        // >>> footwork (75)
+        // A melee blow the fight cannot step out of: the shield up toward the mob, the strike
+        // waiting until the blow has fallen on it (`footwork::Move::Guard`).
+        if let Some(g) = duty.guard.as_ref().filter(|_| usable) {
+            self.threat_at = tick;
+            self.guard_ticks += 1;
+            self.yielding = false;
+            step.yaw = Some(g.yaw);
+            match self.raised_at {
+                None => {
+                    self.raised_at = Some(tick);
+                    self.sent_at = tick;
+                    self.raises += 1;
+                    self.guards += 1;
+                    step.act = Some(Act::UseOffHand);
+                    step.notes.push(format!(
+                        "shield raised against a melee blow: {} ({} guards, {} blocks heard in all, health {:?})",
+                        g.why, self.guards, self.blocks_heard, w.player.health
+                    ));
+                }
+                Some(_) if tick.saturating_sub(self.sent_at) >= RESEND_TICKS => {
+                    self.sent_at = tick;
+                    step.act = Some(Act::UseOffHand);
+                }
+                Some(_) => {}
+            }
+            self.guarding_melee = true;
+            return step;
+        }
+        if std::mem::take(&mut self.guarding_melee)
+            && let Some(at) = self.raised_at
+            && due.is_empty()
+        {
+            self.raised_at = None;
+            step.act = Some(Act::ReleaseUse);
+            step.notes.push(format!(
+                "shield lowered after {} ticks of a melee guard ({} blocks heard in all; health {:?})",
+                tick.saturating_sub(at),
+                self.blocks_heard,
+                w.player.health
+            ));
+            return step;
+        }
+        // <<< footwork (75)
         // A mob in the fight's reach: the strike, not the shield (a raise turns the bot from it
         // and drops the strike), unless a fireball the raised shield already blocks lands in
         // front within a few ticks.
@@ -752,6 +870,7 @@ impl Shield {
                         match first.kind {
                             ThreatKind::Blaze => "blaze",
                             ThreatKind::Fireball => "fireball",
+                            ThreatKind::Arrow => "arrow",
                         },
                         first.id,
                         first.distance,
