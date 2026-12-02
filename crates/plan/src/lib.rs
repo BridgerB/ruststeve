@@ -101,6 +101,9 @@ pub mod sprint;
 // <<< sprint
 pub mod stairs;
 pub mod station;
+// >>> structures (84): seen structures read from their markers, the loot detour, traps.
+pub mod structures;
+// <<< structures (84)
 // >>> crit (74): when a strike is a critical one.
 pub mod strike;
 // <<< crit (74)
@@ -926,6 +929,11 @@ pub struct Plan {
     #[serde(default)]
     pub stash: stash::StashState,
     // <<< stash
+    // >>> structures (84): the structures seen and noted, the detours weighed, the trip in hand
+    // (`structures`).
+    #[serde(default)]
+    pub structures: structures::StructuresState,
+    // <<< structures (84)
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1198,6 +1206,9 @@ impl Plan {
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
             // <<< stash
+            // >>> structures (84)
+            structures: structures::StructuresState::default(),
+            // <<< structures (84)
             relocations: 0,
             toward: None,
             travel: tunnel::Travel::default(),
@@ -2150,6 +2161,9 @@ impl Plan {
             // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
             let chosen = self.stash_gate(w, chosen, tick);
             // <<< stash
+            // >>> structures (84): a detour to a seen structure when its loot is worth the walk.
+            let chosen = self.structures_gate(w, chosen, tick);
+            // <<< structures (84)
             self.begin(chosen);
         }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
