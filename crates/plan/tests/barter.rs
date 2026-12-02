@@ -1468,3 +1468,82 @@ fn a_pickaxe_is_made_when_the_reserve_holds_seen_gold() {
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
     assert_eq!(noted(&p, "barter dig held: pickaxe reserve"), 1);
 }
+
+/// Wall 8 (race 46977607686 lane 1): a partner 20 off is walked to before any stand is sought,
+/// and one with no walk to it (on a pillar) starts no barter.
+#[test]
+fn a_partner_far_off_is_walked_to_and_one_without_a_route_starts_no_barter() {
+    let trading = || {
+        let mut w = floor_world(B);
+        w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+        w.inventory
+            .slots
+            .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+        w
+    };
+    let mut w = trading();
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([28, 64, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(p.barter.on, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter walk to the partner"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter stand site at"), 0);
+    let Task::Explore(walk) = &p.task else {
+        panic!("{:?}", p.task);
+    };
+    assert_eq!(walk.target, (28, 64, 8));
+    // On a pillar 13 high: seen, no route within 9 of it.
+    let mut w = trading();
+    for y in 64..84 {
+        set(&mut w, [28, y, 8], BlockKind::Netherrack);
+    }
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([28, 84, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter not started: no route to the partner"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// Wall 8: the table the barter crafted at is taken along before the stand is sought.
+#[test]
+fn the_table_comes_along_before_the_stand() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    set(&mut w, [8, 64, 9], BlockKind::CraftingTable);
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([12, 64, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.table_out = true;
+    p.barter_step(&w, 100);
+    assert!(p.barter.on, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter table along"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter stand site at"), 0);
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+}

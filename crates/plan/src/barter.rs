@@ -101,6 +101,8 @@ pub struct BarterRules {
     pub gather_ingots: i32,
     pub quiet_ticks: u64,
     pub pick_tasks: u32,
+    pub partner_near: f64,
+    pub partner_walks: u32,
 }
 
 impl Default for BarterRules {
@@ -151,6 +153,8 @@ impl Default for BarterRules {
             gather_ingots: 20,
             quiet_ticks: 120,
             pick_tasks: 6,
+            partner_near: 9.0,
+            partner_walks: 3,
         }
     }
 }
@@ -928,6 +932,9 @@ pub struct BarterState {
     /// The barter placed the table it crafts at, and has not taken it along yet.
     #[serde(default)]
     pub table_out: bool,
+    /// Walks begun to a partner in this barter (`partner_walks` at most).
+    #[serde(default)]
+    pub partner_walks: u32,
 }
 
 /// The barter's controls while it stands: a look.
@@ -1175,6 +1182,10 @@ impl Plan {
             );
             return self.barter_end(w, tick, Row::Out, why);
         }
+        // The table it crafted at taken along: in a tunnel it stands in the only way out (wall 8).
+        if let Some(c) = self.barter_table_along(w, tick) {
+            return c;
+        }
         // 7. boots (the swap's last click first: what came off the feet put down).
         if self.boots_cursor(w, tick) {
             return Some(Controls::default());
@@ -1346,6 +1357,24 @@ impl Plan {
         if !self.barter_quiet(w, tick, r) {
             return false;
         }
+        // A partner the bot cannot walk to and back is none (wall 8), asked once a `note_every`.
+        let asked = self.barter.noted.get("no partner route").copied();
+        if asked.is_some_and(|at| tick < at + r.note_every) {
+            return false;
+        }
+        if dist(p, body.pos) > r.partner_near
+            && let Err(why) = self.partner_walk(w, tick, r, p)
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "no partner route",
+                "barter not started: no route to the partner".to_owned(),
+                format!("a calm piglin {id} {:.1} off: {why}", dist(p, body.pos)),
+            );
+            return false;
+        }
+        self.barter.partner_walks = 0;
         self.barter.on = true;
         self.barter.started = Some(tick);
         self.barter.starts += 1;
@@ -2162,6 +2191,30 @@ impl Plan {
         None
     }
 
+    /// A walk to within `partner_near` of a partner at `at`: a found route whose every move
+    /// reverses (`no_way_back`), else why not.
+    fn partner_walk(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        at: [f64; 3],
+    ) -> Result<Walk, String> {
+        let to = cell(arr(path::feet_cell(at)));
+        let goal = Goal::Near {
+            pos: to,
+            range: r.partner_near,
+        };
+        let mut walk = Walk::new(to, goal, Arrive::Goal, tick);
+        if !walk.route_now(w, tick) || walk.route != Some(path::Status::Found) {
+            return Err("no whole route".to_owned());
+        }
+        match no_way_back(&walk) {
+            Some((c, fall)) => Err(format!("a drop of {fall} at {c:?}: no climb back")),
+            None => Ok(walk),
+        }
+    }
+
     /// Row 9: the stand found, walked to, built and mended; `None` once the bot stands in its
     /// built B.
     fn barter_stand(
@@ -2174,6 +2227,37 @@ impl Plan {
         let body = w.body?;
         if self.barter.stand.is_none() {
             let toward = Self::calm_piglin(w, body.pos, r.start_near).map(|(_, p)| p);
+            // The stand goes up by the partner: one farther is walked to first, a few times (a
+            // piglin walks only to gold within 9, so a stand 27 away trades with nobody, wall 8).
+            if let Some(p) = toward
+                && dist(p, body.pos) > r.partner_near
+                && self.barter.partner_walks < r.partner_walks
+            {
+                self.barter.partner_walks += 1;
+                match self.partner_walk(w, tick, r, p) {
+                    Ok(walk) => {
+                        self.walks += 1;
+                        self.note(
+                            tick,
+                            "barter walk to the partner".to_owned(),
+                            format!(
+                                "{:.1} off, a walk of {} moves, every one reversible",
+                                dist(p, body.pos),
+                                walk.waypoints.as_ref().map_or(0, Vec::len)
+                            ),
+                        );
+                        self.barter_begin(
+                            tick,
+                            Task::Explore(walk),
+                            "barter walk to the partner".to_owned(),
+                        );
+                    }
+                    Err(why) => {
+                        self.note(tick, "barter walk to the partner refused".to_owned(), why)
+                    }
+                }
+                return Some(Controls::default());
+            }
             match site(w, feet, toward, &self.barter.refused, r) {
                 Some(s) => {
                     self.barter.stand = Some(s);
@@ -2190,14 +2274,9 @@ impl Plan {
                     );
                 }
                 None => {
-                    self.barter_note(
-                        tick,
-                        r.note_every,
-                        "no stand",
-                        "barter: no stand site".to_owned(),
-                        format!("none within {} of {feet:?}", r.stand_radius),
-                    );
-                    return Some(Controls::default());
+                    let why = format!("no stand site within {} of {feet:?}", r.stand_radius);
+                    // An `out` end, never an idle to the stall clock (wall 8).
+                    return self.barter_end(w, tick, Row::Out, why);
                 }
             }
         }
