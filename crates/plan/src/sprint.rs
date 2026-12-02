@@ -488,6 +488,7 @@ impl Plan {
             | Task::Dragon(_)
             | Task::Stash(_)
             | Task::Give(_) // barter (82)
+            | Task::Brew(_)
             | Task::Fetch(_) => (inner, None),
         }
     }

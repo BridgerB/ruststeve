@@ -35,7 +35,7 @@ pub type Cell = (i32, i32, i32);
 /// bricks). A position on record is then followed through every change. Water and lava are not
 /// cells here: clojurecraft found one fact per fluid cell froze a forest run (600,000 water
 /// cells); fluids become per-chunk pools later.
-const WATCHED: [BlockKind; 21] = [
+const WATCHED: [BlockKind; 22] = [
     BlockKind::CraftingTable,
     BlockKind::Furnace,
     // A chest (issue 77, brain/ruststeve/design/chests.md): one the bot placed (the server's
@@ -70,6 +70,9 @@ const WATCHED: [BlockKind; 21] = [
     // End's leg wears (its carving then followed as a change at the position).
     BlockKind::Pumpkin,
     // <<< pumpkin
+    // >>> potions (issue 85): the brewing stand the bot placed, opened again for each brew.
+    BlockKind::BrewingStand,
+    // <<< potions
 ];
 
 // >>> barter (82)

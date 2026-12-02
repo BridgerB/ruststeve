@@ -5,8 +5,8 @@ type: reference
 tags: [world, entities, metadata, inventory, slots]
 aliases: [seen_vel, seen velocity, kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@9c0a56e clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@e49ef40d clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
   - "ruststeve:crates/world/src/lib.rs#pub fn admiring(&self) -> bool {"
@@ -66,6 +66,7 @@ related:
 
 ## Issue 16e: what the world keeps that it used to drop
 - **Wear**: `Inventory.wear` holds each slot's `damage`/`max_damage` from its components, and `Inventory::uses_left(slot)` is max damage (the component, else `item_props::max_damage`) less damage; `None` for an item that does not wear. A pickaxe wearing out was invisible to the planner before (blaze wall 7). `Inventory.truncated_by` counts slots cut short by the component that stopped them.
+- **Potions** (issue 85): `Inventory.potions` holds the potion each slot's stack names (a `minecraft:potion` registry id; `Inventory::potion_at(slot)` gives its name), `Inventory.carried_potion` the cursor's, and `Window.potions` an open window's slots' (a brewing stand's bottles). A water bottle, an awkward and a fire resistance potion are all `Potion`; only this tells them apart.
 - **Entities** keep their `uuid`, the `velocity` the server last set (a fireball's heading), the newest 4 entity-event `statuses`, and the newest 4 damage events on them (`hurts`: type, and whether the bot dealt it). A real server sends no hurt animation for a mob, so a damage event naming the bot is how a swing is known to land.
 - **Seen velocity** (issue 76, the bow's lead): `Entity::seen_vel` is blocks a server tick, over the position samples of the last `SEEN_VEL_WINDOW_INTERVALS` (3) intervals of the kind (`seen_track`, oldest first; `update_interval` is `EntityType.updateInterval`, 3 for most mobs, from the generated table), counted in `World::ticks` (the server's own clock steps only at `set_time`, 20 at a time). A move is a sample, and so is an `entity_position_sync` (the server sends one on an on-ground change, `ServerEntity.sendChanges`, probe 46172939137); a `teleport_entity` starts the history again (the server sends it only to riders, `Entity.sendTeleportTransitionToRidingPlayers`), as does a speed over `SEEN_VEL_MAX` (4 b/tick, over a fall's 3.92). When every gap in the window is near a whole interval (moves on the cadence) the span is rounded to whole intervals, so a packet a tick late or early costs nothing; a stream with shorter gaps (a move a tick: `needsSync`, dirty data) takes the span as it is. `seen_vel_at` is the tick it was taken (its age). `Entity::seen_vel_now(now)` is zero once no move has come for 2 intervals (no move is sent for a position that did not change). A shooter leads from `pos + vel * (age + 1)`: the sample's age, and the tick the release goes out before the look.
 - **Entity data cut short** ends the packet's entries with `MetaValue::Unread(serializer)`; the world counts it in `metadata_unread` and keeps the value the entry would have replaced. Since issue 20b a `PARTICLE` entry of an area effect cloud reads whole (`MetaValue::Particle`: `dragon_breath` with its power, `entity_effect` with its colour), so the dragon's breath and fireball clouds are not cut short; any other particle kind still stops the read.

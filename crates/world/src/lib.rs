@@ -490,9 +490,31 @@ pub struct Inventory {
     /// wearing out was invisible, blaze wall 7). A slot not here is unworn.
     #[serde(default)]
     pub wear: BTreeMap<i16, Wear>,
+    /// The potion each slot's stack names (issue 85): a water bottle, an awkward potion and a
+    /// fire resistance potion are all `Potion`, told apart only by this. A slot not here names
+    /// none. Ids are the `minecraft:potion` registry's (`registries::POTION`).
+    #[serde(default)]
+    pub potions: BTreeMap<i16, u32>,
+    /// The potion the stack on the cursor names.
+    #[serde(default)]
+    pub carried_potion: Option<u32>,
 }
 
 impl Inventory {
+    /// The cursor as the server sent it: its stack and the potion it names.
+    fn set_carried(&mut self, s: Option<Slot>) {
+        self.carried = s.and_then(Self::stack);
+        self.carried_potion = s.and_then(Slot::potion).filter(|_| self.carried.is_some());
+    }
+
+    /// The potion the stack in `slot` names, by registry name (issue 85).
+    pub fn potion_at(&self, slot: i16) -> Option<&'static str> {
+        let id = *self.potions.get(&slot)?;
+        data::generated::registries::POTION
+            .get(usize::try_from(id).ok()?)
+            .copied()
+    }
+
     fn stack(s: Slot) -> Option<(ItemKind, i32)> {
         let (item, count) = s.stack()?;
         (count > 0).then(|| (ItemKind::from_id(item), count))
@@ -525,12 +547,21 @@ impl Inventory {
                 self.wear.remove(&slot);
             }
         }
+        match s.potion() {
+            Some(p) if self.slots.contains_key(&slot) => {
+                self.potions.insert(slot, p);
+            }
+            Some(_) | None => {
+                self.potions.remove(&slot);
+            }
+        }
     }
 
     /// Every slot emptied (a whole-window refresh).
     fn clear(&mut self) {
         self.slots.clear();
         self.wear.clear();
+        self.potions.clear();
     }
 
     /// Uses left on the stack in `slot`: its max damage (the component, else the item's
@@ -721,6 +752,9 @@ pub struct Window {
     /// a chest's window says nothing of its block).
     #[serde(default)]
     pub block: Option<BlockPos>,
+    /// The potion each of its slots' stacks names (issue 85: a brewing stand's bottles).
+    #[serde(default)]
+    pub potions: BTreeMap<i16, u32>,
 }
 
 impl Window {
@@ -2139,6 +2173,7 @@ impl World {
                 // cursor is forgotten here and a `set_cursor_item` restores it when it holds
                 // something (clojurecraft's `click` does the same).
                 self.inventory.carried = None;
+                self.inventory.carried_potion = None;
                 vec![Effect::Send(C2s::ContainerClick {
                     window,
                     state_id,
@@ -2582,11 +2617,15 @@ impl World {
                     w.state_id = *state_id;
                     w.size = i16::try_from(slots.len()).unwrap_or(0);
                     w.slots.clear();
+                    w.potions.clear();
                     let mut mirror = Vec::new();
                     for (i, s) in slots.iter().enumerate() {
                         let Ok(i) = i16::try_from(i) else { continue };
                         if let Some(stack) = Inventory::stack(*s) {
                             w.slots.insert(i, stack);
+                            if let Some(p) = s.potion() {
+                                w.potions.insert(i, p);
+                            }
                         }
                         if let Some(inv) = w.inventory_slot(i) {
                             mirror.push((inv, *s));
@@ -2595,7 +2634,7 @@ impl World {
                     for (inv, s) in mirror {
                         self.inventory.put(inv, s);
                     }
-                    self.inventory.carried = carried.and_then(Inventory::stack);
+                    self.inventory.set_carried(*carried);
                     self.window_moved(*window, *state_id);
                     self.fold_chest();
                 } else if *window == 0 {
@@ -2607,7 +2646,7 @@ impl World {
                             self.inventory.put(i, *s);
                         }
                     }
-                    self.inventory.carried = carried.and_then(Inventory::stack);
+                    self.inventory.set_carried(*carried);
                 }
             }
             S2c::ContainerSetSlot {
@@ -2621,6 +2660,10 @@ impl World {
                     match Inventory::stack(*item) {
                         Some(stack) => w.slots.insert(*slot, stack),
                         None => w.slots.remove(slot),
+                    };
+                    match item.potion().filter(|_| w.slots.contains_key(slot)) {
+                        Some(p) => w.potions.insert(*slot, p),
+                        None => w.potions.remove(slot),
                     };
                     let inv = w.inventory_slot(*slot);
                     if let Some(inv) = inv {
@@ -2778,7 +2821,7 @@ impl World {
             }
             // The cursor carries no state id: it never answers a click on its own (the slot the
             // click emptied or filled does).
-            S2c::SetCursorItem { item } => self.inventory.carried = Inventory::stack(*item),
+            S2c::SetCursorItem { item } => self.inventory.set_carried(Some(*item)),
             S2c::PlayerCombatKill { player_id, death } => {
                 if Some(*player_id) == self.player.entity_id {
                     self.death = Some(death.clone());
@@ -3690,3 +3733,83 @@ mod barter_tests {
     }
 }
 // <<< barter
+
+#[cfg(test)]
+mod potion_tests {
+    use super::*;
+
+    fn potion(p: u32, count: i32) -> Slot {
+        Slot::Potion {
+            item: ItemKind::Potion.id(),
+            count,
+            potion: p,
+        }
+    }
+
+    fn id(name: &str) -> u32 {
+        data::generated::registries::POTION
+            .iter()
+            .position(|n| *n == name)
+            .and_then(|i| u32::try_from(i).ok())
+            .unwrap_or(u32::MAX)
+    }
+
+    /// Issue 85: the potion a slot names is kept in the inventory, in an open window and on the
+    /// cursor, and forgotten when the slot empties or holds a plain item.
+    #[test]
+    fn potions_are_kept_by_slot_window_and_cursor() {
+        let mut w = World::new();
+        w.fold(&S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 1,
+            slot: 36,
+            item: potion(id("fire_resistance"), 1),
+        });
+        assert_eq!(w.inventory.potion_at(36), Some("fire_resistance"));
+        w.fold(&S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 2,
+            slot: 36,
+            item: Slot::item(ItemKind::GlassBottle.id(), 1),
+        });
+        assert_eq!(w.inventory.potion_at(36), None);
+        w.fold(&S2c::OpenScreen {
+            window: 3,
+            menu: 11,
+        });
+        let mut slots = vec![Slot::Empty; 41];
+        slots[0] = potion(id("water"), 1);
+        slots[3] = Slot::item(ItemKind::NetherWart.id(), 1);
+        slots[5] = potion(id("awkward"), 1);
+        w.fold(&S2c::ContainerSetContent {
+            window: 3,
+            state_id: 4,
+            slots,
+            carried: Some(potion(id("water"), 1)),
+        });
+        let win = w
+            .window
+            .as_ref()
+            .map(|x| x.potions.clone())
+            .unwrap_or_default();
+        assert_eq!(win.get(&0).copied(), Some(id("water")));
+        assert_eq!(win.get(&3), None);
+        // Window slot 5 is the inventory's first main slot (9).
+        assert_eq!(w.inventory.potion_at(9), Some("awkward"));
+        assert_eq!(w.inventory.carried_potion, Some(id("water")));
+        w.fold(&S2c::ContainerSetSlot {
+            window: 3,
+            state_id: 5,
+            slot: 0,
+            item: potion(id("awkward"), 1),
+        });
+        let win = w
+            .window
+            .as_ref()
+            .map(|x| x.potions.clone())
+            .unwrap_or_default();
+        assert_eq!(win.get(&0).copied(), Some(id("awkward")));
+        w.fold(&S2c::SetCursorItem { item: Slot::Empty });
+        assert_eq!(w.inventory.carried_potion, None);
+    }
+}
