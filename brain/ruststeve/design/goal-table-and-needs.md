@@ -6,7 +6,7 @@ tags: [plan, goals, needs, make, crafting]
 aliases: [block needs, holds, place-table, mine-stone, stone-tools, goals.toml, goal table, needs planner, plan::make, make, producer rows, craft rows, kit, wood, Aim::Table, --goal table, producer order, craft-now, make differential]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@f2408e5 clojurecraft@be85a92
+verifiedAgainst: ruststeve@b27b3358 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#pub fn make<'a>("
   - "ruststeve:crates/plan/src/make.rs#fn producer_order(counts: &Counts, row: &Row) -> (i32, i32) {"
@@ -69,7 +69,7 @@ The `eyes` row provides `item:ender_eye`; `plan::eyes::eyes_row` sets its count 
 
 ## Issues 19 and 20: the way home and the End kit
 - Rows `home-eyes`, `home-sticks` and `home-table` are the way home's steps ([[forest-base]], [[way-home]]); `end-kit` (priority 17) provides three stone pickaxes, an iron sword and iron boots, made where the bot stands over the portal room ([[end-portal]]).
-- Each later subsystem reads its own section into `Goals` and `Table`, every one `#[serde(default)]`: `[overland]`, `[stronghold]`, `[home]`, `[portal_way]`, `[fortress_way]`, `[eyes]`, `[end_kit]` (the kit's targets, the stairs' top and the bow line's numbers). `[survival]` gains `travel_way` (issue 18c: the heading's points to the warped forest).
+- Each later subsystem reads its own section into `Goals` and `Table`, every one `#[serde(default)]`: `[overland]`, `[stronghold]`, `[home]`, `[portal_way]`, `[fortress_way]`, `[eyes]`, `[end_kit]` (the kit's targets, the stairs' top and the bow line's numbers), `[barter]` (issue 82: the barter's numbers, [[barter]]). `[survival]` gains `travel_way` (issue 18c: the heading's points to the warped forest).
 
 ## Checked against clojurecraft
 `make-expected.txt` is clojurecraft's own `make/next-row` (at be85a92, a one-off oracle in its flake shell, outside this repo) toward the kit with a table of the kit and gather-log rows, for all 480 inventories of oak logs 0-3, planks 0-4, sticks 0-5 and tables 0-1: **480 of 480** choices equal. `make-expected-stone.txt` (issue 11b): toward `stone-pickaxe` with the stone-pickaxe, gather-log, place-table and mine-stone rows, 1,920 inventories of logs, planks, sticks, tables, cobblestone and wooden pickaxes, with and without a remembered table: **1,920 of 1,920** equal.

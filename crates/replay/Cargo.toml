@@ -38,6 +38,12 @@ path = "src/bin/whom.rs"
 name = "cuts"
 path = "src/bin/cuts.rs"
 
+# >>> barter (82): memory by kind under today's watched rule.
+[[bin]]
+name = "memkinds"
+path = "src/bin/memkinds.rs"
+# <<< barter
+
 [dependencies]
 data = { path = "../data" }
 plan = { path = "../plan" }

@@ -75,6 +75,19 @@ const WATCHED: [BlockKind; 22] = [
     // <<< potions
 ];
 
+// >>> barter (82)
+/// Gold for the piglins' barter (issue 82, brain/ruststeve/design/barter.md), watched like
+/// `WATCHED` (only a block seen with an exposed face is remembered, `Seen::check`): nether gold
+/// ore (2 to 6 nuggets), a gold block (9 ingots; a bastion's treasure) and gilded blackstone (a
+/// bastion's walls, a chance of nuggets). Kept apart from `WATCHED`'s fixed-length list so the
+/// lists other issues grow do not meet in one line.
+const BARTER_WATCHED: [BlockKind; 3] = [
+    BlockKind::NetherGoldOre,
+    BlockKind::GoldBlock,
+    BlockKind::GildedBlackstone,
+];
+// <<< barter
+
 /// The End's kinds (issue 20b), watched in the End only: end stone is the island's ground and
 /// the dragon-immune pillar block (#dragon_immune, the 26.1.2 jar); iron bars cage two spikes;
 /// bedrock is each spike's top and the exit portal's (probe 45863427332: 10 bedrock tops, 146
@@ -110,7 +123,9 @@ pub fn watched(state: u32) -> bool {
     let Some(kind) = data::block_of_state(state) else {
         return false;
     };
-    WATCHED.contains(&kind) || block_tag("logs").is_some_and(|logs| logs.contains(&kind))
+    WATCHED.contains(&kind)
+        || BARTER_WATCHED.contains(&kind) // barter (82)
+        || block_tag("logs").is_some_and(|logs| logs.contains(&kind))
 }
 
 /// Whether a block state is a kind memory watches in `dimension`: `watched`, and in the End
@@ -1433,6 +1448,40 @@ mod tests {
             None
         );
     }
+
+    // >>> barter (82)
+    /// Issue 82: gold is watched, and by the same rule: an ore sealed in netherrack never enters
+    /// memory, one with an air face does once a source sees it, and none without one (gen-xray).
+    #[test]
+    fn gold_is_watched_and_remembered_only_when_exposed() {
+        let nether = "minecraft:the_nether";
+        for k in [
+            BlockKind::NetherGoldOre,
+            BlockKind::GoldBlock,
+            BlockKind::GildedBlackstone,
+        ] {
+            assert!(super::watched(state(k)), "{k:?}");
+        }
+        let ore = state(BlockKind::NetherGoldOre);
+        let rack = Some(state(BlockKind::Netherrack));
+        let mut m = Memory::new();
+        assert_eq!(
+            Seen::check(nether, (5, 40, 5), ore, [rack; 6], Some(sight::Source::Ray)),
+            None
+        );
+        assert!(m.latest(nether, (5, 40, 5)).is_none());
+        let mut open = [rack; 6];
+        open[4] = Some(state(BlockKind::Air));
+        assert_eq!(Seen::check(nether, (6, 40, 5), ore, open, None), None);
+        let seen = Seen::check(nether, (6, 40, 5), ore, open, Some(sight::Source::Ray));
+        assert!(seen.is_some());
+        if let Some(seen) = seen {
+            assert!(m.record(seen, 7));
+        }
+        assert_eq!(m.latest(nether, (6, 40, 5)).map(|s| s.state), Some(ore));
+        assert!(m.latest(nether, (5, 40, 5)).is_none());
+    }
+    // <<< barter
 
     #[test]
     fn one_air_face_is_enough() {

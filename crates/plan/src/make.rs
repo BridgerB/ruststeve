@@ -219,6 +219,10 @@ pub struct Goals {
     #[serde(default)]
     pub pearls: crate::pearls::PearlRules,
     // <<< pearls
+    // >>> barter (82): `[barter]`, the barter's numbers.
+    #[serde(default)]
+    pub barter: crate::barter::BarterRules,
+    // <<< barter
     // >>> base (P5, issue 18d): `[base]`, the forest base's numbers.
     #[serde(default)]
     pub base: crate::base::Base,
@@ -754,6 +758,9 @@ pub struct Table {
     // >>> pearls
     pub pearls: crate::pearls::PearlRules,
     // <<< pearls
+    // >>> barter (82)
+    pub barter: crate::barter::BarterRules,
+    // <<< barter
     // >>> base
     pub base: crate::base::Base,
     // <<< base
@@ -937,6 +944,9 @@ impl Table {
             // >>> pearls
             pearls: g.pearls.clone(),
             // <<< pearls
+            // >>> barter (82)
+            barter: g.barter.clone(),
+            // <<< barter
             survival: SurvivalRules {
                 hungry_below: g.survival.hungry_below,
                 food_reserve: g.survival.food_reserve,
@@ -1506,6 +1516,9 @@ mod tests {
             always: Vec::new(),
             survival: Survival::default(),
             pearls: crate::pearls::PearlRules::default(),
+            // >>> barter (82)
+            barter: crate::barter::BarterRules::default(),
+            // <<< barter
             base: crate::base::Base::default(),
             overland: crate::overland::OverlandRules::default(),
             stronghold: crate::stronghold::StrongholdRules::default(),
