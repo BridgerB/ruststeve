@@ -791,6 +791,9 @@ pub struct Plan {
     pub explore_legs: u32,
     #[serde(default)]
     pub explore_reach: f64,
+    /// The explore's own progress invariant (G2b, `explore::Stall`).
+    #[serde(default)]
+    pub explore_stall: explore::Stall,
     // <<< wood explore (G2)
     /// The lit portal's inside cell, once seen (issue 14c; issue 15 walks back to it).
     #[serde(default)]
@@ -1208,8 +1211,9 @@ impl Plan {
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
             explored: Vec::new(),
-            explore_legs: 0,    // wood explore (G2)
-            explore_reach: 0.0, // wood explore (G2)
+            explore_legs: 0,                          // wood explore (G2)
+            explore_reach: 0.0,                       // wood explore (G2)
+            explore_stall: explore::Stall::default(), // explore invariant (G2b)
             portal: None,
             ignored_foes: Vec::new(),
             event_count: 0,

@@ -1,0 +1,53 @@
+# The wood explore's own progress invariant (G2b, docs/problems/seeds.md, plan::explore).
+#
+# With no log in view the bot walks legs along a compass quarter (G2). A leg that fails turns the
+# heading; nothing watched the explore as a whole. On the `shore` seed (race 46917813380,
+# fb67aab1) rs-l00-b08 stood in the badlands' terracotta at (141, 64, 137) from tick 2,560 to the
+# cap, 150 legs each failing NoPath in 0 to 20 ticks, its farthest from the start held at 146 from
+# tick 940; rs-l00-b02 the same at (187, 63, 142), 150. When the farthest from the start stops
+# growing, the explore changes mode: across to seen land farther out (wading and swimming, #71),
+# else stairs up a wall beside the feet, else the next quarter. Each change is a ledger note.
+
+[stall]
+# Ticks the farthest distance from the start may go without growing by `reach_step` before the
+# explore changes mode. Two game minutes: a healthy explore gains 44 a leg in 200 to 300 ticks
+# (race 46917813380's legs), and b08's walk back across its start (legs 6 to 10, ticks 1,080 to
+# 2,500: 1,420 ticks over new ground with no growth) stays under it.
+ticks = 2400
+# After a change, the next one comes this soon if the farthest has still not grown: the mode
+# just tried did not get the bot out (a stairs cut is 6 stairs, b11's took 2,680 ticks by hand;
+# 600 is three walk patiences, walk::PATIENCE_TICKS 200).
+again = 600
+# Growth smaller than this is not progress (blocks on the plane). A leg gains 44
+# (explore::wood_explore's gain); b08 paced within 10 of one cell for 15,000 ticks.
+reach_step = 8.0
+# An explore not chosen for this many ticks (a log found, the bot gone on to other work) starts
+# its clock again from where the bot stands when it next explores. Equal to `ticks`.
+gap = 2400
+
+[across]
+# Land the bot has seen, standable, farther from the start than the feet are by `reach_step`
+# (not the farthest: b08 had stood 146 out to the west and stalled 125 out to the south-east),
+# within `radius` of the feet on the plane and at least `min` away, within `ys` up or down of the
+# feet: routed with wading and swimming (#71), a found route only. b02 swam to (187, 65, 142)
+# 10 blocks off and stood there; 32 is the relocate swim's own reach (escape::SWIM_TO).
+radius = 32
+min = 8
+ys = 8
+# Routes searched for one change, nearest land first (each a walk's search, path::plan).
+tries = 4
+# Land within this of a cell already tried by a change is not tried again (blocks on the plane);
+# the last `keep` tried are held.
+near = 8.0
+keep = 16
+
+[climb]
+# A wall beside the feet: along a quarter, a seen solid block at the head's height (feet + 1)
+# within `ahead` cells, so no jump goes over it. The stairs up (stairs::Stairs::up) cut into it.
+ahead = 2
+# Only through blocks quick to break with what is held: the first stair's three cells within
+# this many ticks in all (data::dig::break_ticks). Dirt or sand by hand is 15 a block, a log 60;
+# terracotta by hand is 125, and its drop never comes (a pickaxe harvests it), so each cell also
+# waits out the dig's collect (dig::COLLECT_TICKS 300): b08's cliff would take about 1,300 ticks
+# a stair. 200 lets three dirt cells or two logs through, never stone or terracotta by hand.
+max_ticks = 200
