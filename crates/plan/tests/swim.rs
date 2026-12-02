@@ -1,0 +1,204 @@
+//! Issue 71 (docs/problems/swim.md), on hand-built overworld worlds: a route starts in shallow
+//! water and swims across deep water, and a bot in a two-deep pit with its air running out gets
+//! its head out, the planner and the physics stepped together.
+
+use std::sync::Arc;
+
+use data::{BlockKind, ItemKind};
+use plan::path::{self, Cells, Goal, MoveKind, Status};
+use plan::{Aim, Plan, make};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+/// An overworld of stone to y 63 (its top), air over it, chunk columns -1 to 2 each way; the feet
+/// at `pos`.
+fn world(pos: [f64; 3]) -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -1..=2 {
+        for z in -1..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.held = 0;
+    w
+}
+
+fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(k),
+    }));
+}
+
+fn table() -> Arc<make::Table> {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/goals.toml"
+    ))
+    .unwrap_or_default();
+    let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+}
+
+fn noted(p: &Plan, what: &str) -> bool {
+    p.events.iter().any(|e| e.what.starts_with(what))
+}
+
+fn notes(p: &Plan) -> Vec<String> {
+    p.events.iter().map(|e| e.what.clone()).collect()
+}
+
+/// One tick of the body under `c` (the physics the bot runs).
+fn move_body(w: &mut World, c: &physics::Controls) {
+    let Some(body) = w.body else { return };
+    let next = {
+        let solid = |x, y, z| w.solid(x, y, z);
+        let fluid = |x, y, z| w.fluid(x, y, z);
+        let surface = |x, y, z| w.surface(x, y, z);
+        physics::step_fed(&solid, &fluid, &surface, &body, c, w.player.food)
+    };
+    w.body = Some(next);
+    w.player.pos = Some(next.pos);
+}
+
+/// A pond `r` round (x and z within `r` of `(cx, cz)`) dug from y 63 down `deep` blocks and
+/// filled with source water.
+fn pond(w: &mut World, (cx, cz): (i32, i32), r: i32, deep: i32) {
+    for x in cx - r..=cx + r {
+        for z in cz - r..=cz + r {
+            for y in 64 - deep..=63 {
+                set(w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_route_starts_in_shallow_water() {
+    // Race 45954274931 lanes 2 and 3: a layer of water over the ground, every walk NoPath ("the
+    // feet cell is water"). A pond 1 deep, 5 x 5, the feet in its middle on its floor.
+    let mut w = world([8.5, 63.0, 8.5]);
+    pond(&mut w, (8, 8), 2, 1);
+    let goal = Goal::Block { pos: (16, 64, 8) };
+    // The plain search keeps clojurecraft's rule: liquids are walls, so no start.
+    let dry = path::plan(&w, (8, 63, 8), &goal, 2000);
+    assert_eq!(dry.status, Status::None, "{dry:?}");
+    // Wading on (the walker's cells): a start in the water, waded to the bank and onto it.
+    let wet = path::plan_over(Cells::new(&w).wading(), (8, 63, 8), &goal, 2000, 1.0);
+    assert_eq!(wet.status, Status::Found, "{wet:?}");
+    assert_eq!(wet.from, Some((8, 63, 8)), "{wet:?}");
+    assert_eq!(wet.waypoints.first(), Some(&(9, 63, 8)), "{wet:?}");
+    assert!(wet.kinds.contains(&MoveKind::JumpUp), "{wet:?}");
+    let mut cells = Cells::new(&w).wading();
+    assert!(cells.wadeable((8, 63, 8)));
+    assert!(!cells.swimmable((8, 63, 8)));
+    // A waded cell costs the water's pace: 1 / 0.454.
+    let pace = cells.pace((9, 63, 8));
+    assert!(
+        (pace - 1.0 / physics::water_pace_factor()).abs() < 1e-9,
+        "{pace}"
+    );
+    assert!((physics::water_pace_factor() - 0.454).abs() < 0.001);
+}
+
+#[test]
+fn a_route_swims_across_deep_water_and_climbs_out() {
+    // A channel 3 deep and 10 wide (x 4 to 13) across the whole loaded world (z -16 to 47).
+    let mut w = world([2.5, 64.0, 8.5]);
+    for x in 4..=13 {
+        for z in -16..=47 {
+            for y in 61..=63 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+    let goal = Goal::Block { pos: (16, 64, 8) };
+    // A plain walk has no way over: liquids are walls and there is no way round.
+    let dry = path::plan(&w, (2, 64, 8), &goal, 4000);
+    assert_ne!(dry.status, Status::Found, "{dry:?}");
+    let wet = path::plan_over(Cells::new(&w).wading(), (2, 64, 8), &goal, 4000, 1.0);
+    assert_eq!(wet.status, Status::Found, "{wet:?}");
+    // Down into the water at its first cell, swum across, up onto the far bank.
+    assert!(wet.waypoints.contains(&(4, 63, 8)), "{wet:?}");
+    assert!(
+        wet.kinds.iter().filter(|k| **k == MoveKind::Swim).count() >= 8,
+        "{wet:?}"
+    );
+    assert_eq!(wet.waypoints.last(), Some(&(16, 64, 8)), "{wet:?}");
+    // Every swum cell has water under it and air over it.
+    let mut cells = Cells::new(&w).wading();
+    assert!(cells.swimmable((8, 63, 8)));
+    assert!(!cells.wadeable((8, 63, 8)));
+}
+
+#[test]
+fn in_a_two_deep_pit_with_air_running_out_the_bot_surfaces() {
+    // Race 46045482138 lane 5 drowned idle in a pit in the End; the one air rule now holds in
+    // every dimension. A pit two deep at (8, 62 to 63, 8), full of water, the feet at its bottom.
+    let mut w = world([8.5, 62.0, 8.5]);
+    for y in 62..=63 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    w.player.air = Some(80);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..200 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let body = w.body.unwrap_or_default();
+        if !body.eye_in_water && body.pos[1] >= 63.0 {
+            out = Some(tick);
+            break;
+        }
+    }
+    assert!(
+        noted(&p, "air: head out of the water at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    let body = w.body.unwrap_or_default();
+    assert!(
+        out.is_some(),
+        "still under at {:?}: {:?}",
+        body.pos,
+        notes(&p)
+    );
+}

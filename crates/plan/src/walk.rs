@@ -209,6 +209,19 @@ pub struct More {
     #[serde(default)]
     pub held: Option<crate::moves::Hold>,
     // <<< strafe
+    /// This walk has held jump in water to swim (issue 71), and said so once.
+    #[serde(default)]
+    pub swam: bool,
+}
+
+/// How far a body's feet may be from a water waypoint's floor line and have reached it
+/// (issue 71): swimming with jump held, the feet bob from under the surface cell's floor line
+/// to about half a block over it.
+pub const SWIM_REACH: f64 = 1.0;
+
+/// Is the block at `c` water (issue 71)?
+fn water_at(w: &World, (x, y, z): Cell) -> bool {
+    w.block_at(BlockPos::new(x, y, z)) == Some(data::BlockKind::Water)
 }
 
 /// A side of `feet` drops to lava: the cell beside its floor is lava, or open with lava within
@@ -458,6 +471,20 @@ impl Walk {
                 format!("{:?} more than {PICKUP_RISE} over it", self.target),
             ));
         }
+        // Issue 71: a route through water says how much it wades and swims.
+        let mut cells = self.cells(w);
+        let wade = r.waypoints.iter().filter(|c| cells.wadeable(**c)).count();
+        let swim = r.waypoints.iter().filter(|c| cells.swimmable(**c)).count();
+        if wade + swim > 0 {
+            self.more.said.push((
+                "walk: route through water".to_owned(),
+                format!(
+                    "{wade} cells waded, {swim} swum of {}; {:?}",
+                    r.waypoints.len(),
+                    r.status
+                ),
+            ));
+        }
         self.waypoints = Some(r.waypoints);
         self.more.kinds = r.kinds;
         self.more.from = r.from;
@@ -484,7 +511,7 @@ impl Walk {
 
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
     fn cells<'a>(&self, w: &'a World) -> path::Cells<'a> {
-        match (self.more.far, self.more.keep) {
+        let cells = match (self.more.far, self.more.keep) {
             (true, keep) if self.more.water => {
                 path::Cells::far_over_water(w, keep.unwrap_or(path::BRIDGE_RESERVE))
             }
@@ -492,6 +519,13 @@ impl Walk {
             (false, _) => path::Cells::new(w),
             (true, None) => path::Cells::far(w),
             (true, Some(keep)) => path::Cells::far_keeping(w, keep),
+        };
+        // Issue 71: every walk may wade and swim (docs/problems/swim.md), but an overland leg
+        // that bridges a river, which lays its way over the water as it always has.
+        if self.more.water {
+            cells
+        } else {
+            cells.wading()
         }
     }
 
@@ -621,7 +655,10 @@ impl Walk {
             };
             let (wx, wy, wz) = next;
             let wc = [f64::from(wx) + 0.5, f64::from(wy), f64::from(wz) + 0.5];
-            if horizontal(pos, wc) > WAYPOINT_REACH || (pos[1] - f64::from(wy)).abs() > 0.5 {
+            // A water waypoint (issue 71) is reached bobbing: a swimming body's feet ride from
+            // under the surface cell to half over it.
+            let rise = if water_at(w, next) { SWIM_REACH } else { 0.5 };
+            if horizontal(pos, wc) > WAYPOINT_REACH || (pos[1] - f64::from(wy)).abs() > rise {
                 break next;
             }
             self.at += 1;
@@ -651,7 +688,27 @@ impl Walk {
             pos[1].floor() as i32,
             pos[2].floor() as i32,
         )) == Some(data::BlockKind::SoulSand);
-        let out = (follow(body, next, soul), TaskStatus::Running);
+        let mut c = follow(body, next, soul);
+        // Issue 71: in water, jump is held to swim up (vanilla's `jumpInLiquid`), so a swim
+        // keeps the head over the surface and a wade rises to a bank's lift; never toward a
+        // waypoint under the feet.
+        if (body.in_water || water_at(w, path::feet_cell(pos)))
+            && f64::from(next.1) >= pos[1].floor()
+        {
+            c.jump = true;
+            if !self.more.swam {
+                self.more.swam = true;
+                self.more.said.push((
+                    "walk: swim up in water".to_owned(),
+                    format!(
+                        "feet {:?}, eyes under {}, next {next:?}; jump held",
+                        path::feet_cell(pos),
+                        body.eye_in_water
+                    ),
+                ));
+            }
+        }
+        let out = (c, TaskStatus::Running);
         self.edge_sneak(w, body, next, out)
     }
 
