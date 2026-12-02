@@ -4415,6 +4415,11 @@ impl Plan {
             // <<< sprint
             self.refused_areas.push((log, tick + FAILURE_MEMORY_TICKS));
         }
+        // >>> canopy (G3): on a tree's crown with no way down, down through the leaves.
+        if let Some(t) = self.canopy_down(w, tick) {
+            return t;
+        }
+        // <<< canopy
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
         // explore, which finds others, before counting a failed choice.
         for _ in 0..CANDIDATES_PER_TICK {

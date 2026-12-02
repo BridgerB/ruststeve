@@ -1289,4 +1289,9 @@ stock_ticks = 6000
 # 46810170999: 23 bots shot dead before the kit, walking back out to ore between retreats.
 hold_health = 13.0
 hold_clear = 200
+# On a tree's crown with no way down, the leaves under the feet are dug when the fall after is at
+# most 3 open cells: vanilla fall damage is the blocks fallen less 3 (LivingEntity
+# calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a
+# spruce's crown.
+canopy_drop = 3
 # <<< iron search (gen)

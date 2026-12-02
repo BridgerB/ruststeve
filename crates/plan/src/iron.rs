@@ -110,6 +110,9 @@ pub struct IronRules {
     /// ... until health is back over `hold_health`, or no shooter has been near for this many
     /// ticks.
     pub hold_clear: u64,
+    /// On a tree's crown with no way down, the leaves under the feet are dug only when the fall
+    /// after is at most this many open cells onto a floor seen.
+    pub canopy_drop: i32,
 }
 
 impl Default for IronRules {
@@ -144,6 +147,7 @@ impl Default for IronRules {
             stock_ticks: 6000,
             hold_health: 13.0,
             hold_clear: 200,
+            canopy_drop: 3,
         }
     }
 }
@@ -223,6 +227,8 @@ pub struct IronCounts {
     pub tunnel_fresh: u32,
     pub tunnel_turned: u32,
     pub tunnel_spent: u32,
+    /// Leaves dug under the feet on a tree's crown with no way down.
+    pub canopy_digs: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -983,7 +989,7 @@ impl Plan {
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
                  strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
                  refused {}, headings refused {}, relocations {}; ore walks ending short {}; \
-                 other rows' tunnels fresh {} turned {} spent {}",
+                 other rows' tunnels fresh {} turned {} spent {}; canopy digs {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -1010,7 +1016,8 @@ impl Plan {
                 c.ore_short,
                 c.tunnel_fresh,
                 c.tunnel_turned,
-                c.tunnel_spent
+                c.tunnel_spent,
+                c.canopy_digs
             ),
         );
     }
@@ -1331,6 +1338,53 @@ impl Plan {
             ),
         );
         Some(Task::Stairs(Box::new(Stairs::level(away, tick))))
+    }
+
+    /// On a tree's crown with no walk to any log and no explore (G3): the leaves under the feet are
+    /// dug, the bot dropping a layer, when the fall after is at most `canopy_drop` open cells onto
+    /// a floor the sight rule admits (leaves are seen through: `memory::sight::SEE_THROUGH`).
+    /// Race 46810170999's rs-l04-b04 spawned on a spruce's crown at (29, 80, -67), every walk and
+    /// explore from it failed `NoPath` (5 nodes: `replan`, probe 46828044171) and it stood
+    /// there 20,000 ticks; main's cold and the bow race's cold lane had the same.
+    pub fn canopy_down(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = IronRules::default();
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let under = (feet.0, feet.1 - 1, feet.2);
+        let leaves = |c: Cell| {
+            kind(w, c).is_some_and(|k| {
+                data::generated::tags::block_tag("leaves").is_some_and(|t| t.contains(&k))
+            })
+        };
+        if !leaves(under) {
+            return None;
+        }
+        let mut drop = 0;
+        let mut y = under.1 - 1;
+        let floor = loop {
+            let c = (feet.0, y, feet.2);
+            match kind(w, c) {
+                Some(BlockKind::Air | BlockKind::CaveAir) => {
+                    drop += 1;
+                    if drop > rules.canopy_drop {
+                        return None;
+                    }
+                    y -= 1;
+                }
+                Some(_) => break c,
+                None => return None,
+            }
+        };
+        crate::seen::source(w, floor)?;
+        self.iron.counts.canopy_digs += 1;
+        self.note(
+            tick,
+            format!("canopy: dig the leaves under the feet at {under:?}"),
+            format!(
+                "no walk to a log and no explore from the crown; a fall of {drop} onto {floor:?}"
+            ),
+        );
+        Some(Task::Dig(crate::dig::Dig::new(w, under, tick)))
     }
 
     /// The iron-kit aim's stock (G3): logs held before the first descent, as the race aim's clean

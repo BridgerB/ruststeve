@@ -1003,3 +1003,28 @@ fn hurt_with_a_shooter_near_the_bot_holds_out_of_its_sight() {
     );
     assert_eq!(p.iron.holds_cover + p.iron.holds_dug, 1);
 }
+
+/// Race 46810170999's rs-l04-b04 spawned on a spruce's crown and stood there 20,000 ticks: every
+/// walk and explore failed `NoPath`. On leaves with a short fall onto a floor it sees, it digs the
+/// leaves under its feet; over a long fall it does not.
+#[test]
+fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
+    let mut w = world();
+    place_body(&mut w, [0.5, 70.0, 0.5]);
+    set(&mut w, (0, 69, 0), BlockKind::SpruceLeaves);
+    let mut p = Plan::new(Aim::IronKit);
+    // Five open cells under the leaves to the stone at 63: too far.
+    assert!(p.canopy_down(&w, 10).is_none());
+    // A layer of leaves two cells down: a fall of two.
+    set(&mut w, (0, 66, 0), BlockKind::SpruceLeaves);
+    assert!(matches!(p.canopy_down(&w, 20), Some(Task::Dig(_))));
+    assert_eq!(p.iron.counts.canopy_digs, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("canopy: dig the leaves under the feet"))
+    );
+    // Not on leaves: nothing.
+    let w = world();
+    assert!(p.canopy_down(&w, 30).is_none());
+}
