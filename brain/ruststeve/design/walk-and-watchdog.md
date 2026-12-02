@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@29c452da clojurecraft@be85a92
+lastUpdated: 2026-12-01
+verifiedAgainst: ruststeve@a863ed0a clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -59,6 +59,9 @@ In the End a side whose floor neighbour and every cell under it to the dimension
 
 ## Issue 70: a walk that looks elsewhere ([[strafe-moves]])
 `Walk::look_at(Some(point))` holds the eyes on a point while the walk goes on: each running tick the walk's own move (`step_facing`, unchanged) is turned by `moves::watching` into the same way with the look at the point's bearing, the keys from `moves::hold` (forward and a side with the sprint where the point lies within 90 of the way; a side, back and a side, or back with no sprint past that). `More::held` is the hold made, for the caller's ledger note. With no look (`None`, every walk but the End's dodges and pace) the controls are the walk's own, bit for bit (`a_walk_with_no_look_is_the_walk_it_was`). The walk's edge checks read cells, never the yaw.
+
+## Issue 71: in water (docs/problems/swim.md)
+- Every walk's cells wade and swim ([[pathfinding]]). In water the walk holds jump (a swim up keeps the head out; the bank's lift takes the body onto a bank) unless the next waypoint is under the feet, and a water waypoint counts as reached with the feet within `SWIM_REACH` (1.0) of its floor line, the body bobbing. Notes: "walk: route through water" (cells waded and swum, each route) and "walk: swim up in water" (once a walk).
 
 ## See also
 - [[strafe-moves]] - the keys and the look.

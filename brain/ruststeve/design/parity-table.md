@@ -5,8 +5,8 @@ type: reference
 tags: [parity, sim, measurement, capture, moments, real]
 aliases: [p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@09b030b
+lastUpdated: 2026-12-01
+verifiedAgainst: ruststeve@a863ed0a
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -50,6 +50,8 @@ A sim number counts only after the model agrees with a real server at the same m
 - **Survival rows** (issue 12a), on the dry landings: a moment may say `breathe = false` (no water breathing), `effects` (`effect give` in real, the model's `Life` in sim) and `summon` (a mob with no AI, no loot and kept). Drowning in a capped water shaft, standing in fire on netherrack, lava in a stone cup, a honey bottle drunk after a hunger effect (`eat:220`), and a stone sword against a cow two blocks east (`attack:13:270`, a swing each 13 ticks, the sword's full charge being 12.5). The class gains the food the server last sent and the bot's kills (deaths of entities it struck).
 - **The stated tolerance**: all but 2 of the moments match in every field (158 of 160, `TOLERANCE` in `moments.rs`; 150 of 152; 126 of 128; 117 of 119; 103 of 105; 78 of 80 with 10b; 48 of 50 before). A mismatch is a model or harness bug until shown otherwise, never tuned away.
 - **simrace**: lanes of lockstep runs in generated worlds, the same case and batch files with `source = sim`, released as `race-sim-<run>` so the insight store keeps sim beside real, never mixed.
+
+- **Swim rows** (issue 71, docs/problems/swim.md): `p04-swim-up` (jump held on the floor of a pool 3 deep, `keys:j:0`), `p04-swim-across` (forward and jump east along a channel 4 deep, `keys:fj:270`), `p04-wade-out` (1-deep water to a bank one up), `p04-air` (a water-filled tunnel, no water breathing). The class gains `air` (`Air`: full, losing, out; full for results from before). `TOLERANCE` 192.
 
 ## What the table found
 The first table matched 19 of 50. Each cause was named from a recording, then fixed:
