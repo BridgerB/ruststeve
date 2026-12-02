@@ -665,3 +665,65 @@ fn above_food_zero_the_rest_is_as_before() {
         "{all:#?}"
     );
 }
+
+// >>> sight (78 on 76's rule)
+/// A cave two high carved in the stone at (x, y, z), sealed: no face of it shows to the bot.
+fn sealed_cave(w: &mut World, (x, y, z): (i32, i32, i32)) -> [f64; 3] {
+    for yy in [y, y + 1] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, yy, z),
+            state: state(BlockKind::Air),
+        }));
+    }
+    [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
+}
+
+/// The sight rule (#76) for the food plan: the server tracks animals through rock, so a cow
+/// sealed in a cave 14 under the bot is never a cover, while one on the surface 30 off is; the
+/// planner notes the sealed one once ("not in sight, never a target") and walks to neither
+/// through rock.
+#[test]
+fn a_sealed_animal_is_never_a_cover() {
+    let r = rules();
+    let f = food_rules();
+    let mut w = opening_world();
+    let deep = sealed_cave(&mut w, (5, 50, 0));
+    cow(&mut w, 60, deep);
+    assert!(!plan::seen::entity_id_seen(&w, 60), "the cave is sealed");
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(!p.covered(), "{}", p.say());
+    assert!(
+        p.covers.is_empty(),
+        "a sealed cow is no cover: {:?}",
+        p.covers
+    );
+    cow(&mut w, 61, [30.5, 64.0, 0.5]);
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(
+        p.covers
+            .iter()
+            .all(|c| !matches!(c, Cover::Hunt { entity: 60, .. })),
+        "{:?}",
+        p.covers
+    );
+    assert!(
+        p.covers
+            .iter()
+            .any(|c| matches!(c, Cover::Hunt { entity: 61, .. })),
+        "the surface cow is seen and a cover: {:?}",
+        p.covers
+    );
+    let mut pl = race_plan();
+    for _ in 0..3 {
+        let _ = pl.step(&w);
+    }
+    let all = notes(&pl);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": not in sight, never a target: Cow 60 ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+}
+// <<< sight

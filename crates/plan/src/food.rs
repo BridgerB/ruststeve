@@ -295,6 +295,11 @@ pub fn covers(
                 && !back.contains(&e.kind)
                 && crate::hunt::game(e.kind, rules)
         })
+        // >>> sight (78 on 76's rule): an animal is a cover only when seen; the server tracks
+        // mobs through rock (race 46220686534 lane 0 hunted cave mobs under its feet). Last, so
+        // only the animals the other filters keep are judged.
+        .filter(|(_, e)| crate::seen::entity_seen(w, e))
+        // <<< sight
         .map(|(id, e)| {
             let d = distance(body.pos, e.pos);
             Cover::Hunt {
@@ -426,6 +431,23 @@ impl crate::Plan {
     /// old clock out: `None`, and the stocking goes on. A gap: the best cover seen (ripe crops dug
     /// in reach or walked to; an animal out of the hunt row's radius walked toward; one in it is
     /// the hunt row's), else a look walk while it keeps finding something.
+    /// The animals `covers` would take but the bot does not see, within the hunt row's radius,
+    /// noted once each by the sight rule's note ("not in sight, never a target: ...; a food
+    /// cover").
+    fn note_unseen_covers(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        food: &FoodRules,
+        tick: u64,
+    ) {
+        let back = food.fights_back();
+        let radius = self.hunt_radius(w, rules);
+        self.note_unseen(w, tick, radius, "a food cover", &|e| {
+            !back.contains(&e.kind) && crate::hunt::game(e.kind, rules)
+        });
+    }
+
     pub(crate) fn opening_food(
         &mut self,
         w: &World,
@@ -452,6 +474,7 @@ impl crate::Plan {
             );
             return done(self);
         };
+        self.note_unseen_covers(w, rules, &food, tick);
         let fp = plan(w, rules, &food, &leg, &self.refused_prey);
         if !self.food_look.noted {
             self.food_look.noted = true;
@@ -891,6 +914,7 @@ impl crate::Plan {
         }
         // The surface: the covers for a gap of the bar up to full. Every walk counts (wall 3).
         let gap = f64::from(20 - w.player.food.unwrap_or(0));
+        self.note_unseen_covers(w, rules, &food, tick);
         let found = covers(w, rules, &food, gap, &self.refused_prey);
         let mut look = std::mem::take(&mut self.food_up.look);
         self.note_fights_back(w, &food, &mut look, tick);
