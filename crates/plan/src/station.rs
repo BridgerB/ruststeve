@@ -52,9 +52,21 @@ fn firm(w: &World, c: Cell) -> bool {
     })
 }
 
-/// A stand or a way may be opened through it: loaded, not seen holding fluid, never obsidian.
+/// Lava known at `c`: in sight now, or a source memory saw and keeps. Sight stops at lava
+/// (`memory::sight::floods`), so a pool's cell behind other lava is out of sight from the stand,
+/// and the bot that saw it must still never dig beside it (fix-flood-lava: the stand behind an
+/// obsidian wall dug (0, 63, 4) beside the lava it knew at (-1, 63, 4)).
+fn lava(w: &World, c: Cell) -> bool {
+    crate::cast::seen(w, c) == Some(BlockKind::Lava)
+        || w.dimension
+            .as_ref()
+            .is_some_and(|d| w.memory.holds_source(&d.name, memory::Fluid::Lava, c))
+}
+
+/// A stand or a way may be opened through it: loaded, not known holding fluid, never obsidian.
 pub fn openable(w: &World, c: Cell) -> bool {
     kind(w, c).is_some()
+        && !lava(w, c)
         && crate::cast::seen(w, c).is_none_or(|k| !fluid(k) && k != BlockKind::Obsidian)
 }
 
@@ -69,12 +81,12 @@ fn neighbours((x, y, z): Cell) -> [Cell; 6] {
     ]
 }
 
-/// No fluid seen in any of `cells`' neighbours.
+/// No fluid known in any of `cells`' neighbours.
 fn dry_round(w: &World, cells: &[Cell]) -> bool {
     cells
         .iter()
         .flat_map(|c| neighbours(*c))
-        .all(|n| crate::cast::seen(w, n).is_none_or(|k| !fluid(k)))
+        .all(|n| crate::cast::seen(w, n).is_none_or(|k| !fluid(k)) && !lava(w, n))
 }
 
 fn eye_of((x, y, z): Cell) -> [f64; 3] {
@@ -340,14 +352,12 @@ fn way_columns(from: Cell, to: Cell, z_first: bool) -> Vec<(i32, i32)> {
 }
 
 /// Whether a way may dig `c`: seen or unseen solid, not obsidian, not the frame's rock, no lava
-/// seen in it or beside it.
+/// known in it or beside it.
 fn diggable(w: &World, c: Cell, kept: &[Cell]) -> bool {
     kind(w, c).is_some_and(full)
         && kind(w, c) != Some(BlockKind::Obsidian)
         && !kept.contains(&c)
-        && std::iter::once(c)
-            .chain(neighbours(c))
-            .all(|n| crate::cast::seen(w, n) != Some(BlockKind::Lava))
+        && std::iter::once(c).chain(neighbours(c)).all(|n| !lava(w, n))
 }
 
 /// The straight way to a stand at its height.
@@ -398,7 +408,7 @@ fn sight_diggable(w: &World, c: Cell, kept: &[Cell]) -> bool {
         && neighbours(c)
             .iter()
             .filter(|n| n.1 >= c.1)
-            .all(|n| crate::cast::seen(w, *n) != Some(BlockKind::Lava))
+            .all(|n| !lava(w, *n))
 }
 
 /// The first solid block on the eye's ray to `src`'s centre that a refill may dig to open its
