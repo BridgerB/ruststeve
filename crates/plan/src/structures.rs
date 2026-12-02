@@ -71,6 +71,8 @@ pub struct Detour {
     pub bar: f64,
     pub walks: u32,
     pub note_from: f64,
+    pub nearer: f64,
+    pub overrun: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -531,6 +533,22 @@ pub struct Trip {
     /// The trip waited under danger (said once).
     #[serde(default)]
     pub paused: bool,
+    /// Walks that ended no nearer and searches that found no way: the trip ends at the rule's
+    /// `walks` of them (the progress invariant).
+    #[serde(default)]
+    pub strikes: u32,
+    /// The nearest the feet have been to the centre when a walk began, flat.
+    #[serde(default)]
+    pub best: Option<f64>,
+    /// No search for a way before this tick (a search found none).
+    #[serde(default)]
+    pub retry_at: u64,
+    /// A walk began and its end has not been judged yet.
+    #[serde(default)]
+    pub walked: bool,
+    /// The detour's cost in ticks when it was taken: the trip ends past `overrun` times it.
+    #[serde(default)]
+    pub cost: f64,
 }
 
 /// The planner's structure state (a `Plan` field).
@@ -651,7 +669,9 @@ impl Plan {
         for s in &seen {
             self.note_structure(&rules, s, tick);
         }
-        if self.structure_danger(w).is_some() {
+        // Under danger, or with a trip in hand (waiting for its next search), nothing new is
+        // weighed: a second structure never takes the first one's place.
+        if self.structure_danger(w).is_some() || self.structures.trip.is_some() {
             return chosen;
         }
         let want = Want::of(&rules, w);
@@ -716,6 +736,11 @@ impl Plan {
                         began: tick,
                         held_before,
                         paused: false,
+                        strikes: 0,
+                        best: None,
+                        retry_at: 0,
+                        walked: false,
+                        cost,
                     });
                     if let Some(t) = self.structure_trip(w, &rules, tick) {
                         return t;
@@ -832,41 +857,122 @@ impl Plan {
                 return Some(Task::Fetch(Box::new(f)));
             }
         }
-        let arrived = flat(at, trip.centre) <= rules.detour.arrive_range;
-        if !arrived && trip.walks < rules.detour.walks {
-            if let Some(t) = self.structures.trip.as_mut() {
-                t.walks += 1;
-            }
-            let mut walk = Walk::far(trip.centre, rules.detour.arrive_range, tick);
-            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
-                self.note(
-                    tick,
-                    format!(
-                        "structure walk: to the {} at {}",
-                        trip.kind.name(),
-                        fmt_cell(trip.centre)
-                    ),
-                    format!(
-                        "walk {} of {}, {:.0} blocks off",
-                        trip.walks + 1,
-                        rules.detour.walks,
-                        flat(at, trip.centre)
-                    ),
-                );
-                return Some(Task::Explore(walk));
-            }
-            self.structure_trip_end(w, &trip, tick, "no route there".to_owned());
-            return None;
-        }
-        let why = if arrived {
-            format!(
+        let off = flat(at, trip.centre);
+        if off <= rules.detour.arrive_range {
+            let why = format!(
                 "arrived, {} chests seen and fetched from",
                 trip.chests.len()
-            )
-        } else {
-            format!("{} walks ended short of it", trip.walks)
-        };
-        self.structure_trip_end(w, &trip, tick, why);
+            );
+            self.structure_trip_end(w, &trip, tick, why);
+            return None;
+        }
+        // Resources per unit of progress: a trip that has spent its cost `overrun` times over is
+        // given up, however near it is.
+        let spent = tick.saturating_sub(trip.began) as f64;
+        // (A trip read from an older snapshot has no cost: no cap.)
+        if trip.cost > 0.0 && spent > trip.cost * rules.detour.overrun {
+            let why = format!(
+                "{spent:.0} ticks spent against a cost of {:.0}, {off:.0} blocks off",
+                trip.cost
+            );
+            self.structure_trip_end(w, &trip, tick, why);
+            return None;
+        }
+        // The progress invariant: each walk must end `nearer` closer than the nearest a walk
+        // began from; one that did not is a strike.
+        let mut strikes = trip.strikes;
+        if trip.walked
+            && let Some(t) = self.structures.trip.as_mut()
+        {
+            t.walked = false;
+        }
+        if trip.walked
+            && let Some(best) = trip.best
+            && off > best - rules.detour.nearer
+        {
+            strikes += 1;
+            self.note(
+                tick,
+                format!(
+                    "structure walk ended no nearer: the {} at {}",
+                    trip.kind.name(),
+                    fmt_cell(trip.centre)
+                ),
+                format!(
+                    "{off:.0} blocks off, the nearest a walk began {best:.0}; strike {strikes} of {}",
+                    rules.detour.walks
+                ),
+            );
+            if let Some(t) = self.structures.trip.as_mut() {
+                t.strikes = strikes;
+            }
+            if strikes >= rules.detour.walks {
+                let why = format!("{strikes} walks or searches came no nearer");
+                self.structure_trip_end(w, &trip, tick, why);
+                return None;
+            }
+        }
+        if tick < trip.retry_at {
+            // A search found no way: the planner's own choice goes ahead until the retry.
+            return None;
+        }
+        // A far walk's way is what `route_now` answers: a found route, or a partial one toward the
+        // centre (a ruin 120 blocks off is past the far search's budget; the walk plans again as
+        // it goes, and the strike above ends a trip that stops getting nearer).
+        let mut walk = Walk::far(trip.centre, rules.detour.arrive_range, tick);
+        let way = walk.route_now(w, tick);
+        let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
+        if way {
+            if let Some(t) = self.structures.trip.as_mut() {
+                t.walks += 1;
+                t.walked = true;
+                t.best = Some(t.best.map_or(off, |b| b.min(off)));
+            }
+            self.note(
+                tick,
+                format!(
+                    "structure walk: to the {} at {}",
+                    trip.kind.name(),
+                    fmt_cell(trip.centre)
+                ),
+                format!(
+                    "walk {}, {off:.0} blocks off, {:?} route of {steps} cells in {} expansions",
+                    trip.walks + 1,
+                    walk.route,
+                    walk.expanded
+                ),
+            );
+            return Some(Task::Explore(walk));
+        }
+        strikes += 1;
+        if strikes >= rules.detour.walks {
+            let why = format!(
+                "no route there: {:?} after {} expansions, {strikes} searches or walks came no nearer",
+                walk.route, walk.expanded
+            );
+            self.structure_trip_end(w, &trip, tick, why);
+            return None;
+        }
+        if let Some(t) = self.structures.trip.as_mut() {
+            t.strikes = strikes;
+            t.retry_at = tick + crate::walk::FAR_RETRY_TICKS;
+        }
+        self.note(
+            tick,
+            format!(
+                "structure walk: no way yet to the {} at {}",
+                trip.kind.name(),
+                fmt_cell(trip.centre)
+            ),
+            format!(
+                "{:?} after {} expansions, {off:.0} blocks off; strike {strikes} of {}, searched \
+                 again in {} ticks",
+                walk.route,
+                walk.expanded,
+                rules.detour.walks,
+                crate::walk::FAR_RETRY_TICKS
+            ),
+        );
         None
     }
 

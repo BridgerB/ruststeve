@@ -5,7 +5,7 @@ type: reference
 tags: [structures, loot, memory, plan, traps, no-xray]
 aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-01
 verifiedAgainst: ruststeve@be65f3e
 sourceRefs:
   - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
@@ -56,7 +56,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 ## The detour
 - `structures_gate` runs after the stash gate as the planner chooses an idle task, every 20 ticks. A chest task, an `Enter` or a defence already chosen is left alone; nothing is weighed under danger.
 - Cost: the straight distance to the centre times 6 ticks a block times 2 (there and back), plus 100 ticks a chest. Taken when the worth is more; one note per decision, taken or refused, with both numbers and each item's share. A structure is weighed again only after the stage changes.
-- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre (at most two walks); then the trip ends with a note of what it got. Under danger it waits (noted once) and the planner's own choice goes ahead. The structure walk is an `Explore`, so its end counts as an explore (the explored list, a far walk's fail count).
+- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre on whatever way the far search answers, a found route or a partial one toward it (a ruin 120 blocks off is past the far search's budget), each walk noted "structure walk". The trip's progress invariant: a walk that ends less than `nearer` blocks closer than the nearest a walk began from, or a search with no way at all ("structure walk: no way yet", searched again after `FAR_RETRY_TICKS`), is a strike; at `walks` strikes, or past `overrun` times its cost in ticks, the trip ends. On arrival, or at its end, a note says what it got. While a trip is in hand nothing else is weighed. Under danger it waits (noted once) and the planner's own choice goes ahead. The structure walk is an `Explore`, so its end counts as an explore (the explored list, a far walk's fail count).
 - Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes).
 
 ## The trap

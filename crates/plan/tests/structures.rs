@@ -305,3 +305,105 @@ fn a_marker_in_a_sealed_pocket_is_never_recorded() {
         w.memory.markers(OVERWORLD)
     );
 }
+
+/// Judge race 46226835620 (lane 0 b03): a ruin seen 127 blocks off was given up at once, "no
+/// route there, 0 ticks", because the trip walked only a found route. A ruin past the loaded
+/// ground (its column not loaded, so no search can find it) is walked toward on the partial
+/// route, and the walk is noted.
+#[test]
+fn a_ruin_past_the_far_search_is_walked_on_a_partial_route() {
+    let mut w = world(2, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (90, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (92, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (89, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    let notes: Vec<String> = p
+        .events
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("structure detour taken: ruined portal")),
+        "{notes:#?}"
+    );
+    assert!(matches!(t, Task::Explore(_)), "{t:?} {notes:#?}");
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("structure walk: to the ruined portal")),
+        "{notes:#?}"
+    );
+    assert!(
+        !notes.iter().any(|n| n.contains("structure detour over")),
+        "{notes:#?}"
+    );
+    let trip = p.structures.trip.as_ref().unwrap_or_else(|| unreachable!());
+    assert_eq!((trip.walks, trip.strikes), (1, 0));
+    // The walk came no nearer (the feet never moved): one strike, and a walk again.
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    let trip = p.structures.trip.as_ref().unwrap_or_else(|| unreachable!());
+    assert_eq!((trip.walks, trip.strikes), (2, 1));
+    // The second walk no nearer either: the trip is over at its second strike, said once.
+    let before = p.events.len();
+    let _ = p.structures_gate(&w, Task::Idle, 300);
+    assert!(p.structures.trip.is_none());
+    let over: Vec<_> = p.events[before..]
+        .iter()
+        .filter(|e| e.what.starts_with("structure detour over"))
+        .collect();
+    assert_eq!(over.len(), 1, "{:#?}", &p.events[before..]);
+}
+
+/// A trip whose search finds no way at all (the feet boxed in) is not given up at once: it
+/// waits for its next search while the planner's own choice goes ahead, and ends at its second
+/// strike with the search's answer in the note.
+#[test]
+fn a_trip_with_no_way_waits_and_ends_at_its_second_strike() {
+    let mut walls = Vec::new();
+    for (dx, dz) in [
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (1, -1),
+        (-1, 1),
+        (-1, -1),
+    ] {
+        walls.push(((dx, 64, dz), BlockKind::Stone));
+        walls.push(((dx, 65, dz), BlockKind::Stone));
+    }
+    walls.push(((0, 66, 0), BlockKind::Stone));
+    let mut w = world(5, &walls, [0.5, 64.0, 0.5]);
+    see(&mut w, (60, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (62, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (59, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Idle), "{t:?}");
+    let waits = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure walk: no way yet"))
+            .count()
+    };
+    assert_eq!(waits(&p), 1, "{:#?}", p.events);
+    assert_eq!(p.structures.trip.as_ref().map(|t| t.strikes), Some(1));
+    // Before the retry: no search, nothing said, the trip kept.
+    let before = p.events.len();
+    let _ = p.structures_gate(&w, Task::Idle, 150);
+    assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
+    assert!(p.structures.trip.is_some());
+    // At the retry, no way again: over, with the search's answer.
+    let _ = p.structures_gate(&w, Task::Idle, 100 + plan::walk::FAR_RETRY_TICKS);
+    assert!(p.structures.trip.is_none());
+    let over = p
+        .events
+        .iter()
+        .find(|e| e.what.starts_with("structure detour over"))
+        .unwrap_or_else(|| unreachable!("{:#?}", p.events));
+    assert!(over.why.contains("no route there"), "{}", over.why);
+}

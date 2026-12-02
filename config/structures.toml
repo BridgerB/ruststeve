@@ -31,9 +31,20 @@ bar = 0.6
 # A structure is noted seen from this confidence on: judge race 46226835620 noted single magma
 # blocks in caves (y 1 to 33, confidence 0.3) as ruined portals.
 note_from = 0.5
-# At most this many walks toward one structure before the detour gives it up (a progress
-# invariant: two walks that end short mean no route).
+# The trip's progress invariant: a walk that ends no nearer than `nearer` blocks closer than
+# the nearest a walk began from, or a search that finds no way at all, is a strike, and the
+# detour is given up at this many. A partial far route counts as a way (judge race 46226835620:
+# lane 0 b03's ruin 127 blocks off was given up at once, "no route there, 0 ticks", when only a
+# found route was walked). Two strikes as before: two walks that end short mean no route.
 walks = 2
+# A walk must end this many blocks nearer than the nearest a walk began from: more than where a
+# walk happens to stop (its arrive range's jitter), far less than a partial far route's leg of
+# tens of blocks (an estimate; the strike notes will measure it).
+nearer = 4.0
+# The trip is given up once it has spent this many times its cost (resources per unit of
+# progress): the cost is the estimate the detour was taken on; twice it leaves room for the
+# route's bends past ticks_per_block's 1.3 and a wait under danger.
+overrun = 2.0
 
 # --- What each structure is, from its markers ---
 # markers: [block name or #tag, weight]. A structure's confidence is 1 minus the product of
