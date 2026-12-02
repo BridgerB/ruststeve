@@ -182,6 +182,11 @@ pub fn classify(state: Option<u32>) -> Class {
         BlockKind::Water => return Class::Water,
         BlockKind::Lava => return Class::Lava,
         BlockKind::Fire | BlockKind::SoulFire => return Class::Awkward,
+        // >>> structures (84): a pressure plate or a tripwire is never entered nor landed on: a
+        // desert temple's stone plate sets off the TNT under it (`DesertPyramidPiece`, the
+        // 26.1.2 jar; config/structures.toml's trap), a jungle temple's tripwire its arrows.
+        k if crate::structures::trap(k) => return Class::Awkward,
+        // <<< structures (84)
         _ => {}
     }
     let info = kind.info();
