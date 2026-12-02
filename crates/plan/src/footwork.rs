@@ -36,6 +36,49 @@ pub struct FootRules {
     pub blow_window: u64,
     /// The kinds footwork answers, with their boxes.
     pub kinds: Vec<Size>,
+    /// When a fight is no fight (`swarm`).
+    pub swarm: Swarm,
+}
+
+/// config/footwork.toml [swarm].
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Swarm {
+    pub count: usize,
+    pub radius: f64,
+    pub dig_in_within: f64,
+    pub depth: i32,
+    pub dig_max_ticks: u64,
+    pub dig_in_ticks: u64,
+}
+
+/// The melee foes (kinds footwork answers, alive) within `radius` of the feet, nearest first:
+/// distance and id.
+pub fn melee_near(w: &World, rules: &FootRules, radius: f64) -> Vec<(f64, i32)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let mut out: Vec<(f64, i32)> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| !e.dead && rules.size(e.kind).is_some())
+        .map(|(id, e)| {
+            let d = (0..3)
+                .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            (d, *id)
+        })
+        .filter(|(d, _)| *d <= radius)
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    out
+}
+
+/// How many melee foes press the bot when that is a swarm (`swarm.count` or more within
+/// `swarm.radius`): the defend retreats from it, never fights it.
+pub fn swarm(w: &World, rules: &FootRules) -> Option<usize> {
+    let n = melee_near(w, rules, rules.swarm.radius).len();
+    (n >= rules.swarm.count).then_some(n)
 }
 
 /// A mob kind's box, by its registry name.

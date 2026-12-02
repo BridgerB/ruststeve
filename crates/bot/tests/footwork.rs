@@ -291,3 +291,151 @@ fn a_raised_shield_slows_the_back_and_side_keys() {
         .count();
     assert_eq!(moving, 2);
 }
+
+// The swarm (race 46855683980, #76's typecraft lane, rs-l00-b00 at tick 13,800): five spiders at
+// night round the bot at its crafting table, the defend's foe switched between two of them (each
+// switch a fresh fight), health 20 to 0.2 in 900 ticks. Here: five spiders round the bot on a
+// flat floor, stone under grass.
+
+/// Five spiders as b00 had them: two in reach, three a few blocks off.
+fn spiders(w: &mut World, n: usize) {
+    let at = [
+        [1.7, 64.0, 0.5],
+        [0.5, 64.0, 2.0],
+        [-2.5, 64.0, 0.5],
+        [3.5, 64.0, 3.5],
+        [0.5, 64.0, -4.0],
+    ];
+    for (i, p) in at.iter().take(n).enumerate() {
+        add(w, 20 + i32::try_from(i).unwrap(), EntityKind::Spider, *p);
+    }
+}
+
+/// Three or more melee foes near: the defend never fights, whatever the health.
+#[test]
+fn a_swarm_is_never_fought() {
+    let r = rules();
+    let mut w = floor(false);
+    spiders(&mut w, 2);
+    assert_eq!(
+        Defend::new(&w, 20, EntityKind::Spider, &r, 0).stance,
+        Stance::Fight,
+        "two spiders are fought"
+    );
+    let mut w = floor(false);
+    spiders(&mut w, 5);
+    assert_eq!(footwork::swarm(&w, &foot_rules()), Some(5));
+    let d = Defend::new(&w, 20, EntityKind::Spider, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat, "five spiders are not");
+}
+
+/// b00's case: a fight begun on one spider turns to a retreat when the swarm gathers, with a
+/// note, and a spider in its face starts the dig-in under the feet: no fight, no flip back.
+#[test]
+fn b00s_swarm_digs_in_under_the_feet() {
+    let r = rules();
+    let mut w = floor(false);
+    spiders(&mut w, 1);
+    let mut d = Defend::new(&w, 20, EntityKind::Spider, &r, 0);
+    assert_eq!(d.stance, Stance::Fight);
+    let _ = d.step(&w, &r, 1);
+    // The swarm gathers.
+    for (i, p) in [[0.5, 64.0, 2.0], [-2.5, 64.0, 0.5], [3.5, 64.0, 3.5]]
+        .iter()
+        .enumerate()
+    {
+        add(
+            &mut w,
+            30 + i32::try_from(i).unwrap(),
+            EntityKind::Spider,
+            *p,
+        );
+    }
+    let mut dug = false;
+    for t in 2..12 {
+        let (c, act, status) = d.step(&w, &r, t);
+        assert_eq!(status, DefendStatus::Running);
+        assert!(!c.forward, "never closes on a swarm: {c:?}");
+        assert!(
+            !matches!(act, Some(Act::Attack { .. })),
+            "no strike from the swarm's fight"
+        );
+        if let Some(Act::Dig { pos, .. }) = act {
+            assert_eq!(
+                (pos.x, pos.y, pos.z),
+                (0, 63, 0),
+                "the block under the feet"
+            );
+            dug = true;
+        }
+    }
+    assert_eq!(d.stance, Stance::Retreat);
+    assert!(dug, "the dig-in digs: {:?}", d.notes);
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("swarm: ")),
+        "{:?}",
+        d.notes
+    );
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("dig in: ")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// Under the danger line one melee foe in the face is enough to dig in.
+#[test]
+fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
+    w.player.health = Some(r.danger_health - 1.0);
+    let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    let _ = d.step(&w, &r, 1);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("dig in: ") && n.contains("under the danger line")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// A bot already in a shaft one wide (an earlier dig-in) holds there: it does not dig deeper.
+#[test]
+fn in_a_shaft_the_swarm_is_waited_out() {
+    let r = rules();
+    let mut m = flat_world(2, 63).unwrap();
+    for y in 64..=65 {
+        for (x, z) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            m.set_block(x, y, z, state(BlockKind::Stone)).unwrap();
+        }
+    }
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    assert!(plan::dig_in::in_shaft(&w));
+    // Spiders on the rim, 1.5 up (the shaft's floor stands for b00's two blocks down).
+    for (i, p) in [[1.5, 66.0, 0.5], [0.5, 66.0, 1.5], [-0.5, 66.0, 0.5]]
+        .iter()
+        .enumerate()
+    {
+        add(
+            &mut w,
+            40 + i32::try_from(i).unwrap(),
+            EntityKind::Spider,
+            *p,
+        );
+    }
+    let mut d = Defend::new(&w, 40, EntityKind::Spider, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    for t in 1..5 {
+        let (c, act, _) = d.step(&w, &r, t);
+        assert_eq!(act, None, "no dig, no strike");
+        assert!(!c.forward && !c.back && !c.jump);
+    }
+    assert!(d.notes.iter().any(|n| n.starts_with("held in a shaft")));
+    assert!(d.dug_in_ticks >= 4);
+}

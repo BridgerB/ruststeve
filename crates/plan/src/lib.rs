@@ -26,6 +26,7 @@ pub mod cover;
 pub mod craft;
 pub mod defend;
 pub mod dig;
+pub mod dig_in; // footwork (75): dug in from a swarm
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -2995,7 +2996,7 @@ impl Plan {
                             ));
                         }
                         Some(Ok(format!(
-                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge; footwork: {} blows of its kind taken in reach, backed out {} times ({} ticks), circled {} ({} ticks), guarded {} ({} ticks), stood {} ({} ticks)",
+                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge; footwork: {} blows of its kind taken in reach, backed out {} times ({} ticks), circled {} ({} ticks), guarded {} ({} ticks), stood {} ({} ticks), {} ticks dug in",
                             d.swings,
                             d.landed,
                             d.stance,
@@ -3023,7 +3024,8 @@ impl Plan {
                             d.foot_counts.guards,
                             d.foot_counts.guard_ticks,
                             d.foot_counts.stands,
-                            d.foot_counts.stand_ticks
+                            d.foot_counts.stand_ticks,
+                            d.dug_in_ticks
                         )))
                     }
                 };

@@ -184,6 +184,16 @@ pub struct Defend {
     /// it to the shield (`shield::Duty::guard`).
     #[serde(default)]
     pub guard_yaw: Option<f64>,
+    /// A dig-in under way or done (`dig_in`), whether one failed this defend (no second), the
+    /// ticks held in the shaft, and whether the swarm's retreat was noted.
+    #[serde(default)]
+    pub dig_in: Option<crate::dig_in::DigIn>,
+    #[serde(default)]
+    pub dig_in_failed: bool,
+    #[serde(default)]
+    pub dug_in_ticks: u32,
+    #[serde(default)]
+    pub swarm_noted: bool,
     // <<< footwork (75)
 }
 
@@ -831,7 +841,12 @@ pub fn retreat_line(w: &World, rules: &SurvivalRules) -> f32 {
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
-    if rules.never_fight.contains(&kind) || in_danger(w, rules) || hurt {
+    // footwork (75): a melee swarm is never fought (`footwork::swarm`).
+    let swarmed = crate::footwork::FootRules::compiled()
+        .ok()
+        .and_then(|fr| crate::footwork::swarm(w, &fr))
+        .is_some();
+    if rules.never_fight.contains(&kind) || in_danger(w, rules) || hurt || swarmed {
         Stance::Retreat
     } else {
         Stance::Fight
@@ -941,6 +956,10 @@ impl Defend {
             foot: None,
             foot_counts: FootCounts::default(),
             guard_yaw: None,
+            dig_in: None,
+            dig_in_failed: false,
+            dug_in_ticks: 0,
+            swarm_noted: false,
             // <<< footwork (75)
             notes: Vec::new(),
         }
@@ -1077,6 +1096,89 @@ impl Defend {
     /// A swing at a mob of the foe's kind in reach, when the weapon is in hand (or the step that
     /// brings it there) and a full swing is ready; no neutral mob in the sweep.
     // >>> footwork (75)
+    /// Under the danger line or in a melee swarm, with a melee foe within `dig_in_within`: dig
+    /// in (`dig_in`), then hold in the shaft facing the foe. `None`: the retreat goes on as
+    /// before (no such press, or the dig-in refused or failed: noted once).
+    fn dig_in_step(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        tick: u64,
+        toward: f64,
+    ) -> Option<(Controls, Option<Act>, DefendStatus)> {
+        let fr = crate::footwork::FootRules::compiled().ok()?;
+        let s = &fr.swarm;
+        let face = Controls {
+            yaw: toward,
+            ..Controls::default()
+        };
+        if self.dig_in.is_none() {
+            if self.dig_in_failed {
+                return None;
+            }
+            let swarm = crate::footwork::swarm(w, &fr);
+            let danger = in_danger(w, rules);
+            let near = crate::footwork::melee_near(w, &fr, s.dig_in_within);
+            if !(danger || swarm.is_some()) || near.is_empty() {
+                return None;
+            }
+            // Already in a shaft one wide (a dig-in of an earlier defend): held there.
+            if crate::dig_in::in_shaft(w) {
+                if self.dug_in_ticks == 0 {
+                    self.notes.push(format!(
+                        "held in a shaft: {} melee foes within {:.0}, health {:?}",
+                        near.len(),
+                        s.dig_in_within,
+                        w.player.health
+                    ));
+                }
+                self.dug_in_ticks += 1;
+                return Some((face, None, DefendStatus::Running));
+            }
+            let body = w.body?;
+            let under = crate::path::feet_cell([body.pos[0], body.pos[1] - 1.0, body.pos[2]]);
+            if let Some(why) = crate::dig_in::refuse(w, under, s.dig_max_ticks) {
+                self.dig_in_failed = true;
+                self.notes.push(format!("dig in refused: {why}"));
+                return None;
+            }
+            self.dig_in = crate::dig_in::DigIn::new(w, tick, s.dig_in_ticks);
+            self.notes.push(format!(
+                "dig in: {} melee foes within {:.0} ({} within {:.0}), health {:?}{}: a shaft {} deep under {:?}",
+                crate::footwork::melee_near(w, &fr, s.radius).len(),
+                s.radius,
+                near.len(),
+                s.dig_in_within,
+                w.player.health,
+                if danger { ", under the danger line" } else { "" },
+                s.depth,
+                crate::path::feet_cell(body.pos)
+            ));
+        }
+        let di = self.dig_in.as_mut()?;
+        match di.step(w, tick, s.depth, s.dig_max_ticks) {
+            crate::dig_in::Status::Running(c, act) => Some((c, act, DefendStatus::Running)),
+            crate::dig_in::Status::In => {
+                if self.dug_in_ticks == 0 {
+                    self.notes.push(format!(
+                        "dug in at {:?}, {} cells dug, health {:?}",
+                        w.body.map(|b| crate::path::feet_cell(b.pos)),
+                        di.dug,
+                        w.player.health
+                    ));
+                }
+                self.dug_in_ticks += 1;
+                Some((face, None, DefendStatus::Running))
+            }
+            crate::dig_in::Status::Failed(why) => {
+                self.notes.push(format!("dig in failed: {why}"));
+                self.dig_in = None;
+                self.dig_in_failed = true;
+                None
+            }
+        }
+    }
+
     /// The tick's footing applied: its keys on the fight's controls (facing the foe), its side
     /// kept, the shield asked up for a guard, its counts, and a note when the move changes.
     fn footwork(&mut self, f: crate::footwork::Footing, toward: f64, face: Controls) -> Controls {
@@ -1363,9 +1465,23 @@ impl Defend {
                 self.last_hit_at = self.started;
                 return (still, None, DefendStatus::Done);
             }
+            // footwork (75): a melee swarm is never fought.
+            let swarmed = crate::footwork::FootRules::compiled()
+                .ok()
+                .and_then(|fr| crate::footwork::swarm(w, &fr));
+            if let Some(n) = swarmed
+                && !self.swarm_noted
+            {
+                self.swarm_noted = true;
+                self.notes.push(format!(
+                    "swarm: {n} melee foes near, {:?} {} not fought; retreat (health {:?})",
+                    self.kind, self.foe, w.player.health
+                ));
+            }
             if in_danger(w, rules)
                 || hurt
                 || stale
+                || swarmed.is_some()
                 || tick.saturating_sub(self.started) > FIGHT_TICKS
             {
                 self.stance = Stance::Retreat;
@@ -1384,6 +1500,14 @@ impl Defend {
         let toward = yaw_to(body.pos, target);
         match self.stance {
             Stance::Retreat => {
+                // >>> footwork (75)
+                if !never
+                    && !shooter
+                    && let Some(run) = self.dig_in_step(w, rules, tick, toward)
+                {
+                    return run;
+                }
+                // <<< footwork (75)
                 // A melee foe in the bot's face is struck as it backs away from a fight that
                 // went nowhere (overworld-leg wall 1). Never under the danger line: there the
                 // retreat is only a retreat.
