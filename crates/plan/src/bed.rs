@@ -120,8 +120,10 @@ pub fn wool_held(w: &World) -> Option<(ItemKind, i32)> {
         })
 }
 
-/// A sheep's fleece: its wool item and whether it is sheared. `None` for anything else, or
-/// before its wool byte is sent.
+/// A sheep's fleece: its wool item and whether it is sheared. `None` for anything else. A sheep
+/// whose wool byte was never sent holds the default, 0: white and unsheared (entity data sends
+/// only values off their default; race 46839516371: every white sheep read as no fleece, and
+/// "bed: hunt sheep" fired 0 times beside 6 food hunts of sheep).
 pub fn fleece(e: &world::Entity, rules: &BedRules) -> Option<(ItemKind, bool)> {
     if e.kind != EntityKind::Sheep {
         return None;
@@ -131,7 +133,8 @@ pub fn fleece(e: &world::Entity, rules: &BedRules) -> Option<(ItemKind, bool)> {
             let (wool, _) = COLOURS.get(usize::from(b & 0x0f))?;
             Some((*wool, b & 0x10 != 0))
         }
-        Some(_) | None => None,
+        None => Some((ItemKind::WhiteWool, false)),
+        Some(_) => None,
     }
 }
 

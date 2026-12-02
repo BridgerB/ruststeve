@@ -420,6 +420,12 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
     let e61 = w.entities.get(&61).unwrap();
     assert_eq!(bed::fleece(e60, &rules), Some((ItemKind::WhiteWool, false)));
     assert_eq!(bed::fleece(e61, &rules), Some((ItemKind::RedWool, true)));
+    // A sheep never sent its wool byte holds the default: white, unsheared.
+    add_mob(&mut w, 62, EntityKind::Sheep, [60.5, 64.0, 0.5]);
+    assert_eq!(
+        bed::fleece(w.entities.get(&62).unwrap(), &rules),
+        Some((ItemKind::WhiteWool, false))
+    );
     assert_eq!(
         bed::sheep_for_wool(&w, &rules, None, &[]),
         vec![(60, ItemKind::WhiteWool)]
