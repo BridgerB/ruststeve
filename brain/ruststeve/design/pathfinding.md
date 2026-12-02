@@ -3,10 +3,10 @@ title: Pathfinding
 description: How ruststeve finds a route over the block grid - a port of clojurecraft's path.clj (cells classified, moves and goals as data, A* budgeted in node expansions), checked route for route against clojurecraft on captured terrain.
 type: reference
 tags: [plan, path, astar, routes, core]
-aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, budget, expansions, start_cell]
+aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, AwayOpen, open_run, budget, expansions, start_cell]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+verifiedAgainst: ruststeve@dc9de71 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -38,6 +38,9 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 - Traps and the Nether's wary blocks (crimson forest) are not ported yet: they come with the issues that meet them.
 - A 6,000-node search costs tens of milliseconds; the planner asks at most a few per tick (the CPU budget, [[planner]]).
 
+## Issue 84: traps
+- `classify` makes every pressure plate (the `pressure_plates` tag) and tripwire `Awkward` (`structures::trap`): never a feet cell, never a landing, so a desert temple's plate over its TNT is never stepped on (`crates/plan/tests/structures.rs`, [[structures]]).
+
 ## Issue 16: the Nether walk (docs/problems/nether-walk.md)
 - **Soul sand is ground**: `classify` answers `Solid` for it (a box 0.875 high the physics stands on). Feet resting on it floor to the soul sand's own cell, so `plan` searches from the cell over it and the walk reads its node with `stand_cell`; `feet_cell` is unchanged for every other task (a global lift of the feet's cell broke the tunnel's stairs on soul sand and was taken out). Feet at a soul sand top (y + 0.875) stand in the cell over it whatever is under the centre's column (a body over the edge of a dug cell rests on the soul sand beside: race 45777976793's dig-in aimed at air 336 times). Magma stays `Awkward`.
 - **The bridge move** (`MoveKind::Bridge`, a far search's alone (`plan_far`, `Cells::far`), Nether only, with `BRIDGE_RESERVE` of the `BRIDGE_BLOCKS` held): one cell on the level whose floor is air or lava, laid first by the walk. Its cost is a walk plus `BRIDGE_COST` 3. Its feet cell may have lava under (`clear_over`), never beside. The overworld is not bridged and water is never laid in, but for an overland leg's river (issue 19e, below). Basalt and blackstone are bridge blocks too (issue 19d: the deltas' own walls, restocked by the way home).
@@ -56,6 +59,12 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 
 ## Issue 56: `Goal::Reach`
 - **`Goal::Reach { pos, range, rise }`**: `Near`, and `pos` at most `rise` over the feet (`path::reach_rise`, which the reach walk's arrival reads too). A walk to within reach of a block routes to it, so its route never ends under a block too high to arrive at ([[walk-and-watchdog]]).
+
+## Issue 70: `Goal::AwayOpen` (wall L3, docs/problems/sprint.md)
+- **What**: `Away`, plus the search asks one more thing of the end cell: from it, `run` steps, each to a neighbour farther from `pos` (`path::open_run`; the farthest is taken, none shunned or blocked). The done-test alone has no cells, so `search_weighted` asks it at the goal test. A route away from a foe never ends in a pocket with the foe behind (race 46157448809 rs-l00-b12 stood boxed 2,300 ticks with a creeper at 5).
+- **Why a new variant**: `Away` is checked route for route against clojurecraft (`tests/differential.rs`'s "away"). The cast's step off a floor to be dug (range 1.5) wants the nearest cell, not a runnable one. So `Away` is unchanged.
+- **Users**: the retreat loop's walk out ([[retreat-loop]]), with `run` = `away_run` (3, goals.toml [survival]: the pace gate's 2-block look-ahead and one more). The defend's routed flee may take it up with wall L3's defend change.
+- **Test**: `away_open_tests` in path.rs. A tunnel east ends in a pocket at 7 and one north runs on: `Away` ends east, `AwayOpen` goes north.
 
 ## See also
 - [[walk-and-watchdog]] - following a route.

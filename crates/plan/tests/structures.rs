@@ -1,0 +1,450 @@
+//! Issue 84 (brain/ruststeve/design/structures.md): structures read from seen markers, the loot
+//! detour, and the trap. Hand-built worlds, no bot and no server.
+
+use data::BlockKind;
+use memory::Seen;
+use memory::structures::OVERWORLD;
+use plan::path::{Cells, Goal, Status, plan};
+use plan::{Aim, Plan, Task};
+use protocol::S2c;
+use sim::nether::nether_type;
+use world::{Event, World};
+
+/// Seen by a ray from the eye (the shared seen path's source, gen-xray).
+const RAY: Option<memory::sight::Source> = Some(memory::sight::Source::Ray);
+
+fn state(k: BlockKind) -> u32 {
+    k.info().unwrap().default_state
+}
+
+fn table() -> std::sync::Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    std::sync::Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+/// A flat overworld (grass at y 63, feet at 64) with `blocks` set, the player at `at`.
+fn world(radius: i32, blocks: &[((i32, i32, i32), BlockKind)], at: [f64; 3]) -> World {
+    let mut m = sim::flat_world(radius, 63).unwrap();
+    for ((x, y, z), k) in blocks {
+        m.set_block(*x, *y, *z, state(*k)).unwrap();
+    }
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: nether_type(),
+        dimension: OVERWORLD.to_owned(),
+        game_type: 0,
+    }));
+    for ((x, z), c) in &m.columns {
+        w.step(&Event::Packet(S2c::LevelChunkWithLight {
+            x: *x,
+            z: *z,
+            column: c.column.clone(),
+        }));
+    }
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+    w.player.health = Some(20.0);
+    w
+}
+
+/// The issue's done line: a desert temple's plate is never stepped on. A route across a floor
+/// with the plate on the straight line goes round it; a goal on the plate has no route; the
+/// plate's cell is never a place to stand, so no drop lands on it.
+#[test]
+fn a_desert_temple_plate_is_never_stepped_on() {
+    let plate = (3, 64, 0);
+    let w = world(
+        1,
+        &[(plate, BlockKind::StonePressurePlate)],
+        [0.5, 64.0, 0.5],
+    );
+    let route = plan(&w, (0, 64, 0), &Goal::Block { pos: (6, 64, 0) }, 4000);
+    assert_eq!(route.status, Status::Found, "{route:?}");
+    assert!(
+        !route.waypoints.contains(&plate),
+        "the route steps on the plate: {:?}",
+        route.waypoints
+    );
+    let onto = plan(&w, (0, 64, 0), &Goal::Block { pos: plate }, 4000);
+    assert_ne!(
+        onto.status,
+        Status::Found,
+        "a route onto the plate: {onto:?}"
+    );
+    let mut cells = Cells::new(&w);
+    assert!(
+        !cells.standable(plate),
+        "the plate's cell is no place to stand"
+    );
+    assert!(cells.standable((3, 64, 1)), "the floor beside it is");
+}
+
+/// The same plate at the bottom of a pit: the drop into the pit's only cell is never taken.
+#[test]
+fn no_drop_lands_on_a_plate() {
+    let plate = (3, 61, 0);
+    let mut blocks = vec![(plate, BlockKind::StonePressurePlate)];
+    // A 1 by 1 pit three deep at (3, 61..63, 0): grass and the two cells under it dug.
+    blocks.extend([(3, 63, 0), (3, 62, 0)].map(|c| (c, BlockKind::Air)));
+    let w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    let into = plan(&w, (0, 64, 0), &Goal::Xz { pos: (3, 0, 0) }, 4000);
+    assert!(
+        into.status != Status::Found || !into.waypoints.contains(&plate),
+        "the route drops onto the plate: {into:?}"
+    );
+}
+
+fn see(w: &mut World, pos: (i32, i32, i32), kind: BlockKind, tick: u64) {
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, pos, state(kind), n, RAY).unwrap();
+    assert!(w.memory.record_marker(&seen, n, tick));
+}
+
+/// The issue's done line, through the planner's gate: a ruined portal seen 60 blocks away,
+/// with no obsidian, no flint and steel and no food held, is taken (noted with both numbers,
+/// the trip begun); its first sighting is noted once.
+#[test]
+fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
+    let mut w = world(5, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (60, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (62, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (59, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    let notes: Vec<String> = p
+        .events
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect();
+    let seen = notes
+        .iter()
+        .filter(|n| n.starts_with("structure seen: ruined portal"))
+        .count();
+    assert_eq!(seen, 1, "{notes:#?}");
+    let taken = notes
+        .iter()
+        .find(|n| n.starts_with("structure detour taken: ruined portal"))
+        .unwrap_or_else(|| unreachable!("no detour taken: {notes:#?}"));
+    assert!(taken.contains("the walk costs"), "{taken}");
+    assert!(
+        p.structures.trip.is_some() || notes.iter().any(|n| n.contains("structure detour over"))
+    );
+    // Weighed once at this stage: the next look says nothing new.
+    let before = p.events.len();
+    p.structures.trip = None;
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
+}
+
+/// A marker buried in rock is never seen, so no structure is read from it.
+#[test]
+fn a_buried_marker_makes_no_structure() {
+    let stone = Some(state(BlockKind::Stone));
+    let seen = Seen::check(
+        OVERWORLD,
+        (0, 30, 0),
+        state(BlockKind::Bell),
+        [stone; 6],
+        RAY,
+    );
+    assert!(seen.is_none());
+    let w = world(1, &[], [0.5, 64.0, 0.5]);
+    assert!(w.memory.markers(OVERWORLD).is_empty());
+}
+
+/// Wall 5: a desert temple read from its markers refuses a dig of its floor over the hidden room,
+/// the room's air and its TNT; a cell three off the centre is dug as any. The gate refuses a dig
+/// chosen there, noted.
+#[test]
+fn a_dig_over_a_desert_temples_room_is_refused() {
+    let mut w = world(1, &[], [0.5, 64.0, 0.5]);
+    let blue = (8, 64, 8);
+    see(&mut w, blue, BlockKind::BlueTerracotta, 1);
+    see(&mut w, (9, 64, 8), BlockKind::OrangeTerracotta, 2);
+    see(&mut w, (2, 70, 8), BlockKind::CutSandstone, 3);
+    assert!(plan::structures::trap_refusal(&w, &[blue]).is_some());
+    assert!(plan::structures::trap_refusal(&w, &[(9, 64, 9)]).is_some());
+    assert!(
+        plan::structures::trap_refusal(&w, &[(8, 53, 8)]).is_some(),
+        "the plate"
+    );
+    assert!(
+        plan::structures::trap_refusal(&w, &[(7, 51, 9)]).is_some(),
+        "the TNT"
+    );
+    assert!(plan::structures::trap_refusal(&w, &[(11, 64, 8)]).is_none());
+    let mut p = Plan::with_table(Aim::Race, table());
+    let dig = plan::dig::Dig::new(&w, blue, 10);
+    let out = p.structures_gate(&w, Task::Dig(dig), 10);
+    assert!(matches!(out, Task::Idle));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("dig refused at") && e.why.contains("desert temple")),
+        "{:#?}",
+        p.events
+    );
+}
+
+/// A tunnel along y 55 from (0, 55, 8) toward (20, 55, 8), its straight way through the room
+/// under a temple whose blue terracotta is at (8, 63, 8). The planner's own loop: a step the
+/// staircase refuses is blocked and the route searched again (`Travel::blocked`).
+fn tunnel_past(w: &World) -> (Vec<(i32, i32, i32)>, usize) {
+    let mut blocked = std::collections::BTreeSet::new();
+    for _ in 0..64 {
+        let route =
+            plan::tunnel::route(w, (0, 55, 8), &[(20, 55, 8)], &blocked, false, 20_000).unwrap();
+        let refused = route
+            .cells
+            .windows(2)
+            .find(|s| plan::tunnel::step_refusal(w, s[0], s[1]).is_some());
+        match refused {
+            Some(s) => {
+                blocked.insert(s[1]);
+            }
+            None => return (route.cells, blocked.len()),
+        }
+    }
+    unreachable!("the route never cleared")
+}
+
+fn in_room(c: (i32, i32, i32)) -> bool {
+    (7..=9).contains(&c.0) && (7..=9).contains(&c.2) && (51..=63).contains(&c.1)
+}
+
+/// Wall 5, the staircase's refusal (director, 2026-11-28): past a temple seen (its blue terracotta
+/// a marker on record), a tunnel refuses the room's cells and goes round them; with no marker the
+/// same cells are tunnelled through.
+#[test]
+fn a_tunnel_past_a_seen_temple_goes_round_its_room() {
+    let open = [((0, 55, 8), BlockKind::Air), ((0, 56, 8), BlockKind::Air)];
+    let mut w = world(1, &open, [0.5, 55.0, 8.5]);
+    let (plain, _) = tunnel_past(&w);
+    assert!(
+        plain
+            .iter()
+            .any(|c| in_room(*c) || in_room((c.0, c.1 + 1, c.2))),
+        "with no marker the straight way runs through: {plain:?}"
+    );
+    assert!(plan::stairs::refusal(&w, &[(8, 55, 8)], (8, 54, 8)).is_none());
+    see(&mut w, (8, 63, 8), BlockKind::BlueTerracotta, 1);
+    see(&mut w, (10, 63, 8), BlockKind::OrangeTerracotta, 2);
+    let why = plan::stairs::refusal(&w, &[(8, 55, 8)], (8, 54, 8)).unwrap();
+    assert!(why.contains("desert temple"), "{why}");
+    let (round, blocks) = tunnel_past(&w);
+    assert!(blocks > 0, "some step was refused");
+    assert!(
+        !round
+            .iter()
+            .any(|c| in_room(*c) || in_room((c.0, c.1 + 1, c.2))),
+        "the route enters the room: {round:?}"
+    );
+}
+
+fn look(w: &mut World) {
+    for i in 0..4 {
+        w.ticks = i * memory::sight::LOOK_EVERY;
+        w.look_round();
+    }
+}
+
+/// The world's hooks (wall 3): a ruined portal's crying obsidian and netherrack in view on the
+/// surface are recorded as the eye looks round, and the gate notes the portal seen.
+#[test]
+fn markers_in_view_are_recorded_and_the_structure_noted() {
+    let blocks = [
+        ((6, 64, 2), BlockKind::CryingObsidian),
+        ((7, 64, 2), BlockKind::Netherrack),
+        ((6, 65, 2), BlockKind::Obsidian),
+    ];
+    let mut w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    look(&mut w);
+    let kinds: Vec<BlockKind> = w.memory.markers(OVERWORLD).iter().map(|m| m.kind).collect();
+    assert!(kinds.contains(&BlockKind::CryingObsidian), "{kinds:?}");
+    assert!(kinds.contains(&BlockKind::Netherrack), "{kinds:?}");
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("structure seen: ruined portal")),
+        "{:#?}",
+        p.events
+    );
+}
+
+/// Strict no X-ray (wall 1): crying obsidian and a bell beside an air pocket sealed in stone
+/// under the bot are never markers, however the eye looks round; the same blocks on the surface
+/// are.
+#[test]
+fn a_marker_in_a_sealed_pocket_is_never_recorded() {
+    let mut blocks = vec![
+        ((4, 50, 4), BlockKind::Air),
+        ((5, 50, 4), BlockKind::Air),
+        ((3, 50, 4), BlockKind::CryingObsidian),
+        ((6, 50, 4), BlockKind::Bell),
+    ];
+    blocks.push(((4, 49, 4), BlockKind::BlueTerracotta));
+    let mut w = world(1, &blocks, [0.5, 64.0, 0.5]);
+    look(&mut w);
+    assert!(
+        w.memory.markers(OVERWORLD).is_empty(),
+        "{:?}",
+        w.memory.markers(OVERWORLD)
+    );
+}
+
+/// Judge race 46226835620 (lane 0 b03): a ruin seen 127 blocks off was given up at once, "no
+/// route there, 0 ticks", because the trip walked only a found route. A ruin past the loaded
+/// ground (its column not loaded, so no search can find it) is walked toward on the partial
+/// route, and the walk is noted.
+#[test]
+fn a_ruin_past_the_far_search_is_walked_on_a_partial_route() {
+    let mut w = world(2, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (90, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (92, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (89, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    let notes: Vec<String> = p
+        .events
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("structure detour taken: ruined portal")),
+        "{notes:#?}"
+    );
+    assert!(matches!(t, Task::Explore(_)), "{t:?} {notes:#?}");
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("structure walk: to the ruined portal")),
+        "{notes:#?}"
+    );
+    assert!(
+        !notes.iter().any(|n| n.contains("structure detour over")),
+        "{notes:#?}"
+    );
+    let trip = p.structures.trip.as_ref().unwrap_or_else(|| unreachable!());
+    assert_eq!((trip.walks, trip.strikes), (1, 0));
+    // The walk came no nearer (the feet never moved): one strike, and a walk again.
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    let trip = p.structures.trip.as_ref().unwrap_or_else(|| unreachable!());
+    assert_eq!((trip.walks, trip.strikes), (2, 1));
+    // The second walk no nearer either: the trip is over at its second strike, said once.
+    let before = p.events.len();
+    let _ = p.structures_gate(&w, Task::Idle, 300);
+    assert!(p.structures.trip.is_none());
+    let over: Vec<_> = p.events[before..]
+        .iter()
+        .filter(|e| e.what.starts_with("structure detour over"))
+        .collect();
+    assert_eq!(over.len(), 1, "{:#?}", &p.events[before..]);
+}
+
+/// A trip whose search finds no way at all (the feet boxed in) is not given up at once: it
+/// waits for its next search while the planner's own choice goes ahead, and ends at its second
+/// strike with the search's answer in the note.
+#[test]
+fn a_trip_with_no_way_waits_and_ends_at_its_second_strike() {
+    let mut walls = Vec::new();
+    for (dx, dz) in [
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (1, -1),
+        (-1, 1),
+        (-1, -1),
+    ] {
+        walls.push(((dx, 64, dz), BlockKind::Stone));
+        walls.push(((dx, 65, dz), BlockKind::Stone));
+    }
+    walls.push(((0, 66, 0), BlockKind::Stone));
+    let mut w = world(5, &walls, [0.5, 64.0, 0.5]);
+    see(&mut w, (60, 64, 0), BlockKind::CryingObsidian, 10);
+    see(&mut w, (62, 64, 1), BlockKind::Netherrack, 11);
+    see(&mut w, (59, 64, -1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Idle), "{t:?}");
+    let waits = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure walk: no way yet"))
+            .count()
+    };
+    assert_eq!(waits(&p), 1, "{:#?}", p.events);
+    assert_eq!(p.structures.trip.as_ref().map(|t| t.strikes), Some(1));
+    // Before the retry: no search, nothing said, the trip kept.
+    let before = p.events.len();
+    let _ = p.structures_gate(&w, Task::Idle, 150);
+    assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
+    assert!(p.structures.trip.is_some());
+    // At the retry, no way again: over, with the search's answer.
+    let _ = p.structures_gate(&w, Task::Idle, 100 + plan::walk::FAR_RETRY_TICKS);
+    assert!(p.structures.trip.is_none());
+    let over = p
+        .events
+        .iter()
+        .find(|e| e.what.starts_with("structure detour over"))
+        .unwrap_or_else(|| unreachable!("{:#?}", p.events));
+    assert!(over.why.contains("no route there"), "{}", over.why);
+}
+
+/// The load's rays go to the ores first (judge race 46226835620's cold lane): a column that
+/// arrives when half the tick's rays are spent leaves its markers to the look round, counted,
+/// and the look round records them; the gate says the count.
+#[test]
+fn markers_wait_for_the_look_round_when_the_loads_rays_are_short() {
+    let mut w = world(1, &[], [0.5, 64.0, 0.5]);
+    let mut m = sim::flat_world(1, 63).unwrap();
+    m.set_block(6, 64, 2, state(BlockKind::CryingObsidian))
+        .unwrap();
+    m.set_block(7, 64, 2, state(BlockKind::Netherrack)).unwrap();
+    w.sight_rays_spent = memory::sight::LOAD_RAYS - memory::structures::MARKER_RAYS_LEFT;
+    let c = m
+        .columns
+        .get(&(0, 0))
+        .unwrap_or_else(|| unreachable!("no column (0, 0)"));
+    w.step(&Event::Packet(S2c::LevelChunkWithLight {
+        x: 0,
+        z: 0,
+        column: c.column.clone(),
+    }));
+    assert!(
+        w.memory.markers_deferred() >= 2,
+        "{}",
+        w.memory.markers_deferred()
+    );
+    assert!(w.memory.markers(OVERWORLD).is_empty());
+    w.sight_rays_spent = 0;
+    look(&mut w);
+    let kinds: Vec<BlockKind> = w.memory.markers(OVERWORLD).iter().map(|m| m.kind).collect();
+    assert!(kinds.contains(&BlockKind::CryingObsidian), "{kinds:?}");
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    assert!(
+        p.events.iter().any(|e| e
+            .what
+            .starts_with("structure markers left to the look round")),
+        "{:#?}",
+        p.events
+    );
+}

@@ -9,6 +9,9 @@
 pub mod census;
 pub mod config;
 pub mod diagnose;
+// >>> food (78): the food line of a run (docs/problems/food.md).
+pub mod food;
+// <<< food (78)
 pub mod keep;
 pub mod observe;
 pub mod parity;

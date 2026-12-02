@@ -1,0 +1,306 @@
+//! Issue 78 wall 6 (docs/problems/food.md): after dusk the wood gather never walks to a log; it
+//! shelters with what the bot has. Hand-built worlds; a small stand-in for the server applies
+//! the planner's digs and placings between steps.
+
+use std::sync::Arc;
+
+use data::{BlockKind, ItemKind};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+/// Sections from y 0 up: `ground` (16 blocks each) then air; chunks -4 to 4; an oak tree's log
+/// 20 blocks off; the bot at (0.5, top, 0.5), the clock at `day_time`.
+fn world(ground: &[BlockKind], day_time: i64) -> World {
+    let mut sections: Vec<Section> = ground.iter().map(|k| section(*k)).collect();
+    sections.extend(std::iter::repeat_n(
+        section(BlockKind::Air),
+        16 - ground.len(),
+    ));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -4..=4 {
+        for z in -4..=4 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    let top = 16.0 * ground.len() as f64;
+    for y in 0..4 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (20, top as i32 + y, 0),
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: day_time,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: day_time,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+    stand(&mut w, [0.5, top, 0.5]);
+    // The sight rule's looks, as the world runs them on the bot's moves: the log is seen by a
+    // ray (no X-ray), so the wood gather has it.
+    for _ in 0..64 {
+        w.look_round();
+    }
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.player.saturation = Some(5.0);
+    w
+}
+
+fn stand(w: &mut World, pos: [f64; 3]) {
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+}
+
+fn race_plan() -> plan::Plan {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = plan::Plan::with_table(
+        plan::Aim::Race,
+        Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    p.stocked = true;
+    p
+}
+
+fn notes(p: &plan::Plan) -> Vec<String> {
+    p.events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+/// By day the wood gather walks to the log it has seen.
+#[test]
+fn by_day_the_log_walk_is_taken() {
+    let w = world(&[BlockKind::Stone; 4], 1_000);
+    let mut p = race_plan();
+    for t in 0..3 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": walk to log (20, 64, 0) (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("wood: no log walk after dusk")),
+        "{all:#?}"
+    );
+}
+
+/// At dusk the log walk is refused, noted once, and with nothing to shelter in on stone and
+/// nothing held the bot waits where it stands.
+#[test]
+fn at_dusk_the_log_walk_is_refused_and_noted_once() {
+    let w = world(&[BlockKind::Stone; 4], 11_800);
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": wood: no log walk after dusk (Some((20, 64, 0)) at 20) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("walk to log") || n.contains("no log in view at least")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains(": night: no shelter (")),
+        "{all:#?}"
+    );
+}
+
+/// The stand-in server: a dig the planner chose is done at once (the block gone, its drop in the
+/// held slot, the bot down a block when it was under the feet); a walk to a cell puts the body
+/// there; a placing sets the block on the clicked face.
+fn serve(w: &mut World, p: &mut plan::Plan, dug: &mut Vec<(i32, i32, i32)>) {
+    match &p.task {
+        plan::Task::Dig(d) => {
+            let c = d.target;
+            let k = w.block_at(world::BlockPos::new(c.0, c.1, c.2));
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: c,
+                state: state(BlockKind::Air),
+            }));
+            if let Some(item) = k.and_then(|k| ItemKind::from_name(k.name()?)) {
+                let n = w.inventory.slots.get(&36).map_or(0, |s| s.1);
+                w.inventory.slots.insert(36, (item, n + 1));
+                w.held = 0;
+            }
+            let body = w.body.unwrap();
+            let feet = plan::path::feet_cell(body.pos);
+            if c == (feet.0, feet.1 - 1, feet.2) {
+                stand(w, [body.pos[0], body.pos[1] - 1.0, body.pos[2]]);
+            }
+            dug.push(c);
+            p.task = plan::Task::Idle;
+        }
+        plan::Task::Explore(walk) => {
+            let c = walk.target;
+            stand(
+                w,
+                [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+            );
+            p.task = plan::Task::Idle;
+        }
+        _ => {}
+    }
+    for a in p.take_acts() {
+        if let world::Act::UseOn { pos, face } = a {
+            let (dx, dy, dz) = match face {
+                0 => (0, -1, 0),
+                1 => (0, 1, 0),
+                2 => (0, 0, -1),
+                3 => (0, 0, 1),
+                4 => (-1, 0, 0),
+                _ => (1, 0, 0),
+            };
+            let cell = (pos.x + dx, pos.y + dy, pos.z + dz);
+            let Some((item, n)) = w.inventory.slots.get(&36).copied() else {
+                continue;
+            };
+            let Some(b) = item.name().and_then(BlockKind::from_name) else {
+                continue;
+            };
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: cell,
+                state: state(b),
+            }));
+            if n > 1 {
+                w.inventory.slots.insert(36, (item, n - 1));
+            } else {
+                w.inventory.slots.remove(&36);
+            }
+        }
+    }
+}
+
+/// Main's case: empty hands at dusk on seen red sand over terracotta. Dirt and sand break by
+/// hand in under 40 ticks, terracotta does not; red sand falls, so no pocket opens beside the
+/// shaft and no red sand goes over the head. The bot digs in three deep, and the note says it
+/// is uncovered; all of it well before night (fewer steps than the 742 ticks to dusk).
+#[test]
+fn empty_hands_on_red_sand_dig_in_by_hand_before_night() {
+    let mut w = world(
+        &[
+            BlockKind::Terracotta,
+            BlockKind::Terracotta,
+            BlockKind::Terracotta,
+            BlockKind::RedSand,
+        ],
+        11_800,
+    );
+    let mut p = race_plan();
+    let mut dug = Vec::new();
+    let mut steps = 0;
+    for t in 0..400 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        serve(&mut w, &mut p, &mut dug);
+        steps = t;
+        if notes(&p)
+            .iter()
+            .any(|n| n.contains(": night: dug in by hand ("))
+        {
+            break;
+        }
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: dug in by hand (") && n.contains("RedSand")),
+        "{all:#?}"
+    );
+    assert_eq!(dug, [(0, 63, 0), (0, 62, 0), (0, 61, 0)], "{all:#?}");
+    assert!(steps < 742, "{steps}");
+    assert!(!all.iter().any(|n| n.contains("walk to log")), "{all:#?}");
+}
+
+/// On dirt, which stays put, the shaft gets its pocket and the mouth is sealed with the dug dirt:
+/// three down, two beside, two placed on the shaft's floor.
+#[test]
+fn on_dirt_the_pocket_is_dug_and_sealed() {
+    let mut w = world(
+        &[
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::Dirt,
+        ],
+        11_800,
+    );
+    let mut p = race_plan();
+    let mut dug = Vec::new();
+    for t in 0..400 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        serve(&mut w, &mut p, &mut dug);
+        if notes(&p)
+            .iter()
+            .any(|n| n.contains(": night: dug in by hand ("))
+        {
+            break;
+        }
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: dug in by hand (") && n.contains("sealed with 2 blocks")),
+        "{all:#?}"
+    );
+    assert_eq!(dug.len(), 5, "{dug:?}");
+    for c in [(0, 61, 0), (0, 62, 0)] {
+        assert_eq!(
+            w.block_at(world::BlockPos::new(c.0, c.1, c.2)),
+            Some(BlockKind::Dirt),
+            "{c:?} sealed: {all:#?}"
+        );
+    }
+}

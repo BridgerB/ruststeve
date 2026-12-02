@@ -6,7 +6,7 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@60b8030 clojurecraft@be85a92
+verifiedAgainst: ruststeve@a588924 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -53,6 +53,8 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 
 ## Issue 13b
 - **`flee_clear`** (20): a retreat from a `never_fight` kind holds until past it (a creeper follows from 16; retreats that stopped at 12 walked back to its ore, wall 29), and the planner keeps off its ground 600 ticks.
+- **The retreat's path is noted** when it changes ("retreat path: routed / away steps / straight / held back", issue 70); its flee route asks for ground that runs on (`Goal::AwayOpen`) and is held inside `NEVER_CLOSE` down to `route_held_within` (4.5); with no route away from a never-fought foe it digs, walls or pillars its way out of the pocket (`retreat_out`); and a work site returned to with its foe beside it is held: [[retreat-loop]].
+- **A held-back retreat ends** (issue 70, wall L6). A Retreat from a kind that is fought ends after `retreat_stall_ticks` (600) held back with no gain of `retreat_stall_gain` (1 block, on the foe's distance or the feet) and no blow either way. It notes "retreat given up: held back" (`defend::StallMark`). The foe, never struck and the bot unhurt, is then left alone for `FAILURE_MEMORY_TICKS` unless its kind hits the bot. A never-fight retreat never ends this way. In race 46803680664 (lane 2), three bots shut in by the way out's walls stood held back from a spider at 7.2 for 19,000 ticks. Test: `crates/plan/tests/retreat_stall.rs`.
 - **Unreachable ranged foes**: one that a fight landed nothing on is left alone 600 ticks unless it comes within `defend_radius` (one bot fought one skeleton 51 times with no swing, wall 30).
 - **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16).
 - **`never_fight`** kinds (creeper, warden) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
@@ -63,6 +65,9 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 
 ## Issue 56: retreats sprint
 - A retreat from a `never_fight` kind always asks to sprint and skips the food budget: a creeper keeps pace with a walking bot (iron-kit walls 21, 28, 29). Other retreats sprint as walks do. The pace gate ([[sprint]]) still refuses lava, drops and water; a strike on the way ends the sprint and the held wish starts it again the next tick. A fight's close-in walks.
+
+## Issue 70: a creeper retreat with no sprint faces it
+- Where the pace gate leaves a `never_fight` retreat walking (the sprint refused, or the body cannot), `Plan::retreat_facing` turns the move into the same way with the eyes on the foe: the back key straight away from it ([[strafe-moves]]). With the sprint had it faces the way and sprints. Each facing begun is noted with the task's ticks and flips.
 
 ## See also
 - [[food-and-hunting]] - the hunt's strikes, paced the same way.

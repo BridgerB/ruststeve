@@ -221,7 +221,11 @@ fn key_of(f: &Fact) -> Key {
         | Fact::DragonDead
         | Fact::Credits { .. }
         | Fact::SprintServer { .. }
-        | Fact::Sprint { .. } => Key::Other(f.line()),
+        | Fact::Sprint { .. }
+        // >>> food (78)
+        | Fact::Forage(..)
+        // <<< food (78)
+        => Key::Other(f.line()),
     }
 }
 
