@@ -143,6 +143,12 @@ fn lava_at(rules: &Rules, w: &World, died: &DiedAt) -> bool {
     })
 }
 
+/// The killer's kind, from the death message's killer (`entity.minecraft.zombie` read as
+/// `zombie`, protocol::nbt::death).
+pub fn killer_kind(died: &DiedAt) -> Option<EntityKind> {
+    died.by.as_deref().and_then(EntityKind::from_name)
+}
+
 pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
@@ -567,12 +573,15 @@ impl Plan {
         // escape); said once a wait.
         let danger = self.recover_danger(w).or_else(|| {
             let pack = pack_at(rules, w, trip.died.pos);
-            (pack.len() >= rules.danger.pack).then(|| {
-                format!(
+            let killer = killer_kind(&trip.died).filter(|k| pack.contains(k));
+            if pack.len() >= rules.danger.pack {
+                Some(format!(
                     "{} hostile mobs seen at the death's place ({pack:?})",
                     pack.len()
-                )
-            })
+                ))
+            } else {
+                killer.map(|k| format!("the killer's kind ({k:?}) seen at the death's place"))
+            }
         });
         if let Some(why) = danger {
             if !trip.paused {

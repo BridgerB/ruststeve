@@ -96,7 +96,7 @@ fn a_death_in_lava_is_refused() {
 #[test]
 fn a_zombie_at_night_now_gone_is_taken() {
     let r = rules().unwrap();
-    let d = died("death.attack.mob", Some("Zombie"), [10.5, 64.0, 0.5], &KIT);
+    let d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
     match judge(&r, &worth(), &d, &now()) {
         Judgement::Go {
             value,
@@ -142,7 +142,7 @@ fn the_void_another_dimension_and_fire_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::Void)
     );
-    let mut d = died("death.attack.mob", Some("Hoglin"), [10.5, 64.0, 0.5], &KIT);
+    let mut d = died("death.attack.mob", Some("hoglin"), [10.5, 64.0, 0.5], &KIT);
     d.dimension = "minecraft:the_nether".to_owned();
     assert!(matches!(
         judge(&r, &worth(), &d, &now()),
@@ -161,7 +161,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
     // Dirt is worth nothing to a stage ahead.
     let d = died(
         "death.attack.mob",
-        Some("Zombie"),
+        Some("zombie"),
         [10.5, 64.0, 0.5],
         &[(ItemKind::Dirt, 64)],
     );
@@ -172,7 +172,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
     // Two logs (680 ticks) are not worth a walk of 1,200 blocks' ticks.
     let d = died(
         "death.attack.mob",
-        Some("Zombie"),
+        Some("zombie"),
         [260.5, 64.0, 0.5],
         &[(ItemKind::OakLog, 2)],
     );
@@ -181,7 +181,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
         Judgement::Refuse(Refusal::NotWorth { .. })
     ));
     // 5,500 ticks after the death, a 300-tick walk and its margin are past the window.
-    let d = died("death.attack.mob", Some("Zombie"), [10.5, 64.0, 0.5], &KIT);
+    let d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
     let mut n = now();
     n.server_tick = 6_500;
     assert!(matches!(
@@ -191,7 +191,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
     // What is held again is not worth walking for: the iron, held, counts for nothing.
     let d = died(
         "death.attack.mob",
-        Some("Zombie"),
+        Some("zombie"),
         [10.5, 64.0, 0.5],
         &[(ItemKind::IronIngot, 6)],
     );
@@ -334,7 +334,7 @@ fn death_east(p: &Pair) -> DiedAt {
             (ItemKind::OakLog, 3),
         ],
         key: Some("death.attack.mob".to_owned()),
-        by: Some("Zombie".to_owned()),
+        by: Some("zombie".to_owned()),
     }
 }
 
@@ -403,4 +403,22 @@ fn a_pack_at_the_place_holds_the_trip_and_the_window_ends_it() {
     assert!(log.contains("recovery over: 0 of 9 items back"), "{log}");
     assert!(log.contains("the drops' window closed"), "{log}");
     assert!(plan.recover.trip.is_none());
+}
+
+#[test]
+fn the_killers_kind_seen_at_the_place_holds_the_trip() {
+    let mut p = Pair::new(&DROPS, &[(EntityKind::Zombie, [20.5, 64.0, 6.5])]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    assert_eq!(
+        plan::recover::killer_kind(p.w.died_at.as_ref().unwrap()),
+        Some(EntityKind::Zombie)
+    );
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    let log = ledger(&plan);
+    assert!(!recovering, "{log}");
+    assert!(
+        log.contains("the killer's kind (Zombie) seen at the death's place"),
+        "{log}"
+    );
 }
