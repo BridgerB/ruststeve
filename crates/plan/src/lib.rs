@@ -90,6 +90,9 @@ pub mod sprint;
 // <<< sprint
 pub mod stairs;
 pub mod station;
+// >>> crit (74): when a strike is a critical one.
+pub mod strike;
+// <<< crit (74)
 // >>> stronghold (Q4, issue 19f)
 pub mod stronghold;
 // <<< stronghold
