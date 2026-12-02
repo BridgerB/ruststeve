@@ -6,7 +6,7 @@ tags: [ci, runners, github-actions, probe, caching]
 aliases: [ci.yml, probe.yml, how to run code, rust-cache, nextest, workflow_dispatch, deps-boundary, xtask]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@0689e5f
+verifiedAgainst: ruststeve@b310d7d
 sourceRefs:
   - "ruststeve:.github/workflows/ci.yml## Incremental compilation only adds overhead and cache churn on a fresh runner."
   - "ruststeve:.github/workflows/ci.yml## Only main writes the cache; branches and PRs restore it."
@@ -66,6 +66,7 @@ Every `gh` call of every agent and session draws on one token's 5,000 requests a
 - A new workflow file added on a branch cannot be dispatched until it is merged into `main`; a push-triggered workflow runs from any branch that has it.
 - **One target directory shared by several worktrees is a trap**: cargo takes another worktree's build of a crate as fresh when this worktree's sources are older than the artifact (a hook here compiled `results` against another worktree's `observe`), and a binary that bakes in `CARGO_MANIFEST_DIR` reads the wrong tree. `brain-check` now takes its root from the working directory; the rest is cured only by a target directory per worktree.
 - `brain-check --strict` fails when a source checkout is missing, so CI cannot pass by skipping the sibling repositories; locally, missing checkouts are only counted as unchecked.
+- **A cancelled insight-publish only delays rows; the next publish re-adds every release.** ingest.yml's publish job (group `insight-publish`) re-adds every `race-*` release's missing batches each run, so when races finish together and GitHub cancels the older pending publish (a group keeps one pending run by default), the race run reads "cancelled" (46214397135) but its rows land with the next publish. GitHub's concurrency `queue: max` could hold up to 100 pending runs (docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency); not used, since the dev shell's actionlint 1.7.12 rejects the key.
 
 ## Sources outside the repository
 Practice followed here: corrode.dev, "Tips for faster Rust CI builds" (rust-cache, `CARGO_INCREMENTAL=0`, no test debug info, nextest, `--locked`); the `Swatinem/rust-cache` README (`shared-key`, `save-if`); the `taiki-e/install-action` README; GitHub's "Manually run a workflow" documentation (the default-branch rule).

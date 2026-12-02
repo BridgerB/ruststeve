@@ -6,7 +6,7 @@ tags: [parity, sim, measurement, capture, moments, real]
 aliases: [position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@653ac07
+verifiedAgainst: ruststeve@e51a7cf
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -114,3 +114,6 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 ## See also
 - [[server-model]] - what the model models.
 - [[measurement-rules]] - why the table gates sim numbers.
+
+## Crit rows (issue 74)
+- Rows `c01-crit`, `c01-plain` and `c01-sprint` ([[critical-hits]], `docs/problems/crits.md`): a zombie with no AI 1 east of the feet in a stone box (shade and no water) on Normal, an iron sword, three full-charge blows 24 ticks apart by `crit:<jump|plain|sprint>` (`bot::script::CritMode`): on the fall of the jumps `plan::strike::when` chose, standing, and on the fall of jumps while sprinting round it. Three plain blows (5.9 each on its armour 2) leave it alive and three crits (8.86) kill it, so the class's `kills` says which the server dealt. They run with parity.yml's `only` and `tolerance`, the constant unmoved.
