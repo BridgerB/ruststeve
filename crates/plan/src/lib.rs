@@ -13,6 +13,7 @@ pub mod arrival;
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
+pub mod bed; // beds (79)
 // <<< base
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
@@ -1121,6 +1122,10 @@ pub struct Plan {
     #[serde(default)]
     pub seeded: seeded::SeededNotes,
     // <<< seeded (gen)
+    // >>> beds (79): the bed's wool, craft, night and morning (`bed::Beds`).
+    #[serde(default)]
+    pub beds: bed::Beds,
+    // <<< beds (79)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
@@ -1323,6 +1328,7 @@ impl Plan {
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
+            beds: bed::Beds::default(), // beds (79)
             acts: Vec::new(),
         }
     }
@@ -1343,6 +1349,7 @@ impl Plan {
         // >>> stash (issue 77): what is wanted is fetched from the home chest.
         self.stash.fetch_due = true;
         // <<< stash
+        self.beds.respawn_due = true; // beds (79)
         self.note(
             tick,
             format!("died ({killer}) and respawned"),
@@ -1414,6 +1421,9 @@ impl Plan {
         // >>> seeded (gen)
         self.seeded_watch(w);
         // <<< seeded (gen)
+        // >>> beds (79): where a respawn put the body, against the bed's respawn point.
+        self.bed_respawn_watch(w);
+        // <<< beds (79)
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
@@ -1886,6 +1896,14 @@ impl Plan {
 
     /// Ends the open task with the run (the ledger then holds an end for every start).
     pub fn close(&mut self, at: u64, why: &str) {
+        // >>> beds (79): the run's bed counts, once.
+        let beds = self.bed_counts();
+        self.note(
+            at,
+            format!("beds: {beds}"),
+            "the run's bed counts (issue 79)".to_owned(),
+        );
+        // <<< beds (79)
         // >>> seeded (gen): the seeded cells no source of this run ever admitted.
         if self.seeded.told.is_some() {
             self.note(
@@ -2222,6 +2240,9 @@ impl Plan {
             Task::Idle => (
                 Controls {
                     sneak: idle_sneak,
+                    // >>> beds (79): the look a bed is placed along.
+                    yaw: self.beds.face.unwrap_or_default(),
+                    // <<< beds (79)
                     ..Controls::default()
                 },
                 TaskStatus::Running,
@@ -3439,6 +3460,9 @@ impl Plan {
             Some(k) => k.junk(reached, &ctx),
             None => self.junk_lists(&ctx),
         };
+        // >>> beds (79): wool is no junk while a bed is wanted and none is held.
+        let junk = self.bed_keep_wool(w, junk, tick);
+        // <<< beds (79)
         // The least needed stack goes first; the fallback keeps the old slot order.
         let rank = |kind: data::ItemKind, held: i32| {
             table
@@ -4624,6 +4648,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): by day, wool from a sheep seen and the bed crafted.
+        if let Some(t) = self.bed_day(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
@@ -5021,6 +5050,11 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // >>> beds (79): the bed wherever the dark finds the bot.
+        if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        // <<< beds (79)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -5610,6 +5644,11 @@ impl Plan {
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach
     /// with none held is dug and taken along (a table left behind costs a log).
     fn carry_table(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // >>> beds (79): the table placed for the bed stays until the bed is made.
+        if self.bed_keeps_table(w, tick) {
+            return None;
+        }
+        // <<< beds (79)
         if held(w)
             .get(&data::ItemKind::CraftingTable)
             .copied()

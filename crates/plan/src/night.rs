@@ -50,6 +50,10 @@ pub enum Phase {
     Bare,
     /// Dawn: out again.
     Out,
+    // >>> beds (79)
+    /// A bed held or placed: placed, used, slept in (`bed::Beds` holds its stage).
+    Bed,
+    // <<< beds (79)
 }
 
 /// The night's state, kept in `food::Up` (its owner's field).
@@ -202,6 +206,12 @@ impl crate::Plan {
                     night = Night::default();
                     None
                 }
+                // >>> beds (79): the morning after the bed's night (the pick-up below).
+                Phase::Bed => {
+                    night = Night::default();
+                    None
+                }
+                // <<< beds (79)
                 Phase::Shaft
                 | Phase::Pocket
                 | Phase::Step
@@ -218,6 +228,18 @@ impl crate::Plan {
                 }
             }
         };
+        // >>> beds (79): by day, a bed slept in or placed: the wake counted, the bed dug up.
+        let t = match t {
+            Some(t) => Some(t),
+            None if !dusk
+                && (self.beds.placed.is_some()
+                    || matches!(self.beds.stage, crate::bed::Stage::Asleep { .. })) =>
+            {
+                self.bed_morning(w, tick)
+            }
+            None => None,
+        };
+        // <<< beds (79)
         self.food_up.night = night;
         t
     }
@@ -234,6 +256,12 @@ impl crate::Plan {
         loop {
             match night.phase {
                 Phase::Day | Phase::Out => {
+                    // >>> beds (79): a bed held or placed comes before the hut and the dig-in.
+                    if self.bed_wanted(w) {
+                        night.phase = Phase::Bed;
+                        continue;
+                    }
+                    // <<< beds (79)
                     if crate::SHELTER_BLOCKS
                         .iter()
                         .any(|k| crate::craft::count(w, *k) > 0)
@@ -453,6 +481,16 @@ impl crate::Plan {
                     }
                 }
                 Phase::Sheltered | Phase::Bare => return Some(crate::Task::Idle),
+                // >>> beds (79)
+                Phase::Bed => match self.bed_night(w, tick) {
+                    Some(t) => return Some(t),
+                    // Given up tonight (`bed_wanted` false now): the hut or the dig-in.
+                    None => {
+                        night.phase = Phase::Day;
+                        continue;
+                    }
+                },
+                // <<< beds (79)
             }
         }
     }
