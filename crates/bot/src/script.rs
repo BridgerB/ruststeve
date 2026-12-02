@@ -467,6 +467,12 @@ pub enum Script {
     /// and let go `plan::bow::DRAW_HOLD` ticks later: does an arrow from the ground destroy it?
     Bow { at: u64 },
     // <<< E8
+    // >>> food (78)
+    /// Issue 78's f01 (`fish:<at>:<yaw>:<pitch>`): standing still looking along `yaw` and
+    /// `pitch`, use the held fishing rod at tick `at` (a cast), then use it once more when the
+    /// bot's own bobber bites (a reel, `World::reeled` keeping it to one): is a catch counted?
+    Fish { at: u64, yaw: f64, pitch: f32 },
+    // <<< food (78)
     /// Issue 56's p02 rows (`sprint:<yaw>`, `sprint:<yaw>:<from>`, `sprintjump:<yaw>`): standing
     /// still until script tick `from`, then forward along `yaw` with the sprint key held (and
     /// jump, for a sprint-jump). The body sprints only while `physics::sprint_allowed` holds.
@@ -868,6 +874,13 @@ impl Script {
                 pitch: Some(90.0),
                 ..Controls::default()
             },
+            // >>> food (78)
+            Script::Fish { yaw, pitch, .. } => Controls {
+                yaw,
+                pitch: Some(pitch),
+                ..Controls::default()
+            },
+            // <<< food (78)
             Script::Use { yaw, pitch, .. } => Controls {
                 yaw,
                 pitch: Some(pitch),
@@ -1152,6 +1165,18 @@ impl Script {
                 near.map(|(_, id)| vec![Act::Attack { entity: id }])
                     .unwrap_or_default()
             }
+            // >>> food (78)
+            Script::Fish { at, .. } => {
+                let bite = w
+                    .own_bobber()
+                    .filter(|(id, e)| e.bobber.is_some_and(|b| b.biting) && !w.reeled(*id));
+                if tick == at || (tick > at && bite.is_some()) {
+                    vec![Act::UseItem]
+                } else {
+                    Vec::new()
+                }
+            }
+            // <<< food (78)
             Script::Eat { at } | Script::Use { at, .. } | Script::Fetch { at, .. } => {
                 if tick == at {
                     vec![Act::UseItem]
@@ -1240,6 +1265,9 @@ impl Script {
             Script::Smelt { take } => format!("smelt:{take}"),
             Script::Chest { stash, fetch } => format!("chest:{stash}:{fetch}"),
             Script::Use { at, yaw, pitch } => format!("use:{at}:{yaw}:{pitch}"),
+            // >>> food (78)
+            Script::Fish { at, yaw, pitch } => format!("fish:{at}:{yaw}:{pitch}"),
+            // <<< food (78)
             Script::Light {
                 at,
                 dx,
@@ -1338,6 +1366,18 @@ impl Script {
             let pitch = p.next()?.parse().ok()?;
             return p.next().is_none().then_some(Script::Use { at, yaw, pitch });
         }
+        // >>> food (78)
+        if let Some(rest) = s.strip_prefix("fish:") {
+            let mut p = rest.split(':');
+            let at = p.next()?.parse().ok()?;
+            let yaw = p.next()?.parse().ok()?;
+            let pitch = p.next()?.parse().ok()?;
+            return p
+                .next()
+                .is_none()
+                .then_some(Script::Fish { at, yaw, pitch });
+        }
+        // <<< food (78)
         let rest = s.strip_prefix("light:")?;
         let v: Vec<&str> = rest.split(':').collect();
         let [at, dx, dy, dz, face] = v.as_slice() else {
@@ -1599,4 +1639,56 @@ mod tests {
         // From rest 21 up (e06): moves of 0, 0.0784, 0.155, ...; the 26th passes the ground.
         assert_eq!(super::ticks_to_land(21.0, 0.0, 0.0), Some(26));
     }
+
+    // >>> food (78)
+    #[test]
+    fn fish_casts_then_reels_once_on_its_own_bite() {
+        use protocol::S2c;
+        use protocol::metadata::MetaValue;
+        use world::Event;
+        let s = Script::Fish {
+            at: 20,
+            yaw: 270.0,
+            pitch: 10.0,
+        };
+        assert_eq!(Script::parse(&s.name()), Some(s));
+        let mut w = World::new();
+        w.step(&Event::Packet(S2c::Login {
+            entity_id: 7,
+            view_distance: 8,
+            simulation_distance: 3,
+            dimension_type: 0,
+            dimension: "minecraft:overworld".to_owned(),
+            game_type: 0,
+        }));
+        w.step(&Event::Packet(S2c::ContainerSetSlot {
+            window: 0,
+            state_id: 1,
+            slot: 36,
+            item: protocol::slot::Slot::item(data::ItemKind::FishingRod.id(), 1),
+        }));
+        assert!(s.acts(19, &w).is_empty());
+        assert_eq!(s.acts(20, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        w.step(&Event::Packet(S2c::AddFishingHook {
+            id: 31,
+            uuid: [1; 16],
+            x: 4.5,
+            y: 62.0,
+            z: 0.5,
+            velocity: [0.0; 3],
+            owner: 7,
+        }));
+        assert!(s.acts(21, &w).is_empty(), "no bite yet");
+        w.step(&Event::Packet(S2c::SetEntityData {
+            id: 31,
+            entries: vec![(world::BOBBER_BITING, MetaValue::Bool(true))],
+        }));
+        assert_eq!(s.acts(300, &w), vec![Act::UseItem]);
+        w.step(&Event::Act(Act::UseItem));
+        // The bobber still shows its bite until the server's removal comes: no second use.
+        assert!(s.acts(301, &w).is_empty());
+        assert_eq!((w.rod_casts, w.rod_reels), (1, 1));
+    }
+    // <<< food (78)
 }

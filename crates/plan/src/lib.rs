@@ -41,6 +41,9 @@ pub mod escape;
 // >>> eyes (Q3, issue 19c)
 pub mod eyes;
 // <<< eyes
+// >>> food (78): the food plan per leg (docs/problems/food.md).
+pub mod food;
+// <<< food (78)
 // >>> heading (E2, issue 17d)
 pub mod heading;
 // >>> home (Q2, issue 19d)
@@ -1067,6 +1070,13 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> food (78): the opening look for food and its progress invariant (`food::Look`).
+    #[serde(default)]
+    pub food_look: food::Look,
+    // Wall 2: a hungry bot gone up from under rock for food (`food::Up`).
+    #[serde(default)]
+    pub food_up: food::Up,
+    // <<< food (78)
     // >>> strafe (70): wall L1, returns to a foe's work site counted (`retreat_loop`).
     #[serde(default)]
     pub retreat: retreat_loop::RetreatLoop,
@@ -1260,6 +1270,10 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            // >>> food (78)
+            food_look: food::Look::default(),
+            food_up: food::Up::default(),
+            // <<< food (78)
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
             facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
@@ -4410,6 +4424,11 @@ impl Plan {
         let Some(body) = w.body else {
             return Task::Idle;
         };
+        // >>> food (78): wall 6, no walk to a log after dusk; a shelter instead (food::night).
+        if let Some(t) = self.night_wood(w, tick) {
+            return t;
+        }
+        // <<< food (78)
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
@@ -4671,11 +4690,17 @@ impl Plan {
         if logs < want && spent < rules.provision_ticks * 2 {
             return Flow::Stock;
         }
-        // The second stocking looks for one `provision_ticks` only: it begins with most of the
-        // reserve held, and a bot resumed at noon that looked for three would still be on the
-        // surface after dark.
-        let look = rules.provision_ticks * if first { 3 } else { 1 };
-        if food < rules.food_reserve && spent < look {
+        // >>> food (78): the first stocking asks the food plan for the opening leg (G1,
+        // docs/problems/food.md wall 1: it looked for `food_reserve` 48 in the pack, the
+        // Nether's number, on an 18,000-tick clock alone, and 111 of 112 bots of relay
+        // 46175459562 ran the clock out). The second stocking looks for one `provision_ticks`
+        // only: it begins with most of the reserve held, and a bot resumed at noon that looked
+        // for three would still be on the surface after dark.
+        if first {
+            if let Some(t) = self.opening_food(w, rules, tick, spent) {
+                return Flow::Task(Box::new(t));
+            }
+        } else if food < rules.food_reserve && spent < rules.provision_ticks {
             let why = format!(
                 "provisions {food} of {}: look for animals",
                 rules.food_reserve
@@ -4684,6 +4709,7 @@ impl Plan {
                 return Flow::Task(Box::new(t));
             }
         }
+        // <<< food (78)
         self.provision_since = None;
         if first {
             self.stocked = true;
@@ -4775,6 +4801,14 @@ impl Plan {
             self.note(tick, "stuck".to_owned(), "no goal table".to_owned());
             return Task::Idle;
         };
+        // >>> food (78): wall 2 (docs/problems/food.md): hungry under rock with nothing safe held
+        // and no animal in view, up for food. A choice reaches here only with no always-row in
+        // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
+        // range or health at the danger line.
+        if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
+            return t;
+        }
+        // <<< food (78)
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;

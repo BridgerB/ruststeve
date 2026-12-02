@@ -1,0 +1,533 @@
+//! Issue 78 wall 6 (docs/problems/food.md): no walk to a log after dusk, and a shelter for the
+//! night with what the bot has. The seed relay (races 46213510644 and 46213513160): with the
+//! opening's look gone the first night falls in the wood gather, and three badlands bots died
+//! eleven times between them walking to far logs after dark (rs-l03-b01, b13, b04).
+//!
+//! After `dusk_near`, `Plan::choose` (the wood gather) asks `Plan::night_wood` first. It never
+//! walks to a log or explores for one ("wood: no log walk after dusk"); it shelters:
+//! 1. **a hut** of held shelter blocks round the feet (`cover::hut_block`, the cook's hut's own
+//!    rule), "night: hut";
+//! 2. else **dug in by hand**: a shaft three deep under the feet, then a pocket two high beside
+//!    its foot, the bot stepped into it and the shaft filled over the pocket's mouth with two of
+//!    the blocks the dig gave (placed on the shaft's floor, so a falling block never lands on
+//!    the bot), "night: dug in by hand (<block> at <cell>)";
+//! 3. else **a wait** where it stands, "night: no shelter (...)", naming the nearest
+//!    hand-diggable block seen, or none.
+//!
+//! A cell is dug only when it is the next under the feet or beside the shaft's foot (each face is
+//! seen when it is dug: the feet stand on it, or the shaft opened it), when it breaks by hand in
+//! `[night] dig_max_ticks` and drops itself, with no lava beside it, a floor under the shaft's
+//! cells and nothing that falls over the pocket (stairs.rs's rules). At dawn the bot digs the
+//! mouth open again and cuts stairs back up ("night: out of the shelter").
+
+use data::{BlockKind, ItemKind};
+use world::{BlockPos, World};
+
+use crate::path::{self, Cell, Goal};
+use crate::walk::{Arrive, Walk};
+
+/// Where the night stands. A closed set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Phase {
+    /// No shelter in hand.
+    #[default]
+    Day,
+    /// Placing held blocks round the feet.
+    Hut,
+    /// Digging the shaft down.
+    Shaft,
+    /// Digging the pocket beside the shaft's foot, toward `side`.
+    Pocket,
+    /// Stepping into the pocket.
+    Step,
+    /// Filling the shaft over the pocket's mouth.
+    Seal,
+    /// No pocket (the ground falls): a block over the head in the shaft.
+    Cover,
+    /// In the shelter till dawn.
+    Sheltered,
+    /// No shelter could be made: waiting where it stands.
+    Bare,
+    /// Dawn: out again.
+    Out,
+}
+
+/// The night's state, kept in `food::Up` (its owner's field).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Night {
+    pub phase: Phase,
+    /// The feet's cell at the top of the shaft.
+    pub top: Option<Cell>,
+    /// The pocket's direction from the shaft (a unit step on the plane).
+    pub side: Option<(i32, i32)>,
+    /// Blocks placed (hut or seal).
+    pub placed: u32,
+    /// The day the log walk's refusal was noted (once a night).
+    pub noted_day: Option<i64>,
+    /// The next tick a block may be placed (the cook hut's pace).
+    pub place_at: u64,
+}
+
+/// `config/food.toml [night]`.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+pub struct NightRules {
+    /// The most ticks a block may take to break by hand to be dug in.
+    pub dig_max_ticks: u64,
+    /// The shaft's depth under the feet.
+    pub shaft: i32,
+    /// Most blocks a hut takes before it is given up.
+    pub hut_max: u32,
+    /// Ticks between two placings.
+    pub place_every: u64,
+}
+
+const SIDES: [(i32, i32, i32); 6] = [
+    (1, 0, 0),
+    (-1, 0, 0),
+    (0, 1, 0),
+    (0, -1, 0),
+    (0, 0, 1),
+    (0, 0, -1),
+];
+
+fn kind(w: &World, c: Cell) -> Option<BlockKind> {
+    w.block_at(BlockPos::new(c.0, c.1, c.2))
+}
+
+fn open(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(BlockKind::Air | BlockKind::CaveAir | BlockKind::VoidAir)
+    )
+}
+
+fn full(k: Option<BlockKind>) -> bool {
+    k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
+}
+
+fn lava_beside(w: &World, c: Cell) -> bool {
+    SIDES
+        .iter()
+        .any(|(dx, dy, dz)| kind(w, (c.0 + dx, c.1 + dy, c.2 + dz)) == Some(BlockKind::Lava))
+}
+
+/// Breaks by hand in `max` ticks and drops itself (dirt, sand, red sand, gravel, grass, ...).
+pub fn hand_diggable(k: Option<BlockKind>, max: u64) -> bool {
+    let Some(k) = k else {
+        return false;
+    };
+    full(Some(k))
+        && data::dig::break_ticks(k, None, false, true).is_some_and(|t| t <= max)
+        && data::generated::loot::drops_of(k)
+            .iter()
+            .any(|d| d.chance >= 1.0 && k.name().is_some_and(|n| Some(n) == d.item.name()))
+}
+
+/// Safe to dig `c` for a shelter: hand-diggable, no lava beside, and not water.
+fn diggable(w: &World, c: Cell, max: u64) -> bool {
+    hand_diggable(kind(w, c), max) && !lava_beside(w, c)
+}
+
+/// A held block that can be placed as a full block: the item names a block of full collision.
+fn placeable(w: &World) -> Option<ItemKind> {
+    let held = crate::held(w);
+    // Non-falling first: dirt before sand.
+    let mut v: Vec<(bool, ItemKind)> = held
+        .iter()
+        .filter(|(_, n)| **n > 0)
+        .filter_map(|(k, _)| {
+            let b = BlockKind::from_name(k.name()?)?;
+            full(Some(b)).then_some((crate::stairs::falls(Some(b)), *k))
+        })
+        .collect();
+    v.sort_by_key(|(f, k)| (*f, k.id()));
+    v.first().map(|(_, k)| *k)
+}
+
+/// The nearest hand-diggable block seen (an exposed face) within the search radius, for the note.
+fn nearest_diggable(w: &World, max: u64) -> Option<Cell> {
+    let kinds: Vec<BlockKind> = [
+        BlockKind::Dirt,
+        BlockKind::GrassBlock,
+        BlockKind::Sand,
+        BlockKind::RedSand,
+        BlockKind::Gravel,
+        BlockKind::CoarseDirt,
+        BlockKind::RootedDirt,
+        BlockKind::Podzol,
+        BlockKind::Mycelium,
+    ]
+    .into_iter()
+    .filter(|k| hand_diggable(Some(*k), max))
+    .collect();
+    crate::exposed_near(w, &kinds).into_iter().next()
+}
+
+impl crate::Plan {
+    /// Wall 6: the wood gather after dusk. `None` by day (and out of a shelter); otherwise the
+    /// night's next step: refuse the log walk once a night, then shelter or wait.
+    pub(crate) fn night_wood(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let day_time = w.day_time()?;
+        let rules = crate::food::FoodRules::compiled().ok()?.night;
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let dusk = overworld && self.dusk_near(w, tick);
+        let mut night = std::mem::take(&mut self.food_up.night);
+        let t = if dusk {
+            if night.noted_day != Some(day_time.div_euclid(24_000)) {
+                night.noted_day = Some(day_time.div_euclid(24_000));
+                let origin = self.origin.unwrap_or(body.pos);
+                let log = self.nearest_log(w, origin, 0.0, tick);
+                let d =
+                    log.map(|l| f64::from((l.0 - feet.0).pow(2) + (l.2 - feet.2).pow(2)).sqrt());
+                self.note(
+                    tick,
+                    format!(
+                        "wood: no log walk after dusk ({:?} at {})",
+                        log,
+                        d.map_or("-".to_owned(), |d| format!("{d:.0}"))
+                    ),
+                    format!("day time {day_time}: after dusk the wood gather shelters instead"),
+                );
+            }
+            self.night_step(w, &rules, &mut night, feet, tick)
+        } else {
+            match night.phase {
+                Phase::Day => None,
+                Phase::Hut | Phase::Bare => {
+                    night = Night::default();
+                    None
+                }
+                Phase::Shaft
+                | Phase::Pocket
+                | Phase::Step
+                | Phase::Seal
+                | Phase::Cover
+                | Phase::Sheltered
+                | Phase::Out => {
+                    night.phase = Phase::Out;
+                    let t = self.night_out(w, &mut night, feet, tick);
+                    if t.is_none() {
+                        night = Night::default();
+                    }
+                    t
+                }
+            }
+        };
+        self.food_up.night = night;
+        t
+    }
+
+    fn night_step(
+        &mut self,
+        w: &World,
+        rules: &NightRules,
+        night: &mut Night,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let max = rules.dig_max_ticks;
+        loop {
+            match night.phase {
+                Phase::Day | Phase::Out => {
+                    if crate::SHELTER_BLOCKS
+                        .iter()
+                        .any(|k| crate::craft::count(w, *k) > 0)
+                        && crate::cover::hut_block(
+                            w,
+                            [
+                                f64::from(feet.0) + 0.5,
+                                f64::from(feet.1),
+                                f64::from(feet.2) + 0.5,
+                            ],
+                        )
+                        .is_some()
+                    {
+                        night.phase = Phase::Hut;
+                        continue;
+                    }
+                    let under = (feet.0, feet.1 - 1, feet.2);
+                    if diggable(w, under, max) {
+                        night.phase = Phase::Shaft;
+                        night.top = Some(feet);
+                        continue;
+                    }
+                    night.phase = Phase::Bare;
+                    let near = nearest_diggable(w, max);
+                    self.note(
+                        tick,
+                        "night: no shelter".to_owned(),
+                        format!(
+                            "no shelter block held and {:?} under the feet does not dig by hand; nearest hand-diggable block seen: {}",
+                            kind(w, under),
+                            near.map_or("none".to_owned(), |c| format!("{c:?}"))
+                        ),
+                    );
+                    continue;
+                }
+                Phase::Hut => {
+                    let pos = [
+                        f64::from(feet.0) + 0.5,
+                        f64::from(feet.1),
+                        f64::from(feet.2) + 0.5,
+                    ];
+                    let item = crate::SHELTER_BLOCKS
+                        .iter()
+                        .copied()
+                        .find(|k| crate::craft::count(w, *k) > 0);
+                    let next = crate::cover::hut_block(w, pos);
+                    match (item, next) {
+                        (_, None) => {
+                            night.phase = Phase::Sheltered;
+                            self.note(
+                                tick,
+                                "night: hut".to_owned(),
+                                format!("{} blocks placed round {feet:?}", night.placed),
+                            );
+                            continue;
+                        }
+                        (None, Some(_)) => {
+                            night.phase = Phase::Day;
+                            return self.bare(night, tick, "the hut's blocks ran out");
+                        }
+                        (Some(item), Some((cell, click, face))) => {
+                            if night.placed >= rules.hut_max {
+                                return self.bare(night, tick, "hut given up");
+                            }
+                            return Some(
+                                self.place(w, night, rules, item, cell, click, face, tick),
+                            );
+                        }
+                    }
+                }
+                Phase::Shaft => {
+                    let top = night.top.unwrap_or(feet);
+                    let bottom = top.1 - rules.shaft;
+                    if feet.1 <= bottom {
+                        night.phase = Phase::Pocket;
+                        continue;
+                    }
+                    let under = (feet.0, feet.1 - 1, feet.2);
+                    let floor = (feet.0, feet.1 - 2, feet.2);
+                    if !diggable(w, under, max) || !(full(kind(w, floor)) || feet.1 - 1 <= bottom) {
+                        // A shaft cut short: wait in what there is.
+                        return self.bare(
+                            night,
+                            tick,
+                            &format!("the shaft stops at {under:?} ({:?})", kind(w, under)),
+                        );
+                    }
+                    return Some(crate::Task::Dig(crate::dig::Dig::new(w, under, tick)));
+                }
+                Phase::Pocket => {
+                    let side = night.side.or_else(|| {
+                        [(1, 0), (0, 1), (-1, 0), (0, -1)]
+                            .into_iter()
+                            .find(|(dx, dz)| {
+                                let low = (feet.0 + dx, feet.1, feet.2 + dz);
+                                let high = (feet.0 + dx, feet.1 + 1, feet.2 + dz);
+                                let over = (feet.0 + dx, feet.1 + 2, feet.2 + dz);
+                                [low, high]
+                                    .iter()
+                                    .all(|c| open(kind(w, *c)) || diggable(w, *c, max))
+                                    && full(kind(w, (low.0, low.1 - 1, low.2)))
+                                    && !crate::stairs::falls(kind(w, over))
+                                    && !open(kind(w, over))
+                            })
+                    });
+                    let Some((dx, dz)) = side else {
+                        night.phase = Phase::Cover;
+                        continue;
+                    };
+                    night.side = Some((dx, dz));
+                    let high = (feet.0 + dx, feet.1 + 1, feet.2 + dz);
+                    let low = (feet.0 + dx, feet.1, feet.2 + dz);
+                    if let Some(c) = [high, low].into_iter().find(|c| !open(kind(w, *c))) {
+                        return Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)));
+                    }
+                    night.phase = Phase::Step;
+                    continue;
+                }
+                Phase::Step => {
+                    let (dx, dz) = night.side.unwrap_or((1, 0));
+                    let top = night.top.unwrap_or(feet);
+                    let shaft = (top.0, top.1 - rules.shaft, top.2);
+                    let pocket = (shaft.0 + dx, shaft.1, shaft.2 + dz);
+                    if feet == pocket {
+                        night.phase = Phase::Seal;
+                        continue;
+                    }
+                    let mut walk = Walk::new(
+                        pocket,
+                        Goal::Near {
+                            pos: pocket,
+                            range: 0.3,
+                        },
+                        Arrive::Goal,
+                        tick,
+                    );
+                    if walk.route_now(w, tick) {
+                        return Some(crate::Task::Explore(walk));
+                    }
+                    return self.bare(night, tick, "no step into the pocket");
+                }
+                Phase::Seal => {
+                    let top = night.top.unwrap_or(feet);
+                    let shaft = (top.0, top.1 - rules.shaft, top.2);
+                    let mouth = [shaft, (shaft.0, shaft.1 + 1, shaft.2)];
+                    let Some(cell) = mouth.into_iter().find(|c| open(kind(w, *c))) else {
+                        night.phase = Phase::Sheltered;
+                        self.note(
+                            tick,
+                            "night: dug in by hand".to_owned(),
+                            format!(
+                                "({:?} at {:?}): a pocket at {feet:?}, the shaft sealed with {} blocks",
+                                kind(w, (feet.0, feet.1 - 1, feet.2)),
+                                top,
+                                night.placed
+                            ),
+                        );
+                        continue;
+                    };
+                    let Some(item) = placeable(w) else {
+                        return self.bare(night, tick, "no block held to seal the shaft");
+                    };
+                    // On the block under it, top face: the block rests there, never on the bot.
+                    let click = (cell.0, cell.1 - 1, cell.2);
+                    return Some(self.place(w, night, rules, item, cell, click, 1, tick));
+                }
+                Phase::Cover => {
+                    let top = night.top.unwrap_or(feet);
+                    let roof = (top.0, top.1 - rules.shaft + 2, top.2);
+                    // What the bot dug into: the block under its feet at the shaft's foot.
+                    let block = kind(w, (feet.0, feet.1 - 1, feet.2));
+                    if !open(kind(w, roof)) {
+                        night.phase = Phase::Sheltered;
+                        self.note(
+                            tick,
+                            "night: dug in by hand".to_owned(),
+                            format!(
+                                "({block:?} at {top:?}): {} deep, covered at {roof:?}",
+                                rules.shaft
+                            ),
+                        );
+                        continue;
+                    }
+                    // A falling block over the head would land on the bot: only one that stays.
+                    let item = placeable(w).filter(|k| {
+                        k.name()
+                            .and_then(BlockKind::from_name)
+                            .is_some_and(|b| !crate::stairs::falls(Some(b)))
+                    });
+                    let wall = [(1, 0, 4i8), (-1, 0, 5), (0, 1, 2), (0, -1, 3)]
+                        .into_iter()
+                        .map(|(dx, dz, face)| ((roof.0 + dx, roof.1, roof.2 + dz), face))
+                        .find(|(c, _)| full(kind(w, *c)));
+                    match (item, wall) {
+                        (Some(item), Some((click, face))) => {
+                            return Some(
+                                self.place(w, night, rules, item, roof, click, face, tick),
+                            );
+                        }
+                        (None, _) | (_, None) => {
+                            night.phase = Phase::Sheltered;
+                            self.note(
+                                tick,
+                                "night: dug in by hand".to_owned(),
+                                format!(
+                                    "({block:?} at {top:?}): {} deep, no cover ({}): the ground falls, so no pocket opens beside the shaft",
+                                    rules.shaft,
+                                    if item.is_none() {
+                                        "only blocks that fall are held"
+                                    } else {
+                                        "no wall to set a block on"
+                                    }
+                                ),
+                            );
+                            continue;
+                        }
+                    }
+                }
+                Phase::Sheltered | Phase::Bare => return Some(crate::Task::Idle),
+            }
+        }
+    }
+
+    fn bare(&mut self, night: &mut Night, tick: u64, why: &str) -> Option<crate::Task> {
+        night.phase = Phase::Bare;
+        self.note(
+            tick,
+            "night: no shelter".to_owned(),
+            format!("{why}: waiting where it stands"),
+        );
+        Some(crate::Task::Idle)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn place(
+        &mut self,
+        w: &World,
+        night: &mut Night,
+        rules: &NightRules,
+        item: ItemKind,
+        cell: Cell,
+        click: Cell,
+        face: i8,
+        tick: u64,
+    ) -> crate::Task {
+        if w.window.is_some() || w.click.is_some() || !self.acts.is_empty() || tick < night.place_at
+        {
+            return crate::Task::Idle;
+        }
+        match crate::hold::toward(w, item) {
+            crate::hold::Hold::Held => {
+                night.place_at = tick + rules.place_every;
+                night.placed += 1;
+                self.acts.push(world::Act::UseOn {
+                    pos: BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("night: block {} at {cell:?}", night.placed),
+                    format!("{item:?} on {click:?}"),
+                );
+            }
+            crate::hold::Hold::Act(a) => self.acts.push(a),
+            crate::hold::Hold::Wait | crate::hold::Hold::Missing => {}
+        }
+        crate::Task::Idle
+    }
+
+    /// Dawn: the mouth dug open again, then stairs up to the shaft's top.
+    fn night_out(
+        &mut self,
+        w: &World,
+        night: &mut Night,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let top = night.top?;
+        if feet.1 >= top.1 {
+            self.note(
+                tick,
+                "night: out of the shelter".to_owned(),
+                format!("at {feet:?}, the shaft's top {top:?}"),
+            );
+            return None;
+        }
+        let (dx, dz) = night.side.unwrap_or((1, 0));
+        let target = (top.0 - dx * 3, top.1, top.2 - dz * 3);
+        self.dig_toward(
+            w,
+            target,
+            true,
+            ("the surface", "night over: out of the shelter"),
+            tick,
+        )
+    }
+}
