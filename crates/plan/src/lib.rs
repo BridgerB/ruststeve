@@ -1055,6 +1055,10 @@ pub struct Plan {
     #[serde(default)]
     pub seen_memory_start: Option<memory::sight::Admitted>,
     // <<< seen (gen)
+    // >>> sight (issue 76): entities a picker refused for want of sight, each noted once.
+    #[serde(default)]
+    pub unseen_targets: Vec<i32>,
+    // <<< sight
     // >>> lane seed (gen): the run's tick seed, held for tie-breaks (`lane_seed`).
     #[serde(default)]
     pub lane: lane_seed::Draw,
@@ -1247,6 +1251,9 @@ impl Plan {
             seen_memory: memory::sight::Admitted::default(),
             seen_memory_start: None,
             // <<< seen (gen)
+            // >>> sight (issue 76)
+            unseen_targets: Vec::new(),
+            // <<< sight
             // >>> lane seed (gen)
             lane: lane_seed::Draw::default(),
             // <<< lane seed
@@ -2857,6 +2864,11 @@ impl Plan {
                     Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
                 }
                 make::Always::Defend => {
+                    // >>> sight (issue 76): hostiles in range the defend may not choose, noted.
+                    self.note_unseen(w, tick, rules.ranged_radius, "a foe", &|e| {
+                        defend::hostile(e.kind)
+                    });
+                    // <<< sight
                     defend::foe_except(w, rules, &ignored, never_kinds).map(|(foe, kind)| {
                         let d = defend::Defend::new(w, foe, kind, rules, tick);
                         self.note(
@@ -3072,6 +3084,9 @@ impl Plan {
         tick: u64,
     ) -> Option<hunt::Hunt> {
         let radius = self.hunt_radius(w, rules);
+        // >>> sight (issue 76): game in range the hunt may not choose, noted.
+        self.note_unseen(w, tick, radius, "prey", &|e| hunt::game(e.kind, rules));
+        // <<< sight
         for (id, kind) in hunt::prey(w, rules, radius, &self.refused_prey)
             .into_iter()
             .take(hunt::CANDIDATES)

@@ -1520,9 +1520,17 @@ impl Plan {
     /// walked to within `APPROACH_GOAL` by a plain route, else the far
     /// walk; never tunnelled. Each given up after `CHASE_TRIES` walks or `CHASE_TICKS`.
     fn approach(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // >>> sight (issue 76): endermen in range the approach may not choose, noted.
+        self.note_unseen(w, tick, SIGHTING_RANGE, "an enderman to approach", &|e| {
+            e.kind == EntityKind::Enderman
+        });
+        // <<< sight
         let candidates: Vec<Sighting> = endermen(w)
             .into_iter()
             .filter(|s| !self.ender.given_up.contains(&s.id))
+            // >>> sight (issue 76): an enderman walked to only when seen.
+            .filter(|s| crate::seen::entity_id_seen(w, s.id))
+            // <<< sight
             .filter(|s| {
                 // Ticking or frozen, any seen within `SIGHTING_RANGE` (ticking ones first): a
                 // ticking enderman 64.9 off was left alone for 2,000 ticks by a bot waiting in

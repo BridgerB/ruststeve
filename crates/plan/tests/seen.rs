@@ -342,6 +342,7 @@ fn the_seen_numbers_are_config_seen_toml() {
         Some(sight::TRAIL_PER_COLUMN as f64)
     );
     assert_eq!(get("plan", "searches"), Some(seen::SEARCHES as f64));
+    assert_eq!(get("entity", "hearing"), Some(seen::HEARING));
     let see_through: Vec<&str> = t
         .get("sight")
         .and_then(|v| v.get("see_through"))
