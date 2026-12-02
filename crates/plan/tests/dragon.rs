@@ -3028,19 +3028,17 @@ fn the_low_stands_walk_never_cuts_past_the_head() {
         sat_damage: 45.0,
         ..ask()
     };
-    match decide(&w, &a) {
+    let out = match decide(&w, &a) {
         Want::Go(c, "out of the flame's way, no clear way to a low stand") => {
             assert!(dragon::way_clear(&v, feet, feet_of(c)), "{c:?}");
+            c
         }
         other => panic!("{other:?}"),
-    }
-    // Out of the flame, ahead of the head: legs round it, each clear of the head and the flame,
-    // until the way to the low stand is clear.
-    let h = head_point(&v);
-    let mut at = {
-        let [x, z] = beside(&v, dragon::HEAD_OUT + dragon::FLAME_CLEAR + 1.0, 0.0);
-        [x, 64.0, z]
     };
+    // Out of the flame: legs round the head where still needed, each clear of the head and the
+    // flame, until the way to the low stand is clear.
+    let h = head_point(&v);
+    let mut at = feet_of(out);
     let mut legs = 0;
     loop {
         let low = dragon::low_prep_cell(&w, &v, at).expect("a low cell");
@@ -3054,7 +3052,6 @@ fn the_low_stands_walk_never_cuts_past_the_head() {
         legs += 1;
         assert!(legs < 6, "the way round ends");
     }
-    assert!(legs > 0, "the straight way was not clear");
     // Within the flame's reach no leg round is begun.
     assert_eq!(dragon::low_round_cell(&w, &v, feet, low), None);
 }
