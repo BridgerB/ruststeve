@@ -15,6 +15,9 @@ pub mod arrival;
 pub mod base;
 pub mod bed; // beds (79)
 // <<< base
+// >>> barter (82)
+pub mod barter;
+// <<< barter
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 // <<< E8
@@ -44,8 +47,12 @@ pub mod end_portal;
 // <<< E2
 pub mod escape;
 // >>> eyes (Q3, issue 19c)
-pub mod eyes;
+pub mod explore;
+pub mod eyes; // wood explore (G2)
 // <<< eyes
+// >>> barter (82): `Task::Give`'s step.
+pub mod give;
+// <<< barter
 pub mod footwork; // footwork (75)
 // >>> food (78): the food plan per leg (docs/problems/food.md).
 pub mod food;
@@ -606,6 +613,10 @@ pub enum Task {
     /// The fight with the dragon and the way into the exit portal (`dragon`).
     Dragon(Box<dragon::Fight>),
     // <<< E5
+    // >>> barter (82)
+    /// One item given to a mob: held, looked along, dropped or right-clicked (`give`).
+    Give(give::Give),
+    // <<< barter
 }
 
 impl Task {
@@ -641,6 +652,7 @@ impl Task {
             // >>> E5
             Task::Dragon(_) => "dragon",
             // <<< E5
+            Task::Give(_) => "give", // barter (82)
         }
     }
 
@@ -672,6 +684,7 @@ impl Task {
             // >>> E5
             Task::Dragon(_) => None,
             // <<< E5
+            Task::Give(_) => None, // barter (82)
             Task::ToLog(w) | Task::Explore(w) => Some(w),
         }
     }
@@ -771,6 +784,14 @@ pub struct Plan {
     /// cycled six targets a whole race looking for water: docs/problems/portal.md wall 3).
     #[serde(default)]
     pub explored: Vec<Cell>,
+    // >>> wood explore (G2)
+    /// The wood explore's legs begun, and the farthest the feet stood from `origin` on the
+    /// plane when one began (`explore::wood_explore` notes both on every leg).
+    #[serde(default)]
+    pub explore_legs: u32,
+    #[serde(default)]
+    pub explore_reach: f64,
+    // <<< wood explore (G2)
     /// The lit portal's inside cell, once seen (issue 14c; issue 15 walks back to it).
     #[serde(default)]
     pub portal: Option<Cell>,
@@ -1031,6 +1052,10 @@ pub struct Plan {
     #[serde(default)]
     pub pearls: pearls::PearlState,
     // <<< pearls
+    // >>> barter (82): the barter's stand, gives and counts (docs/problems/barter.md).
+    #[serde(default)]
+    pub barter: barter::BarterState,
+    // <<< barter
     // >>> base (P5, issue 18d): the forest base's steps.
     #[serde(default)]
     pub base: base::BaseState,
@@ -1183,6 +1208,8 @@ impl Plan {
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
             explored: Vec::new(),
+            explore_legs: 0,    // wood explore (G2)
+            explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
             event_count: 0,
@@ -1282,6 +1309,9 @@ impl Plan {
             // >>> pearls
             pearls: pearls::PearlState::default(),
             // <<< pearls
+            // >>> barter (82)
+            barter: barter::BarterState::default(),
+            // <<< barter
             // >>> base
             base: base::BaseState::default(),
             // <<< base
@@ -1807,6 +1837,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => false,
         };
         // A strike, a change of the held slot or a click to place a block is weighed by the
@@ -2154,9 +2185,18 @@ impl Plan {
             return self.held("recover_step", c);
         }
         // <<< E5
+        // >>> barter (82): the top-up barter ahead of the hunt (docs/problems/barter.md,
+        // brain/ruststeve/design/barter.md); its boots rule runs out of a barter too. While a
+        // barter is on, the hunt's rows (and their piglin pocket) wait: they would fight it.
+        if let Some(c) = self.barter_step(w, tick) {
+            return self.held("barter_step", c);
+        }
+        let barter_on = self.barter_on();
+        // <<< barter
         // >>> pearls (P3, issue 18f): the hunt's rule table, in the warped forest
         // (docs/problems/pearls-hunt.md). `None` lets the task in hand run.
-        if let Some(c) = self.pearls_step(w, tick) {
+        // barter (82): not while a barter is on; the hunt is the barter's fallback.
+        if !barter_on && let Some(c) = self.pearls_step(w, tick) {
             return self.held("pearls_step", c);
         }
         // <<< pearls
@@ -2408,6 +2448,7 @@ impl Plan {
             // >>> E5 (issue 20g): the one call site of `dragon::Plan::dragon_step`.
             Task::Dragon(_) => return self.dragon_step(w, tick),
             // <<< E5
+            Task::Give(_) => return self.give_step(w, tick), // barter (82)
             // `always` runs these (and ends them).
             Task::Escape(_) | Task::Defend(_) | Task::Eat(_) | Task::Hunt(_) => {
                 return Controls::default();
@@ -2473,6 +2514,7 @@ impl Plan {
                     Task::Throw(_) => {} // <<< eyes
                     // >>> E5
                     Task::Dragon(_) => {} // <<< E5
+                    Task::Give(_) => {} // barter (82)
                 }
                 Controls::default()
             }
@@ -2575,6 +2617,7 @@ impl Plan {
                     Task::Throw(_) => {} // <<< eyes
                     // >>> E5
                     Task::Dragon(_) => {} // <<< E5
+                    Task::Give(_) => {} // barter (82)
                 }
                 if give_up {
                     self.maroon = w.body.is_some_and(|b| wet(w, &b));
@@ -2941,6 +2984,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => None,
         };
         // >>> E5 (walls 39, 44): a meal in hand is cut when the dragon comes in the End, and any
@@ -3022,6 +3066,7 @@ impl Plan {
                     // >>> E5
                     Task::Dragon(_) => String::new(),
                     // <<< E5
+                    Task::Give(_) => String::new(), // barter (82)
                 };
                 self.retry_at = tick;
                 self.note(
@@ -3320,6 +3365,7 @@ impl Plan {
             // >>> E5
             | Task::Dragon(_)
             // <<< E5
+            | Task::Give(_) // barter (82)
             | Task::Swim(..) => return None,
         };
         self.acts.extend(act);
@@ -4757,35 +4803,10 @@ impl Plan {
         }
         // <<< canopy
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
-        // explore, which finds others, before counting a failed choice.
-        for _ in 0..CANDIDATES_PER_TICK {
-            let (s, c) = self.heading.to_radians().sin_cos();
-            let d = f64::from(EXPLORE_DISTANCE);
-            let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
-            let target = path::feet_cell(p);
-            let mut walk = Walk::new(
-                target,
-                Goal::Afar {
-                    pos: path::feet_cell(body.pos),
-                    range: d - 4.0,
-                },
-                Arrive::Goal,
-                tick,
-            );
-            if walk.route_now(w, tick) {
-                self.walks += 1;
-                self.note(
-                    tick,
-                    format!("explore toward {target:?}"),
-                    format!(
-                        "no log in view at least {min_distance} blocks from the start with a way; heading {}",
-                        self.heading
-                    ),
-                );
-                return Task::Explore(walk);
-            }
-            self.expanded += walk.expanded;
-            self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+        // explore, which finds others, before counting a failed choice. A leg along the held
+        // quarter, never back over explored ground (G2: `explore::wood_explore`).
+        if let Some(t) = self.wood_explore(w, body.pos, min_distance, tick) {
+            return t;
         }
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
