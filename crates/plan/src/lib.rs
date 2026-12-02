@@ -93,6 +93,9 @@ pub mod station;
 // >>> structures (84): seen structures read from their markers, the loot detour, traps.
 pub mod structures;
 // <<< structures (84)
+// >>> crit (74): when a strike is a critical one.
+pub mod strike;
+// <<< crit (74)
 // >>> stronghold (Q4, issue 19f)
 pub mod stronghold;
 // <<< stronghold

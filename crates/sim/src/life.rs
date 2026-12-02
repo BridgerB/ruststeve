@@ -150,6 +150,14 @@ pub const FLAG_SPRINTING: u8 = 0x08;
 /// A hit at a charge over this while sprinting is a sprint hit (`Player.attack`'s 0.9F;
 /// config/sprint.toml `[stop] sprint_hit_strength_above`).
 pub const SPRINT_HIT_STRENGTH: f64 = 0.9;
+// >>> crit (74)
+/// A critical blow's charge and multiplier (config/crit.toml `strength_above`, `multiplier`;
+/// plan's tests/strike.rs holds them equal), and the animate action it sends (`ServerPlayer.crit`:
+/// `ClientboundAnimatePacket(target, 4)` to the player and those tracking the target).
+pub const CRIT_STRENGTH: f64 = 0.9;
+pub const CRIT_MULTIPLIER: f32 = 1.5;
+pub const CRIT_ANIMATE: u8 = 4;
+// <<< crit (74)
 
 /// Ticks between a melee mob's hits (`MeleeAttackGoal.resetAttackCooldown`: 20).
 const MELEE_EVERY: u64 = 20;
@@ -1953,6 +1961,30 @@ impl Sim {
         ((f64::from(self.survival.life.attack_ticker) + 0.5) / delay).clamp(0.0, 1.0)
     }
 
+    // >>> crit (74)
+    /// A critical blow (`Player.attack`: the charge over 0.9 and `canCriticalAttack`; config
+    /// /crit.toml, probe 46205419906): fallen more than 0 (the model's `fall_distance`, kept from
+    /// the moves as `checkFallDamage` keeps it), off the ground, not in a climbable block at the
+    /// feet, not in water, not sprinting. Blindness and riding are not modelled (the model has
+    /// no effects on the player and no vehicles); every mob placed in the model is a living one.
+    pub(crate) fn crit(&self) -> bool {
+        let at = (
+            self.pos[0].floor() as i32,
+            self.pos[1].floor() as i32,
+            self.pos[2].floor() as i32,
+        );
+        let climbing = data::generated::tags::block_tag("climbable")
+            .zip(kind_at(self, at))
+            .is_some_and(|(tag, k)| tag.contains(&k));
+        self.attack_strength() > CRIT_STRENGTH
+            && self.fall_distance > 0.0
+            && !self.survival.on_ground
+            && !climbing
+            && !self.in_water(self.pos)
+            && !self.survival.life.sprinting
+    }
+    // <<< crit (74)
+
     pub(crate) fn on_attack(&mut self, entity: i32) -> Result<Vec<Wire>, EncodeError> {
         // An end crystal ends on any hit and explodes (issue 20, `crate::end`).
         if self
@@ -1971,6 +2003,16 @@ impl Sim {
         let eye = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
         let held = self.survival.held_stack().map(|(k, _)| k);
         let damage = self.swing_damage();
+        // >>> crit (74)
+        // A critical blow is half as much again (`Player.attack`'s `ldc 1.5f; fmul`, on the
+        // scaled damage before any enchantment's part).
+        let crit = self.crit();
+        let damage = if crit {
+            damage * CRIT_MULTIPLIER
+        } else {
+            damage
+        };
+        // <<< crit (74)
         // A sprint hit (`Player.attack`: sprinting and the charge over 0.9) adds a knockback,
         // and `causeExtraKnockback` then ends the sprint. The extra knock on the mob is not
         // modelled; the flag's end is.
@@ -2029,6 +2071,18 @@ impl Sim {
                 entries: vec![(9, MetaValue::Float(health))],
             },
         )?];
+        // >>> crit (74)
+        // `attackVisualEffects`, only for a blow that hurt: the crit's animate on the target.
+        if crit {
+            out.push(wire(
+                State::Play,
+                &S2c::Animate {
+                    id: entity,
+                    action: CRIT_ANIMATE,
+                },
+            )?);
+        }
+        // <<< crit (74)
         let (kind, at, loot) = (m.kind, m.pos, m.loot);
         out.extend(self.ender_hurt_by_player(entity)?);
         // The weapon wears for a hit that landed (`ItemStack.hurtEnemy`; issue 18): a sword 1, any
