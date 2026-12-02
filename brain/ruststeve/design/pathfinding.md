@@ -5,8 +5,8 @@ type: reference
 tags: [plan, path, astar, routes, core]
 aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, AwayOpen, open_run, budget, expansions, start_cell]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@dc9de71 clojurecraft@be85a92
+lastUpdated: 2026-12-01
+verifiedAgainst: ruststeve@a863ed0a clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -65,6 +65,9 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 - **Why a new variant**: `Away` is checked route for route against clojurecraft (`tests/differential.rs`'s "away"). The cast's step off a floor to be dug (range 1.5) wants the nearest cell, not a runnable one. So `Away` is unchanged.
 - **Users**: the retreat loop's walk out ([[retreat-loop]]), with `run` = `away_run` (3, goals.toml [survival]: the pace gate's 2-block look-ahead and one more). The defend's routed flee may take it up with wall L3's defend change.
 - **Test**: `away_open_tests` in path.rs. A tunnel east ends in a pocket at 7 and one north runs on: `Away` ends east, `AwayOpen` goes north.
+
+## Issue 71: wading and swimming (docs/problems/swim.md)
+- **`Cells::wading`**, turned on by the walker for every walk but an overland leg that bridges a river (plain `plan` keeps clojurecraft's rule for the route differential): a 1-deep water cell over a floor with the head's cell clear is a node (`wadeable`), and a water surface over deeper water with the head in air another (`swimmable`), reached by `MoveKind::Swim` (one cell on the level, four ways). A move's feet cell may be water (`Need::Feet`), a drop may land in water, and a route starts in water (`start_cell` asks `Cells::node`). A cell with water at the feet costs `1 / physics::water_pace_factor()`, 2.2 cells ([[physics]]). No route goes under water.
 
 ## See also
 - [[walk-and-watchdog]] - following a route.
