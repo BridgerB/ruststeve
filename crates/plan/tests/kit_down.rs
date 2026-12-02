@@ -168,3 +168,33 @@ fn a_way_down_no_nearer_the_room_in_its_clock_is_spent() {
         notes(&p)
     );
 }
+
+/// `pumpkin` and its neighbours sat under `[iron]` from 2026-11-28 (the iron search's block was
+/// put above them), where serde dropped them: race 46932976930's `pumpkin = false` control carved
+/// and wore one. Every key of both tables is one its rules hold.
+#[test]
+fn the_kits_keys_are_under_end_kit() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let file: toml::Table = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let held = |rules: toml::Table, name: &str| {
+        let table = file[name].as_table().cloned().unwrap_or_default();
+        let stray: Vec<_> = table.keys().filter(|k| !rules.contains_key(*k)).collect();
+        assert!(
+            stray.is_empty(),
+            "[{name}] keys its rules do not hold: {stray:?}"
+        );
+    };
+    held(
+        toml::Table::try_from(plan::end_portal::EndKitRules::default()).unwrap(),
+        "end_kit",
+    );
+    held(
+        toml::Table::try_from(plan::iron::IronRules::default()).unwrap(),
+        "iron",
+    );
+    let off = text.replacen("\npumpkin = true\n", "\npumpkin = false\n", 1);
+    let goals: plan::make::Goals =
+        toml::from_str(&off).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    assert!(!goals.end_kit.pumpkin);
+}
