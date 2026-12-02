@@ -1729,7 +1729,11 @@ impl Plan {
         let reach = survey(w, r, &near, &self.barter.source_refused)
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
-        if !self.mining_allowed(w, tick, r) {
+        let far = survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
+            .best
+            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
+        // The pickaxe reserve asked (and noted) only with gold to dig.
+        if (reach.is_none() && far.is_none()) || !self.mining_allowed(w, tick, r) {
             return None;
         }
         if let Some(s) = reach {
@@ -1743,10 +1747,7 @@ impl Plan {
             );
             return Some(self.barter_gold(w, tick, r, s, eye));
         }
-        let s = survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
-            .best
-            .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot)?;
-        self.gather_walk(w, tick, r, s)
+        self.gather_walk(w, tick, r, far?)
     }
 
     /// The gather's walk to a seen source out of reach (wall 4: the first gather walked to any
@@ -1817,14 +1818,29 @@ impl Plan {
             return None;
         }
         let mut walk = Walk::to_dig(cell(s.cell), tick);
-        let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        let routed = walk.route_now(w, tick);
+        // A whole route, or a partial one whose end has the gold within `dig_reach` of the eye
+        // (an ore in the floor has no pickup stand at its height; the dig is from the route's end).
+        let ends_in_reach = walk
+            .waypoints
+            .as_ref()
+            .and_then(|p| p.last())
+            .is_some_and(|c| {
+                let eye = [
+                    f64::from(c.0) + 0.5,
+                    f64::from(c.1) + physics::EYE_HEIGHT,
+                    f64::from(c.2) + 0.5,
+                ];
+                dist(eye, mid) <= r.dig_reach
+            });
+        let found = routed && (walk.route == Some(path::Status::Found) || ends_in_reach);
         let drop = if found { no_way_back(&walk) } else { None };
         if !found || drop.is_some() {
             let gone = clump(s.cell, &self.barter.gold_cells);
             self.barter.source_refused.extend(gone.iter().copied());
             let why = match drop {
                 Some((at, fall)) => format!("a drop of {fall} at {at:?}: no climb back"),
-                None => "no whole route".to_owned(),
+                None => "no route ending within reach of it".to_owned(),
             };
             self.note(
                 tick,
