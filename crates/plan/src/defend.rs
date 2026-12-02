@@ -171,7 +171,39 @@ pub struct Defend {
     #[serde(default)]
     pub stall: Option<StallMark>,
     // <<< strafe (70)
+    // >>> footwork (75)
+    /// The side the fight circles its foe to: turned when that way is shut.
+    #[serde(default)]
+    pub side: crate::footwork::Side,
+    /// The last footing's move (a change of it is noted) and what the footing did this fight.
+    #[serde(default)]
+    pub foot: Option<crate::footwork::Move>,
+    #[serde(default)]
+    pub foot_counts: FootCounts,
+    /// The shield wanted up against a melee blow this tick, toward this yaw: the planner hands
+    /// it to the shield (`shield::Duty::guard`).
+    #[serde(default)]
+    pub guard_yaw: Option<f64>,
+    // <<< footwork (75)
 }
+
+// >>> footwork (75)
+/// What a fight's footing did (`footwork::choose`), for the fight's note: ticks of each move
+/// in the foe's reach, the episodes of each (a change into it), and the blows the foe's kind
+/// landed on the bot while the fight was in reach.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FootCounts {
+    pub back_ticks: u32,
+    pub backs: u32,
+    pub circle_ticks: u32,
+    pub circles: u32,
+    pub guard_ticks: u32,
+    pub guards: u32,
+    pub stand_ticks: u32,
+    pub stands: u32,
+    pub taken: u32,
+}
+// <<< footwork (75)
 
 // >>> strafe (70): wall L6
 /// A held-back retreat's mark (wall L6): the tick, the foe's distance, the feet, the bot's health
@@ -364,7 +396,7 @@ pub fn away_step_open(w: &World, body: &physics::Body, foe: [f64; 3], run: u32) 
 // <<< strafe (70)
 // <<< E2
 
-fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
+pub(crate) fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
     let rad = yaw.to_radians();
     let ahead = [
         body.pos[0] - rad.sin() * 0.9,
@@ -497,7 +529,7 @@ pub fn spawner_near(w: &World) -> Option<crate::path::Cell> {
 }
 
 /// Fire in the cell 0.9 ahead along `yaw`, at the feet or the head.
-fn fire_ahead(w: &World, pos: [f64; 3], yaw: f64) -> bool {
+pub(crate) fn fire_ahead(w: &World, pos: [f64; 3], yaw: f64) -> bool {
     let rad = yaw.to_radians();
     let c = crate::path::feet_cell([pos[0] - rad.sin() * 0.9, pos[1], pos[2] + rad.cos() * 0.9]);
     [c, (c.0, c.1 + 1, c.2)].into_iter().any(|c| {
@@ -904,6 +936,12 @@ impl Defend {
             held_for: None,
             stall: None,
             // <<< strafe (70)
+            // >>> footwork (75)
+            side: crate::footwork::Side::default(),
+            foot: None,
+            foot_counts: FootCounts::default(),
+            guard_yaw: None,
+            // <<< footwork (75)
             notes: Vec::new(),
         }
     }
@@ -1038,6 +1076,61 @@ impl Defend {
 
     /// A swing at a mob of the foe's kind in reach, when the weapon is in hand (or the step that
     /// brings it there) and a full swing is ready; no neutral mob in the sweep.
+    // >>> footwork (75)
+    /// The tick's footing applied: its keys on the fight's controls (facing the foe), its side
+    /// kept, the shield asked up for a guard, its counts, and a note when the move changes.
+    fn footwork(&mut self, f: crate::footwork::Footing, toward: f64, face: Controls) -> Controls {
+        use crate::footwork::Move;
+        let (forward, back, left, right) = f.mv.keys();
+        let counts = &mut self.foot_counts;
+        let changed = self.foot.is_none_or(|m| m.word() != f.mv.word());
+        match f.mv {
+            Move::Hold => {}
+            Move::Circle(side) => {
+                self.side = side;
+                counts.circle_ticks += 1;
+                counts.circles += u32::from(changed);
+            }
+            Move::Back(side) => {
+                if let Some(side) = side {
+                    self.side = side;
+                }
+                counts.back_ticks += 1;
+                counts.backs += u32::from(changed);
+            }
+            Move::Guard => {
+                self.guard_yaw = Some(toward);
+                counts.guard_ticks += 1;
+                counts.guards += u32::from(changed);
+            }
+            Move::Stand => {
+                counts.stand_ticks += 1;
+                counts.stands += u32::from(changed);
+            }
+        }
+        if changed && f.mv != Move::Hold {
+            self.notes.push(format!(
+                "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}",
+                f.mv.word(),
+                self.kind,
+                self.foe,
+                f.gap,
+                f.due
+                    .map_or("not seen yet".to_owned(), |n| format!("due in {n}"))
+            ));
+        }
+        self.foot = Some(f.mv);
+        Controls {
+            forward: face.forward || forward,
+            back,
+            left,
+            right,
+            sprint: false,
+            ..face
+        }
+    }
+    // <<< footwork (75)
+
     fn strike_in_passing(&mut self, w: &World, rules: &SurvivalRules, tick: u64) -> Option<Act> {
         let body = w.body?;
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
@@ -1076,6 +1169,7 @@ impl Defend {
         rules: &SurvivalRules,
         tick: u64,
     ) -> (Controls, Option<Act>, DefendStatus) {
+        self.guard_yaw = None; // footwork (75): asked again each tick
         let (c, act, status) = self.step_inner(w, rules, tick);
         // No step of a defend goes into fire, whatever chose it (a route to cover, a flee, the
         // close-in): the fire escape moves the body out and the defend walked it back in every
@@ -1970,6 +2064,10 @@ impl Defend {
                 if read_at.is_some() && (marks.0 != swung || marks.1 != hit) {
                     self.foe_swing_at = Some(read_at.map_or(tick, |r| (r + 1).min(tick)));
                 }
+                // footwork (75): a blow of its kind landed on the bot, the fight in reach.
+                if read_at.is_some() && marks.1 != hit && marks.1.is_some() {
+                    self.foot_counts.taken += 1;
+                }
                 self.foe_marks = (marks.0, marks.1, Some(tick));
                 let foe_next = match (&crit_rules, self.foe_swing_at) {
                     _ if shooter => crate::strike::FoeNext::NotMelee,
@@ -2013,6 +2111,52 @@ impl Defend {
                 } else {
                     0
                 };
+                // >>> footwork (75)
+                // The feet against a melee foe (`footwork::choose`, docs/problems/footwork.md):
+                // out of its reach while its blow is due, across its approach while the charge
+                // fills, the shield up with no way back.
+                let footing = match crate::footwork::FootRules::compiled() {
+                    Ok(fr) if !shooter => crate::footwork::choose(
+                        w,
+                        &body,
+                        &crate::footwork::Foe {
+                            pos,
+                            kind: self.kind,
+                            next: foe_next,
+                        },
+                        self.side,
+                        crate::shield::held(w),
+                        &fr,
+                    ),
+                    Ok(_) | Err(_) => None,
+                };
+                let choice = match footing.map(|f| f.mv) {
+                    // A jump commits the body to its arc: not while backing out of a blow.
+                    Some(crate::footwork::Move::Back(_))
+                        if choice == crate::strike::Strike::Jump =>
+                    {
+                        crate::strike::plain_now(
+                            &body,
+                            &target,
+                            &weapon,
+                            &guard,
+                            crate::strike::Plain::FoeDue,
+                        )
+                    }
+                    _ => choice,
+                };
+                let face = match footing {
+                    Some(f) => self.footwork(f, toward, face),
+                    None => {
+                        self.foot = None;
+                        face
+                    }
+                };
+                if footing.is_some_and(|f| f.mv == crate::footwork::Move::Guard) {
+                    // The blow falls on the shield; the strike waits for it.
+                    return (face, None, DefendStatus::Running);
+                }
+                // <<< footwork (75)
                 let face = Controls {
                     jump: face.jump || choice == crate::strike::Strike::Jump,
                     ..face

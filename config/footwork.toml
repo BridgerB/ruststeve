@@ -1,0 +1,94 @@
+# Footwork against a melee mob (issue 75, plan::footwork, docs/problems/footwork.md).
+# Read from the 26.1.2 client jar (which carries the server's classes) with javap, probe
+# 46833225147 (2026-12-02): each value names the class and method it was read from.
+
+# Mob.isWithinMeleeAttackRange(target): getAttackBoundingBox().intersects(target.getHitbox()).
+# Mob.getAttackBoundingBox: the mob's box grown sideways (x and z, not y) by
+# DEFAULT_ATTACK_REACH (Mob.<clinit>: `ldc2_w 2.0399999618530273; Math.sqrt; ldc2_w
+# 0.6000000238418579; dsub`). A held item with the ATTACK_RANGE component (a spear) sets its own
+# range instead; footwork does not model it.
+attack_reach = 0.8282856
+# EntityType.PLAYER: sized(0.6, 1.8).
+player_half_width = 0.3
+player_height = 1.8
+# Our own: half a block outside the mob's reach is kept while its blow is due. A zombie's
+# movement_speed is 0.23 (Zombie.createAttributes; the player's is 0.1); a mob's move control
+# feeds that speed in as its input too, so it closes at about 0.23 x 0.23 / (0.98 x 0.1) of the
+# player's straight walk, 0.12 blocks a tick (an estimate, not measured), and the back key carries
+# the body 0.216 a tick (config/strafe.toml straight_walk 4.317 / 20): half a block is four
+# ticks of a zombie's closing.
+margin = 0.5
+# MeleeAttackGoal.checkAndPerformAttack: canPerformAttack (ticksUntilNextAttack <= 0, the attack
+# box meets the target's, line of sight) then resetAttackCooldown (adjustedTickDelay(20)), then
+# swing(MAIN_HAND) (the animate packet the bot reads) and doHurtTarget: a blow every 20 ticks
+# (config/crit.toml foe_attack_every). A blow due within the shield's 5-tick raise
+# (shield::BLOCK_DELAY) and 3 ticks of the wire is "due".
+blow_window = 8
+
+# The melee kinds footwork answers, with their boxes: EntityType.<clinit>, each kind's
+# Builder.sized(width, height) (all read in probe 46833225147; the player's 0.6 x 1.8 too).
+# Ranged kinds (config/goals.toml [survival] ranged) and the creeper (never fought) are not here.
+[[kinds]]
+name = "zombie"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "husk"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "drowned"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "zombie_villager"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "zombified_piglin"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "spider"
+width = 1.4
+height = 0.9
+
+[[kinds]]
+name = "cave_spider"
+width = 0.7
+height = 0.5
+
+[[kinds]]
+name = "wither_skeleton"
+width = 0.7
+height = 2.4
+
+[[kinds]]
+name = "enderman"
+width = 0.6
+height = 2.9
+
+[[kinds]]
+name = "silverfish"
+width = 0.4
+height = 0.3
+
+[[kinds]]
+name = "endermite"
+width = 0.4
+height = 0.3
+
+[[kinds]]
+name = "piglin_brute"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "vindicator"
+width = 0.6
+height = 1.95

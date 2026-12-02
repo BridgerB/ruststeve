@@ -19,11 +19,13 @@ const FREE: Duty = Duty {
     free: true,
     placing: false,
     striking: None,
+    guard: None,
 };
 const BUSY: Duty = Duty {
     free: false,
     placing: false,
     striking: None,
+    guard: None,
 };
 
 fn state(k: BlockKind) -> u32 {

@@ -41,6 +41,7 @@ pub mod escape;
 // >>> eyes (Q3, issue 19c)
 pub mod eyes;
 // <<< eyes
+pub mod footwork; // footwork (75)
 // >>> food (78): the food plan per leg (docs/problems/food.md).
 pub mod food;
 // <<< food (78)
@@ -1764,6 +1765,14 @@ impl Plan {
                 ),
                 _ => None,
             },
+            // footwork (75): a melee blow the fight cannot step out of.
+            guard: match &self.task {
+                Task::Defend(d) => d.guard_yaw.map(|yaw| shield::Guard {
+                    yaw,
+                    why: format!("{:?} {}", d.kind, d.foe),
+                }),
+                _ => None,
+            },
         };
         let step = self.shield.step(w, tick, &duty);
         for what in step.notes {
@@ -2986,7 +2995,7 @@ impl Plan {
                             ));
                         }
                         Some(Ok(format!(
-                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge",
+                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge; footwork: {} blows of its kind taken in reach, backed out {} times ({} ticks), circled {} ({} ticks), guarded {} ({} ticks), stood {} ({} ticks)",
                             d.swings,
                             d.landed,
                             d.stance,
@@ -3005,7 +3014,16 @@ impl Plan {
                             d.fire_held,
                             d.rod_steps,
                             d.fire_steps,
-                            d.edge_sneak_ticks
+                            d.edge_sneak_ticks,
+                            d.foot_counts.taken,
+                            d.foot_counts.backs,
+                            d.foot_counts.back_ticks,
+                            d.foot_counts.circles,
+                            d.foot_counts.circle_ticks,
+                            d.foot_counts.guards,
+                            d.foot_counts.guard_ticks,
+                            d.foot_counts.stands,
+                            d.foot_counts.stand_ticks
                         )))
                     }
                 };
