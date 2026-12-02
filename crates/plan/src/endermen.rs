@@ -238,6 +238,23 @@ pub struct EnderState {
     #[serde(default)]
     pub anger_flags: u64,
     // <<< E7
+    // >>> pumpkin (issue 80)
+    /// With the carved pumpkin worn: per enderman, the looks the guard would have bent with the
+    /// head bare (`look::spared`), and all of them in the run.
+    #[serde(default)]
+    pub spared: Vec<(u32, u64)>,
+    #[serde(default)]
+    pub looks_spared: u64,
+    /// Angry endermen watched in the End: whose each is (`Plan::whom_watch`).
+    #[serde(default)]
+    pub whom: Vec<WhomTrack>,
+    /// Answers skipped for an enderman on the dragon, by row (`Skip::name`), in the run.
+    #[serde(default)]
+    pub dragon_skips: std::collections::BTreeMap<String, u64>,
+    /// Times the danger guard took an enderman as the bot's.
+    #[serde(default)]
+    pub danger_guards: u64,
+    // <<< pumpkin
     /// Endermen seen with the stared-at flag set: near misses, each noted once.
     #[serde(default)]
     pub near_misses: Vec<i32>,
@@ -778,6 +795,32 @@ impl Plan {
             return kept;
         }
         // <<< E7
+        // >>> pumpkin (issue 80): the guard as a backstop, counted, never bending.
+        if why.is_none()
+            && let Some((id, why)) = crate::look::spared(w, &c, self.pearls.provoking)
+        {
+            self.ender.looks_spared += 1;
+            if let Some(n) = crate::look::count_spared(&mut self.ender.spared, id) {
+                let at = w
+                    .entities
+                    .get(&i32::try_from(id).unwrap_or(i32::MAX))
+                    .map(|e| path::feet_cell(e.pos));
+                self.note(
+                    w.ticks,
+                    format!("stare spared by the pumpkin: enderman {id} at {at:?}"),
+                    format!(
+                        "pitch {:.0} would {} it bare-headed; {n} looks at it, {} in the run; sent unbent",
+                        c.pitch.unwrap_or(w.player.pitch),
+                        match why {
+                            crate::look::Kept::Stare => "stare at",
+                            crate::look::Kept::Guard => "come within the guard of",
+                        },
+                        self.ender.looks_spared
+                    ),
+                );
+            }
+        }
+        // <<< pumpkin
         if let Some((id, why)) = why {
             self.ender.looks_kept += 1;
             // >>> E7 (issue 20, docs/problems/end-gaze.md): a look kept only by the guard.
@@ -1477,9 +1520,17 @@ impl Plan {
     /// walked to within `APPROACH_GOAL` by a plain route, else the far
     /// walk; never tunnelled. Each given up after `CHASE_TRIES` walks or `CHASE_TICKS`.
     fn approach(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // >>> sight (issue 76): endermen in range the approach may not choose, noted.
+        self.note_unseen(w, tick, SIGHTING_RANGE, "an enderman to approach", &|e| {
+            e.kind == EntityKind::Enderman
+        });
+        // <<< sight
         let candidates: Vec<Sighting> = endermen(w)
             .into_iter()
             .filter(|s| !self.ender.given_up.contains(&s.id))
+            // >>> sight (issue 76): an enderman walked to only when seen.
+            .filter(|s| crate::seen::entity_id_seen(w, s.id))
+            // <<< sight
             .filter(|s| {
                 // Ticking or frozen, any seen within `SIGHTING_RANGE` (ticking ones first): a
                 // ticking enderman 64.9 off was left alone for 2,000 ticks by a bot waiting in
@@ -1919,3 +1970,488 @@ impl Plan {
         Task::Idle
     }
 }
+
+// >>> pumpkin (issue 80, docs/problems/pumpkin.md): endermen angry at whom, in the End.
+//
+// The jar (probes 46160185304, 46160754145; brain/game/mc-pumpkin.md): an enderman picks a player
+// itself only by a stare (`EndermanLookForPlayerGoal`); otherwise its target is its latest
+// hurter with an entity (`HurtByTargetGoal`, no alert of others), and every hurt of the
+// dragon's (wings, head, breath) is the dragon's. Its creepy flag is set for any target, so
+// creepy is "angry", never "at the bot". One on the dragon turns on the bot only by a stare
+// (the pumpkin and the guard prevent it) or a new hurt from the bot.
+
+/// Why an angry enderman is taken as the bot's. Any of these, or doubt, makes it the bot's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BotsWhy {
+    /// Its latest hurt with an entity was the bot's (a strike, an arrow, a sweep).
+    StruckByBot,
+    /// An enderman hit the bot lately and this is the nearest angry one in reach of a blow.
+    HitTheBot,
+    /// Its stared-at flag is set: its look goal has the bot.
+    StaredAt,
+    /// The pearl hunt's provoke row stared at it on purpose.
+    Provoked,
+    /// Angry with no hurt with an entity seen: in doubt, the bot's.
+    NoHurtSeen,
+    /// The bot's health at or under the danger line with it within the water's reach: the
+    /// structural guard, whatever its target (never a fight under danger health).
+    DangerHealth,
+    /// It came at the bot: closer by `whom_close` within `whom_close_ticks`.
+    Closing,
+    /// A teleport landed it within `whom_land_near` of the bot.
+    LandedNear,
+}
+
+impl BotsWhy {
+    pub fn name(self) -> &'static str {
+        match self {
+            BotsWhy::StruckByBot => "struck by the bot",
+            BotsWhy::HitTheBot => "hit the bot",
+            BotsWhy::StaredAt => "stared at",
+            BotsWhy::Provoked => "provoked",
+            BotsWhy::NoHurtSeen => "no hurt seen",
+            BotsWhy::DangerHealth => "health at or under danger",
+            BotsWhy::Closing => "closing in",
+            BotsWhy::LandedNear => "landed near",
+        }
+    }
+
+    /// Kept for the rest of its anger once seen (its behaviour said so). The jar's own rule is
+    /// "the latest hurter wins" (`HurtByTargetGoal` takes each new hurter with an entity, so a
+    /// dragon hurt after the bot's strike takes the target back); keeping a strike or a blow
+    /// sticky is the chosen safe side (lead-80, 2026-11-28: in doubt, the bot's). Following the
+    /// jar exactly is making `StruckByBot` and `HitTheBot` not sticky here.
+    fn sticky(self) -> bool {
+        match self {
+            BotsWhy::Closing | BotsWhy::LandedNear | BotsWhy::StruckByBot | BotsWhy::HitTheBot => {
+                true
+            }
+            BotsWhy::StaredAt | BotsWhy::Provoked | BotsWhy::NoHurtSeen | BotsWhy::DangerHealth => {
+                false
+            }
+        }
+    }
+}
+
+/// Whose an angry enderman is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    Bots(BotsWhy),
+    /// On the dragon: its latest hurt with an entity at `at` by `by`, none of it the bot's.
+    Dragons {
+        at: u64,
+        by: Option<i32>,
+    },
+}
+
+/// The answer an enderman on the dragon is left out of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skip {
+    /// The water against endermen (`ender_water_step`).
+    Pour,
+    /// The hold, the notch and the strike (`end_enderman_step`).
+    Hold,
+    /// "covered from an angry enderman" (`end_covered`).
+    Cover,
+}
+
+impl Skip {
+    pub fn name(self) -> &'static str {
+        match self {
+            Skip::Pour => "pour",
+            Skip::Hold => "hold",
+            Skip::Cover => "cover",
+        }
+    }
+}
+
+/// One angry enderman watched: its last places and distances from the bot (server ticks), what
+/// made it the bot's once its behaviour said so, and its skip notes.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WhomTrack {
+    pub id: i32,
+    pub seen: Vec<WhomSeen>,
+    pub bots: Option<BotsWhy>,
+    pub skips: u64,
+    pub noted_at: Option<u64>,
+    /// The danger guard holds it now (noted when it begins).
+    #[serde(default)]
+    pub guarded: bool,
+}
+
+/// One sample of an angry enderman: the server tick, its distance from the bot, its feet, the
+/// bot's feet and the dragon's body (when one is shown).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct WhomSeen {
+    pub tick: u64,
+    pub dist: f64,
+    pub pos: [f64; 3],
+    pub bot: [f64; 3],
+    pub dragon: Option<[f64; 3]>,
+}
+
+/// `[end_kit]`'s whom numbers, read where they are used.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WhomRules {
+    pub close: f64,
+    pub close_ticks: u64,
+    pub land_near: f64,
+    pub jump: f64,
+    pub melee: f64,
+    /// `came_at` is asked at all (`[end_kit] whom_behaviour`).
+    pub behaviour: bool,
+    /// The guard: at or under the danger line (`[survival] danger_health`) every angry enderman
+    /// within `danger_reach` (the water's reach, `dragon::ENDER_WATER_NEAR`) is the bot's.
+    pub danger: f32,
+    pub danger_reach: f64,
+}
+
+/// Whether an enderman's creepy flag is set (it has a target).
+pub fn creepy(e: &world::Entity) -> bool {
+    matches!(e.metadata.get(&CREEPY_INDEX), Some(MetaValue::Bool(true)))
+}
+
+/// How far a move from `from` to `to` went toward `at` (the move projected on the line from
+/// `from` to `at`).
+fn toward(from: [f64; 3], to: [f64; 3], at: [f64; 3]) -> f64 {
+    let d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if len <= f64::EPSILON {
+        return 0.0;
+    }
+    (0..3).map(|i| (to[i] - from[i]) * d[i]).sum::<f64>() / len
+}
+
+/// The behaviour that makes an enderman the bot's, from its track. Closing: its own move (never
+/// the bot's walk) took it `close` toward the bot within `close_ticks`, and more toward the bot
+/// than toward the dragon (one on the dragon walks to the dragon, often near the bot: probe
+/// 46165418994 called 707 of 782 the bot's by the distance alone). Landed near: a jump of over
+/// `jump` in one sample (a teleport) to within `land_near` of the bot, nearer the bot than the
+/// dragon. Pure.
+pub fn came_at(track: &WhomTrack, r: &WhomRules) -> Option<BotsWhy> {
+    let last = track.seen.last()?;
+    let closing = track
+        .seen
+        .iter()
+        .filter(|s| last.tick.saturating_sub(s.tick) <= r.close_ticks)
+        .any(|s| {
+            let to_bot = toward(s.pos, last.pos, last.bot);
+            let to_dragon = last
+                .dragon
+                .map_or(f64::NEG_INFINITY, |d| toward(s.pos, last.pos, d));
+            to_bot >= r.close && to_bot > to_dragon
+        });
+    if closing {
+        return Some(BotsWhy::Closing);
+    }
+    let landed = track.seen.windows(2).last().is_some_and(|p| {
+        let jump = distance(p[1].pos, p[0].pos);
+        let nearer_bot = p[1]
+            .dragon
+            .is_none_or(|d| distance(p[1].pos, d) > p[1].dist);
+        jump > r.jump && p[1].dist <= r.land_near && nearer_bot
+    });
+    landed.then_some(BotsWhy::LandedNear)
+}
+
+/// Whose the angry enderman `id` is (see `BotsWhy`); in doubt, the bot's. `nearest_in_melee`
+/// is the nearest angry one within `melee` of the bot. Pure.
+pub fn whose(
+    w: &World,
+    id: i32,
+    track: Option<&WhomTrack>,
+    provoked: &[i32],
+    nearest_in_melee: Option<i32>,
+    r: &WhomRules,
+) -> Whose {
+    let Some(e) = w.entities.get(&id) else {
+        return Whose::Bots(BotsWhy::NoHurtSeen);
+    };
+    if let Some(why) = track.and_then(|t| t.bots) {
+        return Whose::Bots(why);
+    }
+    let low = w.player.health.is_some_and(|h| h <= r.danger);
+    if low
+        && w.body
+            .is_some_and(|b| distance(e.pos, b.pos) <= r.danger_reach)
+    {
+        return Whose::Bots(BotsWhy::DangerHealth);
+    }
+    if matches!(e.metadata.get(&STARED_INDEX), Some(MetaValue::Bool(true))) {
+        return Whose::Bots(BotsWhy::StaredAt);
+    }
+    if provoked.contains(&id) {
+        return Whose::Bots(BotsWhy::Provoked);
+    }
+    if nearest_in_melee == Some(id) && crate::defend::provoked(w, EntityKind::Enderman) {
+        return Whose::Bots(BotsWhy::HitTheBot);
+    }
+    // Its latest hurt with an entity: a hurt with none (our water, a fall) sets no target.
+    let Some(h) = e.hurts.iter().rev().find(|h| h.by_bot || h.cause.is_some()) else {
+        return Whose::Bots(BotsWhy::NoHurtSeen);
+    };
+    if h.by_bot {
+        return Whose::Bots(BotsWhy::StruckByBot);
+    }
+    Whose::Dragons {
+        at: h.at_tick,
+        by: h.cause,
+    }
+}
+
+impl WhomRules {
+    /// The numbers from `[end_kit]`, and the danger line from `[survival]`.
+    pub fn of(r: &crate::end_portal::EndKitRules, danger: f32) -> Self {
+        WhomRules {
+            danger,
+            danger_reach: crate::dragon::ENDER_WATER_NEAR,
+            close: r.whom_close,
+            close_ticks: r.whom_close_ticks,
+            land_near: r.whom_land_near,
+            jump: r.whom_jump,
+            melee: r.whom_melee,
+            behaviour: r.whom_behaviour,
+        }
+    }
+}
+
+/// The angry endermen within `APPROACH_FROM` of the bot tracked, once a server tick: each one's
+/// place and distance kept for `close_ticks`, its behaviour judged (`came_at`), and its track
+/// dropped once it is calm or gone. The ones newly taken as the bot's, with why and how far.
+/// Pure over the world and the tracks, so a replay folds it as the planner does.
+pub fn whom_fold(
+    tracks: &mut Vec<WhomTrack>,
+    w: &World,
+    r: &WhomRules,
+) -> Vec<(i32, BotsWhy, f64)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let now = w.session.server_ticks;
+    let dragon = crate::dragon::dragon(w).map(|(_, e)| e.pos);
+    let angry: Vec<(i32, f64, [f64; 3])> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| e.kind == EntityKind::Enderman && !e.dead && creepy(e))
+        .map(|(id, e)| (*id, distance(e.pos, body.pos), e.pos))
+        .filter(|x| x.1 <= APPROACH_FROM)
+        .collect();
+    tracks.retain(|t| angry.iter().any(|(id, _, _)| *id == t.id));
+    let mut said = Vec::new();
+    for (id, d, pos) in angry {
+        let i = match tracks.iter().position(|t| t.id == id) {
+            Some(i) => i,
+            None => {
+                tracks.push(WhomTrack {
+                    id,
+                    ..WhomTrack::default()
+                });
+                tracks.len() - 1
+            }
+        };
+        let Some(t) = tracks.get_mut(i) else {
+            continue;
+        };
+        if t.seen.last().is_some_and(|s| s.tick == now) {
+            continue;
+        }
+        t.seen.push(WhomSeen {
+            tick: now,
+            dist: d,
+            pos,
+            bot: body.pos,
+            dragon,
+        });
+        t.seen
+            .retain(|s| now.saturating_sub(s.tick) <= r.close_ticks);
+        if r.behaviour
+            && t.bots.is_none()
+            && let Some(why) = came_at(t, r)
+        {
+            t.bots = Some(why);
+            said.push((id, why, d));
+        }
+    }
+    said
+}
+
+/// The nearest angry enderman within `reach` of `feet`.
+pub fn nearest_angry(w: &World, feet: [f64; 3], reach: f64) -> Option<i32> {
+    w.entities
+        .iter()
+        .filter(|(_, e)| e.kind == EntityKind::Enderman && !e.dead && creepy(e))
+        .map(|(id, e)| (distance(e.pos, feet), *id))
+        .filter(|x| x.0 <= reach)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|x| x.1)
+}
+
+/// `whose` with the tracks: a sticky verdict of the bot's kept in its track. Pure.
+pub fn judge(
+    tracks: &mut [WhomTrack],
+    w: &World,
+    id: i32,
+    provoked: &[i32],
+    nearest_in_melee: Option<i32>,
+    r: &WhomRules,
+) -> Whose {
+    let track = tracks.iter().find(|t| t.id == id);
+    let v = whose(w, id, track, provoked, nearest_in_melee, r);
+    if let Whose::Bots(why) = v
+        && why.sticky()
+        && let Some(t) = tracks.iter_mut().find(|t| t.id == id)
+        && t.bots.is_none()
+    {
+        t.bots = Some(why);
+    }
+    v
+}
+
+impl Plan {
+    fn whom_rules(&self) -> WhomRules {
+        let danger = self
+            .table
+            .as_ref()
+            .map_or(8.0, |t| t.survival.danger_health);
+        WhomRules::of(&self.end_rules(), danger)
+    }
+
+    /// `whom_fold` on the plan's tracks, a judgement of the bot's noted once.
+    pub(crate) fn whom_watch(&mut self, w: &World) {
+        let r = self.whom_rules();
+        let said = whom_fold(&mut self.ender.whom, w, &r);
+        for (id, why, d) in said {
+            self.note(
+                w.ticks,
+                format!("enderman {id} taken as the bot's: {}", why.name()),
+                format!("{d:.1} off; every answer for it from now on"),
+            );
+        }
+    }
+
+    fn whose_now(&mut self, w: &World, id: i32, nearest_in_melee: Option<i32>) -> Whose {
+        let r = self.whom_rules();
+        let v = judge(
+            &mut self.ender.whom,
+            w,
+            id,
+            &self.pearls.provoked,
+            nearest_in_melee,
+            &r,
+        );
+        // The guard noted each time it fires: once each time it takes an enderman.
+        let guard = v == Whose::Bots(BotsWhy::DangerHealth);
+        if let Some(t) = self.ender.whom.iter_mut().find(|t| t.id == id)
+            && t.guarded != guard
+        {
+            t.guarded = guard;
+            if guard {
+                self.ender.danger_guards += 1;
+                let n = self.ender.danger_guards;
+                self.note(
+                    w.ticks,
+                    format!(
+                        "enderman {id} treated as at the bot: health {:.1} at or under danger",
+                        w.player.health.unwrap_or(0.0)
+                    ),
+                    format!(
+                        "the danger line {}, within {}; {n} in the run",
+                        r.danger, r.danger_reach
+                    ),
+                );
+            }
+        }
+        v
+    }
+
+    /// The angry endermen within `reach` of `feet` that are the bot's, nearest first; each on
+    /// the dragon skips `row`, counted and noted (at the first and every `whom_note_every`
+    /// for that enderman). With `row` `None` nothing is noted.
+    pub(crate) fn angry_at_bot_near(
+        &mut self,
+        w: &World,
+        feet: [f64; 3],
+        reach: f64,
+        row: Option<Skip>,
+    ) -> Vec<i32> {
+        self.whom_watch(w);
+        let melee = self.whom_rules().melee;
+        let every = self.end_rules().whom_note_every;
+        let mut near: Vec<(f64, i32)> = w
+            .entities
+            .iter()
+            .filter(|(_, e)| e.kind == EntityKind::Enderman && !e.dead && creepy(e))
+            .map(|(id, e)| (distance(e.pos, feet), *id))
+            .filter(|x| x.0 <= reach)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let nearest_in_melee = near.first().filter(|x| x.0 <= melee).map(|x| x.1);
+        let now = w.session.server_ticks;
+        let mut out = Vec::new();
+        for (d, id) in near {
+            match self.whose_now(w, id, nearest_in_melee) {
+                Whose::Bots(_) => out.push(id),
+                Whose::Dragons { at, by } => {
+                    let Some(row) = row else {
+                        continue;
+                    };
+                    *self
+                        .ender
+                        .dragon_skips
+                        .entry(row.name().to_owned())
+                        .or_default() += 1;
+                    let total = self
+                        .ender
+                        .dragon_skips
+                        .get(row.name())
+                        .copied()
+                        .unwrap_or(0);
+                    let Some(t) = self.ender.whom.iter_mut().find(|t| t.id == id) else {
+                        continue;
+                    };
+                    t.skips += 1;
+                    let due = t.noted_at.is_none_or(|n| now >= n + every);
+                    if due {
+                        t.noted_at = Some(now);
+                        let n = t.skips;
+                        self.note(
+                            w.ticks,
+                            format!("enderman on the dragon: {} skipped", row.name()),
+                            format!(
+                                "enderman {id} {d:.1} off, its last hurt at {at} by entity {by:?} with no strike of ours; {n} skips of it, {total} {} skips in the run",
+                                row.name()
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// `angry` for the End's rows: the nearest angry enderman within `APPROACH_FROM` that is the
+    /// bot's (those on the dragon skip `row`, noted), else, as `angry`, the nearest one when an
+    /// enderman hit the bot lately. Elsewhere `angry` itself.
+    pub(crate) fn angry_at_bot(&mut self, w: &World, row: Option<Skip>) -> Option<i32> {
+        // >>> end (80): with no whom rule, the nearest angry one as before issue 80.
+        if !crate::end::in_end(w) || !self.end_rules().whom {
+            // <<< end (80)
+            return angry(w);
+        }
+        let feet = w.body?.pos;
+        if let Some(id) = self
+            .angry_at_bot_near(w, feet, APPROACH_FROM, row)
+            .first()
+            .copied()
+        {
+            return Some(id);
+        }
+        // An enderman hit the bot and none angry is judged the bot's: the nearest, as `angry`
+        // (in doubt, the bot's).
+        let near = endermen(w);
+        crate::defend::provoked(w, EntityKind::Enderman)
+            .then(|| near.iter().find(|s| s.dist <= APPROACH_FROM).map(|s| s.id))
+            .flatten()
+    }
+}
+// <<< pumpkin
