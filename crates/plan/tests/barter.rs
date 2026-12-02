@@ -1364,3 +1364,35 @@ fn no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh() {
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
 }
+
+// --- never down, never by lava (wall 6) ---
+
+#[test]
+fn no_gather_two_under_the_feet_or_beside_lava() {
+    // Two under the feet's level, 2 east, its face open to a dug cell over it: refused.
+    let mut w = ore_world([10, 62, 8]);
+    set(&mut w, [10, 63, 8], BlockKind::Air);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
+    // In the floor's top 2 east, lava beside it: refused, and said why.
+    let mut w = ore_world([10, 63, 8]);
+    set(&mut w, [11, 63, 8], BlockKind::Lava);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter gather refused: under the feet or by lava"),
+        1
+    );
+}

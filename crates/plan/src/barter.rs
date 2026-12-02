@@ -735,6 +735,14 @@ pub fn survey(w: &World, r: &BarterRules, cells: &[[i32; 3]], refused: &[[i32; 3
     out
 }
 
+/// Whether lava (source or flowing) is in any of the 26 cells round `c`: breaking `c` could
+/// open it onto the bot.
+pub fn lava_by(w: &World, c: [i32; 3]) -> bool {
+    (-1..=1).any(|dx| {
+        (-1..=1).any(|dy| (-1..=1).any(|dz| kind(w, add(c, dx, dy, dz)) == Some(BlockKind::Lava)))
+    })
+}
+
 /// The first move of `walk`'s route that cannot be walked back: a fall of more than one block
 /// (a jump climbs one), as the cell it lands in and how far; `None` when every move reverses.
 pub fn no_way_back(walk: &Walk) -> Option<(Cell, i32)> {
@@ -1767,9 +1775,30 @@ impl Plan {
         // Gold within `dig_reach` of the eye first, dug from where the bot stands; a walk only
         // when none is, and only a safe one (`gather_walk`, wall 4).
         let _ = self.barter_survey(w, tick, r);
-        let near: Vec<[i32; 3]> = self
-            .barter
-            .gold_cells
+        // Never down, never by lava (wall 6): the sim's real Nether exit (nether_exit.rs) had the
+        // gather dig ores two under the feet beside a lava pocket (CI 46907520517), and the bot
+        // ended trapped in lava; main passes it.
+        let feet = arr(path::stand_cell(w, body.pos));
+        let (safe, unsafe_): (Vec<[i32; 3]>, Vec<[i32; 3]>) =
+            self.barter.gold_cells.iter().copied().partition(|c| {
+                // At most one under the feet's level, and never the column under the feet.
+                c[1] >= feet[1] - 1 && !(c[0] == feet[0] && c[2] == feet[2]) && !lava_by(w, *c)
+            });
+        if !unsafe_.is_empty() {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "gather unsafe",
+                "barter gather refused: under the feet or by lava".to_owned(),
+                format!(
+                    "{} of {} seen gold cells, first {:?}",
+                    unsafe_.len(),
+                    unsafe_.len() + safe.len(),
+                    unsafe_.first()
+                ),
+            );
+        }
+        let near: Vec<[i32; 3]> = safe
             .iter()
             .copied()
             .filter(|c| {
@@ -1784,7 +1813,7 @@ impl Plan {
         let reach = survey(w, r, &near, &self.barter.source_refused)
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
-        let far = survey(w, r, &self.barter.gold_cells, &self.barter.source_refused)
+        let far = survey(w, r, &safe, &self.barter.source_refused)
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
         // The pickaxe reserve asked (and noted) only with gold to dig.
