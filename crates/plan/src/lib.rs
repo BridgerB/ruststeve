@@ -2326,6 +2326,32 @@ impl Plan {
                 self.failed_in_row += 1;
                 let give_up = self.failed_in_row >= MAX_UNWALKABLE;
                 match std::mem::replace(&mut self.task, Task::Idle) {
+                    // >>> walk short (G3): a dig walk that stops within reach digs from there
+                    // (judge race 46231410438, rs-l00-b00 at 8220: its route ran out 2 blocks
+                    // from iron ore, the walk failed NoPath, and the ore's area was refused).
+                    Task::ToLog(walk)
+                        if self.aim.is_goal()
+                            && w.body.is_some_and(|b| {
+                                walk::in_reach_from(path::feet_cell(b.pos), walk.target)
+                            })
+                            && w
+                                .block_at(world::BlockPos::new(
+                                    walk.target.0,
+                                    walk.target.1,
+                                    walk.target.2,
+                                ))
+                                .is_some_and(|k| {
+                                    !matches!(k, data::BlockKind::Air | data::BlockKind::CaveAir)
+                                }) =>
+                    {
+                        self.note(
+                            tick,
+                            format!("dig {:?} from the walk's end", walk.target),
+                            format!("the walk failed {f:?} with the block within reach"),
+                        );
+                        self.begin(Task::Dig(Dig::new(w, walk.target, tick)));
+                    }
+                    // <<< walk short
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
@@ -5357,7 +5383,16 @@ impl Plan {
             .collect();
         for c in candidates {
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3): a route whose ground ran out out of reach is no way to dig.
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    "the ground the bot can stand on runs out out of reach of it".to_owned(),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,

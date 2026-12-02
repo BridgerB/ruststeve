@@ -1268,7 +1268,7 @@ strip_ticks = 6000
 # (the sensors' vibration listener radius), and a shrieker is set off by a sensor's tendrils clicking
 # within 8 of it (SculkShriekerBlockEntity's listener): 16 is a sensor's 8 and a shrieker's 8 beyond.
 dark_margin = 16
-# A "no fresh rock" near an earlier one is the same place, and the relocation takes it: within a
+# A "no fresh rock" near an earlier one is the same place, and the relocation takes it: nearer than a
 # staircase's six (STAIR_DEPTH: the stairs for fresh rock land six along and six down, so the level
 # below is another place) and within 3,000 ticks (race 46231410438, the judge's lane 0: bots found
 # no fresh rock at the same cell 1,000 to 1,200 ticks apart, a strip begun between each time).

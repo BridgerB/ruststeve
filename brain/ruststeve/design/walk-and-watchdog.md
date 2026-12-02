@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@11f7722 clojurecraft@be85a92
+lastUpdated: 2026-12-01
+verifiedAgainst: ruststeve@1d977b5b clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -56,6 +56,9 @@ In the End a side whose floor neighbour and every cell under it to the dimension
 - `toward` (and so `follow`) holds the sprint key; the pace gate ([[sprint]], `plan::sprint`) keeps it where the food and the ground allow. A bridge or a sneak at an edge clears it and sets `More.step`, which `Walk::pace` hands the gate for its "sprint refused" note. `Walk::left` is the route still to go.
 - A waypoint reached is a tick with no key held, except while the body sprints: then the walk steers on to the next waypoint the same tick, since a release ends the sprint (CI 46120536785: a stop and a start every few ticks).
 - A walk to within reach (`Walk::to_block`, `Arrive::Reach`) routes to `Goal::Reach`: `Near`'s range and the arrival's own rise rule (`path::reach_rise`, the block at most `PICKUP_RISE` over the feet), one function both read, so the route never ends where the walk cannot arrive. `Goal::Near` counts height in its range and took such a cell (probe 46126047959: the planner test's walk ended at (189, 72, 24) under the log at (189, 75, 24) and turned on the spot until NoProgress). A found route that still ends under its block is noted ("walk: route end under its block").
+
+## G3: a dig walk that runs out of ground (docs/problems/iron-search.md)
+A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends short of its goal. When the search ran out of ground (`Status::None`) and the route's end has the block out of `REACH`, `enclosed_short` says so and the mine (and the iron search's ore in sight) refuse the walk ("walk to … refused: ends short"): judge race 46231410438's rs-l00-b00 walked 13 blocks short of iron 24 up, back up its own stairs. A dig walk that fails at a cell with the block within reach (`in_reach_from`) digs it from there ("dig … from the walk's end") instead of refusing its area.
 
 ## See also
 - [[pathfinding]] - the routes.

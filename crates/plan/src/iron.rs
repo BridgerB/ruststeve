@@ -95,8 +95,8 @@ pub struct IronRules {
     pub strip_ticks: u64,
     /// No iron target, cave or tunnel within this of a sculk block seen (the deep dark).
     pub dark_margin: i32,
-    /// A "no fresh rock" within this (on the plane and in height) of an earlier one is the same
-    /// place.
+    /// A "no fresh rock" nearer than this (on the plane and in height) to an earlier one is the
+    /// same place.
     pub boxed_near: i32,
     /// ... if the earlier one was at most this many ticks before.
     pub boxed_ticks: u64,
@@ -202,6 +202,8 @@ pub struct IronCounts {
     pub spent_ore: u32,
     pub spent_cave: u32,
     pub spent_strip: u32,
+    /// Walks to looked ore refused: the route ran out of ground out of reach of it.
+    pub ore_short: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -723,8 +725,8 @@ impl IronSearch {
     /// else it is remembered.
     pub fn boxed_again(&mut self, feet: Cell, tick: u64, rules: &IronRules) -> bool {
         let again = self.boxed.iter().any(|(c, t)| {
-            flat(*c, feet) <= rules.boxed_near
-                && (c.1 - feet.1).abs() <= rules.boxed_near
+            flat(*c, feet) < rules.boxed_near
+                && (c.1 - feet.1).abs() < rules.boxed_near
                 && tick.saturating_sub(*t) <= rules.boxed_ticks
         });
         if again {
@@ -937,7 +939,7 @@ impl Plan {
                  dug toward {}, given up {}; caves walked {}, dug toward {}; strips {}, turned \
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
                  strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
-                 refused {}, headings refused {}, relocations {}",
+                 refused {}, headings refused {}, relocations {}; ore walks ending short {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -960,7 +962,8 @@ impl Plan {
                 self.iron.dark.ore,
                 self.iron.dark.caves,
                 self.iron.dark.headings,
-                self.iron.dark.relocations
+                self.iron.dark.relocations,
+                c.ore_short
             ),
         );
     }
@@ -1256,7 +1259,21 @@ impl Plan {
         let first = *targets.first()?;
         for c in targets.iter().take(3).copied() {
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            if routed && walk.enclosed_short() {
+                // The ground runs out out of reach of it: a cut toward it, not a walk back up the
+                // stairs (judge race 46231410438, rs-l00-b00 at 8240).
+                self.iron.counts.ore_short += 1;
+                self.note(
+                    tick,
+                    format!("iron search: ore in sight: walk to {c:?} refused: ends short"),
+                    format!(
+                        "{} blocks off on the plane: the ground the bot can stand on runs out \
+                         out of reach of it",
+                        flat(c, feet)
+                    ),
+                );
+            } else if routed {
                 self.walks += 1;
                 self.iron.counts.ore_walked += 1;
                 self.note(

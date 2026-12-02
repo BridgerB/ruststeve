@@ -234,6 +234,17 @@ fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5]
 }
 
+/// The block at `target` is within `REACH` of the eye of a body standing in `feet`.
+pub fn in_reach_from(feet: Cell, target: Cell) -> bool {
+    let eye = [
+        f64::from(feet.0) + 0.5,
+        f64::from(feet.1) + physics::EYE_HEIGHT,
+        f64::from(feet.2) + 0.5,
+    ];
+    let c = centre(target);
+    (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt() <= REACH
+}
+
 /// Yaw toward a point, Notchian (south 0, west +90): clojurecraft's `physics/look-at`.
 pub fn yaw_to(from: [f64; 3], to: [f64; 3]) -> f64 {
     let (dx, dz) = (to[0] - from[0], to[2] - from[2]);
@@ -419,6 +430,24 @@ impl Walk {
             }
             None => false,
         }
+    }
+
+    /// A route the search ran out of ground for (`Status::None`: every cell the bot can stand on
+    /// from here was tried) whose end is still out of `REACH` of the target: walking it gains
+    /// nothing a dig could use. Judge race 46231410438 (lane 0, rs-l00-b00 at 8240): a walk to
+    /// iron 24 up ended 13 blocks short, pulled the bot back up its staircase and failed `NoPath`.
+    pub fn enclosed_short(&self) -> bool {
+        self.route == Some(Status::None) && !self.ends_in_reach()
+    }
+
+    /// The route's last cell (the feet there) has the target within `REACH` of the eye.
+    pub fn ends_in_reach(&self) -> bool {
+        let end = self
+            .waypoints
+            .as_ref()
+            .and_then(|w| w.last().copied())
+            .or(self.more.from);
+        end.is_some_and(|e| in_reach_from(e, self.target))
     }
 
     fn route(&mut self, w: &World, pos: [f64; 3], tick: u64) {

@@ -849,3 +849,27 @@ fn sculk_is_kept_apart_and_said_once_a_deep_dark() {
     assert!(!iron::is_sculk(BlockKind::Stone));
 }
 // <<< G3 deep dark
+
+/// Judge race 46231410438 (rs-l00-b00, 8140 to 8380): a dig walk's route that ran out of ground
+/// 13 blocks short of iron 24 up was walked anyway, pulling the bot back up its stairs; one that
+/// ran out 2 blocks from iron failed `NoPath` there and the ore was refused. A route that runs
+/// out of ground is a way only when its end has the block within reach.
+#[test]
+fn a_dig_walk_whose_ground_runs_out_out_of_reach_is_short() {
+    let mut w = world();
+    tunnel_x(&mut w, 0, 5, 20, 0);
+    // Iron ten up in the rock over the tunnel: the ground ends out of reach of it.
+    set(&mut w, (3, 30, 0), BlockKind::IronOre);
+    let mut far = plan::walk::Walk::to_dig((3, 30, 0), 0);
+    assert!(far.route_now(&w, 0), "a route toward it, as before");
+    assert!(far.enclosed_short(), "and it ends out of reach");
+    // Iron in the wall a step past the tunnel's end: the route stops short of the goal, but
+    // within reach of the block.
+    set(&mut w, (7, 21, 1), BlockKind::IronOre);
+    let mut near = plan::walk::Walk::to_dig((7, 21, 1), 0);
+    assert!(near.route_now(&w, 0));
+    assert!(near.ends_in_reach(), "the tunnel's end reaches it");
+    assert!(!near.enclosed_short());
+    assert!(plan::walk::in_reach_from((5, 20, 0), (7, 21, 1)));
+    assert!(!plan::walk::in_reach_from((5, 20, 0), (3, 30, 0)));
+}
