@@ -1,0 +1,843 @@
+//! Death recovery (issue 81, brain/ruststeve/design/death-recovery.md): after an unplanned death
+//! and the respawn, the walk back for what fell. Never a death as a plan: this only decides what
+//! the bot does once one has happened.
+//!
+//! - **The record**: the world keeps the death's place, tick and what was held
+//!   (`world::DiedAt`, taken at the bot's own `player_combat_kill`, sent before the drop).
+//! - **The judgement** (`judge`), once a death, at the first choice after the respawn: refused
+//!   when the drops are gone (lava, fire, the void: `[danger] refuse`), when lava lies at the
+//!   place, in another dimension, when what fell is worth no more ticks than the walk costs
+//!   (the worth rows of config/structures.toml and config/recover.toml), or when the walk would
+//!   not end inside the drops' 6,000 ticks; else taken.
+//! - **The trip** (`Plan::recover_gate`), a step at each idle choice, as the structures'
+//!   detour: far walks to the place with the progress invariant (strikes, an overrun of its
+//!   cost), waiting under danger or while a mob pack holds the place; at the place, each seen
+//!   drop walked onto, nearest first; over when none is left, the window closes or the
+//!   invariant gives up. What came back is noted, and armour regained goes back on (`equip`).
+//!
+//! Every judgement, wait, walk, drop and end writes a ledger note with its numbers.
+//!
+//! **No X-ray.** The place is the bot's own position; drops are walked to only when seen
+//! (`seen::entity_seen`); the danger counts only mobs seen and lava memory holds.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use data::{EntityKind, ItemKind};
+use world::stage::Stage;
+use world::{DiedAt, World};
+
+use crate::path::{self, Cell, Goal};
+use crate::structures;
+use crate::walk::{Arrive, Walk};
+use crate::{Plan, Task};
+
+/// The rules, compiled in (commit-pinned; an edit needs a rebuild).
+pub const RECOVER_TOML: &str = include_str!("../../../config/recover.toml");
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Rules {
+    pub window: Window,
+    pub walk: WalkRules,
+    pub danger: Danger,
+    #[serde(default)]
+    pub worth: Vec<structures::Worth>,
+    #[serde(default)]
+    pub counts_as: Vec<structures::CountsAs>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Window {
+    pub lifetime: u64,
+    pub margin: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct WalkRules {
+    pub ticks_per_block: f64,
+    pub arrive_range: f64,
+    pub scatter: f64,
+    pub walks: u32,
+    pub nearer: f64,
+    pub overrun: f64,
+    pub pickup_ticks: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Danger {
+    pub refuse: Vec<(String, String)>,
+    pub lava_near: i32,
+    pub pack: usize,
+    pub pack_radius: f64,
+}
+
+/// The rules from the compiled-in file.
+pub fn rules() -> Result<Rules, String> {
+    toml::from_str(RECOVER_TOML).map_err(|e| format!("config/recover.toml: {e}"))
+}
+
+/// What the bot knows now, for the judgement: the parts of the world it reads, so a test builds
+/// one by hand.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Now {
+    pub dimension: String,
+    pub feet: [f64; 3],
+    pub server_tick: u64,
+    /// Each item held now.
+    pub held: BTreeMap<ItemKind, i64>,
+    pub reached: Option<Stage>,
+    /// The dimension's lowest block y, if known.
+    pub min_y: Option<i32>,
+    /// Hostile mobs seen within `pack_radius` of the death's place.
+    pub pack: Vec<EntityKind>,
+    /// Lava memory holds within `lava_near` of the death's feet cell.
+    pub lava_near: bool,
+}
+
+impl Now {
+    pub fn of(rules: &Rules, w: &World, died: &DiedAt) -> Self {
+        let mut held: BTreeMap<ItemKind, i64> = BTreeMap::new();
+        for (k, n) in w.inventory.slots.values() {
+            *held.entry(*k).or_insert(0) += i64::from(*n);
+        }
+        Self {
+            dimension: w
+                .dimension
+                .as_ref()
+                .map(|d| d.name.clone())
+                .unwrap_or_default(),
+            feet: w.body.map_or(died.pos, |b| b.pos),
+            server_tick: w.session.server_ticks,
+            held,
+            reached: w.stage_reached,
+            min_y: w.dimension.as_ref().and_then(|d| d.min_y),
+            pack: pack_at(rules, w, died.pos),
+            lava_near: lava_at(rules, w, died),
+        }
+    }
+}
+
+/// Hostile mobs seen within `pack_radius` of `at`.
+pub fn pack_at(rules: &Rules, w: &World, at: [f64; 3]) -> Vec<EntityKind> {
+    w.entities
+        .values()
+        .filter(|e| !e.dead && crate::defend::hostile(e.kind))
+        .filter(|e| dist(e.pos, at) <= rules.danger.pack_radius)
+        .filter(|e| crate::seen::entity_seen(w, e))
+        .map(|e| e.kind)
+        .collect()
+}
+
+/// Lava memory holds (seen exposed) within `lava_near` of the death's feet cell.
+fn lava_at(rules: &Rules, w: &World, died: &DiedAt) -> bool {
+    let (x, y, z) = path::feet_cell(died.pos);
+    let r = rules.danger.lava_near;
+    (-r..=r).any(|dx| {
+        (-r..=r).any(|dy| {
+            (-r..=r).any(|dz| {
+                matches!(
+                    crate::seen::seen(w, (x + dx, y + dy, z + dz)),
+                    Some(data::BlockKind::Lava)
+                )
+            })
+        })
+    })
+}
+
+pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+/// Why a recovery is refused.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Refusal {
+    /// The death's key says the drops are gone (lava, fire, the void): its reason.
+    Gone(String),
+    /// Below the world's floor: the drops fell out of it.
+    Void,
+    /// Lava memory holds at the place.
+    Lava,
+    /// The death was in another dimension.
+    Elsewhere(String),
+    /// Nothing fell that a stage ahead is short of.
+    Nothing,
+    /// What fell is worth no more ticks than the walk costs.
+    NotWorth { value: f64, cost: f64 },
+    /// The walk would end past the window (with its margin).
+    Window { cost: f64, left: u64 },
+}
+
+impl Refusal {
+    pub fn text(&self) -> String {
+        match self {
+            Refusal::Gone(why) => why.clone(),
+            Refusal::Void => "the death was below the world's floor".to_owned(),
+            Refusal::Lava => "lava memory holds at the death's place".to_owned(),
+            Refusal::Elsewhere(d) => format!("the death was in {d}"),
+            Refusal::Nothing => "nothing fell that a stage ahead is short of".to_owned(),
+            Refusal::NotWorth { value, cost } => {
+                format!("worth {value:.0} ticks against a walk of {cost:.0}")
+            }
+            Refusal::Window { cost, left } => {
+                format!("a walk of {cost:.0} ticks against {left} left of the drops' window")
+            }
+        }
+    }
+}
+
+/// What the judgement says of one death.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Judgement {
+    /// Worth the walk and inside the window: its worth, cost, window left and the worth's parts.
+    Go {
+        value: f64,
+        cost: f64,
+        left: u64,
+        parts: Vec<(String, f64)>,
+    },
+    Refuse(Refusal),
+}
+
+/// The base counts a list of held stacks stands for: each worth row's item (a `#tag` sums its
+/// members), with what counts as it.
+fn bases(
+    worth: &[structures::Worth],
+    counts_as: &[structures::CountsAs],
+    held: &BTreeMap<ItemKind, i64>,
+) -> BTreeMap<String, i64> {
+    let count = |name: &str| -> i64 {
+        match name.strip_prefix('#') {
+            Some(tag) => data::generated::tags::item_tag(tag).map_or(0, |items| {
+                items
+                    .iter()
+                    .map(|k| held.get(k).copied().unwrap_or(0))
+                    .sum()
+            }),
+            None => ItemKind::from_name(name)
+                .and_then(|k| held.get(&k).copied())
+                .unwrap_or(0),
+        }
+    };
+    let mut out: BTreeMap<String, i64> = BTreeMap::new();
+    for row in worth {
+        *out.entry(row.item.clone()).or_insert(0) += count(&row.item);
+    }
+    for row in counts_as {
+        let n = count(&row.item);
+        for (base, per) in &row.counts {
+            *out.entry(base.clone()).or_insert(0) += n * per;
+        }
+    }
+    out
+}
+
+/// Hunger points of the safe foods the structures' `[food]` row lists.
+fn food_points(food: &structures::Food, held: &BTreeMap<ItemKind, i64>) -> i64 {
+    food.items
+        .iter()
+        .filter_map(|n| ItemKind::from_name(n))
+        .filter_map(|k| {
+            let f = data::generated::item_props::food_of(k)?;
+            Some(held.get(&k).copied().unwrap_or(0) * i64::from(f.nutrition))
+        })
+        .sum()
+}
+
+fn before(reached: Option<Stage>, until: &str) -> bool {
+    match Stage::from_name(until) {
+        Some(u) => reached.is_none_or(|r| r < u),
+        None => false,
+    }
+}
+
+/// What fell is worth, in ticks: over each worth row the run is short of before its `until`,
+/// what fell (less what is held again) capped at the shortfall, times the row's ticks; and the
+/// food the same way. With its parts, for the ledger.
+pub fn value(
+    rules: &Rules,
+    worth: &structures::Rules,
+    fell: &BTreeMap<ItemKind, i64>,
+    now: &Now,
+) -> (f64, Vec<(String, f64)>) {
+    let rows: Vec<structures::Worth> = worth
+        .worth
+        .iter()
+        .chain(rules.worth.iter())
+        .cloned()
+        .collect();
+    let counts: Vec<structures::CountsAs> = worth
+        .counts_as
+        .iter()
+        .chain(rules.counts_as.iter())
+        .cloned()
+        .collect();
+    let lost = bases(&rows, &counts, fell);
+    let have = bases(&rows, &counts, &now.held);
+    let mut ticks = 0.0;
+    let mut parts = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for row in &rows {
+        if row.ticks <= 0.0 || !before(now.reached, &row.until) || !seen.insert(&row.item) {
+            continue;
+        }
+        let held = have.get(&row.item).copied().unwrap_or(0);
+        let short = (row.want - held).max(0);
+        let back = lost.get(&row.item).copied().unwrap_or(0).min(short);
+        if back > 0 {
+            #[allow(clippy::cast_precision_loss)]
+            let t = back as f64 * row.ticks;
+            ticks += t;
+            parts.push((row.item.clone(), t));
+        }
+    }
+    if before(now.reached, &worth.food.until) {
+        let short = (worth.food.want - food_points(&worth.food, &now.held)).max(0);
+        let back = food_points(&worth.food, fell).min(short);
+        if back > 0 {
+            #[allow(clippy::cast_precision_loss)]
+            let t = back as f64 * worth.food.ticks_per_point;
+            ticks += t;
+            parts.push(("food".to_owned(), t));
+        }
+    }
+    (ticks, parts)
+}
+
+/// The walk back's cost in ticks: the straight line from the feet times `ticks_per_block`.
+pub fn cost(rules: &Rules, died: &DiedAt, now: &Now) -> f64 {
+    dist(now.feet, died.pos) * rules.walk.ticks_per_block
+}
+
+/// The judgement of one death (see the module's head). A mob pack at the place is not judged
+/// here: the trip waits for it while the window lasts.
+pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {
+    if let Some((_, why)) = died
+        .key
+        .as_ref()
+        .and_then(|k| rules.danger.refuse.iter().find(|(key, _)| key == k))
+    {
+        return Judgement::Refuse(Refusal::Gone(why.clone()));
+    }
+    if now.min_y.is_some_and(|m| died.pos[1] < f64::from(m)) {
+        return Judgement::Refuse(Refusal::Void);
+    }
+    if died.dimension != now.dimension {
+        return Judgement::Refuse(Refusal::Elsewhere(died.dimension.clone()));
+    }
+    if now.lava_near {
+        return Judgement::Refuse(Refusal::Lava);
+    }
+    let fell: BTreeMap<ItemKind, i64> =
+        died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();
+    let (value, parts) = value(rules, worth, &fell, now);
+    if value <= 0.0 {
+        return Judgement::Refuse(Refusal::Nothing);
+    }
+    let cost = cost(rules, died, now);
+    if value <= cost {
+        return Judgement::Refuse(Refusal::NotWorth { value, cost });
+    }
+    let age = now.server_tick.saturating_sub(died.server_tick);
+    let left = rules.window.lifetime.saturating_sub(age);
+    #[allow(clippy::cast_precision_loss)]
+    if cost + rules.window.margin as f64 >= left as f64 {
+        return Judgement::Refuse(Refusal::Window { cost, left });
+    }
+    Judgement::Go {
+        value,
+        cost,
+        left,
+        parts,
+    }
+}
+
+/// A recovery in hand.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Trip {
+    pub died: DiedAt,
+    /// The world tick it began.
+    pub began: u64,
+    pub cost: f64,
+    /// Each item held when it began: what came back is the rise over it.
+    pub held_before: Vec<(ItemKind, i64)>,
+    pub walks: u32,
+    pub walked: bool,
+    pub best: Option<f64>,
+    pub strikes: u32,
+    pub retry_at: u64,
+    /// The danger's wait is said once a wait.
+    pub paused: bool,
+    /// The drop walked to now: its entity id and when the walk to it began.
+    pub drop: Option<(i32, u64)>,
+    /// Drops given up (walked to past `pickup_ticks`).
+    pub given_up: BTreeSet<i32>,
+    /// Drops walked to.
+    pub drops: u32,
+}
+
+/// The planner's recovery state.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RecoverState {
+    /// The server tick of the last death judged: each death is judged once.
+    pub judged: Option<u64>,
+    pub trip: Option<Trip>,
+    /// Deaths judged, taken, refused, trips over with something back, items back in all.
+    pub deaths: u32,
+    pub taken: u32,
+    pub refused: u32,
+    pub recovered: u32,
+    pub items_back: i64,
+    /// The rules' read failure is said once.
+    pub rules_noted: bool,
+}
+
+fn fmt_cell(c: Cell) -> String {
+    format!("({}, {}, {})", c.0, c.1, c.2)
+}
+
+fn fmt_held(held: &[(ItemKind, i32)]) -> String {
+    if held.is_empty() {
+        return "nothing".to_owned();
+    }
+    held.iter()
+        .map(|(k, n)| format!("{n} {}", k.name().unwrap_or("?")))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn fmt_parts(parts: &[(String, f64)]) -> String {
+    parts
+        .iter()
+        .map(|(n, t)| format!("{n} {t:.0}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Armour kinds, for the re-equip's note.
+const ARMOUR: [ItemKind; 4] = [
+    ItemKind::IronHelmet,
+    ItemKind::IronChestplate,
+    ItemKind::IronLeggings,
+    ItemKind::IronBoots,
+];
+
+impl Plan {
+    /// The one call site, as the planner chooses a task: a death not yet judged is judged, and
+    /// a recovery in hand takes its next step. Answers the task and whether it is the
+    /// recovery's (then the chest and structure gates are passed over: drops despawn, a chest
+    /// keeps). The always-rows chosen (a defence, an escape, a meal, a portal) go ahead.
+    pub fn recover_gate(&mut self, w: &World, chosen: Task, tick: u64) -> (Task, bool) {
+        if matches!(
+            chosen,
+            Task::Defend(_)
+                | Task::Escape(_)
+                | Task::Swim(..)
+                | Task::Eat(_)
+                | Task::Enter(_)
+                | Task::Dragon(_)
+        ) {
+            return (chosen, false);
+        }
+        let Some(rules) = self.recover_rules(tick) else {
+            return (chosen, false);
+        };
+        self.recover_judge(w, &rules, tick);
+        match self.recover_trip(w, &rules, tick) {
+            Some(t) => (t, true),
+            None => (chosen, false),
+        }
+    }
+
+    fn recover_rules(&mut self, tick: u64) -> Option<Rules> {
+        match rules() {
+            Ok(r) => Some(r),
+            Err(e) => {
+                if !self.recover.rules_noted {
+                    self.recover.rules_noted = true;
+                    self.note(
+                        tick,
+                        format!("recovery rules unreadable: {e}"),
+                        "no recovery after a death".to_owned(),
+                    );
+                }
+                None
+            }
+        }
+    }
+
+    /// A death not yet judged: judged, noted, and a trip begun when taken.
+    fn recover_judge(&mut self, w: &World, rules: &Rules, tick: u64) {
+        let Some(died) = w.died_at.clone() else {
+            return;
+        };
+        if self.recover.judged == Some(died.server_tick) || w.death.is_some() || w.body.is_none() {
+            return;
+        }
+        self.recover.judged = Some(died.server_tick);
+        self.recover.deaths += 1;
+        let place = fmt_cell(path::feet_cell(died.pos));
+        let killer = died
+            .by
+            .clone()
+            .or_else(|| died.key.clone())
+            .unwrap_or_default();
+        // A trip still in hand from an earlier death is over: its drops are not these.
+        if let Some(old) = self.recover.trip.clone() {
+            self.recover_end(w, &old, tick, "a newer death".to_owned());
+        }
+        let worth = match structures::rules() {
+            Ok(r) => r,
+            Err(e) => {
+                self.recover.refused += 1;
+                self.note(
+                    tick,
+                    format!("recovery refused at {place}"),
+                    format!("the worth table could not be read: {e}"),
+                );
+                return;
+            }
+        };
+        let now = Now::of(rules, w, &died);
+        match judge(rules, &worth, &died, &now) {
+            Judgement::Refuse(r) => {
+                self.recover.refused += 1;
+                self.note(
+                    tick,
+                    format!("recovery refused at {place} ({killer})"),
+                    format!("{}; held {}", r.text(), fmt_held(&died.held)),
+                );
+            }
+            Judgement::Go {
+                value,
+                cost,
+                left,
+                parts,
+            } => {
+                self.recover.taken += 1;
+                self.note(
+                    tick,
+                    format!("recovery taken: back to {place} ({killer})"),
+                    format!(
+                        "worth {value:.0} ticks ({}) against a walk of {cost:.0}, {left} ticks \
+                         left of the drops' window; held {}",
+                        fmt_parts(&parts),
+                        fmt_held(&died.held)
+                    ),
+                );
+                self.recover.trip = Some(Trip {
+                    died,
+                    began: tick,
+                    cost,
+                    held_before: now.held.into_iter().collect(),
+                    walks: 0,
+                    walked: false,
+                    best: None,
+                    strikes: 0,
+                    retry_at: 0,
+                    paused: false,
+                    drop: None,
+                    given_up: BTreeSet::new(),
+                    drops: 0,
+                });
+            }
+        }
+    }
+
+    /// The trip in hand, a step at each idle choice: over at the window's close, waiting under
+    /// danger or a pack at the place, a far walk there, then each seen drop walked onto.
+    fn recover_trip(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
+        let trip = self.recover.trip.clone()?;
+        let age = w.session.server_ticks.saturating_sub(trip.died.server_tick);
+        if age >= rules.window.lifetime {
+            let why = format!("the drops' window closed ({age} ticks since the death)");
+            self.recover_end(w, &trip, tick, why);
+            return None;
+        }
+        let dim = w.dimension.as_ref().map(|d| d.name.clone());
+        if dim.as_deref() != Some(trip.died.dimension.as_str()) {
+            let why = format!(
+                "left {} for {}",
+                trip.died.dimension,
+                dim.unwrap_or_default()
+            );
+            self.recover_end(w, &trip, tick, why);
+            return None;
+        }
+        let feet = w.body?.pos;
+        // Under danger the trip waits (the planner's own choice goes ahead: a defence, an
+        // escape); said once a wait.
+        let danger = self.recover_danger(w).or_else(|| {
+            let pack = pack_at(rules, w, trip.died.pos);
+            (pack.len() >= rules.danger.pack).then(|| {
+                format!(
+                    "{} hostile mobs seen at the death's place ({pack:?})",
+                    pack.len()
+                )
+            })
+        });
+        if let Some(why) = danger {
+            if !trip.paused {
+                if let Some(t) = self.recover.trip.as_mut() {
+                    t.paused = true;
+                }
+                self.note(
+                    tick,
+                    format!(
+                        "recovery waits: {} ticks of the window left",
+                        rules.window.lifetime - age
+                    ),
+                    why,
+                );
+            }
+            return None;
+        }
+        if trip.paused
+            && let Some(t) = self.recover.trip.as_mut()
+        {
+            t.paused = false;
+        }
+        let off = dist(feet, trip.died.pos);
+        if off <= rules.walk.scatter {
+            if let Some(t) = self.recover_drop(w, rules, &trip, tick) {
+                return Some(t);
+            }
+            if off <= rules.walk.arrive_range || trip.drops > 0 {
+                let why = format!("no drop left in sight within {} blocks", rules.walk.scatter);
+                self.recover_end(w, &trip, tick, why);
+                return None;
+            }
+        }
+        self.recover_walk(w, rules, &trip, off, tick)
+    }
+
+    /// The nearest seen drop within `scatter` of the place, walked onto; one walked to past
+    /// `pickup_ticks` is given up.
+    fn recover_drop(&mut self, w: &World, rules: &Rules, trip: &Trip, tick: u64) -> Option<Task> {
+        let feet = w.body?.pos;
+        if let Some((id, since)) = trip.drop
+            && w.entities.get(&id).is_some_and(|e| !e.dead)
+            && tick.saturating_sub(since) > rules.walk.pickup_ticks
+        {
+            if let Some(t) = self.recover.trip.as_mut() {
+                t.given_up.insert(id);
+                t.drop = None;
+            }
+            self.note(
+                tick,
+                format!("recovery drop given up: {id}"),
+                format!("walked to for over {} ticks", rules.walk.pickup_ticks),
+            );
+        }
+        let given_up = self
+            .recover
+            .trip
+            .as_ref()
+            .map(|t| t.given_up.clone())
+            .unwrap_or_default();
+        let (id, e) = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead
+                    && e.kind == EntityKind::Item
+                    && !given_up.contains(id)
+                    && dist(e.pos, trip.died.pos) <= rules.walk.scatter
+                    && crate::seen::entity_seen(w, e)
+            })
+            .min_by(|a, b| {
+                dist(a.1.pos, feet)
+                    .total_cmp(&dist(b.1.pos, feet))
+                    .then(a.0.cmp(b.0))
+            })?;
+        let (kind, n) = e.item().unwrap_or((ItemKind::Air, 0));
+        let cell = path::feet_cell(e.pos);
+        let same = trip.drop.is_some_and(|(d, _)| d == *id);
+        if !same && let Some(t) = self.recover.trip.as_mut() {
+            t.drop = Some((*id, tick));
+            t.drops += 1;
+        }
+        self.note(
+            tick,
+            format!(
+                "recovery drop: {n} {} at {}",
+                kind.name().unwrap_or("?"),
+                fmt_cell(cell)
+            ),
+            format!(
+                "seen {:.1} blocks from the death's place, {:.1} from the feet",
+                dist(e.pos, trip.died.pos),
+                dist(e.pos, feet)
+            ),
+        );
+        Some(Task::Explore(Walk::new(
+            cell,
+            Goal::Pickup {
+                pos: cell,
+                range: path::DIAGONAL_COST,
+                rise: 1,
+            },
+            Arrive::Goal,
+            tick,
+        )))
+    }
+
+    /// The far walk to the place, under the progress invariant (structures' own: strikes for a
+    /// walk ending no nearer or no way found, given up past `overrun` times its cost).
+    fn recover_walk(
+        &mut self,
+        w: &World,
+        rules: &Rules,
+        trip: &Trip,
+        off: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        let spent = tick.saturating_sub(trip.began) as f64;
+        if trip.cost > 0.0 && spent > trip.cost * rules.walk.overrun {
+            let why = format!(
+                "{spent:.0} ticks spent against a cost of {:.0}, {off:.0} blocks off",
+                trip.cost
+            );
+            self.recover_end(w, trip, tick, why);
+            return None;
+        }
+        let mut strikes = trip.strikes;
+        if trip.walked
+            && let Some(t) = self.recover.trip.as_mut()
+        {
+            t.walked = false;
+        }
+        if trip.walked
+            && let Some(best) = trip.best
+            && off > best - rules.walk.nearer
+        {
+            strikes += 1;
+            self.note(
+                tick,
+                "recovery walk ended no nearer".to_owned(),
+                format!(
+                    "{off:.0} blocks off, the nearest a walk began {best:.0}; strike {strikes} of {}",
+                    rules.walk.walks
+                ),
+            );
+            if let Some(t) = self.recover.trip.as_mut() {
+                t.strikes = strikes;
+            }
+            if strikes >= rules.walk.walks {
+                let why = format!("{strikes} walks or searches came no nearer");
+                self.recover_end(w, trip, tick, why);
+                return None;
+            }
+        }
+        if tick < trip.retry_at {
+            return None;
+        }
+        let target = path::feet_cell(trip.died.pos);
+        let mut walk = Walk::far(target, rules.walk.arrive_range, tick);
+        if walk.route_now(w, tick) {
+            let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
+            if let Some(t) = self.recover.trip.as_mut() {
+                t.walks += 1;
+                t.walked = true;
+                t.best = Some(t.best.map_or(off, |b| b.min(off)));
+            }
+            self.note(
+                tick,
+                format!("recovery walk: to {}", fmt_cell(target)),
+                format!(
+                    "walk {}, {off:.0} blocks off, {:?} route of {steps} cells in {} expansions",
+                    trip.walks + 1,
+                    walk.route,
+                    walk.expanded
+                ),
+            );
+            return Some(Task::Explore(walk));
+        }
+        strikes += 1;
+        if strikes >= rules.walk.walks {
+            let why = format!(
+                "no route there: {:?} after {} expansions, {strikes} searches or walks came no nearer",
+                walk.route, walk.expanded
+            );
+            self.recover_end(w, trip, tick, why);
+            return None;
+        }
+        if let Some(t) = self.recover.trip.as_mut() {
+            t.strikes = strikes;
+            t.retry_at = tick + crate::walk::FAR_RETRY_TICKS;
+        }
+        self.note(
+            tick,
+            format!("recovery walk: no way yet to {}", fmt_cell(target)),
+            format!(
+                "{:?} after {} expansions, {off:.0} blocks off; strike {strikes} of {}, searched \
+                 again in {} ticks",
+                walk.route,
+                walk.expanded,
+                rules.walk.walks,
+                crate::walk::FAR_RETRY_TICKS
+            ),
+        );
+        None
+    }
+
+    /// Danger that holds the trip: under the danger line, or a foe in range.
+    fn recover_danger(&self, w: &World) -> Option<String> {
+        let rules = &self.table.as_ref()?.survival;
+        if crate::defend::in_danger(w, rules) {
+            return Some(format!(
+                "health {:.1} at or under the danger line {}",
+                w.player.health.unwrap_or(0.0),
+                rules.danger_health
+            ));
+        }
+        crate::defend::foe(w, rules, &[]).map(|(id, k)| format!("a foe in range ({k:?} {id})"))
+    }
+
+    /// The trip over: what came back (the rise over what was held when it began, of the kinds
+    /// that fell), noted with the ticks since the death; armour back goes on (`equip`, sooner).
+    fn recover_end(&mut self, w: &World, trip: &Trip, tick: u64, why: String) {
+        let before: BTreeMap<ItemKind, i64> = trip.held_before.iter().copied().collect();
+        let back: Vec<(ItemKind, i32)> = trip
+            .died
+            .held
+            .iter()
+            .filter_map(|(k, n)| {
+                let rise = w.inventory.count(*k) - before.get(k).copied().unwrap_or(0);
+                let got = rise.min(i64::from(*n));
+                (got > 0).then(|| (*k, i32::try_from(got).unwrap_or(i32::MAX)))
+            })
+            .collect();
+        let items: i64 = back.iter().map(|(_, n)| i64::from(*n)).sum();
+        let fell: i64 = trip.died.held.iter().map(|(_, n)| i64::from(*n)).sum();
+        if items > 0 {
+            self.recover.recovered += 1;
+            self.recover.items_back += items;
+        }
+        self.note(
+            tick,
+            format!(
+                "recovery over: {items} of {fell} items back ({})",
+                fmt_held(&back)
+            ),
+            format!(
+                "{why}; {} ticks since the death, {} on the trip, {} drops walked to",
+                tick.saturating_sub(trip.died.tick),
+                tick.saturating_sub(trip.began),
+                trip.drops
+            ),
+        );
+        let armour: Vec<&str> = back
+            .iter()
+            .filter(|(k, _)| ARMOUR.contains(k))
+            .filter_map(|(k, _)| k.name())
+            .collect();
+        if !armour.is_empty() {
+            self.equip_at = tick;
+            self.note(
+                tick,
+                format!("re-equip: {}", armour.join(", ")),
+                "armour back from the drops goes on".to_owned(),
+            );
+        }
+        self.recover.trip = None;
+    }
+}

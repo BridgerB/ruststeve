@@ -95,6 +95,8 @@ pub mod shield;
 pub mod smelt;
 // Issue 77: the chest tasks.
 pub mod stash;
+// Issue 81: the walk back for a death's drops.
+pub mod recover;
 // >>> E4 (issue 20f): the crystals by pillar and strike.
 pub mod spikes;
 // <<< E4
@@ -936,6 +938,10 @@ pub struct Plan {
     #[serde(default)]
     pub structures: structures::StructuresState,
     // <<< structures (84)
+    // >>> recovery (issue 81): the deaths judged and the trip back in hand (`recover`).
+    #[serde(default)]
+    pub recover: recover::RecoverState,
+    // <<< recovery (issue 81)
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1211,6 +1217,7 @@ impl Plan {
             // >>> structures (84)
             structures: structures::StructuresState::default(),
             // <<< structures (84)
+            recover: recover::RecoverState::default(), // recovery (issue 81)
             relocations: 0,
             toward: None,
             travel: tunnel::Travel::default(),
@@ -1315,7 +1322,7 @@ impl Plan {
         self.note(
             tick,
             format!("died ({killer}) and respawned"),
-            format!("death {deaths}; items kept, the aim carries on"),
+            format!("death {deaths}; the aim carries on, the drops judged for recovery (issue 81)"),
         );
     }
 
@@ -2168,13 +2175,22 @@ impl Plan {
                 // <<< stash
                 Aim::Hold => Task::Idle,
             };
-            // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
-            let chosen = self.stash_gate(w, chosen, tick);
-            // <<< stash
-            // >>> structures (84): a detour to a seen structure when its loot is worth the walk.
-            let chosen = self.structures_gate(w, chosen, tick);
-            // <<< structures (84)
-            self.begin(chosen);
+            // >>> recovery (issue 81): the walk back for a death's drops, ahead of the chest
+            // fetch and the structures (drops despawn; a chest keeps).
+            let (chosen, recovering) = self.recover_gate(w, chosen, tick);
+            if !recovering {
+                // <<< recovery (issue 81)
+                // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
+                let chosen = self.stash_gate(w, chosen, tick);
+                // <<< stash
+                // >>> structures (84): a detour to a seen structure when its loot is worth the
+                // walk.
+                let chosen = self.structures_gate(w, chosen, tick);
+                // <<< structures (84)
+                self.begin(chosen);
+            } else {
+                self.begin(chosen); // recovery (issue 81)
+            }
         }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
         let remake = matches!(self.task, Task::Cast(_))
