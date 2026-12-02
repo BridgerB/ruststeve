@@ -55,6 +55,10 @@ pub mod home;
 // >>> Q11 (issue 19): the way home's fortress stretch.
 pub mod fortress_way;
 // <<< Q11
+// >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
+pub mod fortress_search;
+pub mod reserve;
+// <<< G4
 pub mod hold;
 pub mod hunt;
 // >>> lane seed (gen)
@@ -939,6 +943,10 @@ pub struct Plan {
     #[serde(default)]
     pub structures: structures::StructuresState,
     // <<< structures (84)
+    // >>> G4: the tool reserve's round (`reserve`).
+    #[serde(default)]
+    pub reserve: reserve::ReserveState,
+    // <<< G4
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1218,6 +1226,9 @@ impl Plan {
             // <<< stash
             // >>> structures (84)
             structures: structures::StructuresState::default(),
+            // >>> G4
+            reserve: reserve::ReserveState::default(),
+            // <<< G4
             // <<< structures (84)
             relocations: 0,
             toward: None,
@@ -2187,6 +2198,9 @@ impl Plan {
             // <<< stash
             // >>> structures (84): a detour to a seen structure when its loot is worth the walk.
             let chosen = self.structures_gate(w, chosen, tick);
+            // >>> G4: no pickaxe and the makings of one: made before a digging task.
+            let chosen = self.reserve_gate(w, chosen, tick);
+            // <<< G4
             // <<< structures (84)
             self.begin(chosen);
         }

@@ -618,6 +618,14 @@ pub struct Travel {
     pub feet_in: Option<Cell>,
     // <<< Q8
     // <<< Q6
+    // >>> G4 (docs/problems/fortress-search.md): the search leg's walks begun
+    // (`Plan::search_walk`), reset with each new leg.
+    #[serde(default)]
+    pub walk_tries: u32,
+    /// The search leg's target, walked or tunnelled.
+    #[serde(default)]
+    pub search_leg: Option<Cell>,
+    // <<< G4
 }
 
 /// What a stretch of route does, for the note: "stairs up", "level" or "stairs down".
@@ -640,14 +648,22 @@ pub const EXPLORE_LEG: i32 = 48;
 impl Plan {
     /// With no bricks seen and no walk out: a tunnel on a held compass heading, a leg at a time,
     /// at the travel height. A leg with no way turns the heading a quarter, once a call.
-    pub(crate) fn explore_tunnel(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+    pub fn explore_tunnel(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
+        // >>> G4: a walk ends at the ground's height, so a leg is done on the plane too.
+        let search = crate::fortress_search::rules(self);
+        // <<< G4
+        // >>> G4: the leg is its own field: a walked leg never sets the tunnel's target.
         let leg = self
             .travel
-            .target
+            .search_leg
+            // <<< G4
             .filter(|t| self.travel.exploring && !self.refused_now(*t, tick))
-            .filter(|t| !within_reach(feet, *t));
+            .filter(|t| !within_reach(feet, *t))
+            // >>> G4
+            .filter(|t| !crate::fortress_search::leg_reached(feet, *t, search.reach));
+        // <<< G4
         let target = match leg {
             Some(t) => t,
             None => {
@@ -658,20 +674,32 @@ impl Plan {
                     (0, if c > 0.0 { 1 } else { -1 })
                 };
                 let (dx, dz) = *self.travel.heading.get_or_insert(from_explore);
-                let t = (
-                    feet.0 + dx * EXPLORE_LEG,
-                    feet.1.max(SAFE_Y),
-                    feet.2 + dz * EXPLORE_LEG,
-                );
+                // >>> G4: the leg's height held in the fortress band (a tunnel sees only its
+                // own walls; race 46818615337's tunnels at y 69 to 74 passed over bricks at 58).
+                let y = crate::fortress_search::band_y(feet.1, search.band).max(SAFE_Y);
+                self.travel.walk_tries = 0;
+                // <<< G4
+                let t = (feet.0 + dx * EXPLORE_LEG, y, feet.2 + dz * EXPLORE_LEG);
+                // >>> G4
+                self.travel.search_leg = Some(t);
+                // <<< G4
                 self.note(
                     tick,
                     format!("search tunnel leg toward {t:?}"),
-                    format!("{why}; the heading ({dx}, {dz}) is held"),
+                    format!(
+                        "{why}; the heading ({dx}, {dz}) is held; y {y} in the band {} to {}",
+                        search.band.0, search.band.1
+                    ),
                 );
                 t
             }
         };
         self.travel.exploring = true;
+        // >>> G4: open ground first, where sight lines are long; the tunnel when it has no way.
+        if let Some(t) = self.search_walk(w, target, why, tick) {
+            return Some(t);
+        }
+        // <<< G4
         let task = self.travel_tunnel(w, target, ("the heading", why), tick);
         if task.is_none() {
             let (dx, dz) = self.travel.heading.unwrap_or((1, 0));

@@ -1042,6 +1042,39 @@ junk = [
 ]
 # <<< Q11
 
+# >>> G4 (docs/problems/fortress-search.md): the Nether's search for a fortress with no bricks in
+# view (plan::fortress_search, called from the search tunnel's legs).
+[fortress_search]
+# The leg target's feet height is held in this band. The fortress's pieces are moved to fit
+# y 48 to 70 (the jar's NetherFortressStructure, moveInsideHeights(48, 70)); the bricks met were
+# at y 58 (race 46868574843: (-34, 58, -369)), 53 (race 46818615337: (-646, 53, 238)) and the
+# typecraft bridge's floor at 60 (docs/problems/blaze-fight.md). A two-high tunnel sees y - 1 to
+# y + 2 only: race 46818615337's tunnels at y 69 to 74 passed over the bricks at 58 unseen.
+band = [54, 62]
+# Walks begun for one leg before its tunnel: one at the leg's start and two more after tunnel
+# stretches (a stretch that breaks into a cavern gives a walk a route).
+walk_tries = 3
+# A leg's far walk lays at most this many bridge cells: gaps, never a lava sea
+# (docs/problems/fortress.md wall 3: partial routes over lava killed 113 of 224 bots).
+far_bridges = 6
+# Filler kept back by the far walk: the heading's KEEP (plan::heading).
+keep = 32
+# A leg is done within this many blocks of its target on the plane: the heading's LEG_REACH.
+reach = 5
+# <<< G4
+
+# >>> G4: the tool reserve (plan::reserve): no pickaxe left and the makings of a stone one held,
+# it is made before the next digging task, in any dimension. Race 46818615337's Nether bots dug by
+# hand for 62,820 to 67,100 ticks with a table, 54 cobblestone and 5 sticks held.
+[tool_reserve]
+# Tasks a round may begin, as [stronghold] pick_tasks: a table placed, two crafts, the table dug,
+# twice that for a failed click.
+tasks = 8
+# Ticks before another round after one ended with no pickaxe: the spares' retry
+# (plan::SPARES_RETRY_TICKS).
+retry_ticks = 2400
+# <<< G4
+
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid
 # where the bot stands (blaze_powder from a rod, two a rod; ender_eye from a pearl and a powder:
 # the generated recipes, no table). plan::eyes::eyes_row sets the count to what the held pearls,
