@@ -28,6 +28,9 @@ fn died(key: &str, by: Option<&str>, pos: [f64; 3], held: &[(ItemKind, i32)]) ->
         held: held.to_vec(),
         key: Some(key.to_owned()),
         by: by.map(str::to_owned),
+        // Under the open sky by day, unless a test says otherwise.
+        open_sky: true,
+        day_time: Some(6_000),
     }
 }
 
@@ -43,6 +46,8 @@ fn now() -> Now {
         pack: Vec::new(),
         lava_near: false,
         sculk_near: false,
+        armour: 0,
+        night: false,
     }
 }
 
@@ -112,7 +117,9 @@ fn a_death_in_lava_is_refused() {
 #[test]
 fn a_zombie_at_night_now_gone_is_taken() {
     let r = rules().unwrap();
-    let d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
+    // Killed at night under the open sky; the night is over now and the zombie gone.
+    let mut d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
+    d.day_time = Some(18_000);
     match judge(&r, &worth(), &d, &now()) {
         Judgement::Go {
             value,
@@ -382,6 +389,8 @@ fn death_east(p: &Pair) -> DiedAt {
         ],
         key: Some("death.attack.mob".to_owned()),
         by: Some("zombie".to_owned()),
+        open_sky: true,
+        day_time: None,
     }
 }
 
@@ -466,4 +475,48 @@ fn the_killers_kind_seen_at_the_place_holds_the_trip() {
         log.contains("the killer's kind (Zombie) seen at the death's place"),
         "{log}"
     );
+}
+
+/// The cave rule: a hostile killer in the dark (a cave, or a night not yet over) or a deep place
+/// refuses the trip, unless the bot now holds more armour than it died with.
+#[test]
+fn a_death_in_the_dark_or_deep_is_refused_unless_better_armed() {
+    let r = rules().unwrap();
+    // A skeleton in a cave (no open sky), at y 50.
+    let mut d = died(
+        "death.attack.arrow",
+        Some("skeleton"),
+        [10.5, 50.0, 0.5],
+        &KIT,
+    );
+    d.open_sky = false;
+    match judge(&r, &worth(), &d, &now()) {
+        Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("no open sky"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    // Better armed now: two pieces against none at the death.
+    let mut n = now();
+    n.armour = 2;
+    assert!(matches!(judge(&r, &worth(), &d, &n), Judgement::Go { .. }));
+    // A zombie at night, and it is night still.
+    let mut d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
+    d.day_time = Some(18_000);
+    let mut n = now();
+    n.night = true;
+    match judge(&r, &worth(), &d, &n) {
+        Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("night still"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    // A fall deep under sea level: refused whatever killed it.
+    let d = died("death.fell.accident.generic", None, [10.5, 20.0, 0.5], &KIT);
+    match judge(&r, &worth(), &d, &now()) {
+        Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("deep"), "{why}"),
+        other => panic!("{other:?}"),
+    }
+    // The same fall under the open sky at y 60 is taken.
+    let d = died("death.fell.accident.generic", None, [10.5, 60.0, 0.5], &KIT);
+    assert!(matches!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Go { .. }
+    ));
 }

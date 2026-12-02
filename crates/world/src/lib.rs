@@ -774,6 +774,12 @@ pub struct DiedAt {
     /// The death message's key (`death.attack.lava`) and its killer's name, if any.
     pub key: Option<String>,
     pub by: Option<String>,
+    /// Whether the feet stood under the open sky (`stage::open_sky`), and the day time, at the
+    /// death: a death in a cave or at night is a death in the dark.
+    #[serde(default)]
+    pub open_sky: bool,
+    #[serde(default)]
+    pub day_time: Option<i64>,
 }
 // <<< recovery (issue 81)
 
@@ -2766,6 +2772,8 @@ impl World {
                 if Some(*player_id) == self.player.entity_id {
                     self.death = Some(death.clone());
                     // >>> recovery (issue 81)
+                    let open_sky = stage::open_sky(self);
+                    let day_time = self.day_time();
                     self.died_at = self.body.as_ref().map(|b| {
                         let mut held: BTreeMap<ItemKind, i32> = BTreeMap::new();
                         for (k, n) in self.inventory.slots.values() {
@@ -2783,6 +2791,8 @@ impl World {
                             held: held.into_iter().collect(),
                             key: death.key.clone(),
                             by: death.by.clone(),
+                            open_sky,
+                            day_time,
                         }
                     });
                     // <<< recovery (issue 81)

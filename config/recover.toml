@@ -77,6 +77,15 @@ refuse_killers = [
 # dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
 # reach and a step more. Race 46904788745's main arm lost four bots to wardens.
 sculk_near = 12
+# The cave rule (the director's, 2026-12-02): a hostile killer in the dark (no open sky at the
+# death, or a night not yet over) or a place this far under sea level refuses the trip unless
+# the bot holds more armour than it died with. Rounds 3 and 4 (races 46923256724, 46932777656,
+# 46932779532): 50 deaths against main's 31, 17 a bot's second or later against 6, three of
+# them on a trip back into the cave that killed it. Sea level: the overworld's 63 (the jar's
+# noise settings). 16 under it (y 47) is below the open ground a bot walks: a death there is in
+# the caves (an estimate; each refusal notes the y it read).
+sea_level = 63
+deep = 16
 # Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
 # death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's
 # "never by the same path into lava").

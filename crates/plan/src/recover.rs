@@ -74,6 +74,9 @@ pub struct Danger {
     pub lava_near: i32,
     /// Sculk memory holds within this of the death's feet cell refuses the trip (the deep dark).
     pub sculk_near: i32,
+    /// The overworld's sea level, and how far under it a death is deep (in the caves).
+    pub sea_level: i32,
+    pub deep: i32,
     pub pack: usize,
     pub pack_radius: f64,
 }
@@ -101,6 +104,9 @@ pub struct Now {
     pub lava_near: bool,
     /// Sculk memory holds within `sculk_near` of it.
     pub sculk_near: bool,
+    /// Armour pieces held now (worn or carried), and whether it is night now.
+    pub armour: i64,
+    pub night: bool,
 }
 
 impl Now {
@@ -123,6 +129,14 @@ impl Now {
             pack: pack_at(rules, w, died.pos),
             lava_near: seen_near(w, died, rules.danger.lava_near, &LAVA),
             sculk_near: seen_near(w, died, rules.danger.sculk_near, &SCULK),
+            armour: w
+                .inventory
+                .slots
+                .values()
+                .filter(|(k, _)| armour(*k))
+                .map(|(_, n)| i64::from(*n))
+                .sum(),
+            night: w.is_night().unwrap_or(false),
         }
     }
 }
@@ -149,6 +163,15 @@ const SCULK: [data::BlockKind; 6] = [
     data::BlockKind::SculkShrieker,
     data::BlockKind::SculkCatalyst,
 ];
+
+/// An armour piece: a helmet, chestplate, leggings or boots of any material.
+pub fn armour(k: ItemKind) -> bool {
+    k.name().is_some_and(|n| {
+        ["_helmet", "_chestplate", "_leggings", "_boots"]
+            .iter()
+            .any(|s| n.ends_with(s))
+    })
+}
 
 /// Whether memory holds one of `kinds` (seen exposed) within `r` of the death's feet cell.
 fn seen_near(w: &World, died: &DiedAt, r: i32, kinds: &[data::BlockKind]) -> bool {
@@ -185,6 +208,9 @@ pub enum Refusal {
     Lava,
     /// Sculk memory holds at the place: the deep dark.
     Sculk,
+    /// A hostile mob killed the bot in the dark, or the place is deep: the same danger waits
+    /// there, and the bot is no better armed than when it died. Its reason.
+    Dark(String),
     /// The death was in another dimension.
     Elsewhere(String),
     /// Nothing fell that a stage ahead is short of.
@@ -203,6 +229,7 @@ impl Refusal {
             Refusal::Killer(why) => why.clone(),
             Refusal::Lava => "lava memory holds at the death's place".to_owned(),
             Refusal::Sculk => "sculk memory holds at the death's place: the deep dark".to_owned(),
+            Refusal::Dark(why) => why.clone(),
             Refusal::Elsewhere(d) => format!("the death was in {d}"),
             Refusal::Nothing => "nothing fell that a stage ahead is short of".to_owned(),
             Refusal::NotWorth { value, cost } => {
@@ -338,6 +365,39 @@ pub fn cost(rules: &Rules, died: &DiedAt, now: &Now) -> f64 {
     dist(now.feet, died.pos) * rules.walk.ticks_per_block
 }
 
+/// The cave rule (the director's, 2026-12-02, after rounds 3 and 4: 50 deaths against main's
+/// 31, 17 of them a bot's second or later against 6, three on a trip back into the cave that
+/// killed it): a hostile killer in the dark (no open sky at the death, or a night not yet over),
+/// or a place `deep` under sea level, refuses the trip, unless the bot now holds more armour
+/// than it died with. Health and food are not counted: a respawn always fills them.
+pub fn dark(rules: &Rules, died: &DiedAt, now: &Now) -> Option<String> {
+    let worn_then: i64 = died
+        .held
+        .iter()
+        .filter(|(k, _)| armour(*k))
+        .map(|(_, n)| i64::from(*n))
+        .sum();
+    if now.armour > worn_then {
+        return None;
+    }
+    let hostile = killer_kind(died).filter(|k| crate::defend::hostile(*k));
+    let night_then = died.day_time.is_some_and(world::time::is_night);
+    let deep_y = rules.danger.sea_level - rules.danger.deep;
+    let why = if died.pos[1] < f64::from(deep_y) {
+        format!("the place is deep (y {:.0}, under {deep_y})", died.pos[1])
+    } else if let Some(k) = hostile.filter(|_| !died.open_sky) {
+        format!("killed by a {k:?} under no open sky")
+    } else if let Some(k) = hostile.filter(|_| night_then && now.night) {
+        format!("killed by a {k:?} at night, and it is night still")
+    } else {
+        return None;
+    };
+    Some(format!(
+        "{why}; {} armour now against {worn_then} at the death",
+        now.armour
+    ))
+}
+
 /// The judgement of one death (see the module's head). A mob pack at the place is not judged
 /// here: the trip waits for it while the window lasts.
 pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {
@@ -366,6 +426,9 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     }
     if now.sculk_near {
         return Judgement::Refuse(Refusal::Sculk);
+    }
+    if let Some(why) = dark(rules, died, now) {
+        return Judgement::Refuse(Refusal::Dark(why));
     }
     let fell: BTreeMap<ItemKind, i64> =
         died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();
