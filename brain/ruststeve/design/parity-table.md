@@ -3,7 +3,7 @@ title: The parity table
 description: How ruststeve checks the server model against a real server before any sim number counts - captured worlds, the 251 moments (walks, digs, crafts, stone and the table, air, fire, lava, eating and melee, smelting, buckets, endermen, the burrow, eyes of ender, the End's rows), running them in real and in the model, the outcome classes compared field by field, the stated tolerance, what the table found, and what it leaves out.
 type: reference
 tags: [parity, sim, measurement, capture, moments, real]
-aliases: [p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
+aliases: [b01-bow-still, b02-bow-walk, bowmob script, walk rows, arrowed, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-12-01
 verifiedAgainst: ruststeve@a863ed0a
@@ -17,6 +17,7 @@ sourceRefs:
   - "ruststeve:config/moments.toml#id = \"m00-0\""
   - "ruststeve:config/moments.toml#id = \"d00-late\""
   - "ruststeve:config/moments.toml#id = \"e00-stare\""
+  - "ruststeve:config/moments.toml#id = \"b02-bow-walk\""
   - "ruststeve:config/moments.toml#id = \"e00-pumpkin\""
   - "ruststeve:crates/bot/src/script.rs#pub fn acts(self, tick: u64, w: &World) -> Vec<Act> {"
   - "ruststeve:.github/workflows/parity.yml#./target/release/moments compare parity/real parity/sim --report parity/parity.md"
@@ -119,6 +120,11 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Rows `e07-bow-24` and `e07-bow-40` (E8's bow line, `docs/problems/end-bow.md`): an end crystal on bedrock over an obsidian column 24 or 40 east of a bot on a stone floor with a bow and arrows; script `bow:<at>` aims by `plan::bow::aim` (the jar's flight, the low arc through the box's middle), uses the bow at tick `at` and lets go `DRAW_HOLD` (24) ticks later; the real.end report says whether the crystal was removed and what its blast did at that range. `e07-bow-high` (a crystal on a spike 30 high, 20 east, for the high arc down over its top edge): the high arc missed (parity 46099772712, aimed at -83.4) while the low arcs hit 2 of 2, so the high arc is off (`bow::HIGH_ARC` false).
 - `moments --only <prefixes>` and parity.yml's `only` and `tolerance` inputs run a few rows in minutes instead of the table's hour.
 
+## Bow rows (issue 76)
+- Rows `b01-bow-still` and `b02-bow-walk` ([[end-bow]]): a husk (no AI; it does not burn by day) 30 south of a bot on a stone floor with a bow and 16 arrows, at Normal. Script `bowmob:<at>` aims each tick by `plan::bow::aim_moving` at the nearest mob within 64, led by its seen velocity (carried on by the sample's age and a tick), uses the bow at `at` and lets go 24 ticks later. b02's husk crosses east at 0.2 a tick from 25 west for 300 ticks.
+- New row field `walk = [step, ticks]`: the row's summons walk `step` along +x a tick. Real: the summons carry a tag (`walk.<id>`) and a repeating command block two under the feet runs `execute as @e[tag=..., <lane>] at @s run tp @s ~step ~ ~` each tick (`xtask server --command-blocks true`, parity.yml's server only; every other server's properties are unchanged). Model: `Sim::walk` ([[server-model]]).
+- New class field `arrowed`: the entities holding an `arrow` damage event the bot caused, at the end. The model now looses arrows too, so a bow row's inventory (15 arrows) matches; the e07 crystal rows' sim side hits as well.
+- Unverified until their parity run.
 ## Food rows (issue 78)
 - `f01-fish` and `f02-crop` on landing 3, 40 off its centre (`docs/problems/food.md`). `f01-fish`: a rod given, a basin of water from 2 to 12 east; script `fish:<at>:<yaw>:<pitch>` casts at tick `at` and reels once on the bot's own bobber's bite ([[entities-and-inventory]]); the catch is the class's inventory. `f02-crop`: wheat at age 0 on farmland east of the feet, bone meal used on it by `light:`; the report's cell lines give the age before and after. The model has no fishing and no bonemeal: both rows are read from the real side and run with `only` and `tolerance`.
 

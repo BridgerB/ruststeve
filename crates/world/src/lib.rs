@@ -116,6 +116,21 @@ pub struct Entity {
     /// Its attributes as the server sent them (base plus add-value modifiers).
     #[serde(default)]
     pub attributes: BTreeMap<String, f64>,
+    /// Its velocity as seen, blocks a server tick (issue 76, the bow's lead): the move over the
+    /// position samples (moves and syncs) of its last few `update_interval`s, over the ticks
+    /// they span (`Entity::sample_move`). `None` until two samples, and after a teleport or a
+    /// jump (the history starts again). `Entity::seen_vel_now` is what to lead on.
+    #[serde(default)]
+    pub seen_vel: Option<[f64; 3]>,
+    /// The world's tick (`World::ticks`) `seen_vel` was taken at: its age.
+    #[serde(default)]
+    pub seen_vel_at: Option<u64>,
+    /// The last position sample: the world's tick and the feet.
+    #[serde(default)]
+    pub seen_from: Option<(u64, [f64; 3])>,
+    /// The position samples of the last few intervals, oldest first (`sample_move`).
+    #[serde(default)]
+    pub seen_track: Vec<(u64, [f64; 3])>,
     // >>> food (78)
     /// A fishing bobber's angler, hooked entity and bite (`S2c::AddFishingHook`, then its
     /// metadata); `None` for anything else.
@@ -130,6 +145,26 @@ pub struct Entity {
     #[serde(default)]
     pub in_love_until: Option<u64>,
     // <<< food (78)
+}
+
+/// A seen velocity over this many blocks a tick is a jump, not a move (a mob's fall ends at
+/// 3.92: `LivingEntity.travel`'s 0.08 gravity with 0.98 drag); it is dropped.
+pub const SEEN_VEL_MAX: f64 = 4.0;
+/// With no move for this many `update_interval`s the entity stood still: the server sends no
+/// move for a position that did not change (`ServerEntity.sendChanges`).
+pub const SEEN_VEL_STALE_INTERVALS: u64 = 2;
+/// The velocity is taken over the samples of this many intervals (9 ticks for most mobs:
+/// three moves, so a tick of jitter is a ninth, and a turn shows within half a second).
+pub const SEEN_VEL_WINDOW_INTERVALS: u64 = 3;
+/// The move cadence for a kind the generated table does not hold (`EntityType.Builder`'s
+/// default `updateInterval`).
+pub const DEFAULT_UPDATE_INTERVAL: u64 = 3;
+
+/// The server ticks between two moves of `kind` (`EntityType.updateInterval`).
+pub fn update_interval(kind: EntityKind) -> u64 {
+    data::generated::mobs::mob(kind).map_or(DEFAULT_UPDATE_INTERVAL, |m| {
+        u64::from(m.update_interval.max(1))
+    })
 }
 
 // >>> food (78)
@@ -270,6 +305,76 @@ pub struct Hurt {
 }
 
 impl Entity {
+    /// The velocity to lead on at the world's tick `now`: `seen_vel` while fresh, zero once no
+    /// move has come for `SEEN_VEL_STALE_INTERVALS` intervals (it stood still), `None` with
+    /// none seen.
+    pub fn seen_vel_now(&self, now: u64) -> Option<[f64; 3]> {
+        let v = self.seen_vel?;
+        let at = self.seen_vel_at?;
+        let stale = SEEN_VEL_STALE_INTERVALS * update_interval(self.kind);
+        Some(if now.saturating_sub(at) > stale {
+            [0.0; 3]
+        } else {
+            v
+        })
+    }
+
+    /// A position sample at the world's tick `now` (a move, or a sync: issue 76's fact 5, a
+    /// sync comes on an on-ground change too): the velocity over the samples of the last
+    /// `SEEN_VEL_WINDOW_INTERVALS` intervals, from the oldest. When every gap among them is
+    /// near a whole interval (moves on the cadence) the span is rounded to whole intervals, so
+    /// a packet a tick late or early costs nothing; a stream with a gap under that (a move each
+    /// tick: the server's `needsSync` or dirty data) takes the span as it is.
+    fn sample_move(&mut self, now: u64) {
+        let pos = self.pos;
+        let every = update_interval(self.kind);
+        let window = SEEN_VEL_WINDOW_INTERVALS * every;
+        match self.seen_track.last_mut() {
+            // Two packets in one of our ticks: one sample, the newest position.
+            Some(last) if last.0 == now => last.1 = pos,
+            Some(_) | None => self.seen_track.push((now, pos)),
+        }
+        self.seen_track
+            .retain(|(t, _)| now.saturating_sub(*t) <= window);
+        self.seen_from = Some((now, pos));
+        let Some(&(then, from)) = self.seen_track.first().filter(|(t, _)| *t < now) else {
+            return;
+        };
+        let span = now - then;
+        let on_cadence = self
+            .seen_track
+            .windows(2)
+            .all(|w| w[1].0.saturating_sub(w[0].0) + 1 >= every);
+        let n = if on_cadence {
+            ((span + every / 2) / every).max(1) * every
+        } else {
+            span
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let ticks = n as f64;
+        let v = [
+            (pos[0] - from[0]) / ticks,
+            (pos[1] - from[1]) / ticks,
+            (pos[2] - from[2]) / ticks,
+        ];
+        let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if speed.is_finite() && speed <= SEEN_VEL_MAX {
+            self.seen_vel = Some(v);
+            self.seen_vel_at = Some(now);
+        } else {
+            // A jump, not a walk: the history starts again here.
+            self.sample_reset(now);
+        }
+    }
+
+    /// The history started again at a teleport or a jump: this position the first sample.
+    fn sample_reset(&mut self, now: u64) {
+        self.seen_vel = None;
+        self.seen_vel_at = None;
+        self.seen_from = Some((now, self.pos));
+        self.seen_track = vec![(now, self.pos)];
+    }
+
     /// A living entity's health: metadata index 9, a float.
     pub fn health(&self) -> Option<f32> {
         match self.metadata.get(&9) {
@@ -1337,8 +1442,9 @@ impl World {
 
     /// Set an entity's absolute position (relative flags as `player_position`'s: bit 0 x, 1 y,
     /// 2 z); an unknown id is counted, not invented.
-    fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32) {
+    fn place_entity(&mut self, id: i32, [x, y, z]: [f64; 3], flags: u32, sync: bool) {
         let tick = self.session.server_ticks;
+        let now = self.ticks;
         let Some(e) = self.entities.get_mut(&id) else {
             self.unknown_entity_updates += 1;
             return;
@@ -1351,6 +1457,13 @@ impl World {
         ];
         if pos.iter().all(|v| v.is_finite()) {
             e.pos = pos;
+            // A sync is an observed position like a move (issue 76: one comes on an on-ground
+            // change); a teleport starts the history again.
+            if sync {
+                e.sample_move(now);
+            } else {
+                e.sample_reset(now);
+            }
         }
         e.last_seen = tick;
     }
@@ -2186,6 +2299,10 @@ impl World {
                             passengers: Vec::new(),
                             effects: BTreeMap::new(),
                             attributes: BTreeMap::new(),
+                            seen_vel: None,
+                            seen_vel_at: None,
+                            seen_from: Some((self.ticks, [*x, *y, *z])),
+                            seen_track: vec![(self.ticks, [*x, *y, *z])],
                             // >>> food (78)
                             bobber: None,
                             in_love_until: None,
@@ -2238,11 +2355,13 @@ impl World {
                 yaw,
             } => {
                 let tick = self.session.server_ticks;
+                let now = self.ticks;
                 match self.entities.get_mut(id) {
                     Some(e) => {
                         let moved = [e.pos[0] + dx, e.pos[1] + dy, e.pos[2] + dz];
                         if moved.iter().all(|v| v.is_finite()) {
                             e.pos = moved;
+                            e.sample_move(now);
                         }
                         if let Some(y) = yaw {
                             e.yaw = Some(*y);
@@ -2262,7 +2381,9 @@ impl World {
                     None => self.unknown_entity_updates += 1,
                 }
             }
-            S2c::EntityPositionSync { id, x, y, z } => self.place_entity(*id, [*x, *y, *z], 0),
+            S2c::EntityPositionSync { id, x, y, z } => {
+                self.place_entity(*id, [*x, *y, *z], 0, true);
+            }
             S2c::TeleportEntity {
                 id,
                 x,
@@ -2271,7 +2392,7 @@ impl World {
                 flags,
                 yaw,
             } => {
-                self.place_entity(*id, [*x, *y, *z], *flags);
+                self.place_entity(*id, [*x, *y, *z], *flags, false);
                 if let Some(e) = self.entities.get_mut(id)
                     && yaw.is_finite()
                 {
@@ -2900,6 +3021,10 @@ mod blaze_charge {
             passengers: Vec::new(),
             effects: BTreeMap::new(),
             attributes: BTreeMap::new(),
+            seen_vel: None,
+            seen_vel_at: None,
+            seen_from: None,
+            seen_track: Vec::new(),
             // >>> food (78)
             bobber: None,
             in_love_until: None,

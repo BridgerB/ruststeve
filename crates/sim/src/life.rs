@@ -166,6 +166,15 @@ const WITHER_EVERY: u32 = 40;
 /// Armour's ceiling and the toughness-free divisor of `CombatRules.getDamageAfterArmorAbsorb`.
 const ARMOR_CAP: f32 = 20.0;
 
+/// `damage` after `armor` (`CombatRules.getDamageAfterAbsorb`, toughness 0, no weapon
+/// enchantment; javap of the 26.1.2 jar: `d × (1 - clamp(armor - d / (2 + toughness / 4),
+/// armor × 0.2, 20) / 25)`), in the server's `f32`. The player's and a mob's alike.
+pub(crate) fn after_armor(damage: f32, armor: f32) -> f32 {
+    // `Mth.clamp`: the floor first, then the cap (no panic when they cross).
+    let cut = (armor - damage / 2.0).max(armor * 0.2).min(ARMOR_CAP) / 25.0;
+    damage * (1.0 - cut)
+}
+
 /// How a melee mob comes and hits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Melee {
@@ -394,6 +403,8 @@ pub struct Mob {
     /// it last stood: a walker knocked off an edge falls and takes the fall's damage.
     pub vy: f64,
     pub fallen: f64,
+    /// A parity row's walker (issue 76): moved a fixed step a tick (`crate::arrow`).
+    pub walk: Option<crate::arrow::Walk>,
 }
 
 impl Mob {
@@ -527,6 +538,12 @@ pub struct Life {
     pub tool_wear: std::collections::BTreeMap<usize, i32>,
     pub tools_worn: u64,
     pub tools_broken: u64,
+    /// The tick a bow's draw began (issue 76, `crate::arrow`), until the use key is let go;
+    /// the arrows in flight; arrows loosed and the hits they made on mobs.
+    pub drawing_since: Option<u64>,
+    pub arrows: Vec<crate::arrow::Arrow>,
+    pub arrows_shot: u64,
+    pub arrow_hits: u64,
 }
 
 impl Default for Life {
@@ -590,6 +607,10 @@ impl Default for Life {
             tool_wear: std::collections::BTreeMap::new(),
             tools_worn: 0,
             tools_broken: 0,
+            drawing_since: None,
+            arrows: Vec::new(),
+            arrows_shot: 0,
+            arrow_hits: 0,
         }
     }
 }
@@ -634,6 +655,7 @@ impl Sim {
                 aloft: 0,
                 vy: 0.0,
                 fallen: 0.0,
+                walk: None,
             },
         );
         id
@@ -747,9 +769,7 @@ impl Sim {
 
     /// A mob's hit after armour (`CombatRules.getDamageAfterArmorAbsorb`, toughness 0).
     pub(crate) fn after_armor(&self, damage: f32) -> f32 {
-        let armor = self.survival.life.armor;
-        let cut = ARMOR_CAP.min((armor / 5.0).max(armor - 4.0 * damage / 8.0)) / 25.0;
-        damage * (1.0 - cut.max(0.0))
+        after_armor(damage, self.survival.life.armor)
     }
 
     /// A hit by a mob or its projectile from `from`: the damage after armour and, when it lands,
@@ -1699,11 +1719,14 @@ impl Sim {
         out.extend(self.tick_pushes()?);
         out.extend(self.tick_falls()?);
         out.extend(self.tick_mobs()?);
+        out.extend(self.tick_walkers()?);
         out.extend(self.tick_spawners()?);
         out.extend(self.tick_blazes()?);
         out.extend(self.tick_fireballs()?);
         out.extend(self.tick_endermen()?);
         out.extend(self.tick_ender_spawns()?);
+        // Arrows tick after the mobs that were there before them (issue 76).
+        out.extend(self.tick_arrows()?);
         // Eating.
         if let Some((item, left)) = self.survival.life.using {
             if left > 1 {
@@ -1842,6 +1865,10 @@ impl Sim {
             let mut out = used?;
             out.push(wire(State::Play, &S2c::BlockChangedAck { sequence })?);
             return Ok(out);
+        }
+        // A bow is drawn (`BowItem.use`, issue 76).
+        if self.use_bow() {
+            return Ok(vec![wire(State::Play, &S2c::BlockChangedAck { sequence })?]);
         }
         if let Some((item, _)) = self.survival.held_stack()
             && let Some(food) = data::generated::item_props::food_of(item)
