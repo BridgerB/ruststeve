@@ -42,7 +42,8 @@ fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
 }
 
 /// Stone from y 0 to 95, air over it, 7 by 7 chunk columns round the origin; the feet at
-/// `feet` with the gear worn, two iron pickaxes, two buckets, flint and steel and food held.
+/// `feet` with the gear worn, two iron pickaxes, two buckets, flint and steel, food and the
+/// home chest held.
 fn world(feet: [f64; 3]) -> World {
     let mut sections = vec![section(BlockKind::Stone); 6];
     sections.extend(std::iter::repeat_n(section(BlockKind::Air), 10));
@@ -79,6 +80,9 @@ fn world(feet: [f64; 3]) -> World {
         (10, ItemKind::Stick, 30),
         (11, ItemKind::Cobblestone, 64),
         (12, ItemKind::CraftingTable, 1),
+        // The home chest, carried (goals.toml `home-chest`): without it the next choice is its
+        // planks (probes 46923287433, 46923639409).
+        (13, ItemKind::Chest, 1),
     ];
     for (slot, k, n) in kit {
         w.inventory.slots.insert(slot, (k, n));
@@ -128,9 +132,7 @@ fn under_rock_with_no_water_on_record_the_scoop_climbs() {
         set(&mut w, (8, y, 8), BlockKind::Air);
     }
     let mut p = Plan::with_table(Aim::Race, table());
-    // The first choice is the climb (later ticks may begin a craft the test world never
-    // answers: probe 46923287433 saw the home chest's planks next).
-    run(&mut p, &mut w, 100, 1);
+    run(&mut p, &mut w, 100, 3);
     assert!(climbed(&p) >= 1, "{:#?}", notes(&p));
     assert!(matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
     assert!(
