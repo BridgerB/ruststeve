@@ -89,9 +89,10 @@ jobs:
         id: compare
         env:
           TOLERANCE: ${{ inputs.tolerance }}
+          ONLY: ${{ inputs.only }}
         run: |
           set -o pipefail
-          ./target/release/moments compare parity/real parity/sim --report parity/parity.md ${TOLERANCE:+--tolerance "$TOLERANCE"}
+          ./target/release/moments compare parity/real parity/sim --report parity/parity.md ${TOLERANCE:+--tolerance "$TOLERANCE"} ${ONLY:+--only "$ONLY"}
           {
             echo "## parity table, commit $(git rev-parse --short HEAD)"
             echo
