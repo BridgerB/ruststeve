@@ -407,11 +407,15 @@ impl Plan {
             .into_iter()
             .find(|q| wall_along(w, feet, *q, &rules.climb))
         {
+            // The leg after the climb goes on the same way: with the heading left as it was,
+            // rs-l00-b00 (race 46943714587) walked back down from the top of its stairs at
+            // (-222, 66, 69) and climbed the same ones again, five climbs that way to dusk.
+            self.heading = crate::iron::heading_of(dir);
             self.note(
                 tick,
                 format!("explore stalled: {} along {dir:?}", Mode::Climb.name()),
                 why(format!(
-                    "no route to land seen farther out ({} tried); a wall at the head's height",
+                    "no route to land seen farther out ({} tried); a wall at the head's height, the legs after it on that way",
                     land.len().min(rules.across.tries)
                 )),
             );
@@ -627,6 +631,8 @@ mod tests {
         );
         let s = stalls(&p);
         assert_eq!(s, vec!["explore stalled: climb along (1, 0)".to_owned()]);
+        // The next leg goes on the way the stairs went, whatever the heading was.
+        assert_eq!(quarter(p.heading), (1, 0));
     }
 
     /// The feet on a 3 by 3 stone island in water two deep out to 6 blocks (y 62 and 63), stone
