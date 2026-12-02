@@ -1,0 +1,170 @@
+//! fix-kit-down (docs/problems/end-kit-down.md) on hand-built worlds, the pure planner: the End
+//! kit's own way down, once spent at its last point, is never begun again (race 46932593422
+//! walked back to point 0 and a block on 1,660 times), and a way down that comes no block nearer
+//! the portal room in `down_stall_ticks` is spent and handed to the stronghold's approach.
+
+use data::BlockKind;
+use plan::end_portal::KitPhase;
+use plan::{Aim, Plan};
+use protocol::S2c;
+use sim::nether::{Stage, nether_type};
+use world::{Event, World};
+
+fn table() -> std::sync::Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let goals: plan::make::Goals =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    std::sync::Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+}
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(k),
+    }));
+}
+
+/// A sighting on record, as if seen with an exposed face.
+fn remember(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    let seen = memory::Seen::check(
+        plan::stronghold::OVERWORLD,
+        c,
+        state(k),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+}
+
+/// The portal room's twelve frames round (1636, 17, -36), on record.
+const CENTRE: (i32, i32) = (1636, -36);
+
+fn teleport(w: &mut World, at: [f64; 3]) {
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+}
+
+/// Rock to y 63 round `[end_kit]`'s way (its point 0 is (1620, 17, -36)), a corridor cut at
+/// y 18 and 19 from x 1616 to 1626 on z -36, the room's frames on record, the feet at `at`.
+fn world(at: [f64; 3]) -> World {
+    let model = Stage::over((1580, 1660), (-60, -4), 63, 100)
+        .build()
+        .unwrap_or_else(|e| panic!("stage: {e:?}"));
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: nether_type(),
+        dimension: plan::stronghold::OVERWORLD.to_owned(),
+        game_type: 0,
+    }));
+    for ((x, z), c) in &model.columns {
+        w.step(&Event::Packet(S2c::LevelChunkWithLight {
+            x: *x,
+            z: *z,
+            column: c.column.clone(),
+        }));
+    }
+    for x in 1616..=1626 {
+        for y in 18..=19 {
+            set(&mut w, (x, y, -36), BlockKind::Air);
+        }
+    }
+    let (cx, cz) = CENTRE;
+    for d in -1..=1 {
+        for c in [
+            (cx + d, 17, cz - 2),
+            (cx + d, 17, cz + 2),
+            (cx - 2, 17, cz + d),
+            (cx + 2, 17, cz + d),
+        ] {
+            set(&mut w, c, BlockKind::EndPortalFrame);
+            remember(&mut w, c, BlockKind::EndPortalFrame);
+        }
+    }
+    teleport(&mut w, at);
+    w
+}
+
+fn down() -> Plan {
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.end_portal.begun = true;
+    p.end_portal.phase = KitPhase::Down;
+    p
+}
+
+fn notes(p: &Plan) -> Vec<String> {
+    p.events
+        .iter()
+        .map(|e| format!("{} {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+fn count(p: &Plan, what: &str) -> usize {
+    p.events.iter().filter(|e| e.what.starts_with(what)).count()
+}
+
+const SPENT: &str = "end kit: own way down spent";
+
+#[test]
+fn a_way_spent_at_its_last_point_is_not_begun_again() {
+    // At point 0: the way is spent there and the stronghold's approach takes over.
+    let mut w = world([1621.5, 18.0, -35.5]);
+    let mut p = down();
+    let _ = p.end_portal_task(&w, 100);
+    assert_eq!(count(&p, "end kit: down at point 0"), 1, "{:#?}", notes(&p));
+    assert_eq!(count(&p, SPENT), 1, "{:#?}", notes(&p));
+    assert!(p.end_portal.way_spent);
+    // The approach takes the feet a block on, 3 from point 0: the way is not begun again.
+    teleport(&mut w, [1622.5, 18.0, -35.5]);
+    let _ = p.end_portal_task(&w, 120);
+    let _ = p.end_portal_task(&w, 140);
+    assert_eq!(
+        count(&p, "end kit: down its own way from point"),
+        1,
+        "{:#?}",
+        notes(&p)
+    );
+    assert_eq!(count(&p, SPENT), 1, "{:#?}", notes(&p));
+}
+
+#[test]
+fn a_way_down_no_nearer_the_room_in_its_clock_is_spent() {
+    // Far up the corridor's west end, 20 off the room, at no way point: the clock starts.
+    let w = world([1616.5, 18.0, -35.5]);
+    let mut p = down();
+    let stall = p
+        .table
+        .as_ref()
+        .map_or(2400, |t| t.end_kit.down_stall_ticks);
+    let _ = p.end_portal_task(&w, 1000);
+    assert_eq!(count(&p, SPENT), 0, "{:#?}", notes(&p));
+    // The feet no nearer, the clock not yet out.
+    let _ = p.end_portal_task(&w, 1000 + stall);
+    assert_eq!(count(&p, SPENT), 0, "{:#?}", notes(&p));
+    // Out: spent, noted once with why.
+    let _ = p.end_portal_task(&w, 1001 + stall);
+    let _ = p.end_portal_task(&w, 1100 + stall);
+    assert_eq!(count(&p, SPENT), 1, "{:#?}", notes(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with(SPENT) && e.why.starts_with("no block nearer the room")),
+        "{:#?}",
+        notes(&p)
+    );
+}

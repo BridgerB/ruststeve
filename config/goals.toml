@@ -1242,6 +1242,10 @@ phase_ticks = 6000
 cook_ticks = 9600
 phase_fails = 16
 down_walks = 8
+# The way down's progress invariant (fix-kit-down): its own way is spent once the feet come no block
+# nearer the portal room in 2,400 ticks. Race 46932593422's honest way down gained a block at least
+# every 420 ticks (a six-stair task), and its ping-pong at the room spent 13,400 ticks within 4.
+down_stall_ticks = 2400
 # The server takes a UseOn within the block interaction range, 4.5 from the eye (the plan, 20d.2).
 frame_reach = 4.5
 eye_tries = 4
