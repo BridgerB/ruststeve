@@ -3017,10 +3017,14 @@ impl Plan {
     /// or a drown hit within `DROWN_RECENT` ticks: the head out at once. Up when the cell over the
     /// eye is open (a swim up, pressing into the side whose top is free for the bank's lift); with
     /// it shut, that cell dug. Every task but a live fireball dodge (E5's) waits on it.
+    ///
+    /// Issue 71: the one air rule in every dimension (docs/problems/swim.md: bots drowned in
+    /// cave water while a task ran), its notes "air: …" outside the End and "end: …" in it.
     pub fn drown_guard(&mut self, w: &World, tick: u64) -> Option<Controls> {
-        if !in_end(w) || self.dragon.dodge_walk.is_some() {
+        if self.dragon.dodge_walk.is_some() {
             return None;
         }
+        let side = if in_end(w) { "end" } else { "air" };
         let body = w.body?;
         #[allow(clippy::cast_possible_truncation)]
         let eye = (
@@ -3048,7 +3052,7 @@ impl Plan {
             self.end.drown_guards += 1;
             self.note(
                 tick,
-                format!("end: head out of the water at {eye:?}"),
+                format!("{side}: head out of the water at {eye:?}"),
                 format!(
                     "air {:?} of {FULL_AIR}, drown hit {hit}; guard {}",
                     w.player.air, self.end.drown_guards
@@ -3069,7 +3073,7 @@ impl Plan {
         if roofed {
             self.note(
                 tick,
-                format!("end: dig up out of the water at {over:?}"),
+                format!("{side}: dig up out of the water at {over:?}"),
                 "the cell over the head shut".to_owned(),
             );
             let mut d = Dig::new(w, over, tick);
