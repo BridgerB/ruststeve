@@ -1531,12 +1531,18 @@ fn compare_cmd(a: &Args) -> Result<bool, String> {
     );
     let (mut text, pass) = render(&rows, a.tolerance);
     // A row's `notes` (issue 77): each ledger line fired as often as asked, on both sides.
-    let asked = Moments::read(&a.moments)?.moment;
     let all: Vec<MomentResult> = [real_dir, sim_dir]
         .iter()
         .map(|d| read_dir(Path::new(d)))
         .collect::<Result<Vec<_>, _>>()?
         .concat();
+    // Only the rows that ran on a side (issue 72: a run narrowed by `only` failed on k01-task's
+    // notes, a row it never ran; parity 46926230258). A row run on one side only is still a miss.
+    let asked: Vec<_> = Moments::read(&a.moments)?
+        .moment
+        .into_iter()
+        .filter(|m| all.iter().any(|r| r.moment == m.id))
+        .collect();
     let misses = results::parity_notes::check(&asked, &all);
     let with = asked
         .iter()
