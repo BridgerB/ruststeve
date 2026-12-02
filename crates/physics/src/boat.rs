@@ -325,6 +325,17 @@ fn slide(solid: &impl Solid, boat: &mut Boat) {
     boat.horizontal_collision = d[0] != vx || d[2] != vz;
 }
 
+/// Where a hull at `pos` moved by `d` ends, blocks stopping it: the server's own move of a
+/// reported pose.
+pub fn slid(solid: &impl Solid, pos: Vec3, d: Vec3) -> Vec3 {
+    let mut boat = Boat {
+        vel: d,
+        ..Boat::at(pos, 0.0)
+    };
+    slide(solid, &mut boat);
+    boat.pos
+}
+
 /// One tick of a boat the player controls.
 pub fn tick(
     solid: &impl Solid,

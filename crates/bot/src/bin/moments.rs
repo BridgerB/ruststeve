@@ -1459,6 +1459,16 @@ fn sim(a: &Args) -> Result<(), String> {
                 .and_then(|i| u32::try_from(i).ok())
                 .map(data::EntityKind::from_id)
                 .ok_or_else(|| format!("{}: no entity {e}", m.id))?;
+            // Boats are the model's own (issue 73).
+            if world::is_boat(kind) {
+                let at = [
+                    f64::from(x + dx) + 0.5,
+                    f64::from(y + dy),
+                    f64::from(z + dz) + 0.5,
+                ];
+                model.summon_boat(kind, at, 0.0);
+                continue;
+            }
             let id = model.summon(
                 kind,
                 [
