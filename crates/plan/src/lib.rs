@@ -18,6 +18,9 @@ pub mod bed; // beds (79)
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 // <<< E8
+// >>> potions (issue 85)
+pub mod brew;
+// <<< potions
 pub mod build;
 // >>> pearls (P3, issue 18e/f)
 pub mod burrow;
@@ -573,6 +576,10 @@ pub enum Task {
     Stash(Box<stash::Stash>),
     Fetch(Box<stash::Fetch>),
     // <<< stash
+    // >>> potions (issue 85)
+    /// One brew at a placed brewing stand (`brew`).
+    Brew(Box<brew::Brew>),
+    // <<< potions
     /// Place a block and dig it again for its chance drop (flint, issue 13b).
     Redig(Box<redig::Redig>),
     /// A bucket filled at a surface water source (issue 14b).
@@ -616,6 +623,9 @@ impl Task {
             Task::Stash(_) => "stash",
             Task::Fetch(_) => "fetch",
             // <<< stash
+            // >>> potions (issue 85)
+            Task::Brew(_) => "brew",
+            // <<< potions
             Task::Redig(_) => "redig",
             Task::Scoop(_) => "scoop",
             Task::Cast(_) => "cast",
@@ -644,6 +654,7 @@ impl Task {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -941,6 +952,10 @@ pub struct Plan {
     #[serde(default)]
     pub stash: stash::StashState,
     // <<< stash
+    // >>> potions (issue 85): the drink under way, the brewing and the bottle detour (`brew`).
+    #[serde(default)]
+    pub potions: brew::Leg,
+    // <<< potions
     // >>> structures (84): the structures seen and noted, the detours weighed, the trip in hand
     // (`structures`).
     #[serde(default)]
@@ -1235,6 +1250,9 @@ impl Plan {
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
             // <<< stash
+            // >>> potions (issue 85)
+            potions: brew::Leg::new(),
+            // <<< potions
             // >>> structures (84)
             structures: structures::StructuresState::default(),
             // <<< structures (84)
@@ -1776,6 +1794,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -2287,6 +2306,9 @@ impl Plan {
             // >>> stash (issue 77): the one call site of `stash::Plan::chest_step`.
             Task::Stash(_) | Task::Fetch(_) => return self.chest_step(w, tick),
             // <<< stash
+            // >>> potions (issue 85): the one call site of `brew::Plan::brew_step`.
+            Task::Brew(_) => return self.brew_step(w, tick),
+            // <<< potions
             Task::Redig(r) => {
                 let (c, act, status) = r.step(w, tick);
                 self.acts.extend(act);
@@ -2435,6 +2457,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -2536,6 +2559,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -2574,6 +2598,11 @@ impl Plan {
         if table.always.is_empty() {
             return None;
         }
+        // >>> potions (issue 85): a potion that saves a death is drunk ahead of every row.
+        if let Some(c) = self.drink_step(w, tick) {
+            return Some(c);
+        }
+        // <<< potions
         // Armour held and not worn goes on here in the Nether, ahead of the rows: `equip` runs
         // only when a task is chosen, and a defend cuts in before that (blaze-fight wall 1: three
         // bots fought their first blazes bare and put the armour on 220 ticks later).
@@ -2650,7 +2679,7 @@ impl Plan {
         }
         // <<< 76
         // Seven rods held: no blaze is gone after any more (the spawner task walks away).
-        if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
+        if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             ignored.extend(
                 w.entities
                     .iter()
@@ -2899,6 +2928,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -2975,6 +3005,7 @@ impl Plan {
                     | Task::Smelt(_)
                     // >>> stash (issue 77)
                     | Task::Stash(_)
+                    | Task::Brew(_)
                     | Task::Fetch(_)
                     // <<< stash
                     | Task::Redig(_)
@@ -3276,6 +3307,7 @@ impl Plan {
             | Task::Smelt(_)
             // >>> stash (issue 77)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_)
             // <<< stash
             | Task::Redig(_)
@@ -3634,6 +3666,11 @@ impl Plan {
             return t;
         }
         // <<< overland and stronghold
+        // >>> potions (issue 85): the bottle detour before the Nether, the brewing after the rods.
+        if let Some(t) = self.potions_task(w, tick) {
+            return t;
+        }
+        // <<< potions
         if w.dimension
             .as_ref()
             .is_some_and(|d| d.name == "minecraft:the_nether")
@@ -3653,7 +3690,7 @@ impl Plan {
                 // (issue 17: the leave walk, then the endermen).
                 if w.stage_reached
                     .is_some_and(|s| s >= world::stage::Stage::Fortress)
-                    || craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED
+                    || craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
                 {
                     return self.spawner_task(w, tick);
                 }
@@ -4133,7 +4170,8 @@ impl Plan {
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
     /// At the spawner the bot holds its ground: the `defend` row fights the blazes that come.
     fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
-        if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
+        // potions (issue 85): two more rods while the brewing is wanted.
+        if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             // Held: out of the blazes' reach before the aim is met, not stood among them (in the
             // whole-stage model two seeds held 7 rods at ticks 2,537 and 2,099 and died at 3,440
             // and 10,540, still at the spawner; the defend row leaves blazes alone from now).
