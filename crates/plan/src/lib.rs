@@ -4733,7 +4733,11 @@ impl Plan {
                 Flow::Cook => cook_row = true,
                 Flow::On => {}
             }
+        // >>> kit stock (G3): the iron-kit aim holds logs before its first descent.
+        } else if self.aim == Aim::IronKit && !self.kit_row {
+            stock_row = self.kit_stock(w, tick);
         }
+        // <<< kit stock
         // Spare pickaxes ahead of need (overworld-leg wall 2).
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
@@ -4741,7 +4745,7 @@ impl Plan {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
-            Aim::Race if stock_row => "stock".to_owned(),
+            Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),

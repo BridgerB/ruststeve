@@ -100,6 +100,10 @@ pub struct IronRules {
     pub boxed_near: i32,
     /// ... if the earlier one was at most this many ticks before.
     pub boxed_ticks: u64,
+    /// The iron-kit aim holds this many logs before its first descent (the race aim's clean flow
+    /// stocks its own), looking for them at most `stock_ticks`.
+    pub stock_logs: i32,
+    pub stock_ticks: u64,
 }
 
 impl Default for IronRules {
@@ -130,6 +134,8 @@ impl Default for IronRules {
             dark_margin: 16,
             boxed_near: 6,
             boxed_ticks: 3000,
+            stock_logs: 8,
+            stock_ticks: 6000,
         }
     }
 }
@@ -233,6 +239,8 @@ pub struct IronSearch {
     /// 46231410438: bots went down their own staircase for fresh rock, began a strip, were walked
     /// back up by the mine, and found no fresh rock at the same cell again, 1,000 ticks a round).
     pub boxed: Vec<(Cell, u64)>,
+    /// The iron-kit stock's start was noted.
+    pub stock_said: bool,
     pub counts: IronCounts,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
@@ -1206,6 +1214,58 @@ impl Plan {
                 })))
             }
         }
+    }
+
+    /// The iron-kit aim's stock (G3): logs held before the first descent, as the race aim's clean
+    /// flow stocks its twelve. Without them a bot underground with its iron climbed back up for
+    /// planks (fuel, sticks, a table): judge race 46231410438's kit bots spent 51,000 ticks in
+    /// "stairs up toward the log", and four bots with every pickaxe worn out cut stairs up by hand
+    /// for 20,000 to 30,000 ticks each. True while the stock row is wanted; looked for at most
+    /// `stock_ticks` (a treeless place costs minutes, never the run).
+    pub fn kit_stock(&mut self, w: &World, tick: u64) -> bool {
+        let rules = IronRules::default();
+        if self.stocked || rules.stock_logs <= 0 {
+            return false;
+        }
+        let logs = crate::logs_held(w);
+        // Only a bot that starts from nothing at the surface stocks: one that starts under rock
+        // or with a pickaxe (a snapshot, a made-up kit) goes on with what it holds.
+        if self.provision_since.is_none()
+            && logs < rules.stock_logs
+            && (!world::stage::open_sky(w) || crate::holds_pickaxe(w))
+        {
+            self.stocked = true;
+            self.note(
+                tick,
+                "kit stock: not from a bare start".to_owned(),
+                format!("{logs} logs held, under rock or with a pickaxe: no stock gathered"),
+            );
+            return false;
+        }
+        let since = *self.provision_since.get_or_insert(tick);
+        let spent = tick.saturating_sub(since);
+        if logs < rules.stock_logs && spent < rules.stock_ticks {
+            if !self.iron.stock_said {
+                self.iron.stock_said = true;
+                self.note(
+                    tick,
+                    format!("kit stock: gather {} logs", rules.stock_logs),
+                    format!(
+                        "{logs} held; the planks for fuel, sticks and a table, before the first \
+                         descent"
+                    ),
+                );
+            }
+            return true;
+        }
+        self.stocked = true;
+        self.provision_since = None;
+        self.note(
+            tick,
+            format!("kit stock: {logs} logs held"),
+            format!("after {spent} ticks (wanted {})", rules.stock_logs),
+        );
+        false
     }
 
     /// The heading of a level tunnel at a mine row's depth, for the rows the search does not run

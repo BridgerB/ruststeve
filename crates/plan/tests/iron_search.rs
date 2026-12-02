@@ -918,3 +918,38 @@ fn the_other_rows_tunnel_into_fresh_rock() {
             .any(|e| e.what.starts_with("fresh tunnel: no fresh rock"))
     );
 }
+
+/// The iron-kit aim's stock: a bare bot at the surface gathers logs before its first descent, for
+/// `stock_ticks` at most; a bot that starts under rock is never sent up for them.
+#[test]
+fn a_bare_bot_at_the_surface_stocks_logs_and_one_under_rock_does_not() {
+    let rules = IronRules::default();
+    let mut w = world();
+    place_body(&mut w, [0.5, 64.0, 0.5]);
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(p.kit_stock(&w, 100), "no logs held: the stock row");
+    assert!(p.kit_stock(&w, 200));
+    assert!(
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("kit stock: gather"))
+            .count()
+            == 1
+    );
+    assert!(
+        !p.kit_stock(&w, 100 + rules.stock_ticks),
+        "looked long enough"
+    );
+    assert!(p.stocked);
+    assert!(!p.kit_stock(&w, 200 + rules.stock_ticks));
+    // Under rock at its first choice: on with what it holds.
+    let w = world();
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(!p.kit_stock(&w, 100));
+    assert!(p.stocked);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "kit stock: not from a bare start")
+    );
+}

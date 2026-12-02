@@ -1274,4 +1274,11 @@ dark_margin = 16
 # no fresh rock at the same cell 1,000 to 1,200 ticks apart, a strip begun between each time).
 boxed_near = 6
 boxed_ticks = 3000
+# The iron-kit aim's stock (G3): 8 logs before the first descent, 32 planks: the first table,
+# pickaxes and sticks take about three logs, and the rest is a second table (4 planks), sticks for
+# two more stone pickaxes (2 planks) and fuel for the kit's seven smelts (5 planks at 1.5 items
+# each), with a margin. Judge race 46231410438: the kit bots spent 51,000 ticks in stairs up toward
+# a log for those planks. Looked for at most 6,000 ticks (the clean flow's provision_ticks).
+stock_logs = 8
+stock_ticks = 6000
 # <<< iron search (gen)
