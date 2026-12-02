@@ -1413,3 +1413,58 @@ fn no_gather_two_under_the_feet_or_beside_lava() {
         1
     );
 }
+
+/// Wall 7: seen gold held back only by the pickaxe reserve, and a stone pickaxe's makings and a
+/// table held (race 46859347828's bots): the table is placed, the pickaxe made at it, and the
+/// table taken along before the gold. With the makings short, the reserve just holds the dig.
+#[test]
+fn a_pickaxe_is_made_when_the_reserve_holds_seen_gold() {
+    let worn = |w: &mut World| {
+        w.inventory.wear.insert(
+            36,
+            protocol::slot::Wear {
+                damage: Some(91),
+                max_damage: Some(131),
+            },
+        );
+    };
+    let mut w = ore_world([10, 63, 8]);
+    worn(&mut w);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    assert!(p.barter.table_out);
+    // The table stands: the pickaxe is crafted at it.
+    set(&mut w, [8, 64, 9], BlockKind::CraftingTable);
+    w.inventory.slots.remove(&23);
+    p.task = Task::Idle;
+    p.barter_step(&w, 140);
+    assert_eq!(noted(&p, "barter pickaxe"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Craft(_)), "{:?}", p.task);
+    // The pickaxe is made: the table comes along, then the gold is dug.
+    w.inventory.slots.remove(&24);
+    w.inventory.slots.remove(&25);
+    w.inventory.slots.insert(26, (ItemKind::StonePickaxe, 1));
+    p.task = Task::Idle;
+    p.barter_step(&w, 180);
+    assert_eq!(noted(&p, "barter table along"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+    set(&mut w, [8, 64, 9], BlockKind::Air);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    p.task = Task::Idle;
+    p.barter_step(&w, 220);
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    // One stick: no pickaxe.
+    let mut w = ore_world([10, 63, 8]);
+    worn(&mut w);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    assert_eq!(noted(&p, "barter dig held: pickaxe reserve"), 1);
+}

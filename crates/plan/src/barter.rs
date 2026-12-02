@@ -100,6 +100,7 @@ pub struct BarterRules {
     pub gather_ticks_per_ingot: u64,
     pub gather_ingots: i32,
     pub quiet_ticks: u64,
+    pub pick_tasks: u32,
 }
 
 impl Default for BarterRules {
@@ -119,7 +120,7 @@ impl Default for BarterRules {
             gold_tries: 3,
             clump_radius: 2,
             pick_reserve: 100,
-            trades_min: 3,
+            trades_min: 1,
             partner_wait: 1800,
             max_ticks_per_ingot: 240,
             walk_blocks_per_tick: 0.216,
@@ -149,6 +150,7 @@ impl Default for BarterRules {
             gather_ticks_per_ingot: 160,
             gather_ingots: 20,
             quiet_ticks: 120,
+            pick_tasks: 6,
         }
     }
 }
@@ -439,11 +441,13 @@ pub fn recipe(id: &str) -> Option<&'static data::types::Recipe> {
 /// Whether the held items lay the recipe in the 2x2 grid: it fits, and each of its ingredient
 /// sets has a held item with as many as the cells that take it.
 pub fn makeable(w: &World, r: &data::types::Recipe) -> bool {
-    if !crate::make::fits_grid(r) {
-        return false;
-    }
+    crate::make::fits_grid(r) && lays(w, r, 2)
+}
+
+/// Whether the held items lay the recipe in a grid `side` wide (a table's is 3).
+fn lays(w: &World, r: &data::types::Recipe, side: usize) -> bool {
     let mut need: Vec<(&'static [ItemKind], i32)> = Vec::new();
-    for (_, set) in craft::layout(r, 2) {
+    for (_, set) in craft::layout(r, side) {
         match need.iter_mut().find(|(s, _)| *s == set) {
             Some(e) => e.1 += 1,
             None => need.push((set, 1)),
@@ -918,6 +922,12 @@ pub struct BarterState {
     pub task_serial: Option<u64>,
     pub row: Option<Row>,
     pub noted: BTreeMap<String, u64>,
+    /// Tasks begun for the gather's pickaxes, a table's place or a craft (`pick_tasks` at most).
+    #[serde(default)]
+    pub pick_tasks: u32,
+    /// The barter placed the table it crafts at, and has not taken it along yet.
+    #[serde(default)]
+    pub table_out: bool,
 }
 
 /// The barter's controls while it stands: a look.
@@ -1737,7 +1747,10 @@ impl Plan {
     /// - **gather**: under `gather_ingots` held, a seen gold source within `dig_reach` of the
     ///   eye at no more than `gather_ticks_per_ingot` (`survey`'s price, the anger box kept) dug
     ///   from where the bot stands, never walked to (wall 4) (`barter gather`, then
-    ///   `barter gold mined`).
+    ///   `barter gold mined`);
+    /// - **pickaxe**: seen gold held back only by `pick_reserve`, and a stone pickaxe's makings
+    ///   and a table held: one made, by `pick_tasks` tasks at most in a run (`barter pickaxe`, wall 7),
+    ///   and the table placed for a craft taken along after (`barter table along`).
     ///
     /// The dig in hand is watched every tick (`barter_dig_watch`). `None` lets the planner run.
     fn barter_supply(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
@@ -1817,8 +1830,37 @@ impl Plan {
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
         // The pickaxe reserve asked (and noted) only with gold to dig.
-        if (reach.is_none() && far.is_none()) || !self.mining_allowed(w, tick, r) {
-            return None;
+        if reach.is_none() && far.is_none() {
+            return self.barter_table_along(w, tick);
+        }
+        if !self.mining_allowed(w, tick, r) {
+            // Seen gold held back only by the reserve: a stone pickaxe from what is held (wall 7).
+            if self.barter.pick_tasks < r.pick_tasks
+                && self.table_at_hand(w, tick)
+                && recipe("stone_pickaxe").is_some_and(|rec| lays(w, rec, 3))
+            {
+                // The table's place and the craft each count, so a place that fails is bounded.
+                self.barter.pick_tasks += 1;
+                if self.near_block(w, BlockKind::CraftingTable, tick).is_some() {
+                    self.note(
+                        tick,
+                        "barter pickaxe".to_owned(),
+                        format!(
+                            "{} pickaxe uses left, {} kept, gold seen: a stone pickaxe, task {} of {}",
+                            crate::endermen::pickaxe_uses_left(w),
+                            r.pick_reserve,
+                            self.barter.pick_tasks,
+                            r.pick_tasks
+                        ),
+                    );
+                }
+                return self.barter_make(w, tick, "stone_pickaxe", true);
+            }
+            return self.barter_table_along(w, tick);
+        }
+        // A table the barter placed is taken along before the bot goes on to the gold.
+        if let Some(c) = self.barter_table_along(w, tick) {
+            return Some(c);
         }
         if let Some(s) = reach {
             self.note(
@@ -1973,6 +2015,19 @@ impl Plan {
         } else {
             return None;
         };
+        self.barter_make(w, tick, id, table)
+    }
+
+    /// One craft of the barter's: `id` in the 2x2, or at a table near, else a held one placed
+    /// first, else one made from planks or logs.
+    fn barter_make(
+        &mut self,
+        w: &World,
+        tick: u64,
+        id: &'static str,
+        table: bool,
+    ) -> Option<Option<Controls>> {
+        let g = Gold::held(w);
         let rec = recipe(id)?;
         if !table {
             self.barter_row(tick, Row::Craft, || format!("{g:?} held: {id}"));
@@ -1998,6 +2053,7 @@ impl Plan {
             && let Some(p) = crate::place::Place::new(BlockKind::CraftingTable, tick)
         {
             self.barter_row(tick, Row::Craft, || format!("{g:?} held: a table for {id}"));
+            self.barter.table_out = true;
             self.barter_begin(
                 tick,
                 Task::Place(p),
@@ -2016,6 +2072,27 @@ impl Plan {
             Task::Craft(craft::Craft::new(make, tick)),
             format!("barter craft {} toward a table for {id}", make.id),
         );
+        Some(None)
+    }
+
+    /// The table the barter placed taken along, once (`carry_table`), so the next craft has one:
+    /// the boots and every nine nuggets need a table, and the Nether has no wood for another.
+    fn barter_table_along(&mut self, w: &World, tick: u64) -> Option<Option<Controls>> {
+        if !self.barter.table_out {
+            return None;
+        }
+        if craft::count(w, ItemKind::CraftingTable) > 0 {
+            self.barter.table_out = false;
+            return None;
+        }
+        let task = self.carry_table(w, tick)?;
+        self.barter.table_out = false;
+        self.note(
+            tick,
+            "barter table along".to_owned(),
+            "the table it placed, for the next craft".to_owned(),
+        );
+        self.barter_begin(tick, task, "barter: the table taken along".to_owned());
         Some(None)
     }
 

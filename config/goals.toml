@@ -1488,8 +1488,10 @@ gold_blocks = false
 # home. To be set by the pearls stage's pickaxe use, measured.
 pick_reserve = 100
 # The boots take 4 of about 7.6 ingots at typecraft (the census): they are made only when the
-# ingots held and the cheap gold in sight cover the boots and 3 throws; otherwise no barter starts.
-trades_min = 3
+# ingots held and the cheap gold in sight cover the boots and one throw; otherwise no barter starts (3 throws until 2026-12-02: no solo bot of
+# races 46892439300 and 46859347828 held the 7 ingots that asks, the best 33 nuggets). A bot with
+# golden boots needs one ingot a throw.
+trades_min = 1
 # A built stand with no calm adult piglin by O in sight for 1,800 ticks ends the barter (a piglin
 # within 32 wanders in or not in a minute and a half; under stall_ticks so the reason is its own).
 partner_wait = 1800
@@ -1561,6 +1563,11 @@ gather_ingots = 20
 # ticks (arrows at 780, 840, 900, 960, 1020, 1080) while the gather dug between them; two
 # intervals.
 quiet_ticks = 120
+# Tasks (a table's place, a craft) the gather spends on stone pickaxes at most in a run, when only the pick_reserve holds seen gold back
+# (wall 7): race 46859347828's bots held 5 sticks, 54 cobblestone and a table, the makings of 2, and
+# the reserve held every dig; 16 sticks at typecraft make 8. 6 tasks are 3
+# pickaxes, 393 uses, over gather_ingots' 45 ores and their walks.
+pick_tasks = 6
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No
