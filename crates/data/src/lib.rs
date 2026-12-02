@@ -37,3 +37,20 @@ macro_rules! serde_by_id {
 }
 
 serde_by_id!(BlockKind, ItemKind, EntityKind);
+
+/// The value of a block state's property by name (issue 72: a ladder's `facing`), read from the
+/// state's offset in its block (the last property counting fastest); `None` for a state of no
+/// block or a block without the property.
+pub fn state_property(state: u32, name: &str) -> Option<&'static str> {
+    let info = block_of_state(state)?.info()?;
+    let offset = usize::try_from(state.checked_sub(info.first_state)?).ok()?;
+    let at = info.properties.iter().position(|p| p.name == name)?;
+    let after: usize = info
+        .properties
+        .iter()
+        .skip(at + 1)
+        .map(|p| p.values.len().max(1))
+        .product();
+    let values = info.properties.get(at)?.values;
+    values.get(offset / after % values.len().max(1)).copied()
+}
