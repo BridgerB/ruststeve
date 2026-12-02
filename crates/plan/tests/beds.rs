@@ -641,7 +641,7 @@ fn with_no_sheep_of_the_colour_held_any_colour_is_hunted() {
 
 fn look_plan() -> plan::Plan {
     let mut p = race_plan();
-    p.stocked = false;
+    p.beds.look_since = Some(0);
     p
 }
 
@@ -654,12 +654,12 @@ fn look_server() -> Server {
     }
 }
 
-/// At the first stocking, logs held, no sheep in sight and the day long: an explore walk for one.
+/// After the first stocking, no sheep in sight and the day long: an explore walk for one.
 #[test]
-fn logs_held_and_no_sheep_in_sight_a_look_is_walked() {
+fn after_the_stocking_with_no_sheep_in_sight_a_look_is_walked() {
     let mut w = world(1_000);
     give(&mut w, 40, ItemKind::OakLog, 64);
-    give(&mut w, 41, ItemKind::Bread, 8);
+    give(&mut w, 41, ItemKind::Bread, 64);
     let mut p = look_plan();
     run(&mut w, &mut p, &mut look_server(), 0, 3);
     let all = notes(&p);
@@ -667,16 +667,16 @@ fn logs_held_and_no_sheep_in_sight_a_look_is_walked() {
     assert_eq!(p.beds.looks, 1);
 }
 
-/// With a sheep in sight the look is the hunt, and no walk is counted.
+/// With a sheep in sight after the stocking, the look is the hunt, and no walk is counted.
 #[test]
-fn a_sheep_in_sight_at_the_stocking_is_hunted_not_looked_for() {
+fn a_sheep_in_sight_after_the_stocking_is_hunted_not_looked_for() {
     let mut w = world(1_000);
     add_mob(&mut w, 60, EntityKind::Sheep, [6.5, 64.0, 0.5]);
     for _ in 0..64 {
         w.look_round();
     }
     give(&mut w, 40, ItemKind::OakLog, 64);
-    give(&mut w, 41, ItemKind::Bread, 8);
+    give(&mut w, 41, ItemKind::Bread, 64);
     let mut p = look_plan();
     run(&mut w, &mut p, &mut look_server(), 0, 3);
     let all = notes(&p);
@@ -689,7 +689,7 @@ fn a_sheep_in_sight_at_the_stocking_is_hunted_not_looked_for() {
 fn late_in_the_day_no_look_is_walked() {
     let mut w = world(9_000);
     give(&mut w, 40, ItemKind::OakLog, 64);
-    give(&mut w, 41, ItemKind::Bread, 8);
+    give(&mut w, 41, ItemKind::Bread, 64);
     let mut p = look_plan();
     run(&mut w, &mut p, &mut look_server(), 0, 3);
     let all = notes(&p);

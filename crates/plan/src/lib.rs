@@ -4997,11 +4997,6 @@ impl Plan {
         // only: it begins with most of the reserve held, and a bot resumed at noon that looked
         // for three would still be on the surface after dark.
         if first {
-            // >>> beds (79): a sheep looked for once, with the logs held (`bed::bed_look`).
-            if let Some(t) = self.bed_look(w, tick) {
-                return Flow::Task(Box::new(t));
-            }
-            // <<< beds (79)
             if let Some(t) = self.opening_food(w, rules, tick, spent) {
                 return Flow::Task(Box::new(t));
             }
@@ -5018,6 +5013,7 @@ impl Plan {
         self.provision_since = None;
         if first {
             self.stocked = true;
+            self.beds.look_since = Some(tick); // beds (79): the sheep look is due (`bed_look`)
         } else {
             self.readied = true;
         }
@@ -5116,6 +5112,9 @@ impl Plan {
         // <<< food (78)
         // >>> beds (79): the bed wherever the dark finds the bot.
         if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        if let Some(t) = self.bed_look(w, tick) {
             return t;
         }
         // <<< beds (79)

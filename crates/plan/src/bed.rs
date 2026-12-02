@@ -908,12 +908,18 @@ impl crate::Plan {
         None
     }
 
-    /// At the first stocking, logs held (issue 79, docs/problems/beds.md wall 1): the day's bed
-    /// step if there is one, else an explore walk for a sheep: at most `sheep_looks` walks in
+    /// After the first stocking (it sets `look_since`: logs and the food plan first, and a run
+    /// resumed later has none; issue 79, docs/problems/beds.md wall 1), under the open sky: the
+    /// day's bed step if there is one, else an explore walk for a sheep: at most `sheep_looks` walks in
     /// `sheep_look_ticks`, none near dusk. A sheep in sight ends the walks' need: the next choice
     /// hunts it. "bed: look for sheep", "bed: sheep look over".
     pub(crate) fn bed_look(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
-        if !overworld(w) || bed_held(w).is_some() || self.beds.placed.is_some() {
+        let since = self.beds.look_since?;
+        if self.beds.look_over
+            || !overworld(w)
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+        {
             return None;
         }
         if let Some(t) = self.bed_day(w, tick) {
@@ -921,12 +927,13 @@ impl crate::Plan {
         }
         let rules = BedRules::compiled().ok()?;
         let day_time = w.day_time()?;
-        if self.beds.look_over || wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED) {
+        if wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED) {
             return None;
         }
-        let since = *self.beds.look_since.get_or_insert(tick);
         let left = world::time::ticks_to_dusk(day_time);
-        let why = if self.beds.looks >= rules.sheep_looks {
+        let why = if !world::stage::open_sky(w) {
+            Some("no open sky".to_owned())
+        } else if self.beds.looks >= rules.sheep_looks {
             Some("the walks are spent".to_owned())
         } else if tick.saturating_sub(since) >= rules.sheep_look_ticks {
             Some(format!("{} ticks", rules.sheep_look_ticks))
