@@ -626,19 +626,30 @@ impl Plan {
     /// `pickup_ticks` is given up.
     fn recover_drop(&mut self, w: &World, rules: &Rules, trip: &Trip, tick: u64) -> Option<Task> {
         let feet = w.body?.pos;
+        // A drop still lying after its two walks (beside it, then onto its cell: race 46889956217
+        // rs-l00-b08's pickaxe under water had no path, and a walk retried every 20 ticks turned
+        // the heading twelve times into a relocation), or walked to past `pickup_ticks`, is
+        // given up.
         if let Some((id, since)) = trip.drop
             && w.entities.get(&id).is_some_and(|e| !e.dead)
-            && tick.saturating_sub(since) > rules.walk.pickup_ticks
         {
-            if let Some(t) = self.recover.trip.as_mut() {
-                t.given_up.insert(id);
-                t.drop = None;
+            let long = tick.saturating_sub(since) > rules.walk.pickup_ticks;
+            let walked = trip.onto == Some(id);
+            if long || walked {
+                if let Some(t) = self.recover.trip.as_mut() {
+                    t.given_up.insert(id);
+                    t.drop = None;
+                }
+                self.note(
+                    tick,
+                    format!("recovery drop given up: {id}"),
+                    if long {
+                        format!("walked to for over {} ticks", rules.walk.pickup_ticks)
+                    } else {
+                        "still lying after a walk beside it and one onto its cell".to_owned()
+                    },
+                );
             }
-            self.note(
-                tick,
-                format!("recovery drop given up: {id}"),
-                format!("walked to for over {} ticks", rules.walk.pickup_ticks),
-            );
         }
         let given_up = self
             .recover
@@ -665,33 +676,31 @@ impl Plan {
         let cell = path::feet_cell(e.pos);
         let same = trip.drop.is_some_and(|(d, _)| d == *id);
         // A walk beside the drop that left it lying (its cell's octile range is wider than the
-        // touch box: the model's walk stood 1.9 blocks off) is followed by one onto its cell.
-        let onto = same && trip.onto != Some(*id);
+        // touch box: the model's walk stood 1.9 blocks off) is followed by one onto its cell. Each
+        // walk is noted: its note is the walk task's reason in the ledger.
+        let onto = same;
         if let Some(t) = self.recover.trip.as_mut() {
-            if !same {
+            if onto {
+                t.onto = Some(*id);
+            } else {
                 t.drop = Some((*id, tick));
                 t.drops += 1;
             }
-            if onto {
-                t.onto = Some(*id);
-            }
         }
-        if !same || onto {
-            self.note(
-                tick,
-                format!(
-                    "recovery drop{}: {n} {} at {}",
-                    if onto { ", onto its cell" } else { "" },
-                    kind.name().unwrap_or("?"),
-                    fmt_cell(cell)
-                ),
-                format!(
-                    "seen {:.1} blocks from the death's place, {:.1} from the feet",
-                    dist(e.pos, trip.died.pos),
-                    dist(e.pos, feet)
-                ),
-            );
-        }
+        self.note(
+            tick,
+            format!(
+                "recovery drop{}: {n} {} at {}",
+                if onto { ", onto its cell" } else { "" },
+                kind.name().unwrap_or("?"),
+                fmt_cell(cell)
+            ),
+            format!(
+                "seen {:.1} blocks from the death's place, {:.1} from the feet",
+                dist(e.pos, trip.died.pos),
+                dist(e.pos, feet)
+            ),
+        );
         let goal = if same {
             Goal::Block { pos: cell }
         } else {

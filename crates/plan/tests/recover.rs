@@ -104,8 +104,8 @@ fn a_zombie_at_night_now_gone_is_taken() {
             left,
             parts,
         } => {
-            // 50 blocks at 6 ticks a block.
-            assert!((cost - 300.0).abs() < 1e-6, "{cost}");
+            // 50 blocks at 12 ticks a block.
+            assert!((cost - 600.0).abs() < 1e-6, "{cost}");
             assert_eq!(left, 5_800);
             assert!(value > cost, "{value} {parts:?}");
             let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
@@ -148,6 +148,11 @@ fn the_void_another_dimension_and_fire_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::Elsewhere(_))
     ));
+    let d = died("death.attack.drown", None, [10.5, 13.0, 0.5], &KIT);
+    assert!(matches!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Refuse(Refusal::Gone(_))
+    ));
     let d = died("death.attack.inFire", None, [10.5, 64.0, 0.5], &KIT);
     assert!(matches!(
         judge(&r, &worth(), &d, &now()),
@@ -169,7 +174,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::Nothing)
     );
-    // Two logs (680 ticks) are not worth a walk of 1,200 blocks' ticks.
+    // Two logs (680 ticks) are not worth a walk of 200 blocks (2,400 ticks).
     let d = died(
         "death.attack.mob",
         Some("zombie"),
@@ -180,7 +185,7 @@ fn junk_a_far_walk_and_a_closing_window_are_refused() {
         judge(&r, &worth(), &d, &now()),
         Judgement::Refuse(Refusal::NotWorth { .. })
     ));
-    // 5,500 ticks after the death, a 300-tick walk and its margin are past the window.
+    // 5,500 ticks after the death, a 600-tick walk and its margin are past the window.
     let d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
     let mut n = now();
     n.server_tick = 6_500;
