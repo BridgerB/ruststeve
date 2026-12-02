@@ -1305,6 +1305,7 @@ impl Plan {
         // >>> stash (issue 77): what is wanted is fetched from the home chest.
         self.stash.fetch_due = true;
         // <<< stash
+        self.beds.respawn_due = true; // beds (79)
         self.note(
             tick,
             format!("died ({killer}) and respawned"),
@@ -1376,6 +1377,9 @@ impl Plan {
         // >>> seeded (gen)
         self.seeded_watch(w);
         // <<< seeded (gen)
+        // >>> beds (79): where a respawn put the body, against the bed's respawn point.
+        self.bed_respawn_watch(w);
+        // <<< beds (79)
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();

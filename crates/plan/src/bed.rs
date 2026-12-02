@@ -360,6 +360,17 @@ pub struct Beds {
     pub picked: u32,
     /// The day time when the bot fell asleep (a skip is a clock moved past the dawn).
     pub slept_at: Option<i64>,
+    /// A respawn whose place is still to be judged against the bed (`bed_respawn_watch`).
+    #[serde(default)]
+    pub respawn_due: bool,
+    /// Respawns at the bed and away from it, after the respawn point was set.
+    #[serde(default)]
+    pub respawns_at_bed: u32,
+    #[serde(default)]
+    pub respawns_away: u32,
+    /// The server tick the bed was last dug up: a respawn point set before it is gone with it.
+    #[serde(default)]
+    pub picked_at: Option<u64>,
 }
 
 fn overworld(w: &World) -> bool {
@@ -706,6 +717,7 @@ impl crate::Plan {
             self.beds.placed = None;
             self.beds.stage = Stage::Idle;
             self.beds.picked += 1;
+            self.beds.picked_at = Some(w.session.server_ticks);
             self.note(
                 tick,
                 "bed: picked up".to_owned(),
@@ -851,11 +863,67 @@ impl crate::Plan {
         Some(t)
     }
 
+    /// After a respawn, once the body is back: at the bed (within `RESPAWN_NEAR` of the cell the
+    /// server set the respawn point at) or away (the world spawn: the bed gone or blocked), noted
+    /// and counted. Nothing is said when no respawn point was ever set.
+    pub(crate) fn bed_respawn_watch(&mut self, w: &World) {
+        if !self.beds.respawn_due {
+            return;
+        }
+        let Some(body) = w.body else {
+            return;
+        };
+        if w.death.is_some() {
+            return;
+        }
+        self.beds.respawn_due = false;
+        let Some((set_at, Some(bed))) = w.player.respawn_set else {
+            return;
+        };
+        if self.beds.picked_at.is_some_and(|p| p >= set_at) {
+            self.note(
+                w.ticks,
+                "bed: respawned with no bed set".to_owned(),
+                format!(
+                    "the respawn point set at ({}, {}, {}) went with the bed dug up",
+                    bed.x, bed.y, bed.z
+                ),
+            );
+            return;
+        }
+        let d = distance(
+            body.pos,
+            [
+                f64::from(bed.x) + 0.5,
+                f64::from(bed.y),
+                f64::from(bed.z) + 0.5,
+            ],
+        );
+        let at_bed = d <= RESPAWN_NEAR;
+        if at_bed {
+            self.beds.respawns_at_bed += 1;
+        } else {
+            self.beds.respawns_away += 1;
+        }
+        self.note(
+            w.ticks,
+            if at_bed {
+                format!("bed: respawned at the bed ({d:.1} from it)")
+            } else {
+                format!("bed: respawned away from the bed ({d:.0} from it)")
+            },
+            format!(
+                "the respawn point set at ({}, {}, {}); at the bed {}, away {}",
+                bed.x, bed.y, bed.z, self.beds.respawns_at_bed, self.beds.respawns_away
+            ),
+        );
+    }
+
     /// The run's bed counts, for the run's close note.
     pub fn bed_counts(&self) -> String {
         let b = &self.beds;
         format!(
-            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}",
+            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}",
             b.wool_hunts,
             b.crafts,
             b.placings,
@@ -864,7 +932,9 @@ impl crate::Plan {
             b.skipped,
             b.refusals,
             b.left,
-            b.picked
+            b.picked,
+            b.respawns_at_bed,
+            b.respawns_away
         )
     }
 }
@@ -873,6 +943,10 @@ impl crate::Plan {
 /// a night skipped. A natural wake comes at the end of the dark, 23,477; the planner reads the
 /// world every tick, so the first read after a skip is within a few ticks of 0.
 pub const SKIP_SEEN_BEFORE: i64 = 1_000;
+
+/// A respawn this near the bed (blocks, feet to the bed's cell) is at the bed: the server stands
+/// the player up beside it (BedBlock.findStandUpPosition: a cell round the bed's two blocks).
+pub const RESPAWN_NEAR: f64 = 4.0;
 
 /// Sheep asked for a route each choice (the hunt's own `CANDIDATES`).
 fn hunt_candidates() -> usize {

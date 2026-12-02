@@ -99,6 +99,17 @@ fn race_plan() -> plan::Plan {
     p
 }
 
+/// The log aim (`--goal log`): its every choice is the wood gather, where the bed's day rows
+/// are asked.
+fn log_plan() -> plan::Plan {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    plan::Plan::with_table(
+        plan::Aim::ReachLog { min_distance: 0.0 },
+        Arc::new(plan::make::Table::new(&goals).unwrap()),
+    )
+}
+
 fn notes(p: &plan::Plan) -> Vec<String> {
     p.events_since(0)
         .iter()
@@ -156,6 +167,8 @@ impl Server {
         }
         for a in p.take_acts() {
             self.acts.push(a);
+            // The world remembers what it sent (the block a use went to).
+            w.step(&Event::Act(a));
             match a {
                 Act::UseOn { pos, face } => {
                     let used = w.block_at(pos);
@@ -401,6 +414,8 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
     for _ in 0..64 {
         w.look_round();
     }
+    // Fed and food held: the hunt row (food) has no call on the sheep.
+    give(&mut w, 40, ItemKind::Bread, 8);
     let e60 = w.entities.get(&60).unwrap();
     let e61 = w.entities.get(&61).unwrap();
     assert_eq!(bed::fleece(e60, &rules), Some((ItemKind::WhiteWool, false)));
@@ -409,7 +424,7 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
         bed::sheep_for_wool(&w, &rules, None, &[]),
         vec![(60, ItemKind::WhiteWool)]
     );
-    let mut p = race_plan();
+    let mut p = log_plan();
     let mut s = Server {
         players: 1,
         refuse: None,
@@ -432,7 +447,7 @@ fn three_wool_begin_the_beds_craft() {
     let mut w = world(1_000);
     give(&mut w, 37, ItemKind::WhiteWool, 3);
     give(&mut w, 38, ItemKind::OakLog, 2);
-    let mut p = race_plan();
+    let mut p = log_plan();
     let mut s = Server {
         players: 1,
         refuse: None,
@@ -476,4 +491,29 @@ fn the_sleep_count_is_read_off_the_action_bar() {
         bed::bed_problem(&w, 12).as_deref(),
         Some("block.minecraft.bed.no_sleep")
     );
+}
+
+/// After a death, a respawn beside the bed that set the respawn point is counted at the bed; one
+/// far from it is counted away (the world spawn).
+#[test]
+fn a_respawn_is_judged_against_the_bed() {
+    let mut w = world(13_000);
+    w.used_on = Some(world::BlockPos::new(-1, 64, 1));
+    say(&mut w, "block.minecraft.set_spawn", false);
+    let mut p = race_plan();
+    p.revived(10, "zombie", 1);
+    stand(&mut w, [0.5, 64.0, 2.5]);
+    w.ticks = 11;
+    let _ = p.step(&w);
+    p.revived(20, "zombie", 2);
+    stand(&mut w, [100.5, 64.0, 2.5]);
+    w.ticks = 21;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: respawned at the bed ("), "{all:#?}");
+    assert!(
+        has(&all, ": bed: respawned away from the bed ("),
+        "{all:#?}"
+    );
+    assert_eq!((p.beds.respawns_at_bed, p.beds.respawns_away), (1, 1));
 }
