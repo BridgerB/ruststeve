@@ -5,7 +5,7 @@ type: reference
 tags: [plan, walk, strafe, dodge, dragon, sprint, movement]
 aliases: [strafe, moves, plan::moves, relative, hold, watching, heading, Walk look, look held, back key, left key, right key, Pace::Dodge]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-02
 verifiedAgainst: ruststeve@673e40ad
 sourceRefs:
   - "ruststeve:crates/plan/src/moves.rs#pub fn relative(look_yaw: f64, want_yaw: f64) -> Keys {"
@@ -49,6 +49,7 @@ Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` an
 - **`shield::controls` clears only forward.** Harmless while only End moves hold a look (its threats are the Nether's); a walk with a look near a blaze would keep its side key.
 
 ## Limits
+- A dragon knock or charge dodge keyed B, L or R walks (no sprint without forward). A dodge that gives up the look to face its way and sprint was tried (wall L5, 3f750c24) and reverted: over 8 paired lanes an arm in one End world it showed no benefit, and dragon blows within 40 ticks of such a dodge were 44 against main's 25 (docs/problems/strafe.md, L5).
 - Only a `never_fight` retreat with no sprint faces its foe; other retreats and a fight's back-off do not hold a look.
 - A fight does not circle its target yet.
 
