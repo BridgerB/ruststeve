@@ -42,6 +42,10 @@ pub struct ReserveState {
     pub made: u32,
     /// A pickaxe made with the table still down: dug at the next task that may wait.
     pub owed_table: bool,
+    /// The fortress search's wood for pickaxes (`Plan::search_wood`): gathering now, and the
+    /// walks made in the run.
+    pub wood_gathering: bool,
+    pub wood_walks: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).

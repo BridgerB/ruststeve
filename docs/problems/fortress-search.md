@@ -24,13 +24,24 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 ## The fix
 1. **The tool reserve** (`plan::reserve`, `[tool_reserve]`): in any dimension, a digging task chosen with no pickaxe left waits while a stone pickaxe is made, when the makings are held (three `#stone_tool_materials`, two sticks' worth of wood, a table held or at hand). The table goes down beside the feet, the crafts are made, and the table is dug again. The notes are "tool reserve: no pickaxe, one made from the pack", "tool reserve step N", "tool reserve: stone pickaxe made" and "tool reserve: no pickaxe made".
 2. **The band** (`[fortress_search] band` 54 to 62): each search leg's target height is the feet's, clamped into the band. The note is "search tunnel leg toward … y Y in the band 54 to 62".
-3. **Open ground first** (`Plan::search_walk`): a leg is walked where a found route runs with no bridge, else by a far walk laying 6 bridge cells at most with 32 filler kept back. The tunnel comes only when neither has a route, and the walk is tried again after tunnel stretches, 3 times a leg. The notes are "search leg by walk", "search leg by far walk" and "search leg: no open way".
+3. **Wood for the reserve** (`Plan::search_wood`, `[fortress_search] wood_*`): the kit's 5 sticks make two pickaxes. With under 20 pickaxe uses left and under two sticks' worth of wood, a stem or log seen within 24 is walked to and dug, and more after it while one is near, up to 16 sticks' worth (two stems, 8 pickaxes). The notes are "search: wood walk to", "search: wood dug at", "search: no walk to the wood" and "search: no more wood near".
+4. **Open ground first** (`Plan::search_walk`): a leg is walked where a found route runs with no bridge, else by a far walk laying 6 bridge cells at most with 32 filler kept back. The tunnel comes only when neither has a route, and the walk is tried again after tunnel stretches, 3 times a leg. The notes are "search leg by walk", "search leg by far walk" and "search leg: no open way".
 
 ## Unit tests (crates/plan/tests/fortress_search.rs)
 - The rules match the config, and the band clamps.
 - An open cavern floor is walked, never tunnelled.
 - From y 80 in solid rock, the leg is aimed at y 62.
 - No pickaxe with the kit's makings: the dig waits while the table goes down. A held pickaxe lets the dig go, and a task that does not dig never waits.
+- No pickaxe and no sticks with a warped stem in view: it is walked to or dug before any leg. With sticks held, no wood walk.
 
 ## Walls
-(the judge races, below, as they come)
+
+### 1. Two pickaxes, then the hand again (race 46907034154, cdda1ab0)
+- **The pair** (far-fortress, the Nether snapshot of race 46226837408 lane 1, 4 lanes of 4 bots, cap 48,000):
+  - main 731dacbe (race 46897215568): fortress 0 of 16, 3 deaths (a ghast's fireball, a piglin's arrow, a piglin).
+  - cdda1ab0 (race 46907034154): fortress 2 of 16, at 13,260 and 34,560. 4 deaths (a skeleton's arrow, a piglin's arrow, two piglins).
+- **The reserve fired** in all 14 bots with evidence (lane 0's evidence holds two), 25 times in all ("tool reserve: stone pickaxe made"). The kit's 5 sticks make two pickaxes, and each lasted about 2,400 ticks. After the second, every bot dug by hand again, for 28,060 to 41,440 ticks.
+- **The bots went farther:** at 45,600 ticks they were 650 to 700 blocks out, against 350 to 450 on main.
+- **The north fortress was struck at 13,260** (rs-l01-b00). The west line at z 10 to 18 passes 210 blocks north of the west fortress at (-647, 52, 225) and saw nothing in rock. The ac9e57d bots met that fortress only through a warped-forest cavern at y 90, which the band now keeps them under.
+- **The walk never found a route** in rock: 0 walks and 0 far walks, against 13 to 41 "no open way" notes a bot (None or Partial).
+- **12 of those 14 bots saw a warped forest's blocks.** So: wood for the reserve, item 3 above.

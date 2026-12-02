@@ -1061,6 +1061,17 @@ far_bridges = 6
 keep = 32
 # A leg is done within this many blocks of its target on the plane: the heading's LEG_REACH.
 reach = 5
+# Wood for the tool reserve: under this many pickaxe uses, with under two sticks' worth of wood, a
+# stem or log seen is dug (race 46907034154: the 5 sticks made 2 pickaxes, then 28,060 to 41,440
+# ticks by hand; 12 of 14 bots read had seen a warped forest's blocks). 20 is ten tunnel cells.
+wood_below = 20
+# Gathered to this many sticks' worth (a stick 1, a plank 2, a stem 8): two stems, 8 stone
+# pickaxes' sticks (24 cobblestone; the kit holds 54 or more).
+wood_want = 16
+# The farthest stem on the plane a walk goes for: the way home's WOOD_REACH (plan::home).
+wood_reach = 24
+# Walks for wood in a run: the way home's WOOD_WALKS.
+wood_walks = 48
 # <<< G4
 
 # >>> G4: the tool reserve (plan::reserve): no pickaxe left and the makings of a stone one held,

@@ -31,6 +31,14 @@ pub struct SearchRules {
     pub keep: i64,
     /// Within this many blocks on the plane of the leg's target, the leg is done.
     pub reach: i32,
+    /// Pickaxe uses under which, with no wood for the next pickaxe's sticks, a stem seen is dug.
+    pub wood_below: i32,
+    /// Wood gathered to, in sticks' worth (a stick 1, a plank 2, a log or stem 8).
+    pub wood_want: i32,
+    /// The farthest stem on the plane a walk goes for.
+    pub wood_reach: i32,
+    /// Walks for wood in a run.
+    pub wood_walks: u32,
 }
 
 impl Default for SearchRules {
@@ -41,6 +49,10 @@ impl Default for SearchRules {
             far_bridges: 6,
             keep: 32,
             reach: 5,
+            wood_below: 20,
+            wood_want: 16,
+            wood_reach: 24,
+            wood_walks: 48,
         }
     }
 }
@@ -82,7 +94,94 @@ pub fn leg_reached(feet: Cell, target: Cell, reach: i32) -> bool {
     (feet.0 - target.0).abs() + (feet.2 - target.2).abs() <= reach
 }
 
+/// Wood held in sticks' worth: a stick 1, a plank 2 (two make four sticks), a log or stem 8.
+pub fn wood_sticks(w: &World) -> i32 {
+    crate::craft::count(w, data::ItemKind::Stick)
+        + 2 * crate::base::planks_held(w)
+        + 8 * crate::base::logs_held(w)
+}
+
 impl Plan {
+    /// Wood for the tool reserve's pickaxes (`crate::reserve`): under `wood_below` pickaxe uses
+    /// with under two sticks' worth of wood, a log or stem seen within `wood_reach` is walked to
+    /// and dug, and more after it while one is near, up to `wood_want`. Race 46907034154's bots
+    /// made the two pickaxes their five sticks allowed, then dug by hand for 28,060 to 41,440
+    /// ticks; most had seen a warped forest's blocks on the way.
+    pub(crate) fn search_wood(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let r = rules(self);
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        let wood = wood_sticks(w);
+        let begin = uses < r.wood_below && wood < 2;
+        if !(begin || self.reserve.wood_gathering) || wood >= r.wood_want {
+            self.reserve.wood_gathering = false;
+            return None;
+        }
+        if self.reserve.wood_walks >= r.wood_walks {
+            return None;
+        }
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let log = self
+            .nearest_log(w, body.pos, 0.0, tick)
+            .filter(|c| (c.0 - feet.0).abs() + (c.2 - feet.2).abs() <= r.wood_reach);
+        let Some(log) = log else {
+            if self.reserve.wood_gathering {
+                self.reserve.wood_gathering = false;
+                self.note(
+                    tick,
+                    "search: no more wood near".to_owned(),
+                    format!("{wood} sticks' worth held, pickaxe uses {uses}"),
+                );
+            }
+            return None;
+        };
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        let centre = [
+            f64::from(log.0) + 0.5,
+            f64::from(log.1) + 0.5,
+            f64::from(log.2) + 0.5,
+        ];
+        let d = (0..3)
+            .map(|i| (eye[i] - centre[i]).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        self.reserve.wood_gathering = true;
+        if d <= crate::walk::REACH {
+            self.note(
+                tick,
+                format!("search: wood dug at {log:?}"),
+                format!(
+                    "{wood} sticks' worth held of {}; pickaxe uses {uses}",
+                    r.wood_want
+                ),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, log, tick)));
+        }
+        let mut walk = Walk::to_dig(log, tick);
+        let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        self.expanded += walk.expanded;
+        if !found {
+            self.refuse(log, tick);
+            self.note(
+                tick,
+                format!("search: no walk to the wood at {log:?}"),
+                format!("{:?}; refused a while", walk.route),
+            );
+            return None;
+        }
+        self.reserve.wood_walks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("search: wood walk to {log:?}"),
+            format!(
+                "{wood} sticks' worth held of {}; pickaxe uses {uses}; walk {} of {}",
+                r.wood_want, self.reserve.wood_walks, r.wood_walks
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
     /// The leg to `target` by open ground: a plain route found, else a far walk with at most
     /// `far_bridges` to lay and `keep` held back; `None` (the tunnel's turn) once the leg's
     /// `walk_tries` are spent or neither has a route. Notes either way.

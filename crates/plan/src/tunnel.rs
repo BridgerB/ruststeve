@@ -651,7 +651,11 @@ impl Plan {
     pub fn explore_tunnel(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
-        // >>> G4: a walk ends at the ground's height, so a leg is done on the plane too.
+        // >>> G4: wood for the tool reserve's pickaxes first, while a stem is near.
+        if let Some(t) = self.search_wood(w, tick) {
+            return Some(t);
+        }
+        // A walk ends at the ground's height, so a leg is done on the plane too.
         let search = crate::fortress_search::rules(self);
         // <<< G4
         // >>> G4: the leg is its own field: a walked leg never sets the tunnel's target.

@@ -176,3 +176,39 @@ fn a_task_that_does_not_dig_never_waits() {
     assert!(matches!(t, Task::Idle), "{t:?}");
     assert!(!p.reserve.picking);
 }
+
+/// No pickaxe and no sticks, a warped stem in the open beside the search's start: it is walked
+/// to or dug before any leg, for the reserve's pickaxes.
+#[test]
+fn a_stem_in_view_is_dug_for_pickaxes() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.fill((6, 6), (58, 62), (0, 0), data::BlockKind::WarpedStem);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Cobblestone, 54);
+    give(&mut w, 1, ItemKind::CraftingTable, 1);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(
+        matches!(t, Some(Task::Explore(_)) | Some(Task::Dig(_))),
+        "{t:?} {n:#?}"
+    );
+    assert!(n.iter().any(|n| n.starts_with("search: wood")), "{n:#?}");
+    assert!(
+        !n.iter().any(|n| n.starts_with("search tunnel leg toward")),
+        "{n:#?}"
+    );
+}
+
+/// Sticks for a pickaxe held: no wood walk, the leg goes on.
+#[test]
+fn wood_held_needs_no_walk() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.fill((6, 6), (58, 62), (0, 0), data::BlockKind::WarpedStem);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Stick, 4);
+    let mut p = searcher();
+    let _ = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(!n.iter().any(|n| n.starts_with("search: wood")), "{n:#?}");
+}
