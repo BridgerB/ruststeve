@@ -378,6 +378,9 @@ pub struct Trip {
     pub given_up: BTreeSet<i32>,
     /// Drops walked to.
     pub drops: u32,
+    /// The drop last walked onto its own cell (after a walk beside it left it lying).
+    #[serde(default)]
+    pub onto: Option<i32>,
 }
 
 /// The planner's recovery state.
@@ -543,6 +546,7 @@ impl Plan {
                     drop: None,
                     given_up: BTreeSet::new(),
                     drops: 0,
+                    onto: None,
                 });
             }
         }
@@ -660,33 +664,44 @@ impl Plan {
         let (kind, n) = e.item().unwrap_or((ItemKind::Air, 0));
         let cell = path::feet_cell(e.pos);
         let same = trip.drop.is_some_and(|(d, _)| d == *id);
-        if !same && let Some(t) = self.recover.trip.as_mut() {
-            t.drop = Some((*id, tick));
-            t.drops += 1;
+        // A walk beside the drop that left it lying (its cell's octile range is wider than the
+        // touch box: the model's walk stood 1.9 blocks off) is followed by one onto its cell.
+        let onto = same && trip.onto != Some(*id);
+        if let Some(t) = self.recover.trip.as_mut() {
+            if !same {
+                t.drop = Some((*id, tick));
+                t.drops += 1;
+            }
+            if onto {
+                t.onto = Some(*id);
+            }
         }
-        self.note(
-            tick,
-            format!(
-                "recovery drop: {n} {} at {}",
-                kind.name().unwrap_or("?"),
-                fmt_cell(cell)
-            ),
-            format!(
-                "seen {:.1} blocks from the death's place, {:.1} from the feet",
-                dist(e.pos, trip.died.pos),
-                dist(e.pos, feet)
-            ),
-        );
-        Some(Task::Explore(Walk::new(
-            cell,
+        if !same || onto {
+            self.note(
+                tick,
+                format!(
+                    "recovery drop{}: {n} {} at {}",
+                    if onto { ", onto its cell" } else { "" },
+                    kind.name().unwrap_or("?"),
+                    fmt_cell(cell)
+                ),
+                format!(
+                    "seen {:.1} blocks from the death's place, {:.1} from the feet",
+                    dist(e.pos, trip.died.pos),
+                    dist(e.pos, feet)
+                ),
+            );
+        }
+        let goal = if same {
+            Goal::Block { pos: cell }
+        } else {
             Goal::Pickup {
                 pos: cell,
                 range: path::DIAGONAL_COST,
                 rise: 1,
-            },
-            Arrive::Goal,
-            tick,
-        )))
+            }
+        };
+        Some(Task::Explore(Walk::new(cell, goal, Arrive::Goal, tick)))
     }
 
     /// The far walk to the place, under the progress invariant (structures' own: strikes for a
