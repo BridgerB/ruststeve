@@ -124,3 +124,27 @@ fn a_route_climbs_a_ladder_shaft_and_the_walk_gets_out() {
     assert!(said.iter().any(|s| s == "walk: climb"), "{said:?}");
     assert!(said.iter().any(|s| s == "walk: route climbs"), "{said:?}");
 }
+
+#[test]
+fn a_partial_route_is_cut_back_off_a_climb() {
+    // The shaft's ladder runs on up into the open air to y 70, toward a goal out of reach: the
+    // nearest node is the top of the ladder, hung on with no floor (race 46927370190).
+    let mut w = shaft();
+    for y in 64..=70 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, y, 8),
+            state: ladder("north"),
+        }));
+    }
+    let goal = Goal::Block { pos: (8, 90, 8) };
+    let r = plan::path::plan_over(Cells::new(&w).wading(), (8, 56, 8), &goal, 4000, 1.0);
+    assert_ne!(r.status, Status::Found, "{r:?}");
+    assert_eq!(r.waypoints.last(), Some(&(8, 70, 8)), "{r:?}");
+    let mut walk = Walk::new((8, 90, 8), goal, Arrive::Goal, 0);
+    let _ = walk.step(&w, 1);
+    let (_, notes) = walk.take_out();
+    let cut = notes
+        .iter()
+        .find(|(what, _)| what == "walk: partial route cut back off a climb");
+    assert!(cut.is_some(), "{notes:?}");
+}

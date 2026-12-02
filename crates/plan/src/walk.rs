@@ -524,6 +524,21 @@ impl Walk {
                 ));
             }
         }
+        // Issue 72: a route that does not reach its goal never ends hung on a ladder or vine: it is
+        // cut back to its last node with a floor (race 46927370190: jungle bots climbed vines
+        // toward canopy logs on partial routes of one climb, then failed NoPath hanging there).
+        let mut hung = |c: Cell| cells.hangable(c) && !cells.standable(c);
+        if r.status != Status::Found && r.waypoints.last().is_some_and(|c| hung(*c)) {
+            let before = r.waypoints.len();
+            while r.waypoints.last().is_some_and(|c| hung(*c)) {
+                r.waypoints.pop();
+                r.kinds.pop();
+            }
+            self.more.said.push((
+                "walk: partial route cut back off a climb".to_owned(),
+                format!("{before} cells to {}; {:?}", r.waypoints.len(), r.status),
+            ));
+        }
         // Issue 72: a route up or down a ladder or vine says how many cells it climbs.
         let climbs = r.kinds.iter().filter(|k| **k == MoveKind::Climb).count();
         if climbs > 0 {

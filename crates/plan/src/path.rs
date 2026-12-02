@@ -746,9 +746,11 @@ fn landing(cells: &mut Cells<'_>, (x, y, z): Cell) -> Option<(Cell, i32)> {
     for fall in 1..=MAX_FALL {
         let feet = (x, y - fall, z);
         let below = (x, y - fall - 1, z);
-        // Into water (issue 71, wading on): the water takes the fall; onto a ladder or vine
-        // (issue 72): the climb holds it.
-        if cells.wadeable(feet) || cells.swimmable(feet) || cells.hangable(feet) {
+        // Into water (issue 71, wading on): the water takes the fall. Onto a ladder or vine
+        // (issue 72) only a step down, into a shaft's top from its rim: from higher, a body held
+        // by no key slides on (race 46927370190: two jungle bots dropped five onto a vine over
+        // bamboo, with no floor a route stands on, and stayed there).
+        if cells.wadeable(feet) || cells.swimmable(feet) || (fall == 1 && cells.hangable(feet)) {
             return Some((feet, fall));
         }
         if !cells.clear(feet) {
