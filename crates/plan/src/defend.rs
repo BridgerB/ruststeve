@@ -1239,29 +1239,10 @@ impl Defend {
         // >>> 76 (sprint wall L2, docs/problems/sprint.md): a creeper inside `flee_radius`
         // outranks any fight and any foe pressing the bot. Cold v2 (race 46157448809) lost 8 of 13
         // creeper deaths to a defend that fought a skeleton, zombie or witch, or switched to one
-        // "it presses the bot", while a creeper lit its fuse a few blocks off. The retreat from
-        // the creeper first; the pressing mob only once the creeper is clear.
+        // "it presses the bot", while a creeper lit its fuse a few blocks off. Since #70 (wall L4,
+        // below) the turn itself is strafe's; this block keeps the count and the note.
         let creeper = creeper_within(w, rules, body.pos);
-        if !rules.never_fight.contains(&self.kind)
-            && let Some((id, kind, dc)) = creeper
-        {
-            self.creeper_ranks += 1;
-            self.notes.push(format!(
-                "creeper ranks first: {kind:?} {id} at {dc:.1} takes the defend from {:?} {} ({:?}); rank {}",
-                self.kind, self.foe, self.stance, self.creeper_ranks
-            ));
-            self.foe = id;
-            self.kind = kind;
-            self.stance = Stance::Retreat;
-            self.last_health = mob_health(w, id);
-            self.last_hit_at = tick;
-            self.faced_at = None;
-            self.flee = None;
-            self.cover = None;
-            self.post = None;
-            self.no_way = 0;
-            self.by_bow = false;
-        }
+        let before = (self.foe, self.kind, self.stance);
         // <<< 76
         // >>> strafe (70): wall L4, widened (race 46223696211 rs-l00-b13: fighting a zombie and
         // a spider, it switched to the spider with creeper#455 at its fuse and died at 3700). A
@@ -1287,6 +1268,23 @@ impl Defend {
             self.no_way = 0;
         }
         // <<< strafe (70)
+        // >>> 76 (L2): the turn to a never-fought foe counted and noted as the creeper rank.
+        if self.foe != before.0 && rules.never_fight.contains(&self.kind) {
+            self.creeper_ranks += 1;
+            let d = w.entities.get(&self.foe).map_or(0.0, |e| {
+                (0..3)
+                    .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt()
+            });
+            self.notes.push(format!(
+                "creeper ranks first: {:?} {} at {d:.1} takes the defend from {:?} {} ({:?}); rank {}",
+                self.kind, self.foe, before.1, before.0, before.2, self.creeper_ranks
+            ));
+            self.post = None;
+            self.by_bow = false;
+        }
+        // <<< 76
         // A foe pressing the bot comes first: the defend turns to it while its own is farther
         // than `defend_radius` or gone (blaze-fight wall 6).
         let own = w
