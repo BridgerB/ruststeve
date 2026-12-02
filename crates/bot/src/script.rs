@@ -534,7 +534,8 @@ pub enum BoatMode {
     Turn,
     /// As `Straight`, then the shift key from `LEAVE_AT` for `LEAVE_TICKS`.
     Leave,
-    /// No boarding: a blow every `BLOW_EVERY` ticks until the boat is broken and picked up.
+    /// No boarding: a blow every `BLOW_EVERY` ticks until the boat is broken, then forward onto
+    /// its item.
     Pick,
 }
 
@@ -547,6 +548,9 @@ const TURN_TICKS: u64 = 12;
 const LEAVE_AT: u64 = 130;
 const LEAVE_TICKS: u64 = 4;
 const BLOW_EVERY: u64 = 6;
+/// The walk onto the broken boat's item: nine fist blows 6 ticks apart from 30 break it by 84.
+const PICK_FROM: u64 = 110;
+const PICK_TO: u64 = 130;
 
 impl BoatMode {
     fn name(self) -> &'static str {
@@ -575,7 +579,9 @@ impl BoatMode {
             BoatMode::Straight | BoatMode::Turn | BoatMode::Leave => {
                 (PADDLE_FROM..PADDLE_TO).contains(&tick)
             }
-            BoatMode::Board | BoatMode::Pick => false,
+            // Onto the drop.
+            BoatMode::Pick => (PICK_FROM..PICK_TO).contains(&tick),
+            BoatMode::Board => false,
         };
         Controls {
             forward: paddles,
