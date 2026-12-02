@@ -753,6 +753,7 @@ impl Escape {
                     yaw: self.yaw,
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 },
                 None,
             );
@@ -807,6 +808,7 @@ impl Escape {
                 yaw: self.yaw,
                 pitch: None,
                 sprint: !there,
+                ..Controls::default()
             },
             None,
         )

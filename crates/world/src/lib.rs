@@ -21,7 +21,9 @@ use physics::{Body, Controls, Fluid, FluidKind, Surface};
 use protocol::chunk::Column;
 use protocol::metadata::MetaValue;
 use protocol::nbt::Death;
-use protocol::packets::{INPUT_FORWARD, INPUT_JUMP, INPUT_SHIFT, INPUT_SPRINT};
+use protocol::packets::{
+    INPUT_BACKWARD, INPUT_FORWARD, INPUT_JUMP, INPUT_LEFT, INPUT_RIGHT, INPUT_SHIFT, INPUT_SPRINT,
+};
 use protocol::slot::{Slot, Wear};
 use protocol::{C2s, Out, PlayerCommandAction, S2c, Session};
 
@@ -992,12 +994,17 @@ impl World {
         Some(Fluid { kind, level })
     }
 
-    /// The keys held, as the server is told them: forward, jump, shift and sprint from the
-    /// controls. The bot has no backward or strafe key. The sprint bit is the key held
+    /// The keys held, as the server is told them: forward, backward, left, right, jump, shift and
+    /// sprint from the controls (`Input`'s flags 1, 2, 4, 8, 16, 32, 64; issue 70 added the back
+    /// and strafe keys). The server keeps them and reads only shift (`handlePlayerInput`). The
+    /// sprint bit is the key held
     /// (`KeyboardInput.tick` builds the `Input` from `keySprint.isDown()`), not whether the
     /// body sprints: that is `player_command`'s (`report_sprint`).
     pub fn input_flags(controls: &Controls) -> u8 {
         (if controls.forward { INPUT_FORWARD } else { 0 })
+            | (if controls.back { INPUT_BACKWARD } else { 0 })
+            | (if controls.left { INPUT_LEFT } else { 0 })
+            | (if controls.right { INPUT_RIGHT } else { 0 })
             | (if controls.jump { INPUT_JUMP } else { 0 })
             | (if controls.sneak { INPUT_SHIFT } else { 0 })
             | (if controls.sprint { INPUT_SPRINT } else { 0 })

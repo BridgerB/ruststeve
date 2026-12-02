@@ -28,6 +28,7 @@ fn controls() -> impl Strategy<Value = Controls> {
             yaw,
             pitch: None,
             sprint: false,
+            ..Controls::default()
         })
 }
 

@@ -82,6 +82,7 @@ fn scenarios() -> Vec<Scenario> {
                     yaw: w[5].parse().unwrap(),
                     pitch: None,
                     sprint: false,
+                    ..Controls::default()
                 };
                 cur.as_mut()
                     .unwrap()

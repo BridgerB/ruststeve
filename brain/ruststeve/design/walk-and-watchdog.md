@@ -6,7 +6,7 @@ tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@11f7722 clojurecraft@be85a92
+verifiedAgainst: ruststeve@29c452da clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -57,6 +57,10 @@ In the End a side whose floor neighbour and every cell under it to the dimension
 - A waypoint reached is a tick with no key held, except while the body sprints: then the walk steers on to the next waypoint the same tick, since a release ends the sprint (CI 46120536785: a stop and a start every few ticks).
 - A walk to within reach (`Walk::to_block`, `Arrive::Reach`) routes to `Goal::Reach`: `Near`'s range and the arrival's own rise rule (`path::reach_rise`, the block at most `PICKUP_RISE` over the feet), one function both read, so the route never ends where the walk cannot arrive. `Goal::Near` counts height in its range and took such a cell (probe 46126047959: the planner test's walk ended at (189, 72, 24) under the log at (189, 75, 24) and turned on the spot until NoProgress). A found route that still ends under its block is noted ("walk: route end under its block").
 
+## Issue 70: a walk that looks elsewhere ([[strafe-moves]])
+`Walk::look_at(Some(point))` holds the eyes on a point while the walk goes on: each running tick the walk's own move (`step_facing`, unchanged) is turned by `moves::watching` into the same way with the look at the point's bearing, the keys from `moves::hold` (forward and a side with the sprint where the point lies within 90 of the way; a side, back and a side, or back with no sprint past that). `More::held` is the hold made, for the caller's ledger note. With no look (`None`, every walk but the End's dodges and pace) the controls are the walk's own, bit for bit (`a_walk_with_no_look_is_the_walk_it_was`). The walk's edge checks read cells, never the yaw.
+
 ## See also
+- [[strafe-moves]] - the keys and the look.
 - [[pathfinding]] - the routes.
 - [[expectations-and-watchdog]] - the general mechanism.

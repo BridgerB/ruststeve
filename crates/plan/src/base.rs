@@ -857,7 +857,14 @@ impl Plan {
             };
         }
         // A batch left cooking is collected first (a smelt cut while loaded).
-        if let Some((furnace, result, count)) = self.batch {
+        // >>> strafe (70): unless its furnace is held (wall L1, `retreat_loop`).
+        let gate = self.batch.map(|(f, _, _)| self.collect_gate(w, f, tick));
+        if let Some(crate::retreat_loop::Gate::Out(t)) = gate {
+            return Some(*t);
+        }
+        let furnace_held = matches!(gate, Some(crate::retreat_loop::Gate::Held));
+        // <<< strafe (70)
+        if !furnace_held && let Some((furnace, result, count)) = self.batch {
             self.note(
                 tick,
                 format!("base: collect {count} {result:?} at {furnace:?}"),
