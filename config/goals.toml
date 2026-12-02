@@ -1281,4 +1281,12 @@ boxed_ticks = 3000
 # a log for those planks. Looked for at most 6,000 ticks (the clean flow's provision_ticks).
 stock_logs = 8
 stock_ticks = 6000
+# Hurt with a shooter near, a mine row holds out of its sight: at or under 13 health
+# (shooter_retreat_health: a skeleton's arrow takes 3 to 4 in no armour, so 13 is two arrows from
+# the danger line of 8 and four from dead), until health is back over it or no shooter has been
+# near for 200 ticks (a skeleton draws and looses every 20 to 40 ticks, vanilla
+# RangedBowAttackGoal; ten seconds with none near is five volleys it did not fire). Judge race
+# 46810170999: 23 bots shot dead before the kit, walking back out to ore between retreats.
+hold_health = 13.0
+hold_clear = 200
 # <<< iron search (gen)

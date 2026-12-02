@@ -104,6 +104,12 @@ pub struct IronRules {
     /// stocks its own), looking for them at most `stock_ticks`.
     pub stock_logs: i32,
     pub stock_ticks: u64,
+    /// A mine row holds out of a shooter's sight while health is at or under this with a shooter
+    /// near.
+    pub hold_health: f32,
+    /// ... until health is back over `hold_health`, or no shooter has been near for this many
+    /// ticks.
+    pub hold_clear: u64,
 }
 
 impl Default for IronRules {
@@ -136,6 +142,8 @@ impl Default for IronRules {
             boxed_ticks: 3000,
             stock_logs: 8,
             stock_ticks: 6000,
+            hold_health: 13.0,
+            hold_clear: 200,
         }
     }
 }
@@ -241,6 +249,14 @@ pub struct IronSearch {
     pub boxed: Vec<(Cell, u64)>,
     /// The iron-kit stock's start was noted.
     pub stock_said: bool,
+    /// The shooters' hold in hand: since when.
+    pub hold_from: Option<u64>,
+    /// The last tick a shooter was near.
+    pub shooter_at: Option<u64>,
+    /// Holds begun, walks to cover in them, and tunnels dug in with no cover to walk to.
+    pub holds: u32,
+    pub holds_cover: u32,
+    pub holds_dug: u32,
     pub counts: IronCounts,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
@@ -293,6 +309,9 @@ impl Dark {
         }
     }
 }
+
+/// Cover cells a shot hold tries a route to before it digs in.
+pub const HOLD_COVER_TRIES: usize = 4;
 
 /// Recent "no fresh rock" places kept: a place is judged on the last few.
 pub const BOXED_KEPT: usize = 16;
@@ -1214,6 +1233,104 @@ impl Plan {
                 })))
             }
         }
+    }
+
+    /// Hurt with a shooter near, a mine row holds out of the shooter's sight (G3): judge race
+    /// 46810170999 lost 23 bots to skeleton arrows before the kit (main 8), nine on the cold
+    /// seed; the defence's retreat to cover ended once no shooter saw the bot, and the next choice
+    /// walked back out to the same ore at 3 to 6 health (rs-l04-b05: retreat, walk, retreat,
+    /// walk, dead at 11,480). Never a hold in the open: seen, the bot walks to a cell no shooter
+    /// sees (`cover::cover_cells`), else digs in (a level tunnel away from the nearest). The
+    /// hold ends only when health is back over `hold_health` or no shooter has been near for
+    /// `hold_clear` ticks. Each begin, walk, dig-in and end writes a note.
+    pub fn shot_hold(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = IronRules::default();
+        let body = w.body?;
+        let eyes = crate::cover::shooters(w);
+        if !eyes.is_empty() {
+            self.iron.shooter_at = Some(tick);
+        }
+        let hurt = w.player.health.is_some_and(|h| h <= rules.hold_health);
+        let clear = self
+            .iron
+            .shooter_at
+            .is_none_or(|t| tick.saturating_sub(t) >= rules.hold_clear);
+        match self.iron.hold_from {
+            Some(f) if !hurt || clear => {
+                self.iron.hold_from = None;
+                self.note(
+                    tick,
+                    "shot hold: over".to_owned(),
+                    format!(
+                        "after {} ticks: health {:?}, the last shooter near {} ticks ago",
+                        tick.saturating_sub(f),
+                        w.player.health,
+                        self.iron.shooter_at.map_or(0, |t| tick.saturating_sub(t))
+                    ),
+                );
+                return None;
+            }
+            Some(_) => {}
+            None if !hurt || eyes.is_empty() => return None,
+            None => {
+                self.iron.hold_from = Some(tick);
+                self.iron.holds += 1;
+                self.note(
+                    tick,
+                    format!("shot hold: {} shooters near", eyes.len()),
+                    format!(
+                        "health {:?} at or under {}: out of their sight until it is back over, \
+                         or none is near for {} ticks",
+                        w.player.health, rules.hold_health, rules.hold_clear
+                    ),
+                );
+            }
+        }
+        if eyes.is_empty() || !crate::cover::seen_body(w, &eyes, body.pos) {
+            return Some(Task::Idle);
+        }
+        // Seen: to cover, never a hold in the open.
+        for c in crate::cover::cover_cells(w, &eyes)
+            .into_iter()
+            .take(HOLD_COVER_TRIES)
+        {
+            let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.iron.holds_cover += 1;
+                self.note(
+                    tick,
+                    format!("shot hold: to cover at {c:?}"),
+                    format!("{} shooters see the bot", eyes.len()),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        // No cover to walk to: dig in, away from the nearest shooter.
+        let feet = path::feet_cell(body.pos);
+        let near = eyes
+            .iter()
+            .min_by(|a, b| {
+                let d = |e: &[f64; 3]| (e[0] - body.pos[0]).powi(2) + (e[2] - body.pos[2]).powi(2);
+                d(a).total_cmp(&d(b))
+            })
+            .copied()
+            .unwrap_or(body.pos);
+        let (dx, dz) = (body.pos[0] - near[0], body.pos[2] - near[2]);
+        let away = if dx.abs() >= dz.abs() {
+            (if dx >= 0.0 { 1 } else { -1 }, 0)
+        } else {
+            (0, if dz >= 0.0 { 1 } else { -1 })
+        };
+        self.iron.holds_dug += 1;
+        self.note(
+            tick,
+            format!("shot hold: dig in on {away:?} at {feet:?}"),
+            format!(
+                "{} shooters see the bot and no cover has a route",
+                eyes.len()
+            ),
+        );
+        Some(Task::Stairs(Box::new(Stairs::level(away, tick))))
     }
 
     /// The iron-kit aim's stock (G3): logs held before the first descent, as the race aim's clean

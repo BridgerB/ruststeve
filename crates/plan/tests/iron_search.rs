@@ -953,3 +953,53 @@ fn a_bare_bot_at_the_surface_stocks_logs_and_one_under_rock_does_not() {
             .any(|e| e.what == "kit stock: not from a bare start")
     );
 }
+
+fn skeleton(w: &mut World, id: i32, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: data::EntityKind::Skeleton.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+/// Judge race 46810170999: 23 bots shot dead before the kit, walking back out to ore between
+/// retreats to cover. Hurt with a skeleton near, a mine row holds out of its sight: where it
+/// stands when no shooter sees it, never in the open (seen, it goes to cover or digs in), until
+/// health is back over the line.
+#[test]
+fn hurt_with_a_shooter_near_the_bot_holds_out_of_its_sight() {
+    // A skeleton sealed in rock six blocks off: near, but it does not see the bot.
+    let mut w = world();
+    carve(&mut w, (6, 20, 3));
+    carve(&mut w, (6, 21, 3));
+    skeleton(&mut w, 50, [6.5, 20.0, 3.5]);
+    w.player.health = Some(20.0);
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(p.shot_hold(&w, 10).is_none(), "whole: works on");
+    w.player.health = Some(10.0);
+    assert!(
+        matches!(p.shot_hold(&w, 20), Some(Task::Idle)),
+        "hurt, unseen: holds"
+    );
+    assert!(matches!(p.shot_hold(&w, 40), Some(Task::Idle)));
+    assert_eq!(p.iron.holds, 1, "one hold, said once");
+    w.player.health = Some(14.0);
+    assert!(p.shot_hold(&w, 60).is_none(), "health back over: works on");
+    assert!(p.events.iter().any(|e| e.what == "shot hold: over"));
+    // The same skeleton down the bot's own tunnel: it sees the bot, so no hold in the open.
+    let mut w = world();
+    tunnel_x(&mut w, 0, 6, 20, 0);
+    skeleton(&mut w, 51, [6.5, 20.0, 0.5]);
+    w.player.health = Some(10.0);
+    let mut p = Plan::new(Aim::IronKit);
+    let t = p.shot_hold(&w, 20);
+    assert!(
+        matches!(t, Some(Task::Explore(_) | Task::Stairs(_))),
+        "seen: to cover or dug in, {t:?}"
+    );
+    assert_eq!(p.iron.holds_cover + p.iron.holds_dug, 1);
+}

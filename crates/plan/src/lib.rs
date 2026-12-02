@@ -5339,6 +5339,11 @@ impl Plan {
         depth: Option<i32>,
         tick: u64,
     ) -> Task {
+        // >>> shot hold (G3): hurt with a shooter near, no walk out to work.
+        if let Some(t) = self.shot_hold(w, tick) {
+            return t;
+        }
+        // <<< shot hold
         // >>> seen (gen): ore no source sees is refused, said once a cell; the ore seen is
         // counted by its source, once a cell.
         let (admitted, unseen) = exposed_near_admitted(w, blocks);
