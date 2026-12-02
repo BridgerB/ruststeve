@@ -391,6 +391,9 @@ pub struct Beds {
     /// The wool kept off the junk list, said once.
     #[serde(default)]
     pub wool_kept_noted: bool,
+    /// The table kept for the bed's craft, said once.
+    #[serde(default)]
+    pub table_kept_noted: bool,
 }
 
 fn overworld(w: &World) -> bool {
@@ -964,6 +967,28 @@ impl crate::Plan {
             );
         }
         kept
+    }
+
+    /// The table is not carried off while the bed's craft wants it: three wool of one colour
+    /// held, no bed, the craft not given up (race 46845339865 lane 3: the table placed for the
+    /// bed was dug again at once, "take the table along", five times, until the craft gave up).
+    /// Noted once a run.
+    pub(crate) fn bed_keeps_table(&mut self, w: &World, tick: u64) -> bool {
+        let keep = overworld(w)
+            && bed_held(w).is_none()
+            && self.beds.placed.is_none()
+            && !self.beds.craft_noted
+            && wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED);
+        if keep && !self.beds.table_kept_noted {
+            self.beds.table_kept_noted = true;
+            self.note(
+                tick,
+                "bed: the table kept for the bed".to_owned(),
+                "three wool held and no bed: the table is not taken along until the bed is made"
+                    .to_owned(),
+            );
+        }
+        keep
     }
 
     /// The run's bed counts, for the run's close note.

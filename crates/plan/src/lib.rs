@@ -5396,6 +5396,11 @@ impl Plan {
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach
     /// with none held is dug and taken along (a table left behind costs a log).
     fn carry_table(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // >>> beds (79): the table placed for the bed stays until the bed is made.
+        if self.bed_keeps_table(w, tick) {
+            return None;
+        }
+        // <<< beds (79)
         if held(w)
             .get(&data::ItemKind::CraftingTable)
             .copied()

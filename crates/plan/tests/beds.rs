@@ -547,3 +547,30 @@ fn wool_is_kept_off_the_junk_list_while_a_bed_is_wanted() {
     w.inventory.slots.remove(&38);
     assert!(!bed::wool_kept(&w, &gave_up));
 }
+
+/// Three wool and three planks with a table seen beside the bot: the bed is crafted at it.
+#[test]
+fn with_a_table_near_the_bed_is_crafted_at_it() {
+    let mut w = world(1_000);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (2, 64, 0),
+        state: state(BlockKind::CraftingTable),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakPlanks, 3);
+    let mut p = log_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: craft white_bed at the table (2, 64, 0)"),
+        "{all:#?}"
+    );
+}
