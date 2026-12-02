@@ -882,18 +882,21 @@ impl crate::Plan {
         let reach = self.potions.rules.wart_reach;
         if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
             let seen = seen_within(w, &[B::NetherWart], reach);
-            match seen.first() {
-                Some(c) => {
+            match self.walk_to_dig(w, &seen, tick) {
+                Some((c, t)) => {
                     self.potions.tasks += 1;
                     self.note(
                         tick,
                         format!("nether wart for brewing at {c:?}"),
-                        format!("{} seen within {reach}", seen.len()),
+                        format!(
+                            "{} seen within {reach}, walked to on a found route",
+                            seen.len()
+                        ),
                     );
-                    return Some(self.mine(w, &[B::NetherWart], None, tick));
+                    return Some(t);
                 }
                 None if awkward == 0 => {
-                    return self.brew_over(w, tick, "no nether wart seen");
+                    return self.brew_over(w, tick, "no nether wart seen with a walk to it");
                 }
                 None => {}
             }
@@ -1136,15 +1139,39 @@ impl crate::Plan {
             );
             return Some(Task::Smelt(Box::new(sm)));
         }
-        if sand_seen.is_empty() {
-            return self.bottles_over(w, tick, "no sand seen within reach");
-        }
+        // Only sand with a walk to it: a dig toward sand behind rock, or stairs down for it, is no
+        // cheap detour (race 46903394570: 1,006 ticks spent so, none dug).
+        let Some((c, t)) = self.walk_to_dig(w, &sand_seen, tick) else {
+            return self.bottles_over(w, tick, "no sand seen with a walk to it");
+        };
         self.note(
             tick,
-            "dig sand for glass bottles".to_owned(),
+            format!("dig sand for glass bottles at {c:?}"),
             format!("{} seen within {reach}; {sand} held", sand_seen.len()),
         );
-        Some(self.mine(w, &sands, None, tick))
+        Some(t)
+    }
+
+    /// A walk to dig the nearest of `cells` (seen, admitted) on a found route, three tried, each
+    /// that has none refused: never a tunnel or stairs toward one (that is `mine`'s, not a
+    /// detour's).
+    fn walk_to_dig(&mut self, w: &World, cells: &[Cell], tick: u64) -> Option<(Cell, Task)> {
+        let mut sorted: Vec<Cell> = cells
+            .iter()
+            .copied()
+            .filter(|c| !self.refused_now(*c, tick))
+            .collect();
+        sorted.sort_by(|a, b| dist(w, *a).total_cmp(&dist(w, *b)).then(a.cmp(b)));
+        for c in sorted.into_iter().take(3) {
+            let mut walk = Walk::to_dig(c, tick);
+            if walk.route_now(w, tick) {
+                self.walks += 1;
+                return Some((c, Task::ToLog(walk)));
+            }
+            self.expanded += walk.expanded;
+            self.refuse(c, tick);
+        }
+        None
     }
 }
 
