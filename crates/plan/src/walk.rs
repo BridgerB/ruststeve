@@ -212,6 +212,9 @@ pub struct More {
     /// This walk has held jump in water to swim (issue 71), and said so once.
     #[serde(default)]
     pub swam: bool,
+    /// This walk has climbed a ladder or vine (issue 72), and said so once.
+    #[serde(default)]
+    pub climbed: bool,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -521,6 +524,29 @@ impl Walk {
                 ));
             }
         }
+        // Issue 72: a route that does not reach its goal never ends hung on a ladder or vine: it is
+        // cut back to its last node with a floor (race 46927370190: jungle bots climbed vines
+        // toward canopy logs on partial routes of one climb, then failed NoPath hanging there).
+        let mut hung = |c: Cell| cells.hangable(c) && !cells.standable(c);
+        if r.status != Status::Found && r.waypoints.last().is_some_and(|c| hung(*c)) {
+            let before = r.waypoints.len();
+            while r.waypoints.last().is_some_and(|c| hung(*c)) {
+                r.waypoints.pop();
+                r.kinds.pop();
+            }
+            self.more.said.push((
+                "walk: partial route cut back off a climb".to_owned(),
+                format!("{before} cells to {}; {:?}", r.waypoints.len(), r.status),
+            ));
+        }
+        // Issue 72: a route up or down a ladder or vine says how many cells it climbs.
+        let climbs = r.kinds.iter().filter(|k| **k == MoveKind::Climb).count();
+        if climbs > 0 {
+            self.more.said.push((
+                "walk: route climbs".to_owned(),
+                format!("{climbs} cells of {}; {:?}", r.waypoints.len(), r.status),
+            ));
+        }
         // Issue 71: a route through water says how much it wades and swims.
         let wade = r.waypoints.iter().filter(|c| cells.wadeable(**c)).count();
         let swim = r.waypoints.iter().filter(|c| cells.swimmable(**c)).count();
@@ -738,6 +764,22 @@ impl Walk {
             pos[2].floor() as i32,
         )) == Some(data::BlockKind::SoulSand);
         let mut c = follow(body, next, soul);
+        // Issue 72: up a ladder or vine, jump held climbs (`physics::CLIMB_SPEED`), the body kept
+        // in its cell; down one it slides with no key (`follow` lets go over a lower waypoint).
+        if self.more.kinds.get(self.at) == Some(&MoveKind::Climb) && f64::from(next.1) > pos[1] {
+            c = Controls {
+                jump: true,
+                yaw: c.yaw,
+                ..Controls::default()
+            };
+            if !self.more.climbed {
+                self.more.climbed = true;
+                self.more.said.push((
+                    "walk: climb".to_owned(),
+                    format!("up at {:?} toward {next:?}", path::feet_cell(pos)),
+                ));
+            }
+        }
         // Issue 71: swimming, jump is held to swim up (vanilla's `jumpInLiquid`), so the head
         // stays over the surface: in water with the eyes under, off the ground, or over more
         // water. A wade on a floor with the eyes out walks (in thin water a held jump would hop
