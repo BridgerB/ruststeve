@@ -1,0 +1,64 @@
+# Beds (issue 79, docs/problems/beds.md, brain/ruststeve/design/beds.md): the bed's own numbers.
+# The game's are read from the 26.1.2 server jar (javap probes 46831610902 and 46832213548, its
+# data files in the same runs); the rest are the bot's own choices, each said why.
+
+# --- the game's ---
+
+# ServerPlayer.startSleepInBed: a `Monster` (isPreventingPlayerRest true) in the box 8 out on x
+# and z and 5 on y round the bottom centre of the bed's head refuses the sleep, NOT_SAFE,
+# "block.minecraft.bed.not_safe".
+monster_reach_xz = 8.0
+monster_reach_y = 5.0
+# ServerPlayer.isReachableBedBlock: the player within 3 on x and z and 2 on y of the bottom
+# centre of the head or the foot, or TOO_FAR_AWAY.
+reach_xz = 3.0
+reach_y = 2.0
+# Player.isSleepingLongEnough: the sleep counter at 100. ServerLevel.tick skips the night only
+# when enough players are asleep (SleepStatus.sleepersNeeded: max(1, ceil(active *
+# players_sleeping_percentage / 100)), the gamerule 100 by default) and that many have slept
+# this long; the clock moves to the `wake_up_from_sleep` marker (timeline day.json: 0).
+deep_sleep_ticks = 100
+# The overworld's bed rule (dimension_type/overworld.json `gameplay/bed_rule`): can_sleep
+# "when_dark", can_set_spawn "always"; the Nether's and the End's: never, explodes (BedBlock:
+# power 5 with fire). "when_dark" is Level.isDarkOutside: skyDarken >= 4, skyDarken =
+# (int)(15 - sky_light_level), the level 15 times timeline day.json's `sky_light_level` track
+# (1.0 at 11867, 0.26666668 at 13670 and 22330, 1.0 at 24133, no ease: linear). Dark from
+# 11867 + 1803 * (4/15) / 0.73333 = 12523 to 22330 + 1803 * (7/15) / 0.73333 = 23477, in clear
+# weather (rain and thunder darken it earlier: not modelled, the server's word is taken).
+sleep_from = 12523
+sleep_until = 23477
+# Sheep.DATA_WOOL_ID: a byte, the colour (DyeColor ordinal) in its low 4 bits, 0x10 sheared.
+# Its index: Entity 8 entries (0 to 7), LivingEntity 7 (8 to 14), Mob 1 (15), AgeableMob 2
+# (16 baby, 17 age locked), Animal none, Sheep's own the next: 18.
+wool_index = 18
+# Pose.SLEEPING's ordinal (STANDING 0, FALL_FLYING 1, SLEEPING 2).
+pose_sleeping = 2
+
+# --- the bot's ---
+
+# Sheep looked at for wool within this of the feet: the hunt row's own reach for game.
+wool_radius = 32.0
+# Sheep hunts for wool in a run: 3 kills make a bed, 3 more allow for misses.
+wool_hunts = 6
+# A bed is placed within this many blocks of the feet (on x and z; y the feet's level, one up
+# or one down).
+spot_radius = 3
+# Idle ticks before the bed is placed: the idle look (yaw 0, south) is sent first, so the bed
+# faces south (BedBlock.getStateForPlacement takes the player's horizontal direction).
+settle_ticks = 4
+# Ticks a placing or a use is waited for (the block update, the sleeping pose, or the
+# server's refusal on the action bar) before it counts as failed.
+confirm_ticks = 40
+# Placings and uses tried in one night before the hut or the dig-in takes over.
+tries = 3
+# Crafts begun toward a bed (planks, the table, the bed) before the bed is given up for the run.
+crafts = 8
+# A dedicated server says "sleep.players_sleeping <asleep> <needed>" to every player in the
+# level (ServerLevel.announceSleepStatus): with fewer asleep than needed the night does not
+# pass, and a bot left asleep is a bot asleep in the open. True: get up and shelter (the
+# respawn point stays set at the bed).
+leave_unless_skipping = true
+# In the morning the bed is dug and carried to the next night (it is one of three wool).
+pick_up = true
+# Ticks the morning pick-up may take before the bed is left where it is.
+pickup_ticks = 1200

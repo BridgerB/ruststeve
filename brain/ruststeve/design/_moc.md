@@ -49,6 +49,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[stairs-down]] - mining exposed stone, and stairs down that never dig under the feet.
 - [[escapes]] - the always-rows: out of water, lava and fire ahead of every goal.
 - [[food-and-hunting]] - eating when hungry, and hunting an animal when there is nothing to eat.
+- [[beds]] - wool from a seen sheep, the bed crafted, placed and slept in at night ahead of the hut, the respawn point (issue 79).
 - [[smelting]] - the furnace window, the model's furnace, the smelt task.
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
 - [[structures]] - a village, ruined portal, shipwreck or temple read from markers seen exposed; its loot from the jar; the detour when worth the walk; the plate never stepped on.
