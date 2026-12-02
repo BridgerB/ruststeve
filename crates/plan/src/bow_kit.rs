@@ -67,6 +67,10 @@ pub struct BowKitRules {
     pub night_budget: u64,
     /// Ticks the stairs take per block climbed, for the night wait's climb (wall 4c).
     pub climb_block_ticks: u64,
+    // >>> string (4d): string taken off-task.
+    /// A seen spider in the dark this near is hunted during any task (`Plan::string_hunt`).
+    pub string_reach: f64,
+    // <<< string
 }
 
 impl Default for BowKitRules {
@@ -91,6 +95,7 @@ impl Default for BowKitRules {
             dusk_wait: 0,
             night_budget: 0,
             climb_block_ticks: 90,
+            string_reach: 0.0,
         }
     }
 }
@@ -202,6 +207,10 @@ pub struct BowKitState {
     /// Explore walks asked for and not found (race 46834676968: twelve failed asks ended three
     /// kits "no more walks" by day, about 1,500 ticks in, with no walk made).
     pub walk_fails: u32,
+    /// Spiders hunted off-task (`Plan::string_hunt`), and whether the day's wait handed the
+    /// run back (noted once).
+    pub off_task: u32,
+    pub day_free: bool,
     // <<< string
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
@@ -771,8 +780,9 @@ impl Plan {
                     line(w, &r),
                 );
             }
-            self.retry_at = tick + crate::RETRY_TICKS * 10;
-            return Some(Task::Idle);
+            // >>> string (4d, main's decision 2026-12-02): the run never idles for the kit.
+            return self.bow_kit_day_free(w, &r, tick);
+            // <<< string
         }
         let danger = self
             .table
@@ -817,8 +827,9 @@ impl Plan {
         if self.bow_kit.night_from.is_some() {
             // Waiting for the night by day: no walk out (the string search is over); the day's
             // other steps above still run.
-            self.retry_at = tick + crate::RETRY_TICKS * 10;
-            return Some(Task::Idle);
+            // >>> string (4d, main's decision 2026-12-02): the run never idles for the kit.
+            return self.bow_kit_day_free(w, &r, tick);
+            // <<< string
         }
         if self.bow_kit.walks >= r.walks {
             return self.bow_kit_end(w, &r, tick, "no more walks");
@@ -891,7 +902,108 @@ impl Plan {
         })
     }
 
-    // >>> string (4d)
+    // >>> string (4d, main's decision 2026-12-02): string is opportunistic.
+    /// Waiting for the night by day: the run goes on (the flow's next step), noted once; at dusk
+    /// under the sky the kit holds ground (`bow_kit_night`).
+    fn bow_kit_day_free(&mut self, w: &World, r: &BowKitRules, tick: u64) -> Option<Task> {
+        if !self.bow_kit.day_free {
+            self.bow_kit.day_free = true;
+            self.note(
+                tick,
+                "bow kit: the run goes on by day".to_owned(),
+                format!(
+                    "waiting for the night, never idle; day time {:?}; {}",
+                    w.day_time(),
+                    line(w, r)
+                ),
+            );
+        }
+        None
+    }
+
+    /// A spider to take string from off-task: in the race before the Nether, no bow held, under
+    /// 3 string, in the dark (night, or not under the open sky: a spider is hostile in any dark
+    /// place), the night guards met (`night_guard`), seen, not refused, within `string_reach`:
+    /// the nearest. Read by the hunt row (`always`).
+    pub fn string_chance(&mut self, w: &World, tick: u64) -> Option<(i32, EntityKind, f64)> {
+        if self.aim != Aim::Race
+            || craft::count(w, ItemKind::Bow) >= 1
+            || craft::count(w, ItemKind::String) >= 3
+        {
+            return None;
+        }
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let before = w
+            .stage_reached
+            .is_none_or(|s| s < world::stage::Stage::Nether);
+        let dark = w.day_time().is_some_and(world::time::is_night) || !world::stage::open_sky(w);
+        if !overworld || !before || !dark {
+            return None;
+        }
+        let r = self.bow_kit_rules(tick);
+        if !r.on || r.string_reach <= 0.0 {
+            return None;
+        }
+        let rules = self.table.as_ref()?.survival.clone();
+        if night_guard(w, &rules).is_some() {
+            return None;
+        }
+        let body = w.body?;
+        w.entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead
+                    && matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
+                    && !self.refused_prey.contains(id)
+            })
+            .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
+            .filter(|x| x.2 <= r.string_reach)
+            .filter(|x| crate::seen::entity_id_seen(w, x.0))
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+    }
+
+    /// The hunt row's string chance (`string_chance`): `None` when there is none; `Some(None)`
+    /// when a spider was there but no way to it (refused, noted); else its sighted hunt, noted
+    /// "bow kit: string taken off-task" with the task it cut.
+    pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<crate::hunt::Hunt>> {
+        let (id, kind, d) = self.string_chance(w, tick)?;
+        let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
+        h.extra = vec![ItemKind::Feather, ItemKind::String];
+        let night = w.day_time().is_some_and(world::time::is_night);
+        let place = if night { "by night" } else { "under ground" };
+        if !h.reachable(w, tick) {
+            self.refused_prey.push(id);
+            self.note(
+                tick,
+                format!("bow kit: string off-task, no way to {kind:?} {id}"),
+                format!("{d:.0} off, {place}; during {}", self.task.name()),
+            );
+            return Some(None);
+        }
+        self.bow_kit.off_task += 1;
+        self.bow_kit.last_source = Some(if night {
+            Source::NightHunt
+        } else {
+            Source::DayHunt
+        });
+        self.bow_kit.hunted = Some((id, kind));
+        let r = self.bow_kit_rules(tick);
+        self.note(
+            tick,
+            "bow kit: string taken off-task".to_owned(),
+            format!(
+                "hunt {kind:?} {id}, {d:.0} off, {place}, during {}; off-task {}; {}",
+                self.task.name(),
+                self.bow_kit.off_task,
+                line(w, &r)
+            ),
+        );
+        Some(Some(h))
+    }
+
     /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
     /// never a target: Spider <id>").
     fn bow_kit_note_unseen_spiders(&mut self, w: &World, r: &BowKitRules, tick: u64) {

@@ -1354,4 +1354,9 @@ night_budget = 10918
 # its eta is the blocks up times this. Measured: race 46212315589 lane 1 climbed its stairs from
 # y 65 to y 84 (19 blocks) between ticks 3,380 and 5,020 (1,640 ticks, 86 a block); rounded up.
 climb_block_ticks = 90
+# String is opportunistic (main's decision, 2026-12-02; bow-mobs.md 4d): a seen spider in the
+# dark this near is hunted during any task, with the night guards met. 16: a spider's own
+# follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
+# would come at the bot anyway; a guess at the detour, judged on the paired races.
+string_reach = 16.0
 # <<< 76

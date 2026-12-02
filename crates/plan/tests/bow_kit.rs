@@ -679,7 +679,12 @@ fn waiting() -> (World, Plan) {
     let mut p = Plan::with_table(Aim::Race, table());
     let _ = p.bow_kit_task(&w, 100);
     let t = p.bow_kit_task(&w, 3_200);
-    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    assert!(t.is_none(), "the run goes on by day: {t:?} {:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: the run goes on by day")
+    );
     (w, p)
 }
 
@@ -938,7 +943,7 @@ fn the_night_wait_holds_back_a_dig_and_notes_it() {
     let (mut w, mut p) = waiting();
     set(&mut w, (4, 64, 0), BlockKind::Cobweb);
     let t = p.bow_kit_task(&w, 3_300);
-    assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    assert!(t.is_none(), "{t:?} {:?}", told(&p));
     let n = notes(&p);
     assert!(
         n.iter()
@@ -1184,4 +1189,73 @@ fn an_explore_walk_not_found_is_noted_and_not_spent() {
         "{:?}",
         told(&p)
     );
+}
+
+// ---- 4d, main's decision 2026-12-02: string is opportunistic, the run never idles for it
+
+#[test]
+fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
+    // Under a roof by day (no clock): dark enough, a spider 5 off in sight.
+    let mut w = ready_world();
+    set(&mut w, (0, 67, 0), BlockKind::Stone);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert_eq!(
+        p.string_chance(&w, 100).map(|x| (x.0, x.1)),
+        Some((51, EntityKind::Spider))
+    );
+    let Some(Some(h)) = p.string_hunt(&w, 100) else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 51);
+    assert_eq!(h.approach, plan::hunt::Approach::Sighted);
+    assert!(h.extra.contains(&ItemKind::String));
+    assert_eq!(p.bow_kit.off_task, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string taken off-task"
+                && e.why
+                    .starts_with("hunt Spider 51, 5 off, under ground, during idle; off-task 1")),
+        "{:?}",
+        told(&p)
+    );
+    // By night under the open sky too.
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
+}
+
+#[test]
+fn no_string_off_task_by_day_in_the_open_out_of_sight_out_of_reach_or_unguarded() {
+    let none = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        assert!(p.string_chance(w, 100).is_none(), "{why}");
+        assert!(p.string_hunt(w, 100).is_none(), "{why}");
+    };
+    // By day under the open sky: a spider is not hostile there.
+    let mut w = ready_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    none(&w, "by day in the open");
+    // By night: sealed in a cave under the feet, 17 off, a creeper near, a bow held, 3 string.
+    let mut w = night_world();
+    let deep = cave(&mut w, (5, 50, 0));
+    add(&mut w, 51, EntityKind::Spider, deep);
+    none(&w, "unseen");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [17.5, 64.0, 0.5]);
+    none(&w, "out of reach");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    none(&w, "a creeper within the flee radius");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    none(&w, "a bow held");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    w.inventory.slots.insert(13, (ItemKind::String, 3));
+    none(&w, "3 string held");
 }

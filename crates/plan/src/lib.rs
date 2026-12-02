@@ -2807,6 +2807,11 @@ impl Plan {
                             || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
                             .is_empty()
+                        // >>> string (76, 4d): a seen spider in the dark, during any task.
+                        || (hunt_may_cut(&self.task)
+                            && tick >= self.always_retry_at
+                            && self.string_chance(w, tick).is_some())
+                    // <<< string
                 }
             };
             if in_force {
@@ -2941,17 +2946,22 @@ impl Plan {
                     );
                     Task::Eat(eat::Eat::new(w, f, tick))
                 }),
-                make::Always::Hunt => self.choose_prey(w, rules, tick).map(|h| {
-                    self.note(
-                        tick,
-                        format!("hunt {:?} {}", h.kind, h.prey),
-                        format!(
-                            "food {:?} and nothing edible held; cut {cut}",
-                            w.player.food
-                        ),
-                    );
-                    Task::Hunt(Box::new(h))
-                }),
+                // >>> string (76, 4d): the string chance first, noted by the kit.
+                make::Always::Hunt => match self.string_hunt(w, tick) {
+                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    // <<< string
+                    None => self.choose_prey(w, rules, tick).map(|h| {
+                        self.note(
+                            tick,
+                            format!("hunt {:?} {}", h.kind, h.prey),
+                            format!(
+                                "food {:?} and nothing edible held; cut {cut}",
+                                w.player.food
+                            ),
+                        );
+                        Task::Hunt(Box::new(h))
+                    }),
+                },
             };
             let Some(task) = task else {
                 self.always_retry_at = tick + RETRY_TICKS;
