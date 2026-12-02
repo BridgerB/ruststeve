@@ -6,7 +6,7 @@ tags: [plan, end, bridge, bunker, gaze, void]
 aliases: [end, EndState, end_task, end_step, end_look, end_gaze, void_edge, void_column, bunker, Bunker, the bridge, BRIDGE_FLOOR, STOCK_WANTED, DRAGON_CLEAR, stock_dir]
 status: draft
 lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@5e47172
+verifiedAgainst: ruststeve@6c0f8b0
 sourceRefs:
   - "ruststeve:crates/plan/src/end.rs#pub fn end_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end.rs#pub fn end_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
