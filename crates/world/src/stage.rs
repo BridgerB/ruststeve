@@ -606,6 +606,13 @@ pub enum Stage {
     Crystals1,
     /// In the End with every spike's crystal seen destroyed (`crystals_gone`; issue 20).
     Crystals,
+    // >>> exit (80)
+    /// The dragon seen dead (`World::dragon_dead`, the server's entity event 3): a kill counts
+    /// before the exit portal (race 46221357439 lane 0 killed it and never reached `win`).
+    /// Accreted between `crystals` and `win` so `Ord` stays the ladder (stages go by name in
+    /// files).
+    DragonDead,
+    // <<< exit (80)
     /// The credits (`win_game`) with the dragon seen dead before them (issue 20's done
     /// condition).
     Win,
@@ -613,7 +620,7 @@ pub enum Stage {
 
 impl Stage {
     /// Every stage, lowest first.
-    pub const ALL: [Stage; 27] = [
+    pub const ALL: [Stage; 28] = [
         Stage::InWorld,
         Stage::Log,
         Stage::Table,
@@ -640,6 +647,7 @@ impl Stage {
         Stage::Crystals5,
         Stage::Crystals1,
         Stage::Crystals,
+        Stage::DragonDead, // exit (80)
         Stage::Win,
     ];
 
@@ -672,6 +680,7 @@ impl Stage {
             Stage::Crystals5 => "crystals_5",
             Stage::Crystals1 => "crystals_1",
             Stage::Crystals => "crystals",
+            Stage::DragonDead => "dragon_dead", // exit (80)
             Stage::Win => "win",
         }
     }
@@ -752,6 +761,7 @@ impl Stage {
                 crystals_left(w).is_some_and(|n| n <= CRYSTALS_LEFT_1) && grounded(w)
             }
             Stage::Crystals => crystals_gone(w),
+            Stage::DragonDead => w.dragon_dead.is_some(), // exit (80)
             Stage::Win => w.won && w.dragon_dead.is_some(),
         }
     }

@@ -962,6 +962,26 @@ impl Plan {
             return None;
         }
         let body = w.body?;
+        // >>> exit (80): once the dragon is dead, the exit outranks every row of the End's
+        // (race 46221357439 lane 0: the fight handed back 200 ticks after the kill, inside the
+        // wait for the exit portal, and E3's "up a pillar" row held the bot to NoProgress; the
+        // dragon dead at 38,940, no win). The fight's `Want::Exit` walks into the portal.
+        if (self.dragon.dead || w.dragon_dead.is_some())
+            && !w.won
+            && let Some(t) = self.dragon_task(w, tick)
+        {
+            self.note(
+                tick,
+                "exit: the dragon dead, the exit first".to_owned(),
+                format!(
+                    "ahead of the End's rows; {} pillars standing, the feet at {:?}",
+                    self.spikes.pillars.len(),
+                    path::stand_cell(w, body.pos)
+                ),
+            );
+            return Some(t);
+        }
+        // <<< exit (80)
         let feet = path::stand_cell(w, body.pos);
         let floor = kind(w, (feet.0, feet.1 - 1, feet.2));
         // A resume past the island (a snapshot on a spike's stand, a pillar): no arrival and never a
@@ -2892,7 +2912,13 @@ impl Plan {
     /// In the End, covered (`covered`) with an angry enderman near: no pocket is sealed, the work
     /// goes on; noted every `COVERED_NOTE_EVERY` ticks with the count.
     pub(crate) fn end_covered(&mut self, w: &World, tick: u64) -> bool {
-        if !in_end(w) || crate::endermen::angry(w).is_none() {
+        // >>> pumpkin (issue 80): covered from an enderman angry at the bot only.
+        if !in_end(w)
+            || self
+                .angry_at_bot(w, Some(crate::endermen::Skip::Cover))
+                .is_none()
+        {
+            // <<< pumpkin
             return false;
         }
         // In or on the bunker, its stair too: it is the shelter, and a pocket sealed there shuts

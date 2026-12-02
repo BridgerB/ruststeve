@@ -78,3 +78,84 @@ pub fn seen(w: &World, c: Cell) -> Option<BlockKind> {
     let k = kind(w, c)?;
     source(w, c).map(|_| k)
 }
+
+// >>> sight (issue 76, the sight rule): an entity is a target only when seen.
+/// The farthest a player hears a mob through rock, in blocks: the 26.1.2 jar's
+/// `SoundEvent.getRange` (16.0, times the volume over 1; a mob's sounds play at volume 1 or
+/// under), config/seen.toml `[entity] hearing`. Used only for the safety exemption: a mob unseen
+/// within it may be defended against in place, walled off or fled from, never walked to.
+pub const HEARING: f64 = 16.0;
+
+/// Whether the bot sees the entity (the sight rule, the same as the blocks'): the cell it stands
+/// in or the one over it admitted by a source (`source`: the trail, the eye's rays, the flood).
+/// Every target picker (a hunt, a food animal, an enderman to anger, a foe chosen at range, an
+/// item walked to) asks this before it chooses an entity as a goal. It lives here beside
+/// `source` because memory cannot depend on plan; there is one helper. An item from the bot's
+/// own act (its kill's drops, a block it broke, an eye it threw) is known without it.
+pub fn entity_seen(w: &World, e: &world::Entity) -> bool {
+    let f = crate::path::feet_cell(e.pos);
+    source(w, f).is_some() || source(w, (f.0, f.1 + 1, f.2)).is_some()
+}
+
+/// `entity_seen` by entity id; false when the world does not hold it.
+pub fn entity_id_seen(w: &World, id: i32) -> bool {
+    w.entities.get(&id).is_some_and(|e| entity_seen(w, e))
+}
+// <<< sight
+
+// >>> sight (issue 76): the refusal note, once per entity.
+/// Entities on record as refused for want of sight: the newest kept.
+pub const UNSEEN_KEPT: usize = 64;
+
+impl crate::Plan {
+    /// Every live entity `pick` would take within `radius` that the bot does not see
+    /// (`entity_seen`), noted once each: "not in sight, never a target: <Kind> <id>" with how far
+    /// off and how far under or over the feet. Judged every 20 ticks (the look round's rhythm,
+    /// config/seen.toml `[look] every`), so the cost stays off most ticks.
+    pub fn note_unseen(
+        &mut self,
+        w: &World,
+        tick: u64,
+        radius: f64,
+        what: &str,
+        pick: &dyn Fn(&world::Entity) -> bool,
+    ) {
+        if !tick.is_multiple_of(sight::LOOK_EVERY) {
+            return;
+        }
+        let Some(b) = w.body else {
+            return;
+        };
+        let d = |p: [f64; 3]| {
+            (0..3)
+                .map(|i| (p[i] - b.pos[i]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+        };
+        let fresh: Vec<(i32, data::EntityKind, f64, f64)> = w
+            .entities
+            .iter()
+            .filter(|(id, e)| !e.dead && !self.unseen_targets.contains(id) && pick(e))
+            .filter(|(_, e)| d(e.pos) <= radius)
+            .filter(|(_, e)| !entity_seen(w, e))
+            .map(|(id, e)| (*id, e.kind, d(e.pos), b.pos[1] - e.pos[1]))
+            .collect();
+        for (id, kind, off, below) in fresh {
+            self.unseen_targets.push(id);
+            if self.unseen_targets.len() > UNSEEN_KEPT {
+                self.unseen_targets.remove(0);
+            }
+            let (amount, way) = if below >= 0.0 {
+                (below, "below")
+            } else {
+                (-below, "over")
+            };
+            self.note(
+                tick,
+                format!("not in sight, never a target: {kind:?} {id}"),
+                format!("{what}; {off:.0} off, {amount:.0} {way} the feet"),
+            );
+        }
+    }
+}
+// <<< sight
