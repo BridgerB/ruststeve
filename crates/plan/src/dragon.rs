@@ -1566,6 +1566,29 @@ pub fn low_prep_cell(w: &World, v: &DragonView, feet: [f64; 3]) -> Option<[i32; 
     best.map(|(_, c)| c)
 }
 
+/// The first leg of the walk round the head to the low stand at `c` (`around`), for feet already
+/// `FLAME_CLEAR` from the head's point: a ground cell whose way passes neither the head nor within
+/// `FLAME_CLEAR` of it, out of every breath; `None` while the feet are nearer or no such leg is.
+pub fn low_round_cell(w: &World, v: &DragonView, feet: [f64; 3], c: [i32; 3]) -> Option<[i32; 3]> {
+    let h = head_point(v);
+    if flat(feet, h) < FLAME_CLEAR {
+        return None;
+    }
+    let [x, z] = around(v, feet, mid(c))?;
+    let r = ground(
+        w,
+        x.floor() as i32,
+        z.floor() as i32,
+        feet[1].floor() as i32,
+    )?;
+    let p = mid(r);
+    (flat(feet, p) > STAND_NEAR
+        && way_clear(v, feet, p)
+        && segment_distance(h, feet, p) >= FLAME_CLEAR
+        && breath_on(&breaths(w), p).is_none())
+    .then_some(r)
+}
+
 /// Would the next strike make the dragon take off (`PERCH_TAKEOFF`)?
 pub fn crossing(sat_damage: f32) -> bool {
     sat_damage + STRIKE_DAMAGE + STRIKE_MARGIN > PERCH_TAKEOFF
@@ -2064,9 +2087,21 @@ pub fn decide(w: &World, ask: &Ask) -> Want {
         // the scanning turn brings the head to it.
         if crossing(ask.sat_damage)
             && let Some(c) = low_prep_cell(w, &v, feet)
+            // >>> strafe (70): the walk never begun past the head (18 End bundles: 26 of 58 such
+            // walks from before the head were struck within 40 ticks, 4 of 133 out of the flame's
+            // way); out of the flame first, then round the head where that leg keeps out of both.
+            && (flat(feet, mid(c)) <= STAND_NEAR
+                || way_clear(&v, feet, mid(c))
+                || low_round_cell(w, &v, feet, c).is_some())
+        // <<< strafe
         {
             if flat(feet, mid(c)) > STAND_NEAR {
-                return Want::Go(c, "to a low stand, through the flame");
+                if way_clear(&v, feet, mid(c)) {
+                    return Want::Go(c, "to a low stand, through the flame");
+                }
+                if let Some(r) = low_round_cell(w, &v, feet, c) {
+                    return Want::Go(r, "round the head to a low stand");
+                }
             }
             if body.on_ground && !under_wings(&v, feet[1]) && notch_diggable(w, feet_cell) {
                 return Want::Dig([feet_cell[0], feet_cell[1] - 1, feet_cell[2]]);
@@ -2074,6 +2109,9 @@ pub fn decide(w: &World, ask: &Ask) -> Want {
             return Want::Hold("in the low stand, the flame burning");
         }
         return match flame_clear_cell(w, &v, feet) {
+            Some(c) if flat(feet, mid(c)) > STAND_NEAR && crossing(ask.sat_damage) => {
+                Want::Go(c, "out of the flame's way, no clear way to a low stand")
+            }
             Some(c) if flat(feet, mid(c)) > STAND_NEAR => Want::Go(c, "out of the flame's way"),
             Some(_) => Want::Hold("out of the flame's way"),
             None => Want::Hold("the flame coming, no cell out of its way loaded"),
@@ -3200,13 +3238,30 @@ impl Plan {
         // >>> E4 (issue 20f): up a pillar or a spike there is no cell to walk out to; the
         // crystals' way down takes the body out of a breath (race 45899557907 lane 1: the walk
         // out of a breath on a pillar's top at y 83, "NoPath" every tick, then the fall).
-        if self.spikes_up_high(w) {
-            return None;
-        }
-        // <<< E4
+        // >>> strafe (70): on the ground the crystals' step in hand is no height: its block or
+        // strike held the walk out (races 46932879253 and 46942396186: three cloud hits each while
+        // a stair was built, 19.5 to 1.5 and 20 to 3.4). In the air it keeps its hold: a climb's
+        // jump has no block under the feet.
         let feet = w.body?.pos;
         // Clouds only: a fireball in flight is the dodge's, never a notch or the bunker (wall 28).
         let clouds = clouds_only(w);
+        if self.spikes_up_high(w) {
+            let cell = crate::path::stand_cell(w, feet);
+            let low = w.body.is_some_and(|b| b.on_ground)
+                && !crate::spikes::on_pillar(w, cell, &self.spikes.pillars)
+                && !crate::spikes::on_spike_top(w, cell);
+            if !low || breath_on(&clouds, feet).is_none() {
+                return None;
+            }
+            self.spikes.doing = None;
+            self.note(
+                tick,
+                "breath: the crystals' step dropped on the ground".to_owned(),
+                format!("a breath on {cell:?}; health {:?}", w.player.health),
+            );
+        }
+        // <<< strafe
+        // <<< E4
         let crouch = Controls {
             sneak: true,
             yaw: f64::from(w.player.yaw),

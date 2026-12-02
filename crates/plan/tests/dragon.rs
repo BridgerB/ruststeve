@@ -3009,3 +3009,81 @@ fn the_fight_never_hands_back_on_its_clock_with_the_dragon_dead() {
     );
 }
 // <<< exit (80)
+
+// >>> strafe (70)
+#[test]
+fn the_low_stands_walk_never_cuts_past_the_head() {
+    // 18 End bundles: 26 of 58 walks to a low stand from before the head were struck within 40
+    // ticks, four of them the death.
+    let feet = {
+        let [x, z] = beside(&sitting(90.0), 9.0, 0.0);
+        [x, 64.0, z]
+    };
+    let mut w = end_at(feet);
+    with_dragon(&mut w, [0.5, PERCH_Y, 0.5], 5, 90.0);
+    let v = dragon::view(&w).unwrap().1;
+    assert!(dragon::before_head(&v, feet));
+    let low = dragon::low_prep_cell(&w, &v, feet).expect("a low cell");
+    assert!(!dragon::way_clear(&v, feet, feet_of(low)), "past the head");
+    let a = Ask {
+        sat_damage: 45.0,
+        ..ask()
+    };
+    match decide(&w, &a) {
+        Want::Go(c, "out of the flame's way, no clear way to a low stand") => {
+            assert!(dragon::way_clear(&v, feet, feet_of(c)), "{c:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // Out of the flame, before the head still: the leg round it, clear of the head and the flame.
+    let far = {
+        let [x, z] = beside(&v, dragon::HEAD_OUT + dragon::FLAME_CLEAR + 1.0, 0.0);
+        [x, 64.0, z]
+    };
+    let h = head_point(&v);
+    if let Some(r) = dragon::low_round_cell(&w, &v, far, low) {
+        assert!(dragon::way_clear(&v, far, feet_of(r)));
+        assert!(dragon::segment_distance(h, far, feet_of(r)) >= dragon::FLAME_CLEAR);
+    }
+    // Within the flame's reach no leg round is begun.
+    assert_eq!(dragon::low_round_cell(&w, &v, feet, low), None);
+}
+
+#[test]
+fn a_breath_on_the_ground_drops_the_crystals_step_and_is_walked_out_of() {
+    // Races 46932879253 and 46942396186: three cloud hits each while a stair was built.
+    let feet = [8.5, 64.0, 0.5];
+    let mut w = end_at(feet);
+    cloud(&mut w, 50, [9.5, 64.0, 0.5], 3.0);
+    let build = plan::spikes::Doing::Build(plan::spikes::Build {
+        cell: (9, 64, 0),
+        role: plan::spikes::Role::Stair,
+        clicked_at: None,
+        tries: 0,
+    });
+    let mut p = Plan::new(Aim::Race);
+    p.spikes.doing = Some(build.clone());
+    assert!(p.breath_step(&w, 0).is_some(), "the walk out");
+    assert_eq!(p.spikes.doing, None);
+    assert!(
+        p.events_since(0)
+            .iter()
+            .any(|e| e.what == "breath: the crystals' step dropped on the ground"),
+        "noted"
+    );
+    // No breath on the feet: the step is kept.
+    let clear = end_at(feet);
+    let mut q = Plan::new(Aim::Race);
+    q.spikes.doing = Some(build.clone());
+    assert!(q.breath_step(&clear, 0).is_none());
+    assert_eq!(q.spikes.doing, Some(build.clone()));
+    // In the air, a climb's jump: kept too, no walk out.
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    let mut r = Plan::new(Aim::Race);
+    r.spikes.doing = Some(build.clone());
+    assert!(r.breath_step(&w, 0).is_none());
+    assert_eq!(r.spikes.doing, Some(build));
+}
+// <<< strafe
