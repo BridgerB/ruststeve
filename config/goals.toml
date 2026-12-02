@@ -1368,8 +1368,12 @@ night_wait = 0
 night_hunt = true
 # The early give-up: no spider, string lying or exposed cobweb in sight for this many ticks
 # ends the kit. Wall 4's 8 typecraft bots spent 1,526 to 4,130 ticks on 12 walks and found
-# none; 3,000 cuts the slow ones short and leaves a fast walker its walks.
-string_wait = 3000
+# none; 3,000 cut the slow ones short. Now 600 (main's decision, 2026-12-02, bow-mobs.md 4d): the
+# paired race 46863918471 against 46863927857 showed the kit's cost as its first 3,300 ticks, 3,000
+# of them this wait with nothing in sight; string after the kit comes off-task (string_reach), so
+# the wait only covers a source about to come in sight. 600 is 30 s, a judgement, judged on the
+# next paired race.
+string_wait = 600
 # Huts the kit may build (one a night, one more after leaving it for a spider), a bound on the
 # blocks spent: a hut is given up at 24 blocks (lib.rs HUT_MAX).
 huts = 3

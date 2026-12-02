@@ -127,7 +127,7 @@ fn the_rules_load_from_the_real_goal_table() {
     assert_eq!(r.ticks, 12_000);
     assert_eq!(r.night_wait, 0, "the night is not walked");
     assert!(r.night_hunt, "spiders by night (wall 4)");
-    assert_eq!(r.string_wait, 3_000);
+    assert_eq!(r.string_wait, 600);
     assert_eq!(r.huts, 3);
     assert!(r.walks > 0 && r.webs > 0 && r.gravel_digs > 0);
     // The goal table itself still loads with the new table in it.
@@ -617,11 +617,11 @@ fn no_string_source_in_sight_ends_the_kit_early() {
     add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
     let mut p = Plan::with_table(Aim::Race, table());
     assert!(p.bow_kit_task(&w, 100).is_some());
-    assert!(p.bow_kit_task(&w, 2_000).is_some(), "{:?}", told(&p));
-    assert!(p.bow_kit_task(&w, 3_100).is_none());
+    assert!(p.bow_kit_task(&w, 600).is_some(), "{:?}", told(&p));
+    assert!(p.bow_kit_task(&w, 800).is_none());
     assert_eq!(
         p.bow_kit.why.as_deref(),
-        Some("no string in sight for 3000 ticks"),
+        Some("no string in sight for 700 ticks"),
         "{:?}",
         told(&p)
     );
