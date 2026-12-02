@@ -397,9 +397,10 @@ setup = [
 # A DEVELOPMENT start for the drink (issue 85, 2026-12-02; never evidence, never the frontier): the
 # same far fortress bot (race it only with
 # `snapshot=race-46868574843/snapshot-fortress-46868574843-race-46868574843-lane-0.tar.zst`),
-# healed, holding one fire resistance potion, with a lava source set two blocks east of its feet:
-# the lava's flow comes to its door, the drink is due ("drink fire_resistance", then "drank"), and
-# the health says whether the lava then hurt it (the issue's "drink it and stand in lava without
+# healed, holding one fire resistance potion, with a lava source set over its head (race
+# 46893926359: one set two blocks east never reached it, the bot tunnelled away): the lava falls on
+# it, the drink is due ("drink fire_resistance", then "drank"), and the health says whether the
+# lava then hurt it (the issue's "drink it and stand in lava without
 # damage", on a real server; the sim has no brewing or effects to make it a parity row).
 [[start]]
 name = "dev-drink"
@@ -408,6 +409,6 @@ place = "spawn"
 setup = [
   "effect give {bot} minecraft:instant_health 1 5",
   "give {bot} minecraft:potion[minecraft:potion_contents={potion:\"minecraft:fire_resistance\"}] 1",
-  "execute at {bot} run setblock ~2 ~ ~ minecraft:lava",
+  "execute at {bot} run setblock ~ ~2 ~ minecraft:lava",
 ]
 # <<< potions
