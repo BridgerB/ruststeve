@@ -202,3 +202,32 @@ fn in_a_two_deep_pit_with_air_running_out_the_bot_surfaces() {
         notes(&p)
     );
 }
+
+#[test]
+fn afloat_swimming_on_with_the_eyes_out_is_no_trap() {
+    // A route may swim now: the afloat trap (60 ticks off the ground over water) waits while the
+    // body swims on with its eyes out; still, it springs as before.
+    let mut w = world([2.5, 63.4, 8.5]);
+    pond(&mut w, (8, 8), 7, 3);
+    let swim = physics::Body {
+        pos: [8.5, 63.4, 8.5],
+        vel: [0.078, 0.0, 0.0],
+        in_water: true,
+        ..physics::Body::default()
+    };
+    let mut t = plan::escape::Traps::default();
+    for _ in 0..100 {
+        assert_eq!(t.tick(&w, &swim, false), None);
+    }
+    assert_eq!(t.swimming, 100);
+    let still = physics::Body {
+        vel: [0.0; 3],
+        ..swim
+    };
+    let mut t = plan::escape::Traps::default();
+    let mut kind = None;
+    for _ in 0..plan::escape::AFLOAT_AFTER_TICKS {
+        kind = t.tick(&w, &still, false);
+    }
+    assert_eq!(kind, Some(plan::escape::TrapKind::Water));
+}

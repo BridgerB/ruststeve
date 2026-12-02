@@ -3,8 +3,9 @@
 //!
 //! - **The trap**, re-derived every tick with hysteresis (`Traps::tick`): lava on any contact; a
 //!   fire block the body touches; water once the eyes have been under for `TRAP_AFTER_TICKS` or
-//!   the body afloat for `AFLOAT_AFTER_TICKS`. A water or lava trap holds until dry land has been
-//!   held `DRY_TICKS_TO_CLEAR` ticks (a one-tick bob is not out).
+//!   the body afloat for `AFLOAT_AFTER_TICKS` (not while it swims on with the eyes out, issue
+//!   71). A water or lava trap holds until dry land has been held `DRY_TICKS_TO_CLEAR` ticks (a
+//!   one-tick bob is not out).
 //! - **Water** (`swim-out`): one bank, chosen once and held (the siblings re-picked every tick
 //!   and swam in circles): the nearest standable dry cell within `BANK_RADIUS` on the plane, from
 //!   `BANK_DROP` below the water's surface to `BANK_RISE` above it. Forward and jump into it: the
@@ -98,7 +99,17 @@ pub struct Traps {
     pub afloat: u32,
     pub dry: u32,
     pub kind: Option<TrapKind>,
+    /// Ticks in a row afloat but swimming on with the eyes out (issue 71, `SWIM_PACE`): the
+    /// afloat count waits while they run. The planner notes each run as it starts.
+    #[serde(default)]
+    pub swimming: u32,
 }
+
+/// Afloat with the eyes out and moving at least this fast on the plane, blocks a tick, is a swim
+/// on purpose, not a trap (issue 71): a steady swim keeps 0.078 a tick after water's drag
+/// (`physics::WATER_ACCELERATION × 0.98 × WATER_DRAG / (1 - WATER_DRAG)`), a body afloat with
+/// nowhere to go next to nothing. Two thirds of the swim's.
+pub const SWIM_PACE: f64 = 0.05;
 
 fn kind_at(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
@@ -215,7 +226,20 @@ impl Traps {
     pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {
         let at_door = door && lava_door_at(w, feet_cell(body.pos)).is_some();
         self.wet = if body.eye_in_water { self.wet + 1 } else { 0 };
-        self.afloat = if afloat(w, body) { self.afloat + 1 } else { 0 };
+        // Issue 71: a route may swim; afloat with the eyes out and swimming on is no trap (the
+        // eyes under still are, and the air rule watches the air).
+        let swim_on = !body.eye_in_water && body.vel[0].hypot(body.vel[2]) >= SWIM_PACE;
+        let floating = afloat(w, body);
+        self.swimming = if floating && swim_on {
+            self.swimming + 1
+        } else {
+            0
+        };
+        self.afloat = if floating && !swim_on {
+            self.afloat + 1
+        } else {
+            0
+        };
         self.dry = if dry_land(w, body) { self.dry + 1 } else { 0 };
         let held = self
             .kind
