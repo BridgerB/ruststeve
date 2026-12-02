@@ -417,6 +417,40 @@ impl Entity {
             Some(_) | None => 0,
         }
     }
+
+    // >>> barter (82): a piglin's state as the server sends it (brain/wire/wire-entity-metadata.md).
+    // Indices from 26.1.2's `defineId` order (javap, probe 46181340289): Entity 0-7,
+    // LivingEntity 8-14, Mob 15 (`DATA_MOB_FLAGS_ID`, a byte), AbstractPiglin 16
+    // (`DATA_IMMUNE_TO_ZOMBIFICATION`), Piglin 17 (`DATA_BABY_ID`), 18 (charging a crossbow),
+    // 19 (dancing). A brute is its own kind (`EntityKind::PiglinBrute`) and defines nothing more.
+
+    /// A piglin or a brute.
+    pub fn piglin(&self) -> bool {
+        matches!(self.kind, EntityKind::Piglin | EntityKind::PiglinBrute)
+    }
+
+    /// A baby piglin (index 17): it takes gold and never trades. False for anything else, and
+    /// before the server says.
+    pub fn baby(&self) -> bool {
+        self.kind == EntityKind::Piglin
+            && matches!(self.metadata.get(&17), Some(MetaValue::Bool(true)))
+    }
+
+    /// A piglin admiring: something in its off hand (equipment slot 1). `PiglinAi` holds the
+    /// item it admires there for its admire time and throws its trade when it lets go; a calm
+    /// piglin's off hand is otherwise empty.
+    pub fn admiring(&self) -> bool {
+        self.kind == EntityKind::Piglin && self.equipment.contains_key(&1)
+    }
+
+    /// A piglin or brute with an attack target: the Mob flags' bit 4 (index 15), which
+    /// `PiglinAi.updateActivity` sets every tick to whether its brain holds `ATTACK_TARGET`
+    /// (`Mob.setAggressive`). The anger itself (`ANGRY_AT`) is brain memory the server never
+    /// sends; this is its sign once it has picked a target.
+    pub fn aggressive(&self) -> bool {
+        self.piglin() && matches!(self.metadata.get(&15), Some(MetaValue::Byte(b)) if b & 4 != 0)
+    }
+    // <<< barter
 }
 
 // >>> food (78)
@@ -682,6 +716,18 @@ pub enum Act {
     /// Start using the off-hand item (`use_item` with hand 1), aimed by the body's look: a
     /// shield is raised and stays up until `ReleaseUse` (docs/problems/shield.md).
     UseOffHand,
+    // >>> barter (82)
+    /// Drop one item of the selected hotbar slot (`player_action` status 4, `DROP_ITEM`): the
+    /// server's `drop(false)` throws it from the eye less 0.3, 0.3 a tick along the look the
+    /// server last heard (so the look goes out a tick before), with up to 0.02 of random spread
+    /// and 0.1 up, and a pickup delay of 40 ticks (`LivingEntity.createItemStackToDrop`).
+    DropOne,
+    /// Right-click an entity with the main hand (`interact`, issue 82: a gold ingot handed to a
+    /// piglin), within the server's reach of its box.
+    Interact {
+        entity: i32,
+    },
+    // <<< barter
     // >>> beds (79)
     /// Get out of the bed (`player_command` STOP_SLEEPING, `handlePlayerCommand` wakes the player).
     LeaveBed,
@@ -944,6 +990,13 @@ pub struct World {
     #[serde(default)]
     pub last_attack: Option<(u64, i32)>,
     // <<< E1
+    // >>> barter (82)
+    /// Single items dropped (`Act::DropOne`) and entity right-clicks (`Act::Interact`) sent.
+    #[serde(default)]
+    pub drops_sent: u64,
+    #[serde(default)]
+    pub interacts_sent: u64,
+    // <<< barter
     /// Chat and the screen's text, newest last (`SOUNDS_KEPT`).
     #[serde(default)]
     pub chat: Vec<ChatLine>,
@@ -985,6 +1038,13 @@ pub struct World {
     /// Pickups by the bot in the last minute of server ticks, oldest first.
     #[serde(default)]
     pub pickups: Vec<Pickup>,
+    // >>> barter (82)
+    /// Every item entity picked up near the bot in the last minute of server ticks, by anyone,
+    /// oldest first: (server tick, the item entity, the collector) from `take_item_entity`. A
+    /// piglin taking back what it threw, or another mob taking a drop, shows here.
+    #[serde(default)]
+    pub item_takes: Vec<(u64, i32, i32)>,
+    // <<< barter
     /// The click waiting for the server's answer: answered when window 0's state id moves.
     #[serde(default)]
     pub click: Option<PendingClick>,
@@ -2178,6 +2238,28 @@ impl World {
                     pitch: self.controls.pitch.unwrap_or(self.player.pitch),
                 })]
             }
+            // >>> barter (82)
+            Act::DropOne => {
+                self.drops_sent += 1;
+                vec![Effect::Send(C2s::PlayerAction {
+                    status: 4,
+                    pos: (0, 0, 0),
+                    face: 0,
+                    sequence: 0,
+                })]
+            }
+            Act::Interact { entity } => {
+                self.interacts_sent += 1;
+                // The hit point on the entity, from its position: the middle of an adult
+                // piglin's 1.95 height. `Mob.mobInteract` never reads it.
+                vec![Effect::Send(C2s::Interact {
+                    entity,
+                    hand: 0,
+                    location: [0.0, 0.975, 0.0],
+                    sneak: false,
+                })]
+            }
+            // <<< barter
             Act::ReleaseUse => vec![Effect::Send(C2s::PlayerAction {
                 status: 5,
                 pos: (0, 0, 0),
@@ -2652,6 +2734,12 @@ impl World {
                 collector,
                 amount,
             } => {
+                // >>> barter (82)
+                let now = self.session.server_ticks;
+                self.item_takes
+                    .retain(|(t, _, _)| t + HITS_KEPT_TICKS >= now);
+                self.item_takes.push((now, *item, *collector));
+                // <<< barter
                 if Some(*collector) == self.player.entity_id {
                     let tick = self.session.server_ticks;
                     self.pickups.retain(|p| p.at_tick + HITS_KEPT_TICKS >= tick);
@@ -3542,6 +3630,109 @@ mod body_tests {
         assert_eq!(w.simulation_distance, Some(3));
     }
 }
+
+// >>> barter (82)
+#[cfg(test)]
+mod barter_tests {
+    use super::*;
+
+    fn piglin(w: &mut World, id: i32, kind: EntityKind) {
+        w.fold(&S2c::AddEntity {
+            id,
+            uuid: [0; 16],
+            kind: kind.id(),
+            x: 0.0,
+            y: 64.0,
+            z: 0.0,
+            velocity: [0.0; 3],
+        });
+    }
+
+    /// Issue 82: a piglin's baby flag (17), its anger's sign (the Mob flags' bit 4 at 15) and
+    /// its admiring (an off-hand item) read from what the server sends; a brute is never a baby
+    /// nor admiring, and nothing else is aggressive by these indices.
+    #[test]
+    fn a_piglins_baby_anger_and_admiring_are_read() {
+        let mut w = World::new();
+        piglin(&mut w, 7, EntityKind::Piglin);
+        let e = &w.entities[&7];
+        assert!(!e.baby() && !e.aggressive() && !e.admiring());
+        w.fold(&S2c::SetEntityData {
+            id: 7,
+            entries: vec![(15, MetaValue::Byte(4)), (17, MetaValue::Bool(true))],
+        });
+        w.fold(&S2c::SetEquipment {
+            id: 7,
+            items: vec![(1, protocol::slot::Slot::item(ItemKind::GoldIngot.id(), 1))],
+        });
+        let e = &w.entities[&7];
+        assert!(e.baby() && e.aggressive() && e.admiring());
+        w.fold(&S2c::SetEquipment {
+            id: 7,
+            items: vec![(1, protocol::slot::Slot::Empty)],
+        });
+        w.fold(&S2c::SetEntityData {
+            id: 7,
+            entries: vec![(15, MetaValue::Byte(0))],
+        });
+        let e = &w.entities[&7];
+        assert!(!e.aggressive() && !e.admiring());
+        piglin(&mut w, 8, EntityKind::PiglinBrute);
+        w.fold(&S2c::SetEntityData {
+            id: 8,
+            entries: vec![(15, MetaValue::Byte(4)), (17, MetaValue::Bool(true))],
+        });
+        let b = &w.entities[&8];
+        assert!(b.piglin() && b.aggressive() && !b.baby());
+        piglin(&mut w, 9, EntityKind::Zombie);
+        w.fold(&S2c::SetEntityData {
+            id: 9,
+            entries: vec![(15, MetaValue::Byte(4))],
+        });
+        assert!(!w.entities[&9].aggressive());
+    }
+
+    /// Issue 82: a drop of one is `player_action` 4 and a right-click is `interact` on the main
+    /// hand, each counted.
+    #[test]
+    fn a_drop_and_an_interact_are_sent_and_counted() {
+        let mut w = World::new();
+        assert_eq!(
+            w.step(&Event::Act(Act::DropOne)),
+            vec![Effect::Send(C2s::PlayerAction {
+                status: 4,
+                pos: (0, 0, 0),
+                face: 0,
+                sequence: 0,
+            })]
+        );
+        assert_eq!(
+            w.step(&Event::Act(Act::Interact { entity: 7 })),
+            vec![Effect::Send(C2s::Interact {
+                entity: 7,
+                hand: 0,
+                location: [0.0, 0.975, 0.0],
+                sneak: false,
+            })]
+        );
+        assert_eq!((w.drops_sent, w.interacts_sent), (1, 1));
+    }
+
+    /// Issue 82: a pickup by anyone (a piglin taking back its throw) is kept, the collector with
+    /// it, as well as the bot's own.
+    #[test]
+    fn every_item_take_is_kept_with_its_collector() {
+        let mut w = World::new();
+        w.fold(&S2c::TakeItemEntity {
+            item: 40,
+            collector: 7,
+            amount: 1,
+        });
+        assert_eq!(w.item_takes, vec![(0, 40, 7)]);
+        assert!(w.pickups.is_empty());
+    }
+}
+// <<< barter
 
 #[cfg(test)]
 mod potion_tests {
