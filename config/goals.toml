@@ -503,6 +503,39 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# >>> 76 (volley, docs/problems/bow-mobs.md): the bow against mobs (plan::volley). bow_shoot: a
+# shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
+# flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
+bow_shoot = true
+# A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
+# hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
+bow_min_uses = 2
+# Misses on one foe before it is left alone FAILURE_MEMORY_TICKS: the crystal shot's bow::MISSES
+# (4), the figure the End's open crystals were judged on (docs/problems/end-bow.md).
+volley_misses = 4
+# No shot farther: the server's spread is 0.0070 of the range an axis (triangle(0, 0.0172275),
+# bow.rs), 0.17 at 24 against a mob's half width 0.3 and the margin; nearer than the crystal's 64
+# because a mob moves and its box is a third the width.
+volley_max_range = 24.0
+# Arrows and bows lying within this after a fight are walked to on a found route, no foe near: a
+# player's arrow sticks where it misses, at the target's range or under it; half the shot range
+# keeps the walk short.
+volley_pick_radius = 12.0
+# Shot with the bow, never fought in melee and never in `ranged` (whose kinds the defend chases):
+# a ghast floats out of any strike, has 10 health (Ghast.createAttributes max_health 10.0) and a
+# full-draw arrow does 5 to 6 (2 hits, a crit 1): config/archery.toml (probe 46171938966). Its
+# fireball is never aimed at: an arrow does not return it (archery.toml
+# arrow_returns_ghast_fireball = false); a draw lets go for a dodge instead (volley Bar::Fireball).
+# Never a melee foe, not even within defend_radius: defend::foe_except's near branch skips
+# shot_only kinds (the director's term, bow-mobs wall 3).
+shot_only = ["ghast"]
+# No shot at a shot_only mob farther than this: an arrow takes about 16 ticks to 40 (bow.rs SPEED
+# 3, DRAG 0.99); a ghast drifts at most about 0.25 a tick (archery.toml: an impulse of 0.1 every
+# 2 to 6 ticks under air drag 0.91), 4 blocks over the flight against its half width of 2 and the
+# box margin; the server's spread at 40 is 0.28 an axis (bow.rs). Under the ghast's own fireball
+# range of 64 (the 26.1.2 jar: Ghast$GhastShootFireballGoal.tick, distanceToSqr < 4096.0).
+shot_only_max_range = 40.0
+# <<< 76
 # >>> strafe (70): wall L1 (docs/problems/sprint.md). A batch is collected at most this many times
 # with the same hostile within flee_radius of the furnace; the next collect is held while that
 # foe stays within flee_clear of it, and the bot walks out past flee_clear. Each return is met by
@@ -1241,6 +1274,108 @@ bow_radius = 48.0
 # the wood points went to 190 off and the way back was lost (race 46060386538).
 bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [1708, -32], [1608, 68], [1508, -32]]
 # <<< E8
+
+# >>> iron search (gen, docs/problems/iron-search.md): an iron row at its depth with no exposed
+# iron in sight (plan::iron). The old level tunnel walked its own tunnel again: 2,727 of 3,711
+# "cut 6 stairs" tunnels of race 46130982111 ended in under 100 ticks with nothing dug.
+[iron]
+# Deepslate (hardness 3 against stone's 1.5: twice the dig) fills the rock under y 0 and mixes
+# with stone up to y 8 (vanilla's deepslate gradient, the noise settings' `deepslate` rule); the
+# middle band (y -24 to 56, peak 16) thins to nothing at -24, and race 46130982111's bots ended at
+# y -53 to 15, median about -23. Feet under this cut stairs up, so strips run in stone round the
+# band's peak (the brief's y 16: the iron rows' depth).
+rise_below = 8
+# exposed_near's SEARCH_RADIUS (24): a strip this long has its start out of view of its end.
+strip_len = 24
+# Two tunnels in a row no further along: rs-l00-b00 of race 46130982111 ran 343 tunnels that cut
+# nothing, back and forth in one corridor.
+strip_stalls = 2
+# Half a tunnel task (STAIR_DEPTH 6): the rock a tunnel would cut first.
+fresh_ahead = 3
+# exposed_near's SEARCH_RADIUS (24): a nearer cave's walls are already read for ore.
+cave_from = 24
+# Twice that, well inside the server's view distance (8 chunks, 128 blocks).
+cave_reach = 48
+# Iron's middle band in 26.x (docs/problems/iron-kit.md wall 1); under -54 caves are lava.
+cave_low = -24
+cave_high = 56
+# A cave within this of one taken is the same cave (a cave system's rooms are tens of blocks).
+cave_apart = 16
+# Ticks between cave searches: one search reads up to about 60,000 cells (exposed_near's whole
+# radius cost 0.4 s in one tick before its rings stopped early).
+cave_every = 200
+# Dig-toward tasks of six steps on one cave with no route: 8 × 6 = 48, the reach.
+cave_cuts = 8
+# Lines of sight traced to cave candidates in one search, nearest first: a cave counts only when
+# seen along open cells (defend::sight), never as loaded-chunk air (the director's no-X-ray catch on
+# the first version). A line of 48 blocks crosses about 100 cells, so 64 bound a search to about
+# 6,400 cell reads on top of the ring scan.
+cave_rays = 64
+# The looks round (G3, the honest search): a fan of rays from the eye, stopping where sight stops
+# (memory::sight::passes), the world's own rule. Every 100 ticks: five looks of the world's own
+# every-20-ticks fan, so the search's fan costs a fifth of a look a tick.
+look_every = 100
+# Half the world's fan (memory::sight::FAN 512): 256 rays out to 64 blocks read at most about
+# 28,000 cells a look (a ray of 64 crosses at most 110), turned each look (sight::fan's turn) so
+# looks in turn fill in between each other.
+look_rays = 256
+# Twice exposed_near's SEARCH_RADIUS (24) and past cave_reach (48): mountain iron on a cliff and a
+# ravine's walls are seen from farther than the near search reads; half the view distance (128).
+look_reach = 64.0
+# Iron a look saw is sought within this on the plane: the look's own reach.
+ore_reach = 64
+# Dig-toward tasks of six steps on one ore in sight with no route: 8 × 6 = 48 blocks, as cave_cuts.
+ore_cuts = 8
+# The progress invariant per mode (the brief's item 4): ticks with no ore seen and no raw iron
+# gained before the mode is spent. A walk of 64 blocks takes about 300 ticks and a dig toward ore
+# 48 blocks off about 1,900 (a stair step of two stone cells with a stone pickaxe is about 30
+# ticks: docs/problems/iron-kit.md wall 27); 2,400 is the dig and a margin.
+ore_budget = 2400
+# The same for the caves: a cave 48 off dug toward, then its walls read.
+cave_budget = 2400
+# Caves rest this long once spent (five minutes): the strip runs meanwhile.
+cave_rest = 6000
+# Strip blocks with no ore seen and no raw iron gained before the place is spent and relocated.
+# Vanilla's middle iron (ore_iron_middle: 10 veins a chunk, size 9, triangular from -24 to 56)
+# puts about one vein in a one-wide tunnel's sight every 30 blocks at y 16 (an estimate: veins a
+# block of rock at the peak times the tunnel's sight cross-section, not measured); 96 is three.
+strip_budget = 96
+# The strip's ticks with no iron: 96 blocks at about 30 ticks a step is about 2,900 ticks, and a
+# strip that stalls cuts no blocks; twice that.
+strip_ticks = 6000
+# The deep dark (#78's relay: all 7 warden deaths were on pale-garden at iron depth, y 7 to 13):
+# no iron target, cave or strip tunnel within this of sculk seen, and feet within it relocate.
+# Vanilla's vibration ranges: a sculk sensor hears within 8 blocks, a calibrated one within 16
+# (the sensors' vibration listener radius), and a shrieker is set off by a sensor's tendrils clicking
+# within 8 of it (SculkShriekerBlockEntity's listener): 16 is a sensor's 8 and a shrieker's 8 beyond.
+dark_margin = 16
+# A "no fresh rock" near an earlier one is the same place, and the relocation takes it: nearer than a
+# staircase's six (STAIR_DEPTH: the stairs for fresh rock land six along and six down, so the level
+# below is another place) and within 3,000 ticks (race 46231410438, the judge's lane 0: bots found
+# no fresh rock at the same cell 1,000 to 1,200 ticks apart, a strip begun between each time).
+boxed_near = 6
+boxed_ticks = 3000
+# The iron-kit aim's stock (G3): 8 logs before the first descent, 32 planks: the first table,
+# pickaxes and sticks take about three logs, and the rest is a second table (4 planks), sticks for
+# two more stone pickaxes (2 planks) and fuel for the kit's seven smelts (5 planks at 1.5 items
+# each), with a margin. Judge race 46231410438: the kit bots spent 51,000 ticks in stairs up toward
+# a log for those planks. Looked for at most 6,000 ticks (the clean flow's provision_ticks).
+stock_logs = 8
+stock_ticks = 6000
+# Hurt with a shooter near, a mine row holds out of its sight: at or under 13 health
+# (shooter_retreat_health: a skeleton's arrow takes 3 to 4 in no armour, so 13 is two arrows from
+# the danger line of 8 and four from dead), until health is back over it or no shooter has been
+# near for 200 ticks (a skeleton draws and looses every 20 to 40 ticks, vanilla
+# RangedBowAttackGoal; ten seconds with none near is five volleys it did not fire). Judge race
+# 46810170999: 23 bots shot dead before the kit, walking back out to ore between retreats.
+hold_health = 13.0
+hold_clear = 200
+# On a tree's crown with no way down, the leaves under the feet are dug when the fall after is at
+# most 3 open cells: vanilla fall damage is the blocks fallen less 3 (LivingEntity
+# calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a
+# spruce's crown.
+canopy_drop = 3
+# <<< iron search (gen)
 # >>> pumpkin (issue 80, docs/problems/pumpkin.md): a carved pumpkin worn from the way down
 # through the End, so no stare provokes an enderman (EnderMan.isBeingStaredBy skips a player
 # wearing an item of the gaze_disguise_equipment tag, probe 45472254333; the tag is
@@ -1311,3 +1446,71 @@ whom_behaviour = false
 whom = true
 # <<< end (80)
 # <<< pumpkin
+
+# >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
+# made under the open sky in the race's second surface phase, before the bot counts as ready. No
+# fortress snapshot held a bow, arrows, string or feathers (probe 46171938966). Loot from the
+# 26.1.2 jar (probe 46174518379): a spider or cave spider drops 0 to 2 string, a chicken 0 to 2
+# feathers, a cobweb 1 string to anything but shears (blocks/cobweb.json), gravel flint at 0.1
+# (blocks/gravel.json); 3 string make the bow, one flint, stick and feather 4 arrows.
+[bow_kit]
+on = true
+# 16 arrows to start (issue 76 plan): four blazes at 4 hits each at full draw
+# (config/archery.toml: 20 health, 5 or 6 a hit); the bow stage's own bar,
+# world::stage::BOW_ARROWS, is 8. A bow with fewer still counts as ready; the count is noted.
+arrows = 16
+# The kit's clock: half a game day of overworld time (12,000 ticks), a first guess for the
+# snapshot run to judge from its noted cost; the end kit's bow phase took up to 18,000.
+ticks = 12000
+# With `night_hunt` off, the night is not walked: at dusk the kit ends (0 ticks sat out).
+night_wait = 0
+# By night spiders are hunted, only with the iron armour worn, over danger_health and with no
+# creeper within flee_radius; else the night is sat out in a hut (bow-mobs.md wall 4: 4 of 4
+# far-fortress bots ended the kit "night" at dusk with 0 string, and spiders spawn by night).
+night_hunt = true
+# The early give-up: no spider, string lying or exposed cobweb in sight for this many ticks
+# ends the kit. Wall 4's 8 typecraft bots spent 1,526 to 4,130 ticks on 12 walks and found
+# none; 3,000 cut the slow ones short. Now 600 (main's decision, 2026-12-02, bow-mobs.md 4d): the
+# paired race 46863918471 against 46863927857 showed the kit's cost as its first 3,300 ticks, 3,000
+# of them this wait with nothing in sight; string after the kit comes off-task (string_reach), so
+# the wait only covers a source about to come in sight. 600 is 30 s, a judgement, judged on the
+# next paired race.
+string_wait = 600
+# Huts the kit may build (one a night, one more after leaving it for a spider), a bound on the
+# blocks spent: a hut is given up at 24 blocks (lib.rs HUT_MAX).
+huts = 3
+# Prey seen within 48 (the end kit's bow_radius), drops within 24 (end_kit_bow's pick-up).
+radius = 48.0
+pick_radius = 24.0
+# Explore walks with nothing in sight, cobwebs and gravel cut: bounds on the tries, so a world
+# with no spiders or chickens near costs walks, not the clock alone.
+walks = 12
+webs = 6
+gravel_digs = 20
+# The string expected from a source (wall 4b: the source is chosen by expected yield, cobwebs
+# first). A cobweb drops 1 string to anything but shears or silk touch; a spider or cave spider
+# 0 to 2 (a uniform count, mean 1), from the 26.1.2 jar's loot_table/blocks/cobweb.json and
+# loot_table/entities/spider.json (read 2026-11-28).
+web_yield = 1.0
+spider_yield = 1.0
+# A cave spider this near a seen spawner counts as the spawner's: the spawner's default spawn
+# range is 4 blocks out (BaseSpawner spawnRange), doubled for the wander after it spawns (a
+# choice, not measured).
+spawner_near = 8.0
+# Wall 4c: when the give-up clock runs out by day the kit waits for the night and runs the night
+# hunt (its guards as above, the hut its held retreat) instead of ending. The longest wait is a
+# whole day's light, day time 0 to dusk: 12,542 ticks (world::time::DUSK, the 26.1.2 jar's
+# timeline/day.json `monsters_burn` false at 12542). The hunt's budget is one night, dusk to dawn:
+# 23,460 - 12,542 = 10,918 ticks (world::time::DAWN, the same track true again at 23460).
+dusk_wait = 12542
+night_budget = 10918
+# The night wait's climb from under ground starts early enough to be up before the dusk margin:
+# its eta is the blocks up times this. Measured: race 46212315589 lane 1 climbed its stairs from
+# y 65 to y 84 (19 blocks) between ticks 3,380 and 5,020 (1,640 ticks, 86 a block); rounded up.
+climb_block_ticks = 90
+# String is opportunistic (main's decision, 2026-12-02; bow-mobs.md 4d): a seen spider in the
+# dark this near is hunted during any task, with the night guards met. 16: a spider's own
+# follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
+# would come at the bot anyway; a guess at the detour, judged on the paired races.
+string_reach = 16.0
+# <<< 76

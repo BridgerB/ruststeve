@@ -32,6 +32,7 @@ fn case(bot: &str, stage: Option<Stage>, ending: Ending) -> Case {
         items_lost: BTreeMap::new(),
         swings_sent: 0,
         swings_landed: 0,
+        volley: None,
         health: Some(20.0),
         pos: Some([0.5, 64.0, 0.5]),
         dimension: Some("minecraft:overworld".to_owned()),

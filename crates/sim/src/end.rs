@@ -491,6 +491,23 @@ impl Sim {
                 .push(format!("attack {entity} out of reach"));
             return Ok(Vec::new());
         }
+        self.crystal_blown(entity)
+    }
+
+    /// A crystal ended by a strike or an arrow (issue 76): removed, its blast, and what the
+    /// blast does to the player.
+    pub(crate) fn crystal_blown(&mut self, entity: i32) -> Result<Vec<Wire>, EncodeError> {
+        let eye = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
+        let Some(at) = self
+            .survival
+            .life
+            .mobs
+            .get(&entity)
+            .filter(|m| m.dead_at.is_none())
+            .map(|m| m.pos)
+        else {
+            return Ok(Vec::new());
+        };
         if let Some(m) = self.survival.life.mobs.get_mut(&entity) {
             m.dead_at = Some(self.ticks);
         }

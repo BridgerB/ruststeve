@@ -138,7 +138,74 @@ pub struct Case {
     /// in place of the cut notes.
     #[serde(default)]
     pub story: Option<story::Story>,
+    // >>> 76 (volley)
+    /// The bow against mobs (issue 76, `plan::volley`): shots, hits, misses and kills by kind;
+    /// `None` for a run that shot no arrow and picked none up, and in older cases.
+    #[serde(default)]
+    pub volley: Option<VolleyCounts>,
+    // <<< 76
 }
+
+// >>> 76 (volley)
+/// A run's bow shots at mobs (issue 76), from the planner's `VolleyState`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VolleyCounts {
+    pub shots: u32,
+    /// A hit is the mob's hurt from the bot's arrow.
+    pub hits: u32,
+    pub misses: u32,
+    /// Shots whose mob left the entities with no hurt heard: neither hit nor miss.
+    pub unseen: u32,
+    /// Draws let go before the release.
+    pub let_go: u32,
+    pub pickups: u32,
+    pub arrows_picked: u32,
+    /// Kills after an arrow hit, by kind, with the arrows shot at those foes.
+    pub kills: Vec<KindKills>,
+    /// Steps out of a fireball's line the volley took in a fight begun for the bow.
+    pub dodges: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct KindKills {
+    pub kind: String,
+    pub kills: u32,
+    pub arrows: u32,
+}
+
+impl VolleyCounts {
+    pub fn of(v: &plan::volley::VolleyState) -> Option<Self> {
+        (v.shots > 0 || v.pickups > 0).then(|| Self {
+            shots: v.shots,
+            hits: v.hits,
+            misses: v.misses,
+            unseen: v.unseen,
+            let_go: v.let_go,
+            pickups: v.pickups,
+            arrows_picked: v.arrows_picked,
+            kills: v
+                .by_kind
+                .iter()
+                .map(|(k, kills, arrows)| KindKills {
+                    kind: k.name().unwrap_or("unknown").to_owned(),
+                    kills: *kills,
+                    arrows: *arrows,
+                })
+                .collect(),
+            dodges: v.dodges,
+        })
+    }
+
+    /// Arrows per kill of `kind` (a game name, `blaze`); `None` with none killed.
+    pub fn arrows_per_kill(&self, kind: &str) -> Option<f64> {
+        self.kills
+            .iter()
+            .find(|k| k.kind == kind && k.kills > 0)
+            .map(|k| f64::from(k.arrows) / f64::from(k.kills))
+    }
+}
+// <<< 76
 
 /// What the planner did in a run: its aim, whether it was met or the planner stopped stuck,
 /// walks started and why they failed, the longest any walk went without getting closer (the
@@ -283,6 +350,31 @@ impl Case {
                 "swings sent {}, landed {}",
                 self.swings_sent, self.swings_landed
             ),
+        ]);
+        // >>> 76 (volley): only for a run that shot.
+        if let Some(v) = &self.volley {
+            lines.push(format!(
+                "volley: shots {}, hits {}, misses {}, unseen {}, let go {}; kills {}; picked up {} arrows in {} walks",
+                v.shots,
+                v.hits,
+                v.misses,
+                v.unseen,
+                v.let_go,
+                if v.kills.is_empty() {
+                    "-".to_owned()
+                } else {
+                    v.kills
+                        .iter()
+                        .map(|k| format!("{} {} ({} arrows)", k.kind, k.kills, k.arrows))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                },
+                v.arrows_picked,
+                v.pickups
+            ));
+        }
+        // <<< 76
+        lines.extend([
             // The feet's cell is the position floored, as the planner has it: a position
             // rounded by eye reads one cell off (-18.3 is cell -19).
             format!(
@@ -1427,6 +1519,7 @@ mod text_tests {
             items_lost: BTreeMap::new(),
             swings_sent: 0,
             swings_landed: 0,
+            volley: None,
             health: Some(20.0),
             pos: Some([30.49940297953616, 31.0, -18.3]),
             dimension: Some("minecraft:the_nether".to_owned()),

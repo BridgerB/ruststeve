@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@29c452da clojurecraft@be85a92
+lastUpdated: 2026-12-01
+verifiedAgainst: ruststeve@a863ed0a clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -57,8 +57,13 @@ In the End a side whose floor neighbour and every cell under it to the dimension
 - A waypoint reached is a tick with no key held, except while the body sprints: then the walk steers on to the next waypoint the same tick, since a release ends the sprint (CI 46120536785: a stop and a start every few ticks).
 - A walk to within reach (`Walk::to_block`, `Arrive::Reach`) routes to `Goal::Reach`: `Near`'s range and the arrival's own rise rule (`path::reach_rise`, the block at most `PICKUP_RISE` over the feet), one function both read, so the route never ends where the walk cannot arrive. `Goal::Near` counts height in its range and took such a cell (probe 46126047959: the planner test's walk ended at (189, 72, 24) under the log at (189, 75, 24) and turned on the spot until NoProgress). A found route that still ends under its block is noted ("walk: route end under its block").
 
+## G3: a dig walk that runs out of ground (docs/problems/iron-search.md)
+A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends short of its goal. When the search ran out of ground (`Status::None`) and the route's end has the block out of `REACH`, `enclosed_short` says so and the mine (and the iron search's ore in sight) refuse the walk ("walk to … refused: ends short"): judge race 46231410438's rs-l00-b00 walked 13 blocks short of iron 24 up, back up its own stairs. A dig walk that fails at a cell with the block within reach (`in_reach_from`) digs it from there ("dig … from the walk's end") instead of refusing its area.
 ## Issue 70: a walk that looks elsewhere ([[strafe-moves]])
 `Walk::look_at(Some(point))` holds the eyes on a point while the walk goes on: each running tick the walk's own move (`step_facing`, unchanged) is turned by `moves::watching` into the same way with the look at the point's bearing, the keys from `moves::hold` (forward and a side with the sprint where the point lies within 90 of the way; a side, back and a side, or back with no sprint past that). `More::held` is the hold made, for the caller's ledger note. With no look (`None`, every walk but the End's dodges and pace) the controls are the walk's own, bit for bit (`a_walk_with_no_look_is_the_walk_it_was`). The walk's edge checks read cells, never the yaw.
+
+## Issue 71: in water (docs/problems/swim.md)
+- Every walk's cells wade and swim ([[pathfinding]]). Swimming (in water with the eyes under, off the ground, or over more water) the walk holds jump, a swim up that keeps the head out, unless the next waypoint is under the feet; a wade on a floor with the eyes out just walks (in thin water a held jump hops on and on), and the bank's lift takes the body onto a bank with no key, and a water waypoint counts as reached with the feet within `SWIM_REACH` (1.0) of its floor line, the body bobbing. A route that does not reach its goal is cut back to its last dry node when it starts on dry ground or passes any (a bot does not swim out to wait), noted "walk: partial route cut back out of water"; one all in water is kept. Notes: "walk: route through water" (cells waded and swum, each route) and "walk: swim up in water" (once a walk).
 
 ## See also
 - [[strafe-moves]] - the keys and the look.

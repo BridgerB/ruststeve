@@ -209,6 +209,19 @@ pub struct More {
     #[serde(default)]
     pub held: Option<crate::moves::Hold>,
     // <<< strafe
+    /// This walk has held jump in water to swim (issue 71), and said so once.
+    #[serde(default)]
+    pub swam: bool,
+}
+
+/// How far a body's feet may be from a water waypoint's floor line and have reached it
+/// (issue 71): swimming with jump held, the feet bob from under the surface cell's floor line
+/// to about half a block over it.
+pub const SWIM_REACH: f64 = 1.0;
+
+/// Is the block at `c` water (issue 71)?
+fn water_at(w: &World, (x, y, z): Cell) -> bool {
+    w.block_at(BlockPos::new(x, y, z)) == Some(data::BlockKind::Water)
 }
 
 /// A side of `feet` drops to lava: the cell beside its floor is lava, or open with lava within
@@ -242,6 +255,17 @@ fn horizontal(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5]
+}
+
+/// The block at `target` is within `REACH` of the eye of a body standing in `feet`.
+pub fn in_reach_from(feet: Cell, target: Cell) -> bool {
+    let eye = [
+        f64::from(feet.0) + 0.5,
+        f64::from(feet.1) + physics::EYE_HEIGHT,
+        f64::from(feet.2) + 0.5,
+    ];
+    let c = centre(target);
+    (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt() <= REACH
 }
 
 /// Yaw toward a point, Notchian (south 0, west +90): clojurecraft's `physics/look-at`.
@@ -431,6 +455,24 @@ impl Walk {
         }
     }
 
+    /// A route the search ran out of ground for (`Status::None`: every cell the bot can stand on
+    /// from here was tried) whose end is still out of `REACH` of the target: walking it gains
+    /// nothing a dig could use. Judge race 46231410438 (lane 0, rs-l00-b00 at 8240): a walk to
+    /// iron 24 up ended 13 blocks short, pulled the bot back up its staircase and failed `NoPath`.
+    pub fn enclosed_short(&self) -> bool {
+        self.route == Some(Status::None) && !self.ends_in_reach()
+    }
+
+    /// The route's last cell (the feet there) has the target within `REACH` of the eye.
+    pub fn ends_in_reach(&self) -> bool {
+        let end = self
+            .waypoints
+            .as_ref()
+            .and_then(|w| w.last().copied())
+            .or(self.more.from);
+        end.is_some_and(|e| in_reach_from(e, self.target))
+    }
+
     fn route(&mut self, w: &World, pos: [f64; 3], tick: u64) {
         let (nodes, weight) = if self.more.far {
             (FAR_NODES, FAR_WEIGHT)
@@ -444,7 +486,7 @@ impl Walk {
         } else {
             self.cells(w).blocking(self.more.blocked.clone())
         };
-        let r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
+        let mut r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
         self.expanded += u64::from(r.expanded);
         // A reach walk's goal is its arrival's rule (`Goal::Reach`): a found route that ends
         // where the arrival cannot hold is a bug of the goal, said if it ever comes.
@@ -456,6 +498,40 @@ impl Walk {
             self.more.said.push((
                 format!("walk: route end {end:?} under its block"),
                 format!("{:?} more than {PICKUP_RISE} over it", self.target),
+            ));
+        }
+        // Issue 71: a route that does not reach its goal never ends in water when it starts on
+        // dry ground or passes any: it is cut back to its last dry node (a bot does not swim out
+        // to wait for chunks; bot::escape's pit test went back into the pit it had left). One
+        // all in water is kept: a bot in spread water still moves (wall 33).
+        let mut cells = self.cells(w);
+        let mut wet = |c: Cell| cells.wadeable(c) || cells.swimmable(c);
+        let dry_from = r.from.is_some_and(|c| !wet(c));
+        let dry_on = r.waypoints.iter().any(|c| !wet(*c));
+        if r.status != Status::Found && (dry_from || dry_on) {
+            let before = r.waypoints.len();
+            while r.waypoints.last().is_some_and(|c| wet(*c)) {
+                r.waypoints.pop();
+                r.kinds.pop();
+            }
+            if r.waypoints.len() < before {
+                self.more.said.push((
+                    "walk: partial route cut back out of water".to_owned(),
+                    format!("{before} cells to {}; {:?}", r.waypoints.len(), r.status),
+                ));
+            }
+        }
+        // Issue 71: a route through water says how much it wades and swims.
+        let wade = r.waypoints.iter().filter(|c| cells.wadeable(**c)).count();
+        let swim = r.waypoints.iter().filter(|c| cells.swimmable(**c)).count();
+        if wade + swim > 0 {
+            self.more.said.push((
+                "walk: route through water".to_owned(),
+                format!(
+                    "{wade} cells waded, {swim} swum of {}; {:?}",
+                    r.waypoints.len(),
+                    r.status
+                ),
             ));
         }
         self.waypoints = Some(r.waypoints);
@@ -484,7 +560,7 @@ impl Walk {
 
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
     fn cells<'a>(&self, w: &'a World) -> path::Cells<'a> {
-        match (self.more.far, self.more.keep) {
+        let cells = match (self.more.far, self.more.keep) {
             (true, keep) if self.more.water => {
                 path::Cells::far_over_water(w, keep.unwrap_or(path::BRIDGE_RESERVE))
             }
@@ -492,6 +568,13 @@ impl Walk {
             (false, _) => path::Cells::new(w),
             (true, None) => path::Cells::far(w),
             (true, Some(keep)) => path::Cells::far_keeping(w, keep),
+        };
+        // Issue 71: every walk may wade and swim (docs/problems/swim.md), but an overland leg
+        // that bridges a river, which lays its way over the water as it always has.
+        if self.more.water {
+            cells
+        } else {
+            cells.wading()
         }
     }
 
@@ -621,7 +704,10 @@ impl Walk {
             };
             let (wx, wy, wz) = next;
             let wc = [f64::from(wx) + 0.5, f64::from(wy), f64::from(wz) + 0.5];
-            if horizontal(pos, wc) > WAYPOINT_REACH || (pos[1] - f64::from(wy)).abs() > 0.5 {
+            // A water waypoint (issue 71) is reached bobbing: a swimming body's feet ride from
+            // under the surface cell to half over it.
+            let rise = if water_at(w, next) { SWIM_REACH } else { 0.5 };
+            if horizontal(pos, wc) > WAYPOINT_REACH || (pos[1] - f64::from(wy)).abs() > rise {
                 break next;
             }
             self.at += 1;
@@ -651,7 +737,29 @@ impl Walk {
             pos[1].floor() as i32,
             pos[2].floor() as i32,
         )) == Some(data::BlockKind::SoulSand);
-        let out = (follow(body, next, soul), TaskStatus::Running);
+        let mut c = follow(body, next, soul);
+        // Issue 71: swimming, jump is held to swim up (vanilla's `jumpInLiquid`), so the head
+        // stays over the surface: in water with the eyes under, off the ground, or over more
+        // water. A wade on a floor with the eyes out walks (in thin water a held jump would hop
+        // on and on); a bank's lift needs no key. Never toward a waypoint under the feet.
+        let feet = path::feet_cell(pos);
+        let swimming = body.in_water
+            && (body.eye_in_water || !body.on_ground || water_at(w, (feet.0, feet.1 - 1, feet.2)));
+        if swimming && f64::from(next.1) >= pos[1].floor() {
+            c.jump = true;
+            if !self.more.swam {
+                self.more.swam = true;
+                self.more.said.push((
+                    "walk: swim up in water".to_owned(),
+                    format!(
+                        "feet {:?}, eyes under {}, next {next:?}; jump held",
+                        path::feet_cell(pos),
+                        body.eye_in_water
+                    ),
+                ));
+            }
+        }
+        let out = (c, TaskStatus::Running);
         self.edge_sneak(w, body, next, out)
     }
 

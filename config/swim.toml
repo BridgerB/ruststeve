@@ -1,0 +1,72 @@
+# Water, every number read from the 26.1.2 client jar (issue 71, docs/problems/swim.md).
+#
+# Source: probe 46823358099 on main (5d4f8afb), `javap -c -p -constants` of the 26.1.2 client
+# jar from Mojang's version manifest (LivingEntity, Entity, Player, LocalPlayer, FlowingFluid; the
+# client jar carries the server's classes too). Each value names the class and method it was read
+# from. The jar's floats are written as the double the client widens them to. The physics mirrors
+# them as constants (the core reads no files); the test crates/physics/tests/swim_config.rs holds
+# the two equal. The prose is in brain/ruststeve/design/physics.md; the findings in
+# docs/problems/swim.md "Measured".
+
+[state]
+# Entity.getFluidInteractionBox: getBoundingBox().deflate(0.001). Entity.updateFluidInteraction
+# sets wasTouchingWater from EntityFluidInteraction.isInFluid(WATER) over that box; isInWater()
+# is wasTouchingWater. A body is in water by any touch of the deflated box (the 1.12 rule,
+# clojurecraft's, contracted it 0.4 from top and bottom).
+# EntityFluidInteraction.update (probe 46824817325): over the cells the box overlaps, a fluid
+# counts where cellY + FluidState.getHeight >= the box's minY; its height is the most of that
+# top less minY; the eyes are in it when the eye's cell is the fluid's and cellY <= getEyeY() <=
+# top (no offset: physics::eye_in_water's rule).
+deflate = 0.001
+# Entity.getFluidJumpThreshold: getEyeHeight() < 0.4 ? 0.0 : 0.4. The player's eye is 1.62.
+jump_threshold = 0.4
+
+[jump]
+# LivingEntity.aiStep, jumping and isAffectedByFluids: h = getFluidHeight(WATER) (lava's when
+# isInLava); inWater = isInWater() && h > 0. inWater && (!onGround() || h > threshold) ->
+# jumpInLiquid(WATER); else isInLava() && (!onGround() || h > threshold) -> jumpInLiquid(LAVA);
+# else (onGround() || inWater && h <= threshold) && noJumpDelay == 0 -> jumpFromGround(),
+# noJumpDelay = 10. Not jumping sets noJumpDelay = 0.
+# LivingEntity.jumpInLiquid: deltaMovement.add(0, 0.03999999910593033d, 0).
+swim_up = 0.03999999910593033
+# LivingEntity.goDownInWater: deltaMovement.add(0, -0.03999999910593033d, 0).
+swim_down = 0.03999999910593033
+
+[travel]
+# LivingEntity.travel: shouldTravelInFluid (isInWater() or isInLava(), affected by fluids) ->
+# travelInFluid -> travelInWater(input, getEffectiveGravity(), vy <= 0, getY()).
+# LivingEntity.travelInWater: f = isSprinting() ? 0.9f : getWaterSlowDown() (0.8f); speed =
+# 0.02f; e = WATER_MOVEMENT_EFFICIENCY attribute (0 without depth strider), halved off the
+# ground; e > 0: f += (0.54600006f - f) e, speed += (getSpeed() - speed) e; DOLPHINS_GRACE: f =
+# 0.96f. moveRelative(speed, input); move(SELF, deltaMovement); horizontalCollision &&
+# onClimbable(): vy = 0.2; deltaMovement.multiply(f, 0.800000011920929d, f);
+# getFluidFallingAdjustedMovement; jumpOutOfFluid(oldY).
+acceleration = 0.019999999552965164
+drag = 0.800000011920929
+sprint_drag = 0.8999999761581421
+# getFluidFallingAdjustedMovement(gravity, falling, v): gravity != 0 and not sprinting: v.y -
+# gravity / 16 (the -0.003 branch asks |v.y - 0.005| >= 0.003 and |v.y - gravity / 16| < 0.003,
+# never both for the player's gravity of 0.08). 0.08 / 16:
+gravity = 0.005
+# LivingEntity.jumpOutOfFluid(oldY): horizontalCollision && isFree(v.x, v.y + 0.6000000238418579
+# - getY() + oldY, v.z) -> deltaMovement = (v.x, 0.30000001192092896, v.z). The physics keeps
+# clojurecraft's round 0.6 and 0.3 (OUT_OF_LIQUID_IMPULSE, BANK_PROBE).
+bank_probe = 0.6000000238418579
+bank_lift = 0.30000001192092896
+
+[swim]
+# Not modelled (the body never sprints in water; docs/problems/swim.md). Entity.updateSwimming:
+# swimming ? sprinting && isInWater() : sprinting && isUnderWater() && the feet block's fluid is
+# water. LocalPlayer.isSprintingPossible refuses isInShallowWater() (in water, the eyes out);
+# LocalPlayer.canStartSprinting allows a start under water. Player.travel, swimming: y = the
+# look's y; d = y < -0.2 ? 0.085 : 0.06; y <= 0, jumping, or fluid at (x, getY() + 1 - 0.1, z):
+# vy += (y - vy) d.
+look_down = -0.2
+lift_down = 0.085
+lift = 0.06
+
+[pace]
+# A steady walk or swim in water against the plain walk: (acceleration / (1 - drag)) /
+# (0.1 / (1 - 0.546)): 0.454 (physics::water_pace_factor; a route's cost per cell in water is its
+# inverse, 2.2).
+water = 0.454

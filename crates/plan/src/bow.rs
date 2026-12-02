@@ -375,6 +375,194 @@ pub fn yaw_gap(a: f64, b: f64) -> f64 {
     d.min(360.0 - d)
 }
 
+// ------------------------------------------------------------------ a moving target (issue 76)
+
+/// A target's box: half its width round the feet (x and z) and its height over them.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Body {
+    pub half: f64,
+    pub height: f64,
+}
+
+/// A crystal as a `Body` (still; `EntityType.END_CRYSTAL`, 2 by 2).
+pub const CRYSTAL: Body = Body {
+    half: CRYSTAL_HALF,
+    height: CRYSTAL_HEIGHT,
+};
+
+/// A kind's box from the generated entity data (`EntityType.getWidth`, `getHeight`: the
+/// type's default dimensions, so a baby or a big slime is off), the crystal's from its own
+/// constants (the table holds the living types only). `None` for a kind the table does not hold.
+pub fn body_of(kind: EntityKind) -> Option<Body> {
+    if kind == EntityKind::EndCrystal {
+        return Some(CRYSTAL);
+    }
+    data::generated::mobs::mob(kind).map(|m| Body {
+        half: m.width / 2.0,
+        height: m.height,
+    })
+}
+
+/// The lead is iterated at most this many times (the flight's ticks settle in two or three: a
+/// target at 4 b/s moves 0.2 a tick against the arrow's 3).
+const LEAD_ITERS: usize = 8;
+/// The lead has settled when the flight's ticks change by less than this.
+const LEAD_SETTLED: f64 = 0.1;
+/// No lead over a flight longer than this many ticks: a mob's path is a guess a second and a
+/// half on (a walk turns, a blaze bobs), and the spread at 40 ticks' range is already wide.
+pub const LEAD_CAP: f64 = 30.0;
+
+/// The ticks (with the fraction of the last) the flight shot at `pitch` takes to go `flat`
+/// across; `None` if it never goes that far in `FLIGHT_TICKS`.
+pub fn ticks_to(flat: f64, pitch: f64) -> Option<f64> {
+    let p = pitch.to_radians();
+    let (mut h, mut vh) = (0.0f64, SPEED * p.cos());
+    for i in 0..FLIGHT_TICKS {
+        if h + vh >= flat {
+            let t = if vh > 0.0 { (flat - h) / vh } else { 0.0 };
+            return Some(f64::from(u32::try_from(i).unwrap_or(u32::MAX)) + t);
+        }
+        h += vh;
+        vh *= DRAG;
+    }
+    None
+}
+
+/// The box of `body` with its feet at `pos`, grown by `margin`.
+pub fn body_box(pos: P, body: Body, margin: f64) -> (P, P) {
+    let h = body.half + margin;
+    (
+        [pos[0] - h, pos[1] - margin, pos[2] - h],
+        [pos[0] + h, pos[1] + body.height + margin, pos[2] + h],
+    )
+}
+
+/// Where the feet at `pos` moving at `vel` a tick are `t` ticks on.
+fn ahead(pos: P, vel: P, t: f64) -> P {
+    [
+        pos[0] + vel[0] * t,
+        pos[1] + vel[1] * t,
+        pos[2] + vel[2] * t,
+    ]
+}
+
+fn dist(a: P, b: P) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+/// The aim from feet at `feet` at a target whose feet are at `pos`, moving at `vel` blocks a
+/// server tick, its box `body`: the low arc at its middle where it will be when the arrow comes
+/// (the flight's ticks and the lead iterated to a fixed point, at most `LEAD_ITERS` times and
+/// never over `LEAD_CAP` ticks), then the whole flight checked against the box where it is each
+/// tick (grown by the margin for the arrow's age) and the cells `blocked` says no arrow passes.
+/// The range is to where the target will be; `Near` when it is or will be nearer than
+/// `min_range`. A still target (`vel` zero) is `aim_with`'s low arc at a box of any size. Pure.
+pub fn aim_moving(
+    feet: P,
+    pos: P,
+    vel: P,
+    body: Body,
+    min_range: f64,
+    max_range: f64,
+    blocked: &mut impl FnMut(Cell) -> bool,
+) -> Result<Aim, Miss> {
+    let from = start(feet);
+    let middle = |p: P| [p[0], p[1] + body.height / 2.0, p[2]];
+    let mut t = 0.0f64;
+    let mut pitch = None;
+    for _ in 0..LEAD_ITERS {
+        let mid = middle(ahead(pos, vel, t));
+        let flat = (mid[0] - from[0]).hypot(mid[2] - from[2]);
+        let p = solve_pitch(flat, mid[1] - from[1]).ok_or(Miss::NoArc)?;
+        let next = ticks_to(flat, p).ok_or(Miss::NoArc)?;
+        if next > LEAD_CAP {
+            return Err(Miss::Far);
+        }
+        let settled = (next - t).abs() < LEAD_SETTLED;
+        (t, pitch) = (next, Some(p));
+        if settled {
+            break;
+        }
+    }
+    let pitch = pitch.ok_or(Miss::NoArc)?;
+    let there = ahead(pos, vel, t);
+    let range = dist(feet, there);
+    if range.min(dist(feet, pos)) < min_range {
+        return Err(Miss::Near);
+    }
+    if range > max_range {
+        return Err(Miss::Far);
+    }
+    let yaw = yaw_toward(from, middle(there));
+    fly_moving(from, pos, vel, body, range, yaw, pitch, blocked)
+}
+
+/// The flight along `yaw` and `pitch` from `from`, checked tick by tick against the box of
+/// `body` where the target is that tick (its feet at `pos` moving at `vel`; the arrow ticks
+/// after the mobs that were there before it, so its tick `i` meets the box `i + 1` ticks on)
+/// and the cells `blocked` says no arrow passes. The crystal's check is this with `vel` zero.
+#[allow(clippy::too_many_arguments)]
+fn fly_moving(
+    from: P,
+    pos: P,
+    vel: P,
+    body: Body,
+    range: f64,
+    yaw: f64,
+    pitch: f64,
+    blocked: &mut impl FnMut(Cell) -> bool,
+) -> Result<Aim, Miss> {
+    // The pitch as it is sent (f32), so the check flies what the server will.
+    #[allow(clippy::cast_possible_truncation)]
+    let sent = pitch as f32;
+    let d = direction(yaw, f64::from(sent));
+    let v = [d[0] * SPEED, d[1] * SPEED, d[2] * SPEED];
+    let points = fly(from, v, FLIGHT_TICKS);
+    for (i, pair) in points.windows(2).enumerate() {
+        let (a, b) = (pair[0], pair[1]);
+        let age = f64::from(u32::try_from(i + 1).unwrap_or(u32::MAX));
+        let at = ahead(pos, vel, age);
+        let (lo, hi) = body_box(at, body, margin_at(i));
+        let hit = segment_box(a, b, lo, hi);
+        let end = hit.unwrap_or(1.0);
+        let len = dist(a, b);
+        let samples = (len / STEP).ceil().max(1.0);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = samples as u32;
+        for s in 0..n {
+            let t = f64::from(s) / samples;
+            if t >= end {
+                break;
+            }
+            let q = [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t,
+            ];
+            let c = path::feet_cell(q);
+            if blocked(c) {
+                return Err(Miss::Blocked(c));
+            }
+        }
+        if hit.is_some() {
+            return Ok(Aim {
+                yaw,
+                pitch: sent,
+                ticks: u32::try_from(i + 1).unwrap_or(u32::MAX),
+                range,
+                high: false,
+            });
+        }
+        // Past the target across (where it is this tick): it went wide.
+        if (b[0] - from[0]).hypot(b[2] - from[2])
+            > (at[0] - from[0]).hypot(at[2] - from[2]) + 2.0 * (body.half + MARGIN)
+        {
+            break;
+        }
+    }
+    Err(Miss::Wide)
+}
+
 // ------------------------------------------------------------------ the shot
 
 /// Where a shot stands.

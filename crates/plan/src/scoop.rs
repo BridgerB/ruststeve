@@ -86,6 +86,9 @@ pub struct Scoop {
     /// what the server took; the third, the exact line passing what the server refused.
     #[serde(default)]
     pub uses: [u32; 4],
+    /// A glass bottle filled, not a bucket (issue 85): done when one more water potion is held.
+    #[serde(default)]
+    pub bottle: bool,
     /// Whether the stand routed to sees a face of the source by the exact line from its middle
     /// (`Some(true)`), by the sampled line only (`Some(false)`), or no stand was routed (`None`):
     /// the trail says which, so a race counts the exact-first stands (cast.md wall 1).
@@ -428,7 +431,16 @@ impl Scoop {
             uses: [0; 4],
             stand_exact: None,
             sampled_skipped: 0,
+            bottle: false,
         }
+    }
+
+    /// A glass bottle filled with water at `target` (issue 85): a scoop's walk, stand and aim, the
+    /// bottle held instead of the bucket. The source stays (a bottle takes no water from it).
+    pub fn bottle(target: Cell, tick: u64) -> Self {
+        let mut s = Self::new(target, tick);
+        s.bottle = true;
+        s
     }
 
     /// The uses, the one sent last counted as filled: a cast drops its refill the tick its
@@ -543,6 +555,9 @@ impl Scoop {
     }
 
     fn held_filled(&self, w: &World) -> i32 {
+        if self.bottle {
+            return crate::brew::potions_held(w, "water");
+        }
         crate::held(w)
             .get(&bucket_of(self.fluid))
             .copied()
@@ -636,7 +651,12 @@ impl Scoop {
             }
             Stage::Aim { since } => {
                 let since = *since;
-                match hold::toward(w, ItemKind::Bucket) {
+                let item = if self.bottle {
+                    ItemKind::GlassBottle
+                } else {
+                    ItemKind::Bucket
+                };
+                match hold::toward(w, item) {
                     Hold::Held => {}
                     Hold::Act(a) => return (still, Some(a), ScoopStatus::Running),
                     Hold::Wait => return (still, None, ScoopStatus::Running),

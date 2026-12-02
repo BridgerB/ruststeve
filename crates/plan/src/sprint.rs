@@ -487,6 +487,7 @@ impl Plan {
             | Task::Throw(_)
             | Task::Dragon(_)
             | Task::Stash(_)
+            | Task::Brew(_)
             | Task::Fetch(_) => (inner, None),
         }
     }

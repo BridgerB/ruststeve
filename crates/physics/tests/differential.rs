@@ -123,15 +123,32 @@ fn b(v: bool) -> &'static str {
 /// from where it stood (`LivingEntity.travelInAir`'s `onGround()` before the move). A walk from a
 /// fixture's standing start diverges on its first tick: the start has no downward velocity, so
 /// tick 0 does not land.
-const DIVERGING: [&str; 7] = [
+const DIVERGING: [&str; 6] = [
     "flat-walk",
     "wall",
     "jump-onto-block",
     "carpet",
     "off-a-ledge",
-    "bank-impulse",
     "turning-walk",
 ];
+
+/// The scenarios with water, left out of the comparison by design since issue 71: the step's
+/// water follows the 26.1.2 jar (config/swim.toml; in water by any touch of the box deflated by
+/// 0.001, where clojurecraft contracts it 0.4 from top and bottom as 1.12 did; the jar's widened
+/// floats), so it parts from clojurecraft from the first tick in water. `tests/swim_config.rs`
+/// checks them against the jar's rules instead.
+const VANILLA_WATER: [&str; 5] = [
+    "sink-in-water",
+    "swim-up",
+    "sneak-down-in-water",
+    "bank-impulse",
+    "flowing-water",
+];
+
+/// A scenario with water in it.
+fn has_water(s: &Scenario) -> bool {
+    s.fluids.iter().any(|(_, f)| f.kind == FluidKind::Water)
+}
 
 const GROUND_INERTIA: f64 = physics::GROUND_INERTIA;
 const AIR_INERTIA: f64 = physics::AIR_INERTIA;
@@ -245,6 +262,15 @@ fn every_tick_equals_clojurecraft() {
     let mut ticks = 0;
     let mut wrong = Vec::new();
     for s in scenarios() {
+        assert_eq!(
+            VANILLA_WATER.contains(&s.name.as_str()),
+            has_water(&s),
+            "{}: listed as vanilla water",
+            s.name
+        );
+        if has_water(&s) {
+            continue;
+        }
         let solid = |x: i32, y: i32, z: i32| {
             s.solids
                 .iter()
@@ -300,6 +326,15 @@ fn every_step_from_clojurecraft_state_agrees() {
     let mut parted = 0;
     let mut wrong = Vec::new();
     for s in scenarios() {
+        assert_eq!(
+            VANILLA_WATER.contains(&s.name.as_str()),
+            has_water(&s),
+            "{}: listed as vanilla water",
+            s.name
+        );
+        if has_water(&s) {
+            continue;
+        }
         let solid = |x: i32, y: i32, z: i32| {
             s.solids
                 .iter()
@@ -330,7 +365,13 @@ fn every_step_from_clojurecraft_state_agrees() {
             prev = body_of(w);
         }
     }
-    assert_eq!(ticks, want.len(), "every expected tick was run");
+    // Every expected tick but the water scenarios' (`VANILLA_WATER`, left out by design).
+    let water: usize = scenarios()
+        .iter()
+        .filter(|s| has_water(s))
+        .map(|s| s.ticks.len())
+        .sum();
+    assert_eq!(ticks + water, want.len(), "every expected tick was run");
     assert!(
         parted > 0,
         "the inertia rules never part: the test tests nothing"

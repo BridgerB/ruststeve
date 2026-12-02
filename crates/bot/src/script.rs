@@ -467,6 +467,10 @@ pub enum Script {
     /// and let go `plan::bow::DRAW_HOLD` ticks later: does an arrow from the ground destroy it?
     Bow { at: u64 },
     // <<< E8
+    /// Issue 76's b rows (`bowmob:<at>`): standing still aimed by `plan::bow::aim_moving` at the
+    /// nearest live mob within 64, led by its seen velocity; the use at tick `at`, the release
+    /// `plan::bow::DRAW_HOLD` ticks later: does the led arrow hit a still or a walking mob?
+    BowMob { at: u64 },
     // >>> food (78)
     /// Issue 78's f01 (`fish:<at>:<yaw>:<pitch>`): standing still looking along `yaw` and
     /// `pitch`, use the held fishing rod at tick `at` (a cast), then use it once more when the
@@ -484,6 +488,8 @@ pub enum Script {
     /// `physics::sprint_allowed` holds, so never without a forward impulse), each at most once,
     /// named in that order: `keys:b:90` backs east facing west, `keys:l:0` strafes east facing
     /// south, `keys:r:180` strafes east facing north, `keys:fl:0` walks south-east facing south.
+    /// Issue 71 adds `j` (jump, named last): `keys:j:0` swims up in place, `keys:fj:90` swims
+    /// west holding jump.
     Keys {
         yaw: f64,
         forward: bool,
@@ -491,6 +497,8 @@ pub enum Script {
         left: bool,
         right: bool,
         sprint: bool,
+        #[serde(default)]
+        jump: bool,
     },
     // >>> crit (74)
     /// Issue 74's c01 rows (`crit:<mode>`): `CRIT_BLOWS` full-charge blows on the nearest mob
@@ -690,6 +698,32 @@ fn bow_aim(w: &World) -> Option<plan::bow::Aim> {
 }
 // <<< E8
 
+/// Issue 76: the nearest live monster within 64 (a row's target; the animals a real arena holds
+/// are not: parity 46174012337's b01 took a squid 27 off in a pond for its target and never
+/// aimed), and the led aim at it. Its position is carried forward by its seen velocity over the
+/// sample's age and one tick more (the release goes out before the tick's look).
+fn bow_mob_aim(w: &World) -> Option<plan::bow::Aim> {
+    let body = w.body?;
+    let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>();
+    let e = w
+        .entities
+        .values()
+        .filter(|e| !e.dead && e.kind != data::EntityKind::EndCrystal)
+        .filter(|e| {
+            data::generated::mobs::mob(e.kind)
+                .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Monster)
+        })
+        .filter(|e| d(e.pos) <= 64.0 * 64.0)
+        .min_by(|a, b| d(a.pos).total_cmp(&d(b.pos)))?;
+    let target = plan::bow::body_of(e.kind)?;
+    let vel = e.seen_vel_now(w.ticks).unwrap_or([0.0; 3]);
+    #[allow(clippy::cast_precision_loss)]
+    let age = e.seen_vel_at.map_or(0, |at| w.ticks.saturating_sub(at)) as f64 + 1.0;
+    let pos = [0, 1, 2].map(|i| e.pos[i] + vel[i] * age);
+    let mut blocked = |c: (i32, i32, i32)| w.solid(c.0, c.1, c.2).is_some();
+    plan::bow::aim_moving(body.pos, pos, vel, target, 0.0, 64.0, &mut blocked).ok()
+}
+
 /// Reach of a use along the look (`Player.blockInteractionRange`: 4.5).
 const USE_REACH: f64 = 4.5;
 
@@ -728,6 +762,11 @@ impl Script {
             Script::Fetch { at, home } => fetch_controls(w, tick > at, home),
             // >>> E8
             Script::Bow { .. } => bow_aim(w).map_or_else(Controls::default, |a| Controls {
+                yaw: a.yaw,
+                pitch: Some(a.pitch),
+                ..Controls::default()
+            }),
+            Script::BowMob { .. } => bow_mob_aim(w).map_or_else(Controls::default, |a| Controls {
                 yaw: a.yaw,
                 pitch: Some(a.pitch),
                 ..Controls::default()
@@ -817,12 +856,14 @@ impl Script {
                 left,
                 right,
                 sprint,
+                jump,
             } => Controls {
                 forward,
                 back,
                 left,
                 right,
                 sprint,
+                jump,
                 yaw,
                 ..Controls::default()
             },
@@ -860,7 +901,7 @@ impl Script {
             },
             Script::Crystal { .. } | Script::Dragon { .. } => Controls::default(),
             // >>> E8
-            Script::Bow { .. } => Controls::default(),
+            Script::Bow { .. } | Script::BowMob { .. } => Controls::default(),
             // <<< E8
             Script::Clutch { yaw, walk, .. } | Script::Pour { yaw, walk, .. } => Controls {
                 forward: tick < walk,
@@ -929,7 +970,7 @@ impl Script {
                 }
             }
             // >>> E8
-            Script::Bow { at } => {
+            Script::Bow { at } | Script::BowMob { at } => {
                 if tick == at {
                     vec![Act::UseItem]
                 } else if tick == at + plan::bow::DRAW_HOLD {
@@ -1235,6 +1276,7 @@ impl Script {
                 left,
                 right,
                 sprint,
+                jump,
             } => {
                 let keys: String = [
                     (forward, 'f'),
@@ -1242,6 +1284,7 @@ impl Script {
                     (left, 'l'),
                     (right, 'r'),
                     (sprint, 's'),
+                    (jump, 'j'),
                 ]
                 .iter()
                 .filter(|(held, _)| *held)
@@ -1276,6 +1319,7 @@ impl Script {
             Script::Pour { yaw, walk, before } => format!("pour:{yaw}:{walk}:{before}"),
             // >>> E8
             Script::Bow { at } => format!("bow:{at}"),
+            Script::BowMob { at } => format!("bowmob:{at}"),
             // <<< E8
             // >>> crit (74)
             Script::Crit { mode } => format!("crit:{}", mode.name()),
@@ -1330,12 +1374,12 @@ impl Script {
         Some(Script::SprintForward { yaw, jump, from })
     }
 
-    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s`, none twice.
+    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s j`, none twice.
     fn parse_keys(s: &str) -> Option<Script> {
         let (keys, yaw) = s.strip_prefix("keys:")?.split_once(':')?;
         let held = |c: char| keys.chars().filter(|k| *k == c).count();
-        let known = keys.chars().all(|k| "fblrs".contains(k));
-        let once = "fblrs".chars().all(|c| held(c) <= 1);
+        let known = keys.chars().all(|k| "fblrsj".contains(k));
+        let once = "fblrsj".chars().all(|c| held(c) <= 1);
         if keys.is_empty() || !known || !once {
             return None;
         }
@@ -1346,6 +1390,7 @@ impl Script {
             left: held('l') == 1,
             right: held('r') == 1,
             sprint: held('s') == 1,
+            jump: held('j') == 1,
         })
     }
 
@@ -1459,6 +1504,11 @@ impl Script {
             });
         }
         // >>> E8
+        if let Some(at) = s.strip_prefix("bowmob:") {
+            return Some(Script::BowMob {
+                at: at.parse().ok()?,
+            });
+        }
         if let Some(at) = s.strip_prefix("bow:") {
             return Some(Script::Bow {
                 at: at.parse().ok()?,
@@ -1557,6 +1607,7 @@ mod tests {
                 before: 3,
             },
             Script::Bow { at: 10 },
+            Script::BowMob { at: 30 },
             Script::Keys {
                 yaw: 90.0,
                 forward: false,
@@ -1564,6 +1615,7 @@ mod tests {
                 left: false,
                 right: false,
                 sprint: false,
+                jump: false,
             },
             Script::Keys {
                 yaw: 0.0,
@@ -1572,6 +1624,16 @@ mod tests {
                 left: true,
                 right: false,
                 sprint: true,
+                jump: false,
+            },
+            Script::Keys {
+                yaw: 90.0,
+                forward: true,
+                back: false,
+                left: false,
+                right: false,
+                sprint: false,
+                jump: true,
             },
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
@@ -1594,7 +1656,18 @@ mod tests {
                 ..Controls::default()
             })
         );
-        for bad in ["keys::0", "keys:ff:0", "keys:x:0", "keys:b", "keys:b:west"] {
+        assert_eq!(
+            Script::parse("keys:jf:90").map(Script::name),
+            Some("keys:fj:90".to_owned())
+        );
+        for bad in [
+            "keys::0",
+            "keys:ff:0",
+            "keys:jj:0",
+            "keys:x:0",
+            "keys:b",
+            "keys:b:west",
+        ] {
             assert_eq!(Script::parse(bad), None, "{bad}");
         }
     }

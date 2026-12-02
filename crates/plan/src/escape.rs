@@ -3,8 +3,9 @@
 //!
 //! - **The trap**, re-derived every tick with hysteresis (`Traps::tick`): lava on any contact; a
 //!   fire block the body touches; water once the eyes have been under for `TRAP_AFTER_TICKS` or
-//!   the body afloat for `AFLOAT_AFTER_TICKS`. A water or lava trap holds until dry land has been
-//!   held `DRY_TICKS_TO_CLEAR` ticks (a one-tick bob is not out).
+//!   the body afloat for `AFLOAT_AFTER_TICKS` (not while it swims on with the eyes out, issue
+//!   71). A water or lava trap holds until dry land has been held `DRY_TICKS_TO_CLEAR` ticks (a
+//!   one-tick bob is not out).
 //! - **Water** (`swim-out`): one bank, chosen once and held (the siblings re-picked every tick
 //!   and swam in circles): the nearest standable dry cell within `BANK_RADIUS` on the plane, from
 //!   `BANK_DROP` below the water's surface to `BANK_RISE` above it. Forward and jump into it: the
@@ -98,7 +99,26 @@ pub struct Traps {
     pub afloat: u32,
     pub dry: u32,
     pub kind: Option<TrapKind>,
+    /// Ticks in a row afloat but swimming on with the eyes out (issue 71, `SWIM_PACE`): the
+    /// afloat count waits while they run. The planner notes each run as it starts.
+    #[serde(default)]
+    pub swimming: u32,
+    /// Ticks in water since dry land, swimming or not (issue 71): `SOAK_AFTER_TICKS` of them is
+    /// a trap, the bound on a swim on purpose.
+    #[serde(default)]
+    pub soaked: u32,
 }
+
+/// In water this long without dry land (30 s, a swim of about 60 blocks at water's pace) is a
+/// trap however it swims (issue 71): a bot that wades a sealed pocket on explores that go
+/// nowhere, its head out, is taken to a bank or a notch.
+pub const SOAK_AFTER_TICKS: u32 = 600;
+
+/// Afloat with the eyes out and moving at least this fast on the plane, blocks a tick, is a swim
+/// on purpose, not a trap (issue 71): a steady swim keeps 0.078 a tick after water's drag
+/// (`physics::WATER_ACCELERATION × 0.98 × WATER_DRAG / (1 - WATER_DRAG)`), a body afloat with
+/// nowhere to go next to nothing. Two thirds of the swim's.
+pub const SWIM_PACE: f64 = 0.05;
 
 fn kind_at(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
@@ -215,14 +235,40 @@ impl Traps {
     pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {
         let at_door = door && lava_door_at(w, feet_cell(body.pos)).is_some();
         self.wet = if body.eye_in_water { self.wet + 1 } else { 0 };
-        self.afloat = if afloat(w, body) { self.afloat + 1 } else { 0 };
+        // Issue 71: a route may swim; afloat with the eyes out and swimming on is no trap (the
+        // eyes under still are, and the air rule watches the air).
+        let swim_on = !body.eye_in_water && body.vel[0].hypot(body.vel[2]) >= SWIM_PACE;
+        let floating = afloat(w, body);
+        self.swimming = if floating && swim_on {
+            self.swimming + 1
+        } else {
+            0
+        };
+        // Swimming on holds the count (never clears it): a body that swims a little and floats
+        // a little in a pocket with no way out still springs the trap.
+        self.afloat = match (floating, swim_on) {
+            (false, _) => 0,
+            (true, true) => self.afloat,
+            (true, false) => self.afloat + 1,
+        };
         self.dry = if dry_land(w, body) { self.dry + 1 } else { 0 };
+        // Cleared only by dry land: a bob out of the water at the surface holds the count.
+        self.soaked = if self.dry > 0 {
+            0
+        } else if body.in_water || floating {
+            self.soaked + 1
+        } else {
+            self.soaked
+        };
         let held = self
             .kind
             .filter(|k| *k != TrapKind::Fire && self.dry < DRY_TICKS_TO_CLEAR);
         self.kind = if body.in_lava || at_door {
             Some(TrapKind::Lava)
-        } else if self.wet >= TRAP_AFTER_TICKS || self.afloat >= AFLOAT_AFTER_TICKS {
+        } else if self.wet >= TRAP_AFTER_TICKS
+            || self.afloat >= AFLOAT_AFTER_TICKS
+            || self.soaked >= SOAK_AFTER_TICKS
+        {
             Some(TrapKind::Water)
         } else if touching_fire(w, body.pos) {
             Some(TrapKind::Fire)
@@ -803,7 +849,16 @@ impl Escape {
         (
             Controls {
                 forward: !there,
-                jump: body.in_water || body.in_lava || body.horizontal_collision,
+                // Issue 71: afloat, pressing into the wall with the eyes out, jump is let go: under
+                // the jar's rules the bank's lift (0.3, the only one) asks the box free of solids
+                // and water 0.6 up, which under a notch two high holds only once the feet sink 0.4
+                // under its floor; a held jump kept them bobbing at the surface (bot::escape's pit
+                // tests). On the floor of shallow water jump stays held: it swims the box up out of
+                // the water the lift asks it free of (parity 46835062117, p04-wade-out).
+                jump: (body.in_water
+                    && (body.eye_in_water || !body.horizontal_collision || body.on_ground))
+                    || body.in_lava
+                    || (!body.in_water && body.horizontal_collision),
                 sneak: false,
                 yaw: self.yaw,
                 pitch: None,
