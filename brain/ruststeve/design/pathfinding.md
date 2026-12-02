@@ -6,7 +6,7 @@ tags: [plan, path, astar, routes, core]
 aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, AwayOpen, open_run, budget, expansions, start_cell]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@d2b1e6e3 clojurecraft@be85a92
+verifiedAgainst: ruststeve@e16b01cc clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -70,7 +70,7 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 - **`Cells::wading`**, turned on by the walker for every walk but an overland leg that bridges a river (plain `plan` keeps clojurecraft's rule for the route differential): a 1-deep water cell over a floor with the head's cell clear is a node (`wadeable`), and a water surface over deeper water with the head in air another (`swimmable`), reached by `MoveKind::Swim` (one cell on the level, four ways). A move's feet cell may be water (`Need::Feet`), a drop may land in water, and a route starts in water (`start_cell` asks `Cells::node`). A cell with water at the feet costs `1 / physics::water_pace_factor()`, 2.2 cells ([[physics]]). No route goes under water.
 
 ## Issue 72: ladders and vines (docs/problems/climb.md)
-- A ladder's cell is clear (`classify`): its box is the 3/16 against the wall. With the walker's cells (`Cells::wading`), a climbable cell with the head clear is a node (`hangable`); `MoveKind::Climb` goes one cell up (`CLIMB_COST` 1.8) or down (`CLIMB_DOWN_COST` 1.5) a column, and a drop may land on a climbable. Scaffolding is 72b's.
+- A ladder's cell is clear (`classify`): its box is the 3/16 against the wall. With the walker's cells (`Cells::wading`), a climbable cell with the head clear is a node (`hangable`); `MoveKind::Climb` goes one cell up (`CLIMB_COST` 1.8) or down (`CLIMB_DOWN_COST` 1.5) a column, and a drop lands on a climbable only from one cell up, a step into a shaft's top (race 46927370190: from five up two jungle bots landed on a vine over bamboo, no floor, and stayed). Scaffolding is 72b's.
 
 ## See also
 - [[walk-and-watchdog]] - following a route.

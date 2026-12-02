@@ -6,7 +6,7 @@ tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@d2b1e6e3 clojurecraft@be85a92
+verifiedAgainst: ruststeve@e16b01cc clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -67,6 +67,7 @@ A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends shor
 
 ## Issue 72: climbing
 - Up a `MoveKind::Climb` waypoint the walk holds jump (a climb lifts 0.2 a tick on a climbable), the body kept in its cell; down one no key, a slide at 0.15. Notes: "walk: route climbs" (cells per route) and "walk: climb" (once a walk).
+- A route that does not reach its goal never ends hung on a climb with no floor: it is cut back to its last floor, noted "walk: partial route cut back off a climb" (race 46927370190: 23 of 63 climbing walks in the jungle failed NoPath, hung on vines below canopy logs).
 
 ## See also
 - [[strafe-moves]] - the keys and the look.

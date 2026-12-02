@@ -6,7 +6,7 @@ tags: [physics, movement, collision, water, packets, core]
 aliases: [water physics, swim up, water_height, water_pace_factor, config/swim.toml, physics crate, step, Body, Controls, strafe, back key, sprint, sprint_allowed, step_fed, move_player_pos_rot, movement packets, differential test, server corrections]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@d2b1e6e3 clojurecraft@be85a92
+verifiedAgainst: ruststeve@e16b01cc clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/physics/src/lib.rs#pub fn step(solid: &impl Solid, fluid: &impl FluidAt, body: &Body, controls: &Controls) -> Body {"
   - "ruststeve:crates/physics/src/lib.rs#pub fn sprint_allowed(body: &Body, food: Option<i32>, controls: &Controls) -> bool {"
