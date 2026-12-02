@@ -13,7 +13,7 @@
 //!   only lift out of water. No progress for `STUCK_TICKS` → dig what is in the way (a lid over
 //!   the head, then the wall at head height toward the bank; never the block at feet height, the
 //!   bank the impulse needs), else the bank is refused and another chosen. No bank at all → carve a
-//!   notch two high into a wall just over the water's surface (`NOTCH_RADIUS`).
+//!   notch three high into a wall just over the water's surface (`NOTCH_RADIUS`).
 //! - **Lava** (`flee`): the nearest standable cell with no lava beside or under it within
 //!   `FLEE_RADIUS`, at once, forward and jump.
 //! - **Fire**: the nearest standable cell within `FIRE_RADIUS` (a fire cell is never standable).
@@ -235,10 +235,12 @@ impl Traps {
         } else {
             0
         };
-        self.afloat = if floating && !swim_on {
-            self.afloat + 1
-        } else {
-            0
+        // Swimming on holds the count (never clears it): a body that swims a little and floats
+        // a little in a pocket with no way out still springs the trap.
+        self.afloat = match (floating, swim_on) {
+            (false, _) => 0,
+            (true, true) => self.afloat,
+            (true, false) => self.afloat + 1,
         };
         self.dry = if dry_land(w, body) { self.dry + 1 } else { 0 };
         let held = self
@@ -464,7 +466,7 @@ impl Escape {
     }
 
     /// A wall to notch: a cell at the water's surface, beside water, with a full floor, whose
-    /// two cells hold something to dig and no fluid; the one quickest to break with what is held
+    /// three cells (issue 71) hold something to dig and no fluid; the one quickest to break with what is held
     /// (dirt before stone by hand), then the nearest.
     fn notch(&self, w: &World, feet: Cell) -> Option<(Cell, Vec<Cell>)> {
         let top = surface(w, feet);
@@ -487,7 +489,10 @@ impl Escape {
                 let beside_water = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dz)| {
                     is_water(w, (x + dx, y, z + dz)) || is_water(w, (x + dx, y - 1, z + dz))
                 });
-                let cells = [(x, y, z), (x, y + 1, z)];
+                // Three high (issue 71): from the water the only lift onto the notch's floor is
+                // the bank's (0.3), which asks for the box free 0.6 up, 2.4 in all; with the jar's
+                // water rules no hop from the surface takes the feet over the floor.
+                let cells = [(x, y, z), (x, y + 1, z), (x, y + 2, z)];
                 // Never a cell holding water back: over it, or beside it on the level. Dug, it
                 // floods the notch, and a body in water on the notch's floor is never on dry land
                 // (race 45343519424 lane 2: the aquifer round (42, 55, -136) stood at three heights).
