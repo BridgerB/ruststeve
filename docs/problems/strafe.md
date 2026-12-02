@@ -164,7 +164,7 @@ The script is `keys:<keys>:<yaw>` (`Script::Keys` in `crates/bot/src/script.rs`)
 - **The hypothesis refuted:** looking at the dragon, a dodge away from it is keyed B, L or R, and vanilla sprints only with forward held (new arm: 288 of 301 knock dodges and 24 of 35 charge dodges with no F). But base's dodges walked too: the sprint was on at 11 of 235 base dodge ticks against 13 of 149 new (the last `server: sprint on|off` at or before each dodge's tick, 20-tick ledger buckets). Vanilla's back and strafe speed equals the forward walk (parity 46188958490: p03-back, -left, -right all moved alike, real against sim). So walking dodges are how both arms dodge, not a #70 regression.
 - **The follow-up:** a dragon knock or charge dodge whose way is more than 45° off the look could face its way and sprint (`Pace::Dodge`), holding the look only when the dodge cell is roughly ahead, with the look back on the dragon within a configured number of ticks. Fireball dodges keep the look. That would beat both arms; it is an improvement to judge on its own pair, not a fix owed by #70.
 
-### L6 (follow-up, not in #70's PR): the way out's walls seal the bot in
+### L6: the way out's walls seal the bot in (fixed in #70: a held-back retreat ends)
 
 Seen in the L3 pair, #70 eb323b92, race 46803680664 (seed cold, stone_pickaxe lane 2). Three bots did the same thing: rs-l00-b01, b03 and b07.
 
@@ -176,3 +176,4 @@ Seen in the L3 pair, #70 eb323b92, race 46803680664 (seed cold, stone_pickaxe la
 - **Main** (902b3b43, the same snapshot, race 46803683789) places no way-out walls, and none of its bots stalled there. Deaths are unchanged.
 - **Cause (from the ledger; the walk's own failure is not noted):** a Retreat from a foe that is not a never-fight kind has no progress invariant. It ends only past the foe's reach and margin, and a bot shut in by its own walls never gets there.
 - **Done when:** a Retreat held back while the foe does not close ends after a bound, with a note, and a test builds the sealed pocket. Then a pair from stone_pickaxe lane 2 counts the note and the stall.
+- **Fix (a588924d, main's ruling: L6 gates #70):** a Retreat from a kind that is fought, held back `retreat_stall_ticks` (600, config/goals.toml) with no gain of `retreat_stall_gain` (1 block, on the foe's distance or the feet) and no blow either way, ends with "retreat given up: held back N ticks, <kind> <id> at <d> (from <d0>), no gain and no blow either way". The planner then leaves a foe that was never struck alone a while unless its kind hits the bot. A never-fight retreat is never ended this way. Tests: `crates/plan/tests/retreat_stall.rs`, on a one-wide column five high (b01's stand on its own wall block, (36, 41, -47)).

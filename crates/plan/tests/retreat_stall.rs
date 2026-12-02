@@ -1,7 +1,7 @@
 //! Wall L6 (issue 70, docs/problems/strafe.md): a retreat held back with no gain and no blow
 //! ends. In race 46803680664 (the L3 pair, seed cold, stone_pickaxe lane 2), rs-l00-b01, b03 and
-//! b07 walled themselves in with the way out. Each then stood on its own one-wide wall block,
-//! (36, 41, -47), with a drop on every side. A fight on Spider 30 went stale and turned to
+//! b07 walled themselves in with the way out. Each then stood on its own wall block,
+//! (36, 41, -47), a drop ahead of its way away. A fight on Spider 30 went stale and turned to
 //! Retreat. Every tick after that was "held back" with the spider at 7.2, 19,000 ticks to the cap.
 //!
 //! Black box: a `Defend` driven tick by tick on a one-wide column five high, the body moved by
