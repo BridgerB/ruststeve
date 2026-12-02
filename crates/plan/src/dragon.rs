@@ -1106,6 +1106,23 @@ pub fn toward_watching(
     }
 }
 
+// >>> dodge sprint (70, L5)
+/// A dodge's straight move: `toward_watching`, or with `sprint_first` (a knock or charge
+/// dodge) `moves::dodge_watching`, the sprint asked and the look yielding to it.
+fn dodge_toward(
+    c: Controls,
+    feet: [f64; 3],
+    threat: Option<[f64; 3]>,
+    sprint_first: bool,
+) -> (Controls, Option<crate::moves::Hold>) {
+    match threat {
+        Some(t) if sprint_first => crate::moves::dodge_watching(c, crate::walk::yaw_to(feet, t)),
+        None if sprint_first => (Controls { sprint: true, ..c }, None),
+        _ => toward_watching(c, feet, threat),
+    }
+}
+// <<< dodge sprint
+
 /// The name a dodge goes by in the ledger.
 fn dodge_kind(id: i32) -> &'static str {
     match id {
@@ -2510,6 +2527,23 @@ pub struct DragonState {
     #[serde(default)]
     pub dodge_tick: Option<u64>,
     // <<< strafe
+    // >>> dodge sprint (70, L5): a knock or charge dodge sprints (`moves::dodge_hold`).
+    /// The tick a knock or charge dodge last sent a move: the pace gate lets its sprint past a
+    /// hold (`sprint::PaceState::held`).
+    #[serde(default)]
+    pub sprint_first_tick: Option<u64>,
+    /// Knock and charge dodge ticks: those moved with a hold, those faced their way (the look given up),
+    /// and those the pace gate let sprint (counted by the gate, `Plan::pace_gate`).
+    #[serde(default)]
+    pub sprint_first_ticks: u64,
+    #[serde(default)]
+    pub dodge_faced_ticks: u64,
+    #[serde(default)]
+    pub dodge_sprinted_ticks: u64,
+    /// The dodge (by `dodges`) whose sprint the gate last let past a hold, noted once.
+    #[serde(default)]
+    pub hold_passed_dodge: Option<u32>,
+    // <<< dodge sprint
 }
 
 /// The fight in hand: a task (`Task::Dragon`).
@@ -4134,9 +4168,17 @@ impl Plan {
         // >>> strafe (70): the eyes on the fireball (while it flies) or the dragon as it goes.
         let threat = dodge_threat(w, self.dragon.dodge_id);
         let kind = dodge_kind(id);
+        // >>> dodge sprint (70, L5): a knock or charge dodge sprints, its look yielding.
+        let sprint_first = matches!(id, CHARGE | KNOCK);
+        // <<< dodge sprint
         if self.dragon.dodge_straight {
-            let (ctl, held) = toward_watching(toward(feet, mid(c)), feet, threat.map(|t| t.0));
-            self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+            let (ctl, held) = dodge_toward(
+                toward(feet, mid(c)),
+                feet,
+                threat.map(|t| t.0),
+                sprint_first,
+            );
+            self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held, sprint_first);
             return Some(ctl);
         }
         // <<< strafe
@@ -4155,7 +4197,11 @@ impl Plan {
         }
         let wk = self.dragon.dodge_walk.as_mut()?;
         // >>> strafe (70)
-        wk.look_at(threat.map(|t| t.0));
+        if sprint_first {
+            wk.look_at_sprinting(threat.map(|t| t.0));
+        } else {
+            wk.look_at(threat.map(|t| t.0));
+        }
         // <<< strafe
         let (ctl, status) = wk.step(w, tick);
         let held = wk.more.held;
@@ -4167,7 +4213,7 @@ impl Plan {
         match status {
             TaskStatus::Running => {
                 // >>> strafe (70)
-                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held, sprint_first);
                 // <<< strafe
                 Some(ctl)
             }
@@ -4186,8 +4232,13 @@ impl Plan {
                     "pressed straight on toward it".to_owned(),
                 );
                 // >>> strafe (70)
-                let (ctl, held) = toward_watching(toward(feet, mid(c)), feet, threat.map(|t| t.0));
-                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held);
+                let (ctl, held) = dodge_toward(
+                    toward(feet, mid(c)),
+                    feet,
+                    threat.map(|t| t.0),
+                    sprint_first,
+                );
+                self.strafe_dodge(tick, kind, c, threat.map(|t| t.1), held, sprint_first);
                 Some(ctl)
                 // <<< strafe
             }
@@ -4204,11 +4255,26 @@ impl Plan {
         to: [i32; 3],
         threat: Option<&str>,
         held: Option<crate::moves::Hold>,
+        sprint_first: bool,
     ) {
         self.dragon.dodge_tick = Some(tick);
+        // >>> dodge sprint (70, L5)
+        if sprint_first {
+            self.dragon.sprint_first_tick = Some(tick);
+        }
+        // <<< dodge sprint
         let Some(h) = held else {
             return;
         };
+        // >>> dodge sprint (70, L5)
+        if sprint_first {
+            self.dragon.sprint_first_ticks += 1;
+        }
+        let faced = h.faced;
+        if faced {
+            self.dragon.dodge_faced_ticks += 1;
+        }
+        // <<< dodge sprint
         self.dragon.strafe_ticks += 1;
         if h.sprint {
             self.dragon.strafe_sprint_ticks += 1;
@@ -4218,15 +4284,31 @@ impl Plan {
         }
         self.dragon.strafe_noted_dodge = Some(self.dragon.dodges);
         let way = h.look + h.keys.offset().unwrap_or(0.0);
+        // dodge sprint (70, L5): a faced dodge says so, and every knock or charge dodge carries
+        // the run's sprint count (the gate's verdicts, up to the tick before).
+        let eyes = if faced {
+            format!(
+                "faced its way to sprint, {} behind",
+                threat.unwrap_or("the threat")
+            )
+        } else {
+            format!("look held on {}", threat.unwrap_or("the threat"))
+        };
+        let counts = if sprint_first {
+            format!(
+                "; knock and charge dodges: {} ticks, {} faced, {} sprinted",
+                self.dragon.sprint_first_ticks,
+                self.dragon.dodge_faced_ticks,
+                self.dragon.dodge_sprinted_ticks
+            )
+        } else {
+            String::new()
+        };
         self.note(
             tick,
+            format!("strafe: {kind} dodge to {to:?}, {eyes} ({})", h.words()),
             format!(
-                "strafe: {kind} dodge to {to:?}, look held on {} ({})",
-                threat.unwrap_or("the threat"),
-                h.words()
-            ),
-            format!(
-                "look {:.0}, way {:.0}; {} ticks strafed in the run, {} with the sprint asked",
+                "look {:.0}, way {:.0}; {} ticks strafed in the run, {} with the sprint asked{counts}",
                 h.look,
                 crate::moves::wrap(way),
                 self.dragon.strafe_ticks,

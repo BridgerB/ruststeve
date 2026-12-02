@@ -560,8 +560,35 @@ impl Plan {
             );
         }
         // <<< strafe (70)
+        // >>> dodge sprint (70, L5): a knock or charge dodge's sprint is safety, not travel: a hold
+        // (left by an earlier stop, or the body still near where it stopped) never walks it.
+        // Races 46871105397 and 46878662213: "sprint on (asked)" then "sprint off (released)"
+        // inside one dodge, the task's holds doubled by the dodges before. Its verdict's own
+        // refusals (food floor, sneak, water, a drop, lava, a wall) still hold.
+        let sprint_first = self.dragon.sprint_first_tick == Some(w.ticks) && pace == Pace::Dodge;
+        if sprint_first && verdict == Verdict::Sprint {
+            self.dragon.dodge_sprinted_ticks += 1;
+            if self.pace.held(tick, pos)
+                && self.dragon.hold_passed_dodge != Some(self.dragon.dodges)
+            {
+                self.dragon.hold_passed_dodge = Some(self.dragon.dodges);
+                self.note(
+                    tick,
+                    format!("{NOTE}hold passed, dodge"),
+                    format!(
+                        "{}: dodge {}, {} stops in the task, held to tick {}; at {:?}",
+                        self.task.name(),
+                        self.dragon.dodges,
+                        self.pace.stops,
+                        self.pace.held_until,
+                        pos.map(path::feet_cell)
+                    ),
+                );
+            }
+        }
+        // <<< dodge sprint
         // A stop holds: no sprint asked until it is out, and nothing more noted.
-        if verdict == Verdict::Sprint && self.pace.held(tick, pos) {
+        if verdict == Verdict::Sprint && !sprint_first && self.pace.held(tick, pos) {
             c.sprint = false;
             self.pace.last = false;
             self.pace.refused_ticks += 1;
@@ -878,6 +905,51 @@ mod tests {
         );
     }
     // <<< strafe
+
+    // >>> dodge sprint (70, L5)
+    /// A knock or charge dodge's sprint passes a hold an earlier stop left (noted once a dodge,
+    /// counted each tick); a pace leg's dodge tick (no `sprint_first_tick`) is still held, and
+    /// the dodge's own refusals still refuse.
+    #[test]
+    fn a_knock_or_charge_dodge_sprints_past_a_hold() {
+        let mut w = flat();
+        let mut plan = Plan::new(crate::Aim::Table);
+        // The gate takes the task in hand first (its state is per task).
+        assert!(!plan.pace_gate(&w, Controls::default()).sprint);
+        let pos = w.body.map(|b| b.pos);
+        plan.pace.stop(0, pos, true);
+        plan.pace.stop(0, pos, true);
+        assert!(plan.pace.held(1, pos));
+        // A pace leg (a dodge tick, not a knock or charge dodge): held.
+        w.ticks = 1;
+        plan.dragon.dodge_tick = Some(1);
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        assert_eq!(plan.dragon.dodge_sprinted_ticks, 0);
+        // A charge dodge: past the hold, noted once for the dodge.
+        plan.dragon.dodges = 3;
+        for t in 2..5 {
+            w.ticks = t;
+            plan.dragon.dodge_tick = Some(t);
+            plan.dragon.sprint_first_tick = Some(t);
+            assert!(plan.pace_gate(&w, ahead()).sprint, "tick {t}");
+        }
+        assert_eq!(plan.dragon.dodge_sprinted_ticks, 3);
+        let passed: Vec<_> = plan
+            .events
+            .iter()
+            .filter(|e| e.what == "sprint hold passed, dodge")
+            .collect();
+        assert_eq!(passed.len(), 1, "{:?}", plan.events);
+        assert!(passed[0].why.contains("dodge 3"), "{:?}", passed[0]);
+        // Its own refusals hold: at the food floor it walks.
+        w.ticks = 5;
+        plan.dragon.dodge_tick = Some(5);
+        plan.dragon.sprint_first_tick = Some(5);
+        w.player.food = Some(6);
+        assert!(!plan.pace_gate(&w, ahead()).sprint);
+        assert_eq!(plan.dragon.dodge_sprinted_ticks, 3);
+    }
+    // <<< dodge sprint
 
     #[test]
     fn a_drop_or_water_ahead_refuses() {

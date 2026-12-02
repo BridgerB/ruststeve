@@ -144,6 +144,12 @@ pub struct Hold {
     pub look: f64,
     pub keys: Keys,
     pub sprint: bool,
+    // >>> dodge sprint (70, L5)
+    /// The look given up for the way: the threat lay past `SPRINT_WATCH` off it, and the move
+    /// faced its way to sprint (`dodge_hold`).
+    #[serde(default)]
+    pub faced: bool,
+    // <<< dodge sprint
 }
 
 impl Hold {
@@ -186,14 +192,59 @@ pub fn hold(threat_yaw: f64, want_yaw: f64) -> Hold {
         look,
         keys,
         sprint: keys.forward,
+        faced: false,
     }
 }
+
+// >>> dodge sprint (70, L5: docs/problems/strafe.md)
+/// A dragon knock or charge dodge's hold: the sprint first. With the threat within
+/// `SPRINT_WATCH` of the way it is `hold` (watched, forward held, the sprint asked). Past that a
+/// watched dodge could only walk (a back or a side key has no forward impulse, and vanilla's
+/// back and strafe speed is the walk's: parity p03), so the look is given up for the way:
+/// forward alone, the sprint asked, `faced` set. Races 46871105397 and 46878662213: 82 of 125
+/// dragon blows came within 40 ticks of a knock or charge dodge, which walked on all but 7.
+pub fn dodge_hold(threat_yaw: f64, want_yaw: f64) -> Hold {
+    let off = wrap(threat_yaw - want_yaw);
+    if off.abs() <= SPRINT_WATCH + 1e-9 {
+        return hold(threat_yaw, want_yaw);
+    }
+    Hold {
+        look: want_yaw,
+        keys: Keys {
+            forward: true,
+            ..Keys::NONE
+        },
+        sprint: true,
+        faced: true,
+    }
+}
+// <<< dodge sprint
 
 /// `c`, a move toward its own yaw, turned into the same move with the eyes held on the threat at
 /// `threat_yaw` (`hold`): the look, the keys and the sprint wish kept only where a forward key
 /// is held. A tick with no move key keeps still, its look on the threat. The hold made is
 /// returned for the ledger, its `sprint` the wish as sent.
 pub fn watching(c: Controls, threat_yaw: f64) -> (Controls, Option<Hold>) {
+    watching_by(c, threat_yaw, hold)
+}
+
+// >>> dodge sprint (70, L5)
+/// `watching` for a dragon knock or charge dodge (`dodge_hold`): the sprint first, the threat
+/// watched only where a sprinting move can watch it. A faced move keeps its own yaw (its
+/// heading bit for bit). The sprint is asked whatever the move wished (a straight dodge's
+/// `toward` wished none): a dodge is safety, and the pace gate still refuses it at the food
+/// floor, a sneak, water, a wall, a drop or lava.
+pub fn dodge_watching(c: Controls, threat_yaw: f64) -> (Controls, Option<Hold>) {
+    watching_by(Controls { sprint: true, ..c }, threat_yaw, dodge_hold)
+}
+
+/// `watching` with the hold `rule` gives: `hold`, or `dodge_hold`.
+fn watching_by(
+    c: Controls,
+    threat_yaw: f64,
+    rule: impl Fn(f64, f64) -> Hold,
+) -> (Controls, Option<Hold>) {
+    // <<< dodge sprint
     if !c.forward {
         return (
             Controls {
@@ -203,7 +254,7 @@ pub fn watching(c: Controls, threat_yaw: f64) -> (Controls, Option<Hold>) {
             None,
         );
     }
-    let h = hold(threat_yaw, c.yaw);
+    let h = rule(threat_yaw, c.yaw);
     // The hold says what was sent: the sprint asked only where the move wished it too.
     let h = Hold {
         sprint: c.sprint && h.sprint,
@@ -456,6 +507,65 @@ mod tests {
             }
         }
     }
+
+    // >>> dodge sprint (70, L5)
+    #[test]
+    fn a_dodge_faces_its_way_to_sprint_with_the_threat_behind() {
+        // Away north (180) from a dragon due south (0): faced north, forward alone, the sprint.
+        let h = dodge_hold(0.0, 180.0);
+        assert!(
+            close(h.look, 180.0) && h.keys == F && h.sprint && h.faced,
+            "{h:?}"
+        );
+        // The threat beside the way (90 off): watched as `hold` watches it, the sprint kept.
+        let h = dodge_hold(90.0, 0.0);
+        assert_eq!(h, hold(90.0, 0.0));
+        assert!(h.sprint && !h.faced && h.keys.forward);
+        // Every case: forward held, the sprint asked, the body exactly along the way, and the
+        // threat watched (within a step of the look) whenever it is not faced away.
+        for t in (-180..180).step_by(7) {
+            for want in [-170.0, -30.0, 0.0, 95.0, 179.5] {
+                let h = dodge_hold(f64::from(t), want);
+                assert!(h.keys.forward && h.sprint, "threat {t} want {want}: {h:?}");
+                let way = h.look + h.keys.offset().unwrap();
+                assert!(close(way, want), "threat {t} want {want}: {h:?}");
+                let seen = wrap(f64::from(t) - h.look).abs();
+                assert_eq!(h.faced, seen > STEP + 1e-9, "threat {t} want {want}: {h:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn dodge_watching_asks_the_sprint_and_keeps_a_still_tick_still() {
+        // A straight dodge's `toward` wished no sprint: asked all the same.
+        let go = Controls {
+            forward: true,
+            yaw: 180.0,
+            ..Controls::default()
+        };
+        let (c, h) = dodge_watching(go, 0.0);
+        let h = h.unwrap();
+        assert!(
+            c.forward && !c.back && c.sprint && h.faced && h.sprint,
+            "{c:?} {h:?}"
+        );
+        assert_eq!(
+            c.yaw.to_bits(),
+            180.0_f64.to_bits(),
+            "its heading bit for bit"
+        );
+        assert_eq!(h.words(), "keys F, sprint asked");
+        let still = Controls {
+            yaw: 0.0,
+            ..Controls::default()
+        };
+        let (s, h) = dodge_watching(still, 77.0);
+        assert!(h.is_none() && !s.forward && close(s.yaw, 77.0));
+        // `watching` is unchanged: back, no sprint.
+        let (b, h) = watching(go, 0.0);
+        assert!(b.back && !b.sprint && h.is_some_and(|h| !h.faced));
+    }
+    // <<< dodge sprint
 
     #[test]
     fn watching_keeps_a_still_tick_still() {
