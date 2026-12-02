@@ -335,7 +335,10 @@ fn detail_use(w: &World, d: &mut Detail) {
 fn reported(k: data::EntityKind) -> bool {
     matches!(
         k,
-        data::EntityKind::EndCrystal | data::EntityKind::EnderDragon | data::EntityKind::Enderman
+        data::EntityKind::EndCrystal
+            | data::EntityKind::EnderDragon
+            | data::EntityKind::Enderman
+            | data::EntityKind::Husk
     )
 }
 
@@ -661,6 +664,13 @@ fn outcome(
             .collect(),
         eye: None,
         frames: None,
+        arrowed: u32::try_from(
+            w.entities
+                .values()
+                .filter(|e| e.hurts.iter().any(|h| h.by_bot && h.damage_type == "arrow"))
+                .count(),
+        )
+        .unwrap_or(u32::MAX),
     })
 }
 
@@ -831,6 +841,39 @@ fn trace_recording(
 }
 
 /// Where a moment's placed mobs go, absolute: the cell's middle on x and z.
+/// The tag a row's walkers carry (issue 76): its id, which a tag allows as it is.
+fn walker_tag(id: &str) -> String {
+    format!("walk.{id}")
+}
+
+/// A walking row's repeating command block (issue 76), two under its feet cell: every tick it
+/// moves the row's tagged walkers `step` along +x while any part of them is inside the lane
+/// from the first summon's cell to `step × ticks` on (`execute as @e[..., dx=...]`), then they
+/// stand. The server runs it only with `--command-blocks true` (the parity workflow's).
+/// The block's every run is logged unless the game rule says not (`command_block_output`).
+fn walker_block(start: [f64; 3], m: &Moment) -> Vec<String> {
+    let Some((step, ticks)) = m.walk else {
+        return Vec::new();
+    };
+    let Some((_, dx, dy, dz)) = m.summon.first() else {
+        return Vec::new();
+    };
+    let (x, y, z) = feet_cell(start);
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    let lane = (step * ticks as f64).floor() as i64 - 1;
+    let block = format!(
+        "setblock {} {} {} minecraft:repeating_command_block{{auto:1b,Command:\"execute as @e[tag={},x={},y={},z={},dx={lane},dy=2,dz=0] at @s run tp @s ~{step} ~ ~\"}}",
+        x,
+        y - 2,
+        z,
+        walker_tag(&m.id),
+        x + dx,
+        y + dy,
+        z + dz
+    );
+    vec!["gamerule command_block_output false".to_owned(), block]
+}
+
 fn mob_spots(start: [f64; 3], m: &Moment) -> Vec<(String, [f64; 3])> {
     let (x, y, z) = feet_cell(start);
     m.mobs
@@ -1038,10 +1081,14 @@ fn real_waves(
                 }))
                 .chain(m.summon.iter().map(|(e, dx, dy, dz)| {
                     let (x, y, z) = feet_cell(start);
-                    let more = m
+                    let mut more = m
                         .summon_nbt
                         .as_deref()
                         .map_or_else(String::new, |n| format!(",{n}"));
+                    // A walker is tagged for its command block (issue 76).
+                    if m.walk.is_some() {
+                        more.push_str(&format!(",Tags:[\"{}\"]", walker_tag(&m.id)));
+                    }
                     // A row's own NoAI wins (issue 20: a dragon with no AI never moves its
                     // parts, parity 45864998071).
                     let ai = if more.contains("NoAI") { "" } else { "NoAI:1b," };
@@ -1052,6 +1099,7 @@ fn real_waves(
                         f64::from(z + dz) + 0.5
                     )
                 }))
+                .chain(walker_block(start, m))
                 .chain(mob_spots(start, m).into_iter().map(|(e, p)| {
                     // With its AI: kept, no loot unless the row keeps it (issue 17; 18's pearls).
                     let loot = if m.loot {
@@ -1313,6 +1361,10 @@ fn sim(a: &Args) -> Result<(), String> {
             // Summoned with no loot, as the real side's `DeathLootTable:"minecraft:empty"`.
             if let Some(m) = model.survival.life.mobs.get_mut(&id) {
                 m.loot = false;
+            }
+            // The real side's command block, a step a tick (issue 76).
+            if let Some((step, ticks)) = m.walk {
+                model.walk(id, [step, 0.0, 0.0], ticks);
             }
         }
         for (e, p) in mob_spots(start, m) {

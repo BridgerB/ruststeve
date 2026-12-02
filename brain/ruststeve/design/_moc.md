@@ -49,6 +49,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[stairs-down]] - mining exposed stone, and stairs down that never dig under the feet.
 - [[escapes]] - the always-rows: out of water, lava and fire ahead of every goal.
 - [[food-and-hunting]] - eating when hungry, and hunting an animal when there is nothing to eat.
+- [[beds]] - wool from a seen sheep, the bed crafted, placed and slept in at night ahead of the hut, the respawn point (issue 79).
 - [[smelting]] - the furnace window, the model's furnace, the smelt task.
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
 - [[potions]] - water bottles made before the Nether, awkward and fire resistance brewed at a placed stand, fire resistance drunk in lava or fire (issue 85).
@@ -72,6 +73,8 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[overworld-arrival]] - the climb from the overworld portal by the lava sea: a sealed shaft straight up in rock, the pickaxe run's table at hand (issue 19).
 - [[end-crystals]] - the End's crystals by pillar and strike: an end stone pillar, a guard ring, the stand behind two blocks, the way back down (issue 20f).
 - [[end-bow]] - the End's open crystals shot from the ground with a bow: the arrow's flight from the jar, the low arc, the stands, the draw and release (the bow line, issue 20).
+- [[archery]] - what the 26.1.2 jar says about shooting mobs: endermen never hurt, health, damage, fireballs, pickup, loot, motion packets (issue 76).
+- [[bow-kit]] - the bow and arrows made before the Nether, under the open sky before ready: what it makes and hunts, what ends it, its notes (issue 76 wall 1).
 - [[pathfinding]] - clojurecraft's path.clj in Rust, budgeted in expansions, route for route against clojurecraft.
 - [[walk-and-watchdog]] - following a route, replanning, and the progress invariant that fails a walk going nowhere.
 - [[parity-table]] - captured worlds, 160 moments in real and in the model, outcome classes compared against a stated tolerance; simrace.
