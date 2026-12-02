@@ -372,6 +372,11 @@ pub struct Trip {
     pub retry_at: u64,
     /// The danger's wait is said once a wait.
     pub paused: bool,
+    /// When the wait in hand began, and the ticks waited in all (not counted against the cost).
+    #[serde(default)]
+    pub paused_at: u64,
+    #[serde(default)]
+    pub waited: u64,
     /// The drop walked to now: its entity id and when the walk to it began.
     pub drop: Option<(i32, u64)>,
     /// Drops given up (walked to past `pickup_ticks`).
@@ -543,6 +548,8 @@ impl Plan {
                     strikes: 0,
                     retry_at: 0,
                     paused: false,
+                    paused_at: 0,
+                    waited: 0,
                     drop: None,
                     given_up: BTreeSet::new(),
                     drops: 0,
@@ -591,6 +598,7 @@ impl Plan {
             if !trip.paused {
                 if let Some(t) = self.recover.trip.as_mut() {
                     t.paused = true;
+                    t.paused_at = tick;
                 }
                 self.note(
                     tick,
@@ -603,11 +611,18 @@ impl Plan {
             }
             return None;
         }
+        // A wait is bounded by the window, not by the walk's cost: race 46905476005 rs-l01-b00 and
+        // race 46889956217 rs-l00-b06 were ended by the overrun while held by their killer's kind
+        // with the window still open, the wait counted as walking.
+        let mut waited = trip.waited;
         if trip.paused
             && let Some(t) = self.recover.trip.as_mut()
         {
             t.paused = false;
+            t.waited += tick.saturating_sub(t.paused_at);
+            waited = t.waited;
         }
+        let trip = Trip { waited, ..trip };
         let off = dist(feet, trip.died.pos);
         if off <= rules.walk.scatter {
             if let Some(t) = self.recover_drop(w, rules, &trip, tick) {
@@ -723,11 +738,11 @@ impl Plan {
         off: f64,
         tick: u64,
     ) -> Option<Task> {
-        let spent = tick.saturating_sub(trip.began) as f64;
+        let spent = tick.saturating_sub(trip.began).saturating_sub(trip.waited) as f64;
         if trip.cost > 0.0 && spent > trip.cost * rules.walk.overrun {
             let why = format!(
-                "{spent:.0} ticks spent against a cost of {:.0}, {off:.0} blocks off",
-                trip.cost
+                "{spent:.0} ticks spent against a cost of {:.0}, {off:.0} blocks off ({} waited)",
+                trip.cost, trip.waited
             );
             self.recover_end(w, trip, tick, why);
             return None;
