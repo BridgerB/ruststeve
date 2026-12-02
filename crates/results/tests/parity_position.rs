@@ -25,6 +25,7 @@ fn run(id: &str, source: Source, pos: [f64; 3]) -> MomentResult {
             mobs: Vec::new(),
             eye: None,
             frames: None,
+            arrowed: 0,
         }),
         corrections: 0,
         ending: "done".to_owned(),

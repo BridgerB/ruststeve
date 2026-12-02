@@ -2873,6 +2873,43 @@ fill = [["stone", -3, -1, -4, 9, -1, 4], ["stone", -3, 0, -4, 9, 3, -4], ["stone
 set = [["stone", 1, 0, 0], ["stone", 0, 0, -1], ["stone", 0, 1, -1], ["stone", 0, 0, 1], ["stone", 0, 1, 1], ["stone", -1, 0, 0], ["stone", -1, 1, 0], ["stone", 1, 1, -1], ["stone", 1, 1, 1], ["stone", 0, 2, 0], ["stone", 1, 2, 0]]
 watch = [[1, 0, 0], [1, 1, 0]]
 # <<< barter
+# >>> 76-flight (issue 76, the bow against mobs, brain/ruststeve/design/end-bow.md)
+# - b0N: a husk (no AI; it does not burn in the day, a skeleton would) 30 south of a bot on a
+#   stone floor with a bow (hotbar 0, held) and 16 arrows; script `bowmob:<at>` aims by
+#   `plan::bow::aim_moving` (the jar's flight, the box from the generated table, led by the
+#   husk's seen velocity), the use at `at` and the release 24 ticks later. Is it hurt by the
+#   arrow (`arrowed`)? b01-bow-still: still. b02-bow-walk: crossing east at 0.2 a tick (4 b/s)
+#   from 25 west for 300 ticks (`walk`: a repeating command block teleports it a step a tick in
+#   real, `Sim::walk` in the model), so it crosses the bot's line about when the arrow flies.
+[[moment]]
+id = "b01-bow-still"
+landing = 10
+dx = -40
+dz = -100
+script = "bowmob:20"
+ticks = 100
+difficulty = "normal"
+give = ["bow 1", "arrow 16"]
+armor = ["iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"]
+report = true
+fill = [["air", -3, 0, -3, 3, 6, 33], ["stone", -3, -3, -3, 3, -1, 33]]
+summon = [["husk", 0, 0, 30]]
+
+[[moment]]
+id = "b02-bow-walk"
+landing = 10
+dx = 40
+dz = -100
+script = "bowmob:40"
+ticks = 120
+difficulty = "normal"
+give = ["bow 1", "arrow 16"]
+armor = ["iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"]
+report = true
+fill = [["air", -27, 0, -3, 40, 6, 33], ["stone", -27, -3, -3, 40, -1, 33]]
+summon = [["husk", -25, 0, 30]]
+walk = [0.2, 300]
+# <<< 76-flight
 # Sprint rows (issue 56, brain/ruststeve/design/physics.md), on landing 2, each at its own corner
 # 20 off the centre (beyond every other landing-2 row's ground), in a corridor laid from the feet.
 # Flat: a sprint south, 40 ticks (about 10 blocks at 5.612 a second). Jump: sprint-jumping south,

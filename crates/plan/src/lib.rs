@@ -29,6 +29,7 @@ pub mod cover;
 pub mod craft;
 pub mod defend;
 pub mod dig;
+pub mod dig_in; // footwork (75): dug in from a swarm
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -47,6 +48,7 @@ pub mod eyes;
 // >>> barter (82): `Task::Give`'s step.
 pub mod give;
 // <<< barter
+pub mod footwork; // footwork (75)
 // >>> food (78): the food plan per leg (docs/problems/food.md).
 pub mod food;
 // <<< food (78)
@@ -67,6 +69,9 @@ pub mod lane_seed;
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
 // <<< keep
+// >>> iron search (gen)
+pub mod iron;
+// <<< iron search (gen)
 pub mod ledger;
 pub mod look;
 pub mod make;
@@ -117,6 +122,12 @@ pub mod strike;
 pub mod stronghold;
 // <<< stronghold
 pub mod tunnel;
+// >>> 76 (volley)
+pub mod volley;
+// <<< 76
+// >>> 76 (bow_kit)
+pub mod bow_kit;
+// <<< 76
 pub mod walk;
 
 use std::collections::BTreeMap;
@@ -1064,6 +1075,14 @@ pub struct Plan {
     #[serde(default)]
     pub bow: bow::BowState,
     // <<< E8
+    // >>> 76 (the bow against mobs, docs/problems/bow-mobs.md): the shot at a mob and its counts.
+    #[serde(default)]
+    pub volley: volley::VolleyState,
+    // <<< 76
+    // >>> 76 (bow_kit): the pre-Nether bow kit's clock, tries and notes (bow-mobs.md wall 1).
+    #[serde(default)]
+    pub bow_kit: bow_kit::BowKitState,
+    // <<< 76
     // >>> seen (gen): blocks refused for an unseen open face, each said once (newest last).
     #[serde(default)]
     pub unseen_faces: Vec<Cell>,
@@ -1094,6 +1113,11 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> iron search (gen): the strip, the caves taken and the counts
+    // (docs/problems/iron-search.md).
+    #[serde(default)]
+    pub iron: iron::IronSearch,
+    // <<< iron search (gen)
     // >>> food (78): the opening look for food and its progress invariant (`food::Look`).
     #[serde(default)]
     pub food_look: food::Look,
@@ -1283,6 +1307,12 @@ impl Plan {
             // >>> E8
             bow: bow::BowState::default(),
             // <<< E8
+            // >>> 76
+            volley: volley::VolleyState::default(),
+            // <<< 76
+            // >>> 76 (bow_kit)
+            bow_kit: bow_kit::BowKitState::default(),
+            // <<< 76
             // >>> seen (gen)
             unseen_faces: Vec::new(),
             unseen_refused: 0,
@@ -1300,6 +1330,9 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            // >>> iron search (gen)
+            iron: iron::IronSearch::default(),
+            // <<< iron search (gen)
             // >>> food (78)
             food_look: food::Look::default(),
             food_up: food::Up::default(),
@@ -1795,6 +1828,14 @@ impl Plan {
                 ),
                 _ => None,
             },
+            // footwork (75): a melee blow the fight cannot step out of.
+            guard: match &self.task {
+                Task::Defend(d) => d.guard_yaw.map(|yaw| shield::Guard {
+                    yaw,
+                    why: format!("{:?} {}", d.kind, d.foe),
+                }),
+                _ => None,
+            },
         };
         let step = self.shield.step(w, tick, &duty);
         for what in step.notes {
@@ -1896,6 +1937,9 @@ impl Plan {
             ),
         );
         // <<< seen (gen)
+        // >>> iron search (gen): the run's one total of the search (G3).
+        self.iron_close(at);
+        // <<< iron search (gen)
         // An escape cut by the run's end says what it tried (nether-walk.md: three bots died in
         // lava with the escape's seals and targets in no file).
         if let Task::Escape(e) = &self.task {
@@ -2426,6 +2470,32 @@ impl Plan {
                 self.failed_in_row += 1;
                 let give_up = self.failed_in_row >= MAX_UNWALKABLE;
                 match std::mem::replace(&mut self.task, Task::Idle) {
+                    // >>> walk short (G3): a dig walk that stops within reach digs from there
+                    // (judge race 46231410438, rs-l00-b00 at 8220: its route ran out 2 blocks
+                    // from iron ore, the walk failed NoPath, and the ore's area was refused).
+                    Task::ToLog(walk)
+                        if self.aim.is_goal()
+                            && w.body.is_some_and(|b| {
+                                walk::in_reach_from(path::feet_cell(b.pos), walk.target)
+                            })
+                            && w
+                                .block_at(world::BlockPos::new(
+                                    walk.target.0,
+                                    walk.target.1,
+                                    walk.target.2,
+                                ))
+                                .is_some_and(|k| {
+                                    !matches!(k, data::BlockKind::Air | data::BlockKind::CaveAir)
+                                }) =>
+                    {
+                        self.note(
+                            tick,
+                            format!("dig {:?} from the walk's end", walk.target),
+                            format!("the walk failed {f:?} with the block within reach"),
+                        );
+                        self.begin(Task::Dig(Dig::new(w, walk.target, tick)));
+                    }
+                    // <<< walk short
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
@@ -2554,6 +2624,18 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
+        // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
+        let soft = ignored.clone();
+        self.volley.watch(w, rules, tick);
+        if !matches!(self.task, Task::Defend(_)) {
+            self.volley.let_go_outside(self.task.name());
+            self.acts.append(&mut self.volley.acts);
+        }
+        for (what, why) in std::mem::take(&mut self.volley.notes) {
+            self.note(tick, what, why);
+        }
+        // <<< 76
         // Seven rods held: no blaze is gone after any more (the spawner task walks away).
         if craft::count(w, data::ItemKind::BlazeRod) >= RODS_WANTED {
             ignored.extend(
@@ -2767,6 +2849,19 @@ impl Plan {
         } else {
             &[]
         };
+        // >>> 76 (volley): ignored for any reason but the leave-alone; on the way home no shooter
+        // is gone after at all (the trip's cover takes it).
+        let hard: Vec<i32> = ignored
+            .iter()
+            .copied()
+            .filter(|id| !soft.contains(id))
+            .collect();
+        let shot = |state: &volley::VolleyState| {
+            (!home_trip)
+                .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
+                .flatten()
+        };
+        // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
         // cuts it, and a foe or hunger waits for the far shore (wall 24).
@@ -2818,6 +2913,9 @@ impl Plan {
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
+                        // >>> 76
+                        || shot(&self.volley).is_some()
+                    // <<< 76
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -2839,6 +2937,11 @@ impl Plan {
                             || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
                             .is_empty()
+                        // >>> string (76, 4d): a seen spider in the dark, during any task.
+                        || (hunt_may_cut(&self.task)
+                            && tick >= self.always_retry_at
+                            && self.string_chance(w, tick).is_some())
+                    // <<< string
                 }
             };
             if in_force {
@@ -2931,18 +3034,37 @@ impl Plan {
                         defend::hostile(e.kind)
                     });
                     // <<< sight
-                    defend::foe_except(w, rules, &ignored, never_kinds).map(|(foe, kind)| {
-                        let d = defend::Defend::new(w, foe, kind, rules, tick);
-                        self.note(
-                            tick,
-                            format!("defend {kind:?} {foe} ({:?})", d.stance),
-                            format!(
-                                "a hostile within {}; health {:?}; cut {cut}",
-                                rules.defend_radius, w.player.health
-                            ),
-                        );
-                        Task::Defend(Box::new(d))
-                    })
+                    match defend::foe_except(w, rules, &ignored, never_kinds) {
+                        Some((foe, kind)) => {
+                            let d = defend::Defend::new(w, foe, kind, rules, tick);
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} ({:?})", d.stance),
+                                format!(
+                                    "a hostile within {}; health {:?}; cut {cut}",
+                                    rules.defend_radius, w.player.health
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(d)))
+                        }
+                        // >>> 76 (volley): a shooter the melee leaves, shot from here.
+                        None => shot(&self.volley).map(|(foe, kind)| {
+                            let mut d = defend::Defend::new(w, foe, kind, rules, tick);
+                            d.by_bow = true;
+                            self.note(
+                                tick,
+                                format!("defend {kind:?} {foe} (by the bow)"),
+                                format!(
+                                    "a shooter the melee cannot reach (or a shot_only kind) within {}; health {:?}; {} arrows; cut {cut}",
+                                    volley::max_range(kind, rules),
+                                    w.player.health,
+                                    bow::arrows(w)
+                                ),
+                            );
+                            Task::Defend(Box::new(d))
+                        }),
+                        // <<< 76
+                    }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {
                     self.note(
@@ -2955,17 +3077,22 @@ impl Plan {
                     );
                     Task::Eat(eat::Eat::new(w, f, tick))
                 }),
-                make::Always::Hunt => self.choose_prey(w, rules, tick).map(|h| {
-                    self.note(
-                        tick,
-                        format!("hunt {:?} {}", h.kind, h.prey),
-                        format!(
-                            "food {:?} and nothing edible held; cut {cut}",
-                            w.player.food
-                        ),
-                    );
-                    Task::Hunt(Box::new(h))
-                }),
+                // >>> string (76, 4d): the string chance first, noted by the kit.
+                make::Always::Hunt => match self.string_hunt(w, tick) {
+                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    // <<< string
+                    None => self.choose_prey(w, rules, tick).map(|h| {
+                        self.note(
+                            tick,
+                            format!("hunt {:?} {}", h.kind, h.prey),
+                            format!(
+                                "food {:?} and nothing edible held; cut {cut}",
+                                w.player.food
+                            ),
+                        );
+                        Task::Hunt(Box::new(h))
+                    }),
+                },
             };
             let Some(task) = task else {
                 self.always_retry_at = tick + RETRY_TICKS;
@@ -2993,7 +3120,34 @@ impl Plan {
             }
             Task::Defend(d) => {
                 let (sent, landed) = (d.swings, d.landed);
-                let (mut c, act, status) = d.step(w, rules, tick);
+                // >>> 76 (volley): an arrow that hurt the foe is a blow landed (its patience and
+                // wall 30's leave-alone read it); the volley takes the tick when it has a shot.
+                if self.volley.hit_now.contains(&d.foe) {
+                    d.last_hit_at = tick;
+                }
+                let (c, act, status) = match self.volley.step(w, rules, d, tick) {
+                    Some(r) => r,
+                    None => d.step(w, rules, tick),
+                };
+                // After the fight, with no foe near, arrows and bows lying in sight are picked up
+                // on a found route, the defend held until the walk ends.
+                let (mut c, act, status) = if status == defend::DefendStatus::Done {
+                    let quiet = defend::foe_except(w, rules, &ignored, never_kinds).is_none()
+                        && defend::nearest_foe(w, rules.ranged_radius).is_none();
+                    match self.volley.collect(w, rules, quiet, tick) {
+                        Some(c) => (c, act, defend::DefendStatus::Running),
+                        None => (c, act, status),
+                    }
+                } else {
+                    (c, act, status)
+                };
+                self.acts.append(&mut self.volley.acts);
+                said.extend(
+                    std::mem::take(&mut self.volley.notes)
+                        .into_iter()
+                        .map(|(what, why)| format!("{what}: {why}")),
+                );
+                // <<< 76
                 // >>> Q8 (issue 19): a fight at a lava edge sneaks: the server holds a sneaking
                 // body on its block, its own steps and a knock-back (race 45758211666 lane 2 was
                 // hit into the lava sea fighting small cubes on the island by the join).
@@ -3002,7 +3156,7 @@ impl Plan {
                     d.edge_sneak_ticks += 1;
                 }
                 // <<< Q8
-                said = std::mem::take(&mut d.notes);
+                said.extend(std::mem::take(&mut d.notes));
                 self.swings_sent += u64::from(d.swings.saturating_sub(sent));
                 self.swings_landed += u64::from(d.landed.saturating_sub(landed));
                 let ended = match status {
@@ -3034,7 +3188,7 @@ impl Plan {
                             ));
                         }
                         Some(Ok(format!(
-                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge",
+                            "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge; footwork: {} blows of its kind taken in reach, backed out {} times ({} ticks), circled {} ({} ticks), guarded {} ({} ticks), stood {} ({} ticks), {} ticks dug in",
                             d.swings,
                             d.landed,
                             d.stance,
@@ -3053,8 +3207,29 @@ impl Plan {
                             d.fire_held,
                             d.rod_steps,
                             d.fire_steps,
-                            d.edge_sneak_ticks
+                            d.edge_sneak_ticks,
+                            d.foot_counts.taken,
+                            d.foot_counts.backs,
+                            d.foot_counts.back_ticks,
+                            d.foot_counts.circles,
+                            d.foot_counts.circle_ticks,
+                            d.foot_counts.guards,
+                            d.foot_counts.guard_ticks,
+                            d.foot_counts.stands,
+                            d.foot_counts.stand_ticks,
+                            d.dug_in_ticks
+                        )
+                        // >>> 76
+                        + &format!(
+                            ", {} creeper ranks{}; volley {} shots, {} hits, {} misses, {} kills",
+                            d.creeper_ranks,
+                            if d.by_bow { ", by the bow" } else { "" },
+                            self.volley.shots,
+                            self.volley.hits,
+                            self.volley.misses,
+                            self.volley.kills
                         )))
+                        // <<< 76
                     }
                 };
                 (c, act, ended)
@@ -3475,6 +3650,12 @@ impl Plan {
             self.note(tick, "nether met".to_owned(), "through a portal".to_owned());
             return Task::Idle;
         }
+        // >>> 76 (bow_kit): string lying from a spider killed, picked up while safe before the
+        // Nether (bow-mobs.md wall 4).
+        if let Some(t) = self.bow_kit_string_step(w, tick) {
+            return t;
+        }
+        // <<< 76
         let seen = world::stage::kind_near(w, data::BlockKind::NetherPortal, PORTAL_CHUNKS);
         let cells: Vec<Cell> = self
             .portal
@@ -4514,6 +4695,11 @@ impl Plan {
             // <<< sprint
             self.refused_areas.push((log, tick + FAILURE_MEMORY_TICKS));
         }
+        // >>> canopy (G3): on a tree's crown with no way down, down through the leaves.
+        if let Some(t) = self.canopy_down(w, tick) {
+            return t;
+        }
+        // <<< canopy
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
         // explore, which finds others, before counting a failed choice.
         for _ in 0..CANDIDATES_PER_TICK {
@@ -4594,6 +4780,12 @@ impl Plan {
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
+            // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            if let Some(t) = self.bow_kit_task(w, tick) {
+                return Flow::Task(Box::new(t));
+            }
+            // <<< 76
             if world::stage::Stage::Ready.holds(w)
                 // >>> stash (issue 77): not ready while the home chest's logs are wanted.
                 && self.chest_logs(w) == 0
@@ -4610,6 +4802,9 @@ impl Plan {
                     "ready".to_owned(),
                     format!("the kit, {logs} logs and {food} food points held under the open sky"),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "ready before the kit ended");
+                // <<< 76
                 return Flow::On;
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
@@ -4624,6 +4819,9 @@ impl Plan {
                     "not ready".to_owned(),
                     "no way up to the surface: on to the cast as it is".to_owned(),
                 );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "no way up to the surface");
+                // <<< 76
                 return Flow::On;
             }
         }
@@ -4847,7 +5045,11 @@ impl Plan {
                 Flow::Cook => cook_row = true,
                 Flow::On => {}
             }
+        // >>> kit stock (G3): the iron-kit aim holds logs before its first descent.
+        } else if self.aim == Aim::IronKit && !self.kit_row {
+            stock_row = self.kit_stock(w, tick);
         }
+        // <<< kit stock
         // Spare pickaxes ahead of need (overworld-leg wall 2).
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
@@ -4855,7 +5057,7 @@ impl Plan {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
-            Aim::Race if stock_row => "stock".to_owned(),
+            Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
@@ -5456,6 +5658,11 @@ impl Plan {
         depth: Option<i32>,
         tick: u64,
     ) -> Task {
+        // >>> shot hold (G3): hurt with a shooter near, no walk out to work.
+        if let Some(t) = self.shot_hold(w, tick) {
+            return t;
+        }
+        // <<< shot hold
         // >>> seen (gen): ore no source sees is refused, said once a cell; the ore seen is
         // counted by its source, once a cell.
         let (admitted, unseen) = exposed_near_admitted(w, blocks);
@@ -5487,6 +5694,14 @@ impl Plan {
                 }
             }
         }
+        // >>> iron search (gen): an iron row looks round (ore, caves, sculk); ore within the
+        // deep dark's margin of sculk seen is refused; the rest is the search's progress.
+        if iron::is_iron_row(blocks) {
+            self.iron_look(w, blocks, tick);
+            let lit = self.iron_dark(&admitted, tick);
+            self.iron_saw(&lit, tick);
+        }
+        // <<< iron search (gen)
         let near: Vec<Cell> = admitted.into_iter().map(|(c, _)| c).collect();
         // <<< seen (gen)
         let candidates: Vec<Cell> = near
@@ -5496,7 +5711,16 @@ impl Plan {
             .collect();
         for c in candidates {
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3): a route whose ground ran out out of reach is no way to dig.
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    "the ground the bot can stand on runs out out of reach of it".to_owned(),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,
@@ -5570,7 +5794,23 @@ impl Plan {
         // At the row's depth, the lowest feet height its stairs go to (clojurecraft's
         // `:goal/depth`), tunnel along instead (issue 13b; docs/problems/iron-kit.md wall 1).
         let deep = depth.is_some_and(|d| w.body.is_some_and(|b| b.pos[1] <= f64::from(d)));
+        // >>> iron search (gen): an iron row searches before the old tunnel, which walked its own
+        // tunnel again, and before the stairs down: ore and caves in sight on the way down, a
+        // strip at its depth (docs/problems/iron-search.md).
+        if iron::is_iron_row(blocks)
+            && let Some(t) = self.iron_search(w, blocks, dir, depth, deep, tick)
+        {
+            return t;
+        }
+        // <<< iron search (gen)
         if deep {
+            // >>> fresh tunnel (G3): the other rows' tunnels go into fresh rock, not their own.
+            let dir = if blocks.is_empty() || iron::is_iron_row(blocks) {
+                dir
+            } else {
+                self.fresh_tunnel(w, blocks, dir, tick)
+            };
+            // <<< fresh tunnel
             self.note(
                 tick,
                 "tunnel".to_owned(),
@@ -6713,7 +6953,19 @@ impl Plan {
             });
             let Some(c) = close else { continue };
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3)
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    format!(
+                        "{} wants it: the ground the bot can stand on runs out out of reach of it",
+                        r.id
+                    ),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,

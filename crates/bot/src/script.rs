@@ -477,6 +477,10 @@ pub enum Script {
     /// `plan::give::HAND_REACH` of the eye, else a drop.
     BarterAuto { at: u64 },
     // <<< barter
+    /// Issue 76's b rows (`bowmob:<at>`): standing still aimed by `plan::bow::aim_moving` at the
+    /// nearest live mob within 64, led by its seen velocity; the use at tick `at`, the release
+    /// `plan::bow::DRAW_HOLD` ticks later: does the led arrow hit a still or a walking mob?
+    BowMob { at: u64 },
     // >>> food (78)
     /// Issue 78's f01 (`fish:<at>:<yaw>:<pitch>`): standing still looking along `yaw` and
     /// `pitch`, use the held fishing rod at tick `at` (a cast), then use it once more when the
@@ -778,6 +782,32 @@ fn bow_aim(w: &World) -> Option<plan::bow::Aim> {
 }
 // <<< E8
 
+/// Issue 76: the nearest live monster within 64 (a row's target; the animals a real arena holds
+/// are not: parity 46174012337's b01 took a squid 27 off in a pond for its target and never
+/// aimed), and the led aim at it. Its position is carried forward by its seen velocity over the
+/// sample's age and one tick more (the release goes out before the tick's look).
+fn bow_mob_aim(w: &World) -> Option<plan::bow::Aim> {
+    let body = w.body?;
+    let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>();
+    let e = w
+        .entities
+        .values()
+        .filter(|e| !e.dead && e.kind != data::EntityKind::EndCrystal)
+        .filter(|e| {
+            data::generated::mobs::mob(e.kind)
+                .is_some_and(|m| m.category == data::generated::mobs::MobCategory::Monster)
+        })
+        .filter(|e| d(e.pos) <= 64.0 * 64.0)
+        .min_by(|a, b| d(a.pos).total_cmp(&d(b.pos)))?;
+    let target = plan::bow::body_of(e.kind)?;
+    let vel = e.seen_vel_now(w.ticks).unwrap_or([0.0; 3]);
+    #[allow(clippy::cast_precision_loss)]
+    let age = e.seen_vel_at.map_or(0, |at| w.ticks.saturating_sub(at)) as f64 + 1.0;
+    let pos = [0, 1, 2].map(|i| e.pos[i] + vel[i] * age);
+    let mut blocked = |c: (i32, i32, i32)| w.solid(c.0, c.1, c.2).is_some();
+    plan::bow::aim_moving(body.pos, pos, vel, target, 0.0, 64.0, &mut blocked).ok()
+}
+
 /// Reach of a use along the look (`Player.blockInteractionRange`: 4.5).
 const USE_REACH: f64 = 4.5;
 
@@ -816,6 +846,11 @@ impl Script {
             Script::Fetch { at, home } => fetch_controls(w, tick > at, home),
             // >>> E8
             Script::Bow { .. } => bow_aim(w).map_or_else(Controls::default, |a| Controls {
+                yaw: a.yaw,
+                pitch: Some(a.pitch),
+                ..Controls::default()
+            }),
+            Script::BowMob { .. } => bow_mob_aim(w).map_or_else(Controls::default, |a| Controls {
                 yaw: a.yaw,
                 pitch: Some(a.pitch),
                 ..Controls::default()
@@ -950,9 +985,9 @@ impl Script {
             },
             Script::Crystal { .. } | Script::Dragon { .. } => Controls::default(),
             // >>> E8
-            Script::Bow { .. } => Controls::default(),
-            Script::Barter { .. } | Script::BarterAuto { .. } => Controls::default(), // barter (82)
+            Script::Bow { .. } | Script::BowMob { .. } => Controls::default(),
             // <<< E8
+            Script::Barter { .. } | Script::BarterAuto { .. } => Controls::default(), // barter (82)
             Script::Clutch { yaw, walk, .. } | Script::Pour { yaw, walk, .. } => Controls {
                 forward: tick < walk,
                 yaw,
@@ -1022,7 +1057,7 @@ impl Script {
                 }
             }
             // >>> E8
-            Script::Bow { at } => {
+            Script::Bow { at } | Script::BowMob { at } => {
                 if tick == at {
                     vec![Act::UseItem]
                 } else if tick == at + plan::bow::DRAW_HOLD {
@@ -1369,6 +1404,7 @@ impl Script {
             Script::Pour { yaw, walk, before } => format!("pour:{yaw}:{walk}:{before}"),
             // >>> E8
             Script::Bow { at } => format!("bow:{at}"),
+            Script::BowMob { at } => format!("bowmob:{at}"),
             // <<< E8
             // >>> barter (82)
             Script::Barter { at, how } => format!(
@@ -1581,6 +1617,11 @@ impl Script {
         }
         // <<< barter
         // >>> E8
+        if let Some(at) = s.strip_prefix("bowmob:") {
+            return Some(Script::BowMob {
+                at: at.parse().ok()?,
+            });
+        }
         if let Some(at) = s.strip_prefix("bow:") {
             return Some(Script::Bow {
                 at: at.parse().ok()?,
@@ -1690,6 +1731,7 @@ mod tests {
             },
             Script::BarterAuto { at: 20 },
             // <<< barter
+            Script::BowMob { at: 30 },
             Script::Keys {
                 yaw: 90.0,
                 forward: false,

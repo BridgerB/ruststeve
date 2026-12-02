@@ -64,7 +64,7 @@ jobs:
           pw="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
           echo "::add-mask::$pw"
           echo "RUSTSTEVE_RCON_PASSWORD=$pw" >> "$GITHUB_ENV"
-          RUSTSTEVE_RCON_PASSWORD="$pw" nohup ./target/release/xtask server --jar "$DATAGEN_WORK/server.jar" --difficulty peaceful > server.log 2>&1 &
+          RUSTSTEVE_RCON_PASSWORD="$pw" nohup ./target/release/xtask server --jar "$DATAGEN_WORK/server.jar" --difficulty peaceful --command-blocks true > server.log 2>&1 &
           for _ in $(seq 1 180); do
             if grep -q 'Done (' server.log; then exit 0; fi
             sleep 2

@@ -58,6 +58,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[fuel-and-smelt-needs]] - fuel as a need, smelt rows, spares, the batch.
 - [[forest-base]] - the hunt's kit made in a warped forest: stems by hand, swords in kills, a shield (issue 18d).
 - [[veins-and-flint]] - mining ore to a depth, the vein, flint from gravel.
+- [[iron-search]] - iron at its depth with none in sight: rise out of deepslate, caves seen beyond view, strips in fresh rock turned on their progress.
 - [[combat-and-pacing]] - answering hostile mobs: paced swings, the danger line, backing away.
 - [[retreat-loop]] - a work site the bot keeps going back to with its foe beside it: counted, held, walked out of (wall L1).
 - [[critical-hits]] - when a strike is a critical one: the jar's test, the jump timed to land the charged swing on the fall, its refusals, the model's crit and the c01 rows (issue 74).
@@ -71,6 +72,8 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[overworld-arrival]] - the climb from the overworld portal by the lava sea: a sealed shaft straight up in rock, the pickaxe run's table at hand (issue 19).
 - [[end-crystals]] - the End's crystals by pillar and strike: an end stone pillar, a guard ring, the stand behind two blocks, the way back down (issue 20f).
 - [[end-bow]] - the End's open crystals shot from the ground with a bow: the arrow's flight from the jar, the low arc, the stands, the draw and release (the bow line, issue 20).
+- [[archery]] - what the 26.1.2 jar says about shooting mobs: endermen never hurt, health, damage, fireballs, pickup, loot, motion packets (issue 76).
+- [[bow-kit]] - the bow and arrows made before the Nether, under the open sky before ready: what it makes and hunts, what ends it, its notes (issue 76 wall 1).
 - [[pathfinding]] - clojurecraft's path.clj in Rust, budgeted in expansions, route for route against clojurecraft.
 - [[walk-and-watchdog]] - following a route, replanning, and the progress invariant that fails a walk going nowhere.
 - [[parity-table]] - captured worlds, 160 moments in real and in the model, outcome classes compared against a stated tolerance; simrace.

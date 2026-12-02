@@ -1,0 +1,122 @@
+# Footwork against a melee mob (issue 75, plan::footwork, docs/problems/footwork.md).
+# Read from the 26.1.2 client jar (which carries the server's classes) with javap, probe
+# 46833225147 (2026-12-02): each value names the class and method it was read from.
+
+# Mob.isWithinMeleeAttackRange(target): getAttackBoundingBox().intersects(target.getHitbox()).
+# Mob.getAttackBoundingBox: the mob's box grown sideways (x and z, not y) by
+# DEFAULT_ATTACK_REACH (Mob.<clinit>: `ldc2_w 2.0399999618530273; Math.sqrt; ldc2_w
+# 0.6000000238418579; dsub`). A held item with the ATTACK_RANGE component (a spear) sets its own
+# range instead; footwork does not model it.
+attack_reach = 0.8282856
+# EntityType.PLAYER: sized(0.6, 1.8).
+player_half_width = 0.3
+player_height = 1.8
+# Our own: half a block outside the mob's reach is kept while its blow is due. A zombie's
+# movement_speed is 0.23 (Zombie.createAttributes; the player's is 0.1); a mob's move control
+# feeds that speed in as its input too, so it closes at about 0.23 x 0.23 / (0.98 x 0.1) of the
+# player's straight walk, 0.12 blocks a tick (an estimate, not measured), and the back key carries
+# the body 0.216 a tick (config/strafe.toml straight_walk 4.317 / 20): half a block is four
+# ticks of a zombie's closing.
+margin = 0.5
+# MeleeAttackGoal.checkAndPerformAttack: canPerformAttack (ticksUntilNextAttack <= 0, the attack
+# box meets the target's, line of sight) then resetAttackCooldown (adjustedTickDelay(20)), then
+# swing(MAIN_HAND) (the animate packet the bot reads) and doHurtTarget: a blow every 20 ticks
+# (config/crit.toml foe_attack_every). A blow due within the shield's 5-tick raise
+# (shield::BLOCK_DELAY) and 3 ticks of the wire is "due".
+blow_window = 8
+
+# The swarm (docs/problems/footwork.md "The swarm"; race 46855683980 rs-l00-b00: five spiders,
+# a 900-tick fight from 20 health to death). With this many melee foes (the kinds below) within
+# `radius` of the feet, the defend never fights: it retreats (the director's rule for issue 75:
+# three or more). Ours.
+[swarm]
+count = 3
+# Blocks: a spider covers 6 in about two seconds (its movement_speed 0.3, Spider.createAttributes).
+radius = 6.0
+# Under the danger line or in a swarm, a melee foe within this of the feet is not outrun (a
+# spider runs faster than the bot walks): the bot digs in instead. Two of its reaches.
+dig_in_within = 3.0
+# The shaft's depth: three blocks. Two already put the top of the bot's box (1.8) 0.2 under the
+# floor the mobs stand on, out of every attack box (they grow sideways only,
+# Mob.getAttackBoundingBox); the third leaves a cell over the head with a shaft wall on each side,
+# so a held block can be placed there against one (the mouth has nothing to place against) and
+# the bot is sealed in a cell one wide and two high.
+depth = 3
+# A block under the feet is dug in only when it breaks in this many ticks with the tools held
+# (stone with a wooden pickaxe is 23, dirt by hand 15; data::dig::break_ticks).
+dig_max_ticks = 40
+# Deep in the overworld unseen lava is common: a shaft whose floor would reach this y or lower is
+# never dug (a pillar instead), whatever "never seen is rock" says. The overworld's aquifers fill
+# caves with lava at y -55 and under (vanilla's lava level -54; the director's figure for issue
+# 75, not read from the jar).
+lava_level = -54
+# The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
+dig_in_ticks = 200
+
+# The melee kinds footwork answers, with their boxes: EntityType.<clinit>, each kind's
+# Builder.sized(width, height) (all read in probe 46833225147; the player's 0.6 x 1.8 too).
+# Ranged kinds (config/goals.toml [survival] ranged) and the creeper (never fought) are not here.
+[[kinds]]
+name = "zombie"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "husk"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "drowned"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "zombie_villager"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "zombified_piglin"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "spider"
+width = 1.4
+height = 0.9
+
+[[kinds]]
+name = "cave_spider"
+width = 0.7
+height = 0.5
+
+[[kinds]]
+name = "wither_skeleton"
+width = 0.7
+height = 2.4
+
+[[kinds]]
+name = "enderman"
+width = 0.6
+height = 2.9
+
+[[kinds]]
+name = "silverfish"
+width = 0.4
+height = 0.3
+
+[[kinds]]
+name = "endermite"
+width = 0.4
+height = 0.3
+
+[[kinds]]
+name = "piglin_brute"
+width = 0.6
+height = 1.95
+
+[[kinds]]
+name = "vindicator"
+width = 0.6
+height = 1.95
