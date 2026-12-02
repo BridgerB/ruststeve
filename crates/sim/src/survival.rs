@@ -563,6 +563,11 @@ impl Sim {
         sequence: i32,
     ) -> Result<Vec<Wire>, EncodeError> {
         let mut out = Vec::new();
+        // The use let go is no block's: a drawn bow looses its arrow wherever `pos` is
+        // (`ServerGamePacketListenerImpl.handlePlayerAction`, issue 76).
+        if status == 5 && self.survival.life.drawing_since.is_some() {
+            out.extend(self.release_bow()?);
+        }
         if self.within_reach(pos) {
             match status {
                 0 => out.extend(self.start_destroy(pos)?),
