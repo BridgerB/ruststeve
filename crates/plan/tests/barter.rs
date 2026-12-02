@@ -1213,6 +1213,46 @@ fn no_gather_while_a_task_runs_or_with_enough_gold_or_switched_off() {
 }
 
 #[test]
+fn a_travel_leg_just_begun_is_cut_once_for_gold_in_reach() {
+    // Race 46986280367: a task's end and the next one's start fall in one step, so the search's
+    // legs never left the supply an idle step. The first step of a new leg is looked at once.
+    let ore = [10, 63, 8];
+    let w = ore_world(ore);
+    let walk = || {
+        plan::walk::Walk::new(
+            (30, 64, 8),
+            plan::path::Goal::Block { pos: (30, 64, 8) },
+            plan::walk::Arrive::Goal,
+            90,
+        )
+    };
+    // A leg already looked at is kept.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::Explore(walk());
+    p.task_serial = 7;
+    p.barter.leg_seen = 7;
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)));
+    // A new leg: cut for the ore in reach, noted.
+    p.task_serial = 8;
+    p.barter_step(&w, 101);
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre at [10, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter supply between legs"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+}
+
+#[test]
 fn a_far_gold_ore_is_not_gathered() {
     // 16 east, alone: past `gather_ticks_per_ingot`, within the barter's own price.
     let w = ore_world([24, 63, 8]);

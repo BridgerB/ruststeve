@@ -945,6 +945,9 @@ pub struct BarterState {
     /// Walks begun to a partner in this barter (`partner_walks` at most).
     #[serde(default)]
     pub partner_walks: u32,
+    /// The serial of the last travel leg the supply looked at (`barter supply between legs`).
+    #[serde(default)]
+    pub leg_seen: u64,
 }
 
 /// The barter's controls while it stands: a look.
@@ -1796,14 +1799,50 @@ impl Plan {
     fn barter_supply(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
         let body = w.body?;
         self.barter_dig_watch(w, tick, r, body.pos);
+        // Between tasks, or at the first step of a new travel leg: a task's end and the next
+        // one's start fall in one step, after this call, so `Idle` is never seen while the
+        // search tunnels (race 46986280367: 9 gold ores in sight, a pickaxe made for them, then
+        // 600 legs of stairs and no gold dug). A leg is cut only at its first step.
+        let leg = matches!(self.task, Task::Stairs(_) | Task::Explore(_))
+            && self.barter.leg_seen != self.task_serial;
+        if leg {
+            self.barter.leg_seen = self.task_serial;
+        }
         if !r.gather
             || !r.dig_gold
             || !in_nether(w)
-            || !matches!(self.task, Task::Idle)
+            || !(leg || matches!(self.task, Task::Idle))
             || craft::count(w, ItemKind::EnderPearl) >= self.pearls_wanted()
         {
             return None;
         }
+        let serial = self.task_serial;
+        let c = self.barter_supply_between(w, tick, r, body)?;
+        if leg {
+            self.note(
+                tick,
+                "barter supply between legs".to_owned(),
+                format!(
+                    "at the first step of travel task {serial}; {}",
+                    if self.task_serial == serial {
+                        "the leg kept"
+                    } else {
+                        "the leg cut for a barter task"
+                    }
+                ),
+            );
+        }
+        Some(c)
+    }
+
+    /// `barter_supply`'s rows once it may act (see there).
+    fn barter_supply_between(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        body: physics::Body,
+    ) -> Option<Option<Controls>> {
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
         if self.barter_danger(w, r, eye).is_some() || !self.barter_quiet(w, tick, r) {
             return None;
