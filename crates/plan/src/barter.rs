@@ -766,6 +766,16 @@ pub fn no_way_back(walk: &Walk) -> Option<(Cell, i32)> {
     })
 }
 
+/// Whether `feet` is the B of a whole stand, every block of its shell there: a partner comes to
+/// its window, so none is walked to.
+fn in_stand(w: &World, feet: [i32; 3], r: &BarterRules) -> bool {
+    let mut cells = path::Cells::new(w);
+    DIRS.iter().any(|d| {
+        let s = Stand::at(feet, *d);
+        missing(w, &s).is_empty() && refuse(w, &mut cells, &s, r).is_none()
+    })
+}
+
 /// A piglin's eye: its feet plus its eye height (`EntityType.PIGLIN`, 1.79 of 1.95).
 fn eye_of(e: &Entity) -> [f64; 3] {
     [e.pos[0], e.pos[1] + 1.79, e.pos[2]]
@@ -1363,6 +1373,7 @@ impl Plan {
             return false;
         }
         if dist(p, body.pos) > r.partner_near
+            && !in_stand(w, arr(path::stand_cell(w, body.pos)), r)
             && let Err(why) = self.partner_walk(w, tick, r, p)
         {
             self.barter_note(
@@ -2231,6 +2242,7 @@ impl Plan {
             // piglin walks only to gold within 9, so a stand 27 away trades with nobody, wall 8).
             if let Some(p) = toward
                 && dist(p, body.pos) > r.partner_near
+                && !in_stand(w, feet, r)
                 && self.barter.partner_walks < r.partner_walks
             {
                 self.barter.partner_walks += 1;
