@@ -62,7 +62,8 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 | typecraft | d9bb5763 | 46927805278 | 12/16 | 2,960 (2,400 to 5,900) | 8 |
 
 - **On typecraft, most deaths come after the fortress**, at the spawner stage, which this change does not touch. Within 2,420 ticks of the arrival, before any search, a ghast's lava killed one bot and a hoglin another.
-- **Only two worlds.** These are the only post-gen-xray Nether snapshots (typecraft and far-fortress). No other seed has reached the Nether since.
+- **Only two worlds, and one snapshot from before gen-xray.** The far-fortress snapshot (race 46226837408) ran on 07c2a897, gen-xray's merge. The typecraft snapshot (race 46213510644) ran on b168f144, which does not hold gen-xray, so its memory may carry X-ray cells. Both typecraft arms' code holds the seeded-memory fix (78a28c12: seeded sightings are untrusted until seen).
+- **Every arm ran before the flood fix** (0f4df435, lava stops the sight flood): the walk could see bricks through lava then.
 
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
