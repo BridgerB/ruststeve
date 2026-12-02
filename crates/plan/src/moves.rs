@@ -201,8 +201,8 @@ pub fn hold(threat_yaw: f64, want_yaw: f64) -> Hold {
 /// `SPRINT_WATCH` of the way it is `hold` (watched, forward held, the sprint asked). Past that a
 /// watched dodge could only walk (a back or a side key has no forward impulse, and vanilla's
 /// back and strafe speed is the walk's: parity p03), so the look is given up for the way:
-/// forward alone, the sprint asked, `faced` set. Races 46871105397 and 46878662213: 82 of 125
-/// dragon blows came within 40 ticks of a knock or charge dodge, which walked on all but 7.
+/// forward alone, the sprint asked, `faced` set. Races 46871105397 and 46878662213: 87 of 125
+/// dragon blows came within 40 ticks of a knock or charge dodge, which walked at all but 6.
 pub fn dodge_hold(threat_yaw: f64, want_yaw: f64) -> Hold {
     let off = wrap(threat_yaw - want_yaw);
     if off.abs() <= SPRINT_WATCH + 1e-9 {

@@ -151,7 +151,8 @@ fn a_charge_dodge_square_to_the_dragon_is_watched_and_sprints() {
 fn a_takeoff_knock_dodge_away_from_the_dragon_faces_its_way_and_sprints() {
     // The bot 6 east of the dragon taking off from the fountain, facing south: the knock dodge
     // goes along x, away from it. #70 backed off facing the dragon (keys B, no sprint: races
-    // 46871105397 and 46878662213, 44 of 82 blows after a dodge); now it faces its way.
+    // 46871105397 and 46878662213: 50 of 87 blows after a dodge came after one keyed B, B+L or
+    // B+R); now it faces its way.
     let feet = [6.5, 64.0, 0.5];
     let dragon = [0.5, 67.0, 0.5];
     let mut w = end_at(feet);
