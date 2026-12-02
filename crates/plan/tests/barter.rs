@@ -55,11 +55,17 @@ fn rules() -> BarterRules {
     table().barter.clone()
 }
 
-/// The goal table with `[barter] dig_gold` on: the gold rows, tested on hand-built worlds only
-/// (off in goals.toml until gen-xray's seen rule is merged).
+/// The goal table with `[barter] dig_gold` on (goals.toml's own since gen-seeded).
 fn table_dig() -> Arc<make::Table> {
     let mut t = (*table()).clone();
     t.barter.dig_gold = true;
+    Arc::new(t)
+}
+
+/// The goal table with `[barter] dig_gold` off: gold in hand only.
+fn table_nodig() -> Arc<make::Table> {
+    let mut t = (*table()).clone();
+    t.barter.dig_gold = false;
     Arc::new(t)
 }
 
@@ -850,7 +856,7 @@ fn gold_ore_beside_a_sealed_air_pocket_is_never_chosen() {
 
 #[test]
 fn with_dig_gold_off_only_gold_in_hand_is_traded() {
-    // goals.toml's switch is off: an ore in view is never walked to.
+    // The switch off: an ore in view is never walked to.
     let ore = [10, 63, 8];
     let mut w = ore_world(ore);
     w.inventory
@@ -858,8 +864,11 @@ fn with_dig_gold_off_only_gold_in_hand_is_traded() {
         .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
     w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
     add(&mut w, PIGLIN, EntityKind::Piglin, [14.5, 64.0, 8.5]);
-    assert!(!rules().dig_gold);
-    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(
+        rules().dig_gold,
+        "goals.toml digs seen gold since gen-seeded"
+    );
+    let mut p = Plan::with_table(Aim::Race, table_nodig());
     p.barter_step(&w, 100);
     assert!(!p.barter.on);
     // In a barter with no gold in hand, it ends and says why.
@@ -878,7 +887,7 @@ fn with_dig_gold_off_only_gold_in_hand_is_traded() {
     );
     // Gold in hand is traded as before.
     w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = Plan::with_table(Aim::Race, table_nodig());
     p.barter_step(&w, 5000);
     assert!(p.barter.on, "{:?}", notes(&p));
 }
