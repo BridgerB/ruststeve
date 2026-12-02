@@ -498,6 +498,8 @@ pub enum Script {
     /// `physics::sprint_allowed` holds, so never without a forward impulse), each at most once,
     /// named in that order: `keys:b:90` backs east facing west, `keys:l:0` strafes east facing
     /// south, `keys:r:180` strafes east facing north, `keys:fl:0` walks south-east facing south.
+    /// Issue 71 adds `j` (jump, named last): `keys:j:0` swims up in place, `keys:fj:90` swims
+    /// west holding jump.
     Keys {
         yaw: f64,
         forward: bool,
@@ -505,6 +507,8 @@ pub enum Script {
         left: bool,
         right: bool,
         sprint: bool,
+        #[serde(default)]
+        jump: bool,
     },
     // >>> crit (74)
     /// Issue 74's c01 rows (`crit:<mode>`): `CRIT_BLOWS` full-charge blows on the nearest mob
@@ -942,12 +946,14 @@ impl Script {
                 left,
                 right,
                 sprint,
+                jump,
             } => Controls {
                 forward,
                 back,
                 left,
                 right,
                 sprint,
+                jump,
                 yaw,
                 ..Controls::default()
             },
@@ -1363,6 +1369,7 @@ impl Script {
                 left,
                 right,
                 sprint,
+                jump,
             } => {
                 let keys: String = [
                     (forward, 'f'),
@@ -1370,6 +1377,7 @@ impl Script {
                     (left, 'l'),
                     (right, 'r'),
                     (sprint, 's'),
+                    (jump, 'j'),
                 ]
                 .iter()
                 .filter(|(held, _)| *held)
@@ -1469,12 +1477,12 @@ impl Script {
         Some(Script::SprintForward { yaw, jump, from })
     }
 
-    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s`, none twice.
+    /// `keys:<keys>:<yaw>`: `<keys>` one or more of `f b l r s j`, none twice.
     fn parse_keys(s: &str) -> Option<Script> {
         let (keys, yaw) = s.strip_prefix("keys:")?.split_once(':')?;
         let held = |c: char| keys.chars().filter(|k| *k == c).count();
-        let known = keys.chars().all(|k| "fblrs".contains(k));
-        let once = "fblrs".chars().all(|c| held(c) <= 1);
+        let known = keys.chars().all(|k| "fblrsj".contains(k));
+        let once = "fblrsj".chars().all(|c| held(c) <= 1);
         if keys.is_empty() || !known || !once {
             return None;
         }
@@ -1485,6 +1493,7 @@ impl Script {
             left: held('l') == 1,
             right: held('r') == 1,
             sprint: held('s') == 1,
+            jump: held('j') == 1,
         })
     }
 
@@ -1739,6 +1748,7 @@ mod tests {
                 left: false,
                 right: false,
                 sprint: false,
+                jump: false,
             },
             Script::Keys {
                 yaw: 0.0,
@@ -1747,6 +1757,16 @@ mod tests {
                 left: true,
                 right: false,
                 sprint: true,
+                jump: false,
+            },
+            Script::Keys {
+                yaw: 90.0,
+                forward: true,
+                back: false,
+                left: false,
+                right: false,
+                sprint: false,
+                jump: true,
             },
         ] {
             assert_eq!(Script::parse(&s.name()), Some(s));
@@ -1769,7 +1789,18 @@ mod tests {
                 ..Controls::default()
             })
         );
-        for bad in ["keys::0", "keys:ff:0", "keys:x:0", "keys:b", "keys:b:west"] {
+        assert_eq!(
+            Script::parse("keys:jf:90").map(Script::name),
+            Some("keys:fj:90".to_owned())
+        );
+        for bad in [
+            "keys::0",
+            "keys:ff:0",
+            "keys:jj:0",
+            "keys:x:0",
+            "keys:b",
+            "keys:b:west",
+        ] {
             assert_eq!(Script::parse(bad), None, "{bad}");
         }
     }

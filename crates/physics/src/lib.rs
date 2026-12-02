@@ -5,7 +5,9 @@
 //! Full-cube collision and the flat boxes of carpets, which the body stands on and steps onto
 //! (`rise_onto`); a one-block ledge needs a jump. In a liquid: no buoyancy to speak of, a swim-up
 //! of 0.04 a tick while jumping, and the one real lift, an impulse of 0.3 when pressing into a
-//! bank whose top is free (brain/game/mc-water.md).
+//! bank whose top is free (brain/game/mc-water.md). Water follows the 26.1.2 jar since issue 71
+//! (config/swim.toml): in water by any touch, swimming up only off the ground or deeper than 0.4,
+//! the jar's widened floats; there it parts from clojurecraft by design.
 //!
 //! The world is read through two oracles: `solid(x, y, z)` gives `None` for nothing, `Some(1.0)`
 //! for a full cube and `Some(top)` for a flat box under 1 (a carpet's 0.0625); `fluid(x, y, z)`
@@ -44,7 +46,8 @@ pub const AIR_ACCELERATION: f64 = 0.02;
 pub const NEGLIGIBLE: f64 = 0.003;
 /// Horizontal input acceleration in a liquid.
 pub const LIQUID_ACCELERATION: f64 = 0.02;
-/// Velocity kept per tick in water.
+/// Velocity kept per tick in water: clojurecraft's round value; the step uses the jar's
+/// `WATER_DRAG` (issue 71).
 pub const WATER_INERTIA: f64 = 0.8;
 /// Velocity kept per tick in lava.
 pub const LAVA_INERTIA: f64 = 0.5;
@@ -58,6 +61,26 @@ pub const SWIM_UP: f64 = 0.04;
 pub const SWIM_DOWN: f64 = 0.04;
 /// The lift when pressing into a bank whose top is free.
 pub const OUT_OF_LIQUID_IMPULSE: f64 = 0.3;
+
+// Water, from the 26.1.2 jar (issue 71, config/swim.toml; probe 46823358099, `javap -c -p
+// -constants` of `LivingEntity`, `Entity`, `Player`, `LocalPlayer`). The constants are the
+// jar's floats widened, as the client computes them; lava keeps clojurecraft's round values
+// (`LIQUID_ACCELERATION`, `LAVA_INERTIA`, `SWIM_UP`), its own issue. The test
+// `crates/physics/tests/swim_config.rs` holds these equal to config/swim.toml.
+
+/// Horizontal input acceleration in water (`LivingEntity.travelInWater`: `0.02f`).
+pub const WATER_ACCELERATION: f64 = 0.019_999_999_552_965_164;
+/// Velocity kept per tick in water, on every axis (`travelInWater`: `getWaterSlowDown()`,
+/// `0.8f`, widened; the vertical's `0.800000011920929d`). A sprinting swimmer keeps 0.9, never
+/// used here: the body never sprints in water.
+pub const WATER_DRAG: f64 = 0.800_000_011_920_929;
+/// vy added per tick while jumping in water (`LivingEntity.jumpInLiquid`: `0.03999999910593033d`).
+pub const WATER_SWIM_UP: f64 = 0.039_999_999_105_930_33;
+/// vy taken per tick while sneaking in water (`LivingEntity.goDownInWater`).
+pub const WATER_SWIM_DOWN: f64 = 0.039_999_999_105_930_33;
+/// A body in water jumps from the ground only with the water at most this far up its box, and
+/// swims up above it (`Entity.getFluidJumpThreshold`: 0.4 for an eye height of 0.4 or more).
+pub const FLUID_JUMP_THRESHOLD: f64 = 0.4;
 /// How far up the box is moved to ask whether a bank's top is free, less what it rose this tick.
 pub const BANK_PROBE: f64 = 0.6;
 /// The movement input a held forward key gives (vanilla scales input by 0.98): every key's, the
@@ -84,7 +107,8 @@ pub const EDGE_BACK_OFF: f64 = 0.05;
 pub const MAX_BACK_OFF: f64 = 10.0;
 /// Ticks after a jump before the next one.
 pub const JUMP_COOLDOWN: i64 = 10;
-/// The box shrinks by this before asking "in water?".
+/// The box shrank by this before asking "in water?" in clojurecraft (the 1.12 rule); since
+/// issue 71 the step asks with `TOUCH_CONTRACT`, as vanilla has since 1.13.
 pub const WATER_CONTRACT: [f64; 3] = [0.001, 0.401, 0.001];
 /// And by this for "in lava?".
 pub const LAVA_CONTRACT: [f64; 3] = [0.1, 0.4, 0.1];
@@ -379,6 +403,15 @@ pub fn pace_factor(speed_factor: f64) -> f64 {
     (1.0 - GROUND_INERTIA) / (1.0 - speed_factor * GROUND_INERTIA)
 }
 
+/// The pace of a steady walk or swim with the feet in water, as a share of the plain walk's
+/// (issue 71): a body moves `accel / (1 - inertia)` a tick once settled, 0.02 / 0.2 = 0.1
+/// blocks in water against 0.1 / 0.454 = 0.22 on the ground (both before the keys' 0.98), a
+/// share of 0.454 (1.96 blocks a second against 4.32). A route's cost per cell in water is its
+/// inverse, 2.2.
+pub fn water_pace_factor() -> f64 {
+    (WATER_ACCELERATION / (1.0 - WATER_DRAG)) / (ground_acceleration() / (1.0 - GROUND_INERTIA))
+}
+
 /// The player's body: what the step reads and writes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Body {
@@ -564,6 +597,32 @@ pub fn eye_in_water(fluid: &impl FluidAt, [x, y, z]: Vec3) -> bool {
         .is_some_and(|f| f.kind == FluidKind::Water && (ey - ey.floor()) < fluid_height(f.level))
 }
 
+/// How far up the box at `pos` water reaches (`Entity.getFluidHeight(WATER)`): over the water
+/// cells the box, deflated by 0.001, overlaps, the highest fill line less the box's floor; 0 with
+/// none. A body in water swims up with jump held when this is over `FLUID_JUMP_THRESHOLD` or it
+/// is off the ground, and jumps from the ground otherwise (`LivingEntity.aiStep`).
+pub fn water_height(fluid: &impl FluidAt, pos: Vec3) -> f64 {
+    let [x0, y0, z0, x1, y1, z1] = aabb(pos);
+    let [cx, cy, cz] = TOUCH_CONTRACT;
+    let (x0, y0, z0, x1, y1, z1) = (x0 + cx, y0 + cy, z0 + cz, x1 - cx, y1 - cy, z1 - cz);
+    let mut h: f64 = 0.0;
+    for bx in floor(x0)..=floor(x1) {
+        for by in floor(y0)..=floor(y1) {
+            for bz in floor(z0)..=floor(z1) {
+                if let Some(f) = fluid(bx, by, bz)
+                    && f.kind == FluidKind::Water
+                {
+                    let top = f64::from(by) + fluid_height(f.level);
+                    if top >= y0 {
+                        h = h.max(top - y0);
+                    }
+                }
+            }
+        }
+    }
+    h
+}
+
 /// Does the box at `pos` overlap any water, however little? Vanilla's test since 1.13.
 pub fn touching_water(fluid: &impl FluidAt, pos: Vec3) -> bool {
     in_fluid(fluid, FluidKind::Water, TOUCH_CONTRACT, aabb(pos))
@@ -725,7 +784,9 @@ pub fn step_fed(
 ) -> Body {
     let pos = body.pos;
     let b = aabb(pos);
-    let in_water = in_fluid(fluid, FluidKind::Water, WATER_CONTRACT, b);
+    // In water is any touch (issue 71: `Entity.getFluidInteractionBox`, the box deflated by
+    // 0.001, as since 1.13); clojurecraft's 0.4-high contraction is the 1.12 rule.
+    let in_water = in_fluid(fluid, FluidKind::Water, TOUCH_CONTRACT, b);
     let in_lava = in_fluid(fluid, FluidKind::Lava, LAVA_CONTRACT, b);
     let liquid = in_water || in_lava;
     let touching = liquid || touching_fluid(fluid, pos);
@@ -734,17 +795,30 @@ pub fn step_fed(
     let sprinting = sprint_allowed(&Body { in_water, ..*body }, food, controls);
     let [vx, vy, vz] = body.vel.map(squash);
     let jump_ticks = 0.max(body.jump_ticks - 1);
-    // Vanilla jumps from the ground, or, in water under 0.4 deep, from the air: the hop that takes
-    // a body out over a ledge it is in the last inch of the water under.
+    // Jump held (`LivingEntity.aiStep`, issue 71): in water off the ground, or with the water
+    // over `FLUID_JUMP_THRESHOLD` up the box, swim up; in lava, swim up (clojurecraft's rule,
+    // kept); else jump from the ground, or from water at most that deep (the hop that takes a
+    // body out over a ledge it is in the last inch of the water under).
+    let depth = if in_water {
+        water_height(fluid, pos)
+    } else {
+        0.0
+    };
+    let swim_up = controls.jump && in_water && (!body.on_ground || depth > FLUID_JUMP_THRESHOLD);
     let jumping = controls.jump
+        && !swim_up
+        && !in_lava
         && jump_ticks == 0
-        && !liquid
-        && (body.on_ground || touching_water(fluid, pos));
+        && (body.on_ground || (in_water && depth <= FLUID_JUMP_THRESHOLD));
     let vy = if jumping {
         JUMP_VELOCITY * block_jump_factor(solid, surface, pos, body.on_ground)
-    } else if liquid && controls.jump {
+    } else if swim_up {
+        vy + WATER_SWIM_UP
+    } else if in_lava && controls.jump {
         vy + SWIM_UP
-    } else if liquid && controls.sneak {
+    } else if in_water && controls.sneak {
+        vy - WATER_SWIM_DOWN
+    } else if in_lava && controls.sneak {
         vy - SWIM_DOWN
     } else {
         vy
@@ -760,7 +834,9 @@ pub fn step_fed(
     } else {
         (vx, vz)
     };
-    let accel = if liquid {
+    let accel = if in_water {
+        WATER_ACCELERATION
+    } else if in_lava {
         LIQUID_ACCELERATION
     } else if body.on_ground && sprinting {
         ground_acceleration() * (1.0 + SPRINT_SPEED_BOOST)
@@ -820,7 +896,7 @@ pub fn step_fed(
     let inertia = if in_lava {
         LAVA_INERTIA
     } else if in_water {
-        WATER_INERTIA
+        WATER_DRAG
     } else if body.on_ground {
         GROUND_INERTIA
     } else {
