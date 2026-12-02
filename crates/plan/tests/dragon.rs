@@ -3022,7 +3022,6 @@ fn the_low_stands_walk_never_cuts_past_the_head() {
     let mut w = end_at(feet);
     with_dragon(&mut w, [0.5, PERCH_Y, 0.5], 5, 90.0);
     let v = dragon::view(&w).unwrap().1;
-    assert!(dragon::before_head(&v, feet));
     let low = dragon::low_prep_cell(&w, &v, feet).expect("a low cell");
     assert!(!dragon::way_clear(&v, feet, feet_of(low)), "past the head");
     let a = Ask {
@@ -3035,16 +3034,27 @@ fn the_low_stands_walk_never_cuts_past_the_head() {
         }
         other => panic!("{other:?}"),
     }
-    // Out of the flame, before the head still: the leg round it, clear of the head and the flame.
-    let far = {
+    // Out of the flame, ahead of the head: legs round it, each clear of the head and the flame,
+    // until the way to the low stand is clear.
+    let h = head_point(&v);
+    let mut at = {
         let [x, z] = beside(&v, dragon::HEAD_OUT + dragon::FLAME_CLEAR + 1.0, 0.0);
         [x, 64.0, z]
     };
-    let h = head_point(&v);
-    if let Some(r) = dragon::low_round_cell(&w, &v, far, low) {
-        assert!(dragon::way_clear(&v, far, feet_of(r)));
-        assert!(dragon::segment_distance(h, far, feet_of(r)) >= dragon::FLAME_CLEAR);
+    let mut legs = 0;
+    loop {
+        let low = dragon::low_prep_cell(&w, &v, at).expect("a low cell");
+        if dragon::way_clear(&v, at, feet_of(low)) {
+            break;
+        }
+        let r = dragon::low_round_cell(&w, &v, at, low).expect("a leg");
+        assert!(dragon::way_clear(&v, at, feet_of(r)), "{r:?}");
+        assert!(dragon::segment_distance(h, at, feet_of(r)) >= dragon::FLAME_CLEAR);
+        at = feet_of(r);
+        legs += 1;
+        assert!(legs < 6, "the way round ends");
     }
+    assert!(legs > 0, "the straight way was not clear");
     // Within the flame's reach no leg round is begun.
     assert_eq!(dragon::low_round_cell(&w, &v, feet, low), None);
 }

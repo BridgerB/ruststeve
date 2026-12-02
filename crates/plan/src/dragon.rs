@@ -1566,27 +1566,45 @@ pub fn low_prep_cell(w: &World, v: &DragonView, feet: [f64; 3]) -> Option<[i32; 
     best.map(|(_, c)| c)
 }
 
-/// The first leg of the walk round the head to the low stand at `c` (`around`), for feet already
-/// `FLAME_CLEAR` from the head's point: a ground cell whose way passes neither the head nor within
-/// `FLAME_CLEAR` of it, out of every breath; `None` while the feet are nearer or no such leg is.
+/// Blocks from the head's point the legs round it to a low stand go by: past `FLAME_CLEAR`, so
+/// a leg of an eighth of the turn keeps out of the flame (10.5 x cos 22.5 is 9.7). `around`'s own
+/// points lie 5.6 from the head's, in the flame.
+pub const FLAME_ROUND: f64 = FLAME_CLEAR + 3.0;
+
+/// The next leg of the walk round the head to the low stand at `c`, for feet already
+/// `FLAME_CLEAR` from the head's point: the ground cell on the ring of `FLAME_ROUND` round it
+/// nearest `c`, nearer than the feet, out of every breath, whose way passes neither the head nor
+/// within `FLAME_CLEAR` of it; `None` while the feet are nearer or no such leg is.
 pub fn low_round_cell(w: &World, v: &DragonView, feet: [f64; 3], c: [i32; 3]) -> Option<[i32; 3]> {
     let h = head_point(v);
     if flat(feet, h) < FLAME_CLEAR {
         return None;
     }
-    let [x, z] = around(v, feet, mid(c))?;
-    let r = ground(
-        w,
-        x.floor() as i32,
-        z.floor() as i32,
-        feet[1].floor() as i32,
-    )?;
-    let p = mid(r);
-    (flat(feet, p) > STAND_NEAR
-        && way_clear(v, feet, p)
-        && segment_distance(h, feet, p) >= FLAME_CLEAR
-        && breath_on(&breaths(w), p).is_none())
-    .then_some(r)
+    let clouds = breaths(w);
+    let fy = feet[1].floor() as i32;
+    let mut best: Option<(f64, [i32; 3])> = None;
+    for k in 0..ESCAPE_WAYS {
+        let a = f64::from(k) * std::f64::consts::TAU / f64::from(ESCAPE_WAYS);
+        let x = (h[0] + FLAME_ROUND * a.cos()).floor() as i32;
+        let z = (h[2] + FLAME_ROUND * a.sin()).floor() as i32;
+        let Some(r) = ground(w, x, z, fy) else {
+            continue;
+        };
+        let p = mid(r);
+        let d = flat(p, mid(c));
+        if d + STAND_NEAR >= flat(feet, mid(c))
+            || flat(feet, p) <= STAND_NEAR
+            || !way_clear(v, feet, p)
+            || segment_distance(h, feet, p) < FLAME_CLEAR
+            || breath_on(&clouds, p).is_some()
+        {
+            continue;
+        }
+        if best.is_none_or(|(bd, bc)| d < bd || (d == bd && r < bc)) {
+            best = Some((d, r));
+        }
+    }
+    best.map(|(_, r)| r)
 }
 
 /// Would the next strike make the dragon take off (`PERCH_TAKEOFF`)?
