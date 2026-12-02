@@ -5,10 +5,11 @@ type: reference
 tags: [world, entities, metadata, inventory, slots]
 aliases: [seen_vel, seen velocity, kills, struck, air, on fire, uses_finished, Entity, entities map, Inventory, window 0, menu slots, set_player_inventory, MetaValue, Slot, truncated slot, health index 9]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@9c0a56e clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@e49ef40d clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn item(&self) -> Option<(ItemKind, i32)> {"
+  - "ruststeve:crates/world/src/lib.rs#pub fn admiring(&self) -> bool {"
   - "ruststeve:crates/world/src/lib.rs#pub fn seen_vel_now(&self, now: u64) -> Option<[f64; 3]> {"
   - "ruststeve:crates/world/tests/seen_vel.rs#fn a_walk_at_4_blocks_a_second_is_seen_as_0_2_a_tick() {"
   - "ruststeve:crates/world/src/lib.rs#pub struct Pickup {"
@@ -65,6 +66,7 @@ related:
 
 ## Issue 16e: what the world keeps that it used to drop
 - **Wear**: `Inventory.wear` holds each slot's `damage`/`max_damage` from its components, and `Inventory::uses_left(slot)` is max damage (the component, else `item_props::max_damage`) less damage; `None` for an item that does not wear. A pickaxe wearing out was invisible to the planner before (blaze wall 7). `Inventory.truncated_by` counts slots cut short by the component that stopped them.
+- **Potions** (issue 85): `Inventory.potions` holds the potion each slot's stack names (a `minecraft:potion` registry id; `Inventory::potion_at(slot)` gives its name), `Inventory.carried_potion` the cursor's, and `Window.potions` an open window's slots' (a brewing stand's bottles). A water bottle, an awkward and a fire resistance potion are all `Potion`; only this tells them apart.
 - **Entities** keep their `uuid`, the `velocity` the server last set (a fireball's heading), the newest 4 entity-event `statuses`, and the newest 4 damage events on them (`hurts`: type, and whether the bot dealt it). A real server sends no hurt animation for a mob, so a damage event naming the bot is how a swing is known to land.
 - **Seen velocity** (issue 76, the bow's lead): `Entity::seen_vel` is blocks a server tick, over the position samples of the last `SEEN_VEL_WINDOW_INTERVALS` (3) intervals of the kind (`seen_track`, oldest first; `update_interval` is `EntityType.updateInterval`, 3 for most mobs, from the generated table), counted in `World::ticks` (the server's own clock steps only at `set_time`, 20 at a time). A move is a sample, and so is an `entity_position_sync` (the server sends one on an on-ground change, `ServerEntity.sendChanges`, probe 46172939137); a `teleport_entity` starts the history again (the server sends it only to riders, `Entity.sendTeleportTransitionToRidingPlayers`), as does a speed over `SEEN_VEL_MAX` (4 b/tick, over a fall's 3.92). When every gap in the window is near a whole interval (moves on the cadence) the span is rounded to whole intervals, so a packet a tick late or early costs nothing; a stream with shorter gaps (a move a tick: `needsSync`, dirty data) takes the span as it is. `seen_vel_at` is the tick it was taken (its age). `Entity::seen_vel_now(now)` is zero once no move has come for 2 intervals (no move is sent for a position that did not change). A shooter leads from `pos + vel * (age + 1)`: the sample's age, and the tick the release goes out before the look.
 - **Entity data cut short** ends the packet's entries with `MetaValue::Unread(serializer)`; the world counts it in `metadata_unread` and keeps the value the entry would have replaced. Since issue 20b a `PARTICLE` entry of an area effect cloud reads whole (`MetaValue::Particle`: `dragon_breath` with its power, `entity_effect` with its colour), so the dragon's breath and fireball clouds are not cut short; any other particle kind still stops the read.
@@ -72,6 +74,11 @@ related:
 - **A body's yaw** (issue 20g): `Entity::yaw` is set by `move_entity_rot`, `move_entity_pos_rot` (`S2c::MoveEntity::yaw`, a 1/256-turn byte) and `teleport_entity` (relative under flag bit 3); `None` until one comes (`add_entity` and `entity_position_sync` are not read for it yet). The perched dragon's facing comes from it (`plan::dragon`).
 - **The bot's own**: `Player.effects` (amplifier and the server tick it ends; a duration of -1 never ends), `attributes`, `in_combat`, `experience`; `World::hurt_from` is its last hurt flash (tick and the yaw the blow came from).
 
+## Issue 82: piglins
+- `Entity::piglin`, `baby`, `admiring` and `aggressive` read a piglin's state from its metadata and off hand ([[wire-entity-metadata]] has the indices). The barter plan needs them so it never trades with a brute, a baby or an angry piglin, or with one already admiring. A brute is `EntityKind::PiglinBrute`.
+- The thrown trade arrives as ordinary item entities (`Entity::item`, index 8), like a pearl's drop.
+- `World::drops_sent` and `interacts_sent` count `Act::DropOne` and `Act::Interact` ([[wire-actions]]).
+- `World::item_takes` keeps every `take_item_entity` of the last minute, whoever the collector is: (tick, item entity, collector). A piglin taking back what it threw shows there; `pickups` stays the bot's own.
 ## Issue 78: the bobber, the rod and love
 - **A fishing bobber** comes as `S2c::AddFishingHook` (a `fishing_bobber`'s `add_entity`, read to its end): the world adds it as any entity and sets `Entity::bobber` to `Bobber { owner, hooked, biting }`, the owner from the packet's data (the angler's entity id, `FishingHook.getAddEntityPacket`; the hook's own id when it has none, read as no owner). Its `set_entity_data` then reads `hooked` at index 8 (`DATA_HOOKED_ENTITY`, an int sent as id + 1, 0 for none) and `biting` at 9 (`DATA_BITING`, a boolean), the two after `Entity`'s eight, `Projectile` defining none (probe 46204458717, the jar's static initialisers). `World::own_bobber` is the bobber whose owner is the player.
 - **The rod** is `Act::UseItem`, one press, never held (`FishingRodItem.use`: a cast with no hook out, a retrieve of the one out). With a rod in the main hand the world records the use (`World::last_rod`: `RodUse { at_tick, reeled }`) and counts `rod_casts` and `rod_reels`; `World::reeled(id)` says that bobber's reel has gone, so a second use before the server's removal comes back does not cast again.

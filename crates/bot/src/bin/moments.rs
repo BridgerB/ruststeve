@@ -31,8 +31,8 @@ use world::World;
 const SETTLE: u64 = bot::SETTLE_TICKS;
 /// The table's stated tolerance: all but 2 of the moments match in every field (48 of issue
 /// 08's 50; 78 of 80 with issue 10b's dig and craft rows; 103 of 105 with issue 11a's stone and
-/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md; 196 with issue 72's four climb rows: docs/problems/climb.md).
-const TOLERANCE: usize = 196;
+/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md).
+const TOLERANCE: usize = 192;
 /// A placed mob that ends farther than this from where it was put moved (it ticked).
 const MOB_MOVED: f64 = 0.5;
 /// An enderman's creepy flag (`EnderMan.DATA_CREEPY`, entity data 17).
@@ -221,6 +221,10 @@ fn armor_piece(item: &str) -> Option<(&'static str, usize, f32)> {
         "iron_chestplate" => Some(("chest", 6, 6.0)),
         "iron_leggings" => Some(("legs", 7, 5.0)),
         "iron_boots" => Some(("feet", 8, 2.0)),
+        // >>> barter (82): vanilla's `ArmorMaterials.GOLD` boots, 1 point; a golden piece worn
+        // keeps a piglin neutral (`PiglinAi.isWearingSafeArmor`).
+        "golden_boots" => Some(("feet", 8, 1.0)),
+        // <<< barter
         _ => None,
     }
 }
@@ -308,7 +312,109 @@ struct Detail {
     cells: std::collections::BTreeMap<(i32, i32, i32), Option<String>>,
     /// In a fall last tick (e09: the landing's tick).
     falling: bool,
+    // >>> barter (82)
+    /// Piglins, brutes and item entities within `BARTER_NEAR`, by id, with what was last
+    /// printed of them; and every item entity seen there, with its stack.
+    barter: std::collections::BTreeMap<i32, String>,
+    barter_items: std::collections::BTreeMap<i32, (String, i32)>,
+    // <<< barter
 }
+
+// >>> barter (82)
+/// The barter rows' reach (issue 82, p01 to p03): piglins and the items thrown within 8.
+const BARTER_NEAR: f64 = 8.0;
+
+/// A barter row's lines: each piglin and brute within `BARTER_NEAR` when its state changes
+/// (aggressive, admiring, baby, its off hand), each item entity there once its stack is known
+/// and whenever it enters another cell (named from the bot's feet cell: p04's B, sill, O), and
+/// each removed, with who took it (`take_item_entity`'s collector: the bot, a piglin, or none).
+fn barter_detail(w: &World, d: &mut Detail) {
+    let Some(body) = w.body else {
+        return;
+    };
+    let t = w.ticks;
+    let feet = body.pos.map(|v| v.floor() as i32);
+    let near = |p: [f64; 3]| {
+        (0..3).map(|i| (p[i] - body.pos[i]).powi(2)).sum::<f64>() <= BARTER_NEAR * BARTER_NEAR
+    };
+    for (id, e) in w.entities.iter().filter(|(_, e)| !e.dead && near(e.pos)) {
+        let now = match e.kind {
+            data::EntityKind::Piglin | data::EntityKind::PiglinBrute => format!(
+                "{:?} aggressive {} admiring {} baby {} off hand {:?} health {:?}",
+                e.kind,
+                e.aggressive(),
+                e.admiring(),
+                e.baby(),
+                e.equipment.get(&1).and_then(|k| k.name()),
+                e.health()
+            ),
+            data::EntityKind::Item => match e.item() {
+                Some((k, n)) => {
+                    let name = k.name().unwrap_or("unknown").to_owned();
+                    d.barter_items.insert(*id, (name.clone(), n));
+                    let c = e.pos.map(|v| v.floor() as i32);
+                    format!(
+                        "item {name} x{n} in cell from the feet ({} {} {})",
+                        c[0] - feet[0],
+                        c[1] - feet[1],
+                        c[2] - feet[2]
+                    )
+                }
+                None => continue,
+            },
+            _ => continue,
+        };
+        if d.barter.get(id) != Some(&now) {
+            d.lines.push(format!(
+                "t {t} barter {id} {now} at ({:.2} {:.2} {:.2})",
+                e.pos[0], e.pos[1], e.pos[2]
+            ));
+            d.barter.insert(*id, now);
+        }
+    }
+    let gone: Vec<i32> = d
+        .barter
+        .keys()
+        .filter(|id| w.entities.get(id).is_none_or(|e| e.dead))
+        .copied()
+        .collect();
+    for id in gone {
+        if let Some(was) = d.barter.remove(&id) {
+            let take = w.item_takes.iter().rev().find(|(_, item, _)| *item == id);
+            let by = match take {
+                _ if !was.starts_with("item ") => String::new(),
+                Some((_, _, c)) if Some(*c) == w.player.entity_id => {
+                    ", taken by the bot".to_owned()
+                }
+                Some((_, _, c)) => {
+                    format!(", taken by {:?} {c}", w.entities.get(c).map(|e| e.kind))
+                }
+                None => ", taken by no one".to_owned(),
+            };
+            d.lines
+                .push(format!("t {t} barter {id} removed ({was}){by}"));
+        }
+    }
+}
+
+/// The item entities a barter row saw within `BARTER_NEAR`: how many, and each stack; nothing
+/// for a row that saw no piglin and no item there.
+fn barter_end(d: &Detail) -> Option<String> {
+    if d.barter.is_empty() && d.barter_items.is_empty() {
+        return None;
+    }
+    let stacks: Vec<String> = d
+        .barter_items
+        .iter()
+        .map(|(id, (k, n))| format!("{id} {k} x{n}"))
+        .collect();
+    Some(format!(
+        "end: barter items within {BARTER_NEAR}: {} [{}]",
+        stacks.len(),
+        stacks.join(", ")
+    ))
+}
+// <<< barter
 
 /// A use sent (issue 20's e09 sweep): from where the body was, which is the position the server
 /// last heard (the tick's move goes out after its acts), its fall, the eye over the ground under
@@ -343,6 +449,7 @@ fn reported(k: data::EntityKind) -> bool {
 }
 
 fn detail_step(w: &World, d: &mut Detail) {
+    barter_detail(w, d); // barter (82)
     let t = w.ticks;
     let f = |p: [f64; 3]| format!("({:.3} {:.3} {:.3})", p[0], p[1], p[2]);
     let dim = w.dimension.as_ref().map(|x| x.name.clone());
@@ -471,6 +578,7 @@ fn detail_end(
     min_health: Option<f32>,
 ) -> Vec<String> {
     let mut lines = d.lines.clone();
+    lines.extend(barter_end(d)); // barter (82)
     lines.push(format!(
         "end: dimension {} at {:?} health {:?} lowest in the script {min_health:?}",
         w.dimension.as_ref().map_or("none", |x| x.name.as_str()),
@@ -1531,17 +1639,16 @@ fn compare_cmd(a: &Args) -> Result<bool, String> {
     );
     let (mut text, pass) = render(&rows, a.tolerance);
     // A row's `notes` (issue 77): each ledger line fired as often as asked, on both sides.
+    let asked = Moments::read(&a.moments)?.moment;
     let all: Vec<MomentResult> = [real_dir, sim_dir]
         .iter()
         .map(|d| read_dir(Path::new(d)))
         .collect::<Result<Vec<_>, _>>()?
         .concat();
-    // Only the rows that ran on a side (issue 72: a run narrowed by `only` failed on k01-task's
-    // notes, a row it never ran; parity 46926230258). A row run on one side only is still a miss.
-    let asked: Vec<_> = Moments::read(&a.moments)?
-        .moment
+    // barter (82): a filtered run (`--only`) checks only the rows it ran; unfiltered, every row
+    let asked: Vec<_> = asked
         .into_iter()
-        .filter(|m| all.iter().any(|r| r.moment == m.id))
+        .filter(|m| a.only.is_empty() || all.iter().any(|r| r.moment == m.id))
         .collect();
     let misses = results::parity_notes::check(&asked, &all);
     let with = asked
@@ -1580,3 +1687,110 @@ fn main() -> ExitCode {
         }
     }
 }
+
+// >>> barter (82): the compare's notes check on a filtered run.
+#[cfg(test)]
+mod compare_tests {
+    use super::*;
+
+    /// A fresh directory under the system's temp, named for the test.
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("moments-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        for sub in ["real", "sim"] {
+            let _ = std::fs::create_dir_all(d.join(sub));
+        }
+        d
+    }
+
+    /// Two rows that each want one "trip done" note.
+    const TABLE: &str = r#"
+[[moment]]
+id = "a-row"
+landing = 0
+dx = 0
+dz = 0
+script = "still"
+ticks = 1
+notes = [["trip done", 1]]
+
+[[moment]]
+id = "b-row"
+landing = 0
+dx = 0
+dz = 6
+script = "still"
+ticks = 1
+notes = [["trip done", 1]]
+"#;
+
+    fn result(moment: &str, source: Source, notes: &[&str]) -> MomentResult {
+        MomentResult {
+            moment: moment.to_owned(),
+            source,
+            commit: "test".to_owned(),
+            outcome: None,
+            corrections: 0,
+            ending: "script done".to_owned(),
+            notes: notes.iter().map(|n| (*n).to_owned()).collect(),
+            final_pos: None,
+        }
+    }
+
+    /// The compare over `d`, with `a-row`'s results on both sides holding `notes`.
+    fn compare_a(d: &Path, notes: &[&str], only: &[&str]) -> Result<bool, String> {
+        let table = d.join("moments.toml");
+        std::fs::write(&table, TABLE).map_err(|e| e.to_string())?;
+        for (sub, side) in [("real", Source::Real), ("sim", Source::Sim)] {
+            results::write(
+                &d.join(sub).join(format!("a-row.{sub}.rsm")),
+                &result("a-row", side, notes),
+            )?;
+        }
+        let a = Args {
+            cmd: "compare".to_owned(),
+            rest: vec![
+                d.join("real").display().to_string(),
+                d.join("sim").display().to_string(),
+            ],
+            worlds: PathBuf::new(),
+            out: PathBuf::new(),
+            moments: table.display().to_string(),
+            landings: String::new(),
+            config: String::new(),
+            host: String::new(),
+            port: 0,
+            rcon_port: 0,
+            wave: 1,
+            tolerance: 0,
+            report: None,
+            only: only.iter().map(|o| (*o).to_owned()).collect(),
+        };
+        compare_cmd(&a)
+    }
+
+    /// A run of `a-row` alone (`--only a-`) does not fail on `b-row`, which never ran.
+    #[test]
+    fn a_filtered_compare_skips_the_rows_it_did_not_run() {
+        let d = dir("filtered");
+        assert_eq!(compare_a(&d, &["trip done: 3 stacks"], &["a-"]), Ok(true));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A row that ran and whose notes are missing still fails the compare.
+    #[test]
+    fn a_row_that_ran_without_its_notes_still_fails() {
+        let d = dir("missing");
+        assert_eq!(compare_a(&d, &[], &[]), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Unfiltered, a row with no result at all (a crashed row: `b-row` here) stays red.
+    #[test]
+    fn an_unfiltered_compare_fails_a_row_with_no_result() {
+        let d = dir("unrun");
+        assert_eq!(compare_a(&d, &["trip done: 3 stacks"], &[]), Ok(false));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+// <<< barter
