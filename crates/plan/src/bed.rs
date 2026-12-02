@@ -435,14 +435,18 @@ fn overworld(w: &World) -> bool {
 }
 
 impl crate::Plan {
-    /// The bed is wanted tonight: in the overworld, a bed held or placed, not given up tonight.
+    /// The bed is wanted tonight: in the overworld, a bed held, placed or being placed, not given
+    /// up tonight.
     pub(crate) fn bed_wanted(&self, w: &World) -> bool {
         let Some(day) = w.day_count() else {
             return false;
         };
         overworld(w)
             && self.beds.given_up != Some(day)
-            && (bed_held(w).is_some() || self.beds.placed.is_some())
+            && (bed_held(w).is_some()
+                || self.beds.placed.is_some()
+                // A placing or a use in flight: the bed is in neither hand nor record yet.
+                || !matches!(self.beds.stage, Stage::Idle))
     }
 
     fn bed_give_up(&mut self, w: &World, why: &str, tick: u64) -> Option<crate::Task> {
