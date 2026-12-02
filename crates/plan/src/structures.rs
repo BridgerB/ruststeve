@@ -85,6 +85,10 @@ pub struct StructureRule {
     pub tables: Vec<(String, f64)>,
     #[serde(default)]
     pub refuse: Option<String>,
+    /// Markers join within `radius` of any marker's span, not only of the first: a village is
+    /// one structure however far its houses spread (wall 8).
+    #[serde(default)]
+    pub chain: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -175,7 +179,46 @@ pub struct Seen {
     pub counts: BTreeMap<String, usize>,
     pub confidence: f64,
     pub first_tick: u64,
+    /// The markers' least and greatest x and z.
+    #[serde(default)]
+    pub span: Span,
 }
+
+/// A structure's markers' extent: least x and z, greatest x and z.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Span {
+    pub lo: (i32, i32),
+    pub hi: (i32, i32),
+}
+
+impl Span {
+    fn at(c: Cell) -> Self {
+        Self {
+            lo: (c.0, c.2),
+            hi: (c.0, c.2),
+        }
+    }
+
+    fn join(&mut self, o: Span) {
+        self.lo = (self.lo.0.min(o.lo.0), self.lo.1.min(o.lo.1));
+        self.hi = (self.hi.0.max(o.hi.0), self.hi.1.max(o.hi.1));
+    }
+
+    /// Blocks on the plane between two spans, 0 when they overlap.
+    fn gap(&self, o: &Span) -> f64 {
+        let one = |al: i32, ah: i32, bl: i32, bh: i32| f64::from((bl - ah).max(al - bh).max(0));
+        one(self.lo.0, self.hi.0, o.lo.0, o.hi.0).hypot(one(self.lo.1, self.hi.1, o.lo.1, o.hi.1))
+    }
+
+    fn off(&self, c: Cell) -> f64 {
+        self.gap(&Span::at(c))
+    }
+}
+
+/// Blocks outside a structure's markers' span a place, or a chest, still counts as its own: a
+/// house's wall and room past the path that marks it (an estimate; villages' houses are 7 to 13
+/// blocks across).
+const OWN_MARGIN: f64 = 16.0;
 
 fn flat(a: Cell, b: Cell) -> f64 {
     let (dx, dz) = (f64::from(a.0 - b.0), f64::from(a.2 - b.2));
@@ -189,8 +232,9 @@ fn flat(a: Cell, b: Cell) -> f64 {
 pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
     let mut sorted: Vec<&Marker> = markers.iter().collect();
     sorted.sort_by_key(|m| (m.first_tick, m.pos));
-    let mut out: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
+    let mut all: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
     for rule in rules.structure.iter().filter(|r| r.dimension == dimension) {
+        let mut out: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
         for m in &sorted {
             if m.pos.1 < rule.band.0 || m.pos.1 > rule.band.1 {
                 continue;
@@ -199,10 +243,17 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
                 continue;
             };
             let found = out.iter_mut().find(|(s, _)| {
-                s.kind == rule.kind && flat(s.anchor, m.pos) <= f64::from(rule.radius)
+                if rule.chain {
+                    s.span.off(m.pos) <= f64::from(rule.radius)
+                } else {
+                    flat(s.anchor, m.pos) <= f64::from(rule.radius)
+                }
             });
             match found {
-                Some((_, cells)) => cells.push((name.clone(), m.pos)),
+                Some((s, cells)) => {
+                    s.span.join(Span::at(m.pos));
+                    cells.push((name.clone(), m.pos));
+                }
                 None => out.push((
                     Seen {
                         kind: rule.kind,
@@ -211,13 +262,31 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
                         counts: BTreeMap::new(),
                         confidence: 0.0,
                         first_tick: m.first_tick,
+                        span: Span::at(m.pos),
                     },
                     vec![(name.clone(), m.pos)],
                 )),
             }
         }
+        // Two chains that grew to meet are one (a bridge of markers came last).
+        if rule.chain {
+            let mut i = 0;
+            while i < out.len() {
+                let near = (i + 1..out.len())
+                    .find(|j| out[i].0.span.gap(&out[*j].0.span) <= f64::from(rule.radius));
+                if let Some(j) = near {
+                    let (s, cells) = out.remove(j);
+                    out[i].0.span.join(s.span);
+                    out[i].1.extend(cells);
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        all.append(&mut out);
     }
-    out.into_iter()
+    let mut seen: Vec<Seen> = all
+        .into_iter()
         .map(|(mut s, cells)| {
             for (name, _) in &cells {
                 *s.counts.entry(name.clone()).or_insert(0) += 1;
@@ -244,7 +313,25 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
             s.confidence = 1.0 - miss;
             s
         })
-        .collect()
+        .collect();
+    // Planks in a village's pond or well are its own, never a wreck (wall 8: two "shipwrecks" at
+    // y 62 in seed 100's village).
+    let villages: Vec<Span> = seen
+        .iter()
+        .filter(|s| s.kind == StructureKind::Village && s.confidence >= rules.detour.bar)
+        .map(|s| s.span)
+        .collect();
+    seen.retain(|s| {
+        s.kind != StructureKind::Shipwreck || villages.iter().all(|v| v.gap(&s.span) > OWN_MARGIN)
+    });
+    seen
+}
+
+/// Whether a kept place (a kind and a cell) is this structure: its cell within the structure's
+/// own margin of its span. A structure's first marker changes as the columns in view do, so a
+/// place is never known by its anchor alone (wall 8).
+fn same_place(s: &Seen, kind: StructureKind, at: Cell) -> bool {
+    s.kind == kind && s.span.off(at) <= OWN_MARGIN
 }
 
 /// What the run still wants and holds, for the worth of a structure's loot.
@@ -549,6 +636,10 @@ pub struct Trip {
     /// The detour's cost in ticks when it was taken: the trip ends past `overrun` times it.
     #[serde(default)]
     pub cost: f64,
+    /// The structure's markers' span when it was taken (a trip read from an older snapshot has
+    /// none: its radius alone).
+    #[serde(default)]
+    pub span: Option<Span>,
 }
 
 /// The planner's structure state (a `Plan` field).
@@ -561,6 +652,9 @@ pub struct StructuresState {
     pub weighed: BTreeMap<(StructureKind, Cell), Option<Stage>>,
     /// Structures a detour went to: never again.
     pub visited: BTreeSet<(StructureKind, Cell)>,
+    /// Chests a trip has gone to: never again, opened or not.
+    #[serde(default)]
+    pub tried: BTreeSet<Cell>,
     /// The detour in hand.
     pub trip: Option<Trip>,
     /// The tick of the last look at the markers.
@@ -692,12 +786,17 @@ impl Plan {
         let want = Want::of(&rules, w);
         for s in seen.iter().filter(|s| s.confidence >= rules.detour.bar) {
             let key = (s.kind, s.anchor);
-            if self.structures.visited.contains(&key)
-                || self.structures.weighed.get(&key) == Some(&want.reached)
+            let st = &mut self.structures;
+            if st.visited.iter().any(|(k, c)| same_place(s, *k, *c))
+                || st
+                    .weighed
+                    .iter()
+                    .any(|((k, c), r)| *r == want.reached && same_place(s, *k, *c))
             {
                 continue;
             }
-            self.structures.weighed.insert(key, want.reached);
+            st.weighed.retain(|(k, c), _| !same_place(s, *k, *c));
+            st.weighed.insert(key, want.reached);
             let name = format!(
                 "{} at {} (confidence {:.2})",
                 s.kind.name(),
@@ -756,6 +855,7 @@ impl Plan {
                         retry_at: 0,
                         walked: false,
                         cost,
+                        span: Some(s.span),
                     });
                     if let Some(t) = self.structure_trip(w, &rules, tick) {
                         return t;
@@ -770,7 +870,13 @@ impl Plan {
     /// A structure first seen, or its confidence first past the detour's bar: one note each.
     fn note_structure(&mut self, rules: &Rules, s: &Seen, tick: u64) {
         let key = (s.kind, s.anchor);
-        let was = self.structures.noted.get(&key).copied();
+        let was = self
+            .structures
+            .noted
+            .iter()
+            .filter(|((k, c), _)| same_place(s, *k, *c))
+            .map(|(_, n)| *n)
+            .reduce(f64::max);
         let bar = rules.detour.bar;
         // A weak reading (one magma block in a cave) is not said: a structure is noted once it
         // reaches `note_from`, and again once past the bar.
@@ -846,15 +952,22 @@ impl Plan {
         }
         let dim = w.dimension.as_ref()?.name.clone();
         let at = feet(w)?;
-        let near = |c: Cell| flat(c, trip.centre) <= f64::from(trip.radius);
+        let near = |c: Cell| {
+            flat(c, trip.centre) <= f64::from(trip.radius)
+                || trip.span.is_some_and(|s| s.off(c) <= OWN_MARGIN)
+        };
+        // Never opened, and no trip went to it: a chest whose window has shown its contents has
+        // nothing new, or is the bot's own stash.
         let chest = w
             .memory
             .chests(&dim)
             .into_iter()
+            .filter(|(_, c)| c.contents.is_none())
             .map(|(c, _)| c)
-            .filter(|c| near(*c) && !trip.chests.contains(c))
+            .filter(|c| near(*c) && !self.structures.tried.contains(c))
             .min_by(|a, b| flat(*a, at).total_cmp(&flat(*b, at)));
         if let Some(c) = chest {
+            self.structures.tried.insert(c);
             if let Some(t) = self.structures.trip.as_mut() {
                 t.chests.insert(c);
             }
@@ -1015,6 +1128,7 @@ impl Plan {
             format!("{why}, {} ticks", tick.saturating_sub(trip.began)),
         );
         self.structures.visited.insert((trip.kind, trip.anchor));
+        self.structures.visited.insert((trip.kind, trip.centre));
         self.structures.trip = None;
     }
 }
@@ -1595,6 +1709,42 @@ mod tests {
             .map(|i| marker(BlockKind::OakPlanks, (40 + i, 10, 10), 5))
             .collect();
         assert!(read(&r, memory::structures::OVERWORLD, &shaft).is_empty());
+    }
+
+    /// Wall 8 (race 46975865258): a village's houses spread past `radius` of its first marker,
+    /// and it read as about ten villages; it is one, whatever marker is oldest in view, and a
+    /// place already gone to is known again by its span. Planks in its pond are no wreck.
+    #[test]
+    fn a_village_spread_over_200_blocks_is_one_and_its_pond_is_no_wreck() {
+        let rules = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let path = |x: i32, tick: u64| marker(BlockKind::DirtPath, (x, 70, 0), tick);
+        let mut m: Vec<Marker> = (0..7).map(|i| path(i * 30, 10 + i as u64)).collect();
+        m.push(marker(BlockKind::AcaciaPlanks, (95, 62, 8), 5));
+        let seen = read(&rules, "minecraft:overworld", &m);
+        assert_eq!(seen.len(), 1, "{seen:#?}");
+        let s = &seen[0];
+        assert_eq!(s.kind, StructureKind::Village);
+        // The near end out of view: another anchor and centre, the same place.
+        let later = read(&rules, "minecraft:overworld", &m[3..]);
+        let l = &later[0];
+        assert_ne!(l.anchor, s.anchor);
+        assert!(same_place(l, s.kind, s.centre));
+        // Far apart, two villages stay two.
+        let two = read(&rules, "minecraft:overworld", &[path(0, 1), path(200, 2)]);
+        assert_eq!(two.len(), 2, "{two:#?}");
+    }
+
+    /// Two chains that grew to meet are one, whatever order their markers were seen in.
+    #[test]
+    fn two_ends_of_a_village_joined_by_a_later_marker_are_one() {
+        let rules = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let path = |x: i32, tick: u64| marker(BlockKind::DirtPath, (x, 70, 0), tick);
+        let seen = read(
+            &rules,
+            "minecraft:overworld",
+            &[path(0, 1), path(70, 2), path(35, 3)],
+        );
+        assert_eq!(seen.len(), 1, "{seen:#?}");
     }
 
     #[test]
