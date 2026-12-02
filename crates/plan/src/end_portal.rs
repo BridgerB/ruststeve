@@ -1997,11 +1997,20 @@ impl Plan {
                 ),
             );
         }
+        // >>> sight (issue 76): carved pumpkins in range the pickup may not choose, noted (the
+        // dig's own drop is taken by the dig, `Dig::drop_entity`, without sight).
+        self.note_unseen(w, tick, 24.0, "the carved pumpkin's pickup", &|e| {
+            e.item().is_some_and(|(k, _)| k == ItemKind::CarvedPumpkin)
+        });
+        // <<< sight
         // A carved pumpkin lying in sight (a dig's drop not yet taken): picked up.
         let lying = w
             .entities
             .values()
             .filter(|e| !e.dead && e.item().is_some_and(|(k, _)| k == ItemKind::CarvedPumpkin))
+            // >>> sight (issue 76): an item walked to only when seen.
+            .filter(|e| crate::seen::entity_seen(w, e))
+            // <<< sight
             .map(|e| e.pos)
             .filter(|p| flat(path::feet_cell(*p), feet) <= 24.0)
             .min_by(|a, b| {
