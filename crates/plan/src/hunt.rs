@@ -132,6 +132,11 @@ pub fn prey(
         // <<< food (78)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= radius)
+        // >>> sight (issue 76): an animal is prey only when seen (the server tracks mobs
+        // through rock: race 46220686534 lane 0 hunted cave mobs 26 to 33 under its feet).
+        // After the radius, so only the near are judged.
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        // <<< sight
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|(_, id, k)| (id, k)).collect()
