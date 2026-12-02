@@ -4988,6 +4988,15 @@ impl Plan {
     /// (three stalls, or its stairs cut into water) gives way to the next, and eight refusals
     /// end the climb.
     fn stairs_to_surface(&mut self, w: &World, tick: u64) -> Option<Task> {
+        self.stairs_to_surface_for(
+            w,
+            "the kit is made: up under the open sky before the cast",
+            tick,
+        )
+    }
+
+    /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
+    fn stairs_to_surface_for(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
         let (fx, fy, fz) = path::feet_cell(w.body?.pos);
         for _ in 0..2 {
             let live = self
@@ -5016,16 +5025,7 @@ impl Plan {
                     t
                 }
             };
-            if let Some(t) = self.dig_toward(
-                w,
-                target,
-                true,
-                (
-                    "the surface",
-                    "the kit is made: up under the open sky before the cast",
-                ),
-                tick,
-            ) {
+            if let Some(t) = self.dig_toward(w, target, true, ("the surface", why), tick) {
                 return Some(t);
             }
             self.refuse(target, tick);
@@ -6094,6 +6094,24 @@ impl Plan {
                 return Task::Explore(walk);
             }
         }
+        // >>> scoop climb (fix-scoop, docs/problems/no-water-to-scoop.md): under rock with no
+        // surface source on record, stairs up to the open sky. The scoop takes surface water
+        // only, and a walk at the feet's depth never brings any in view: a bot resumed in its own
+        // tunnel at y 13 found no explore walk and relocated in the rock 48 times (race
+        // 46891835281). Each round climbs or refuses a heading (`dig_toward`'s stalls; eight
+        // headings end it), so the loop below is reached only with every way up refused.
+        if !world::stage::open_sky(w)
+            && !world::stage::in_nether(w)
+            && self.hut_blocks == 0
+            && let Some(mut t) = self.stairs_to_surface_for(w, SCOOP_CLIMB_WHY, tick)
+        {
+            // Dry: a stair beside cave water turns its heading (the aquifer the scoop refuses).
+            if let Task::Stairs(s) = &mut t {
+                s.dry = true;
+            }
+            return t;
+        }
+        // <<< scoop climb
         if let Some(t) = self.explore_walk(w, tick, "no surface water in view with a way") {
             return t;
         }
@@ -7945,6 +7963,8 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
+pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {

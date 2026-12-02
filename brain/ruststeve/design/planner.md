@@ -5,8 +5,8 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@314363a clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@aada725 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -76,6 +76,7 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 
 ## Issue 14
 - `Aim::WaterBucket`, `Aim::PortalKit` (the scoop task, [[buckets-and-fluids]]) and `Aim::Portal`: the kit held, then `Task::Cast` at a site in hand or chosen now, else stairs toward `LAVA_DEPTH`; a failed cast gives its site up ([[portal-cast]]).
+- The scoop's ladder (`Plan::scoop`): a surface source within 24 with a scoop route, stairs to the bank of one with none, a pool within 96 (stairs to its bank from under rock, else a walk), then **under rock, stairs up to the open sky** (`stairs_to_surface_for`, dry, its notes' reason `SCOOP_CLIMB_WHY`), then an explore walk, then "no water to scoop" (a failure, counted toward a relocation). The scoop takes surface water only and a walk at the feet's depth never brings any in view: a bot resumed in its own tunnel at y 13, every seeded source distrusted, relocated in the rock 48 times with 672 "no water to scoop" (race 46891835281, `docs/problems/no-water-to-scoop.md` on the issue-85 branch). The climb shares `surface_target`/`surface_tries` with the clean flow's: eight refused headings end it. Test `crates/plan/tests/scoop_climb.rs`.
 
 ## Issue 15
 - The `fortress` aim (`Aim::Fortress`, a goal aim for its table and relocation): met when the feet are within `FORTRESS_NEAR` 6 of a nether-brick cell on record (`world::stage::at_fortress`); a walk to the nearest brick seen only on a found route, else `dig_toward` it (stairs down when below, a level tunnel else, three stalls refuse it), else explore. `dig_toward` is shared with the water bank's stairs (portal wall 40). Walking on partial routes across the Nether killed half the bots (fortress wall 3).
