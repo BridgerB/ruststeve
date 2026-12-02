@@ -27,7 +27,7 @@ related:
 Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defend` always-row answers a hostile mob near, ahead of eating and hunting and behind the escapes.
 
 ## Key files
-- `config/goals.toml`: the `defend` row, and `[survival]`'s `defend_radius` (4), `danger_health` (8) and `never_fight` (`creeper`).
+- `config/goals.toml`: the `defend` row, and `[survival]`'s `defend_radius` (4), `danger_health` (8) and `never_fight` (`creeper`, `warden`).
 - `crates/plan/src/defend.rs`; the swing pacing and weapon choice shared with the hunt (`hunt::swing_ticks`, `hunt::weapon`).
 - `crates/bot/tests/defend.rs`: a zombie fought and killed; under the danger line and against a creeper, backed away from (mobs in the model stand still and do not hit).
 
@@ -50,7 +50,8 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **The retreat's path is noted** when it changes ("retreat path: routed / away steps / straight / held back", issue 70); its flee route asks for ground that runs on (`Goal::AwayOpen`) and is held inside `NEVER_CLOSE` down to `route_held_within` (4.5); with no route away from a never-fought foe it digs, walls or pillars its way out of the pocket (`retreat_out`); and a work site returned to with its foe beside it is held: [[retreat-loop]].
 - **Unreachable ranged foes**: one that a fight landed nothing on is left alone 600 ticks unless it comes within `defend_radius` (one bot fought one skeleton 51 times with no swing, wall 30).
 - **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16).
-- **`never_fight`** kinds (creeper) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
+- **`never_fight`** kinds (creeper, warden) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
+- **Wardens** are never fought (the fleet safety fix): 500 health and 30 a hit (vanilla `Warden.createAttributes`); main 3cc8fc5b fought one twice in race 46214366003 (pale garden, lane 2, rs-l02-b10 at 44,180, rs-l02-b11 at 44,320) and both died. Test: `crates/plan/tests/warden.rs`.
 
 ## Issue 15: neutral mobs
 - `neutral` kinds in the survival rules (`zombified_piglin`, `enderman`) are fought only once one of their kind has hit the bot within `PROVOKED_TICKS` 400 (`defend::provoked`, from the world's hit record): defending against a zombified piglin angered its group (9 of 112 deaths in the first nether race, 1 of 224 after). Piglins stay foes: with no gold worn they attack (32 of 224 deaths before the tunnels). Issue 17: an enderman is never a foe, provoked or not (`defend::NEVER_FOE`, in `foe` and `pressing`): 40 health and 7 a hit beat the bot in the open, and a provoked one is answered by a sealed pocket (`Plan::ender_threat`, [[planner]]).
