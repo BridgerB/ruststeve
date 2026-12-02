@@ -209,12 +209,6 @@ pub struct More {
     #[serde(default)]
     pub held: Option<crate::moves::Hold>,
     // <<< strafe
-    // >>> dodge sprint (70, L5)
-    /// The look held yields to the sprint (a dragon knock or charge dodge): the keys
-    /// `moves::dodge_hold` gives, not `moves::hold`.
-    #[serde(default)]
-    pub sprint_first: bool,
-    // <<< dodge sprint
     /// This walk has held jump in water to swim (issue 71), and said so once.
     #[serde(default)]
     pub swam: bool,
@@ -629,15 +623,6 @@ impl Walk {
         self.more.look = point;
     }
 
-    // >>> dodge sprint (70, L5)
-    /// Hold the eyes on `point` only where a sprinting move can (`moves::dodge_watching`): a
-    /// dragon knock or charge dodge.
-    pub fn look_at_sprinting(&mut self, point: Option<[f64; 3]>) {
-        self.more.look = point;
-        self.more.sprint_first = true;
-    }
-    // <<< dodge sprint
-
     /// One tick: the controls to press and how the walk stands. With a look held
     /// (`More::look`) a running walk's move goes the same way with the eyes on that point
     /// (`moves::watching`); without one the controls are the walk's own.
@@ -647,12 +632,7 @@ impl Walk {
         let (Some(look), Some(body), TaskStatus::Running) = (self.more.look, w.body, status) else {
             return (c, status);
         };
-        // dodge sprint (70, L5): a knock or charge dodge's look yields to the sprint.
-        let (c, held) = if self.more.sprint_first {
-            crate::moves::dodge_watching(c, yaw_to(body.pos, look))
-        } else {
-            crate::moves::watching(c, yaw_to(body.pos, look))
-        };
+        let (c, held) = crate::moves::watching(c, yaw_to(body.pos, look));
         self.more.held = held;
         (c, status)
     }
