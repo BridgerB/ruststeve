@@ -802,7 +802,12 @@ impl crate::Plan {
         let water = potions_held(w, "water");
         let awkward = potions_held(w, "awkward");
         if water + awkward == 0 {
-            return self.brew_over(w, tick, "no water bottle or awkward potion held");
+            let why = if self.potions.brewed > 0 {
+                "all brewed"
+            } else {
+                "no water bottle or awkward potion held"
+            };
+            return self.brew_over(w, tick, why);
         }
         // The rods first and out of the blazes' sight (the spawner task's leave walk).
         if !self.ender.left {
