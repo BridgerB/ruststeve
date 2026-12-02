@@ -5,13 +5,14 @@ type: reference
 tags: [structures, loot, memory, plan, traps, no-xray]
 aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@be65f3e
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@40d880f
 sourceRefs:
   - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
   - "ruststeve:crates/world/src/structures.rs#pub(crate) fn observe_column_markers("
   - "ruststeve:crates/memory/src/structures.rs#pub const OVERWORLD_MARKERS: [BlockKind; 23] = ["
   - "ruststeve:crates/plan/src/structures.rs#pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {"
+  - "ruststeve:crates/plan/src/structures.rs#fn same_place(s: &Seen, kind: StructureKind, at: Cell) -> bool {"
   - "ruststeve:crates/plan/src/structures.rs#pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {"
   - "ruststeve:crates/plan/src/structures.rs#pub fn decide(rules: &Rules, s: &Seen, feet: Cell, want: &Want) -> Decision {"
   - "ruststeve:crates/plan/src/structures.rs#pub fn structures_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {"
@@ -44,7 +45,8 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 - At most `MARKERS_KEPT` (32) cells a kind and chunk column, the first seen, each with its first tick. A cell seen to hold something else leaves the record. Older stores read the record as empty.
 
 ## Reading a structure
-- `read`: for each rule of the dimension, the markers it names inside its y band, oldest first, each joined to the first structure of that kind whose first marker is within `radius`, else a new one. The centre is the markers' mean.
+- `read`: for each rule of the dimension, the markers it names inside its y band, oldest first, each joined to the first structure of that kind whose first marker is within `radius`, else a new one. A rule with `chain` (a village) joins a marker within `radius` of the markers' span so far, and two chains that grow to meet become one. The centre is the markers' mean.
+- A shipwreck within a village's margin (16) is dropped: planks in its pond are its own. A place gone to or weighed is known by its span (`same_place`), never by its first marker, which changes as the columns in view do.
 - Confidence is 1 minus the product of (1 minus weight) over the distinct marker names seen: crying obsidian alone is 0.9, a bell 0.95, a dirt path 0.6.
 - The planner notes each structure once when first seen ("structure seen: ...", with its markers) and once when its confidence passes the bar (0.6).
 
@@ -55,8 +57,8 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 
 ## The detour
 - `structures_gate` runs after the stash gate as the planner chooses an idle task, every 20 ticks. A chest task, an `Enter` or a defence already chosen is left alone; nothing is weighed under danger.
-- Cost: the straight distance to the centre times 6 ticks a block times 2 (there and back), plus 100 ticks a chest. Taken when the worth is more; one note per decision, taken or refused, with both numbers and each item's share. A structure is weighed again only after the stage changes.
-- The trip: each chest memory holds within the structure's radius is fetched from with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre on whatever way the far search answers, a found route or a partial one toward it (a ruin 120 blocks off is past the far search's budget), each walk noted "structure walk". The trip's progress invariant: a walk that ends less than `nearer` blocks closer than the nearest a walk began from, or a search with no way at all ("structure walk: no way yet", searched again after `FAR_RETRY_TICKS`), is a strike; at `walks` strikes, or past `overrun` times its cost in ticks, the trip ends. On arrival, or at its end, a note says what it got. While a trip is in hand nothing else is weighed. Under danger it waits (noted once) and the planner's own choice goes ahead. The structure walk is an `Explore`, so its end counts as an explore (the explored list, a far walk's fail count).
+- Cost: the straight distance to the centre times 6 ticks a block times 2 (there and back), plus 100 ticks a chest. Taken when the worth is more; one note per decision, taken or refused, with both numbers and each item's share. A structure is weighed again only after the stage changes, and never once visited.
+- The trip: each chest memory holds within the structure's radius or its span's margin, never opened and never tried by a trip, is fetched from once with issue 77's `Fetch`, taking every useful kind. With none seen, the bot walks to the centre on whatever way the far search answers, a found route or a partial one toward it (a ruin 120 blocks off is past the far search's budget), each walk noted "structure walk". The trip's progress invariant: a walk that ends less than `nearer` blocks closer than the nearest a walk began from, or a search with no way at all ("structure walk: no way yet", searched again after `FAR_RETRY_TICKS`), is a strike; at `walks` strikes, or past `overrun` times its cost in ticks, the trip ends. On arrival, or at its end, a note says what it got. While a trip is in hand nothing else is weighed. Under danger it waits (noted once) and the planner's own choice goes ahead. The structure walk is an `Explore`, so its end counts as an explore (the explored list, a far walk's fail count).
 - Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes).
 
 ## The trap
