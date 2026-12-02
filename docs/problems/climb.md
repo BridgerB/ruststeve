@@ -24,3 +24,18 @@ Every number is in `config/climb.toml` with its class and method.
 - `path`: a ladder's cell is clear; with the walker's cells a climbable cell with the head clear is a node (`hangable`), `MoveKind::Climb` goes one cell up or down, and a drop may land on one.
 - `walk`: up a climb waypoint, jump held; down, no key. Notes: "walk: route climbs" (cells per route), "walk: climb" (once a walk).
 - Parity rows `p05-ladder-up`, `p05-ladder-down`, `p05-ladder-hold`, `p05-vine-up`.
+
+## Races (72a; seeds jungle and pale-garden, 1 lane x 14 bots each, start spawn, goal iron-kit, cap 36,000)
+
+| run | commit | arm | iron_kit | jungle | pale-garden | deaths | climbing walks (ended ok / NoProgress / NoPath / other) |
+|---|---|---|---|---|---|---|---|
+| 46927377910 | 515852e | base | 23/28 | 12/14 | 11/14 | 2 | none |
+| 46946714845 | 515852e | base | 17/28 | 4/14 | 13/14 | 2 | none |
+| 46927370190 | f3a50b1 | new | 18/28 | 10/14 | 8/14 | 1 | 31 / 9 / 23 / 0 |
+| 46933812470 | e16b01c | new | 20/28 | 8/14 | 12/14 | 7 | 31 / 6 / 0 / 0 |
+| 46945164524 | 5185302 | new, the code judged | 23/28 | 13/14 | 10/14 | 0 | 29 / 11 / 6 / 1 |
+
+- **Each new run is a different commit, each fixing what the one before showed**: f3a50b1 left two jungle bots on a vine over bamboo (fixed in e16b01c); e16b01c left a canopy bot standing 23,000 ticks (fixed in 5185302). Only 5185302 is judged: 23/28 against the two base runs' 40/56, so no loss shown; the base's own spread (jungle 12/14 and 4/14) is too wide to claim a gain. Pale-garden never fires a climb, so its rows are noise.
+- **Climbs fire**: at 5185302 the jungle lane has 47 "walk: climb" and 53 "walk: route climbs", "cut back off a climb" 0. The ledger's counts are from the evidence files, which end a little before the lane does; the stage counts are from `summary.md`.
+- **Not shown: leaving a cave by a ladder or a vine.** Every climbing walk at 5185302 is a `walk-to-log` in the jungle; none started under y 60 (5 did at e16b01c). Blocks placed in the jungle: 85 new, 97 and 47 in the bases; "stairs up toward the log" 23 against 66 and 26. No fall in cost is shown.
+- **The jungle's log is slower at 5185302** (median 1,420 ticks; base 520 and 200; new 340 and 320 at the two commits before). The next stages are level with base (table 2,640 against 2,280 and 1,760; stone pickaxe 4,480 against 4,220 and 3,520). A dig ended `Uncollected` in the first nine tasks of 8 of the 14 ledgers, 3 of 14 in base 46927377910. No cause confirmed.

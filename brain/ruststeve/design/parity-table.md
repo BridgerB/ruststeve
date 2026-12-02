@@ -6,7 +6,7 @@ tags: [parity, sim, measurement, capture, moments, real]
 aliases: [barter rows, p01-barter-hand, piglin rows, barter script, b01-bow-still, b02-bow-walk, bowmob script, walk rows, arrowed, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@e16b01cc
+verifiedAgainst: ruststeve@8f79d2bc
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
