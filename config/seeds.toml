@@ -113,3 +113,16 @@ tests = "a pale garden spawn: the creaking at night, pale oak, no ocean near"
 name = "shore"
 value = 11
 tests = "a shore spawn by a warm ocean: water and a coast from the first minute"
+
+[[seed]]
+# Scratch only (issue 84, probe 46972148810): a savanna village 112 blocks from spawn and a ruined
+# portal 144.
+name = "near-village"
+value = 100
+tests = "structures near spawn: a village (112 blocks) and a ruined portal (144)"
+
+[[seed]]
+# Scratch only (issue 84, probe 46972148810): a mountain ruined portal 32 blocks from spawn.
+name = "near-portal"
+value = 128
+tests = "structures near spawn: a ruined portal (32 blocks)"
