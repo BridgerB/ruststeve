@@ -52,6 +52,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[beds]] - wool from a seen sheep, the bed crafted, placed and slept in at night ahead of the hut, the respawn point (issue 79).
 - [[smelting]] - the furnace window, the model's furnace, the smelt task.
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
+- [[structures]] - a village, ruined portal, shipwreck or temple read from markers seen exposed; its loot from the jar; the detour when worth the walk; the plate never stepped on.
 - [[keep-rule]] - what a full pack drops first: config/keep.toml's needs by stage, ranked least needed first; the want line.
 - [[portal-cast]] - the cast as a build plan, its executor, the site beside lava, refills, the portal row and kit start.
 - [[buckets-and-fluids]] - the look's pitch, buckets along the look, the model's fluids, obsidian, portal lighting.
