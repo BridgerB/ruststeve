@@ -71,20 +71,23 @@ jobs:
 
       # The workflow token has 5,000 requests an hour for the whole repository, shared by every
       # race, lane and probe. This job ran `gh release download` twice for each of 714 race
-      # releases (a REST lookup and a download each, about 3,000 requests) on every race's
-      # insight job: the token sat at 0, and every race's publish failed on it (races
+      # releases (a REST lookup each, a download for the 144 with batches: about 1,100 requests)
+      # on every race's insight job: the token sat at 0, and every race's publish failed on it (races
       # 46885866069 to 46885882057, 4 of 4; this job on race 46896620420 left 570 out). Now:
       # one paged listing (100 releases a page, assets included), and only the batches not yet
       # in insight-seen.txt (`<tag> <batches asset id> <seed-rows asset id or none>` a line, on
-      # insight-latest beside the store) are downloaded, one request each. A token at 0 skips
-      # the job with a warning: what it did not add is not in the seen list, so the next
-      # race's insight job adds it.
+      # insight-latest beside the store) are downloaded, from the public release URL
+      # (github.com/<repo>/releases/download/<tag>/<name>, the repository is public), which is
+      # not an API request. A token at 0 skips the job with a warning: what it did not add is
+      # not in the seen list, so the next race's insight job adds it.
       - name: The releases, listed once
         env:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           # The jq program is single-quoted on purpose: $t is jq's, not the shell's.
+          # The token's use, read free (rate_limit is not counted), at the start and the end.
+          gh api rate_limit --jq '.resources.core | "token at the start: \(.used) of \(.limit) used"' || true
           # shellcheck disable=SC2016
           if ! gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
             --jq '.[] | .tag_name as $t | .assets[] | "\($t)\t\(.id)\t\(.name)"' > assets.tsv; then
@@ -104,14 +107,8 @@ jobs:
         run: |
           set -euo pipefail
           asset() { awk -F'\t' -v n="$1" '$1 == "insight-latest" && $3 == n { print $2 }' assets.tsv; }
-          fetch() { gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$1" > "$2"; }
-          spent() {
-            if [ "$(gh api rate_limit --jq '.resources.core.remaining' || echo 1)" = 0 ]; then
-              echo "::warning::insight: the workflow token is at 0 ($1); the next race's insight job adds this one"
-              echo "INSIGHT_SKIP=1" >> "$GITHUB_ENV"
-              exit 0
-            fi
-          }
+          # The public download URL: no API request, so no share of the token's limit.
+          fetch() { curl -fsSL --retry 4 --retry-all-errors -o "$3" "https://github.com/$GH_REPO/releases/download/$1/$2"; }
           mkdir -p store
           : > seen.txt
           store="$(asset insight.surrealkv.tar.zst)"
@@ -120,15 +117,14 @@ jobs:
             exit 0
           fi
           # A store that exists must come down: an empty one would replace it.
-          if ! fetch "$store" insight.surrealkv.tar.zst; then spent "store"; exit 1; fi
+          fetch insight-latest insight.surrealkv.tar.zst insight.surrealkv.tar.zst
           tar --zstd -xf insight.surrealkv.tar.zst -C store
           echo "restored the published store"
           seen="$(asset insight-seen.txt)"
           if [ -z "$seen" ]; then
             echo "no seen list yet: every race's batches once more (the store skips a batch it holds)"
-          elif ! fetch "$seen" seen.txt; then
-            spent "seen list"
-            exit 1
+          else
+            fetch insight-latest insight-seen.txt seen.txt
           fi
           echo "$(wc -l < seen.txt) races already in the store"
 
@@ -138,7 +134,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          fetch() { gh api -H 'Accept: application/octet-stream' "repos/$GH_REPO/releases/assets/$1" > "$2"; }
+          fetch() { curl -fsSL --retry 4 --retry-all-errors -o "$3" "https://github.com/$GH_REPO/releases/download/$1/$2"; }
           mkdir -p races
           cp seen.txt seen-new.txt
           total=0
@@ -155,8 +151,8 @@ jobs:
             if [ -z "$rows" ]; then key="$tag $id none"; fi
             if grep -qxF "$key" seen.txt; then continue; fi
             mkdir -p "races/$tag"
-            if fetch "$id" "races/$tag/$name" && tar --zstd -xf "races/$tag/$name" -C "races/$tag" \
-              && { [ -z "$rows" ] || fetch "${rows%%$'\t'*}" "races/$tag/${rows#*$'\t'}"; }; then
+            if fetch "$tag" "$name" "races/$tag/$name" && tar --zstd -xf "races/$tag/$name" -C "races/$tag" \
+              && { [ -z "$rows" ] || fetch "$tag" "${rows#*$'\t'}" "races/$tag/${rows#*$'\t'}"; }; then
               echo "$key" >> seen-new.txt
               added=$(( added + 1 ))
               continue
@@ -165,10 +161,6 @@ jobs:
             echo "left out: $tag (batches asset $id did not come down)"
             rm -rf "races/$tag"
             left=$(( left + 1 ))
-            if [ "$(gh api rate_limit --jq '.resources.core.remaining' || echo 1)" = 0 ]; then
-              echo "::warning::insight: the workflow token is at 0; the rest wait for the next insight job"
-              break
-            fi
           done < <(awk -F'\t' '$1 ~ /^race-/ && $3 ~ /^batches-.*\.tar\.zst$/' assets.tsv)
           echo "$total races with batches: $added added now, $left left out, the rest already in the store"
           echo "INSIGHT_ADDED=$added" >> "$GITHUB_ENV"
@@ -232,3 +224,4 @@ jobs:
           if ! gh release upload insight-latest insight-seen.txt --clobber; then
             echo "::warning::insight: insight-seen.txt did not upload; the next job walks every race once"
           fi
+          gh api rate_limit --jq '.resources.core | "token at the end: \(.used) of \(.limit) used"' || true

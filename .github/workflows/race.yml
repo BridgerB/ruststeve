@@ -103,10 +103,21 @@ jobs:
           set -euo pipefail
           # Tried 5 times: the release lookup has failed on a release that exists (the snapshot
           # download above says when).
+          # One REST lookup for the names, then each file from the public download URL (no
+          # API request; the token's 5,000 an hour ran out on 2026-12-02).
+          relay_get() {
+            local names n
+            names="$(gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.assets[].name | select(test("^relay-.*\\.toml$"))')" || return 1
+            [ -n "$names" ] || { echo "release $RELAY_FROM: no relay-*.toml"; return 1; }
+            mkdir -p prev
+            for n in $names; do
+              curl -fsSL --retry 2 -o "prev/$n" "https://github.com/$GH_REPO/releases/download/$RELAY_FROM/$n" || return 1
+            done
+          }
           for i in 1 2 3 4 5; do
-            if gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev --clobber; then break; fi
+            if relay_get; then break; fi
             if [ "$i" -eq 5 ]; then exit 1; fi
-            gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.id' || true
+            gh api rate_limit --jq '.resources.core' || true
             sleep $(( i * 15 ))
           done
           for f in prev/relay-*.toml; do echo "== $f"; cat "$f"; done
@@ -241,11 +252,13 @@ jobs:
           # 46857393878: 7 of 8 lanes failed so on race-46101740935; publish's lookup the same,
           # races 46812595637 and 46803690712): the download is tried 5 times, 15-75 s apart,
           # with one REST lookup of the release and the token's limit printed on a failure.
+          # The asset's name is known, and the repository is public: it comes from the release's
+          # download URL, which is not an API request (the workflow token's 5,000 an hour ran
+          # out on 2026-12-02, races 46885866069 to 46885882057).
           got=false
           for i in 1 2 3 4 5; do
-            if gh release download "$tag" -p "$asset" -D snap --clobber; then got=true; break; fi
+            if curl -fsSL --retry 2 -o "snap/$asset" "https://github.com/$GH_REPO/releases/download/$tag/$asset"; then got=true; break; fi
             echo "::warning::lane $LANE: snapshot download try $i of 5 failed: $tag $asset"
-            gh api "repos/$GH_REPO/releases/tags/$tag" --jq '"release \(.tag_name): id \(.id), \(.assets | length) assets"' || true
             gh api rate_limit --jq '.resources.core' || true
             sleep $(( i * 15 ))
           done
@@ -719,10 +732,21 @@ jobs:
         # Tried 5 times, as the leg's own relay download.
         run: |
           set -euo pipefail
+          # One REST lookup for the names, then each file from the public download URL (no
+          # API request; the token's 5,000 an hour ran out on 2026-12-02).
+          relay_get() {
+            local names n
+            names="$(gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.assets[].name | select(test("^relay-.*\\.toml$"))')" || return 1
+            [ -n "$names" ] || { echo "release $RELAY_FROM: no relay-*.toml"; return 1; }
+            mkdir -p prev
+            for n in $names; do
+              curl -fsSL --retry 2 -o "prev/$n" "https://github.com/$GH_REPO/releases/download/$RELAY_FROM/$n" || return 1
+            done
+          }
           for i in 1 2 3 4 5; do
-            if gh release download "$RELAY_FROM" -p 'relay-*.toml' -D prev --clobber; then break; fi
+            if relay_get; then break; fi
             if [ "$i" -eq 5 ]; then exit 1; fi
-            gh api "repos/$GH_REPO/releases/tags/$RELAY_FROM" --jq '.id' || true
+            gh api rate_limit --jq '.resources.core' || true
             sleep $(( i * 15 ))
           done
 
