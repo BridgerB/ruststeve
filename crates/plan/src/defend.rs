@@ -959,6 +959,10 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     }
 }
 
+/// A small foe this near is in the shaft with the bot: a cell's half diagonal (0.71) and its own
+/// half width (0.2), rounded up to a block.
+const HOLD_BROKEN_WITHIN: f64 = 1.0;
+
 impl Defend {
     /// A retreat's strike at a melee foe within reach, when a swing is ready: the weapon to the
     /// hand first, then the attack, the feet still backing away. Counted as the fight's swings
@@ -1228,6 +1232,16 @@ impl Defend {
             if !(danger || swarm.is_some()) || near.is_empty() {
                 return None;
             }
+            // A small foe comes down the shaft too: sealed in with it, the bot only lost health
+            // (docs/problems/end-kit-down.md wall 4, 19 health to 0).
+            if let Some((d, id)) = crate::footwork::small_near(w, &fr, s.dig_in_within).first() {
+                self.dig_in_failed = true;
+                self.notes.push(format!(
+                    "dig in refused: {:?} {id} at {d:.1} fits beside the body in a shaft",
+                    w.entities.get(id).map(|e| e.kind)
+                ));
+                return None;
+            }
             let body = w.body?;
             // Already in a shaft one wide (a dig-in of an earlier defend): held there, eating
             // when hungry; never dug deeper.
@@ -1277,6 +1291,18 @@ impl Defend {
                     }
                 }
             }
+        }
+        // The hold's progress invariant: a foe in the shaft with the bot ends it, struck there
+        // when health allows (`retreat_strike`).
+        if let Some((d, id)) = crate::footwork::small_near(w, &fr, HOLD_BROKEN_WITHIN).first() {
+            self.dig_in = None;
+            self.dig_in_failed = true;
+            self.notes.push(format!(
+                "dig in broken: {:?} {id} at {d:.1} is in the shaft, health {:?}",
+                w.entities.get(id).map(|e| e.kind),
+                w.player.health
+            ));
+            return None;
         }
         let food = crate::eat::best_food(w, rules);
         let di = self.dig_in.as_mut()?;
@@ -1624,9 +1650,21 @@ impl Defend {
                 return (still, None, DefendStatus::Done);
             }
             // footwork (75): a melee swarm is never fought.
-            let swarmed = crate::footwork::FootRules::compiled()
-                .ok()
-                .and_then(|fr| crate::footwork::swarm(w, &fr));
+            let foot_rules = crate::footwork::FootRules::compiled().ok();
+            let swarmed = foot_rules
+                .as_ref()
+                .and_then(|fr| crate::footwork::swarm(w, fr));
+            let small = foot_rules.as_ref().map_or(0, |fr| {
+                let n = crate::footwork::small_near(w, fr, fr.swarm.radius).len();
+                if n >= fr.swarm.count { n } else { 0 }
+            });
+            if swarmed.is_none() && small > 0 && !self.swarm_noted {
+                self.swarm_noted = true;
+                self.notes.push(format!(
+                    "small swarm fought: {small} foes a shaft does not keep out, {:?} {} (health {:?})",
+                    self.kind, self.foe, w.player.health
+                ));
+            }
             if let Some(n) = swarmed
                 && !self.swarm_noted
             {

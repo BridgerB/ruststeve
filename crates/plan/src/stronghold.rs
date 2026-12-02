@@ -80,6 +80,7 @@ pub struct StrongholdRules {
     pub nook_max: u32,
     pub descent_stalls: u32,
     pub wall_breaks: u32,
+    pub wall_stalls: u32,
     pub pick_tasks: u32,
     /// The Nether's leftovers, dropped like `[survival] junk` (item name, count kept) in the
     /// overworld while the stronghold is the aim.
@@ -112,6 +113,7 @@ impl Default for StrongholdRules {
             nook_max: 24,
             descent_stalls: 4,
             wall_breaks: 4,
+            wall_stalls: 8,
             pick_tasks: 8,
             junk: Vec::new(),
         }
@@ -151,6 +153,9 @@ pub struct StrongholdState {
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
     pub wall_breaks: u32,
+    /// The wall step's progress invariant: its brick, the nearest the feet came to it and the
+    /// wall steps since with no block gained.
+    pub wall_near: Option<(Cell, f64, u32)>,
     /// Stone pickaxes being made (`stronghold_pickaxes`), tasks begun for them in this round,
     /// and the tick before which no round begins after one ended short.
     pub picking: bool,
@@ -1157,8 +1162,42 @@ impl Plan {
 
     /// One step nearer a brick the tunnel ended short of (its reach is 5 to the cell, a dig's 4
     /// from the eye): the head's cell then the feet's on the axis toward it dug, then a walk into
-    /// them. `None` at a liquid or a block a silverfish hides in (never opened).
-    fn wall_step(&mut self, w: &World, feet: Cell, brick: Cell, tick: u64) -> Option<Task> {
+    /// them. `None` at a liquid or a block a silverfish hides in (never opened), at a brick
+    /// straight overhead, and after `wall_stalls` steps no nearer the brick.
+    pub fn wall_step(&mut self, w: &World, feet: Cell, brick: Cell, tick: u64) -> Option<Task> {
+        // Straight overhead there is no axis to take: a step off it is walked back by the next
+        // (docs/problems/end-kit-down.md wall 3: race 46943280938, 6,000 walks). The caller's
+        // stairs up take the height.
+        if (brick.0, brick.2) == (feet.0, feet.2) && brick.1 > feet.1 + 1 {
+            self.note(
+                tick,
+                "stronghold wall step: brick overhead".to_owned(),
+                format!("stone bricks at {brick:?} straight over {feet:?}: no axis to take"),
+            );
+            return None;
+        }
+        let stalls = self.stronghold_rules().wall_stalls;
+        let d = path::octile(feet, brick);
+        let no_nearer = match self.stronghold.wall_near {
+            Some((b, best, n)) if b == brick && d >= best => {
+                self.stronghold.wall_near = Some((b, best, n.saturating_add(1)));
+                n + 1
+            }
+            Some(_) | None => {
+                self.stronghold.wall_near = Some((brick, d, 0));
+                0
+            }
+        };
+        if no_nearer > stalls {
+            if no_nearer == stalls + 1 {
+                self.note(
+                    tick,
+                    "stronghold wall step stalled".to_owned(),
+                    format!("{no_nearer} steps no nearer stone bricks at {brick:?} from {feet:?}"),
+                );
+            }
+            return None;
+        }
         // Bricks under the feet (race 45689919380 lane 1: 5 under, at (1660, 22, -18), in the
         // tunnel's reach and out of a dig's): the block under the feet dug while the one under it
         // holds, a drop of one each time.
