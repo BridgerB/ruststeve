@@ -31,6 +31,15 @@ pub enum Slot {
         #[serde(default)]
         stopped_at: Option<i32>,
     },
+    /// An item whose `potion_contents` names a potion and carries no custom effects (issue 85:
+    /// a water bottle, an awkward potion and a fire resistance potion are one item kind, told
+    /// apart only by this): the item, how many, and the potion's id in the `minecraft:potion`
+    /// registry (`data::generated::registries::POTION`).
+    Potion {
+        item: u32,
+        count: i32,
+        potion: u32,
+    },
 }
 
 /// A stack's wear as its components say: `damage` used of `max_damage` (an absent component is
@@ -55,9 +64,17 @@ impl Slot {
     pub fn stack(self) -> Option<(u32, i32)> {
         match self {
             Slot::Empty => None,
-            Slot::Item { item, count, .. } | Slot::Truncated { item, count, .. } => {
-                Some((item, count))
-            }
+            Slot::Item { item, count, .. }
+            | Slot::Truncated { item, count, .. }
+            | Slot::Potion { item, count, .. } => Some((item, count)),
+        }
+    }
+
+    /// The potion the stack's `potion_contents` names, if it names one (issue 85).
+    pub fn potion(self) -> Option<u32> {
+        match self {
+            Slot::Potion { potion, .. } => Some(potion),
+            Slot::Empty | Slot::Item { .. } | Slot::Truncated { .. } => None,
         }
     }
 
@@ -66,6 +83,7 @@ impl Slot {
         match self {
             Slot::Empty => None,
             Slot::Item { wear, .. } | Slot::Truncated { wear, .. } => Some(wear),
+            Slot::Potion { .. } => Some(Wear::default()),
         }
     }
 
@@ -80,7 +98,7 @@ impl Slot {
                 stopped_at: Some(id),
                 ..
             } => Some(component_name(id)),
-            Slot::Truncated { .. } | Slot::Empty | Slot::Item { .. } => None,
+            Slot::Truncated { .. } | Slot::Empty | Slot::Item { .. } | Slot::Potion { .. } => None,
         }
     }
 }
@@ -116,24 +134,27 @@ fn codec(component_id: i32) -> Option<Codec> {
     }
 }
 
-/// Steps over a `potion_contents` value; `false` when it holds custom effects. A
+/// Reads a `potion_contents` value: `Err(())` inside `Ok` when it holds custom effects, else
+/// the potion it names (issue 85 keeps it: the bot brews and drinks by it). A
 /// `MobEffectInstance` is its effect then its `Details` (a recursive record whose stream codec
 /// the jar read here has not shown), so a list that is not empty is left unread: the slot ends
 /// as `Truncated` there, counted, never guessed.
-fn skip_potion_contents(r: &mut Reader<'_>) -> Result<bool, ParseError> {
-    if r.bool()? {
-        r.varint()?;
-    }
+fn read_potion_contents(r: &mut Reader<'_>) -> Result<Result<Option<u32>, ()>, ParseError> {
+    let potion = if r.bool()? {
+        u32::try_from(r.varint()?).ok()
+    } else {
+        None
+    };
     if r.bool()? {
         r.i32()?;
     }
     if r.varint()? != 0 {
-        return Ok(false);
+        return Ok(Err(()));
     }
     if r.bool()? {
         r.string()?;
     }
-    Ok(true)
+    Ok(Ok(potion))
 }
 
 /// A slot: count (≤ 0 is empty), item, then the component patch (added count, removed count,
@@ -147,6 +168,7 @@ pub fn read_slot(r: &mut Reader<'_>) -> Result<Slot, ParseError> {
     let added = r.length()?;
     let removed = r.length()?;
     let mut wear = Wear::default();
+    let mut potion = None;
     for _ in 0..added {
         let id = r.varint()?;
         match codec(id) {
@@ -160,14 +182,15 @@ pub fn read_slot(r: &mut Reader<'_>) -> Result<Slot, ParseError> {
             }
             Some(Codec::Unit) => {}
             Some(Codec::PotionContents) => {
-                if !skip_potion_contents(r)? {
+                let Ok(p) = read_potion_contents(r)? else {
                     return Ok(Slot::Truncated {
                         item,
                         count,
                         wear,
                         stopped_at: Some(id),
                     });
-                }
+                };
+                potion = p;
             }
             None => {
                 return Ok(Slot::Truncated {
@@ -181,6 +204,16 @@ pub fn read_slot(r: &mut Reader<'_>) -> Result<Slot, ParseError> {
     }
     for _ in 0..removed {
         r.varint()?;
+    }
+    // A potion's stack wears nothing; one that names a potion keeps it (issue 85).
+    if let Some(potion) = potion
+        && wear == Wear::default()
+    {
+        return Ok(Slot::Potion {
+            item,
+            count,
+            potion,
+        });
     }
     Ok(Slot::Item { item, count, wear })
 }
@@ -199,11 +232,21 @@ pub fn write_slot(w: &mut crate::bytes::Writer, s: Slot) {
                     .into_iter()
                     .filter_map(|(n, v)| Some((n, v?)))
                     .collect();
-            w.varint(i32::try_from(added.len()).unwrap_or(0));
+            let potion = s.potion();
+            w.varint(i32::try_from(added.len()).unwrap_or(0) + i32::from(potion.is_some()));
             w.varint(0);
             for (name, v) in added {
                 w.varint(component_id(name).unwrap_or(-1));
                 w.varint(v);
+            }
+            // `potion_contents`: the potion, no colour, no custom effects, no name.
+            if let Some(p) = potion {
+                w.varint(component_id("potion_contents").unwrap_or(-1));
+                w.bool(true);
+                w.varint(i32::try_from(p).unwrap_or(0));
+                w.bool(false);
+                w.varint(0);
+                w.bool(false);
             }
         }
     }
@@ -302,7 +345,15 @@ mod tests {
         let mut r = Reader::new(&packet);
         assert_eq!(r.varint(), Ok(983));
         assert_eq!(r.u8(), Ok(0));
-        assert_eq!(read_slot(&mut r), Ok(Slot::item(1122, 1)));
+        // Issue 85: the potion it names is kept.
+        assert_eq!(
+            read_slot(&mut r),
+            Ok(Slot::Potion {
+                item: 1122,
+                count: 1,
+                potion: 13
+            })
+        );
         assert_eq!(r.remaining(), 0, "the stack read to the packet's end");
     }
 
@@ -317,7 +368,14 @@ mod tests {
         ];
         let mut r = Reader::new(&packet);
         assert_eq!((r.varint(), r.varint(), r.i16()), (Ok(0), Ok(9), Ok(40)));
-        assert_eq!(read_slot(&mut r), Ok(Slot::item(1294, 1)));
+        assert_eq!(
+            read_slot(&mut r),
+            Ok(Slot::Potion {
+                item: 1294,
+                count: 1,
+                potion: 28
+            })
+        );
         assert_eq!(r.remaining(), 0);
     }
 
@@ -369,6 +427,23 @@ mod tests {
         let mut w = Writer::new();
         write_slot(&mut w, plain);
         assert_eq!(read_slot(&mut Reader::new(&w.buf)), Ok(plain));
+    }
+
+    /// Issue 85: a potion written by the server model reads back with its potion, and a
+    /// `potion_contents` naming none (a stack with only a colour) is a plain item.
+    #[test]
+    fn a_written_potion_reads_back_with_its_potion() {
+        let s = Slot::Potion {
+            item: 1122,
+            count: 3,
+            potion: 4,
+        };
+        assert_eq!(s.potion(), Some(4));
+        assert_eq!(s.stack(), Some((1122, 3)));
+        let mut w = Writer::new();
+        write_slot(&mut w, s);
+        assert_eq!(read_slot(&mut Reader::new(&w.buf)), Ok(s));
+        assert_eq!(Slot::item(1122, 1).potion(), None);
     }
 
     #[test]
