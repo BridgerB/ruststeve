@@ -3242,7 +3242,8 @@ script = "keys:j:0"
 ticks = 120
 fill = [["stone", -1, -1, -1, 1, 11, 1], ["twisting_vines", 0, 0, 0, 0, 9, 0], ["air", 0, 10, 0, 0, 10, 0]]
 
-# Boat rows (issue 73, docs/problems/boats.md): a stone basin laid south of the feet, water two
+# Boat rows (issue 73, docs/problems/boats.md): a stone basin laid south of the feet in a stone box
+# four high and open on top (the first run's unwalled basins flooded: parity 46979771364), water two
 # deep in it, an oak boat summoned over the water at its near end (real: `summon`; the model: its
 # own boat), the bot on the bank facing south. At script tick 30 the boat is boarded (the pick row
 # strikes it instead), from 50 to 110 paddled; the turn row holds right for the first 12 of them,
@@ -3259,7 +3260,7 @@ dz = -46
 script = "boat:board"
 ticks = 100
 summon = [["oak_boat", 0, 0, 2]]
-fill = [["stone", -4, -4, -2, 4, -1, 14], ["air", -4, 0, -2, 4, 4, 14], ["water", -3, -2, 1, 3, -1, 12]]
+fill = [["stone", -4, -4, -2, 4, 4, 14], ["air", -3, 0, -1, 3, 4, 13], ["water", -3, -2, 1, 3, -1, 12]]
 
 [[moment]]
 id = "p06-boat-straight"
@@ -3272,7 +3273,7 @@ dz = -46
 script = "boat:straight"
 ticks = 160
 summon = [["oak_boat", 0, 0, 2]]
-fill = [["stone", -4, -4, -2, 4, -1, 34], ["air", -4, 0, -2, 4, 4, 34], ["water", -3, -2, 1, 3, -1, 32]]
+fill = [["stone", -4, -4, -2, 4, 4, 34], ["air", -3, 0, -1, 3, 4, 33], ["water", -3, -2, 1, 3, -1, 32]]
 
 [[moment]]
 id = "p06-boat-turn"
@@ -3285,7 +3286,7 @@ dz = -46
 script = "boat:turn"
 ticks = 160
 summon = [["oak_boat", 0, 0, 2]]
-fill = [["stone", -13, -4, -2, 13, -1, 34], ["air", -13, 0, -2, 13, 4, 34], ["water", -12, -2, 1, 12, -1, 32]]
+fill = [["stone", -13, -4, -2, 13, 4, 34], ["air", -12, 0, -1, 12, 4, 33], ["water", -12, -2, 1, 12, -1, 32]]
 
 [[moment]]
 id = "p06-boat-leave"
@@ -3298,7 +3299,7 @@ dz = -46
 script = "boat:leave"
 ticks = 180
 summon = [["oak_boat", 0, 0, 2]]
-fill = [["stone", -4, -4, -2, 4, -1, 18], ["air", -4, 0, -2, 4, 4, 18], ["water", -3, -2, 1, 3, -1, 16]]
+fill = [["stone", -4, -4, -2, 4, 4, 18], ["air", -3, 0, -1, 3, 4, 17], ["water", -3, -2, 1, 3, -1, 16]]
 
 [[moment]]
 id = "p06-boat-pick"
@@ -3311,4 +3312,4 @@ dz = -46
 script = "boat:pick"
 ticks = 160
 summon = [["oak_boat", 0, 0, 2]]
-fill = [["stone", -4, -4, -2, 4, -1, 14], ["air", -4, 0, -2, 4, 4, 14], ["water", -3, -2, 1, 3, -1, 12]]
+fill = [["stone", -4, -4, -2, 4, 4, 14], ["air", -3, 0, -1, 3, 4, 13], ["water", -3, -2, 1, 3, -1, 12]]

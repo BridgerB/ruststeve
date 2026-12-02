@@ -1201,12 +1201,22 @@ fn real_waves(
                     // A row's own NoAI wins (issue 20: a dragon with no AI never moves its
                     // parts, parity 45864998071).
                     let ai = if more.contains("NoAI") { "" } else { "NoAI:1b," };
-                    format!(
-                        "summon minecraft:{e} {} {} {} {{{ai}DeathLootTable:\"minecraft:empty\",PersistenceRequired:1b,Silent:1b{more}}}",
+                    let (px, py, pz) = (
                         f64::from(x + dx) + 0.5,
                         y + dy,
-                        f64::from(z + dz) + 0.5
-                    )
+                        f64::from(z + dz) + 0.5,
+                    );
+                    let summon = format!(
+                        "summon minecraft:{e} {px} {py} {pz} {{{ai}DeathLootTable:\"minecraft:empty\",PersistenceRequired:1b,Silent:1b{more}}}"
+                    );
+                    // One boat a row (issue 73): parity 46979771364 summoned seven for five.
+                    if e.ends_with("_boat") {
+                        format!(
+                            "execute positioned {px} {py} {pz} unless entity @e[type=minecraft:{e},distance=..4] run {summon}"
+                        )
+                    } else {
+                        summon
+                    }
                 }))
                 .chain(walker_block(start, m))
                 .chain(mob_spots(start, m).into_iter().map(|(e, p)| {
