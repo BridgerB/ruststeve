@@ -1652,9 +1652,10 @@ impl Plan {
     ///   the boots' ingots: the nuggets to ingots and the boots crafted (`barter_craft` with the
     ///   boots' need), so a piglin met later stays neutral (race 46818611742: a bot with no gold
     ///   died to two piglins);
-    /// - **gather**: under `gather_ingots` held, a seen gold source at no more than
-    ///   `gather_ticks_per_ingot` (`survey`'s price, the anger box kept) walked to and dug, as
-    ///   row 8 does in a barter (`barter gather`, then `barter gold mined`).
+    /// - **gather**: under `gather_ingots` held, a seen gold source within `dig_reach` of the
+    ///   eye at no more than `gather_ticks_per_ingot` (`survey`'s price, the anger box kept) dug
+    ///   from where the bot stands, never walked to (wall 4) (`barter gather`, then
+    ///   `barter gold mined`).
     ///
     /// The dig in hand is watched every tick (`barter_dig_watch`). `None` lets the planner run.
     fn barter_supply(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
@@ -1690,8 +1691,25 @@ impl Plan {
         if g.worth() >= r.gather_ingots {
             return None;
         }
-        let sv = self.barter_survey(w, tick, r);
-        let s = sv
+        // Only gold within `dig_reach` of the eye, dug from where the bot stands: no walk (wall
+        // 4, race 46834522024: walks to a guarded cluster left 8 of 14 bots in one ledge nook on
+        // a cliff face, every route out refused, to the cap).
+        let _ = self.barter_survey(w, tick, r);
+        let near: Vec<[i32; 3]> = self
+            .barter
+            .gold_cells
+            .iter()
+            .copied()
+            .filter(|c| {
+                let mid = [
+                    f64::from(c[0]) + 0.5,
+                    f64::from(c[1]) + 0.5,
+                    f64::from(c[2]) + 0.5,
+                ];
+                dist(eye, mid) <= r.dig_reach
+            })
+            .collect();
+        let s = survey(w, r, &near, &self.barter.source_refused)
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot)?;
         if !self.mining_allowed(w, tick, r) {

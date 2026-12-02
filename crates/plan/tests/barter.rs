@@ -1156,8 +1156,8 @@ fn loot_a_piglin_takes_back_is_noted_not_got() {
 
 #[test]
 fn a_seen_gold_ore_near_is_gathered_between_tasks() {
-    // Out of a barter (no piglin near), the task in hand done: the ore 2 east is walked to or
-    // dug, noted `barter gather`; its dig done is `barter gold mined`.
+    // Out of a barter (no piglin near), the task in hand done: the ore 2 east, within reach, is
+    // dug from where the bot stands, noted `barter gather`; its dig done is `barter gold mined`.
     let ore = [10, 63, 8];
     let mut w = ore_world(ore);
     assert!(rules().gather);
@@ -1170,11 +1170,7 @@ fn a_seen_gold_ore_near_is_gathered_between_tasks() {
         "{:?}",
         notes(&p)
     );
-    assert!(
-        matches!(p.task, Task::Dig(_) | Task::Explore(_)),
-        "{:?}",
-        p.task
-    );
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
     assert_eq!(p.barter.dig, Some((ore, BlockKind::NetherGoldOre)));
     set(&mut w, ore, BlockKind::Air);
     w.inventory.slots.insert(21, (ItemKind::GoldNugget, 4));
@@ -1218,13 +1214,16 @@ fn no_gather_while_a_task_runs_or_with_enough_gold_or_switched_off() {
 
 #[test]
 fn a_far_gold_ore_is_not_gathered() {
-    // 16 east, alone: past `gather_ticks_per_ingot`, within the barter's own price.
-    let w = ore_world([24, 63, 8]);
-    let s = barter::source(&w, &rules(), &[]).unwrap();
-    assert!(s.ticks_per_ingot > rules().gather_ticks_per_ingot, "{s:?}");
-    let mut p = Plan::with_table(Aim::Race, table());
-    p.barter_step(&w, 100);
-    assert_eq!(noted(&p, "barter gather"), 0);
+    // Wall 4: the gather never walks. 5 east (out of `dig_reach`, cheap by the barter's own
+    // price) and 16 east: neither is gathered, no task begun.
+    for ore in [[13, 63, 8], [24, 63, 8]] {
+        let w = ore_world(ore);
+        assert!(barter::source(&w, &rules(), &[]).is_some());
+        let mut p = Plan::with_table(Aim::Race, table());
+        p.barter_step(&w, 100);
+        assert_eq!(noted(&p, "barter gather"), 0, "{ore:?}");
+        assert!(matches!(p.task, Task::Idle), "{ore:?}");
+    }
 }
 
 #[test]
