@@ -704,7 +704,11 @@ impl Plan {
             return Some(t);
         }
         // <<< G4
-        let task = self.travel_tunnel(w, target, ("the heading", why), tick);
+        // >>> G4: the route's box topped at the band (never under the feet): race 46923331619's
+        // routes to a leg at y 62 climbed to 70 to 75 and ended at 67, within reach of the
+        // target, and passed over the bricks at (-34, 58, -369) again.
+        let task = self.travel_tunnel_capped(w, target, search.band.1, ("the heading", why), tick);
+        // <<< G4
         if task.is_none() {
             let (dx, dz) = self.travel.heading.unwrap_or((1, 0));
             self.travel.heading = Some((-dz, dx));
@@ -734,6 +738,24 @@ impl Plan {
         self.travel.max_y = None;
         self.tunnel(w, target, true, (what, why), tick)
     }
+
+    // >>> G4
+    /// `travel_tunnel` with the route's box topped at `max_y` feet (the fortress search's band).
+    pub(crate) fn travel_tunnel_capped(
+        &mut self,
+        w: &World,
+        target: Cell,
+        max_y: i32,
+        (what, why): (&str, &str),
+        tick: u64,
+    ) -> Option<Task> {
+        self.travel.paced.clear();
+        self.travel.footprint = None;
+        self.travel.open_cheap = false;
+        self.travel.max_y = Some(max_y);
+        self.tunnel(w, target, true, (what, why), tick)
+    }
+    // <<< G4
 
     /// A heading's leg by tunnel (docs/problems/heading.md): as `tunnel_toward`, its route never
     /// stepping into `paced` (the heading's cut cells behind the feet).

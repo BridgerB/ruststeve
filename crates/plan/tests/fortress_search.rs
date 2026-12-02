@@ -212,3 +212,19 @@ fn wood_held_needs_no_walk() {
     let n = notes(&p);
     assert!(!n.iter().any(|n| n.starts_with("search: wood")), "{n:#?}");
 }
+
+/// In rock in the band, the tunnel's route never climbs over it (race 46923331619's routes rose
+/// to y 75 and ended at 67, over the bricks at 58).
+#[test]
+fn the_tunnel_stays_under_the_band_top() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
+    s.air((-1, 1), (60, 61), (-1, 1));
+    let w = load(&s, [0.5, 60.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let Some(Task::Stairs(st)) = t else {
+        panic!("{t:?} {:#?}", notes(&p));
+    };
+    let top = st.route.iter().map(|c| c.1).max().unwrap_or(0);
+    assert!(top <= 62, "route up to y {top}: {:#?}", notes(&p));
+}
