@@ -1310,9 +1310,10 @@ fn a_cluster_walked_to_once_and_still_out_of_reach_is_given_up() {
     assert!(matches!(p.task, Task::Idle));
 }
 
-/// The ore in the wall of a pit two deep: the only way to it is a fall of 2, never climbed back.
+/// The ore in the wall of a pit two deep, two under the feet's level: refused before any walk
+/// (wall 6's rule; wall 4's way back is the next test's).
 #[test]
-fn a_gather_walk_down_a_drop_with_no_climb_back_is_refused() {
+fn a_gather_down_into_a_pit_is_refused() {
     let mut w = floor_world(B);
     w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
     for x in 11..=14 {
@@ -1329,14 +1330,30 @@ fn a_gather_walk_down_a_drop_with_no_climb_back_is_refused() {
     );
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
-    assert!(!matches!(p.task, Task::Explore(_)), "{:?}", p.task);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
     assert_eq!(
-        noted(&p, "barter gather walk refused: no way back"),
+        noted(&p, "barter gather NetherGoldOre"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter gather refused: under the feet or by lava"),
         1,
         "{:?}",
         notes(&p)
     );
-    assert!(p.barter.source_refused.contains(&ore));
+}
+
+/// A route with a fall of two has no way back; a level one and a step down of one have.
+#[test]
+fn a_fall_of_two_on_a_route_is_no_way_back() {
+    let mut walk = plan::walk::Walk::to_dig((12, 64, 8), 0);
+    walk.more.from = Some((8, 64, 8));
+    walk.waypoints = Some(vec![(9, 64, 8), (10, 63, 8), (11, 63, 8)]);
+    assert_eq!(barter::no_way_back(&walk), None);
+    walk.waypoints = Some(vec![(9, 64, 8), (10, 62, 8), (11, 62, 8)]);
+    assert_eq!(barter::no_way_back(&walk), Some(((10, 62, 8), 2)));
 }
 
 // --- quiet first (wall 5): no barter work while hurt or shot at ---
