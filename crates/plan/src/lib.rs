@@ -3244,6 +3244,9 @@ impl Plan {
             Some(k) => k.junk(reached, &ctx),
             None => self.junk_lists(&ctx),
         };
+        // >>> beds (79): wool is no junk while a bed is wanted and none is held.
+        let junk = self.bed_keep_wool(w, junk, tick);
+        // <<< beds (79)
         // The least needed stack goes first; the fallback keeps the old slot order.
         let rank = |kind: data::ItemKind, held: i32| {
             table

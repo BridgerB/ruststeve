@@ -517,3 +517,27 @@ fn a_respawn_is_judged_against_the_bed() {
     );
     assert_eq!((p.beds.respawns_at_bed, p.beds.respawns_away), (1, 1));
 }
+
+/// Wool is no junk while a bed is wanted: three white wool and no bed keep every wool off the
+/// junk list; with a bed held the keep rule's list is as it was.
+#[test]
+fn wool_is_kept_off_the_junk_list_while_a_bed_is_wanted() {
+    let junk = vec![
+        (ItemKind::Andesite, 0),
+        (ItemKind::WhiteWool, 0),
+        (ItemKind::GrayWool, 0),
+    ];
+    let mut w = world(1_000);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    let beds = bed::Beds::default();
+    assert!(bed::wool_kept(&w, &beds));
+    assert_eq!(bed::junk_without_wool(&junk), vec![(ItemKind::Andesite, 0)]);
+    give(&mut w, 38, ItemKind::WhiteBed, 1);
+    assert!(!bed::wool_kept(&w, &beds));
+    let gave_up = bed::Beds {
+        craft_noted: true,
+        ..bed::Beds::default()
+    };
+    w.inventory.slots.remove(&38);
+    assert!(!bed::wool_kept(&w, &gave_up));
+}

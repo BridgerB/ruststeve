@@ -166,6 +166,20 @@ pub fn sheep_for_wool(
     v.into_iter().map(|(_, id, k)| (id, k)).collect()
 }
 
+/// Wool is kept while a bed is wanted: none held, none placed, the craft not given up, and wool
+/// held.
+pub fn wool_kept(w: &World, beds: &Beds) -> bool {
+    bed_held(w).is_none() && beds.placed.is_none() && !beds.craft_noted && wool_held(w).is_some()
+}
+
+/// A junk list less every wool.
+pub fn junk_without_wool(junk: &[(ItemKind, i32)]) -> Vec<(ItemKind, i32)> {
+    junk.iter()
+        .copied()
+        .filter(|(k, _)| !COLOURS.iter().any(|(wool, _)| wool == k))
+        .collect()
+}
+
 /// Within the sleep window of the clock (the bed rule's "when dark" in clear weather).
 pub fn sleep_time(day_time: i64, rules: &BedRules) -> bool {
     (rules.sleep_from..=rules.sleep_until).contains(&world::time::of_day(day_time))
@@ -371,6 +385,9 @@ pub struct Beds {
     /// The server tick the bed was last dug up: a respawn point set before it is gone with it.
     #[serde(default)]
     pub picked_at: Option<u64>,
+    /// The wool kept off the junk list, said once.
+    #[serde(default)]
+    pub wool_kept_noted: bool,
 }
 
 fn overworld(w: &World) -> bool {
@@ -917,6 +934,33 @@ impl crate::Plan {
                 bed.x, bed.y, bed.z, self.beds.respawns_at_bed, self.beds.respawns_away
             ),
         );
+    }
+
+    /// The keep rule's junk list with the wool taken off while a bed is wanted (`wool_kept`), so
+    /// a full pack never drops the wool before the bed is crafted (the keep rule lists every
+    /// wool as junk: overworld-leg wall 10). Noted once a run, when wool held would have gone.
+    pub(crate) fn bed_keep_wool(
+        &mut self,
+        w: &World,
+        junk: Vec<(ItemKind, i32)>,
+        tick: u64,
+    ) -> Vec<(ItemKind, i32)> {
+        if !wool_kept(w, &self.beds) {
+            return junk;
+        }
+        let kept: Vec<(ItemKind, i32)> = junk_without_wool(&junk);
+        if kept.len() != junk.len()
+            && !self.beds.wool_kept_noted
+            && let Some((k, n)) = wool_held(w)
+        {
+            self.beds.wool_kept_noted = true;
+            self.note(
+                tick,
+                format!("bed: wool kept off the junk list ({n} {k:?})"),
+                "a bed is wanted and none is held: the wool is the bed's".to_owned(),
+            );
+        }
+        kept
     }
 
     /// The run's bed counts, for the run's close note.
