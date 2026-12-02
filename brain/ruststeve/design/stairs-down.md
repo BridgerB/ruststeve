@@ -19,6 +19,7 @@ related:
   - "[[mc-water]]"
   - "[[digging]]"
   - "[[goal-table-and-needs]]"
+  - "[[iron-search]]"
 ---
 
 # Stairs down
@@ -54,6 +55,9 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 
 ## gen-xray: exposed means seen
 - `exposed_near` takes a block only when a source sees it (`plan::seen::source`: a ray from the eye, the eye's flood, or the bot's trail; [[strict-no-xray]]); ore facing only a sealed pocket's air, or on a ravine floor no ray reached, is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))") and counts the ore it weighed by source for the run's note. At most 24 blocks' faces are searched a call ([[strict-no-xray]]).
+
+## A level tunnel walks its own tunnel (generality item B)
+- A level step at a face it may not cut turns a quarter inside the task, and an open cell is never refused, so a `Stairs::level` turns back into its own tunnel and walks it, six steps counted as six stairs and "done" (the "nothing cut and nowhere gone" test fails it only when it ends within a block of its start). In race 46130982111, 2,727 of 3,711 tunnels ended this way in under 100 ticks. The iron rows go round it in [[iron-search]] (a strip only into fresh rock, turned after two tunnels no further along); stairs.rs is unchanged.
 
 ## See also
 - [[mc-water]] - why water and lava are refused.

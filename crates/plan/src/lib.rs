@@ -63,6 +63,9 @@ pub mod lane_seed;
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
 // <<< keep
+// >>> iron search (gen)
+pub mod iron;
+// <<< iron search (gen)
 pub mod ledger;
 pub mod look;
 pub mod make;
@@ -1080,6 +1083,11 @@ pub struct Plan {
     #[serde(default)]
     pub pace: sprint::PaceState,
     // <<< sprint
+    // >>> iron search (gen): the strip, the caves taken and the counts
+    // (docs/problems/iron-search.md).
+    #[serde(default)]
+    pub iron: iron::IronSearch,
+    // <<< iron search (gen)
     // >>> food (78): the opening look for food and its progress invariant (`food::Look`).
     #[serde(default)]
     pub food_look: food::Look,
@@ -1283,6 +1291,9 @@ impl Plan {
             // >>> sprint
             pace: sprint::PaceState::default(),
             // <<< sprint
+            // >>> iron search (gen)
+            iron: iron::IronSearch::default(),
+            // <<< iron search (gen)
             // >>> food (78)
             food_look: food::Look::default(),
             food_up: food::Up::default(),
@@ -1886,6 +1897,9 @@ impl Plan {
             ),
         );
         // <<< seen (gen)
+        // >>> iron search (gen): the run's one total of the search (G3).
+        self.iron_close(at);
+        // <<< iron search (gen)
         // An escape cut by the run's end says what it tried (nether-walk.md: three bots died in
         // lava with the escape's seals and targets in no file).
         if let Task::Escape(e) = &self.task {
@@ -2405,6 +2419,32 @@ impl Plan {
                 self.failed_in_row += 1;
                 let give_up = self.failed_in_row >= MAX_UNWALKABLE;
                 match std::mem::replace(&mut self.task, Task::Idle) {
+                    // >>> walk short (G3): a dig walk that stops within reach digs from there
+                    // (judge race 46231410438, rs-l00-b00 at 8220: its route ran out 2 blocks
+                    // from iron ore, the walk failed NoPath, and the ore's area was refused).
+                    Task::ToLog(walk)
+                        if self.aim.is_goal()
+                            && w.body.is_some_and(|b| {
+                                walk::in_reach_from(path::feet_cell(b.pos), walk.target)
+                            })
+                            && w
+                                .block_at(world::BlockPos::new(
+                                    walk.target.0,
+                                    walk.target.1,
+                                    walk.target.2,
+                                ))
+                                .is_some_and(|k| {
+                                    !matches!(k, data::BlockKind::Air | data::BlockKind::CaveAir)
+                                }) =>
+                    {
+                        self.note(
+                            tick,
+                            format!("dig {:?} from the walk's end", walk.target),
+                            format!("the walk failed {f:?} with the block within reach"),
+                        );
+                        self.begin(Task::Dig(Dig::new(w, walk.target, tick)));
+                    }
+                    // <<< walk short
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
@@ -4499,6 +4539,11 @@ impl Plan {
             // <<< sprint
             self.refused_areas.push((log, tick + FAILURE_MEMORY_TICKS));
         }
+        // >>> canopy (G3): on a tree's crown with no way down, down through the leaves.
+        if let Some(t) = self.canopy_down(w, tick) {
+            return t;
+        }
+        // <<< canopy
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
         // explore, which finds others, before counting a failed choice.
         for _ in 0..CANDIDATES_PER_TICK {
@@ -4832,7 +4877,11 @@ impl Plan {
                 Flow::Cook => cook_row = true,
                 Flow::On => {}
             }
+        // >>> kit stock (G3): the iron-kit aim holds logs before its first descent.
+        } else if self.aim == Aim::IronKit && !self.kit_row {
+            stock_row = self.kit_stock(w, tick);
         }
+        // <<< kit stock
         // Spare pickaxes ahead of need (overworld-leg wall 2).
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
@@ -4840,7 +4889,7 @@ impl Plan {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
-            Aim::Race if stock_row => "stock".to_owned(),
+            Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
@@ -5441,6 +5490,11 @@ impl Plan {
         depth: Option<i32>,
         tick: u64,
     ) -> Task {
+        // >>> shot hold (G3): hurt with a shooter near, no walk out to work.
+        if let Some(t) = self.shot_hold(w, tick) {
+            return t;
+        }
+        // <<< shot hold
         // >>> seen (gen): ore no source sees is refused, said once a cell; the ore seen is
         // counted by its source, once a cell.
         let (admitted, unseen) = exposed_near_admitted(w, blocks);
@@ -5472,6 +5526,14 @@ impl Plan {
                 }
             }
         }
+        // >>> iron search (gen): an iron row looks round (ore, caves, sculk); ore within the
+        // deep dark's margin of sculk seen is refused; the rest is the search's progress.
+        if iron::is_iron_row(blocks) {
+            self.iron_look(w, blocks, tick);
+            let lit = self.iron_dark(&admitted, tick);
+            self.iron_saw(&lit, tick);
+        }
+        // <<< iron search (gen)
         let near: Vec<Cell> = admitted.into_iter().map(|(c, _)| c).collect();
         // <<< seen (gen)
         let candidates: Vec<Cell> = near
@@ -5481,7 +5543,16 @@ impl Plan {
             .collect();
         for c in candidates {
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3): a route whose ground ran out out of reach is no way to dig.
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    "the ground the bot can stand on runs out out of reach of it".to_owned(),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,
@@ -5555,7 +5626,23 @@ impl Plan {
         // At the row's depth, the lowest feet height its stairs go to (clojurecraft's
         // `:goal/depth`), tunnel along instead (issue 13b; docs/problems/iron-kit.md wall 1).
         let deep = depth.is_some_and(|d| w.body.is_some_and(|b| b.pos[1] <= f64::from(d)));
+        // >>> iron search (gen): an iron row searches before the old tunnel, which walked its own
+        // tunnel again, and before the stairs down: ore and caves in sight on the way down, a
+        // strip at its depth (docs/problems/iron-search.md).
+        if iron::is_iron_row(blocks)
+            && let Some(t) = self.iron_search(w, blocks, dir, depth, deep, tick)
+        {
+            return t;
+        }
+        // <<< iron search (gen)
         if deep {
+            // >>> fresh tunnel (G3): the other rows' tunnels go into fresh rock, not their own.
+            let dir = if blocks.is_empty() || iron::is_iron_row(blocks) {
+                dir
+            } else {
+                self.fresh_tunnel(w, blocks, dir, tick)
+            };
+            // <<< fresh tunnel
             self.note(
                 tick,
                 "tunnel".to_owned(),
@@ -6698,7 +6785,19 @@ impl Plan {
             });
             let Some(c) = close else { continue };
             let mut walk = Walk::to_dig(c, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // >>> walk short (G3)
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("walk to {c:?} refused: ends short"),
+                    format!(
+                        "{} wants it: the ground the bot can stand on runs out out of reach of it",
+                        r.id
+                    ),
+                );
+            } else if routed {
+                // <<< walk short
                 self.walks += 1;
                 self.note(
                     tick,

@@ -58,6 +58,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[fuel-and-smelt-needs]] - fuel as a need, smelt rows, spares, the batch.
 - [[forest-base]] - the hunt's kit made in a warped forest: stems by hand, swords in kills, a shield (issue 18d).
 - [[veins-and-flint]] - mining ore to a depth, the vein, flint from gravel.
+- [[iron-search]] - iron at its depth with none in sight: rise out of deepslate, caves seen beyond view, strips in fresh rock turned on their progress.
 - [[combat-and-pacing]] - answering hostile mobs: paced swings, the danger line, backing away.
 - [[retreat-loop]] - a work site the bot keeps going back to with its foe beside it: counted, held, walked out of (wall L1).
 - [[critical-hits]] - when a strike is a critical one: the jar's test, the jump timed to land the charged swing on the fall, its refusals, the model's crit and the c01 rows (issue 74).
