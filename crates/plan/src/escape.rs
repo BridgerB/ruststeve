@@ -326,6 +326,9 @@ pub struct Escape {
     /// Seals not made because the water over the head was a source (a lake), counted.
     #[serde(default)]
     pub lake_lids: u32,
+    /// Seals laid on the stream feeding the head's cell (`stream_feed`), counted.
+    #[serde(default)]
+    pub stream_seals: u32,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -342,6 +345,34 @@ const SEAL_BLOCKS: &[data::ItemKind] = &[
     data::ItemKind::Diorite,
     data::ItemKind::Netherrack,
 ];
+
+/// How much water a fluid holds, as the jar's `getAmount`: a source and a falling cell 8, a
+/// flowing one 8 less its level.
+fn amount(f: physics::Fluid) -> u8 {
+    match f.level {
+        0 | 8.. => 8,
+        l => 8 - l,
+    }
+}
+
+/// The cell feeding a stream through the head's cell (`feet` + 1) when that cell is flowing or
+/// falling water: over the head, then beside it, a flowing or falling water cell holding at
+/// least as much (upstream). Never a source: sealing a lake's water shuts nothing off.
+pub fn stream_feed(feet: Cell, fluid: impl Fn(Cell) -> Option<physics::Fluid>) -> Option<Cell> {
+    let water = |c: Cell| fluid(c).filter(|f| f.kind == physics::FluidKind::Water);
+    let (x, y, z) = feet;
+    let head = (x, y + 1, z);
+    let here = water(head).filter(|f| f.level != 0)?;
+    [
+        (x, y + 2, z),
+        (x + 1, y + 1, z),
+        (x - 1, y + 1, z),
+        (x, y + 1, z + 1),
+        (x, y + 1, z - 1),
+    ]
+    .into_iter()
+    .find(|c| water(*c).is_some_and(|f| f.level != 0 && amount(f) >= amount(here)))
+}
 
 /// Water over the cell, or past it on the far side from the bot (`away`, a unit step): digging
 /// it lets more in (wall 11). The bot's own wet cells on the near side do not count.
@@ -464,6 +495,7 @@ impl Escape {
             reports: 0,
             far_banks: 0,
             lake_lids: 0,
+            stream_seals: 0,
         }
     }
 
@@ -568,12 +600,13 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} ticks under a source unsealed; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} ticks under a source unsealed, {} stream seals; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
             self.far_banks,
             self.lake_lids,
+            self.stream_seals,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -670,10 +703,20 @@ impl Escape {
             }
             self.lake_lids += 1;
         }
-        if self.kind == TrapKind::Water
-            && body.eye_in_water
-            && is_water(w, over)
-            && pours
+        // A stream through the head's cell, fed from beside it (the bot's own stairs cut into a
+        // pond's bank: main 47081707809 rs-l00-b12 sat in falling water at (-51, 58, 120), the
+        // cell over the head dry, refusing banks two up for 23,500 ticks): once a bank has been
+        // refused and this one gets no nearer, the cell feeding the stream is sealed.
+        let stream = (self.kind == TrapKind::Water
+            && !self.refused.is_empty()
+            && tick.saturating_sub(self.best_at) > STUCK_TICKS / 2)
+            .then(|| stream_feed(feet, |c| w.fluid(c.0, c.1, c.2)))
+            .flatten();
+        let seal_at =
+            (self.kind == TrapKind::Water && body.eye_in_water && is_water(w, over) && pours)
+                .then_some(over)
+                .or(stream);
+        if let Some(over) = seal_at
             && self.seals < MAX_SEALS
             && tick.saturating_sub(self.sealed_at) >= SEAL_EVERY_TICKS
             && let Some(item) = SEAL_BLOCKS
@@ -687,6 +730,9 @@ impl Escape {
             match crate::hold::toward(w, item) {
                 crate::hold::Hold::Held => {
                     self.seals += 1;
+                    if stream == Some(over) {
+                        self.stream_seals += 1;
+                    }
                     self.trail(tick, format!("seal {over:?} on {click:?} face {face}"));
                     self.sealed_at = tick;
                     return (
@@ -985,6 +1031,38 @@ mod fill_tests {
             None
         );
         assert_eq!(corner_head((13, 31, 2), (16, 31, 2), full, dry), None);
+    }
+
+    /// G3 (main 47081707809 rs-l00-b12): flowing water through the head's cell is fed by the
+    /// water beside it holding as much or more (falling down the stairs, or a lower level);
+    /// never by a source, a downstream cell, or when the head's cell is a source or dry.
+    #[test]
+    fn a_stream_through_the_head_is_fed_from_upstream() {
+        let feet = (-51, 57, 120);
+        let at = |cells: Vec<(Cell, u8)>| {
+            move |c: Cell| {
+                cells
+                    .iter()
+                    .find(|(k, _)| *k == c)
+                    .map(|(_, level)| physics::Fluid {
+                        kind: physics::FluidKind::Water,
+                        level: *level,
+                    })
+            }
+        };
+        let head = (-51, 58, 120);
+        let up = (-51, 58, 121);
+        assert_eq!(stream_feed(feet, at(vec![(head, 2), (up, 9)])), Some(up));
+        assert_eq!(stream_feed(feet, at(vec![(head, 2), (up, 1)])), Some(up));
+        assert_eq!(stream_feed(feet, at(vec![(head, 2), (up, 3)])), None);
+        assert_eq!(stream_feed(feet, at(vec![(head, 2), (up, 0)])), None);
+        assert_eq!(stream_feed(feet, at(vec![(head, 0), (up, 8)])), None);
+        assert_eq!(stream_feed(feet, at(vec![(up, 8)])), None);
+        // Over the head first.
+        assert_eq!(
+            stream_feed(feet, at(vec![(head, 8), (up, 8), ((-51, 59, 120), 8)])),
+            Some((-51, 59, 120))
+        );
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;
