@@ -65,6 +65,7 @@ pub fn digs(t: &Task) -> bool {
         | Task::Enter(_)
         | Task::Escape(_)
         | Task::Swim(_, _)
+        | Task::Boat(_)
         | Task::Defend(_)
         | Task::Eat(_)
         | Task::Hunt(_)
