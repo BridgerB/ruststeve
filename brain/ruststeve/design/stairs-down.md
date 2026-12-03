@@ -5,12 +5,13 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-12-02
+lastUpdated: 2026-12-03
 verifiedAgainst: ruststeve@46b17553 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
   - "ruststeve:crates/plan/src/stairs.rs#fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {"
   - "ruststeve:crates/plan/src/lib.rs#pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {"
+  - "ruststeve:crates/plan/src/explore_stuck.rs#pub fn unstick_explore(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {"
   - "ruststeve:crates/bot/tests/stairs.rs#fn water_lava_and_drops_refuse_a_stair() {"
   - "clojurecraft:src/clojurecraft/stairs.clj#Going down safely: the :stairs-down intent, which cuts a staircase one stair at a time in the"
   - "clojurecraft:src/clojurecraft/stone.clj#(def search-radius 24)"
@@ -90,4 +91,5 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - **An empty cursor** (`Plan::cursor_watch`, issue 19): a stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` 100 is put down in a free main slot, noted (race 45715674818 lane 0: netherrack on the cursor, a tunnel's stairs stood 1,200 ticks twice with no dig begun).
 - **Infested blocks** (issue 19f, the stronghold): a cell to open that is an infested kind (`stairs::infested`, read from chunk data as lava beside is) is refused ("infested at …"), and the travel tunnel's route reads it as a wall: a silverfish woken is a fight under no-heal health.
 - **No bricks seen, in the Nether**: `Plan::explore_tunnel`, a search on a held compass heading, 48 blocks a leg, before any explore walk. Each leg is first walked (`Plan::search_walk`: a found route with no bridge, else a far walk laying 48 at most, a leg's length, so a cavern on the leg is crossed in the open where rays reach 128; 3 tries a leg) and tunnelled only when neither has a route; its target height is the feet clamped into the fortress band 54 to 62 (`[fortress_search]`, wall G4, docs/problems/fortress-search.md: a tunnel sees only its walls, and race 46818615337's at y 69 to 74 passed over bricks at 58). Before a leg, with under 20 pickaxe uses and under two sticks' worth of wood, a stem or log seen within 24 is walked to and dug, up to 16 sticks' worth (`Plan::search_wood`), so the tool reserve can make more pickaxes.
+- **Explore legs stuck** (`plan::explore_stuck`, fortress-search.md wall 6): at the fortress with no spawner seen, explore legs that fail 4 in a row with the feet within 8 of where the run of failures began give way to the search tunnel (race 47126571691: 10 of 14 bots failed 252 to 365 legs from one pocket to the cap). The corridor walk keeps its own list of bricks tried, so the dig toward a brick and the breach are not blinded by its misses.
 - **Raced again** (race 45344386490, d4422d4): 2 of 3 at `fortress`, refusals 7 a bot (22 before); the third died to a ghast on the portal ledge at tick 240, before its first stretch.
