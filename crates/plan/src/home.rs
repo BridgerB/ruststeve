@@ -711,12 +711,20 @@ pub fn portal_far(w: &World, dim: &str, at: [f64; 3], chunks: i32) -> Option<Cel
     let mut best: Option<(f64, Cell)> = None;
     for dx in -chunks..=chunks {
         for dz in -chunks..=chunks {
-            let Some(cells) =
-                w.memory
-                    .indexed_in_column(dim, cx + dx, cz + dz, BlockKind::NetherPortal)
-            else {
-                continue;
-            };
+            // >>> gen-g4: a store from before the index is scanned, as `world::stage::kind_near`
+            // does (the pearls_12 snapshot of race 45621953332: no portal read, the trip idle).
+            let cells = w
+                .memory
+                .indexed_in_column(dim, cx + dx, cz + dz, BlockKind::NetherPortal)
+                .unwrap_or_else(|| {
+                    w.memory
+                        .in_column(dim, cx + dx, cz + dz)
+                        .into_iter()
+                        .filter(|s| data::block_of_state(s.state) == Some(BlockKind::NetherPortal))
+                        .map(|s| s.pos)
+                        .collect()
+                });
+            // <<< gen-g4
             for c in cells {
                 let d = (0..3)
                     .map(|i| (f64::from([c.0, c.1, c.2][i]) + 0.5 - at[i]).powi(2))
@@ -2318,7 +2326,8 @@ impl Plan {
             },
         };
         // <<< gen-g4
-        if found != self.ender.home.portal {
+        // gen-g4: the first look notes even when nothing is found (it was silent before).
+        if found != self.ender.home.portal || self.ender.home.portal_from.is_none() {
             let feet = path::feet_cell(body.pos);
             self.note(
                 tick,
