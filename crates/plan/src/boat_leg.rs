@@ -65,7 +65,14 @@ pub struct BoatState {
     /// Trips that failed, and the water cells they went on.
     pub fails: u32,
     pub refused: Vec<Cell>,
+    /// Long swims taken with no boat and none made (no pickaxe yet, no wood, or the crafts
+    /// spent), and the tick of the last one noted.
+    pub unmet: u32,
+    pub unmet_noted: u64,
 }
+
+/// Ticks between the notes of long swims with no boat (a minute: the choice runs often).
+pub const UNMET_NOTE_TICKS: u64 = 1200;
 
 fn near(a: Cell, b: Cell, r: i32) -> bool {
     (a.0 - b.0).abs() <= r && (a.2 - b.2).abs() <= r
@@ -127,6 +134,24 @@ impl Plan {
                 self.boats.crafts += 1;
                 return t;
             }
+        }
+        self.boats.unmet += 1;
+        if self.boats.unmet == 1 || tick >= self.boats.unmet_noted + UNMET_NOTE_TICKS {
+            self.boats.unmet_noted = tick;
+            self.note(
+                tick,
+                format!(
+                    "boat leg unmet {}: {swum} cells swum in the route of {name}",
+                    self.boats.unmet
+                ),
+                format!(
+                    "no boat held; pickaxe {}, wood for one {}, crafts {} of {}",
+                    crate::holds_pickaxe(w),
+                    crate::boat_trip::boat_recipe(w).is_some(),
+                    self.boats.crafts,
+                    rules.crafts_max
+                ),
+            );
         }
         chosen
     }
