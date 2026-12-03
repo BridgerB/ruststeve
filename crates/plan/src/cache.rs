@@ -28,7 +28,7 @@ use world::World;
 
 use crate::path::{self, Cell};
 use crate::recover::{Rules, dist};
-use crate::stash::{CHEST_PLANKS, PLANKS_PER_LOG, TABLE_PLANKS};
+use crate::stash::{CHEST_PLANKS, PLANKS_PER_LOG};
 use crate::walk::Walk;
 use crate::{Plan, Task};
 
@@ -76,6 +76,8 @@ pub struct CacheState {
     pub at: Option<Cell>,
     /// A chest is being put down: the chests memory held before.
     pub placing: Option<Vec<Cell>>,
+    /// The held table was put down to craft the chest: taken along again once stocked.
+    pub table_placed: bool,
     pub tasks: u32,
     /// Put down and stocked, or given up.
     pub stocked: bool,
@@ -209,6 +211,9 @@ impl Plan {
 
     /// The cache's next step: the second chest crafted, put down, the spare stashed.
     fn cache_step(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
+        if self.recover.cache.stocked && std::mem::take(&mut self.recover.cache.table_placed) {
+            return self.carry_table(w, tick);
+        }
         let c = &self.recover.cache;
         if c.stocked || c.over || c.placing.is_some() || !overworld(w) {
             return None;
@@ -277,9 +282,14 @@ impl Plan {
         if chests < 1 {
             return None;
         }
-        // The second chest: crafted at a table at hand from wood past the Nether leg's logs and
-        // the planks held; nothing is gathered for it, and no table is put down for it.
-        let table_cell = self.at_hand(w, data::BlockKind::CraftingTable, tick)?;
+        // The second chest: crafted at a table at hand, or at the held table put down (taken
+        // along again once stocked), from wood past the Nether leg's logs and the planks held;
+        // nothing is gathered for it.
+        let table_cell = self.at_hand(w, data::BlockKind::CraftingTable, tick);
+        let carried = held.get(&ItemKind::CraftingTable).copied().unwrap_or(0) > 0;
+        if table_cell.is_none() && !carried {
+            return None;
+        }
         let planks = crate::stash::planks_held(&held);
         let ready = i32::try_from(world::stage::READY_LOGS).unwrap_or(i32::MAX);
         let spare_planks = planks - PLANKS_PER_LOG * ready;
@@ -288,7 +298,8 @@ impl Plan {
         }
         let table = self.table.clone()?;
         let goal = table.until("cache-chest")?;
-        let near = |b: data::BlockKind| b == data::BlockKind::CraftingTable;
+        let at = table_cell.is_some();
+        let near = move |b: data::BlockKind| b == data::BlockKind::CraftingTable && at;
         let row = match crate::make::make_with(&table, &held, &near, false, goal) {
             crate::make::Choice::Act(r) => r,
             crate::make::Choice::Done | crate::make::Choice::Stuck => return None,
@@ -298,7 +309,11 @@ impl Plan {
                 Task::Craft(crate::craft::Craft::new(r, tick))
             }
             Some(crate::make::Act::Craft(r)) => {
-                Task::Craft(crate::craft::Craft::at_table(r, table_cell, tick))
+                Task::Craft(crate::craft::Craft::at_table(r, table_cell?, tick))
+            }
+            Some(crate::make::Act::Place(b)) if b == data::BlockKind::CraftingTable => {
+                self.recover.cache.table_placed = true;
+                Task::Place(crate::place::Place::new(b, tick)?)
             }
             Some(
                 crate::make::Act::Place(_)
@@ -316,8 +331,13 @@ impl Plan {
             format!("cache chest: {}", row.id),
             format!(
                 "a spare {} held, {spare_planks} planks past the Nether leg's {ready} logs \
-                 (the chest's {CHEST_PLANKS}; a table's {TABLE_PLANKS} not wanted: one at hand)",
-                spare.name().unwrap_or("?")
+                 (the chest's {CHEST_PLANKS}); the table {}",
+                spare.name().unwrap_or("?"),
+                if at {
+                    "at hand"
+                } else {
+                    "held, put down and taken along after"
+                }
             ),
         );
         Some(task)

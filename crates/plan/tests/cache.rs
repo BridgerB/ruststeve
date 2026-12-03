@@ -240,3 +240,30 @@ fn a_trip_to_an_enclosed_place_with_a_pickaxe_digs_toward_it() {
     let feet = p.w.body.unwrap().pos;
     assert!(feet[1] < 63.5, "dug down from the surface: {feet:?}\n{log}");
 }
+
+#[test]
+fn the_second_chest_is_crafted_at_the_held_table_put_down_and_taken_along() {
+    // 7 logs: the Nether leg's 4 kept, 3 (12 planks) past them for the chest's 8.
+    let mut p = Pair::new(&[
+        (ItemKind::Chest, 1),
+        (ItemKind::CraftingTable, 1),
+        (ItemKind::OakLog, 7),
+        (ItemKind::StonePickaxe, 2),
+    ]);
+    let mut plan = planner();
+    let begun = run(&mut p, &mut plan, 4_000);
+    let log = ledger(&plan);
+    assert!(log.contains("cache chest: "), "{begun:?}\n{log}");
+    assert!(log.contains("the table held, put down"), "{log}");
+    assert!(log.contains("cache stocked at"), "{begun:?}\n{log}");
+    assert_eq!(count(&p, ItemKind::Chest), 1, "the home chest kept: {log}");
+    assert_eq!(count(&p, ItemKind::StonePickaxe), 1, "{log}");
+    assert!(
+        log.contains("dig the table"),
+        "taken along: {begun:?}\n{log}"
+    );
+    assert!(
+        plan::stash::planks_held(&plan::held(&p.w)) >= 16,
+        "the Nether leg's wood kept: {log}"
+    );
+}
