@@ -89,6 +89,10 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Read**: with 4,754 bricks seen, the corridor walk went to (-49, 59, -415), then -50, -51, -52, -53 at 13,700 to 13,740, each "explored after 0 ticks". "Stood near" read only the trail, a mark every 200 ticks, so a walk of 0 to 40 ticks left none and the brick beside the feet was always the nearest unvisited one. The same bot spent its 48 breaches on the roof bricks at y 72 over its corridor.
 - **Fix E**: the feet and the last 24 explore ends count as stood near, so each corridor walk goes past the 8 blocks round the feet.
 
+### 8. A rest that heals nothing, to the cap (races 47144129965 and 47144136460)
+- **Read**: the fortress snapshot of race 46868574843 lane 0 starts every bot at health 9.76 and food 13 with no food held. One hit (a magma cube, a skeleton) put a bot under the danger line (8); `take_cover` then hid it for good. Rest ticks out of 24,000: D 8 bots at 8,360 to 20,500; main 10 bots at 80 to 21,120. Food under 18 heals nothing, so each rest ended only at the cap.
+- **Fix F** (`plan::carry_on`): under the danger line with nothing to heal with, the spawner search goes on once it is quiet (no hostile within 16 for 200 ticks, not burning, the portal way's rule) and no spawner is awake within 16. Never a fight: the defend row still backs away. Note "no rest: on under the danger line" every 20th carry-on.
+
 ### The judge of A, B and C (gen-g4; each arm 1 lane of 8 bots; the same snapshots)
 | world (snapshot) | arm | run | fortress k/n | ticks to the fortress (median, p25 to p75) | spawner k/n | deaths | farthest from the portal (median of 8) |
 |---|---|---|---|---|---|---|---|

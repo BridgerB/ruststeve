@@ -70,6 +70,7 @@ pub mod fortress_way;
 // >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
 pub mod fortress_search;
 // >>> gen-g4
+pub mod carry_on; // gen-g4: on under the danger line when nothing heals
 pub mod explore_stuck;
 pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
@@ -4067,6 +4068,13 @@ impl Plan {
                     ),
                 );
             }
+            return None;
+        }
+        // gen-g4 (fortress-search.md wall 8): at or under it, hidden only while it is not quiet;
+        // a rest that heals nothing otherwise lasted to the cap.
+        if !can_heal(w.player.food, eat::best_food(w, &rules).is_some())
+            && self.unhealed_carry_on(w, tick)
+        {
             return None;
         }
         let eyes = cover::shooters(w);
