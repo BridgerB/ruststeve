@@ -71,6 +71,13 @@ pub struct BowKitRules {
     /// A seen spider in the dark this near is hunted during any task (`Plan::string_hunt`).
     pub string_reach: f64,
     // <<< string
+    // >>> spiders (76, wall 9): string taken before the iron armour.
+    /// Without the iron armour worn, a lone seen spider (never a cave spider: poison) is taken
+    /// off-task only with a sword of stone or better held, the health at or over this, and no
+    /// other hostile seen within `string_crowd`. 0 keeps the iron armour a guard.
+    pub string_health: f64,
+    pub string_crowd: f64,
+    // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
     /// Acts begun at most to make arrows on the way with a bow held (wall 7).
@@ -100,6 +107,8 @@ impl Default for BowKitRules {
             night_budget: 0,
             climb_block_ticks: 90,
             string_reach: 0.0,
+            string_health: 0.0,
+            string_crowd: 16.0,
             web_sword_acts: 0,
             arrow_acts: 0,
         }
@@ -225,6 +234,10 @@ pub struct BowKitState {
     pub web_sword_said: Option<String>,
     /// Arrow-making acts begun on the way with a bow held (wall 7).
     pub arrow_acts: u32,
+    /// Spiders in string reach refused by the unarmoured guard (noted once each), and spiders
+    /// taken off-task without the iron armour (wall 9).
+    pub string_refused: Vec<i32>,
+    pub unarmoured: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -402,16 +415,61 @@ pub fn fed_feathers(feathers: i32, flint: i32, gravel: i32) -> i32 {
 /// 5 to 7), the health over `danger_health`, and no never-fought kind within `flee_radius`. The
 /// first guard that fails, or `None`.
 pub fn night_guard(w: &World, rules: &crate::make::SurvivalRules) -> Option<String> {
-    let worn = [
+    if !iron_worn(w) {
+        return Some("the iron armour not worn".to_owned());
+    }
+    flee_guard(w, rules)
+}
+
+/// The iron helmet, chestplate and leggings worn (armour slots 5 to 7).
+pub fn iron_worn(w: &World) -> bool {
+    [
         (5, ItemKind::IronHelmet),
         (6, ItemKind::IronChestplate),
         (7, ItemKind::IronLeggings),
     ]
     .iter()
-    .all(|(s, k)| w.inventory.slots.get(s).is_some_and(|x| x.0 == *k));
-    if !worn {
+    .all(|(s, k)| w.inventory.slots.get(s).is_some_and(|x| x.0 == *k))
+}
+
+// >>> spiders (76, wall 9)
+/// Swords of stone or better: a spider's 16 health in four hits of 5 or fewer (the 26.1.2 jar's
+/// item components: stone sword 5 attack damage, iron 6, diamond 7, netherite 8; spider 16 max
+/// health). A wooden or golden sword (4) is left out.
+const STRING_SWORDS: &[ItemKind] = &[
+    ItemKind::StoneSword,
+    ItemKind::IronSword,
+    ItemKind::DiamondSword,
+    ItemKind::NetheriteSword,
+];
+
+/// The guard for a spider taken without the iron armour (wall 9): `string_health` set, a sword of
+/// stone or better held, the health at or over `string_health`, and no never-fought kind within
+/// `flee_radius`. The first that fails, or `None`. The lone-spider check is the caller's.
+pub fn unarmoured_guard(
+    w: &World,
+    rules: &crate::make::SurvivalRules,
+    r: &BowKitRules,
+) -> Option<String> {
+    if r.string_health <= 0.0 {
         return Some("the iron armour not worn".to_owned());
     }
+    if !STRING_SWORDS.iter().any(|k| craft::count(w, *k) >= 1) {
+        return Some("no sword of stone or better".to_owned());
+    }
+    let health = w.player.health.unwrap_or(0.0);
+    if f64::from(health) < r.string_health {
+        return Some(format!(
+            "health {health} under {} without the iron armour",
+            r.string_health
+        ));
+    }
+    flee_guard(w, rules)
+}
+// <<< spiders
+
+/// The health over `danger_health` and no never-fought kind within `flee_radius`.
+fn flee_guard(w: &World, rules: &crate::make::SurvivalRules) -> Option<String> {
     let health = w.player.health.unwrap_or(0.0);
     if health <= rules.danger_health {
         return Some(format!(
@@ -1022,11 +1080,13 @@ impl Plan {
             return None;
         }
         let rules = self.table.as_ref()?.survival.clone();
-        if night_guard(w, &rules).is_some() {
+        let worn = iron_worn(w);
+        if worn && night_guard(w, &rules).is_some() {
             return None;
         }
         let body = w.body?;
-        w.entities
+        let pick = w
+            .entities
             .iter()
             .filter(|(id, e)| {
                 !e.dead
@@ -1036,7 +1096,48 @@ impl Plan {
             .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
             .filter(|x| x.2 <= r.string_reach)
             .filter(|x| crate::seen::entity_id_seen(w, x.0))
-            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))?;
+        if worn {
+            return Some(pick);
+        }
+        // >>> spiders (76, wall 9): every spider met in string reach on the Dec 3 typecraft and
+        // far-fortress races (31 of 31) came before the iron armour, so the armour guard alone
+        // let none be taken.
+        let why = unarmoured_guard(w, &rules, &r).or_else(|| {
+            if pick.1 == EntityKind::CaveSpider {
+                return Some("a cave spider (poison) without the iron armour".to_owned());
+            }
+            w.entities
+                .iter()
+                .filter(|(id, e)| {
+                    **id != pick.0
+                        && !e.dead
+                        && crate::defend::hostile(e.kind)
+                        && dist(body.pos, e.pos) <= r.string_crowd
+                })
+                .find(|(id, _)| crate::seen::entity_id_seen(w, **id))
+                .map(|(id, e)| {
+                    format!(
+                        "{:?} {id} seen {:.0} off, within {} without the iron armour",
+                        e.kind,
+                        dist(body.pos, e.pos),
+                        r.string_crowd
+                    )
+                })
+        });
+        let Some(why) = why else {
+            return Some(pick);
+        };
+        if !self.bow_kit.string_refused.contains(&pick.0) {
+            self.bow_kit.string_refused.push(pick.0);
+            self.note(
+                tick,
+                format!("bow kit: string chance refused, {:?} {}", pick.1, pick.0),
+                format!("{why}; {:.0} off, during {}", pick.2, self.task.name()),
+            );
+        }
+        None
+        // <<< spiders
     }
 
     /// The hunt row's string chance (`string_chance`): `None` when there is none; `Some(None)`
@@ -1065,9 +1166,22 @@ impl Plan {
         });
         self.bow_kit.hunted = Some((id, kind));
         let r = self.bow_kit_rules(tick);
+        // >>> spiders (76, wall 9)
+        let worn = iron_worn(w);
+        if !worn {
+            self.bow_kit.unarmoured += 1;
+        }
         self.note(
             tick,
-            "bow kit: string taken off-task".to_owned(),
+            if worn {
+                "bow kit: string taken off-task".to_owned()
+            } else {
+                format!(
+                    "bow kit: string taken off-task, unarmoured (health {})",
+                    w.player.health.unwrap_or(0.0)
+                )
+            },
+            // <<< spiders
             format!(
                 "hunt {kind:?} {id}, {d:.0} off, {place}, during {}; off-task {}; {}",
                 self.task.name(),

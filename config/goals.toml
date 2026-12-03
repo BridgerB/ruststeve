@@ -1680,6 +1680,15 @@ climb_block_ticks = 90
 # follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
 # would come at the bot anyway; a guess at the detour, judged on the paired races.
 string_reach = 16.0
+# Wall 9 (docs/problems/bow-mobs.md): on the Dec 3 typecraft and far-fortress races every spider
+# met within string_reach (31 of 31) came before the iron armour was worn, so the armour guard
+# let none be taken. Without the armour a lone seen spider is taken with a stone sword or better
+# held and the health at or over this: 16 leaves 8 hits of a spider's 2 (normal difficulty) over
+# danger_health (8), while four stone-sword hits kill its 16 health. A judgement, judged on the
+# paired races.
+string_health = 16.0
+# ... and no other hostile seen within this: a spider's own follow range (string_reach above).
+string_crowd = 16.0
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

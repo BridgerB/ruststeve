@@ -1251,6 +1251,80 @@ fn no_string_off_task_by_day_in_the_open_out_of_sight_out_of_reach_or_unguarded(
     none(&w, "3 string held");
 }
 
+// ---- Wall 9: every spider met in string reach on the Dec 3 races came before the iron armour.
+
+fn unarmoured_night() -> World {
+    let mut w = night_world();
+    for s in [5, 6, 7] {
+        w.inventory.slots.remove(&s);
+    }
+    w.inventory.slots.insert(36, (ItemKind::StoneSword, 1));
+    w
+}
+
+#[test]
+fn without_the_iron_armour_a_lone_spider_is_taken_with_a_stone_sword_and_health() {
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let Some(Some(h)) = p.string_hunt(&w, 100) else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 51);
+    assert_eq!(p.bow_kit.unarmoured, 1);
+    assert!(
+        p.events.iter().any(
+            |e| e.what == "bow kit: string taken off-task, unarmoured (health 20)"
+                && e.why.starts_with("hunt Spider 51, 5 off, by night")
+        ),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn without_the_iron_armour_no_spider_unguarded_each_refusal_noted_once() {
+    let refused = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        assert!(p.string_chance(w, 100).is_none(), "{why}");
+        assert!(p.string_chance(w, 120).is_none(), "{why}");
+        let notes: Vec<_> = p
+            .events
+            .iter()
+            .filter(|e| e.what.starts_with("bow kit: string chance refused"))
+            .map(|e| e.why.clone())
+            .collect();
+        assert_eq!(notes.len(), 1, "{why}: {:?}", told(&p));
+        assert!(notes[0].starts_with(why), "{why}: {notes:?}");
+    };
+    let mut w = unarmoured_night();
+    w.inventory.slots.remove(&36);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "no sword of stone or better");
+    let mut w = unarmoured_night();
+    w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "no sword of stone or better");
+    let mut w = unarmoured_night();
+    w.player.health = Some(14.0);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "health 14 under 16");
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::CaveSpider, [5.5, 64.0, 0.5]);
+    refused(&w, "a cave spider (poison)");
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Zombie, [-9.5, 64.0, 0.5]);
+    refused(&w, "Zombie 52 seen 10 off");
+    // A zombie out of sight in a sealed cave is not a guard's (no X-ray for entities).
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let deep = cave(&mut w, (-5, 50, 0));
+    add(&mut w, 52, EntityKind::Zombie, deep);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
+}
+
 // Wall 5: 76 of 99 cobweb cuts of the Dec 2 spawn races were made with no sword and dropped nothing.
 #[test]
 fn with_no_sword_a_cobweb_is_not_cut_and_is_noted_once() {
