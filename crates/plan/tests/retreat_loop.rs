@@ -181,6 +181,39 @@ fn a_creepers_danger_holds_the_collect() {
     assert_eq!(noted(&p, "retreat loop: (12, 64, 8) free again"), 1);
 }
 
+/// G3 (61c9ec8a pale-garden rs-l01-b02): a skeleton by the furnace at danger health (6.3, under
+/// 8) gets no return: the first collect is held at once, the batch kept, the bot walked out.
+#[test]
+fn a_shooter_by_the_furnace_at_danger_health_gets_no_return() {
+    let mut p = planner();
+    let mut w = flat();
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 714,
+        uuid: [0; 16],
+        kind: EntityKind::Skeleton.id(),
+        x: 15.5,
+        y: 64.0,
+        z: 8.5,
+        velocity: [0.0; 3],
+    }));
+    let out = p.collect_gate(&w, FURNACE, 100);
+    assert!(matches!(out, Gate::Out(_)), "{out:?} {:?}", p.events);
+    assert_eq!(
+        noted(
+            &p,
+            "retreat loop: no return to (12, 64, 8) at danger health"
+        ),
+        1
+    );
+    assert_eq!(noted(&p, "retreat loop: return 1 of 1"), 0);
+    assert_eq!(p.batch, Some((FURNACE, ItemKind::IronIngot, 3)));
+    // Healed over the line, the one return is had again.
+    let mut p = planner();
+    w.player.health = Some(20.0);
+    assert_eq!(p.collect_gate(&w, FURNACE, 100), Gate::Collect);
+    assert_eq!(noted(&p, "retreat loop: return 1 of 1"), 1);
+}
+
 /// No hostile by the furnace: every collect goes ahead and nothing is counted.
 #[test]
 fn a_collect_with_no_foe_by_it_is_not_counted() {

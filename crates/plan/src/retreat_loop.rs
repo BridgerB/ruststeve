@@ -163,7 +163,25 @@ impl Plan {
             Some(wt) if wt.site == furnace && wt.foe == id => wt.returns + 1,
             _ => 1,
         };
-        if returns <= n.returns {
+        // Never a return to a shooter at danger health: its arrows reach the furnace from where
+        // it stands (G3: 61c9ec8a pale-garden rs-l01-b02 went back at 5 health to a skeleton 5
+        // from the furnace and died to its next arrow, the batch's iron in the furnace). A melee
+        // foe keeps its one return (wall L1's zombie, met at 6.3).
+        let (danger, ranged) = self.table.as_ref().map_or((8.0, false), |t| {
+            (t.survival.danger_health, t.survival.ranged.contains(&kind))
+        });
+        let hurt = ranged && w.player.health.is_some_and(|h| h <= danger);
+        if hurt {
+            self.note(
+                tick,
+                format!("retreat loop: no return to {furnace:?} at danger health"),
+                format!(
+                    "{kind:?} {id} at {d:.1} from it, health {:?} at or under {danger}",
+                    w.player.health
+                ),
+            );
+        }
+        if returns <= n.returns && !hurt {
             self.retreat.watch = Some(Watch {
                 site: furnace,
                 foe: id,

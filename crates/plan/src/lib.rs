@@ -3372,6 +3372,22 @@ impl Plan {
                                 rules.flee_clear,
                             ));
                         }
+                        // A warden fled from is the deep dark's own sign: its ground is kept as
+                        // sculk, so no stairs or strip is cut within the margin of it (G3: 61c9ec8a
+                        // pale-garden rs-l01-b05 fled one at 7.7, cut stairs 16 blocks off it 120
+                        // ticks later and died to its sonic boom).
+                        if d.kind == data::EntityKind::Warden {
+                            let at = path::feet_cell(d.last_seen);
+                            let new = self.iron.take_sculk(&[at], &iron::IronRules::default());
+                            said.push(format!(
+                                "iron search: deep dark: warden fled at {at:?}, kept as sculk ({})",
+                                if new.is_empty() {
+                                    "a deep dark known"
+                                } else {
+                                    "a new deep dark"
+                                }
+                            ));
+                        }
                         Some(Ok(format!(
                             "defended: {} swings, {} landed, {:?}, {} steps held back; {:?} health {:?} to {:?}, foe up to {:.1} over the eye, charging {} ticks, kept off {} ticks, sweeps held {} ticks, dodged {} fireballs ({} with a velocity), {} swings falling, {} in passing, {} steps held from fire, {} steps to rods on the deck, {} steps off fire on the deck, {} ticks sneaked at a lava edge; footwork: {} blows of its kind taken in reach, backed out {} times ({} ticks), circled {} ({} ticks), guarded {} ({} ticks), stood {} ({} ticks), {} ticks dug in",
                             d.swings,
