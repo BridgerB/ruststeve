@@ -636,6 +636,12 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// `explore_walk`'s legs begun along a quarter (`Plan::explore_ahead`) and its `Afar`
+    /// fallbacks (fortress-search.md wall 9).
+    #[serde(default)]
+    pub ahead_legs: u32,
+    #[serde(default)]
+    pub any_legs: u32,
     // <<< gen-g4
 }
 

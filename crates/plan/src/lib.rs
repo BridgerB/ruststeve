@@ -7304,6 +7304,16 @@ impl Plan {
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
+        // gen-g4 (docs/problems/fortress-search.md wall 9): a leg along the heading's quarter
+        // first, as the wood explore's (`explore::wood_explore`, G2). The `Afar` leg below ends
+        // anywhere far enough from the feet, and its cheapest end was where the last leg began:
+        // race 46226837408 lane 1 (far-fortress, from spawn) had 14 of 14 bots fail 36 to 71 of
+        // their 46 to 81 "look for animals" legs `NoProgress` on a target the route did not go
+        // to, pacing between two points about 35 blocks apart for up to 9,000 ticks with 4 of
+        // the portal's 48 food points found. `Afar` stays the fallback when no quarter has a way.
+        if let Some(t) = self.explore_ahead(w, tick, why) {
+            return Some(t);
+        }
         // The full distance first, then shorter: a bot on a shore or a ledge may have only a
         // short way off it (docs/problems/iron-kit.md wall 7).
         for d in [f64::from(EXPLORE_DISTANCE), 16.0, 8.0]
@@ -7330,7 +7340,12 @@ impl Plan {
             );
             if walk.route_now(w, tick) {
                 self.walks += 1;
-                self.note(tick, format!("explore toward {target:?}"), why.to_owned());
+                self.travel.any_legs += 1; // gen-g4
+                self.note(
+                    tick,
+                    format!("explore toward {target:?}"),
+                    format!("{why}; any way (no leg ahead on a quarter)"),
+                );
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;

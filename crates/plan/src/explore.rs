@@ -89,7 +89,52 @@ impl Plan {
         }
         None
     }
+
+    /// gen-g4 (docs/problems/fortress-search.md wall 9): `explore_walk`'s leg along the
+    /// heading's quarter, the full distance then `AHEAD_SHORT`, each quarter turned to in turn;
+    /// `None` when none has a way (the caller falls back to an `Afar` leg). A leg that ends is
+    /// ground gained on that axis, so the walk's progress invariant measures the way the route
+    /// goes.
+    pub fn explore_ahead(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        let feet = path::feet_cell(w.body?.pos);
+        for d in [EXPLORE_DISTANCE, AHEAD_SHORT] {
+            for _ in 0..4 {
+                let dir = quarter(self.heading);
+                let target = ahead_of(feet, dir, d);
+                let mut walk = Walk::new(
+                    target,
+                    Goal::Ahead {
+                        from: feet,
+                        dir,
+                        gain: d - 4,
+                    },
+                    Arrive::Goal,
+                    tick,
+                );
+                if walk.route_now(w, tick) {
+                    self.walks += 1;
+                    self.travel.ahead_legs += 1;
+                    self.note(
+                        tick,
+                        format!("explore toward {target:?}"),
+                        format!(
+                            "{why}; ahead on the quarter {dir:?}, {d} blocks, leg {} ahead and {} any way",
+                            self.travel.ahead_legs, self.travel.any_legs
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+                self.expanded += walk.expanded;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+            }
+        }
+        None
+    }
 }
+
+/// The shorter leg ahead when no quarter has a full one: a bot on a shore or a ledge may have
+/// only a short way off it (docs/problems/iron-kit.md wall 7, `explore_walk`'s 16).
+pub const AHEAD_SHORT: i32 = 16;
 
 #[cfg(test)]
 mod tests {

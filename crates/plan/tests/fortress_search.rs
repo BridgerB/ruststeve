@@ -356,3 +356,39 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
         .unwrap_or_else(|| panic!("{walk}"));
     assert!(x.abs() >= 8, "{walk}");
 }
+
+/// Fortress-search.md wall 9: `explore_walk`'s leg holds the heading's quarter. A cavern 98 long
+/// on x and 16 wide on z, the heading +z (no 16 blocks ahead there): the quarters are turned
+/// until one has a way, and the leg is `Goal::Ahead` along it, never an `Afar` leg that may end
+/// back where the last one began (race 46226837408 lane 1 paced so for 9,000 ticks).
+#[test]
+fn explore_legs_hold_a_quarter() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let w = load(&s, [0.5, 58.0, 0.5]);
+    let mut p = searcher();
+    p.heading = 0.0;
+    let t = p.explore_ahead(&w, 0, "test");
+    let n = notes(&p);
+    let Some(Task::Explore(walk)) = t else {
+        panic!("{t:?} {n:#?}");
+    };
+    assert!(
+        matches!(
+            walk.goal,
+            plan::path::Goal::Ahead {
+                dir: (1, 0),
+                gain: 44,
+                ..
+            }
+        ),
+        "{:?} {n:#?}",
+        walk.goal
+    );
+    assert_eq!(walk.target, (48, 58, 0), "{n:#?}");
+    assert_eq!(p.travel.ahead_legs, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.contains("ahead on the quarter (1, 0), 48 blocks")),
+        "{n:#?}"
+    );
+}
