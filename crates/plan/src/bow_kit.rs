@@ -16,7 +16,7 @@
 //!   fails, or no spider is in reach, the night is sat out in a hut (`Plan::hut_step`, E8's hut),
 //!   left by a dug wall cell when a spider shows with the guards good again, or at dawn;
 //! - **cobweb**: a cobweb seen with a face to the air (`exposed_near`, the shared no X-ray
-//!   helper) is cut by hand or sword (1 string).
+//!   helper) is cut with a sword held (1 string; by hand nothing drops, wall 5).
 //!
 //! The rest by day: what can be made is made first, through the end kit's row
 //! (`end_portal::bow_row`, `Plan::kit_row_step`); feathers and flint lying are picked up; a chicken
@@ -71,6 +71,8 @@ pub struct BowKitRules {
     /// A seen spider in the dark this near is hunted during any task (`Plan::string_hunt`).
     pub string_reach: f64,
     // <<< string
+    /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
+    pub web_sword_acts: u32,
 }
 
 impl Default for BowKitRules {
@@ -96,6 +98,7 @@ impl Default for BowKitRules {
             night_budget: 0,
             climb_block_ticks: 90,
             string_reach: 0.0,
+            web_sword_acts: 0,
         }
     }
 }
@@ -212,6 +215,11 @@ pub struct BowKitState {
     pub off_task: u32,
     pub day_free: bool,
     // <<< string
+    /// Cobwebs seen with no sword held (noted once a cell), the acts begun toward a stone sword
+    /// by one, and why no sword is made there (noted once a reason), wall 5.
+    pub web_bare: Vec<Cell>,
+    pub web_sword_acts: u32,
+    pub web_sword_said: Option<String>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -485,6 +493,19 @@ fn line_short(w: &World) -> String {
 }
 
 /// `row_said` once the bow on the way is given up.
+/// The row a stone sword by a seen cobweb is made from, where the bot stands (wall 5).
+pub const WEB_SWORD_ROW: &str = "web-sword";
+
+/// Whether a cobweb cut now drops its string: a held tool harvests it (the jar's cobweb needs the
+/// correct tool, a sword or shears: `data::dig::harvests`) and is not shears, which drop the
+/// cobweb itself (loot_table/blocks/cobweb.json). By hand it breaks in about 400 ticks for
+/// nothing (bow-mobs.md wall 5).
+pub fn web_tool(w: &World) -> bool {
+    w.inventory.slots.values().any(|(k, n)| {
+        *n > 0 && *k != ItemKind::Shears && data::dig::harvests(BlockKind::Cobweb, Some(*k))
+    })
+}
+
 const BOW_HERE_OVER: &str = "the bow on the way over";
 
 impl Plan {
@@ -880,6 +901,7 @@ impl Plan {
         self.bow_kit_spider_near(w, r)
             || lying
             || (self.bow_kit.webs < r.webs
+                && web_tool(w)
                 && crate::exposed_near(w, &[BlockKind::Cobweb])
                     .iter()
                     .any(|c| !self.refused_now(*c, tick)))
@@ -1159,6 +1181,15 @@ impl Plan {
         } else {
             Vec::new()
         };
+        // Wall 5: with no sword a cobweb drops nothing. A stone sword from what is held first.
+        let webs = if webs.is_empty() || web_tool(w) {
+            webs
+        } else {
+            if let Some(t) = self.bow_kit_web_sword(w, r, &webs, tick) {
+                return Some(t);
+            }
+            Vec::new()
+        };
         let spawners = crate::exposed_near(w, &[BlockKind::Spawner]);
         // >>> string (4d): unseen spiders noted, never ranked.
         if healthy {
@@ -1209,6 +1240,75 @@ impl Plan {
                 );
                 return Some(t);
             }
+        }
+        None
+    }
+
+    /// A stone sword made by a seen cobweb, from what is held where the bot stands (`WEB_SWORD_ROW`,
+    /// no trip for wood or stone), at most `web_sword_acts` acts. `None`: the cobwebs wait, noted.
+    fn bow_kit_web_sword(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        webs: &[(Cell, f64)],
+        tick: u64,
+    ) -> Option<Task> {
+        for (c, d) in webs {
+            if self.bow_kit.web_bare.contains(c) {
+                continue;
+            }
+            self.bow_kit.web_bare.push(*c);
+            self.note(
+                tick,
+                format!("bow kit: cobweb at {c:?} drops nothing with no sword"),
+                format!("{d:.0} off; {}", line_short(w)),
+            );
+        }
+        let why = if craft::count(w, ItemKind::Cobblestone) < 2
+            && craft::count(w, ItemKind::CobbledDeepslate) < 2
+        {
+            "under 2 stone held".to_owned()
+        } else if self.bow_kit.web_sword_acts >= r.web_sword_acts {
+            format!("{} acts spent", self.bow_kit.web_sword_acts)
+        } else {
+            let er = self.table.as_ref()?.end_kit.clone();
+            let row = crate::make::Row {
+                id: WEB_SWORD_ROW.to_owned(),
+                needs: Vec::new(),
+                provides: crate::make::Need::parse("item:stone_sword")
+                    .map(|need| vec![(need, 1)])
+                    .unwrap_or_default(),
+                holds: Vec::new(),
+                spares: Vec::new(),
+                wants: Vec::new(),
+                act: None,
+            };
+            match self.kit_row_step(w, &er, &row, tick) {
+                RowStep::Task(Some(t)) => {
+                    self.bow_kit.web_sword_acts += 1;
+                    self.note(
+                        tick,
+                        "bow kit: stone sword for a cobweb".to_owned(),
+                        format!(
+                            "act {} of {}; {} webs seen",
+                            self.bow_kit.web_sword_acts,
+                            r.web_sword_acts,
+                            webs.len()
+                        ),
+                    );
+                    return Some(t);
+                }
+                RowStep::Task(None) => "no place for its table".to_owned(),
+                RowStep::Over(why) => why,
+            }
+        };
+        if self.bow_kit.web_sword_said.as_deref() != Some(why.as_str()) {
+            self.note(
+                tick,
+                format!("bow kit: no sword for the cobweb ({why})"),
+                line_short(w),
+            );
+            self.bow_kit.web_sword_said = Some(why);
         }
         None
     }
@@ -1600,8 +1700,8 @@ impl Plan {
         Some(Task::Hunt(Box::new(h)))
     }
 
-    /// The nearest block of `kind` seen with a face to the air (`exposed_near`), cut: a cobweb
-    /// for string (by hand or sword: 1 string), gravel for flint.
+    /// The nearest block of `kind` seen with a face to the air (`exposed_near`), cut: gravel
+    /// for flint (a cobweb goes through `bow_kit_string_source`, which asks for a sword).
     fn bow_kit_dig(
         &mut self,
         w: &World,
