@@ -5241,7 +5241,10 @@ impl Plan {
             let at_start = w
                 .body
                 .is_some_and(|b| (b.pos[0] - origin[0]).hypot(b.pos[2] - origin[2]) < BOXED_START);
+            // Only a bot with no pickaxe: one that holds one mines its own way (race 47074101876:
+            // the climb sent bots mid-search under rock back up to the sky).
             if self.relocations >= 2
+                && !holds_pickaxe(w)
                 && (roofed || at_start)
                 && let Some(t) = self.stairs_to_surface_for(
                     w,
