@@ -6,7 +6,7 @@ tags: [chests, window, memory, sim, plan, inventory]
 aliases: [chest, Chest, ChestSeen, Memory::chests, chest_contents, fold_chest, Window::block, used_on, ChestMenu, quick_move_target, Stash, Fetch, Transfer, generic_9x3, generic_9x6, isChestBlockedAt]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@68c87f01
+verifiedAgainst: ruststeve@89d5749f
 sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#pub struct ChestSeen {"
   - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"
@@ -61,6 +61,7 @@ Issue 77. A chest lets the bot leave what it does not need yet and come back for
 `Stash` and `Fetch` wrap a single `Transfer` with a `Way`. Each is made only for a chest memory holds in the bot's dimension, and is `None` for any other cell.
 - **Approach** to within reach (`Walk::to_block`), **Open** with `use_item_on` on the top face (a try every `OPEN_TICKS`, `MAX_OPENS` tries; the smelt's numbers), then **Settle** (the cursor put down), then **Move**.
 - **A step into the water** (issue 84, structures wall 12): when the approach finds no route, open water (water with air over it) within 2.5 blocks of the feet from which a floating body reaches the chest is stepped into straight (`plunge_cell`, `dragon::toward`), for at most 60 ticks, noted "no route; a step straight into the water". The path search does not step from a full block onto a slab deck, so a sunk wreck's chest under an opened deck was out of every route (probe 47170433739).
+- **A dive with an air budget** (issue 84, structures wall 12a): with no route and no plunge, open water within 2.5 blocks of the feet with water straight under it is dived down (`dive_cell`): to a cell of that column, or one step beside it, with water over it, from which the eyes (the cell's floor plus 1.62) reach the chest half a block short of the reach. The air cost (sink 8 ticks a block, rise 9, a step across 12 each way, 60 for the open and clicks) must fit in the air over the drown guard's 100 (`end::LOW_AIR`), else the fetch ends noting both numbers. Sneak sinks it down the column, then it crosses; at every stage under water the air must carry the rise to the surface, else the fetch ends with a jump held. Noted "no route; a dive to", "the dive's air is short".
 - **Move**: one shift-click per round trip. Before each click the window must show room on the far side. A click that changes nothing gets no reply from the server ([[wire-container-click]]), so that click is never sent, and the kind ends there with "the chest is full" or "the inventory is full".
 - **Checked by the slots**: after each answer, the chest's count of the kind is compared with its count before the click. That difference is what moved.
 - **Whole stacks**: a stash never moves more than asked. It takes the largest stack that fits in what is left, and a stack bigger than the remainder stays held (the ledger says so). A fetch takes stacks until its count is reached, so the last one may bring more.
