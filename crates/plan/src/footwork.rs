@@ -38,8 +38,6 @@ pub struct FootRules {
     pub drop: f64,
     /// A foe out of the bot's reach but this near its own reach is not walked at: it comes.
     pub let_come: f64,
-    /// A foe at hand is turned to from one whose gap is this much wider.
-    pub turn: f64,
     /// A blow due within this many ticks is "due": the bot gets out of reach first.
     pub blow_window: u64,
     /// The kinds footwork answers, with their boxes.

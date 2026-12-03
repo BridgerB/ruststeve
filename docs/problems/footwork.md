@@ -17,7 +17,17 @@ Five spiders at night round the bot at its crafting table. The defend began as a
 182 bots on main after #108 (races r2 to r5 of #81, seeds typecraft, cold and pale-garden, cap 72,000, revive) took 185 melee blows. The `replay blows` binary printed the ticks before each blow; three shapes covered most of the fight blows:
 - **The step.** The foe stood a block under the bot (or on a ledge over it), so its box did not overlap the bot's in height and `footwork::choose` gave no answer; the bot held, and the foe stepped up and struck a few ticks later. A mob climbs a one-block step (1.25 at the top of its jump) and drops three blocks unhurt, so a foe within `climb` under or `drop` over is answered as level (`footwork: ... , off its level`).
 - **The close-in.** Out of the bot's reach (3) but within `let_come` 1.5 of its own, the fight walked at the foe, ran its gap down to nothing, and took the blow before its own charge was ready. Now the bot holds (or backs out) and lets it come for up to 40 ticks (`footwork: let <kind> <id> come`), then closes in on a foe that does not.
-- **Two foes.** Backing out of foe A walked into foe B already in contact; the fight's pressing switch waits for A to leave the radius. A foe within the margin whose gap is `turn` 0.5 narrower than the held foe's is turned to (`footwork: turned to <kind> <id> ...`).
+- **Two foes.** Backing out of foe A walked into foe B already in contact; the fight's pressing switch waits for A to leave the radius. A turn to the foe in contact was tried (9706e0d8) and taken out: see the paired race below.
+
+## The paired race (pale-garden, 1 lane x 14 bots, cap 72,000, revive; v2 1aaa5e34 47024662555 against main a1a0dca2 47024666104)
+Per bot, the two arms met very different fights: v2's bots met a pack of zombies near spawn on the first night (5 bots, ticks 6,000 to 9,000), main's met none there. Blows per kill (56/51 against 28/45) mostly measures that exposure. Per melee fight (`fights.ts`: a defend whose foe is a melee kind, by the number of melee foes it named), pooling the pale-garden lanes with the fixes (v2 and 9706e0d8) against main (this race and #81's r2, r4, r5 lane 2):
+
+| arm | lone-foe fights | blows | per fight | melee deaths | 2+ foe fights | blows | per fight | melee deaths |
+|---|---|---|---|---|---|---|---|---|
+| main | 55 | 41 | 0.75 | 4 | 18 | 26 | 1.44 | 0 |
+| fixes | 39 | 8 | 0.21 | 1 | 14 | 48 | 3.43 | 6 |
+
+The fixes answer a lone foe; in a crowd they did worse. Letting one zombie come let the others strike, and each turn to a foe in contact restarted the fight on it. So let-come now asks for a lone foe (no other melee mob within the swarm radius 6; `footwork: a crowd of N melee foes ..., not let come`, once a fight), and the turn is gone; a crowd gets main's fight.
 - A first guess, that the dig-in started with a foe already in reach and cost the blows, was selection: the dig-in fires in the worst fights. Off (1f86d9d7), pale-garden took 32 blows for 26 kills and 4 melee deaths in 14 bots against main's 49 for 124 and 4 in 42, so it stays on.
 
 ## Done (world terms)

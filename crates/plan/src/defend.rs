@@ -208,6 +208,9 @@ pub struct Defend {
     /// Ticks in a row an approaching foe out of reach has been let come.
     #[serde(default)]
     pub let_come: u64,
+    /// A crowd kept the fight from letting its foe come (noted once).
+    #[serde(default)]
+    pub crowd_noted: bool,
     // <<< footwork (75)
 }
 
@@ -1078,6 +1081,7 @@ impl Defend {
             dug_in_ticks: 0,
             swarm_noted: false,
             let_come: 0,
+            crowd_noted: false,
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1343,6 +1347,20 @@ impl Defend {
         }
     }
 
+    /// Whether the fight's foe is the only melee mob within the swarm radius; a crowd is noted
+    /// once (`footwork: a crowd of N, its foe not let come`).
+    fn lone_foe(&mut self, w: &World, fr: &crate::footwork::FootRules) -> bool {
+        let n = crate::footwork::melee_near(w, fr, fr.swarm.radius).len();
+        if n > 1 && !self.crowd_noted {
+            self.crowd_noted = true;
+            self.notes.push(format!(
+                "footwork: a crowd of {n} melee foes within {}, {:?} {} not let come",
+                fr.swarm.radius, self.kind, self.foe
+            ));
+        }
+        n <= 1
+    }
+
     /// The tick's footing applied: its keys on the fight's controls (facing the foe), its side
     /// kept, the shield asked up for a guard, its counts, and a note when the move changes.
     fn footwork(&mut self, f: crate::footwork::Footing, toward: f64, face: Controls) -> Controls {
@@ -1594,32 +1612,6 @@ impl Defend {
             self.cover = None;
             self.no_way = 0;
         }
-        // >>> footwork (75): a foe in contact is turned to from one farther off (docs/problems/
-        // footwork.md "Two foes"; the pressing switch above waits for its own to leave the radius).
-        if self.stance == Stance::Fight
-            && !rules.ranged.contains(&self.kind)
-            && let Ok(fr) = crate::footwork::FootRules::compiled()
-            && let Some(own_gap) = crate::footwork::gap(w, self.foe, &fr)
-            && let Some((id, kind)) = pressing(w, rules, self.foe)
-            && let Some(near) = crate::footwork::gap(w, id, &fr)
-            && near < fr.margin
-            && near + fr.turn < own_gap
-        {
-            self.notes.push(format!(
-                "footwork: turned to {kind:?} {id} at {near:+.2} from {:?} {} at {own_gap:+.2}",
-                self.kind, self.foe
-            ));
-            self.foe = id;
-            self.kind = kind;
-            self.stance = stance_for(w, kind, rules);
-            self.last_health = mob_health(w, id);
-            self.last_hit_at = tick;
-            self.faced_at = None;
-            self.foot = None;
-            self.foe_swing_at = w.entities.get(&id).and_then(|e| e.swung_at);
-            self.foe_marks = (self.foe_swing_at, None, None);
-        }
-        // <<< footwork (75)
         // Seven rods held: a blaze is fought no longer; the spawner task walks the bot away
         // (two model seeds held 7 and died at the spawner afterwards).
         if self.kind == EntityKind::Blaze
@@ -2307,11 +2299,13 @@ impl Defend {
                     }
                 }
                 // >>> footwork (75): a melee foe coming is met from where the bot stands, backing
-                // out of its reach when it must (docs/problems/footwork.md "The close-in").
+                // out of its reach when it must (docs/problems/footwork.md "The close-in"). A lone
+                // foe only: in a crowd the wait let the others strike (75b, paired race 47024662555).
                 if out_of_reach
                     && !shooter
                     && let Ok(fr) = crate::footwork::FootRules::compiled()
                     && crate::footwork::gap(w, self.foe, &fr).is_some_and(|g| g < fr.let_come)
+                    && self.lone_foe(w, &fr)
                     && let Some(f) = crate::footwork::choose(
                         w,
                         &body,

@@ -26,8 +26,6 @@ drop = 3.0
 # Out of the bot's reach (3) and nearer its own than this: let it come. A zombie's gap at a
 # strike from 3 is 1.57, so this covers the last block and a half of its closing. Ours.
 let_come = 1.5
-# Cave spiders, 0.3 apart in gap, swap places each jump: half a block is no flicker. Ours.
-turn = 0.5
 # MeleeAttackGoal.checkAndPerformAttack: canPerformAttack (ticksUntilNextAttack <= 0, the attack
 # box meets the target's, line of sight) then resetAttackCooldown (adjustedTickDelay(20)), then
 # swing(MAIN_HAND) (the animate packet the bot reads) and doHurtTarget: a blow every 20 ticks

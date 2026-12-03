@@ -208,21 +208,27 @@ fn a_zombie_coming_is_let_come() {
     assert!(forward, "closed in on after the wait: {:?}", d.notes);
 }
 
-/// With one zombie in contact and the fight on another farther off, the fight turns.
+/// With a second zombie near, the coming one is not let come: in a crowd the wait let the
+/// others strike (paired race 47024662555).
 #[test]
-fn a_foe_in_contact_is_turned_to() {
+fn a_zombie_in_a_crowd_is_not_let_come() {
     let r = rules();
     let mut w = floor(false);
-    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 64.0, 0.5]);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 62.5, 1.5]);
+    add(&mut w, ZOMBIE + 1, EntityKind::Zombie, [-3.5, 62.5, 4.5]);
     let mut d = fight(&w);
     let _ = d.step(&w, &r, 1);
-    add(&mut w, ZOMBIE + 1, EntityKind::Zombie, [0.5, 64.0, 1.4]);
-    let _ = d.step(&w, &r, 2);
-    assert_eq!(d.foe, ZOMBIE + 1);
+    assert!(
+        !d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: let Zombie")),
+        "{:?}",
+        d.notes
+    );
     assert!(
         d.notes
             .iter()
-            .any(|n| n.starts_with("footwork: turned to Zombie")),
+            .any(|n| n.starts_with("footwork: a crowd of 2")),
         "{:?}",
         d.notes
     );
