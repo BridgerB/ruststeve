@@ -475,6 +475,7 @@ impl Plan {
             Task::Escape(_) | Task::Swim(..) => (Pace::Escape, None),
             Task::Stairs(_) => (Pace::Step(Step::Stairs), None),
             Task::Dig(_)
+            | Task::Boat(_)
             | Task::Craft(_)
             | Task::Place(_)
             | Task::Smelt(_)

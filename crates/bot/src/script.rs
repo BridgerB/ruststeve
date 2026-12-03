@@ -515,7 +515,114 @@ pub enum Script {
     /// within `CRIT_NEAR` of the feet, in the way `mode` names.
     Crit { mode: CritMode },
     // <<< crit (74)
+    // >>> boats (73)
+    /// Issue 73's b-rows (`boat:<board|straight|turn|leave|pick>`): facing south, the nearest
+    /// boat boarded at tick `BOARD_AT` (or struck until it breaks), then paddled.
+    Boat { mode: BoatMode },
+    // <<< boats (73)
 }
+
+// >>> boats (73)
+/// What a boat row does (docs/problems/boats.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BoatMode {
+    /// Board and sit.
+    Board,
+    /// Board, paddle forward from `PADDLE_FROM` until `PADDLE_TO`, and coast.
+    Straight,
+    /// As `Straight`, the right key held with it for the first `TURN_TICKS`.
+    Turn,
+    /// As `Straight`, then the shift key from `LEAVE_AT` for `LEAVE_TICKS`.
+    Leave,
+    /// No boarding: a blow every `BLOW_EVERY` ticks until the boat is broken, then forward onto
+    /// its item.
+    Pick,
+}
+
+/// Script ticks (issue 73): the boat falls into the water and settles before it is boarded, and
+/// the rider's teleport is answered before the keys.
+const BOARD_AT: u64 = 30;
+const PADDLE_FROM: u64 = 50;
+const PADDLE_TO: u64 = 110;
+const TURN_TICKS: u64 = 12;
+const LEAVE_AT: u64 = 130;
+const LEAVE_TICKS: u64 = 4;
+const BLOW_EVERY: u64 = 6;
+/// The walk onto the broken boat's item: nine fist blows 6 ticks apart from 30 break it by 84.
+const PICK_FROM: u64 = 110;
+const PICK_TO: u64 = 130;
+
+impl BoatMode {
+    fn name(self) -> &'static str {
+        match self {
+            BoatMode::Board => "board",
+            BoatMode::Straight => "straight",
+            BoatMode::Turn => "turn",
+            BoatMode::Leave => "leave",
+            BoatMode::Pick => "pick",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Self> {
+        match s {
+            "board" => Some(BoatMode::Board),
+            "straight" => Some(BoatMode::Straight),
+            "turn" => Some(BoatMode::Turn),
+            "leave" => Some(BoatMode::Leave),
+            "pick" => Some(BoatMode::Pick),
+            _ => None,
+        }
+    }
+
+    fn controls(self, tick: u64) -> Controls {
+        let paddles = match self {
+            BoatMode::Straight | BoatMode::Turn | BoatMode::Leave => {
+                (PADDLE_FROM..PADDLE_TO).contains(&tick)
+            }
+            // Onto the drop.
+            BoatMode::Pick => (PICK_FROM..PICK_TO).contains(&tick),
+            BoatMode::Board => false,
+        };
+        Controls {
+            forward: paddles,
+            right: self == BoatMode::Turn
+                && (PADDLE_FROM..PADDLE_FROM + TURN_TICKS).contains(&tick),
+            sneak: self == BoatMode::Leave && (LEAVE_AT..LEAVE_AT + LEAVE_TICKS).contains(&tick),
+            yaw: 0.0,
+            pitch: Some(30.0),
+            ..Controls::default()
+        }
+    }
+
+    fn acts(self, tick: u64, w: &World) -> Vec<Act> {
+        let due = match self {
+            BoatMode::Pick => tick >= BOARD_AT && tick.is_multiple_of(BLOW_EVERY),
+            BoatMode::Board | BoatMode::Straight | BoatMode::Turn | BoatMode::Leave => {
+                tick == BOARD_AT
+            }
+        };
+        let (true, Some(body)) = (due, w.body) else {
+            return Vec::new();
+        };
+        let near = w
+            .entities
+            .iter()
+            .filter(|(_, e)| world::is_boat(e.kind))
+            .map(|(id, e)| {
+                let d = (0..3)
+                    .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                    .sum::<f64>();
+                (d, *id)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        match (near, self) {
+            (Some((_, entity)), BoatMode::Pick) => vec![Act::Attack { entity }, Act::Swing],
+            (Some((_, entity)), _) => vec![Act::Interact { entity }],
+            (None, _) => Vec::new(),
+        }
+    }
+}
+// <<< boats (73)
 
 // >>> barter (82)
 /// A piglin farther than this is not a barter row's (p01's pen holds it 2 east).
@@ -971,6 +1078,7 @@ impl Script {
             | Script::Burrow(_) => Controls::default(),
             // >>> crit (74): `steer` reads the world for these.
             Script::Crit { .. } => Controls::default(),
+            Script::Boat { mode } => mode.controls(tick),
             // <<< crit (74)
             Script::Break { dx, dy, dz, .. } => {
                 // Look at the block's middle from the eye (feet + 1.62, the cell's middle).
@@ -1029,6 +1137,7 @@ impl Script {
         match self {
             // >>> crit (74)
             Script::Crit { mode } => crit_acts(mode, tick, w),
+            Script::Boat { mode } => mode.acts(tick, w), // boats (73)
             // <<< crit (74)
             Script::Burrow(mode) => burrow_acts(mode, tick, w),
             Script::Barter { at, how } => barter_acts(w, tick, at, how), // barter (82)
@@ -1426,7 +1535,8 @@ impl Script {
             // <<< barter
             // >>> crit (74)
             Script::Crit { mode } => format!("crit:{}", mode.name()),
-            // <<< crit (74)
+            Script::Boat { mode } => format!("boat:{}", mode.name()), // boats (73)
+                                                                      // <<< crit (74)
         }
     }
 
@@ -1450,12 +1560,19 @@ impl Script {
                 .or_else(|| Self::parse_use(s))
                 .or_else(|| Self::parse_craft(s))
                 // >>> crit (74)
-                .or_else(|| Self::parse_crit(s)),
+                .or_else(|| Self::parse_crit(s))
+                .or_else(|| Self::parse_boat(s)),
             // <<< crit (74)
         }
     }
 
     // >>> crit (74)
+    /// `boat:<board|straight|turn|leave|pick>` (73).
+    fn parse_boat(s: &str) -> Option<Script> {
+        let mode = BoatMode::parse(s.strip_prefix("boat:")?)?;
+        Some(Script::Boat { mode })
+    }
+
     /// `crit:<plain|jump|sprint>`.
     fn parse_crit(s: &str) -> Option<Script> {
         let mode = CritMode::parse(s.strip_prefix("crit:")?)?;

@@ -203,6 +203,15 @@ pub fn open(state: Option<u32>) -> bool {
         .is_some_and(|c| c != Collision::Full)
 }
 
+/// Whether the flood runs on through a block state: `open`, and not lava. Lava has no
+/// collision shape, so `open` takes it, but sight stops at it (`passes`): a flood through lava
+/// joined bricks behind a lava wall to the eye through a crack (fix-flood-lava;
+/// crates/bot/tests/tunnel.rs `bricks_seen_only_through_lava_are_unseen_and_unplanned`, failed
+/// once a search walked the surface within the flood's reach).
+pub fn floods(state: Option<u32>) -> bool {
+    open(state) && state.and_then(data::block_of_state) != Some(BlockKind::Lava)
+}
+
 /// The centre of a cell.
 pub fn centre(c: Cell) -> [f64; 3] {
     [
@@ -385,7 +394,7 @@ pub fn flood(at: At, goals: &[Cell], from: &[Cell]) -> bool {
             return false;
         }
         for n in crate::neighbours(c) {
-            if !seen.contains(&n) && open(at(n)) {
+            if !seen.contains(&n) && floods(at(n)) {
                 seen.insert(n);
                 heap.push(Reverse((h(n), n)));
             }
@@ -540,7 +549,9 @@ pub fn admit(e: &Eye, c: Cell) -> Option<Source> {
         return Some(Source::Ray);
     }
     if e.flood {
-        let mut from = faces;
+        // A face open only to lava is not a way in for the flood; the cell itself (a lava
+        // pool's) is.
+        let mut from: Vec<Cell> = faces.into_iter().filter(|n| floods((e.at)(*n))).collect();
         if mine {
             from.push(c);
         }
@@ -714,6 +725,68 @@ mod tests {
         assert!(!face_ray(&at, eye, (5, 60, 0), RAYS));
         // The pool's surface: its top face, under open air, is in sight.
         assert!(face_ray(&at, eye, (5, 63, 0), RAYS));
+    }
+
+    /// The bot in a tunnel at y 20; a crack two high runs from it to nether bricks six off, with
+    /// one column of the crack `medium` (fix-flood-lava).
+    fn bricks_behind(medium: BlockKind, rays: bool) -> Option<Source> {
+        let mut extra = BTreeMap::new();
+        for x in 0..=5 {
+            for y in 20..=21 {
+                extra.insert((x, y, 0), BlockKind::Air);
+            }
+        }
+        extra.insert((4, 20, 0), medium);
+        extra.insert((4, 21, 0), medium);
+        extra.insert((6, 20, 0), BlockKind::NetherBricks);
+        let at = world(&extra);
+        let e = Eye {
+            at: &at,
+            eye: eye_at((0, 20, 0)),
+            goals: [(0, 20, 0), (0, 21, 0)],
+            trail: &Trail::default(),
+            dimension: "minecraft:the_nether",
+            rays,
+            flood: true,
+        };
+        admit(&e, (6, 20, 0))
+    }
+
+    #[test]
+    fn bricks_behind_lava_with_an_air_crack_stay_unseen() {
+        assert_eq!(bricks_behind(BlockKind::Lava, true), None);
+        assert_eq!(bricks_behind(BlockKind::Lava, false), None);
+    }
+
+    #[test]
+    fn bricks_behind_glass_or_water_are_seen() {
+        assert_eq!(bricks_behind(BlockKind::Glass, true), Some(Source::Ray));
+        assert!(bricks_behind(BlockKind::Water, true).is_some());
+        assert_eq!(bricks_behind(BlockKind::Water, false), Some(Source::Flood));
+    }
+
+    #[test]
+    fn bricks_whose_only_open_face_is_lava_stay_unseen() {
+        let mut extra = BTreeMap::new();
+        for x in 0..=3 {
+            extra.insert((x, 20, 0), BlockKind::Air);
+        }
+        extra.insert((0, 21, 0), BlockKind::Air);
+        extra.insert((4, 20, 0), BlockKind::Lava);
+        extra.insert((5, 20, 0), BlockKind::NetherBricks);
+        let at = world(&extra);
+        let e = Eye {
+            at: &at,
+            eye: eye_at((0, 20, 0)),
+            goals: [(0, 20, 0), (0, 21, 0)],
+            trail: &Trail::default(),
+            dimension: "minecraft:the_nether",
+            rays: false,
+            flood: true,
+        };
+        assert_eq!(admit(&e, (5, 20, 0)), None);
+        // The lava itself: its face toward the tunnel is open to the bot's air.
+        assert_eq!(admit(&e, (4, 20, 0)), Some(Source::Flood));
     }
 
     #[test]

@@ -1,0 +1,45 @@
+# Boats, every number read from the 26.1.2 client jar (issue 73, docs/problems/boats.md).
+#
+# Source: probe 46961730374 (`javap -c -p -constants` of AbstractBoat, VehicleEntity, Boat and
+# ServerGamePacketListenerImpl, the client jar from Mojang's version manifest) and probe
+# 46977428739 (EntityType, Entity, Player). The physics mirrors the numbers as constants (the
+# core reads no files); crates/physics/tests/boat_config.rs holds the two equal.
+
+[float]
+# AbstractBoat.floatBoat. Velocity x and z are multiplied by the drag, and the turn rate with
+# them: 0.9 in water, in air and under flowing water, 0.45 under still water; on land the mean
+# friction of the blocks under the hull (getGroundFriction).
+water_drag = 0.9
+under_water_drag = 0.45
+# getDefaultGravity; under flowing water the fall is 7.0E-4 instead.
+gravity = 0.04
+under_flowing_gravity = 0.0007
+# Lift: in water (waterLevel - y) / height, under still water a constant; then
+# vy = (vy + lift * (gravity / lift_scale)) * lift_drag.
+under_water_lift = 0.009999999776482582
+lift_scale = 0.65
+lift_drag = 0.75
+# From the air into water the hull is set at the water level above it, less its height, plus
+# this, with vy 0.
+landing_rise = 0.101
+
+[paddle]
+# AbstractBoat.controlBoat: the turn rate gains 1 degree a tick per key (left -1, right +1);
+# one turn key alone pushes 0.005; forward 0.04, back -0.005.
+turn = 1.0
+turn_push = 0.005
+forward_push = 0.04
+back_push = -0.005
+
+[server]
+# AbstractBoat.tick: out of control (under water) this many ticks ejects the rider;
+# interact boards only below it.
+out_of_control_ticks = 60
+# ServerGamePacketListenerImpl.handleMoveVehicle: refused over (moved^2 - velocity^2) 100; and,
+# off by more than 0.0625 (squared, vertical slack 0.5), only where the hull hits something new.
+too_quick_sq = 100.0
+wrongly_sq = 0.0625
+# VehicleEntity.hurtServer: the damage grows by 10 a point of the blow and falls 1 a tick
+# (AbstractBoat.tick); over 40 the boat breaks and drops its item.
+damage_scale = 10.0
+break_over = 40.0

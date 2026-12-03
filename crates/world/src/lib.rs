@@ -17,6 +17,7 @@ use data::generated::shapes::collision;
 use data::types::Collision;
 use data::{BlockKind, EntityKind, ItemKind};
 use memory::{Memory, Seen};
+use physics::boat::{self, Boat, Keys};
 use physics::{Body, Controls, Fluid, FluidKind, Surface};
 use protocol::chunk::Column;
 use protocol::metadata::MetaValue;
@@ -801,6 +802,34 @@ impl From<Out> for Effect {
     }
 }
 
+// >>> recovery (issue 81)
+/// Where the bot last died, when, and what it held (issue 81, death recovery): taken at the bot's
+/// own `player_combat_kill`, which the server sends before it drops the inventory
+/// (`ServerPlayer.die`), so the slots still hold what fell. Its own position and its own
+/// inventory: nothing here is read from data the bot has not been sent about itself.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct DiedAt {
+    /// The feet's position at the death.
+    pub pos: [f64; 3],
+    /// The dimension it died in (`minecraft:overworld`).
+    pub dimension: String,
+    /// The world's own tick (`World::ticks`) and the session's server tick at the death.
+    pub tick: u64,
+    pub server_tick: u64,
+    /// Every stack held, armour and off hand included, by kind (summed).
+    pub held: Vec<(ItemKind, i32)>,
+    /// The death message's key (`death.attack.lava`) and its killer's name, if any.
+    pub key: Option<String>,
+    pub by: Option<String>,
+    /// Whether the feet stood under the open sky (`stage::open_sky`), and the day time, at the
+    /// death: a death in a cave or at night is a death in the dark.
+    #[serde(default)]
+    pub open_sky: bool,
+    #[serde(default)]
+    pub day_time: Option<i64>,
+}
+// <<< recovery (issue 81)
+
 /// The dimension the player is in.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Dimension {
@@ -884,6 +913,28 @@ pub struct Player {
     // <<< beds (79)
 }
 
+// >>> boats (73)
+/// The boat under the bot: its entity id and the motion the client owns.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Riding {
+    pub vehicle: i32,
+    pub boat: Boat,
+}
+
+/// The rider's feet over the hull's bottom: `Boat.rideHeight` is a third of the hull's height
+/// (26.1.2 jar, probe 46961730374), less the player's vehicle attachment, 0.6
+/// (`Avatar.DEFAULT_VEHICLE_ATTACHMENT`, checked by the boarding parity row: the server's
+/// teleport on boarding says where it puts the rider).
+pub const RIDER_RISE: f64 = boat::HEIGHT / 3.0 - 0.6;
+
+/// A boat with paddles and one seat the bot can use: not a raft (another seat height) and not a
+/// chest boat.
+pub fn is_boat(kind: EntityKind) -> bool {
+    kind.name()
+        .is_some_and(|n| n.ends_with("_boat") && !n.ends_with("_chest_boat"))
+}
+// <<< boats
+
 /// The world value.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct World {
@@ -933,6 +984,16 @@ pub struct World {
     /// the client's `wasSprinting`: a report goes out when the body's sprint differs from it.
     #[serde(default)]
     pub sent_sprinting: bool,
+    // >>> boats (73)
+    /// The boat the bot rides and controls, from `set_passengers` until it leaves.
+    #[serde(default)]
+    pub riding: Option<Riding>,
+    /// Boats boarded, and poses the server set on one it refused (`move_vehicle`).
+    #[serde(default)]
+    pub boarded: u64,
+    #[serde(default)]
+    pub boat_corrections: u64,
+    // <<< boats
     /// Hits on the bot in the last `HITS_KEPT_TICKS` server ticks, oldest first.
     #[serde(default)]
     pub hits: Vec<Hit>,
@@ -1022,6 +1083,12 @@ pub struct World {
     /// The server's account of the bot's death (`player_combat_kill`); the run ends there.
     #[serde(default)]
     pub death: Option<Death>,
+    // >>> recovery (issue 81)
+    /// The bot's last death: where, when and what it held; kept through the respawn (the
+    /// recovery task reads it), replaced by the next death.
+    #[serde(default)]
+    pub died_at: Option<DiedAt>,
+    // <<< recovery (issue 81)
     /// The highest stage the world has held during the run (items get spent, so it only
     /// rises): raised on every tick.
     #[serde(default)]
@@ -1305,10 +1372,10 @@ impl World {
     /// factors from the generated table (soul sand 0.4, honey 0.4 and 0.5), and whether it is
     /// water or a bubble column. An unloaded block is plain.
     pub fn surface(&self, x: i32, y: i32, z: i32) -> Surface {
-        let Some(block) = self
-            .state_at(BlockPos::new(x, y, z))
-            .and_then(data::block_of_state)
-        else {
+        let Some(state) = self.state_at(BlockPos::new(x, y, z)) else {
+            return Surface::PLAIN;
+        };
+        let Some(block) = data::block_of_state(state) else {
             return Surface::PLAIN;
         };
         let m = movement(block);
@@ -1316,6 +1383,11 @@ impl World {
             speed_factor: f64::from(m.speed_factor),
             jump_factor: f64::from(m.jump_factor),
             wet: matches!(block, BlockKind::Water | BlockKind::BubbleColumn),
+            // Issue 72: climbable, with a ladder's facing.
+            climb: physics::Climb::of(
+                block.name().unwrap_or(""),
+                data::state_property(state, "facing"),
+            ),
         }
     }
 
@@ -1429,7 +1501,10 @@ impl World {
             return Vec::new();
         };
         let mut out = self.report_input();
-        out.extend(self.move_body(body));
+        out.extend(match self.riding {
+            Some(riding) => self.ride(riding, body), // boats (73)
+            None => self.move_body(body),
+        });
         out
     }
 
@@ -1472,6 +1547,111 @@ impl World {
             data: 0,
         })]
     }
+
+    // >>> boats (73)
+    /// A tick in a boat, as the client sends it: the paddles, then the look, then the boat's
+    /// pose (`AbstractBoat.tick`, `LocalPlayer.tick`). The rider follows the hull.
+    fn ride(&mut self, riding: Riding, body: Body) -> Vec<Effect> {
+        let Riding { vehicle, boat } = riding;
+        let [x, y, z] = boat.pos;
+        if !self
+            .columns
+            .contains_key(&BlockPos::containing(x, y, z).chunk())
+        {
+            return Vec::new();
+        }
+        let keys = Keys {
+            left: self.controls.left,
+            right: self.controls.right,
+            forward: self.controls.forward,
+            back: self.controls.back,
+        };
+        let solid = |x, y, z| self.solid(x, y, z);
+        let fluid = |x, y, z| self.fluid(x, y, z);
+        let friction = |x, y, z| self.friction(x, y, z);
+        let moved = boat::tick(&solid, &fluid, &friction, &boat, keys);
+        self.riding = Some(Riding {
+            vehicle,
+            boat: moved,
+        });
+        let [x, y, z] = moved.pos;
+        if let Some(e) = self.entities.get_mut(&vehicle) {
+            e.pos = moved.pos;
+            e.yaw = Some(moved.yaw);
+        }
+        let feet = [x, y + RIDER_RISE, z];
+        self.body = Some(Body {
+            pos: feet,
+            vel: [0.0; 3],
+            on_ground: false,
+            fall_distance: 0.0,
+            in_water: false,
+            eye_in_water: false,
+            ..body
+        });
+        self.player.pos = Some(feet);
+        self.sent_pos = Some(feet);
+        self.sent_tick = self.ticks;
+        #[allow(clippy::cast_possible_truncation)]
+        let look = (
+            self.controls.yaw as f32,
+            self.controls.pitch.unwrap_or(self.player.pitch),
+        );
+        self.player.yaw = look.0;
+        self.player.pitch = look.1;
+        self.sent_look = Some(look);
+        let (left, right) = keys.paddles();
+        vec![
+            Effect::Send(C2s::PaddleBoat { left, right }),
+            Effect::Send(C2s::MovePlayerRot {
+                yaw: look.0,
+                pitch: look.1,
+                flags: 0,
+            }),
+            Effect::Send(C2s::MoveVehicle {
+                x,
+                y,
+                z,
+                yaw: moved.yaw,
+                pitch: 0.0,
+                on_ground: moved.on_ground,
+            }),
+        ]
+    }
+
+    /// What rides `vehicle` now, where it is or was the bot's boat: the bot boards as the first
+    /// passenger (the one who controls it), and leaves when it is not one.
+    fn seat(&mut self, vehicle: i32, passengers: &[i32]) {
+        let me = self.player.entity_id;
+        if me.is_some() && passengers.first().copied() == me {
+            if let Some(e) = self.entities.get(&vehicle)
+                && is_boat(e.kind)
+                && self.riding.is_none_or(|r| r.vehicle != vehicle)
+            {
+                let yaw = e.yaw.unwrap_or(self.player.yaw);
+                self.riding = Some(Riding {
+                    vehicle,
+                    boat: Boat::at(e.pos, yaw),
+                });
+                self.boarded += 1;
+            }
+        } else if self.riding.is_some_and(|r| r.vehicle == vehicle) {
+            self.riding = None;
+        }
+    }
+
+    /// The friction under a hull; `None` for a lily pad, which `getGroundFriction` skips.
+    pub fn friction(&self, x: i32, y: i32, z: i32) -> Option<f32> {
+        let block = self
+            .state_at(BlockPos::new(x, y, z))
+            .and_then(data::block_of_state);
+        match block {
+            Some(BlockKind::LilyPad) => None,
+            Some(b) => Some(movement(b).friction),
+            None => Some(data::types::Movement::DEFAULT.friction),
+        }
+    }
+    // <<< boats
 
     fn move_body(&mut self, body: Body) -> Vec<Effect> {
         let at = BlockPos::containing(body.pos[0], body.pos[1], body.pos[2]).chunk();
@@ -1567,6 +1747,7 @@ impl World {
             self.overlay.clear();
             self.entities.clear();
             self.body = None;
+            self.riding = None; // boats (73)
         }
         self.dimension = Some(Dimension::new(type_id, name));
     }
@@ -2202,6 +2383,7 @@ impl World {
             Act::Respawn => {
                 self.death = None;
                 self.body = None;
+                self.riding = None; // boats (73)
                 vec![Effect::Send(C2s::ClientCommand { action: 0 })]
             }
             Act::UseItem => {
@@ -2504,6 +2686,9 @@ impl World {
             // <<< food (78)
             S2c::RemoveEntities { ids } => {
                 for id in ids {
+                    if self.riding.is_some_and(|r| r.vehicle == *id) {
+                        self.riding = None; // boats (73)
+                    }
                     if let Some(e) = self.entities.remove(id)
                         && e.kind == EntityKind::EndCrystal
                     {
@@ -2825,6 +3010,31 @@ impl World {
             S2c::PlayerCombatKill { player_id, death } => {
                 if Some(*player_id) == self.player.entity_id {
                     self.death = Some(death.clone());
+                    // >>> recovery (issue 81)
+                    let open_sky = stage::open_sky(self);
+                    let day_time = self.day_time();
+                    self.died_at = self.body.as_ref().map(|b| {
+                        let mut held: BTreeMap<ItemKind, i32> = BTreeMap::new();
+                        for (k, n) in self.inventory.slots.values() {
+                            *held.entry(*k).or_insert(0) += n;
+                        }
+                        DiedAt {
+                            pos: b.pos,
+                            dimension: self
+                                .dimension
+                                .as_ref()
+                                .map(|d| d.name.clone())
+                                .unwrap_or_default(),
+                            tick: self.ticks,
+                            server_tick: self.session.server_ticks,
+                            held: held.into_iter().collect(),
+                            key: death.key.clone(),
+                            by: death.by.clone(),
+                            open_sky,
+                            day_time,
+                        }
+                    });
+                    // <<< recovery (issue 81)
                 }
             }
             S2c::DamageEvent {
@@ -2958,6 +3168,16 @@ impl World {
             } => {
                 if let Some(e) = self.entities.get_mut(vehicle) {
                     e.passengers.clone_from(passengers);
+                }
+                self.seat(*vehicle, passengers); // boats (73)
+            }
+            // boats (73): the server's pose for the boat it corrected; the next tick's
+            // `move_vehicle` answers it.
+            S2c::MoveVehicle { x, y, z, yaw, .. } => {
+                if let Some(r) = self.riding.as_mut() {
+                    r.boat.pos = [*x, *y, *z];
+                    r.boat.yaw = *yaw;
+                    self.boat_corrections += 1;
                 }
             }
             S2c::Explode { center, knockback } => {

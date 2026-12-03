@@ -1,0 +1,38 @@
+# Climbing, every number read from the 26.1.2 client jar (issue 72, docs/problems/climb.md).
+#
+# Source: probe 46823358099 (`javap -c -p -constants` of LivingEntity) and probe 46899754293
+# (LadderBlock, ScaffoldingBlock, VineBlock and the block tag data/minecraft/tags/block/
+# climbable.json), both of the 26.1.2 client jar from Mojang's version manifest. The physics
+# mirrors the numbers as constants (the core reads no files); crates/physics/tests/climb_config.rs
+# holds the two equal.
+
+[tag]
+# data/minecraft/tags/block/climbable.json: ladder, vine, scaffolding, weeping_vines,
+# weeping_vines_plant, twisting_vines, twisting_vines_plant, cave_vines, cave_vines_plant
+# (physics::Climb::of).
+blocks = ["ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant", "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"]
+
+[climb]
+# LivingEntity.onClimbable: not a spectator; getInBlockState() (the block at blockPosition, the
+# feet's cell) is in BlockTags.CLIMBABLE, or an open trapdoor over a ladder
+# (trapdoorUsableAsLadder; not modelled).
+# LivingEntity.handleOnClimbable(v), after moveRelative and before move: resetFallDistance;
+# x and z = Mth.clamp(v, -0.15000000596046448, 0.15000000596046448); y = Math.max(y,
+# -0.15000000596046448); y < 0, the feet block not scaffolding, isSuppressingSlidingDownLadder
+# (a player's shift key) -> y = 0.
+clamp = 0.15000000596046448
+# LivingEntity.handleRelativeFrictionAndCalculateMovement, after move: (horizontalCollision or
+# jumping) and onClimbable -> deltaMovement.y = 0.2d. travelInWater: horizontalCollision and
+# onClimbable -> 0.2d.
+speed = 0.2
+
+[ladder]
+# LadderBlock: the shape for facing north is Block.boxZ(16, 13, 16) (z from 13/16 to 1),
+# turned by Shapes.rotateHorizontal for the others (south z 0 to 3/16, west x 13/16 to 1,
+# east x 0 to 3/16). physics::ladder_box.
+depth = 0.1875
+
+[scaffolding]
+# Not modelled yet (docs/problems/climb.md, 72b). ScaffoldingBlock.getCollisionShape: a
+# placement context -> empty; the entity above the block's top and not descending (sneaking)
+# -> SHAPE_STABLE; else distance != 0, bottom and above -> SHAPE_UNSTABLE_BOTTOM; else empty.

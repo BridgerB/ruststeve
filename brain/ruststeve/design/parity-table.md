@@ -5,8 +5,8 @@ type: reference
 tags: [parity, sim, measurement, capture, moments, real]
 aliases: [barter rows, p01-barter-hand, piglin rows, barter script, b01-bow-still, b02-bow-walk, bowmob script, walk rows, arrowed, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@a863ed0a
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@4c0b0a1b
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -55,6 +55,10 @@ A sim number counts only after the model agrees with a real server at the same m
 
 - **Swim rows** (issue 71, docs/problems/swim.md): `p04-swim-up` (jump held on the floor of a pool 3 deep, `keys:j:0`), `p04-swim-across` (forward and jump east along a channel 4 deep, `keys:fj:270`), `p04-wade-out` (1-deep water to a bank one up), `p04-air` (a water-filled tunnel, no water breathing). The class gains `air` (`Air`: full, losing, out; full for results from before). `TOLERANCE` 192.
 
+- **Climb rows** (issue 72, docs/problems/climb.md): `p05-ladder-up` (a ladder 10 high, jump held, a roof holding the head at the top), `p05-ladder-down` (a slide down a ladder 11 high), `p05-ladder-hold` (the same, sneaking), `p05-vine-up` (twisting vines 10 high, jump held). `TOLERANCE` 196.
+
+- **Boat rows** (issue 73, docs/problems/boats.md): `p06-boat-board`, `-straight` (20 blocks), `-turn`, `-leave` (shift at the far bank), `-pick` (blows until the boat breaks), script `boat:<mode>`, in a walled stone basin with an oak boat summoned.
+
 ## What the table found
 The first table matched 19 of 50. Each cause was named from a recording, then fixed:
 1. **A deadlock in the bot**: teleported far from its loaded columns, a body with no ground ran no physics, sent no move, so the server never re-centred its chunks. The world now sends its once-a-second status even without ground ([[physics]]).
@@ -76,7 +80,7 @@ Two walk rows that fell and were hurt (m00-3, m06-1) missed on every runner afte
 
 Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick loop running at about 0.65 of a client's pace, and a click's answer arriving after the window closed; both fixed, then 9 of 9 locally.
 
-**A row's path** (issue 77, [[chests]]): a moment's `notes` lists `[substring, count]` pairs. `moments compare` checks each one against the planner notes on both sides: the real side's taken from the ledger, the model's from `events_since`, both carried in `MomentResult.notes`. A count that differs on either side is a miss, printed under the table and failing it. This lets a planner row check how it got to its end, not only the end: `k01-task` asks for a stash, a fetch and the aim met, once each.
+**A row's path** (issue 77, [[chests]]): a moment's `notes` lists `[substring, count]` pairs. `moments compare` checks each one against the planner notes on both sides: the real side's taken from the ledger, the model's from `events_since`, both carried in `MomentResult.notes`. A count that differs on either side is a miss, printed under the table and failing it; a row no side ran (a run narrowed by `only`) is not asked (issue 72). This lets a planner row check how it got to its end, not only the end: `k01-task` asks for a stash, a fetch and the aim met, once each.
 
 ## Limits
 - The server runs peaceful, which removes hostile mobs: zombie rows (their attacks and knockback) need a non-peaceful row and come with defence (12d). Rows other than the drowning ones still breathe.
