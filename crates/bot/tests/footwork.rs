@@ -869,3 +869,36 @@ fn a_blaze_in_touch_is_stayed_on_while_its_touch_is_spent() {
     assert_eq!(d.touch_stay_ticks, 2);
 }
 // <<< 75e
+
+/// 75f: a blaze 8 blocks off is not answered under the engage line while a rest could heal, and is
+/// answered over the danger line when none can (no food held, the food bar under 18), the fight
+/// noting it.
+#[test]
+fn a_blaze_at_range_is_met_when_no_rest_heals() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, BLAZE, EntityKind::Blaze, [8.5, 64.0, 0.5]);
+    w.player.health = Some(14.0);
+    w.player.food = Some(20);
+    assert_eq!(
+        plan::defend::foe(&w, &r, &[]),
+        None,
+        "a rest heals: it waits"
+    );
+    w.player.food = Some(9);
+    assert_eq!(
+        plan::defend::foe(&w, &r, &[]),
+        Some((BLAZE, EntityKind::Blaze)),
+        "no rest heals: met"
+    );
+    let d = Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: met Blaze 30 under the engage line")),
+        "{:?}",
+        d.notes
+    );
+    w.player.health = Some(r.danger_health);
+    assert_eq!(plan::defend::foe(&w, &r, &[]), None, "at the danger line");
+}

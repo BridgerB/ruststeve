@@ -630,6 +630,20 @@ pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {
         .map(|(_, id, k)| (id, k))
 }
 
+// >>> 75f (docs/problems/footwork.md "Issue 75f")
+/// Whether a shooter at range is answered under the engage line: footwork on, the health over the
+/// danger line, and no rest that heals (`crate::can_heal`: no safe food held and the food bar
+/// under 18). The engage line is a wait for health that, then, never comes: the bot stood with no
+/// task in the volleys of blazes 4 or 5 blocks off until its health fell from 14 to 7 (spawner
+/// pair 47169495328 rs-l00-b02, ticks 3,640 to 3,940); the pairs' fireball hits with no task
+/// running were most of them (75d).
+pub fn unhealed_volley(w: &World, rules: &SurvivalRules) -> bool {
+    w.player.health.is_some_and(|h| h > rules.danger_health)
+        && !crate::can_heal(w.player.food, crate::eat::best_food(w, rules).is_some())
+        && crate::footwork::FootRules::compiled().is_ok_and(|fr| fr.enabled)
+}
+// <<< 75f
+
 /// The foe to answer: the nearest hostile within `defend_radius`, else the nearest mob that
 /// shoots within `ranged_radius`.
 /// `ignored`: ranged foes a fight landed nothing on lately (out of reach behind rock), left alone
@@ -717,8 +731,9 @@ pub fn foe_except(
     if near.is_some() {
         return near;
     }
-    // A shooter farther off only with the health for it (issue 16: blazes).
-    if w.player.health.is_some_and(|h| h < rules.engage_health) {
+    // A shooter farther off only with the health for it (issue 16: blazes), or with no rest that
+    // could bring it (75f, `unhealed_volley`).
+    if w.player.health.is_some_and(|h| h < rules.engage_health) && !unhealed_volley(w, rules) {
         return None;
     }
     w.entities
@@ -1038,6 +1053,24 @@ impl Defend {
     }
 
     pub fn new(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
+        let mut d = Self::begun(w, foe, kind, rules, tick);
+        // 75f: a shooter out of the near radius taken under the engage line, no rest healing.
+        let far = w.body.zip(w.entities.get(&foe)).is_some_and(|(b, e)| {
+            rules.ranged.contains(&e.kind) && distance(b.pos, e.pos) > rules.defend_radius
+        });
+        if far
+            && w.player.health.is_some_and(|h| h < rules.engage_health)
+            && unhealed_volley(w, rules)
+        {
+            d.notes.push(format!(
+                "footwork: met {kind:?} {foe} under the engage line, nothing to heal with (health {:?}, food {:?})",
+                w.player.health, w.player.food
+            ));
+        }
+        d
+    }
+
+    fn begun(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let stance = stance_for(w, kind, rules);
         Self {
             foe,
