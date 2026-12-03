@@ -87,7 +87,7 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 | far-fortress | main 46b17553, a second lane | 47081788987 | 5/8 | 14,460 (14,420 to 14,520) | - | 3 | 403 |
 | far-fortress | A 421ada35 | 47055356172 | 2/8 | 10,220 and 10,260 | - | 4 | 434 |
 | far-fortress | A+B dc39c311 | 47063036823 | 2/8 | 8,620 and 10,340 | - | 1 | 791 |
-| far-fortress | A+B+C 304fa224 | 47073151322 | 4/8 | 13,180 (13,060 to 19,280) | 0/8 | 2 | 489 |
+| far-fortress | A+B+C 304fa224 | 47073151322 | 4/8 | 13,180 (13,060 to 19,280) | 0/8 | 2 | 451 |
 | far-fortress fortress (race 47055356172 lane 0), cap 24,000 | main 46b17553 | 47065128675 | 8/8 | - | 0/8 | 0 | - |
 | far-fortress fortress | A+B+C 304fa224 | 47065124190 | 8/8 | - | 2/8 (11,820 and 15,300) | 1 | - |
 | typecraft nether (race 46213510644 lane 0, before gen-xray), cap 36,000 | main 46b17553 | 47070721902 | 4/8 | 9,300 (8,040 to 11,040) | 0/8 | 3 | - |
