@@ -314,7 +314,17 @@ pub struct DarkCounts {
     pub caves: u32,
     pub headings: u32,
     pub relocations: u32,
+    // >>> G3 (the deep dark's way out)
+    /// Stairs cut up and away from seen sculk.
+    pub climbs: u32,
+    /// The feet and tick of the last relocation from the deep dark.
+    pub last: Option<(Cell, u64)>,
+    // <<< G3
 }
+
+// G3: a relocation from the deep dark at the same feet within this many ticks of the last is
+// stairs that did not get away (refused or failed at once): the old relocation then.
+const DARK_AGAIN_TICKS: u64 = 200;
 
 /// What the deep dark's margin refused. Closed: matched with no wildcard arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1161,6 +1171,37 @@ impl Plan {
             self.iron.dark.relocations += 1;
             self.iron.strip = None;
             self.iron.run = None;
+            // >>> G3 (docs/problems/iron-search.md, the deep dark's way out): underground, the
+            // relocation's explore leg (48 blocks off at the feet's height) has no route through
+            // rock. Race 47056591081 rs-l01-b10 relocated 168 times at y 8 to 9 beside sculk seen
+            // at (2, 13, 37), each leg failing NoPath, to the cap. Stairs up and away from the
+            // sculk leave the margin, the deep dark being low; the old relocation only when
+            // stairs from this cell just failed.
+            let again = self
+                .iron
+                .dark
+                .last
+                .is_some_and(|(c, t)| c == feet && tick.saturating_sub(t) < DARK_AGAIN_TICKS);
+            self.iron.dark.last = Some((feet, tick));
+            if !again {
+                let (dx, dz) = (feet.0 - sc.0, feet.2 - sc.2);
+                let away = match (dx.abs() >= dz.abs(), dx, dz) {
+                    (_, 0, 0) => pref,
+                    (true, _, _) => (dx.signum(), 0),
+                    (false, _, _) => (0, dz.signum()),
+                };
+                self.iron.dark.climbs += 1;
+                self.note(
+                    tick,
+                    format!("iron search: deep dark: stairs up from {feet:?}"),
+                    format!(
+                        "sculk seen at {sc:?}, within {} of the feet: up and away on {away:?}",
+                        rules.dark_margin
+                    ),
+                );
+                return Some(Task::Stairs(Box::new(Stairs::up(away, tick))));
+            }
+            // <<< G3
             self.note(
                 tick,
                 format!("iron search: deep dark: relocate from {feet:?}"),
