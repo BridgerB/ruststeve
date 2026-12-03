@@ -1121,6 +1121,11 @@ wood_below = 20
 wood_want = 16
 # The farthest stem on the plane a walk goes for: the way home's WOOD_REACH (plan::home).
 wood_reach = 24
+# gen-g4 (docs/problems/fortress-search.md wall 4): a leg's walk route whose feet pass under this
+# height is refused (the tunnel's turn). The fortress band's floor (the jar's moveInsideHeights(48,
+# 70)); the lava sea is at 31. Race 47055356172: the two bots with the most far walks died, one to
+# fire at y 33 by the sea, one to a ghast.
+walk_floor = 48
 # Walks for wood in a run: the way home's WOOD_WALKS.
 wood_walks = 48
 # <<< G4

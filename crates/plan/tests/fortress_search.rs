@@ -128,6 +128,22 @@ fn a_chasm_on_the_leg_is_bridged_in_the_open() {
     );
 }
 
+/// A cavern floor at y 40, under the walk floor 48 (the lava sea's air): its open route is refused
+/// and the leg goes by the tunnel, up into the band (race 47055356172: fire at y 33).
+#[test]
+fn a_route_under_the_walk_floor_is_refused() {
+    let s = Stage::over((-8, 90), (-8, 8), 40, 70);
+    let w = load(&s, [0.5, 41.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter().any(|n| n.contains("walk: dips to y 41 under 48")),
+        "{n:#?}"
+    );
+}
+
 /// Solid rock with the feet at y 80 (race 46818615337's tunnels ran at y 69 to 92): no walk, and
 /// the tunnel's leg is aimed down into the band.
 #[test]
