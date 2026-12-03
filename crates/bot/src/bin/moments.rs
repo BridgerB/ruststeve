@@ -31,8 +31,8 @@ use world::World;
 const SETTLE: u64 = bot::SETTLE_TICKS;
 /// The table's stated tolerance: all but 2 of the moments match in every field (48 of issue
 /// 08's 50; 78 of 80 with issue 10b's dig and craft rows; 103 of 105 with issue 11a's stone and
-/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md).
-const TOLERANCE: usize = 192;
+/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md; 196 with issue 72's four climb rows: docs/problems/climb.md; 201 with issue 73's five boat rows: docs/problems/boats.md).
+const TOLERANCE: usize = 201;
 /// A placed mob that ends farther than this from where it was put moved (it ticked).
 const MOB_MOVED: f64 = 0.5;
 /// An enderman's creepy flag (`EnderMan.DATA_CREEPY`, entity data 17).
@@ -1201,12 +1201,22 @@ fn real_waves(
                     // A row's own NoAI wins (issue 20: a dragon with no AI never moves its
                     // parts, parity 45864998071).
                     let ai = if more.contains("NoAI") { "" } else { "NoAI:1b," };
-                    format!(
-                        "summon minecraft:{e} {} {} {} {{{ai}DeathLootTable:\"minecraft:empty\",PersistenceRequired:1b,Silent:1b{more}}}",
+                    let (px, py, pz) = (
                         f64::from(x + dx) + 0.5,
                         y + dy,
-                        f64::from(z + dz) + 0.5
-                    )
+                        f64::from(z + dz) + 0.5,
+                    );
+                    let summon = format!(
+                        "summon minecraft:{e} {px} {py} {pz} {{{ai}DeathLootTable:\"minecraft:empty\",PersistenceRequired:1b,Silent:1b{more}}}"
+                    );
+                    // One boat a row (issue 73): parity 46979771364 summoned seven for five.
+                    if e.ends_with("_boat") {
+                        format!(
+                            "execute positioned {px} {py} {pz} unless entity @e[type=minecraft:{e},distance=..4] run {summon}"
+                        )
+                    } else {
+                        summon
+                    }
                 }))
                 .chain(walker_block(start, m))
                 .chain(mob_spots(start, m).into_iter().map(|(e, p)| {
@@ -1459,6 +1469,16 @@ fn sim(a: &Args) -> Result<(), String> {
                 .and_then(|i| u32::try_from(i).ok())
                 .map(data::EntityKind::from_id)
                 .ok_or_else(|| format!("{}: no entity {e}", m.id))?;
+            // Boats are the model's own (issue 73).
+            if world::is_boat(kind) {
+                let at = [
+                    f64::from(x + dx) + 0.5,
+                    f64::from(y + dy),
+                    f64::from(z + dz) + 0.5,
+                ];
+                model.summon_boat(kind, at, 0.0);
+                continue;
+            }
             let id = model.summon(
                 kind,
                 [

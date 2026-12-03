@@ -1,0 +1,140 @@
+# Death recovery (issue 81, brain/ruststeve/design/death-recovery.md): after an unplanned death
+# and the respawn, whether the bot walks back for what it dropped, and how it does. Compiled into
+# the planner (include_str!, commit-pinned): an edit needs a rebuild.
+#
+# Never a death as a plan: nothing here makes a death likelier or cheaper to choose; it only
+# decides what the bot does once one has happened. The death's place is the bot's own position
+# when the server said it died (world::DiedAt); the drops are walked to only once seen.
+
+# --- The window ---
+[window]
+# Ticks a dropped item lies before the server removes it: ItemEntity.LIFETIME 6000 (the 26.1.2
+# jar, probe 46884555133). It ages only while its chunk ticks; counted here from the death on
+# the server's clock, which is the least it lasts.
+lifetime = 6000
+# Ticks left in hand when the walk's estimate is set against the window: a trip whose walk would
+# end with less than this before the window closes is not begun. Two pickups' time (dig.rs
+# COLLECT_TICKS 300 each): the drops lie scattered and each is walked onto.
+margin = 600
+
+# --- The walk back ---
+[walk]
+# Ticks a block of the walk back, measured: race 46889956217's two trips walked 134 blocks in
+# 1,620 ticks (rs-l00-b06, to a cave at y 29) and 141 in about 1,740 (rs-l00-b08, partial far
+# routes): 12 a block. The structures' 6.0 (the walk's 4.63 a block times 1.3 for bends) was
+# half of it: a far route back over unknown ground replans and climbs.
+ticks_per_block = 12.0
+# Within this (blocks, on the plane and in height) of the death's place the walk there is over and
+# the drops are looked for: a far walk ends within its arrive range of 3 (structures' arrive
+# range is 6 for a structure's centre; a death's drops lie closer).
+arrive_range = 3.0
+# Drops are looked for within this of the death's place: LivingEntity.createItemStackToDrop throws
+# a death's drop at up to 0.5 blocks a tick on the plane and 0.2 up (probe 46884555133); with
+# the air's drag of 0.98 a tick and about 10 ticks of flight it lands up to about 5 blocks off.
+# 8 leaves room for a slope or a step down.
+scatter = 8.0
+# The progress invariant (structures.toml's own, read the same way): a walk that ends no nearer
+# than `nearer` blocks closer than the nearest a walk began from, or a search that finds no way,
+# is a strike, and the trip is given up at `walks` strikes.
+walks = 3
+nearer = 2.0
+# Resources per unit of progress: a trip that has spent `overrun` times its estimated cost is
+# given up however near it is (structures' 2: room for bends and a wait under danger).
+overrun = 2.0
+# Ticks a walk onto one drop may take before that drop is given up (dig.rs COLLECT_TICKS).
+pickup_ticks = 300
+# The trail (the planner's own positions every 200 ticks, TRAIL_EVERY, 60 kept): with no route
+# found all the way to the place, the walk takes the furthest trail point within this of the
+# feet. A trail point is at most 200 ticks of walking from the next (about 17 blocks at 12 ticks
+# a block); 24 lets a leg take one point and skip a bend.
+trail_leg = 24.0
+# The risk: a trip is taken only when what fell is worth more than its cost times this. Of race
+# 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
+# its worth, so it pays only past 12/5 = 2.4 times its cost.
+risk = 2.4
+
+# --- The danger ---
+[danger]
+# Death message keys whose drops are gone, or whose place is never walked into again. Items in
+# lava or fire burn (ItemEntity.hurtServer: a stack not fire resistant is destroyed by fire
+# damage, probe 46884555133); items below the world fall out of it.
+refuse = [
+  ["death.attack.lava", "the drops burned in the lava"],
+  ["death.attack.inFire", "the drops burned in the fire"],
+  ["death.attack.outOfWorld", "the drops fell out of the world"],
+  # The body has no buoyancy and jump does nothing in water (CLAUDE.md, typecraft's water
+  # physics): a place that drowned it is deep water it does not get out of. Race 46889956217
+  # rs-l00-b08 drowned at y 13 and found no path to its pickaxe lying there.
+  ["death.attack.drown", "the drops lie in the water that drowned the bot"],
+]
+# Killers whose place is never gone back to. A warden (500 health, the deep dark) killed four
+# bots in race 46904788745's main arm, and the two trips back to one in race 46905476005
+# (rs-l02-b00, rs-l02-b04) each ended in a second death by it.
+refuse_killers = [
+  ["warden", "a warden holds the deep dark: two trips back to one died again"],
+]
+# Sculk memory holds within this many blocks of the death's feet cell refuses the trip: the deep
+# dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
+# reach and a step more. Race 46904788745's main arm lost four bots to wardens.
+sculk_near = 12
+# The cave rule (the director's, 2026-12-02): a hostile killer in the dark (no open sky at the
+# death, or a night not yet over) or a place this far under sea level refuses the trip unless
+# the bot holds more armour than it died with. Rounds 3 and 4 (races 46923256724, 46932777656,
+# 46932779532): 50 deaths against main's 31, 17 a bot's second or later against 6, three of
+# them on a trip back into the cave that killed it. Sea level: the overworld's 63 (the jar's
+# noise settings). 16 under it (y 47) is below the open ground a bot walks: a death there is in
+# the caves (an estimate; each refusal notes the y it read).
+sea_level = 63
+deep = 16
+# Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
+# death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's
+# "never by the same path into lava").
+lava_near = 2
+# A mob pack: this many hostile mobs seen within `pack_radius` of the death's place hold the
+# trip (it waits, noted, while the window lasts). defend.rs fights one foe at a time; three is
+# the count the dig-in's swarm rule takes as more than a fight (footwork.rs, issue 75).
+pack = 3
+pack_radius = 16.0
+
+# --- What a dropped item is worth to the run ---
+# The rows of config/structures.toml's [[worth]], [[counts_as]] and [food] (iron, flint, obsidian,
+# gold, food) are read first; these rows add what an early death drops and the structures table
+# leaves out. ticks: what one costs the bot otherwise, while it is short; want: how many the run
+# needs before `until`. An item name beginning with # is an item tag.
+
+# Wood, stone (its tools too), dirt and coal are worth nothing here: the bot remakes them on its way (the
+# director's rule for #81, 2026-12-02: race 46905476005's trips cost 8,248 ticks lost a death
+# against 6,710 with none, chasing logs and stone). Only what takes long to remake is priced.
+
+[[worth]]
+item = "diamond"
+# An estimate: no race bot has mined one (none seen exposed in the iron search, G3); a
+# diamond is rarer than iron by the ore's veins (7 a chunk against 20 a chunk in the jar's
+# placed features), so at least twice an ingot's 1,380.
+want = 3
+until = "win"
+ticks = 3000
+
+[[worth]]
+item = "blaze_rod"
+# An estimate: seven rods are the fortress leg's end; the win's lineage took the Nether to its
+# 7 rods in about 3 snapshots of relay legs (crates/results/lineage/typecraft.toml), a few
+# thousand ticks a rod. Never weighed on a spawn race.
+want = 7
+until = "pearls_12"
+ticks = 2000
+
+[[worth]]
+item = "ender_pearl"
+# An estimate: the warped forest's pearl hunt (issue 18) took its 12 pearls over relay legs of
+# 36,000 ticks; about 1,500 a pearl.
+want = 12
+until = "overworld"
+ticks = 1500
+
+[[worth]]
+item = "ender_eye"
+# A rod's half (a rod makes two powder) and a pearl.
+want = 12
+until = "end"
+ticks = 2500

@@ -1,0 +1,24 @@
+# Boats (issue 73)
+
+## Needs
+- Water wider than a threshold is crossed in a boat instead of walked around, bridged or swum: a boat paddles 0.4 blocks a tick (8 a second) against a sprint's 5.6, and costs 5 planks.
+
+## Risks
+- The server checks each reported pose for speed and for collision with the hull, and puts the boat back ("moved wrongly"): the hull's collisions are the part that must be right.
+- The rider dismounts where the server says (`getDismountLocationForPassenger`): beside the hull when the cell is dry and free, else on the hull's top, over water.
+- Not modelled: flowing water's push on the hull, a boat under water ejecting its rider (60 ticks), the boat's own yaw at `add_entity` (the decoder does not read it, so a boat found, not placed, starts at the bot's yaw).
+
+## Done (in world terms)
+- Parity rows: board, paddle 20 blocks straight, turn, dismount on a bank, pick the boat up.
+- Unit tests: a route across a lake takes the boat when one is held; refused with no boat and no wood.
+- On the ocean seeds, the overworld leg's median ticks are lower than on the commit before, pooled over two 8-lane races.
+
+## Measured (probes 46961730374 and 46977428739, `javap -c -p -constants` of the 26.1.2 client jar)
+Every number is in `config/boat.toml` with its class and method.
+- A boat's hull is 1.375 wide and 0.5625 high; the rider sits a third of the height up, less 0.6 (the parity board row checks the 0.6).
+- In water: velocity x 0.9, lift (surface - bottom) / height; forward adds 0.04, so 0.4 a tick at rest of the climb.
+- Boarding: the server teleports the rider to the seat, then `set_passengers`. Leaving: shift, judged by the server.
+- A blow adds 10 a point of damage, which falls 1 a tick; over 40 breaks it into its item.
+
+## What changed (73a)
+- `physics::boat`, `config/boat.toml`; protocol `MoveVehicle` (both ways), `PaddleBoat`, `MovePlayerRot`; `world` riding state (`Riding`, `boarded`, `boat_corrections`); `sim::boat`; script `boat:` and rows `p06-boat-*`.
