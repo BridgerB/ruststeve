@@ -1841,7 +1841,11 @@ mod tests {
         };
         assert!(value.ticks > *cost, "{} > {cost}", value.ticks);
         assert!(value.take.contains(&(ItemKind::FlintAndSteel, 64)));
-        assert!((cost - (60.0 * 6.0 * 2.0 + 100.0)).abs() < 1.0, "{cost}");
+        // The walk there and back, one chest, and the ruin's 2 survey stops of 16 blocks each.
+        assert!(
+            (cost - (60.0 * 6.0 * 2.0 + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
+            "{cost}"
+        );
         let past = Want {
             held: BTreeMap::new(),
             food: 40,
