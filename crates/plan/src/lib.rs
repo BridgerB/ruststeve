@@ -14,6 +14,7 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 pub mod bed; // beds (79)
+pub mod boat_leg; // boats (73c): a boat on any route that swims far
 pub mod boat_trip; // boats (73b)
 // <<< base
 // >>> barter (82)
@@ -1038,6 +1039,10 @@ pub struct Plan {
     #[serde(default)]
     pub reserve: reserve::ReserveState,
     // <<< G4
+    // >>> boats (73c): the boat gate's counts (`boat_leg`).
+    #[serde(default)]
+    pub boats: boat_leg::BoatState,
+    // <<< boats (73c)
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1348,6 +1353,7 @@ impl Plan {
             structures: structures::StructuresState::default(),
             // >>> G4
             reserve: reserve::ReserveState::default(),
+            boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
             recover: recover::RecoverState::default(), // recovery (issue 81)
@@ -2387,6 +2393,9 @@ impl Plan {
                 // >>> G4: no pickaxe and the makings of one: made before a digging task.
                 let chosen = self.reserve_gate(w, chosen, tick);
                 // <<< G4
+                // >>> boats (73c): a route that swims far goes by boat.
+                let chosen = self.boat_gate(w, chosen, tick);
+                // <<< boats (73c)
                 // <<< structures (84)
                 self.begin(chosen);
             } else {
@@ -2535,11 +2544,13 @@ impl Plan {
             Task::Boat(t) => {
                 let (c, status) = t.step(w, tick);
                 let (acts, said) = t.take_out();
+                let (end, water) = (t.end, t.water);
                 self.acts.extend(acts);
                 for (what, why) in said {
                     self.note(tick, what, why);
                 }
                 if status != TaskStatus::Running {
+                    self.boat_ended(end, water); // boats (73c)
                     self.task = Task::Idle;
                     self.retry_at = tick;
                 }

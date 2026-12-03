@@ -1,0 +1,156 @@
+//! A boat for any route that swims far (issue 73c, docs/problems/boats.md).
+//!
+//! 73b put the boat on the overland only, which runs at the end of a run: no race reached it on
+//! an ocean seed. Routes swim from the first minute on a watery world (the `shore` seed's walks
+//! to logs and its explore legs swim up to 37 cells: race 46946316924), so the boat goes where
+//! the swimming is: on every task chosen with a walk.
+//!
+//! - **The gate** (`Plan::boat_gate`): a task chosen with a walk whose route swims a run of at
+//!   least `min_swim` cells (`Walk::swim_run`) becomes a `Task::Boat` over that run when a boat
+//!   is held: the walk's node before the run is the shore, the run's first cell the water, the
+//!   first node after it the far side. Once across, the planner chooses again from the far side.
+//! - **The boat made**: with none held, a pickaxe held (the wood for tools spent first) and the
+//!   makings in wood, the gate makes one instead (planks, a table, the boat), up to
+//!   `crafts_max` craft tasks in a run.
+//! - **Refused**: a trip that fails to start or stalls refuses boats on water within
+//!   `REFUSE_NEAR` of where it went on; after `fails_max` failures in a run the gate is off.
+//! - **The switch**: `[boats] enabled = false` turns the gate and the overland's boat off, for
+//!   the paired arm.
+//!
+//! Every path writes a ledger note: `boat leg N: ...`, `boat craft N: ...`, `boat leg refused:
+//! ...`, and the trip's own `boat: ...` notes with its speed afloat.
+
+use world::World;
+
+use crate::path::Cell;
+use crate::{Plan, Task};
+
+/// The `[boats]` section of goals.toml.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct BoatRules {
+    /// The switch: off, no task is turned into a boat trip and the overland turns round water.
+    pub enabled: bool,
+    /// Swum cells in one run of a route before a boat is taken over it.
+    pub min_swim: usize,
+    /// Craft tasks the gate may begin toward a boat in a run.
+    pub crafts_max: u32,
+    /// Failed trips in a run before the gate stops taking boats.
+    pub fails_max: u32,
+}
+
+impl Default for BoatRules {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            min_swim: 24,
+            crafts_max: 12,
+            fails_max: 4,
+        }
+    }
+}
+
+/// Blocks from a failed trip's water cell within which no boat is put on again.
+pub const REFUSE_NEAR: i32 = 8;
+
+/// The gate's counts in a run.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct BoatState {
+    /// Trips begun by the gate, and those that got across.
+    pub legs: u32,
+    pub across: u32,
+    /// Craft tasks begun toward a boat.
+    pub crafts: u32,
+    /// Trips that failed, and the water cells they went on.
+    pub fails: u32,
+    pub refused: Vec<Cell>,
+}
+
+fn near(a: Cell, b: Cell, r: i32) -> bool {
+    (a.0 - b.0).abs() <= r && (a.2 - b.2).abs() <= r
+}
+
+impl Plan {
+    /// Issue 73c: `chosen`, or a boat trip over its route's long swim (or a craft toward the
+    /// boat for it).
+    pub fn boat_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {
+        let rules = self
+            .table
+            .as_ref()
+            .map(|t| t.boats.clone())
+            .unwrap_or_default();
+        if !rules.enabled || self.boats.fails >= rules.fails_max {
+            return chosen;
+        }
+        let Some((shore, water, far, swum)) = chosen.walk().and_then(|walk| walk.swim_run(w))
+        else {
+            return chosen;
+        };
+        if swum < rules.min_swim {
+            return chosen;
+        }
+        let name = chosen.name();
+        if let Some(r) = self
+            .boats
+            .refused
+            .iter()
+            .copied()
+            .find(|r| near(*r, water, REFUSE_NEAR))
+        {
+            self.note(
+                tick,
+                format!("boat leg refused: {swum} cells swum in the route of {name}"),
+                format!("a trip failed on the water at {r:?}, within {REFUSE_NEAR} of {water:?}"),
+            );
+            return chosen;
+        }
+        if let Some(item) = crate::boat_trip::boat_held(w) {
+            self.boats.legs += 1;
+            self.note(
+                tick,
+                format!(
+                    "boat leg {}: {swum} cells swum in the route of {name}",
+                    self.boats.legs
+                ),
+                format!("{item:?} held; shore {shore:?}, water {water:?}, far side {far:?}"),
+            );
+            return Task::Boat(Box::new(crate::boat_trip::Trip::new(
+                shore, water, far, tick,
+            )));
+        }
+        if self.boats.crafts < rules.crafts_max && crate::holds_pickaxe(w) {
+            let what = format!("boat craft {}", self.boats.crafts + 1);
+            let why =
+                format!("{swum} cells swum in the route of {name}, no boat held, a pickaxe held");
+            if let Some(t) = self.boat_craft(w, tick, &what, why) {
+                self.boats.crafts += 1;
+                return t;
+            }
+        }
+        chosen
+    }
+
+    /// A boat trip ended: counted, and a failure's water refused.
+    pub(crate) fn boat_ended(&mut self, end: Option<crate::boat_trip::End>, water: Cell) {
+        use crate::boat_trip::End;
+        match end {
+            Some(End::Across | End::AcrossNoBoat) => self.boats.across += 1,
+            Some(End::NoStart | End::Stalled | End::Thrown) | None => {
+                self.boats.fails += 1;
+                self.boats.refused.push(water);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refusal_is_on_the_plane() {
+        assert!(near((0, 62, 0), (8, 70, -8), REFUSE_NEAR));
+        assert!(!near((0, 62, 0), (9, 62, 0), REFUSE_NEAR));
+    }
+}

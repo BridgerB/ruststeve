@@ -46,6 +46,9 @@ pub const BLOW_EVERY: u64 = 6;
 pub const BREAK_TICKS: u64 = 300;
 /// Ticks spent walking onto the boat's item.
 pub const COLLECT_TICKS: u64 = 200;
+/// A sprint on flat ground in blocks a tick: 5.612 blocks a second (the wiki's sprint speed,
+/// `Player` movement speed 0.1 x 1.3 with ground friction), the bar a boat must beat (issue 73).
+pub const SPRINT_PER_TICK: f64 = 0.2806;
 /// Blocks from the feet a boat entity or its item is looked for.
 pub const NEAR: f64 = 6.0;
 
@@ -109,6 +112,9 @@ pub struct Trip {
     /// The boat ridden, once boarded.
     pub boat: Option<i32>,
     pub end: Option<End>,
+    /// Issue 73c: the tick and the feet when boarded, for the speed afloat in the ashore note.
+    #[serde(default)]
+    pub afloat: Option<(u64, [f64; 3])>,
     /// Notes for the planner's ledger, taken each tick.
     pub said: Vec<(String, String)>,
     pub acts: Vec<Act>,
@@ -190,6 +196,7 @@ impl Trip {
             best_at: tick,
             boat: None,
             end: None,
+            afloat: None,
             said: Vec::new(),
             acts: Vec::new(),
         }
@@ -335,6 +342,7 @@ impl Trip {
                     self.boat = Some(boat);
                     self.best = flat(body.pos, centre(self.far));
                     self.best_at = tick;
+                    self.afloat = Some((tick, body.pos));
                     self.say(
                         format!("boat: boarded {boat}"),
                         format!("paddling to {:?}", self.far),
@@ -486,11 +494,14 @@ impl Trip {
             None
         };
         if let Some(why) = leave {
+            let (from, start) = self.afloat.unwrap_or((tick, pos));
+            let ticks = tick.saturating_sub(from);
+            let blocks = flat(start, pos);
             self.say(
                 format!("boat: ashore at {:?}", path_cell(pos)),
                 format!(
-                    "{why}; {:.0} ticks afloat",
-                    tick.saturating_sub(self.best_at)
+                    "{why}; afloat {ticks} ticks over {blocks:.1} blocks, {:.3} a tick (a sprint {SPRINT_PER_TICK})",
+                    blocks / ticks.max(1) as f64
                 ),
             );
             self.phase = Phase::Leave { from: tick };
