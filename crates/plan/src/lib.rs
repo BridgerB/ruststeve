@@ -1465,7 +1465,7 @@ impl Plan {
     // >>> 75d
     /// The weave while no task runs (docs/problems/footwork.md "The blaze fight"): a fight on a
     /// blaze ends at its kill, and the bot then stood beside the spawner with no task while the
-    /// other blazes charged and fired (fortress pair 47169488451/47169495328: 23 of 35 fireball
+    /// other blazes charged and fired (fortress pair 47169488451/47169495328: 28 of 35 fireball
     /// hits landed with no task running). With a volley coming (`footwork::volley_from`), the
     /// side keys across its line, facing it; never off a spawner's deck the bot stands on. Noted
     /// at each start and counted. `None`: no volley, footwork off, or no way across.

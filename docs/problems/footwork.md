@@ -48,9 +48,18 @@ The switch: `config/footwork.toml` `enabled` (default true). False and a melee f
 - **Typecraft fortress (race-44678197603 lane 0, from before gen-xray; on 47161747170, off 47161753141, a430f7cf):** 0 of 14 reached the spawner in either arm. No melee blow was taken; the defends were 5 and 2 (skeleton, piglin).
 - **At the spawner (far-fortress frontier, race-46140744043 lane 3, Nov 28; on 47169488451, off 47169495328, a430f7cf):** every defend was a blaze's (72 and 116), and no melee mob struck. Footwork answers no shooter and fired 0 times. All-cause damage per kill was 1.02 on (69.6 for 68 kills, 0 deaths) against 0.71 off (78.4 for 110, 1 fireball death). The blaze fight's code is the same in both arms, so that difference is the fight's own variance. **Across the three fortress snapshots there is no melee fight for footwork to answer.** The issue's "from the fortress snapshot" clause is put to the director on the issue.
 
+## Issue 75d: the blaze fight (Dec 3)
+The director kept the fortress clause (issue #75, Dec 3): the design puts footwork in the blaze and wither skeleton fights, so 0 firings at the fortress was missing scope, and damage a kill at the spawner was worse on (1.02 against 0.71).
+
+- **No shield at the spawner.** The spawner pair's 28 bots hold no shield: the Nether shield is made only "on safe ground", and beside an awake spawner there is none (`shield waits for safe ground`, 14 and 15 notes). Every fireball was judged with the shield down (64 on, 133 off). So the issue's "shield raised for a fireball in flight" cannot fire there, and the feet are what is left.
+- **Where the blaze damage lands** (`hittask.ts`, the spawner pair, both arms): fireballs 35 hits for 101.5 of 148.0 damage, a blaze's touch 6 for 21.6, and 28 of the 35 fireball hits came with **no task running**: a fight on a blaze ends at its kill, then the bot stood still beside the spawner (no task, or the planner's retry wait) while the other blazes charged and fired (rs-l00-b02 off: idle from tick 3,640 to 3,940 with blazes 267 and 268 charging at 4 blocks, hit at 3,840).
+- **A wither skeleton** is a melee kind in `[[kinds]]` (0.7 wide), so footwork answers it in any fight already; none struck a bot at any fortress snapshot (one blow in 84 bots). Test `a_wither_skeletons_blow_due_is_backed_out`.
+- **Fix (8690bce6): the weave.** A blaze aims each fireball at where the bot stands when it fires (`BlazeAttackGoal.tick`: the line to the target's position that tick, a spread, no lead), so a body moving across the line is where it was not aimed. `footwork::weave`: with a volley coming (`footwork::volley_from`: a fireball at the bot, else a charged blaze that sees it, the shield's own threats) the side keys across its line, facing it, to the fight's side and the other when that way is shut, each step onto ground `open_way` passes and never off a spawner's deck the bot stands on. Used by the blaze fight (`Defend::weave_keys`, after the keep-off step: the strike goes on) and while no task runs (`Plan::idle_weave`). Ledger: `footwork: weave across the volley of N in the fight on Blaze M`, `footwork: weave across the volley of N with no task running`, and the fight's end note `wove N (T ticks)`. Behind the same switch (`enabled`). Tests: `a_charged_blaze_is_a_volley_coming`, `the_weave_crosses_the_line_and_turns_at_a_wall`, `a_blaze_fight_weaves_across_a_volley`.
+
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
 - An arrow in flight at the bot meets a raised shield.
+- With a blaze's volley coming, the bot is moving across its line, in the fight and out of it.
 - Pooled over paired races (same worlds, same seeds, main against this branch), melee blows taken per kill go down and fight deaths do not go up.
 
 ## Risks
@@ -58,6 +67,7 @@ The switch: `config/footwork.toml` `enabled` (default true). False and a melee f
 - A second mob behind: the back way is checked for lava, fire, drops and walls, not for mobs.
 - A spider closes nearly as fast as the back key and leaps.
 - A held item with the `attack_range` component (a spear) changes a mob's reach; not modelled.
+- The weave walks the bot about a deck under blazes: `open_way` keeps lava, fire and drops out of its steps, but a step can take it into a second blaze's touch.
 
 ## Last recorded failure
 The fortress clause of the done condition: three fortress snapshots (far-fortress fortress and spawner, typecraft fortress) produced no melee fight in 84 bots, so footwork never fired there. Far-fortress from its fortress snapshot is also blocked on main by an explore NoPath loop. The bar is put to the director on issue #75.
