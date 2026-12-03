@@ -6,7 +6,7 @@ tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@0e5094e5
+verifiedAgainst: ruststeve@61c9ec8a
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {"
@@ -69,6 +69,12 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 
 ## The upper band (G3)
 - An iron row with the feet at or over `upper_from` (130) runs its strip where it stands (`iron::upper_band`, noted "iron search: upper band at"), `upper_from` its depth: `ore_iron_upper` puts as much iron in rock over 130 as the middle band at 16 ([[mc-iron]]).
+
+## The stock's progress invariant (G3)
+- With `stock_min` (5) logs held and none gained for `stock_stall` (1,200) ticks, the stock ends with what is held ("kit stock: no log in N ticks, on with L"; `IronSearch::stock_gain`). Five logs cover the table, both pickaxes and their sticks, the smelts' fuel and a second table. Race 47083483033 rs-l00-b04 held 6 at 2,720 and walked to logs with no path until 6,300. Test: `a_stock_with_enough_logs_and_none_gained_for_a_while_goes_on`.
+
+## Cover that does not hide (G3)
+- Arrows counted from a hold's start (`hold_arrows`): at `hold_hits` (2) the hold walks to no more cover and digs in ("shot hold: cover failed"; run total "cover failed N"). Main cold rs-l01-b09 took 4 arrows in 160 ticks of cover walks a block apart. Test: `arrows_landing_in_a_hold_end_the_cover_walks`.
 
 ## The shot hold's healing (G3)
 - A shot hold that gains no health in `hold_heal` (400) ticks ends ("shot hold: no healing") and none begins for `hold_rest` (1,200) unless health rises: regeneration needs food 18 (rs-l00-b02 of race 47056591081 held 28,000 ticks at 8 health, food 17).
