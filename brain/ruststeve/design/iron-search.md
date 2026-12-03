@@ -6,7 +6,7 @@ tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@ad023d30
+verifiedAgainst: ruststeve@749d63ec
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {"
@@ -69,6 +69,9 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 
 ## A warden fled from (G3)
 A defend that ends fleeing a warden keeps the warden's last cell as sculk (`take_sculk`), so the deep dark's margin refuses strips, stairs, ore and caves round it, noted "iron search: deep dark: warden fled at <cell>". 61c9ec8a pale-garden rs-l01-b05 fled one at 7.7 with no sculk seen, cut stairs 16 blocks off it 120 ticks later and died to its sonic boom.
+
+## Night mining (G3)
+After dusk with a pickaxe held, the wood gather's night runs the iron row's search (`iron::night_mine`, at `NIGHT_MINE_DEPTH` 16) instead of a shelter waited in; a shelter already begun keeps its night. Noted once a night, "night: mining through it (<n> nights)". Badlands arm D 47100479613: 383 of 610 idle senses rows were at night, rs-l00-b05 waited a whole night in sand with a pickaxe. Test: `tests/night.rs` `at_dusk_with_a_pickaxe_the_night_is_mined`.
 
 ## The upper band (G3)
 - An iron row with the feet at or over `upper_from` (130) runs its strip where it stands (`iron::upper_band`, noted "iron search: upper band at"), `upper_from` its depth: `ore_iron_upper` puts as much iron in rock over 130 as the middle band at 16 ([[mc-iron]]).
