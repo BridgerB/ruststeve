@@ -68,6 +68,8 @@ markers = [["crying_obsidian", 0.9], ["netherrack", 0.7], ["gold_block", 0.4], [
 band = [-64, 320]
 # One chest a ruined portal (RuinedPortalPiece places one, probe 46208059851).
 tables = [["ruined_portal", 1.0]]
+# Survey stops once arrived (wall 9): its chest stands by the frame, in sight from one stop or two.
+survey = 2
 
 [[structure]]
 kind = "village"
@@ -89,6 +91,10 @@ band = [-64, 320]
 # markers seen). Plains is the commonest village and its pool is the one read; the biome is not
 # known from the markers (desert 0.181 a pick, taiga 0.316, with a toolsmith in both).
 tables = [["village/village_plains_house", 0.55], ["village/village_weaponsmith", 0.18], ["village/village_fisher", 0.18], ["village/village_tannery", 0.18], ["village/village_cartographer", 0.09]]
+# Survey stops once arrived (wall 9): a village's chests stand inside its houses, out of sight from
+# its paths' centre (judge 46987365837: 11 of 21 village trips over "arrived, 0 chests"). Eight is an
+# estimate (a village is about 15 houses, wall 4); the survey notes count the stops made.
+survey = 8
 
 [[structure]]
 kind = "shipwreck"
@@ -103,6 +109,9 @@ band = [30, 70]
 # The 20 shipwreck templates' chest markers (probe 46211509260, their structure blocks'
 # metadata): a supply chest in 14, a treasure chest in 14, a map chest in 16.
 tables = [["shipwreck_supply", 0.7], ["shipwreck_treasure", 0.7], ["shipwreck_map", 0.8]]
+# Survey stops once arrived (wall 9): a wreck's two or three chests stand along its 20 to 30 block
+# hull (its 20 templates, probe 46211509260).
+survey = 4
 
 [[structure]]
 kind = "desert_temple"

@@ -97,6 +97,10 @@ pub struct StructureRule {
     /// one structure however far its houses spread (wall 8).
     #[serde(default)]
     pub chain: bool,
+    /// Stops of the survey once a trip has arrived: walks to the structure's own markers seen,
+    /// the rarest kind first, so chests inside its rooms come into sight (wall 9). 0: none.
+    #[serde(default)]
+    pub survey: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -484,15 +488,17 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
     out
 }
 
-/// The detour's cost in ticks: the walk there and back from the feet, and each chest's opening.
+/// The detour's cost in ticks: the walk there and back from the feet, each chest's opening, and
+/// the survey's stops once arrived (each a walk of twice `SURVEY_COVER`, an estimate). The trip's
+/// overrun cap is a multiple of it, so the survey has its own budget.
 pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
-    let chests: f64 = rules
-        .structure
-        .iter()
-        .find(|r| r.kind == s.kind)
-        .map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
+    let rule = rules.structure.iter().find(|r| r.kind == s.kind);
+    let chests: f64 = rule.map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
+    let stops = f64::from(rule.map_or(0, |r| r.survey));
     let d = &rules.detour;
-    flat(feet, s.centre) * d.ticks_per_block * d.legs + chests.ceil() * d.open_ticks
+    flat(feet, s.centre) * d.ticks_per_block * d.legs
+        + chests.ceil() * d.open_ticks
+        + stops * 2.0 * SURVEY_COVER * d.ticks_per_block
 }
 
 /// What the detour rule says of one structure.
@@ -648,6 +654,12 @@ pub struct Trip {
     /// none: its radius alone).
     #[serde(default)]
     pub span: Option<Span>,
+    /// The trip reached the centre once: from then on it surveys, and never walks back to it.
+    #[serde(default)]
+    pub arrived: bool,
+    /// The survey's stops so far (markers walked to, or tried with no way).
+    #[serde(default)]
+    pub stops: Vec<Cell>,
 }
 
 /// The planner's structure state (a `Plan` field).
@@ -682,6 +694,14 @@ pub struct StructuresState {
     #[serde(skip)]
     pub rules: Option<std::sync::Arc<Rules>>,
 }
+
+/// A survey stop sees the rooms within this many blocks of it (flat): no other stop is made
+/// that near it, nor that near the feet. An estimate: a village house is 7 to 13 blocks across
+/// (`OWN_MARGIN`'s note), so a stop covers the house it is in and its door's neighbours.
+const SURVEY_COVER: f64 = 8.0;
+/// A survey walk ends this near its marker (flat): inside the room of a bed or a job site, whose
+/// block itself is no place to stand.
+const SURVEY_RANGE: f64 = 2.5;
 
 /// The legs of a dug way toward one structure chest no walk reached: the travel tunnel ends each
 /// leg nearer or within reach (`Plan::tunnel_toward`); three bound a chest 40 blocks up a peak
@@ -880,6 +900,8 @@ impl Plan {
                         walked: false,
                         cost,
                         span: Some(s.span),
+                        arrived: false,
+                        stops: Vec::new(),
                     });
                     if let Some(t) = self.structure_trip(w, &rules, tick) {
                         return t;
@@ -1069,10 +1091,24 @@ impl Plan {
             );
         }
         let off = flat(at, trip.centre);
-        if off <= rules.detour.arrive_range {
+        if off <= rules.detour.arrive_range || trip.arrived {
+            if !trip.arrived
+                && let Some(t) = self.structures.trip.as_mut()
+            {
+                t.arrived = true;
+            }
+            // Wall 9: arriving at the markers' centre saw no chest in a village's rooms (judge
+            // 46987365837: 11 of 21 village trips over "arrived, 0 chests"). The survey walks
+            // to its markers until its stops or its budget are spent; chests seen on the way are
+            // fetched from first (above).
+            if !over && let Some(t) = self.structure_survey(w, rules, &trip, &dim, at, tick) {
+                return Some(t);
+            }
             let why = format!(
-                "arrived, {} chests seen and fetched from",
-                trip.chests.len()
+                "arrived, {} survey stops, {} chests seen and fetched from{}",
+                self.structures.trip.as_ref().map_or(0, |t| t.stops.len()),
+                trip.chests.len(),
+                if over { ", its budget spent" } else { "" }
             );
             self.structure_trip_end(w, &trip, tick, why);
             return None;
@@ -1185,6 +1221,108 @@ impl Plan {
             ),
         );
         None
+    }
+
+    /// The survey's next stop once a trip has arrived: a walk to one of the structure's own
+    /// markers seen, the rarest kind among them first (a job site or a bed marks a room; a
+    /// village's paths are many), then the nearest, never within `SURVEY_COVER` of the feet or of
+    /// a stop already made. A stop with no way is counted and the next is tried. `None` once the
+    /// rule's `survey` stops are made or none is left. Each stop is noted.
+    fn structure_survey(
+        &mut self,
+        w: &World,
+        rules: &Rules,
+        trip: &Trip,
+        dim: &str,
+        at: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        let rule = rules.structure.iter().find(|r| r.kind == trip.kind)?;
+        let near = |c: Cell| {
+            flat(c, trip.centre) <= f64::from(trip.radius)
+                || trip.span.is_some_and(|s| s.off(c) <= OWN_MARGIN)
+        };
+        let markers: Vec<(String, Cell)> = w
+            .memory
+            .markers_near(
+                dim,
+                trip.centre.0 >> 4,
+                trip.centre.2 >> 4,
+                rules.detour.look_columns,
+            )
+            .into_iter()
+            .filter(|m| (rule.band.0..=rule.band.1).contains(&m.pos.1) && near(m.pos))
+            .filter_map(|m| {
+                rule.markers
+                    .iter()
+                    .find(|(n, _)| names(n, m.kind))
+                    .map(|(n, _)| (n.clone(), m.pos))
+            })
+            .collect();
+        let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+        for (n, _) in &markers {
+            *count.entry(n.as_str()).or_insert(0) += 1;
+        }
+        let mut stops = self
+            .structures
+            .trip
+            .as_ref()
+            .map(|t| t.stops.clone())
+            .unwrap_or_default();
+        let mut order: Vec<&(String, Cell)> = markers.iter().collect();
+        order.sort_by(|a, b| {
+            let ka = count.get(a.0.as_str()).copied().unwrap_or(0);
+            let kb = count.get(b.0.as_str()).copied().unwrap_or(0);
+            ka.cmp(&kb)
+                .then(flat(a.1, at).total_cmp(&flat(b.1, at)))
+                .then(a.1.cmp(&b.1))
+        });
+        let mut result = None;
+        for (name, c) in order {
+            if stops.len() as u32 >= rule.survey {
+                break;
+            }
+            if flat(*c, at) <= SURVEY_COVER || stops.iter().any(|s| flat(*s, *c) <= SURVEY_COVER) {
+                continue;
+            }
+            stops.push(*c);
+            let mut walk = Walk::far(*c, SURVEY_RANGE, tick);
+            let way = walk.route_now(w, tick);
+            let what = format!(
+                "structure survey: the {} at {}, stop {} of {} at the {name} {}",
+                trip.kind.name(),
+                fmt_cell(trip.centre),
+                stops.len(),
+                rule.survey,
+                fmt_cell(*c)
+            );
+            if way {
+                self.note(
+                    tick,
+                    what,
+                    format!(
+                        "{:?} route of {} cells; {} chests seen so far",
+                        walk.route,
+                        walk.waypoints.as_ref().map_or(0, Vec::len),
+                        trip.chests.len()
+                    ),
+                );
+                result = Some(Task::Explore(walk));
+                break;
+            }
+            self.note(
+                tick,
+                what,
+                format!(
+                    "no way: {:?} after {} expansions",
+                    walk.route, walk.expanded
+                ),
+            );
+        }
+        if let Some(t) = self.structures.trip.as_mut() {
+            t.stops = stops;
+        }
+        result
     }
 
     fn structure_trip_end(&mut self, w: &World, trip: &Trip, tick: u64, why: String) {

@@ -544,3 +544,56 @@ fn a_structure_chest_no_walk_reaches_gets_a_dug_way() {
         notes(&p)
     );
 }
+
+/// Wall 9: a trip that arrived at a village's centre ended "arrived, 0 chests" (judge
+/// 46987365837, 11 of 21 village trips): its chests stand inside houses out of sight. Once
+/// arrived, the trip surveys: walks to the village's own markers, the rarest kind first, none
+/// within 8 blocks of the feet or of a stop made, each noted, and ends once none is left.
+#[test]
+fn an_arrived_village_trip_surveys_its_markers_rarest_first() {
+    let mut w = world(3, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (0, 64, 2), BlockKind::Bell, 10);
+    see(&mut w, (-3, 64, 0), BlockKind::DirtPath, 11);
+    see(&mut w, (3, 64, 0), BlockKind::DirtPath, 12);
+    see(&mut w, (0, 64, 22), BlockKind::DirtPath, 13);
+    see(&mut w, (-24, 64, 0), BlockKind::RedBed, 14);
+    see(&mut w, (24, 64, 0), BlockKind::RedBed, 15);
+    see(&mut w, (0, 64, -24), BlockKind::Lectern, 16);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let stops = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure survey: the village"))
+            .map(|e| e.what.clone())
+            .collect::<Vec<_>>()
+    };
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", p.events);
+    let s = stops(&p);
+    assert_eq!(s.len(), 1, "{s:#?}");
+    assert!(
+        s[0].ends_with("stop 1 of 8 at the lectern (0, 64, -24)"),
+        "{s:#?}"
+    );
+    for tick in [200, 300, 400] {
+        let t = p.structures_gate(&w, Task::Idle, tick);
+        assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", stops(&p));
+    }
+    let s = stops(&p);
+    assert!(s[1].ends_with("at the #beds (-24, 64, 0)"), "{s:#?}");
+    assert!(s[2].ends_with("at the #beds (24, 64, 0)"), "{s:#?}");
+    assert!(s[3].ends_with("at the dirt_path (0, 64, 22)"), "{s:#?}");
+    // None left (the bell and the near paths are within 8 of the feet): over, with the count.
+    let _ = p.structures_gate(&w, Task::Idle, 500);
+    assert!(p.structures.trip.is_none());
+    let over = p
+        .events
+        .iter()
+        .find(|e| e.what.starts_with("structure detour over: the village"))
+        .unwrap_or_else(|| unreachable!("{:#?}", p.events));
+    assert!(
+        over.why.starts_with("arrived, 4 survey stops"),
+        "{}",
+        over.why
+    );
+}
