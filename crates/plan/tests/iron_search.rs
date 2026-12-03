@@ -971,6 +971,38 @@ fn a_bare_bot_at_the_surface_stocks_logs_and_one_under_rock_does_not() {
     );
 }
 
+/// G3, the stock's progress invariant: `stock_min` logs held and none gained for `stock_stall`
+/// ticks ends the stock with what is held; under `stock_min` it looks on; a log gained restarts
+/// the clock.
+#[test]
+fn a_stock_with_enough_logs_and_none_gained_for_a_while_goes_on() {
+    let rules = IronRules::default();
+    let mut w = world();
+    place_body(&mut w, [0.5, 64.0, 0.5]);
+    let mut p = Plan::new(Aim::IronKit);
+    let logs = |w: &mut World, n: i32| {
+        w.inventory.slots.insert(36, (data::ItemKind::OakLog, n));
+    };
+    logs(&mut w, rules.stock_min - 1);
+    assert!(p.kit_stock(&w, 100));
+    assert!(
+        p.kit_stock(&w, 100 + rules.stock_stall),
+        "under stock_min: still stocking"
+    );
+    logs(&mut w, rules.stock_min);
+    assert!(p.kit_stock(&w, 200 + rules.stock_stall), "a log gained");
+    assert!(p.kit_stock(&w, 199 + 2 * rules.stock_stall), "not yet");
+    assert!(!p.kit_stock(&w, 200 + 2 * rules.stock_stall), "none gained");
+    assert!(p.stocked);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("kit stock: no log in")),
+        "{:#?}",
+        p.events
+    );
+}
+
 fn skeleton(w: &mut World, id: i32, pos: [f64; 3]) {
     w.step(&Event::Packet(S2c::AddEntity {
         id,

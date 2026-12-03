@@ -1490,6 +1490,14 @@ boxed_ticks = 3000
 # a log for those planks. Looked for at most 6,000 ticks (the clean flow's provision_ticks).
 stock_logs = 8
 stock_ticks = 6000
+# The stock's progress invariant (G3): with stock_min logs held and no log gained for stock_stall
+# ticks, the stock ends with what is held. Five logs are 20 planks: the table, the wooden and
+# stone pickaxes and their sticks (9 planks), the three smelts' fuel (2) and a second table (4),
+# with 5 over. A minute with no log is about four failed walks. Race 47083483033 rs-l00-b04 held 6
+# logs at tick 2,720 and walked to plateau logs with no path until the stock's clock ran out at
+# 6,300.
+stock_min = 5
+stock_stall = 1200
 # Hurt with a shooter near, a mine row holds out of its sight: at or under 13 health
 # (shooter_retreat_health: a skeleton's arrow takes 3 to 4 in no armour, so 13 is two arrows from
 # the danger line of 8 and four from dead), until health is back over it or no shooter has been

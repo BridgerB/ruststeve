@@ -104,6 +104,9 @@ pub struct IronRules {
     /// stocks its own), looking for them at most `stock_ticks`.
     pub stock_logs: i32,
     pub stock_ticks: u64,
+    /// G3: with `stock_min` logs held and none gained for `stock_stall` ticks, the stock ends.
+    pub stock_min: i32,
+    pub stock_stall: u64,
     /// A mine row holds out of a shooter's sight while health is at or under this with a shooter
     /// near.
     pub hold_health: f32,
@@ -153,6 +156,8 @@ impl Default for IronRules {
             boxed_ticks: 3000,
             stock_logs: 8,
             stock_ticks: 6000,
+            stock_min: 5,
+            stock_stall: 1200,
             hold_health: 13.0,
             hold_clear: 200,
             hold_heal: 400,  // G3: the unhealed hold
@@ -268,6 +273,9 @@ pub struct IronSearch {
     pub boxed: Vec<(Cell, u64)>,
     /// The iron-kit stock's start was noted.
     pub stock_said: bool,
+    /// G3: the tick the stock last gained a log, and the logs held then.
+    #[serde(default)]
+    pub stock_gain: Option<(u64, i32)>,
     /// The shooters' hold in hand: since when.
     pub hold_from: Option<u64>,
     /// The last tick a shooter was near.
@@ -1535,6 +1543,29 @@ impl Plan {
         }
         let since = *self.provision_since.get_or_insert(tick);
         let spent = tick.saturating_sub(since);
+        // >>> G3 (the stock's progress invariant): enough held and none gained for a while.
+        let gained = !matches!(self.iron.stock_gain, Some((_, held)) if logs <= held);
+        if gained {
+            self.iron.stock_gain = Some((tick, logs));
+        }
+        let still = self
+            .iron
+            .stock_gain
+            .map_or(0, |(at, _)| tick.saturating_sub(at));
+        if logs >= rules.stock_min && logs < rules.stock_logs && still >= rules.stock_stall {
+            self.stocked = true;
+            self.provision_since = None;
+            self.note(
+                tick,
+                format!("kit stock: no log in {still} ticks, on with {logs}"),
+                format!(
+                    "at least {} held; wanted {} (after {spent} ticks)",
+                    rules.stock_min, rules.stock_logs
+                ),
+            );
+            return false;
+        }
+        // <<< G3
         if logs < rules.stock_logs && spent < rules.stock_ticks {
             if !self.iron.stock_said {
                 self.iron.stock_said = true;
