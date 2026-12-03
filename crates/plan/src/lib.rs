@@ -758,6 +758,10 @@ pub struct Plan {
     pub stuck: bool,
     /// Areas refused after a `NoPath`: their centre and until when.
     pub refused_areas: Vec<(Cell, u64)>,
+    /// G3: feet cells stairs up were cut into water from, and how many times
+    /// (`FLOODED_STAIRS`).
+    #[serde(default)]
+    pub flooded_stairs: Vec<(Cell, u32, bool)>,
     /// Targets whose walks stopped getting closer (`NoProgress`), cleared on a relocation.
     pub stalled: Vec<Cell>,
     /// Where a `never_fight` mob was fled from, until when, and how far round it work waits.
@@ -1234,6 +1238,7 @@ impl Plan {
             failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
+            flooded_stairs: Vec::new(), // G3
             stalled: Vec::new(),
             unwalkable: BTreeMap::new(),
             dangers: Vec::new(),
@@ -3205,6 +3210,12 @@ impl Plan {
                             format!("refused {target:?}"),
                             "its stairs cut into water".to_owned(),
                         );
+                        // G3: the place counts too, whatever the target (flooded_stairs_here).
+                        let at = path::feet_cell(body.pos);
+                        match self.flooded_stairs.iter_mut().find(|(c, _, _)| *c == at) {
+                            Some((_, n, _)) => *n += 1,
+                            None => self.flooded_stairs.push((at, 1, false)),
+                        }
                     }
                     // >>> G3: a walk that leads into the water trap, the same. Race 47090131067
                     // (main, pale-garden) rs-l01-b13: 52 escapes and 18,600 ticks, each one
@@ -6305,6 +6316,34 @@ impl Plan {
         )
     }
 
+    // >>> G3 (docs/problems/iron-search.md, stairs flooded from one place)
+    /// Whether stairs up from feet at (x, y, z) are refused: within a block of a cell they were
+    /// cut into water from `FLOODED_STAIRS` times. The refusal is the place's, whatever the
+    /// target: race 47221050171 rs-l00-b06 (jungle) stood at (19, 54, -64) under the water it had
+    /// sealed at (19, 56, -64), and cut "stairs up toward the log" into it for 94 logs in turn,
+    /// each refused alone, for 21,000 ticks (never a log). Noted once a place.
+    fn flooded_stairs_here(&mut self, x: i32, y: i32, z: i32, what: &str, tick: u64) -> bool {
+        let Some(entry) = self.flooded_stairs.iter_mut().find(|((cx, cy, cz), n, _)| {
+            *n >= FLOODED_STAIRS
+                && (cx - x).abs() <= 1
+                && (cy - y).abs() <= 1
+                && (cz - z).abs() <= 1
+        }) else {
+            return false;
+        };
+        if !entry.2 {
+            entry.2 = true;
+            let (at, n) = (entry.0, entry.1);
+            self.note(
+                tick,
+                format!("stairs up refused here: {at:?} flooded"),
+                format!("{n} stairs cut into water from it; no stairs toward {what} from within a block of it"),
+            );
+        }
+        true
+    }
+    // <<< G3
+
     /// Stairs up toward a log seen well over the feet with no walk to it, from under a rock
     /// roof: a bot in a cave with the trees 40 blocks up explored level for three hours
     /// (blaze.md wall 6). Under the open sky (a tall tree up a hill) the old way stands.
@@ -6335,6 +6374,9 @@ impl Plan {
         let body = w.body?;
         let (fx, fy, fz) = path::feet_cell(body.pos);
         if (bank.1 > fy && !above_ok) || self.refused_now(bank, tick) {
+            return None;
+        }
+        if bank.1 > fy && self.flooded_stairs_here(fx, fy, fz, what, tick) {
             return None;
         }
         // In the Nether a far target gets the travel tunnel: a searched way through rock, over
@@ -7696,6 +7738,9 @@ pub fn log_rise(feet_y: f64, log_y: i32) -> i32 {
 /// Flat blocks one block of `log_rise` costs in the log choice: a crown log 3 past the reach
 /// loses to a log at the feet's height up to 6 blocks farther (a tree's crown is 2 to 3 across).
 pub const LOG_RISE_COST: f64 = 2.0;
+/// Stairs cut into water from one feet cell before stairs up from there are refused
+/// (`Plan::flooded_stairs_here`): the second shows the water is the place's, not one target's.
+pub const FLOODED_STAIRS: u32 = 2;
 // <<< G3
 
 /// Another player stands within this of a log's column (horizontally, and within 4 blocks of
@@ -8705,6 +8750,29 @@ mod bank_tests {
             p.events
         );
         Ok(())
+    }
+
+    /// G3: stairs up cut into water twice from one place are refused from within a block of it,
+    /// whatever the target (race 47221050171 rs-l00-b06: 94 logs in turn from (19, 54, -64)),
+    /// and said once.
+    #[test]
+    fn stairs_up_from_a_place_flooded_twice_are_refused() {
+        let mut p = Plan::new(Aim::Race);
+        p.flooded_stairs = vec![((19, 54, -64), 1, false)];
+        assert!(!p.flooded_stairs_here(19, 54, -64, "the log", 0));
+        p.flooded_stairs[0].1 = FLOODED_STAIRS;
+        assert!(p.flooded_stairs_here(19, 54, -64, "the log", 10));
+        assert!(p.flooded_stairs_here(20, 55, -63, "the log", 20));
+        assert!(!p.flooded_stairs_here(22, 54, -64, "the log", 30));
+        assert_eq!(
+            p.events
+                .iter()
+                .filter(|e| e.what.starts_with("stairs up refused here: (19, 54, -64)"))
+                .count(),
+            1,
+            "{:#?}",
+            p.events
+        );
     }
 
     /// With no terrain loaded there is no roof to see: the old way stands.
