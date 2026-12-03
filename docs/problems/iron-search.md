@@ -108,3 +108,38 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 - **Deaths before the kit 33 against 24**: skeleton arrows 23 against 8, nine on cold. The bots walked back out to ore between the defence's retreats to cover at 3 to 6 health (rs-l04-b05: retreat to cover, walk to iron at (30, 15, -53), retreat, walk, dead at 11,480 with three shooters seeing it; rs-l04-b10 walked to iron at 3.9 health). The defence's retreat ends once no shooter sees the bot, and the next choice is the same ore in their sight.
 - **Fix**: `Plan::shot_hold`, at the head of every mine row: hurt (`hold_health` 13) with a skeleton near (`cover::shooters`), the bot holds out of the shooters' sight: where it stands when none sees it, never in the open (seen, it walks to a cell none sees, `cover::cover_cells`, or digs in away from the nearest), until health is back over the line or none has been near for `hold_clear` (200) ticks. Notes "shot hold: N shooters near", "shot hold: to cover at", "shot hold: dig in on", "shot hold: over". Test: `hurt_with_a_shooter_near_the_bot_holds_out_of_its_sight`.
 - **A bot born on a tree's crown** (46810170999 rs-l04-b04, at (29, 80, -67) on a spruce; main's cold lane and the bow race's cold lane had the same): every walk to a log and every explore failed `NoPath` (`replan`, probe 46828044171: 5 nodes, the crown's edges all drops), 308 walks in all, and it stood there 20,000 ticks. **Fix**: `Plan::canopy_down`, before the log explore: on leaves, with a fall of at most `canopy_drop` (3) open cells onto a floor the sight rule admits (sight passes leaves), dig the leaves under the feet ("canopy: dig the leaves under the feet at …", counted in the run total). Test: `on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall`.
+
+## G3 from spawn (gen-g3, Dec 3, on main 46b17553)
+
+### The bar
+`iron_kit` k/n from spawn (`goal=iron-kit`), paired against main, 14 bots an arm on at least 5 seeds (shore excluded), clearly higher, and no earlier stage dropping. G1 (the opening) is already gone on main's iron-kit aim: race 47056591081 had its first table at a median 1,260 (pale-garden) to 6,700 (badlands) run ticks.
+
+### Read (race 47056591081, 72b's branch, jungle, pale-garden and badlands, 14 bots each, cap 36,000)
+`iron_kit` 21/42. The 21 that missed, from their case files and ledgers (`g3-runs/scripts/cases.ts`, `irony.ts`):
+- **Stuck, not searching (7)**: four in one never-fought defend for 4,000 to 24,320 ticks (the standoff, below), one in a shot hold for 27,000 ticks (the unhealed hold), one relocating from the deep dark 168 times (below), one escaping water 4,080 ticks.
+- **Shot or blown up (7)**: skeleton arrows, two of them at about tick 1,400 barehanded on badlands. The defence's walls, not the search's.
+- **Badlands' late wood (4)**: the first table at 23,380 to 26,780 ticks; `walk-to-log` 73,720 ticks over the lane.
+- **Iron in hand, not made into the kit (3)**: 4 to 9 raw iron at the cap.
+- **Never saw iron (0)** that was not one of the stuck above.
+- Where iron was taken: jungle and badlands spawn at y 47 to 81 and mined at y 0 to 39; pale-garden spawns at y 132 to 150, saw 188 ores over y 80, and spent 101,160 ticks in stairs, most of them down to 16.
+
+### 1. The standoff
+- **What happened**: rs-l01-b05 (pale-garden) began a never-fought defend at 7,720 with Creeper 2185 at 7.7, walled and pillared, and then stood at (-9, 79, -81) to 32,040 (`NoProgress` 24,000) with the creeper parked at 18 to 19, starving to 1 health. rs-l00-b00 (jungle) did the same with its creeper at 20 for 18,920 ticks, starved and was blown up.
+- **Cause**: the defend's never-fought reach is `flee_clear` (20); it ends only past it. A creeper follows only within 16, so one parked at 17 to 20 never closes and never leaves, and nothing measures the retreat's progress.
+- **Fix**: `Defend::standoff_over`: past `flee_radius` with the foe no nearer by a block for `flee_standoff` (600) ticks, the retreat ends ("standoff: …"); the planner's danger entry (work within `flee_clear` of the mob waits) is unchanged. Tests: `crates/plan/tests/standoff.rs`.
+
+### 2. The unhealed hold
+- **What happened**: rs-l00-b02 (jungle) held out of a skeleton's sight at 8 health and food 17 from 8,060 for 16,578 ticks, then again to the cap: 28,000 ticks idle.
+- **Cause**: `shot_hold` waits for health over 13. Regeneration needs food 18, and the bot had nothing to eat.
+- **Fix**: no health gained in `hold_heal` (400) ticks ends the hold ("shot hold: no healing"), and no hold begins for `hold_rest` (1,200) unless health rises. Test: `a_hold_that_heals_nothing_ends_and_rests`.
+
+### 3. The deep dark's way out
+- **What happened**: rs-l01-b10 (pale-garden) at y 8 to 9 beside sculk seen at (2, 13, 37): 168 relocations, each an explore leg 48 blocks off at the feet's height that failed `NoPath` in rock, to the cap.
+- **Fix**: stairs up and away from the sculk ("deep dark: stairs up from"); the old relocation only when stairs from the same cell just failed. Test: `feet_in_the_margin_of_seen_sculk_relocate`.
+
+### 4. The upper band
+- **Game fact** (brain/game/mc-iron.md, from the 26.1.2 jar): `ore_iron_upper` is 90 veins a chunk from y 80 to 384 peaking at 232, in every overworld biome: 0.19 veins a layer a chunk at y 130 against the middle band's 0.25 at 16, in stone, with no deepslate, lava caves or deep dark.
+- **Fix**: an iron row with the feet at or over `upper_from` (130) runs its strip where it stands ("iron search: upper band at …"). Test: `in_the_upper_band_the_strip_runs_where_the_feet_stand`.
+
+### Unverified
+- None of the four is raced yet. The judge: this branch against main from spawn, 14 bots an arm, cap 36,000, `goal=iron-kit`, on jungle, pale-garden, badlands, typecraft, cold and far-stronghold. Count the notes "standoff:", "shot hold: no healing", "deep dark: stairs up from", "upper band at", and the run totals.
