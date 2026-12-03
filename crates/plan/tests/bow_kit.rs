@@ -1218,6 +1218,35 @@ fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
     assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
 }
 
+// Wall 11: the fcc65bb9 races met spiders in reach and took none, with nothing noted.
+#[test]
+fn a_spider_in_reach_passed_is_noted_once_with_its_gate() {
+    let passed = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        assert!(p.string_chance(w, 100).is_none(), "{why}");
+        assert!(p.string_chance(w, 120).is_none(), "{why}");
+        let notes: Vec<_> = p
+            .events
+            .iter()
+            .filter(|e| e.what == "bow kit: spider in reach passed, Spider 51")
+            .map(|e| e.why.clone())
+            .collect();
+        assert_eq!(notes.len(), 1, "{why}: {:?}", told(&p));
+        assert!(notes[0].starts_with(why), "{why}: {notes:?}");
+    };
+    let mut w = ready_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    passed(&w, "daylight under the open sky");
+    let mut w = night_world();
+    let deep = cave(&mut w, (5, 50, 0));
+    add(&mut w, 51, EntityKind::Spider, deep);
+    passed(&w, "not in sight");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    passed(&w, "a Creeper 6 off");
+}
+
 #[test]
 fn no_string_off_task_by_day_in_the_open_out_of_sight_out_of_reach_or_unguarded() {
     let none = |w: &World, why: &str| {

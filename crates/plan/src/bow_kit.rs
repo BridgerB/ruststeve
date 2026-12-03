@@ -254,6 +254,9 @@ pub struct BowKitState {
     pub tunnels: u32,
     pub tunnel_tries: Vec<(i32, u32)>,
     pub tunnel_at: Option<u64>,
+    /// Spiders in string reach passed by a gate (not dark, unseen, the armour's guards), noted
+    /// once each (wall 11).
+    pub string_passed: Vec<i32>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -1108,8 +1111,7 @@ impl Plan {
         let before = w
             .stage_reached
             .is_none_or(|s| s < world::stage::Stage::Nether);
-        let dark = w.day_time().is_some_and(world::time::is_night) || !world::stage::open_sky(w);
-        if !overworld || !before || !dark {
+        if !overworld || !before {
             return None;
         }
         let r = self.bow_kit_rules(tick);
@@ -1117,11 +1119,23 @@ impl Plan {
             return None;
         }
         let rules = self.table.as_ref()?.survival.clone();
+        let body = w.body?;
+        // >>> spiders (76, wall 11): why a spider in reach was not taken, noted once a spider
+        // (the fcc65bb9 races met 6 spiders in reach before the armour and took none, unnoted).
+        let dark = w.day_time().is_some_and(world::time::is_night) || !world::stage::open_sky(w);
         let worn = iron_worn(w);
-        if worn && night_guard(w, &rules).is_some() {
+        let gate = if !dark {
+            Some("daylight under the open sky (a spider is not hostile there)".to_owned())
+        } else if worn {
+            night_guard(w, &rules)
+        } else {
+            None
+        };
+        if let Some(why) = gate {
+            self.note_spider_passed(w, &r, body.pos, &why, tick);
             return None;
         }
-        let body = w.body?;
+        // <<< spiders
         let pick = w
             .entities
             .iter()
@@ -1133,7 +1147,13 @@ impl Plan {
             .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
             .filter(|x| x.2 <= r.string_reach)
             .filter(|x| crate::seen::entity_id_seen(w, x.0))
-            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))?;
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+        // >>> spiders (76, wall 11)
+        let Some(pick) = pick else {
+            self.note_spider_passed(w, &r, body.pos, "not in sight", tick);
+            return None;
+        };
+        // <<< spiders
         if worn {
             return Some(pick);
         }
@@ -1292,8 +1312,41 @@ impl Plan {
         );
         Some(t)
     }
-    // <<< spiders
 
+    /// The nearest spider within `string_reach` not yet passed, noted once with why it was not
+    /// taken ("bow kit: spider in reach passed"), wall 11. Reads the server's entity list for the
+    /// note only; nothing acts on a spider unseen.
+    fn note_spider_passed(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        at: [f64; 3],
+        why: &str,
+        tick: u64,
+    ) {
+        let near = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead
+                    && matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
+                    && !self.bow_kit.string_passed.contains(id)
+                    && !self.bow_kit.string_refused.contains(id)
+            })
+            .map(|(id, e)| (*id, e.kind, dist(at, e.pos)))
+            .filter(|x| x.2 <= r.string_reach)
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+        let Some((id, kind, d)) = near else {
+            return;
+        };
+        self.bow_kit.string_passed.push(id);
+        self.note(
+            tick,
+            format!("bow kit: spider in reach passed, {kind:?} {id}"),
+            format!("{why}; {d:.0} off, during {}", self.task.name()),
+        );
+    }
+    // <<< spiders
     /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
     /// never a target: Spider <id>").
     fn bow_kit_note_unseen_spiders(&mut self, w: &World, r: &BowKitRules, tick: u64) {
