@@ -5,7 +5,7 @@ type: reference
 tags: [chests, window, memory, sim, plan, inventory]
 aliases: [chest, Chest, ChestSeen, Memory::chests, chest_contents, fold_chest, Window::block, used_on, ChestMenu, quick_move_target, Stash, Fetch, Transfer, generic_9x3, generic_9x6, isChestBlockedAt]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-03
 verifiedAgainst: ruststeve@61bedd6
 sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#pub struct ChestSeen {"
@@ -60,6 +60,7 @@ Issue 77. A chest lets the bot leave what it does not need yet and come back for
 ## The tasks
 `Stash` and `Fetch` wrap a single `Transfer` with a `Way`. Each is made only for a chest memory holds in the bot's dimension, and is `None` for any other cell.
 - **Approach** to within reach (`Walk::to_block`), **Open** with `use_item_on` on the top face (a try every `OPEN_TICKS`, `MAX_OPENS` tries; the smelt's numbers), then **Settle** (the cursor put down), then **Move**.
+- **A step into the water** (issue 84, structures wall 12): when the approach finds no route, open water (water with air over it) within 2.5 blocks of the feet from which a floating body reaches the chest is stepped into straight (`plunge_cell`, `dragon::toward`), for at most 60 ticks, noted "no route; a step straight into the water". The path search does not step from a full block onto a slab deck, so a sunk wreck's chest under an opened deck was out of every route (probe 47170433739).
 - **Move**: one shift-click per round trip. Before each click the window must show room on the far side. A click that changes nothing gets no reply from the server ([[wire-container-click]]), so that click is never sent, and the kind ends there with "the chest is full" or "the inventory is full".
 - **Checked by the slots**: after each answer, the chest's count of the kind is compared with its count before the click. That difference is what moved.
 - **Whole stacks**: a stash never moves more than asked. It takes the largest stack that fits in what is left, and a stack bigger than the remainder stays held (the ledger says so). A fetch takes stacks until its count is reached, so the last one may bring more.

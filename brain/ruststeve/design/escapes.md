@@ -5,7 +5,7 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-01
+lastUpdated: 2026-12-03
 verifiedAgainst: ruststeve@3d528a4e clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
@@ -68,6 +68,9 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 
 ## Issue 56: the escape's pace
 - The escape's move asks to sprint; the pace gate ([[sprint]]) refuses it in water and lava and toward either, so a swim or a lava escape walks and a fire escape on land runs.
+
+## Issue 84: work in water on purpose
+A sunk wreck's deck dig, and the fetch from the chest under it, stand in water on purpose: while `StructuresState::in_deck_work` holds, a water trap waits for them (other traps do not), noted once a deck "structure chest: ... stays in the water". Smoke 47151088280: escape-water cut every deck dig within 40 ticks and the hole never opened. Swims and boats were already exempt the same way.
 
 ## See also
 - [[mc-water]] - the water physics the escape relies on.
