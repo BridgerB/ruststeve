@@ -84,10 +84,32 @@ pub fn melee_near(w: &World, rules: &FootRules, radius: f64) -> Vec<(f64, i32)> 
     out
 }
 
+/// The width a one-wide cell leaves beside the bot's body: 1 less the player's 0.6.
+const BESIDE: f64 = 0.4;
+
+/// Whether a mob fits in a shaft one wide beside the bot (a silverfish, an endermite: 0.4 wide):
+/// no shaft keeps it out (docs/problems/end-kit-down.md wall 4).
+pub fn fits_beside(rules: &FootRules, kind: EntityKind) -> bool {
+    rules.size(kind).is_some_and(|(width, _)| width <= BESIDE)
+}
+
+/// The melee foes within `radius` that fit beside the bot in a shaft, nearest first.
+pub fn small_near(w: &World, rules: &FootRules, radius: f64) -> Vec<(f64, i32)> {
+    let mut out = melee_near(w, rules, radius);
+    out.retain(|(_, id)| {
+        w.entities
+            .get(id)
+            .is_some_and(|e| fits_beside(rules, e.kind))
+    });
+    out
+}
+
 /// How many melee foes press the bot when that is a swarm (`swarm.count` or more within
-/// `swarm.radius`): the defend retreats from it, never fights it.
+/// `swarm.radius`, not the small ones a retreat into a shaft does not shut out): the defend
+/// retreats from it, never fights it.
 pub fn swarm(w: &World, rules: &FootRules) -> Option<usize> {
-    let n = melee_near(w, rules, rules.swarm.radius).len();
+    let n = melee_near(w, rules, rules.swarm.radius).len()
+        - small_near(w, rules, rules.swarm.radius).len();
     (n >= rules.swarm.count).then_some(n)
 }
 

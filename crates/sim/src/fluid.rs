@@ -110,7 +110,7 @@ impl FluidState {
         }
     }
     /// `FlowingFluid.getLegacyLevel`: the block's `level` property.
-    fn level(self) -> i32 {
+    pub(crate) fn level(self) -> i32 {
         if self.source {
             0
         } else {

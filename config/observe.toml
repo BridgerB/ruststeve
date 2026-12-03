@@ -236,10 +236,6 @@ packet = "play/move_minecart_along_track"
 why = "minecart movement: the bot never rides"
 
 [[skipped]]
-packet = "play/move_vehicle"
-why = "vehicle movement: the bot never rides"
-
-[[skipped]]
 packet = "play/open_book"
 why = "book screen"
 

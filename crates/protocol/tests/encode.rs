@@ -295,6 +295,33 @@ fn the_keys_held_are_one_byte_of_flags() {
 }
 
 #[test]
+fn a_boat_moves_and_paddles_by_its_own_packets() {
+    let p = protocol::C2s::PaddleBoat {
+        left: true,
+        right: false,
+    };
+    assert_eq!(p.state(), State::Play);
+    // Serverbound play packet 35 in 26.1.2's packet report.
+    assert_eq!(p.encode().unwrap(), (35, vec![1, 0]));
+    let (id, body) = protocol::C2s::MoveVehicle {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+        yaw: 90.0,
+        pitch: 0.0,
+        on_ground: true,
+    }
+    .encode()
+    .unwrap();
+    // Serverbound play packet 34: three doubles, two floats, a bool.
+    assert_eq!(id, 34);
+    assert_eq!(body.len(), 33);
+    assert_eq!(body[..8], 1.0f64.to_be_bytes());
+    assert_eq!(body[24..28], 90.0f32.to_be_bytes());
+    assert_eq!(body[32], 1);
+}
+
+#[test]
 fn a_player_command_is_entity_action_and_data() {
     use protocol::{C2s, PlayerCommandAction};
     let p = C2s::PlayerCommand {

@@ -45,7 +45,10 @@ impl State {
             | C2s::ChunkBatchReceived { .. }
             | C2s::MovePlayerPosRot { .. }
             | C2s::MovePlayerStatusOnly { .. }
+            | C2s::MovePlayerRot { .. }
             | C2s::PlayerInput { .. }
+            | C2s::MoveVehicle { .. }
+            | C2s::PaddleBoat { .. }
             | C2s::PlayerAction { .. }
             | C2s::SetCarriedItem { .. }
             | C2s::ClientCommand { .. }
@@ -126,6 +129,7 @@ impl State {
             | S2c::HurtAnimation { .. }
             | S2c::ProjectilePower { .. }
             | S2c::SetPassengers { .. }
+            | S2c::MoveVehicle { .. }
             | S2c::Explode { .. }
             | S2c::BlockEntityData { .. }
             | S2c::BlockDestruction { .. }
