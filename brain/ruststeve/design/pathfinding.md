@@ -5,8 +5,8 @@ type: reference
 tags: [plan, path, astar, routes, core]
 aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, AwayOpen, open_run, budget, expansions, start_cell]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@8f79d2bc clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -71,6 +71,7 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 
 ## Issue 72: ladders and vines (docs/problems/climb.md)
 - A ladder's cell is clear (`classify`): its box is the 3/16 against the wall. With the walker's cells (`Cells::wading`), a climbable cell with the head clear is a node (`hangable`); `MoveKind::Climb` goes one cell up (`CLIMB_COST` 1.8) or down (`CLIMB_DOWN_COST` 1.5) a column, and a drop lands on a climbable only from one cell up, a step into a shaft's top (race 46927370190: from five up two jungle bots landed on a vine over bamboo, no floor, and stayed). A route that falls short never takes a hang with no floor as its best node (race 46933812470: a canopy bot cut every partial route back to its own cell and stood 23,000 ticks). Scaffolding is 72b's.
+- 72b: with ladders held (`Cells::laddering`, `LADDER_MIN` 2 or more, climbing on) a route may go one cell up a wall on a ladder it lays (`MoveKind::Ladder`, `LADDER_COST` 4): the cell over has room (`ladder_room`: it and the head's cell clear, a full block beside it, `LADDER_SIDES` north, south, west, east) and the cell climbed from is a climbable or has room too. A partial route never stops on a laid rung. `usable` keeps a ladder waypoint as the ladders are spent. `config/climb.toml [switch] on = false` (`CLIMB_ON`, read at compile time) turns every climb off: the race's climb-off arm.
 
 ## See also
 - [[walk-and-watchdog]] - following a route.
