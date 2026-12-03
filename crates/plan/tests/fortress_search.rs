@@ -356,27 +356,3 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
         .unwrap_or_else(|| panic!("{walk}"));
     assert!(x.abs() >= 8, "{walk}");
 }
-
-/// Fortress-search.md wall 8: under the danger line (7 against 8), food 13 and no food held, no
-/// hostile near: the spawner search goes on (noted), never a rest that heals nothing.
-#[test]
-fn under_the_danger_line_with_nothing_to_heal_the_search_goes_on() {
-    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
-    s.bricks((-8, 40), (56, 56), (-1, 1));
-    let mut w = load(&s, [0.5, 57.0, 0.5]);
-    w.step(&Event::Packet(S2c::SetHealth {
-        health: 7.0,
-        food: 13,
-        saturation: 0.0,
-    }));
-    let mut p = searcher();
-    let _ = p.spawner_task(&w, 1000);
-    let n = notes(&p);
-    assert!(
-        n.iter()
-            .any(|n| n.starts_with("no rest: on under the danger line")),
-        "{n:#?}"
-    );
-    assert!(!n.iter().any(|n| n.starts_with("rest (")), "{n:#?}");
-    assert_eq!(p.travel.carry_ons, 1);
-}

@@ -636,9 +636,6 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
-    /// Carry-ons under the danger line with nothing to heal with (`carry_on`).
-    #[serde(default)]
-    pub carry_ons: u32,
     // <<< gen-g4
 }
 
