@@ -113,8 +113,8 @@ fn a_source_over_the_head_is_not_sealed_falling_water_is() {
             pos: (8, 63, 8),
             state: water + level,
         }));
-        let mut e = Escape::new(TrapKind::Water, &w, 0);
-        let (_, act) = e.step(&w, 0);
+        let mut e = Escape::new(TrapKind::Water, &w, 100);
+        let (_, act) = e.step(&w, 100);
         (e, act)
     };
     let (e, act) = at(0);
