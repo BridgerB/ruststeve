@@ -160,6 +160,12 @@ use crate::walk::{Arrive, TaskStatus, Walk};
 pub const FAILURE_MEMORY_TICKS: u64 = 600;
 /// After this many failures a target is refused for good (`blocked-after`).
 pub const BLOCKED_AFTER: u32 = 3;
+/// `NoPath` walks to one cell before it is refused for the rest of the run, relocations
+/// included (G3). A relocation forgets `refused`, so a cell `BLOCKED_AFTER` refused for good
+/// came back after each one: on the badlands seed (race 47083483033, main's 47090858366) five
+/// plateau logs took 239 and 151 `NoPath` walks over 14 bots, rs-l00-b11 15,820 ticks in 50 of
+/// them. One past `BLOCKED_AFTER`, so a relocation's fresh look still tries each once.
+pub const UNWALKABLE_FOR_RUN: u32 = BLOCKED_AFTER + 1;
 /// An explore walks this far on its heading (`explore-distance`).
 pub const EXPLORE_DISTANCE: i32 = 48;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
@@ -751,6 +757,10 @@ pub struct Plan {
     pub stalled: Vec<Cell>,
     /// Where a `never_fight` mob was fled from, until when, and how far round it work waits.
     pub dangers: Vec<(Cell, u64, f64)>,
+    /// `NoPath` walks to each cell over the run, never cleared by a relocation; at
+    /// `UNWALKABLE_FOR_RUN` the cell is refused for good (G3).
+    #[serde(default)]
+    pub unwalkable: BTreeMap<Cell, u32>,
     /// The cast's site, kept while it is worked (issue 14c).
     #[serde(default)]
     pub site: Option<cast::Site>,
@@ -1214,6 +1224,7 @@ impl Plan {
             stuck: false,
             refused_areas: Vec::new(),
             stalled: Vec::new(),
+            unwalkable: BTreeMap::new(),
             dangers: Vec::new(),
             site: None,
             water_trips: 0,
@@ -2607,9 +2618,20 @@ impl Plan {
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
-                            walk::Failure::NoPath => self
-                                .refused_areas
-                                .push((walk.target, tick + FAILURE_MEMORY_TICKS)),
+                            walk::Failure::NoPath => {
+                                self.refused_areas
+                                    .push((walk.target, tick + FAILURE_MEMORY_TICKS));
+                                // Logs only: a portal frame or a stronghold cell unreachable now
+                                // may be reached once the bot has built toward it.
+                                let (x, y, z) = walk.target;
+                                let log = w.block_at(world::BlockPos::new(x, y, z)).is_some_and(|k| {
+                                    data::generated::tags::block_tag("logs")
+                                        .is_some_and(|logs| logs.contains(&k))
+                                });
+                                if log {
+                                    self.unwalkable_once(walk.target, tick);
+                                }
+                            }
                             // A way found and not followed is found again: the area, escalating
                             // (a coal vein tried cell by cell held a bot 8,000 ticks: wall 25).
                             walk::Failure::NoProgress => self.stalled_area(walk.target, tick),
@@ -3500,6 +3522,21 @@ impl Plan {
         };
     }
 
+    /// One more `NoPath` walk to `c` over the run; at `UNWALKABLE_FOR_RUN` it is refused for
+    /// the run, said once.
+    fn unwalkable_once(&mut self, c: Cell, tick: u64) {
+        let n = self.unwalkable.entry(c).or_insert(0);
+        *n += 1;
+        let n = *n;
+        if n == UNWALKABLE_FOR_RUN {
+            self.note(
+                tick,
+                format!("walk to {c:?} refused for the run"),
+                format!("{n} walks to it found no path; relocations no longer forget it"),
+            );
+        }
+    }
+
     /// A walk into the area around `c` stopped getting closer: every target within
     /// `AREA_RADIUS` refused a while, and for good (until a relocation clears it) once walks
     /// there have stalled `BLOCKED_AFTER` times, as a cell is.
@@ -3532,6 +3569,10 @@ impl Plan {
             (dx * dx + dy * dy + dz * dz).sqrt() <= AREA_RADIUS
         };
         self.refused.get(&c).is_some_and(|(until, _)| tick < *until)
+            || self
+                .unwalkable
+                .get(&c)
+                .is_some_and(|n| *n >= UNWALKABLE_FOR_RUN)
             || self.dangers.iter().any(|(centre, until, r)| {
                 tick < *until && {
                     let (dx, dy, dz) = (
@@ -8306,6 +8347,30 @@ mod bank_tests {
     /// their spawn 24,000 ticks, every explore leg failing NoPath): a second relocation there,
     /// under the sky, cuts stairs up; the first is the explore leg, as before; and a bot sealed
     /// under rock never climbs (race 47074101876: such climbs cut into an aquifer and drowned).
+    #[test]
+    fn a_log_with_no_path_four_times_is_refused_past_a_relocation() {
+        let mut p = Plan::new(Aim::IronKit);
+        let log = (-118, 72, 13);
+        for t in 0..UNWALKABLE_FOR_RUN - 1 {
+            p.unwalkable_once(log, u64::from(t));
+        }
+        assert!(!p.refused_now(log, 100_000), "three is not yet for the run");
+        p.unwalkable_once(log, 3);
+        p.give_up(4, "test".to_owned());
+        assert!(p.relocate && p.refused.is_empty(), "the relocation forgot");
+        assert!(p.refused_now(log, 100_000), "the run-long refusal held");
+        assert!(
+            !p.refused_now((-118, 72, 20), 100_000),
+            "a cell, not an area"
+        );
+        let said = p
+            .events
+            .iter()
+            .filter(|e| e.what == "walk to (-118, 72, 13) refused for the run")
+            .count();
+        assert_eq!(said, 1, "{:#?}", p.events);
+    }
+
     #[test]
     fn a_second_relocation_boxed_at_the_start_cuts_stairs_up()
     -> Result<(), Box<dyn std::error::Error>> {
