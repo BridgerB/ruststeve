@@ -437,6 +437,8 @@ pub struct VolleyState {
     pub dodging: Option<(u64, f64)>,
     /// Fireballs a dodge was begun for (each noted once).
     pub dodged: Vec<i32>,
+    /// Shooters passed with a bow and an arrow held, noted once each (bow-mobs wall 12).
+    pub passed: Vec<i32>,
     /// Dodges begun by the volley.
     pub dodges: u32,
     /// Ticks a dodge found no safe step either side.
@@ -1100,6 +1102,48 @@ impl VolleyState {
 /// blaze in flight), or any `shot_only` kind (a ghast) within `shot_only_max_range`, not in
 /// `hard` (ignored for any other reason: on the way home every ghast is), with a shot from where
 /// the bot stands through cells seen open (no X-ray) and nothing barring a new draw.
+// >>> 76 (bow-mobs wall 12): the main races of Dec 3 had two bots holding a bow and arrows
+// with skeletons 14 to 27 off and no volley, and nothing in the ledger said why.
+/// The nearest ranged foe within its shot range, with a bow and an arrow held, that `shot_foe`
+/// does not take, not yet in `state.passed`, and why: the bar first, then the foe list's rule
+/// (a ranged foe is shot only when out of melee reach, over the strike reach or shooting), then
+/// the leave-alone, then no arrow path. `None` when none, or when it would be shot.
+pub fn passed_shooter(
+    w: &World,
+    rules: &SurvivalRules,
+    state: &VolleyState,
+    soft: &[i32],
+    hard: &[i32],
+    tick: u64,
+) -> Option<(i32, EntityKind, f64, String)> {
+    if bow_uses(w).is_none() || bow::arrows(w) < 1 {
+        return None;
+    }
+    let body = w.body?;
+    let eye_y = body.pos[1] + physics::EYE_HEIGHT;
+    let (d, id, kind) = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && rules.ranged.contains(&e.kind) && !state.passed.contains(id))
+        .map(|(id, e)| (dist(body.pos, e.pos), *id, e.kind))
+        .filter(|(d, _, k)| *d <= max_range(*k, rules))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
+    let e = w.entities.get(&id)?;
+    let why = if let Some(b) = bar(w, rules, id, kind, state.refused(id, tick), true) {
+        format!("barred: {b:?}")
+    } else if !(soft.contains(&id) || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)) {
+        "not shooting, not over the strike reach, not out of melee reach".to_owned()
+    } else if hard.contains(&id) {
+        "left alone".to_owned()
+    } else if let Err(m) = aim_at(w, body.pos, e, max_range(kind, rules)) {
+        format!("no arrow path: {m:?}")
+    } else {
+        return None;
+    };
+    Some((id, kind, d, why))
+}
+// <<< 76
+
 pub fn shot_foe(
     w: &World,
     rules: &SurvivalRules,

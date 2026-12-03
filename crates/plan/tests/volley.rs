@@ -355,6 +355,40 @@ fn endermen_creepers_and_the_dragon_are_never_shot() {
     assert!(!r.ranged.contains(&EntityKind::Ghast));
 }
 
+// bow-mobs wall 12: a shooter passed with a bow and arrows held is named with why.
+#[test]
+fn a_shooter_the_volley_passes_is_named_with_why() {
+    let r = rules();
+    let v = VolleyState::default();
+    // Over the reach: shot, so not passed.
+    let w = armed_with_skeleton();
+    assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
+    // On the level 8 off, not shooting: the melee's.
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    let p = volley::passed_shooter(&w, &r, &v, &[], &[], 1);
+    assert!(
+        p.as_ref().is_some_and(|x| x.0 == SKELETON
+            && x.3 == "not shooting, not over the strike reach, not out of melee reach"),
+        "{p:?}"
+    );
+    // Noted once: a passed id is not named again.
+    let v = VolleyState {
+        passed: vec![SKELETON],
+        ..VolleyState::default()
+    };
+    assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
+    // A creeper in its radius: the bar.
+    let v = VolleyState::default();
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let p = volley::passed_shooter(&w, &r, &v, &[], &[], 1);
+    assert!(
+        p.as_ref()
+            .is_some_and(|x| x.3.starts_with("barred: Creeper")),
+        "{p:?}"
+    );
+}
+
 #[test]
 fn the_shot_foe_is_one_the_melee_leaves() {
     let r = rules();

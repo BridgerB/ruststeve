@@ -3006,6 +3006,18 @@ impl Plan {
                 .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
                 .flatten()
         };
+        // Wall 12 (bow-mobs.md): a shooter passed with a bow and arrows held, noted once.
+        if !home_trip
+            && let Some((id, k, d, why)) =
+                volley::passed_shooter(w, rules, &self.volley, &soft, &hard, tick)
+        {
+            self.volley.passed.push(id);
+            self.note(
+                tick,
+                format!("volley: passed {k:?} {id}"),
+                format!("{why}; {d:.0} off, during {}", self.task.name()),
+            );
+        }
         // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
