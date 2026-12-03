@@ -1186,7 +1186,15 @@ impl Plan {
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         let night = w.day_time().is_some_and(world::time::is_night);
         let place = if night { "by night" } else { "under ground" };
-        if !h.reachable(w, tick) {
+        // >>> spiders (76, wall 10): a route the search ran out of budget on (`Partial`) counts as
+        // a way for a hunt, but the wall 9 races' spider hunts on such routes all failed NoPath:
+        // for string the route must be found, or end within reach of its stand.
+        let way = h.reachable(w, tick)
+            && h.walk
+                .as_ref()
+                .is_some_and(|wk| wk.route == Some(path::Status::Found) || wk.ends_in_reach());
+        // <<< spiders
+        if !way {
             // >>> spiders (76, wall 10)
             if let Some(t) = self.string_tunnel(w, id, kind, d, tick) {
                 return Some(Some(t));
