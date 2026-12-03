@@ -68,7 +68,7 @@ A piglin throws its trade at the nearest visible player's position + (0, 1, 0), 
 
 ## Progress invariants
 
-- A give whose ingot is still held after `give_wait` goes again as a drop, `give_tries` times; then the barter ends (`barter end: throw`).
+- A give whose ingot is still held after `give_wait` goes again as a drop, `give_tries` times; then the barter ends (`barter end: throw`). Before wall 13 every drop read as still held: the server sends no slot update for a drop, and the world now predicts it (`Act::DropOne`).
 - The ingot leaving is `barter gold thrown to piglin <id>` (ingots thrown, ingots left). The admire (119 ticks) and the loot's flight (`loot_ticks`) are waited before the next give.
 - Stall and cap (row 4). Gold walks are priced before they start.
 - `barter end: <row>` gives the reason, ingots thrown, pearls got, pearls per ingot, gold mined, what was got and the ticks spent. The hunt goes on. A new barter needs `again_ticks` since the last end, and there are at most `starts_max` in a run.
