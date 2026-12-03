@@ -478,3 +478,69 @@ fn markers_wait_for_the_look_round_when_the_loads_rays_are_short() {
         p.events
     );
 }
+
+/// Wall 8's (111, 78, 49): a structure chest up a wall that no walk reaches was sought again and
+/// again ("no way within reach") and never opened. After its fetch, a chest still unopened and
+/// out of reach gets a dug way (the travel tunnel), said with its leg, and is fetched from once
+/// more; the legs stop at `DIG_WAY_TRIES`.
+#[test]
+fn a_structure_chest_no_walk_reaches_gets_a_dug_way() {
+    const CHEST: (i32, i32, i32) = (14, 72, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> =
+        (64..72).map(|y| ((14, y, 0), BlockKind::Stone)).collect();
+    blocks.push((CHEST, BlockKind::Chest));
+    let mut w = world(3, &blocks, [0.5, 64.0, 0.5]);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::IronPickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 64));
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+    w.memory.record(seen, 5);
+    assert!(w.memory.chest(OVERWORLD, CHEST).is_some());
+    see(&mut w, (16, 64, 2), BlockKind::CryingObsidian, 10);
+    see(&mut w, (17, 64, 3), BlockKind::Netherrack, 11);
+    see(&mut w, (15, 64, 1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let notes = |p: &Plan| {
+        p.events
+            .iter()
+            .map(|e| format!("{} ({})", e.what, e.why))
+            .collect::<Vec<_>>()
+    };
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(p.structures.trip.is_some(), "{:#?}", notes(&p));
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    // The fetch ended with the chest unopened (no walk reached it): a dug way, leg 1.
+    let t = p.structures_gate(&w, Task::Idle, 200);
+    let n = notes(&p);
+    assert!(
+        n.iter().any(
+            |e| e.starts_with("structure chest: dig a way to (14, 72, 0)")
+                && e.contains("leg 1 of")
+        ),
+        "{t:?} {n:#?}"
+    );
+    assert!(!matches!(t, Task::Idle | Task::Fetch(_)), "{t:?}");
+    assert_eq!(p.structures.dug.get(&CHEST), Some(&1));
+    // The leg over and the chest still out of reach: fetched from once more.
+    let t = p.structures_gate(&w, Task::Idle, 300);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    // Legs stop at the cap.
+    for tick in [400, 500, 600, 700, 800, 900] {
+        let _ = p.structures_gate(&w, Task::Idle, tick);
+    }
+    let legs = notes(&p)
+        .iter()
+        .filter(|e| e.starts_with("structure chest: dig a way to"))
+        .count();
+    assert_eq!(
+        legs as u32,
+        plan::structures::DIG_WAY_TRIES,
+        "{:#?}",
+        notes(&p)
+    );
+}

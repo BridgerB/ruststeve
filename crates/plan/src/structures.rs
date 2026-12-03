@@ -660,9 +660,14 @@ pub struct StructuresState {
     pub weighed: BTreeMap<(StructureKind, Cell), Option<Stage>>,
     /// Structures a detour went to: never again.
     pub visited: BTreeSet<(StructureKind, Cell)>,
-    /// Chests a trip has gone to: never again, opened or not.
+    /// Chests a trip has gone to: never again, opened or not, save once after each leg of a dug
+    /// way (`dug`).
     #[serde(default)]
     pub tried: BTreeSet<Cell>,
+    /// Chests no walk reached, by the legs of a dug way begun toward each (at most
+    /// `DIG_WAY_TRIES`).
+    #[serde(default)]
+    pub dug: BTreeMap<Cell, u32>,
     /// The detour in hand.
     pub trip: Option<Trip>,
     /// The tick of the last look at the markers.
@@ -677,6 +682,14 @@ pub struct StructuresState {
     #[serde(skip)]
     pub rules: Option<std::sync::Arc<Rules>>,
 }
+
+/// The legs of a dug way toward one structure chest no walk reached: the travel tunnel ends each
+/// leg nearer or within reach (`Plan::tunnel_toward`); three bound a chest 40 blocks up a peak
+/// (an estimate; the "dig a way" notes count the legs taken).
+pub const DIG_WAY_TRIES: u32 = 3;
+/// Pickaxe uses kept to dig a way to a chest: `home::WOOD_TUNNEL_USES`'s 10, the same short
+/// dig through a wall or a slope.
+pub const DIG_WAY_USES: i32 = crate::home::WOOD_TUNNEL_USES;
 
 fn feet(w: &World) -> Option<Cell> {
     w.body.map(|b| crate::path::feet_cell(b.pos))
@@ -995,6 +1008,65 @@ impl Plan {
                 );
                 return Some(Task::Fetch(Box::new(f)));
             }
+        }
+        // A chest this trip went to that is still unopened and out of reach had no way to it (a
+        // chest up a house wall, wall 8's (111, 78, 49) sought 6 times): a dug way to it, at most
+        // `DIG_WAY_TRIES` legs, with pickaxe uses to spare, each leg followed by one more fetch.
+        // Inside the trip's budget only (the overrun cap below).
+        let over = trip.cost > 0.0
+            && tick.saturating_sub(trip.began) as f64 > trip.cost * rules.detour.overrun;
+        let eye = w
+            .body
+            .map(|b| [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]]);
+        let out_of_reach = |c: Cell| {
+            eye.is_some_and(|e| {
+                let m = [
+                    f64::from(c.0) + 0.5,
+                    f64::from(c.1) + 0.5,
+                    f64::from(c.2) + 0.5,
+                ];
+                (0..3).map(|i| (e[i] - m[i]).powi(2)).sum::<f64>().sqrt() > crate::walk::REACH
+            })
+        };
+        let unopened: BTreeSet<Cell> = w
+            .memory
+            .chests(&dim)
+            .into_iter()
+            .filter(|(_, c)| c.contents.is_none())
+            .map(|(c, _)| c)
+            .collect();
+        let stuck = trip.chests.iter().copied().find(|c| {
+            unopened.contains(c)
+                && self.structures.dug.get(c).copied().unwrap_or(0) < DIG_WAY_TRIES
+                && out_of_reach(*c)
+        });
+        if !over
+            && let Some(c) = stuck
+            && crate::endermen::pickaxe_uses_left(w) >= DIG_WAY_USES
+        {
+            let n = self.structures.dug.get(&c).copied().unwrap_or(0) + 1;
+            let why = format!(
+                "the {} at {}: no walk reached it; leg {n} of {DIG_WAY_TRIES}",
+                trip.kind.name(),
+                fmt_cell(trip.centre)
+            );
+            if let Some(t) = self.tunnel_toward(w, c, ("a structure chest", &why), tick) {
+                self.structures.dug.insert(c, n);
+                // The leg ends nearer, or within reach: the chest is fetched from once more.
+                self.structures.tried.remove(&c);
+                self.note(
+                    tick,
+                    format!("structure chest: dig a way to {}", fmt_cell(c)),
+                    why,
+                );
+                return Some(t);
+            }
+            self.structures.dug.insert(c, DIG_WAY_TRIES);
+            self.note(
+                tick,
+                format!("structure chest: no dug way to {}", fmt_cell(c)),
+                why,
+            );
         }
         let off = flat(at, trip.centre);
         if off <= rules.detour.arrive_range {
