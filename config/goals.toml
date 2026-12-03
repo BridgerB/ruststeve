@@ -1698,6 +1698,12 @@ string_crowd = 16.0
 # more; a stone sword's is 4 swings, 50 ticks, 6.
 spider_hit = 2.0
 spider_hit_ticks = 20.0
+# Wall 10: a seen spider with no walk to it is tunnelled toward, a stretch at a time (tunnel.rs
+# STRETCH steps), at most this many stretches a run and string_tunnel_tries a spider. The
+# 570cc73f races' 8 spider hunts all ended NoPath or NoStand; the spiders stayed 9 to 16 off for
+# thousands of ticks (far-fortress b11). 4 a spider, 24 a run: judgements, judged on the races.
+string_tunnels = 24
+string_tunnel_tries = 4
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

@@ -1195,7 +1195,7 @@ fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
         p.string_chance(&w, 100).map(|x| (x.0, x.1)),
         Some((51, EntityKind::Spider))
     );
-    let Some(Some(h)) = p.string_hunt(&w, 100) else {
+    let Some(Some(Task::Hunt(h))) = p.string_hunt(&w, 100) else {
         panic!("{:?}", told(&p));
     };
     assert_eq!(h.prey, 51);
@@ -1267,7 +1267,7 @@ fn without_the_iron_armour_a_lone_spider_is_taken_with_a_stone_sword_and_health(
     let mut w = unarmoured_night();
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
     let mut p = Plan::with_table(Aim::Race, table());
-    let Some(Some(h)) = p.string_hunt(&w, 100) else {
+    let Some(Some(Task::Hunt(h))) = p.string_hunt(&w, 100) else {
         panic!("{:?}", told(&p));
     };
     assert_eq!(h.prey, 51);
@@ -1280,6 +1280,49 @@ fn without_the_iron_armour_a_lone_spider_is_taken_with_a_stone_sword_and_health(
         "{:?}",
         told(&p)
     );
+}
+
+// Wall 10: the 570cc73f races' 8 spider hunts all ended NoPath or NoStand.
+#[test]
+fn a_seen_spider_with_no_walk_is_tunnelled_toward_within_its_tries() {
+    // A pit 7 deep (past path::MAX_FALL) from x 1 to 4, the spider at its floor, seen over the lip.
+    let mut w = unarmoured_night();
+    for x in 1..=4 {
+        for z in -1..=1 {
+            for y in 57..=63 {
+                set(&mut w, (x, y, z), BlockKind::Air);
+            }
+        }
+    }
+    add(&mut w, 51, EntityKind::Spider, [3.5, 57.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.string_hunt(&w, 100);
+    let Some(Some(Task::Stairs(st))) = t else {
+        panic!("{t:?} {:?}", told(&p));
+    };
+    assert_eq!(p.bow_kit.tunnels, 1);
+    assert_eq!(p.bow_kit.tunnel_at, Some(st.started));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string tunnel toward Spider 51"
+                && e.why
+                    .starts_with("8 off, no walk; try 1 of 4, stretch 1 of 24")),
+        "{:?}",
+        told(&p)
+    );
+    // While its stretch runs, no new chance cuts it.
+    p.task = Task::Stairs(st);
+    assert!(p.string_chance(&w, 120).is_none(), "{:?}", told(&p));
+    // Its tries spent: the spider is refused as before.
+    p.task = Task::Idle;
+    p.bow_kit.tunnel_tries = vec![(51, 4)];
+    assert!(
+        matches!(p.string_hunt(&w, 140), Some(None)),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.refused_prey.contains(&51));
 }
 
 #[test]

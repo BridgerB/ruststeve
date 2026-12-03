@@ -3219,7 +3219,7 @@ impl Plan {
                 }),
                 // >>> string (76, 4d): the string chance first, noted by the kit.
                 make::Always::Hunt => match self.string_hunt(w, tick) {
-                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    Some(t) => t,
                     // <<< string
                     None => self.choose_prey(w, rules, tick).map(|h| {
                         self.note(

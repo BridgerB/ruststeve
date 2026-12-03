@@ -80,6 +80,10 @@ pub struct BowKitRules {
     /// A spider's hit and the ticks between its hits (`spider_fight_cost`).
     pub spider_hit: f64,
     pub spider_hit_ticks: f64,
+    /// A seen spider with no walk to it is tunnelled toward (`Plan::string_tunnel`): at most
+    /// this many stretches a run, and `string_tunnel_tries` a spider (wall 10).
+    pub string_tunnels: u32,
+    pub string_tunnel_tries: u32,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -114,6 +118,8 @@ impl Default for BowKitRules {
             string_crowd: 16.0,
             spider_hit: 2.0,
             spider_hit_ticks: 20.0,
+            string_tunnels: 0,
+            string_tunnel_tries: 0,
             web_sword_acts: 0,
             arrow_acts: 0,
         }
@@ -243,6 +249,11 @@ pub struct BowKitState {
     /// taken off-task without the iron armour (wall 9).
     pub string_refused: Vec<i32>,
     pub unarmoured: u32,
+    /// Tunnel stretches begun toward seen spiders with no walk to them, the stretches by spider,
+    /// and the start tick of the last one (its `Stairs::started`), wall 10.
+    pub tunnels: u32,
+    pub tunnel_tries: Vec<(i32, u32)>,
+    pub tunnel_at: Option<u64>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -1083,6 +1094,13 @@ impl Plan {
         {
             return None;
         }
+        // >>> spiders (76, wall 10): the string tunnel's stretch runs to its end.
+        if let (Task::Stairs(st), Some(at)) = (&self.task, self.bow_kit.tunnel_at)
+            && st.started == at
+        {
+            return None;
+        }
+        // <<< spiders
         let overworld = w
             .dimension
             .as_ref()
@@ -1162,13 +1180,18 @@ impl Plan {
     /// The hunt row's string chance (`string_chance`): `None` when there is none; `Some(None)`
     /// when a spider was there but no way to it (refused, noted); else its sighted hunt, noted
     /// "bow kit: string taken off-task" with the task it cut.
-    pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<crate::hunt::Hunt>> {
+    pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
         let (id, kind, d) = self.string_chance(w, tick)?;
         let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         let night = w.day_time().is_some_and(world::time::is_night);
         let place = if night { "by night" } else { "under ground" };
         if !h.reachable(w, tick) {
+            // >>> spiders (76, wall 10)
+            if let Some(t) = self.string_tunnel(w, id, kind, d, tick) {
+                return Some(Some(t));
+            }
+            // <<< spiders
             self.refused_prey.push(id);
             self.note(
                 tick,
@@ -1208,8 +1231,60 @@ impl Plan {
                 line(w, &r)
             ),
         );
-        Some(Some(h))
+        Some(Some(Task::Hunt(Box::new(h))))
     }
+
+    // >>> spiders (76, wall 10)
+    /// A seen spider with no walk to it (the Dec 3 570cc73f races: 8 of 8 spider hunts ended
+    /// NoPath or NoStand, the spiders on cave walls and across drops): a stretch of the travel
+    /// tunnel toward its cell (`tunnel_toward`, cut through what is unseen, no X-ray), within
+    /// `string_tunnels` a run and `string_tunnel_tries` a spider. Noted "bow kit: string tunnel".
+    fn string_tunnel(
+        &mut self,
+        w: &World,
+        id: i32,
+        kind: EntityKind,
+        d: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        let r = self.bow_kit_rules(tick);
+        let tries = self
+            .bow_kit
+            .tunnel_tries
+            .iter()
+            .find(|x| x.0 == id)
+            .map_or(0, |x| x.1);
+        if self.bow_kit.tunnels >= r.string_tunnels || tries >= r.string_tunnel_tries {
+            return None;
+        }
+        let target = path::feet_cell(w.entities.get(&id)?.pos);
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("a spider for string", "a seen spider, no walk to it"),
+            tick,
+        )?;
+        self.bow_kit.tunnels += 1;
+        match self.bow_kit.tunnel_tries.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += 1,
+            None => self.bow_kit.tunnel_tries.push((id, 1)),
+        }
+        self.bow_kit.tunnel_at = Some(tick);
+        self.note(
+            tick,
+            format!("bow kit: string tunnel toward {kind:?} {id}"),
+            format!(
+                "{d:.0} off, no walk; try {} of {}, stretch {} of {} a run; during {}",
+                tries + 1,
+                r.string_tunnel_tries,
+                self.bow_kit.tunnels,
+                r.string_tunnels,
+                self.task.name()
+            ),
+        );
+        Some(t)
+    }
+    // <<< spiders
 
     /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
     /// never a target: Spider <id>").
