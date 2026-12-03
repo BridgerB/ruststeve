@@ -392,3 +392,34 @@ fn explore_legs_hold_a_quarter() {
         "{n:#?}"
     );
 }
+
+/// Wall 12: at the danger line under rock no leg ahead is walked into ground not yet seen (race
+/// 47192183444 b11 died so at 3.9 health); over the line the same cavern gets its leg.
+#[test]
+fn no_leg_ahead_under_rock_at_the_danger_line() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    let health = |w: &mut World, health: f32| {
+        w.step(&Event::Packet(S2c::SetHealth {
+            health,
+            food: 11,
+            saturation: 0.0,
+        }));
+    };
+    health(&mut w, 3.9);
+    let mut p = searcher();
+    p.heading = 0.0;
+    let t = p.explore_ahead(&w, 0, "test");
+    let n = notes(&p);
+    assert!(t.is_none(), "{t:?} {n:#?}");
+    assert_eq!(p.travel.ahead_legs, 0);
+    assert!(
+        n.iter()
+            .any(|n| n.contains("no leg ahead under rock at the danger line")),
+        "{n:#?}"
+    );
+    health(&mut w, 15.0);
+    let t = p.explore_ahead(&w, 20, "test");
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?}");
+    assert_eq!(p.travel.ahead_legs, 1);
+}

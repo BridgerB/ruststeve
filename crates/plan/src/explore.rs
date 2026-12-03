@@ -97,6 +97,25 @@ impl Plan {
     /// goes.
     pub fn explore_ahead(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let feet = path::feet_cell(w.body?.pos);
+        // gen-g4 (fortress-search.md wall 12): at or under the danger line with no open sky,
+        // no leg into ground not yet walked. Race 47192183444 (cold, from gear) b11 at 3.9
+        // health, food 11 (no regeneration under 18), walked ahead legs for food and a relocate
+        // through a cave at y -10 to -23 into a zombie and a skeleton and died; on main the
+        // `Afar` leg stays near ground already walked. The `Afar` fallback still answers.
+        let danger = self
+            .table
+            .as_ref()
+            .map_or(8.0, |t| t.survival.danger_health);
+        if let Some(h) = w.player.health.filter(|h| *h <= danger)
+            && !world::stage::open_sky(w)
+        {
+            self.note(
+                tick,
+                "explore: no leg ahead under rock at the danger line".to_owned(),
+                format!("{why}; health {h:.1} at or under {danger}"),
+            );
+            return None;
+        }
         for d in [EXPLORE_DISTANCE, AHEAD_SHORT] {
             for _ in 0..4 {
                 let dir = quarter(self.heading);
