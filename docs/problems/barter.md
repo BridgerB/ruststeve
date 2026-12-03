@@ -98,3 +98,7 @@ Race 47018092939 (5190cbc6, the same snapshot) lane 0: from tick 2,120 to past 2
 ### 11. The barter's crafts failed in a burst and the run ended stuck (fix in test, 2026-12-02)
 
 Race 47018092939 lane 1: 10 ores dug, 36 nuggets at tick 1,900, a table placed for the ingots, then 12 crafts begun in 100 ticks, each failing `Missing` or `TooManyClicks` while the table and nugget slots were still landing (6 nuggets left on the cursor); the planner's 12 failures in a row ended the run `stuck` at 2,000. Fix: after 2 failed tasks in a row a barter craft waits `craft_settle_ticks` (40), and at `craft_fails_max` (6) none is begun (`barter craft held: settling`, `barter craft given up: failures in a row`). Test: `a_barter_craft_waits_after_failures_and_stops_at_the_cap`.
+
+### 12. Crafts held to settle spent the pickaxe budget (fix in test, 2026-12-02)
+
+Race 47022808669 (1db5b003, the same snapshot) lane 0: the pickaxe craft at the table placed in the same tick failed `Missing` twice (5 sticks left on the cursor); wall 11's settle then held the next crafts, but each held call still counted a pickaxe task, so all 6 were spent by tick 80 and no pickaxe was made; the run dug no gold to 28,700 (`barter gather none` 29 times). Fix: a held craft spends no task, and while it settles the bot stands by the table instead of taking it along. `barter gather none` now names a piglin's hold and the count under the barter's price. Lane 1 sat under `danger_health` (7.2) and did no barter work, as the rules say. Test: `a_pickaxe_is_made_when_the_reserve_holds_seen_gold`.

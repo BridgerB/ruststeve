@@ -1539,6 +1539,13 @@ fn a_pickaxe_is_made_when_the_reserve_holds_seen_gold() {
     set(&mut w, [8, 64, 9], BlockKind::CraftingTable);
     w.inventory.slots.remove(&23);
     p.task = Task::Idle;
+    // Wall 12: a craft held to settle spends no pickaxe task.
+    let spent = p.barter.pick_tasks;
+    p.failed_in_row = 2;
+    p.barter_step(&w, 120);
+    assert_eq!(p.barter.pick_tasks, spent, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    p.failed_in_row = 0;
     p.barter_step(&w, 140);
     assert_eq!(noted(&p, "barter pickaxe"), 1, "{:?}", notes(&p));
     assert!(matches!(p.task, Task::Craft(_)), "{:?}", p.task);

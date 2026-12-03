@@ -1946,17 +1946,25 @@ impl Plan {
                     .iter()
                     .filter(|c| self.barter.source_refused.contains(c))
                     .count();
-                let best = survey(w, r, &safe, &self.barter.source_refused).best;
+                let sv = survey(w, r, &safe, &self.barter.source_refused);
+                let best = sv.best;
+                // A cell with no `best` is either held by a piglin's anger box (`held`) or past
+                // the barter's own `max_ticks_per_ingot`, or has no tool, face or gold left.
+                let held = sv.held.map_or_else(
+                    || "none held by a piglin".to_owned(),
+                    |(s, id, d)| format!("{:?} held by piglin {id} {d:.1} off", s.cell),
+                );
                 self.barter_note(
                     tick,
                     r.note_every,
                     "gather none",
                     "barter gather none: priced out or refused".to_owned(),
                     format!(
-                        "{} safe gold cells seen, {refused} given up; the cheapest {}, {} the most",
+                        "{} safe gold cells seen, {refused} given up, {} under the barter's price; {held}; the cheapest free {}, {} the most",
                         safe.len(),
+                        sv.cheap,
                         best.map_or_else(
-                            || "none diggable".to_owned(),
+                            || "none".to_owned(),
                             |s| format!(
                                 "{:?} at {:?}, {} ticks an ingot",
                                 s.kind, s.cell, s.ticks_per_ingot
@@ -1974,7 +1982,17 @@ impl Plan {
                 && self.table_at_hand(w, tick)
                 && recipe("stone_pickaxe").is_some_and(|rec| lays(w, rec, 3))
             {
-                // The table's place and the craft each count, so a place that fails is bounded.
+                // The table's place and the craft each count, so a place that fails is bounded;
+                // a craft held to settle (wall 11) is no task and spends none (wall 12: race
+                // 47022808669 lane 0 spent 3 of its 6 on held crafts and made no pickaxe).
+                let c = self.barter_make(w, tick, "stone_pickaxe", true);
+                if c.is_none() {
+                    // Settling: stand by the table, never dig it up to take it along.
+                    if self.barter.craft_settle.is_some() {
+                        return Some(Some(Controls::default()));
+                    }
+                    return self.barter_table_along(w, tick);
+                }
                 self.barter.pick_tasks += 1;
                 if self.near_block(w, BlockKind::CraftingTable, tick).is_some() {
                     self.note(
@@ -1989,7 +2007,7 @@ impl Plan {
                         ),
                     );
                 }
-                return self.barter_make(w, tick, "stone_pickaxe", true);
+                return c;
             }
             return self.barter_table_along(w, tick);
         }
@@ -2224,6 +2242,7 @@ impl Plan {
             return false;
         }
         if self.failed_in_row >= r.craft_fails_max {
+            self.barter.craft_settle = None;
             self.barter_note(
                 tick,
                 r.note_every,
