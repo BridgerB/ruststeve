@@ -100,6 +100,11 @@ survey = 8
 # furnace: the villager professions' job sites). Smoke 47083796135: seed 100's survey opened 42
 # chests in 14 bots, rarest kind first, and moved 6 bread, no iron (wall 11).
 survey_first = ["smithing_table", "grindstone", "blast_furnace"]
+# A house's table counts only once its job block is seen (wall 13): the weaponsmith's chest stands
+# by its grindstone, the fisher's by its barrel, the cartographer's by its cartography table. The
+# judge's village rounds (47195008982 and the smokes before it) opened every chest they found in
+# seed 100's village and none was a smith's: the iron the worth counted was never there.
+table_needs = [["village/village_weaponsmith", "grindstone"], ["village/village_fisher", "barrel"], ["village/village_cartographer", "cartography_table"]]
 
 [[structure]]
 kind = "shipwreck"

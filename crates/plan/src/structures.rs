@@ -91,6 +91,10 @@ pub struct StructureRule {
     pub markers: Vec<(String, f64)>,
     pub band: (i32, i32),
     pub tables: Vec<(String, f64)>,
+    /// A table counted only once its marker is seen in the structure: [table, marker] (wall 13:
+    /// a village's weaponsmith chest stands by its grindstone; with none seen it is not there).
+    #[serde(default)]
+    pub table_needs: Vec<(String, String)>,
     #[serde(default)]
     pub refuse: Option<String>,
     /// Markers join within `radius` of any marker's span, not only of the first: a village is
@@ -425,6 +429,13 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         let Some(t) = rules.table.iter().find(|t| &t.name == table) else {
             continue;
         };
+        let unseen = rule
+            .table_needs
+            .iter()
+            .any(|(n, m)| n == table && s.counts.get(m).copied().unwrap_or(0) == 0);
+        if unseen {
+            continue;
+        }
         for (name, n) in &t.items {
             *expected.entry(name.clone()).or_insert(0.0) += n * chests;
         }
@@ -2165,6 +2176,35 @@ mod tests {
         // Far apart, two villages stay two.
         let two = read(&rules, "minecraft:overworld", &[path(0, 1), path(200, 2)]);
         assert_eq!(two.len(), 2, "{two:#?}");
+    }
+
+    /// Wall 13: a village's weaponsmith table counts only once a grindstone is seen in it: with
+    /// none, its worth holds no iron; with one, it does.
+    #[test]
+    fn a_village_counts_its_smiths_iron_only_once_a_grindstone_is_seen() {
+        let r = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let base = vec![
+            marker(BlockKind::Bell, (0, 70, 0), 10),
+            marker(BlockKind::DirtPath, (3, 70, 0), 11),
+            marker(BlockKind::DirtPath, (-3, 70, 0), 12),
+        ];
+        let lacking = Want {
+            held: BTreeMap::new(),
+            food: 0,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let iron = |m: &[Marker]| {
+            let seen = read(&r, "minecraft:overworld", m);
+            value(&r, &seen[0], &lacking)
+                .parts
+                .iter()
+                .find(|(n, _)| n == "iron_ingot")
+                .map_or(0.0, |(_, t)| *t)
+        };
+        assert!(iron(&base) <= 0.0, "{}", iron(&base));
+        let mut smith = base.clone();
+        smith.push(marker(BlockKind::Grindstone, (8, 70, 4), 13));
+        assert!(iron(&smith) > 0.0, "{}", iron(&smith));
     }
 
     /// Two chains that grew to meet are one, whatever order their markers were seen in.
