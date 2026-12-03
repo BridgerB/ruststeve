@@ -6,7 +6,7 @@ tags: [wire, items, slots, components]
 aliases: [read-slot, ItemStack, data components, DataComponentPatch, damage, truncated frame]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: clojurecraft@be85a92 ruststeve@e49ef40d
+verifiedAgainst: clojurecraft@be85a92 ruststeve@3234026a
 sourceRefs:
   - "clojurecraft:src/clojurecraft/packet.clj#\"{:item :count} (plus :components {type-name value} when the slot carries any) or nil for an"
   - "clojurecraft:src/clojurecraft/packet.clj#and ends what can be read of the frame.\""
