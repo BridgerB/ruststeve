@@ -3419,10 +3419,40 @@ impl Plan {
             );
             return Some(self.notch_dig_step(w, tick, crouch, "breath"));
         }
+        // >>> strafe (70): never a bunker nearer the middle of a cloud on the feet than the feet
+        // are on the plane: its stair goes back under the cloud (race 47013246692: the bunker 1
+        // off the cloud's middle, 4 down, "into the bunker" from 5.1 off, 14 to dead in two blows).
+        let under_cloud = |b: [i32; 3]| {
+            clouds.iter().any(|c| {
+                flat(c.pos, feet) <= c.end_reach()
+                    && flat(c.pos, mid(b)) < flat(c.pos, feet) - CELL_SLACK
+            })
+        };
         if let Some(b) = self.bunker_now(w)
             && flat(feet, mid(b)) <= BUNKER_NEAR
             && clear_of_breath(&clouds, mid(b))
             && self.bunker_shut(w)
+            && under_cloud(b)
+            && self.dragon.breath_noted != Some(b)
+        {
+            self.dragon.breath_noted = Some(b);
+            self.note(
+                tick,
+                format!("breath: the bunker at {b:?} refused, under the cloud"),
+                format!(
+                    "a breath {:.1} off, radius {:.1}; the bunker {:.1} off its middle",
+                    flat(on.pos, feet),
+                    on.radius,
+                    flat(on.pos, mid(b))
+                ),
+            );
+        }
+        // <<< strafe
+        if let Some(b) = self.bunker_now(w)
+            && flat(feet, mid(b)) <= BUNKER_NEAR
+            && clear_of_breath(&clouds, mid(b))
+            && self.bunker_shut(w)
+            && !under_cloud(b)
         {
             let cell: Cell = (b[0], b[1], b[2]);
             if self

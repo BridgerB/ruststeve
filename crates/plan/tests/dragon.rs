@@ -3130,3 +3130,35 @@ fn a_dodge_begun_in_a_clouds_reach_never_crosses_its_middle() {
     assert!(d[0] < 0, "the side asked: {d:?}");
 }
 // <<< strafe
+
+// >>> strafe (70)
+#[test]
+fn a_bunker_under_the_cloud_on_the_feet_is_not_gone_into() {
+    // Race 47013246692: the bunker 1 off the cloud's middle and 4 down, "into the bunker" from 5.1
+    // off, 14 to dead in two blows.
+    let mut w = end_at([15.5, 64.0, 0.5]);
+    cloud(&mut w, 50, [11.5, 64.0, 0.5], 3.0);
+    let mut p = Plan::new(Aim::Race);
+    p.bunker = Some([12, FLOOR - 4, 0]);
+    p.end.door = Some((1, 0));
+    assert!(
+        p.breath_step(&w, 0).is_some(),
+        "out of the breath all the same"
+    );
+    let said = p.events_since(0);
+    assert!(
+        said.iter().any(|e| e.what
+            == format!(
+                "breath: the bunker at {:?} refused, under the cloud",
+                [12, FLOOR - 4, 0]
+            )),
+        "{said:?}"
+    );
+    assert!(
+        !said
+            .iter()
+            .any(|e| e.what.starts_with("breath: into the bunker")),
+        "{said:?}"
+    );
+}
+// <<< strafe
