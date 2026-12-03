@@ -21,13 +21,16 @@ drink_ticks = 32
 # recipe, 3 glass).
 bottles = 3
 
-# Our own: the overworld bottle detour is taken only when it is cheap (main, 2026-12-02): sand
-# seen exposed within `sand_reach` blocks of the feet, a furnace already placed, and the whole
-# detour (dig, smelt, craft, fill) capped at `detour_cap_ticks`; past the cap it is given up,
-# noted, and never tried again in the run. 24 blocks is scoop::SEARCH_RADIUS (a water source
-# counts as near within it); 3,000 ticks is 2.5 minutes: three sand dug, 600 ticks of smelting,
-# two crafts and three fills.
-sand_reach = 24.0
+# Our own: each bottle step is taken only where it is cheap (main, 2026-12-02; issue 85b): sand
+# seen exposed within `sand_reach` of the feet with a walk to it, a furnace and a table at hand or
+# held, water on record within `fill_reach`. The ticks of all its tasks are capped at
+# `detour_cap_ticks`; past the cap it is given up, noted, and never tried again in the run. 12 is
+# half of scoop::SEARCH_RADIUS (a walk of about 60 ticks), 24 the whole of it; 3,000 ticks is 2.5
+# minutes: three sand dug, 600 ticks of smelting, two crafts and three fills. A step that is not
+# cheap here is looked at again after `look_ticks` (5 seconds).
+sand_reach = 12.0
+fill_reach = 24.0
+look_ticks = 100
 detour_cap_ticks = 3000
 
 # Our own (main, 2026-12-02: a drink begun in lava cost 15.5 -> 6.6 health in race 46896620420,
