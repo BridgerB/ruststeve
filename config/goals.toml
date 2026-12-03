@@ -729,6 +729,10 @@ look_out_reach = 4
 # a ticking enderman within 32 in 60 of 61 rows, within 16 in 27, no cubes), by Bridger's ruling of
 # 2026-11-24 that known geography may steer to win. The frontier stands in a thin strip by the deltas.
 hunt_point = [490, 5]
+# The hunt point from what was seen instead (plan::pearls::seen_hunt_point; docs/problems/seeds.md
+# wall 3): the known warped-forest column with the most warped signs less basalt signs. The point
+# above is typecraft's and lies in another seed's Nether anywhere; it stays as the off arm's value.
+hunt_point_seen = true
 look_out_far_min = 24.0
 # From the near look-out (look_out_reach off O, some 6 cells from B) no target nearer than this:
 # race 45615781100 lane 3 provoked one 23.8 off from 4 out and was hit at M 40 ticks later.
