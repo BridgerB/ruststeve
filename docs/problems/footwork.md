@@ -13,6 +13,13 @@ Five spiders at night round the bot at its crafting table. The defend began as a
 - 3 or more melee foes within 6 make the stance a Retreat, wherever it is decided.
 - Under the danger line or in a swarm, with a melee foe within 3, the bot digs a shaft one wide and three deep under its feet, seals it with a held block over its head, and eats there when hungry. Each dig is checked on seen cells (no lava or water seen beside or under, no drop seen under); a dig that is not safe turns to a pillar of held blocks two high, and so does any shaft whose floor would reach the overworld's lava-lake level (y -54), where unseen lava is common.
 
+## Where the footwork-era blows came from (issue 75b, blows probe 46975449462)
+182 bots on main after #108 (races r2 to r5 of #81, seeds typecraft, cold and pale-garden, cap 72,000, revive) took 185 melee blows. The `replay blows` binary printed the ticks before each blow; three shapes covered most of the fight blows:
+- **The step.** The foe stood a block under the bot (or on a ledge over it), so its box did not overlap the bot's in height and `footwork::choose` gave no answer; the bot held, and the foe stepped up and struck a few ticks later. A mob climbs a one-block step (1.25 at the top of its jump) and drops three blocks unhurt, so a foe within `climb` under or `drop` over is answered as level (`footwork: ... , off its level`).
+- **The close-in.** Out of the bot's reach (3) but within `let_come` 1.5 of its own, the fight walked at the foe, ran its gap down to nothing, and took the blow before its own charge was ready. Now the bot holds (or backs out) and lets it come for up to 40 ticks (`footwork: let <kind> <id> come`), then closes in on a foe that does not.
+- **Two foes.** Backing out of foe A walked into foe B already in contact; the fight's pressing switch waits for A to leave the radius. A foe within the margin whose gap is `turn` 0.5 narrower than the held foe's is turned to (`footwork: turned to <kind> <id> ...`).
+- A first guess, that the dig-in started with a foe already in reach and cost the blows, was selection: the dig-in fires in the worst fights. Off (1f86d9d7), pale-garden took 32 blows for 26 kills and 4 melee deaths in 14 bots against main's 49 for 124 and 4 in 42, so it stays on.
+
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
 - An arrow in flight at the bot meets a raised shield.
