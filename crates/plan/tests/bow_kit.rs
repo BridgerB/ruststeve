@@ -1300,3 +1300,24 @@ fn shears_alone_are_no_tool_for_a_cobwebs_string() {
     w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
     assert!(bow_kit::web_tool(&w));
 }
+
+// Wall 6: 9 of the 19 bows of the Dec 1 to 2 spawn races were skeleton drops walked over by chance.
+#[test]
+fn a_seen_dropped_bow_is_picked_up_with_no_bow_held() {
+    let mut w = ready_world();
+    item(&mut w, 61, ItemKind::Bow, [6.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: pick up Bow at (6, 64, 0)"),
+        "{:?}",
+        told(&p)
+    );
+    // A bow held: the dropped one is left.
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+}

@@ -180,3 +180,15 @@ A `ranged` foe the melee loop cannot reach, a blaze in flight, and a ghast are s
 - **Structural cause:** the kit read loot_table/blocks/cobweb.json ("1 string to anything but shears") and not the block's own rule. The cobweb needs the correct tool (generated/hardness.rs `needs_correct_tool`, true for cobweb), and only swords and shears are correct (generated/item_props.rs), so by hand it breaks in 400 ticks (4.0 x 100) and drops nothing. The rank, the dig and the give-up clock all counted such a cobweb as 1 string.
 - **Fix:** a cobweb is a string source only with a tool held that harvests it and is not shears (`bow_kit::web_tool`). With none, a stone sword is made where the bot stands from what is held (`WEB_SWORD_ROW`, no trip, at most `web_sword_acts` acts), noted "bow kit: stone sword for a cobweb"; else the cobweb is left, "bow kit: cobweb at ... drops nothing with no sword" (once a cell) and "bow kit: no sword for the cobweb (why)", and the run goes on. Tests `with_no_sword_a_cobweb_is_not_cut_and_is_noted_once`, `with_stone_held_a_stone_sword_is_made_by_the_cobweb`, `shears_alone_are_no_tool_for_a_cobwebs_string`.
 - **Not yet judged:** on a race.
+
+### Wall 5, judged on races (05f0951e against main bee1cadf, 1 lane x 14 bots from spawn, cap 72,000; merged as #126)
+- **cold** (46990792583 new, 46990797861 main): bows 5 against 1, 3 string 4 against 1, gear 10/14 against 7/14, deaths 8 against 8. The sword row fired in 7 of the 7 bots that saw a cobweb.
+- **shore** (47002809972 new, 47002814153 main): bows 0 and 0, gear 6 and 6, deaths 7 against 5 (all after tick 13,000, none in a kit task). The spawn mineshaft at (-427, 67, 72) is met at tick 3,400 with an empty pack ("under 2 stone held") and never again: the bots spawn 470 to 730 blocks from it and the 2 that pass it do not come back (senses rows). So remembering a cobweb for later is no help there.
+- **typecraft** (47013731502 new, 47013735301 main): no bot saw a cobweb in either arm by tick 26,000.
+- **Reading:** cobwebs give bows only on seeds whose mineshafts lie on the bots' way. On the others the bows come from skeletons.
+
+### 6. Skeleton bows are taken only by chance (Dec 1 to 2 spawn races and the wall 5 races)
+- **Seen:** of the 19 bows gained, 9 were crafted (the kit) and 9 came right after a skeleton's death near the bot, with its bone ("item bone 0 -> 1" in the same tick): drops walked over by chance. 1 is unread.
+- **Cause:** the kit's pickup (`bow_kit_pick`) wants string, feathers and flint; a dropped bow lying in sight is never walked to.
+- **Fix:** while string is wanted (no bow held, under 3 string) a seen bow lying within `pick_radius` is walked to like string, noted "bow kit: pick up Bow at <cell>". Test `a_seen_dropped_bow_is_picked_up_with_no_bow_held`.
+- **Not yet judged:** on a race.
