@@ -279,6 +279,9 @@ const HUT_MAX: u32 = 24;
 /// Ticks before dusk at which the surface walks stop: a walk back of up to 48 blocks and a hut
 /// of ten blocks, with room (overworld-leg wall 16).
 const DUSK_MARGIN: i64 = 1200;
+/// G3 (the sealed cave): a relocation within this of where the run began (blocks on the plane)
+/// is a bot that never got away from its start: the first explore leg alone is 44.
+const BOXED_START: f64 = 8.0;
 /// Ticks after a junk drop in which its kind coming back counts as the drop picked up again: the
 /// 40 ticks of a thrown stack's pick-up delay and the walk back over it.
 const REPICKUP_TICKS: u64 = 200;
@@ -5231,21 +5234,32 @@ impl Plan {
             // relocation cuts stairs up to the sky (by hand if need be: stone digs bare-handed in
             // 150 ticks, dropping nothing), not another explore leg. Race 47067473947 (main,
             // badlands): 7 of 14 bots spawned in a cave at y 44, walked into a pocket, and stood
-            // there to the cap, every leg and every relocation failing NoPath.
+            // there to the cap, every leg and every relocation failing NoPath; two more spawned in
+            // a pit on terracotta under the sky and never left their start. So also: within
+            // `BOXED_START` of where the run began.
+            let roofed = !world::stage::open_sky(w);
+            let at_start = w
+                .body
+                .is_some_and(|b| (b.pos[0] - origin[0]).hypot(b.pos[2] - origin[2]) < BOXED_START);
             if self.relocations >= 2
-                && !world::stage::open_sky(w)
+                && (roofed || at_start)
                 && let Some(t) = self.stairs_to_surface_for(
                     w,
-                    "relocate under rock: no way on, up to the sky",
+                    "relocate boxed in: no way on, up to the sky",
                     tick,
                 )
             {
                 self.note(
                     tick,
-                    "relocate: under rock, stairs up".to_owned(),
+                    "relocate: boxed in, stairs up".to_owned(),
                     format!(
-                        "relocation {} with no open sky over the head",
-                        self.relocations
+                        "relocation {}: {}",
+                        self.relocations,
+                        if roofed {
+                            "no open sky over the head"
+                        } else {
+                            "still where the run began"
+                        }
                     ),
                 );
                 return t;
@@ -8357,7 +8371,7 @@ mod bank_tests {
         assert!(
             p.events
                 .iter()
-                .any(|e| e.what == "relocate: under rock, stairs up")
+                .any(|e| e.what == "relocate: boxed in, stairs up")
         );
         let mut p = Plan::with_table(Aim::IronKit, table);
         p.relocate = true;
