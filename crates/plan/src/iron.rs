@@ -289,6 +289,11 @@ pub struct IronSearch {
     pub holds_dug: u32,
     /// G3 (the upper band): the tick the upper band was last noted.
     pub upper_said: Option<u64>,
+    /// G3 (night mining): the day whose night was last mined through, and the nights mined.
+    #[serde(default)]
+    pub night_day: Option<i64>,
+    #[serde(default)]
+    pub nights_mined: u32,
     // >>> G3 (the unhealed hold)
     /// In a hold: the tick health last rose (or the hold began) and the health then.
     pub heal_seen: Option<(u64, f32)>,
@@ -434,6 +439,9 @@ pub fn dark_ahead(sculk: &[Cell], feet: Cell, dir: (i32, i32), margin: i32) -> O
 }
 
 /// The iron rows: their blocks name iron ore.
+/// The night mine's depth: the mine-iron row's (config/goals.toml, iron's band peaks at 16).
+pub const NIGHT_MINE_DEPTH: i32 = 16;
+
 pub fn is_iron_row(blocks: &[BlockKind]) -> bool {
     blocks
         .iter()
@@ -1585,6 +1593,43 @@ impl Plan {
             format!("after {spent} ticks (wanted {})", rules.stock_logs),
         );
         false
+    }
+
+    /// G3 (night mining): after dusk, with a pickaxe held, the wood gather's night is mining
+    /// time: the iron row's search (stairs down, strips, ore and caves in sight) instead of a
+    /// shelter waited in. Judge race 47100479613 (badlands): 383 of 610 idle senses rows were at
+    /// night, eight bots waiting a whole night in a dug-in shelter, rs-l00-b05 in sand with a
+    /// pickaxe held. Under rock the search is its own shelter; the next dawn the wood gather
+    /// resumes. Noted once a night, "night: mining through it".
+    pub(crate) fn night_mine(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if !overworld || !crate::holds_pickaxe(w) || !self.dusk_near(w, tick) {
+            return None;
+        }
+        // A shelter begun stays the night's (its own phases close it at dawn).
+        if self.food_up.night.phase != crate::food::night::Phase::Day {
+            return None;
+        }
+        let day = w.day_time()?.div_euclid(24_000);
+        if self.iron.night_day != Some(day) {
+            self.iron.night_day = Some(day);
+            self.iron.nights_mined += 1;
+            let feet = w.body.map(|b| path::feet_cell(b.pos));
+            self.note(
+                tick,
+                format!("night: mining through it ({} nights)", self.iron.nights_mined),
+                format!("a pickaxe held at dusk, feet at {feet:?}: the iron row's search, no shelter wait"),
+            );
+        }
+        Some(self.mine(
+            w,
+            &[BlockKind::IronOre, BlockKind::DeepslateIronOre],
+            Some(NIGHT_MINE_DEPTH),
+            tick,
+        ))
     }
 
     /// The heading of a level tunnel at a mine row's depth, for the rows the search does not run

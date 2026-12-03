@@ -4877,6 +4877,10 @@ impl Plan {
             return Task::Idle;
         };
         // >>> food (78): wall 6, no walk to a log after dusk; a shelter instead (food::night).
+        // G3: with a pickaxe the night is mining time (iron::night_mine).
+        if let Some(t) = self.night_mine(w, tick) {
+            return t;
+        }
         if let Some(t) = self.night_wood(w, tick) {
             return t;
         }

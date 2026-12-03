@@ -304,3 +304,37 @@ fn on_dirt_the_pocket_is_dug_and_sealed() {
         );
     }
 }
+
+/// G3 (night mining): at dusk with a pickaxe held (and the cobblestone for the next, so the
+/// wood gather is the need), the night is mining time: noted once, no shelter waited in.
+#[test]
+fn at_dusk_with_a_pickaxe_the_night_is_mined() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::WoodenPickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 3));
+    w.held = 0;
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": night: mining through it (1 nights) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: no shelter (")
+            || n.contains("night: dug in by hand")
+            || n.contains("walk to log")),
+        "{all:#?}"
+    );
+}
