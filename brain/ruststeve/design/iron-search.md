@@ -5,10 +5,11 @@ type: reference
 tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@1d977b5b
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@0e5094e5
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
+  - "ruststeve:crates/plan/src/iron.rs#pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn cave_cell(w: &World, (x, y, z): Cell) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn cave_seen(w: &World, _eye: [f64; 3], c: Cell) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn look(w: &World, eye: [f64; 3], turn: u64, rules: &IronRules, kinds: &[BlockKind]) -> Look {"
@@ -64,6 +65,13 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 - **Sculk seen** (`is_sculk`: sculk, both sensors, the shrieker, the catalyst, the vein): a look's ray that stops on one, or passes a vein (it has no shape), records it (`IronSearch::sculk`, two apart, 512 kept); a new deep dark is said once ("iron search: deep dark: sculk seen at …").
 - **The margin** (`dark_margin` 16: a sensor hears within 8, a calibrated one within 16, a shrieker answers a sensor within 8 of it): ore `exposed_near` admitted within it is refused for the mine's walks and digs (`Plan::iron_dark`, "iron search: deep dark: ore refused at …"); ore and caves a look saw within it are never targets ("… cave refused at …"); a strip heading whose next six cells come within it is skipped ("iron search: deep dark: heading … refused"); feet within it relocate ("iron search: deep dark: relocate from …").
 - Sculk no ray reached steers nothing (`sculk_never_seen_steers_nothing`). Never mining sensors or shriekers, and the warden as `never_fight`, are lead-70's, not here.
+- **The way out** (G3): feet within the margin cut stairs up and away from the sculk ("deep dark: stairs up from"), the deep dark being low; the old relocation (an explore leg at the feet's height, which has no route through rock) only when stairs from that cell just failed. Race 47056591081 rs-l01-b10 relocated 168 times at y 8.
+
+## The upper band (G3)
+- An iron row with the feet at or over `upper_from` (130) runs its strip where it stands (`iron::upper_band`, noted "iron search: upper band at"), `upper_from` its depth: `ore_iron_upper` puts as much iron in rock over 130 as the middle band at 16 ([[mc-iron]]).
+
+## The shot hold's healing (G3)
+- A shot hold that gains no health in `hold_heal` (400) ticks ends ("shot hold: no healing") and none begins for `hold_rest` (1,200) unless health rises: regeneration needs food 18 (rs-l00-b02 of race 47056591081 held 28,000 ticks at 8 health, food 17).
 
 ## No X-ray
 - Every cell the search acts on was admitted by the one rule (`memory::sight`): a look's ray stops at the first block sight does not pass, so ore one block inside a cliff and a cave sealed in rock are never in a look; `cave_seen` and the strip's fresh rock ask `seen::source`. `defend::sight` (a line through cells seen exposed) is no longer used by the search (G3, the director's fence: `defend.rs` is not changed).
