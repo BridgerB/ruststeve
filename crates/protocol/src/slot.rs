@@ -119,19 +119,42 @@ pub fn component_name(id: i32) -> &'static str {
 /// as a varint), an optional custom colour (`ByteBufCodecs.INT`, four bytes), the custom
 /// effects (`MobEffectInstance.STREAM_CODEC` as a list) and an optional custom name
 /// (`STRING_UTF8`). A witch's potion (race 46140744043) carries no custom effects.
+///
+/// `enchantments` and `stored_enchantments` are `ItemEnchantments.STREAM_CODEC` (javap, probe
+/// 47064389191): a composite of one `ByteBufCodecs.map` from `Enchantment.STREAM_CODEC`
+/// (`holderRegistry(ENCHANTMENT)`, a registry id as a varint) to a `VAR_INT` level, the map's
+/// size a varint first; no tooltip flag. `dyed_color` is `DyedItemColor.STREAM_CODEC`, one
+/// `ByteBufCodecs.INT`. A ruined portal's chest window was cut at slot 18 (race 47059134752,
+/// "window 1, -17 slots ... shows nothing"; issue 84 wall 10): its loot's golden gear is
+/// enchanted at random.
 enum Codec {
     VarInt,
+    Int,
     Unit,
     PotionContents,
+    Enchantments,
 }
 
 fn codec(component_id: i32) -> Option<Codec> {
     match component_name(component_id) {
         "max_stack_size" | "max_damage" | "damage" | "repair_cost" => Some(Codec::VarInt),
+        "dyed_color" => Some(Codec::Int),
         "unbreakable" => Some(Codec::Unit),
         "potion_contents" => Some(Codec::PotionContents),
+        "enchantments" | "stored_enchantments" => Some(Codec::Enchantments),
         _ => None,
     }
+}
+
+/// Steps over an `ItemEnchantments` value: its size, then each enchantment's registry id and
+/// level, all varints.
+fn skip_enchantments(r: &mut Reader<'_>) -> Result<(), ParseError> {
+    let n = r.length()?;
+    for _ in 0..n {
+        r.varint()?;
+        r.varint()?;
+    }
+    Ok(())
 }
 
 /// Reads a `potion_contents` value: `Err(())` inside `Ok` when it holds custom effects, else
@@ -181,6 +204,10 @@ pub fn read_slot(r: &mut Reader<'_>) -> Result<Slot, ParseError> {
                 }
             }
             Some(Codec::Unit) => {}
+            Some(Codec::Int) => {
+                r.i32()?;
+            }
+            Some(Codec::Enchantments) => skip_enchantments(r)?,
             Some(Codec::PotionContents) => {
                 let Ok(p) = read_potion_contents(r)? else {
                     return Ok(Slot::Truncated {
@@ -444,6 +471,56 @@ mod tests {
         write_slot(&mut w, s);
         assert_eq!(read_slot(&mut Reader::new(&w.buf)), Ok(s));
         assert_eq!(Slot::item(1122, 1).potion(), None);
+    }
+
+    /// Issue 84 wall 10: a ruined portal's chest window was cut at an enchanted golden tool. Its
+    /// `enchantments` (a varint-counted map of registry id to level) and its wear read whole, a
+    /// dyed leather piece's colour too, and the next stack after them is read.
+    #[test]
+    fn enchanted_and_dyed_stacks_read_whole() {
+        let mut w = Writer::new();
+        w.varint(1);
+        w.varint(880);
+        w.varint(2);
+        w.varint(0);
+        w.varint(component("damage"));
+        w.varint(9);
+        w.varint(component("enchantments"));
+        w.varint(2);
+        w.varint(12);
+        w.varint(1);
+        w.varint(36);
+        w.varint(3);
+        w.varint(1);
+        w.varint(900);
+        w.varint(1);
+        w.varint(0);
+        w.varint(component("dyed_color"));
+        w.i32(0x00a0_6540);
+        w.varint(1);
+        w.varint(1010);
+        w.varint(1);
+        w.varint(0);
+        w.varint(component("stored_enchantments"));
+        w.varint(1);
+        w.varint(5);
+        w.varint(2);
+        w.u8(0xAB);
+        let mut r = Reader::new(&w.buf);
+        assert_eq!(
+            read_slot(&mut r),
+            Ok(Slot::Item {
+                item: 880,
+                count: 1,
+                wear: Wear {
+                    damage: Some(9),
+                    max_damage: None
+                },
+            })
+        );
+        assert_eq!(read_slot(&mut r), Ok(Slot::item(900, 1)));
+        assert_eq!(read_slot(&mut r), Ok(Slot::item(1010, 1)));
+        assert_eq!(r.u8(), Ok(0xAB));
     }
 
     #[test]
