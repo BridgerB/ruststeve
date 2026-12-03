@@ -1509,6 +1509,13 @@ hold_rest = 1200
 # calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a
 # spruce's crown.
 canopy_drop = 3
+# The upper iron band (ore_iron_upper in the 26.1.2 jar: 90 veins a chunk, size 9, a triangle from
+# y 80 to 384 with its peak at 232, in every overworld biome; brain/game/mc-iron.md) holds 0.19
+# veins a layer a chunk at y 130 against the middle band's 0.25 at its peak (y 16), in stone, with
+# no deepslate, lava caves or deep dark. An iron row with the feet at or over 130 strips where it
+# stands instead of 114 or more stairs down. Race 47056591081: pale-garden's bots spawned at 132
+# to 150, saw 188 ores over y 80, and spent 101,160 ticks in stairs.
+upper_from = 130
 # <<< iron search (gen)
 # >>> barter (82, docs/problems/barter.md, brain/ruststeve/design/barter.md): the barter's numbers.
 # The jar facts are probe 46181408588 (82-jar, docs/problems/barter-observe.md); numbers marked

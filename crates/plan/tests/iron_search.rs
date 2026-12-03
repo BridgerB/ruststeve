@@ -1102,3 +1102,62 @@ fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
     let w = world();
     assert!(p.canopy_down(&w, 30).is_none());
 }
+
+// >>> G3: the upper band (brain/game/mc-iron.md).
+
+/// Stone from y 0 to 159, air over it; the feet at (0, 140, 0) in a carved cell: a mountain's
+/// rock in the upper iron band.
+fn mountain() -> World {
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    let mut sections = vec![section(BlockKind::Stone); 10];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 6));
+    let col = Arc::new(Column { min_y: 0, sections });
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    place_body(&mut w, [0.5, 140.0, 0.5]);
+    carve(&mut w, (0, 140, 0));
+    carve(&mut w, (0, 141, 0));
+    w
+}
+
+/// Race 47056591081's pale-garden bots spawned at y 132 to 150 and cut stairs down to the middle
+/// band's 16. At or over `upper_from` an iron row is in the upper band: its strip runs where the
+/// feet are, a level tunnel, not stairs down.
+#[test]
+fn in_the_upper_band_the_strip_runs_where_the_feet_stand() {
+    let rules = IronRules::default();
+    let up = f64::from(rules.upper_from);
+    assert!(iron::upper_band(&IRON, up, &rules));
+    assert!(iron::upper_band(&IRON, up + 20.0, &rules));
+    assert!(
+        !iron::upper_band(&IRON, up - 0.5, &rules),
+        "under it: the middle band"
+    );
+    assert!(
+        !iron::upper_band(&[BlockKind::CoalOre], up + 20.0, &rules),
+        "iron rows only"
+    );
+    let w = mountain();
+    let mut p = Plan::new(Aim::IronKit);
+    let t = p.iron_search(&w, &IRON, (1, 0), Some(rules.upper_from), true, 0);
+    match &t {
+        Some(Task::Stairs(s)) => assert!(s.level_only && !s.up, "a level strip: {s:?}"),
+        other => panic!("a strip at the feet's height, not {other:?}"),
+    }
+    assert_eq!(p.iron.counts.strips, 1, "{:#?}", p.events);
+}

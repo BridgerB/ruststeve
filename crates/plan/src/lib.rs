@@ -5935,6 +5935,36 @@ impl Plan {
         // At the row's depth, the lowest feet height its stairs go to (clojurecraft's
         // `:goal/depth`), tunnel along instead (issue 13b; docs/problems/iron-kit.md wall 1).
         let deep = depth.is_some_and(|d| w.body.is_some_and(|b| b.pos[1] <= f64::from(d)));
+        // >>> G3 (brain/game/mc-iron.md, the upper band): an iron row with the feet at or over
+        // `upper_from` strips where it stands, `upper_from` its depth, instead of stairs down
+        // to the middle band. Race 47056591081's pale-garden bots spawned at y 132 to 150, saw
+        // 188 ores over y 80, and spent 101,160 ticks in stairs, most of them down.
+        let upper = w
+            .body
+            .is_some_and(|b| iron::upper_band(blocks, b.pos[1], &iron::IronRules::default()));
+        let (depth, deep) = if upper {
+            if self
+                .iron
+                .upper_said
+                .is_none_or(|t| tick.saturating_sub(t) >= iron::UPPER_SAID_TICKS)
+                && let Some(b) = w.body
+            {
+                self.iron.upper_said = Some(tick);
+                self.iron.counts.upper += 1;
+                self.note(
+                    tick,
+                    format!("iron search: upper band at {:?}", path::feet_cell(b.pos)),
+                    format!(
+                        "feet at or over y {}: the strip where it stands, no stairs down",
+                        iron::IronRules::default().upper_from
+                    ),
+                );
+            }
+            (Some(iron::IronRules::default().upper_from), true)
+        } else {
+            (depth, deep)
+        };
+        // <<< G3
         // >>> iron search (gen): an iron row searches before the old tunnel, which walked its own
         // tunnel again, and before the stairs down: ore and caves in sight on the way down, a
         // strip at its depth (docs/problems/iron-search.md).

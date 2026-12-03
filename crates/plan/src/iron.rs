@@ -119,6 +119,8 @@ pub struct IronRules {
     /// On a tree's crown with no way down, the leaves under the feet are dug only when the fall
     /// after is at most this many open cells onto a floor seen.
     pub canopy_drop: i32,
+    /// G3 (the upper band): an iron row with the feet at or over this strips where it stands.
+    pub upper_from: i32,
 }
 
 impl Default for IronRules {
@@ -156,6 +158,7 @@ impl Default for IronRules {
             hold_heal: 400,  // G3: the unhealed hold
             hold_rest: 1200, // G3
             canopy_drop: 3,
+            upper_from: 130, // G3
         }
     }
 }
@@ -237,6 +240,8 @@ pub struct IronCounts {
     pub tunnel_spent: u32,
     /// Leaves dug under the feet on a tree's crown with no way down.
     pub canopy_digs: u32,
+    /// G3: times the upper band's strip was taken (noted at most once in `UPPER_SAID_TICKS`).
+    pub upper: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -271,6 +276,8 @@ pub struct IronSearch {
     pub holds: u32,
     pub holds_cover: u32,
     pub holds_dug: u32,
+    /// G3 (the upper band): the tick the upper band was last noted.
+    pub upper_said: Option<u64>,
     // >>> G3 (the unhealed hold)
     /// In a hold: the tick health last rose (or the hold began) and the health then.
     pub heal_seen: Option<(u64, f32)>,
@@ -321,6 +328,15 @@ pub struct DarkCounts {
     pub last: Option<(Cell, u64)>,
     // <<< G3
 }
+
+/// G3 (the upper band, brain/game/mc-iron.md): an iron row with the feet at or over
+/// `upper_from` strips where it stands, `upper_from` its depth.
+pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {
+    is_iron_row(blocks) && feet_y >= f64::from(rules.upper_from)
+}
+
+/// G3: the upper band is noted at most once in this many ticks.
+pub const UPPER_SAID_TICKS: u64 = 1200;
 
 // G3: a relocation from the deep dark at the same feet within this many ticks of the last is
 // stairs that did not get away (refused or failed at once): the old relocation then.
@@ -1015,7 +1031,7 @@ impl Plan {
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
                  strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
                  refused {}, headings refused {}, relocations {}; ore walks ending short {}; \
-                 other rows' tunnels fresh {} turned {} spent {}; canopy digs {}",
+                 other rows' tunnels fresh {} turned {} spent {}; canopy digs {}; upper band {}; deep dark climbs {}; unhealed holds {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -1043,7 +1059,10 @@ impl Plan {
                 c.tunnel_fresh,
                 c.tunnel_turned,
                 c.tunnel_spent,
-                c.canopy_digs
+                c.canopy_digs,
+                c.upper,
+                self.iron.dark.climbs,
+                self.iron.holds_unhealed
             ),
         );
     }
