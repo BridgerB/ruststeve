@@ -41,4 +41,4 @@ depth = 0.1875
 # Issue 72's switch (plan::path::CLIMB_ON, read at compile time): false and no route climbs a
 # ladder or vine (the walker as before 72a), so a race has a climb-off arm on the same commit.
 # The physics climbs whatever the switch says: the server does.
-on = true
+on = false
