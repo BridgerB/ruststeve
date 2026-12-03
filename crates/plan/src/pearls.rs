@@ -80,6 +80,10 @@ pub struct PearlRules {
     /// Where the hunt goes first (x, z), by known geography (Bridger's ruling); `None` hunts
     /// where the bot stands.
     pub hunt_point: Option<[i32; 2]>,
+    // >>> gen-g4 (docs/problems/seeds.md wall 3)
+    /// The hunt point from what was seen (`seen_hunt_point`) in place of `hunt_point`.
+    pub hunt_point_seen: bool,
+    // <<< gen-g4
     pub look_out_far_min: f64,
     pub look_out_near_min: f64,
     pub look_out_far_max: f64,
@@ -134,6 +138,7 @@ impl Default for PearlRules {
             cube_near: 3.0,
             look_out_reach: 4,
             hunt_point: None,
+            hunt_point_seen: false,
             look_out_far_min: 24.0,
             look_out_near_min: 30.0,
             look_out_far_max: 36.0,
@@ -592,6 +597,10 @@ pub struct PearlState {
     pub hunt_point_walks: u32,
     #[serde(default)]
     pub hunt_point_fails: u32,
+    // >>> gen-g4: the seen hunt point last noted.
+    #[serde(default)]
+    pub seen_hunt_point: Option<[i32; 2]>,
+    // <<< gen-g4
     #[serde(default)]
     pub angers: u32,
     #[serde(default)]
@@ -888,7 +897,54 @@ pub enum Placed {
     Cannot(&'static str),
 }
 
+// >>> gen-g4 (docs/problems/seeds.md wall 3)
+/// The hunt point from what was seen: the centre of the known warped-forest column (memory's
+/// `forests`, each known from warped blocks seen with an exposed face) with the most warped signs
+/// less basalt signs (magma cubes spawn on delta ground), the nearest to `feet` on a tie. With
+/// the score and the column's warped signs, for the note. `None` when no forest is known.
+pub fn seen_hunt_point(w: &World, feet: path::Cell) -> Option<([i32; 2], i64, usize)> {
+    w.memory
+        .forests()
+        .iter()
+        .map(|&(cx, cz)| {
+            let s = w.memory.biome_signs_in_column(cx, cz);
+            let score = i64::try_from(s.warped).unwrap_or(i64::MAX)
+                - i64::try_from(s.basalt).unwrap_or(i64::MAX);
+            let c = [cx * 16 + 8, cz * 16 + 8];
+            let d = i64::from(c[0] - feet.0).pow(2) + i64::from(c[1] - feet.2).pow(2);
+            (score, std::cmp::Reverse(d), c, s.warped)
+        })
+        .max_by_key(|(score, d, c, _)| (*score, *d, std::cmp::Reverse(*c)))
+        .map(|(score, _, c, warped)| (c, score, warped))
+}
+// <<< gen-g4
+
 impl Plan {
+    // >>> gen-g4 (docs/problems/seeds.md wall 3)
+    /// The hunt point in force: the seen one under `hunt_point_seen` (a note when it changes),
+    /// else the config's.
+    fn hunt_point_now(&mut self, w: &World, r: &PearlRules, tick: u64) -> Option<[i32; 2]> {
+        if !r.hunt_point_seen {
+            return r.hunt_point;
+        }
+        let feet = path::stand_cell(w, w.body?.pos);
+        let (c, score, warped) = seen_hunt_point(w, feet)?;
+        if self.pearls.seen_hunt_point != Some(c) {
+            self.pearls.seen_hunt_point = Some(c);
+            self.note(
+                tick,
+                format!("hunt point seen: ({}, {})", c[0], c[1]),
+                format!(
+                    "the known forest column with the most warped signs less basalt: {warped} \
+                     warped, score {score}, of {} forest columns; feet {feet:?}",
+                    w.memory.forests().len()
+                ),
+            );
+        }
+        Some(c)
+    }
+    // <<< gen-g4
+
     /// The hunt's numbers: the goal table's `[pearls]`, else the defaults.
     fn pearl_rules(&self) -> PearlRules {
         let r = self
@@ -3058,7 +3114,11 @@ impl Plan {
         // steering by known geography to win): P1's measured spot in the forest's main body
         // (race 45534565509: a ticking enderman within 32 in 60 of 61 rows, no cubes), by the far
         // walk (piglins shunned at 24, cubes at 8); 3 failed searches and the hunt stays here.
-        if let Some([hx, hz]) = self.pearl_rules().hunt_point
+        // >>> gen-g4: the seen point under `hunt_point_seen`
+        let rules_now = self.pearl_rules();
+        let point_now = self.hunt_point_now(w, &rules_now, tick);
+        // <<< gen-g4
+        if let Some([hx, hz]) = point_now
             && self.pearls.burrow.is_none()
             && !self.pearls.at_hunt_point
         {
@@ -3269,7 +3329,10 @@ impl Plan {
             // of it, the open floor round O, less delta ground within 16; the best is taken.
             let mut anchors = vec![feet];
             let away = self.pearls.moved_from.last().map(|m| (*m, r.burrow_move));
-            anchors.extend(supply_anchors(w, &seen, feet, away, r.hunt_point));
+            // >>> gen-g4
+            let point = self.hunt_point_now(w, &r, tick);
+            anchors.extend(supply_anchors(w, &seen, feet, away, point));
+            // <<< gen-g4
             let mut best: Option<(i64, Burrow)> = None;
             let mut why: Vec<(&'static str, u32)> = Vec::new();
             for a in anchors {
@@ -3329,7 +3392,7 @@ impl Plan {
                 // seen there lately, no delta ground, near the hunt point).
                 if let Some(last) = self.pearls.moved_from.last().copied()
                     && let Some(a) =
-                        supply_anchors(w, &seen, feet, Some((last, r.burrow_move)), r.hunt_point)
+                        supply_anchors(w, &seen, feet, Some((last, r.burrow_move)), point)
                             .into_iter()
                             // A place three walks failed to reach is dropped (race 45588764709
                             // lane 4 began the same far walk 15 times, stuck at its first cell).

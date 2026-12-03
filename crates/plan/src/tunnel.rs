@@ -626,6 +626,10 @@ pub struct Travel {
     #[serde(default)]
     pub search_leg: Option<Cell>,
     // <<< G4
+    // >>> gen-g4: fortress breaches begun (`Plan::fortress_breach`).
+    #[serde(default)]
+    pub breaches: u32,
+    // <<< gen-g4
 }
 
 /// What a stretch of route does, for the note: "stairs up", "level" or "stairs down".

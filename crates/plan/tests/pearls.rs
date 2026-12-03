@@ -471,6 +471,10 @@ fn the_rules_load_from_the_goal_table() {
     let mut loaded = t.pearls.clone();
     assert_eq!(loaded.hunt_point, Some([490, 5]));
     loaded.hunt_point = None;
+    // gen-g4 (docs/problems/seeds.md wall 3): the race reads the seen point; the default keeps
+    // the given point so the hand-built tests stay on it.
+    assert!(loaded.hunt_point_seen);
+    loaded.hunt_point_seen = false;
     assert_eq!(
         loaded,
         PearlRules::default(),
