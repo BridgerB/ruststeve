@@ -214,12 +214,6 @@ pub struct Defend {
     /// A crowd kept the fight from letting its foe come (noted once).
     #[serde(default)]
     pub crowd_noted: bool,
-    /// 75d: the blaze fight's weave across a volley's line (`weave_keys`), and whether it ran
-    /// the last tick.
-    #[serde(default)]
-    pub weave: crate::footwork::WeaveCounts,
-    #[serde(default)]
-    pub weaving: bool,
     // <<< footwork (75)
 }
 
@@ -1097,8 +1091,6 @@ impl Defend {
             swarm_noted: false,
             let_come: 0,
             crowd_noted: false,
-            weave: crate::footwork::WeaveCounts::default(),
-            weaving: false,
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1361,52 +1353,6 @@ impl Defend {
                 self.dig_in_failed = true;
                 None
             }
-        }
-    }
-
-    /// 75d: a blaze fight's weave (`footwork::weave`): with a volley coming (a charged blaze that
-    /// sees the bot, a fireball at it), the side keys across its line on the fight's controls,
-    /// the look kept on the foe; on the spawner's deck, never off it. Noted at each start and
-    /// counted. The fight's controls as they were with no volley, footwork off or no way across.
-    fn weave_keys(
-        &mut self,
-        w: &World,
-        body: &physics::Body,
-        post: Option<crate::path::Cell>,
-        face: Controls,
-    ) -> Controls {
-        let feet = crate::path::feet_cell(body.pos);
-        let on_deck = post.filter(|sp| on_post(feet, *sp));
-        let mv = (self.kind == EntityKind::Blaze)
-            .then(crate::footwork::FootRules::compiled)
-            .and_then(Result::ok)
-            .filter(|fr| fr.enabled)
-            .and_then(|_| crate::footwork::volley_from(w))
-            .and_then(|(id, from)| {
-                let stay = |c: crate::path::Cell| on_deck.is_none_or(|sp| on_post(c, sp));
-                crate::footwork::weave(w, body, from, self.side, &stay).map(|m| (id, m))
-            });
-        let Some((id, mv)) = mv else {
-            self.weaving = false;
-            return face;
-        };
-        if let crate::footwork::Move::Circle(side) = mv {
-            self.side = side;
-        }
-        self.weave.ticks += 1;
-        if !self.weaving {
-            self.weave.weaves += 1;
-            self.notes.push(format!(
-                "footwork: weave across the volley of {id} in the fight on {:?} {} ({} weaves)",
-                self.kind, self.foe, self.weave.weaves
-            ));
-        }
-        self.weaving = true;
-        let (_, _, left, right) = mv.keys();
-        Controls {
-            left,
-            right,
-            ..face
         }
     }
 
@@ -2337,7 +2283,7 @@ impl Defend {
                             ..still
                         }
                     }
-                    None => self.weave_keys(w, &body, post, face),
+                    None => face,
                 };
                 // On the deck with the foe out of reach, a rod lying on the deck is walked onto
                 // first: the fight would hold the bot where it stands while rods lay a cell or two

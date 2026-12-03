@@ -286,61 +286,6 @@ pub fn step_up_way(w: &World, body: &Body, yaw: f64) -> bool {
         && air((feet.0, feet.1 + 2, feet.2))
 }
 
-// >>> 75d: the weave (docs/problems/footwork.md "The blaze fight")
-/// What a volley comes from, for the weave: the nearest small fireball coming at the bot, else
-/// the nearest charged blaze that sees it (`shield::threats`, fireballs first): its id and where
-/// it is. A blaze aims each fireball at where the bot stands when it fires
-/// (`BlazeAttackGoal.tick`: the line from the blaze to the target's position that tick, a spread
-/// and no lead), so a body moving across that line is where the fireball was not aimed. Arrows
-/// are the shield's, not the weave's.
-pub fn volley_from(w: &World) -> Option<(i32, [f64; 3])> {
-    crate::shield::threats(w)
-        .into_iter()
-        .find(|t| t.kind != crate::shield::ThreatKind::Arrow)
-        .map(|t| (t.id, t.pos))
-}
-
-/// The cell the body steps into along `yaw` (the 0.9 ahead `open_way` tests).
-pub fn ahead_cell(body: &Body, yaw: f64) -> crate::path::Cell {
-    let rad = yaw.to_radians();
-    crate::path::feet_cell([
-        body.pos[0] - rad.sin() * 0.9,
-        body.pos[1],
-        body.pos[2] + rad.cos() * 0.9,
-    ])
-}
-
-/// The weave against a volley from `from`: across its line (`Move::Circle`), to `side` first and
-/// the other side when that way is shut, each step onto ground `open_way` passes and `stay` keeps
-/// (a blaze fight's deck). `None` off the ground, in water or lava, or with both ways shut.
-pub fn weave(
-    w: &World,
-    body: &Body,
-    from: [f64; 3],
-    side: Side,
-    stay: &dyn Fn(crate::path::Cell) -> bool,
-) -> Option<Move> {
-    if !body.on_ground || body.in_water || body.in_lava {
-        return None;
-    }
-    let facing = crate::walk::yaw_to(body.pos, from);
-    [Move::Circle(side), Move::Circle(side.other())]
-        .into_iter()
-        .find(|m| {
-            m.heading(facing)
-                .is_some_and(|y| open_way(w, body, y) && stay(ahead_cell(body, y)))
-        })
-}
-
-/// What the weave did, for the ledger: ticks across a volley's line and the episodes (a weave
-/// begun after a tick with none).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct WeaveCounts {
-    pub ticks: u32,
-    pub weaves: u32,
-}
-// <<< 75d
-
 /// The melee foe as the fight sees it: its feet, its kind and when its next blow can land.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Foe {
