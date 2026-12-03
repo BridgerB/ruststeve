@@ -113,3 +113,30 @@ tests = "a pale garden spawn: the creaking at night, pale oak, no ocean near"
 name = "shore"
 value = 11
 tests = "a shore spawn by a warm ocean: water and a coast from the first minute"
+
+[[seed]]
+# Issue 84: a structure in view of spawn (probe 46972148810, `locate` from spawn on 26.1.2): a
+# savanna village 112 blocks east and a ruined portal 144. It tests a village detour.
+name = "near-village"
+value = 100
+tests = "structures near spawn: a savanna village (112 blocks) and a ruined portal (144)"
+
+[[seed]]
+# Issue 84: a ruined portal 32 blocks from spawn (probe 46972148810). It tests a ruin's chest and
+# obsidian taken early.
+name = "near-portal"
+value = 128
+tests = "structures near spawn: a ruined portal (32 blocks)"
+
+[[seed]]
+# Issue 84: a shipwreck 22 blocks from spawn (probe 46972148810, at (-256, ~, -96)); the next
+# village 381 and ruined portal 249. It tests a wreck's iron for the first tools.
+name = "near-wreck"
+value = 101
+tests = "structures near spawn: a shipwreck (22 blocks)"
+
+[[seed]]
+# Issue 84: a mountain ruined portal 80 blocks from spawn (probe 46972148810, at (80, ~, 0)).
+name = "mountain-portal"
+value = 109
+tests = "structures near spawn: a mountain ruined portal (80 blocks)"
