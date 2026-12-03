@@ -88,3 +88,13 @@ Race 46986280367 (21f28422, far-fortress nether snapshot, solo, 1 lane, to the 7
 Fix: the supply also looks at the first step of each new travel leg (`Task::Stairs` or `Task::Explore`, a serial not yet looked at, `leg_seen`), and cuts that leg for a gather, a pickaxe or the boots (`barter supply between legs`). A leg is never cut past its first step. Test: `a_travel_leg_just_begun_is_cut_once_for_gold_in_reach`.
 
 Race 47006859800 (f29ed2e6, the same snapshot, 2 lanes): the leg check fired 5 times, but each time on the gather's own walk at its first step, which gave the walk's cluster up in the step it began (`barter gather cluster given up`, 5 of 5): 0 gold dug. Fix: a task the supply begins is marked looked at (`leg_seen`). Both bots died to piglins before tick 4,400 (lane 0 at 5.6 health after a magma cube, lane 1 to arrows from 3,480): with no gold worn every piglin is hostile, so the gather's gold for golden boots is also the bot's safety in the Nether.
+
+Race 47010843340 (542a5263, the same snapshot, 2 lanes): the gather works. Lane 0 dug 11 ores by tick 2,960 and wore golden boots from 3,900, reached the fortress stage at 52,800 alive, and held 6 nuggets (1 ingot is the start's need) for the rest of the run with no gold dug after 2,960 (the path that passed seen gold wrote nothing; `barter gather none` now says why). Lane 1 died to a ghast at 920 while tunnelling, no barter task in hand.
+
+### 10. The quiet rule's health line held every gather while health never mended (fix in test, 2026-12-02)
+
+Race 47018092939 (5190cbc6, the same snapshot) lane 0: from tick 2,120 to past 28,000 the bot sat at 8.9 health with food 14 (no regeneration under 18; the bot eats under 14), and `barter_quiet` asked for `engage_health` 18: `barter held: not quiet` 35 times, no gather, no start. Fix: the quiet line is over `danger_health` (8), with the shooter and fresh-hit rules kept (wall 5's skeleton is held by those). Counted: `barter quiet under engage health`. Test: `no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh`.
+
+### 11. The barter's crafts failed in a burst and the run ended stuck (fix in test, 2026-12-02)
+
+Race 47018092939 lane 1: 10 ores dug, 36 nuggets at tick 1,900, a table placed for the ingots, then 12 crafts begun in 100 ticks, each failing `Missing` or `TooManyClicks` while the table and nugget slots were still landing (6 nuggets left on the cursor); the planner's 12 failures in a row ended the run `stuck` at 2,000. Fix: after 2 failed tasks in a row a barter craft waits `craft_settle_ticks` (40), and at `craft_fails_max` (6) none is begun (`barter craft held: settling`, `barter craft given up: failures in a row`). Test: `a_barter_craft_waits_after_failures_and_stops_at_the_cap`.

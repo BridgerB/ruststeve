@@ -1573,6 +1573,11 @@ pick_tasks = 6
 # for a stand in its own tunnel, 27 off the piglin).
 partner_near = 9.0
 partner_walks = 3
+# Wall 11: after 2 failed tasks in a row a barter craft waits 40 ticks for the inventory to settle
+# (race 47018092939 lane 1: the slots landed 40 to 80 ticks after the crafts that failed Missing),
+# and at 6 none is begun, half the planner's stuck line of 12.
+craft_settle_ticks = 40
+craft_fails_max = 6
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No

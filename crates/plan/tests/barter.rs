@@ -1291,6 +1291,42 @@ fn golden_boots_are_made_early_from_nuggets_at_a_held_table() {
     assert_eq!(noted(&p, "barter boots early"), 0);
 }
 
+#[test]
+fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
+    // Wall 11: two failed tasks in a row hold the craft `craft_settle_ticks`; at
+    // `craft_fails_max` none is begun, short of the planner's stuck line.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.failed_in_row = 2;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft held: settling"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    p.barter_step(&w, 100 + rules().craft_settle_ticks);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft given up: failures in a row"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+}
+
 // --- the gather's walk (wall 4): one walk a cluster, no piglin near the gold, a way back ---
 
 /// An ore 5 east on the open floor, out of reach: a walk, every move level, so reversible.
@@ -1423,13 +1459,20 @@ fn no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh() {
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter held: not quiet"), 1, "{:?}", notes(&p));
-    // Hurt under engage_health, nothing near.
+    // At danger_health, nothing near: no gather (the danger row holds it first).
     let mut w = ore_world(ore);
-    w.player.health = Some(12.0);
+    w.player.health = Some(8.0);
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
-    assert_eq!(noted(&p, "barter gather"), 0);
-    assert_eq!(noted(&p, "barter held: not quiet"), 1);
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+    // Under engage_health but over danger, nothing near, no hit: the gather goes (wall 10:
+    // health never mends under food 18), noted.
+    let mut w = ore_world(ore);
+    w.player.health = Some(8.9);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter quiet under engage health"), 1);
     // Quiet: the gather goes.
     let w = ore_world(ore);
     let mut p = Plan::with_table(Aim::Race, table());

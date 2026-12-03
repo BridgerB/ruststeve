@@ -103,6 +103,8 @@ pub struct BarterRules {
     pub pick_tasks: u32,
     pub partner_near: f64,
     pub partner_walks: u32,
+    pub craft_settle_ticks: u64,
+    pub craft_fails_max: u32,
 }
 
 impl Default for BarterRules {
@@ -155,6 +157,8 @@ impl Default for BarterRules {
             pick_tasks: 6,
             partner_near: 9.0,
             partner_walks: 3,
+            craft_settle_ticks: 40,
+            craft_fails_max: 6,
         }
     }
 }
@@ -948,6 +952,9 @@ pub struct BarterState {
     /// The serial of the last travel leg the supply looked at (`barter supply between legs`).
     #[serde(default)]
     pub leg_seen: u64,
+    /// The tick a craft held after failures may be tried again (`craft_settle_ticks`, wall 11).
+    #[serde(default)]
+    pub craft_settle: Option<u64>,
 }
 
 /// The barter's controls while it stands: a look.
@@ -1731,17 +1738,19 @@ impl Plan {
     }
 
     /// Whether the planner's own safety rows have nothing to answer, so the barter may begin
-    /// work (a gather, a start): health at or over `engage_health` (the rest's line), no shooter
+    /// work (a gather, a start): health over `danger_health` (wall 10: race 47018092939 lane 0
+    /// sat at 8.9 health with food 14 for 26,000 ticks, no regeneration under food 18, and the
+    /// old `engage_health` line of 18 held every gather), no shooter
     /// in range (`cover::shooters`' kinds and ranges, a calm piglin not one), and no hit in
     /// `quiet_ticks`. Race 46874463690 lane 1: a
     /// skeleton shooting every 60 ticks, the gather dug seven ores between its arrows ahead of
     /// the cover row, from 17.5 health to 7.9 before the bot took cover, and it died. Noted once
     /// a `note_every` when it holds the barter back: `barter held: not quiet`.
     fn barter_quiet(&mut self, w: &World, tick: u64, r: &BarterRules) -> bool {
-        let engage = self
+        let danger = self
             .table
             .as_ref()
-            .map_or(18.0, |t| t.survival.engage_health);
+            .map_or(8.0, |t| t.survival.danger_health);
         let health = w.player.health.unwrap_or(0.0);
         // `cover::shooters`'s kinds and ranges, but a calm piglin (an adult, not aggressive) is
         // the barter's partner, not a shooter: counted, it would hold every start.
@@ -1763,7 +1772,23 @@ impl Plan {
             .filter(|h| h.at_tick <= tick && tick - h.at_tick < r.quiet_ticks)
             .map(|h| h.at_tick)
             .max();
-        if health >= engage && shooters == 0 && hit.is_none() {
+        if health > danger && shooters == 0 && hit.is_none() {
+            let engage = self
+                .table
+                .as_ref()
+                .map_or(18.0, |t| t.survival.engage_health);
+            if health < engage {
+                // Wall 10's path, counted: quiet under the old line.
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "quiet low",
+                    "barter quiet under engage health".to_owned(),
+                    format!(
+                        "health {health:.1} (danger {danger}, engage {engage}), no shooter, no hit"
+                    ),
+                );
+            }
             return true;
         }
         self.barter_note(
@@ -1772,7 +1797,7 @@ impl Plan {
             "not quiet",
             "barter held: not quiet".to_owned(),
             format!(
-                "health {health:.1} (engage {engage}), {shooters} shooters in range, last hit {}",
+                "health {health:.1} (danger {danger}), {shooters} shooters in range, last hit {}",
                 hit.map_or_else(|| "none".to_owned(), |t| format!("at {t}"))
             ),
         );
@@ -2139,6 +2164,9 @@ impl Plan {
     ) -> Option<Option<Controls>> {
         let g = Gold::held(w);
         let rec = recipe(id)?;
+        if self.barter_craft_held(tick, id) {
+            return None;
+        }
         if !table {
             self.barter_row(tick, Row::Craft, || format!("{g:?} held: {id}"));
             self.barter.progress_at = tick;
@@ -2183,6 +2211,50 @@ impl Plan {
             format!("barter craft {} toward a table for {id}", make.id),
         );
         Some(None)
+    }
+
+    /// Wall 11: after two failed tasks in a row a craft waits `craft_settle_ticks` for the
+    /// inventory to settle, and at `craft_fails_max` none is begun (race 47018092939 lane 1:
+    /// the nuggets' crafts began again in the step each failed, `Missing` while the slots
+    /// were still landing, and the run ended stuck at 12 failures in a row).
+    fn barter_craft_held(&mut self, tick: u64, id: &str) -> bool {
+        let r = self.barter_rules();
+        if self.failed_in_row < 2 {
+            self.barter.craft_settle = None;
+            return false;
+        }
+        if self.failed_in_row >= r.craft_fails_max {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "craft fails",
+                "barter craft given up: failures in a row".to_owned(),
+                format!(
+                    "{} tasks failed in a row; {id} not begun",
+                    self.failed_in_row
+                ),
+            );
+            return true;
+        }
+        let until = *self
+            .barter
+            .craft_settle
+            .get_or_insert(tick + r.craft_settle_ticks);
+        if tick < until {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "craft settle",
+                "barter craft held: settling".to_owned(),
+                format!(
+                    "{} tasks failed in a row; {id} waits to tick {until}",
+                    self.failed_in_row
+                ),
+            );
+            return true;
+        }
+        self.barter.craft_settle = None;
+        false
     }
 
     /// The table the barter placed taken along, once (`carry_table`), so the next craft has one:
