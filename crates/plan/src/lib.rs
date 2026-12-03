@@ -14,6 +14,7 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 pub mod bed; // beds (79)
+pub mod boat_trip; // boats (73b)
 // <<< base
 // >>> barter (82)
 pub mod barter;
@@ -605,6 +606,8 @@ pub enum Task {
     Escape(Box<escape::Escape>),
     /// Across water to a far shore: a relocation off an island (issue 13b), and its start.
     Swim(Box<escape::Escape>, u64),
+    /// Across water by boat: placed, boarded, paddled, left, broken and picked up (issue 73b).
+    Boat(Box<boat_trip::Trip>),
     /// A hostile mob near: fight it or back away (issue 12d).
     Defend(Box<defend::Defend>),
     /// Eating something held (issue 12c).
@@ -649,6 +652,7 @@ impl Task {
             Task::Enter(_) => "enter-portal",
             Task::Escape(_) => "escape",
             Task::Swim(..) => "swim",
+            Task::Boat(_) => "boat",
             Task::Defend(_) => "defend",
             Task::Eat(_) => "eat",
             Task::Hunt(_) => "hunt",
@@ -680,6 +684,7 @@ impl Task {
             | Task::Cast(_)
             | Task::Enter(_)
             | Task::Escape(_)
+            | Task::Boat(_)
             | Task::Swim(..)
             | Task::Defend(_)
             | Task::Eat(_)
@@ -1856,6 +1861,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => false,
         };
         // A strike, a change of the held slot or a click to place a block is weighed by the
@@ -2449,6 +2455,19 @@ impl Plan {
                 };
                 return self.after_cast(c, status, site, account, tick);
             }
+            Task::Boat(t) => {
+                let (c, status) = t.step(w, tick);
+                let (acts, said) = t.take_out();
+                self.acts.extend(acts);
+                for (what, why) in said {
+                    self.note(tick, what, why);
+                }
+                if status != TaskStatus::Running {
+                    self.task = Task::Idle;
+                    self.retry_at = tick;
+                }
+                return c;
+            }
             Task::Swim(e, since) => {
                 let (c, act) = e.step(w, tick);
                 self.acts.extend(act);
@@ -2536,6 +2555,7 @@ impl Plan {
                     | Task::Cast(_)
                     | Task::Enter(_)
                     | Task::Escape(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -2639,6 +2659,7 @@ impl Plan {
                     | Task::Cast(_)
                     | Task::Enter(_)
                     | Task::Escape(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -2980,7 +3001,7 @@ impl Plan {
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
         // cuts it, and a foe or hunger waits for the far shore (wall 24).
-        if matches!(self.task, Task::Swim(..))
+        if matches!(self.task, Task::Swim(..) | Task::Boat(_))
             && matches!(trap, None | Some(escape::TrapKind::Water))
         {
             return None;
@@ -3015,6 +3036,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => None,
         };
         // >>> E5 (walls 39, 44): a meal in hand is cut when the dragon comes in the End, and any
@@ -3086,6 +3108,7 @@ impl Plan {
                     | Task::Scoop(_)
                     | Task::Cast(_)
                     | Task::Enter(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -3396,6 +3419,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => return None,
         };
         self.acts.extend(act);
