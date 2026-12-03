@@ -176,6 +176,8 @@ pub struct Sim {
     pub eyes_shattered: u64,
     /// The End's dragon as the model plays it (issue 20h, `end::Dragon`), once summoned.
     pub dragon: Option<end::Dragon>,
+    /// Boats by entity id (issue 73, `boat`).
+    pub boats: BTreeMap<i32, boat::ModelBoat>,
 }
 
 fn wire(state: State, p: &S2c) -> Result<Wire, EncodeError> {
@@ -226,6 +228,7 @@ impl Sim {
             eyes_dropped: 0,
             eyes_shattered: 0,
             dragon: None,
+            boats: BTreeMap::new(),
         }
     }
 
@@ -394,7 +397,37 @@ impl Sim {
                 self.look = (*yaw, *pitch);
                 self.on_use_item(*sequence)
             }
-            (Phase::Play, C2s::Attack { entity }) => self.on_attack(*entity),
+            (Phase::Play, C2s::Attack { entity }) => match self.on_attack_boat(*entity) {
+                Some(done) => done, // boats (73)
+                None => self.on_attack(*entity),
+            },
+            // >>> boats (73)
+            (Phase::Play, C2s::Interact { entity, sneak, .. })
+                if self.boats.contains_key(entity) =>
+            {
+                self.on_interact(*entity, *sneak)
+                    .unwrap_or_else(|| Ok(Vec::new()))
+            }
+            (
+                Phase::Play,
+                C2s::MoveVehicle {
+                    x,
+                    y,
+                    z,
+                    yaw,
+                    on_ground,
+                    ..
+                },
+            ) => self.on_move_vehicle([*x, *y, *z], *yaw, *on_ground),
+            (Phase::Play, C2s::PaddleBoat { .. }) => Ok(Vec::new()),
+            // A rider's look alone moves nothing.
+            (Phase::Play, C2s::MovePlayerRot { yaw, pitch, .. }) => {
+                if self.teleport_pending.is_none() {
+                    self.look = (*yaw, *pitch);
+                }
+                Ok(Vec::new())
+            }
+            // <<< boats
             (Phase::Play, C2s::ClientCommand { action }) => self.on_client_command(*action),
             (
                 Phase::Play,
@@ -433,6 +466,7 @@ impl Sim {
         out.extend(self.mobs_added()?);
         out.extend(self.dragon_joined()?);
         out.extend(self.items_added()?);
+        out.extend(self.boats_added()?);
         out.push(self.teleport(self.pos)?);
         out.push(wire(
             State::Play,
@@ -805,6 +839,7 @@ impl Sim {
         out.extend(self.tick_digging()?);
         out.extend(self.tick_items()?);
         out.extend(self.tick_eyes()?);
+        out.extend(self.tick_boats()?);
         out.extend(self.tick_life()?);
         out.extend(self.tick_dragon()?);
         out.extend(self.tick_furnaces()?);
@@ -900,6 +935,7 @@ pub fn flat_world(radius: i32, ground_y: i32) -> Result<ModelWorld, EncodeError>
 }
 
 pub mod arrow;
+pub mod boat;
 pub mod chest;
 pub mod end;
 pub mod enderman;

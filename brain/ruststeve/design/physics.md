@@ -6,7 +6,7 @@ tags: [physics, movement, collision, water, packets, core]
 aliases: [water physics, swim up, water_height, water_pace_factor, config/swim.toml, physics crate, step, Body, Controls, strafe, back key, sprint, sprint_allowed, step_fed, move_player_pos_rot, movement packets, differential test, server corrections]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@8f79d2bc clojurecraft@be85a92
+verifiedAgainst: ruststeve@4c0b0a1b clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/physics/src/lib.rs#pub fn step(solid: &impl Solid, fluid: &impl FluidAt, body: &Body, controls: &Controls) -> Body {"
   - "ruststeve:crates/physics/src/lib.rs#pub fn sprint_allowed(body: &Body, food: Option<i32>, controls: &Controls) -> bool {"
@@ -72,6 +72,9 @@ The server does not move the player: the client simulates its own movement each 
 ## Issue 72: climbing (docs/problems/climb.md, config/climb.toml)
 - `Solid` is a trait whose `boxes_at` gives a block's boxes (a closure still gives its one box); `Shaped { solid, surface }` gives a ladder its 3/16 box against its wall by `facing` (`ladder_box`), and `step_fed` collides through it. `Surface.climb` is `Climb::Ladder(Facing)`, `Vine` (weeping, twisting, cave vines too) or `Scaffolding` (`Climb::of` by registry name, `BlockTags.CLIMBABLE`).
 - With a climbable at the feet's cell and no liquid, before the move the horizontal velocity is clamped to ±`CLIMB_CLAMP` (0.15000000596046448) and the fall to it, and sneaking (not in scaffolding) holds: a fall becomes 0 (`handleOnClimbable`). After the move, pressing into something or jump sets vy to `CLIMB_SPEED` 0.2 (in water only pressing; never in lava). A climb resets the fall distance.
+
+## Issue 73: boats (docs/problems/boats.md, config/boat.toml)
+- `physics::boat::tick` is `AbstractBoat.tick` of the 26.1.2 jar for a boat the player controls: the status (in water, under still or flowing water, on land, in air), `floatBoat`'s drag, gravity and lift, `controlBoat`'s turn and push, then the hull's move (1.375 by 0.5625, vertical first, then the longer horizontal axis, no step). Forward in water is 0.4 blocks a tick at the limit. Not modelled: the push of flowing water.
 
 ## See also
 - [[cc-physics]] - the original.

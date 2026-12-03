@@ -175,6 +175,7 @@ impl Session {
             | S2c::HurtAnimation { .. }
             | S2c::ProjectilePower { .. }
             | S2c::SetPassengers { .. }
+            | S2c::MoveVehicle { .. }
             | S2c::Explode { .. }
             | S2c::BlockEntityData { .. }
             | S2c::BlockDestruction { .. }

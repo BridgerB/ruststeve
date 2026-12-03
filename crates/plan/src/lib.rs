@@ -14,6 +14,7 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 pub mod bed; // beds (79)
+pub mod boat_trip; // boats (73b)
 // <<< base
 // >>> barter (82)
 pub mod barter;
@@ -113,6 +114,8 @@ pub mod shield;
 pub mod smelt;
 // Issue 77: the chest tasks.
 pub mod stash;
+// Issue 81: the walk back for a death's drops.
+pub mod recover;
 // >>> E4 (issue 20f): the crystals by pillar and strike.
 pub mod spikes;
 // <<< E4
@@ -603,6 +606,8 @@ pub enum Task {
     Escape(Box<escape::Escape>),
     /// Across water to a far shore: a relocation off an island (issue 13b), and its start.
     Swim(Box<escape::Escape>, u64),
+    /// Across water by boat: placed, boarded, paddled, left, broken and picked up (issue 73b).
+    Boat(Box<boat_trip::Trip>),
     /// A hostile mob near: fight it or back away (issue 12d).
     Defend(Box<defend::Defend>),
     /// Eating something held (issue 12c).
@@ -647,6 +652,7 @@ impl Task {
             Task::Enter(_) => "enter-portal",
             Task::Escape(_) => "escape",
             Task::Swim(..) => "swim",
+            Task::Boat(_) => "boat",
             Task::Defend(_) => "defend",
             Task::Eat(_) => "eat",
             Task::Hunt(_) => "hunt",
@@ -678,6 +684,7 @@ impl Task {
             | Task::Cast(_)
             | Task::Enter(_)
             | Task::Escape(_)
+            | Task::Boat(_)
             | Task::Swim(..)
             | Task::Defend(_)
             | Task::Eat(_)
@@ -986,6 +993,10 @@ pub struct Plan {
     #[serde(default)]
     pub structures: structures::StructuresState,
     // <<< structures (84)
+    // >>> recovery (issue 81): the deaths judged and the trip back in hand (`recover`).
+    #[serde(default)]
+    pub recover: recover::RecoverState,
+    // <<< recovery (issue 81)
     // >>> G4: the tool reserve's round (`reserve`).
     #[serde(default)]
     pub reserve: reserve::ReserveState,
@@ -1294,6 +1305,7 @@ impl Plan {
             reserve: reserve::ReserveState::default(),
             // <<< G4
             // <<< structures (84)
+            recover: recover::RecoverState::default(), // recovery (issue 81)
             relocations: 0,
             toward: None,
             travel: tunnel::Travel::default(),
@@ -1412,7 +1424,7 @@ impl Plan {
         self.note(
             tick,
             format!("died ({killer}) and respawned"),
-            format!("death {deaths}; items kept, the aim carries on"),
+            format!("death {deaths}; the aim carries on, the drops judged for recovery (issue 81)"),
         );
     }
 
@@ -1849,6 +1861,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => false,
         };
         // A strike, a change of the held slot or a click to place a block is weighed by the
@@ -2290,16 +2303,25 @@ impl Plan {
                 // <<< stash
                 Aim::Hold => Task::Idle,
             };
-            // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
-            let chosen = self.stash_gate(w, chosen, tick);
-            // <<< stash
-            // >>> structures (84): a detour to a seen structure when its loot is worth the walk.
-            let chosen = self.structures_gate(w, chosen, tick);
-            // >>> G4: no pickaxe and the makings of one: made before a digging task.
-            let chosen = self.reserve_gate(w, chosen, tick);
-            // <<< G4
-            // <<< structures (84)
-            self.begin(chosen);
+            // >>> recovery (issue 81): the walk back for a death's drops, ahead of the chest
+            // fetch and the structures (drops despawn; a chest keeps).
+            let (chosen, recovering) = self.recover_gate(w, chosen, tick);
+            if !recovering {
+                // <<< recovery (issue 81)
+                // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
+                let chosen = self.stash_gate(w, chosen, tick);
+                // <<< stash
+                // >>> structures (84): a detour to a seen structure when its loot is worth the
+                // walk.
+                let chosen = self.structures_gate(w, chosen, tick);
+                // >>> G4: no pickaxe and the makings of one: made before a digging task.
+                let chosen = self.reserve_gate(w, chosen, tick);
+                // <<< G4
+                // <<< structures (84)
+                self.begin(chosen);
+            } else {
+                self.begin(chosen); // recovery (issue 81)
+            }
         }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
         let remake = matches!(self.task, Task::Cast(_))
@@ -2433,6 +2455,19 @@ impl Plan {
                 };
                 return self.after_cast(c, status, site, account, tick);
             }
+            Task::Boat(t) => {
+                let (c, status) = t.step(w, tick);
+                let (acts, said) = t.take_out();
+                self.acts.extend(acts);
+                for (what, why) in said {
+                    self.note(tick, what, why);
+                }
+                if status != TaskStatus::Running {
+                    self.task = Task::Idle;
+                    self.retry_at = tick;
+                }
+                return c;
+            }
             Task::Swim(e, since) => {
                 let (c, act) = e.step(w, tick);
                 self.acts.extend(act);
@@ -2520,6 +2555,7 @@ impl Plan {
                     | Task::Cast(_)
                     | Task::Enter(_)
                     | Task::Escape(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -2623,6 +2659,7 @@ impl Plan {
                     | Task::Cast(_)
                     | Task::Enter(_)
                     | Task::Escape(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -2964,7 +3001,7 @@ impl Plan {
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
         // cuts it, and a foe or hunger waits for the far shore (wall 24).
-        if matches!(self.task, Task::Swim(..))
+        if matches!(self.task, Task::Swim(..) | Task::Boat(_))
             && matches!(trap, None | Some(escape::TrapKind::Water))
         {
             return None;
@@ -2999,6 +3036,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => None,
         };
         // >>> E5 (walls 39, 44): a meal in hand is cut when the dragon comes in the End, and any
@@ -3070,6 +3108,7 @@ impl Plan {
                     | Task::Scoop(_)
                     | Task::Cast(_)
                     | Task::Enter(_)
+                    | Task::Boat(_)
                     | Task::Swim(..)
                     | Task::Defend(_)
                     | Task::Eat(_)
@@ -3380,6 +3419,7 @@ impl Plan {
             | Task::Dragon(_)
             // <<< E5
             | Task::Give(_) // barter (82)
+            | Task::Boat(_)
             | Task::Swim(..) => return None,
         };
         self.acts.extend(act);

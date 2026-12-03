@@ -351,6 +351,16 @@ pub enum S2c {
         vehicle: i32,
         passengers: Vec<i32>,
     },
+    /// The server sets the ridden vehicle's pose (issue 73): sent when it refuses a
+    /// `C2s::MoveVehicle`, and the position is the one it keeps. Fields from the 26.1.2
+    /// `ClientboundMoveVehiclePacket` (probe 46961730374): position, yaw, pitch.
+    MoveVehicle {
+        x: f64,
+        y: f64,
+        z: f64,
+        yaw: f32,
+        pitch: f32,
+    },
     /// A blast: its centre, and the knockback it gives the bot when it does.
     Explode {
         center: [f64; 3],
@@ -965,6 +975,13 @@ pub fn decode(state: State, id: u32, body: &[u8]) -> Result<S2c, ParseError> {
                     passengers,
                 }
             }
+            Some(PlayIn::MoveVehicle) => S2c::MoveVehicle {
+                x: finite(r.f64()?)?,
+                y: finite(r.f64()?)?,
+                z: finite(r.f64()?)?,
+                yaw: r.f32()?,
+                pitch: r.f32()?,
+            },
             // The centre and the knockback; the particles and sound after them are not read.
             Some(PlayIn::Explode) => S2c::Explode {
                 center: [r.f64()?, r.f64()?, r.f64()?],
@@ -1196,12 +1213,33 @@ pub enum C2s {
     MovePlayerStatusOnly {
         flags: u8,
     },
+    /// The look alone: what a rider sends each tick (`LocalPlayer.tick`, issue 73).
+    MovePlayerRot {
+        yaw: f32,
+        pitch: f32,
+        flags: u8,
+    },
     /// The keys held, sent when they change (`ServerboundPlayerInputPacket`, which since 1.21.2
     /// carries the sneak that `player_command` used to): the `INPUT_*` bits. The server sets
     /// the player's shift key from bit `INPUT_SHIFT`, which is what spares it on magma and gives
     /// it the crouching pose.
     PlayerInput {
         flags: u8,
+    },
+    /// The ridden vehicle's pose, once a tick (issue 73): `ServerboundMoveVehiclePacket`
+    /// (26.1.2, probe 46961730374): position, yaw, pitch, on ground.
+    MoveVehicle {
+        x: f64,
+        y: f64,
+        z: f64,
+        yaw: f32,
+        pitch: f32,
+        on_ground: bool,
+    },
+    /// Which paddles turn, once a tick in a boat (issue 73): left, right. Looks only.
+    PaddleBoat {
+        left: bool,
+        right: bool,
     },
     /// A dig: status 0 START, 1 ABORT, 2 FINISH; the block, the face, and the client's
     /// sequence number the server acknowledges.
@@ -1342,7 +1380,10 @@ impl C2s {
             | C2s::ChunkBatchReceived { .. }
             | C2s::MovePlayerPosRot { .. }
             | C2s::MovePlayerStatusOnly { .. }
+            | C2s::MovePlayerRot { .. }
             | C2s::PlayerInput { .. }
+            | C2s::MoveVehicle { .. }
+            | C2s::PaddleBoat { .. }
             | C2s::PlayerAction { .. }
             | C2s::SetCarriedItem { .. }
             | C2s::ClientCommand { .. }
@@ -1451,9 +1492,36 @@ impl C2s {
                 w.u8(*flags);
                 PlayOut::MovePlayerStatusOnly.id()
             }
+            C2s::MovePlayerRot { yaw, pitch, flags } => {
+                w.f32(*yaw);
+                w.f32(*pitch);
+                w.u8(*flags);
+                PlayOut::MovePlayerRot.id()
+            }
             C2s::PlayerInput { flags } => {
                 w.u8(*flags);
                 PlayOut::PlayerInput.id()
+            }
+            C2s::MoveVehicle {
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
+                on_ground,
+            } => {
+                w.f64(*x);
+                w.f64(*y);
+                w.f64(*z);
+                w.f32(*yaw);
+                w.f32(*pitch);
+                w.bool(*on_ground);
+                PlayOut::MoveVehicle.id()
+            }
+            C2s::PaddleBoat { left, right } => {
+                w.bool(*left);
+                w.bool(*right);
+                PlayOut::PaddleBoat.id()
             }
             C2s::PlayerAction {
                 status,
@@ -2017,6 +2085,20 @@ impl S2c {
                     w.varint(*p);
                 }
                 PlayIn::SetPassengers.id()
+            }
+            S2c::MoveVehicle {
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
+            } => {
+                w.f64(*x);
+                w.f64(*y);
+                w.f64(*z);
+                w.f32(*yaw);
+                w.f32(*pitch);
+                PlayIn::MoveVehicle.id()
             }
             // The model writes the fields the bot reads; a real server follows them with the
             // particles and sound, which the decoder does not read.

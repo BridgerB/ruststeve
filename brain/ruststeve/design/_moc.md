@@ -54,6 +54,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[chests]] - a chest known only when placed or seen, its contents only as its window showed; the model's chest; the stash and fetch tasks.
 - [[potions]] - water bottles made before the Nether, awkward and fire resistance brewed at a placed stand, fire resistance drunk in lava or fire (issue 85).
 - [[structures]] - a village, ruined portal, shipwreck or temple read from markers seen exposed; its loot from the jar; the detour when worth the walk; the plate never stepped on.
+- [[death-recovery]] - after an unplanned death and the respawn, the walk back for the drops when worth it inside their 6,000 ticks; never into lava, fire or the void.
 - [[keep-rule]] - what a full pack drops first: config/keep.toml's needs by stage, ranked least needed first; the want line.
 - [[portal-cast]] - the cast as a build plan, its executor, the site beside lava, refills, the portal row and kit start.
 - [[buckets-and-fluids]] - the look's pitch, buckets along the look, the model's fluids, obsidian, portal lighting.

@@ -198,3 +198,47 @@ fn the_kits_keys_are_under_end_kit() {
         toml::from_str(&off).unwrap_or_else(|e| panic!("goals.toml: {e}"));
     assert!(!goals.end_kit.pumpkin);
 }
+
+/// Wall 3: the way's target (the room's floor) straight overhead, the feet in a pocket in the rock
+/// under it. No pacing: the note once a call and the stairs up take the height (race 46943280938
+/// walked a block off and back 6,000 times).
+#[test]
+fn a_target_straight_overhead_is_left_to_the_stairs() {
+    let mut w = world([1632.5, 13.0, -29.5]);
+    for x in 1630..=1633 {
+        for y in 13..=14 {
+            set(&mut w, (x, y, -30), BlockKind::Air);
+        }
+    }
+    for y in 17..=18 {
+        set(&mut w, (1632, y, -30), BlockKind::Air);
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    let brick = (1632, 17, -30);
+    for (n, x) in [1632.5, 1633.5, 1632.5, 1633.5].into_iter().enumerate() {
+        teleport(&mut w, [x, 13.0, -29.5]);
+        let _ = p.wall_step(
+            &w,
+            plan::path::feet_cell([x, 13.0, -29.5]),
+            brick,
+            100 + n as u64,
+        );
+    }
+    assert!(
+        count(&p, "stronghold wall step: brick overhead") == 2,
+        "{:#?}",
+        notes(&p)
+    );
+    // The one step off is walked back at most: the invariant ends it.
+    for n in 0..20 {
+        teleport(&mut w, [1633.5, 13.0, -29.5]);
+        let _ = p.wall_step(&w, (1633, 13, -30), brick, 200 + n);
+    }
+    assert_eq!(
+        count(&p, "stronghold wall step stalled"),
+        1,
+        "{:#?}",
+        notes(&p)
+    );
+    assert!(p.wall_step(&w, (1633, 13, -30), brick, 300).is_none());
+}

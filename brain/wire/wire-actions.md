@@ -6,7 +6,7 @@ tags: [wire, actions, attack, dig, use-item]
 aliases: [use_item, release use, drop item, give, barter, LpVec3, set_entity_motion, attack packet, interact, player-action, use-item, use-item-on, swing, 0x01, melee does nothing]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: clojurecraft@be85a92 ruststeve-v1@9e1567f ruststeve@5b49ec3
+verifiedAgainst: clojurecraft@be85a92 ruststeve-v1@9e1567f ruststeve@4c0b0a1b
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub enum Act {"
   - "ruststeve:crates/protocol/tests/encode.rs#fn a_dig_carries_its_sequence() {"
@@ -66,6 +66,9 @@ Faces: down 0, up 1, north 2, south 3, west 4, east 5. Hands: main 0, off 1. rus
 - **In 775 melee is the dedicated `attack` packet, entity id only.** `interact` became right-click only and requires a trailing hand field. ruststeve v1's "melee deals zero damage" wall was an interact with mouse 1: it decoded and did nothing; without the hand field it got the bot kicked.
 - v1 also had to send its position and look *before* the attack, or the server judged reach and angle against a stale pose, and to pace swings by wall clock ([[hist-v1-load-bearing-fixes]]).
 - A dig FINISH sent too early aborts the break; the timing rule is in [[mc-dig-timing]].
+
+## Issue 73: a boat's packets
+- Serverbound `move_vehicle` (34): three doubles, yaw, pitch (floats), on-ground (bool). `paddle_boat` (35): left, right (bools). `move_player_rot`: yaw, pitch, flags. Clientbound `move_vehicle` (57): three doubles, yaw, pitch; a client answers with its own `move_vehicle`. Read from the 26.1.2 jar (probe 46961730374).
 
 ## See also
 - [[mc-dig-timing]] - when to send FINISH.
