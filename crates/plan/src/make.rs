@@ -363,6 +363,12 @@ pub struct Survival {
     /// the mob was waits a while (a creeper follows from 16).
     #[serde(default = "flee_clear")]
     pub flee_clear: f64,
+    // >>> G3 (docs/problems/iron-search.md, the standoff)
+    /// A retreat from a `never_fight` kind ends once that foe has stayed past `flee_radius` and
+    /// come no nearer for this many ticks: a creeper parked out of its chase never ends it else.
+    #[serde(default = "flee_standoff")]
+    pub flee_standoff: u64,
+    // <<< G3
     // >>> strafe (70): wall L1, the retreat loop (`retreat_loop`).
     /// Collects of a batch made with the same foe within `flee_radius` of the furnace; the
     /// next is held while that foe stays within `flee_clear` of it.
@@ -465,6 +471,11 @@ fn flee_radius() -> f64 {
 
 fn flee_clear() -> f64 {
     20.0
+}
+
+// G3: the standoff (config/goals.toml says where it comes from).
+fn flee_standoff() -> u64 {
+    600
 }
 
 // >>> strafe (70)
@@ -573,15 +584,16 @@ impl Default for Survival {
             shooter_crit: true,
             flee_radius: flee_radius(),
             flee_clear: flee_clear(),
-            retreat_returns: retreat_returns(),     // strafe (70)
-            away_run: away_run(),                   // strafe (70)
-            route_held_within: route_held_within(), // strafe (70)
-            way_out_tries: way_out_tries(),         // strafe (70)
-            way_out_ticks: way_out_ticks(),         // strafe (70)
-            creeper_pace: creeper_pace(),           // strafe (70)
-            fuse_range: fuse_range(),               // strafe (70)
+            flee_standoff: flee_standoff(),             // G3
+            retreat_returns: retreat_returns(),         // strafe (70)
+            away_run: away_run(),                       // strafe (70)
+            route_held_within: route_held_within(),     // strafe (70)
+            way_out_tries: way_out_tries(),             // strafe (70)
+            way_out_ticks: way_out_ticks(),             // strafe (70)
+            creeper_pace: creeper_pace(),               // strafe (70)
+            fuse_range: fuse_range(),                   // strafe (70)
             retreat_stall_ticks: retreat_stall_ticks(), // strafe (70): wall L6
-            retreat_stall_gain: retreat_stall_gain(), // strafe (70): wall L6
+            retreat_stall_gain: retreat_stall_gain(),   // strafe (70): wall L6
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -638,6 +650,7 @@ pub struct SurvivalRules {
     pub shooter_crit: bool,
     pub flee_radius: f64,
     pub flee_clear: f64,
+    pub flee_standoff: u64,       // G3: the standoff
     pub retreat_returns: u32,     // strafe (70): wall L1
     pub away_run: u32,            // strafe (70): wall L3
     pub route_held_within: f64,   // strafe (70): wall L3's flip
@@ -989,13 +1002,14 @@ impl Table {
                 shooter_crit: g.survival.shooter_crit,
                 flee_radius: g.survival.flee_radius,
                 flee_clear: g.survival.flee_clear,
+                flee_standoff: g.survival.flee_standoff, // G3
                 retreat_returns: g.survival.retreat_returns, // strafe (70)
-                away_run: g.survival.away_run,               // strafe (70)
+                away_run: g.survival.away_run,           // strafe (70)
                 route_held_within: g.survival.route_held_within, // strafe (70)
-                way_out_tries: g.survival.way_out_tries,     // strafe (70)
-                way_out_ticks: g.survival.way_out_ticks,     // strafe (70)
-                creeper_pace: g.survival.creeper_pace,       // strafe (70)
-                fuse_range: g.survival.fuse_range,           // strafe (70)
+                way_out_tries: g.survival.way_out_tries, // strafe (70)
+                way_out_ticks: g.survival.way_out_ticks, // strafe (70)
+                creeper_pace: g.survival.creeper_pace,   // strafe (70)
+                fuse_range: g.survival.fuse_range,       // strafe (70)
                 retreat_stall_ticks: g.survival.retreat_stall_ticks, // strafe (70): wall L6
                 retreat_stall_gain: g.survival.retreat_stall_gain, // strafe (70): wall L6
                 travel_health: g.survival.travel_health,

@@ -152,6 +152,12 @@ pub struct Defend {
     pub no_way: u32,
     #[serde(default)]
     pub sweeps_held: u32,
+    // >>> G3 (the standoff)
+    /// A never-fought foe past `flee_radius`: the tick it last came nearer, and the nearest it
+    /// has come since then.
+    #[serde(default)]
+    pub standoff: Option<(u64, f64)>,
+    // <<< G3
     /// What the fight did that the ledger should hold, taken by the planner each tick.
     #[serde(default)]
     pub notes: Vec<String>,
@@ -1055,6 +1061,7 @@ impl Defend {
             dodges_known: 0,
             no_way: 0,
             sweeps_held: 0,
+            standoff: None, // G3
             // >>> strafe (70)
             route_held: 0,
             way_out: Default::default(),
@@ -1419,6 +1426,31 @@ impl Defend {
         Some(Act::Attack { entity: id })
     }
 
+    // >>> G3 (the standoff)
+    /// A never-fought foe at `d`: the note that ends the retreat once the foe has stayed past
+    /// `flee_radius` and come no nearer (by a block) for `flee_standoff` ticks, else `None`.
+    /// Inside `flee_radius`, or nearer by a block, the count starts again.
+    pub fn standoff_over(&mut self, rules: &SurvivalRules, tick: u64, d: f64) -> Option<String> {
+        if d <= rules.flee_radius {
+            self.standoff = None;
+            return None;
+        }
+        let (since, nearest) = match self.standoff {
+            Some((since, nearest)) if d >= nearest - 1.0 => (since, nearest.min(d)),
+            _ => (tick, d),
+        };
+        self.standoff = Some((since, nearest));
+        let held = tick.saturating_sub(since);
+        (held >= rules.flee_standoff).then(|| {
+            format!(
+                "standoff: {:?} {} at {d:.1} came no nearer than {nearest:.1} in {held} ticks \
+                 past {:.1}; the retreat ends",
+                self.kind, self.foe, rules.flee_radius
+            )
+        })
+    }
+    // <<< G3
+
     /// One tick of the defence. A shooter's fight steps out of a fireball's line first, its
     /// strikes going on (the server judges a strike by where the bot stands, not where it looks).
     pub fn step(
@@ -1619,6 +1651,19 @@ impl Defend {
         if d > reach + CLEAR_MARGIN {
             return (still, None, DefendStatus::Done);
         }
+        // >>> G3 (docs/problems/iron-search.md, the standoff): a never-fought foe that stays past
+        // `flee_radius` and comes no nearer for `flee_standoff` ticks is not chasing; the retreat
+        // ends, and the planner's danger entry keeps work off where it stands. Race 47056591081:
+        // creepers parked at 16 to 20 held 4 of 42 bots in one defend for 4,000 to 24,320 ticks.
+        if never {
+            if let Some(n) = self.standoff_over(rules, tick, d) {
+                self.notes.push(n);
+                return (still, None, DefendStatus::Done);
+            }
+        } else {
+            self.standoff = None;
+        }
+        // <<< G3
         // The progress invariants: the danger line, a fight that lands nothing, a long fight.
         if self.stance == Stance::Fight {
             let health = mob_health(w, self.foe);

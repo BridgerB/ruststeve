@@ -503,6 +503,12 @@ flee_radius = 8.0
 # waits 600 ticks: a creeper follows its target from 16 blocks, and retreats that stopped at 12
 # walked back to the same ore beside it until it blew (docs/problems/iron-kit.md wall 29).
 flee_clear = 20.0
+# A retreat from a never_fight kind ends once that foe has stayed past flee_radius and come no
+# nearer for this many ticks. A creeper parked at 16 to 20 blocks (out of its chase) held 4 of
+# race 47056591081's 42 bots in one defend for 4,000 to 24,320 ticks, three of them starving
+# (docs/problems/iron-search.md, the standoff). 600 is the wait work near the mob already gets
+# after a retreat (the row above): the creeper is then a danger for the planner, not a task.
+flee_standoff = 600
 # >>> 76 (volley, docs/problems/bow-mobs.md): the bow against mobs (plan::volley). bow_shoot: a
 # shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
 # flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
