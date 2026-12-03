@@ -233,6 +233,10 @@ pub struct Footing {
     pub due: Option<u64>,
     /// Its box is not in height with the bot's yet: a step under or a drop over it.
     pub off_level: bool,
+    /// The back move goes up a one-block step, with a jump (`step_up_way`): no level way back
+    /// was open (75c, race 47107563576 rs-l01-b02: a bot that cut stairs down stood in a zombie's
+    /// reach, its blow due, and took it).
+    pub climb: bool,
 }
 
 /// Whether the body can step along `yaw`: no lava, fire or deep drop ahead (the fight's own
@@ -253,6 +257,33 @@ pub fn open_way(w: &World, body: &Body, yaw: f64) -> bool {
         })
     };
     open(ahead) && open((ahead.0, ahead.1 + 1, ahead.2))
+}
+
+/// Whether the body can back up a one-block step along `yaw`: the cell ahead at the feet a full
+/// block, the two over it air (seen), the cell over the head air (the jump's room), and no fire
+/// ahead. Air, not merely open: lava and water have no collision either.
+pub fn step_up_way(w: &World, body: &Body, yaw: f64) -> bool {
+    if crate::defend::fire_ahead(w, body.pos, yaw) {
+        return false;
+    }
+    let rad = yaw.to_radians();
+    let ahead = crate::path::feet_cell([
+        body.pos[0] - rad.sin() * 0.9,
+        body.pos[1],
+        body.pos[2] + rad.cos() * 0.9,
+    ]);
+    let feet = crate::path::feet_cell(body.pos);
+    let air = |c: crate::path::Cell| {
+        matches!(
+            crate::cast::seen(w, c),
+            Some(data::BlockKind::Air | data::BlockKind::CaveAir | data::BlockKind::VoidAir)
+        )
+    };
+    let full = crate::cast::seen(w, ahead).and_then(data::generated::shapes::collision)
+        == Some(data::types::Collision::Full);
+    full && air((ahead.0, ahead.1 + 1, ahead.2))
+        && air((ahead.0, ahead.1 + 2, ahead.2))
+        && air((feet.0, feet.1 + 2, feet.2))
 }
 
 /// The melee foe as the fight sees it: its feet, its kind and when its next blow can land.
@@ -316,15 +347,23 @@ pub fn choose(
     let soon = due.is_none_or(|n| n <= rules.blow_window);
     let facing = crate::walk::yaw_to(body.pos, foe);
     let way = |mv: Move| mv.heading(facing).is_some_and(|y| open_way(w, body, y));
+    let backs = [
+        Move::Back(Some(side)),
+        Move::Back(None),
+        Move::Back(Some(side.other())),
+    ];
+    let up = |mv: Move| mv.heading(facing).is_some_and(|y| step_up_way(w, body, y));
+    let mut climb = false;
     let mv = if gap < rules.margin && soon {
-        [
-            Move::Back(Some(side)),
-            Move::Back(None),
-            Move::Back(Some(side.other())),
-        ]
-        .into_iter()
-        .find(|m| way(*m))
-        .unwrap_or(if shield { Move::Guard } else { Move::Stand })
+        backs
+            .into_iter()
+            .find(|m| way(*m))
+            .or_else(|| {
+                let m = backs.into_iter().find(|m| up(*m));
+                climb = m.is_some();
+                m
+            })
+            .unwrap_or(if shield { Move::Guard } else { Move::Stand })
     } else if gap >= rules.margin {
         [Move::Circle(side), Move::Circle(side.other())]
             .into_iter()
@@ -339,5 +378,6 @@ pub fn choose(
         gap,
         due,
         off_level,
+        climb,
     })
 }

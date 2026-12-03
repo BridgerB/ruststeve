@@ -753,3 +753,30 @@ fn a_silverfish_in_the_shaft_ends_the_hold() {
         d.notes
     );
 }
+
+/// 75c (race 47107563576 rs-l01-b02, a bot that cut stairs down): the way back is a one-block
+/// step up. With the blow due and no level way, the bot backs up the step with a jump instead of
+/// standing in reach.
+#[test]
+fn no_level_way_back_climbs_a_step() {
+    let mut m = flat_world(2, 63).unwrap();
+    for i in -1..=2 {
+        for y in 64..=65 {
+            m.set_block(i, y, -1, state(BlockKind::Stone)).unwrap();
+            m.set_block(i, y, 2, state(BlockKind::Stone)).unwrap();
+        }
+        // West: a step, one block high, air over it.
+        m.set_block(-1, 64, i, state(BlockKind::Stone)).unwrap();
+    }
+    let w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    let f = choose(&w, [1.7, 64.0, 0.5], FoeNext::Due(3), false);
+    assert!(matches!(f.mv, Move::Back(_)), "{:?}", f.mv);
+    assert!(f.climb);
+    // A wall two high is no step: the old answer stands.
+    let f = choose(&floor(true), [1.7, 64.0, 0.5], FoeNext::Due(3), false);
+    assert_eq!(f.mv, Move::Stand);
+    assert!(!f.climb);
+}

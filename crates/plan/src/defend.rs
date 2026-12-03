@@ -191,6 +191,9 @@ pub struct Defend {
     pub foot: Option<crate::footwork::Move>,
     #[serde(default)]
     pub foot_counts: FootCounts,
+    /// The last footing went up a step (75c): its note is at the start of each.
+    #[serde(default)]
+    pub foot_climb: bool,
     /// The shield wanted up against a melee blow this tick, toward this yaw: the planner hands
     /// it to the shield (`shield::Duty::guard`).
     #[serde(default)]
@@ -233,6 +236,11 @@ pub struct FootCounts {
     pub stand_ticks: u32,
     pub stands: u32,
     pub taken: u32,
+    /// Back moves up a step (`Footing::climb`, 75c): ticks and episodes.
+    #[serde(default)]
+    pub climb_ticks: u32,
+    #[serde(default)]
+    pub climbs: u32,
 }
 // <<< footwork (75)
 
@@ -1075,6 +1083,7 @@ impl Defend {
             side: crate::footwork::Side::default(),
             foot: None,
             foot_counts: FootCounts::default(),
+            foot_climb: false,
             guard_yaw: None,
             dig_in: None,
             dig_in_failed: false,
@@ -1392,6 +1401,23 @@ impl Defend {
                 counts.stands += u32::from(changed);
             }
         }
+        // 75c: a back move up a step, noted at each start (the previous tick's move was not one).
+        if f.climb {
+            let counts = &mut self.foot_counts;
+            counts.climb_ticks += 1;
+            if !self.foot_climb {
+                counts.climbs += 1;
+                self.notes.push(format!(
+                    "footwork: back up a step from {:?} {}, {:+.2} outside its reach, its blow {}",
+                    self.kind,
+                    self.foe,
+                    f.gap,
+                    f.due
+                        .map_or("not seen yet".to_owned(), |n| format!("due in {n}"))
+                ));
+            }
+        }
+        self.foot_climb = f.climb;
         if changed && f.mv != Move::Hold {
             self.notes.push(format!(
                 "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}{}",
@@ -1410,6 +1436,7 @@ impl Defend {
             back,
             left,
             right,
+            jump: face.jump || f.climb,
             sprint: false,
             ..face
         }
@@ -2541,6 +2568,7 @@ impl Defend {
                     Some(f) => self.footwork(f, toward, face),
                     None => {
                         self.foot = None;
+                        self.foot_climb = false;
                         face
                     }
                 };
