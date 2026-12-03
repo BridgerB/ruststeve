@@ -366,21 +366,51 @@ pub fn ladder_box(f: Facing, x: i32, y: i32, z: i32) -> Aabb {
     }
 }
 
-/// A solid oracle that knows ladders (issue 72): a ladder's cell holds only its thin box, every
-/// other block what `solid` says.
+/// A solid oracle that knows ladders and scaffolding (issue 72): a ladder's cell holds only its
+/// thin box, a scaffolding's a floor or nothing by where the body is, every other block what
+/// `solid` says.
 pub struct Shaped<'a, S: ?Sized, U: ?Sized> {
     pub solid: &'a S,
     pub surface: &'a U,
+    /// The body's feet height before the move (`CollisionContext.entityBottom`, `Entity.getY`).
+    pub feet: f64,
+    /// The shift key held (`EntityCollisionContext.isDescending`, a player's `isShiftKeyDown`).
+    pub descending: bool,
+}
+
+/// `CollisionContext.isAbove(Shapes.block(), pos, true)`: the feet over the cell's top, less
+/// 1.0e-5 (a float, as the game has it).
+pub const ABOVE_EPS: f64 = 1.0e-5;
+
+impl<S: ?Sized, U: SurfaceAt + ?Sized> Shaped<'_, S, U> {
+    /// Scaffolding at `y` collides as `SHAPE_STABLE` with the feet over its top and no shift
+    /// key (`ScaffoldingBlock.getCollisionShape`, config/climb.toml [scaffolding]): its top plate
+    /// is the cell's top, and a body over it meets nothing of its legs, so a full box acts the
+    /// same. Otherwise nothing: a body inside climbs it, and a shift key lets the body sink
+    /// through. The unstable bottom (`distance` above 0 and `bottom`, a span's foot) is not
+    /// modelled: a tower stands on its own column, every block of it `distance` 0.
+    fn scaffold_floor(&self, y: i32) -> bool {
+        !self.descending && self.feet > f64::from(y) + 1.0 - ABOVE_EPS
+    }
 }
 
 impl<S: Solid + ?Sized, U: SurfaceAt + ?Sized> Solid for Shaped<'_, S, U> {
     fn top(&self, x: i32, y: i32, z: i32) -> Option<f64> {
-        self.solid.top(x, y, z)
+        match (self.surface)(x, y, z).climb {
+            Climb::Scaffolding => self.scaffold_floor(y).then_some(1.0),
+            Climb::None | Climb::Vine | Climb::Ladder(_) => self.solid.top(x, y, z),
+        }
     }
     fn boxes_at(&self, x: i32, y: i32, z: i32, out: &mut Vec<Aabb>) {
         match (self.surface)(x, y, z).climb {
             Climb::Ladder(f) => out.push(ladder_box(f, x, y, z)),
-            Climb::None | Climb::Vine | Climb::Scaffolding => self.solid.boxes_at(x, y, z, out),
+            Climb::Scaffolding => {
+                if self.scaffold_floor(y) {
+                    let (x, y, z) = (f64::from(x), f64::from(y), f64::from(z));
+                    out.push([x, y, z, x + 1.0, y + 1.0, z + 1.0]);
+                }
+            }
+            Climb::None | Climb::Vine => self.solid.boxes_at(x, y, z, out),
         }
     }
 }
@@ -890,7 +920,12 @@ pub fn step_fed(
     let pos = body.pos;
     // Issue 72: ladders collide as their thin box, and a climbable block at the feet
     // (`LivingEntity.onClimbable`, the block the feet are in) changes the move.
-    let shaped = Shaped { solid, surface };
+    let shaped = Shaped {
+        solid,
+        surface,
+        feet: pos[1],
+        descending: controls.sneak,
+    };
     let solid = &shaped;
     let climb = surface(floor(pos[0]), floor(pos[1]), floor(pos[2])).climb;
     let climbing = climb != Climb::None;

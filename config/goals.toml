@@ -222,6 +222,17 @@ until = "stock"
 doc = "logs held before going underground: sticks, tables and pickaxes for the whole trip"
 provides = [["tag:logs", 12]]
 
+# 72b (docs/problems/climb.md): ladders made ahead of need at a table at hand, from the pack, never
+# a trip for wood (plan::ladders, plan::Plan::ladders_wanted). Six are two crafts of the ladder
+# recipe (7 sticks make 3): 14 sticks, about two logs; a route lays one fewer than is held
+# (walk.rs), so up to five rungs, a pit or a ledge of five.
+[[goal]]
+id = "ladders"
+priority = 5
+until = "ladders"
+doc = "ladders held to lay up a wall: six, from the pack's wood"
+provides = [["item:ladder", 6]]
+
 # Issue 14c's done-condition (clojurecraft's portal row): the kit the cast spends (a water
 # bucket, a bucket for the lava, flint and steel) held, then the cast at a site beside lava
 # (plan::cast); met once a portal is lit.
@@ -1684,4 +1695,9 @@ string_reach = 16.0
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
 web_sword_acts = 8
+# Wall 7: acts begun at most toward arrows on the way with a bow held (a craft, a table placed,
+# a gravel redig each). Gravel gives flint one time in ten (blocks/gravel.json), so 4 arrow sets
+# can take about 40 redigs at worst; a redig task digs one placed gravel. 48: the 40 and a few
+# crafts, a judgement.
+arrow_acts = 48
 # <<< 76

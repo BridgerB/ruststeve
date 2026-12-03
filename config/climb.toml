@@ -36,3 +36,9 @@ depth = 0.1875
 # Not modelled yet (docs/problems/climb.md, 72b). ScaffoldingBlock.getCollisionShape: a
 # placement context -> empty; the entity above the block's top and not descending (sneaking)
 # -> SHAPE_STABLE; else distance != 0, bottom and above -> SHAPE_UNSTABLE_BOTTOM; else empty.
+
+[switch]
+# Issue 72's switch (plan::path::CLIMB_ON, read at compile time): false and no route climbs a
+# ladder or vine (the walker as before 72a), so a race has a climb-off arm on the same commit.
+# The physics climbs whatever the switch says: the server does.
+on = true

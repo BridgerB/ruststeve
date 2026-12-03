@@ -3242,6 +3242,49 @@ script = "keys:j:0"
 ticks = 120
 fill = [["stone", -1, -1, -1, 1, 11, 1], ["twisting_vines", 0, 0, 0, 0, 9, 0], ["air", 0, 10, 0, 0, 10, 0]]
 
+# Scaffolding rows (72b, docs/problems/climb.md), on the same landing and line, 12 apart. Up: a
+# tower 10 high from the feet in a closed stone column, jump held, under a roof (inside the tower
+# it is no box: `ScaffoldingBlock.getCollisionShape` is empty for a body not over its top). Stand:
+# the feet on the top of a tower 10 high, nothing pressed: its top holds (`SHAPE_STABLE` for a
+# body over the top with no shift). Down: the same, sneaking: the top lets the body through and it
+# sinks the tower at 0.15 a tick (no hold by sneaking in scaffolding, `handleOnClimbable`).
+
+[[moment]]
+id = "p05-scaffold-up"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = 8
+script = "keys:j:0"
+ticks = 120
+fill = [["stone", -1, -1, -1, 1, 11, 1], ["scaffolding", 0, 0, 0, 0, 9, 0], ["air", 0, 10, 0, 0, 10, 0]]
+
+[[moment]]
+id = "p05-scaffold-stand"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = 20
+script = "still"
+ticks = 60
+fill = [["stone", -1, -11, -1, 1, 2, 1], ["scaffolding", 0, -10, 0, 0, -1, 0], ["air", 0, 0, 0, 0, 1, 0]]
+
+[[moment]]
+id = "p05-scaffold-down"
+# Within 0.25 blocks: the square root of the server's 0.0625 squared "moved wrongly" bound
+# (config/sprint.toml [server]).
+position_tolerance = 0.25
+landing = 2
+dx = -30
+dz = 32
+script = "crouch"
+ticks = 120
+fill = [["stone", -1, -11, -1, 1, 2, 1], ["scaffolding", 0, -10, 0, 0, -1, 0], ["air", 0, 0, 0, 0, 1, 0]]
+
 # Boat rows (issue 73, docs/problems/boats.md): a stone basin laid south of the feet in a stone box
 # four high and open on top (the first run's unwalled basins flooded: parity 46979771364; the walls
 # are laid one by one, so no fill covers the bot: parity 46981856771's board row was hurt), water two
