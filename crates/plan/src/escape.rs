@@ -191,6 +191,16 @@ fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
 }
 
+/// Anything the body bumps into: a full cube, or a partial shape (bamboo, a fence, a slab). The
+/// way to a bank is dug through either (G3: 96390967 jungle rs-l01-b01 refused every bank for
+/// 3,000 ticks behind bamboo at (34, 60, -50), never dug because it is not a full cube).
+fn bumps(k: Option<BlockKind>) -> bool {
+    matches!(
+        k.and_then(data::generated::shapes::collision),
+        Some(data::types::Collision::Full | data::types::Collision::Partial { .. })
+    )
+}
+
 /// Does the body's box touch a fire block?
 pub fn touching_fire(w: &World, pos: [f64; 3]) -> bool {
     let b = physics::aabb(pos);
@@ -329,6 +339,9 @@ pub struct Escape {
     /// Seals laid on the stream feeding the head's cell (`stream_feed`), counted.
     #[serde(default)]
     pub stream_seals: u32,
+    /// Partial shapes (bamboo, a fence) dug out of the way to a bank, counted.
+    #[serde(default)]
+    pub partial_digs: u32,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -496,6 +509,7 @@ impl Escape {
             far_banks: 0,
             lake_lids: 0,
             stream_seals: 0,
+            partial_digs: 0,
         }
     }
 
@@ -600,13 +614,14 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} ticks under a source unsealed, {} stream seals; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} ticks under a source unsealed, {} stream seals, {} partial digs; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
             self.far_banks,
             self.lake_lids,
             self.stream_seals,
+            self.partial_digs,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -646,7 +661,7 @@ impl Escape {
         [(x + dx, target.1 + 1, z + dz), (x + dx, y + 1, z + dz)]
             .into_iter()
             .find(|c| {
-                full(kind_at(w, *c))
+                bumps(kind_at(w, *c))
                     && *c != (target.0, target.1 - 1, target.2)
                     && !holds_back_water(w, *c, (dx, 0, dz))
             })
@@ -907,7 +922,12 @@ impl Escape {
             self.best_at = tick;
         } else if tick.saturating_sub(self.best_at) > STUCK_TICKS {
             match self.in_the_way(w, &body, target) {
-                Some(cell) if self.kind == TrapKind::Water => self.start_dig(w, cell, tick),
+                Some(cell) if self.kind == TrapKind::Water => {
+                    if !full(kind_at(w, cell)) {
+                        self.partial_digs += 1;
+                    }
+                    self.start_dig(w, cell, tick);
+                }
                 Some(_) | None => {
                     self.refused.push(target);
                     self.trail(
@@ -1031,6 +1051,18 @@ mod fill_tests {
             None
         );
         assert_eq!(corner_head((13, 31, 2), (16, 31, 2), full, dry), None);
+    }
+
+    /// G3 (96390967 jungle rs-l01-b01): bamboo, a partial shape, is in the way and dug; water,
+    /// air and grass are not.
+    #[test]
+    fn bamboo_is_in_the_way_water_and_grass_are_not() {
+        assert!(bumps(Some(BlockKind::Bamboo)));
+        assert!(bumps(Some(BlockKind::Stone)));
+        assert!(!bumps(Some(BlockKind::Water)));
+        assert!(!bumps(Some(BlockKind::Air)));
+        assert!(!bumps(Some(BlockKind::ShortGrass)));
+        assert!(!bumps(None));
     }
 
     /// G3 (main 47081707809 rs-l00-b12): flowing water through the head's cell is fed by the
