@@ -113,6 +113,8 @@ pub struct IronRules {
     /// ... until health is back over `hold_health`, or no shooter has been near for this many
     /// ticks.
     pub hold_clear: u64,
+    /// G3: arrow hits in one hold after which it digs in rather than walks to cover.
+    pub hold_hits: u32,
     // >>> G3 (the unhealed hold)
     /// A hold that gains no health for this many ticks ends ...
     pub hold_heal: u64,
@@ -160,6 +162,7 @@ impl Default for IronRules {
             stock_stall: 1200,
             hold_health: 13.0,
             hold_clear: 200,
+            hold_hits: 2,
             hold_heal: 400,  // G3: the unhealed hold
             hold_rest: 1200, // G3
             canopy_drop: 3,
@@ -293,6 +296,11 @@ pub struct IronSearch {
     pub hold_rest: Option<(u64, f32)>,
     /// Holds ended for healing nothing.
     pub holds_unhealed: u32,
+    /// Arrow hits in the hold in hand, and the server tick of the last one counted.
+    pub hold_arrows: u32,
+    pub hold_arrow_at: u64,
+    /// Holds that dug in after cover failed.
+    pub holds_cover_failed: u32,
     // <<< G3
     pub counts: IronCounts,
     /// The mode in hand and its progress.
@@ -1039,7 +1047,7 @@ impl Plan {
                  {} empty {} stalled {} open, no fresh rock {}, rises {}; spent: ore {}, caves {}, \
                  strip {}; boxed relocations {}; deep dark: sculk kept {}, ore refused {}, caves \
                  refused {}, headings refused {}, relocations {}; ore walks ending short {}; \
-                 other rows' tunnels fresh {} turned {} spent {}; canopy digs {}; upper band {}; deep dark climbs {}; unhealed holds {}",
+                 other rows' tunnels fresh {} turned {} spent {}; canopy digs {}; upper band {}; deep dark climbs {}; unhealed holds {}; cover failed {}",
                 c.looks,
                 c.ore_looked,
                 c.caves_looked,
@@ -1070,7 +1078,8 @@ impl Plan {
                 c.canopy_digs,
                 c.upper,
                 self.iron.dark.climbs,
-                self.iron.holds_unhealed
+                self.iron.holds_unhealed,
+                self.iron.holds_cover_failed
             ),
         );
     }
@@ -1421,13 +1430,32 @@ impl Plan {
                 );
             }
         }
+        // >>> G3 (cover that does not hide): arrows landing in the hold.
+        let new_hold = self.iron.hold_from == Some(tick);
+        if new_hold {
+            self.iron.hold_arrows = 0;
+            self.iron.hold_arrow_at = w.session.server_ticks;
+        }
+        let since = self.iron.hold_arrow_at;
+        let arrows = w
+            .hits
+            .iter()
+            .filter(|h| h.at_tick > since && h.damage_type.contains("arrow"))
+            .map(|h| h.at_tick)
+            .collect::<Vec<_>>();
+        if let Some(last) = arrows.iter().max() {
+            self.iron.hold_arrows += u32::try_from(arrows.len()).unwrap_or(u32::MAX);
+            self.iron.hold_arrow_at = *last;
+        }
+        let cover_failed = self.iron.hold_arrows >= rules.hold_hits;
+        // <<< G3
         if eyes.is_empty() || !crate::cover::seen_body(w, &eyes, body.pos) {
             return Some(Task::Idle);
         }
         // Seen: to cover, never a hold in the open.
         for c in crate::cover::cover_cells(w, &eyes)
             .into_iter()
-            .take(HOLD_COVER_TRIES)
+            .take(if cover_failed { 0 } else { HOLD_COVER_TRIES })
         {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
@@ -1457,6 +1485,17 @@ impl Plan {
             (0, if dz >= 0.0 { 1 } else { -1 })
         };
         self.iron.holds_dug += 1;
+        if cover_failed {
+            self.iron.holds_cover_failed += 1;
+            self.note(
+                tick,
+                "shot hold: cover failed".to_owned(),
+                format!(
+                    "{} arrows landed in this hold (at least {}): dig in, no more cover walks",
+                    self.iron.hold_arrows, rules.hold_hits
+                ),
+            );
+        }
         self.note(
             tick,
             format!("shot hold: dig in on {away:?} at {feet:?}"),

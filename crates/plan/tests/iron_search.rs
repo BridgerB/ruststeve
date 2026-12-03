@@ -1053,6 +1053,39 @@ fn hurt_with_a_shooter_near_the_bot_holds_out_of_its_sight() {
     assert_eq!(p.iron.holds_cover + p.iron.holds_dug, 1);
 }
 
+/// G3, cover that does not hide: race 47081707809 (cold) rs-l01-b09 took 4 arrows in 160 ticks of
+/// cover walks a block apart and died. After `hold_hits` arrows in one hold it digs in.
+#[test]
+fn arrows_landing_in_a_hold_end_the_cover_walks() {
+    let rules = IronRules::default();
+    let mut w = world();
+    tunnel_x(&mut w, 0, 6, 20, 0);
+    skeleton(&mut w, 51, [6.5, 20.0, 0.5]);
+    w.player.health = Some(10.0);
+    let mut p = Plan::new(Aim::IronKit);
+    let first = p.shot_hold(&w, 20);
+    assert!(matches!(first, Some(Task::Explore(_) | Task::Stairs(_))));
+    assert_eq!(p.iron.holds_cover_failed, 0, "no arrow yet");
+    let arrow = |at: u64| world::Hit {
+        at_tick: at,
+        damage_type: "arrow".to_owned(),
+        cause: Some(data::EntityKind::Skeleton),
+        direct: Some(data::EntityKind::Arrow),
+    };
+    for i in 0..rules.hold_hits {
+        w.hits
+            .push(arrow(w.session.server_ticks + 1 + u64::from(i)));
+    }
+    let t = p.shot_hold(&w, 40);
+    assert!(matches!(t, Some(Task::Stairs(_))), "dug in, not {t:?}");
+    assert_eq!(p.iron.holds_cover_failed, 1);
+    assert!(
+        p.events.iter().any(|e| e.what == "shot hold: cover failed"),
+        "{:#?}",
+        p.events
+    );
+}
+
 /// Race 47056591081's rs-l00-b02 held out of a skeleton's sight at 8 health and food 17 (no
 /// regeneration under 18, nothing to eat) for 16,578 ticks, then 11,000 more to the cap. A hold
 /// that gains no health in `hold_heal` ticks ends, and rests `hold_rest` unless health rises; a

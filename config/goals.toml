@@ -1512,6 +1512,11 @@ hold_clear = 200
 # 8 health and food 17 for 16,578 ticks, then 11,000 more to the cap; docs/problems/iron-search.md).
 hold_heal = 400
 hold_rest = 1200
+# Cover that does not hide (G3): arrows still landing in a hold mean its cover cells are seen
+# after all (the shooter moved, or stands under the ledge). After 2 arrow hits in one hold the
+# hold digs in instead of walking to cover. Race 47081707809 (cold) rs-l01-b09: 4 arrows in 160
+# ticks of cover walks a block apart, the skeleton 1 to 4 blocks off, 16 health to dead.
+hold_hits = 2
 # On a tree's crown with no way down, the leaves under the feet are dug when the fall after is at
 # most 3 open cells: vanilla fall damage is the blocks fallen less 3 (LivingEntity
 # calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a
