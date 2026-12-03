@@ -75,6 +75,10 @@ pub struct Danger {
     /// Killers whose place is never gone back to: the entity name and the reason.
     #[serde(default)]
     pub refuse_killers: Vec<(String, String)>,
+    /// Killers whose place is not gone back to when the trip would be guarded (a cave, a deep
+    /// place): the entity name and the reason.
+    #[serde(default)]
+    pub refuse_guarded: Vec<(String, String)>,
     pub lava_near: i32,
     /// Sculk memory holds within this of the death's feet cell refuses the trip (the deep dark).
     pub sculk_near: i32,
@@ -446,6 +450,14 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     }
     if let Some(why) = dark(died, now) {
         return Judgement::Refuse(Refusal::Dark(why));
+    }
+    if let Some(g) = guard(rules, died)
+        && let Some((_, why)) = died
+            .by
+            .as_ref()
+            .and_then(|b| rules.danger.refuse_guarded.iter().find(|(k, _)| k == b))
+    {
+        return Judgement::Refuse(Refusal::Killer(format!("{why} (guarded: {g})")));
     }
     let fell: BTreeMap<ItemKind, i64> =
         died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();

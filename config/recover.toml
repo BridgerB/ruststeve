@@ -79,6 +79,17 @@ refuse = [
 refuse_killers = [
   ["warden", "a warden holds the deep dark: two trips back to one died again"],
 ]
+# Killers whose place is not gone back to when the trip would be guarded (a cave or a deep
+# place): the skeletons, every kind that shoots (the jar's AbstractSkeleton kinds). A shooter
+# in a cave outranges the guard: its first hit lands before the bot can leave. Races
+# 47099898451 and 47130059837: 17 guarded trips back to a skeleton's kill, 5 with items back,
+# 7 followed by a death within 6,000 ticks of the trip's end (against 2 of 10 for zombies).
+refuse_guarded = [
+  ["skeleton", "a skeleton shoots from beyond the guard"],
+  ["stray", "a stray shoots from beyond the guard"],
+  ["bogged", "a bogged shoots from beyond the guard"],
+  ["parched", "a parched shoots from beyond the guard"],
+]
 # Sculk memory holds within this many blocks of the death's feet cell refuses the trip: the deep
 # dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
 # reach and a step more. Race 46904788745's main arm lost four bots to wardens.

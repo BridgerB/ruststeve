@@ -79,6 +79,14 @@ fn the_rules_read_and_every_row_names_a_known_item_and_stage() {
     for row in &r.counts_as {
         assert!(ItemKind::from_name(&row.item).is_some(), "{}", row.item);
     }
+    for (name, _) in r
+        .danger
+        .refuse_killers
+        .iter()
+        .chain(&r.danger.refuse_guarded)
+    {
+        assert!(EntityKind::from_name(name).is_some(), "{name}");
+    }
 }
 
 #[test]
@@ -484,18 +492,28 @@ fn the_killers_kind_seen_at_the_place_holds_the_trip() {
 #[test]
 fn a_death_in_a_cave_is_a_guarded_trip_and_the_night_is_refused() {
     let r = rules().unwrap();
-    // A skeleton in a cave (no open sky), at y 50: taken, guarded.
-    let mut d = died(
-        "death.attack.arrow",
-        Some("skeleton"),
-        [10.5, 50.0, 0.5],
-        &KIT,
-    );
+    // A zombie in a cave (no open sky), at y 50: taken, guarded.
+    let mut d = died("death.attack.mob", Some("zombie"), [10.5, 50.0, 0.5], &KIT);
     d.open_sky = false;
     match judge(&r, &worth(), &d, &now()) {
         Judgement::Go { guard: Some(g), .. } => assert!(g.contains("no open sky"), "{g}"),
         other => panic!("{other:?}"),
     }
+    // A skeleton there: a shooter outranges the guard, refused.
+    d.by = Some("skeleton".to_owned());
+    match judge(&r, &worth(), &d, &now()) {
+        Judgement::Refuse(Refusal::Killer(why)) => {
+            assert!(why.contains("shoots from beyond the guard"), "{why}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // The same skeleton under the open sky by day: taken, unguarded.
+    d.open_sky = true;
+    d.pos = [10.5, 64.0, 0.5];
+    assert!(matches!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Go { guard: None, .. }
+    ));
     // A zombie at night under the open sky, and it is night still: refused.
     let mut d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
     d.day_time = Some(18_000);
@@ -533,7 +551,7 @@ fn a_guarded_trip_ends_at_its_first_hit_and_any_trip_at_the_reserve() {
     let mut plan = planner();
     let mut d = death_east(&p);
     d.open_sky = false;
-    d.by = Some("skeleton".to_owned());
+    d.by = Some("zombie".to_owned());
     p.w.died_at = Some(d);
     p.w.player.health = Some(20.0);
     let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
