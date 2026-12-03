@@ -214,6 +214,19 @@ pub struct Defend {
     /// A crowd kept the fight from letting its foe come (noted once).
     #[serde(default)]
     pub crowd_noted: bool,
+    /// 75e: the foe blaze's touch clock (`footwork::BlazeClock`), the last blaze touch on the bot
+    /// read (its tick, and whether a read was made), and the stays in its touch while it is spent:
+    /// episodes, ticks, and whether one runs.
+    #[serde(default)]
+    pub blaze_clock: crate::footwork::BlazeClock,
+    #[serde(default)]
+    pub blaze_touch_read: (Option<u64>, bool),
+    #[serde(default)]
+    pub touch_stays: u32,
+    #[serde(default)]
+    pub touch_stay_ticks: u32,
+    #[serde(default)]
+    pub touch_staying: bool,
     // <<< footwork (75)
 }
 
@@ -1091,6 +1104,11 @@ impl Defend {
             swarm_noted: false,
             let_come: 0,
             crowd_noted: false,
+            blaze_clock: crate::footwork::BlazeClock::default(), // 75e
+            blaze_touch_read: (None, false),                     // 75e
+            touch_stays: 0,                                      // 75e
+            touch_stay_ticks: 0,                                 // 75e
+            touch_staying: false,                                // 75e
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1355,6 +1373,59 @@ impl Defend {
             }
         }
     }
+
+    // >>> 75e
+    /// The foe blaze's flag and its touches on the bot, into its clock: a touch is a new hit of
+    /// `mob_attack` by a blaze since the last read (the first read only marks where it stands).
+    fn read_blaze_clock(&mut self, w: &World, tick: u64) {
+        let charged = w
+            .entities
+            .get(&self.foe)
+            .is_some_and(world::Entity::blaze_charged);
+        let last = w
+            .hits
+            .iter()
+            .rev()
+            .find(|h| h.cause == Some(EntityKind::Blaze) && h.damage_type.contains("mob_attack"))
+            .map(|h| h.at_tick);
+        let (was, read) = self.blaze_touch_read;
+        let touched = read && last.is_some() && last != was;
+        self.blaze_touch_read = (last, true);
+        self.blaze_clock.read(charged, touched, tick);
+    }
+
+    /// Whether the bot stays where it is in a blaze's touch, striking, instead of stepping off
+    /// (the keep-off, blaze-fight wall 4): the one in touch at `at` is the foe, footwork is on, and
+    /// the foe's clock says its touch cannot land within `blow_window` (it touched, or its volley
+    /// ended, a moment ago). Noted at each start and counted.
+    fn stays_in_touch(&mut self, w: &World, at: [f64; 3], tick: u64) -> bool {
+        let foe_at = w.entities.get(&self.foe).map(|e| e.pos);
+        let stay = self.kind == EntityKind::Blaze
+            && foe_at == Some(at)
+            && crate::footwork::FootRules::compiled().is_ok_and(|fr| {
+                fr.enabled
+                    && matches!(
+                        self.blaze_clock.next(&fr.blaze, tick),
+                        crate::strike::FoeNext::Due(n) if n > fr.blow_window
+                    )
+            });
+        if stay {
+            self.touch_stay_ticks += 1;
+            if !self.touch_staying {
+                self.touch_stays += 1;
+                let next = crate::footwork::FootRules::compiled()
+                    .map(|fr| self.blaze_clock.next(&fr.blaze, tick))
+                    .ok();
+                self.notes.push(format!(
+                    "footwork: stay in the touch of {:?} {}, its touch spent ({next:?}, {:?})",
+                    self.kind, self.foe, self.blaze_clock.turned
+                ));
+            }
+        }
+        self.touch_staying = stay;
+        stay
+    }
+    // <<< 75e
 
     /// Whether the fight's foe is the only melee mob within the swarm radius; a crowd is noted
     /// once (`footwork: a crowd of N, its foe not let come`).
@@ -1630,6 +1701,7 @@ impl Defend {
                 own.unwrap_or(f64::NAN)
             ));
             self.foe = id;
+            self.blaze_clock = crate::footwork::BlazeClock::default(); // 75e
             self.kind = kind;
             self.stance = stance_for(w, kind, rules);
             self.last_health = mob_health(w, id);
@@ -1659,6 +1731,10 @@ impl Defend {
             .is_some_and(world::Entity::blaze_charged)
         {
             self.charged_ticks += 1;
+        }
+        // 75e: the foe blaze's touch clock, read every tick of the fight.
+        if self.kind == EntityKind::Blaze {
+            self.read_blaze_clock(w, tick);
         }
         let d = distance(body.pos, pos);
         let never = rules.never_fight.contains(&self.kind);
@@ -2181,6 +2257,7 @@ impl Defend {
                     self.notes
                         .push(format!("struck {id} in reach, not {}", self.foe));
                     self.foe = id;
+                    self.blaze_clock = crate::footwork::BlazeClock::default(); // 75e
                     self.last_health = mob_health(w, id);
                     self.faced_at = None;
                     let at = w.entities.get(&id).map_or(pos, |e| e.pos);
@@ -2269,9 +2346,11 @@ impl Defend {
                 }
                 // A shooter in touch is stepped away from, the strikes going on: its touch costs
                 // more than its fireballs (blaze-fight wall 4).
+                // 75e: not while the foe blaze's touch is spent (`stays_in_touch`): it is struck.
                 let face = match self
                     .in_touch(w, body.pos)
                     .filter(|_| shooter && rules.shooter_keep_off)
+                    .filter(|at| !self.stays_in_touch(w, *at, tick))
                 {
                     Some(at) => {
                         let away = (yaw_to(body.pos, middle(at)) + 180.0) % 360.0;

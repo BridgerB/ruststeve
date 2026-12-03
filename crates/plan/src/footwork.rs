@@ -48,7 +48,58 @@ pub struct FootRules {
     pub kinds: Vec<Size>,
     /// When a fight is no fight (`swarm`).
     pub swarm: Swarm,
+    /// 75e: a blaze's touch clock (`BlazeClock`).
+    pub blaze: BlazeTouch,
 }
+
+// >>> 75e: the blaze's touch clock (docs/problems/footwork.md "Issue 75e")
+/// config/footwork.toml [blaze]: ticks from each sign to the earliest touch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct BlazeTouch {
+    pub touch_every: u64,
+    pub charge: u64,
+    pub after_volley: u64,
+}
+
+/// When a blaze's next touch can land, from what the bot has seen of it: its charge flag turning
+/// on or off (`Entity::blaze_charged`) and its touches on the bot. A blaze's touch and its
+/// volley share one timer (config/footwork.toml [blaze]), so the end of a volley spends its touch
+/// for 100 ticks, as a zombie's swing spends its blow for 20.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BlazeClock {
+    /// The flag as last read.
+    pub seen: Option<bool>,
+    /// The last change of the flag seen: to what, and the tick.
+    pub turned: Option<(bool, u64)>,
+    /// The tick of its last touch on the bot.
+    pub touched: Option<u64>,
+}
+
+impl BlazeClock {
+    /// One tick's read: the flag now, and whether a touch of it landed since the last read.
+    pub fn read(&mut self, charged: bool, touched: bool, tick: u64) {
+        if self.seen.is_some_and(|s| s != charged) {
+            self.turned = Some((charged, tick));
+        }
+        self.seen = Some(charged);
+        if touched {
+            self.touched = Some(tick);
+        }
+    }
+
+    /// Its next touch: `Due(n)` from the latest sign, `Unknown` with none seen (no change of the
+    /// flag and no touch: the timer could be spent).
+    pub fn next(&self, rules: &BlazeTouch, tick: u64) -> FoeNext {
+        let from_flag = self
+            .turned
+            .map(|(on, at)| at + if on { rules.charge } else { rules.after_volley });
+        let from_touch = self.touched.map(|at| at + rules.touch_every);
+        from_flag
+            .max(from_touch)
+            .map_or(FoeNext::Unknown, |at| FoeNext::Due(at.saturating_sub(tick)))
+    }
+}
+// <<< 75e
 
 const fn on() -> bool {
     true

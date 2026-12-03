@@ -65,6 +65,18 @@ lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
 
+# 75e: a blaze's touch clock. Blaze$BlazeAttackGoal.tick (26.1.2 client jar, javap, probe
+# 47197382557) keeps one attackTime for the touch and the volley, counted down each tick: within
+# distanceToSqr < 4.0 of its target, with attackTime <= 0, it touches (doHurtTarget) and sets 20;
+# out of touch and in sight, with attackTime <= 0, attackStep 1 sets 60 and the charge flag
+# (setCharged(true), metadata 16 bit 1), steps 2 to 4 set 6 and fire, step 5 sets 100 and clears
+# the flag. So after the flag is seen set its touch cannot land for 60 ticks, after it is seen
+# cleared not for 100, and after a touch not for 20.
+[blaze]
+touch_every = 20
+charge = 60
+after_volley = 100
+
 # The melee kinds footwork answers, with their boxes: EntityType.<clinit>, each kind's
 # Builder.sized(width, height) (all read in probe 46833225147; the player's 0.6 x 1.8 too).
 # Ranged kinds (config/goals.toml [survival] ranged) and the creeper (never fought) are not here.
