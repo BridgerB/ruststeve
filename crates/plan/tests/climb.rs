@@ -156,3 +156,137 @@ fn the_climb_switch_is_the_files() {
     let on = t["switch"]["on"].as_bool().unwrap();
     assert_eq!(on, plan::path::CLIMB_ON);
 }
+
+/// Stone to y 63, air over it; a pit one wide at (8, 58..=63, 8), its floor the stone at y 57;
+/// the feet at its bottom, nine ladders in the first hotbar slot, held.
+fn pit() -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -1..=2 {
+        for z in -1..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for y in 58..=63 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, y, 8),
+            state: state(BlockKind::Air),
+        }));
+    }
+    let pos = [8.5, 58.0, 8.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.inventory.slots.insert(36, (data::ItemKind::Ladder, 9));
+    w.held = 0;
+    w
+}
+
+/// The server's answer to a click with a ladder held (`LadderBlock`, as the sim has it): laid
+/// in the cell beside the clicked face, facing away from the wall, unless its thin box meets the
+/// body; one ladder spent.
+fn lay(w: &mut World, act: &world::Act) {
+    let world::Act::UseOn { pos, face } = act else {
+        return;
+    };
+    let (dx, dz, facing, f) = match face {
+        2 => (0, -1, "north", physics::Facing::North),
+        3 => (0, 1, "south", physics::Facing::South),
+        4 => (-1, 0, "west", physics::Facing::West),
+        5 => (1, 0, "east", physics::Facing::East),
+        _ => return,
+    };
+    let at = (pos.x + dx, pos.y, pos.z + dz);
+    let body = physics::aabb(w.body.unwrap_or_default().pos);
+    let rung = physics::ladder_box(f, at.0, at.1, at.2);
+    if (0..3).all(|a| physics::overlaps(&body, &rung, a)) {
+        return;
+    }
+    let Some((k, n)) = w.inventory.slots.get(&36).copied() else {
+        return;
+    };
+    if k != data::ItemKind::Ladder {
+        return;
+    }
+    if n > 1 {
+        w.inventory.slots.insert(36, (k, n - 1));
+    } else {
+        w.inventory.slots.remove(&36);
+    }
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: at,
+        state: ladder(facing),
+    }));
+}
+
+#[test]
+fn a_planned_climb_lays_ladders_when_it_holds_them() {
+    // 72b: out of a pit one wide and six deep. With no ladder held there is no way; with nine
+    // the route lays them up the pit's wall, and the walk lays and climbs them to the rim.
+    let target = (8, 64, 5);
+    let goal = Goal::Block { pos: target };
+    let w = pit();
+    let none = plan::path::plan_over(Cells::new(&w).wading(), (8, 58, 8), &goal, 4000, 1.0);
+    assert_ne!(none.status, Status::Found, "{none:?}");
+    let r = plan::path::plan_over(
+        Cells::new(&w).wading().laddering(9),
+        (8, 58, 8),
+        &goal,
+        4000,
+        1.0,
+    );
+    assert_eq!(r.status, Status::Found, "{r:?}");
+    let rungs = r.kinds.iter().filter(|k| **k == MoveKind::Ladder).count();
+    assert!((5..=7).contains(&rungs), "{rungs} rungs: {r:?}");
+    let mut w = w;
+    let mut walk = Walk::new(target, goal, Arrive::Goal, 0);
+    let mut said = Vec::new();
+    let mut done = None;
+    for tick in 1..=1500 {
+        let (c, status) = walk.step(&w, tick);
+        let (acts, notes) = walk.take_out();
+        said.extend(notes.into_iter().map(|(what, _)| what));
+        for a in &acts {
+            lay(&mut w, a);
+        }
+        if status == plan::walk::TaskStatus::Done {
+            done = Some(tick);
+            break;
+        }
+        assert!(
+            !matches!(status, plan::walk::TaskStatus::Failed(_)),
+            "{status:?} at {tick}: {said:?}"
+        );
+        move_body(&mut w, &c);
+    }
+    let body = w.body.unwrap_or_default();
+    assert!(done.is_some(), "not out at {:?}: {said:?}", body.pos);
+    let laid = said
+        .iter()
+        .filter(|s| s.starts_with("walk: ladder laid at"))
+        .count();
+    assert!(laid >= 5, "{laid} laid: {said:?}");
+    assert!(
+        said.iter().any(|s| s == "walk: route lays ladders"),
+        "{said:?}"
+    );
+}

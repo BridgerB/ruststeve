@@ -54,6 +54,16 @@ pub const JUMP_COST: f64 = 2.0;
 pub const CLIMB_COST: f64 = 1.8;
 /// One cell down one: a slide at `physics::CLIMB_CLAMP`, 3 blocks a second.
 pub const CLIMB_DOWN_COST: f64 = 1.5;
+/// One cell up a ladder the walk lays first (72b): the climb's 1.8, and the lay's hold and click
+/// (`LADDER_EVERY_TICKS`, about 10 ticks, two cells of a walk at 4.3 a second), and the ladder
+/// spent (7 sticks make 3): a detour of a few cells on foot is taken before it.
+pub const LADDER_COST: f64 = 4.0;
+/// The fewest ladders held for a route to plan any: a climb a ladder short hangs on its last
+/// rung (the walk re-plans with what it holds after each).
+pub const LADDER_MIN: i32 = 2;
+/// The sides a ladder's wall is looked for, in order: (dx, dz) to the wall from the ladder's
+/// cell, and the wall block's face toward the ladder (the click's face).
+pub const LADDER_SIDES: [(i32, i32, i8); 4] = [(0, -1, 3), (0, 1, 2), (-1, 0, 5), (1, 0, 4)];
 /// One cell on the level, cornerwise.
 pub const DIAGONAL_COST: f64 = std::f64::consts::SQRT_2;
 /// Added to the walk cost for each block of a drop.
@@ -268,6 +278,9 @@ pub struct Cells<'a> {
     // <<< overland
     /// May a route wade and swim (issue 71, `Cells::wading`): the walker's own searches.
     wade: bool,
+    /// Ladders a route may lay up a wall (72b, `MoveKind::Ladder`): the walker's own searches,
+    /// with `LADDER_MIN` or more held; 0 lays none.
+    ladders: i32,
 }
 
 impl<'a> Cells<'a> {
@@ -282,6 +295,7 @@ impl<'a> Cells<'a> {
             blocked: BTreeSet::new(),
             water: false,
             wade: false,
+            ladders: 0,
         }
     }
 
@@ -324,6 +338,53 @@ impl<'a> Cells<'a> {
     pub fn wading(mut self) -> Self {
         self.wade = true;
         self
+    }
+
+    /// The same cells, and a route may lay up to `held` ladders up a wall (72b,
+    /// `MoveKind::Ladder`), with climbing on (`CLIMB_ON`) and `LADDER_MIN` or more held.
+    pub fn laddering(mut self, held: i32) -> Self {
+        self.ladders = if CLIMB_ON && held >= LADDER_MIN {
+            held
+        } else {
+            0
+        };
+        self
+    }
+
+    /// Whether a route may lay ladders at all.
+    pub fn lays_ladders(&self) -> bool {
+        self.ladders > 0
+    }
+
+    /// The wall a ladder in `c` hangs on (72b): the first side, in `LADDER_SIDES`' order, whose
+    /// block is a full solid one (`LadderBlock.canSurvive` asks a sturdy face), with the face
+    /// of that block a click lays the ladder by (`Act::UseOn`'s face: 2 north, 3 south, 4 west,
+    /// 5 east). The ladder then faces away from the wall, as `LadderBlock` places it.
+    pub fn ladder_wall(&mut self, (x, y, z): Cell) -> Option<(Cell, i8)> {
+        LADDER_SIDES
+            .iter()
+            .map(|&(dx, dz, face)| ((x + dx, y, z + dz), face))
+            .find(|(wall, _)| self.at(*wall) == Class::Solid && self.full(*wall))
+    }
+
+    /// A full cube by the collision table (a ladder's wall: no slab, fence or leaves' gap).
+    fn full(&self, (x, y, z): Cell) -> bool {
+        self.world
+            .block_at(BlockPos::new(x, y, z))
+            .and_then(collision)
+            == Some(Collision::Full)
+    }
+
+    /// A cell a ladder may be laid in and climbed through (72b): clear with the head's cell
+    /// clear over it, and a wall beside it.
+    pub fn ladderable(&mut self, c: Cell) -> bool {
+        self.ladders > 0 && self.ladder_room(c)
+    }
+
+    /// Room for a rung, whatever is held: a route's ladder waypoint stays usable as its
+    /// ladders are spent.
+    pub fn ladder_room(&mut self, (x, y, z): Cell) -> bool {
+        self.clear((x, y, z)) && self.clear((x, y + 1, z)) && self.ladder_wall((x, y, z)).is_some()
     }
 
     /// Water at the feet a route may be in: wading on, water there, no lava beside or under.
@@ -445,6 +506,7 @@ impl<'a> Cells<'a> {
     /// A waypoint a route may still use: standable, or (a bridge's) clear with a floor to lay.
     pub fn usable(&mut self, c: Cell, kind: MoveKind) -> bool {
         self.node(c)
+            || (kind == MoveKind::Ladder && (self.climbable(c) || self.ladder_room(c)))
             || (kind == MoveKind::Bridge
                 && self.clear_over(c)
                 && self.clear((c.0, c.1 + 1, c.2))
@@ -673,6 +735,9 @@ pub enum MoveKind {
     Swim,
     /// One cell up or down a ladder or vine (issue 72).
     Climb,
+    /// One cell up a wall by a held ladder the walk lays in the cell first (72b), and in the
+    /// cell climbed from when it has none.
+    Ladder,
 }
 
 /// clojurecraft's `templates`, in its order.
@@ -808,6 +873,19 @@ pub fn neighbors(cells: &mut Cells<'_>, (x, y, z): Cell) -> Vec<Step> {
             node: (x, y - 1, z),
             cost: CLIMB_DOWN_COST,
             kind: MoveKind::Climb,
+        });
+    }
+    // 72b: up a wall on a held ladder laid first, from a cell a ladder holds or may be laid in
+    // (the first rung is laid where the feet stand). Not where a climb already goes.
+    if cells.lays_ladders()
+        && !cells.climbable((x, y + 1, z))
+        && cells.ladderable((x, y + 1, z))
+        && (cells.climbable((x, y, z)) || cells.ladderable((x, y, z)))
+    {
+        out.push(Step {
+            node: (x, y + 1, z),
+            cost: LADDER_COST,
+            kind: MoveKind::Ladder,
         });
     }
     for m in &TEMPLATES {
@@ -1084,7 +1162,11 @@ pub fn search_weighted(
         // Issue 72: a route that falls short never stops hung on a ladder or vine, so its best
         // node is one with a floor (race 46933812470: a jungle bot in the canopy cut every
         // partial route back off its vines to its own cell and stood 23,000 ticks).
-        if hn < best_h && (!cells.hangable(node) || cells.standable(node)) {
+        // 72b: nor on a rung a ladder move lays (no floor there either).
+        let laid = parents
+            .get(&node)
+            .is_some_and(|(_, k)| *k == MoveKind::Ladder);
+        if hn < best_h && ((!cells.hangable(node) && !laid) || cells.standable(node)) {
             best = node;
             best_h = hn;
         }
