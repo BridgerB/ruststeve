@@ -5,8 +5,8 @@ type: reference
 tags: [recovery, death, respawn, plan, items, no-xray]
 aliases: [death recovery, recovery, DiedAt, died_at, recover_gate, RecoverState, recover.toml, revive, respawn recovery, drops despawn, ItemEntity.LIFETIME]
 status: draft
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@9739b08
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@eb5b272
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub struct DiedAt {"
   - "ruststeve:crates/plan/src/recover.rs#pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {"
@@ -45,7 +45,7 @@ Issue 81. A death ended every frontier race (`revive=false`). With `revive=true`
 
 ## Limits
 - **With the cave rule no trip is taken in a spawn race so far.** Round 5 (74b2ef88, races 46947567011 and 46947575587, 56 bots): 32 deaths, 32 refused, 0 taken. The cave rule refused 26 (17 deep, 7 no open sky, 2 night), 19 of them worth more than cost times risk. Deaths 32 against main's 40 (bb74cd43, races 46946520734 and 46946526437), gear 33 against 33: the trips did not run, so neither number is theirs. The trip code is proven by the tests and by rounds 2 to 4 only.
-- **The guarded trip replaces the cave rule** (issue 81, Dec 2 night). A death under no open sky (`DiedAt::open_sky`) or more than `deep` (16) under sea level (63) is taken as a guarded trip (`recover::guard`, noted "recovery taken, guarded"): the cave's dark still spawns mobs, so the trip's first hit by an entity since it began (`World::hits` with a cause) ends it (`recover::recover_hurt`, noted "hit by a <kind> ... on a guarded trip"), and the planner's own choice (a defence, an escape) takes over. Any trip ends at health at or under `reserve` (12, one hit's margin above the danger line 8), not a wait. Round 5's cave rule had refused 19 deaths worth more than cost times risk; these are now trips.
+- **The guarded trip replaces the cave rule** (issue 81, Dec 2 night). A death under no open sky (`DiedAt::open_sky`) or more than `deep` (16) under sea level (63) is taken as a guarded trip (`recover::guard`, noted "recovery taken, guarded"): the cave's dark still spawns mobs, so the trip's first hit by an entity since it began (`World::hits` with a cause) ends it (`recover::recover_hurt`, noted "hit by a <kind> ... on a guarded trip"), and the planner's own choice (a defence, an escape) takes over. Any trip ends at health at or under `reserve` (12, one hit's margin above the danger line 8), not a wait. Round 5's cave rule had refused 19 deaths worth more than cost times risk; these are now trips. A recovery walk cut by an always-row (a defence's retreat) is not a strike (`Plan::recover_cut`, called where a row cuts the task in hand, noted "recovery walk cut"): race 47056463014 struck out rs-l00-b06's trip on three such cuts.
 - The race's ledger reads the trip only through these notes; the race summary does not yet count recovered runs.
 - A death in the Nether or the End respawns the bot in the overworld: refused as another dimension.
 - The window is counted from the death on the server's clock; drops in an unloaded chunk last longer than the trip believes.

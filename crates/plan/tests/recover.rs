@@ -575,3 +575,25 @@ fn a_guarded_trip_ends_at_its_first_hit_and_any_trip_at_the_reserve() {
     assert!(!recovering, "{log}");
     assert!(log.contains("at or under the trip's reserve 12"), "{log}");
 }
+
+/// A recovery walk cut by an always-row (a defence's retreat) is not a strike: noted, and the
+/// walk is begun again after it.
+#[test]
+fn a_walk_cut_by_a_defence_is_not_a_strike() {
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    let (t, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(recovering, "{}", ledger(&plan));
+    assert_eq!(t.name(), "explore");
+    assert!(plan.recover.trip.as_ref().is_some_and(|t| t.walked));
+    // Another task cut is not the walk: nothing changes.
+    plan.recover_cut("craft", p.tick);
+    assert!(plan.recover.trip.as_ref().is_some_and(|t| t.walked));
+    plan.recover_cut("explore", p.tick);
+    let log = ledger(&plan);
+    assert!(log.contains("recovery walk cut"), "{log}");
+    let trip = plan.recover.trip.as_ref().unwrap();
+    assert!(!trip.walked);
+    assert_eq!(trip.strikes, 0);
+}

@@ -3138,6 +3138,7 @@ impl Plan {
             self.finish_walk();
             self.keep_batch();
             let cut = self.task.name();
+            self.recover_cut(cut, tick); // recovery (issue 81): a cut walk is not a strike
             let task = match row {
                 make::Always::Escape(k) => {
                     self.escapes += 1;

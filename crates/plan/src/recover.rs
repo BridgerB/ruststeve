@@ -614,6 +614,25 @@ impl Plan {
         }
     }
 
+    /// An always-row (a defence, an escape, a meal) cuts the task in hand, named `cut`: a
+    /// recovery walk cut so did not end no nearer on its own, so it is not a strike. Race
+    /// 47056463014 rs-l00-b06's trip ended at three strikes, each a walk cut by a retreat from a
+    /// creeper; 5 of that race's 13 strikes followed a cut walk.
+    pub fn recover_cut(&mut self, cut: &str, tick: u64) {
+        let Some(t) = self.recover.trip.as_mut() else {
+            return;
+        };
+        if !t.walked || cut != "explore" {
+            return;
+        }
+        t.walked = false;
+        self.note(
+            tick,
+            "recovery walk cut".to_owned(),
+            "by an always-row: not a strike; the walk is begun again after it".to_owned(),
+        );
+    }
+
     fn recover_rules(&mut self, tick: u64) -> Option<Rules> {
         match rules() {
             Ok(r) => Some(r),
