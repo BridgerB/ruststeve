@@ -718,7 +718,23 @@ fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
     for at in [[8.5, 63.5, 1.5], [8.5, 64.0, 2.5], [8.5, 62.2, 0.5]] {
         let w = world(3, &blocks, at);
         let mut walk = plan::walk::Walk::to_block(CHEST, 0);
-        found.push((at, walk.route_now(&w, 0)));
+        let reach = walk.route_now(&w, 0);
+        let water = (8, 62, 0);
+        let goals = [
+            Goal::Block { pos: water },
+            Goal::Xz { pos: water },
+            Goal::Near {
+                pos: water,
+                range: 1.0,
+            },
+        ];
+        let others: Vec<bool> = goals
+            .into_iter()
+            .map(|g| plan::walk::Walk::new(water, g, plan::walk::Arrive::Goal, 0).route_now(&w, 0))
+            .collect();
+        let feet = plan::path::stand_cell(&w, at);
+        eprintln!("from {at:?} (stand {feet:?}): to_block {reach}, block/xz/near water {others:?}");
+        found.push((at, reach));
     }
     // Printed for the probe, whatever it says: the floating cell itself must be a start.
     eprintln!("deck hole routes: {found:?}");
