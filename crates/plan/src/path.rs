@@ -19,6 +19,30 @@ use world::{BlockPos, World};
 /// A feet cell.
 pub type Cell = (i32, i32, i32);
 
+/// config/climb.toml, compiled in (an edit needs a rebuild).
+pub const CLIMB_TOML: &str = include_str!("../../../config/climb.toml");
+
+/// Issue 72's switch (config/climb.toml [switch] `on`): false and no route climbs a ladder or
+/// vine, the walker as before 72a, so a race has a real climb-off arm. Read at compile time
+/// (tests/climb.rs holds it equal to the file's parse).
+pub const CLIMB_ON: bool = !contains(CLIMB_TOML.as_bytes(), b"\non = false");
+
+/// `needle` in `hay`, at compile time.
+const fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    let mut i = 0;
+    while i + needle.len() <= hay.len() {
+        let mut j = 0;
+        while j < needle.len() && hay[i + j] == needle[j] {
+            j += 1;
+        }
+        if j == needle.len() {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 /// Blocks a drop may fall: vanilla damage starts above 3.
 pub const MAX_FALL: i32 = 3;
 /// One cell on the level.
@@ -325,7 +349,8 @@ impl<'a> Cells<'a> {
     /// A climbable block in the cell (issue 72, `BlockTags.CLIMBABLE`; scaffolding is 72b's),
     /// with the walker's cells only.
     pub fn climbable(&mut self, (x, y, z): Cell) -> bool {
-        self.wade
+        CLIMB_ON
+            && self.wade
             && matches!(
                 self.world.block_at(BlockPos::new(x, y, z)),
                 Some(

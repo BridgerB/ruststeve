@@ -148,3 +148,11 @@ fn a_partial_route_never_stops_hung_on_a_climb() {
         "{r:?}"
     );
 }
+
+#[test]
+fn the_climb_switch_is_the_files() {
+    // config/climb.toml [switch] `on`, parsed, is what the compiled-in constant reads.
+    let t: toml::Value = toml::from_str(plan::path::CLIMB_TOML).unwrap();
+    let on = t["switch"]["on"].as_bool().unwrap();
+    assert_eq!(on, plan::path::CLIMB_ON);
+}
