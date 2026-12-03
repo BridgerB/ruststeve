@@ -6,7 +6,7 @@ tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@61c9ec8a
+verifiedAgainst: ruststeve@ad023d30
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {"
@@ -66,6 +66,9 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 - **The margin** (`dark_margin` 16: a sensor hears within 8, a calibrated one within 16, a shrieker answers a sensor within 8 of it): ore `exposed_near` admitted within it is refused for the mine's walks and digs (`Plan::iron_dark`, "iron search: deep dark: ore refused at …"); ore and caves a look saw within it are never targets ("… cave refused at …"); a strip heading whose next six cells come within it is skipped ("iron search: deep dark: heading … refused"); feet within it relocate ("iron search: deep dark: relocate from …").
 - Sculk no ray reached steers nothing (`sculk_never_seen_steers_nothing`). Never mining sensors or shriekers, and the warden as `never_fight`, are lead-70's, not here.
 - **No stairs out of the deep dark** (G3, tried and reverted): stairs cut up and away from seen sculk (da6417be) dug within the margin, where every break is a vibration a sensor hears; in race 47097159997 (pale-garden) 5 bots cut them, 2 died to a warden's sonic boom and 1 to a skeleton, against no warden death in main's races. The relocation (an explore leg) stays, with its loop (race 47056591081 rs-l01-b10: 168 relocations at y 8) unfixed.
+
+## A warden fled from (G3)
+A defend that ends fleeing a warden keeps the warden's last cell as sculk (`take_sculk`), so the deep dark's margin refuses strips, stairs, ore and caves round it, noted "iron search: deep dark: warden fled at <cell>". 61c9ec8a pale-garden rs-l01-b05 fled one at 7.7 with no sculk seen, cut stairs 16 blocks off it 120 ticks later and died to its sonic boom.
 
 ## The upper band (G3)
 - An iron row with the feet at or over `upper_from` (130) runs its strip where it stands (`iron::upper_band`, noted "iron search: upper band at"), `upper_from` its depth: `ore_iron_upper` puts as much iron in rock over 130 as the middle band at 16 ([[mc-iron]]).

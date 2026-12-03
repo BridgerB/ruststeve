@@ -5,8 +5,8 @@ type: reference
 tags: [plan, survival, retreat, progress-invariants, smelt, defend]
 aliases: [retreat path, retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@be98189
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@ad023d30
 sourceRefs:
   - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
   - "ruststeve:config/goals.toml#retreat_returns = 1"
@@ -85,6 +85,9 @@ The flee search finds no route from a never-fought foe, or only a partial one th
 ## A pressing foe never ends a creeper retreat (wall L4)
 
 The defend turns to a pressing foe once its own is farther than `defend_radius`, and a creeper retreat always is. Race 46214395151 rs-l02-b03 switched to a zombie with creepers at 7 and 8 and was blown up. Now `defend::never_fight_near` holds the switch while the defend's foe is a never-fought kind and one stands within `flee_radius` (8): noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. Widened (race 46223696211 rs-l00-b13, a fight that switched fighters with a creeper at its fuse): a never-fought foe within `flee_radius` is turned to in Retreat whatever the defend was fighting, "defend turned to …". The zombie is not fled with the creeper: its own wall if the L3 pair shows deaths under the guard.
+
+## A shooter at danger health (G3)
+A ranged foe (`survival.ranged`) by the batch with the health at or under `danger_health` gets no return: the hold comes at once, noted "retreat loop: no return to <furnace> at danger health". 61c9ec8a pale-garden rs-l01-b02 went back at 5 health to a skeleton 5 from the furnace and died to its next arrow. A melee foe keeps its one return (wall L1's zombie, met at 6.3). Test: `a_shooter_by_the_furnace_at_danger_health_gets_no_return`.
 
 ## What it does not do
 - Outside the granted blocks the defend (issue 76's file) is as before: its target, its stance and its away step.

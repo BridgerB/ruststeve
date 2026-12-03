@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@3d528a4e clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@ad023d30 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -68,6 +68,12 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 
 ## Issue 56: the escape's pace
 - The escape's move asks to sprint; the pace gate ([[sprint]]) refuses it in water and lava and toward either, so a swim or a lava escape walks and a fire escape on land runs.
+
+## G3: lakes, streams and far banks
+- **No seal under a source.** The seal over the head is laid only when that water pours (flowing or falling, `level != 0`). A source over the head is a lake or a pool the bot is under; main 47090131067 jungle rs-l00-b00 sealed (27, 50, -48) under a lake, the only way east a dig into the lake, and stayed 21,600 ticks. Counted as "ticks under a source unsealed" in `Escape::report`.
+- **The stream's feeder.** Once a bank has been refused and the next gets no nearer for `STUCK_TICKS` / 2, a flowing water cell through the head (`stream_feed`: over the head, then beside it, a flowing or falling cell holding at least as much, never a source) is sealed. main 47081707809 rs-l00-b12 sat 23,500 ticks in the stream down its own stairs cut into a pond's bank, the cell over the head dry (why probe 47140401104). Counted as "stream seals".
+- **Far banks.** No bank within `BANK_RADIUS` and no wall to notch: a bank within `FAR_BANK_RADIUS` (32). 61c9ec8a pale-garden rs-l01-b13 held still with "no bank or notch" until no-progress. Counted as "far banks".
+- Unit tests: `escape::fill_tests::a_stream_through_the_head_is_fed_from_upstream`, `tests/escape_far.rs`. Not yet judged in races.
 
 ## See also
 - [[mc-water]] - the water physics the escape relies on.
