@@ -3080,6 +3080,11 @@ impl Plan {
                             && tick >= self.always_retry_at
                             && self.string_chance(w, tick).is_some())
                     // <<< string
+                        // >>> 76 (wall 8): a seen chicken by day while feathers are short.
+                        || (hunt_may_cut(&self.task)
+                            && tick >= self.always_retry_at
+                            && self.feather_chance(w, tick).is_some())
+                    // <<< 76
                 }
             };
             if in_force {
@@ -3218,7 +3223,12 @@ impl Plan {
                     Task::Eat(eat::Eat::new(w, f, tick))
                 }),
                 // >>> string (76, 4d): the string chance first, noted by the kit.
-                make::Always::Hunt => match self.string_hunt(w, tick) {
+                make::Always::Hunt => match self
+                    .string_hunt(w, tick)
+                    // >>> 76 (wall 8)
+                    .or_else(|| self.feather_hunt(w, tick))
+                // <<< 76
+                {
                     Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
                     // <<< string
                     None => self.choose_prey(w, rules, tick).map(|h| {
@@ -3472,6 +3482,12 @@ impl Plan {
             .take(hunt::CANDIDATES)
         {
             let mut h = hunt::Hunt::new(w, id, kind, tick);
+            // >>> 76 (wall 8): a chicken's feathers are picked up with its meat (the arrows'
+            // feathers; 27 of 168 bots of the Dec 2 races held one, all from chance walks).
+            if kind == data::EntityKind::Chicken {
+                h.extra = vec![data::ItemKind::Feather];
+            }
+            // <<< 76
             if h.reachable(w, tick) {
                 return Some(h);
             }

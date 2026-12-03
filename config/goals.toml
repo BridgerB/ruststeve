@@ -1684,4 +1684,17 @@ string_reach = 16.0
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
 web_sword_acts = 8
+# Wall 7: acts begun at most toward arrows on the way with a bow held (a craft, a table placed,
+# a gravel redig each). Gravel gives flint one time in ten (blocks/gravel.json), so 4 arrow sets
+# can take about 40 redigs at worst; a redig task digs one placed gravel. 48: the 40 and a few
+# crafts, a judgement.
+arrow_acts = 48
+# Wall 8: feathers are taken on the surface, before the descent, since the bow is made under
+# ground where no chicken is (wall 7's race: 1 feather held across 5 bow bots). A chicken seen
+# by day under the open sky this near is hunted during any task while feathers are short of the
+# arrows (one feather a set of 4). 16, as string_reach: a short detour, judged on the paired races.
+feather_reach = 16.0
+# Chickens hunted at most for feathers: a chicken drops 0 to 2 feathers (mean 1,
+# loot_table/entities/chicken.json), so 4 hunts give the 4 feathers of 16 arrows on average.
+feather_hunts = 4
 # <<< 76

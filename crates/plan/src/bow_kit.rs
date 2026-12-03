@@ -73,6 +73,12 @@ pub struct BowKitRules {
     // <<< string
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
+    /// Acts begun at most to make arrows on the way with a bow held (wall 7).
+    pub arrow_acts: u32,
+    /// A seen chicken by day this near is hunted for feathers during any task, at most
+    /// `feather_hunts` times (wall 8: `Plan::feather_hunt`).
+    pub feather_reach: f64,
+    pub feather_hunts: u32,
 }
 
 impl Default for BowKitRules {
@@ -99,6 +105,9 @@ impl Default for BowKitRules {
             climb_block_ticks: 90,
             string_reach: 0.0,
             web_sword_acts: 0,
+            arrow_acts: 0,
+            feather_reach: 0.0,
+            feather_hunts: 0,
         }
     }
 }
@@ -220,6 +229,10 @@ pub struct BowKitState {
     pub web_bare: Vec<Cell>,
     pub web_sword_acts: u32,
     pub web_sword_said: Option<String>,
+    /// Arrow-making acts begun on the way with a bow held (wall 7).
+    pub arrow_acts: u32,
+    /// Chickens hunted for feathers off-task (wall 8).
+    pub feather_hunts: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -550,12 +563,12 @@ impl Plan {
             return None;
         }
         let string = craft::count(w, ItemKind::String);
-        if craft::count(w, ItemKind::Bow) >= 1 {
-            return None;
-        }
         let r = self.bow_kit_rules(tick);
         if !r.on {
             return None;
+        }
+        if craft::count(w, ItemKind::Bow) >= 1 {
+            return self.bow_kit_arrow_step(w, &r, tick);
         }
         self.bow_kit.credit(string);
         // 3 string held on the way: the bow made where the bot stands, from what is held (the
@@ -570,7 +583,7 @@ impl Plan {
         if crate::cast::SightHold::of(&rules).near(w).is_some() {
             return None;
         }
-        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, tick, "string from a kill") {
+        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, &[], tick, "string from a kill") {
             self.bow_kit.pickups += 1;
             self.note(
                 tick,
@@ -589,6 +602,63 @@ impl Plan {
             tick,
             "bow kit: cobweb on the way".to_owned(),
             format!("before the Nether; {string} string of 3"),
+        );
+        Some(t)
+    }
+
+    /// Arrows on the way (wall 7: 7 bows made after the kit, all with 0 arrows): with a bow held
+    /// and under `arrows`, and the kit not running, arrows and feathers lying in sight are picked
+    /// up under the string pickup's guards, and arrows are made where the bot stands from the
+    /// feathers, flint, gravel and sticks held (the kit's own row, flint redug), at most
+    /// `arrow_acts` acts. Each is noted.
+    fn bow_kit_arrow_step(&mut self, w: &World, r: &BowKitRules, tick: u64) -> Option<Task> {
+        let arrows = craft::count(w, ItemKind::Arrow);
+        let running = self.bow_kit.begun.is_some() && self.bow_kit.ended.is_none();
+        if arrows >= r.arrows || running {
+            return None;
+        }
+        let rules = self.table.as_ref()?.survival.clone();
+        if w.player.health.is_none_or(|h| h <= rules.danger_health) {
+            return None;
+        }
+        if crate::cast::SightHold::of(&rules).near(w).is_some() {
+            return None;
+        }
+        let lying = Wants {
+            string: false,
+            feathers: true,
+            flint: false,
+        };
+        if let Some(t) =
+            self.bow_kit_pick(w, r, lying, &[ItemKind::Arrow], tick, "arrows on the way")
+        {
+            return Some(t);
+        }
+        let feathers = craft::count(w, ItemKind::Feather);
+        let flint = craft::count(w, ItemKind::Flint);
+        let gravel = craft::count(w, ItemKind::Gravel);
+        if feathers == 0 || flint + gravel == 0 || self.bow_kit.arrow_acts >= r.arrow_acts {
+            return None;
+        }
+        let t = self.bow_kit_make(
+            w,
+            r,
+            true,
+            arrows,
+            0,
+            fed_feathers(feathers, flint, gravel),
+            tick,
+        )?;
+        self.bow_kit.arrow_acts += 1;
+        self.note(
+            tick,
+            "bow kit: arrows on the way".to_owned(),
+            format!(
+                "act {} of {}; {}",
+                self.bow_kit.arrow_acts,
+                r.arrow_acts,
+                line(w, r)
+            ),
         );
         Some(t)
     }
@@ -772,7 +842,7 @@ impl Plan {
             let why = if bow { "as far as it goes" } else { "no bow" };
             return self.bow_kit_end(w, &r, tick, why);
         }
-        if let Some(t) = self.bow_kit_pick(w, &r, want, tick, "lying") {
+        if let Some(t) = self.bow_kit_pick(w, &r, want, &[], tick, "lying") {
             return Some(t);
         }
         // Waiting for the night by day (wall 4c fault 1): only the make, pickups lying in sight
@@ -1016,6 +1086,96 @@ impl Plan {
         Some(Some(h))
     }
 
+    /// Feathers short of the arrows wanted: one feather a set of 4 arrows (the arrow recipe),
+    /// for the arrows not held. Pure.
+    pub fn feathers_short(r: &BowKitRules, arrows: i32, feathers: i32) -> i32 {
+        let sets = ((r.arrows - arrows).max(0) + 3) / 4;
+        (sets - feathers).max(0)
+    }
+
+    /// A chicken to take feathers from off-task (wall 8: the bow is made under ground, where no
+    /// chicken is, so the feathers come before the descent): in the race before the Nether, on
+    /// the overworld by day under the open sky, feathers short of the arrows (`feathers_short`),
+    /// under `feather_hunts` hunts, health over danger and no hostile within defend or flee range
+    /// (`cast::SightHold::near`), seen, not refused, within `feather_reach`: the nearest. Read by
+    /// the hunt row (`always`).
+    pub fn feather_chance(&mut self, w: &World, tick: u64) -> Option<(i32, EntityKind, f64)> {
+        if self.aim != Aim::Race {
+            return None;
+        }
+        let r = self.bow_kit_rules(tick);
+        if !r.on || r.feather_reach <= 0.0 || self.bow_kit.feather_hunts >= r.feather_hunts {
+            return None;
+        }
+        let short = Self::feathers_short(
+            &r,
+            craft::count(w, ItemKind::Arrow),
+            craft::count(w, ItemKind::Feather),
+        );
+        if short == 0 {
+            return None;
+        }
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let before = w
+            .stage_reached
+            .is_none_or(|s| s < world::stage::Stage::Nether);
+        let day = w.day_time().is_some_and(|t| !world::time::is_night(t));
+        if !overworld || !before || !day || !world::stage::open_sky(w) {
+            return None;
+        }
+        let rules = self.table.as_ref()?.survival.clone();
+        if w.player.health.is_none_or(|h| h <= rules.danger_health)
+            || crate::cast::SightHold::of(&rules).near(w).is_some()
+        {
+            return None;
+        }
+        let body = w.body?;
+        w.entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead && e.kind == EntityKind::Chicken && !self.refused_prey.contains(id)
+            })
+            .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
+            .filter(|x| x.2 <= r.feather_reach)
+            .filter(|x| crate::seen::entity_id_seen(w, x.0))
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+    }
+
+    /// The hunt row's feather chance (`feather_chance`): `None` when there is none; `Some(None)`
+    /// when a chicken was there but no way to it (refused, noted); else its sighted hunt, its
+    /// feathers and meat picked up, noted "bow kit: feathers taken off-task" with the task it cut.
+    pub fn feather_hunt(&mut self, w: &World, tick: u64) -> Option<Option<crate::hunt::Hunt>> {
+        let (id, kind, d) = self.feather_chance(w, tick)?;
+        let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
+        h.extra = vec![ItemKind::Feather];
+        if !h.reachable(w, tick) {
+            self.refused_prey.push(id);
+            self.note(
+                tick,
+                format!("bow kit: feathers off-task, no way to {kind:?} {id}"),
+                format!("{d:.0} off; during {}", self.task.name()),
+            );
+            return Some(None);
+        }
+        self.bow_kit.feather_hunts += 1;
+        let r = self.bow_kit_rules(tick);
+        self.note(
+            tick,
+            "bow kit: feathers taken off-task".to_owned(),
+            format!(
+                "hunt {kind:?} {id}, {d:.0} off, during {}; hunt {} of {}; {}",
+                self.task.name(),
+                self.bow_kit.feather_hunts,
+                r.feather_hunts,
+                line(w, &r)
+            ),
+        );
+        Some(Some(h))
+    }
+
     /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
     /// never a target: Spider <id>").
     fn bow_kit_note_unseen_spiders(&mut self, w: &World, r: &BowKitRules, tick: u64) {
@@ -1054,7 +1214,8 @@ impl Plan {
                 }
                 // <<< string
             } else {
-                if let Some(t) = self.bow_kit_pick(w, r, Wants::STRING, tick, "lying by night") {
+                if let Some(t) = self.bow_kit_pick(w, r, Wants::STRING, &[], tick, "lying by night")
+                {
                     return Some(t);
                 }
                 if let Some(t) = self.bow_kit_hunt(w, r, Wants::STRING, true, tick) {
@@ -1543,6 +1704,7 @@ impl Plan {
         w: &World,
         r: &BowKitRules,
         want: Wants,
+        also: &[ItemKind],
         tick: u64,
         what: &str,
     ) -> Option<Task> {
@@ -1555,6 +1717,7 @@ impl Plan {
         .into_iter()
         .filter(|x| x.0)
         .map(|x| x.1)
+        .chain(also.iter().copied())
         .collect();
         let mut lying: Vec<(f64, i32, ItemKind, [f64; 3])> = w
             .entities

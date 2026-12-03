@@ -1300,3 +1300,167 @@ fn shears_alone_are_no_tool_for_a_cobwebs_string() {
     w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
     assert!(bow_kit::web_tool(&w));
 }
+
+// Wall 7: 7 bows made after the kit, all with 0 arrows to the end of the run.
+#[test]
+fn with_a_bow_held_arrows_are_made_on_the_way() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    w.inventory.slots.insert(14, (ItemKind::Feather, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(t.is_some(), "{:?}", told(&p));
+    assert!(
+        notes(&p).iter().any(|x| x == "bow kit: arrows on the way"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.arrow_acts, 1);
+    // Enough arrows: nothing.
+    w.inventory.slots.insert(15, (ItemKind::Arrow, 16));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+}
+
+#[test]
+fn with_a_bow_held_arrows_lying_in_sight_are_picked_up() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    item(&mut w, 62, ItemKind::Arrow, [6.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: pick up Arrow at (6, 64, 0)"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn with_no_feathers_and_nothing_lying_no_arrow_step() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.arrow_acts, 0);
+}
+
+// ---- wall 8: feathers before the descent
+
+/// The ready world by day (day time 1,000), a chicken `d` blocks off in sight.
+fn feather_world(d: f64) -> World {
+    let mut w = ready_world();
+    at_time(&mut w, 1_000);
+    add(&mut w, 70, EntityKind::Chicken, [0.5 + d, 64.0, 0.5]);
+    w
+}
+
+#[test]
+fn feathers_short_count_one_a_set_of_four_arrows() {
+    let r = bow_kit::parse(bow_kit::GOALS_TOML).unwrap();
+    assert_eq!(r.feather_reach, 16.0);
+    assert_eq!(r.feather_hunts, 4);
+    assert_eq!(Plan::feathers_short(&r, 0, 0), 4);
+    assert_eq!(Plan::feathers_short(&r, 0, 3), 1);
+    assert_eq!(Plan::feathers_short(&r, 13, 0), 1);
+    assert_eq!(Plan::feathers_short(&r, 0, 4), 0);
+    assert_eq!(Plan::feathers_short(&r, 16, 0), 0);
+}
+
+#[test]
+fn by_day_a_seen_chicken_is_taken_off_task_for_feathers() {
+    let w = feather_world(6.0);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let Some(Some(h)) = p.feather_hunt(&w, 100) else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 70);
+    assert!(h.extra.contains(&ItemKind::Feather));
+    assert_eq!(p.bow_kit.feather_hunts, 1);
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: feathers taken off-task"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn the_hunt_row_takes_the_feather_chance_on_a_plan_step() {
+    let w = feather_world(6.0);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(matches!(p.task, Task::Hunt(_)), "{:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: feathers taken off-task"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn no_feather_hunt_by_night_under_a_roof_far_fed_past_the_bound_or_with_a_foe_near() {
+    let none = |w: &World, p: &mut Plan, why: &str| {
+        assert!(p.feather_chance(w, 100).is_none(), "{why}: {:?}", told(p));
+    };
+    let mut w = feather_world(6.0);
+    at_time(&mut w, 18_000);
+    none(&w, &mut Plan::with_table(Aim::Race, table()), "by night");
+    let mut w = feather_world(6.0);
+    set(&mut w, (0, 67, 0), BlockKind::Stone);
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "under a roof",
+    );
+    let w = feather_world(20.0);
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "20 off, past the reach",
+    );
+    let mut w = feather_world(6.0);
+    w.inventory.slots.insert(14, (ItemKind::Feather, 4));
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "4 feathers held",
+    );
+    let mut w = feather_world(6.0);
+    w.inventory.slots.insert(14, (ItemKind::Arrow, 16));
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "16 arrows held",
+    );
+    let mut w = feather_world(6.0);
+    add(&mut w, 71, EntityKind::Zombie, [2.5, 64.0, 0.5]);
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "a zombie 2 off",
+    );
+    let mut w = feather_world(6.0);
+    w.stage_reached = Some(world::stage::Stage::Nether);
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Race, table()),
+        "past the Nether",
+    );
+    let w = feather_world(6.0);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.feather_hunts = 4;
+    none(&w, &mut p, "4 hunts spent");
+    let w = feather_world(6.0);
+    none(
+        &w,
+        &mut Plan::with_table(Aim::Nether, table()),
+        "not the race",
+    );
+}
