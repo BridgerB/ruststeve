@@ -276,3 +276,35 @@ fn hearing_is_config_seen_toml() {
         .and_then(|v| v.as_float());
     assert_eq!(h, Some(seen::HEARING));
 }
+
+#[test]
+fn the_own_drop_fallen_past_the_dig_range_is_followed() {
+    // Issue 72 (race 46945164524, rs-l00-b13 at 560): a block over a pit drops down it, out of
+    // the dig's DROP_RANGE 3 from the block's centre. The collect follows its own drop by its
+    // entity and walks to it; before, it lost the drop and stood its 300 ticks (`Uncollected`).
+    let mut w = world();
+    let target = (1, 63, 0);
+    for y in 60..63 {
+        set(&mut w, (1, y, 0), BlockKind::Air);
+    }
+    let mut d = plan::dig::Dig::new(&w, target, 0);
+    set(&mut w, target, BlockKind::Air);
+    d.tries = 1;
+    item(&mut w, 92, ItemKind::Cobblestone, [1.5, 63.25, 0.5]);
+    let _ = d.step(&w, 10);
+    let _ = d.step(&w, 11);
+    assert_eq!(d.drop_id, Some(92), "the drop is the dig's own");
+    // Fallen to the pit's floor: 3.5 from the block's centre.
+    let fell = [1.5, 60.0, 0.5];
+    item(&mut w, 92, ItemKind::Cobblestone, fell);
+    for t in 12..60 {
+        let (_, _, status) = d.step(&w, t);
+        assert_eq!(status, plan::dig::DigStatus::Running, "tick {t}");
+    }
+    assert!(d.followed, "the follow is counted");
+    assert_eq!(d.drop_seen, Some(fell));
+    match &d.stage {
+        plan::dig::DigStage::Collect { walk: Some(wk), .. } => assert_eq!(wk.target, (1, 60, 0)),
+        other => panic!("no walk to the fallen drop: {other:?}"),
+    }
+}

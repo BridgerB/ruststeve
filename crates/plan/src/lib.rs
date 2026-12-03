@@ -5725,6 +5725,14 @@ impl Plan {
                         format!("dug {:?}", d.target),
                         "the block broke and its drop is held".to_owned(),
                     );
+                    // Issue 72: the collect's follow past the drop range, counted.
+                    if d.followed {
+                        self.note(
+                            tick,
+                            "dig: drop followed out of range".to_owned(),
+                            format!("collected at {:?}", d.drop_seen),
+                        );
+                    }
                 }
                 Controls::default()
             }
@@ -5742,6 +5750,13 @@ impl Plan {
                             d.drop_seen, d.feet
                         ),
                     );
+                    if d.followed {
+                        self.note(
+                            tick,
+                            "dig: drop followed out of range".to_owned(),
+                            format!("not collected: {f:?}"),
+                        );
+                    }
                 }
                 if self.failed_in_row >= MAX_UNWALKABLE {
                     self.give_up(
