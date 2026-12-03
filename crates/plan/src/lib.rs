@@ -3481,6 +3481,12 @@ impl Plan {
             .take(hunt::CANDIDATES)
         {
             let mut h = hunt::Hunt::new(w, id, kind, tick);
+            // >>> 76 (wall 8): a chicken's feathers are picked up with its meat (the arrows'
+            // feathers; 27 of 168 bots of the Dec 2 races held one, all from chance walks).
+            if kind == data::EntityKind::Chicken {
+                h.extra = vec![data::ItemKind::Feather];
+            }
+            // <<< 76
             if h.reachable(w, tick) {
                 return Some(h);
             }

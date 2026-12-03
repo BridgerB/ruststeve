@@ -1695,4 +1695,9 @@ string_reach = 16.0
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
 web_sword_acts = 8
+# Wall 7: acts begun at most toward arrows on the way with a bow held (a craft, a table placed,
+# a gravel redig each). Gravel gives flint one time in ten (blocks/gravel.json), so 4 arrow sets
+# can take about 40 redigs at worst; a redig task digs one placed gravel. 48: the 40 and a few
+# crafts, a judgement.
+arrow_acts = 48
 # <<< 76
