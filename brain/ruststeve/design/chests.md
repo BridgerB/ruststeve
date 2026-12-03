@@ -6,7 +6,7 @@ tags: [chests, window, memory, sim, plan, inventory]
 aliases: [chest, Chest, ChestSeen, Memory::chests, chest_contents, fold_chest, Window::block, used_on, ChestMenu, quick_move_target, Stash, Fetch, Transfer, generic_9x3, generic_9x6, isChestBlockedAt]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@61bedd6
+verifiedAgainst: ruststeve@68c87f01
 sourceRefs:
   - "ruststeve:crates/memory/src/lib.rs#pub struct ChestSeen {"
   - "ruststeve:crates/world/src/lib.rs#fn fold_chest(&mut self) {"

@@ -6,7 +6,7 @@ tags: [structures, loot, memory, plan, traps, no-xray]
 aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@40d880f
+verifiedAgainst: ruststeve@68c87f01
 sourceRefs:
   - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
   - "ruststeve:crates/world/src/structures.rs#pub(crate) fn observe_column_markers("
