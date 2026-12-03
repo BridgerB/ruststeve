@@ -5581,6 +5581,7 @@ impl Plan {
         if matches!(self.aim, Aim::Portal | Aim::Nether | Aim::Race)
             && !self.kit_row
             && !spare_row
+            && !ladder_row
             && !cook_row
         {
             if let Some(site) = self.site.filter(|s| cast::lit(w, s)) {
@@ -6416,6 +6417,7 @@ impl Plan {
             > 0;
         if !matches!(self.aim, Aim::IronKit | Aim::Race)
             || self.kit_row
+            || self.portal.is_some()
             || !overworld
             || !picked
             || tick < self.ladders_retry_at
