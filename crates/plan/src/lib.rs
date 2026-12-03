@@ -5362,6 +5362,30 @@ impl Plan {
                 );
                 return t;
             }
+            // Under rock, away from the start: back to the spawn column first, which vanilla
+            // chose open to the sky (PlayerSpawnFinder: the MOTION_BLOCKING heightmap's top), so
+            // the climb above can fire there. 749d63ec badlands: 3 of 14 bare-handed bots spawned
+            // at y 43 to 47, wandered the cave under rock and never left it.
+            if self.relocations >= 2
+                && !holds_pickaxe(w)
+                && !open
+                && !at_start
+                && self.iron.spawn_returns < iron::SPAWN_RETURNS
+            {
+                self.iron.spawn_returns += 1;
+                let home = path::feet_cell(origin);
+                self.note(
+                    tick,
+                    format!("relocate: boxed in, back to the spawn column {home:?}"),
+                    format!(
+                        "relocation {}: under rock, no pickaxe; return {} of {}",
+                        self.relocations,
+                        self.iron.spawn_returns,
+                        iron::SPAWN_RETURNS
+                    ),
+                );
+                return Task::Explore(Walk::far(home, BOXED_START / 2.0, tick));
+            }
             // <<< G3
             if let Some(t) = self.explore_walk(w, tick, "relocate: plan again from elsewhere") {
                 return t;
@@ -8601,6 +8625,23 @@ mod bank_tests {
                 .iter()
                 .any(|e| e.what == "relocate: boxed in, stairs up"),
             "under rock: {:#?}",
+            p.events
+        );
+        // Under rock 20 from the spawn: walked back to the spawn column, twice at most.
+        let mut p = Plan::with_table(Aim::IronKit, Arc::new(make::Table::new(&goals)?));
+        p.relocations = 2;
+        for tick in [100, 200, 300] {
+            p.relocate = true;
+            let t = p.decide(&w, [20.5, 40.0, 0.5], tick);
+            assert!(matches!(&t, Task::Explore(_)), "{t:?} {:#?}", p.events);
+        }
+        assert_eq!(
+            p.events
+                .iter()
+                .filter(|e| e.what == "relocate: boxed in, back to the spawn column (20, 40, 0)")
+                .count(),
+            2,
+            "{:#?}",
             p.events
         );
         Ok(())

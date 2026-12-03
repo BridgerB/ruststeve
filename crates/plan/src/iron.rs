@@ -294,6 +294,9 @@ pub struct IronSearch {
     pub night_day: Option<i64>,
     #[serde(default)]
     pub nights_mined: u32,
+    /// G3 (the boxed start): walks back to the spawn column, at most `SPAWN_RETURNS`.
+    #[serde(default)]
+    pub spawn_returns: u32,
     // >>> G3 (the unhealed hold)
     /// In a hold: the tick health last rose (or the hold began) and the health then.
     pub heal_seen: Option<(u64, f32)>,
@@ -439,6 +442,10 @@ pub fn dark_ahead(sculk: &[Cell], feet: Cell, dir: (i32, i32), margin: i32) -> O
 }
 
 /// The iron rows: their blocks name iron ore.
+/// Walks back to the spawn column a run takes (the boxed start): two, so a column that cannot be
+/// reached is not walked at for ever.
+pub const SPAWN_RETURNS: u32 = 2;
+
 /// The night mine's depth: the mine-iron row's (config/goals.toml, iron's band peaks at 16).
 pub const NIGHT_MINE_DEPTH: i32 = 16;
 
