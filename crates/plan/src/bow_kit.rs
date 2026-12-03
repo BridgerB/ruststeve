@@ -1551,10 +1551,6 @@ impl Plan {
             (want.string, ItemKind::String),
             (want.feathers, ItemKind::Feather),
             (want.flint, ItemKind::Flint),
-            // Wall 6: string wanted is no bow held, and a skeleton's dropped bow is the bow at
-            // once (9 of the 19 bows of the Dec 1 to 2 spawn races were skeleton drops walked
-            // over by chance).
-            (want.string, ItemKind::Bow),
         ]
         .into_iter()
         .filter(|x| x.0)
