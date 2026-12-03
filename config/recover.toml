@@ -77,15 +77,22 @@ refuse_killers = [
 # dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
 # reach and a step more. Race 46904788745's main arm lost four bots to wardens.
 sculk_near = 12
-# The cave rule (the director's, 2026-12-02): a hostile killer in the dark (no open sky at the
-# death, or a night not yet over) or a place this far under sea level refuses the trip unless
-# the bot holds more armour than it died with. Rounds 3 and 4 (races 46923256724, 46932777656,
-# 46932779532): 50 deaths against main's 31, 17 a bot's second or later against 6, three of
-# them on a trip back into the cave that killed it. Sea level: the overworld's 63 (the jar's
-# noise settings). 16 under it (y 47) is below the open ground a bot walks: a death there is in
-# the caves (an estimate; each refusal notes the y it read).
+# The guarded trip (replacing the cave rule, which refused 26 of round 5's 32 deaths and let no
+# trip run: race 46947567011). A death under no open sky, or this far under sea level, is in the
+# caves, where the dark that killed the bot still spawns mobs. Such a trip is taken, but its
+# first hit by an entity ends it (the cause is still there), noted with the hit. Rounds 3 and 4
+# (races 46923256724, 46932777656, 46932779532) saw three deaths on trips back into the cave that
+# killed the bot, each after several hits. Sea level: the overworld's 63 (the jar's noise
+# settings). 16 under it (y 47) is below the open ground a bot walks (an estimate; each guarded
+# trip's note says the y it read). A hostile killer under the open sky at night, while it is
+# night still, is refused (the night rule, recover::dark).
 sea_level = 63
 deep = 16
+# Health at or under this ends any trip (not a wait: the walk back is given up), noted. The
+# danger line is 8 (config/goals.toml danger_health); a zombie's hit is 3 on normal (its
+# ATTACK_DAMAGE attribute) and a skeleton's arrow up to about 4: 12 keeps one hit's margin
+# above the line for the walk out.
+reserve = 12.0
 # Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
 # death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's
 # "never by the same path into lava").

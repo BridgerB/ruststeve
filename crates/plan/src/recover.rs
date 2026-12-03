@@ -77,6 +77,9 @@ pub struct Danger {
     /// The overworld's sea level, and how far under it a death is deep (in the caves).
     pub sea_level: i32,
     pub deep: i32,
+    /// Health at or under this ends any trip (a reserve kept above the danger line).
+    #[serde(default)]
+    pub reserve: f32,
     pub pack: usize,
     pub pack_radius: f64,
 }
@@ -208,8 +211,8 @@ pub enum Refusal {
     Lava,
     /// Sculk memory holds at the place: the deep dark.
     Sculk,
-    /// A hostile mob killed the bot in the dark, or the place is deep: the same danger waits
-    /// there, and the bot is no better armed than when it died. Its reason.
+    /// A hostile mob killed the bot under the open sky at night, and it is night still: the
+    /// same danger waits there, and the bot is no better armed than when it died. Its reason.
     Dark(String),
     /// The death was in another dimension.
     Elsewhere(String),
@@ -251,6 +254,8 @@ pub enum Judgement {
         cost: f64,
         left: u64,
         parts: Vec<(String, f64)>,
+        /// A guarded trip (a cave or a deep place): ended at the first hit. Its reason.
+        guard: Option<String>,
     },
     Refuse(Refusal),
 }
@@ -365,12 +370,13 @@ pub fn cost(rules: &Rules, died: &DiedAt, now: &Now) -> f64 {
     dist(now.feet, died.pos) * rules.walk.ticks_per_block
 }
 
-/// The cave rule (the director's, 2026-12-02, after rounds 3 and 4: 50 deaths against main's
-/// 31, 17 of them a bot's second or later against 6, three on a trip back into the cave that
-/// killed it): a hostile killer in the dark (no open sky at the death, or a night not yet over),
-/// or a place `deep` under sea level, refuses the trip, unless the bot now holds more armour
-/// than it died with. Health and food are not counted: a respawn always fills them.
-pub fn dark(rules: &Rules, died: &DiedAt, now: &Now) -> Option<String> {
+/// The night rule: a hostile killer under the open sky at night, while it is night still,
+/// refuses the trip (the night's spawns stand on all open ground, and the window of 6,000
+/// ticks is shorter than a night), unless the bot now holds more armour than it died with.
+///
+/// The cave rule it replaces (round 5, race 46947567011: 26 of 32 deaths refused, no trip ran)
+/// refused every death in a cave; a death there is now a guarded trip (`guard`) instead.
+pub fn dark(died: &DiedAt, now: &Now) -> Option<String> {
     let worn_then: i64 = died
         .held
         .iter()
@@ -380,22 +386,29 @@ pub fn dark(rules: &Rules, died: &DiedAt, now: &Now) -> Option<String> {
     if now.armour > worn_then {
         return None;
     }
-    let hostile = killer_kind(died).filter(|k| crate::defend::hostile(*k));
     let night_then = died.day_time.is_some_and(world::time::is_night);
-    let deep_y = rules.danger.sea_level - rules.danger.deep;
-    let why = if died.pos[1] < f64::from(deep_y) {
-        format!("the place is deep (y {:.0}, under {deep_y})", died.pos[1])
-    } else if let Some(k) = hostile.filter(|_| !died.open_sky) {
-        format!("killed by a {k:?} under no open sky")
-    } else if let Some(k) = hostile.filter(|_| night_then && now.night) {
-        format!("killed by a {k:?} at night, and it is night still")
-    } else {
-        return None;
-    };
+    let k = killer_kind(died)
+        .filter(|k| crate::defend::hostile(*k))
+        .filter(|_| died.open_sky && night_then && now.night)?;
     Some(format!(
-        "{why}; {} armour now against {worn_then} at the death",
+        "killed by a {k:?} at night, and it is night still; {} armour now against {worn_then} \
+         at the death",
         now.armour
     ))
+}
+
+/// Whether a trip is guarded, and why: a death under no open sky or `deep` under sea level is in
+/// the caves, where the dark that killed the bot still spawns mobs. A guarded trip is taken, but
+/// ends at the first hit by an entity on the way (`Plan::recover_hurt`): the cause is still there.
+pub fn guard(rules: &Rules, died: &DiedAt) -> Option<String> {
+    let deep_y = rules.danger.sea_level - rules.danger.deep;
+    if died.pos[1] < f64::from(deep_y) {
+        Some(format!("deep: y {:.0}, under {deep_y}", died.pos[1]))
+    } else if !died.open_sky {
+        Some("under no open sky".to_owned())
+    } else {
+        None
+    }
 }
 
 /// The judgement of one death (see the module's head). A mob pack at the place is not judged
@@ -427,7 +440,7 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     if now.sculk_near {
         return Judgement::Refuse(Refusal::Sculk);
     }
-    if let Some(why) = dark(rules, died, now) {
+    if let Some(why) = dark(died, now) {
         return Judgement::Refuse(Refusal::Dark(why));
     }
     let fell: BTreeMap<ItemKind, i64> =
@@ -451,7 +464,31 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
         cost,
         left,
         parts,
+        guard: guard(rules, died),
     }
+}
+
+/// What ends a trip for the bot's own safety, and why: health at or under the reserve (any
+/// trip), or a hit by an entity since a guarded trip began (the cave's danger is still there).
+/// The planner's own choice (a defence, an escape) takes over; the bot does not walk on in.
+pub fn recover_hurt(w: &World, rules: &Rules, trip: &Trip) -> Option<String> {
+    let health = w.player.health?;
+    if rules.danger.reserve > 0.0 && health <= rules.danger.reserve {
+        return Some(format!(
+            "health {health:.1} at or under the trip's reserve {}",
+            rules.danger.reserve
+        ));
+    }
+    let g = trip.guard.as_ref()?;
+    let (by, kind) = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick >= trip.began_server)
+        .find_map(|h| h.cause.map(|k| (k, &h.damage_type)))?;
+    Some(format!(
+        "hit by a {by:?} ({kind}) on a guarded trip ({g}): the cause is still there; health \
+         {health:.1}"
+    ))
 }
 
 /// A recovery in hand.
@@ -496,6 +533,12 @@ pub struct Trip {
     pub trail: Vec<[f64; 3]>,
     #[serde(default)]
     pub trail_at: usize,
+    /// A guarded trip's reason (a cave, a deep place): its first hit by an entity ends it.
+    #[serde(default)]
+    pub guard: Option<String>,
+    /// The server tick it began: hits since then count against a guarded trip.
+    #[serde(default)]
+    pub began_server: u64,
 }
 
 /// The planner's recovery state.
@@ -655,17 +698,25 @@ impl Plan {
                 cost,
                 left,
                 parts,
+                guard,
             } => {
                 self.recover.taken += 1;
                 self.note(
                     tick,
-                    format!("recovery taken: back to {place} ({killer})"),
+                    format!(
+                        "recovery taken{}: back to {place} ({killer})",
+                        if guard.is_some() { ", guarded" } else { "" }
+                    ),
                     format!(
                         "worth {value:.0} ticks ({}) against a trip of {cost:.0} times the risk \
-                         {}, {left} ticks left of the drops' window; held {}",
+                         {}, {left} ticks left of the drops' window; held {}{}",
                         fmt_parts(&parts),
                         rules.walk.risk,
-                        fmt_held(&died.held)
+                        fmt_held(&died.held),
+                        guard
+                            .as_ref()
+                            .map(|g| format!("; guarded ({g}): the first hit ends it"))
+                            .unwrap_or_default()
                     ),
                 );
                 self.recover.trip = Some(Trip {
@@ -689,6 +740,8 @@ impl Plan {
                     picked: BTreeMap::new(),
                     trail,
                     trail_at: 0,
+                    guard,
+                    began_server: w.session.server_ticks,
                 });
             }
         }
@@ -712,6 +765,10 @@ impl Plan {
                 trip.died.dimension,
                 dim.unwrap_or_default()
             );
+            self.recover_end(w, &trip, tick, why);
+            return None;
+        }
+        if let Some(why) = recover_hurt(w, rules, &trip) {
             self.recover_end(w, &trip, tick, why);
             return None;
         }
