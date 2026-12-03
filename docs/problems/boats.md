@@ -22,3 +22,9 @@ Every number is in `config/boat.toml` with its class and method.
 
 ## What changed (73a)
 - `physics::boat`, `config/boat.toml`; protocol `MoveVehicle` (both ways), `PaddleBoat`, `MovePlayerRot`; `world` riding state (`Riding`, `boarded`, `boat_corrections`); `sim::boat`; script `boat:` and rows `p06-boat-*`.
+
+## The trip (73b)
+
+`plan::boat_trip::Trip`, run as `Task::Boat`. Overland starts one where it would turn for an ocean (`wet >= ocean_wide`) when a boat is held and `crossing` sees land before the water and after it within `CROSS_REACH` (128, about the loaded view); with no boat, or no far shore seen, it turns as before. Phases: walk to the shore cell, look at the water surface (one tick), use the boat, interact with the boat seen near the water cell, paddle (forward; the left or right key while the hull is more than 6 degrees off the bearing to the far shore, turning in place past 60), shift to leave when the hull presses a bank for 3 ticks, within 3 blocks of the far point, or after 100 ticks with less than 4 blocks gained, then a blow every 6 ticks until the boat breaks and a walk onto its item. Every phase change writes a `boat:` ledger note; the start writes `overland ocean ahead: ... by boat`, the end `boat: trip ended <End>`.
+
+Unit tests: `crates/plan/tests/boat_trip.rs` (the crossing scan, no boat no trip, look then use then board then paddle). Not yet judged in a race.
