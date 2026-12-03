@@ -6,7 +6,7 @@ tags: [plan, bed, sleep, night, respawn, wool, sheep]
 aliases: [bed, beds, sleep, sleeping, plan::bed, BedRules, Beds, bed_night, bed_day, bed_morning, respawn point, set_spawn, players_sleeping_percentage, sleep.players_sleeping, LeaveBed, STOP_SLEEPING, wool, sheep]
 status: draft
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@e340ca1
+verifiedAgainst: ruststeve@ce37fffc
 sourceRefs:
   - "ruststeve:crates/plan/src/bed.rs#pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {"
   - "ruststeve:crates/plan/src/bed.rs#pub fn monsters_near(w: &World, head: Cell, rules: &BedRules) -> Vec<i32> {"
@@ -43,6 +43,6 @@ Issue 79 (`plan::bed`, `config/bed.toml`, docs/problems/beds.md). Night mobs wer
 
 ## Limits
 - Shearing is not built (shears cost 2 iron, none early): wool comes from kills only. While a bed is wanted the drop rule's junk list loses every wool (`bed::wool_kept`, "bed: wool kept off the junk list").
-- **Sheepless seeds**: on badlands and cold no bot saw a sheep (race 46834626744); wool from string and a village's beds are not built (docs/problems/beds.md wall 1).
+- **Sheepless seeds**: on badlands and cold no bot saw a sheep (race 46834626744); the server's nearest sheep are 424 (badlands) and 215 (cold) blocks from the spawn (probe 46971908656). A capped explore look for sheep after the first stocking (8 walks) found none in 26 walks on cold and never walked on badlands, and was reverted (race 47030423050). Wool from string, shears and a village's beds are not built either (docs/problems/beds.md wall 1).
 - Rain and thunder darken the sky earlier; the bot waits for the clear-weather dark and takes the server's word.
 - The bed is placed bare; with a monster seen near, the hut or the dig-in takes the night instead.
