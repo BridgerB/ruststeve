@@ -1148,12 +1148,17 @@ impl Plan {
         });
         // Wall 12: a wreck's chest under its sunk deck, which no walk reaches (the walk does
         // not dive): a hole in the deck over a water cell within reach of it, then one more
-        // fetch, floating there. No pickaxe needed: the deck is wood.
-        if !over
-            && let Some(c) = stuck
-            && self.structures.holed.get(&c).copied().unwrap_or(0) < DECK_TRIES
-            && let Some((water, deck)) = deck_over(w, c)
-        {
+        // fetch, floating there. No pickaxe needed: the deck is wood. Every chest out of reach
+        // is asked, not the first alone (smoke 47145046288: the wreck's deep supply chest came
+        // first, with no deck over it, and its treasure chest was never asked).
+        let decked = trip.chests.iter().copied().find_map(|c| {
+            (unopened.contains(&c)
+                && out_of_reach(c)
+                && self.structures.holed.get(&c).copied().unwrap_or(0) < DECK_TRIES)
+                .then(|| deck_over(w, c).map(|d| (c, d)))
+                .flatten()
+        });
+        if !over && let Some((c, (water, deck))) = decked {
             let n = self.structures.holed.get(&c).copied().unwrap_or(0) + 1;
             self.structures.holed.insert(c, n);
             self.structures.tried.remove(&c);
