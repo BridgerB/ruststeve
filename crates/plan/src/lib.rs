@@ -5230,14 +5230,14 @@ impl Plan {
         };
         // A relocation first: walk off on the turned heading, then plan from there (issue 13b).
         if std::mem::take(&mut self.relocate) {
-            // >>> G3 (docs/problems/iron-search.md, the sealed cave): under rock a second
-            // relocation cuts stairs up to the sky (by hand if need be: stone digs bare-handed in
-            // 150 ticks, dropping nothing), not another explore leg. Race 47067473947 (main,
-            // badlands): 7 of 14 bots spawned in a cave at y 44, walked into a pocket, and stood
-            // there to the cap, every leg and every relocation failing NoPath; two more spawned in
-            // a pit on terracotta under the sky and never left their start. So also: within
-            // `BOXED_START` of where the run began.
-            let roofed = !world::stage::open_sky(w);
+            // >>> G3 (docs/problems/iron-search.md, the boxed start): a bare-handed bot still within
+            // `BOXED_START` of where its run began, under the open sky, on its second relocation
+            // cuts stairs up out of its pit (stone digs by hand in 150 ticks, dropping nothing).
+            // Race 47067473947 (main, badlands): two bots spawned in a pit on terracotta and stood
+            // there 24,000 ticks, every explore leg failing NoPath. Never under rock: in race
+            // 47074101876 the climbs out of a sealed cave at y 37 cut into an aquifer and drowned
+            // 4 of 5 bare-handed bots.
+            let open = world::stage::open_sky(w);
             let at_start = w
                 .body
                 .is_some_and(|b| (b.pos[0] - origin[0]).hypot(b.pos[2] - origin[2]) < BOXED_START);
@@ -5245,7 +5245,8 @@ impl Plan {
             // the climb sent bots mid-search under rock back up to the sky).
             if self.relocations >= 2
                 && !holds_pickaxe(w)
-                && (roofed || at_start)
+                && open
+                && at_start
                 && let Some(t) = self.stairs_to_surface_for(
                     w,
                     "relocate boxed in: no way on, up to the sky",
@@ -5256,13 +5257,8 @@ impl Plan {
                     tick,
                     "relocate: boxed in, stairs up".to_owned(),
                     format!(
-                        "relocation {}: {}",
-                        self.relocations,
-                        if roofed {
-                            "no open sky over the head"
-                        } else {
-                            "still where the run began"
-                        }
+                        "relocation {}: still where the run began, under the sky, no pickaxe",
+                        self.relocations
                     ),
                 );
                 return t;
@@ -8306,11 +8302,13 @@ mod bank_tests {
         assert!(!climb_to_log(64, 66, Some(data::BlockKind::Stone)));
     }
 
-    /// G3, the sealed cave (race 47067473947, badlands: 7 of 14 bots stood in a cave pocket from
-    /// spawn to the cap, every explore leg and relocation failing NoPath): a second relocation
-    /// under rock cuts stairs up to the sky; the first is the explore leg, as before.
+    /// G3, the boxed start (race 47067473947, badlands: two bare-handed bots stood in a pit at
+    /// their spawn 24,000 ticks, every explore leg failing NoPath): a second relocation there,
+    /// under the sky, cuts stairs up; the first is the explore leg, as before; and a bot sealed
+    /// under rock never climbs (race 47074101876: such climbs cut into an aquifer and drowned).
     #[test]
-    fn a_second_relocation_under_rock_cuts_stairs_up() -> Result<(), Box<dyn std::error::Error>> {
+    fn a_second_relocation_boxed_at_the_start_cuts_stairs_up()
+    -> Result<(), Box<dyn std::error::Error>> {
         use protocol::S2c;
         use protocol::chunk::{Column, Paletted, Section};
         let state = |k: data::BlockKind| k.info().map(|i| i.default_state).unwrap_or(0);
@@ -8320,7 +8318,8 @@ mod bank_tests {
             blocks: Paletted::Single(state(k)),
             biomes: Paletted::Single(0),
         };
-        let cave = || {
+        // Feet at `feet`, the cells from it up to `open_top` carved.
+        let cave = |feet: i32, open_top: i32| {
             let mut w = World::new();
             w.step(&world::Event::Packet(S2c::Login {
                 entity_id: 1,
@@ -8342,18 +8341,19 @@ mod bank_tests {
                     }));
                 }
             }
-            for y in [40, 41] {
+            for y in feet..=open_top {
                 w.step(&world::Event::Packet(S2c::BlockUpdate {
                     pos: (0, y, 0),
                     state: state(data::BlockKind::Air),
                 }));
             }
+            let pos = [0.5, f64::from(feet), 0.5];
             w.body = Some(physics::Body {
-                pos: [0.5, 40.0, 0.5],
+                pos,
                 on_ground: true,
                 ..physics::Body::default()
             });
-            w.player.pos = Some([0.5, 40.0, 0.5]);
+            w.player.pos = Some(pos);
             w.player.health = Some(20.0);
             w.player.food = Some(20);
             w
@@ -8361,11 +8361,12 @@ mod bank_tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
         let goals: make::Goals = toml::from_str(&std::fs::read_to_string(path)?)?;
         let table = Arc::new(make::Table::new(&goals).map_err(|e| format!("{e:?}"))?);
-        let w = cave();
+        // A pit four deep, open to the sky.
+        let w = cave(60, 63);
         let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
         p.relocate = true;
         p.relocations = 2;
-        let t = p.decide(&w, [0.5, 40.0, 0.5], 100);
+        let t = p.decide(&w, [0.5, 60.0, 0.5], 100);
         assert!(
             matches!(&t, Task::Stairs(s) if s.up),
             "stairs up, not {t:?}: {:#?}",
@@ -8376,11 +8377,24 @@ mod bank_tests {
                 .iter()
                 .any(|e| e.what == "relocate: boxed in, stairs up")
         );
-        let mut p = Plan::with_table(Aim::IronKit, table);
+        let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
         p.relocate = true;
         p.relocations = 1;
-        let t = p.decide(&w, [0.5, 40.0, 0.5], 100);
+        let t = p.decide(&w, [0.5, 60.0, 0.5], 100);
         assert!(!matches!(&t, Task::Stairs(s) if s.up), "the first: {t:?}");
+        // Sealed under rock: no climb.
+        let w = cave(40, 41);
+        let mut p = Plan::with_table(Aim::IronKit, table);
+        p.relocate = true;
+        p.relocations = 2;
+        let _ = p.decide(&w, [0.5, 40.0, 0.5], 100);
+        assert!(
+            !p.events
+                .iter()
+                .any(|e| e.what == "relocate: boxed in, stairs up"),
+            "under rock: {:#?}",
+            p.events
+        );
         Ok(())
     }
 
