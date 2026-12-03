@@ -323,6 +323,9 @@ pub struct Escape {
     /// Banks taken past `BANK_RADIUS` (`far_bank`), counted in the report.
     #[serde(default)]
     pub far_banks: u32,
+    /// Seals not made because the water over the head was a source (a lake), counted.
+    #[serde(default)]
+    pub lake_lids: u32,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -460,6 +463,7 @@ impl Escape {
             trail: Vec::new(),
             reports: 0,
             far_banks: 0,
+            lake_lids: 0,
         }
     }
 
@@ -564,11 +568,12 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} ticks under a source unsealed; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
             self.far_banks,
+            self.lake_lids,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -649,9 +654,26 @@ impl Escape {
         // Water pouring down onto the head (a stair cut into an aquifer): put a held block into
         // the cell over the head, so the shaft drains instead of filling (blaze.md wall 11).
         let over = (feet.0, feet.1 + 2, feet.2);
+        // Only water that pours: a source over the head is a lake or a pool the bot is under,
+        // and a lid there shuts it under the water with no way up (G3: main 47090131067 jungle
+        // rs-l00-b00 sealed (27, 50, -48) under a lake and stayed 21,600 ticks).
+        let pours = w.fluid(over.0, over.1, over.2).is_none_or(|f| f.level != 0);
         if self.kind == TrapKind::Water
             && body.eye_in_water
             && is_water(w, over)
+            && !pours
+            && self.seals < MAX_SEALS
+            && self.lake_lids < u32::MAX
+        {
+            if self.lake_lids == 0 {
+                self.trail(tick, format!("no seal under the source at {over:?}"));
+            }
+            self.lake_lids += 1;
+        }
+        if self.kind == TrapKind::Water
+            && body.eye_in_water
+            && is_water(w, over)
+            && pours
             && self.seals < MAX_SEALS
             && tick.saturating_sub(self.sealed_at) >= SEAL_EVERY_TICKS
             && let Some(item) = SEAL_BLOCKS

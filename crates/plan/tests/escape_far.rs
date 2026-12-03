@@ -85,3 +85,52 @@ fn a_lake_with_no_bank_in_reach_still_has_none() {
     assert_eq!(e.target, None, "{}", e.report());
     assert_eq!(e.far_banks, 0);
 }
+
+/// Under the lake's source water with stone over it and cobblestone held: no seal is laid (main
+/// 47090131067 jungle rs-l00-b00 sealed itself under a lake). Falling water there, as down a shaft
+/// cut into an aquifer (blaze wall 11), is still sealed.
+#[test]
+fn a_source_over_the_head_is_not_sealed_falling_water_is() {
+    let at = |level: u32| {
+        let mut w = lake();
+        let pos = [8.5, 61.0, 8.5];
+        w.body = w.body.map(|b| physics::Body {
+            pos,
+            eye_in_water: true,
+            ..b
+        });
+        w.player.pos = Some(pos);
+        w.inventory
+            .slots
+            .insert(36, (data::ItemKind::Cobblestone, 8));
+        w.held = 0;
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, 64, 8),
+            state: state(BlockKind::Stone),
+        }));
+        let water = BlockKind::Water.info().map(|i| i.first_state).unwrap_or(0);
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, 63, 8),
+            state: water + level,
+        }));
+        let mut e = Escape::new(TrapKind::Water, &w, 0);
+        let (_, act) = e.step(&w, 0);
+        (e, act)
+    };
+    let (e, act) = at(0);
+    assert!(
+        !matches!(act, Some(world::Act::UseOn { .. })),
+        "{act:?} {}",
+        e.report()
+    );
+    assert_eq!(e.seals, 0);
+    assert_eq!(e.lake_lids, 1);
+    let (e, act) = at(8);
+    assert!(
+        matches!(act, Some(world::Act::UseOn { .. })),
+        "{act:?} {}",
+        e.report()
+    );
+    assert_eq!(e.seals, 1);
+    assert_eq!(e.lake_lids, 0);
+}
