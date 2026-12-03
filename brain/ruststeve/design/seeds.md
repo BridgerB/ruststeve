@@ -12,7 +12,7 @@ sourceRefs:
   - "ruststeve:crates/results/src/config.rs#pub enum SeedValue {"
   - "ruststeve:crates/xtask/src/main.rs#fn seed_value(seeds: &results::config::Seeds, name: &str) -> Result<String, String> {"
   - "ruststeve:crates/xtask/src/main.rs#struct ServerArgs {"
-  - "ruststeve:config/race.toml#seed = \"typecraft\""
+  - "ruststeve:config/race.toml#seed = \"11\""
   - "ruststeve:crates/plan/src/arrival.rs#pub const FOOD_POINT: [f64; 2] = [1648.0, -16.0];"
   - "ruststeve:crates/bot/src/lib.rs#p.spikes.geography = end_spikes(\"config/end.toml\");"
   - "ruststeve:config/goals.toml#travel_way = [[440, 60], [488, -111]]"

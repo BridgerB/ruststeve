@@ -9,7 +9,7 @@ simulation_distance = 3
 # What the bot asks for in client information is the same.
 view_distance = 8
 # The seed every local and race server uses, so landings compare like with like.
-seed = "typecraft"
+seed = "11"
 # Vanilla's default; the races are measured on it.
 difficulty = "normal"
 
