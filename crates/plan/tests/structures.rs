@@ -755,5 +755,7 @@ fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
         "{:?} {status:?}",
         f.0.notes
     );
-    assert!(c.forward, "{c:?}");
+    assert!(!c.forward, "the step is set up still: {c:?}");
+    let (c, _, status) = f.step(&w, 2);
+    assert!(c.forward, "{c:?} {status:?}");
 }
