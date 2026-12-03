@@ -1,0 +1,41 @@
+# Climbing (issue 72)
+
+## Needs
+- The bot goes up and down by ladders and vines it finds, instead of pillaring up (blocks and pickaxe uses) or digging down (a stand in the open). Later (72b): it places ladders for a planned climb and uses scaffolding as a tower it can descend.
+
+## Risks
+- A wrong ladder shape: the server checks a move against its own collision ("moved wrongly"). A ladder is a 3/16 slab against its wall; the old model took it for a full cube (the generated collision table's `Partial { top: 1.0 }`), so no route or body could enter a ladder's cell.
+- A climb with no hold: let go on a ladder, a body slides at 0.15 a tick; with sneak it holds.
+
+## Done (in world terms)
+- Parity rows: up a 10-high ladder, down it, hold on it by sneaking, a vine climb (72a); a scaffolding tower up and down (72b).
+- Unit tests: a route through a ladder shaft (72a); a planned climb places ladders when it holds them (72b).
+- In the iron-kit race the bot leaves caves by an existing ladder or vine when one is seen: climbs counted in the ledger above zero, and cave escapes cost fewer blocks than on the previous commit.
+
+## Measured (probes 46823358099 and 46899754293, `javap -c -p -constants` of the 26.1.2 client jar)
+Every number is in `config/climb.toml` with its class and method.
+- Climbable is `BlockTags.CLIMBABLE` at the feet's cell: ladder, vine, scaffolding, weeping, twisting and cave vines and their plants (`LivingEntity.onClimbable`).
+- On one, before the move: the horizontal velocity clamped to ±0.15, the fall to 0.15; sneaking (not in scaffolding) holds: a fall becomes 0 (`handleOnClimbable`). After the move: pressing into something or jumping sets vy to 0.2 (in water only pressing).
+- A ladder's box is the 3/16 against its wall, by `facing` (`LadderBlock`).
+- Scaffolding collides as a full top only from above and not sneaking (`ScaffoldingBlock.getCollisionShape`): 72b.
+
+## What changed (72a)
+- `physics`: `Solid` is a trait with `boxes_at` (a closure still gives its one box); `Shaped` gives a ladder's thin box by facing from the surface oracle; `Surface.climb` (`Climb::Ladder(Facing)`, `Vine`, `Scaffolding`); the climb's clamp, hold and 0.2 lift in `step_fed`; a climb resets the fall. The sim's collision check uses the same ladder boxes.
+- `path`: a ladder's cell is clear; with the walker's cells a climbable cell with the head clear is a node (`hangable`), `MoveKind::Climb` goes one cell up or down, and a drop may land on one.
+- `walk`: up a climb waypoint, jump held; down, no key. Notes: "walk: route climbs" (cells per route), "walk: climb" (once a walk).
+- Parity rows `p05-ladder-up`, `p05-ladder-down`, `p05-ladder-hold`, `p05-vine-up`.
+
+## Races (72a; seeds jungle and pale-garden, 1 lane x 14 bots each, start spawn, goal iron-kit, cap 36,000)
+
+| run | commit | arm | iron_kit | jungle | pale-garden | deaths | climbing walks (ended ok / NoProgress / NoPath / other) |
+|---|---|---|---|---|---|---|---|
+| 46927377910 | 515852e | base | 23/28 | 12/14 | 11/14 | 2 | none |
+| 46946714845 | 515852e | base | 17/28 | 4/14 | 13/14 | 2 | none |
+| 46927370190 | f3a50b1 | new | 18/28 | 10/14 | 8/14 | 1 | 31 / 9 / 23 / 0 |
+| 46933812470 | e16b01c | new | 20/28 | 8/14 | 12/14 | 7 | 31 / 6 / 0 / 0 |
+| 46945164524 | 5185302 | new, the code judged | 23/28 | 13/14 | 10/14 | 0 | 29 / 11 / 6 / 1 |
+
+- **Each new run is a different commit, each fixing what the one before showed**: f3a50b1 left two jungle bots on a vine over bamboo (fixed in e16b01c); e16b01c left a canopy bot standing 23,000 ticks (fixed in 5185302). Only 5185302 is judged: 23/28 against the two base runs' 40/56, so no loss shown; the base's own spread (jungle 12/14 and 4/14) is too wide to claim a gain. Pale-garden never fires a climb, so its rows are noise.
+- **Climbs fire**: at 5185302 the jungle lane has 47 "walk: climb" and 53 "walk: route climbs", "cut back off a climb" 0. The ledger's counts are from the evidence files, which end a little before the lane does; the stage counts are from `summary.md`.
+- **Not shown: leaving a cave by a ladder or a vine.** Every climbing walk at 5185302 is a `walk-to-log` in the jungle; none started under y 60 (5 did at e16b01c). Blocks placed in the jungle: 85 new, 97 and 47 in the bases; "stairs up toward the log" 23 against 66 and 26. No fall in cost is shown.
+- **The jungle's log is slower at 5185302** (median 1,420 ticks; base 520 and 200; new 340 and 320 at the two commits before). The next stages are level with base (table 2,640 against 2,280 and 1,760; stone pickaxe 4,480 against 4,220 and 3,520). A dig ended `Uncollected` in the first nine tasks of 8 of the 14 ledgers, 3 of 14 in base 46927377910. No cause confirmed.

@@ -6,7 +6,7 @@ tags: [plan, bow, arrow, kit, ready, hunting, cobweb, string, night]
 aliases: [bow_kit, bow_kit_task, bow_kit_string_step, BowKitRules, BowKitState, "[bow_kit]", pre-Nether bow]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@60b8030
+verifiedAgainst: ruststeve@05f0951e
 sourceRefs:
   - "ruststeve:crates/plan/src/bow_kit.rs#pub fn bow_kit_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/bow_kit.rs#pub struct BowKitRules {"

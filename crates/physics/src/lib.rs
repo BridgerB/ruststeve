@@ -59,6 +59,14 @@ pub const LAVA_GRAVITY: f64 = 0.02;
 pub const SWIM_UP: f64 = 0.04;
 /// vy taken per tick while sneaking in a liquid.
 pub const SWIM_DOWN: f64 = 0.04;
+/// On a climbable the horizontal velocity and the fall are held to this
+/// (`LivingEntity.handleOnClimbable`: `Mth.clamp(v, -0.15000000596046448, 0.15000000596046448)`,
+/// `Math.max(vy, -0.15000000596046448)`; probe 46823358099, config/climb.toml).
+pub const CLIMB_CLAMP: f64 = 0.150_000_005_960_464_48;
+/// vy on a climbable when pressing into something or jumping (`LivingEntity
+/// .handleRelativeFrictionAndCalculateMovement`: 0.2).
+pub const CLIMB_SPEED: f64 = 0.2;
+
 /// The lift when pressing into a bank whose top is free.
 pub const OUT_OF_LIQUID_IMPULSE: f64 = 0.3;
 
@@ -277,8 +285,103 @@ pub struct Fluid {
 }
 
 /// What collides at a block: `None` nothing, `Some(1.0)` a full cube, `Some(top)` a flat box.
-pub trait Solid: Fn(i32, i32, i32) -> Option<f64> {}
-impl<F: Fn(i32, i32, i32) -> Option<f64>> Solid for F {}
+/// `boxes_at` gives its boxes; a closure gives the one box `top` says, and `Shaped` (issue 72)
+/// adds a ladder's thin box by its facing.
+pub trait Solid {
+    fn top(&self, x: i32, y: i32, z: i32) -> Option<f64>;
+    /// The block's collision boxes, pushed onto `out`.
+    fn boxes_at(&self, x: i32, y: i32, z: i32, out: &mut Vec<Aabb>) {
+        if let Some(top) = self.top(x, y, z) {
+            let (x, y, z) = (f64::from(x), f64::from(y), f64::from(z));
+            out.push([x, y, z, x + 1.0, y + top, z + 1.0]);
+        }
+    }
+}
+impl<F: Fn(i32, i32, i32) -> Option<f64>> Solid for F {
+    fn top(&self, x: i32, y: i32, z: i32) -> Option<f64> {
+        self(x, y, z)
+    }
+}
+
+/// Which way a ladder faces (its `facing` property): it hangs on the wall behind it, its box the
+/// 3/16 of the cell against that wall (`LadderBlock`: `Block.boxZ(16, 13, 16)` for north,
+/// turned by `Shapes.rotateHorizontal`; probe 46899754293, config/climb.toml).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Facing {
+    North,
+    South,
+    West,
+    East,
+}
+
+/// A climbable block at the feet (`BlockTags.CLIMBABLE`, issue 72): `LivingEntity.onClimbable`
+/// asks the block the feet are in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Climb {
+    None,
+    Ladder(Facing),
+    /// A vine, weeping, twisting or cave vines: no box.
+    Vine,
+    /// Scaffolding: no hold by sneaking (`handleOnClimbable`); its box is the collision table's.
+    Scaffolding,
+}
+
+impl Climb {
+    /// The climbable kind of a block by its registry name, and a ladder's `facing`.
+    pub fn of(name: &str, facing: Option<&str>) -> Climb {
+        match name {
+            "ladder" => match facing {
+                Some("south") => Climb::Ladder(Facing::South),
+                Some("west") => Climb::Ladder(Facing::West),
+                Some("east") => Climb::Ladder(Facing::East),
+                _ => Climb::Ladder(Facing::North),
+            },
+            "vine"
+            | "weeping_vines"
+            | "weeping_vines_plant"
+            | "twisting_vines"
+            | "twisting_vines_plant"
+            | "cave_vines"
+            | "cave_vines_plant" => Climb::Vine,
+            "scaffolding" => Climb::Scaffolding,
+            _ => Climb::None,
+        }
+    }
+}
+
+/// A ladder's thickness, in blocks (3/16).
+pub const LADDER_DEPTH: f64 = 3.0 / 16.0;
+
+/// The box of a ladder at a cell facing `f`.
+pub fn ladder_box(f: Facing, x: i32, y: i32, z: i32) -> Aabb {
+    let (x, y, z) = (f64::from(x), f64::from(y), f64::from(z));
+    let d = LADDER_DEPTH;
+    match f {
+        Facing::North => [x, y, z + 1.0 - d, x + 1.0, y + 1.0, z + 1.0],
+        Facing::South => [x, y, z, x + 1.0, y + 1.0, z + d],
+        Facing::West => [x + 1.0 - d, y, z, x + 1.0, y + 1.0, z + 1.0],
+        Facing::East => [x, y, z, x + d, y + 1.0, z + 1.0],
+    }
+}
+
+/// A solid oracle that knows ladders (issue 72): a ladder's cell holds only its thin box, every
+/// other block what `solid` says.
+pub struct Shaped<'a, S: ?Sized, U: ?Sized> {
+    pub solid: &'a S,
+    pub surface: &'a U,
+}
+
+impl<S: Solid + ?Sized, U: SurfaceAt + ?Sized> Solid for Shaped<'_, S, U> {
+    fn top(&self, x: i32, y: i32, z: i32) -> Option<f64> {
+        self.solid.top(x, y, z)
+    }
+    fn boxes_at(&self, x: i32, y: i32, z: i32, out: &mut Vec<Aabb>) {
+        match (self.surface)(x, y, z).climb {
+            Climb::Ladder(f) => out.push(ladder_box(f, x, y, z)),
+            Climb::None | Climb::Vine | Climb::Scaffolding => self.solid.boxes_at(x, y, z, out),
+        }
+    }
+}
 
 /// The fluid at a block, if any.
 pub trait FluidAt: Fn(i32, i32, i32) -> Option<Fluid> {}
@@ -299,6 +402,8 @@ pub struct Surface {
     pub jump_factor: f64,
     /// Water or a bubble column: with the feet in it, the block under them is not asked.
     pub wet: bool,
+    /// Climbable (issue 72), with a ladder's facing.
+    pub climb: Climb,
 }
 
 impl Surface {
@@ -307,6 +412,7 @@ impl Surface {
         speed_factor: 1.0,
         jump_factor: 1.0,
         wet: false,
+        climb: Climb::None,
     };
 }
 
@@ -497,10 +603,7 @@ pub fn solid_boxes(solid: &impl Solid, [x0, y0, z0, x1, y1, z1]: Aabb) -> Vec<Aa
     for x in floor(x0)..=floor(x1) {
         for y in floor(y0)..=floor(y1) {
             for z in floor(z0)..=floor(z1) {
-                if let Some(top) = solid(x, y, z) {
-                    let (x, y, z) = (f64::from(x), f64::from(y), f64::from(z));
-                    out.push([x, y, z, x + 1.0, y + top, z + 1.0]);
-                }
+                solid.boxes_at(x, y, z, &mut out);
             }
         }
     }
@@ -783,6 +886,12 @@ pub fn step_fed(
     food: Option<i32>,
 ) -> Body {
     let pos = body.pos;
+    // Issue 72: ladders collide as their thin box, and a climbable block at the feet
+    // (`LivingEntity.onClimbable`, the block the feet are in) changes the move.
+    let shaped = Shaped { solid, surface };
+    let solid = &shaped;
+    let climb = surface(floor(pos[0]), floor(pos[1]), floor(pos[2])).climb;
+    let climbing = climb != Climb::None;
     let b = aabb(pos);
     // In water is any touch (issue 71: `Entity.getFluidInteractionBox`, the box deflated by
     // 0.001, as since 1.13); clojurecraft's 0.4-high contraction is the 1.12 rule.
@@ -877,12 +986,34 @@ pub fn step_fed(
     };
     // Sneaking, the move (never the velocity) is cut back at an edge: vanilla backs the movement
     // off before the sweep and keeps the velocity, which only a collision zeroes.
+    // On a climbable, out of a liquid (`handleOnClimbable`, before the move): the horizontal
+    // velocity held to 0.15 either way, the fall to 0.15, and sneaking holds on the rung (not in
+    // scaffolding).
+    let (vx, vy, vz) = if climbing && !liquid {
+        let hold = controls.sneak && climb != Climb::Scaffolding;
+        let vy = vy.max(-CLIMB_CLAMP);
+        (
+            vx.clamp(-CLIMB_CLAMP, CLIMB_CLAMP),
+            if hold && vy < 0.0 { 0.0 } else { vy },
+            vz.clamp(-CLIMB_CLAMP, CLIMB_CLAMP),
+        )
+    } else {
+        (vx, vy, vz)
+    };
     let (mx, mz) = if controls.sneak {
         back_off_from_edge(solid, body, [vx, vy, vz])
     } else {
         (vx, vz)
     };
     let (pos2, [wx, vy, wz], landed, hit) = land_tick(solid, pos, [mx, vy, mz]);
+    // After the move: pressing into something or jumping on a climbable climbs at 0.2
+    // (`handleRelativeFrictionAndCalculateMovement`); in water only pressing (`travelInWater`);
+    // never in lava.
+    let vy = if climbing && !in_lava && (hit || (!in_water && controls.jump)) {
+        CLIMB_SPEED
+    } else {
+        vy
+    };
     // `land_tick` gives the move back unless it hit something, then zero.
     let vx = if wx == mx { vx } else { 0.0 };
     let vz = if wz == mz { vz } else { 0.0 };
@@ -928,7 +1059,7 @@ pub fn step_fed(
     } else {
         vy2
     };
-    let fall = if liquid || landed {
+    let fall = if liquid || landed || climbing {
         0.0
     } else if vy < 0.0 {
         body.fall_distance + (pos[1] - pos2[1])
@@ -1478,6 +1609,7 @@ mod tests {
         speed_factor: 0.4f32 as f64,
         jump_factor: 1.0,
         wet: false,
+        climb: Climb::None,
     };
 
     fn walk() -> Controls {
@@ -1588,6 +1720,7 @@ mod tests {
             63 => SOUL,
             64 => Surface {
                 wet: true,
+                climb: Climb::None,
                 ..Surface::PLAIN
             },
             _ => Surface::PLAIN,
@@ -1612,6 +1745,7 @@ mod tests {
                     speed_factor: f64::from(0.4f32),
                     jump_factor: 0.5,
                     wet: false,
+                    climb: Climb::None,
                 }
             } else {
                 Surface::PLAIN
