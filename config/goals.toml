@@ -1682,13 +1682,22 @@ climb_block_ticks = 90
 string_reach = 16.0
 # Wall 9 (docs/problems/bow-mobs.md): on the Dec 3 typecraft and far-fortress races every spider
 # met within string_reach (31 of 31) came before the iron armour was worn, so the armour guard
-# let none be taken. Without the armour a lone seen spider is taken with a stone sword or better
-# held and the health at or over this: 16 leaves 8 hits of a spider's 2 (normal difficulty) over
-# danger_health (8), while four stone-sword hits kill its 16 health. A judgement, judged on the
-# paired races.
+# let none be taken. Without the armour a lone seen spider is taken with the health at or over
+# this and a weapon whose fight leaves the health over danger_health (bow_kit::spider_fight_cost:
+# the swings to take the spider's 16 health with the hardest-hitting item held, at its attack
+# speed, against the spider's hits in that time). The race bots carry pickaxes and an axe, no
+# sword, before the iron sword (race 47117705402: 6 of 6 spiders refused "no sword"). 16: a
+# judgement, judged on the paired races.
 string_health = 16.0
 # ... and no other hostile seen within this: a spider's own follow range (string_reach above).
 string_crowd = 16.0
+# A spider's hit and the ticks between its hits: the 26.1.2 jar's monster attack damage 2
+# (Monster.createMonsterAttributes; normal difficulty takes it as is) and MeleeAttackGoal's 20
+# ticks between attacks (not re-read from the jar). With a stone pickaxe (3 a hit, 1.2 swings a
+# second) the fight is 6 swings, 100 ticks, 5 spider hits: 10, so it needs the health at 19 or
+# more; a stone sword's is 4 swings, 50 ticks, 6.
+spider_hit = 2.0
+spider_hit_ticks = 20.0
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

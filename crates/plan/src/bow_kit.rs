@@ -73,10 +73,13 @@ pub struct BowKitRules {
     // <<< string
     // >>> spiders (76, wall 9): string taken before the iron armour.
     /// Without the iron armour worn, a lone seen spider (never a cave spider: poison) is taken
-    /// off-task only with a sword of stone or better held, the health at or over this, and no
-    /// other hostile seen within `string_crowd`. 0 keeps the iron armour a guard.
+    /// off-task only with the health at or over this, a weapon whose fight leaves it over
+    /// danger, and no other hostile seen within `string_crowd`. 0 keeps the armour a guard.
     pub string_health: f64,
     pub string_crowd: f64,
+    /// A spider's hit and the ticks between its hits (`spider_fight_cost`).
+    pub spider_hit: f64,
+    pub spider_hit_ticks: f64,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -109,6 +112,8 @@ impl Default for BowKitRules {
             string_reach: 0.0,
             string_health: 0.0,
             string_crowd: 16.0,
+            spider_hit: 2.0,
+            spider_hit_ticks: 20.0,
             web_sword_acts: 0,
             arrow_acts: 0,
         }
@@ -433,19 +438,27 @@ pub fn iron_worn(w: &World) -> bool {
 }
 
 // >>> spiders (76, wall 9)
-/// Swords of stone or better: a spider's 16 health in four hits of 5 or fewer (the 26.1.2 jar's
-/// item components: stone sword 5 attack damage, iron 6, diamond 7, netherite 8; spider 16 max
-/// health). A wooden or golden sword (4) is left out.
-const STRING_SWORDS: &[ItemKind] = &[
-    ItemKind::StoneSword,
-    ItemKind::IronSword,
-    ItemKind::DiamondSword,
-    ItemKind::NetheriteSword,
-];
+/// The damage a spider fight costs with the hardest-hitting item held (`hunt::weapon`): the swings
+/// to take the spider's health, their ticks at the item's attack speed (20 / (4 + speed)), and the
+/// spider's hits in that time. `None` with no weapon held. From the 26.1.2 jar's item
+/// components (a hit is 1 + the attack damage modifier), the spider's max health from its mob row,
+/// and `spider_hit`, `spider_hit_ticks`.
+pub fn spider_fight_cost(w: &World, r: &BowKitRules) -> Option<(ItemKind, f64)> {
+    let k = crate::hunt::weapon(w)?;
+    let wp = data::generated::item_props::weapon_of(k)?;
+    let health = data::generated::mobs::MOBS
+        .iter()
+        .find(|m| m.entity == EntityKind::Spider)
+        .map_or(16.0, |m| m.max_health);
+    let hits = (health / (1.0 + wp.damage)).ceil();
+    let ticks = hits * 20.0 / (4.0 + wp.speed).max(0.1);
+    Some((k, (ticks / r.spider_hit_ticks).ceil() * r.spider_hit))
+}
 
-/// The guard for a spider taken without the iron armour (wall 9): `string_health` set, a sword of
-/// stone or better held, the health at or over `string_health`, and no never-fought kind within
-/// `flee_radius`. The first that fails, or `None`. The lone-spider check is the caller's.
+/// The guard for a spider taken without the iron armour (wall 9): `string_health` set, the health
+/// at or over it, a weapon held whose fight (`spider_fight_cost`) leaves the health over
+/// `danger_health`, and no never-fought kind within `flee_radius`. The first that fails, or
+/// `None`. The lone-spider check is the caller's.
 pub fn unarmoured_guard(
     w: &World,
     rules: &crate::make::SurvivalRules,
@@ -454,14 +467,20 @@ pub fn unarmoured_guard(
     if r.string_health <= 0.0 {
         return Some("the iron armour not worn".to_owned());
     }
-    if !STRING_SWORDS.iter().any(|k| craft::count(w, *k) >= 1) {
-        return Some("no sword of stone or better".to_owned());
-    }
-    let health = w.player.health.unwrap_or(0.0);
-    if f64::from(health) < r.string_health {
+    let health = f64::from(w.player.health.unwrap_or(0.0));
+    if health < r.string_health {
         return Some(format!(
             "health {health} under {} without the iron armour",
             r.string_health
+        ));
+    }
+    let Some((k, cost)) = spider_fight_cost(w, r) else {
+        return Some("no weapon held".to_owned());
+    };
+    if health - cost <= f64::from(rules.danger_health) {
+        return Some(format!(
+            "a {k:?} fight costs {cost} of {health}, to danger {}",
+            rules.danger_health
         ));
     }
     flee_guard(w, rules)

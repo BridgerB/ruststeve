@@ -1299,12 +1299,24 @@ fn without_the_iron_armour_no_spider_unguarded_each_refusal_noted_once() {
     };
     let mut w = unarmoured_night();
     w.inventory.slots.remove(&36);
+    w.inventory.slots.remove(&37);
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
-    refused(&w, "no sword of stone or better");
+    refused(&w, "no weapon held");
+    // A stone pickaxe only: 6 swings at 1.2 a second, 100 ticks, 5 spider hits of 2.
     let mut w = unarmoured_night();
-    w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
+    w.inventory.slots.remove(&36);
+    w.player.health = Some(16.0);
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
-    refused(&w, "no sword of stone or better");
+    refused(&w, "a StonePickaxe fight costs 10 of 16");
+    let mut w = unarmoured_night();
+    w.inventory.slots.remove(&36);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(
+        p.string_chance(&w, 100).is_some(),
+        "a stone pickaxe at full health: {:?}",
+        told(&p)
+    );
     let mut w = unarmoured_night();
     w.player.health = Some(14.0);
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
