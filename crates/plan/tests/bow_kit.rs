@@ -1354,7 +1354,7 @@ fn with_no_feathers_and_nothing_lying_no_arrow_step() {
 fn feather_world(d: f64) -> World {
     let mut w = ready_world();
     at_time(&mut w, 1_000);
-    w.stage_reached = Some(world::stage::Stage::Table);
+    w.stage_reached = Some(world::stage::Stage::StonePickaxe);
     add(&mut w, 70, EntityKind::Chicken, [0.5 + d, 64.0, 0.5]);
     w
 }
@@ -1448,11 +1448,11 @@ fn no_feather_hunt_by_night_under_a_roof_far_fed_past_the_bound_or_with_a_foe_ne
         "a zombie 2 off",
     );
     let mut w = feather_world(6.0);
-    w.stage_reached = Some(world::stage::Stage::Log);
+    w.stage_reached = Some(world::stage::Stage::Table);
     none(
         &w,
         &mut Plan::with_table(Aim::Race, table()),
-        "before the table",
+        "before the stone pickaxe",
     );
     let mut w = feather_world(6.0);
     w.stage_reached = Some(world::stage::Stage::Nether);

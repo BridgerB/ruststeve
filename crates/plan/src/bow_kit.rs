@@ -1095,7 +1095,7 @@ impl Plan {
 
     /// A chicken to take feathers from off-task (wall 8: the bow is made under ground, where no
     /// chicken is, so the feathers come before the descent): in the race before the Nether, on
-    /// the overworld by day under the open sky, the table held once, feathers short of the arrows (`feathers_short`),
+    /// the overworld by day under the open sky, the stone pickaxe held once, feathers short of the arrows (`feathers_short`),
     /// under `feather_hunts` hunts, health over danger and no hostile within defend or flee range
     /// (`cast::SightHold::near`), seen, not refused, within `feather_reach`: the nearest. Read by
     /// the hunt row (`always`).
@@ -1122,11 +1122,12 @@ impl Plan {
         let before = w
             .stage_reached
             .is_none_or(|s| s < world::stage::Stage::Nether);
-        // Not before the table (wall 8, typecraft 47055977662 against 47066152258: hunts from
-        // tick 40 cut the first wood walks, and the table's median came 2,900 ticks later).
+        // Not before the stone pickaxe (wall 8): from tick 40, typecraft 47055977662's table median
+        // came 2,900 ticks after main's 47066152258; from the table, far-fortress 47083781730's
+        // stone pickaxe median came 2,300 after main's 47081666024.
         let tabled = w
             .stage_reached
-            .is_some_and(|s| s >= world::stage::Stage::Table);
+            .is_some_and(|s| s >= world::stage::Stage::StonePickaxe);
         let day = w.day_time().is_some_and(|t| !world::time::is_night(t));
         if !overworld || !before || !tabled || !day || !world::stage::open_sky(w) {
             return None;
