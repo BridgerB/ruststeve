@@ -6084,12 +6084,32 @@ impl Plan {
                 self.smelts += 1;
                 self.failed_in_row = 0;
                 self.batch = None;
-                self.task = Task::Idle;
+                let done = std::mem::replace(&mut self.task, Task::Idle);
                 self.note(
                     tick,
                     "smelted".to_owned(),
                     "the batch's results are held".to_owned(),
                 );
+                // gen-g4 (docs/problems/fortress-search.md wall 10): raw meat held is cooked at
+                // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
+                // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
+                // raw (2 food points each, cooked 6), then went into the Nether with none.
+                if let Task::Smelt(sm) = done
+                    && shield::cook_after(sm.result, &held(w)).is_some()
+                {
+                    self.travel.side_cooks += 1;
+                    self.note(
+                        tick,
+                        "cook on the way".to_owned(),
+                        format!(
+                            "raw meat held at the furnace {:?} after {:?}; cook {} in the run",
+                            sm.furnace, sm.result, self.travel.side_cooks
+                        ),
+                    );
+                    if let Some(t) = self.cook_held(w, tick) {
+                        self.begin(t);
+                    }
+                }
             }
             smelt::SmeltStatus::Failed(f) => {
                 self.smelt_want(w, f, tick); // keep (issue 77): the want line

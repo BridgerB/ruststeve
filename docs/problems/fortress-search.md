@@ -119,6 +119,10 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Fix G** (`Plan::explore_ahead`): `explore_walk` tries a leg along the heading's quarter (`Goal::Ahead`, 48 then 16 blocks, each quarter in turn) before the `Afar` leg, which stays the fallback. Counted: each leg's note says "ahead on the quarter … leg N ahead and M any way", the fallback's "any way (no leg ahead on a quarter)". Test `explore_legs_hold_a_quarter`.
 - **Food in the Nether, from the jar** (probe 47174969964, the 26.1.2 loot tables): hoglin 2 to 4 porkchops (cooked if it burns) and leather; strider string only; piglin bartering no food at all; a zombified piglin rotten flesh 0 to 1 (`data::generated::loot`). The fortress has none, so the food is carried in.
 
+### 10. Raw meat eaten raw beside a furnace (race 46226837408 lane 1 b11)
+- **Read**: b11 smelted raw iron four times at (-110, 13, 123) from 24,580 to 32,000 holding its 2 raw mutton and coal, never cooked them, and ate both raw at 36,300 and 46,480: 2 food points each, where cooked mutton gives 6. The cook phase (overworld-leg wall 4) and the shield stop cook only at their own times.
+- **Fix H** (`shield::cook_after`, `Plan::after_smelt`): after any smelt whose result is not food, raw meat held is cooked at that furnace as far as the fuel held burns. Note "cook on the way", counted in `Travel::side_cooks`. Test `raw_meat_is_cooked_after_another_smelt`.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 

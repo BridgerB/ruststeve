@@ -642,6 +642,10 @@ pub struct Travel {
     pub ahead_legs: u32,
     #[serde(default)]
     pub any_legs: u32,
+    /// Raw meat cooked at a furnace right after another smelt (`Plan::after_smelt`,
+    /// fortress-search.md wall 10).
+    #[serde(default)]
+    pub side_cooks: u32,
     // <<< gen-g4
 }
 
