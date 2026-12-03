@@ -85,6 +85,10 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Cause, two parts.** (1) The corridor walk `refuse`d every brick it tried before the route came back, so the dig toward the nearest brick right after it was always refused (dead code), and the breach (C, not in that race) filters refused bricks too: with every brick tried, both saw none. (2) Explore legs had no progress invariant: a failed leg turned the heading a quarter and the next leg left from the same feet, forever.
 - **Fix D** (`plan::explore_stuck`): the corridor walk keeps its own list of bricks tried (`Travel::corridor_tried`, 600 ticks), so the dig and the breach still see them; and failed explore legs with the feet within 8 of where the run of failures began are counted (`Travel::stuck`), and at 4 (a full turn) the spawner search cuts the search tunnel instead of another walk. Note "explore legs stuck: the search tunnel instead".
 
+### 7. Inside the fortress, a brick at a time (race 47065124190 b03, C)
+- **Read**: with 4,754 bricks seen, the corridor walk went to (-49, 59, -415), then -50, -51, -52, -53 at 13,700 to 13,740, each "explored after 0 ticks". "Stood near" read only the trail, a mark every 200 ticks, so a walk of 0 to 40 ticks left none and the brick beside the feet was always the nearest unvisited one. The same bot spent its 48 breaches on the roof bricks at y 72 over its corridor.
+- **Fix E**: the feet and the last 24 explore ends count as stood near, so each corridor walk goes past the 8 blocks round the feet.
+
 ### The judge of A, B and C (gen-g4; each arm 1 lane of 8 bots; the same snapshots)
 | world (snapshot) | arm | run | fortress k/n | ticks to the fortress (median, p25 to p75) | spawner k/n | deaths | farthest from the portal (median of 8) |
 |---|---|---|---|---|---|---|---|

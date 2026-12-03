@@ -317,3 +317,42 @@ fn stuck_explore_legs_take_the_search_tunnel() {
     assert_eq!(p.travel.stuck.switched, 1);
     assert!(!p.travel.stuck.is_stuck());
 }
+
+/// Fortress-search.md wall 7: a brick deck along x at y 56, every brick seen, the feet on it at
+/// x 0. The corridor walk goes to a brick more than 8 off (the feet count as stood near), not to
+/// the brick beside the feet (race 47065124190 b03 crept a brick at a time at 13,700).
+#[test]
+fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.bricks((-8, 40), (56, 56), (-1, 1));
+    let mut w = load(&s, [0.5, 57.0, 0.5]);
+    for x in -8..=40 {
+        for z in -1..=1 {
+            let seen = memory::Seen::check(
+                NETHER,
+                (x, 56, z),
+                data::BlockKind::NetherBricks
+                    .info()
+                    .map_or(0, |i| i.default_state),
+                [Some(0); 6],
+                Some(memory::sight::Source::Walked),
+            )
+            .unwrap_or_else(|| panic!("seen"));
+            w.memory.record(seen, 1);
+        }
+    }
+    let mut p = searcher();
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    let walk = n
+        .iter()
+        .find(|n| n.starts_with("walk the fortress to "))
+        .unwrap_or_else(|| panic!("{t:?} {n:#?}"));
+    let x: i32 = walk
+        .trim_start_matches("walk the fortress to (")
+        .split(',')
+        .next()
+        .and_then(|x| x.trim().parse().ok())
+        .unwrap_or_else(|| panic!("{walk}"));
+    assert!(x.abs() > 8, "{walk}");
+}

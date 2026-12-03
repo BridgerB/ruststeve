@@ -4275,7 +4275,7 @@ impl Plan {
     /// seen exposed is walked to on a found route, else tunnelled toward; with none seen, the nearest
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
     /// At the spawner the bot holds its ground: the `defend` row fights the blazes that come.
-    fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
+    pub fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
         // potions (issue 85): two more rods while the brewing is wanted.
         if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             // Held: out of the blazes' reach before the aim is met, not stood among them (in the
@@ -4542,8 +4542,17 @@ impl Plan {
             }
         }
         // No spawner seen: the fortress's corridors, the nearest brick not yet stood near first.
+        // gen-g4 (fortress-search.md wall 7): the feet and the walks' ends count as stood near
+        // too; trail marks come every 200 ticks, so corridor walks of 0 to 40 ticks left none
+        // and the walk crept a brick at a time (race 47065124190 b03: -49 to -53 at 13,700).
+        let feet = w.body.map(|b| b.pos);
+        let ends = self
+            .explored
+            .iter()
+            .map(|e| [f64::from(e.0) + 0.5, f64::from(e.1), f64::from(e.2) + 0.5]);
+        let stood: Vec<[f64; 3]> = feet.into_iter().chain(ends).collect();
         let visited = |c: Cell| {
-            self.trail.iter().any(|t| {
+            self.trail.iter().chain(stood.iter()).any(|t| {
                 let d = [
                     f64::from(c.0) + 0.5 - t[0],
                     f64::from(c.1) + 0.5 - t[1],
