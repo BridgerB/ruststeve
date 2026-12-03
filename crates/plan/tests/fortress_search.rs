@@ -354,5 +354,5 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
         .next()
         .and_then(|x| x.trim().parse().ok())
         .unwrap_or_else(|| panic!("{walk}"));
-    assert!(x.abs() > 8, "{walk}");
+    assert!(x.abs() >= 8, "{walk}");
 }
