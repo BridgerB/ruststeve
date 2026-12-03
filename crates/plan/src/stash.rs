@@ -119,6 +119,143 @@ pub struct Transfer {
     /// found (structures wall 12): the water cell and the tick the step began.
     #[serde(default)]
     pub plunge: Option<(Cell, u64)>,
+    /// A swim down to a water cell from which the chest is in reach, when neither a route nor a
+    /// plunge reaches it (structures wall 12a: a sunk wreck's supply chest under the water).
+    #[serde(default)]
+    pub dive: Option<Dive>,
+}
+
+/// Wall 12a: a dive under the water to a chest, with the air it may spend.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Dive {
+    /// The open water (air over it) the dive goes down from.
+    pub surface: Cell,
+    /// The water cell the feet are taken to, from which the eyes reach the chest.
+    pub to: Cell,
+    /// The tick the dive began.
+    pub since: u64,
+    /// The ticks the dive may take to reach the chest: its air cost (`dive_cost`) and the swim on
+    /// the surface to the column (`DIVE_SURFACE_TICKS`).
+    pub budget: u64,
+}
+
+/// Ticks a body takes to sink one block while sneaking in water: vy gains
+/// `WATER_SWIM_DOWN + WATER_GRAVITY` (0.045) a tick and keeps `WATER_DRAG` (0.8), so it settles at
+/// 0.8 × 0.045 / 0.2 = 0.18 blocks a tick (5.6 ticks a block); 8 leaves room for the start.
+const SINK_TICKS: u64 = 8;
+/// Ticks to rise one block while jumping in water: `WATER_SWIM_UP - WATER_GRAVITY` (0.035) a
+/// tick against the same drag settles at 0.14 blocks a tick (7.1 ticks a block); 9 with the start.
+const RISE_TICKS: u64 = 9;
+/// Ticks to swim one block on the level: the water pace is 1.96 blocks a second
+/// (`physics::water_pace_factor`), 10.2 ticks a block; 12 with the turns.
+const SWIM_TICKS: u64 = 12;
+/// Ticks of air kept for the open and the clicks under water: an open answers in a round trip
+/// (2 ticks at a 100 ms ping) and a fetch of two kinds is about six clicks of a round trip each;
+/// 60 leaves room for one slow open.
+const DIVE_WORK_TICKS: u64 = 60;
+/// Ticks a dive may take over its air cost: the swim on the surface to the column, which spends
+/// no air (`PLUNGE_RANGE` at `SWIM_TICKS` a block, with room).
+const DIVE_SURFACE_TICKS: u64 = 60;
+/// The deepest dive tried, in blocks under the surface cell. The air a dive may spend is what is
+/// over the drown guard's (`end::FULL_AIR` 300 less `end::LOW_AIR` 100): 200 ticks, which carry
+/// about 8 blocks down and back with the work (`dive_cost`); 12 lets a deeper cell be asked
+/// and refused with its cost said.
+pub const MAX_DIVE_DEPTH: i32 = 12;
+/// The eyes of a body standing or sinking at a water cell are taken this much short of the
+/// reach, so a body settling a little off the cell's centre still reaches the chest.
+pub const DIVE_REACH_MARGIN: f64 = 0.5;
+
+fn is_water(w: &World, c: Cell) -> bool {
+    w.block_at(BlockPos::new(c.0, c.1, c.2)) == Some(data::BlockKind::Water)
+}
+
+fn flat_dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// Ticks of air a dive spends: down the surface cell's column to `to`'s depth, across to it and
+/// back (at most one step), the work at the chest and the rise. The swim to the column is on the
+/// surface and spends none.
+fn dive_cost(surface: Cell, to: Cell) -> u64 {
+    let depth = u64::try_from(surface.1 - to.1).unwrap_or(0);
+    let across = u64::from(surface.0 != to.0 || surface.2 != to.2);
+    depth * (SINK_TICKS + RISE_TICKS) + 2 * across * SWIM_TICKS + DIVE_WORK_TICKS
+}
+
+/// Wall 12a: a dive to the chest. Open water within `PLUNGE_RANGE` of the feet with water
+/// straight under it; a cell of that column, or one beside it at the same height, with water
+/// over it too (room for the body), from which the eyes reach the chest. The cheapest, with its
+/// cost in ticks (`dive_cost`). Water is clear: every cell asked is seen through the open water.
+fn dive_cell(w: &World, feet: [f64; 3], chest: Cell) -> Option<(Cell, Cell, u64)> {
+    let c = [
+        f64::from(chest.0) + 0.5,
+        f64::from(chest.1) + 0.5,
+        f64::from(chest.2) + 0.5,
+    ];
+    let fy = feet[1].floor() as i32;
+    let (fx, fz) = (feet[0].floor() as i32, feet[2].floor() as i32);
+    let mut best: Option<(u64, Cell, Cell)> = None;
+    for dx in -3..=3 {
+        for dz in -3..=3 {
+            for y in fy - 2..=fy {
+                let s = (fx + dx, y, fz + dz);
+                let centre = [f64::from(s.0) + 0.5, f64::from(s.2) + 0.5];
+                if flat_dist(centre, [feet[0], feet[2]]) > PLUNGE_RANGE
+                    || !is_water(w, s)
+                    || w.block_at(BlockPos::new(s.0, s.1 + 1, s.2)) != Some(data::BlockKind::Air)
+                {
+                    continue;
+                }
+                for d in 1..=MAX_DIVE_DEPTH {
+                    let col = (s.0, s.1 - d, s.2);
+                    if !is_water(w, col) {
+                        break;
+                    }
+                    for (ox, oz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        let to = (col.0 + ox, col.1, col.2 + oz);
+                        let head = (to.0, to.1 + 1, to.2);
+                        if !is_water(w, to) || !is_water(w, head) {
+                            continue;
+                        }
+                        let eye = [
+                            f64::from(to.0) + 0.5,
+                            f64::from(to.1) + physics::EYE_HEIGHT,
+                            f64::from(to.2) + 0.5,
+                        ];
+                        let r = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
+                        if r > crate::walk::REACH - DIVE_REACH_MARGIN {
+                            continue;
+                        }
+                        let cost = dive_cost(s, to);
+                        if best.is_none_or(|(b, _, _)| cost < b) {
+                            best = Some((cost, s, to));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(cost, s, to)| (s, to, cost))
+}
+
+/// The air the drown guard keeps (`end::LOW_AIR`): a dive spends only what is over it.
+fn spare_air(w: &World) -> u64 {
+    let air = w.player.air.unwrap_or(crate::end::FULL_AIR);
+    u64::try_from(air - crate::end::LOW_AIR).unwrap_or(0)
+}
+
+/// The keys that take a body up through water: a jump held.
+fn surface_controls() -> physics::Controls {
+    physics::Controls {
+        jump: true,
+        ..physics::Controls::default()
+    }
+}
+
+/// Ticks to rise from the feet to the surface cell's top.
+fn rise_need(feet: [f64; 3], surface: Cell) -> u64 {
+    let up = (f64::from(surface.1 + 1) - feet[1]).max(0.0).ceil() as u64;
+    up * RISE_TICKS
 }
 
 /// Open water within this of the feet (on the plane) may be stepped into straight (structures
@@ -249,6 +386,7 @@ impl Transfer {
             pending: None,
             notes: Vec::new(),
             plunge: None,
+            dive: None,
         })
     }
 
@@ -331,6 +469,34 @@ impl Transfer {
                 ChestStatus::Running,
             );
         }
+        if let Some(dv) = self.dive {
+            if tick.saturating_sub(dv.since) > dv.budget {
+                self.notes.push(format!(
+                    "{} chest at {:?}: the dive to {:?} ran out its {} ticks",
+                    self.way.word(),
+                    t,
+                    dv.to,
+                    dv.budget
+                ));
+                return (
+                    surface_controls(),
+                    None,
+                    ChestStatus::Failed(ChestFailure::Unopened),
+                );
+            }
+            let feet = body.pos;
+            let low = f64::from(dv.to.1) + 0.5;
+            // Down the surface cell's column first, then across to the cell at depth.
+            let col = if feet[1] > low { dv.surface } else { dv.to };
+            let to = [f64::from(col.0) + 0.5, feet[1], f64::from(col.2) + 0.5];
+            let mut c = if flat_dist([feet[0], feet[2]], [to[0], to[2]]) > 0.3 {
+                crate::dragon::toward(feet, to)
+            } else {
+                physics::Controls::default()
+            };
+            c.sneak = feet[1] > f64::from(dv.to.1) + 0.2;
+            return (c, None, ChestStatus::Running);
+        }
         if self.walk.is_none() {
             let mut wk = Walk::to_block(t, tick);
             if !wk.route_now(w, tick) {
@@ -342,6 +508,32 @@ impl Transfer {
                         wc
                     ));
                     self.plunge = Some((wc, tick));
+                    return (still, None, ChestStatus::Running);
+                }
+                if let Some((s, to, cost)) = dive_cell(w, body.pos, t) {
+                    let spare = spare_air(w);
+                    if cost > spare {
+                        self.notes.push(format!(
+                            "{} chest at {:?}: a dive to {:?} needs {cost} ticks of air, {spare} spare",
+                            self.way.word(),
+                            t,
+                            to
+                        ));
+                        return (still, None, ChestStatus::Failed(ChestFailure::Unopened));
+                    }
+                    self.notes.push(format!(
+                        "{} chest at {:?}: no route; a dive to {:?} from the water at {:?}, {cost} ticks of {spare} spare air",
+                        self.way.word(),
+                        t,
+                        to,
+                        s
+                    ));
+                    self.dive = Some(Dive {
+                        surface: s,
+                        to,
+                        since: tick,
+                        budget: cost + DIVE_SURFACE_TICKS,
+                    });
                     return (still, None, ChestStatus::Running);
                 }
                 self.notes.push(format!(
@@ -422,6 +614,23 @@ impl Transfer {
         let still = physics::Controls::default();
         if !self.known(w) {
             return (still, None, ChestStatus::Failed(ChestFailure::Gone));
+        }
+        // Wall 12a: under the water, the air must still carry the body back up, at every stage.
+        if let (Some(dv), Some(body)) = (self.dive, w.body) {
+            let spare = spare_air(w);
+            let need = rise_need(body.pos, dv.surface);
+            if spare < need {
+                self.notes.push(format!(
+                    "{} chest at {:?}: the dive's air is short ({spare} spare, {need} to rise); up",
+                    self.way.word(),
+                    self.chest
+                ));
+                return (
+                    surface_controls(),
+                    None,
+                    ChestStatus::Failed(ChestFailure::Unopened),
+                );
+            }
         }
         match self.stage {
             ChestStage::Approach => return self.approach(w, tick),

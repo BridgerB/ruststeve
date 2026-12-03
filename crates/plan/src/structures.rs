@@ -764,6 +764,11 @@ impl StructuresState {
     /// purpose (smoke 47151088280: every deck dig was cut within 40 ticks, "trapped in water;
     /// cut dig", and the hole never opened). Only a water trap waits for them.
     pub fn in_deck_work(&self, task: &Task) -> bool {
+        // Wall 12a: a fetch diving to its chest (or stepping into the water for it) is in the
+        // water on purpose too; its own air check brings it up.
+        if matches!(task, Task::Fetch(f) if f.0.dive.is_some() || f.0.plunge.is_some()) {
+            return true;
+        }
         let Some((deck, chest)) = self.deck else {
             return false;
         };
@@ -792,8 +797,17 @@ pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
         f64::from(chest.1) + 0.5,
         f64::from(chest.2) + 0.5,
     ];
+    let dist = |eye: [f64; 3]| {
+        (0..3)
+            .map(|i| (eye[i] - centre[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
     let mut best: Option<(f64, Cell, Cell)> = None;
-    for dy in 0..=3 {
+    // Wall 12a: the deck may lie deeper over the chest than a floating body reaches (wreck-
+    // treasure's supply chest, 5 blocks under its deck): a dive down the hole's column reaches it,
+    // so a deck up to `MAX_DIVE_DEPTH` over the chest counts when a cell of its column does.
+    for dy in 0..=crate::stash::MAX_DIVE_DEPTH {
         for dx in -1..=1 {
             for dz in -1..=1 {
                 let wc = (chest.0 + dx, chest.1 + dy, chest.2 + dz);
@@ -804,18 +818,28 @@ pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
                 if !wood(d) || at((d.0, d.1 + 1, d.2)) != Some(BlockKind::Air) {
                     continue;
                 }
-                let eye = [
-                    f64::from(wc.0) + 0.5,
-                    f64::from(wc.1) + FLOAT_EYE,
-                    f64::from(wc.2) + 0.5,
-                ];
-                let r = (0..3)
-                    .map(|i| (eye[i] - centre[i]).powi(2))
-                    .sum::<f64>()
-                    .sqrt();
-                if r > crate::walk::REACH {
-                    continue;
+                let x = f64::from(wc.0) + 0.5;
+                let z = f64::from(wc.2) + 0.5;
+                let float = dist([x, f64::from(wc.1) + FLOAT_EYE, z]);
+                // The column's cells under `wc`, water all the way, a body's height of water
+                // at each: the nearest a diving body's eyes come to the chest.
+                let mut dive = f64::INFINITY;
+                let mut y = wc.1 - 1;
+                while y >= chest.1 - 1
+                    && at((wc.0, y, wc.2)) == Some(BlockKind::Water)
+                    && at((wc.0, y + 1, wc.2)) == Some(BlockKind::Water)
+                {
+                    dive = dive.min(dist([x, f64::from(y) + physics::EYE_HEIGHT, z]));
+                    y -= 1;
                 }
+                let r = if float <= crate::walk::REACH {
+                    float
+                } else if dive <= crate::walk::REACH - crate::stash::DIVE_REACH_MARGIN {
+                    // A dive is dearer than a float: ranked after every floating cell.
+                    crate::walk::REACH + dive
+                } else {
+                    continue;
+                };
                 if best.is_none_or(|(b, ..)| r < b) {
                     best = Some((r, wc, d));
                 }

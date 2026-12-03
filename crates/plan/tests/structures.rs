@@ -759,3 +759,91 @@ fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
     let (c, _, status) = f.step(&w, 2);
     assert!(c.forward, "{c:?} {status:?}");
 }
+
+/// Wall 12a: a wreck's supply chest deep under its deck (wreck-treasure, (-297, 58, -146): water
+/// from 56 to 62 over it, a spruce-slab deck at 63), out of a floating body's reach. The deck
+/// over a column a dive reaches it from counts; with the deck open the fetch dives down that
+/// column with the air it has, says so, refuses a dive its air will not carry, and comes up when
+/// the air runs short under water.
+#[test]
+fn a_deep_chest_under_a_deck_gets_a_dive_with_an_air_budget() {
+    const CHEST: (i32, i32, i32) = (8, 57, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> = Vec::new();
+    for x in 7..=9 {
+        for z in -1..=1 {
+            for y in 55..=62 {
+                blocks.push(((x, y, z), BlockKind::Water));
+            }
+            blocks.push(((x, 63, z), BlockKind::SpruceSlab));
+        }
+    }
+    blocks.push((CHEST, BlockKind::Chest));
+    let seen = |blocks: &[((i32, i32, i32), BlockKind)], at: [f64; 3]| {
+        let mut w = world(3, blocks, at);
+        let air = Some(state(BlockKind::Air));
+        let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+        let s = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+        w.memory.record(s, 5);
+        w
+    };
+    // The deck: no floating cell under it reaches the chest, a dive down a column beside it does.
+    let deck = plan::structures::deck_over(&seen(&blocks, [0.5, 64.0, 0.5]), CHEST);
+    let Some((wc, d)) = deck else {
+        unreachable!("a deck over a dive: {deck:?}")
+    };
+    assert_eq!((wc.1, d.1), (62, 63), "{deck:?}");
+    // The deck dug open: from beside it, the fetch dives.
+    blocks.push((d, BlockKind::Air));
+    let at = [f64::from(d.0) + 0.5, 64.0, 2.5];
+    let w = seen(&blocks, at);
+    let mut f = plan::stash::Fetch::new(&w, CHEST, &[(data::ItemKind::IronIngot, 64)], 0)
+        .unwrap_or_else(|| unreachable!("a fetch"));
+    let (_, _, status) = f.step(&w, 1);
+    assert!(
+        f.0.notes.iter().any(|n| n.contains("no route; a dive to")),
+        "{:?} {status:?}",
+        f.0.notes
+    );
+    let dv = f.0.dive.unwrap_or_else(|| unreachable!("a dive"));
+    assert_eq!(dv.surface, wc, "{dv:?}");
+    // It is in the water on purpose: a water trap waits for it.
+    let p = Plan::with_table(Aim::Race, table());
+    assert!(p.structures.in_deck_work(&Task::Fetch(Box::new(f.clone()))));
+    // On the surface: to the column, sinking.
+    let (c, _, status) = f.step(&w, 2);
+    assert!(c.forward && c.sneak, "{c:?} {status:?}");
+    // At depth with the air short: up, and the fetch ends.
+    let mut deep = seen(
+        &blocks,
+        [
+            f64::from(dv.to.0) + 0.5,
+            f64::from(dv.to.1) + 0.5,
+            f64::from(dv.to.2) + 0.5,
+        ],
+    );
+    deep.player.air = Some(110);
+    let mut g = f.clone();
+    let (c, _, status) = g.step(&deep, 3);
+    assert!(c.jump, "{c:?} {status:?} {:?}", g.0.notes);
+    assert!(
+        g.0.notes
+            .iter()
+            .any(|n| n.contains("the dive's air is short")),
+        "{:?}",
+        g.0.notes
+    );
+    // With too little air from the start: no dive, its cost said.
+    let mut short = seen(&blocks, at);
+    short.player.air = Some(150);
+    let mut h = plan::stash::Fetch::new(&short, CHEST, &[(data::ItemKind::IronIngot, 64)], 0)
+        .unwrap_or_else(|| unreachable!("a fetch"));
+    let _ = h.step(&short, 1);
+    assert!(h.0.dive.is_none(), "{:?}", h.0.notes);
+    assert!(
+        h.0.notes
+            .iter()
+            .any(|n| n.contains("ticks of air,") && n.contains("spare")),
+        "{:?}",
+        h.0.notes
+    );
+}
