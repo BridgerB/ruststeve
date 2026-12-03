@@ -750,6 +750,11 @@ impl Walk {
             let none = self.route == Some(Status::None)
                 && self.waypoints.as_ref().is_some_and(Vec::is_empty);
             return if none {
+                // G3 (route and walk): which of the two NoPaths, for the count per chosen log.
+                self.more.said.push((
+                    "walk: NoPath, no route from here".to_owned(),
+                    format!("to {:?} from {:?}", self.target, path::feet_cell(pos)),
+                ));
                 (Controls::default(), TaskStatus::Failed(Failure::NoPath))
             } else {
                 (Controls::default(), TaskStatus::Running)
@@ -766,6 +771,20 @@ impl Walk {
                 ));
             }
             if self.replans >= MAX_REPLANS {
+                // G3 (route and walk): the last plan's status and where it stalled.
+                let stuck = tick.saturating_sub(self.best_tick) > STUCK_TICKS;
+                self.more.said.push((
+                    "walk: NoPath, replans spent".to_owned(),
+                    format!(
+                        "{MAX_REPLANS} plans to {:?}, the last {:?}; at {:?}, waypoint {} of {}, {}",
+                        self.target,
+                        self.route,
+                        path::feet_cell(pos),
+                        self.at,
+                        self.waypoints.as_ref().map_or(0, Vec::len),
+                        if stuck { "stuck" } else { "the way ahead changed" }
+                    ),
+                ));
                 return (Controls::default(), TaskStatus::Failed(Failure::NoPath));
             }
             self.route(w, pos, tick);
