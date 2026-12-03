@@ -6,7 +6,7 @@ tags: [potions, brewing, plan, window, inventory]
 aliases: [brew, Brew, Drink, drink_why, brewing stand, BrewingStandMenu, water bottle, awkward potion, fire resistance, bottle detour, Slot::Potion]
 status: draft
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@bee1cadf
+verifiedAgainst: ruststeve@fa778186
 sourceRefs:
   - "ruststeve:crates/plan/src/brew.rs#pub struct Brew {"
   - "ruststeve:crates/plan/src/brew.rs#pub fn lava_near(w: &World, feet: Cell, n: i32) -> Option<Cell> {"
