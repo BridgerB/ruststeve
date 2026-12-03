@@ -696,3 +696,31 @@ fn a_chest_under_a_sunk_deck_gets_a_hole_in_the_deck() {
     // The dig stands in water on purpose: a water trap waits for it.
     assert!(p.structures.in_deck_work(&t), "{t:?}");
 }
+
+/// Wall 12, the question the judge's lane 1 asked (race 47162920124: two deck blocks dug over
+/// the chest and the fetch still "no way within reach"): with the deck open over the water, does
+/// a walk from the deck reach the chest, and from which cells does a route start?
+#[test]
+fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
+    const CHEST: (i32, i32, i32) = (8, 60, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> = Vec::new();
+    for x in 7..=9 {
+        for z in -1..=1 {
+            for y in 60..=62 {
+                blocks.push(((x, y, z), BlockKind::Water));
+            }
+            blocks.push(((x, 63, z), BlockKind::SpruceSlab));
+        }
+    }
+    blocks.push((CHEST, BlockKind::Chest));
+    blocks.push(((8, 63, 0), BlockKind::Air));
+    let mut found = Vec::new();
+    for at in [[8.5, 63.5, 1.5], [8.5, 64.0, 2.5], [8.5, 62.2, 0.5]] {
+        let w = world(3, &blocks, at);
+        let mut walk = plan::walk::Walk::to_block(CHEST, 0);
+        found.push((at, walk.route_now(&w, 0)));
+    }
+    // Printed for the probe, whatever it says: the floating cell itself must be a start.
+    eprintln!("deck hole routes: {found:?}");
+    assert!(found[2].1, "{found:?}");
+}
