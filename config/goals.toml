@@ -998,16 +998,20 @@ top_up_ticks = 6000
 # spawner": south from the portal along x 24, up to z 95 at y 64, east to the fortress bridge at x
 # 60 and along it to the spawner), reversed and thinned the same way, ending by the portal at
 # (22, 34, -20), whose approach takes over within 24.
-way = [[477, 152], [448, 152], [426, 150], [417, 159], [407, 173], [399, 194], [368, 194], [339, 194], [310, 194], [280, 194], [250, 194], [220, 194], [190, 195], [167, 208], [146, 208], [130, 206], [100, 205], [83, 188], [60, 175], [60, 140], [60, 110], [55, 100], [45, 95], [31, 95], [30, 76], [30, 62], [25, 56], [24, 41], [24, 22], [24, 1], [24, -11]]
+# gen-g4 (docs/problems/seeds.md wall 4): empty. The points above were typecraft's lineage's own
+# route; on another seed they cross that seed's Nether anywhere. The heading aims at the portal
+# from memory (the lit nether_portal the bot came through) instead.
+way = []
 # The entry portal by geography, used only when memory holds no nether_portal sighting. Q1's
 # probe 45686594347 read the frontier snapshot's memory: nether_portal blocks at x 22 to 23, y 34
 # to 36, z -20, still lit, so memory is the way and this is the fallback: the lower inside cell.
-portal = [22, 34, -20]
+# gen-g4: no geography fallback (typecraft's [22, 34, -20]); memory's portal only.
 # The chain's own bridge east (race 45537545167 lane 0), standing, one cell wide at z 194 with no
 # gaps (Q1's probe 45734754593 of the frontier world's region files): the east span's top at y 36
 # (feet 37) from x 400 to 311, the west span's at y 40 (feet 41) from x 307 to 201 (head room
 # clear). [x_east, x_west, feet_y, z]: walked on its own blocks, no new bridging.
-bridges = [[400, 311, 37, 194], [307, 201, 41, 194]]
+# gen-g4: none (typecraft's lineage's spans at z 194); a bot bridges its own way.
+bridges = []
 # Between two spans the join is built from the world as it is (home_step): each column rises one
 # from the last feet toward the next span, blocks placed under, head room dug over.
 # The far lookup reads memory's index this many chunk columns round the feet: 48 is 768 blocks,

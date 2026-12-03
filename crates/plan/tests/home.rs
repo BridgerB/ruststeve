@@ -828,14 +828,9 @@ fn resumed_mid_trip_with_the_eyes_made_skips_the_top_up_and_points_behind() {
         notes(&p)
     );
     assert!(p.ender.home.top_up_over && p.ender.home.kit_over);
-    // At (8, 64, 8) the nearest points are the last by the portal: every one before them is behind.
-    let way = home::HomeRules::default().way;
-    let passed = &p.ender.home.ways_passed;
-    assert!(passed.len() + 2 >= way.len(), "{passed:?}");
-    assert!(
-        passed.contains(&(way[0][0] >> 4, way[0][1] >> 4)),
-        "{passed:?}"
-    );
+    // gen-g4 (docs/problems/seeds.md wall 4): `[home] way` is empty, typecraft's route gone, so
+    // no way point is left to skip; the trip aims at memory's portal.
+    assert!(home::HomeRules::default().way.is_empty());
 }
 
 #[test]
