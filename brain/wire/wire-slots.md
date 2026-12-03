@@ -5,8 +5,8 @@ type: reference
 tags: [wire, items, slots, components]
 aliases: [read-slot, ItemStack, data components, DataComponentPatch, damage, truncated frame]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: clojurecraft@be85a92 ruststeve@e49ef40d
+lastUpdated: 2026-12-03
+verifiedAgainst: clojurecraft@be85a92 ruststeve@3234026a
 sourceRefs:
   - "clojurecraft:src/clojurecraft/packet.clj#\"{:item :count} (plus :components {type-name value} when the slot carries any) or nil for an"
   - "clojurecraft:src/clojurecraft/packet.clj#and ends what can be read of the frame.\""
@@ -54,6 +54,11 @@ Which other components appear in a speedrun inventory (enchantments, custom name
 - `protocol::slot` steps over the potion, colour and name. A list of custom effects that is not empty is left unread: a `MobEffectInstance` is its effect then a recursive `Details`, whose codec has not been read from the jar here. The slot then ends as `Truncated` at `potion_contents`, counted and never guessed.
 - **Issue 85 keeps the potion**: a stack whose `potion_contents` names a potion and holds no custom effects reads as `Slot::Potion { item, count, potion }` (a water bottle, an awkward potion and a fire resistance potion are one item kind, told apart only by it). `world::Inventory::potions`, `Window::potions` and `Inventory::carried_potion` keep it per slot; the server model writes it back as the potion, no colour, no effects, no name.
 - Tests built from real packets: `a_witchs_potion_reads_whole` (equipment) and `a_tipped_arrow_in_a_window_slot_reads_whole` (an inventory slot), with `a_thrown_potions_stack_reads_whole` in metadata. The cuts rerun (probe 46152583531) matched the coverage counts exactly: 131 ITEM_STACK in race 46140744043 lane 2; 44 ITEM_STACK and 8 window slots in race 46124595679 lane 0. Every one of them was `potion_contents`. The proof is probe 46154529546: the same two lanes re-read at 045a313a, 37,190,968 packets, show 0 ITEM_STACK stops and 0 cut slots. Only the PARTICLES stops remain, unchanged at 581 and 177, and those are on purpose.
+
+## Issue 84: enchantments, stored_enchantments, dyed_color
+- A ruined portal's chest window read 19 of its 63 slots (race 47059134752, near-wreck, every bot that opened it: "window 1, -17 slots ... shows nothing"): `container_set_content` stops at the first cut slot, and structure loot carries components clojurecraft never met. Its golden gear is enchanted at random.
+- From the 26.1.2 jar (javap, probe 47064389191): `enchantments` and `stored_enchantments` are both `ItemEnchantments.STREAM_CODEC`, a composite of one `ByteBufCodecs.map(Enchantment.STREAM_CODEC, VAR_INT)`: the map's size as a varint, then each enchantment's registry id (`holderRegistry(ENCHANTMENT)`, a varint) and its level (a varint). There is no tooltip flag. `dyed_color` is `DyedItemColor.STREAM_CODEC`, one `ByteBufCodecs.INT` (four bytes).
+- `protocol::slot` steps over all three; test `enchanted_and_dyed_stacks_read_whole`. Still unread: `map_id`, `map_decorations` (a shipwreck's map chest), `custom_name`, `item_name`, `lore` (text components), `suspicious_stew_effects`.
 
 ## See also
 - [[entities-and-inventory]] - ruststeve's reader (`protocol::slot`): clojurecraft's component codecs, `Slot::Truncated` for the rest.
