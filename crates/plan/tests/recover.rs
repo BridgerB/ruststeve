@@ -136,8 +136,8 @@ fn a_zombie_at_night_now_gone_is_taken() {
             parts,
             guard: None,
         } => {
-            // 50 blocks at 12 ticks a block.
-            assert!((cost - 600.0).abs() < 1e-6, "{cost}");
+            // 50 blocks at 22 ticks a block.
+            assert!((cost - 1_100.0).abs() < 1e-6, "{cost}");
             assert_eq!(left, 5_800);
             assert!(value > cost * 2.4, "{value} {parts:?}");
             let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
