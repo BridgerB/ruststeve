@@ -1958,7 +1958,7 @@ impl Plan {
                     tick,
                     r.note_every,
                     "gather none",
-                    "barter gather none: priced out or refused".to_owned(),
+                    "barter gold passed: priced out or refused".to_owned(),
                     format!(
                         "{} safe gold cells seen, {refused} given up, {} under the barter's price; {held}; the cheapest free {}, {} the most",
                         safe.len(),
