@@ -3094,3 +3094,39 @@ fn a_breath_on_the_ground_drops_the_crystals_step_and_is_walked_out_of() {
     assert_eq!(r.spikes.doing, Some(build));
 }
 // <<< strafe
+
+// >>> strafe (70)
+#[test]
+fn a_dodge_begun_in_a_clouds_reach_never_crosses_its_middle() {
+    // Race 47006117948: a charge dodge from a cloud's growing edge walked through its middle,
+    // 20 to dead in three blows.
+    let feet = [0.5, 64.0, 0.5];
+    let mut w = end_at(feet);
+    cloud(&mut w, 50, [-3.5, 64.0, 0.5], 3.0);
+    // Flight along z: the dodge is along x, the side through the cloud asked first.
+    let c = dragon::dodge_cell_within(
+        &w,
+        [0, FLOOR, 0],
+        [0.0, 1.0],
+        None,
+        &[],
+        Some(1.0),
+        dragon::CHARGE_SPAN,
+    )
+    .expect("a dodge cell");
+    assert!(c[0] > 0, "away from the cloud's middle: {c:?}");
+    // With no cloud the side asked is the one taken.
+    let clear = end_at(feet);
+    let d = dragon::dodge_cell_within(
+        &clear,
+        [0, FLOOR, 0],
+        [0.0, 1.0],
+        None,
+        &[],
+        Some(1.0),
+        dragon::CHARGE_SPAN,
+    )
+    .expect("a dodge cell");
+    assert!(d[0] < 0, "the side asked: {d:?}");
+}
+// <<< strafe

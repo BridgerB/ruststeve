@@ -1153,6 +1153,10 @@ pub fn dodge_cell(
     dodge_cell_within(w, from, dir, dragon, banned, prefer, (DODGE_MIN, DODGE_MAX))
 }
 
+/// Blocks a way out of a cloud's reach may come nearer its middle than the start: a cell's
+/// half-diagonal, for waypoints taken at cell middles.
+pub const CELL_SLACK: f64 = 0.71;
+
 /// `dodge_cell` with the blocks off sideways `span` (least, most): a charge's and the body's knock
 /// want `CHARGE_SPAN` (wall 41).
 pub fn dodge_cell_within(
@@ -1208,10 +1212,18 @@ pub fn dodge_cell_within(
         matches!(r.status, crate::path::Status::Found)
             && r.waypoints.len() <= steps
             && r.waypoints.iter().all(|p| {
-                // A cloud already on the start is walked out of; any other is kept off the way.
+                // A cloud already on the start is walked out of, never further in; any other is
+                // kept off the way. >>> strafe (70): the start's own cloud was let onto the whole
+                // way (races 46871105397 and 47006117948: 3 of 9 charge dodges begun in a cloud's
+                // reach crossed its middle and took a breath blow, one the death; 0 of 240 others).
+                let q = mid([p.0, p.1, p.2]);
                 !clouds.iter().any(|b| {
-                    flat(b.pos, mid(from)) > b.end_reach()
-                        && flat(b.pos, mid([p.0, p.1, p.2])) <= b.end_reach()
+                    let s = flat(b.pos, mid(from));
+                    let d = flat(b.pos, q);
+                    if s > b.end_reach() {
+                        return d <= b.end_reach();
+                    }
+                    d <= b.end_reach() && d < s - CELL_SLACK
                 })
             })
     };
@@ -4096,6 +4108,17 @@ impl Plan {
             );
             self.dragon.dodge_to = to;
             let eta = (along / FIREBALL_SPEED).ceil();
+            // >>> strafe (70): the dodges begun in a cloud's reach, the way kept off its middle,
+            // counted in the ledger.
+            let reach = if clouds_only(w)
+                .iter()
+                .any(|b| flat(b.pos, mid(from)) <= b.end_reach())
+            {
+                "; from a cloud's reach, the way kept off its middle"
+            } else {
+                ""
+            };
+            // <<< strafe
             match to {
                 Some(c) => {
                     self.dragon.dodges += 1;
@@ -4110,7 +4133,7 @@ impl Plan {
                             }
                         ),
                         format!(
-                            "{}flight {:.2},{:.2}; ticks {eta:.0}; from {from:?}, {:.1} off its line; {} dodges",
+                            "{}flight {:.2},{:.2}; ticks {eta:.0}; from {from:?}, {:.1} off its line; {} dodges{reach}",
                             if id == IMMINENT {
                                 "its fire due, the strafing dragon facing the bot; "
                             } else {
@@ -4127,7 +4150,7 @@ impl Plan {
                     tick,
                     format!("fireball: no dodge cell from {from:?}"),
                     format!(
-                        "flight {:.2},{:.2}; ticks {eta:.0}; risen a block at a jump",
+                        "flight {:.2},{:.2}; ticks {eta:.0}; risen a block at a jump{reach}",
                         dir[0], dir[1]
                     ),
                 ),
