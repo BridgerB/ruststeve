@@ -73,6 +73,8 @@ pub struct BowKitRules {
     // <<< string
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
+    /// Acts begun at most to make arrows on the way with a bow held (wall 7).
+    pub arrow_acts: u32,
 }
 
 impl Default for BowKitRules {
@@ -99,6 +101,7 @@ impl Default for BowKitRules {
             climb_block_ticks: 90,
             string_reach: 0.0,
             web_sword_acts: 0,
+            arrow_acts: 0,
         }
     }
 }
@@ -220,6 +223,8 @@ pub struct BowKitState {
     pub web_bare: Vec<Cell>,
     pub web_sword_acts: u32,
     pub web_sword_said: Option<String>,
+    /// Arrow-making acts begun on the way with a bow held (wall 7).
+    pub arrow_acts: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -550,12 +555,12 @@ impl Plan {
             return None;
         }
         let string = craft::count(w, ItemKind::String);
-        if craft::count(w, ItemKind::Bow) >= 1 {
-            return None;
-        }
         let r = self.bow_kit_rules(tick);
         if !r.on {
             return None;
+        }
+        if craft::count(w, ItemKind::Bow) >= 1 {
+            return self.bow_kit_arrow_step(w, &r, tick);
         }
         self.bow_kit.credit(string);
         // 3 string held on the way: the bow made where the bot stands, from what is held (the
@@ -570,7 +575,7 @@ impl Plan {
         if crate::cast::SightHold::of(&rules).near(w).is_some() {
             return None;
         }
-        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, tick, "string from a kill") {
+        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, &[], tick, "string from a kill") {
             self.bow_kit.pickups += 1;
             self.note(
                 tick,
@@ -589,6 +594,63 @@ impl Plan {
             tick,
             "bow kit: cobweb on the way".to_owned(),
             format!("before the Nether; {string} string of 3"),
+        );
+        Some(t)
+    }
+
+    /// Arrows on the way (wall 7: 7 bows made after the kit, all with 0 arrows): with a bow held
+    /// and under `arrows`, and the kit not running, arrows and feathers lying in sight are picked
+    /// up under the string pickup's guards, and arrows are made where the bot stands from the
+    /// feathers, flint, gravel and sticks held (the kit's own row, flint redug), at most
+    /// `arrow_acts` acts. Each is noted.
+    fn bow_kit_arrow_step(&mut self, w: &World, r: &BowKitRules, tick: u64) -> Option<Task> {
+        let arrows = craft::count(w, ItemKind::Arrow);
+        let running = self.bow_kit.begun.is_some() && self.bow_kit.ended.is_none();
+        if arrows >= r.arrows || running {
+            return None;
+        }
+        let rules = self.table.as_ref()?.survival.clone();
+        if w.player.health.is_none_or(|h| h <= rules.danger_health) {
+            return None;
+        }
+        if crate::cast::SightHold::of(&rules).near(w).is_some() {
+            return None;
+        }
+        let lying = Wants {
+            string: false,
+            feathers: true,
+            flint: false,
+        };
+        if let Some(t) =
+            self.bow_kit_pick(w, r, lying, &[ItemKind::Arrow], tick, "arrows on the way")
+        {
+            return Some(t);
+        }
+        let feathers = craft::count(w, ItemKind::Feather);
+        let flint = craft::count(w, ItemKind::Flint);
+        let gravel = craft::count(w, ItemKind::Gravel);
+        if feathers == 0 || flint + gravel == 0 || self.bow_kit.arrow_acts >= r.arrow_acts {
+            return None;
+        }
+        let t = self.bow_kit_make(
+            w,
+            r,
+            true,
+            arrows,
+            0,
+            fed_feathers(feathers, flint, gravel),
+            tick,
+        )?;
+        self.bow_kit.arrow_acts += 1;
+        self.note(
+            tick,
+            "bow kit: arrows on the way".to_owned(),
+            format!(
+                "act {} of {}; {}",
+                self.bow_kit.arrow_acts,
+                r.arrow_acts,
+                line(w, r)
+            ),
         );
         Some(t)
     }
@@ -772,7 +834,7 @@ impl Plan {
             let why = if bow { "as far as it goes" } else { "no bow" };
             return self.bow_kit_end(w, &r, tick, why);
         }
-        if let Some(t) = self.bow_kit_pick(w, &r, want, tick, "lying") {
+        if let Some(t) = self.bow_kit_pick(w, &r, want, &[], tick, "lying") {
             return Some(t);
         }
         // Waiting for the night by day (wall 4c fault 1): only the make, pickups lying in sight
@@ -1054,7 +1116,8 @@ impl Plan {
                 }
                 // <<< string
             } else {
-                if let Some(t) = self.bow_kit_pick(w, r, Wants::STRING, tick, "lying by night") {
+                if let Some(t) = self.bow_kit_pick(w, r, Wants::STRING, &[], tick, "lying by night")
+                {
                     return Some(t);
                 }
                 if let Some(t) = self.bow_kit_hunt(w, r, Wants::STRING, true, tick) {
@@ -1543,6 +1606,7 @@ impl Plan {
         w: &World,
         r: &BowKitRules,
         want: Wants,
+        also: &[ItemKind],
         tick: u64,
         what: &str,
     ) -> Option<Task> {
@@ -1555,6 +1619,7 @@ impl Plan {
         .into_iter()
         .filter(|x| x.0)
         .map(|x| x.1)
+        .chain(also.iter().copied())
         .collect();
         let mut lying: Vec<(f64, i32, ItemKind, [f64; 3])> = w
             .entities
