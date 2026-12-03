@@ -500,13 +500,19 @@ impl Plan {
         let wet = water_run(w, feet, deg, len, rules.scan_step);
         // The far shore seen: across by boat instead of round (issue 73b), one made first from
         // the wood held when none is.
-        let crossing = (wet >= rules.ocean_wide)
+        let boats_on = self.table.as_ref().is_none_or(|t| t.boats.enabled);
+        let crossing = (boats_on && wet >= rules.ocean_wide)
             .then(|| crate::boat_trip::crossing(w, feet, deg, crate::boat_trip::CROSS_REACH))
             .flatten();
         if crossing.is_some()
             && crate::boat_trip::boat_held(w).is_none()
             && self.overland.boat_crafts < crate::boat_trip::CRAFTS_MAX
-            && let Some(t) = self.boat_craft(w, tick, wet)
+            && let Some(t) = self.boat_craft(
+                w,
+                tick,
+                &format!("overland boat craft {}", self.overland.boat_crafts + 1),
+                format!("an ocean ahead, {wet} blocks of water, the far shore seen, no boat held"),
+            )
         {
             self.overland.boat_crafts += 1;
             self.overland.leg = None;
@@ -691,8 +697,15 @@ impl Plan {
     /// ended, noted.
     /// The next craft toward a boat for an ocean ahead (issue 73b): planks from a log in the 2x2
     /// grid, else the boat at a table near, a held table placed, or one made; `None` with no
-    /// wood (the overland turns round the ocean as before).
-    fn boat_craft(&mut self, w: &World, tick: u64, wet: i32) -> Option<Task> {
+    /// wood (the overland turns round the ocean as before). Issue 73c's gate makes its boat here
+    /// too; the note is `what`: how, for `why`.
+    pub(crate) fn boat_craft(
+        &mut self,
+        w: &World,
+        tick: u64,
+        what: &str,
+        why: String,
+    ) -> Option<Task> {
         let (r, table) = crate::boat_trip::boat_recipe(w)?;
         let (task, how) = if !table {
             (
@@ -716,14 +729,7 @@ impl Plan {
                 format!("{} toward a table for {}", make.id, r.id),
             )
         };
-        self.note(
-            tick,
-            format!(
-                "overland boat craft {}: {how}",
-                self.overland.boat_crafts + 1
-            ),
-            format!("an ocean ahead, {wet} blocks of water, the far shore seen, no boat held"),
-        );
+        self.note(tick, format!("{what}: {how}"), why);
         Some(task)
     }
 

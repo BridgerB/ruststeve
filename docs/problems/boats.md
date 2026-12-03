@@ -34,3 +34,13 @@ Unit tests green on probe 47005809115 (bdd8ecea): the 4 trip tests and the 24 of
 ## Not judged in a race, and why
 
 The overland runs only after the eyes give a fix, near the end of a run. The one real snapshot at that stage (`snapshot-overworld` of race 45783611857, the frontier world) has no ocean on its way east (`[overland] around = []`), so a race from it never reaches the new code. The ocean seeds (`cold`, `shore`) have no snapshot past the Nether, and a race from their spawn does not reach the overland within a lane's hours. The next attempt needs a real `snapshot-overworld` on an ocean seed whose eyes' bearing crosses 64 or more of water (a relay from spawn on `cold` or `shore` with `snapshot_at` the `overworld` stage), then two 8-lane races from it, the commit before against this one, judged on the overland's ticks and the count of "boat: trip ended Across".
+
+## 73c: the boat where the swimming is
+
+**Why 73b never fired:** it lived only in the overland, which runs after the eyes, at the end of a run; no ocean seed gets there. But routes swim from the first minute on watery worlds. Over every local ledger of the fleet's races (Dec 2), 679 planned routes swam a run of 24 or more cells and 281 swam 48 or more (`walk: route through water (W cells waded, S swum of N)`); on `shore` (race 46946316924) walks to logs and explore legs swam up to 37.
+
+**Approach 1 (this branch, `plan::boat_leg`):** every task the planner chooses passes `Plan::boat_gate` after the reserve gate. A task with a walk whose route's longest swum run (`Walk::swim_run`) is `[boats] min_swim` (24) or more becomes `Task::Boat` over that run with a boat held: the node before the run is the shore, its first cell the water, the first node after it the far side; across, the planner chooses again from there. With no boat, a pickaxe held and wood, the gate makes one (the overland's `boat_craft`: planks, a table, the boat), up to `crafts_max` 12 craft tasks a run. A failed trip refuses water within 8 of it, and `fails_max` 4 failures end the gate for the run. `[boats] enabled = false` turns the gate and the overland's boat off: the paired arm.
+
+**Counted:** `boat leg N`, `boat craft N`, `boat leg refused`, and each trip's `boat: ashore ... afloat T ticks over D blocks, S a tick (a sprint 0.2806)` and `boat: trip ended <End>`.
+
+**Judge (to run):** races from spawn or real snapshots on `shore`, `cold` and a third watery seed, ON against OFF (the same commit with `[boats] enabled = false`), 8 or more bots an arm a world: trips across and their speed afloat against a sprint, the swum cells and ticks in water per bot, and the funnel (log, table, stone pickaxe, gear) no worse.

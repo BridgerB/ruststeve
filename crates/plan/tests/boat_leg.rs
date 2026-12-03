@@ -1,0 +1,149 @@
+//! Issue 73c: the boat gate (`plan::boat_leg`) on a hand-built world. A walk across a lake too
+//! wide to go round swims a long run; with a boat held the gate turns the task into a boat trip
+//! over that run, with none and a pickaxe and wood held it makes one, with no wood or the switch
+//! off it leaves the walk as it was.
+
+use std::sync::Arc;
+
+use data::{BlockKind, ItemKind};
+use plan::path::{Cell, Goal};
+use plan::walk::{Arrive, Walk};
+use plan::{Aim, Plan, Task};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+fn table(enabled: bool) -> Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let mut goals: plan::make::Goals =
+        toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    goals.boats.enabled = enabled;
+    Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+/// Stone to y 79, air over it, chunks -3..=3 loaded (x and z -48..=63); a lake two deep (y 78
+/// and 79) from x 4 to x 40 across every loaded z, so no way goes round it; the bot on the west
+/// shore at (0, 80, 0).
+fn lake() -> World {
+    let mut sections = vec![section(BlockKind::Stone); 5];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 11));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: plan::home::OVERWORLD.to_owned(),
+        game_type: 0,
+    }));
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for x in 4..=40 {
+        for z in -48..=63 {
+            for y in [78, 79] {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, y, z),
+                    state: state(BlockKind::Water),
+                }));
+            }
+        }
+    }
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    let pos = [0.5, 80.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w
+}
+
+/// An explore leg to the far side, routed.
+fn across(w: &World) -> Walk {
+    let target: Cell = (46, 80, 0);
+    let mut walk = Walk::new(
+        target,
+        Goal::Near {
+            pos: target,
+            range: 1.0,
+        },
+        Arrive::Goal,
+        0,
+    );
+    assert!(walk.route_now(w, 0), "a route across the lake");
+    walk
+}
+
+#[test]
+fn the_route_swims_the_lake_in_one_run() {
+    let w = lake();
+    let (shore, water, far, swum) = across(&w).swim_run(&w).expect("a swim run");
+    assert!(swum >= 30, "swum {swum}");
+    assert!(
+        shore.0 <= 4 && water.0 >= 3 && water.0 <= 5,
+        "{shore:?} {water:?}"
+    );
+    assert!(far.0 >= 39, "far {far:?}");
+}
+
+#[test]
+fn a_boat_held_takes_the_route_by_boat() {
+    let mut w = lake();
+    w.inventory.slots.insert(36, (ItemKind::OakBoat, 1));
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    let Task::Boat(trip) = t else {
+        panic!("a boat trip, got {}", t.name());
+    };
+    assert!(trip.far.0 >= 39);
+    assert_eq!(p.boats.legs, 1);
+    assert!(p.events.iter().any(|e| e.what.starts_with("boat leg 1:")));
+}
+
+#[test]
+fn no_boat_and_wood_and_a_pickaxe_makes_one() {
+    let mut w = lake();
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(37, (ItemKind::OakLog, 4));
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Craft(_)), "a craft, got {}", t.name());
+    assert_eq!(p.boats.crafts, 1);
+    assert!(p.events.iter().any(|e| e.what.starts_with("boat craft 1:")));
+}
+
+#[test]
+fn no_boat_and_no_wood_or_the_switch_off_keeps_the_walk() {
+    let mut w = lake();
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Explore(_)), "got {}", t.name());
+    w.inventory.slots.insert(36, (ItemKind::OakBoat, 1));
+    let mut off = Plan::with_table(Aim::Race, table(false));
+    let t = off.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Explore(_)), "got {}", t.name());
+    assert_eq!(off.boats.legs, 0);
+}

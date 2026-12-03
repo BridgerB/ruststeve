@@ -251,6 +251,10 @@ pub struct Goals {
     #[serde(default)]
     pub tool_reserve: crate::reserve::ReserveRules,
     // <<< G4
+    // >>> boats (73c): `[boats]`.
+    #[serde(default)]
+    pub boats: crate::boat_leg::BoatRules,
+    // <<< boats (73c)
     // >>> eyes (Q3, issue 19c): `[eyes]`, the throws' numbers.
     #[serde(default)]
     pub eyes: crate::eyes::EyeRules,
@@ -787,6 +791,7 @@ pub struct Table {
     pub fortress_search: crate::fortress_search::SearchRules,
     pub tool_reserve: crate::reserve::ReserveRules,
     // <<< G4
+    pub boats: crate::boat_leg::BoatRules, // boats (73c)
     // >>> eyes
     pub eyes: crate::eyes::EyeRules,
     // <<< eyes
@@ -1035,6 +1040,7 @@ impl Table {
             // >>> G4
             fortress_search: g.fortress_search.clone(),
             tool_reserve: g.tool_reserve.clone(),
+            boats: g.boats.clone(), // boats (73c)
             // <<< G4
             // >>> eyes
             eyes: g.eyes.clone(),
@@ -1541,6 +1547,7 @@ mod tests {
             fortress_way: crate::fortress_way::FortressRules::default(),
             fortress_search: crate::fortress_search::SearchRules::default(),
             tool_reserve: crate::reserve::ReserveRules::default(),
+            boats: crate::boat_leg::BoatRules::default(),
             eyes: crate::eyes::EyeRules::default(),
             end_kit: crate::end_portal::EndKitRules::default(),
         };
