@@ -54,3 +54,16 @@ Every number is in `config/climb.toml` with its class and method.
 - `config/climb.toml [switch] on`: false and no route climbs a ladder or vine and none lays one; the race's climb-off arm (race-72b-off).
 - Tests: `a_planned_climb_lays_ladders_when_it_holds_them` (a pit six deep, nine ladders, the walk lays and climbs out), `ladders_are_due_at_a_table_from_the_pack_only`, `the_climb_switch_is_the_files`.
 - Not done: scaffolding is not placed or planned by the bot (bamboo and string are rare on the route; the physics and parity are in place for it).
+- `walk`: no rung is laid with a shooter in range (`cover::shooters`), noted "walk: no ladders under a shooter" (0f9c6708): rs-l00-b08 of race 47071064151 laid six rungs in 500 ticks under one skeleton, every walk ending `NoPath`, and was shot from 20 to 0. Test `no_ladder_is_laid_with_a_skeleton_in_range`.
+
+## Races (72b; seeds jungle, pale-garden, badlands, 1 lane x 14 bots each, start spawn, goal iron-kit, cap 36,000)
+| arm | run | commit | iron_kit jungle | pale-garden | badlands | all | deaths | no-progress |
+|---|---|---|---|---|---|---|---|---|
+| dig follow + vines, no ladders | 47056591081 | 1ee4684 | 10/14 | 7/14 | 4/14 | 21/42 | 11 | |
+| ladders + vines (ON2) | 47071064151 | 5c156f1 | 7/14 | 10/14 | 4/14 | 21/42 | 10 | 6 |
+| climb off (OFF2, paired with ON2) | 47080795415 | f4f3272 | 5/14 | 8/14 | 4/14 | 17/42 | 6 | 15 |
+
+- Medians to iron_kit, ON2 against OFF2: jungle 13,280 / 12,920, pale-garden 12,480 / 12,460, badlands 15,180 / 14,460. Log: jungle 14/14 at 800 against 10/14 at 280.
+- Firings, ON2 (jungle / pale-garden / badlands): "walk: ladder laid at" 100 (13 bots) / 57 (11) / 26 (5); "ladders: made ahead" 24 / 19 / 10; climbs started under y 60 69 / 11 / 8 (0 in the no-ladder race); "walk: route lays too many ladders" 40 / 3 / 10; a ladder not laid 6 / 6 / 0; "dig: drop followed out of range" 35 / 30 / 14. OFF2: no climb.
+- Cave escapes (a bot's feet from under y 55 to y 63 or over; `72b-scripts/escapes.ts`, from each run's senses rows and ledger; blocks = stairs cut + blocks placed + ladders laid), median blocks and ticks per escape: ON2 9 / 2 / 4 escapes at 3 / 0 / 0 blocks, 400 / 200 / 200 ticks; OFF2 2 / 0 / 0 at 9 blocks, 1,600 ticks; the no-ladder race 4 / 3 / 2 at 6 / 2 / 3 blocks, 800 / 800 / 400 ticks.
+- Deaths: ON2's jungle lost 6 to skeletons' arrows and 2 to zombies, against 1 in the no-ladder race; one (b08) was laying ladders under fire, hence the shooter guard. The 21,000-tick idle stalls (b07, l02-b03) occur in the no-ladder race too.
