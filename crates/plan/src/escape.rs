@@ -34,6 +34,10 @@ pub const AFLOAT_AFTER_TICKS: u32 = 60;
 pub const DRY_TICKS_TO_CLEAR: u32 = 6;
 /// How far on the plane a bank is looked for (clojurecraft's `bank-radius`).
 pub const BANK_RADIUS: i32 = 16;
+/// With no bank within `BANK_RADIUS` and no wall to notch, a bank is looked for this far: a
+/// lake's shore past 16 (G3: 61c9ec8a pale-garden rs-l01-b13 held still at (-60, 76, -39) with
+/// "no bank or notch" for 3,000 ticks, the run ended no-progress). Two chunks' worth of view.
+pub const FAR_BANK_RADIUS: i32 = 32;
 /// A bank's feet at most this far above the water's surface cell (`bank-rise`) ...
 pub const BANK_RISE: i32 = 1;
 /// ... or this far below it: a roofed pool's air pocket is sideways and down (`bank-drop`).
@@ -316,6 +320,9 @@ pub struct Escape {
     /// How many long-escape reports the planner has written (one each `ESCAPE_REPORT_TICKS`).
     #[serde(default)]
     pub reports: u64,
+    /// Banks taken past `BANK_RADIUS` (`far_bank`), counted in the report.
+    #[serde(default)]
+    pub far_banks: u32,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -452,6 +459,7 @@ impl Escape {
             sealed_at: 0,
             trail: Vec::new(),
             reports: 0,
+            far_banks: 0,
         }
     }
 
@@ -483,6 +491,18 @@ impl Escape {
             w,
             around(feet, BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE),
         )
+    }
+
+    /// A bank past `BANK_RADIUS`, within `FAR_BANK_RADIUS`, at the same heights as `bank`.
+    fn far_bank(&self, w: &World, feet: Cell) -> Option<Cell> {
+        let top = surface(w, feet);
+        let cells: Vec<Cell> = around(feet, FAR_BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE)
+            .into_iter()
+            .filter(|(x, _, z)| {
+                (x - feet.0).pow(2) + (z - feet.2).pow(2) > BANK_RADIUS * BANK_RADIUS
+            })
+            .collect();
+        self.footing(w, cells)
     }
 
     /// A wall to notch: a cell at the water's surface, beside water, with a full floor, whose
@@ -544,10 +564,11 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
+            self.far_banks,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -782,6 +803,14 @@ impl Escape {
                 self.target = Some(cell);
                 // Popped from the end: the head-height cell first, then the feet's.
                 self.queue = dig;
+            }
+            if self.target.is_none()
+                && self.kind == TrapKind::Water
+                && let Some(far) = self.far_bank(w, feet)
+            {
+                self.target = Some(far);
+                self.far_banks += 1;
+                self.trail(tick, format!("far bank {far:?} past {BANK_RADIUS}"));
             }
             let found = match self.target {
                 Some(t) => format!("target {t:?} from {feet:?}, {} queued", self.queue.len()),
