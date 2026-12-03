@@ -45,6 +45,9 @@ nearer = 4.0
 # progress): the cost is the estimate the detour was taken on; twice it leaves room for the
 # route's bends past ticks_per_block's 1.3 and a wait under danger.
 overrun = 2.0
+# The judge's switch (LOOP section 2.5): false takes no detour and completes no ruin, while the
+# sightings are still noted, so the off arm reads like the on arm.
+enabled = true
 
 # --- What each structure is, from its markers ---
 # markers: [block name or #tag, weight]. A structure's confidence is 1 minus the product of

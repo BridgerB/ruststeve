@@ -73,6 +73,14 @@ pub struct Detour {
     pub note_from: f64,
     pub nearer: f64,
     pub overrun: f64,
+    /// The paired arm's switch (issue 84's judge, LOOP section 2.5): `false` takes no detour and
+    /// completes no ruin; structures are still seen and noted, so both arms read the same.
+    #[serde(default = "on")]
+    pub enabled: bool,
+}
+
+const fn on() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -780,7 +788,10 @@ impl Plan {
         }
         // Under danger, or with a trip in hand (waiting for its next search), nothing new is
         // weighed: a second structure never takes the first one's place.
-        if self.structure_danger(w).is_some() || self.structures.trip.is_some() {
+        if !rules.detour.enabled
+            || self.structure_danger(w).is_some()
+            || self.structures.trip.is_some()
+        {
             return chosen;
         }
         let want = Want::of(&rules, w);
@@ -1406,6 +1417,9 @@ pub fn ruin_choice(
     lava_site: Option<crate::cast::Site>,
 ) -> Option<crate::cast::SiteChoice> {
     let rules = rules().ok()?;
+    if !rules.detour.enabled {
+        return None;
+    }
     let p = &rules.portal;
     let from = crate::path::feet_cell(w.body?.pos);
     let refused = |c: Cell| {
