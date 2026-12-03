@@ -1396,6 +1396,18 @@ impl Plan {
             return false;
         }
         self.barter.partner_walks = 0;
+        // Wall 14: a stand is this barter's, by this partner. Race 47042650138 lane 1: the
+        // second and third barters walked 900 ticks back to the first's stand, 120 blocks off
+        // their partner, and ended `wait`.
+        if let Some(old) = self.barter.stand.take() {
+            self.note(
+                tick,
+                "barter stand of the last barter dropped".to_owned(),
+                format!("{old:?}, built {}", self.barter.built),
+            );
+        }
+        self.barter.built = false;
+        self.barter.stand_blocks = 0;
         self.barter.on = true;
         self.barter.started = Some(tick);
         self.barter.starts += 1;
@@ -2285,6 +2297,21 @@ impl Plan {
         if craft::count(w, ItemKind::CraftingTable) > 0 {
             self.barter.table_out = false;
             return None;
+        }
+        // Wall 15: never dug while its window is open or a click is in flight. Race
+        // 47042650138 lane 0 began the dig in the step its pickaxe craft ended, the drop read
+        // `Taken`, and the bot held 66 nuggets and no table to the end; the three lanes that dug
+        // a step later got the table back.
+        if w.window.is_some() || w.click.is_some() {
+            let r = self.barter_rules();
+            self.barter_note(
+                tick,
+                r.note_every,
+                "table wait",
+                "barter table along held: window open".to_owned(),
+                format!("window {}, click {}", w.window.is_some(), w.click.is_some()),
+            );
+            return Some(Some(Controls::default()));
         }
         let task = self.carry_table(w, tick)?;
         self.barter.table_out = false;

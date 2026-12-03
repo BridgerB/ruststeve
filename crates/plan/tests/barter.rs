@@ -587,9 +587,29 @@ fn a_barter_starts_with_gold_and_a_calm_piglin_near() {
         .slots
         .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
     let mut p = Plan::with_table(Aim::Race, table());
+    // Wall 14: a stand left from an earlier barter, far off, is dropped at the start.
+    p.barter.stand = Some(Stand {
+        b: [8, 64, 128],
+        m: [9, 64, 128],
+        o: [10, 64, 128],
+        dir: [1, 0],
+    });
+    p.barter.built = true;
+    p.barter.stand_blocks = 9;
     p.barter_step(&w, 100);
     assert!(p.barter.on);
     assert_eq!(noted(&p, "barter start"), 1);
+    assert_eq!(
+        noted(&p, "barter stand of the last barter dropped"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        p.barter.stand.is_none_or(|s| s.b[2] != 128),
+        "{:?}",
+        p.barter.stand
+    );
     // No gold and none seen: no start, and the note says why, once a note_every.
     let (w, _) = built();
     let mut p = Plan::with_table(Aim::Race, table());
