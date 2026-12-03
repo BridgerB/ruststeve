@@ -46,7 +46,7 @@ impl Default for SearchRules {
         Self {
             band: (54, 62),
             walk_tries: 3,
-            far_bridges: 6,
+            far_bridges: 48,
             keep: 32,
             reach: 5,
             wood_below: 20,

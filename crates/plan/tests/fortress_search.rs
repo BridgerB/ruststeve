@@ -107,6 +107,26 @@ fn open_ground_is_walked_before_any_tunnel() {
     );
 }
 
+/// A chasm 24 wide across the heading, a lava sea at its foot: the leg is bridged over it in the
+/// open (rays reach 128 there), not tunnelled round it by hand (fortress-search.md wall 3).
+#[test]
+fn a_chasm_on_the_leg_is_bridged_in_the_open() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.air((16, 39), (32, 57), (-8, 8));
+    s.lava_lake((16, 39), (-8, 8), 31, 4);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Netherrack, 64);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("search leg by far walk toward (48, 58, 0)")),
+        "{n:#?}"
+    );
+}
+
 /// Solid rock with the feet at y 80 (race 46818615337's tunnels ran at y 69 to 92): no walk, and
 /// the tunnel's leg is aimed down into the band.
 #[test]

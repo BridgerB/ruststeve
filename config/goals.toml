@@ -1090,9 +1090,13 @@ band = [54, 62]
 # Walks begun for one leg before its tunnel: one at the leg's start and two more after tunnel
 # stretches (a stretch that breaks into a cavern gives a walk a route).
 walk_tries = 3
-# A leg's far walk lays at most this many bridge cells: gaps, never a lava sea
-# (docs/problems/fortress.md wall 3: partial routes over lava killed 113 of 224 bots).
-far_bridges = 6
+# A leg's far walk lays at most this many bridge cells: a leg's own length (plan::tunnel
+# EXPLORE_LEG 48), so a cavern a leg crosses is bridged in the open, where a look's rays reach
+# 128, and not tunnelled blind. At 6, 40% to 50% of the "no open way" legs of races 46907034154,
+# 46923331619 and 46932064245 had a found far walk of 7 to 80+ bridges and were tunnelled by hand
+# instead (docs/problems/fortress-search.md wall 3). Found routes only: fortress.md wall 3's
+# deaths were partial routes over lava.
+far_bridges = 48
 # Filler kept back by the far walk: the heading's KEEP (plan::heading).
 keep = 32
 # A leg is done within this many blocks of its target on the plane: the heading's LEG_REACH.

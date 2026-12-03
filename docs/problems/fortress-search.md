@@ -65,6 +65,11 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Only two worlds, and one snapshot from before gen-xray.** The far-fortress snapshot (race 46226837408) ran on 07c2a897, gen-xray's merge. The typecraft snapshot (race 46213510644) ran on b168f144, which does not hold gen-xray, so its memory may carry X-ray cells. Both typecraft arms' code holds the seeded-memory fix (78a28c12: seeded sightings are untrusted until seen).
 - **Every arm ran before the flood fix** (0f4df435, lava stops the sight flood): the walk could see bricks through lava then.
 
+### 3. Caverns tunnelled round by hand (gen-g4, from the same three races' ledgers)
+- **Read** (all "search leg: no open way" notes of races 46907034154, 46923331619 and 46932064245, 41 bots, 1,175 legs): the far walk had a found route in 543 of them, 21 with 7 to 10 bridge cells, 49 with 11 to 20, 109 with 21 to 40, 213 with 41 to 80 and 151 with more; it was refused by `far_bridges` 6 every time, and the leg was tunnelled. A found far walk of that many bridges is a cavern or a lava sea's open air across the leg: the one place a look's rays reach 128 blocks. The tunnel went round it in rock, mostly by hand (the senses' "picks 0" from about tick 5,000).
+- **Cause (hypothesis until counted):** the cap keeps the search blind and slow. Bridging needs no pickaxe; netherrack filler is plentiful (283 to 586 held).
+- **Fix** (gen-g4): `far_bridges` 48, a leg's length; still found routes only, `keep` 32 held back. The note is "search leg by far walk toward … N to bridge".
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
