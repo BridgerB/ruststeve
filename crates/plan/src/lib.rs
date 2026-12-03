@@ -3080,11 +3080,6 @@ impl Plan {
                             && tick >= self.always_retry_at
                             && self.string_chance(w, tick).is_some())
                     // <<< string
-                        // >>> 76 (wall 8): a seen chicken by day while feathers are short.
-                        || (hunt_may_cut(&self.task)
-                            && tick >= self.always_retry_at
-                            && self.feather_chance(w, tick).is_some())
-                    // <<< 76
                 }
             };
             if in_force {
@@ -3223,12 +3218,7 @@ impl Plan {
                     Task::Eat(eat::Eat::new(w, f, tick))
                 }),
                 // >>> string (76, 4d): the string chance first, noted by the kit.
-                make::Always::Hunt => match self
-                    .string_hunt(w, tick)
-                    // >>> 76 (wall 8)
-                    .or_else(|| self.feather_hunt(w, tick))
-                // <<< 76
-                {
+                make::Always::Hunt => match self.string_hunt(w, tick) {
                     Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
                     // <<< string
                     None => self.choose_prey(w, rules, tick).map(|h| {

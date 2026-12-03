@@ -75,10 +75,6 @@ pub struct BowKitRules {
     pub web_sword_acts: u32,
     /// Acts begun at most to make arrows on the way with a bow held (wall 7).
     pub arrow_acts: u32,
-    /// A seen chicken by day this near is hunted for feathers during any task, at most
-    /// `feather_hunts` times (wall 8: `Plan::feather_hunt`).
-    pub feather_reach: f64,
-    pub feather_hunts: u32,
 }
 
 impl Default for BowKitRules {
@@ -106,8 +102,6 @@ impl Default for BowKitRules {
             string_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
-            feather_reach: 0.0,
-            feather_hunts: 0,
         }
     }
 }
@@ -231,8 +225,6 @@ pub struct BowKitState {
     pub web_sword_said: Option<String>,
     /// Arrow-making acts begun on the way with a bow held (wall 7).
     pub arrow_acts: u32,
-    /// Chickens hunted for feathers off-task (wall 8).
-    pub feather_hunts: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -1080,102 +1072,6 @@ impl Plan {
                 "hunt {kind:?} {id}, {d:.0} off, {place}, during {}; off-task {}; {}",
                 self.task.name(),
                 self.bow_kit.off_task,
-                line(w, &r)
-            ),
-        );
-        Some(Some(h))
-    }
-
-    /// Feathers short of the arrows wanted: one feather a set of 4 arrows (the arrow recipe),
-    /// for the arrows not held. Pure.
-    pub fn feathers_short(r: &BowKitRules, arrows: i32, feathers: i32) -> i32 {
-        let sets = ((r.arrows - arrows).max(0) + 3) / 4;
-        (sets - feathers).max(0)
-    }
-
-    /// A chicken to take feathers from off-task (wall 8: the bow is made under ground, where no
-    /// chicken is, so the feathers come before the descent): in the race before the Nether, on
-    /// the overworld by day under the open sky, the stone pickaxe held once, feathers short of the arrows (`feathers_short`),
-    /// under `feather_hunts` hunts, health over danger and no hostile within defend or flee range
-    /// (`cast::SightHold::near`), seen, not refused, within `feather_reach`: the nearest. Read by
-    /// the hunt row (`always`).
-    pub fn feather_chance(&mut self, w: &World, tick: u64) -> Option<(i32, EntityKind, f64)> {
-        if self.aim != Aim::Race {
-            return None;
-        }
-        let r = self.bow_kit_rules(tick);
-        if !r.on || r.feather_reach <= 0.0 || self.bow_kit.feather_hunts >= r.feather_hunts {
-            return None;
-        }
-        let short = Self::feathers_short(
-            &r,
-            craft::count(w, ItemKind::Arrow),
-            craft::count(w, ItemKind::Feather),
-        );
-        if short == 0 {
-            return None;
-        }
-        let overworld = w
-            .dimension
-            .as_ref()
-            .is_some_and(|d| d.name == "minecraft:overworld");
-        let before = w
-            .stage_reached
-            .is_none_or(|s| s < world::stage::Stage::Nether);
-        // Not before the stone pickaxe (wall 8): from tick 40, typecraft 47055977662's table median
-        // came 2,900 ticks after main's 47066152258; from the table, far-fortress 47083781730's
-        // stone pickaxe median came 2,300 after main's 47081666024.
-        let tabled = w
-            .stage_reached
-            .is_some_and(|s| s >= world::stage::Stage::StonePickaxe);
-        let day = w.day_time().is_some_and(|t| !world::time::is_night(t));
-        if !overworld || !before || !tabled || !day || !world::stage::open_sky(w) {
-            return None;
-        }
-        let rules = self.table.as_ref()?.survival.clone();
-        if w.player.health.is_none_or(|h| h <= rules.danger_health)
-            || crate::cast::SightHold::of(&rules).near(w).is_some()
-        {
-            return None;
-        }
-        let body = w.body?;
-        w.entities
-            .iter()
-            .filter(|(id, e)| {
-                !e.dead && e.kind == EntityKind::Chicken && !self.refused_prey.contains(id)
-            })
-            .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
-            .filter(|x| x.2 <= r.feather_reach)
-            .filter(|x| crate::seen::entity_id_seen(w, x.0))
-            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
-    }
-
-    /// The hunt row's feather chance (`feather_chance`): `None` when there is none; `Some(None)`
-    /// when a chicken was there but no way to it (refused, noted); else its sighted hunt, its
-    /// feathers and meat picked up, noted "bow kit: feathers taken off-task" with the task it cut.
-    pub fn feather_hunt(&mut self, w: &World, tick: u64) -> Option<Option<crate::hunt::Hunt>> {
-        let (id, kind, d) = self.feather_chance(w, tick)?;
-        let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
-        h.extra = vec![ItemKind::Feather];
-        if !h.reachable(w, tick) {
-            self.refused_prey.push(id);
-            self.note(
-                tick,
-                format!("bow kit: feathers off-task, no way to {kind:?} {id}"),
-                format!("{d:.0} off; during {}", self.task.name()),
-            );
-            return Some(None);
-        }
-        self.bow_kit.feather_hunts += 1;
-        let r = self.bow_kit_rules(tick);
-        self.note(
-            tick,
-            "bow kit: feathers taken off-task".to_owned(),
-            format!(
-                "hunt {kind:?} {id}, {d:.0} off, during {}; hunt {} of {}; {}",
-                self.task.name(),
-                self.bow_kit.feather_hunts,
-                r.feather_hunts,
                 line(w, &r)
             ),
         );
