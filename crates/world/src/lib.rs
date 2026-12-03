@@ -801,6 +801,34 @@ impl From<Out> for Effect {
     }
 }
 
+// >>> recovery (issue 81)
+/// Where the bot last died, when, and what it held (issue 81, death recovery): taken at the bot's
+/// own `player_combat_kill`, which the server sends before it drops the inventory
+/// (`ServerPlayer.die`), so the slots still hold what fell. Its own position and its own
+/// inventory: nothing here is read from data the bot has not been sent about itself.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct DiedAt {
+    /// The feet's position at the death.
+    pub pos: [f64; 3],
+    /// The dimension it died in (`minecraft:overworld`).
+    pub dimension: String,
+    /// The world's own tick (`World::ticks`) and the session's server tick at the death.
+    pub tick: u64,
+    pub server_tick: u64,
+    /// Every stack held, armour and off hand included, by kind (summed).
+    pub held: Vec<(ItemKind, i32)>,
+    /// The death message's key (`death.attack.lava`) and its killer's name, if any.
+    pub key: Option<String>,
+    pub by: Option<String>,
+    /// Whether the feet stood under the open sky (`stage::open_sky`), and the day time, at the
+    /// death: a death in a cave or at night is a death in the dark.
+    #[serde(default)]
+    pub open_sky: bool,
+    #[serde(default)]
+    pub day_time: Option<i64>,
+}
+// <<< recovery (issue 81)
+
 /// The dimension the player is in.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Dimension {
@@ -1022,6 +1050,12 @@ pub struct World {
     /// The server's account of the bot's death (`player_combat_kill`); the run ends there.
     #[serde(default)]
     pub death: Option<Death>,
+    // >>> recovery (issue 81)
+    /// The bot's last death: where, when and what it held; kept through the respawn (the
+    /// recovery task reads it), replaced by the next death.
+    #[serde(default)]
+    pub died_at: Option<DiedAt>,
+    // <<< recovery (issue 81)
     /// The highest stage the world has held during the run (items get spent, so it only
     /// rises): raised on every tick.
     #[serde(default)]
@@ -2830,6 +2864,31 @@ impl World {
             S2c::PlayerCombatKill { player_id, death } => {
                 if Some(*player_id) == self.player.entity_id {
                     self.death = Some(death.clone());
+                    // >>> recovery (issue 81)
+                    let open_sky = stage::open_sky(self);
+                    let day_time = self.day_time();
+                    self.died_at = self.body.as_ref().map(|b| {
+                        let mut held: BTreeMap<ItemKind, i32> = BTreeMap::new();
+                        for (k, n) in self.inventory.slots.values() {
+                            *held.entry(*k).or_insert(0) += n;
+                        }
+                        DiedAt {
+                            pos: b.pos,
+                            dimension: self
+                                .dimension
+                                .as_ref()
+                                .map(|d| d.name.clone())
+                                .unwrap_or_default(),
+                            tick: self.ticks,
+                            server_tick: self.session.server_ticks,
+                            held: held.into_iter().collect(),
+                            key: death.key.clone(),
+                            by: death.by.clone(),
+                            open_sky,
+                            day_time,
+                        }
+                    });
+                    // <<< recovery (issue 81)
                 }
             }
             S2c::DamageEvent {
