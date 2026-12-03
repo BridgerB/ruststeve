@@ -1071,6 +1071,14 @@ pub struct Plan {
     /// When "shield waits for safe ground" may next be noted.
     #[serde(default)]
     pub shield_wait_at: u64,
+    // >>> 75d: the weave while no task runs (`idle_weave`).
+    #[serde(default)]
+    pub idle_side: footwork::Side,
+    #[serde(default)]
+    pub idle_weave: footwork::WeaveCounts,
+    #[serde(default)]
+    pub idle_weaving: bool,
+    // <<< 75d
     #[serde(skip)]
     shield_only: bool,
     // >>> heading (E2, issue 17d): the heading held (docs/problems/heading.md).
@@ -1337,6 +1345,9 @@ impl Plan {
             shield_carries: 0,
             shield_over: false,
             shield_wait_at: 0,
+            idle_side: footwork::Side::default(),         // 75d
+            idle_weave: footwork::WeaveCounts::default(), // 75d
+            idle_weaving: false,                          // 75d
             shield_only: false,
             // >>> heading (E2)
             headed: None,
@@ -1449,6 +1460,52 @@ impl Plan {
     pub fn take_acts(&mut self) -> Vec<world::Act> {
         std::mem::take(&mut self.acts)
     }
+
+    // >>> 75d
+    /// The weave while no task runs (docs/problems/footwork.md "The blaze fight"): a fight on a
+    /// blaze ends at its kill, and the bot then stood beside the spawner with no task while the
+    /// other blazes charged and fired (fortress pair 47169488451/47169495328: 23 of 35 fireball
+    /// hits landed with no task running). With a volley coming (`footwork::volley_from`), the
+    /// side keys across its line, facing it; never off a spawner's deck the bot stands on. Noted
+    /// at each start and counted. `None`: no volley, footwork off, or no way across.
+    fn idle_weave(&mut self, w: &World, body: &physics::Body, tick: u64) -> Option<Controls> {
+        let mv = footwork::FootRules::compiled()
+            .ok()
+            .filter(|fr| fr.enabled)
+            .and_then(|_| footwork::volley_from(w))
+            .and_then(|(id, from)| {
+                let feet = path::feet_cell(body.pos);
+                let deck = defend::spawner_near(w).filter(|sp| defend::on_post(feet, *sp));
+                let stay = |c: path::Cell| deck.is_none_or(|sp| defend::on_post(c, sp));
+                footwork::weave(w, body, from, self.idle_side, &stay).map(|m| (id, from, m))
+            });
+        let Some((id, from, mv)) = mv else {
+            self.idle_weaving = false;
+            return None;
+        };
+        if let footwork::Move::Circle(side) = mv {
+            self.idle_side = side;
+        }
+        self.idle_weave.ticks += 1;
+        if !self.idle_weaving {
+            self.idle_weave.weaves += 1;
+            let n = self.idle_weave.weaves;
+            self.note(
+                tick,
+                format!("footwork: weave across the volley of {id} with no task running"),
+                format!("{n} such weaves, {} ticks", self.idle_weave.ticks),
+            );
+        }
+        self.idle_weaving = true;
+        let (_, _, left, right) = mv.keys();
+        Some(Controls {
+            left,
+            right,
+            yaw: walk::yaw_to(body.pos, from),
+            ..Controls::default()
+        })
+    }
+    // <<< 75d
 
     fn note(&mut self, tick: u64, what: String, why: String) {
         // >>> home: the way home keeps the bridge blocks it lays, to dig back when stranded.
@@ -2289,7 +2346,8 @@ impl Plan {
         let origin = *self.origin.get_or_insert(body.pos);
         if matches!(self.task, Task::Idle) {
             if tick < self.retry_at {
-                return Controls::default();
+                // 75d: a volley coming while the planner waits is wove across, not stood in.
+                return self.idle_weave(w, &body, tick).unwrap_or_default();
             }
             let chosen = match self.aim {
                 Aim::ReachLog { .. } => self.choose(w, origin, tick),
@@ -2343,15 +2401,21 @@ impl Plan {
         // sneaking body on its block, a knock-back too (`walk::lava_edge`).
         let idle_sneak = matches!(self.task, Task::Idle) && crate::home::at_lava_edge(w);
         // <<< Q8
+        // 75d: a volley coming while no task runs is wove across (never at a lava edge).
+        let idle_weave = if matches!(self.task, Task::Idle) && !idle_sneak {
+            self.idle_weave(w, &body, tick)
+        } else {
+            None
+        };
         let (controls, status) = match &mut self.task {
             Task::Idle => (
-                Controls {
+                idle_weave.unwrap_or(Controls {
                     sneak: idle_sneak,
                     // >>> beds (79): the look a bed is placed along.
                     yaw: self.beds.face.unwrap_or_default(),
                     // <<< beds (79)
                     ..Controls::default()
-                },
+                }),
                 TaskStatus::Running,
             ),
             Task::ToLog(walk) | Task::Explore(walk) => {
@@ -3370,6 +3434,11 @@ impl Plan {
                             d.foot_counts.stands,
                             d.foot_counts.stand_ticks,
                             d.dug_in_ticks
+                        )
+                        // 75d: the blaze fight's weave.
+                        + &format!(
+                            ", wove {} ({} ticks)",
+                            d.weave.weaves, d.weave.ticks
                         )
                         // >>> 76
                         + &format!(
