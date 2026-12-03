@@ -47,9 +47,10 @@ fn tier(k: ItemKind) -> Option<usize> {
     TIERS.iter().position(|t| *t == k)
 }
 
-/// Tasks begun for the cache before it is given up: planks, the chest crafted, put down and the
-/// spare stashed are 4; one failure each besides is 8 (the home chest's `CHEST_TASKS`).
-pub const CACHE_TASKS: u32 = 8;
+/// Tasks begun for the cache before it is given up: planks, sticks, a table put down, the chest
+/// and the spare pickaxe crafted, the chest put down and the spare stashed are 7; one failure
+/// each besides is 14 (the home chest's `CHEST_TASKS` rule).
+pub const CACHE_TASKS: u32 = 14;
 /// Within this of the cache (eye to the chest's centre, blocks) the fetch opens it; farther, a
 /// far walk goes there first. The chest's reach (`walk::REACH` 4.5) less a step.
 pub const FETCH_NEAR: f64 = 3.5;
@@ -82,6 +83,8 @@ pub struct CacheState {
     /// Put down and stocked, or given up.
     pub stocked: bool,
     pub over: bool,
+    /// The stocked cache was found gone from memory (noted once).
+    pub gone: bool,
     /// The stash into the chest put down was begun: next time its window must show the spare.
     pub stashing: bool,
     /// The death (its server tick) the fetch is for, and its walks.
@@ -166,6 +169,7 @@ impl Plan {
             return t;
         }
         self.cache_placed(w, tick);
+        self.cache_watch(w, tick);
         match self.cache_step(w, &rules, tick) {
             Some(t) => t,
             None => chosen,
@@ -209,6 +213,36 @@ impl Plan {
                 "no new chest in memory near the feet".to_owned(),
             ),
         }
+    }
+
+    /// A stocked cache gone from memory (race 47219750026 rs-l02-b01's, stocked at 6,820, was
+    /// not in memory at its death at 34,740): noted once, with where the feet were, to find why.
+    fn cache_watch(&mut self, w: &World, tick: u64) {
+        let c = &self.recover.cache;
+        if !c.stocked || c.gone {
+            return;
+        }
+        let Some(at) = c.at else {
+            return;
+        };
+        if w.memory.chest(crate::stronghold::OVERWORLD, at).is_some() {
+            return;
+        }
+        self.recover.cache.gone = true;
+        let feet = w.body.map(|b| b.pos);
+        let block = w.block_at(world::BlockPos::new(at.0, at.1, at.2));
+        self.note(
+            tick,
+            format!("cache chest {at:?} gone from memory"),
+            format!(
+                "the feet at {}, the block there now {block:?}, in {}",
+                feet.map_or("?".to_owned(), |p| format!(
+                    "({:.0}, {:.0}, {:.0})",
+                    p[0], p[1], p[2]
+                )),
+                w.dimension.as_ref().map_or("?", |d| d.name.as_str())
+            ),
+        );
     }
 
     /// The cache's next step: the second chest crafted, put down, the spare stashed.
@@ -257,7 +291,14 @@ impl Plan {
             );
         }
         let held = crate::held(w);
-        let spare = spare(&held)?;
+        // With one pickaxe of stone up, the spare is a stone pickaxe crafted for the cache (race
+        // 47219750026: most first deaths came 1,000 to 3,000 ticks after the first stone
+        // pickaxe, with one held).
+        let spare_now = spare(&held);
+        let one = TIERS.iter().any(|k| held.get(k).copied().unwrap_or(0) > 0);
+        if spare_now.is_none() && !one {
+            return None;
+        }
         let feet = w.body?.pos;
         let line = rules.danger.sea_level - rules.danger.deep;
         // Under the open sky only: a cache in a tunnel is under a roof (a chest under a full block
@@ -277,6 +318,7 @@ impl Plan {
         }
         // Put down: the spare stashed.
         if let Some(at) = self.recover.cache.at {
+            let spare = spare_now?;
             let Some(s) = crate::stash::Stash::new(w, at, &[(spare, 1)], tick) else {
                 self.recover.cache.over = true;
                 self.note(
@@ -297,7 +339,9 @@ impl Plan {
         }
         let chests = held.get(&ItemKind::Chest).copied().unwrap_or(0);
         // Two chests: one put down. The carried one is the home chest's (#77), never the cache.
-        if chests >= 2 {
+        if chests >= 2
+            && let Some(spare) = spare_now
+        {
             let p = crate::place::Place::new(data::BlockKind::Chest, tick)?;
             self.recover.cache.placing = Some(
                 w.memory
@@ -331,11 +375,23 @@ impl Plan {
         let planks = crate::stash::planks_held(&held);
         let ready = i32::try_from(world::stage::READY_LOGS).unwrap_or(i32::MAX);
         let spare_planks = planks - PLANKS_PER_LOG * ready;
-        if spare_planks < CHEST_PLANKS {
+        let sticks = held.get(&ItemKind::Stick).copied().unwrap_or(0);
+        // The chest's 8 planks while one is wanted, and 2 planks for the pickaxe's sticks.
+        let want = if chests < 2 { CHEST_PLANKS } else { 0 }
+            + if spare_now.is_none() && sticks < 2 {
+                2
+            } else {
+                0
+            };
+        if spare_planks < want {
             return None;
         }
         let table = self.table.clone()?;
-        let goal = table.until("cache-chest")?;
+        let goal = table.until(if chests < 2 {
+            "cache-chest"
+        } else {
+            "cache-pick"
+        })?;
         let at = table_cell.is_some();
         let near = move |b: data::BlockKind| b == data::BlockKind::CraftingTable && at;
         let row = match crate::make::make_with(&table, &held, &near, false, goal) {
@@ -368,9 +424,12 @@ impl Plan {
             tick,
             format!("cache chest: {}", row.id),
             format!(
-                "a spare {} held, {spare_planks} planks past the Nether leg's {ready} logs \
-                 (the chest's {CHEST_PLANKS}); the table {}",
-                spare.name().unwrap_or("?"),
+                "{}, {spare_planks} planks past the Nether leg's {ready} logs ({want} wanted); \
+                 the table {}",
+                spare_now.map_or("the spare stone_pickaxe made".to_owned(), |k| format!(
+                    "a spare {} held",
+                    k.name().unwrap_or("?")
+                )),
                 if at {
                     "at hand"
                 } else {

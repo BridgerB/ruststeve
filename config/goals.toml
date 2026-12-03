@@ -119,6 +119,14 @@ priority = 7
 until = "cache-chest"
 doc = "a second chest held, crafted from eight planks at a crafting table at hand"
 provides = [["item:chest", 2]]
+
+# The spare stone pickaxe for the cache when one pickaxe is held (3 cobblestone, 2 sticks).
+[[goal]]
+id = "cache-pick"
+priority = 7
+until = "cache-pick"
+doc = "a second stone pickaxe held, crafted at a crafting table at hand"
+provides = [["item:stone_pickaxe", 2]]
 # <<< recovery (issue 81)
 
 [[goal]]

@@ -267,3 +267,25 @@ fn the_second_chest_is_crafted_at_the_held_table_put_down_and_taken_along() {
         "the Nether leg's wood kept: {log}"
     );
 }
+
+#[test]
+fn with_one_stone_pickaxe_the_spare_is_crafted_for_the_cache() {
+    // 5 logs: the Nether leg's 4 kept, 1 (4 planks) past them for the sticks.
+    let mut p = Pair::new(&[
+        (ItemKind::Chest, 2),
+        (ItemKind::CraftingTable, 1),
+        (ItemKind::OakLog, 5),
+        (ItemKind::Cobblestone, 3),
+        (ItemKind::StonePickaxe, 1),
+    ]);
+    let mut plan = planner();
+    let begun = run(&mut p, &mut plan, 4_000);
+    let log = ledger(&plan);
+    assert!(
+        log.contains("the spare stone_pickaxe made"),
+        "{begun:?}\n{log}"
+    );
+    assert!(log.contains("cache stocked at"), "{begun:?}\n{log}");
+    assert_eq!(count(&p, ItemKind::StonePickaxe), 1, "{log}");
+    assert_eq!(count(&p, ItemKind::Chest), 1, "{log}");
+}
