@@ -1293,6 +1293,42 @@ fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
     assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
 }
 
+// Wall 15: most spiders in reach were "not in sight"; a heard one is a place to cut toward.
+#[test]
+fn a_spider_heard_and_not_seen_is_tunnelled_toward_once_a_sound() {
+    let mut w = night_world();
+    // Its place, sealed in rock under the feet: the sound is all the bot has.
+    let deep = cave(&mut w, (5, 54, 0));
+    w.step(&Event::Packet(S2c::Sound {
+        sound: protocol::SoundRef::Inline("minecraft:entity.spider.ambient".to_owned()),
+        source: 5,
+        pos: deep,
+        volume: 1.0,
+        pitch: 1.0,
+    }));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_none());
+    assert!(p.bow_kit.heard.is_some(), "{:?}", told(&p));
+    let t = p.string_hunt(&w, 100);
+    assert!(
+        matches!(t, Some(Some(Task::Stairs(_)))),
+        "{t:?} {:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.heard_tunnels, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string tunnel toward a heard spider at (5, 54, 0)"),
+        "{:?}",
+        told(&p)
+    );
+    // The same sound is spent: no second tunnel from it.
+    p.task = Task::Idle;
+    assert!(p.string_chance(&w, 120).is_none());
+    assert!(p.bow_kit.heard.is_none(), "{:?}", told(&p));
+}
+
 // Wall 11: the fcc65bb9 races met spiders in reach and took none, with nothing noted.
 #[test]
 fn a_spider_in_reach_passed_is_noted_once_with_its_gate() {

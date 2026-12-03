@@ -267,6 +267,11 @@ pub struct BowKitState {
     /// 13).
     pub bow_over_at: Option<u64>,
     pub table_walks: u32,
+    /// Wall 15: a spider heard and none seen (its sound's tick, place, distance), set by
+    /// `string_chance`; the newest sound tick acted on; the tunnels begun toward heard spiders.
+    pub heard: Option<(u64, [f64; 3], f64)>,
+    pub heard_used: Option<u64>,
+    pub heard_tunnels: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -509,6 +514,32 @@ pub fn unarmoured_guard(
     }
     flee_guard(w, rules)
 }
+// <<< spiders
+
+// >>> spiders (76, wall 15)
+/// The newest spider sound (`entity.spider.*`, a cave spider's too: the jar gives both the same
+/// sounds) heard within `string_reach` in the last `HEARD_FRESH` server ticks and after `used`:
+/// (its tick, its place, how far).
+pub fn heard_spider(
+    w: &World,
+    r: &BowKitRules,
+    at: [f64; 3],
+    used: Option<u64>,
+) -> Option<(u64, [f64; 3], f64)> {
+    let now = w.session.server_ticks;
+    w.sounds
+        .iter()
+        .rev()
+        .filter(|s| s.name.starts_with("entity.spider.") && used.is_none_or(|u| s.at_tick > u))
+        .filter(|s| now.saturating_sub(s.at_tick) <= HEARD_FRESH)
+        .filter_map(|s| s.pos.map(|p| (s.at_tick, p, dist(at, p))))
+        .find(|x| x.2 <= r.string_reach)
+}
+
+/// A sound this many server ticks old is still where the spider is: a spider walks about 0.3
+/// blocks a tick at most (the jar's spider movement speed 0.3), so 40 ticks is a cut toward
+/// within its own follow range. A judgement.
+pub const HEARD_FRESH: u64 = 40;
 // <<< spiders
 
 /// The health over `danger_health` and no never-fought kind within `flee_radius`.
@@ -1140,6 +1171,9 @@ impl Plan {
     /// place), the night guards met (`night_guard`), seen, not refused, within `string_reach`:
     /// the nearest. Read by the hunt row (`always`).
     pub fn string_chance(&mut self, w: &World, tick: u64) -> Option<(i32, EntityKind, f64)> {
+        // >>> spiders (76, wall 15): set below when no spider is seen but one is heard.
+        self.bow_kit.heard = None;
+        // <<< spiders
         if self.aim != Aim::Race
             || craft::count(w, ItemKind::Bow) >= 1
             || craft::count(w, ItemKind::String) >= 3
@@ -1199,6 +1233,15 @@ impl Plan {
             .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
         // >>> spiders (76, wall 11)
         let Some(pick) = pick else {
+            // >>> spiders (76, wall 15): none seen; one heard within reach is a place to cut
+            // toward (a sound's place is what a player hears, not X-ray), under the same guards.
+            if let Some((at, p, d)) = heard_spider(w, &r, body.pos, self.bow_kit.heard_used)
+                && (worn || self.unarmoured_ok(w, &rules, &r, body.pos, None))
+            {
+                self.bow_kit.heard = Some((at, p, d));
+                return None;
+            }
+            // <<< spiders
             self.note_spider_passed(w, &r, body.pos, "not in sight", tick);
             return None;
         };
@@ -1250,7 +1293,15 @@ impl Plan {
     /// when a spider was there but no way to it (refused, noted); else its sighted hunt, noted
     /// "bow kit: string taken off-task" with the task it cut.
     pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
-        let (id, kind, d) = self.string_chance(w, tick)?;
+        let chance = self.string_chance(w, tick);
+        // >>> spiders (76, wall 15)
+        if chance.is_none()
+            && let Some((at, p, d)) = self.bow_kit.heard
+        {
+            return self.string_heard_tunnel(w, at, p, d, tick).map(Some);
+        }
+        // <<< spiders
+        let (id, kind, d) = chance?;
         let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         let night = w.day_time().is_some_and(world::time::is_night);
@@ -1310,6 +1361,65 @@ impl Plan {
         );
         Some(Some(Task::Hunt(Box::new(h))))
     }
+
+    // >>> spiders (76, wall 15)
+    /// The unarmoured guard with no other hostile seen within `string_crowd` (but `except`).
+    fn unarmoured_ok(
+        &self,
+        w: &World,
+        rules: &crate::make::SurvivalRules,
+        r: &BowKitRules,
+        at: [f64; 3],
+        except: Option<i32>,
+    ) -> bool {
+        unarmoured_guard(w, rules, r).is_none()
+            && !w.entities.iter().any(|(id, e)| {
+                Some(*id) != except
+                    && !e.dead
+                    && crate::defend::hostile(e.kind)
+                    && dist(at, e.pos) <= r.string_crowd
+                    && crate::seen::entity_id_seen(w, *id)
+            })
+    }
+
+    /// A stretch of the travel tunnel toward a heard spider's place (wall 15), within the run's
+    /// `string_tunnels`; the sound is spent (`heard_used`) whether the tunnel begins or not.
+    fn string_heard_tunnel(
+        &mut self,
+        w: &World,
+        at: u64,
+        p: [f64; 3],
+        d: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        self.bow_kit.heard_used = Some(at);
+        let r = self.bow_kit_rules(tick);
+        if self.bow_kit.tunnels >= r.string_tunnels {
+            return None;
+        }
+        let target = path::feet_cell(p);
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("a heard spider for string", "a spider heard, none seen"),
+            tick,
+        )?;
+        self.bow_kit.tunnels += 1;
+        self.bow_kit.heard_tunnels += 1;
+        self.bow_kit.tunnel_at = Some(tick);
+        self.note(
+            tick,
+            format!("bow kit: string tunnel toward a heard spider at {target:?}"),
+            format!(
+                "{d:.0} off, heard at {at}; stretch {} of {} a run; during {}",
+                self.bow_kit.tunnels,
+                r.string_tunnels,
+                self.task.name()
+            ),
+        );
+        Some(t)
+    }
+    // <<< spiders
 
     // >>> spiders (76, wall 10)
     /// A seen spider with no walk to it (the Dec 3 570cc73f races: 8 of 8 spider hunts ended

@@ -3099,7 +3099,8 @@ impl Plan {
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
                         || (hunt_may_cut(&self.task)
                             && tick >= self.always_retry_at
-                            && self.string_chance(w, tick).is_some())
+                            && (self.string_chance(w, tick).is_some()
+                                || self.bow_kit.heard.is_some()))
                     // <<< string
                 }
             };
