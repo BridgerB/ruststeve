@@ -140,3 +140,25 @@ tests = "structures near spawn: a shipwreck (22 blocks)"
 name = "mountain-portal"
 value = 109
 tests = "structures near spawn: a mountain ruined portal (80 blocks)"
+
+[[seed]]
+# Issue 84: a shipwreck's treasure chest 68 blocks from spawn, near the surface (scout probe
+# 47111530059, `results region-loot`: shipwreck_treasure at (-291, 60, -147), supply at
+# (-307, 58, -145); spawn (-336, 64, -96)). It tests a wreck's iron for the iron kit.
+name = "wreck-treasure"
+value = 104
+tests = "structures near spawn: a shipwreck's treasure chest (68 blocks, y 60)"
+
+[[seed]]
+# Issue 84: a beached shipwreck's treasure chest 123 blocks from spawn (scout probe 47111530059:
+# shipwreck_treasure at (86, 64, -88), supply at (84, 62, -104); spawn (0, 81, 0)).
+name = "beached-wreck"
+value = 129
+tests = "structures near spawn: a beached shipwreck's treasure chest (123 blocks, y 64)"
+
+[[seed]]
+# Issue 84: a shipwreck's treasure chest 87 blocks from spawn (scout probe 47111530059:
+# shipwreck_treasure at (-510, 61, -586), supply at (-508, 59, -570); spawn (-432, 75, -624)).
+name = "shore-wreck"
+value = 121
+tests = "structures near spawn: a shipwreck's treasure chest (87 blocks, y 61)"
