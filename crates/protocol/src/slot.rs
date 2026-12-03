@@ -523,6 +523,27 @@ mod tests {
         assert_eq!(r.u8(), Ok(0xAB));
     }
 
+    /// Race 47059134752 lane 0 (rs-l00-b01, cuts probe 47066619013): the ruined portal's chest
+    /// window as the server sent it (window 1, state id 1, 63 slots), cut before at slot 18's
+    /// enchanted golden shovel. The probe printed the packet's first bytes only: the chest's own
+    /// 27 slots read whole, 13 stacks, three of them enchanted gold.
+    #[test]
+    fn a_ruined_portals_chest_window_reads_whole() {
+        let hex = "01013f00000001c309000000059a0a00000000059a0a00000000019a0a0000000008df08000000019a0a000001df08000001a00701000d01290101c309000001fc06000000019f0701000d012305000001e80a000001a30701000d010804000000000000000000000000000000";
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .filter_map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
+            .collect();
+        let mut r = Reader::new(&bytes);
+        assert_eq!((r.varint(), r.varint()), (Ok(1), Ok(1)));
+        let n = r.length().unwrap();
+        assert_eq!(n, 63);
+        let chest: Vec<Slot> = (0..27).map(|_| read_slot(&mut r).unwrap()).collect();
+        assert!(chest.iter().all(|s| !s.truncated()), "{chest:?}");
+        assert_eq!(chest.iter().filter(|s| s.stack().is_some()).count(), 13);
+        assert_eq!(chest[18].stack(), Some((928, 1)), "the golden shovel");
+    }
+
     #[test]
     fn zero_or_negative_counts_are_empty() {
         for n in [0, -4] {
