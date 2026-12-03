@@ -1914,6 +1914,33 @@ impl Plan {
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
         // The pickaxe reserve asked (and noted) only with gold to dig.
         if reach.is_none() && far.is_none() {
+            // Why safe gold seen is passed by: race 47010843340 lane 0 dug 11 ores by tick
+            // 2,960, then none in 21,000 ticks with 2 to 9 safe cells seen, and wrote nothing.
+            if !safe.is_empty() {
+                let refused = safe
+                    .iter()
+                    .filter(|c| self.barter.source_refused.contains(c))
+                    .count();
+                let best = survey(w, r, &safe, &self.barter.source_refused).best;
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "gather none",
+                    "barter gather none: priced out or refused".to_owned(),
+                    format!(
+                        "{} safe gold cells seen, {refused} given up; the cheapest {}, {} the most",
+                        safe.len(),
+                        best.map_or_else(
+                            || "none diggable".to_owned(),
+                            |s| format!(
+                                "{:?} at {:?}, {} ticks an ingot",
+                                s.kind, s.cell, s.ticks_per_ingot
+                            )
+                        ),
+                        r.gather_ticks_per_ingot
+                    ),
+                );
+            }
             return self.barter_table_along(w, tick);
         }
         if !self.mining_allowed(w, tick, r) {
