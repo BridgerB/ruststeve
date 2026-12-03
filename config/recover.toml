@@ -51,7 +51,9 @@ trail_leg = 24.0
 # The risk: a trip is taken only when what fell is worth more than its cost times this. Of race
 # 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
 # its worth, so it pays only past 12/5 = 2.4 times its cost.
-risk = 2.4
+# Control arm only (race-81-off, never merged): no trip is ever worth its cost, so recovery is
+# off and every death is noted "recovery refused".
+risk = 1.0e12
 
 # --- The danger ---
 [danger]
