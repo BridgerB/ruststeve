@@ -1095,7 +1095,7 @@ impl Plan {
 
     /// A chicken to take feathers from off-task (wall 8: the bow is made under ground, where no
     /// chicken is, so the feathers come before the descent): in the race before the Nether, on
-    /// the overworld by day under the open sky, feathers short of the arrows (`feathers_short`),
+    /// the overworld by day under the open sky, the table held once, feathers short of the arrows (`feathers_short`),
     /// under `feather_hunts` hunts, health over danger and no hostile within defend or flee range
     /// (`cast::SightHold::near`), seen, not refused, within `feather_reach`: the nearest. Read by
     /// the hunt row (`always`).
@@ -1122,8 +1122,13 @@ impl Plan {
         let before = w
             .stage_reached
             .is_none_or(|s| s < world::stage::Stage::Nether);
+        // Not before the table (wall 8, typecraft 47055977662 against 47066152258: hunts from
+        // tick 40 cut the first wood walks, and the table's median came 2,900 ticks later).
+        let tabled = w
+            .stage_reached
+            .is_some_and(|s| s >= world::stage::Stage::Table);
         let day = w.day_time().is_some_and(|t| !world::time::is_night(t));
-        if !overworld || !before || !day || !world::stage::open_sky(w) {
+        if !overworld || !before || !tabled || !day || !world::stage::open_sky(w) {
             return None;
         }
         let rules = self.table.as_ref()?.survival.clone();
