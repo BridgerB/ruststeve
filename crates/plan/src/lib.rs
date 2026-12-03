@@ -3191,6 +3191,26 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
+                    // >>> G3: a walk that leads into the water trap, the same. Race 47090131067
+                    // (main, pale-garden) rs-l01-b13: 52 escapes and 18,600 ticks, each one
+                    // ending in the same walk through water to iron ore at (-3, 132, 11), cut by
+                    // the next escape; the walk never failed, so its target was never refused.
+                    // Three cuts refuse it for good, as three failures do.
+                    if k == escape::TrapKind::Water
+                        && let Task::ToLog(walk) = &self.task
+                    {
+                        let target = walk.target;
+                        self.refuse(target, tick);
+                        let n = self.refused.get(&target).map_or(0, |(_, n)| *n);
+                        self.note(
+                            tick,
+                            format!("refused {target:?}: its walk led into water"),
+                            format!(
+                                "cut by a water escape {n} times (for good at {BLOCKED_AFTER})"
+                            ),
+                        );
+                    }
+                    // <<< G3
                     Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
                 }
                 make::Always::Defend => {
