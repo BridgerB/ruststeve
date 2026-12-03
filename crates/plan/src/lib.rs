@@ -5422,8 +5422,35 @@ impl Plan {
                 && !at_start
                 && self.iron.spawn_returns < iron::SPAWN_RETURNS
             {
-                self.iron.spawn_returns += 1;
                 let home = path::feet_cell(origin);
+                // With the spawn cell over the feet and no walk back (a drop it cannot climb: f-badlands 47223988795, five bots in
+                // one pocket at (-19, 37, 22), 7 under the spawn cell, every return refused "far
+                // walk refused for"), stairs toward the spawn cell by hand: toward an air column
+                // vanilla chose open to the sky, never past its height (`dig_toward` levels off a
+                // block under it), not blind to the surface as the reverted climb was. Bounded by
+                // `dig_toward`'s three stalls and the flooded-stairs refusal.
+                let mut back = Walk::far(home, BOXED_START / 2.0, tick);
+                if w.body.is_some_and(|b| home.1 > path::feet_cell(b.pos).1)
+                    && !back.route_now(w, tick)
+                    && let Some(t) = self.dig_toward(
+                        w,
+                        home,
+                        true,
+                        ("the spawn column", "boxed in under rock with no walk back"),
+                        tick,
+                    )
+                {
+                    self.note(
+                        tick,
+                        format!("relocate: boxed in, stairs toward the spawn column {home:?}"),
+                        format!(
+                            "relocation {}: under rock, no pickaxe, no walk back",
+                            self.relocations
+                        ),
+                    );
+                    return t;
+                }
+                self.iron.spawn_returns += 1;
                 self.note(
                     tick,
                     format!("relocate: boxed in, back to the spawn column {home:?}"),
@@ -5434,7 +5461,7 @@ impl Plan {
                         iron::SPAWN_RETURNS
                     ),
                 );
-                return Task::Explore(Walk::far(home, BOXED_START / 2.0, tick));
+                return Task::Explore(back);
             }
             // <<< G3
             if let Some(t) = self.explore_walk(w, tick, "relocate: plan again from elsewhere") {
@@ -8746,6 +8773,24 @@ mod bank_tests {
                 .filter(|e| e.what == "relocate: boxed in, back to the spawn column (20, 40, 0)")
                 .count(),
             2,
+            "{:#?}",
+            p.events
+        );
+        // The spawn cell 7 over the feet with no walk back (f-badlands 47223988795: five bots in
+        // a pocket 7 under it): stairs up toward it, not a walk with no route.
+        let mut p = Plan::with_table(Aim::IronKit, Arc::new(make::Table::new(&goals)?));
+        p.relocations = 2;
+        p.relocate = true;
+        let t = p.decide(&w, [20.5, 47.0, 0.5], 100);
+        assert!(
+            matches!(&t, Task::Stairs(s) if s.up),
+            "stairs up, not {t:?}: {:#?}",
+            p.events
+        );
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what == "relocate: boxed in, stairs toward the spawn column (20, 47, 0)"),
             "{:#?}",
             p.events
         );
