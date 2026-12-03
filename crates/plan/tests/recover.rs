@@ -536,10 +536,17 @@ fn a_guarded_trip_ends_at_its_first_hit_and_any_trip_at_the_reserve() {
     d.by = Some("skeleton".to_owned());
     p.w.died_at = Some(d);
     p.w.player.health = Some(20.0);
+    // No pickaxe held: the guarded trip waits for one (the way back out), noted.
     let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
     let log = ledger(&plan);
-    assert!(recovering, "{log}");
+    assert!(!recovering, "{log}");
     assert!(log.contains("recovery taken, guarded"), "{log}");
+    assert!(log.contains("waits for a pickaxe held"), "{log}");
+    assert!(plan.recover.trip.is_some());
+    // A pickaxe made: the trip goes.
+    p.w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(recovering, "{}", ledger(&plan));
     // A hit from before the trip does not count; one after it ends the trip.
     p.w.hits.push(world::Hit {
         at_tick: p.w.session.server_ticks + 1,

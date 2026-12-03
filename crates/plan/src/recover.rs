@@ -491,6 +491,14 @@ pub fn recover_hurt(w: &World, rules: &Rules, trip: &Trip) -> Option<String> {
     ))
 }
 
+/// Whether any pickaxe is held (worn slots and carried alike).
+pub fn holds_pickaxe(w: &World) -> bool {
+    w.inventory
+        .slots
+        .values()
+        .any(|(k, n)| *n > 0 && k.name().is_some_and(|s| s.ends_with("_pickaxe")))
+}
+
 /// A recovery in hand.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Trip {
@@ -794,7 +802,16 @@ impl Plan {
         let feet = w.body?.pos;
         // Under danger the trip waits (the planner's own choice goes ahead: a defence, an
         // escape); said once a wait.
-        let danger = self.recover_danger(w).or_else(|| {
+        // A guarded trip (into a cave) waits for a pickaxe held: the way back out. Race
+        // 47056463014 rs-l01-b13 walked its trail down to y 11 holding nothing, the trip failed,
+        // and it spent the next 40,000 ticks trying to stair up to a log by hand. The planner's
+        // own choice (a log, a table, a pickaxe) goes ahead meanwhile; the wait is not counted
+        // against the overrun, and the window still ends it.
+        let tool =
+            trip.guard.as_ref().filter(|_| !holds_pickaxe(w)).map(|g| {
+                format!("a guarded trip ({g}) waits for a pickaxe held: the way back out")
+            });
+        let danger = tool.or_else(|| self.recover_danger(w)).or_else(|| {
             let pack = pack_at(rules, w, trip.died.pos);
             let killer = killer_kind(&trip.died).filter(|k| pack.contains(k));
             if pack.len() >= rules.danger.pack {
