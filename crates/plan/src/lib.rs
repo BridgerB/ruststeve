@@ -69,6 +69,10 @@ pub mod fortress_way;
 // <<< Q11
 // >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
 pub mod fortress_search;
+// >>> gen-g4
+pub mod explore_stuck;
+pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
+// <<< gen-g4
 pub mod reserve;
 // <<< G4
 pub mod hold;
@@ -78,6 +82,7 @@ pub mod lane_seed;
 // <<< lane seed
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
+pub mod ladders; // climbing (72b): ladders made ahead of need
 // <<< keep
 // >>> iron search (gen)
 pub mod iron;
@@ -883,6 +888,12 @@ pub struct Plan {
     pub sparing: bool,
     #[serde(default)]
     pub spares_retry_at: u64,
+    /// 72b: ladders are being made (the `ladders` row), not asked again before
+    /// `ladders_retry_at` once they could not be.
+    #[serde(default)]
+    pub laddering: bool,
+    #[serde(default)]
+    pub ladders_retry_at: u64,
     /// Legs of the lava hunt's own stairs cut so far: the spiral's next heading (wall 1).
     #[serde(default)]
     pub descent_legs: u32,
@@ -1256,6 +1267,8 @@ impl Plan {
             kit_tasks: 0,
             sparing: false,
             spares_retry_at: 0,
+            laddering: false,
+            ladders_retry_at: 0,
             descent_legs: 0,
             portal_food_since: None,
             portal_food_noted: false,
@@ -2526,6 +2539,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
+                        self.travel.stuck.walked(); // gen-g4
                         if walk.more.far {
                             self.far_fails = 0;
                         }
@@ -2619,6 +2633,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
+                        self.explore_leg_failed(w); // gen-g4
                         self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                         self.note(
                             tick,
@@ -3484,6 +3499,12 @@ impl Plan {
             .take(hunt::CANDIDATES)
         {
             let mut h = hunt::Hunt::new(w, id, kind, tick);
+            // >>> 76 (wall 8): a chicken's feathers are picked up with its meat (the arrows'
+            // feathers; 27 of 168 bots of the Dec 2 races held one, all from chance walks).
+            if kind == data::EntityKind::Chicken {
+                h.extra = vec![data::ItemKind::Feather];
+            }
+            // <<< 76
             if h.reachable(w, tick) {
                 return Some(h);
             }
@@ -4281,7 +4302,7 @@ impl Plan {
     /// seen exposed is walked to on a found route, else tunnelled toward; with none seen, the nearest
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
     /// At the spawner the bot holds its ground: the `defend` row fights the blazes that come.
-    fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
+    pub fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
         // potions (issue 85): two more rods while the brewing is wanted.
         if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             // Held: out of the blazes' reach before the aim is met, not stood among them (in the
@@ -4548,8 +4569,17 @@ impl Plan {
             }
         }
         // No spawner seen: the fortress's corridors, the nearest brick not yet stood near first.
+        // gen-g4 (fortress-search.md wall 7): the feet and the walks' ends count as stood near
+        // too; trail marks come every 200 ticks, so corridor walks of 0 to 40 ticks left none
+        // and the walk crept a brick at a time (race 47065124190 b03: -49 to -53 at 13,700).
+        let feet = w.body.map(|b| b.pos);
+        let ends = self
+            .explored
+            .iter()
+            .map(|e| [f64::from(e.0) + 0.5, f64::from(e.1), f64::from(e.2) + 0.5]);
+        let stood: Vec<[f64; 3]> = feet.into_iter().chain(ends).collect();
         let visited = |c: Cell| {
-            self.trail.iter().any(|t| {
+            self.trail.iter().chain(stood.iter()).any(|t| {
                 let d = [
                     f64::from(c.0) + 0.5 - t[0],
                     f64::from(c.1) + 0.5 - t[1],
@@ -4558,9 +4588,19 @@ impl Plan {
                 (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= VISITED_NEAR
             })
         };
+        // gen-g4 (fortress-search.md wall 6): a try goes on the corridor's own list; `refuse`
+        // here left the dig below and the breach with every brick refused.
+        self.travel
+            .corridor_tried
+            .retain(|(_, until)| tick < *until);
+        let tried = |c: Cell, l: &[(Cell, u64)]| l.iter().any(|(t, _)| *t == c);
         let bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
             .into_iter()
-            .filter(|c| !visited(*c) && !self.refused_now(*c, tick))
+            .filter(|c| {
+                !visited(*c)
+                    && !self.refused_now(*c, tick)
+                    && !tried(*c, &self.travel.corridor_tried)
+            })
             .take(CANDIDATES_PER_TICK)
             .collect();
         for c in &bricks {
@@ -4573,7 +4613,9 @@ impl Plan {
                 Arrive::Goal,
                 tick,
             );
-            self.refuse(*c, tick);
+            self.travel
+                .corridor_tried
+                .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
                 self.note(
@@ -4595,6 +4637,15 @@ impl Plan {
         {
             return t;
         }
+        // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
+        if let Some(t) = self.fortress_breach(w, tick) {
+            return t;
+        }
+        if let Some(t) = self.unstick_explore(w, tick, "no spawner and no unvisited bricks in view")
+        {
+            return t;
+        }
+        // <<< gen-g4
         if let Some(t) = self.explore_walk(w, tick, "no spawner and no unvisited bricks in view") {
             return t;
         }
@@ -5200,11 +5251,14 @@ impl Plan {
         // <<< kit stock
         // Spare pickaxes ahead of need (overworld-leg wall 2).
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
+        // 72b: ladders ahead of need, at a table at hand, from the pack.
+        let ladder_row = !stock_row && !cook_row && !spare_row && self.ladders_wanted(w, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
+            _ if ladder_row => "ladders".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
@@ -5309,7 +5363,7 @@ impl Plan {
         // Nether kit are made where the bot stands: a table remembered 44 blocks off, down the
         // old stairs in a cave, walked a bot to it for 600 ticks and it died there (race
         // 45337088346 lane 0).
-        let table_cell = if spare_row || self.kit_row || cook_row {
+        let table_cell = if spare_row || ladder_row || self.kit_row || cook_row {
             self.at_hand(w, data::BlockKind::CraftingTable, tick)
         } else {
             self.near_block(w, data::BlockKind::CraftingTable, tick)
@@ -5534,6 +5588,31 @@ impl Plan {
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
             }
         }
+        // 72b: the ladders end as the spares do: held, or the next step no craft.
+        if ladder_row {
+            let held = craft::count(w, data::ItemKind::Ladder);
+            let crafts = matches!(
+                &choice,
+                make::Choice::Act(r)
+                    if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
+            );
+            if choice == make::Choice::Done || !crafts {
+                self.laddering = false;
+                if held < path::LADDER_MIN {
+                    self.ladders_retry_at = tick + ladders::RETRY_TICKS;
+                }
+                self.note(
+                    tick,
+                    if held >= path::LADDER_MIN {
+                        "ladders held".to_owned()
+                    } else {
+                        "ladders not makeable".to_owned()
+                    },
+                    format!("{held} ladders held"),
+                );
+                return self.carry_table(w, tick).unwrap_or(Task::Idle);
+            }
+        }
         // The portal (issue 14c): its kit held, the cast; met once a portal is lit.
         // The Nether kit ends here: made, or not makeable (no wood), the bot goes in either way.
         if self.kit_row && !matches!(choice, make::Choice::Act(_)) {
@@ -5556,6 +5635,7 @@ impl Plan {
         if matches!(self.aim, Aim::Portal | Aim::Nether | Aim::Race)
             && !self.kit_row
             && !spare_row
+            && !ladder_row
             && !cook_row
         {
             if let Some(site) = self.site.filter(|s| cast::lit(w, s)) {
@@ -5737,6 +5817,14 @@ impl Plan {
                         format!("dug {:?}", d.target),
                         "the block broke and its drop is held".to_owned(),
                     );
+                    // Issue 72: the collect's follow past the drop range, counted.
+                    if d.followed {
+                        self.note(
+                            tick,
+                            "dig: drop followed out of range".to_owned(),
+                            format!("collected at {:?}", d.drop_seen),
+                        );
+                    }
                 }
                 Controls::default()
             }
@@ -5754,6 +5842,13 @@ impl Plan {
                             d.drop_seen, d.feet
                         ),
                     );
+                    if d.followed {
+                        self.note(
+                            tick,
+                            "dig: drop followed out of range".to_owned(),
+                            format!("not collected: {f:?}"),
+                        );
+                    }
                 }
                 if self.failed_in_row >= MAX_UNWALKABLE {
                     self.give_up(
@@ -6363,6 +6458,50 @@ impl Plan {
     /// uses to spare and the makings of one in the pack. Once begun it holds until the row's
     /// pickaxes are held. Nine bots of races 45194253932 and 45204423376 spent 1,940 to 58,960
     /// ticks with no pickaxe, 21 to 25 sticks and a table in the pack.
+    /// 72b: whether the `ladders` row is worked now (`ladders::due`): the iron-kit or race
+    /// aim in the overworld, a stone or iron pickaxe held (the funnel's first stages first), a
+    /// table at hand. Said once each time it starts.
+    fn ladders_wanted(&mut self, w: &World, tick: u64) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let picked = craft::count(w, data::ItemKind::StonePickaxe)
+            + craft::count(w, data::ItemKind::IronPickaxe)
+            > 0;
+        if !matches!(self.aim, Aim::IronKit | Aim::Race)
+            || self.kit_row
+            || self.portal.is_some()
+            || !overworld
+            || !picked
+            || tick < self.ladders_retry_at
+        {
+            self.laddering = false;
+            return false;
+        }
+        if self.laddering {
+            return true;
+        }
+        let table_near = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        if !ladders::due(w, table_near) {
+            return false;
+        }
+        self.laddering = true;
+        self.note(
+            tick,
+            "ladders: made ahead".to_owned(),
+            format!(
+                "{} held, under {}; {} sticks makeable from the pack",
+                craft::count(w, data::ItemKind::Ladder),
+                path::LADDER_MIN,
+                ladders::sticks_makeable(w)
+            ),
+        );
+        true
+    }
+
     fn spares_wanted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) -> bool {
         let overworld = w
             .dimension

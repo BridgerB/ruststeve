@@ -222,6 +222,17 @@ until = "stock"
 doc = "logs held before going underground: sticks, tables and pickaxes for the whole trip"
 provides = [["tag:logs", 12]]
 
+# 72b (docs/problems/climb.md): ladders made ahead of need at a table at hand, from the pack, never
+# a trip for wood (plan::ladders, plan::Plan::ladders_wanted). Six are two crafts of the ladder
+# recipe (7 sticks make 3): 14 sticks, about two logs; a route lays one fewer than is held
+# (walk.rs), so up to five rungs, a pit or a ledge of five.
+[[goal]]
+id = "ladders"
+priority = 5
+until = "ladders"
+doc = "ladders held to lay up a wall: six, from the pack's wood"
+provides = [["item:ladder", 6]]
+
 # Issue 14c's done-condition (clojurecraft's portal row): the kit the cast spends (a water
 # bucket, a bucket for the lava, flint and steel) held, then the cast at a site beside lava
 # (plan::cast); met once a portal is lit.
@@ -606,7 +617,10 @@ forest_wait_ticks = 1800
 # lies at x 470 to 540, z -127 to 49, north of the east axis behind basalt deltas from x 160
 # (P1's strip map, docs/problems/pearls-observe.md). So east along the deltas first, where race
 # 45531577912 lane 1 saw the forest from x 341 at z 64, then into it.
-travel_way = [[440, 60], [488, -111]]
+# gen-g4 (docs/problems/seeds.md wall 2): empty. Those points were typecraft's ([[440, 60], [488, -111]]),
+# and on another seed they lead into whatever Nether lies there; the heading's own search (the
+# axis away from the seen columns, soul signs, a forest known from warped blocks seen) runs instead.
+travel_way = []
 # Ticks the bot waits in its nook in a soul sand valley for an enderman to come within 32 before
 # the heading (docs/problems/endermen.md, the decision of 2026-11-24): a valley spawns endermen 1 in
 # 71 of its monsters, in fours; the census measured 1.75% of seconds with one within 32 in caves, a
@@ -729,6 +743,10 @@ look_out_reach = 4
 # a ticking enderman within 32 in 60 of 61 rows, within 16 in 27, no cubes), by Bridger's ruling of
 # 2026-11-24 that known geography may steer to win. The frontier stands in a thin strip by the deltas.
 hunt_point = [490, 5]
+# The hunt point from what was seen instead (plan::pearls::seen_hunt_point; docs/problems/seeds.md
+# wall 3): the known warped-forest column with the most warped signs less basalt signs. The point
+# above is typecraft's and lies in another seed's Nether anywhere; it stays as the off arm's value.
+hunt_point_seen = true
 look_out_far_min = 24.0
 # From the near look-out (look_out_reach off O, some 6 cells from B) no target nearer than this:
 # race 45615781100 lane 3 provoked one 23.8 off from 4 out and was hit at M 40 ticks later.
@@ -991,16 +1009,24 @@ top_up_ticks = 6000
 # spawner": south from the portal along x 24, up to z 95 at y 64, east to the fortress bridge at x
 # 60 and along it to the spawner), reversed and thinned the same way, ending by the portal at
 # (22, 34, -20), whose approach takes over within 24.
-way = [[477, 152], [448, 152], [426, 150], [417, 159], [407, 173], [399, 194], [368, 194], [339, 194], [310, 194], [280, 194], [250, 194], [220, 194], [190, 195], [167, 208], [146, 208], [130, 206], [100, 205], [83, 188], [60, 175], [60, 140], [60, 110], [55, 100], [45, 95], [31, 95], [30, 76], [30, 62], [25, 56], [24, 41], [24, 22], [24, 1], [24, -11]]
+# gen-g4 (docs/problems/seeds.md wall 4): empty. The points above were typecraft's lineage's own
+# route; on another seed they cross that seed's Nether anywhere. The heading aims at the portal
+# from memory (the lit nether_portal the bot came through) instead.
+way = []
 # The entry portal by geography, used only when memory holds no nether_portal sighting. Q1's
 # probe 45686594347 read the frontier snapshot's memory: nether_portal blocks at x 22 to 23, y 34
 # to 36, z -20, still lit, so memory is the way and this is the fallback: the lower inside cell.
+# gen-g4: the last fallback, after memory's Nether portal and the overworld one scaled by 8
+# (plan::home::portal_scaled). Kept for snapshots whose memory holds no portal at all (the pearls_12
+# snapshot of race 45621953332: "home: no portal known"); a bot that came through its own portal
+# has it on record and never reads this.
 portal = [22, 34, -20]
 # The chain's own bridge east (race 45537545167 lane 0), standing, one cell wide at z 194 with no
 # gaps (Q1's probe 45734754593 of the frontier world's region files): the east span's top at y 36
 # (feet 37) from x 400 to 311, the west span's at y 40 (feet 41) from x 307 to 201 (head room
 # clear). [x_east, x_west, feet_y, z]: walked on its own blocks, no new bridging.
-bridges = [[400, 311, 37, 194], [307, 201, 41, 194]]
+# gen-g4: none (typecraft's lineage's spans at z 194); a bot bridges its own way.
+bridges = []
 # Between two spans the join is built from the world as it is (home_step): each column rises one
 # from the last feet toward the next span, blocks placed under, head room dug over.
 # The far lookup reads memory's index this many chunk columns round the feet: 48 is 768 blocks,
@@ -1090,9 +1116,13 @@ band = [54, 62]
 # Walks begun for one leg before its tunnel: one at the leg's start and two more after tunnel
 # stretches (a stretch that breaks into a cavern gives a walk a route).
 walk_tries = 3
-# A leg's far walk lays at most this many bridge cells: gaps, never a lava sea
-# (docs/problems/fortress.md wall 3: partial routes over lava killed 113 of 224 bots).
-far_bridges = 6
+# A leg's far walk lays at most this many bridge cells: a leg's own length (plan::tunnel
+# EXPLORE_LEG 48), so a cavern a leg crosses is bridged in the open, where a look's rays reach
+# 128, and not tunnelled blind. At 6, 40% to 50% of the "no open way" legs of races 46907034154,
+# 46923331619 and 46932064245 had a found far walk of 7 to 80+ bridges and were tunnelled by hand
+# instead (docs/problems/fortress-search.md wall 3). Found routes only: fortress.md wall 3's
+# deaths were partial routes over lava.
+far_bridges = 48
 # Filler kept back by the far walk: the heading's KEEP (plan::heading).
 keep = 32
 # A leg is done within this many blocks of its target on the plane: the heading's LEG_REACH.
@@ -1106,6 +1136,11 @@ wood_below = 20
 wood_want = 16
 # The farthest stem on the plane a walk goes for: the way home's WOOD_REACH (plan::home).
 wood_reach = 24
+# gen-g4 (docs/problems/fortress-search.md wall 4): a leg's walk route whose feet pass under this
+# height is refused (the tunnel's turn). The fortress band's floor (the jar's moveInsideHeights(48,
+# 70)); the lava sea is at 31. Race 47055356172: the two bots with the most far walks died, one to
+# fire at y 33 by the sea, one to a ghast.
+walk_floor = 48
 # Walks for wood in a run: the way home's WOOD_WALKS.
 wood_walks = 48
 # <<< G4
@@ -1684,4 +1719,9 @@ string_reach = 16.0
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
 web_sword_acts = 8
+# Wall 7: acts begun at most toward arrows on the way with a bow held (a craft, a table placed,
+# a gravel redig each). Gravel gives flint one time in ten (blocks/gravel.json), so 4 arrow sets
+# can take about 40 redigs at worst; a redig task digs one placed gravel. 48: the 40 and a few
+# crafts, a judgement.
+arrow_acts = 48
 # <<< 76
