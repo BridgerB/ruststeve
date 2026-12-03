@@ -4995,6 +4995,28 @@ impl Plan {
                 if let Some(t) = self.stairs_to_surface(w, tick) {
                     return Flow::Task(Box::new(t));
                 }
+                // gen-g4 (docs/problems/fortress-search.md wall 11): every way up refused from one
+                // place is that place, not the climb. 8 of 42 bots of races 47181872643,
+                // 47181877973 and 47181885053 spent all 8 tries in a few hundred ticks from one
+                // cell ("after 0 stairs", or boxed in water) and went to the cast with no food.
+                // A walk elsewhere first, and the tries again from there.
+                if self.travel.surface_moves < SURFACE_MOVES
+                    && let Some(t) = self.explore_walk(w, tick, "no way up from here")
+                {
+                    self.travel.surface_moves += 1;
+                    self.surface_tries = 0;
+                    self.surface_target = None;
+                    self.note(
+                        tick,
+                        "surface: up from elsewhere".to_owned(),
+                        format!(
+                            "{SURFACE_TRIES} ways up refused from {:?}; place {} of {SURFACE_MOVES}",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            self.travel.surface_moves
+                        ),
+                    );
+                    return Flow::Task(Box::new(t));
+                }
                 self.readied = true;
                 self.note(
                     tick,
@@ -5219,6 +5241,13 @@ impl Plan {
             return t;
         }
         // <<< beds (79)
+        // gen-g4 (fortress-search.md wall 10): the cook on the way, once no window is open.
+        if self.travel.cook_due && w.window.is_none() {
+            self.travel.cook_due = false;
+            if let Some(t) = self.cook_held(w, tick) {
+                return t;
+            }
+        }
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -6098,6 +6127,10 @@ impl Plan {
                     && shield::cook_after(sm.result, &held(w)).is_some()
                 {
                     self.travel.side_cooks += 1;
+                    // Begun at the next choice, once the batch's window is shut: begun in the
+                    // same tick, 6 of 15 failed "Occupied" on the window still open (race
+                    // 47181872643).
+                    self.travel.cook_due = true;
                     self.note(
                         tick,
                         "cook on the way".to_owned(),
@@ -6106,9 +6139,6 @@ impl Plan {
                             sm.furnace, sm.result, self.travel.side_cooks
                         ),
                     );
-                    if let Some(t) = self.cook_held(w, tick) {
-                        self.begin(t);
-                    }
                 }
             }
             smelt::SmeltStatus::Failed(f) => {
@@ -8250,6 +8280,10 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// Places the climb to the surface before the cast is tried from, each after a walk away, before
+/// the bot goes to the cast as it is (fortress-search.md wall 11): three, a walk of up to 48
+/// blocks each, so a pocket, a pool or one bad rock face does not decide the Nether's food.
+pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
 

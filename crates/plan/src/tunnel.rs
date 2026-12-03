@@ -646,6 +646,12 @@ pub struct Travel {
     /// fortress-search.md wall 10).
     #[serde(default)]
     pub side_cooks: u32,
+    /// A cook on the way waits for the next choice (`Plan::choose`) with no window open.
+    #[serde(default)]
+    pub cook_due: bool,
+    /// Walks away to climb to the surface from elsewhere (`SURFACE_MOVES`, wall 11).
+    #[serde(default)]
+    pub surface_moves: u32,
     // <<< gen-g4
 }
 
