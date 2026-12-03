@@ -665,3 +665,19 @@ fn a_guarded_trip_over_with_no_pickaxe_walks_back_to_its_start() {
         assert!(plan.recover.back.is_none(), "{}", ledger(&plan));
     }
 }
+
+/// A death is judged once the respawn's health has come, not at the dead body's 0.
+#[test]
+fn a_death_is_judged_once_health_is_back() {
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    p.w.player.health = Some(0.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(!recovering);
+    assert_eq!(plan.recover.deaths, 0, "{}", ledger(&plan));
+    p.w.player.health = Some(20.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    assert!(recovering, "{}", ledger(&plan));
+    assert_eq!(plan.recover.deaths, 1);
+}

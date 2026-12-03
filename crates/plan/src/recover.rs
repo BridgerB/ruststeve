@@ -767,6 +767,12 @@ impl Plan {
         if self.recover.judged == Some(died.server_tick) || w.death.is_some() || w.body.is_none() {
             return;
         }
+        // Judged once the respawn's health has come: a judgement at the dead body's 0 began a
+        // trip the reserve ended at once (races 47099898451 rs-l02-b01, 47147888372: 2 of 7
+        // reserve ends were "health 0.0, 0 ticks since the death").
+        if w.player.health.is_some_and(|h| h <= 0.0) {
+            return;
+        }
         self.recover.judged = Some(died.server_tick);
         self.recover.deaths += 1;
         // A way back from before this death leads from a place the body has left.
