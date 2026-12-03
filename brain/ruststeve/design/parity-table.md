@@ -56,6 +56,7 @@ A sim number counts only after the model agrees with a real server at the same m
 - **Swim rows** (issue 71, docs/problems/swim.md): `p04-swim-up` (jump held on the floor of a pool 3 deep, `keys:j:0`), `p04-swim-across` (forward and jump east along a channel 4 deep, `keys:fj:270`), `p04-wade-out` (1-deep water to a bank one up), `p04-air` (a water-filled tunnel, no water breathing). The class gains `air` (`Air`: full, losing, out; full for results from before). `TOLERANCE` 192.
 
 - **Climb rows** (issue 72, docs/problems/climb.md): `p05-ladder-up` (a ladder 10 high, jump held, a roof holding the head at the top), `p05-ladder-down` (a slide down a ladder 11 high), `p05-ladder-hold` (the same, sneaking), `p05-vine-up` (twisting vines 10 high, jump held). `TOLERANCE` 196.
+- **Scaffolding rows** (72b, docs/problems/climb.md): `p05-scaffold-up` (a tower 10 high from the feet, jump held, under a roof), `p05-scaffold-stand` (on top of a tower 10 high, nothing pressed: the top holds), `p05-scaffold-down` (the same, sneaking: the body sinks the tower to the floor). Parity 47054838104: 7 of 7 climb rows match, 0 moved wrongly. `TOLERANCE` 204.
 
 - **Boat rows** (issue 73, docs/problems/boats.md): `p06-boat-board`, `-straight` (20 blocks), `-turn`, `-leave` (shift at the far bank), `-pick` (blows until the boat breaks), script `boat:<mode>`, in a walled stone basin with an oak boat summoned.
 

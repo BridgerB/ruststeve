@@ -67,6 +67,9 @@ Rows `base-table` (four sticks and a table near) and `base-iron-sword`, `base-st
 ## Issue 19c: the eyes
 The `eyes` row provides `item:ender_eye`; `plan::eyes::eyes_row` sets its count to what the held pearls, powder and rods make, up to `[eyes] eyes_max` (14), so the planner chains powder from rods a rod at a time and keeps a rod it does not need ([[eyes-of-ender]]).
 
+## 72b: ladders
+- The `ladders` row (six ladders) is worked like the spare pickaxes (`Plan::ladders_wanted`, `plan::ladders::due`): the iron-kit or race aim in the overworld, a stone or iron pickaxe held, a table at hand, under `path::LADDER_MIN` ladders held and a craft's 7 sticks over 5 kept makeable from the pack; it ends held or at the first step that is not a craft (never a trip for wood), and is not asked again for 2,400 ticks when not makeable. Notes: "ladders: made ahead", "ladders held", "ladders not makeable".
+
 ## Issues 19 and 20: the way home and the End kit
 - Rows `home-eyes`, `home-sticks` and `home-table` are the way home's steps ([[forest-base]], [[way-home]]); `end-kit` (priority 17) provides three stone pickaxes, an iron sword and iron boots, made where the bot stands over the portal room ([[end-portal]]).
 - Each later subsystem reads its own section into `Goals` and `Table`, every one `#[serde(default)]`: `[overland]`, `[stronghold]`, `[home]`, `[portal_way]`, `[fortress_way]`, `[eyes]`, `[end_kit]` (the kit's targets, the stairs' top and the bow line's numbers), `[barter]` (issue 82: the barter's numbers, [[barter]]). `[survival]` gains `travel_way` (issue 18c: the heading's points to the warped forest).

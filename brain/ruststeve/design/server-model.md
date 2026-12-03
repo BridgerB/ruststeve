@@ -113,6 +113,7 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 - `chunk_batch_start` goes out as its id with an empty body; the bot counts it unknown.
 - `ModelWorld::ground` and `placeable` place a player as vanilla does (under leaves, two free cells): found by issue 09's measure ([[planner]]).
 - Peaceful regeneration (`ServerPlayer.tickRegeneration`, 1 every 20 ticks below full) is modelled when `Config::peaceful`; found by the parity table.
+- 72b: the server's own move (`on_move`'s `land_tick`) and its collision check use the same `Shaped` oracle, with the player's feet before the move and its shift key: scaffolding by `getCollisionShape`. A ladder is laid by the clicked side (`LadderBlock`): facing away from the clicked block, only on a full block's side, and refused when its thin box meets the body.
 
 ## The Nether (issue 16, read from the 26.1.2 jar with javap)
 - `sim::nether` (`crates/sim/src/nether.rs`): `Stage` lays a world in `minecraft:the_nether` (a netherrack floor and ceiling, bedrock at y 0 and 127, 16 sections from y 0) with lava lakes, soul sand, soul soil, magma, gravel and nether bricks, and `build`s it; `nether_world` is the empty cavern. The login carries the dimension type's index in the synced registry (sorted by name: 3). `walls` holds the Nether crossing's walls as stages; `Sim::setblock` sets a block with its updates (lava put so runs, a lake laid in a stage rests until its bank changes).
