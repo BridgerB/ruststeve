@@ -1005,7 +1005,11 @@ way = []
 # The entry portal by geography, used only when memory holds no nether_portal sighting. Q1's
 # probe 45686594347 read the frontier snapshot's memory: nether_portal blocks at x 22 to 23, y 34
 # to 36, z -20, still lit, so memory is the way and this is the fallback: the lower inside cell.
-# gen-g4: no geography fallback (typecraft's [22, 34, -20]); memory's portal only.
+# gen-g4: the last fallback, after memory's Nether portal and the overworld one scaled by 8
+# (plan::home::portal_scaled). Kept for snapshots whose memory holds no portal at all (the pearls_12
+# snapshot of race 45621953332: "home: no portal known"); a bot that came through its own portal
+# has it on record and never reads this.
+portal = [22, 34, -20]
 # The chain's own bridge east (race 45537545167 lane 0), standing, one cell wide at z 194 with no
 # gaps (Q1's probe 45734754593 of the frontier world's region files): the east span's top at y 36
 # (feet 37) from x 400 to 311, the west span's at y 40 (feet 41) from x 307 to 201 (head room

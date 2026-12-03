@@ -76,10 +76,11 @@ impl Default for HomeRules {
         Self {
             pearls_wanted: 14,
             top_up_ticks: 6000,
-            // gen-g4 (docs/problems/seeds.md wall 4): no typecraft route, bridges or portal.
+            // gen-g4 (docs/problems/seeds.md wall 4): no typecraft route or bridges; the portal is
+            // the last fallback, after memory and the overworld portal scaled.
             bridges: Vec::new(),
             way: Vec::new(),
-            portal: None,
+            portal: Some([22, 34, -20]),
             portal_chunks: 48,
             portal_every: 1200,
             approach: 24,
