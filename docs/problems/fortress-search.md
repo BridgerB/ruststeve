@@ -84,15 +84,17 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 | world (snapshot) | arm | run | fortress k/n | ticks to the fortress (median, p25 to p75) | spawner k/n | deaths | farthest from the portal (median of 8) |
 |---|---|---|---|---|---|---|---|
 | far-fortress nether (race 46226837408 lane 1), cap 48,000 | main 46b17553 | 47057896977 | 2/8 | 8,980 and 9,100 | - | 2 | 447 |
+| far-fortress | main 46b17553, a second lane | 47081788987 | 5/8 | 14,460 (14,420 to 14,520) | - | 3 | 403 |
 | far-fortress | A 421ada35 | 47055356172 | 2/8 | 10,220 and 10,260 | - | 4 | 434 |
 | far-fortress | A+B dc39c311 | 47063036823 | 2/8 | 8,620 and 10,340 | - | 1 | 791 |
+| far-fortress | A+B+C 304fa224 | 47073151322 | 4/8 | 13,180 (13,060 to 19,280) | 0/8 | 2 | 489 |
 | far-fortress fortress (race 47055356172 lane 0), cap 24,000 | main 46b17553 | 47065128675 | 8/8 | - | 0/8 | 0 | - |
 | far-fortress fortress | A+B+C 304fa224 | 47065124190 | 8/8 | - | 2/8 (11,820 and 15,300) | 1 | - |
 | typecraft nether (race 46213510644 lane 0, before gen-xray), cap 36,000 | main 46b17553 | 47070721902 | 4/8 | 9,300 (8,040 to 11,040) | 0/8 | 3 | - |
 | typecraft nether | A+B+C 304fa224 | 47070717635 | 6/8 | 2,020 (1,700 to 2,440) | 0/8 | 4 | - |
 
 - **The far walk fired** in all 8 bots of each far-fortress arm (2 to 19 "search leg by far walk" task starts a bot); "dips to y" in 6 of 8 B bots.
-- **On far-fortress the fortress rate did not move** at 2 of 8: in every arm the two bots whose heading was north met the north fortress, and the rest did not. B carries the others farther (a median 791 blocks from the portal against 447 on main; the bots that did not meet a fortress reached 497 to 1,068 against 517 to 538), and one B bot saw the bricks of a third fortress, east at (651, 62, 55), as the cap came. The heading's axis, not the speed, decides which fortress is met; one world and 8 bots an arm cannot show a rate.
+- **On far-fortress the fortress rate did not move.** Pooled over two lanes an arm, main 7 of 16, the search with B (dc39c311 and 304fa224, the same search code) 6 of 16; deaths 5 of 16 against 3 of 16. In every lane the bots whose heading was north met the north fortress, and the rest did not. B carries the others farther (a median 791 blocks from the portal against 447 on main; the bots that did not meet a fortress reached 497 to 1,068 against 517 to 538), and one B bot saw the bricks of a third fortress, east at (651, 62, 55), as the cap came. The heading's axis, not the speed, decides which fortress is met; one world and 8 bots an arm cannot show a rate.
 
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
