@@ -40,16 +40,6 @@ pose_sleeping = 2
 wool_radius = 32.0
 # Sheep hunts for wool in a run: 3 kills make a bed, 3 more allow for misses.
 wool_hunts = 6
-# The sheep look (docs/problems/beds.md wall 1): at the first stocking, logs held and no sheep in
-# sight, this many explore walks (48 blocks each, `EXPLORE_DISTANCE`) are taken for one. The
-# nearest sheep to the spawn (server probe 46971908656): typecraft 73, pale garden 160, cold 215,
-# jungle 229, shore 306, badlands 424. 8 walks are 384 blocks, cold's reach and no further.
-sheep_looks = 8
-# Ticks the look may take in all (384 blocks at 4.3 blocks a second are about 1,800).
-sheep_look_ticks = 2400
-# No look with less than this to dusk: the hut, the mine and the descent come first (cold's bots
-# went under y 50 at day 5,659 to 9,199, race 46946520734 lane 1; dusk is near 12,000).
-sheep_look_dusk = 4000
 # A bed is placed within this many blocks of the feet (on x and z; y the feet's level, one up
 # or one down).
 spot_radius = 3

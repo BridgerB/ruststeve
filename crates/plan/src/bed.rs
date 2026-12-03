@@ -40,9 +40,6 @@ pub struct BedRules {
     pub pose_sleeping: i32,
     pub wool_radius: f64,
     pub wool_hunts: u32,
-    pub sheep_looks: u32,
-    pub sheep_look_ticks: u64,
-    pub sheep_look_dusk: i64,
     pub spot_radius: i32,
     pub settle_ticks: u64,
     pub confirm_ticks: u64,
@@ -426,14 +423,6 @@ pub struct Beds {
     /// The table kept for the bed's craft, said once.
     #[serde(default)]
     pub table_kept_noted: bool,
-    /// Explore walks taken to look for a sheep, the tick the first began, and the look's end,
-    /// said once (`Plan::bed_look`).
-    #[serde(default)]
-    pub looks: u32,
-    #[serde(default)]
-    pub look_since: Option<u64>,
-    #[serde(default)]
-    pub look_over: bool,
     /// The day the dark found a bed held away from the wood gather, said once a night.
     #[serde(default)]
     pub anywhere_noted: Option<i64>,
@@ -908,71 +897,6 @@ impl crate::Plan {
         None
     }
 
-    /// After the first stocking (it sets `look_since`: logs and the food plan first, and a run
-    /// resumed later has none; issue 79, docs/problems/beds.md wall 1), under the open sky: the
-    /// day's bed step if there is one, else an explore walk for a sheep: at most `sheep_looks` walks in
-    /// `sheep_look_ticks`, none near dusk. A sheep in sight ends the walks' need: the next choice
-    /// hunts it. "bed: look for sheep", "bed: sheep look over".
-    pub(crate) fn bed_look(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
-        let since = self.beds.look_since?;
-        if self.beds.look_over
-            || !overworld(w)
-            || bed_held(w).is_some()
-            || self.beds.placed.is_some()
-        {
-            return None;
-        }
-        if let Some(t) = self.bed_day(w, tick) {
-            return Some(t);
-        }
-        let rules = BedRules::compiled().ok()?;
-        let day_time = w.day_time()?;
-        if wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED) {
-            return None;
-        }
-        let left = world::time::ticks_to_dusk(day_time);
-        let why = if !world::stage::open_sky(w) {
-            Some("no open sky".to_owned())
-        } else if self.beds.looks >= rules.sheep_looks {
-            Some("the walks are spent".to_owned())
-        } else if tick.saturating_sub(since) >= rules.sheep_look_ticks {
-            Some(format!("{} ticks", rules.sheep_look_ticks))
-        } else if left < rules.sheep_look_dusk {
-            Some(format!("{left} ticks to dusk"))
-        } else {
-            None
-        };
-        if let Some(why) = why {
-            self.beds.look_over = true;
-            self.note(
-                tick,
-                "bed: sheep look over".to_owned(),
-                format!("{why}; {} walks", self.beds.looks),
-            );
-            return None;
-        }
-        let t = self.explore_walk(w, tick, "bed: look for sheep");
-        if t.is_none() {
-            self.beds.look_over = true;
-            self.note(
-                tick,
-                "bed: sheep look over".to_owned(),
-                format!("no walk to explore; {} walks", self.beds.looks),
-            );
-            return None;
-        }
-        self.beds.looks += 1;
-        self.note(
-            tick,
-            format!(
-                "bed: look for sheep {} of {}",
-                self.beds.looks, rules.sheep_looks
-            ),
-            format!("no sheep in sight, day time {day_time}"),
-        );
-        t
-    }
-
     /// The needs planner's next step to the bed of `wool`'s colour: planks, a table, the bed.
     fn bed_craft(
         &mut self,
@@ -1158,9 +1082,8 @@ impl crate::Plan {
     pub fn bed_counts(&self) -> String {
         let b = &self.beds;
         format!(
-            "wool hunts {}, looks {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}",
+            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}",
             b.wool_hunts,
-            b.looks,
             b.crafts,
             b.placings,
             b.uses,

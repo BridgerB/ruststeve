@@ -5067,7 +5067,6 @@ impl Plan {
         self.provision_since = None;
         if first {
             self.stocked = true;
-            self.beds.look_since = Some(tick); // beds (79): the sheep look is due (`bed_look`)
         } else {
             self.readied = true;
         }
@@ -5166,9 +5165,6 @@ impl Plan {
         // <<< food (78)
         // >>> beds (79): the bed wherever the dark finds the bot.
         if let Some(t) = self.bed_anywhere(w, tick) {
-            return t;
-        }
-        if let Some(t) = self.bed_look(w, tick) {
             return t;
         }
         // <<< beds (79)
