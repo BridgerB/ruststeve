@@ -1004,6 +1004,63 @@ fn hurt_with_a_shooter_near_the_bot_holds_out_of_its_sight() {
     assert_eq!(p.iron.holds_cover + p.iron.holds_dug, 1);
 }
 
+/// Race 47056591081's rs-l00-b02 held out of a skeleton's sight at 8 health and food 17 (no
+/// regeneration under 18, nothing to eat) for 16,578 ticks, then 11,000 more to the cap. A hold
+/// that gains no health in `hold_heal` ticks ends, and rests `hold_rest` unless health rises; a
+/// hold that heals holds on.
+#[test]
+fn a_hold_that_heals_nothing_ends_and_rests() {
+    let rules = IronRules::default();
+    let mut w = world();
+    carve(&mut w, (6, 20, 3));
+    carve(&mut w, (6, 21, 3));
+    skeleton(&mut w, 50, [6.5, 20.0, 3.5]);
+    w.player.health = Some(8.0);
+    w.player.food = Some(17);
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(
+        matches!(p.shot_hold(&w, 20), Some(Task::Idle)),
+        "hurt: holds"
+    );
+    let mut t = 20;
+    while t < rules.hold_heal {
+        t += 20;
+        assert!(matches!(p.shot_hold(&w, t), Some(Task::Idle)), "at {t}");
+    }
+    t += 20;
+    assert!(p.shot_hold(&w, t).is_none(), "nothing healed in hold_heal");
+    assert_eq!(p.iron.holds_unhealed, 1);
+    assert!(
+        p.events.iter().any(|e| e.what == "shot hold: no healing"),
+        "noted"
+    );
+    assert!(p.shot_hold(&w, t + 20).is_none(), "rests");
+    assert!(p.shot_hold(&w, t + rules.hold_rest - 20).is_none(), "rests");
+    assert!(
+        matches!(p.shot_hold(&w, t + rules.hold_rest), Some(Task::Idle)),
+        "the rest over: holds again"
+    );
+    assert_eq!(p.iron.holds, 2);
+
+    // A hold that heals half a point every 80 ticks (food 18 and over) holds on past hold_heal.
+    let mut p = Plan::new(Aim::IronKit);
+    w.player.food = Some(20);
+    w.player.health = Some(6.0);
+    let mut t = 20;
+    assert!(matches!(p.shot_hold(&w, t), Some(Task::Idle)));
+    while t < 2 * rules.hold_heal {
+        t += 20;
+        if t % 80 == 0 {
+            w.player.health = w.player.health.map(|h| (h + 0.5).min(12.0));
+        }
+        assert!(
+            matches!(p.shot_hold(&w, t), Some(Task::Idle)),
+            "healing: at {t}"
+        );
+    }
+    assert_eq!(p.iron.holds_unhealed, 0);
+}
+
 /// Race 46810170999's rs-l04-b04 spawned on a spruce's crown and stood there 20,000 ticks: every
 /// walk and explore failed `NoPath`. On leaves with a short fall onto a floor it sees, it digs the
 /// leaves under its feet; over a long fall it does not.

@@ -1498,6 +1498,12 @@ stock_ticks = 6000
 # 46810170999: 23 bots shot dead before the kit, walking back out to ore between retreats.
 hold_health = 13.0
 hold_clear = 200
+# Health comes back only by regeneration (food 18 and over: half a heart every 80 ticks, vanilla
+# FoodData) or by eating. A hold that gains no health in 400 ticks (five regeneration steps) ends,
+# and none begins again for 1,200 ticks unless health rises (race 47056591081 rs-l00-b02: held at
+# 8 health and food 17 for 16,578 ticks, then 11,000 more to the cap; docs/problems/iron-search.md).
+hold_heal = 400
+hold_rest = 1200
 # On a tree's crown with no way down, the leaves under the feet are dug when the fall after is at
 # most 3 open cells: vanilla fall damage is the blocks fallen less 3 (LivingEntity
 # calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a

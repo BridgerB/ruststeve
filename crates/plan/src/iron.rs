@@ -110,6 +110,12 @@ pub struct IronRules {
     /// ... until health is back over `hold_health`, or no shooter has been near for this many
     /// ticks.
     pub hold_clear: u64,
+    // >>> G3 (the unhealed hold)
+    /// A hold that gains no health for this many ticks ends ...
+    pub hold_heal: u64,
+    /// ... and no hold begins again for this many ticks unless health rises.
+    pub hold_rest: u64,
+    // <<< G3
     /// On a tree's crown with no way down, the leaves under the feet are dug only when the fall
     /// after is at most this many open cells onto a floor seen.
     pub canopy_drop: i32,
@@ -147,6 +153,8 @@ impl Default for IronRules {
             stock_ticks: 6000,
             hold_health: 13.0,
             hold_clear: 200,
+            hold_heal: 400,  // G3: the unhealed hold
+            hold_rest: 1200, // G3
             canopy_drop: 3,
         }
     }
@@ -263,6 +271,14 @@ pub struct IronSearch {
     pub holds: u32,
     pub holds_cover: u32,
     pub holds_dug: u32,
+    // >>> G3 (the unhealed hold)
+    /// In a hold: the tick health last rose (or the hold began) and the health then.
+    pub heal_seen: Option<(u64, f32)>,
+    /// After a hold that healed nothing: no hold until this tick unless health rises over this.
+    pub hold_rest: Option<(u64, f32)>,
+    /// Holds ended for healing nothing.
+    pub holds_unhealed: u32,
+    // <<< G3
     pub counts: IronCounts,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
@@ -1262,9 +1278,52 @@ impl Plan {
             .iron
             .shooter_at
             .is_none_or(|t| tick.saturating_sub(t) >= rules.hold_clear);
+        // >>> G3 (docs/problems/iron-search.md, the unhealed hold): health comes back only by
+        // regeneration (food 18 and over) or eating, so a hold with neither waits forever. Race
+        // 47056591081 rs-l00-b02 held at 8 health and food 17 for 16,578 ticks, then 11,000 more
+        // to the cap. A hold that gains no health in `hold_heal` ticks ends, and none begins
+        // again for `hold_rest` ticks unless health rises.
+        let health = w.player.health.unwrap_or(0.0);
+        if let Some((until, at)) = self.iron.hold_rest
+            && (tick >= until || health > at)
+        {
+            self.iron.hold_rest = None;
+        }
+        if self.iron.hold_from.is_some() {
+            match self.iron.heal_seen {
+                Some((_, was)) if health > was => self.iron.heal_seen = Some((tick, health)),
+                Some((since, was)) if tick.saturating_sub(since) >= rules.hold_heal => {
+                    let from = self.iron.hold_from.take().unwrap_or(since);
+                    self.iron.heal_seen = None;
+                    self.iron.hold_rest = Some((tick + rules.hold_rest, was));
+                    self.iron.holds_unhealed += 1;
+                    self.note(
+                        tick,
+                        "shot hold: no healing".to_owned(),
+                        format!(
+                            "health {:?} and food {:?}: none gained in {} ticks (held {} ticks); \
+                             no hold for {} ticks unless health rises",
+                            w.player.health,
+                            w.player.food,
+                            tick.saturating_sub(since),
+                            tick.saturating_sub(from),
+                            rules.hold_rest
+                        ),
+                    );
+                    return None;
+                }
+                Some(_) => {}
+                None => self.iron.heal_seen = Some((tick, health)),
+            }
+        }
+        if self.iron.hold_from.is_none() && self.iron.hold_rest.is_some() {
+            return None;
+        }
+        // <<< G3
         match self.iron.hold_from {
             Some(f) if !hurt || clear => {
                 self.iron.hold_from = None;
+                self.iron.heal_seen = None; // G3
                 self.note(
                     tick,
                     "shot hold: over".to_owned(),
@@ -1281,6 +1340,7 @@ impl Plan {
             None if !hurt || eyes.is_empty() => return None,
             None => {
                 self.iron.hold_from = Some(tick);
+                self.iron.heal_seen = Some((tick, health)); // G3
                 self.iron.holds += 1;
                 self.note(
                     tick,
