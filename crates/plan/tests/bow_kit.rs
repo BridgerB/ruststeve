@@ -1300,3 +1300,89 @@ fn shears_alone_are_no_tool_for_a_cobwebs_string() {
     w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
     assert!(bow_kit::web_tool(&w));
 }
+
+// Wall 7: 7 bows made after the kit, all with 0 arrows to the end of the run.
+#[test]
+fn with_a_bow_held_arrows_are_made_on_the_way() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    w.inventory.slots.insert(14, (ItemKind::Feather, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(t.is_some(), "{:?}", told(&p));
+    assert!(
+        notes(&p).iter().any(|x| x == "bow kit: arrows on the way"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.arrow_acts, 1);
+    // Enough arrows: nothing.
+    w.inventory.slots.insert(15, (ItemKind::Arrow, 16));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+}
+
+#[test]
+fn with_a_bow_held_arrows_lying_in_sight_are_picked_up() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    item(&mut w, 62, ItemKind::Arrow, [6.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x == "bow kit: pick up Arrow at (6, 64, 0)"),
+        "{:?}",
+        told(&p)
+    );
+}
+
+#[test]
+fn with_no_feathers_and_nothing_lying_no_arrow_step() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.arrow_acts, 0);
+}
+
+// ---- wall 8: feathers before the descent
+
+#[test]
+fn a_chickens_food_hunt_picks_up_its_feathers() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(41, (ItemKind::CookedBeef, 20));
+    add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    let Task::Hunt(h) = &p.task else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 50);
+    assert!(h.extra.contains(&ItemKind::Feather), "{:?}", h.extra);
+}
+
+#[test]
+fn gravel_for_flint_is_put_into_a_snow_layer_beside_the_feet() {
+    // Snowy ground: one snow layer on every cell round the feet (race 47054631291 b04 failed 48
+    // redigs "in snow"). The layer is replaced, as vanilla does with layers 1.
+    let mut w = ready_world();
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            if (dx, dz) != (0, 0) {
+                set(&mut w, (dx, 64, dz), BlockKind::Snow);
+            }
+        }
+    }
+    w.inventory.slots.insert(36, (ItemKind::Gravel, 2));
+    w.held = 0;
+    let mut p = plan::place::Place::new(BlockKind::Gravel, 100).unwrap();
+    let (act, status) = p.step(&w, 100);
+    assert_eq!(status, plan::place::PlaceStatus::Running);
+    assert!(
+        matches!(act, Some(world::Act::UseOn { pos, face: 1 }) if pos.y == 63),
+        "{act:?}"
+    );
+}

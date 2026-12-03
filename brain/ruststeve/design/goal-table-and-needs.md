@@ -5,8 +5,8 @@ type: reference
 tags: [plan, goals, needs, make, crafting]
 aliases: [block needs, holds, place-table, mine-stone, stone-tools, goals.toml, goal table, needs planner, plan::make, make, producer rows, craft rows, kit, wood, Aim::Table, --goal table, producer order, craft-now, make differential]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@b27b3358 clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#pub fn make<'a>("
   - "ruststeve:crates/plan/src/make.rs#fn producer_order(counts: &Counts, row: &Row) -> (i32, i32) {"
@@ -66,6 +66,9 @@ Rows `base-table` (four sticks and a table near) and `base-iron-sword`, `base-st
 
 ## Issue 19c: the eyes
 The `eyes` row provides `item:ender_eye`; `plan::eyes::eyes_row` sets its count to what the held pearls, powder and rods make, up to `[eyes] eyes_max` (14), so the planner chains powder from rods a rod at a time and keeps a rod it does not need ([[eyes-of-ender]]).
+
+## 72b: ladders
+- The `ladders` row (six ladders) is worked like the spare pickaxes (`Plan::ladders_wanted`, `plan::ladders::due`): the iron-kit or race aim in the overworld, a stone or iron pickaxe held, a table at hand, under `path::LADDER_MIN` ladders held and a craft's 7 sticks over 5 kept makeable from the pack; it ends held or at the first step that is not a craft (never a trip for wood), and is not asked again for 2,400 ticks when not makeable. Notes: "ladders: made ahead", "ladders held", "ladders not makeable".
 
 ## Issues 19 and 20: the way home and the End kit
 - Rows `home-eyes`, `home-sticks` and `home-table` are the way home's steps ([[forest-base]], [[way-home]]); `end-kit` (priority 17) provides three stone pickaxes, an iron sword and iron boots, made where the bot stands over the portal room ([[end-portal]]).
