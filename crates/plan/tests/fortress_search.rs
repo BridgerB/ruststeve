@@ -275,3 +275,45 @@ fn the_breach_takes_the_highest_brick_then_the_nearest() {
     let bricks = [(0, 43, 0), (1, 45, 0), (9, 45, 9), (2, 44, 0)];
     assert_eq!(breach_brick(&bricks), Some((1, 45, 0)));
 }
+
+/// The explore legs' progress invariant (fortress-search.md wall 6): failures with the feet near
+/// where the run began are counted; a failure farther off begins a new run; a walked leg ends it.
+#[test]
+fn explore_legs_that_stop_getting_farther_are_counted() {
+    use plan::explore_stuck::{STUCK_LEGS, Stuck};
+    let mut s = Stuck::default();
+    for i in 0..STUCK_LEGS {
+        assert!(!s.is_stuck(), "after {i}");
+        s.failed([0.5, 60.0, 0.5 + f64::from(i)]);
+    }
+    assert!(s.is_stuck());
+    s.failed([30.5, 60.0, 0.5]);
+    assert_eq!(s.legs, 1);
+    assert!(!s.is_stuck());
+    s.walked();
+    assert_eq!((s.from, s.legs), (None, 0));
+}
+
+/// Race 47126571691: a pocket in rock beside the fortress, every explore leg failing from it.
+/// Stuck, the search tunnel is cut instead of another walk; not stuck, nothing changes.
+#[test]
+fn stuck_explore_legs_take_the_search_tunnel() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
+    s.air((-1, 1), (60, 61), (-1, 1));
+    let w = load(&s, [0.5, 60.0, 0.5]);
+    let mut p = searcher();
+    assert!(p.unstick_explore(&w, 0, "test").is_none());
+    for _ in 0..plan::explore_stuck::STUCK_LEGS {
+        p.explore_leg_failed(&w);
+    }
+    let t = p.unstick_explore(&w, 0, "test");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("explore legs stuck: the search tunnel instead")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.stuck.switched, 1);
+    assert!(!p.travel.stuck.is_stuck());
+}

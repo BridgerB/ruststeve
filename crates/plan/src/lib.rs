@@ -70,7 +70,8 @@ pub mod fortress_way;
 // >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
 pub mod fortress_search;
 // >>> gen-g4
-pub mod fortress_breach;
+pub mod explore_stuck;
+pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
 pub mod reserve;
 // <<< G4
@@ -2529,6 +2530,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
+                        self.travel.stuck.walked(); // gen-g4
                         if walk.more.far {
                             self.far_fails = 0;
                         }
@@ -2622,6 +2624,7 @@ impl Plan {
                         );
                     }
                     Task::Explore(walk) => {
+                        self.explore_leg_failed(w); // gen-g4
                         self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                         self.note(
                             tick,
@@ -4549,9 +4552,19 @@ impl Plan {
                 (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= VISITED_NEAR
             })
         };
+        // gen-g4 (fortress-search.md wall 6): a try goes on the corridor's own list; `refuse`
+        // here left the dig below and the breach with every brick refused.
+        self.travel
+            .corridor_tried
+            .retain(|(_, until)| tick < *until);
+        let tried = |c: Cell, l: &[(Cell, u64)]| l.iter().any(|(t, _)| *t == c);
         let bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
             .into_iter()
-            .filter(|c| !visited(*c) && !self.refused_now(*c, tick))
+            .filter(|c| {
+                !visited(*c)
+                    && !self.refused_now(*c, tick)
+                    && !tried(*c, &self.travel.corridor_tried)
+            })
             .take(CANDIDATES_PER_TICK)
             .collect();
         for c in &bricks {
@@ -4564,7 +4577,9 @@ impl Plan {
                 Arrive::Goal,
                 tick,
             );
-            self.refuse(*c, tick);
+            self.travel
+                .corridor_tried
+                .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
                 self.note(
@@ -4588,6 +4603,10 @@ impl Plan {
         }
         // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
         if let Some(t) = self.fortress_breach(w, tick) {
+            return t;
+        }
+        if let Some(t) = self.unstick_explore(w, tick, "no spawner and no unvisited bricks in view")
+        {
             return t;
         }
         // <<< gen-g4
