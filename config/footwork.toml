@@ -65,6 +65,12 @@ lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
 
+# 75g: the danger line against a kind whose blow is given (`blow` below): no fight at or under
+# `danger_blows` of its blows and `danger_margin`, as goals.toml's danger_health (8) is two zombie
+# blows of 3 and a margin of 2.
+danger_blows = 2.0
+danger_margin = 2.0
+
 # 75e: a blaze's touch clock. Blaze$BlazeAttackGoal.tick (26.1.2 client jar, javap, probe
 # 47197382557) keeps one attackTime for the touch and the volley, counted down each tick: within
 # distanceToSqr < 4.0 of its target, with attackTime <= 0, it touches (doHurtTarget) and sets 20;
@@ -119,6 +125,10 @@ height = 0.5
 name = "wither_skeleton"
 width = 0.7
 height = 2.4
+# The health one blow took, measured: 9.8 to 4.6 in each of three blows that began the fortress
+# deaths of race 47215309473 (rs-l00-b03, b09, b11; an iron helmet and leggings worn), and the
+# wither effect after it. Two are 10.4: at 9.76 a bot entered the fight two blows from death.
+blow = 5.2
 
 [[kinds]]
 name = "enderman"

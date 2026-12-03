@@ -227,6 +227,9 @@ pub struct Defend {
     pub touch_stay_ticks: u32,
     #[serde(default)]
     pub touch_staying: bool,
+    /// 75g: the foe-aware danger line was noted this defend.
+    #[serde(default)]
+    pub foe_line_noted: bool,
     // <<< footwork (75)
 }
 
@@ -975,6 +978,22 @@ pub fn retreat_line(w: &World, rules: &SurvivalRules) -> f32 {
 /// The stance a foe of `kind` is met with: a retreat from a `never_fight` kind, under the danger
 /// line, and from a shooter at or under its own line (a fight begun at 9.9 with two blazes in
 /// touch ended in 20 ticks: blaze-fight wall 4).
+// >>> 75g
+/// The foe-aware danger line (`footwork::FootRules::danger_line`), when footwork is on and the
+/// health is at or under it: the line. A wither skeleton's blow takes 5.2, so two of them kill a
+/// bot the plain line (8) still sends into the fight.
+pub fn foe_danger(w: &World, kind: EntityKind) -> Option<f64> {
+    let line = crate::footwork::FootRules::compiled()
+        .ok()
+        .filter(|fr| fr.enabled)?
+        .danger_line(kind)?;
+    w.player
+        .health
+        .is_some_and(|h| f64::from(h) <= line)
+        .then_some(line)
+}
+// <<< 75g
+
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
@@ -983,7 +1002,12 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         .ok()
         .and_then(|fr| crate::footwork::swarm(w, &fr))
         .is_some();
-    if rules.never_fight.contains(&kind) || in_danger(w, rules) || hurt || swarmed {
+    if rules.never_fight.contains(&kind)
+        || in_danger(w, rules)
+        || hurt
+        || swarmed
+        || foe_danger(w, kind).is_some()
+    {
         Stance::Retreat
     } else {
         Stance::Fight
@@ -1038,6 +1062,19 @@ impl Defend {
     }
 
     pub fn new(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
+        let mut d = Self::begun(w, foe, kind, rules, tick);
+        // 75g: a fight not begun under its kind's own line, noted.
+        if let Some(line) = foe_danger(w, kind) {
+            d.foe_line_noted = true;
+            d.notes.push(format!(
+                "footwork: no fight with {kind:?} {foe} at health {:?}: its line is {line:.1}",
+                w.player.health
+            ));
+        }
+        d
+    }
+
+    fn begun(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let stance = stance_for(w, kind, rules);
         Self {
             foe,
@@ -1109,6 +1146,7 @@ impl Defend {
             touch_stays: 0,                                      // 75e
             touch_stay_ticks: 0,                                 // 75e
             touch_staying: false,                                // 75e
+            foe_line_noted: false,                               // 75g
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1804,7 +1842,17 @@ impl Defend {
                     self.kind, self.foe, w.player.health
                 ));
             }
+            // 75g: under its kind's own line, noted once.
+            let foe_line = foe_danger(w, self.kind);
+            if let Some(line) = foe_line.filter(|_| !self.foe_line_noted) {
+                self.foe_line_noted = true;
+                self.notes.push(format!(
+                    "footwork: no fight with {:?} {} at health {:?}: its line is {line:.1}",
+                    self.kind, self.foe, w.player.health
+                ));
+            }
             if in_danger(w, rules)
+                || foe_line.is_some()
                 || hurt
                 || stale
                 || swarmed.is_some()

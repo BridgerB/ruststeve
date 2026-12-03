@@ -50,6 +50,9 @@ pub struct FootRules {
     pub swarm: Swarm,
     /// 75e: a blaze's touch clock (`BlazeClock`).
     pub blaze: BlazeTouch,
+    /// 75g: the danger line against a kind with a `blow`: this many of its blows and the margin.
+    pub danger_blows: f64,
+    pub danger_margin: f64,
 }
 
 // >>> 75e: the blaze's touch clock (docs/problems/footwork.md "Issue 75e")
@@ -176,6 +179,9 @@ pub struct Size {
     pub name: String,
     pub width: f64,
     pub height: f64,
+    /// 75g: the health one of its blows takes, where it is more than the danger line allows for.
+    #[serde(default)]
+    pub blow: Option<f64>,
 }
 
 impl FootRules {
@@ -194,6 +200,16 @@ impl FootRules {
             .iter()
             .find(|s| EntityKind::from_name(&s.name) == Some(kind))
             .map(|s| (s.width, s.height))
+    }
+
+    /// 75g: the health at or under which a melee mob of `kind` is not fought: `danger_blows` of its
+    /// `blow` and `danger_margin`. `None` for a kind with no blow given (the plain danger line).
+    pub fn danger_line(&self, kind: EntityKind) -> Option<f64> {
+        self.kinds
+            .iter()
+            .find(|s| EntityKind::from_name(&s.name) == Some(kind))
+            .and_then(|s| s.blow)
+            .map(|b| self.danger_blows * b + self.danger_margin)
     }
 
     /// The distance from the mob's centre to the bot's, along either horizontal axis, inside
