@@ -135,7 +135,7 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 
 ### 3. The deep dark's way out
 - **What happened**: rs-l01-b10 (pale-garden) at y 8 to 9 beside sculk seen at (2, 13, 37): 168 relocations, each an explore leg 48 blocks off at the feet's height that failed `NoPath` in rock, to the cap.
-- **Fix**: stairs up and away from the sculk ("deep dark: stairs up from"); the old relocation only when stairs from the same cell just failed. Test: `feet_in_the_margin_of_seen_sculk_relocate`.
+- **Tried and reverted**: stairs up and away from the sculk (da6417be, "deep dark: stairs up from"). In arm C's pale-garden (race 47097159997) 5 bots cut them: 2 died to a warden's sonic boom (rs-l01-b09, b12, at 18,460 and 19,540, smelting 25 blocks from the sculk they had climbed beside), 1 to a skeleton, 2 made the kit; main's four races had no warden death. Each stair is a block broken within the margin, a vibration a sensor hears (16 calibrated), and a shrieker's third answer is a warden. Reverted; the relocation loop stays open. Next: leave on a walk with no digging (a route away from the sculk over cells already open), never a dig inside the margin.
 
 ### 4. The upper band
 - **Game fact** (brain/game/mc-iron.md, from the 26.1.2 jar): `ore_iron_upper` is 90 veins a chunk from y 80 to 384 peaking at 232, in every overworld biome: 0.19 veins a layer a chunk at y 130 against the middle band's 0.25 at 16, in stone, with no deepslate, lava caves or deep dark.

@@ -800,23 +800,7 @@ fn feet_in_the_margin_of_seen_sculk_relocate() {
     let mut w = chamber();
     set(&mut w, (-2, 20, -2), BlockKind::SculkShrieker);
     let mut p = Plan::new(Aim::IronKit);
-    // G3 (race 47056591081 rs-l01-b10: 168 relocations whose explore legs had no route through
-    // rock): first, stairs up and away from the sculk (east: it lies west and north, tied).
-    let t = p.iron_search(&w, &IRON, (0, 1), Some(16), true, 0);
-    match &t {
-        Some(Task::Stairs(s)) => assert!(s.up && s.dir == (1, 0), "{s:?}"),
-        other => panic!("stairs up, not {other:?}"),
-    }
-    assert!(
-        p.events
-            .iter()
-            .any(|e| e.what == "iron search: deep dark: stairs up from (0, 20, 0)"),
-        "{:#?}",
-        p.events
-    );
-    assert_eq!(p.iron.dark.climbs, 1);
-    // Back at the same cell at once (the stairs refused): the old relocation.
-    let t = p.iron_search(&w, &IRON, (1, 0), Some(16), true, 20);
+    let t = p.iron_search(&w, &IRON, (1, 0), Some(16), true, 0);
     assert!(matches!(t, Some(Task::Idle)), "{t:?}");
     assert!(
         p.events
@@ -826,8 +810,7 @@ fn feet_in_the_margin_of_seen_sculk_relocate() {
         p.events
     );
     assert!(p.events.iter().any(|e| e.what.starts_with("relocate (")));
-    assert_eq!(p.iron.dark.relocations, 2);
-    assert_eq!(p.iron.dark.climbs, 1);
+    assert_eq!(p.iron.dark.relocations, 1);
 }
 
 #[test]
