@@ -412,3 +412,14 @@ setup = [
   "execute at {bot} run setblock ~ ~2 ~ minecraft:lava",
 ]
 # <<< potions
+
+# >>> boats (issue 73c, docs/problems/boats.md; development only, never evidence or the
+# frontier): a boat in the kit at the spawn, for the trip's mechanics on a real server. On `shore`
+# the walks to the first log swim 24 to 40 cells in the first 3,600 ticks (race 46946316924 and
+# 47056481986), so the boat gate fires there before any wood could make a boat.
+[[start]]
+name = "dev-boat"
+stage = "in_world"
+place = "spawn"
+kit = [["oak_boat", 1]]
+# <<< boats
