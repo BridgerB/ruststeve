@@ -692,6 +692,10 @@ pub struct StructuresState {
     /// `DIG_WAY_TRIES`).
     #[serde(default)]
     pub dug: BTreeMap<Cell, u32>,
+    /// Chests under a sunk deck, by the holes begun in the deck over them (wall 12, at most
+    /// `DECK_TRIES`).
+    #[serde(default)]
+    pub holed: BTreeMap<Cell, u32>,
     /// The detour in hand.
     pub trip: Option<Trip>,
     /// The tick of the last look at the markers.
@@ -719,6 +723,74 @@ const SURVEY_RANGE: f64 = 2.5;
 /// leg nearer or within reach (`Plan::tunnel_toward`); three bound a chest 40 blocks up a peak
 /// (an estimate; the "dig a way" notes count the legs taken).
 pub const DIG_WAY_TRIES: u32 = 3;
+/// Holes cut in a sunk deck over one chest: the walk to the deck and its dig (an estimate; the
+/// "open the deck" notes count them).
+pub const DECK_TRIES: u32 = 2;
+/// A body floating in a water cell has its eyes about this far over the cell's floor (the
+/// player floats with its eyes at the surface: the cell's top, 1.0, plus a margin under
+/// `physics::EYE_HEIGHT` for the bob; an estimate the fetch's own reach check confirms).
+const FLOAT_EYE: f64 = 1.4;
+/// The deck blocks a hand opens quickly: a wreck's wood (the shipwreck templates are planks,
+/// slabs, stairs, fences, trapdoors and logs).
+const DECK_TAGS: [&str; 6] = [
+    "planks",
+    "wooden_slabs",
+    "wooden_stairs",
+    "wooden_fences",
+    "wooden_trapdoors",
+    "logs",
+];
+
+/// Wall 12: a wreck's chest under its sunk deck. A water cell `W` at or over the chest's column
+/// or beside it, with a wooden deck block `D` on it and air over `D` (the deck's top face
+/// seen), from which a body floating at `W` would reach the chest once `D` is gone: `(W, D)`,
+/// the nearest to the chest first. None when no such cell is known.
+pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
+    let at = |c: Cell| w.block_at(world::BlockPos::new(c.0, c.1, c.2));
+    let wood = |c: Cell| {
+        at(c).is_some_and(|k| {
+            DECK_TAGS
+                .iter()
+                .any(|t| data::generated::tags::block_tag(t).is_some_and(|s| s.contains(&k)))
+        })
+    };
+    let centre = [
+        f64::from(chest.0) + 0.5,
+        f64::from(chest.1) + 0.5,
+        f64::from(chest.2) + 0.5,
+    ];
+    let mut best: Option<(f64, Cell, Cell)> = None;
+    for dy in 0..=3 {
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                let wc = (chest.0 + dx, chest.1 + dy, chest.2 + dz);
+                if wc == chest || at(wc) != Some(BlockKind::Water) {
+                    continue;
+                }
+                let d = (wc.0, wc.1 + 1, wc.2);
+                if !wood(d) || at((d.0, d.1 + 1, d.2)) != Some(BlockKind::Air) {
+                    continue;
+                }
+                let eye = [
+                    f64::from(wc.0) + 0.5,
+                    f64::from(wc.1) + FLOAT_EYE,
+                    f64::from(wc.2) + 0.5,
+                ];
+                let r = (0..3)
+                    .map(|i| (eye[i] - centre[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                if r > crate::walk::REACH {
+                    continue;
+                }
+                if best.is_none_or(|(b, ..)| r < b) {
+                    best = Some((r, wc, d));
+                }
+            }
+        }
+    }
+    best.map(|(_, wc, d)| (wc, d))
+}
 /// Pickaxe uses kept to dig a way to a chest: `home::WOOD_TUNNEL_USES`'s 10, the same short
 /// dig through a wall or a slope.
 pub const DIG_WAY_USES: i32 = crate::home::WOOD_TUNNEL_USES;
@@ -1074,6 +1146,62 @@ impl Plan {
                 && self.structures.dug.get(c).copied().unwrap_or(0) < DIG_WAY_TRIES
                 && out_of_reach(*c)
         });
+        // Wall 12: a wreck's chest under its sunk deck, which no walk reaches (the walk does
+        // not dive): a hole in the deck over a water cell within reach of it, then one more
+        // fetch, floating there. No pickaxe needed: the deck is wood.
+        if !over
+            && let Some(c) = stuck
+            && self.structures.holed.get(&c).copied().unwrap_or(0) < DECK_TRIES
+            && let Some((water, deck)) = deck_over(w, c)
+        {
+            let n = self.structures.holed.get(&c).copied().unwrap_or(0) + 1;
+            self.structures.holed.insert(c, n);
+            self.structures.tried.remove(&c);
+            let why = format!(
+                "the {} at {}: no walk reached it, the deck over the water at {} is wood; try {n} of {DECK_TRIES}",
+                trip.kind.name(),
+                fmt_cell(trip.centre),
+                fmt_cell(water)
+            );
+            let in_reach = eye.is_some_and(|e| {
+                let m = [
+                    f64::from(deck.0) + 0.5,
+                    f64::from(deck.1) + 0.5,
+                    f64::from(deck.2) + 0.5,
+                ];
+                (0..3).map(|i| (e[i] - m[i]).powi(2)).sum::<f64>().sqrt() <= crate::walk::REACH
+            });
+            if in_reach {
+                self.note(
+                    tick,
+                    format!(
+                        "structure chest: open the deck at {} for {}",
+                        fmt_cell(deck),
+                        fmt_cell(c)
+                    ),
+                    why,
+                );
+                return Some(Task::Dig(crate::dig::Dig::new(w, deck, tick)));
+            }
+            let mut walk = Walk::to_block(deck, tick);
+            if walk.route_now(w, tick) {
+                self.note(
+                    tick,
+                    format!(
+                        "structure chest: to the deck at {} over {}",
+                        fmt_cell(deck),
+                        fmt_cell(c)
+                    ),
+                    why,
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.note(
+                tick,
+                format!("structure chest: no way to the deck at {}", fmt_cell(deck)),
+                why,
+            );
+        }
         if !over
             && let Some(c) = stuck
             && crate::endermen::pickaxe_uses_left(w) >= DIG_WAY_USES

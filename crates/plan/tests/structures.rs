@@ -629,3 +629,68 @@ fn a_village_survey_goes_to_the_smiths_job_blocks_first() {
     assert!(s[1].ends_with("at the grindstone (24, 64, 0)"), "{s:#?}");
     assert!(s[2].ends_with("at the lectern (0, 64, -24)"), "{s:#?}");
 }
+
+/// Wall 12: a wreck's chest under its sunk deck (smoke 47121787808, wreck-treasure: 28 fetches
+/// "no way within reach"). The trip walks to the deck over a water cell within reach of the
+/// chest, then digs it open (no pickaxe: the deck is wood), each said, and fetches once more.
+#[test]
+fn a_chest_under_a_sunk_deck_gets_a_hole_in_the_deck() {
+    const CHEST: (i32, i32, i32) = (8, 60, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> = Vec::new();
+    for x in 7..=9 {
+        for z in -1..=1 {
+            for y in 60..=62 {
+                blocks.push(((x, y, z), BlockKind::Water));
+            }
+            blocks.push(((x, 63, z), BlockKind::SpruceSlab));
+        }
+    }
+    blocks.push((CHEST, BlockKind::Chest));
+    let near = |at: [f64; 3]| {
+        let mut w = world(3, &blocks, at);
+        let air = Some(state(BlockKind::Air));
+        let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+        let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+        w.memory.record(seen, 5);
+        see(&mut w, (12, 64, 2), BlockKind::CryingObsidian, 10);
+        see(&mut w, (13, 64, 3), BlockKind::Netherrack, 11);
+        see(&mut w, (11, 64, 1), BlockKind::Obsidian, 12);
+        w
+    };
+    let notes = |p: &Plan| {
+        p.events
+            .iter()
+            .map(|e| format!("{} ({})", e.what, e.why))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        plan::structures::deck_over(&near([0.5, 64.0, 0.5]), CHEST),
+        Some(((8, 62, 0), (8, 63, 0)))
+    );
+    // Far from the deck: the fetch fails, then a walk to the deck.
+    let w = near([0.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    let t = p.structures_gate(&w, Task::Idle, 200);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|e| e.starts_with("structure chest: to the deck at (8, 63, 0) over (8, 60, 0)")),
+        "{t:?} {n:#?}"
+    );
+    assert!(matches!(t, Task::Explore(_)), "{t:?}");
+    // On the deck, within reach of it: the fetch once more, then the deck dug.
+    let w = near([8.5, 64.0, 2.5]);
+    let t = p.structures_gate(&w, Task::Idle, 300);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    let t = p.structures_gate(&w, Task::Idle, 400);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|e| e.starts_with("structure chest: open the deck at (8, 63, 0) for (8, 60, 0)")),
+        "{t:?} {n:#?}"
+    );
+    assert!(matches!(t, Task::Dig(_)), "{t:?}");
+    assert_eq!(p.structures.holed.get(&CHEST), Some(&2));
+}
