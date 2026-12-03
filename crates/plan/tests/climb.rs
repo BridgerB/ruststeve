@@ -292,6 +292,46 @@ fn a_planned_climb_lays_ladders_when_it_holds_them() {
 }
 
 #[test]
+fn no_ladder_is_laid_with_a_skeleton_in_range() {
+    // 72b: the same pit with a skeleton on the rim six blocks off. A bot on a ladder cannot
+    // fight back, so the walk plans with none held and says why (race 47071064151's
+    // rs-l00-b08 was shot dead laying rungs under one).
+    let target = (8, 64, 5);
+    let goal = Goal::Block { pos: target };
+    let mut w = pit();
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 50,
+        uuid: [50; 16],
+        kind: data::EntityKind::Skeleton.id(),
+        x: 8.5,
+        y: 64.0,
+        z: 2.5,
+        velocity: [0.0; 3],
+    }));
+    let mut walk = Walk::new(target, goal, Arrive::Goal, 0);
+    let mut said = Vec::new();
+    let mut acts = Vec::new();
+    for tick in 1..=40 {
+        let (_, _) = walk.step(&w, tick);
+        let (a, notes) = walk.take_out();
+        acts.extend(a);
+        said.extend(notes.into_iter().map(|(what, _)| what));
+    }
+    assert!(
+        said.iter().any(|s| s == "walk: no ladders under a shooter"),
+        "{said:?}"
+    );
+    assert!(
+        !said.iter().any(|s| s == "walk: route lays ladders"),
+        "{said:?}"
+    );
+    assert!(
+        !acts.iter().any(|a| matches!(a, world::Act::UseOn { .. })),
+        "{acts:?}"
+    );
+}
+
+#[test]
 fn ladders_are_due_at_a_table_from_the_pack_only() {
     // 72b: under two ladders held, a table at hand and a craft's sticks over the kept ones in
     // the pack: due. No table, or two held, or the wood short: not.
