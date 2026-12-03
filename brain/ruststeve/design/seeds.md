@@ -5,8 +5,8 @@ type: reference
 tags: [seeds, worlds, race, relay, measurement, generalising]
 aliases: [seeds.toml, xtask seeds, xtask seed, server --seed, level-seed, race seed, typecraft, seed coupling, known geography]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@d30112b7
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@46b17553
 sourceRefs:
   - "ruststeve:crates/results/src/config.rs#pub struct Seeds {"
   - "ruststeve:crates/results/src/config.rs#pub enum SeedValue {"
@@ -15,7 +15,7 @@ sourceRefs:
   - "ruststeve:config/race.toml#seed = \"typecraft\""
   - "ruststeve:crates/plan/src/arrival.rs#pub const FOOD_POINT: [f64; 2] = [1648.0, -16.0];"
   - "ruststeve:crates/bot/src/lib.rs#p.spikes.geography = end_spikes(\"config/end.toml\");"
-  - "ruststeve:config/goals.toml#travel_way = [[440, 60], [488, -111]]"
+  - "ruststeve:config/goals.toml#travel_way = []"
   - "ruststeve:crates/plan/src/end.rs#pub const BRIDGE_FLOOR: i32 = 52;"
   - "ruststeve:config/seeds.toml#tests = \"a shore spawn by a warm ocean: water and a coast from the first minute\""
 related:
@@ -59,7 +59,7 @@ typecraft matched `config/end.toml` exactly, which checks the method. These fact
 ## Seed coupling
 The win's lineage put the world's own geography into the bot, under Bridger's 2026-11-24 ruling that known geography may steer the bot to win. That geography is right only on `typecraft`. The full audit is in `docs/problems/seeds.md`. The walls, the values the bot reads, are:
 - `plan::arrival::FOOD_POINT`, the `typecraft` stronghold;
-- `[pearls] travel_way` and `hunt_point`, that world's warped forest;
+- `[pearls] travel_way` and `hunt_point`, that world's warped forest (gen-g4, 2026-12-03: `travel_way` is empty and `hunt_point_seen` picks the point from the forests seen; judge pending);
 - `[home] way`, `portal` and `bridges`, that lineage's Nether route;
 - `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room;
 - `config/end.toml`'s `[[spike]]` rows, read as geography by `bot::end_spikes`.
