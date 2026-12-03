@@ -681,6 +681,28 @@ pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// A seal is placed only this near the eye (`walk::REACH` 4 plus half a block for the far corner).
 pub const SEAL_REACH: f64 = 4.5;
 
+// >>> gen-g4 (docs/problems/seeds.md wall 4)
+/// The Nether's blocks per overworld block (the jar's dimension type the_nether, coordinate_scale
+/// 8): a portal lit in the Nether by the game stands near the overworld portal's x / 8, z / 8.
+pub const NETHER_SCALE: i32 = 8;
+
+/// The overworld portal on record nearest `feet` once scaled into the Nether (x and z divided by
+/// `NETHER_SCALE`, the feet's height), as a Nether cell.
+pub fn portal_scaled(w: &World, feet: Cell) -> Option<Cell> {
+    w.memory
+        .indexed_in_dimension(OVERWORLD, BlockKind::NetherPortal)
+        .into_iter()
+        .map(|c| {
+            (
+                c.0.div_euclid(NETHER_SCALE),
+                feet.1,
+                c.2.div_euclid(NETHER_SCALE),
+            )
+        })
+        .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c))
+}
+// <<< gen-g4
+
 /// The nearest nether portal block on record in `dim` within `chunks` chunk columns of `at` (a
 /// ring over memory's index of sightings, so a portal seen hundreds of blocks back counts; never a
 /// block not seen), lowered to the bottom of its column of portal blocks (where the feet go).
@@ -2284,10 +2306,18 @@ impl Plan {
             return self.ender.home.portal;
         }
         self.ender.home.portal_at = Some(tick);
+        // >>> gen-g4 (docs/problems/seeds.md wall 4): no Nether portal on record, the overworld
+        // portal's place scaled by the game's 8 (the jar's the_nether coordinate_scale), then the
+        // config's geography (none since gen-g4).
+        let feet_now = path::feet_cell(body.pos);
         let (found, from) = match portal_far(w, NETHER, body.pos, r.portal_chunks) {
             Some(c) => (Some(c), "memory"),
-            None => (r.portal.map(|[x, y, z]| (x, y, z)), "geography"),
+            None => match portal_scaled(w, feet_now) {
+                Some(c) => (Some(c), "the overworld portal / 8"),
+                None => (r.portal.map(|[x, y, z]| (x, y, z)), "geography"),
+            },
         };
+        // <<< gen-g4
         if found != self.ender.home.portal {
             let feet = path::feet_cell(body.pos);
             self.note(

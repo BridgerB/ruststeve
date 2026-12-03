@@ -1911,3 +1911,24 @@ fn out_of_the_portal_over_a_drop_the_landing_is_the_target() {
         notes(&p)
     );
 }
+
+/// gen-g4 (docs/problems/seeds.md wall 4): no Nether portal on record, the overworld portal's
+/// place scaled by 8 into the Nether, the nearest of two, at the feet's height.
+#[test]
+fn no_nether_portal_known_the_overworld_one_scaled_by_eight() {
+    let mut w = nether();
+    assert_eq!(home::portal_scaled(&w, (8, 64, 8)), None);
+    remember(
+        &mut w,
+        home::OVERWORLD,
+        (176, 70, -161),
+        BlockKind::NetherPortal,
+    );
+    remember(
+        &mut w,
+        home::OVERWORLD,
+        (4000, 70, 4000),
+        BlockKind::NetherPortal,
+    );
+    assert_eq!(home::portal_scaled(&w, (8, 64, 8)), Some((22, 64, -21)));
+}

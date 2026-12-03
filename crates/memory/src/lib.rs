@@ -928,6 +928,21 @@ impl Memory {
     }
     // <<< seeded (gen)
 
+    // >>> gen-g4 (docs/problems/seeds.md wall 4)
+    /// Every position in `dimension` whose latest sighting is `kind`, from the index, in key
+    /// order; empty when `kind` is not one of `INDEXED` or the store predates the index.
+    pub fn indexed_in_dimension(&self, dimension: &str, kind: BlockKind) -> Vec<Cell> {
+        if self.unindexed || !INDEXED.contains(&kind) {
+            return Vec::new();
+        }
+        self.by_kind
+            .iter()
+            .filter(|((d, _, _, k), _)| d == dimension && *k == kind)
+            .flat_map(|(_, set)| set.iter().copied())
+            .collect()
+    }
+    // <<< gen-g4
+
     /// The positions in one chunk column whose latest sighting is `kind`, from the index: `None`
     /// when `kind` is not one of `INDEXED` or the store predates the index (scan `in_column`).
     pub fn indexed_in_column(
