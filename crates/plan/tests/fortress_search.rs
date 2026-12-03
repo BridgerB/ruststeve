@@ -112,8 +112,9 @@ fn open_ground_is_walked_before_any_tunnel() {
 #[test]
 fn a_chasm_on_the_leg_is_bridged_in_the_open() {
     let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
-    s.air((16, 39), (32, 57), (-8, 8));
-    s.lava_lake((16, 39), (-8, 8), 31, 4);
+    // Across every loaded column (z -16 to 15), so no walk goes round it.
+    s.air((16, 39), (32, 57), (-16, 15));
+    s.lava_lake((16, 39), (-16, 15), 31, 4);
     let mut w = load(&s, [0.5, 58.0, 0.5]);
     give(&mut w, 0, ItemKind::Netherrack, 64);
     let mut p = searcher();
