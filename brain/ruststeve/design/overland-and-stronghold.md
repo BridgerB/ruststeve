@@ -5,8 +5,8 @@ type: reference
 tags: [plan, overworld, stronghold, travel, stairs, tunnel]
 aliases: [overland, overland_task, stronghold_task, Room, room_of, stand_target, portal room, infested]
 status: draft
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@a5a7aa4
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@a932efa
 sourceRefs:
   - "ruststeve:crates/plan/src/overland.rs#pub fn overland_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/overland.rs#pub fn top(w: &World, x: i32, z: i32, near_y: i32) -> Option<Top> {"
@@ -42,7 +42,7 @@ Issue 19 (#24), parts e and f: from the overworld surface with the eyes' fix in 
 ## The stronghold (`crates/plan/src/stronghold.rs`)
 - `room_of` (pure): the ring's centre is the one cell every frame seen is a ring member of (three a side, two out), else the middle of the frames' bounds; the feet's floor is two under the frames (the `PortalRoom` piece: frames at y 3, floor at y 0).
 - `stand_target`: a standing cell inside the `portal_room` stage's own box (`world::stage::ROOM_HALF`, `ROOM_BELOW`, `ROOM_ABOVE`, so the stage cannot miss it by rounding), nearest the bot, out of the ring, with no lava within two at the feet's and the floor's height (the pool under the ring, the side pools by the door).
-- **Way in**: a far walk on the surface toward the room first while it is more than the floor's depth, `approach` and 8 off (`stronghold_surface`, 6 walks at most); then dry stairs (`Stairs::dry`) down, toward the target while they end 10 or more off the centre, else away from it; a leg from the same cell turns a quarter, four end the stairs. At the floor's height the travel tunnel (`tunnel_toward`) breaks in; a plain walk only within 24 at that height. Within `STAIR_LEG` 6 of the floor's height `at_floor` latches and the tunnel has the way, stairs only its fallback; at the tunnel's end near the standing cell, a walk (a drop in) or a wall step.
+- **Way in**: a far walk on the surface toward the room first while it is more than the floor's depth, `approach` and 8 off (`stronghold_surface`, 6 walks at most); then dry stairs (`Stairs::dry`) down, toward the target while they end 10 or more off the centre, else away from it; a leg from the same cell turns a quarter, four end the stairs. At the floor's height the travel tunnel (`tunnel_toward`) breaks in; a plain walk only within 24 at that height. Within `STAIR_LEG` 6 of the floor's height `at_floor` latches and the tunnel has the way, stairs only its fallback; at the tunnel's end near the standing cell, a walk (a drop in) or a wall step, never for a target straight overhead (`stronghold wall step: brick overhead`: the stairs up take the height) and never more than `wall_stalls` steps no nearer it (`stronghold wall step stalled`; docs/problems/end-kit-down.md wall 3).
 - **Infested blocks** are never opened: `stairs::refusal` refuses them and the tunnel's route reads them as walls.
 - **Inside**: the spawner broken, the standing cell walked to, a nook sealed; then the wait (issue 20 starts there).
 - **No frame at the fix**: dry stairs down to `search_y` once (`descended` latches: a spiral leg that climbs never starts the stairs again), then a square spiral of tunnel legs, toward stone bricks seen exposed first. Where the tunnel ends short of a brick (its reach is 5 to the cell, a dig's 4 from the eye) a wall step digs the head and feet cells toward it and walks in; in reach the brick is broken, `wall_breaks` at most (race 45689919380 lane 0 stood at the wall and turned away).

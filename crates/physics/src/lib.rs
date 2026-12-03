@@ -19,6 +19,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod boat;
+
 /// One game tick: the server runs twenty a second; "per tick" below means per one of these.
 pub const TICK_MS: u64 = 50;
 /// Blocks per tick², subtracted from vy each tick.

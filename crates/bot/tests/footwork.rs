@@ -608,3 +608,76 @@ fn under_the_lava_lake_level_a_pillar_not_a_shaft() {
     let di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
     assert_eq!(di.phase, plan::dig_in::Phase::Dig);
 }
+
+/// A silverfish fits beside the body in a shaft (docs/problems/end-kit-down.md wall 4: race
+/// 46943275877 sealed in with them, health 19 to 0): three are fought, never dug in from.
+#[test]
+fn silverfish_are_fought_not_dug_in_from() {
+    let r = rules();
+    let mut w = floor(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
+    for (i, p) in [[1.7, 64.0, 0.5], [0.5, 64.0, 2.0], [-1.5, 64.0, 0.5]]
+        .iter()
+        .enumerate()
+    {
+        add(
+            &mut w,
+            20 + i32::try_from(i).unwrap(),
+            EntityKind::Silverfish,
+            *p,
+        );
+    }
+    assert_eq!(footwork::swarm(&w, &foot_rules()), None);
+    let mut d = Defend::new(&w, 20, EntityKind::Silverfish, &r, 0);
+    assert_eq!(d.stance, Stance::Fight);
+    for t in 1..4 {
+        let _ = d.step(&w, &r, t);
+    }
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("small swarm fought")),
+        "{:?}",
+        d.notes
+    );
+    // Under the danger line it is a retreat, and still no shaft.
+    w.player.health = Some(r.danger_health - 1.0);
+    let mut d = Defend::new(&w, 20, EntityKind::Silverfish, &r, 0);
+    for t in 1..4 {
+        let _ = d.step(&w, &r, t);
+    }
+    assert!(d.dig_in.is_none());
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("dig in refused: ")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// A silverfish that came into the held shaft ends the hold.
+#[test]
+fn a_silverfish_in_the_shaft_ends_the_hold() {
+    let r = rules();
+    let mut w = shaft(true);
+    for (i, p) in [[1.5, 64.0, 0.5], [0.5, 64.0, 1.5], [-0.5, 64.0, 0.5]]
+        .iter()
+        .enumerate()
+    {
+        add(
+            &mut w,
+            40 + i32::try_from(i).unwrap(),
+            EntityKind::Spider,
+            *p,
+        );
+    }
+    let mut d = Defend::new(&w, 40, EntityKind::Spider, &r, 0);
+    d.dig_in = Some(plan::dig_in::DigIn::held(&w, 0));
+    let _ = d.step(&w, &r, 1);
+    assert!(d.dig_in.is_some(), "{:?}", d.notes);
+    add(&mut w, 50, EntityKind::Silverfish, [0.3, 61.0, 0.3]);
+    let _ = d.step(&w, &r, 2);
+    assert!(d.dig_in.is_none());
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("dig in broken: ")),
+        "{:?}",
+        d.notes
+    );
+}

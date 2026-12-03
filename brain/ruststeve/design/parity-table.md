@@ -6,7 +6,7 @@ tags: [parity, sim, measurement, capture, moments, real]
 aliases: [barter rows, p01-barter-hand, piglin rows, barter script, b01-bow-still, b02-bow-walk, bowmob script, walk rows, arrowed, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@8f79d2bc
+verifiedAgainst: ruststeve@4c0b0a1b
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -56,6 +56,8 @@ A sim number counts only after the model agrees with a real server at the same m
 - **Swim rows** (issue 71, docs/problems/swim.md): `p04-swim-up` (jump held on the floor of a pool 3 deep, `keys:j:0`), `p04-swim-across` (forward and jump east along a channel 4 deep, `keys:fj:270`), `p04-wade-out` (1-deep water to a bank one up), `p04-air` (a water-filled tunnel, no water breathing). The class gains `air` (`Air`: full, losing, out; full for results from before). `TOLERANCE` 192.
 
 - **Climb rows** (issue 72, docs/problems/climb.md): `p05-ladder-up` (a ladder 10 high, jump held, a roof holding the head at the top), `p05-ladder-down` (a slide down a ladder 11 high), `p05-ladder-hold` (the same, sneaking), `p05-vine-up` (twisting vines 10 high, jump held). `TOLERANCE` 196.
+
+- **Boat rows** (issue 73, docs/problems/boats.md): `p06-boat-board`, `-straight` (20 blocks), `-turn`, `-leave` (shift at the far bank), `-pick` (blows until the boat breaks), script `boat:<mode>`, in a walled stone basin with an oak boat summoned.
 
 ## What the table found
 The first table matched 19 of 50. Each cause was named from a recording, then fixed:
