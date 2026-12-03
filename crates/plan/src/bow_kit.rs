@@ -84,6 +84,10 @@ pub struct BowKitRules {
     /// this many stretches a run, and `string_tunnel_tries` a spider (wall 10).
     pub string_tunnels: u32,
     pub string_tunnel_tries: u32,
+    /// Wall 13: ticks "no bow on the way" holds before the bow is tried again, and the reach of a
+    /// remembered table walked to for it.
+    pub bow_retry: u64,
+    pub bow_table_reach: f64,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -120,6 +124,8 @@ impl Default for BowKitRules {
             spider_hit_ticks: 20.0,
             string_tunnels: 0,
             string_tunnel_tries: 0,
+            bow_retry: u64::MAX,
+            bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
         }
@@ -257,6 +263,10 @@ pub struct BowKitState {
     /// Spiders in string reach passed by a gate (not dark, unseen, the armour's guards), noted
     /// once each (wall 11).
     pub string_passed: Vec<i32>,
+    /// When "no bow on the way" was last said, and the walks begun to a table for the bow (wall
+    /// 13).
+    pub bow_over_at: Option<u64>,
+    pub table_walks: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -749,9 +759,19 @@ impl Plan {
     /// The bow alone from 3 string held, where the bot stands (the win line's room row: a
     /// table placed or crafted from what is held, no trip for wood). Noted once when over.
     fn bow_kit_bow_here(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if self.bow_kit.row_said.as_deref() == Some(BOW_HERE_OVER) {
+        // >>> spiders (76, wall 13): "over" was for good, so a bot that gained wood or came near
+        // a table never made its bow (typecraft 47181744888 b08: 4 string from 39,420, 2 arrows
+        // from 40,280, no bow to the cap). The verdict holds `bow_retry` ticks.
+        let r = self.bow_kit_rules(tick);
+        if self.bow_kit.row_said.as_deref() == Some(BOW_HERE_OVER)
+            && self
+                .bow_kit
+                .bow_over_at
+                .is_some_and(|t| tick < t + r.bow_retry)
+        {
             return None;
         }
+        // <<< spiders
         let er = self.table.as_ref()?.end_kit.clone();
         let row = crate::make::Row {
             id: end_portal::BOW_ROOM_ROW.to_owned(),
@@ -770,7 +790,36 @@ impl Plan {
                 Some(t.unwrap_or(Task::Idle))
             }
             RowStep::Over(why) => {
+                // >>> spiders (76, wall 13): a table remembered further than the row's own search
+                // (TABLE_SEARCH) and within `bow_table_reach` is walked to; the row crafts there.
+                let held_table = craft::count(w, ItemKind::CraftingTable) > 0;
+                if !held_table
+                    && self.near_block(w, BlockKind::CraftingTable, tick).is_none()
+                    && let Some(c) =
+                        self.near_block_within(w, BlockKind::CraftingTable, r.bow_table_reach, tick)
+                {
+                    let mut walk =
+                        Walk::new(c, Goal::Near { pos: c, range: 3.0 }, Arrive::Goal, tick);
+                    if walk.route_now(w, tick) && walk.ends_in_reach() {
+                        self.bow_kit.table_walks += 1;
+                        let d = w.body.map_or(0.0, |b| {
+                            dist(
+                                b.pos,
+                                [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+                            )
+                        });
+                        self.note(
+                            tick,
+                            format!("bow kit: to the table at {c:?} for the bow"),
+                            format!("{why}; {d:.0} off, walk {}", self.bow_kit.table_walks),
+                        );
+                        return Some(Task::Explore(walk));
+                    }
+                    self.refuse(c, tick);
+                }
+                // <<< spiders
                 self.bow_kit.row_said = Some(BOW_HERE_OVER.to_owned());
+                self.bow_kit.bow_over_at = Some(tick);
                 self.note(
                     tick,
                     format!("bow kit: no bow on the way ({why})"),

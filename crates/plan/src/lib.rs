@@ -7400,6 +7400,17 @@ impl Plan {
     /// nearest first; one refused (a walk to it failed) does not count, so an unreachable table is
     /// replaced instead of walked at.
     pub fn near_block(&self, w: &World, kind: data::BlockKind, tick: u64) -> Option<Cell> {
+        self.near_block_within(w, kind, TABLE_SEARCH, tick)
+    }
+
+    /// `near_block` within `reach` (76, bow-mobs wall 13: the bow's walk to a table further off).
+    pub fn near_block_within(
+        &self,
+        w: &World,
+        kind: data::BlockKind,
+        reach: f64,
+        tick: u64,
+    ) -> Option<Cell> {
         let body = w.body?;
         let dim = w.dimension.as_ref()?.name.clone();
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
@@ -7407,7 +7418,7 @@ impl Plan {
             (body.pos[0].floor() as i32) >> 4,
             (body.pos[2].floor() as i32) >> 4,
         );
-        let r = (TABLE_SEARCH as i32 >> 4) + 1;
+        let r = (reach as i32 >> 4) + 1;
         let mut best: Option<(f64, Cell)> = None;
         for dx in -r..=r {
             for dz in -r..=r {
@@ -7424,9 +7435,7 @@ impl Plan {
                     let (x, y, z) = s.pos;
                     let c = [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5];
                     let d = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
-                    if d <= TABLE_SEARCH
-                        && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc))
-                    {
+                    if d <= reach && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc)) {
                         best = Some((d, s.pos));
                     }
                 }

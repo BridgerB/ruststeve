@@ -1715,6 +1715,13 @@ spider_hit_ticks = 20.0
 # thousands of ticks (far-fortress b11). 4 a spider, 24 a run: judgements, judged on the races.
 string_tunnels = 24
 string_tunnel_tries = 4
+# Wall 13: "no bow on the way" (no table, no wood) held for good, so typecraft 47181744888 b08 kept
+# 4 string and 2 arrows from 40,280 to the cap with no bow; its last table was 100 off. The verdict
+# now holds this long (2 game minutes, a judgement) before the bow is tried again ...
+bow_retry = 2400
+# ... and a table remembered within this (and beyond the row's own TABLE_SEARCH, 64) is walked to,
+# on a found route. 128: twice the table search, a judgement.
+bow_table_reach = 128.0
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

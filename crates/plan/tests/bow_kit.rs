@@ -394,6 +394,81 @@ fn the_flow_closing_the_kit_writes_its_reason_once() {
     assert!(q.bow_kit.ended.is_none());
 }
 
+// Wall 13: typecraft 47181744888 b08 held 4 string and 2 arrows to the cap with no bow; its
+// "no bow on the way (no wood underground)" held for good and its table was 100 off.
+#[test]
+fn three_string_and_no_wood_walk_to_a_table_further_off_and_retry_later() {
+    let mut w = ready_world();
+    let col = Arc::new(Column {
+        min_y: 0,
+        sections: {
+            let mut s = vec![section(BlockKind::Dirt); 4];
+            s.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+            s
+        },
+    });
+    for x in 3..=6 {
+        for z in -2..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for s in [9, 12] {
+        w.inventory.slots.remove(&s);
+    }
+    w.inventory.slots.insert(13, (ItemKind::String, 3));
+    // A roof: under ground, as b08 was.
+    set(&mut w, (0, 67, 0), BlockKind::Stone);
+    set(&mut w, (80, 64, 0), BlockKind::CraftingTable);
+    let seen = memory::Seen::check(
+        "minecraft:overworld",
+        (80, 64, 0),
+        state(BlockKind::CraftingTable),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: to the table at (80, 64, 0) for the bow"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.table_walks, 1);
+    // With no table in reach the verdict is said, held bow_retry (2,400) ticks, then tried again.
+    let mut w2 = ready_world();
+    for s in [9, 12] {
+        w2.inventory.slots.remove(&s);
+    }
+    w2.inventory.slots.insert(13, (ItemKind::String, 3));
+    set(&mut w2, (0, 67, 0), BlockKind::Stone);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    let _ = p.bow_kit_string_step(&w2, 100);
+    let said = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("bow kit: no bow on the way"))
+            .count()
+    };
+    assert_eq!(said(&p), 1, "{:?}", told(&p));
+    let _ = p.bow_kit_string_step(&w2, 2000);
+    assert_eq!(said(&p), 1, "{:?}", told(&p));
+    let _ = p.bow_kit_string_step(&w2, 2600);
+    assert_eq!(said(&p), 2, "{:?}", told(&p));
+}
+
 #[test]
 fn after_the_kit_a_cobweb_on_the_way_down_is_cut_before_the_nether() {
     let mut w = ready_world();
