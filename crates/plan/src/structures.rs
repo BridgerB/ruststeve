@@ -136,6 +136,14 @@ pub struct CountsAs {
     pub item: String,
     #[serde(rename = "as")]
     pub counts: Vec<(String, i64)>,
+    /// Items of this kind that make the counts once: nine iron nuggets craft one ingot
+    /// (`iron_ingot_from_nuggets`). Held items count in whole sets only.
+    #[serde(default = "one")]
+    pub per: i64,
+}
+
+fn one() -> i64 {
+    1
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -376,7 +384,7 @@ impl Want {
             let n = w.inventory.count(k);
             for (base, per) in &row.counts {
                 if let Some(b) = item(base) {
-                    *held.entry(b).or_insert(0) += n * per;
+                    *held.entry(b).or_insert(0) += n / row.per.max(1) * per;
                 }
             }
         }
@@ -432,7 +440,7 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         if let Some(row) = rules.counts_as.iter().find(|c| &c.item == name) {
             for (b, per) in &row.counts {
                 let e = base.entry(b.clone()).or_default();
-                e.0 += n * *per as f64;
+                e.0 += n * *per as f64 / row.per.max(1) as f64;
                 e.1.insert(name.clone());
             }
         }
@@ -1867,6 +1875,34 @@ mod tests {
             decide(&r, s, feet, &past),
             Decision::Refuse { .. }
         ));
+    }
+
+    /// Wall 12: a ruin's or a wreck's iron is mostly nuggets; nine count as an ingot, so they
+    /// are worth taking and are taken.
+    #[test]
+    fn iron_nuggets_count_nine_to_an_ingot_and_are_taken() {
+        let r = rules().unwrap();
+        let seen = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((60, 70, 0)),
+        );
+        let lacking = Want {
+            held: BTreeMap::new(),
+            food: 0,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let v = value(&r, &seen[0], &lacking);
+        assert!(v.take.contains(&(ItemKind::IronNugget, 64)), "{:?}", v.take);
+        let iron = v
+            .parts
+            .iter()
+            .find(|(n, _)| n == "iron_ingot")
+            .map(|(_, t)| *t)
+            .unwrap_or(0.0);
+        // The ruin's 8.141 nuggets are 0.9 of an ingot, its flint and steel's 0.603 one more.
+        let ingots = (8.141 / 9.0 + 0.603) * 1380.0 * seen[0].confidence;
+        assert!((iron - ingots).abs() < 1.0, "{iron} against {ingots}");
     }
 
     #[test]

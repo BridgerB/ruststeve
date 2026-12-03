@@ -230,6 +230,13 @@ as = [["iron_ingot", 1], ["flint", 1]]
 [[counts_as]]
 item = "iron_pickaxe"
 as = [["iron_ingot", 3]]
+# Nine nuggets craft an ingot at a table (iron_ingot_from_nuggets; the needs planner makes a
+# producer row of every recipe). Smoke 47121787808: a wreck's treasure chest showed 2 iron ingots
+# and 19 iron nuggets, and only the ingots were taken (wall 12).
+[[counts_as]]
+item = "iron_nugget"
+as = [["iron_ingot", 1]]
+per = 9
 [[counts_as]]
 item = "iron_sword"
 as = [["iron_ingot", 2]]
