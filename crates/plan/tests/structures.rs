@@ -693,4 +693,6 @@ fn a_chest_under_a_sunk_deck_gets_a_hole_in_the_deck() {
     );
     assert!(matches!(t, Task::Dig(_)), "{t:?}");
     assert_eq!(p.structures.holed.get(&CHEST), Some(&2));
+    // The dig stands in water on purpose: a water trap waits for it.
+    assert!(p.structures.in_deck_work(&t), "{t:?}");
 }

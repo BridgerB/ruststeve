@@ -696,6 +696,13 @@ pub struct StructuresState {
     /// `DECK_TRIES`).
     #[serde(default)]
     pub holed: BTreeMap<Cell, u32>,
+    /// The deck block being opened and the chest under it: its dig and the fetch after it are
+    /// in water on purpose (`in_deck_work`).
+    #[serde(default)]
+    pub deck: Option<(Cell, Cell)>,
+    /// A water trap has waited for this deck's work (noted once a deck).
+    #[serde(default)]
+    pub deck_waited: bool,
     /// The detour in hand.
     pub trip: Option<Trip>,
     /// The tick of the last look at the markers.
@@ -723,9 +730,9 @@ const SURVEY_RANGE: f64 = 2.5;
 /// leg nearer or within reach (`Plan::tunnel_toward`); three bound a chest 40 blocks up a peak
 /// (an estimate; the "dig a way" notes count the legs taken).
 pub const DIG_WAY_TRIES: u32 = 3;
-/// Holes cut in a sunk deck over one chest: the walk to the deck and its dig (an estimate; the
-/// "open the deck" notes count them).
-pub const DECK_TRIES: u32 = 2;
+/// Tries at a sunk deck over one chest: the walk to the deck, its dig, and one more dig (smoke
+/// 47151088280: the walk took the first of two and a cut dig the second); the notes count them.
+pub const DECK_TRIES: u32 = 3;
 /// A body floating in a water cell has its eyes about this far over the cell's floor (the
 /// player floats with its eyes at the surface: the cell's top, 1.0, plus a margin under
 /// `physics::EYE_HEIGHT` for the bob; an estimate the fetch's own reach check confirms).
@@ -740,6 +747,21 @@ const DECK_TAGS: [&str; 6] = [
     "wooden_trapdoors",
     "logs",
 ];
+
+impl StructuresState {
+    /// Wall 12: the deck's dig or the fetch from the chest under it, which stand in water on
+    /// purpose (smoke 47151088280: every deck dig was cut within 40 ticks, "trapped in water;
+    /// cut dig", and the hole never opened). Only a water trap waits for them.
+    pub fn in_deck_work(&self, task: &Task) -> bool {
+        let Some((deck, chest)) = self.deck else {
+            return false;
+        };
+        if let Task::Dig(d) = task {
+            return d.target == deck;
+        }
+        matches!(task, Task::Fetch(f) if f.0.chest == chest)
+    }
+}
 
 /// Wall 12: a wreck's chest under its sunk deck. A water cell `W` at or over the chest's column
 /// or beside it, with a wooden deck block `D` on it and air over `D` (the deck's top face
@@ -1176,6 +1198,8 @@ impl Plan {
                 ];
                 (0..3).map(|i| (e[i] - m[i]).powi(2)).sum::<f64>().sqrt() <= crate::walk::REACH
             });
+            self.structures.deck = Some((deck, c));
+            self.structures.deck_waited = false;
             if in_reach {
                 self.note(
                     tick,
