@@ -101,6 +101,10 @@ pub struct Dig {
     /// with a wooden pickaxe, never the stone ones' reserve).
     #[serde(default)]
     pub prefer: Option<ItemKind>,
+    /// Issue 72: the collect followed its own drop past `DROP_RANGE` (it fell down a hole
+    /// under the block): the planner's ledger counts it.
+    #[serde(default)]
+    pub followed: bool,
 }
 
 fn pos((x, y, z): Cell) -> BlockPos {
@@ -167,6 +171,7 @@ impl Dig {
             drop_last: tick,
             others,
             prefer: None,
+            followed: false,
         }
     }
 
@@ -215,12 +220,24 @@ impl Dig {
             return (still, None, DigStatus::Failed(DigFailure::Lost));
         };
         let gone = self.gone(w);
+        let in_collect = matches!(self.stage, DigStage::Collect { .. });
         let seen = self.drop_entity(w);
-        let drop_at = seen.map(|(_, p)| p);
+        // Issue 72: once the collect knows its drop, it follows that entity past `DROP_RANGE`:
+        // the bot's own drop is known as its own act, as in sight (tests/sight.rs). Race
+        // 46945164524, rs-l00-b13 at 560: a canopy log with air under it dropped 7 blocks to
+        // (20.0, 58.0, -47.1), out of range, and the collect stood its 300 ticks and failed
+        // `Uncollected` (8 of 14 jungle bots lost a dig so before their first log).
+        let followed = self
+            .drop_id
+            .filter(|_| in_collect && seen.is_none())
+            .and_then(|id| w.entities.get(&id).map(|e| e.pos));
+        let drop_at = seen.map(|(_, p)| p).or(followed);
+        if followed.is_some() {
+            self.followed = true;
+        }
         if drop_at.is_some() {
             self.drop_seen = drop_at;
         }
-        let in_collect = matches!(self.stage, DigStage::Collect { .. });
         if let Some((id, _)) = seen.filter(|_| in_collect) {
             self.drop_id.get_or_insert(id);
         }

@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@8f79d2bc clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
@@ -68,6 +68,7 @@ A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends shor
 ## Issue 72: climbing
 - Up a `MoveKind::Climb` waypoint the walk holds jump (a climb lifts 0.2 a tick on a climbable), the body kept in its cell; down one no key, a slide at 0.15. Notes: "walk: route climbs" (cells per route) and "walk: climb" (once a walk).
 - A route that does not reach its goal never ends hung on a climb with no floor: it is cut back to its last floor, noted "walk: partial route cut back off a climb" (race 46927370190: 23 of 63 climbing walks in the jungle failed NoPath, hung on vines below canopy logs).
+- A `MoveKind::Ladder` waypoint (72b) is laid before it is climbed (`Walk::ladder`): the cell climbed from and the waypoint each get a ladder on the wall `Cells::ladder_wall` names, the lower first; in its own cell the body first stands `LADDER_STAND_OFF` (0.15) off the centre away from the wall, sneaking (the server refuses a block whose box meets the body, and the ladder's is the 3/16 against the wall); on a rung it sneaks to hold; a click every `PLACE_EVERY_TICKS`, `MAX_PLACE_TRIES` before `NoPath`. Then it climbs as a `Climb`. A route laying more ladders than are held less one is planned again with none. Notes: "walk: route lays ladders", "walk: ladder laid at", "walk: route lays too many ladders". With a skeleton or piglin within 16 (or a blaze or ghast within 48: `cover::shooters`) the walk's cells lay none, and it notes "walk: no ladders under a shooter": a bot on a rung cannot fight back, and one was shot from 20 to 0 laying six rungs under a skeleton (race 47071064151).
 
 ## See also
 - [[strafe-moves]] - the keys and the look.
