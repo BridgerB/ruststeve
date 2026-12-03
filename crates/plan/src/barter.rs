@@ -1818,6 +1818,10 @@ impl Plan {
         }
         let serial = self.task_serial;
         let c = self.barter_supply_between(w, tick, r, body)?;
+        // A task the supply begins is its own, never a leg to look at again: its gather walk,
+        // looked at on its first step, gave its cluster up at once (race 47006859800: 5 walks,
+        // each `cluster given up` in the step it began, no gold dug).
+        self.barter.leg_seen = self.task_serial;
         if leg {
             self.note(
                 tick,

@@ -1315,6 +1315,21 @@ fn a_gold_ore_out_of_reach_is_walked_to_on_a_level_route() {
         return;
     };
     assert_eq!(barter::no_way_back(walk), None);
+    // Its own walk is no travel leg: the next step keeps it and its cluster (race 47006859800).
+    p.barter_step(&w, 101);
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", p.task);
+    assert_eq!(
+        noted(&p, "barter gather cluster given up"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter supply between legs"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
 }
 
 #[test]
