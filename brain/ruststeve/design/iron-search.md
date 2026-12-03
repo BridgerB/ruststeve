@@ -6,7 +6,7 @@ tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@749d63ec
+verifiedAgainst: ruststeve@eb6d677d
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn upper_band(blocks: &[BlockKind], feet_y: f64, rules: &IronRules) -> bool {"
@@ -84,6 +84,10 @@ After dusk with a pickaxe held, the wood gather's night runs the iron row's sear
 
 ## The shot hold's healing (G3)
 - A shot hold that gains no health in `hold_heal` (400) ticks ends ("shot hold: no healing") and none begins for `hold_rest` (1,200) unless health rises: regeneration needs food 18 (rs-l00-b02 of race 47056591081 held 28,000 ticks at 8 health, food 17).
+- Only over `danger_health` (8): at or under it the hold is waited out. A hit (health falling) lifts the rest as a rise does. Judge 749d63ec lost three bots shot dead 80 to 560 ticks after the hold let go at 7, 1.5 and 12 health, the rest keeping the next hold off (eb6d677d).
+
+## Boxed in under rock (G3)
+A bare-handed bot on its second relocation, under rock and away from where its run began, walks back to its spawn column (vanilla's `PlayerSpawnFinder` puts it on the MOTION_BLOCKING heightmap's top, open to the sky), at most `SPAWN_RETURNS` (2) times, so the boxed-start climb fires there. Noted "relocate: boxed in, back to the spawn column <cell>". Badlands 749d63ec: 3 of 14 cave-spawned bots wandered under rock and never left.
 
 ## No X-ray
 - Every cell the search acts on was admitted by the one rule (`memory::sight`): a look's ray stops at the first block sight does not pass, so ore one block inside a cliff and a cave sealed in rock are never in a look; `cave_seen` and the strip's fresh rock ask `seen::source`. `defend::sight` (a line through cells seen exposed) is no longer used by the search (G3, the director's fence: `defend.rs` is not changed).
