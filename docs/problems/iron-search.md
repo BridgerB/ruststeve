@@ -141,5 +141,16 @@ Paired against `stack` on the 8-seed relay's `stone_pickaxe` snapshots (race 461
 - **Game fact** (brain/game/mc-iron.md, from the 26.1.2 jar): `ore_iron_upper` is 90 veins a chunk from y 80 to 384 peaking at 232, in every overworld biome: 0.19 veins a layer a chunk at y 130 against the middle band's 0.25 at 16, in stone, with no deepslate, lava caves or deep dark.
 - **Fix**: an iron row with the feet at or over `upper_from` (130) runs its strip where it stands ("iron search: upper band at …"). Test: `in_the_upper_band_the_strip_runs_where_the_feet_stand`.
 
+### 5. The boxed start (and a reverted climb)
+- **Main's baseline** (race 47067473947, main 46b17553, cap 36,000, `goal=iron-kit`): `iron_kit` badlands 6/14, jungle 9/14, pale-garden 11/14 (26/42). On badlands 7 of 14 never left the start: 5 spawned in a cave at y 44 and walked into a pocket at y 37, 2 spawned in a pit on terracotta at y 58; every explore leg and relocation failed `NoPath` for 24,000 ticks.
+- **First try, reverted**: a second relocation under rock cut stairs up to the sky by hand. In race 47074101876 it fired 55 times, but the climbs out of the sealed cave cut into an aquifer at y 54 and drowned 4 of the 5 bare-handed bots (rs-l02-b02: "stairs up toward the surface", then trapped in water under a shut cell, dead at 7,760), and it sent bots mining under rock with a pickaxe up to the sky. A death is never a plan: the climb under rock is gone.
+- **Kept**: only a bot with no pickaxe, under the open sky, still within 8 blocks of where its run began, climbs out on its second relocation ("relocate: boxed in, stairs up"). Test: `a_second_relocation_boxed_at_the_start_cuts_stairs_up` (a pit climbs, a sealed cave does not).
+- **The sealed cave stays open**: a bare-handed bot in a sealed cave needs a way out that does not dig blind into water (its own trail back, or a pillar from blocks it can carry). Next.
+
+### Arm B (race 47074101876 on b4b931cf, same seeds and inputs as main's baseline)
+- `iron_kit` badlands 7/14 (median 19,660), jungle 10/14 (12,900), pale-garden 10/14 (14,500, p25 9,080 against main's 14,460): 27/42 against 26/42. Not yet clearly higher; this arm carried the reverted climb (4 drowned).
+- Firings: "standoff:" 5 (no death after any), "iron search: upper band at" 20, "deep dark: stairs up from" 28, the climb 55, "shot hold: no healing" 0 (no hold went unhealed in this race).
+- **Also seen, not this file's**: a bot afloat in a lush-cave pool, "eyes out, 0.05 a tick on the plane", for 17,520 (main rs-l01-b03) and 23,880 ticks (B rs-l00-b05): the swim-on rule holds the trap count while the bot goes nowhere. #71's water.
+
 ### Unverified
-- None of the four is raced yet. The judge: this branch against main from spawn, 14 bots an arm, cap 36,000, `goal=iron-kit`, on jungle, pale-garden, badlands, typecraft, cold and far-stronghold. Count the notes "standoff:", "shot hold: no healing", "deep dark: stairs up from", "upper band at", and the run totals.
+- The kept code is not raced yet. The judge: this branch against main from spawn, 14 bots an arm, cap 36,000, `goal=iron-kit`, on jungle, pale-garden, badlands, typecraft, cold and far-stronghold. Count the notes "standoff:", "shot hold: no healing", "deep dark: stairs up from", "upper band at", and the run totals.
