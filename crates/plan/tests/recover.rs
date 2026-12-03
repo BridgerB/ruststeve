@@ -536,17 +536,10 @@ fn a_guarded_trip_ends_at_its_first_hit_and_any_trip_at_the_reserve() {
     d.by = Some("skeleton".to_owned());
     p.w.died_at = Some(d);
     p.w.player.health = Some(20.0);
-    // No pickaxe held: the guarded trip waits for one (the way back out), noted.
     let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
     let log = ledger(&plan);
-    assert!(!recovering, "{log}");
+    assert!(recovering, "{log}");
     assert!(log.contains("recovery taken, guarded"), "{log}");
-    assert!(log.contains("waits for a pickaxe held"), "{log}");
-    assert!(plan.recover.trip.is_some());
-    // A pickaxe made: the trip goes.
-    p.w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
-    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
-    assert!(recovering, "{}", ledger(&plan));
     // A hit from before the trip does not count; one after it ends the trip.
     p.w.hits.push(world::Hit {
         at_tick: p.w.session.server_ticks + 1,
@@ -603,4 +596,54 @@ fn a_walk_cut_by_a_defence_is_not_a_strike() {
     let trip = plan.recover.trip.as_ref().unwrap();
     assert!(!trip.walked);
     assert_eq!(trip.strikes, 0);
+}
+
+/// The held path back: a guarded trip over with no pickaxe held and the feet under its start
+/// walks back to the start, noted; with a pickaxe held, or unguarded, it does not.
+#[test]
+fn a_guarded_trip_over_with_no_pickaxe_walks_back_to_its_start() {
+    let begin = |pickaxe: bool, guarded: bool| {
+        let mut p = Pair::new(&DROPS, &[]);
+        let mut plan = planner();
+        let mut d = death_east(&p);
+        d.open_sky = !guarded;
+        p.w.died_at = Some(d);
+        if pickaxe {
+            p.w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
+        }
+        let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+        assert!(recovering, "{}", ledger(&plan));
+        // The trip began 6 blocks over where the feet are now (it walked down into a cave).
+        if let Some(t) = plan.recover.trip.as_mut() {
+            t.start = Some([-4.5, 70.0, 0.5]);
+        }
+        // The window closes: the trip is over.
+        p.w.session.server_ticks += 6_000;
+        let _ = plan.recover_gate(&p.w, Task::Idle, p.tick);
+        (p, plan)
+    };
+    let (p, mut plan) = begin(false, true);
+    let log = ledger(&plan);
+    assert!(log.contains("the drops' window closed"), "{log}");
+    assert!(
+        log.contains("recovery way back begun: to (-5, 70, 0)"),
+        "{log}"
+    );
+    assert!(
+        log.contains("no pickaxe held, 6 blocks under the trip's start"),
+        "{log}"
+    );
+    assert!(plan.recover.back.is_some());
+    // Its next step: a walk there, or over (noted) when none is found.
+    let _ = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    let log = ledger(&plan);
+    assert!(
+        log.contains("recovery way back: to (-5, 70, 0)") || log.contains("recovery way back over"),
+        "{log}"
+    );
+    // A pickaxe held, or an unguarded trip: no way back.
+    for (pickaxe, guarded) in [(true, true), (false, false)] {
+        let (_, plan) = begin(pickaxe, guarded);
+        assert!(plan.recover.back.is_none(), "{}", ledger(&plan));
+    }
 }

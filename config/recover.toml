@@ -52,6 +52,12 @@ trail_leg = 24.0
 # 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
 # its worth, so it pays only past 12/5 = 2.4 times its cost.
 risk = 2.4
+# The held path back: a guarded trip over with no pickaxe held and the feet more than this many
+# blocks under where it began walks back there (the ground it just walked) before the planner
+# goes on. A jump rises about 1.25 blocks: with no pickaxe and no blocks, a body more than 2
+# under the surface it came from may have no way up but the way it came. Race 47056463014
+# rs-l01-b13 ended a trip at y 11, far under its start, and spent 40,000 ticks stairing by hand.
+back_under = 2.0
 
 # --- The danger ---
 [danger]

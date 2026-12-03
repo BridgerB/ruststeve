@@ -63,6 +63,10 @@ pub struct WalkRules {
     pub trail_leg: f64,
     /// The trip is taken only when what fell is worth more than its cost times this.
     pub risk: f64,
+    /// A guarded trip over with no pickaxe held and the feet more than this under its start
+    /// walks back to the start.
+    #[serde(default)]
+    pub back_under: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -547,6 +551,22 @@ pub struct Trip {
     /// The server tick it began: hits since then count against a guarded trip.
     #[serde(default)]
     pub began_server: u64,
+    /// The feet when it began (the respawn's place, on the surface): the way back's end.
+    #[serde(default)]
+    pub start: Option<[f64; 3]>,
+}
+
+/// The way back out after a guarded trip that ended with no pickaxe held and the feet under its
+/// start: a walk back to the start over the ground the trip just walked.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Back {
+    pub to: [f64; 3],
+    pub began: u64,
+    /// Ticks it may take: its distance at `ticks_per_block` times `overrun`.
+    pub budget: f64,
+    pub walked: bool,
+    pub best: Option<f64>,
+    pub strikes: u32,
 }
 
 /// The planner's recovery state.
@@ -563,6 +583,9 @@ pub struct RecoverState {
     pub items_back: i64,
     /// The rules' read failure is said once.
     pub rules_noted: bool,
+    /// The way back out in hand.
+    #[serde(default)]
+    pub back: Option<Back>,
 }
 
 fn fmt_cell(c: Cell) -> String {
@@ -616,10 +639,71 @@ impl Plan {
             return (chosen, false);
         };
         self.recover_judge(w, &rules, tick);
-        match self.recover_trip(w, &rules, tick) {
+        if let Some(t) = self.recover_trip(w, &rules, tick) {
+            return (t, true);
+        }
+        match self.recover_back(w, &rules, tick) {
             Some(t) => (t, true),
             None => (chosen, false),
         }
+    }
+
+    /// The way back's next walk: over once within `arrive_range` of its end, past its budget,
+    /// or at `walks` walks that ended no nearer; each noted.
+    fn recover_back(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
+        let back = self.recover.back.clone()?;
+        let feet = w.body?.pos;
+        let off = dist(feet, back.to);
+        let spent = tick.saturating_sub(back.began) as f64;
+        let mut strikes = back.strikes;
+        if back.walked && back.best.is_some_and(|b| off > b - rules.walk.nearer) {
+            strikes += 1;
+        }
+        let over = if off <= rules.walk.arrive_range {
+            Some(format!("back at the trip's start, {off:.0} blocks off"))
+        } else if spent > back.budget {
+            Some(format!(
+                "{spent:.0} ticks spent against {:.0}, {off:.0} blocks off",
+                back.budget
+            ))
+        } else if strikes >= rules.walk.walks {
+            Some(format!(
+                "{strikes} walks came no nearer, {off:.0} blocks off"
+            ))
+        } else {
+            None
+        };
+        if let Some(why) = over {
+            self.recover.back = None;
+            self.note(tick, "recovery way back over".to_owned(), why);
+            return None;
+        }
+        let target = path::feet_cell(back.to);
+        let mut walk = Walk::far(target, rules.walk.arrive_range, tick);
+        if !walk.route_now(w, tick) {
+            self.recover.back = None;
+            self.note(
+                tick,
+                "recovery way back over".to_owned(),
+                format!(
+                    "no route to {}: {:?}, {off:.0} blocks off",
+                    fmt_cell(target),
+                    walk.route
+                ),
+            );
+            return None;
+        }
+        if let Some(b) = self.recover.back.as_mut() {
+            b.walked = true;
+            b.strikes = strikes;
+            b.best = Some(b.best.map_or(off, |x| x.min(off)));
+        }
+        self.note(
+            tick,
+            format!("recovery way back: to {}", fmt_cell(target)),
+            format!("{off:.0} blocks off, {:?} route", walk.route),
+        );
+        Some(Task::Explore(walk))
     }
 
     /// An always-row (a defence, an escape, a meal) cuts the task in hand, named `cut`: a
@@ -627,6 +711,11 @@ impl Plan {
     /// 47056463014 rs-l00-b06's trip ended at three strikes, each a walk cut by a retreat from a
     /// creeper; 5 of that race's 13 strikes followed a cut walk.
     pub fn recover_cut(&mut self, cut: &str, tick: u64) {
+        if cut == "explore"
+            && let Some(b) = self.recover.back.as_mut()
+        {
+            b.walked = false;
+        }
         let Some(t) = self.recover.trip.as_mut() else {
             return;
         };
@@ -668,6 +757,8 @@ impl Plan {
         }
         self.recover.judged = Some(died.server_tick);
         self.recover.deaths += 1;
+        // A way back from before this death leads from a place the body has left.
+        self.recover.back = None;
         let place = fmt_cell(path::feet_cell(died.pos));
         let killer = died
             .by
@@ -769,6 +860,7 @@ impl Plan {
                     trail_at: 0,
                     guard,
                     began_server: w.session.server_ticks,
+                    start: Some(now.feet),
                 });
             }
         }
@@ -802,16 +894,7 @@ impl Plan {
         let feet = w.body?.pos;
         // Under danger the trip waits (the planner's own choice goes ahead: a defence, an
         // escape); said once a wait.
-        // A guarded trip (into a cave) waits for a pickaxe held: the way back out. Race
-        // 47056463014 rs-l01-b13 walked its trail down to y 11 holding nothing, the trip failed,
-        // and it spent the next 40,000 ticks trying to stair up to a log by hand. The planner's
-        // own choice (a log, a table, a pickaxe) goes ahead meanwhile; the wait is not counted
-        // against the overrun, and the window still ends it.
-        let tool =
-            trip.guard.as_ref().filter(|_| !holds_pickaxe(w)).map(|g| {
-                format!("a guarded trip ({g}) waits for a pickaxe held: the way back out")
-            });
-        let danger = tool.or_else(|| self.recover_danger(w)).or_else(|| {
+        let danger = self.recover_danger(w).or_else(|| {
             let pack = pack_at(rules, w, trip.died.pos);
             let killer = killer_kind(&trip.died).filter(|k| pack.contains(k));
             if pack.len() >= rules.danger.pack {
@@ -1204,5 +1287,38 @@ impl Plan {
             );
         }
         self.recover.trip = None;
+        // The held path back: a guarded trip over with no pickaxe held and the feet under its
+        // start walks back to the start (race 47056463014 rs-l01-b13: a failed trip left it at y
+        // 11 with no tool, 40,000 ticks stairing up to a log by hand).
+        let Ok(rules) = rules() else {
+            return;
+        };
+        if let (Some(_), Some(start), Some(body)) = (&trip.guard, trip.start, w.body)
+            && !holds_pickaxe(w)
+            && body.pos[1] < start[1] - rules.walk.back_under
+        {
+            let off = dist(body.pos, start);
+            let budget = off * rules.walk.ticks_per_block * rules.walk.overrun;
+            self.recover.back = Some(Back {
+                to: start,
+                began: tick,
+                budget,
+                walked: false,
+                best: None,
+                strikes: 0,
+            });
+            self.note(
+                tick,
+                format!(
+                    "recovery way back begun: to {}",
+                    fmt_cell(path::feet_cell(start))
+                ),
+                format!(
+                    "no pickaxe held, {:.0} blocks under the trip's start, {off:.0} blocks off; \
+                     {budget:.0} ticks at most",
+                    start[1] - body.pos[1]
+                ),
+            );
+        }
     }
 }
