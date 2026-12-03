@@ -498,6 +498,15 @@ impl Walk {
         } else {
             self.cells(w).blocking(self.more.blocked.clone())
         };
+        if !self.more.water
+            && crate::craft::count(w, data::ItemKind::Ladder) > 0
+            && !crate::cover::shooters(w).is_empty()
+        {
+            self.more.said.push((
+                "walk: no ladders under a shooter".to_owned(),
+                format!("{} shooters in range", crate::cover::shooters(w).len()),
+            ));
+        }
         let mut r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
         self.expanded += u64::from(r.expanded);
         // 72b: a route lays no more ladders than are held (the search does not count them):
@@ -639,9 +648,16 @@ impl Walk {
         if self.more.water {
             cells
         } else {
-            cells
-                .wading()
-                .laddering(crate::craft::count(w, data::ItemKind::Ladder))
+            // 72b: no rung is laid with a skeleton or a piglin in bow range. A bot on a ladder
+            // climbs one rung a few ticks and cannot fight back: race 47071064151's
+            // rs-l00-b08 laid six rungs in 500 ticks under one skeleton, every walk ending
+            // NoPath, and was shot from 20 to 0.
+            let held = if crate::cover::shooters(w).is_empty() {
+                crate::craft::count(w, data::ItemKind::Ladder)
+            } else {
+                0
+            };
+            cells.wading().laddering(held)
         }
     }
 
