@@ -1334,15 +1334,25 @@ impl Plan {
         // to the cap. A hold that gains no health in `hold_heal` ticks ends, and none begins
         // again for `hold_rest` ticks unless health rises.
         let health = w.player.health.unwrap_or(0.0);
+        // A hit lifts the rest as well as healing: the rest froze the hold while arrows took
+        // the bot from 7 to dead (judge 749d63ec: cold rs-l00-b05, pale rs-l00-b13, typecraft
+        // rs-l00-b13, each shot dead 80 to 560 ticks after "no healing").
         if let Some((until, at)) = self.iron.hold_rest
-            && (tick >= until || health > at)
+            && (tick >= until || health > at || health < at)
         {
             self.iron.hold_rest = None;
         }
+        // Never ended at or under the danger line: a hold there is waited out, not left.
+        let danger = self
+            .table
+            .as_ref()
+            .map_or(8.0, |t| t.survival.danger_health);
         if self.iron.hold_from.is_some() {
             match self.iron.heal_seen {
                 Some((_, was)) if health > was => self.iron.heal_seen = Some((tick, health)),
-                Some((since, was)) if tick.saturating_sub(since) >= rules.hold_heal => {
+                Some((since, was))
+                    if tick.saturating_sub(since) >= rules.hold_heal && health > danger =>
+                {
                     let from = self.iron.hold_from.take().unwrap_or(since);
                     self.iron.heal_seen = None;
                     self.iron.hold_rest = Some((tick + rules.hold_rest, was));

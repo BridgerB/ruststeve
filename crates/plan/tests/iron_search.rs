@@ -1072,7 +1072,8 @@ fn arrows_landing_in_a_hold_end_the_cover_walks() {
 /// Race 47056591081's rs-l00-b02 held out of a skeleton's sight at 8 health and food 17 (no
 /// regeneration under 18, nothing to eat) for 16,578 ticks, then 11,000 more to the cap. A hold
 /// that gains no health in `hold_heal` ticks ends, and rests `hold_rest` unless health rises; a
-/// hold that heals holds on.
+/// hold that heals holds on. Judge 749d63ec: three bots let go at 7, 1.5 and 12 health were shot
+/// dead in the rest, so the end needs health over the danger line (8), and a hit lifts the rest.
 #[test]
 fn a_hold_that_heals_nothing_ends_and_rests() {
     let rules = IronRules::default();
@@ -1080,7 +1081,7 @@ fn a_hold_that_heals_nothing_ends_and_rests() {
     carve(&mut w, (6, 20, 3));
     carve(&mut w, (6, 21, 3));
     skeleton(&mut w, 50, [6.5, 20.0, 3.5]);
-    w.player.health = Some(8.0);
+    w.player.health = Some(10.0);
     w.player.food = Some(17);
     let mut p = Plan::new(Aim::IronKit);
     assert!(
@@ -1106,6 +1107,36 @@ fn a_hold_that_heals_nothing_ends_and_rests() {
         "the rest over: holds again"
     );
     assert_eq!(p.iron.holds, 2);
+
+    // Shot in the rest: the hold comes back at once.
+    let mut p = Plan::new(Aim::IronKit);
+    let mut t = 20;
+    assert!(matches!(p.shot_hold(&w, t), Some(Task::Idle)));
+    while p.iron.holds_unhealed == 0 {
+        t += 20;
+        let _ = p.shot_hold(&w, t);
+    }
+    assert!(p.shot_hold(&w, t + 20).is_none(), "rests");
+    w.player.health = Some(9.0);
+    assert!(
+        matches!(p.shot_hold(&w, t + 40), Some(Task::Idle)),
+        "a hit lifts the rest"
+    );
+
+    // At the danger line the hold is never let go for want of healing.
+    let mut p = Plan::new(Aim::IronKit);
+    w.player.health = Some(8.0);
+    let mut t = 20;
+    assert!(matches!(p.shot_hold(&w, t), Some(Task::Idle)));
+    while t < 3 * rules.hold_heal {
+        t += 20;
+        assert!(
+            matches!(p.shot_hold(&w, t), Some(Task::Idle)),
+            "at the danger line: at {t}"
+        );
+    }
+    assert_eq!(p.iron.holds_unhealed, 0);
+    w.player.health = Some(10.0);
 
     // A hold that heals half a point every 80 ticks (food 18 and over) holds on past hold_heal.
     let mut p = Plan::new(Aim::IronKit);
