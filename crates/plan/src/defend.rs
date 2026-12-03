@@ -2304,6 +2304,7 @@ impl Defend {
                 if out_of_reach
                     && !shooter
                     && let Ok(fr) = crate::footwork::FootRules::compiled()
+                    && fr.enabled
                     && crate::footwork::gap(w, self.foe, &fr).is_some_and(|g| g < fr.let_come)
                     && self.lone_foe(w, &fr)
                     && let Some(f) = crate::footwork::choose(
@@ -2507,7 +2508,7 @@ impl Defend {
                 // out of its reach while its blow is due, across its approach while the charge
                 // fills, the shield up with no way back.
                 let footing = match crate::footwork::FootRules::compiled() {
-                    Ok(fr) if !shooter => crate::footwork::choose(
+                    Ok(fr) if !shooter && fr.enabled => crate::footwork::choose(
                         w,
                         &body,
                         &crate::footwork::Foe {

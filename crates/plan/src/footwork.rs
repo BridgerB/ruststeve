@@ -24,6 +24,10 @@ pub const FOOTWORK_TOML: &str = include_str!("../../../config/footwork.toml");
 /// config/footwork.toml: each number with its source there.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct FootRules {
+    /// The switch for the paired races (issue 75): false and a melee fight's feet are not
+    /// chosen (no let-come, no back, circle, guard or stand); the swarm's retreat and dig-in stay.
+    #[serde(default = "on")]
+    pub enabled: bool,
     /// How far a mob's attack box reaches past its own box, sideways.
     pub attack_reach: f64,
     /// Half the player's width.
@@ -44,6 +48,10 @@ pub struct FootRules {
     pub kinds: Vec<Size>,
     /// When a fight is no fight (`swarm`).
     pub swarm: Swarm,
+}
+
+const fn on() -> bool {
+    true
 }
 
 /// config/footwork.toml [swarm].

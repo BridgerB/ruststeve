@@ -2,6 +2,10 @@
 # Read from the 26.1.2 client jar (which carries the server's classes) with javap, probe
 # 46833225147 (2026-12-02): each value names the class and method it was read from.
 
+# The switch for paired races (issue 75): false and a melee fight's feet are not chosen (no
+# let-come, back, circle, guard or stand); the swarm's retreat and dig-in stay either way.
+enabled = true
+
 # Mob.isWithinMeleeAttackRange(target): getAttackBoundingBox().intersects(target.getHitbox()).
 # Mob.getAttackBoundingBox: the mob's box grown sideways (x and z, not y) by
 # DEFAULT_ATTACK_REACH (Mob.<clinit>: `ldc2_w 2.0399999618530273; Math.sqrt; ldc2_w
