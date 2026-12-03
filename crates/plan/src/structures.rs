@@ -101,6 +101,10 @@ pub struct StructureRule {
     /// the rarest kind first, so chests inside its rooms come into sight (wall 9). 0: none.
     #[serde(default)]
     pub survey: u32,
+    /// Markers the survey visits before any other, in this order: a village's iron is in its
+    /// smiths' chests, beside their job blocks (wall 11). Empty: the rarest kind first.
+    #[serde(default)]
+    pub survey_first: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -1269,11 +1273,19 @@ impl Plan {
             .as_ref()
             .map(|t| t.stops.clone())
             .unwrap_or_default();
+        let first = |n: &str| {
+            rule.survey_first
+                .iter()
+                .position(|f| f == n)
+                .unwrap_or(usize::MAX)
+        };
         let mut order: Vec<&(String, Cell)> = markers.iter().collect();
         order.sort_by(|a, b| {
             let ka = count.get(a.0.as_str()).copied().unwrap_or(0);
             let kb = count.get(b.0.as_str()).copied().unwrap_or(0);
-            ka.cmp(&kb)
+            first(&a.0)
+                .cmp(&first(&b.0))
+                .then(ka.cmp(&kb))
                 .then(flat(a.1, at).total_cmp(&flat(b.1, at)))
                 .then(a.1.cmp(&b.1))
         });

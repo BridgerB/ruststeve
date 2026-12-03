@@ -95,6 +95,11 @@ tables = [["village/village_plains_house", 0.55], ["village/village_weaponsmith"
 # its paths' centre (judge 46987365837: 11 of 21 village trips over "arrived, 0 chests"). Eight is an
 # estimate (a village is about 15 houses, wall 4); the survey notes count the stops made.
 survey = 8
+# The survey's first stops: a village's iron (iron pickaxes, ingots, armour) is in the toolsmith's,
+# weaponsmith's and armorer's chests, beside their job blocks (smithing table, grindstone, blast
+# furnace: the villager professions' job sites). Smoke 47083796135: seed 100's survey opened 42
+# chests in 14 bots, rarest kind first, and moved 6 bread, no iron (wall 11).
+survey_first = ["smithing_table", "grindstone", "blast_furnace"]
 
 [[structure]]
 kind = "shipwreck"

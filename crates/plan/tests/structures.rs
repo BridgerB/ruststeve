@@ -597,3 +597,35 @@ fn an_arrived_village_trip_surveys_its_markers_rarest_first() {
         over.why
     );
 }
+
+/// Wall 11: a village's iron is in its smiths' chests, so the survey goes to their job blocks
+/// first (`survey_first`: smithing table, grindstone, blast furnace), before the rarest kind.
+#[test]
+fn a_village_survey_goes_to_the_smiths_job_blocks_first() {
+    let mut w = world(3, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (0, 64, 2), BlockKind::Bell, 10);
+    see(&mut w, (-3, 64, 0), BlockKind::DirtPath, 11);
+    see(&mut w, (3, 64, 0), BlockKind::DirtPath, 12);
+    see(&mut w, (0, 64, -24), BlockKind::Lectern, 16);
+    see(&mut w, (24, 64, 0), BlockKind::Grindstone, 17);
+    see(&mut w, (-24, 64, 0), BlockKind::SmithingTable, 18);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let stops = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure survey: the village"))
+            .map(|e| e.what.clone())
+            .collect::<Vec<_>>()
+    };
+    for tick in [100, 200, 300] {
+        let t = p.structures_gate(&w, Task::Idle, tick);
+        assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", p.events);
+    }
+    let s = stops(&p);
+    assert!(
+        s[0].ends_with("at the smithing_table (-24, 64, 0)"),
+        "{s:#?}"
+    );
+    assert!(s[1].ends_with("at the grindstone (24, 64, 0)"), "{s:#?}");
+    assert!(s[2].ends_with("at the lectern (0, 64, -24)"), "{s:#?}");
+}
