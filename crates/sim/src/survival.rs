@@ -1939,10 +1939,41 @@ impl Sim {
         } else {
             beside
         };
-        if !replaceable(block_kind(self, at)) || self.player_in(at) {
+        // 72b: a ladder (`LadderBlock.getStateForPlacement`, `canSurvive`): laid against the
+        // side of a full block, facing away from it (the side clicked), its box the 3/16 against
+        // that block; a click on a top or bottom face, or on a block with no sturdy face, lays
+        // none (the bot only clicks sides). The body is checked against that thin box.
+        let ladder = (block == BlockKind::Ladder).then(|| {
+            let facing = match (beside.0 - clicked.0, beside.2 - clicked.2) {
+                (0, -1) => Some(("north", physics::Facing::North)),
+                (0, 1) => Some(("south", physics::Facing::South)),
+                (-1, 0) => Some(("west", physics::Facing::West)),
+                (1, 0) => Some(("east", physics::Facing::East)),
+                _ => None,
+            };
+            let sturdy = block_kind(self, clicked).and_then(data::generated::shapes::collision)
+                == Some(data::types::Collision::Full);
+            facing.filter(|_| sturdy && at == beside)
+        });
+        if let Some(None) = ladder {
+            return Ok(Vec::new());
+        }
+        let blocked = match ladder.flatten() {
+            Some((_, f)) => {
+                let b = physics::aabb(self.pos);
+                let l = physics::ladder_box(f, at.0, at.1, at.2);
+                (0..3).all(|a| physics::overlaps(&b, &l, a))
+            }
+            None => self.player_in(at),
+        };
+        if !replaceable(block_kind(self, at)) || blocked {
             return Ok(Vec::new());
         }
         let state = block.info().map_or(0, |i| i.default_state);
+        let state = match ladder.flatten() {
+            Some((name, _)) => with_property(state, "facing", name).unwrap_or(state),
+            None => state,
+        };
         let out = self.set_and_update(at, state)?;
         if let Some(s) = self.survival.slots.get_mut(held) {
             *s = (count > 1).then_some((item, count - 1));

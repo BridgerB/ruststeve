@@ -598,23 +598,32 @@ impl Sim {
     }
 
     /// Solid boxes strictly inside `b`.
+    /// The climbable kind of the block at a position (issue 72).
+    fn climb_at(&self, x: i32, y: i32, z: i32) -> physics::Climb {
+        self.state_at(x, y, z).map_or(physics::Climb::None, |s| {
+            physics::Climb::of(
+                data::block_of_state(s)
+                    .and_then(data::BlockKind::name)
+                    .unwrap_or(""),
+                data::state_property(s, "facing"),
+            )
+        })
+    }
+
     fn collisions(&self, b: physics::Aabb) -> Vec<physics::Aabb> {
         let solid = |x, y, z| self.solid(x, y, z);
         // Issue 72: a ladder collides as its thin box, as the server's shape has it.
         let surface = |x, y, z| physics::Surface {
-            climb: self.state_at(x, y, z).map_or(physics::Climb::None, |s| {
-                physics::Climb::of(
-                    data::block_of_state(s)
-                        .and_then(data::BlockKind::name)
-                        .unwrap_or(""),
-                    data::state_property(s, "facing"),
-                )
-            }),
+            climb: self.climb_at(x, y, z),
             ..physics::Surface::PLAIN
         };
+        // Issue 72: scaffolding by the player's place and shift key before the move, as the
+        // server's collision context has them.
         let shaped = physics::Shaped {
             solid: &solid,
             surface: &surface,
+            feet: self.pos[1],
+            descending: self.survival.life.sneaking,
         };
         physics::solid_boxes(&shaped, b)
             .into_iter()
@@ -659,7 +668,19 @@ impl Sim {
         }
         let delta = [to[0] - old[0], to[1] - old[1], to[2] - old[2]];
         let solid = |x, y, z| self.solid(x, y, z);
-        let (moved, _, _, _) = physics::land_tick(&solid, old, delta);
+        // Issue 72: the server moves the player with its own collision context (`Entity.move`):
+        // a ladder's thin box, scaffolding by the feet and the shift key.
+        let surface = |x, y, z| physics::Surface {
+            climb: self.climb_at(x, y, z),
+            ..physics::Surface::PLAIN
+        };
+        let shaped = physics::Shaped {
+            solid: &solid,
+            surface: &surface,
+            feet: old[1],
+            descending: self.survival.life.sneaking,
+        };
+        let (moved, _, _, _) = physics::land_tick(&shaped, old, delta);
         let mut err = [to[0] - moved[0], to[1] - moved[1], to[2] - moved[2]];
         if err[1] > -Y_SLACK && err[1] < Y_SLACK {
             err[1] = 0.0;
