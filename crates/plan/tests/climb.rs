@@ -290,3 +290,34 @@ fn a_planned_climb_lays_ladders_when_it_holds_them() {
         "{said:?}"
     );
 }
+
+#[test]
+fn ladders_are_due_at_a_table_from_the_pack_only() {
+    // 72b: under two ladders held, a table at hand and a craft's sticks over the kept ones in
+    // the pack: due. No table, or two held, or the wood short: not.
+    let mut w = pit();
+    w.inventory.slots.clear();
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(37, (data::ItemKind::Stick, 4));
+    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 4));
+    assert_eq!(plan::ladders::sticks_makeable(&w), 12);
+    assert!(plan::ladders::due(&w, true));
+    assert!(!plan::ladders::due(&w, false));
+    w.inventory.slots.insert(39, (data::ItemKind::Ladder, 2));
+    assert!(!plan::ladders::due(&w, true));
+    w.inventory.slots.remove(&39);
+    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 3));
+    assert!(
+        !plan::ladders::due(&w, true),
+        "10 sticks makeable, 12 asked"
+    );
+    // The row the planner works: six ladders.
+    let goals: plan::make::Goals =
+        toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+    let t = plan::make::Table::new(&goals).unwrap();
+    let row = t.until("ladders").unwrap();
+    assert_eq!(row.provides.len(), 1);
+    assert_eq!(row.provides[0].1, 6);
+}

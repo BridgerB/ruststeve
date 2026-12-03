@@ -78,6 +78,7 @@ pub mod lane_seed;
 // <<< lane seed
 // >>> keep (issue 77): the keep rule, config/keep.toml.
 pub mod keep;
+pub mod ladders; // climbing (72b): ladders made ahead of need
 // <<< keep
 // >>> iron search (gen)
 pub mod iron;
@@ -883,6 +884,12 @@ pub struct Plan {
     pub sparing: bool,
     #[serde(default)]
     pub spares_retry_at: u64,
+    /// 72b: ladders are being made (the `ladders` row), not asked again before
+    /// `ladders_retry_at` once they could not be.
+    #[serde(default)]
+    pub laddering: bool,
+    #[serde(default)]
+    pub ladders_retry_at: u64,
     /// Legs of the lava hunt's own stairs cut so far: the spiral's next heading (wall 1).
     #[serde(default)]
     pub descent_legs: u32,
@@ -1256,6 +1263,8 @@ impl Plan {
             kit_tasks: 0,
             sparing: false,
             spares_retry_at: 0,
+            laddering: false,
+            ladders_retry_at: 0,
             descent_legs: 0,
             portal_food_since: None,
             portal_food_noted: false,
@@ -5188,11 +5197,14 @@ impl Plan {
         // <<< kit stock
         // Spare pickaxes ahead of need (overworld-leg wall 2).
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
+        // 72b: ladders ahead of need, at a table at hand, from the pack.
+        let ladder_row = !stock_row && !cook_row && !spare_row && self.ladders_wanted(w, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
+            _ if ladder_row => "ladders".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
@@ -5297,7 +5309,7 @@ impl Plan {
         // Nether kit are made where the bot stands: a table remembered 44 blocks off, down the
         // old stairs in a cave, walked a bot to it for 600 ticks and it died there (race
         // 45337088346 lane 0).
-        let table_cell = if spare_row || self.kit_row || cook_row {
+        let table_cell = if spare_row || ladder_row || self.kit_row || cook_row {
             self.at_hand(w, data::BlockKind::CraftingTable, tick)
         } else {
             self.near_block(w, data::BlockKind::CraftingTable, tick)
@@ -5518,6 +5530,31 @@ impl Plan {
                         "spare pickaxes not makeable".to_owned()
                     },
                     format!("{fresh} of {want} stone pickaxes with uses to spare"),
+                );
+                return self.carry_table(w, tick).unwrap_or(Task::Idle);
+            }
+        }
+        // 72b: the ladders end as the spares do: held, or the next step no craft.
+        if ladder_row {
+            let held = craft::count(w, data::ItemKind::Ladder);
+            let crafts = matches!(
+                &choice,
+                make::Choice::Act(r)
+                    if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
+            );
+            if choice == make::Choice::Done || !crafts {
+                self.laddering = false;
+                if held < path::LADDER_MIN {
+                    self.ladders_retry_at = tick + ladders::RETRY_TICKS;
+                }
+                self.note(
+                    tick,
+                    if held >= path::LADDER_MIN {
+                        "ladders held".to_owned()
+                    } else {
+                        "ladders not makeable".to_owned()
+                    },
+                    format!("{held} ladders held"),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
             }
@@ -6366,6 +6403,49 @@ impl Plan {
     /// uses to spare and the makings of one in the pack. Once begun it holds until the row's
     /// pickaxes are held. Nine bots of races 45194253932 and 45204423376 spent 1,940 to 58,960
     /// ticks with no pickaxe, 21 to 25 sticks and a table in the pack.
+    /// 72b: whether the `ladders` row is worked now (`ladders::due`): the iron-kit or race
+    /// aim in the overworld, a stone or iron pickaxe held (the funnel's first stages first), a
+    /// table at hand. Said once each time it starts.
+    fn ladders_wanted(&mut self, w: &World, tick: u64) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let picked = craft::count(w, data::ItemKind::StonePickaxe)
+            + craft::count(w, data::ItemKind::IronPickaxe)
+            > 0;
+        if !matches!(self.aim, Aim::IronKit | Aim::Race)
+            || self.kit_row
+            || !overworld
+            || !picked
+            || tick < self.ladders_retry_at
+        {
+            self.laddering = false;
+            return false;
+        }
+        if self.laddering {
+            return true;
+        }
+        let table_near = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        if !ladders::due(w, table_near) {
+            return false;
+        }
+        self.laddering = true;
+        self.note(
+            tick,
+            "ladders: made ahead".to_owned(),
+            format!(
+                "{} held, under {}; {} sticks makeable from the pack",
+                craft::count(w, data::ItemKind::Ladder),
+                path::LADDER_MIN,
+                ladders::sticks_makeable(w)
+            ),
+        );
+        true
+    }
+
     fn spares_wanted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) -> bool {
         let overworld = w
             .dimension
