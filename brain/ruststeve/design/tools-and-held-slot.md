@@ -5,14 +5,15 @@ type: reference
 tags: [data, tools, dig, items, components]
 aliases: [item_props, MAX_STACK, MAX_DAMAGE, TOOLS, Tool, tool_of, max_stack, data::dig, progress, harvests, best_tool, break_ticks, tool component, default components]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@32d56fc clojurecraft@be85a92
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@731dacbe clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/datagen/src/model.rs#fn read_item_props("
   - "ruststeve:crates/data/src/dig.rs#pub fn progress("
   - "ruststeve:crates/data/src/dig.rs#pub fn best_tool("
   - "ruststeve:crates/data/src/types.rs#pub struct Tool {"
   - "ruststeve:crates/plan/src/lib.rs#fn pick_watch(&mut self, w: &World) {"
+  - "ruststeve:crates/plan/src/reserve.rs#pub fn reserve_gate(&mut self, w: &World, chosen: Task, tick: u64) -> Task {"
   - "clojurecraft:src/clojurecraft/dig.clj#(defn best-tool"
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -37,6 +38,9 @@ Issue 11a. A tool's speed and drops, and every item's stack size, come from the 
 
 ## Holding (issue 11b)
 `plan::hold::toward(item)`: `Held` when the selected hotbar slot holds it; else the hotbar slot that does is selected (`Act::Hold`), or the item is swapped into the hotbar's last slot through the cursor (with a stack on the cursor and no empty slot, the item's own slot is clicked so the two swap: blaze wall 13, a full inventory left every scoop `NoBucket`). `Held` is answered only once the cursor is empty or no slot is: what the swap brought back is put down in an empty slot first (blaze wall 17: a pickaxe swapped out for the bucket stayed on the cursor, `plan::holds_pickaxe` read slots only while `plan::held` counted it, and the cast paused once a tick for 20 minutes; `holds_pickaxe` now counts a carried pickaxe). `Wait` while a click is in flight or a window is open. The dig task holds `data::dig::best_tool` (the fastest held tool that gets the block's drops) before START and waits for the world to show it. Every stair, tunnel, room and cast dig is a `plan::dig::Dig`, so an iron pickaxe held is taken over a stone one (issue 83 checked it; only the pearl hunt forces a tool, `Dig::with_tool`). `Plan::pick_watch` notes the pickaxe in the hand once at each change of its kind ("pickaxe in hand: <kind>", its uses left, the kind before and the other pickaxes held), for counting a leg's pickaxes with the "tool broke" facts.
+
+## The tool reserve (wall G4)
+`plan::reserve` (`Plan::reserve_gate`, `[tool_reserve]` in config/goals.toml): in any dimension, a digging task (stairs, a dig, a redig) chosen with no pickaxe left waits while a stone pickaxe is made, when the makings are held (three `#stone_tool_materials`, two sticks' worth of wood, a table held or at hand; `pickaxe_makeable`). The table goes down beside the feet, the `stone-pickaxe` row's crafts are made, and the table is dug at the next task that may wait. A round begins at most 8 tasks; one that ends with no pickaxe waits 2,400 ticks. A defence, a meal or an escape never waits. Notes: "tool reserve: no pickaxe, one made from the pack", "tool reserve step N", "tool reserve: stone pickaxe made", "tool reserve: no pickaxe made". Race 46818615337's Nether bots dug netherrack by hand (40 ticks a block) for 62,820 to 67,100 of about 70,000 ticks with a table, 54 cobblestone and 5 sticks held (docs/problems/fortress-search.md).
 
 ## Limits
 - Enchantments, haste, mining fatigue and the `mining_efficiency` attribute are not modelled.

@@ -1,0 +1,150 @@
+//! Issue 72 (docs/problems/climb.md), on a hand-built overworld: a route through a ladder shaft,
+//! planned and walked, the walker and the physics stepped together.
+
+use std::sync::Arc;
+
+use data::BlockKind;
+use plan::path::{Cells, Goal, MoveKind, Status};
+use plan::walk::{Arrive, Walk};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+/// A ladder's state facing `facing`, dry.
+fn ladder(facing: &str) -> u32 {
+    let info = BlockKind::Ladder
+        .info()
+        .unwrap_or_else(|| panic!("no ladder"));
+    (info.first_state..=info.last_state)
+        .find(|s| {
+            data::state_property(*s, "facing") == Some(facing)
+                && data::state_property(*s, "waterlogged") == Some("false")
+        })
+        .unwrap_or_else(|| panic!("no ladder facing {facing}"))
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+/// Stone to y 63, air over it; a shaft at (8, 56..=63, 8) with a ladder facing north on its south
+/// wall all the way up; the feet at its bottom.
+fn shaft() -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -1..=2 {
+        for z in -1..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for y in 56..=63 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, y, 8),
+            state: ladder("north"),
+        }));
+    }
+    let pos = [8.5, 56.0, 8.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w
+}
+
+fn move_body(w: &mut World, c: &physics::Controls) {
+    let Some(body) = w.body else { return };
+    let next = {
+        let solid = |x, y, z| w.solid(x, y, z);
+        let fluid = |x, y, z| w.fluid(x, y, z);
+        let surface = |x, y, z| w.surface(x, y, z);
+        physics::step_fed(&solid, &fluid, &surface, &body, c, w.player.food)
+    };
+    w.body = Some(next);
+    w.player.pos = Some(next.pos);
+}
+
+#[test]
+fn a_route_climbs_a_ladder_shaft_and_the_walk_gets_out() {
+    let w = shaft();
+    let target = (8, 64, 5);
+    let goal = Goal::Block { pos: target };
+    // A plain search has no way up (a ladder is no floor).
+    let dry = plan::path::plan(&w, (8, 56, 8), &goal, 4000);
+    assert_ne!(dry.status, Status::Found, "{dry:?}");
+    let r = plan::path::plan_over(Cells::new(&w).wading(), (8, 56, 8), &goal, 4000, 1.0);
+    assert_eq!(r.status, Status::Found, "{r:?}");
+    assert!(
+        r.kinds.iter().filter(|k| **k == MoveKind::Climb).count() >= 7,
+        "{r:?}"
+    );
+    // Walked: the walker and the physics together reach the target.
+    let mut w = w;
+    let mut walk = Walk::new(target, goal, Arrive::Goal, 0);
+    let mut said = Vec::new();
+    let mut done = None;
+    for tick in 1..=800 {
+        let (c, status) = walk.step(&w, tick);
+        let (_, notes) = walk.take_out();
+        said.extend(notes.into_iter().map(|(what, _)| what));
+        if status == plan::walk::TaskStatus::Done {
+            done = Some(tick);
+            break;
+        }
+        move_body(&mut w, &c);
+    }
+    let body = w.body.unwrap_or_default();
+    assert!(done.is_some(), "not out at {:?}: {said:?}", body.pos);
+    assert!(said.iter().any(|s| s == "walk: climb"), "{said:?}");
+    assert!(said.iter().any(|s| s == "walk: route climbs"), "{said:?}");
+}
+
+#[test]
+fn a_partial_route_never_stops_hung_on_a_climb() {
+    // The shaft's ladder runs on up into the open air to y 70, toward a goal out of reach: the
+    // nearest node is the top of the ladder, hung on with no floor (races 46927370190,
+    // 46933812470). The route stops at its best node with a floor instead.
+    let mut w = shaft();
+    for y in 64..=70 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (8, y, 8),
+            state: ladder("north"),
+        }));
+    }
+    let goal = Goal::Block { pos: (8, 90, 8) };
+    let r = plan::path::plan_over(Cells::new(&w).wading(), (8, 56, 8), &goal, 4000, 1.0);
+    assert_ne!(r.status, Status::Found, "{r:?}");
+    let mut cells = Cells::new(&w).wading();
+    assert!(
+        r.waypoints
+            .last()
+            .is_none_or(|c| cells.standable(*c) || !cells.hangable(*c)),
+        "{r:?}"
+    );
+}

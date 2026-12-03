@@ -688,6 +688,14 @@ impl Memory {
         }
     }
 
+    /// Whether a kept (seen) source of a fluid is at `pos`.
+    pub fn holds_source(&self, dimension: &str, fluid: Fluid, pos: Cell) -> bool {
+        let (x, _, z) = pos;
+        self.pools
+            .get(&(dimension.to_owned(), x >> 4, z >> 4, fluid))
+            .is_some_and(|p| p.contains(&pos))
+    }
+
     /// The kept sources of a fluid in the chunk columns within `radius` columns of `(cx, cz)`.
     pub fn sources_near(
         &self,

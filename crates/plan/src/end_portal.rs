@@ -71,6 +71,9 @@ pub struct EndKitRules {
     pub phase_fails: u32,
     /// Walks down to the room begun before the stronghold's own way takes over.
     pub down_walks: u32,
+    /// Ticks of the bot's own way down with the feet no block nearer the portal room before the
+    /// way is spent and the stronghold's approach takes over (fix-kit-down).
+    pub down_stall_ticks: u64,
     /// An eye is put in from a feet cell whose eye is within this of the frame's top face.
     pub frame_reach: f64,
     /// UseOns sent to one frame before it is given up for now.
@@ -177,6 +180,7 @@ impl Default for EndKitRules {
             cook_ticks: 9600,
             phase_fails: 16,
             down_walks: 8,
+            down_stall_ticks: 2400,
             frame_reach: 4.5,
             eye_tries: 4,
             eye_every: 20,
@@ -291,6 +295,13 @@ pub struct EndPortalState {
     /// The way point walked down to next, and plain walks back to the way from far off.
     pub down_at: Option<usize>,
     pub far_walks: u32,
+    // >>> kit down (fix-kit-down, docs/problems/end-kit-down.md)
+    /// The bot's own way down is spent (its last point reached or skipped, or no nearer the room
+    /// in `down_stall_ticks`): the stronghold's approach from here, never the way again.
+    pub way_spent: bool,
+    /// The nearest the feet came to the room on the way down, and the tick it was first that near.
+    pub down_best: Option<(f64, u64)>,
+    // <<< kit down
     /// The night a hut was begun for (the day's number).
     pub hut_night: Option<i64>,
     pub hut_digs: u32,
@@ -1491,6 +1502,10 @@ impl Plan {
             self.end_portal.since = tick;
             self.end_portal.down_at = None;
             self.end_portal.down_noted = false;
+            // >>> kit down (fix-kit-down)
+            self.end_portal.way_spent = false;
+            self.end_portal.down_best = None;
+            // <<< kit down
             self.note(
                 tick,
                 "end kit: back to the room after the cobwebs".to_owned(),
@@ -2635,7 +2650,9 @@ impl Plan {
                 }
                 sm.map(|sm| Task::Smelt(Box::new(sm)))
             }
-            Some(make::Act::Gather) if label == BOW_ROOM_ROW => {
+            Some(make::Act::Gather)
+                if label == BOW_ROOM_ROW || label == crate::bow_kit::WEB_SWORD_ROW =>
+            {
                 return RowStep::Over("no wood underground".to_owned());
             }
             Some(make::Act::Gather) => {
@@ -2750,6 +2767,27 @@ impl Plan {
             }
             self.expanded += walk.expanded;
         }
+        // >>> kit down (fix-kit-down): the progress invariant of the way down.
+        if !self.end_portal.way_spent {
+            let d = path::octile(feet, (room.centre[0], room.centre[1], room.centre[2]))
+                + f64::from((feet.1 - room.centre[1]).abs());
+            match self.end_portal.down_best {
+                Some((best, _)) if d <= best - 1.0 => self.end_portal.down_best = Some((d, tick)),
+                Some((best, at)) => {
+                    if tick.saturating_sub(at) > r.down_stall_ticks {
+                        self.way_down_spent(
+                            tick,
+                            &format!(
+                                "no block nearer the room in {} ticks (nearest {best:.1}, now {d:.1})",
+                                r.down_stall_ticks
+                            ),
+                        );
+                    }
+                }
+                None => self.end_portal.down_best = Some((d, tick)),
+            }
+        }
+        // <<< kit down
         if let Some(t) = self.end_way_down(w, r, feet, tick) {
             return Some(t);
         }
@@ -2769,11 +2807,33 @@ impl Plan {
         Some(self.stronghold_task(w, tick).unwrap_or(Task::Idle))
     }
 
+    // >>> kit down (fix-kit-down)
+    /// The bot's own way down spent, noted once: the stronghold's approach from here.
+    fn way_down_spent(&mut self, tick: u64, why: &str) {
+        if self.end_portal.way_spent {
+            return;
+        }
+        self.end_portal.way_spent = true;
+        self.note(
+            tick,
+            "end kit: own way down spent: the stronghold's approach from here".to_owned(),
+            why.to_owned(),
+        );
+    }
+    // <<< kit down
+
     /// Down the bot's own way, a point at a time from the nearest, top to bottom: far from the
     /// top, the overland's legs to it; a walk to each point (found or partial); a point right
     /// under the feet with no walk (the pillar the way up left in the corridor) dug down to, the
     /// cell under the feet at a time. `None` once the way is spent.
     fn end_way_down(&mut self, w: &World, r: &EndKitRules, feet: Cell, tick: u64) -> Option<Task> {
+        // >>> kit down (fix-kit-down): a spent way is never begun again. Race 46932593422 reached
+        // point 0 at tick 51,420, the stronghold's last steps took the feet a block on, and the
+        // next call began the way again from point 0 and walked back: 1,660 times to the cap.
+        if self.end_portal.way_spent {
+            return None;
+        }
+        // <<< kit down
         let way: Vec<Cell> = r
             .way
             .iter()
@@ -2806,6 +2866,7 @@ impl Plan {
                 );
                 if i == 0 {
                     self.end_portal.down_at = None;
+                    self.way_down_spent(tick, &format!("its last point reached, feet {feet:?}"));
                     return None;
                 }
                 self.end_portal.down_at = Some(i - 1);
@@ -2820,6 +2881,7 @@ impl Plan {
                 );
                 if i == 0 {
                     self.end_portal.down_at = None;
+                    self.way_down_spent(tick, &format!("its last point skipped, feet {feet:?}"));
                     return None;
                 }
                 self.end_portal.down_at = Some(i - 1);

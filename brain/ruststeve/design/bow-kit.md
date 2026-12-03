@@ -5,8 +5,8 @@ type: reference
 tags: [plan, bow, arrow, kit, ready, hunting, cobweb, string, night]
 aliases: [bow_kit, bow_kit_task, bow_kit_string_step, BowKitRules, BowKitState, "[bow_kit]", pre-Nether bow]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@60b8030
+lastUpdated: 2026-12-02
+verifiedAgainst: ruststeve@05f0951e
 sourceRefs:
   - "ruststeve:crates/plan/src/bow_kit.rs#pub fn bow_kit_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/bow_kit.rs#pub struct BowKitRules {"
@@ -36,7 +36,7 @@ No `fortress` snapshot held a bow, arrows, string or feathers (probe 46171938966
 ## How it works
 - **When**: in the race's second surface phase. The kit is held (iron armour and sword, both buckets, flint and steel) and the `ready` test is next. Under the open sky it runs in full. Under ground (wall 4b: race 46200001709 lane 0 never saw the sky, and the kit never began) it begins and runs on what is in sight only, with no night, no hut and no explore walk; with nothing in sight it notes "bow kit: paused under ground" once and the flow climbs; back under the sky it notes "bow kit: resumed under the open sky". A bot resumed from a `ready` snapshot runs it too, because the planner's state is not kept.
 - **Make first**: the end kit's `bow_row` through `kit_row_step`, with this kit's arrows (16) and no pickaxes or spare sticks. The bow comes from 3 string, and 4 arrows from each feather, stick and flint (flint redug from the gravel held). The arrows are planned from no more feathers than flint and gravel held (`fed_feathers`, wall 4b: a row with 1 gravel and 6 feathers asked for 3 more gravel mined, "dig-gravel would be a trip").
-- **String from anywhere before the Nether** (wall 4: in races 46185738159 and 46185740825 no bot made a bow, 8 ended after 12 walks with 0 string): `bow_kit_string_step` walks to string lying within 24 (a spider the defend, a hunt or the kit killed) whenever the race picks a task in the overworld, below the Nether stage, with no bow and under 3 string. Only on a found route, with the health over `danger_health` and no hostile within defend or flee range (`cast::SightHold::near`). Each walk is noted "bow kit: string pickup" and counted (`pickups`). With no string lying, a seen cobweb is cut ("bow kit: cobweb on the way", up to `webs`; spiders stay with the kit's guards), this after the kit is over too. With 3 string and no bow the bow is made where the bot stands through the win line's room row (`end_portal::BOW_ROOM_ROW`, no trip for wood: "bow kit: bow on the way", or "bow kit: no bow on the way (...)" once).
+- **String from anywhere before the Nether** (wall 4: in races 46185738159 and 46185740825 no bot made a bow, 8 ended after 12 walks with 0 string): `bow_kit_string_step` walks to string lying within 24 (a spider the defend, a hunt or the kit killed) whenever the race picks a task in the overworld, below the Nether stage, with no bow and under 3 string. Only on a found route, with the health over `danger_health` and no hostile within defend or flee range (`cast::SightHold::near`). Each walk is noted "bow kit: string pickup" and counted (`pickups`). With no string lying, a seen cobweb is cut, with a sword held only (wall 5, below) ("bow kit: cobweb on the way", up to `webs`; spiders stay with the kit's guards), this after the kit is over too. With 3 string and no bow the bow is made where the bot stands through the win line's room row (`end_portal::BOW_ROOM_ROW`, no trip for wood: "bow kit: bow on the way", or "bow kit: no bow on the way (...)" once).
 - **Then, by day, in order** (out of the kit's night hut first, by a dug wall cell):
   1. String, feathers or flint lying within 24 are walked to.
   2. String by expected yield (`rank_string`, wall 4b): every seen source ranked by class, then the larger expected yield, then the nearer. Cobwebs first (`web_yield` 1 each, counted over every web seen; up to `webs`), then cave spiders within `spawner_near` (8) of a spawner seen exposed (`spider_yield` 1 each, counted over the spawner's cave spiders), then any spider or cave spider within 48 (`spider_yield` 1). Spiders only above `danger_health`. Each pick is noted "bow kit: string source <class>" with "expected yield N string for N wanted".
@@ -66,7 +66,7 @@ No `fortress` snapshot held a bow, arrows, string or feathers (probe 46171938966
 ## Gotchas
 - `kit_row_step`'s own notes say "end kit: craft ...". They follow a "bow kit: make" note, so the ledger shows which kit asked.
 - The loot is uncertain: a spider drops 0 to 2 string and a chicken 0 to 2 feathers (the jar's loot tables, probe 46174518379), so one kill can give nothing.
-- A cobweb drops string to anything but shears or silk touch.
+- A cobweb drops string only to a sword: the block needs the correct tool, a sword or shears (`data::dig::harvests`), and shears drop the cobweb. By hand it breaks in 400 ticks for nothing (wall 5: 76 of 99 cuts in the Dec 1 to 2 spawn races). With no sword a stone sword is made in place from what is held (`WEB_SWORD_ROW`, at most `web_sword_acts` acts, "bow kit: stone sword for a cobweb"), else the cobweb is left ("bow kit: cobweb at <cell> drops nothing with no sword", "bow kit: no sword for the cobweb (<why>)").
 - `BowKitState::spent` is the kit's overworld cost in ticks, the number the snapshot run judges.
 
 ## See also

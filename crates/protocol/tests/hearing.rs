@@ -88,6 +88,13 @@ fn the_sight_packets_read_back() {
             vehicle: 4,
             passengers: vec![5, 6],
         },
+        S2c::MoveVehicle {
+            x: 10.5,
+            y: 62.9,
+            z: -3.25,
+            yaw: 90.0,
+            pitch: 0.0,
+        },
         S2c::Explode {
             center: [1.5, 64.0, -2.5],
             knockback: Some([0.3, 0.1, 0.0]),

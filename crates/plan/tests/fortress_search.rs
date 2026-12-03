@@ -1,0 +1,230 @@
+//! Wall G4 (docs/problems/fortress-search.md) on hand-built Nether worlds, the pure planner with
+//! no ticks: the search leg walked over open ground before any tunnel, the tunnel held in the
+//! fortress band through rock, and the tool reserve's stone pickaxe made from the pack before a
+//! dig when the last pickaxe is gone.
+
+use data::ItemKind;
+use plan::{Aim, Plan, Task, fortress_search, reserve};
+use protocol::S2c;
+use protocol::slot::{Slot, Wear};
+use sim::nether::{NETHER, Stage, nether_type};
+use world::{Event, World};
+
+fn table() -> std::sync::Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    std::sync::Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+fn load(stage: &Stage, at: [f64; 3]) -> World {
+    let model = stage.build().unwrap();
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: nether_type(),
+        dimension: NETHER.to_owned(),
+        game_type: 0,
+    }));
+    for ((x, z), c) in &model.columns {
+        w.step(&Event::Packet(S2c::LevelChunkWithLight {
+            x: *x,
+            z: *z,
+            column: c.column.clone(),
+        }));
+    }
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+    w
+}
+
+fn give(w: &mut World, slot: i32, item: ItemKind, n: i32) {
+    w.step(&Event::Packet(S2c::SetPlayerInventory {
+        slot,
+        item: Slot::Item {
+            item: item.id(),
+            count: n,
+            wear: Wear {
+                damage: None,
+                max_damage: None,
+            },
+        },
+    }));
+}
+
+fn notes(p: &Plan) -> Vec<String> {
+    p.events
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect()
+}
+
+fn searcher() -> Plan {
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.travel.heading = Some((1, 0));
+    p
+}
+
+#[test]
+fn search_rules_match_the_config() {
+    let t = table();
+    assert_eq!(t.fortress_search, fortress_search::SearchRules::default());
+    assert_eq!(t.tool_reserve, reserve::ReserveRules::default());
+}
+
+#[test]
+fn the_band_holds_the_leg_height() {
+    assert_eq!(fortress_search::band_y(74, (54, 62)), 62);
+    assert_eq!(fortress_search::band_y(40, (54, 62)), 54);
+    assert_eq!(fortress_search::band_y(58, (54, 62)), 58);
+}
+
+/// An open cavern floor on the heading: the leg is walked (sight lines over open ground), never
+/// tunnelled.
+#[test]
+fn open_ground_is_walked_before_any_tunnel() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let w = load(&s, [0.5, 58.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter().any(|n| n.starts_with("search leg by walk toward")),
+        "{n:#?}"
+    );
+    assert!(
+        n.iter().any(|n| n.contains("y 58 in the band 54 to 62")),
+        "{n:#?}"
+    );
+}
+
+/// Solid rock with the feet at y 80 (race 46818615337's tunnels ran at y 69 to 92): no walk, and
+/// the tunnel's leg is aimed down into the band.
+#[test]
+fn rock_is_tunnelled_in_the_band() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
+    s.air((-1, 1), (80, 81), (-1, 1));
+    let w = load(&s, [0.5, 80.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("search tunnel leg toward (48, 62, 0)")),
+        "{n:#?}"
+    );
+    assert!(
+        n.iter().any(|n| n.starts_with("search leg: no open way")),
+        "{n:#?}"
+    );
+}
+
+fn pack(pickaxe: bool) -> (World, Plan) {
+    let s = Stage::over((-8, 24), (-8, 8), 57, 70);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Cobblestone, 54);
+    give(&mut w, 1, ItemKind::Stick, 5);
+    give(&mut w, 2, ItemKind::CraftingTable, 1);
+    if pickaxe {
+        give(&mut w, 3, ItemKind::StonePickaxe, 1);
+    }
+    (w, Plan::with_table(Aim::Race, table()))
+}
+
+/// No pickaxe, a table, cobblestone and sticks in the pack (race 46818615337's kit): a dig waits
+/// while the table goes down for the craft.
+#[test]
+fn the_last_pickaxe_gone_one_is_made_before_a_dig() {
+    let (w, mut p) = pack(false);
+    let dig = Task::Dig(plan::dig::Dig::new(&w, (3, 58, 0), 0));
+    let t = p.reserve_gate(&w, dig, 0);
+    let n = notes(&p);
+    assert!(matches!(t, Task::Place(_)), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("tool reserve: no pickaxe, one made from the pack")),
+        "{n:#?}"
+    );
+    assert!(p.reserve.picking);
+}
+
+/// A pickaxe held: the dig goes ahead, and nothing is noted.
+#[test]
+fn a_held_pickaxe_lets_the_dig_go() {
+    let (w, mut p) = pack(true);
+    let dig = Task::Dig(plan::dig::Dig::new(&w, (3, 58, 0), 0));
+    let t = p.reserve_gate(&w, dig, 0);
+    assert!(matches!(t, Task::Dig(_)), "{t:?}");
+    assert!(notes(&p).is_empty(), "{:#?}", notes(&p));
+}
+
+/// A task that does not dig never waits for the round.
+#[test]
+fn a_task_that_does_not_dig_never_waits() {
+    let (w, mut p) = pack(false);
+    let t = p.reserve_gate(&w, Task::Idle, 0);
+    assert!(matches!(t, Task::Idle), "{t:?}");
+    assert!(!p.reserve.picking);
+}
+
+/// No pickaxe and no sticks, a warped stem in the open beside the search's start: it is walked
+/// to or dug before any leg, for the reserve's pickaxes.
+#[test]
+fn a_stem_in_view_is_dug_for_pickaxes() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.fill((6, 6), (58, 62), (0, 0), data::BlockKind::WarpedStem);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Cobblestone, 54);
+    give(&mut w, 1, ItemKind::CraftingTable, 1);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(
+        matches!(t, Some(Task::Explore(_)) | Some(Task::Dig(_))),
+        "{t:?} {n:#?}"
+    );
+    assert!(n.iter().any(|n| n.starts_with("search: wood")), "{n:#?}");
+    assert!(
+        !n.iter().any(|n| n.starts_with("search tunnel leg toward")),
+        "{n:#?}"
+    );
+}
+
+/// Sticks for a pickaxe held: no wood walk, the leg goes on.
+#[test]
+fn wood_held_needs_no_walk() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.fill((6, 6), (58, 62), (0, 0), data::BlockKind::WarpedStem);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Stick, 4);
+    let mut p = searcher();
+    let _ = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(!n.iter().any(|n| n.starts_with("search: wood")), "{n:#?}");
+}
+
+/// In rock in the band, the tunnel's route never climbs over it (race 46923331619's routes rose
+/// to y 75 and ended at 67, over the bricks at 58).
+#[test]
+fn the_tunnel_stays_under_the_band_top() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
+    s.air((-1, 1), (60, 61), (-1, 1));
+    let w = load(&s, [0.5, 60.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let Some(Task::Stairs(st)) = t else {
+        panic!("{t:?} {:#?}", notes(&p));
+    };
+    let top = st.route.iter().map(|c| c.1).max().unwrap_or(0);
+    assert!(top <= 62, "route up to y {top}: {:#?}", notes(&p));
+}

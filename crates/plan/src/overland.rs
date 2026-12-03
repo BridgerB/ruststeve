@@ -155,6 +155,9 @@ pub struct OverlandState {
     pub turns: u32,
     pub stalls: u32,
     pub oceans: u32,
+    /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
+    /// `boat_trip::CRAFTS_MAX`.
+    pub boat_crafts: u32,
 }
 
 impl OverlandState {
@@ -495,6 +498,36 @@ impl Plan {
             .min(aim_d.round() as i32)
             .max(rules.leg_min.min(aim_d as i32));
         let wet = water_run(w, feet, deg, len, rules.scan_step);
+        // The far shore seen: across by boat instead of round (issue 73b), one made first from
+        // the wood held when none is.
+        let crossing = (wet >= rules.ocean_wide)
+            .then(|| crate::boat_trip::crossing(w, feet, deg, crate::boat_trip::CROSS_REACH))
+            .flatten();
+        if crossing.is_some()
+            && crate::boat_trip::boat_held(w).is_none()
+            && self.overland.boat_crafts < crate::boat_trip::CRAFTS_MAX
+            && let Some(t) = self.boat_craft(w, tick, wet)
+        {
+            self.overland.boat_crafts += 1;
+            self.overland.leg = None;
+            return Some(t);
+        }
+        if let Some(c) = crossing
+            && let Some(item) = crate::boat_trip::boat_held(w)
+        {
+            self.overland.oceans += 1;
+            self.note(
+                tick,
+                format!("overland ocean ahead: {wet} blocks of water, by boat"),
+                format!(
+                    "{item:?} held; shore {:?}, water {:?}, far shore {:?}",
+                    c.shore, c.water, c.far
+                ),
+            );
+            return Some(Task::Boat(Box::new(crate::boat_trip::Trip::new(
+                c.shore, c.water, c.far, tick,
+            ))));
+        }
         if wet >= rules.ocean_wide {
             self.overland.oceans += 1;
             let left = land_on(w, feet, deg + 45.0, len, rules.scan_step);
@@ -656,6 +689,44 @@ impl Plan {
 
     /// The bearing turned `turn_deg` (alternating sides, toward the fix's side first), the leg
     /// ended, noted.
+    /// The next craft toward a boat for an ocean ahead (issue 73b): planks from a log in the 2x2
+    /// grid, else the boat at a table near, a held table placed, or one made; `None` with no
+    /// wood (the overland turns round the ocean as before).
+    fn boat_craft(&mut self, w: &World, tick: u64, wet: i32) -> Option<Task> {
+        let (r, table) = crate::boat_trip::boat_recipe(w)?;
+        let (task, how) = if !table {
+            (
+                Task::Craft(crate::craft::Craft::new(r, tick)),
+                format!("{} in the grid", r.id),
+            )
+        } else if let Some(t) = self.near_block(w, BlockKind::CraftingTable, tick) {
+            (
+                Task::Craft(crate::craft::Craft::at_table(r, t, tick)),
+                format!("{} at the table {t:?}", r.id),
+            )
+        } else if crate::craft::count(w, ItemKind::CraftingTable) > 0 {
+            (
+                Task::Place(crate::place::Place::new(BlockKind::CraftingTable, tick)?),
+                format!("a table placed for {}", r.id),
+            )
+        } else {
+            let make = crate::barter::table_recipe(w)?;
+            (
+                Task::Craft(crate::craft::Craft::new(make, tick)),
+                format!("{} toward a table for {}", make.id, r.id),
+            )
+        };
+        self.note(
+            tick,
+            format!(
+                "overland boat craft {}: {how}",
+                self.overland.boat_crafts + 1
+            ),
+            format!("an ocean ahead, {wet} blocks of water, the far shore seen, no boat held"),
+        );
+        Some(task)
+    }
+
     fn overland_turn(&mut self, rules: &OverlandRules, feet: Cell, tick: u64, why: &str) {
         self.overland.leg = None;
         self.overland.turns += 1;
