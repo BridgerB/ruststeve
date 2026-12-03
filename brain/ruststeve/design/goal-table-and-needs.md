@@ -5,8 +5,8 @@ type: reference
 tags: [plan, goals, needs, make, crafting]
 aliases: [block needs, holds, place-table, mine-stone, stone-tools, goals.toml, goal table, needs planner, plan::make, make, producer rows, craft rows, kit, wood, Aim::Table, --goal table, producer order, craft-now, make differential]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@b27b3358 clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#pub fn make<'a>("
   - "ruststeve:crates/plan/src/make.rs#fn producer_order(counts: &Counts, row: &Row) -> (i32, i32) {"
