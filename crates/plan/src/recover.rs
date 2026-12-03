@@ -43,6 +43,9 @@ pub struct Rules {
     pub worth: Vec<structures::Worth>,
     #[serde(default)]
     pub counts_as: Vec<structures::CountsAs>,
+    /// The pickaxe cache (`cache`); none, no cache.
+    #[serde(default)]
+    pub cache: Option<crate::cache::CacheRules>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -598,6 +601,12 @@ pub struct RecoverState {
     /// The way back out in hand.
     #[serde(default)]
     pub back: Option<Back>,
+    /// The pickaxe cache (`cache`, approach 8).
+    #[serde(default)]
+    pub cache: crate::cache::CacheState,
+    /// Stretches of tunnel dug toward a death's place (approach 8).
+    #[serde(default)]
+    pub digs: u32,
 }
 
 fn fmt_cell(c: Cell) -> String {
@@ -964,6 +973,10 @@ impl Plan {
                 return None;
             }
         }
+        // No pickaxe held: the cache's first (approach 8), when the detour is within its rule.
+        if let Some(t) = self.cache_fetch(w, rules, Some((trip.died.pos, off)), tick) {
+            return Some(t);
+        }
         self.recover_walk(w, rules, &trip, off, tick)
     }
 
@@ -1120,6 +1133,14 @@ impl Plan {
         {
             return Some(t);
         }
+        // Still no route all the way and a pickaxe held: a tunnel dug toward the place (approach
+        // 8: races 47179016989 and 47192932233's cave deaths were reachable only by digging).
+        if walk.route != Some(path::Status::Found)
+            && holds_pickaxe(w)
+            && let Some(t) = self.recover_dig(w, trip, off, tick)
+        {
+            return Some(t);
+        }
         if way {
             let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
             if let Some(t) = self.recover.trip.as_mut() {
@@ -1165,6 +1186,35 @@ impl Plan {
             ),
         );
         None
+    }
+
+    /// A stretch of the travel tunnel toward the death's place (`tunnel_toward`: its own
+    /// progress invariant blocks refused steps and gives up a tunnel that stops coming nearer),
+    /// counted as a walk for the trip's strikes; noted.
+    fn recover_dig(&mut self, w: &World, trip: &Trip, off: f64, tick: u64) -> Option<Task> {
+        let target = path::feet_cell(trip.died.pos);
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("the death's place", "no walk there: dug toward it"),
+            tick,
+        )?;
+        self.recover.digs += 1;
+        if let Some(tr) = self.recover.trip.as_mut() {
+            tr.walks += 1;
+            tr.walked = true;
+            tr.best = Some(tr.best.map_or(off, |b| b.min(off)));
+        }
+        self.note(
+            tick,
+            format!("recovery dig toward {}", fmt_cell(target)),
+            format!(
+                "walk {}, {off:.0} blocks off, no route found; stretch {} dug",
+                trip.walks + 1,
+                self.recover.digs
+            ),
+        );
+        Some(t)
     }
 
     /// The next leg along the trail: the furthest point not yet taken within `trail_leg` of the

@@ -63,6 +63,21 @@ risk = 2.4
 # rs-l01-b13 ended a trip at y 11, far under its start, and spent 40,000 ticks stairing by hand.
 back_under = 2.0
 
+# --- The pickaxe cache (approach 8, plan::cache) ---
+# A chest put down above the deep line before the caves with a spare pickaxe, fetched after a
+# death with no pickaxe held. Races 47179016989 and 47192932233: cave deaths were reachable only
+# by digging, and a respawned bot had nothing to dig with.
+[cache]
+# A trip goes by the cache when the walk there and on is at most this times the straight walk:
+# the trail from the respawn to a cave death passes near the cave's mouth, where the cache is
+# put down; 1.5 keeps the detour inside the window's margin for the 245-block walks taken.
+detour = 1.5
+# Far walks to the cache ending no nearer before the fetch is given up (the trip's `walks`).
+walks = 3
+# With no trip in hand, the fetch is begun within this many blocks: at 22 ticks a block, 4,400
+# ticks, less than remaking a stone pickaxe from nothing (approach 4: over 6,000 ticks).
+reach = 200.0
+
 # --- The danger ---
 [danger]
 # Death message keys whose drops are gone, or whose place is never walked into again. Items in

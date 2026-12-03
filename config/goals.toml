@@ -111,6 +111,16 @@ until = "carry-chest"
 doc = "a chest held, crafted from eight planks at a crafting table where the bot stands"
 provides = [["item:chest", 1]]
 
+# >>> recovery (issue 81, approach 8): a second chest held beside the carried home chest, put
+# down before the caves as the pickaxe cache (plan::cache). Made only at a table at hand.
+[[goal]]
+id = "cache-chest"
+priority = 7
+until = "cache-chest"
+doc = "a second chest held, crafted from eight planks at a crafting table at hand"
+provides = [["item:chest", 2]]
+# <<< recovery (issue 81)
+
 [[goal]]
 id = "place-chest"
 priority = 10
