@@ -6,7 +6,7 @@ tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
 lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@9739b08 clojurecraft@be85a92
+verifiedAgainst: ruststeve@bdd8ecea clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -67,6 +67,7 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 - **Relocate**: a goal aim's 12 failed walks relocate it (at most 6): failures and refused areas are forgotten and it explores from elsewhere. After the sixth it rests 600 ticks and starts again; only the log aim stops for good (wall 19).
 - **Explore fallbacks**: 48, then 16, then 8 blocks on each of four headings (a bot on a ledge or a shore has only a short way off, wall 7); then back along the **trail**, a mark every 200 ticks (60 kept), the newest at least 10 blocks off that a route reaches (wall 18).
 - **Swim** (walls 24, 26): giving up with water beside the feet, or an explore that finds no walk and no trail mark beside water, swims to dry footing 10 to 32 blocks across (`Task::Swim`, the escape's own swimming, [[escapes]]), done on that shore or after 1,200 ticks.
+- **Boat** (issue 73b): `Task::Boat` holds a `boat_trip::Trip` begun by the overland at an ocean: a walk to the shore, the boat used on the water a tick after the look, boarded by an interact, paddled to the far shore under a progress invariant (4 blocks in 100 ticks), left by shift, broken by blows and picked up; each phase writes a "boat:" note, the end "boat: trip ended <End>". Like a swim, a foe or hunger waits for the far shore.
 - **Stalled areas** (wall 25): a walk that fails `NoProgress` refuses its target's area (6 blocks), for good after 3 stalls there until a relocation; `NoPath` refuses the area only a while (another log of the tree may still have a way).
 - **Dangers** (wall 29): when a retreat from a `never_fight` mob ends, targets within `flee_clear` of where it was are refused 600 ticks ([[combat-and-pacing]]).
 - **Opportunity**: a block a goal's provide (or a `wants` item) will need dug, exposed within 6 with a route, is dug now rather than walked back for (wall 9).

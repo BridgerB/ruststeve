@@ -1250,3 +1250,53 @@ fn no_string_off_task_by_day_in_the_open_out_of_sight_out_of_reach_or_unguarded(
     w.inventory.slots.insert(13, (ItemKind::String, 3));
     none(&w, "3 string held");
 }
+
+// Wall 5: 76 of 99 cobweb cuts of the Dec 2 spawn races were made with no sword and dropped nothing.
+#[test]
+fn with_no_sword_a_cobweb_is_not_cut_and_is_noted_once() {
+    let mut w = ready_world();
+    w.inventory.slots.remove(&36);
+    set(&mut w, (4, 64, 0), BlockKind::Cobweb);
+    assert!(!bow_kit::web_tool(&w));
+    let mut p = Plan::with_table(Aim::Race, table());
+    for tick in [100, 120] {
+        let t = p.bow_kit_string_step(&w, tick);
+        assert!(t.is_none(), "{t:?} {:?}", told(&p));
+    }
+    let said = |s: &str| notes(&p).iter().filter(|x| x.starts_with(s)).count();
+    assert_eq!(said("bow kit: cobweb at (4, 64, 0) drops nothing"), 1);
+    assert_eq!(said("bow kit: no sword for the cobweb"), 1);
+    assert_eq!(said("bow kit: cut Cobweb"), 0);
+    assert_eq!(p.bow_kit.webs, 0);
+}
+
+#[test]
+fn with_stone_held_a_stone_sword_is_made_by_the_cobweb() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 4));
+    set(&mut w, (4, 64, 0), BlockKind::Cobweb);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(
+        matches!(t, Some(Task::Place(_) | Task::Craft(_))),
+        "{t:?} {:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.web_sword_acts, 1);
+    // The acts spent: the cobweb waits.
+    p.bow_kit.web_sword_acts = 8;
+    assert!(p.bow_kit_string_step(&w, 120).is_none(), "{:?}", told(&p));
+    // The sword in hand: cut.
+    w.inventory.slots.insert(13, (ItemKind::StoneSword, 1));
+    let t = p.bow_kit_string_step(&w, 140);
+    assert!(matches!(t, Some(Task::ToLog(_))), "{t:?} {:?}", told(&p));
+}
+
+#[test]
+fn shears_alone_are_no_tool_for_a_cobwebs_string() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(36, (ItemKind::Shears, 1));
+    assert!(!bow_kit::web_tool(&w));
+    w.inventory.slots.insert(36, (ItemKind::WoodenSword, 1));
+    assert!(bow_kit::web_tool(&w));
+}

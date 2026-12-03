@@ -2650,7 +2650,9 @@ impl Plan {
                 }
                 sm.map(|sm| Task::Smelt(Box::new(sm)))
             }
-            Some(make::Act::Gather) if label == BOW_ROOM_ROW => {
+            Some(make::Act::Gather)
+                if label == BOW_ROOM_ROW || label == crate::bow_kit::WEB_SWORD_ROW =>
+            {
                 return RowStep::Over("no wood underground".to_owned());
             }
             Some(make::Act::Gather) => {
