@@ -736,7 +736,24 @@ fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
         eprintln!("from {at:?} (stand {feet:?}): to_block {reach}, block/xz/near water {others:?}");
         found.push((at, reach));
     }
-    // Printed for the probe, whatever it says: the floating cell itself must be a start.
+    // Printed for the probe: from the slab and the water a route; from the full block beside
+    // the deck none (probe 47170433739), so the fetch steps into the water straight.
     eprintln!("deck hole routes: {found:?}");
     assert!(found[2].1, "{found:?}");
+    let mut w = world(3, &blocks, [8.5, 64.0, 2.5]);
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+    w.memory.record(seen, 5);
+    let mut f = plan::stash::Fetch::new(&w, CHEST, &[(data::ItemKind::IronIngot, 64)], 0)
+        .unwrap_or_else(|| unreachable!("a fetch"));
+    let (c, _, status) = f.step(&w, 1);
+    assert!(
+        f.0.notes
+            .iter()
+            .any(|n| n.contains("no route; a step straight into the water at (8, 62, 0)")),
+        "{:?} {status:?}",
+        f.0.notes
+    );
+    assert!(c.forward, "{c:?}");
 }
