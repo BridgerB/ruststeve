@@ -521,7 +521,8 @@ impl Inventory {
         (count > 0).then(|| (ItemKind::from_id(item), count))
     }
 
-    fn put(&mut self, slot: i16, s: Slot) {
+    /// A slot cut short, counted by the component it stopped at (coverage's row).
+    fn count_cut(&mut self, s: Slot) {
         if s.truncated() {
             self.truncated += 1;
             *self
@@ -529,6 +530,10 @@ impl Inventory {
                 .entry(s.stopped_at().unwrap_or("unknown").to_owned())
                 .or_default() += 1;
         }
+    }
+
+    fn put(&mut self, slot: i16, s: Slot) {
+        self.count_cut(s);
         match Self::stack(s) {
             Some(stack) => {
                 self.slots.insert(slot, stack);
@@ -2804,6 +2809,7 @@ impl World {
                     w.slots.clear();
                     w.potions.clear();
                     let mut mirror = Vec::new();
+                    let mut own_cut = Vec::new();
                     for (i, s) in slots.iter().enumerate() {
                         let Ok(i) = i16::try_from(i) else { continue };
                         if let Some(stack) = Inventory::stack(*s) {
@@ -2812,12 +2818,20 @@ impl World {
                                 w.potions.insert(i, p);
                             }
                         }
-                        if let Some(inv) = w.inventory_slot(i) {
-                            mirror.push((inv, *s));
+                        match w.inventory_slot(i) {
+                            Some(inv) => mirror.push((inv, *s)),
+                            // The window's own slot (a chest's): a cut one is counted with the
+                            // inventory's, so coverage's "item slots cut short" sees it (issue 84
+                            // wall 10: a ruin's chest cut at slot 18 read as 0 there).
+                            None if s.truncated() => own_cut.push(*s),
+                            None => {}
                         }
                     }
                     for (inv, s) in mirror {
                         self.inventory.put(inv, s);
+                    }
+                    for s in own_cut {
+                        self.inventory.count_cut(s);
                     }
                     self.inventory.set_carried(*carried);
                     self.window_moved(*window, *state_id);
@@ -4031,5 +4045,41 @@ mod potion_tests {
         assert_eq!(win.get(&0).copied(), Some(id("awkward")));
         w.fold(&S2c::SetCursorItem { item: Slot::Empty });
         assert_eq!(w.inventory.carried_potion, None);
+    }
+
+    /// Issue 84 wall 10: a chest window's own slot cut short (a ruin's enchanted golden shovel,
+    /// race 47059134752) is counted with the inventory's, so coverage's row sees it; before, only
+    /// the player's slots were counted and the row read 0.
+    #[test]
+    fn a_chest_windows_own_cut_slot_is_counted() {
+        let mut w = World::new();
+        let chest = data::generated::registries::MENU
+            .iter()
+            .position(|m| *m == "generic_9x3")
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(2);
+        w.fold(&S2c::OpenScreen {
+            window: 1,
+            menu: chest,
+        });
+        let mut slots = vec![Slot::Empty; 19];
+        slots[3] = Slot::item(ItemKind::GoldNugget.id(), 1);
+        slots[18] = Slot::Truncated {
+            item: ItemKind::GoldenShovel.id(),
+            count: 1,
+            wear: protocol::slot::Wear::default(),
+            stopped_at: protocol::slot::component_id("custom_name"),
+        };
+        w.fold(&S2c::ContainerSetContent {
+            window: 1,
+            state_id: 1,
+            slots,
+            carried: None,
+        });
+        assert_eq!(w.inventory.truncated, 1);
+        assert_eq!(
+            w.inventory.truncated_by.get("custom_name").copied(),
+            Some(1)
+        );
     }
 }
