@@ -4961,7 +4961,10 @@ impl Plan {
                 self.note(
                     tick,
                     format!("walk to log {log:?}"),
-                    format!("the nearest log in view at least {min_distance} blocks from the start, with a route"),
+                    format!(
+                        "the nearest log in view at least {min_distance} blocks from the start, with a route; {} past the reach",
+                        log_rise(body.pos[1], log.1)
+                    ),
                 );
                 return Task::ToLog(walk);
             }
@@ -7667,7 +7670,9 @@ impl Plan {
                         {
                             continue;
                         }
-                        let d = flat(body.pos, s.pos);
+                        // G3 (route and walk): the rise a walk cannot end under costs distance.
+                        let d = flat(body.pos, s.pos)
+                            + LOG_RISE_COST * f64::from(log_rise(body.pos[1], s.pos.1));
                         if best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc)) {
                             best = Some((d, s.pos));
                         }
@@ -7678,6 +7683,20 @@ impl Plan {
         best.map(|(_, c)| c)
     }
 }
+
+// >>> G3 (route and walk, docs/problems/iron-search.md): a canopy log chosen over its trunk's
+// foot. Ranked by flat distance alone, a log 5 up in an azalea's crown a block nearer on the
+// plane beat the logs at the feet's height (badlands arm 47186668970 rs-l00-b07: 22 walks to
+// crown logs failed NoPath before its first dusk). Over four badlands races, walks to logs 4 or
+// more over the feet at the walk's end failed NoPath 845 times in 977; at 3 or under, 60 in 369.
+/// Blocks a log stands past what a walk's end can dig (`walk::PICKUP_RISE`) over feet at `feet_y`.
+pub fn log_rise(feet_y: f64, log_y: i32) -> i32 {
+    (log_y - feet_y.floor() as i32 - walk::PICKUP_RISE).max(0)
+}
+/// Flat blocks one block of `log_rise` costs in the log choice: a crown log 3 past the reach
+/// loses to a log at the feet's height up to 6 blocks farther (a tree's crown is 2 to 3 across).
+pub const LOG_RISE_COST: f64 = 2.0;
+// <<< G3
 
 /// Another player stands within this of a log's column (horizontally, and within 4 blocks of
 /// height): a trunk someone is working. Its drops go to whoever touches them first.
