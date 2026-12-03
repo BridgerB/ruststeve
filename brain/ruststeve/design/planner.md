@@ -5,8 +5,8 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@bdd8ecea clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@e8835950 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -69,6 +69,7 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 - **Swim** (walls 24, 26): giving up with water beside the feet, or an explore that finds no walk and no trail mark beside water, swims to dry footing 10 to 32 blocks across (`Task::Swim`, the escape's own swimming, [[escapes]]), done on that shore or after 1,200 ticks.
 - **Boat** (issue 73b): `Task::Boat` holds a `boat_trip::Trip` begun by the overland at an ocean: a walk to the shore, the boat used on the water a tick after the look, boarded by an interact, paddled to the far shore under a progress invariant (4 blocks in 100 ticks), left by shift, broken by blows and picked up; each phase writes a "boat:" note, the end "boat: trip ended <End>". Like a swim, a foe or hunger waits for the far shore.
 - **Stalled areas** (wall 25): a walk that fails `NoProgress` refuses its target's area (6 blocks), for good after 3 stalls there until a relocation; `NoPath` refuses the area only a while (another log of the tree may still have a way).
+- **Unwalkable logs** (G3): a relocation forgets every refusal, so a log with no path came back after each one (the badlands seed's five plateau logs: 239 `NoPath` walks over 14 bots, one bot 15,820 ticks). `Plan::unwalkable` counts `NoPath` walks to a log over the run and never forgets; at `UNWALKABLE_FOR_RUN` (4) `refused_now` holds it for the run, noted once "walk to X refused for the run". Logs only: a frame or a stronghold cell may be reached later.
 - **Dangers** (wall 29): when a retreat from a `never_fight` mob ends, targets within `flee_clear` of where it was are refused 600 ticks ([[combat-and-pacing]]).
 - **Opportunity**: a block a goal's provide (or a `wants` item) will need dug, exposed within 6 with a route, is dug now rather than walked back for (wall 9).
 - **Dig toward**: a mine row whose nearest exposed block has no route digs toward it, with a 3-cut stall invariant (wall 11).
