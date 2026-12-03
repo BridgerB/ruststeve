@@ -1464,3 +1464,26 @@ fn no_feather_hunt_by_night_under_a_roof_far_fed_past_the_bound_or_with_a_foe_ne
         "not the race",
     );
 }
+
+#[test]
+fn gravel_for_flint_is_put_into_a_snow_layer_beside_the_feet() {
+    // Snowy ground: one snow layer on every cell round the feet (race 47054631291 b04 failed 48
+    // redigs "in snow"). The layer is replaced, as vanilla does with layers 1.
+    let mut w = ready_world();
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            if (dx, dz) != (0, 0) {
+                set(&mut w, (dx, 64, dz), BlockKind::Snow);
+            }
+        }
+    }
+    w.inventory.slots.insert(36, (ItemKind::Gravel, 2));
+    w.held = 0;
+    let mut p = plan::place::Place::new(BlockKind::Gravel, 100).unwrap();
+    let (act, status) = p.step(&w, 100);
+    assert_eq!(status, plan::place::PlaceStatus::Running);
+    assert!(
+        matches!(act, Some(world::Act::UseOn { pos, face: 1 }) if pos.y == 63),
+        "{act:?}"
+    );
+}

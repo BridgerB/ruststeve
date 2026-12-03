@@ -64,6 +64,16 @@ fn empty(k: Option<BlockKind>) -> bool {
     )
 }
 
+// >>> 76 (bow-mobs.md wall 8): a single snow layer is replaced by a block put into it (vanilla
+// SnowLayerBlock.canBeReplaced: layers 1, its default state). A cold bot on snowy_taiga "in snow"
+// failed 48 gravel redigs at once with no room beside its feet (race 47054631291 b04).
+/// One snow layer at `c`: room for a placed block.
+fn one_snow_layer(w: &World, (x, y, z): Cell) -> bool {
+    w.block_at(BlockPos::new(x, y, z)) == Some(BlockKind::Snow)
+        && w.state_at(BlockPos::new(x, y, z)) == BlockKind::Snow.info().map(|i| i.default_state)
+}
+// <<< 76
+
 /// Blocks a right-click opens instead of placing against (the server opens their menu): never a
 /// floor to place on (issue 13b: a furnace clicked onto the table opened it).
 /// Blocks a right-click opens instead of placing against (never clicked to put a block).
@@ -128,7 +138,7 @@ impl Place {
         .flat_map(|(dx, dz)| [0, 1, -1].map(|dy| (fx + dx, fy + dy, fz + dz)))
         .find(|c| {
             !self.tried.contains(c)
-                && empty(kind(w, *c))
+                && (empty(kind(w, *c)) || one_snow_layer(w, *c))
                 && full(kind(w, (c.0, c.1 - 1, c.2)))
                 && !kind(w, (c.0, c.1 - 1, c.2)).is_some_and(|k| OPENS.contains(&k))
                 && !in_body(*c)
