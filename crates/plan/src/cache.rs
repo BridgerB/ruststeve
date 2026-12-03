@@ -82,6 +82,8 @@ pub struct CacheState {
     /// Put down and stocked, or given up.
     pub stocked: bool,
     pub over: bool,
+    /// The stash into the chest put down was begun: next time its window must show the spare.
+    pub stashing: bool,
     /// The death (its server tick) the fetch is for, and its walks.
     pub fetch_for: Option<u64>,
     pub fetch_done: bool,
@@ -221,11 +223,47 @@ impl Plan {
         if self.stash.legs.contains(&"nether".to_owned()) {
             return None;
         }
+        // The stash begun: stocked once the chest's window has shown a pickaxe in it; else the
+        // chest is no cache (race 47210955723 rs-l01-b04's was put down in a tunnel under a full
+        // block: "it will not open"), and another is put down.
+        if self.recover.cache.stashing && matches!(self.task, Task::Idle) {
+            self.recover.cache.stashing = false;
+            let at = self.recover.cache.at?;
+            let shown = w
+                .memory
+                .chest(crate::stronghold::OVERWORLD, at)
+                .and_then(|s| s.contents.clone())
+                .unwrap_or_default();
+            if let Some(k) = pickaxes_in(&shown).first() {
+                self.recover.cache.stocked = true;
+                self.note(
+                    tick,
+                    format!(
+                        "cache stocked at {at:?}: it shows {}",
+                        k.name().unwrap_or("?")
+                    ),
+                    "a spare pickaxe kept for after a death".to_owned(),
+                );
+                if std::mem::take(&mut self.recover.cache.table_placed) {
+                    return self.carry_table(w, tick);
+                }
+                return None;
+            }
+            self.recover.cache.at = None;
+            self.note(
+                tick,
+                format!("cache chest {at:?} not stocked"),
+                "its window never showed the spare: another chest is put down".to_owned(),
+            );
+        }
         let held = crate::held(w);
         let spare = spare(&held)?;
         let feet = w.body?.pos;
         let line = rules.danger.sea_level - rules.danger.deep;
-        if (feet[1].floor() as i32) < line || self.stash_danger_now(w) {
+        // Under the open sky only: a cache in a tunnel is under a roof (a chest under a full block
+        // does not open) and as enclosed from the surface as the cave deaths it is for.
+        if (feet[1].floor() as i32) < line || !world::stage::open_sky(w) || self.stash_danger_now(w)
+        {
             return None;
         }
         if self.recover.cache.tasks >= CACHE_TASKS {
@@ -248,12 +286,12 @@ impl Plan {
                 );
                 return None;
             };
-            self.recover.cache.stocked = true;
+            self.recover.cache.stashing = true;
             self.recover.cache.tasks += 1;
             self.note(
                 tick,
-                format!("cache stocked at {at:?}: 1 {}", spare.name().unwrap_or("?")),
-                "a spare pickaxe kept for after a death".to_owned(),
+                format!("cache stash at {at:?}: 1 {}", spare.name().unwrap_or("?")),
+                "the spare pickaxe put in".to_owned(),
             );
             return Some(Task::Stash(Box::new(s)));
         }
@@ -418,7 +456,12 @@ impl Plan {
             return None;
         }
         let eye = [feet[0], feet[1] + physics::EYE_HEIGHT, feet[2]];
-        if dist(eye, centre(at)) <= FETCH_NEAR {
+        let mut walk = Walk::far(at, rules.walk.arrive_range, tick);
+        let near = dist(eye, centre(at)) <= FETCH_NEAR;
+        // Near with no far route (race 47210955723 rs-l00-b03: "Some(Partial), 6 blocks off"):
+        // the fetch's own walk within reach.
+        let close = !near && off <= rules.walk.scatter && !walk.route_now(w, tick);
+        if near || close {
             self.recover.cache.fetch_done = true;
             let f = crate::stash::Fetch::new(w, at, &[(pick, 1)], tick)?;
             self.recover.cache.fetches += 1;
@@ -448,7 +491,6 @@ impl Plan {
                 format!("{} walks came no nearer, {off:.0} blocks off", cr.walks),
             );
         }
-        let mut walk = Walk::far(at, rules.walk.arrive_range, tick);
         if !walk.route_now(w, tick) {
             self.recover.cache.walks += 1;
             if self.recover.cache.walks >= cr.walks {
