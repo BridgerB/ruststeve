@@ -107,6 +107,43 @@ fn open_ground_is_walked_before_any_tunnel() {
     );
 }
 
+/// A chasm 24 wide across the heading, a lava sea at its foot: the leg is bridged over it in the
+/// open (rays reach 128 there), not tunnelled round it by hand (fortress-search.md wall 3).
+#[test]
+fn a_chasm_on_the_leg_is_bridged_in_the_open() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    // Across every loaded column (z -16 to 15), so no walk goes round it.
+    s.air((16, 39), (32, 57), (-16, 15));
+    s.lava_lake((16, 39), (-16, 15), 31, 4);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    give(&mut w, 0, ItemKind::Netherrack, 64);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("search leg by far walk toward (48, 58, 0)")),
+        "{n:#?}"
+    );
+}
+
+/// A cavern floor at y 40, under the walk floor 48 (the lava sea's air): its open route is refused
+/// and the leg goes by the tunnel, up into the band (race 47055356172: fire at y 33).
+#[test]
+fn a_route_under_the_walk_floor_is_refused() {
+    let s = Stage::over((-8, 90), (-8, 8), 40, 70);
+    let w = load(&s, [0.5, 41.0, 0.5]);
+    let mut p = searcher();
+    let t = p.explore_tunnel(&w, 0, "no fortress in view");
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter().any(|n| n.contains("walk: dips to y 41 under 48")),
+        "{n:#?}"
+    );
+}
+
 /// Solid rock with the feet at y 80 (race 46818615337's tunnels ran at y 69 to 92): no walk, and
 /// the tunnel's leg is aimed down into the band.
 #[test]
@@ -227,4 +264,14 @@ fn the_tunnel_stays_under_the_band_top() {
     };
     let top = st.route.iter().map(|c| c.1).max().unwrap_or(0);
     assert!(top <= 62, "route up to y {top}: {:#?}", notes(&p));
+}
+
+/// The breach takes the highest brick seen, the nearest of those on a tie (fortress-search.md
+/// wall 5: a pillar is climbed into the fortress above it).
+#[test]
+fn the_breach_takes_the_highest_brick_then_the_nearest() {
+    use plan::fortress_breach::breach_brick;
+    assert_eq!(breach_brick(&[]), None);
+    let bricks = [(0, 43, 0), (1, 45, 0), (9, 45, 9), (2, 44, 0)];
+    assert_eq!(breach_brick(&bricks), Some((1, 45, 0)));
 }

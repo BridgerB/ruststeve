@@ -76,40 +76,10 @@ impl Default for HomeRules {
         Self {
             pearls_wanted: 14,
             top_up_ticks: 6000,
-            bridges: vec![[400, 311, 37, 194], [307, 201, 41, 194]],
-            way: vec![
-                [477, 152],
-                [448, 152],
-                [426, 150],
-                [417, 159],
-                [407, 173],
-                [399, 194],
-                [368, 194],
-                [339, 194],
-                [310, 194],
-                [280, 194],
-                [250, 194],
-                [220, 194],
-                [190, 195],
-                [167, 208],
-                [146, 208],
-                [130, 206],
-                [100, 205],
-                [83, 188],
-                [60, 175],
-                [60, 140],
-                [60, 110],
-                [55, 100],
-                [45, 95],
-                [31, 95],
-                [30, 76],
-                [30, 62],
-                [25, 56],
-                [24, 41],
-                [24, 22],
-                [24, 1],
-                [24, -11],
-            ],
+            // gen-g4 (docs/problems/seeds.md wall 4): no typecraft route or bridges; the portal is
+            // the last fallback, after memory and the overworld portal scaled.
+            bridges: Vec::new(),
+            way: Vec::new(),
             portal: Some([22, 34, -20]),
             portal_chunks: 48,
             portal_every: 1200,
@@ -712,6 +682,28 @@ pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// A seal is placed only this near the eye (`walk::REACH` 4 plus half a block for the far corner).
 pub const SEAL_REACH: f64 = 4.5;
 
+// >>> gen-g4 (docs/problems/seeds.md wall 4)
+/// The Nether's blocks per overworld block (the jar's dimension type the_nether, coordinate_scale
+/// 8): a portal lit in the Nether by the game stands near the overworld portal's x / 8, z / 8.
+pub const NETHER_SCALE: i32 = 8;
+
+/// The overworld portal on record nearest `feet` once scaled into the Nether (x and z divided by
+/// `NETHER_SCALE`, the feet's height), as a Nether cell.
+pub fn portal_scaled(w: &World, feet: Cell) -> Option<Cell> {
+    w.memory
+        .indexed_in_dimension(OVERWORLD, BlockKind::NetherPortal)
+        .into_iter()
+        .map(|c| {
+            (
+                c.0.div_euclid(NETHER_SCALE),
+                feet.1,
+                c.2.div_euclid(NETHER_SCALE),
+            )
+        })
+        .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c))
+}
+// <<< gen-g4
+
 /// The nearest nether portal block on record in `dim` within `chunks` chunk columns of `at` (a
 /// ring over memory's index of sightings, so a portal seen hundreds of blocks back counts; never a
 /// block not seen), lowered to the bottom of its column of portal blocks (where the feet go).
@@ -720,12 +712,20 @@ pub fn portal_far(w: &World, dim: &str, at: [f64; 3], chunks: i32) -> Option<Cel
     let mut best: Option<(f64, Cell)> = None;
     for dx in -chunks..=chunks {
         for dz in -chunks..=chunks {
-            let Some(cells) =
-                w.memory
-                    .indexed_in_column(dim, cx + dx, cz + dz, BlockKind::NetherPortal)
-            else {
-                continue;
-            };
+            // >>> gen-g4: a store from before the index is scanned, as `world::stage::kind_near`
+            // does (the pearls_12 snapshot of race 45621953332: no portal read, the trip idle).
+            let cells = w
+                .memory
+                .indexed_in_column(dim, cx + dx, cz + dz, BlockKind::NetherPortal)
+                .unwrap_or_else(|| {
+                    w.memory
+                        .in_column(dim, cx + dx, cz + dz)
+                        .into_iter()
+                        .filter(|s| data::block_of_state(s.state) == Some(BlockKind::NetherPortal))
+                        .map(|s| s.pos)
+                        .collect()
+                });
+            // <<< gen-g4
             for c in cells {
                 let d = (0..3)
                     .map(|i| (f64::from([c.0, c.1, c.2][i]) + 0.5 - at[i]).powi(2))
@@ -2315,11 +2315,20 @@ impl Plan {
             return self.ender.home.portal;
         }
         self.ender.home.portal_at = Some(tick);
+        // >>> gen-g4 (docs/problems/seeds.md wall 4): no Nether portal on record, the overworld
+        // portal's place scaled by the game's 8 (the jar's the_nether coordinate_scale), then the
+        // config's geography (none since gen-g4).
+        let feet_now = path::feet_cell(body.pos);
         let (found, from) = match portal_far(w, NETHER, body.pos, r.portal_chunks) {
             Some(c) => (Some(c), "memory"),
-            None => (r.portal.map(|[x, y, z]| (x, y, z)), "geography"),
+            None => match portal_scaled(w, feet_now) {
+                Some(c) => (Some(c), "the overworld portal / 8"),
+                None => (r.portal.map(|[x, y, z]| (x, y, z)), "geography"),
+            },
         };
-        if found != self.ender.home.portal {
+        // <<< gen-g4
+        // gen-g4: the first look notes even when nothing is found (it was silent before).
+        if found != self.ender.home.portal || self.ender.home.portal_from.is_none() {
             let feet = path::feet_cell(body.pos);
             self.note(
                 tick,

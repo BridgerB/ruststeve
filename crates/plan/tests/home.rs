@@ -828,14 +828,9 @@ fn resumed_mid_trip_with_the_eyes_made_skips_the_top_up_and_points_behind() {
         notes(&p)
     );
     assert!(p.ender.home.top_up_over && p.ender.home.kit_over);
-    // At (8, 64, 8) the nearest points are the last by the portal: every one before them is behind.
-    let way = home::HomeRules::default().way;
-    let passed = &p.ender.home.ways_passed;
-    assert!(passed.len() + 2 >= way.len(), "{passed:?}");
-    assert!(
-        passed.contains(&(way[0][0] >> 4, way[0][1] >> 4)),
-        "{passed:?}"
-    );
+    // gen-g4 (docs/problems/seeds.md wall 4): `[home] way` is empty, typecraft's route gone, so
+    // no way point is left to skip; the trip aims at memory's portal.
+    assert!(home::HomeRules::default().way.is_empty());
 }
 
 #[test]
@@ -1915,4 +1910,25 @@ fn out_of_the_portal_over_a_drop_the_landing_is_the_target() {
         "{:?}",
         notes(&p)
     );
+}
+
+/// gen-g4 (docs/problems/seeds.md wall 4): no Nether portal on record, the overworld portal's
+/// place scaled by 8 into the Nether, the nearest of two, at the feet's height.
+#[test]
+fn no_nether_portal_known_the_overworld_one_scaled_by_eight() {
+    let mut w = nether();
+    assert_eq!(home::portal_scaled(&w, (8, 64, 8)), None);
+    remember(
+        &mut w,
+        home::OVERWORLD,
+        (176, 70, -161),
+        BlockKind::NetherPortal,
+    );
+    remember(
+        &mut w,
+        home::OVERWORLD,
+        (4000, 70, 4000),
+        BlockKind::NetherPortal,
+    );
+    assert_eq!(home::portal_scaled(&w, (8, 64, 8)), Some((22, 64, -21)));
 }
