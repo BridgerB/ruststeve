@@ -69,6 +69,9 @@ pub mod fortress_way;
 // <<< Q11
 // >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
 pub mod fortress_search;
+// >>> gen-g4
+pub mod fortress_breach;
+// <<< gen-g4
 pub mod reserve;
 // <<< G4
 pub mod hold;
@@ -4583,6 +4586,11 @@ impl Plan {
         {
             return t;
         }
+        // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
+        if let Some(t) = self.fortress_breach(w, tick) {
+            return t;
+        }
+        // <<< gen-g4
         if let Some(t) = self.explore_walk(w, tick, "no spawner and no unvisited bricks in view") {
             return t;
         }

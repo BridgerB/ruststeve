@@ -265,3 +265,13 @@ fn the_tunnel_stays_under_the_band_top() {
     let top = st.route.iter().map(|c| c.1).max().unwrap_or(0);
     assert!(top <= 62, "route up to y {top}: {:#?}", notes(&p));
 }
+
+/// The breach takes the highest brick seen, the nearest of those on a tie (fortress-search.md
+/// wall 5: a pillar is climbed into the fortress above it).
+#[test]
+fn the_breach_takes_the_highest_brick_then_the_nearest() {
+    use plan::fortress_breach::breach_brick;
+    assert_eq!(breach_brick(&[]), None);
+    let bricks = [(0, 43, 0), (1, 45, 0), (9, 45, 9), (2, 44, 0)];
+    assert_eq!(breach_brick(&bricks), Some((1, 45, 0)));
+}
