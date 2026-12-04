@@ -790,6 +790,9 @@ pub struct Plan {
     /// Walks away from the spawner begun with 7 rods held.
     #[serde(default)]
     pub leave_tries: u32,
+    /// The rod count last noted as held past `RODS_WANTED` for the brewing (wall 17's count).
+    #[serde(default)]
+    pub brew_rods_noted: i32,
     /// Issue 17: after the rods, on to an enderman (`endermen`; E3's state, one field).
     #[serde(default)]
     pub ender: endermen::EnderState,
@@ -1243,6 +1246,7 @@ impl Plan {
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
+            brew_rods_noted: 0,
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
             explored: Vec::new(),
@@ -2788,7 +2792,12 @@ impl Plan {
                 ),
             );
         }
-        let rules = &table.survival;
+        // Blazes are fought until the rods the spawner task stays for are held (wall 17).
+        let survival = crate::make::SurvivalRules {
+            rods_wanted: self.rods_wanted(w),
+            ..table.survival.clone()
+        };
+        let rules = &survival;
         let mut ignored: Vec<i32> = self
             .ignored_foes
             .iter()
@@ -4428,6 +4437,20 @@ impl Plan {
                 ),
             );
             return self.endermen_task(w, tick);
+        }
+        // Wall 17: past the race's 7, short of the brewing's two more, the blazes are fought on
+        // (`always` sets the defend's count to `rods_wanted`); noted once a rod.
+        let rods = craft::count(w, data::ItemKind::BlazeRod);
+        if rods >= RODS_WANTED && rods != self.brew_rods_noted {
+            self.brew_rods_noted = rods;
+            self.note(
+                tick,
+                format!(
+                    "rods for the brewing: blazes fought on to {}",
+                    self.rods_wanted(w)
+                ),
+                format!("{rods} blaze rods held"),
+            );
         }
         // Hurt: out of every blaze's sight, and rest there until the health is back; the eat row
         // feeds the heal (clojurecraft's heal and rest; blaze wall 3: resumed bots at 6 health
