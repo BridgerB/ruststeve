@@ -685,6 +685,9 @@ const WART_SEARCH_APART: i32 = 16;
 /// Our own: past this far from every cell walked, a floor is far enough and the nearest such is
 /// walked to (a route is found within it).
 const WART_SEARCH_FAR: i32 = 24;
+/// Our own: the most bridge cells a wart search's walk lays (a lava pool's width, far-fortress's
+/// is 9 across at the bridge's end; the fortress search allows its far walks more).
+const WART_SEARCH_BRIDGES: i64 = 10;
 /// Our own: empty wart searches (no floor to walk to) before the brewing ends for want of wart.
 const WART_NONE_MAX: u32 = 3;
 /// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
@@ -1181,11 +1184,40 @@ impl crate::Plan {
                 pos: stand,
                 range: 2.0,
             };
-            let mut walk = Walk::new(stand, goal, crate::walk::Arrive::Goal, tick);
-            if !(walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found)) {
+            // Open ground first, else a far walk laying a few bridge cells (far-fortress: the
+            // bridge to the one garden ends at a lava pool, race 47281994019's 50 walks stayed
+            // east of it), as the fortress search's legs do (`fortress_search::search_walk`).
+            let keep = crate::fortress_search::rules(self).keep;
+            let filler = crate::path::bridge_blocks(w);
+            let mut chosen: Option<(Walk, i64)> = None;
+            for bridged in [false, true] {
+                let mut walk = if bridged {
+                    let mut walk = Walk::far_to(stand, goal, tick);
+                    walk.more.keep = Some(keep);
+                    walk
+                } else {
+                    Walk::new(stand, goal, crate::walk::Arrive::Goal, tick)
+                };
+                walk.more.shun = true;
+                let found =
+                    walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                self.expanded += walk.expanded;
+                let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
+                let ok = found
+                    && if bridged {
+                        bridges <= WART_SEARCH_BRIDGES && bridges <= filler - keep
+                    } else {
+                        bridges == 0
+                    };
+                if ok {
+                    chosen = Some((walk, bridges));
+                    break;
+                }
+            }
+            let Some((walk, bridges)) = chosen else {
                 self.refuse(stand, tick);
                 continue;
-            }
+            };
             self.potions.wart_walks += 1;
             self.potions.tasks += 1;
             self.potions.wart_walked.push((fx, fy, fz));
@@ -1195,7 +1227,8 @@ impl crate::Plan {
                 tick,
                 format!("wart search: walk the fortress to {stand:?}"),
                 format!(
-                    "no wart seen within {}; {total} brick floors apart within {r}; walk {} of {}",
+                    "no wart seen within {}; {total} brick floors apart within {r}; {bridges} to \
+                     bridge; walk {} of {}",
                     self.potions.rules.wart_reach,
                     self.potions.wart_walks,
                     self.potions.rules.wart_walks
