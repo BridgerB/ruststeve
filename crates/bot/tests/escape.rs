@@ -277,3 +277,32 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
         "{escape:#?}"
     );
 }
+
+#[test]
+fn a_capped_water_hole_is_notched_a_block_under_its_cap() {
+    // Race 47267285102 lane 1 (jungle): three bots afloat 24,000 ticks in a one-wide hole of
+    // water two deep, (35, 57..58, -52), capped by a block at y 59; beside it at y 58 an open
+    // cell on a solid floor under one block of dirt, every bank three over the feet refused in
+    // turn. The notch is that open cell, its dirt head dug: not a cell at the cap's height.
+    let mut set = cells(-6..=6, 50..=63, -6..=6, BlockKind::Stone);
+    set.extend(cells(0..=0, 57..=58, 0..=0, BlockKind::Water));
+    set.push(((0, 59, 0), BlockKind::Cobblestone));
+    set.push(((0, 58, 1), BlockKind::Air));
+    set.push(((0, 59, 1), BlockKind::Dirt));
+    let e = escape([0.5, 57.0, 0.5], &set, 3000);
+    assert_out(&e, TrapKind::Water);
+    let body = e.run.world.body.unwrap();
+    assert_eq!(
+        plan::path::feet_cell(body.pos),
+        (0, 58, 1),
+        "{:#?}",
+        e.notes
+    );
+    assert!(
+        e.notes
+            .iter()
+            .any(|n| n.contains("notch under the surface")),
+        "{:#?}",
+        e.notes
+    );
+}
