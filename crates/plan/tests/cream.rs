@@ -263,6 +263,10 @@ fn unsafe_ground_still_walks_for_wart() {
 fn no_walk_to_any_floor_tunnels_to_one() {
     let mut w = nether_of(BlockKind::NetherBricks);
     w.stage_reached = Some(world::stage::Stage::Fortress);
+    // The floors are seen first; then rock closes round the feet.
+    for _ in 0..64 {
+        w.look_round();
+    }
     for x in -2i32..=2 {
         for z in -2i32..=2 {
             for y in 64..=66 {
@@ -275,9 +279,6 @@ fn no_walk_to_any_floor_tunnels_to_one() {
                 }
             }
         }
-    }
-    for _ in 0..64 {
-        w.look_round();
     }
     let mut p = race_plan();
     run(&mut w, &mut p, 3);
