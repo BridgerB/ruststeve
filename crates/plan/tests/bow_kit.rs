@@ -1891,3 +1891,40 @@ fn with_no_bow_a_kills_bow_and_arrows_are_picked_up() {
         told(&p)
     );
 }
+
+// Wall 27: one night hunt began of 17 kit waits for the night; at the lit portal by night with
+// no bow, the kit is taken up for that night, once.
+#[test]
+fn at_the_portal_by_night_with_no_bow_the_kit_takes_the_night() {
+    let w = night_world();
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    let t = p.portal_night(&w, 100);
+    assert!(t.is_some(), "{:?}", told(&p));
+    let _ = p.portal_night(&w, 101);
+    let n = notes(&p);
+    assert_eq!(
+        n.iter()
+            .filter(|x| *x == "bow kit: the night at the portal")
+            .count(),
+        1,
+        "{n:?}"
+    );
+    assert!(n.iter().any(|x| x == "bow kit: night hunt begun"), "{n:?}");
+    assert_eq!(p.bow_kit.portal_night, Some(100));
+    // By day the bot goes in; with a bow held too; and off, as before.
+    let mut day = ready_world();
+    at_time(&mut day, 6_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    assert!(p.portal_night(&day, 100).is_none(), "{:?}", told(&p));
+    let mut armed = night_world();
+    armed.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    assert!(p.portal_night(&armed, 100).is_none(), "{:?}", told(&p));
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, false);
+    assert!(p.portal_night(&w, 100).is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.portal_night, None);
+}
