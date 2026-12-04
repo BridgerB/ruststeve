@@ -69,6 +69,8 @@ pub struct SpawnBed {
     pub set: u32,
     pub kept: u32,
     pub nights: u32,
+    /// Craft steps begun toward the bed from wool held (`spawn_bed_craft`).
+    pub crafts: u32,
     /// The bed at the work found gone (noted once a bed).
     pub gone: bool,
 }
@@ -120,7 +122,9 @@ impl Plan {
         self.spawn_bed_watch(w, tick);
         let bed_rules = BedRules::compiled().ok()?;
         match self.recover.spawn_bed.stage {
-            Stage::Idle => self.spawn_bed_begin(w, rules, &bed_rules, tick),
+            Stage::Idle => self
+                .spawn_bed_craft(w, &bed_rules, tick)
+                .or_else(|| self.spawn_bed_begin(w, rules, &bed_rules, tick)),
             Stage::Settle { foot, head, since } => {
                 self.spawn_bed_settle(w, &bed_rules, foot, head, since, tick)
             }
@@ -402,11 +406,48 @@ impl Plan {
         );
     }
 
+    /// Three wool of one colour held and no bed: the bed made now, whatever the goal's phase.
+    /// The night flow's craft (`Plan::bed_day`) is asked only in the wood gather; race
+    /// 47284158065 had 4 of 24 bots holding 3 to 6 wool of one colour past it, with no craft
+    /// begun (rs-l01-b00: 3 white at 5,640, stone pickaxe at 6,700, no bed in 72,000 ticks).
+    fn spawn_bed_craft(&mut self, w: &World, bed_rules: &BedRules, tick: u64) -> Option<Task> {
+        if self.recover.spawn_bed.over
+            || self.recover.spawn_bed.at.is_some()
+            || !overworld(w)
+            || self.stash.legs.contains(&"nether".to_owned())
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+            || self.beds.craft_noted
+            || !matches!(self.beds.stage, crate::bed::Stage::Idle)
+            || !mining(w)
+            || crate::bed::wool_held(w).is_none_or(|(_, n)| n < crate::bed::WOOL_PER_BED)
+        {
+            return None;
+        }
+        let day_time = w.day_time()?;
+        if sleep_time(day_time, bed_rules)
+            || world::time::ticks_to_dusk(day_time) < crate::DUSK_MARGIN
+            || self.stash_danger_now(w)
+        {
+            return None;
+        }
+        let t = self.bed_day(w, tick)?;
+        self.recover.spawn_bed.crafts += 1;
+        let n = self.recover.spawn_bed.crafts;
+        self.note(
+            tick,
+            "bed at the work: the bed's craft from wool held".to_owned(),
+            format!("three wool of one colour held past the wood gather; step {n}"),
+        );
+        Some(t)
+    }
+
     /// The run's counts, for the close note.
     pub fn spawn_bed_counts(&self) -> String {
         let s = &self.recover.spawn_bed;
         format!(
-            "bed at the work: {} set, {} mornings kept, {} nights, {} tries{}",
+            "bed at the work: {} craft steps, {} set, {} mornings kept, {} nights, {} tries{}",
+            s.crafts,
             s.set,
             s.kept,
             s.nights,
