@@ -792,6 +792,9 @@ pub struct Leg {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_walked: Vec<Cell>,
+    /// Issue 85c: the next tick a held cream hunt may be noted.
+    #[serde(default)]
+    pub cream_held_noted_at: u64,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1173,12 +1176,34 @@ impl crate::Plan {
         }
         let survival = self.table.as_ref()?.survival.clone();
         let health = w.player.health?;
-        if health < survival.engage_health.max(survival.danger_health)
-            || crate::home::near_lava_edge(w)
-        {
+        let cubes = cream_cubes(w, rules.cream_reach, &self.potions.refused_cubes);
+        if cubes.is_empty() {
             return None;
         }
-        let cubes = cream_cubes(w, rules.cream_reach, &self.potions.refused_cubes);
+        // A cube in sight passed is said why, at most every `WAIT_NOTE_TICKS`: a hunt that never
+        // begins must read as held, not as no cube (AGENTS.md 4.8).
+        let held = if health < survival.engage_health.max(survival.danger_health) {
+            Some(format!(
+                "health {health:.1} under {}",
+                survival.engage_health
+            ))
+        } else if crate::home::near_lava_edge(w) {
+            Some("at a lava edge".to_owned())
+        } else {
+            None
+        };
+        if let Some(why) = held {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!("{why}; {} cubes of size 2 or more in sight", cubes.len()),
+                );
+            }
+            return None;
+        }
+        let n = cubes.len();
         for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {
             let mut h = crate::hunt::Hunt::new(w, id, data::EntityKind::MagmaCube, tick);
             h.extra = vec![ItemKind::MagmaCream];
@@ -1197,6 +1222,14 @@ impl crate::Plan {
                 ),
             );
             return Some(Task::Hunt(Box::new(h)));
+        }
+        if tick >= self.potions.cream_held_noted_at {
+            self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+            self.note(
+                tick,
+                "cream hunt held".to_owned(),
+                format!("no route to any of {n} cubes of size 2 or more in sight"),
+            );
         }
         None
     }
