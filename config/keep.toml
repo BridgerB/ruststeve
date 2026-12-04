@@ -152,6 +152,17 @@ name = "chest"
 when = []
 needs = [["nether", 1]]
 
+# Nether entry stock (issue 85e, the director 2026-12-04; docs/problems/potions.md wall 10): one
+# crafting table through the portal. The Nether has no wood on the way to a fortress, and the
+# brewing stand and a stone pickaxe from the blackstone are 3x3 recipes: race 47338434465's
+# first real bot to hold nether wart waited 19,000 ticks for a table. `when = []` as the chest's:
+# never dropped; `during` keeps it out of the stash before the Nether.
+[[item]]
+name = "crafting_table"
+when = []
+needs = [["win", 1]]
+during = [["nether", 1]]
+
 # --- the Nether's leftovers: [stronghold] junk, [fortress_way] junk and Q8 ---
 
 # 64 in the overworld for the overland's bridges (bridge_keep 32, bridge_max 40; race

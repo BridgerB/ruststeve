@@ -74,7 +74,7 @@ impl Plan {
             "no spawner seen, every brick seen stood near; the highest of {} seen near",
             bricks.len()
         );
-        // Wall 19: off rock (a causeway over the lava sea) with the breach brick over the head,
+        // Wall 20: off rock (a causeway over the lava sea) with the breach brick over the head,
         // the pillar is climbed from inside it.
         if brick.1 > feet.1 + 1
             && !crate::walk::rock_to_tunnel(w, feet)
@@ -94,7 +94,7 @@ impl Plan {
         task
     }
 
-    /// Wall 19 (typecraft race 47368447219: eight bots on their own causeway at y 34, three
+    /// Wall 20 (typecraft race 47368447219: eight bots on their own causeway at y 34, three
     /// blocks short of a fortress's brick foundation that stands in the lava sea up to its deck
     /// at y 61; stairs are never laid out over the sea and no tunnel crosses it, so every breach
     /// was refused for 36,000 ticks). A player bridges to the foundation's face and cuts stairs up

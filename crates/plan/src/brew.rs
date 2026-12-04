@@ -81,6 +81,20 @@ pub struct Rules {
     pub spawner_near: f64,
     #[serde(default)]
     pub lava_work: Vec<String>,
+    /// Issue 85c: magma cubes hunted for their cream, within this reach, at most this many.
+    #[serde(default)]
+    pub cream_reach: f64,
+    #[serde(default)]
+    pub cream_hunts: u32,
+    /// Issue 85c: the paired races' switch. `true` is no potion work at all: no bottles, no
+    /// brewing, no drink, no extra rods (the control arm).
+    #[serde(default)]
+    pub off: bool,
+    /// Issue 85c: the fortress walked for wart: walks, and the reach of the floors chosen.
+    #[serde(default)]
+    pub wart_walks: u32,
+    #[serde(default)]
+    pub wart_search_reach: i32,
 }
 
 impl Rules {
@@ -655,14 +669,125 @@ impl Brew {
 /// Our own: tasks the Nether's brewing leg may begin, and its ticks from the first, before it is
 /// given up (a progress invariant: a leg that loops ends, noted). Six thousand ticks is five
 /// minutes: a wart walk, two crafts, two placings and two brews of 400 ticks fit three times.
+/// Issue 85c: doubled for the wart search (up to `wart_walks` walks of the fortress, about 400
+/// ticks each, race 47264521615) before the brews.
 pub const LEG_TASKS: u32 = 40;
-pub const LEG_CAP_TICKS: u64 = 6_000;
+pub const LEG_CAP_TICKS: u64 = 12_000;
 /// Our own: tasks the overworld's bottle detour may begin (its ticks are `detour_cap_ticks`).
 pub const DETOUR_TASKS: u32 = 30;
 /// Our own: the most ticks one bottle task is charged (a fight that cut it is not the bottles').
 const BOTTLE_TASK_TICKS: u64 = 1_200;
 /// Our own: smelts of the glass begun before the bottles are given up.
 const BOTTLE_SMELTS: u32 = 3;
+/// Our own: a wart search's walk goes this far on the plane from every cell walked from or to
+/// before (a corridor's look reaches past it).
+const WART_SEARCH_APART: i32 = 16;
+/// Our own: past this far from every cell walked, a floor is far enough and the nearest such is
+/// walked to (a route is found within it). Was 24: race 47287745256's walks, judged against
+/// their ends only, went back over the east wing they had crossed.
+const WART_SEARCH_FAR: i32 = 32;
+/// Our own: every this many of a wart walk's waypoints is kept as ground covered (a corridor's
+/// look reaches past it; `WART_SEARCH_APART` keeps the next walk off it).
+const WART_SEARCH_TRACE: usize = 6;
+/// Our own: empty wart searches (no floor to walk to) before the brewing ends for want of wart.
+const WART_NONE_MAX: u32 = 3;
+/// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
+/// span about a dozen; the spawner's leave walk ends on the netherrack up to 8 over them, race
+/// 47275609760).
+const WART_SEARCH_HEIGHT: i32 = 16;
+/// Our own: floors asked for a route each wart search (`hunt::CANDIDATES`' budget).
+const WART_SEARCH_TRIES: usize = 8;
+/// Our own: the wart search reads every this many columns (corridor floors are 3 to 5 wide).
+const WART_SEARCH_STRIDE: usize = 2;
+/// Our own: tunnels a wart search may begin when no seen floor has a walk. Race 47292262325
+/// (probe 47307785758, navmap at b03's tick 25,560): the far-fortress wings at z -418 are cut by
+/// 14 blocks of netherrack, every walk west ended Partial within the far walk's 40,000 nodes, and
+/// the only walked way (200,000 nodes) ran 431 cells round by z -526; a tunnel is about 60.
+const WART_TUNNELS: u32 = 3;
+/// Our own: within this of the tunnel's floor (on the plane) it is reached (`stronghold`'s 4).
+const WART_TUNNEL_NEAR: f64 = 4.0;
+/// Our own: the longest tunnel a wart search begins, in steps (a stair or a level cut each). The
+/// far-fortress wall is 14 blocks thick, about 30 steps from the east wing's end to the west
+/// wing's floors (probe 47307785758); race 47309720210's 108-step tunnel, dug by hand, outran its
+/// leg's cap. 48 since race 47323618574: from the east wing's west end the west wing's nearest
+/// floor was 42 steps. 100 since race 47335850047 (85e): the leg's cap waits on a tunnel under way
+/// (3f8e384d), a hand tunnel cut 6 steps in 40 to 1,240 ticks (about 100 a step), and no log or
+/// stem was ever seen in that Nether for a pickaxe; the west floors were 61 to 95 steps off.
+const WART_TUNNEL_STEPS: usize = 100;
+/// Our own: the longest tunnel begun with a pickaxe held. A stone pickaxe is 131 uses (the jar's
+/// `stone` tool material) and a step digs two blocks or fewer; the far-fortress garden's floors were
+/// 61 to 95 steps off the east wing (race 47326912897, "no short tunnel"), and a worn pickaxe is
+/// made again on the way (`wart_pickaxe`).
+const WART_TUNNEL_STEPS_PICK: usize = 100;
+/// Our own: under this many pickaxe uses held a stone pickaxe is made before a wart tunnel (a step
+/// is two blocks; about ten steps left).
+const WART_PICK_USES: i32 = 20;
+/// Our own: stone pickaxes the wart search makes (the far-fortress lineage holds 33 blackstone,
+/// eleven pickaxes' worth; two logs are sticks for four).
+const WART_PICKS: u32 = 4;
+/// Our own: walks to a log or stem for the wart search's pickaxe, and the reach a seen one is
+/// walked to within (twice the table's: the fortress stands in the wastes, a forest further).
+const WART_PICK_WOOD_WALKS: u32 = 4;
+const WART_PICK_WOOD_REACH: i32 = 48;
+/// Our own: tasks the wart search's pickaxe may take in all (planks, sticks, a table crafted,
+/// placed and dug back, the pickaxes, the wood walks): a bound on a craft that never lands.
+const WART_PICK_TASKS: u32 = 24;
+/// Our own: a log or stem for the waited table is walked to within this (the home leg's
+/// `WOOD_REACH`).
+const TABLE_WOOD_REACH: i32 = 24;
+/// Our own: walks for the waited table's wood (one log is four planks, a table).
+const TABLE_WOOD_WALKS: u32 = 4;
+/// Our own: explore legs the waited table looks for a Nether forest with (a leg is up to the
+/// explore distance; twelve cover a few hundred blocks, a forest biome is wider).
+const TABLE_FOREST_LEGS: u32 = 12;
+/// Our own: a crafting table seen within this of the eye is taken along before the portal (the
+/// cook's or the cast's, left in the mine: potions.md wall 10), in at most `ENTRY_TABLE_TRIES` walks or
+/// digs.
+const ENTRY_TABLE_REACH: f64 = 32.0;
+const ENTRY_TABLE_TRIES: u32 = 4;
+/// Our own: pours of the held bucket begun before the bottles go back to seen water only.
+const MAX_POURS: u32 = 2;
+/// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
+/// 50 and bedrock's -1 are never).
+const POUR_HARDNESS: f32 = 3.0;
+
+fn full_at(w: &World, c: Cell) -> bool {
+    w.block_at(BlockPos::new(c.0, c.1, c.2))
+        .and_then(data::generated::shapes::collision)
+        == Some(data::types::Collision::Full)
+}
+
+/// Issue 85c: the hole for the held bucket's water, so the bottles need no water seen: a straight
+/// neighbour of the feet one under the floor, a full block (hardness up to `POUR_HARDNESS`, no
+/// block a click opens) with a full block under it and air over it, no fluid on any side.
+/// Water poured into it stays there: it has no lower air to run into.
+pub fn pour_hole(w: &World) -> Option<Cell> {
+    use data::BlockKind as B;
+    let body = w.body?;
+    let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+    let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .map(|(dx, dz)| (fx + dx, fy - 1, fz + dz))
+        .find(|c| {
+            let k = at(*c);
+            full_at(w, *c)
+                && full_at(w, (c.0, c.1 - 1, c.2))
+                && matches!(at((c.0, c.1 + 1, c.2)), Some(B::Air | B::CaveAir))
+                && k.and_then(data::generated::hardness::hardness)
+                    .is_some_and(|h| (0.0..=POUR_HARDNESS).contains(&h))
+                && !k.is_some_and(|k| crate::place::OPENS.contains(&k))
+                && [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)]
+                    .iter()
+                    .all(|(dx, dy, dz)| {
+                        !matches!(
+                            at((c.0 + dx, c.1 + dy, c.2 + dz)),
+                            Some(B::Water | B::Lava | B::BubbleColumn)
+                        )
+                    })
+        })
+}
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -708,6 +833,106 @@ pub struct Leg {
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
+    /// Issue 85c: magma cubes hunted for cream, and those no route reached.
+    #[serde(default)]
+    pub cream_hunts: u32,
+    #[serde(default)]
+    pub refused_cubes: Vec<i32>,
+    /// Issue 85c: "potions off" noted once.
+    #[serde(default)]
+    pub off_noted: bool,
+    /// Issue 85c: the next tick refused bottle fills may be noted.
+    #[serde(default)]
+    pub refused_fills_noted_at: u64,
+    /// Issue 85c: the hole the held bucket's water is poured into for the bottles, and the pours
+    /// begun.
+    #[serde(default)]
+    pub pour: Option<Cell>,
+    #[serde(default)]
+    pub pours: u32,
+    /// Issue 85c: walks of the fortress for wart, and the cells walked from and to.
+    #[serde(default)]
+    pub wart_walks: u32,
+    #[serde(default)]
+    pub wart_walked: Vec<Cell>,
+    /// Issue 85c: the next tick a wart search with nothing to walk to may be noted.
+    #[serde(default)]
+    pub wart_none_noted_at: u64,
+    #[serde(default)]
+    pub wart_none: u32,
+    /// Issue 85d: the floor a wart search tunnels to (no walk reached any seen floor), and the
+    /// tunnels begun.
+    #[serde(default)]
+    pub wart_tunnel: Option<Cell>,
+    #[serde(default)]
+    pub wart_tunnels: u32,
+    /// Issue 85e: a stone pickaxe wanted before the wart search's next tunnel, the floors the
+    /// tunnel is to choose from, and the pickaxes made, wood walks and tasks spent on them.
+    #[serde(default)]
+    pub wart_pick_wanted: bool,
+    #[serde(default)]
+    pub wart_pick_floors: Vec<Cell>,
+    #[serde(default)]
+    pub wart_picks: u32,
+    #[serde(default)]
+    pub wart_pick_walks: u32,
+    #[serde(default)]
+    pub wart_pick_tasks: u32,
+    /// Issue 85e: a table placed for the pickaxe, dug back once it is made; the next tick a
+    /// pickaxe with no wood may be noted.
+    #[serde(default)]
+    pub wart_pick_table_out: bool,
+    #[serde(default)]
+    pub wart_pick_noted_at: u64,
+    /// Issue 85d: wart held and no table at hand, held or craftable: the brewing waits for one
+    /// (the home leg crafts one of warped planks) instead of ending.
+    #[serde(default)]
+    pub awaiting_table: bool,
+    /// Issue 85d: walks to a log or stem for the waited table.
+    #[serde(default)]
+    pub table_wood_walks: u32,
+    /// Issue 85e: explore legs taken to look for a Nether forest for the waited table.
+    #[serde(default)]
+    pub table_forest_legs: u32,
+    /// Issue 85e: walks and digs to take a seen table along before the portal, and whether the
+    /// entry stock was noted.
+    #[serde(default)]
+    pub entry_table_tries: u32,
+    #[serde(default)]
+    pub entry_noted: bool,
+    /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
+    #[serde(default)]
+    pub awaiting_cream: bool,
+    #[serde(default)]
+    pub stand_taken: bool,
+    /// Issue 85c: the next tick a held cream hunt may be noted.
+    #[serde(default)]
+    pub cream_held_noted_at: u64,
+}
+
+/// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
+/// `type_specific` size condition; docs/problems/potions.md wall 2).
+pub const CREAM_SIZE: i32 = 2;
+
+/// Magma cubes in sight (no X-ray: `seen::entity_id_seen`) of a size that drops cream, within
+/// `reach` and not in `refused`: `(distance, id, size)`, the nearest first.
+pub fn cream_cubes(w: &World, reach: f64, refused: &[i32]) -> Vec<(f64, i32, i32)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let mut v: Vec<(f64, i32, i32)> = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && e.kind == data::EntityKind::MagmaCube && !refused.contains(id))
+        .filter_map(|(id, e)| {
+            let s = crate::home::cube_size(e);
+            let d = crate::home::dist(e.pos, body.pos);
+            (s >= CREAM_SIZE && d <= reach).then_some((d, *id, s))
+        })
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v
 }
 
 impl Leg {
@@ -724,6 +949,54 @@ pub fn recipe_for(item: ItemKind) -> Option<&'static data::types::Recipe> {
     data::generated::recipes::RECIPES
         .iter()
         .find(|r| r.result == item)
+}
+
+/// The floor of `floors` with the shortest found tunnel from the feet at `pos`, and its steps.
+fn shortest_tunnel(w: &World, pos: [f64; 3], floors: &[Cell]) -> Option<(Cell, usize)> {
+    let feet = crate::path::stand_cell(w, pos);
+    floors
+        .iter()
+        .filter_map(|f| {
+            let r = crate::tunnel::route(
+                w,
+                feet,
+                &[*f],
+                &std::collections::BTreeSet::new(),
+                true,
+                crate::tunnel::MAX_NODES,
+            )?;
+            r.found.then_some((*f, r.cells.len()))
+        })
+        .min_by_key(|(f, n)| (*n, *f))
+}
+
+/// The planks recipe of a log or stem held (`oak_log` to `oak_planks`, `warped_stem` to
+/// `warped_planks`: a one-ingredient recipe of the `#planks` tag whose ingredient is held).
+fn planks_recipe(w: &World) -> Option<&'static data::types::Recipe> {
+    let planks = data::generated::tags::item_tag("planks").unwrap_or(&[]);
+    data::generated::recipes::RECIPES.iter().find(|r| {
+        planks.contains(&r.result)
+            && matches!(&r.shape, data::types::Shape::Shapeless { ingredients }
+                if ingredients.len() == 1
+                    && ingredients[0].iter().any(|k| craft::count(w, *k) > 0
+                        && data::generated::tags::item_tag("logs").unwrap_or(&[]).contains(k)))
+    })
+}
+
+/// Planks held of any wood the crafting table's recipe takes (its one ingredient, the `#planks`
+/// tag as the jar's recipe lists it).
+pub fn planks_held(w: &World) -> i32 {
+    let Some(r) = recipe_for(ItemKind::CraftingTable) else {
+        return 0;
+    };
+    let data::types::Shape::Shaped { cells, .. } = &r.shape else {
+        return 0;
+    };
+    cells
+        .first()
+        .copied()
+        .flatten()
+        .map_or(0, |kinds| kinds.iter().map(|k| craft::count(w, *k)).sum())
 }
 
 fn in_dimension(w: &World, name: &str) -> bool {
@@ -777,6 +1050,9 @@ impl crate::Plan {
     /// A drink under way, or one begun because a potion held saves a death now: ahead of every
     /// always-row (`always`). `Some` holds the body still while it drinks.
     pub(crate) fn drink_step(&mut self, w: &World, tick: u64) -> Option<physics::Controls> {
+        if self.potions.rules.off {
+            return None;
+        }
         let still = physics::Controls::default();
         if let Some(d) = self.potions.drink.as_mut() {
             let (act, status) = d.step(w, tick);
@@ -830,12 +1106,19 @@ impl crate::Plan {
         self.drink_step(w, tick)
     }
 
-    /// Water or awkward potions held and the Nether's brewing not over: the race's rods take
-    /// `extra_rods` more (a stand, the fuel).
+    /// Water or awkward potions held with what brews them fire resistant, and the Nether's brewing
+    /// not over: the race's rods take `extra_rods` more (a stand, the fuel).
     pub(crate) fn brewing_wanted(&self, w: &World) -> bool {
         self.aim == crate::Aim::Race
+            && !self.potions.rules.off
             && !self.potions.over
             && potions_held(w, "water") + potions_held(w, "awkward") > 0
+            // Issue 85c: the extra rods only once fire resistance can be brewed from what is
+            // held. Held out for with nothing to brew, they kept the bots at the spawner (race
+            // 47271083708 from the rods_7 snapshot: 3 of 4 dead to blazes by tick 4,820, no wart
+            // or cream held); the brewing's rods are spent from the race's own when it comes.
+            && craft::count(w, ItemKind::MagmaCream) > 0
+            && (potions_held(w, "awkward") > 0 || craft::count(w, ItemKind::NetherWart) > 0)
     }
 
     /// The blaze rods the race holds out for (`RODS_WANTED`, and the brewing's when it is wanted).
@@ -854,7 +1137,24 @@ impl crate::Plan {
         if self.aim != crate::Aim::Race {
             return None;
         }
+        if self.potions.rules.off {
+            if !std::mem::replace(&mut self.potions.off_noted, true) {
+                self.note(
+                    tick,
+                    "potions off".to_owned(),
+                    "config/brewing.toml off = true: no bottles, brewing or drinks (the control arm)"
+                        .to_owned(),
+                );
+            }
+            return None;
+        }
         if in_dimension(w, "minecraft:the_nether") {
+            if self.potions.awaiting_cream {
+                return self.cream_wait(w, tick);
+            }
+            if self.potions.awaiting_table {
+                return self.table_wait(w, tick);
+            }
             return self.brew_leg(w, tick);
         }
         if in_dimension(w, "minecraft:overworld") {
@@ -934,10 +1234,17 @@ impl crate::Plan {
             self.potions.tasks += 1;
             return Some(t);
         }
+        if let Some(t) = self.cream_hunt(w, tick) {
+            return Some(t);
+        }
         if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
-            let reach = self.potions.rules.sand_reach;
+            // Issue 85c: wart seen within `wart_reach` (85b asked `sand_reach`, 12: a garden room
+            // is rarely that near the way in).
+            let reach = self.potions.rules.wart_reach;
             let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
-            let (c, t) = self.walk_to_dig(w, &seen, tick)?;
+            let Some((c, t)) = self.walk_to_dig(w, &seen, tick) else {
+                return self.wart_search(w, tick);
+            };
             self.potions.tasks += 1;
             self.note(
                 tick,
@@ -949,10 +1256,785 @@ impl crate::Plan {
         None
     }
 
+    /// Issue 85c: nether wart grows only in a fortress's garden rooms, and none is near the way
+    /// in (far-fortress: the one garden in its loaded chunks, 40 plants at (-46, 60, -398), is 80
+    /// blocks from the spawner and 68 from the fortress snapshot's feet; races 47260065244 and
+    /// 47261274813 ended "no nether wart seen with a walk to it"). With the fortress reached and
+    /// no wart seen, the fortress is walked: to a nether brick floor seen (strict no X-ray) within
+    /// `wart_search_reach`, the farthest on the plane from every cell walked from or to before
+    /// (at least `WART_SEARCH_APART`), on a found route; at most `wart_walks` walks, over `engage_health`.
+    fn wart_search_waits(&self, w: &World) -> bool {
+        let Some(survival) = self.table.as_ref().map(|t| &t.survival) else {
+            return false;
+        };
+        self.potions.wart_walks < self.potions.rules.wart_walks
+            && w.stage_reached
+                .is_some_and(|s| s >= world::stage::Stage::Fortress)
+            && (w
+                .player
+                .health
+                .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
+                || (self.potions.wart_none > 0 && self.potions.wart_none < WART_NONE_MAX))
+    }
+
+    fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let rules = &self.potions.rules;
+        if self.potions.wart_walks >= rules.wart_walks
+            || w.stage_reached
+                .is_none_or(|s| s < world::stage::Stage::Fortress)
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        if w.player.health? < survival.engage_health.max(survival.danger_health) {
+            return None;
+        }
+        let body = w.body?;
+        let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
+            return Some(t);
+        }
+        // Issue 85e: the pickaxe wanted for a tunnel is made first, then the tunnel is chosen
+        // from the floors kept for it (a search now would find them refused).
+        if self.potions.wart_pick_wanted {
+            if let Some(t) = self.wart_pickaxe(w, tick) {
+                return Some(t);
+            }
+            self.potions.wart_pick_wanted = false;
+            let floors = std::mem::take(&mut self.potions.wart_pick_floors);
+            if let Some(t) = self.wart_tunnel_begin(w, body.pos, &floors, false, tick) {
+                return Some(t);
+            }
+        }
+        let rules = &self.potions.rules;
+        let r = rules.wart_search_reach;
+        let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+        let air = |c: Cell| matches!(at(c), Some(B::Air | B::CaveAir));
+        // The plane's squared distance to the nearest cell walked from or to (the feet when none
+        // is): the walks spread over the fortress instead of going back and forth along its
+        // longest corridor (race 47264521615: farthest-from-the-feet walks went east six times,
+        // the one garden lies west).
+        let walked = &self.potions.wart_walked;
+        let spread = |c: Cell| {
+            walked
+                .iter()
+                .chain(walked.is_empty().then_some(&(fx, fy, fz)))
+                .map(|v| (v.0 - c.0).pow(2) + (v.2 - c.2).pow(2))
+                .min()
+                .unwrap_or(0)
+        };
+        let mut floors: Vec<(i32, i32, Cell)> = Vec::new();
+        // Every `WART_SEARCH_STRIDE`th column: a corridor's floor is 3 to 5 wide, and the reach
+        // doubled at the cost it had.
+        for dx in (-r..=r).step_by(WART_SEARCH_STRIDE) {
+            for dz in (-r..=r).step_by(WART_SEARCH_STRIDE) {
+                for dy in -WART_SEARCH_HEIGHT..=WART_SEARCH_HEIGHT {
+                    let c = (fx + dx, fy + dy, fz + dz);
+                    let stand = (c.0, c.1 + 1, c.2);
+                    if at(c) == Some(B::NetherBricks)
+                        && air(stand)
+                        && air((c.0, c.1 + 2, c.2))
+                        && spread(stand) >= WART_SEARCH_APART * WART_SEARCH_APART
+                        && !self.refused_now(stand, tick)
+                    {
+                        // Far enough from where it has been, the nearer the better: the farthest
+                        // floors had no route (race 47277695311: 1,280 floors, the 8 farthest
+                        // seen tried, none reached).
+                        floors.push((
+                            spread(stand).min(WART_SEARCH_FAR * WART_SEARCH_FAR),
+                            -(dx * dx + dz * dz),
+                            stand,
+                        ));
+                    }
+                }
+            }
+        }
+        floors.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
+        let total = floors.len();
+        let seen: Vec<Cell> = floors
+            .into_iter()
+            .map(|(_, _, s)| s)
+            .filter(|s| crate::seen::exposed(w, (s.0, s.1 - 1, s.2)))
+            .take(WART_SEARCH_TRIES)
+            .collect();
+        let tried = seen.len();
+        let mut unwalked: Vec<Cell> = Vec::new();
+        for stand in seen {
+            let goal = crate::path::Goal::Near {
+                pos: stand,
+                range: 2.0,
+            };
+            // Open ground first, else a far walk laying a few bridge cells (far-fortress: the
+            // bridge to the one garden ends at a lava pool, race 47281994019's 50 walks stayed
+            // east of it), as the fortress search's legs do (`fortress_search::search_walk`).
+            // The fortress search's own bound (`far_bridges`): race 47292262325's walks reached the
+            // spawner wing's west end and stopped, two lava pools 13 across (and a 22-block gap
+            // north) from the corridor to the garden, past a bound of 10.
+            let search = crate::fortress_search::rules(self);
+            let keep = search.keep;
+            let filler = crate::path::bridge_blocks(w);
+            let mut chosen: Option<(Walk, i64)> = None;
+            for bridged in [false, true] {
+                let mut walk = if bridged {
+                    let mut walk = Walk::far_to(stand, goal, tick);
+                    walk.more.keep = Some(keep);
+                    walk
+                } else {
+                    Walk::new(stand, goal, crate::walk::Arrive::Goal, tick)
+                };
+                walk.more.shun = true;
+                let found =
+                    walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                self.expanded += walk.expanded;
+                let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
+                let ok = found
+                    && if bridged {
+                        bridges <= search.far_bridges && bridges <= filler - keep
+                    } else {
+                        bridges == 0
+                    };
+                if ok {
+                    chosen = Some((walk, bridges));
+                    break;
+                }
+            }
+            let Some((walk, bridges)) = chosen else {
+                unwalked.push(stand);
+                self.refuse(stand, tick);
+                continue;
+            };
+            self.potions.wart_walks += 1;
+            self.potions.tasks += 1;
+            self.potions.wart_walked.push((fx, fy, fz));
+            // The ground the walk crosses counts as walked, not only its ends (race
+            // 47287745256: walks to the east wing's middle went back over its far end).
+            if let Some(points) = walk.waypoints.as_ref() {
+                self.potions
+                    .wart_walked
+                    .extend(points.iter().step_by(WART_SEARCH_TRACE).copied());
+            }
+            self.potions.wart_walked.push(stand);
+            self.walks += 1;
+            self.note(
+                tick,
+                format!("wart search: walk the fortress to {stand:?}"),
+                format!(
+                    "no wart seen within {}; {total} brick floors apart within {r}; {bridges} to \
+                     bridge; walk {} of {}",
+                    self.potions.rules.wart_reach,
+                    self.potions.wart_walks,
+                    self.potions.rules.wart_walks
+                ),
+            );
+            return Some(Task::Explore(walk));
+        }
+        // Where the bot stands when nothing is walked to is covered too (other legs move it).
+        self.potions.wart_walked.push((fx, fy, fz));
+        // Floors seen and none walked to: the one with the shortest tunnel is tunnelled to, if that
+        // is short (the wings of a fortress can be cut by rock a walk goes far round; race
+        // 47309720210's b01 tunnelled by hand to the farthest, 108 steps, and its leg ran out at
+        // step 48). Looked for once a note's span: each look is up to `WART_SEARCH_TRIES` searches.
+        if !unwalked.is_empty()
+            && tick >= self.potions.wart_none_noted_at
+            && let Some(t) = self.wart_tunnel_begin(w, body.pos, &unwalked, true, tick)
+        {
+            return Some(t);
+        }
+        // Nothing to walk to: said, so a search that never walks reads as held, not as absent
+        // (race 47275609760: four bots ended "no wart" with no walk and no note).
+        // One empty search a note's span: the planner looks several times a tick, and race
+        // 47309720210's b00 and b02 counted all three in the tick of the first (1,320, 1,200).
+        if tick >= self.potions.wart_none_noted_at {
+            self.potions.wart_none += 1;
+            self.potions.wart_none_noted_at = tick + WAIT_NOTE_TICKS;
+            self.note(
+                tick,
+                "wart search: no floor to walk to".to_owned(),
+                format!(
+                    "{total} brick floors within {r} and {WART_SEARCH_HEIGHT} up or down, {tried} \
+                     seen tried, none with a route"
+                ),
+            );
+        }
+        None
+    }
+
+    /// Issue 85d: of `floors` (seen, none with a walk), the one with the shortest tunnel is
+    /// tunnelled to if that is at most `WART_TUNNEL_STEPS` by hand, `WART_TUNNEL_STEPS_PICK` with
+    /// a pickaxe held. Issue 85e: with `pick` and a stone pickaxe makeable, one is made first and
+    /// the floors kept for after it (the far-fortress lineage digs by hand, about 300 ticks a
+    /// step: docs/problems/potions.md wall 9).
+    fn wart_tunnel_begin(
+        &mut self,
+        w: &World,
+        pos: [f64; 3],
+        floors: &[Cell],
+        pick: bool,
+        tick: u64,
+    ) -> Option<Task> {
+        if floors.is_empty() || self.potions.wart_tunnels >= WART_TUNNELS {
+            return None;
+        }
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        if pick && uses < WART_PICK_USES && self.wart_pick_makeable(w) {
+            self.potions.wart_pick_wanted = true;
+            self.potions.wart_pick_floors = floors.to_vec();
+            self.note(
+                tick,
+                "wart search: a pickaxe before the tunnel".to_owned(),
+                format!(
+                    "{} floors with no walk; pickaxe uses {uses}; {} blackstone, {} cobblestone, \
+                     {} sticks, {} planks, {} logs, {} tables",
+                    floors.len(),
+                    craft::count(w, ItemKind::Blackstone),
+                    craft::count(w, ItemKind::Cobblestone),
+                    craft::count(w, ItemKind::Stick),
+                    planks_held(w),
+                    crate::base::logs_held(w),
+                    craft::count(w, ItemKind::CraftingTable)
+                ),
+            );
+            if let Some(t) = self.wart_pickaxe(w, tick) {
+                return Some(t);
+            }
+            self.potions.wart_pick_wanted = false;
+            self.potions.wart_pick_floors.clear();
+        }
+        let (floor, steps) = shortest_tunnel(w, pos, floors)?;
+        let most = if uses >= WART_PICK_USES {
+            WART_TUNNEL_STEPS_PICK
+        } else {
+            WART_TUNNEL_STEPS
+        };
+        if steps > most {
+            self.note(
+                tick,
+                "wart search: no short tunnel".to_owned(),
+                format!(
+                    "the shortest of {} floors with no walk is {steps} steps to {floor:?}, over \
+                     {most} (pickaxe uses {uses})",
+                    floors.len()
+                ),
+            );
+            return None;
+        }
+        self.potions.wart_tunnels += 1;
+        self.potions.wart_walks += 1;
+        self.potions.tasks += 1;
+        self.potions.wart_tunnel = Some(floor);
+        self.note(
+            tick,
+            format!("wart search: tunnel to {floor:?}"),
+            format!(
+                "{} floors with no walk; {steps} steps; pickaxe uses {uses}; tunnel {} of \
+                 {WART_TUNNELS}",
+                floors.len(),
+                self.potions.wart_tunnels
+            ),
+        );
+        let feet = crate::path::feet_cell(pos);
+        self.wart_tunnel_on(w, feet, tick)
+    }
+
+    /// Issue 85e: a stone pickaxe can be begun: three stone-tool blocks held (`#stone_tool_materials`:
+    /// blackstone, cobblestone, cobbled deepslate) and the search's bounds not spent.
+    fn wart_pick_makeable(&self, w: &World) -> bool {
+        let stone = craft::count(w, ItemKind::Blackstone)
+            + craft::count(w, ItemKind::Cobblestone)
+            + craft::count(w, ItemKind::CobbledDeepslate);
+        stone >= 3
+            && self.potions.wart_picks < WART_PICKS
+            && self.potions.wart_pick_tasks < WART_PICK_TASKS
+    }
+
+    /// Issue 85e: one step toward a stone pickaxe for the wart search's tunnels (the way home's
+    /// `CLIMB_STEPS` made from the deltas' blackstone, here by hand in the 2x2 grid and at a
+    /// carried table): the table placed for it dug back once the pickaxe is held; planks from a
+    /// log held; a log or stem seen within `WART_PICK_WOOD_REACH` walked to and dug; sticks; a
+    /// table crafted and placed; the pickaxe. `None` once one is held or none can be had (noted).
+    fn wart_pickaxe(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        let table = self.at_hand(w, B::CraftingTable, tick);
+        if uses >= WART_PICK_USES {
+            if self.potions.wart_pick_table_out {
+                self.potions.wart_pick_table_out = false;
+                if let Some(c) = table {
+                    self.potions.wart_pick_tasks += 1;
+                    self.note(
+                        tick,
+                        format!("wart pickaxe: the table at {c:?} taken back"),
+                        format!("pickaxe uses {uses}"),
+                    );
+                    return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+                }
+            }
+            return None;
+        }
+        if !self.wart_pick_makeable(w) {
+            return None;
+        }
+        let tables = craft::count(w, ItemKind::CraftingTable);
+        let sticks = craft::count(w, ItemKind::Stick);
+        let planks = planks_held(w);
+        // A table is four planks and two sticks are two (the jar's `crafting_table` and `stick`).
+        let need =
+            (if table.is_none() && tables == 0 { 4 } else { 0 }) + (if sticks < 2 { 2 } else { 0 });
+        let step: Option<(String, Task)> = if planks < need {
+            if let Some(r) = planks_recipe(w) {
+                Some((
+                    "wart pickaxe: planks".to_owned(),
+                    Task::Craft(crate::craft::Craft::new(r, tick)),
+                ))
+            } else {
+                return self.wart_pick_wood(w, need - planks, tick);
+            }
+        } else if sticks < 2 {
+            let r = recipe_for(ItemKind::Stick)?;
+            Some((
+                "wart pickaxe: sticks".to_owned(),
+                Task::Craft(crate::craft::Craft::new(r, tick)),
+            ))
+        } else if let Some(c) = table {
+            let r = recipe_for(ItemKind::StonePickaxe)?;
+            self.potions.wart_picks += 1;
+            Some((
+                format!(
+                    "wart pickaxe: stone pickaxe {} at {c:?}",
+                    self.potions.wart_picks
+                ),
+                Task::Craft(crate::craft::Craft::at_table(r, c, tick)),
+            ))
+        } else if tables > 0 {
+            let p = crate::place::Place::new(B::CraftingTable, tick)?;
+            self.potions.wart_pick_table_out = true;
+            Some(("wart pickaxe: table placed".to_owned(), Task::Place(p)))
+        } else {
+            let r = recipe_for(ItemKind::CraftingTable)?;
+            Some((
+                "wart pickaxe: table crafted".to_owned(),
+                Task::Craft(crate::craft::Craft::new(r, tick)),
+            ))
+        };
+        let (what, task) = step?;
+        self.potions.wart_pick_tasks += 1;
+        self.note(
+            tick,
+            what,
+            format!(
+                "pickaxe uses {uses}; {} blackstone, {} cobblestone, {sticks} sticks, {planks} \
+                 planks, {} logs, {tables} tables; task {} of {WART_PICK_TASKS}",
+                craft::count(w, ItemKind::Blackstone),
+                craft::count(w, ItemKind::Cobblestone),
+                crate::base::logs_held(w),
+                self.potions.wart_pick_tasks
+            ),
+        );
+        Some(task)
+    }
+
+    /// Issue 85e: wood for the wart search's pickaxe: the nearest log or stem seen, walked to and
+    /// dug when within `WART_PICK_WOOD_REACH` with a found walk; else noted with how far the
+    /// nearest seen one is (none seen reads as such).
+    fn wart_pick_wood(&mut self, w: &World, short: i32, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let feet = crate::path::feet_cell(body.pos);
+        let log = self.nearest_log(w, body.pos, 0.0, tick);
+        let d = log.map(|c| (feet.0 - c.0).abs().max((feet.2 - c.2).abs()));
+        let walk = (self.potions.wart_pick_walks < WART_PICK_WOOD_WALKS)
+            .then_some(log.zip(d))
+            .flatten()
+            .filter(|(_, d)| *d <= WART_PICK_WOOD_REACH)
+            .and_then(|(c, _)| {
+                let mut walk = Walk::to_dig(c, tick);
+                let found =
+                    walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                self.expanded += walk.expanded;
+                if !found {
+                    self.refuse(c, tick);
+                }
+                found.then_some((c, walk))
+            });
+        let Some((c, walk)) = walk else {
+            if tick >= self.potions.wart_pick_noted_at {
+                self.potions.wart_pick_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "wart pickaxe: no wood".to_owned(),
+                    format!(
+                        "{short} planks short; nearest log or stem seen {}; walk {} of \
+                         {WART_PICK_WOOD_WALKS} within {WART_PICK_WOOD_REACH}",
+                        d.map_or("none".to_owned(), |d| format!("{d} off at {log:?}")),
+                        self.potions.wart_pick_walks
+                    ),
+                );
+            }
+            return None;
+        };
+        self.potions.wart_pick_walks += 1;
+        self.potions.wart_pick_tasks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("wart pickaxe: wood at {c:?}"),
+            format!(
+                "{short} planks short; {} off; walk {} of {WART_PICK_WOOD_WALKS}",
+                d.unwrap_or(0),
+                self.potions.wart_pick_walks
+            ),
+        );
+        Some(Task::ToLog(walk))
+    }
+
+    /// Issue 85d: the wart search's tunnel, one stretch at a time: on while its floor is more
+    /// than `WART_TUNNEL_NEAR` off; reached or given up (the tunnel refuses it), it ends and its
+    /// floor counts as walked. Issue 85e: a pickaxe worn out on the way is made again first.
+    fn wart_tunnel_on(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        let floor = self.potions.wart_tunnel?;
+        if self.potions.wart_picks > 0
+            && let Some(t) = self.wart_pickaxe(w, tick)
+        {
+            return Some(t);
+        }
+        if crate::path::octile(feet, floor) > WART_TUNNEL_NEAR {
+            let why = "no seen floor of the fortress had a walk".to_owned();
+            if let Some(t) = self.tunnel_toward(w, floor, ("the wart search", &why), tick) {
+                return Some(t);
+            }
+            self.note(
+                tick,
+                format!("wart search: tunnel to {floor:?} given up"),
+                format!("from {feet:?}"),
+            );
+        } else {
+            self.note(
+                tick,
+                format!("wart search: tunnelled to {floor:?}"),
+                format!("from {feet:?}"),
+            );
+        }
+        self.potions.wart_tunnel = None;
+        self.potions.wart_walked.push(floor);
+        // A new floor reached is new ground: the empty searches start again.
+        self.potions.wart_none = 0;
+        None
+    }
+
+    /// Issue 85d: the brewing waiting for a table: it resumes as a new leg once one is held or
+    /// planks for one are, and ends only when nothing is left to brew.
+    fn table_wait(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if potions_held(w, "water") + potions_held(w, "awkward") == 0 {
+            self.potions.awaiting_table = false;
+            return self.brew_over(w, tick, "the bottles are gone");
+        }
+        if craft::count(w, ItemKind::CraftingTable) == 0 && planks_held(w) < 4 {
+            return self.table_wood(w, tick);
+        }
+        self.potions.awaiting_table = false;
+        self.potions.started = None;
+        self.potions.tasks = 0;
+        self.note(
+            tick,
+            "brewing resumes: a table held".to_owned(),
+            format!(
+                "{} tables, {} planks, {} wart held",
+                craft::count(w, ItemKind::CraftingTable),
+                planks_held(w),
+                craft::count(w, ItemKind::NetherWart)
+            ),
+        );
+        self.brew_leg(w, tick)
+    }
+
+    /// Issue 85d: wood for the waited table: a log held is made planks; else a log or stem seen
+    /// within `TABLE_WOOD_REACH` with a found walk is dug by hand (`Task::ToLog`, the home leg's
+    /// wood), at most `TABLE_WOOD_WALKS`. Noted; `None` while none is to be had.
+    fn table_wood(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if let Some(r) = planks_recipe(w) {
+            self.note(
+                tick,
+                "brewing: planks for a table".to_owned(),
+                format!("{} logs held", crate::base::logs_held(w)),
+            );
+            return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        if self.potions.table_wood_walks >= TABLE_WOOD_WALKS {
+            return None;
+        }
+        let body = w.body?;
+        let feet = crate::path::feet_cell(body.pos);
+        let near = self
+            .nearest_log(w, body.pos, 0.0, tick)
+            .map(|log| (log, (feet.0 - log.0).abs().max((feet.2 - log.2).abs())));
+        let Some((log, d)) = near.filter(|(_, d)| *d <= TABLE_WOOD_REACH) else {
+            return self.table_forest(w, near, tick);
+        };
+        let mut walk = Walk::to_dig(log, tick);
+        if !walk.route_now(w, tick) || walk.route != Some(crate::path::Status::Found) {
+            self.expanded += walk.expanded;
+            self.refuse(log, tick);
+            return None;
+        }
+        self.potions.table_wood_walks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("brewing: wood for a table at {log:?}"),
+            format!(
+                "{d} off; walk {} of {TABLE_WOOD_WALKS}",
+                self.potions.table_wood_walks
+            ),
+        );
+        Some(Task::ToLog(walk))
+    }
+
+    /// Issue 85e (the director, 2026-12-04): a crafting table, or four planks, is Nether entry
+    /// stock (`config/keep.toml`'s `crafting_table` row keeps it through the stash). Asked at the
+    /// lit portal, after the kit: with neither held, a log held is made planks, or a table seen
+    /// within `ENTRY_TABLE_REACH` (never the floor under the body) is walked to and dug, at most
+    /// `ENTRY_TABLE_TRIES`. What goes in is noted once ("nether entry: ...").
+    pub(crate) fn entry_table(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if !in_dimension(w, "minecraft:overworld") || self.potions.entry_noted {
+            return None;
+        }
+        let tables = craft::count(w, ItemKind::CraftingTable);
+        let planks = planks_held(w);
+        let held = |p: &mut Self, what: &str| {
+            p.potions.entry_noted = true;
+            p.note(
+                tick,
+                format!("nether entry: {what}"),
+                format!(
+                    "{} tables, {} planks, {} logs, {} sticks held; {} takes",
+                    craft::count(w, ItemKind::CraftingTable),
+                    planks_held(w),
+                    crate::base::logs_held(w),
+                    craft::count(w, ItemKind::Stick),
+                    p.potions.entry_table_tries
+                ),
+            );
+            None
+        };
+        if tables > 0 {
+            return held(self, "a crafting table carried");
+        }
+        if planks >= 4 {
+            return held(self, "planks for a table carried");
+        }
+        if let Some(r) = planks_recipe(w) {
+            self.note(
+                tick,
+                "nether entry: planks for a table".to_owned(),
+                format!("{} logs held", crate::base::logs_held(w)),
+            );
+            return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        if self.potions.entry_table_tries >= ENTRY_TABLE_TRIES {
+            return held(self, "no table");
+        }
+        let body = w.body?;
+        let feet = crate::path::stand_cell(w, body.pos);
+        let under_body =
+            |c: Cell| c.1 == feet.1 - 1 && (c.0 - feet.0).abs() <= 1 && (c.2 - feet.2).abs() <= 1;
+        if let Some(c) = self
+            .at_hand(w, B::CraftingTable, tick)
+            .filter(|c| !under_body(*c))
+        {
+            self.potions.entry_table_tries += 1;
+            self.note(
+                tick,
+                format!("nether entry: the table at {c:?} taken along"),
+                format!(
+                    "take {} of {ENTRY_TABLE_TRIES}",
+                    self.potions.entry_table_tries
+                ),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        let Some(c) = self
+            .near_block_within(w, B::CraftingTable, ENTRY_TABLE_REACH, tick)
+            .filter(|c| !under_body(*c))
+        else {
+            return held(self, "no table");
+        };
+        let goal = crate::path::Goal::Near { pos: c, range: 2.0 };
+        let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+        let found = walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+        self.expanded += walk.expanded;
+        self.potions.entry_table_tries += 1;
+        if !found {
+            self.refuse(c, tick);
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("nether entry: walk to the table at {c:?}"),
+            format!(
+                "take {} of {ENTRY_TABLE_TRIES}",
+                self.potions.entry_table_tries
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
+    /// Issue 85e: no log or stem seen within `TABLE_WOOD_REACH` while the brewing waits for a
+    /// table: an explore leg to look for a Nether forest (crimson and warped stems are the
+    /// Nether's only wood), at most `TABLE_FOREST_LEGS`, over `engage_health` only. Race
+    /// 47338434465: the first real bot to hold wart waited 19,000 ticks for a table with no wood
+    /// in sight (potions.md wall 10). `near` is the nearest seen and how far, for the note.
+    fn table_forest(&mut self, w: &World, near: Option<(Cell, i32)>, tick: u64) -> Option<Task> {
+        if self.potions.table_forest_legs >= TABLE_FOREST_LEGS
+            || !in_dimension(w, "minecraft:the_nether")
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        if w.player.health? < survival.engage_health.max(survival.danger_health) {
+            return None;
+        }
+        let t = self.explore_walk(w, tick, "brewing: look for Nether wood")?;
+        self.potions.table_forest_legs += 1;
+        self.note(
+            tick,
+            format!(
+                "brewing: a leg to look for Nether wood ({} of {TABLE_FOREST_LEGS})",
+                self.potions.table_forest_legs
+            ),
+            format!(
+                "no log or stem seen within {TABLE_WOOD_REACH}; nearest seen {}; {} planks held",
+                near.map_or("none".to_owned(), |(c, d)| format!("{d} off at {c:?}")),
+                planks_held(w)
+            ),
+        );
+        Some(t)
+    }
+
+    /// Issue 85c: awkward potions held and the brewing waiting for cream: the stand dug up once,
+    /// then cream lying near picked up and cubes hunted on safe ground; with cream held the
+    /// brewing resumes as a new leg.
+    fn cream_wait(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if craft::count(w, ItemKind::MagmaCream) > 0 {
+            self.potions.awaiting_cream = false;
+            self.potions.started = None;
+            self.potions.tasks = 0;
+            self.note(
+                tick,
+                "brewing resumes: cream held".to_owned(),
+                format!(
+                    "{} awkward, {} stands, {} blaze powder held",
+                    potions_held(w, "awkward"),
+                    craft::count(w, ItemKind::BrewingStand),
+                    craft::count(w, ItemKind::BlazePowder)
+                ),
+            );
+            return self.brew_leg(w, tick);
+        }
+        if potions_held(w, "awkward") == 0 {
+            self.potions.awaiting_cream = false;
+            return self.brew_over(w, tick, "the awkward potions are gone");
+        }
+        if !self.potions.stand_taken
+            && craft::count(w, ItemKind::BrewingStand) == 0
+            && let Some(c) = self.near_block(w, B::BrewingStand, tick)
+        {
+            self.potions.stand_taken = true;
+            self.note(
+                tick,
+                format!("dig the brewing stand {c:?}"),
+                "taken along while the cream is wanted".to_owned(),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        if tick < self.potions.bottles_look_at || crate::cover::unsafe_to_work(w).is_some() {
+            return None;
+        }
+        self.potions.bottles_look_at = tick + self.potions.rules.look_ticks;
+        if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {
+            return Some(t);
+        }
+        self.cream_hunt(w, tick)
+    }
+
+    /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
+    /// basalt deltas'; none of the race's legs kills one on purpose, so no bot held cream (race
+    /// 47246527650: 28 cubes in sight of 16 Nether bots, 0 cream). A cube big enough to drop it,
+    /// in sight within `cream_reach` and reached by a route, is hunted (the `hunt` row walks to it,
+    /// the defend row fights it, its cream is picked up after): over `engage_health` only, never
+    /// at a lava edge (a split knocks the bot in: `home`'s Q8), at most `cream_hunts` times.
+    fn cream_hunt(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = &self.potions.rules;
+        if craft::count(w, ItemKind::MagmaCream) > 0
+            || self.potions.cream_hunts >= rules.cream_hunts
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        let health = w.player.health?;
+        let cubes = cream_cubes(w, rules.cream_reach, &self.potions.refused_cubes);
+        if cubes.is_empty() {
+            return None;
+        }
+        // A cube in sight passed is said why, at most every `WAIT_NOTE_TICKS`: a hunt that never
+        // begins must read as held, not as no cube (AGENTS.md 4.8).
+        let held = if health < survival.engage_health.max(survival.danger_health) {
+            Some(format!(
+                "health {health:.1} under {}",
+                survival.engage_health
+            ))
+        } else if crate::home::near_lava_edge(w) {
+            Some("at a lava edge".to_owned())
+        } else {
+            None
+        };
+        if let Some(why) = held {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!("{why}; {} cubes of size 2 or more in sight", cubes.len()),
+                );
+            }
+            return None;
+        }
+        let n = cubes.len();
+        for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {
+            let mut h = crate::hunt::Hunt::new(w, id, data::EntityKind::MagmaCube, tick);
+            h.extra = vec![ItemKind::MagmaCream];
+            if !h.reachable(w, tick) {
+                self.potions.refused_cubes.push(id);
+                continue;
+            }
+            self.potions.cream_hunts += 1;
+            self.potions.tasks += 1;
+            self.note(
+                tick,
+                format!("hunt magma cube {id} for cream"),
+                format!(
+                    "size {size}, {d:.1} off; hunt {} of {}; health {health:.1}",
+                    self.potions.cream_hunts, self.potions.rules.cream_hunts
+                ),
+            );
+            return Some(Task::Hunt(Box::new(h)));
+        }
+        if tick >= self.potions.cream_held_noted_at {
+            self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+            self.note(
+                tick,
+                "cream hunt held".to_owned(),
+                format!("no route to any of {n} cubes of size 2 or more in sight"),
+            );
+        }
+        None
+    }
+
     /// The Nether's brewing (issue 85): nether wart seen, a stand made and placed, blaze powder
     /// for fuel, the water brewed awkward, the awkward brewed fire resistant with magma cream.
     fn brew_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
-        use data::BlockKind as B;
         if self.potions.over {
             return None;
         }
@@ -984,18 +2066,58 @@ impl crate::Plan {
                 ),
             );
         }
-        if tick.saturating_sub(started) > LEG_CAP_TICKS || self.potions.tasks >= LEG_TASKS {
+        // A wart tunnel under way is bounded by its own progress (the tunnel's stalls and
+        // refusals, `tunnel::MAX_STALLS`), not by the leg's clock: race 47317108894's bot dug by
+        // hand, about 300 ticks a step, and its leg's cap came 12 steps from the floor.
+        let tunnelling = self.potions.wart_tunnel.is_some();
+        if (tick.saturating_sub(started) > LEG_CAP_TICKS && !tunnelling)
+            || self.potions.tasks >= LEG_TASKS
+        {
             return self.brew_over(w, tick, "the leg's cap");
         }
-        if let Some(why) = crate::cover::unsafe_to_work(w) {
+        // Unsafe ground holds the stand and the brews, not the walks for wart: they lead off it
+        // (race 47287749488: by the spawner, 20 waits through the leg's cap, no walk begun).
+        let unsafe_why = crate::cover::unsafe_to_work(w);
+        let reach = self.potions.rules.wart_reach;
+        let no_wart = water > 0 && craft::count(w, ItemKind::NetherWart) == 0;
+        if no_wart && (awkward == 0 || unsafe_why.is_none()) {
+            // Awkward held, the mix needs no wart: only a safe stand goes on to it.
+            if let Some(why) = unsafe_why.as_ref() {
+                let walked = self.potions.tasks;
+                let t = self.wart_walk(w, water, awkward, reach, tick);
+                if self.potions.tasks > walked {
+                    self.note(
+                        tick,
+                        "brewing walks off unsafe ground for wart".to_owned(),
+                        why.clone(),
+                    );
+                }
+                return t;
+            }
+            return self.wart_walk(w, water, awkward, reach, tick);
+        }
+        if let Some(why) = unsafe_why {
             if tick >= self.potions.wait_noted_at {
                 self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
                 self.note(tick, "brewing waits for safe ground".to_owned(), why);
             }
             return None;
         }
-        let reach = self.potions.rules.wart_reach;
-        if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
+        self.brew_mix(w, water, awkward, tick)
+    }
+
+    /// The wart for the brews: one seen walked to and dug, else the fortress searched; `None`
+    /// while the search waits or the brewing has ended.
+    fn wart_walk(
+        &mut self,
+        w: &World,
+        water: i32,
+        awkward: i32,
+        reach: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        use data::BlockKind as B;
+        {
             let seen = seen_within(w, &[B::NetherWart], reach);
             match self.walk_to_dig(w, &seen, tick) {
                 Some((c, t)) => {
@@ -1011,11 +2133,41 @@ impl crate::Plan {
                     return Some(t);
                 }
                 None if awkward == 0 => {
+                    // Issue 85c: the fortress walked for a garden before the brewing ends.
+                    if let Some(t) = self.wart_search(w, tick) {
+                        return Some(t);
+                    }
+                    // Walks left but the health under the line: the leg waits for it, never ends
+                    // (race 47273409711: one walk, then "no wart" at 13 health after the blazes).
+                    if self.wart_search_waits(w) {
+                        if tick >= self.potions.wait_noted_at {
+                            self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
+                            self.note(
+                                tick,
+                                "wart search waits".to_owned(),
+                                format!(
+                                    "health {:?}; walk {} of {}; {} of {WART_NONE_MAX} searches empty",
+                                    w.player.health,
+                                    self.potions.wart_walks,
+                                    self.potions.rules.wart_walks,
+                                    self.potions.wart_none
+                                ),
+                            );
+                        }
+                        return None;
+                    }
                     return self.brew_over(w, tick, "no nether wart seen with a walk to it");
                 }
                 None => {}
             }
         }
+        // Awkward held: the wart is not needed; the mix goes on.
+        self.brew_mix(w, water, awkward, tick)
+    }
+
+    /// The stand found or placed, then the brews: on safe ground only.
+    fn brew_mix(&mut self, w: &World, water: i32, awkward: i32, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
         let rods = craft::count(w, ItemKind::BlazeRod);
         let Some(stand) = self.near_block(w, B::BrewingStand, tick) else {
             if craft::count(w, ItemKind::BrewingStand) > 0 {
@@ -1044,7 +2196,32 @@ impl crate::Plan {
                     );
                     return Some(Task::Place(p));
                 }
-                return self.brew_over(w, tick, "no crafting table at hand or held");
+                // Issue 85d: planks for one, crafted in the 2x2 grid.
+                if let Some(r) = recipe_for(ItemKind::CraftingTable)
+                    && planks_held(w) >= 4
+                {
+                    self.potions.tasks += 1;
+                    self.note(
+                        tick,
+                        "craft a crafting table for a brewing stand".to_owned(),
+                        format!("{} planks held", planks_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                // Issue 85d: none to be had here: the brewing waits for a table, never ends for
+                // it (race 47312724005, dev-garden: 4 of 4 bots dug wart, then "brewing over: no
+                // crafting table at hand or held"; the home leg crafts one of warped planks).
+                self.potions.awaiting_table = true;
+                self.note(
+                    tick,
+                    "brewing waits for a table".to_owned(),
+                    format!(
+                        "{} wart, {} planks, {rods} rods held; resumes with a table held",
+                        craft::count(w, ItemKind::NetherWart),
+                        planks_held(w)
+                    ),
+                );
+                return None;
             };
             let r = recipe_for(ItemKind::BrewingStand)?;
             self.potions.tasks += 1;
@@ -1070,6 +2247,16 @@ impl crate::Plan {
             );
             return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
         }
+        // Issue 85c: the cream before the awkward potions are all that is left to brew.
+        if craft::count(w, ItemKind::MagmaCream) == 0 {
+            if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {
+                self.potions.tasks += 1;
+                return Some(t);
+            }
+            if let Some(t) = self.cream_hunt(w, tick) {
+                return Some(t);
+            }
+        }
         let mix = if water > 0 && craft::count(w, ItemKind::NetherWart) > 0 {
             self.potions.rules.mix_for("awkward").cloned()
         } else if awkward > 0 && craft::count(w, ItemKind::MagmaCream) > 0 {
@@ -1078,6 +2265,25 @@ impl crate::Plan {
             None
         };
         let Some(mix) = mix else {
+            // Issue 85c: awkward potions and no cream: the cream stays wanted for the rest of the
+            // Nether, the stand and the table are taken along, and the brewing resumes once cream
+            // is held (race 47273413218: 9 cubes met on the endermen leg, after the brewing ends).
+            if awkward > 0 {
+                self.potions.awaiting_cream = true;
+                self.note(
+                    tick,
+                    "brewing waits for cream".to_owned(),
+                    format!(
+                        "{awkward} awkward held, no magma cream; the stand at {stand:?} taken along"
+                    ),
+                );
+                if std::mem::take(&mut self.potions.table_placed)
+                    && let Some(t) = self.carry_table(w, tick)
+                {
+                    return Some(t);
+                }
+                return None;
+            }
             let why = if awkward > 0 {
                 "awkward held, no magma cream"
             } else {
@@ -1159,6 +2365,11 @@ impl crate::Plan {
         if let Some(from) = self.potions.bottles_last.take() {
             self.potions.bottles_spent += tick.saturating_sub(from).min(BOTTLE_TASK_TICKS);
         }
+        // The poured water comes back into the bucket before anything else (the portal's cast
+        // needs it), the leg over or not.
+        if let Some(t) = self.pour_back(w, tick) {
+            return Some(t);
+        }
         if self.potions.bottles_over
             || w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Nether)
@@ -1189,6 +2400,95 @@ impl crate::Plan {
         self.potions.bottles_last = Some(tick);
         self.potions.bottles_look_at = tick;
         Some(t)
+    }
+
+    /// Issue 85c: the bottles filled from the held bucket's water, so no water need be seen near
+    /// (race 47244713296's b06 held three bottles and a water bucket and filled none: its one
+    /// source had no way to it). A hole is dug beside the feet, the water poured in, the bottles
+    /// filled there, and `pour_back` scoops it up again. Each step is noted "bottle water: ...".
+    fn pour_step(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if let Some(h) = self.potions.pour {
+            let k = w.block_at(BlockPos::new(h.0, h.1, h.2));
+            if k == Some(B::Water) {
+                self.note(
+                    tick,
+                    format!("fill a glass bottle at {h:?}"),
+                    format!(
+                        "the bucket's water; {} of {} water bottles held",
+                        potions_held(w, "water"),
+                        self.potions.rules.bottles
+                    ),
+                );
+                return Some(Task::Scoop(Box::new(crate::scoop::Scoop::bottle(h, tick))));
+            }
+            if matches!(k, Some(B::Air | B::CaveAir)) && craft::count(w, ItemKind::WaterBucket) > 0
+            {
+                self.note(
+                    tick,
+                    format!("bottle water: pour the bucket into {h:?}"),
+                    "the hole dug for it".to_owned(),
+                );
+                return Some(Task::Place(crate::place::Place::into_cell(
+                    B::Water,
+                    ItemKind::WaterBucket,
+                    h,
+                    tick,
+                )));
+            }
+            // Not dug, the water gone, or no bucket of it: the seen sources only.
+            self.refuse(h, tick);
+            self.potions.pour = None;
+            self.note(
+                tick,
+                format!("bottle water: the hole {h:?} given up"),
+                format!("{k:?} there"),
+            );
+            return None;
+        }
+        if self.potions.pours >= MAX_POURS
+            || craft::count(w, ItemKind::WaterBucket) == 0
+            || !in_dimension(w, "minecraft:overworld")
+        {
+            return None;
+        }
+        let h = pour_hole(w).filter(|h| !self.refused_now(*h, tick))?;
+        self.potions.pour = Some(h);
+        self.potions.pours += 1;
+        self.note(
+            tick,
+            format!("bottle water: dig a hole at {h:?} for the bucket's water"),
+            format!(
+                "{} glass bottles held; pour {} of {MAX_POURS}",
+                craft::count(w, ItemKind::GlassBottle),
+                self.potions.pours
+            ),
+        );
+        Some(Task::Dig(crate::dig::Dig::new(w, h, tick)))
+    }
+
+    /// Issue 85c: the poured water scooped back into the bucket once the bottles are filled, or
+    /// the leg is over.
+    fn pour_back(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let h = self.potions.pour?;
+        let done = craft::count(w, ItemKind::GlassBottle) == 0
+            || self.potions.bottles_over
+            || potions_held(w, "water") >= self.potions.rules.bottles;
+        if !done {
+            return None;
+        }
+        self.potions.pour = None;
+        if w.block_at(BlockPos::new(h.0, h.1, h.2)) != Some(data::BlockKind::Water)
+            || craft::count(w, ItemKind::Bucket) == 0
+        {
+            return None;
+        }
+        self.note(
+            tick,
+            format!("bottle water: scoop the water back at {h:?}"),
+            format!("{} water bottles held", potions_held(w, "water")),
+        );
+        Some(Task::Scoop(Box::new(crate::scoop::Scoop::new(h, tick))))
     }
 
     /// The table or furnace put down for the bottles, dug back once its craft or smelt is done.
@@ -1226,7 +2526,26 @@ impl crate::Plan {
         let glass = craft::count(w, ItemKind::Glass);
         let sand = craft::count(w, ItemKind::Sand) + craft::count(w, ItemKind::RedSand);
         if craft::count(w, ItemKind::GlassBottle) > 0 {
-            for s in crate::scoop::sources(w).into_iter().take(3) {
+            if let Some(t) = self.pour_step(w, tick) {
+                return Some(t);
+            }
+            // Issue 85c: a source a fill failed at is refused a while (`scoop_step`), and the
+            // next is tried: race 47244713296's b06 held three bottles and tried one source with
+            // no way to it nine times, to the detour's cap, with others in reach.
+            let (refused, open): (Vec<Cell>, Vec<Cell>) = crate::scoop::sources(w)
+                .into_iter()
+                .filter(|s| dist(w, *s) <= self.potions.rules.fill_reach)
+                .partition(|s| self.refused_now(*s, tick));
+            let (refused, sources) = (refused.len(), open.into_iter().take(3));
+            if refused > 0 && self.potions.refused_fills_noted_at <= tick {
+                self.potions.refused_fills_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "bottle fill: refused sources passed".to_owned(),
+                    format!("{refused} sources refused a while, the others tried"),
+                );
+            }
+            for s in sources {
                 if dist(w, s) > self.potions.rules.fill_reach {
                     break;
                 }
@@ -1780,6 +3099,11 @@ mod tests {
         give(&mut w, 38, ItemKind::BlazeRod, 2);
         let mut p = crate::Plan::new(crate::Aim::Race);
         assert!(!p.brew_ready(&w, 1, 0, 0), "no cream");
+        assert_eq!(
+            p.rods_wanted(&w),
+            crate::RODS_WANTED,
+            "no cream: no extra rods"
+        );
         give(&mut w, 39, ItemKind::MagmaCream, 1);
         assert!(p.brew_ready(&w, 1, 0, 0));
         give(&mut w, 38, ItemKind::BlazeRod, 1);

@@ -48,6 +48,10 @@ pub struct Place {
     pub clearing: Option<Dig>,
     #[serde(default)]
     pub cleared: u32,
+    /// Issue 85c: the one cell it may go in (a bucket's water poured into a hole dug for it);
+    /// no other is chosen and no wall is dug for room.
+    #[serde(default)]
+    pub only: Option<Cell>,
     /// Only a cell with no full block over it (a chest under one does not open): recovery's
     /// pickaxe cache (issue 81). No wall is dug for room then.
     #[serde(default)]
@@ -106,8 +110,25 @@ impl Place {
             started: tick,
             clearing: None,
             cleared: 0,
+            only: None,
             headroom: false,
         })
+    }
+
+    /// Issue 85c: `item` used on the floor under `cell` puts `block` there (a water bucket's
+    /// water), into that cell only.
+    pub fn into_cell(block: BlockKind, item: ItemKind, cell: Cell, tick: u64) -> Self {
+        Self {
+            block,
+            item,
+            at: None,
+            tried: Vec::new(),
+            started: tick,
+            clearing: None,
+            cleared: 0,
+            only: Some(cell),
+            headroom: false,
+        }
     }
 
     /// As `new`, onto a cell with no full block over it (`headroom`).
@@ -154,6 +175,8 @@ impl Place {
         // At the feet's height, then a block up (the stair just come down, in a staircase
         // whose walls are solid at the feet: found by issue 11b's sim measure), then a block down.
         .flat_map(|(dx, dz)| [0, 1, -1].map(|dy| (fx + dx, fy + dy, fz + dz)))
+        .chain(self.only)
+        .filter(|c| self.only.is_none_or(|o| o == *c))
         .find(|c| {
             !self.tried.contains(c)
                 && (empty(kind(w, *c)) || one_snow_layer(w, *c))
@@ -229,6 +252,7 @@ impl Place {
         }
         let Some(c) = self.choose(w) else {
             if self.cleared < MAX_CLEARED
+                && self.only.is_none()
                 && let Some(wall) = self.wall(w)
             {
                 self.cleared += 1;
@@ -239,10 +263,39 @@ impl Place {
         };
         self.tried.push(c);
         self.at = Some((c, tick));
+        // A bucket has no use on a block: the server pours along the look (`handleUseItem`), so
+        // the use goes with `bucket_look` (race 47285061796: 14 pours sent as uses on the
+        // hole's floor, each `NoRoom` with no water).
+        if self.bucket() {
+            return (Some(Act::UseItem), PlaceStatus::Running);
+        }
         let act = Act::UseOn {
             pos: BlockPos::new(c.0, c.1 - 1, c.2),
             face: 1,
         };
         (Some(act), PlaceStatus::Running)
+    }
+
+    fn bucket(&self) -> bool {
+        matches!(self.item, ItemKind::WaterBucket | ItemKind::LavaBucket)
+    }
+
+    /// A bucket's place: the look at the top of the floor in the cell chosen (the controls carry
+    /// it on the use's tick), else none.
+    pub fn bucket_look(&self, w: &World) -> Option<(f64, f32)> {
+        if !self.bucket() {
+            return None;
+        }
+        let body = w.body?;
+        let c = self.at.map(|(c, _)| c).or_else(|| self.choose(w))?;
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        Some(crate::walk::look_at(
+            eye,
+            [
+                f64::from(c.0) + 0.5,
+                f64::from(c.1) + 0.02,
+                f64::from(c.2) + 0.5,
+            ],
+        ))
     }
 }

@@ -502,7 +502,7 @@ fn the_dig_to_the_deck_keeps_off_the_spawner_s_line() {
     assert!(!dig_line_clear((3, 58, -4), (3, 58, -2), sp));
 }
 
-/// gen-g4 wall 19 (typecraft race 47368447219): a causeway over the lava sea stops short of a
+/// gen-g4 wall 20 (typecraft race 47368447219): a causeway over the lava sea stops short of a
 /// fortress's brick foundation. Off rock with the fortress over the head, the breach bridges to
 /// the foundation's face, and from beside a brick level with the feet cuts stairs up into it.
 fn foundation(at: [f64; 3], stand: bool) -> (World, Plan) {
