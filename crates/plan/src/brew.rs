@@ -682,6 +682,11 @@ const BOTTLE_SMELTS: u32 = 3;
 /// Our own: a wart search's walk goes this far on the plane from every cell walked from or to
 /// before (a corridor's look reaches past it).
 const WART_SEARCH_APART: i32 = 16;
+/// Our own: past this far from every cell walked, a floor is far enough and the nearest such is
+/// walked to (a route is found within it).
+const WART_SEARCH_FAR: i32 = 24;
+/// Our own: empty wart searches (no floor to walk to) before the brewing ends for want of wart.
+const WART_NONE_MAX: u32 = 3;
 /// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
 /// span about a dozen; the spawner's leave walk ends on the netherrack up to 8 over them, race
 /// 47275609760).
@@ -798,6 +803,8 @@ pub struct Leg {
     /// Issue 85c: the next tick a wart search with nothing to walk to may be noted.
     #[serde(default)]
     pub wart_none_noted_at: u64,
+    #[serde(default)]
+    pub wart_none: u32,
     /// Issue 85c: the next tick a held cream hunt may be noted.
     #[serde(default)]
     pub cream_held_noted_at: u64,
@@ -1090,9 +1097,11 @@ impl crate::Plan {
         self.potions.wart_walks < self.potions.rules.wart_walks
             && w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Fortress)
-            && w.player
+            && (w
+                .player
                 .health
                 .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
+                || (self.potions.wart_none > 0 && self.potions.wart_none < WART_NONE_MAX))
     }
 
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -1126,7 +1135,7 @@ impl crate::Plan {
                 .min()
                 .unwrap_or(0)
         };
-        let mut floors: Vec<(i32, Cell)> = Vec::new();
+        let mut floors: Vec<(i32, i32, Cell)> = Vec::new();
         for dx in -r..=r {
             for dz in -r..=r {
                 for dy in -WART_SEARCH_HEIGHT..=WART_SEARCH_HEIGHT {
@@ -1138,16 +1147,23 @@ impl crate::Plan {
                         && spread(stand) >= WART_SEARCH_APART * WART_SEARCH_APART
                         && !self.refused_now(stand, tick)
                     {
-                        floors.push((spread(stand), stand));
+                        // Far enough from where it has been, the nearer the better: the farthest
+                        // floors had no route (race 47277695311: 1,280 floors, the 8 farthest
+                        // seen tried, none reached).
+                        floors.push((
+                            spread(stand).min(WART_SEARCH_FAR * WART_SEARCH_FAR),
+                            -(dx * dx + dz * dz),
+                            stand,
+                        ));
                     }
                 }
             }
         }
-        floors.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        floors.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
         let total = floors.len();
         let seen: Vec<Cell> = floors
             .into_iter()
-            .map(|(_, s)| s)
+            .map(|(_, _, s)| s)
             .filter(|s| crate::seen::exposed(w, (s.0, s.1 - 1, s.2)))
             .take(WART_SEARCH_TRIES)
             .collect();
@@ -1181,6 +1197,7 @@ impl crate::Plan {
         }
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
         // (race 47275609760: four bots ended "no wart" with no walk and no note).
+        self.potions.wart_none += 1;
         if tick >= self.potions.wart_none_noted_at {
             self.potions.wart_none_noted_at = tick + WAIT_NOTE_TICKS;
             self.note(
@@ -1341,12 +1358,13 @@ impl crate::Plan {
                             self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
                             self.note(
                                 tick,
-                                "wart search waits for health".to_owned(),
+                                "wart search waits".to_owned(),
                                 format!(
-                                    "health {:?}; walk {} of {}",
+                                    "health {:?}; walk {} of {}; {} of {WART_NONE_MAX} searches empty",
                                     w.player.health,
                                     self.potions.wart_walks,
-                                    self.potions.rules.wart_walks
+                                    self.potions.rules.wart_walks,
+                                    self.potions.wart_none
                                 ),
                             );
                         }
