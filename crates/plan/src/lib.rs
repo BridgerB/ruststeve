@@ -3021,6 +3021,18 @@ impl Plan {
         {
             return None;
         }
+        // A sunk deck's dig and the fetch under it are in water on purpose (structures wall 12).
+        if trap == Some(escape::TrapKind::Water) && self.structures.in_deck_work(&self.task) {
+            if !self.structures.deck_waited {
+                self.structures.deck_waited = true;
+                self.note(
+                    tick,
+                    format!("structure chest: {} stays in the water", self.task.name()),
+                    "a sunk deck's work is in water on purpose; a water trap waits".to_owned(),
+                );
+            }
+            return None;
+        }
         // What is running: an escape whose trap holds, an eat or a hunt, else nothing.
         let running = match &self.task {
             Task::Escape(e) => Some(make::Always::Escape(e.kind)),

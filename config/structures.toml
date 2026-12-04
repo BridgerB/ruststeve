@@ -45,6 +45,9 @@ nearer = 4.0
 # progress): the cost is the estimate the detour was taken on; twice it leaves room for the
 # route's bends past ticks_per_block's 1.3 and a wait under danger.
 overrun = 2.0
+# The judge's switch (LOOP section 2.5): false takes no detour and completes no ruin, while the
+# sightings are still noted, so the off arm reads like the on arm.
+enabled = true
 
 # --- What each structure is, from its markers ---
 # markers: [block name or #tag, weight]. A structure's confidence is 1 minus the product of
@@ -65,12 +68,17 @@ markers = [["crying_obsidian", 0.9], ["netherrack", 0.7], ["gold_block", 0.4], [
 band = [-64, 320]
 # One chest a ruined portal (RuinedPortalPiece places one, probe 46208059851).
 tables = [["ruined_portal", 1.0]]
+# Survey stops once arrived (wall 9): its chest stands by the frame, in sight from one stop or two.
+survey = 2
 
 [[structure]]
 kind = "village"
 dimension = "minecraft:overworld"
 # A village's houses spread about 80 blocks; the bot loots the houses near the markers it saw.
 radius = 40
+# One village however far its houses spread: a marker joins within 40 of the markers so far, not of
+# the first alone (race 46975865258: seed 100's one village read as about ten, 124 trips).
+chain = true
 # A bell is placed only by a village's meeting point; paths and job blocks are villages' (and
 # a player's, never here). Beds also stand in igloos; hay bales in pillager outposts.
 markers = [["bell", 0.95], ["dirt_path", 0.6], ["#beds", 0.5], ["composter", 0.4], ["smithing_table", 0.5], ["fletching_table", 0.4], ["cartography_table", 0.4], ["lectern", 0.4], ["barrel", 0.3], ["smoker", 0.4], ["blast_furnace", 0.4], ["grindstone", 0.4], ["stonecutter", 0.4], ["loom", 0.4], ["hay_block", 0.3]]
@@ -83,6 +91,20 @@ band = [-64, 320]
 # markers seen). Plains is the commonest village and its pool is the one read; the biome is not
 # known from the markers (desert 0.181 a pick, taiga 0.316, with a toolsmith in both).
 tables = [["village/village_plains_house", 0.55], ["village/village_weaponsmith", 0.18], ["village/village_fisher", 0.18], ["village/village_tannery", 0.18], ["village/village_cartographer", 0.09]]
+# Survey stops once arrived (wall 9): a village's chests stand inside its houses, out of sight from
+# its paths' centre (judge 46987365837: 11 of 21 village trips over "arrived, 0 chests"). Eight is an
+# estimate (a village is about 15 houses, wall 4); the survey notes count the stops made.
+survey = 8
+# The survey's first stops: a village's iron (iron pickaxes, ingots, armour) is in the toolsmith's,
+# weaponsmith's and armorer's chests, beside their job blocks (smithing table, grindstone, blast
+# furnace: the villager professions' job sites). Smoke 47083796135: seed 100's survey opened 42
+# chests in 14 bots, rarest kind first, and moved 6 bread, no iron (wall 11).
+survey_first = ["smithing_table", "grindstone", "blast_furnace"]
+# A house's table counts only once its job block is seen (wall 13): the weaponsmith's chest stands
+# by its grindstone, the fisher's by its barrel, the cartographer's by its cartography table. The
+# judge's village rounds (47195008982 and the smokes before it) opened every chest they found in
+# seed 100's village and none was a smith's: the iron the worth counted was never there.
+table_needs = [["village/village_weaponsmith", "grindstone"], ["village/village_fisher", "barrel"], ["village/village_cartographer", "cartography_table"]]
 
 [[structure]]
 kind = "shipwreck"
@@ -97,6 +119,9 @@ band = [30, 70]
 # The 20 shipwreck templates' chest markers (probe 46211509260, their structure blocks'
 # metadata): a supply chest in 14, a treasure chest in 14, a map chest in 16.
 tables = [["shipwreck_supply", 0.7], ["shipwreck_treasure", 0.7], ["shipwreck_map", 0.8]]
+# Survey stops once arrived (wall 9): a wreck's two or three chests stand along its 20 to 30 block
+# hull (its 20 templates, probe 46211509260).
+survey = 4
 
 [[structure]]
 kind = "desert_temple"
@@ -210,6 +235,13 @@ as = [["iron_ingot", 1], ["flint", 1]]
 [[counts_as]]
 item = "iron_pickaxe"
 as = [["iron_ingot", 3]]
+# Nine nuggets craft an ingot at a table (iron_ingot_from_nuggets; the needs planner makes a
+# producer row of every recipe). Smoke 47121787808: a wreck's treasure chest showed 2 iron ingots
+# and 19 iron nuggets, and only the ingots were taken (wall 12).
+[[counts_as]]
+item = "iron_nugget"
+as = [["iron_ingot", 1]]
+per = 9
 [[counts_as]]
 item = "iron_sword"
 as = [["iron_ingot", 2]]
