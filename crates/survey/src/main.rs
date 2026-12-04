@@ -13,7 +13,9 @@
 //! from a feet cell to a target on that world, and prints it with the time it took.
 //!
 //! Letters: `#` netherrack, `.` air, `L` lava, `m` magma, `s` soul sand or soil, `g` gravel,
-//! `B` nether bricks, `o` any other full block, `,` any other block, `?` not loaded.
+//! `B` nether bricks, `o` any other full block, `,` any other block, `?` not loaded. A ruined
+//! portal's blocks (issue 84): `O` obsidian, `C` crying obsidian, `G` gold block, `c` chest;
+//! `l` leaves, `w` water.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -127,6 +129,14 @@ fn letter(w: &World, x: i32, y: i32, z: i32) -> char {
         BlockKind::SoulSand | BlockKind::SoulSoil => 's',
         BlockKind::Gravel => 'g',
         BlockKind::NetherBricks => 'B',
+        BlockKind::Obsidian => 'O',
+        BlockKind::CryingObsidian => 'C',
+        BlockKind::GoldBlock => 'G',
+        BlockKind::Chest => 'c',
+        BlockKind::Water => 'w',
+        other if data::generated::tags::block_tag("leaves").is_some_and(|t| t.contains(&other)) => {
+            'l'
+        }
         other => {
             if data::generated::shapes::collision(other) == Some(data::types::Collision::Full) {
                 'o'
