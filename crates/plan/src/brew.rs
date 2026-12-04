@@ -1320,9 +1320,11 @@ impl crate::Plan {
         }
         let eyes = crate::cover::shooters(w);
         let feet = crate::path::feet_cell(w.body?.pos);
+        // Not the feet's own cell: the body off its centre can be seen where the centre is not
+        // (race 47389170492's b04 "walked" to its own cell and dug on under 8 blazes).
         let cells: Vec<Cell> = crate::cover::cover_cells(w, &eyes)
             .into_iter()
-            .filter(|c| !self.refused_now(*c, tick))
+            .filter(|c| *c != feet && !self.refused_now(*c, tick))
             .take(WART_COVER_TRIES)
             .collect();
         for c in cells {
