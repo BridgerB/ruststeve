@@ -710,8 +710,10 @@ const WART_TUNNEL_NEAR: f64 = 4.0;
 /// far-fortress wall is 14 blocks thick, about 30 steps from the east wing's end to the west
 /// wing's floors (probe 47307785758); race 47309720210's 108-step tunnel, dug by hand, outran its
 /// leg's cap. 48 since race 47323618574: from the east wing's west end the west wing's nearest
-/// floor was 42 steps.
-const WART_TUNNEL_STEPS: usize = 48;
+/// floor was 42 steps. 100 since race 47335850047 (85e): the leg's cap waits on a tunnel under way
+/// (3f8e384d), a hand tunnel cut 6 steps in 40 to 1,240 ticks (about 100 a step), and no log or
+/// stem was ever seen in that Nether for a pickaxe; the west floors were 61 to 95 steps off.
+const WART_TUNNEL_STEPS: usize = 100;
 /// Our own: the longest tunnel begun with a pickaxe held. A stone pickaxe is 131 uses (the jar's
 /// `stone` tool material) and a step digs two blocks or fewer; the far-fortress garden's floors were
 /// 61 to 95 steps off the east wing (race 47326912897, "no short tunnel"), and a worn pickaxe is
