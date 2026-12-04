@@ -459,3 +459,28 @@ fn no_wood_for_the_pickaxe_tunnels_by_hand() {
     );
     assert_eq!(p.potions.wart_tunnels, 1, "{all:#?}");
 }
+
+/// Issue 85e: waiting for a table with no log or stem in sight, the brewing takes an explore leg
+/// to look for a Nether forest, noted and counted (race 47338434465: the first real bot to hold
+/// wart waited 19,000 ticks with no wood seen; potions.md wall 10).
+#[test]
+fn no_wood_in_sight_looks_for_a_nether_forest() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: a leg to look for Nether wood")),
+        "{all:#?}"
+    );
+    assert!(p.potions.table_forest_legs >= 1, "{all:#?}");
+}

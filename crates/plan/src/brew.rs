@@ -737,6 +737,9 @@ const WART_PICK_TASKS: u32 = 24;
 const TABLE_WOOD_REACH: i32 = 24;
 /// Our own: walks for the waited table's wood (one log is four planks, a table).
 const TABLE_WOOD_WALKS: u32 = 4;
+/// Our own: explore legs the waited table looks for a Nether forest with (a leg is up to the
+/// explore distance; twelve cover a few hundred blocks, a forest biome is wider).
+const TABLE_FOREST_LEGS: u32 = 12;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -883,6 +886,9 @@ pub struct Leg {
     /// Issue 85d: walks to a log or stem for the waited table.
     #[serde(default)]
     pub table_wood_walks: u32,
+    /// Issue 85e: explore legs taken to look for a Nether forest for the waited table.
+    #[serde(default)]
+    pub table_forest_legs: u32,
     /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
     #[serde(default)]
     pub awaiting_cream: bool,
@@ -1746,12 +1752,13 @@ impl crate::Plan {
             return None;
         }
         let body = w.body?;
-        let log = self.nearest_log(w, body.pos, 0.0, tick)?;
         let feet = crate::path::feet_cell(body.pos);
-        let d = (feet.0 - log.0).abs().max((feet.2 - log.2).abs());
-        if d > TABLE_WOOD_REACH {
-            return None;
-        }
+        let near = self
+            .nearest_log(w, body.pos, 0.0, tick)
+            .map(|log| (log, (feet.0 - log.0).abs().max((feet.2 - log.2).abs())));
+        let Some((log, d)) = near.filter(|(_, d)| *d <= TABLE_WOOD_REACH) else {
+            return self.table_forest(w, near, tick);
+        };
         let mut walk = Walk::to_dig(log, tick);
         if !walk.route_now(w, tick) || walk.route != Some(crate::path::Status::Found) {
             self.expanded += walk.expanded;
@@ -1769,6 +1776,38 @@ impl crate::Plan {
             ),
         );
         Some(Task::ToLog(walk))
+    }
+
+    /// Issue 85e: no log or stem seen within `TABLE_WOOD_REACH` while the brewing waits for a
+    /// table: an explore leg to look for a Nether forest (crimson and warped stems are the
+    /// Nether's only wood), at most `TABLE_FOREST_LEGS`, over `engage_health` only. Race
+    /// 47338434465: the first real bot to hold wart waited 19,000 ticks for a table with no wood
+    /// in sight (potions.md wall 10). `near` is the nearest seen and how far, for the note.
+    fn table_forest(&mut self, w: &World, near: Option<(Cell, i32)>, tick: u64) -> Option<Task> {
+        if self.potions.table_forest_legs >= TABLE_FOREST_LEGS
+            || !in_dimension(w, "minecraft:the_nether")
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        if w.player.health? < survival.engage_health.max(survival.danger_health) {
+            return None;
+        }
+        let t = self.explore_walk(w, tick, "brewing: look for Nether wood")?;
+        self.potions.table_forest_legs += 1;
+        self.note(
+            tick,
+            format!(
+                "brewing: a leg to look for Nether wood ({} of {TABLE_FOREST_LEGS})",
+                self.potions.table_forest_legs
+            ),
+            format!(
+                "no log or stem seen within {TABLE_WOOD_REACH}; nearest seen {}; {} planks held",
+                near.map_or("none".to_owned(), |(c, d)| format!("{d} off at {c:?}")),
+                planks_held(w)
+            ),
+        );
+        Some(t)
     }
 
     /// Issue 85c: awkward potions held and the brewing waiting for cream: the stand dug up once,
