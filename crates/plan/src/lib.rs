@@ -4492,14 +4492,15 @@ impl Plan {
             // so a dig to it, stairs down or up to the spawner's own height. Race 47246527650
             // l00-b00 stood at full health two to six blocks over the blazes, gave each up "no
             // way to Blaze" 92 times and idled 5,600 ticks with no note.
+            // Only a cell of the deck itself (no fall beside it), and never one whose straight dig
+            // runs through the spawner: on a pillar deck with no such cell, the sides of the
+            // spawner were dug at, and six-block stairs cut the spawner away and the fortress
+            // breach after went down into the lava sea (nether_walls'
+            // the_spawner_is_reached_from_the_foot_of_the_pillar, CI 47304428163).
             let feet = path::feet_cell(body.pos);
             let deck = defend::post_cells(w, sp, body.pos)
                 .into_iter()
-                .chain(
-                    [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                        .iter()
-                        .map(|(dx, dz)| (sp.0 + dx, sp.1, sp.2 + dz)),
-                )
+                .filter(|c| defend::dig_line_clear(feet, *c, sp))
                 .filter(|c| !self.refused_now(*c, tick))
                 .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c));
             if let Some(c) = deck

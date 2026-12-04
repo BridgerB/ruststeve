@@ -484,3 +484,20 @@ fn no_walk_to_the_deck_digs_to_it() {
         "{n:#?}"
     );
 }
+
+/// gen-g4 wall 16: the dig to the deck never takes a heading through the spawner (the pillar test
+/// of nether_walls dug the spawner away with six-block stairs and breached into the lava sea).
+#[test]
+fn the_dig_to_the_deck_keeps_off_the_spawner_s_line() {
+    use plan::defend::dig_line_clear;
+    let sp = (3, 58, 0);
+    // Along x, the spawner ahead on the feet's row: refused at any height.
+    assert!(!dig_line_clear((0, 66, 0), (1, 58, 0), sp));
+    assert!(!dig_line_clear((0, 58, 0), (5, 58, 0), sp));
+    // Along x, behind the feet or off the row: clear.
+    assert!(dig_line_clear((6, 58, 0), (7, 58, 0), sp));
+    assert!(dig_line_clear((0, 66, 1), (1, 58, 1), sp));
+    // Along z, off the spawner's column: clear; on it and ahead: refused.
+    assert!(dig_line_clear((0, 66, 0), (1, 58, 2), sp));
+    assert!(!dig_line_clear((3, 58, -4), (3, 58, -2), sp));
+}
