@@ -132,16 +132,23 @@ fn lava_beside(w: &World, c: Cell) -> bool {
         .any(|(dx, dy, dz)| kind(w, (c.0 + dx, c.1 + dy, c.2 + dz)) == Some(BlockKind::Lava))
 }
 
-/// Breaks by hand in `max` ticks and drops itself (dirt, sand, red sand, gravel, grass, ...).
+/// Breaks by hand in `max` ticks and surely drops a full block to seal with: itself (dirt,
+/// sand, red sand) or another (grass, podzol and mycelium drop dirt). Approach 12 (issue 81):
+/// "itself" alone refused grass, the commonest ground, and 8 of 13 bare nights in race
+/// 47365763085 stood on grass ("GrassBlock under the feet does not dig by hand").
 pub fn hand_diggable(k: Option<BlockKind>, max: u64) -> bool {
     let Some(k) = k else {
         return false;
     };
     full(Some(k))
         && data::dig::break_ticks(k, None, false, true).is_some_and(|t| t <= max)
-        && data::generated::loot::drops_of(k)
-            .iter()
-            .any(|d| d.chance >= 1.0 && k.name().is_some_and(|n| Some(n) == d.item.name()))
+        && data::generated::loot::drops_of(k).iter().any(|d| {
+            d.chance >= 1.0
+                && d.item
+                    .name()
+                    .and_then(BlockKind::from_name)
+                    .is_some_and(|b| full(Some(b)))
+        })
 }
 
 /// Safe to dig `c` for a shelter: hand-diggable, no lava beside, and not water.
@@ -583,18 +590,29 @@ impl crate::Plan {
             return None;
         }
         let body = w.body?;
-        let log = self.nearest_log(w, body.pos, 0.0, tick)?;
-        let d = ((body.pos[0] - (f64::from(log.0) + 0.5)).powi(2)
-            + (body.pos[2] - (f64::from(log.2) + 0.5)).powi(2))
-        .sqrt();
-        if d > rules.log_near {
-            return None;
+        // The nearest few, as the wood gather tries them: one out of reach (race 47365763085
+        // rs-l02-b06: the nearest log 5 blocks over the feet, no route) is refused and the next
+        // tried.
+        let mut found = None;
+        for _ in 0..crate::CANDIDATES_PER_TICK {
+            let log = self.nearest_log(w, body.pos, 0.0, tick)?;
+            let d = ((body.pos[0] - (f64::from(log.0) + 0.5)).powi(2)
+                + (body.pos[2] - (f64::from(log.2) + 0.5)).powi(2))
+            .sqrt();
+            if d > rules.log_near {
+                return None;
+            }
+            let mut walk = Walk::to_dig(log, tick);
+            if walk.route_now(w, tick)
+                && walk.waypoints.as_ref().map_or(0, Vec::len) <= rules.log_route
+            {
+                found = Some((log, d, walk));
+                break;
+            }
+            self.expanded += walk.expanded;
+            self.refuse(log, tick);
         }
-        let mut walk = Walk::to_dig(log, tick);
-        if !walk.route_now(w, tick) || walk.waypoints.as_ref().map_or(0, Vec::len) > rules.log_route
-        {
-            return None;
-        }
+        let (log, d, walk) = found?;
         night.phase = Phase::Day;
         night.near_logs += 1;
         self.walks += 1;
