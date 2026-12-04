@@ -2583,7 +2583,17 @@ impl crate::Plan {
                 );
                 return Some(Task::Scoop(Box::new(crate::scoop::Scoop::bottle(h, tick))));
             }
-            if matches!(k, Some(B::Air | B::CaveAir)) && craft::count(w, ItemKind::WaterBucket) > 0
+            // Issue 85h: the body in the hole (it stepped or slid in) leaves no room for the
+            // water: race 47423559885's typecraft b00 stood in its hole at (-97, 63, -60) and
+            // sent pours that failed NoRoom to the detour's cap (potions.md wall 16).
+            let inside = w.body.is_some_and(|b| {
+                (b.pos[0] - (f64::from(h.0) + 0.5)).abs() < 0.8
+                    && (b.pos[2] - (f64::from(h.2) + 0.5)).abs() < 0.8
+                    && b.pos[1] < f64::from(h.1) + 1.0
+            });
+            if matches!(k, Some(B::Air | B::CaveAir))
+                && craft::count(w, ItemKind::WaterBucket) > 0
+                && !inside
             {
                 self.note(
                     tick,
@@ -2603,7 +2613,11 @@ impl crate::Plan {
             self.note(
                 tick,
                 format!("bottle water: the hole {h:?} given up"),
-                format!("{k:?} there"),
+                if inside {
+                    "the body stands in it".to_owned()
+                } else {
+                    format!("{k:?} there")
+                },
             );
             return None;
         }

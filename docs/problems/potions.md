@@ -107,6 +107,10 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Race totals:** 7 rods kept 8/8, no deaths, wart reached in 2/8 (b02 and b05, at the garden), both then waiting for a table (wall 10); no stand, no awkward. The snapshot's memory writes "seeded sighting admitted" lines (a snapshot from before gen-xray).
 - **Fix (85h):** wood legs begin at least `TABLE_FOREST_APART` (the walk's patience, 200 ticks) apart. Test `wood_legs_are_spaced`.
 
+## Wall 16. Standing in the pour hole (85h)
+- **Recorded failure:** race 47423559885 (51e1b22f, typecraft from the gear snapshot of race 47259116950): wall 14's fix fired in b00 ("glass bottles: planks for a table" with 9 logs, "craft a crafting table for glass bottles", 3 glass bottles at 27,300), the first typecraft bottles since the pour fixes. It dug its hole at (-97, 63, -60) and then stood in it (senses: the feet cell (-97, 63, -60) on sand); every pour failed `NoRoom` until "bottle detour over: the detour's cap" at 27,600, 0 water bottles.
+- **Fix (85h):** a hole the body stands in is given up ("bottle water: the hole ... given up (the body stands in it)"), and the next pour digs a new hole beside the feet. Test `a_hole_the_body_stands_in_is_given_up`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
