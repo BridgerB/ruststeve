@@ -392,7 +392,7 @@ fn the_home_chest_is_the_one_put_down_never_a_buried_one() {
         &[
             (ItemKind::OakPlanks, 32),
             (ItemKind::CraftingTable, 1),
-            (ItemKind::Feather, 16),
+            (ItemKind::Basalt, 16),
         ],
     );
     let dim = p.w.dimension.as_ref().unwrap().name.clone();
@@ -413,7 +413,7 @@ fn the_home_chest_is_the_one_put_down_never_a_buried_one() {
             .survival
             .chests
             .get(&home)
-            .map(|c| c.count(ItemKind::Feather)),
+            .map(|c| c.count(ItemKind::Basalt)),
         Some(16)
     );
 }
@@ -474,7 +474,7 @@ fn the_home_chest_is_crafted_early_and_put_down_at_the_portal() {
     let mut p = Pair::new(&[
         (ItemKind::OakPlanks, 32),
         (ItemKind::CraftingTable, 1),
-        (ItemKind::Feather, 16),
+        (ItemKind::Basalt, 16),
     ]);
     let mut plan = planner();
     let begun = run(&mut p, &mut plan, early);
@@ -501,7 +501,7 @@ fn the_home_chest_is_crafted_early_and_put_down_at_the_portal() {
             .survival
             .chests
             .get(&home)
-            .map(|c| c.count(ItemKind::Feather)),
+            .map(|c| c.count(ItemKind::Basalt)),
         Some(16),
         "{log}"
     );
