@@ -507,6 +507,25 @@ pub fn on_post(c: crate::path::Cell, spawner: crate::path::Cell) -> bool {
         && c != spawner
 }
 
+/// Whether a straight dig from `feet` toward the deck cell `c` (the heading `Plan::dig_toward`
+/// takes: the longer of the two plane axes, held for six-block legs) keeps off the spawner `sp`:
+/// false when the spawner lies on that line ahead of the feet at any height, since stairs climb or
+/// fall a block a step and a leg can overshoot its cell (gen-g4 wall 16: a pillar deck's spawner
+/// was dug away by such stairs in the nether_walls pillar test).
+pub fn dig_line_clear(
+    feet: crate::path::Cell,
+    c: crate::path::Cell,
+    sp: crate::path::Cell,
+) -> bool {
+    let (dx, dz) = (c.0 - feet.0, c.2 - feet.2);
+    if dx.abs() >= dz.abs() {
+        let s = if dx == 0 { 1 } else { dx.signum() };
+        !(sp.2 == feet.2 && (sp.0 - feet.0) * s > 0)
+    } else {
+        !(sp.0 == feet.0 && (sp.2 - feet.2) * dz.signum() > 0)
+    }
+}
+
 /// The fight post (blaze-fight wall 10): the standable cells of the spawner's deck with no fall
 /// beside them and no fire in them, nearest `toward` first. A blaze stays where it spawns and a
 /// spawner spawns within 4 blocks of itself, so from these cells every spawn is within a strike
@@ -567,6 +586,21 @@ pub fn fire_near(w: &World, c: crate::path::Cell) -> bool {
             })
         })
     })
+}
+
+/// Every mob of `kind` out of a strike's reach of the eye, measured to its box as the game
+/// does (gen-g4 wall 16: after a "no way to" give-up, these wait while the bot is unhurt; one
+/// in reach is still fought).
+pub fn out_of_reach_of_kind(w: &World, kind: EntityKind) -> Vec<i32> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    w.entities
+        .iter()
+        .filter(|(_, e)| e.kind == kind && box_distance_of(eye, e.pos, kind) > STRIKE_REACH)
+        .map(|(id, _)| *id)
+        .collect()
 }
 
 /// The blaze spawner seen nearest the feet, within `POST_RANGE`.

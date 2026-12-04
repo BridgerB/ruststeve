@@ -814,6 +814,10 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
+    /// gen-g4 wall 16: a shooter kind a fight found no way to, until when, and the health then.
+    /// Every one of that kind out of a strike's reach is left alone meanwhile, while unhurt.
+    #[serde(default)]
+    pub no_way_hold: Option<(data::EntityKind, u64, f32)>,
     /// Events ever made (`events` keeps the last few): the shell records the new ones.
     pub event_count: u64,
     /// The task ledger (issue 16e): the serial `begin` gives each task, the one open, the records
@@ -1243,6 +1247,7 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
+            no_way_hold: None,
             event_count: 0,
             task_serial: 0,
             open: None,
@@ -2779,6 +2784,19 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // gen-g4 wall 16 (docs/problems/fortress-search.md): after a "no way to" give-up, every
+        // foe of that kind out of a strike's reach waits too, while the bot is unhurt. A blaze
+        // spawner keeps ten blazes under a ledge; each one, left alone only by its own id, began
+        // a 20-tick defend in turn and cut the dig to the deck every 20 to 120 ticks (race
+        // 47292172752: the deck reached at 11,000 ticks).
+        if let Some((kind, until, health)) = self.no_way_hold {
+            let hurt = w.player.health.is_some_and(|h| h < health);
+            if tick >= until || hurt {
+                self.no_way_hold = None;
+            } else {
+                ignored.extend(defend::out_of_reach_of_kind(w, kind));
+            }
+        }
         // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
         // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
         let soft = ignored.clone();
@@ -3357,6 +3375,22 @@ impl Plan {
                             .health_start
                             .zip(w.player.health)
                             .is_some_and(|(was, now)| now >= was);
+                        // gen-g4 wall 16: no way to a shooter and no hurt: its whole kind out
+                        // of reach waits (the hold is read where `ignored` is built).
+                        if d.given_up
+                            && d.landed == 0
+                            && unhurt
+                            && rules.ranged.contains(&d.kind)
+                            && self.no_way_hold.is_none()
+                            && let Some(h) = w.player.health
+                        {
+                            self.no_way_hold = Some((d.kind, tick + FAILURE_MEMORY_TICKS, h));
+                            self.travel.no_way_holds += 1;
+                            said.push(format!(
+                                "no way to {:?}: its kind out of reach waits {FAILURE_MEMORY_TICKS} ticks while health holds at {h:.1}; {} in the run",
+                                d.kind, self.travel.no_way_holds
+                            ));
+                        }
                         if !rules.never_fight.contains(&d.kind)
                             && d.last_hit_at == d.started
                             && (rules.ranged.contains(&d.kind) || unhurt)
@@ -4459,9 +4493,58 @@ impl Plan {
                     return Task::Explore(walk);
                 }
             }
+            // gen-g4 (docs/problems/fortress-search.md wall 15): no walk to any cell of the deck,
+            // so a dig to it, stairs down or up to the spawner's own height. Race 47246527650
+            // l00-b00 stood at full health two to six blocks over the blazes, gave each up "no
+            // way to Blaze" 92 times and idled 5,600 ticks with no note.
+            // Only a cell of the deck itself (no fall beside it), and never one whose straight dig
+            // runs through the spawner: on a pillar deck with no such cell, the sides of the
+            // spawner were dug at, and six-block stairs cut the spawner away and the fortress
+            // breach after went down into the lava sea (nether_walls'
+            // the_spawner_is_reached_from_the_foot_of_the_pillar, CI 47304428163).
+            let feet = path::feet_cell(body.pos);
+            let deck = defend::post_cells(w, sp, body.pos)
+                .into_iter()
+                .filter(|c| defend::dig_line_clear(feet, *c, sp))
+                .filter(|c| !self.refused_now(*c, tick))
+                .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c));
+            if let Some(c) = deck
+                && let Some(t) = self.dig_toward(
+                    w,
+                    c,
+                    true,
+                    ("the spawner's deck", "no walk to the fight post"),
+                    tick,
+                )
+            {
+                self.travel.deck_digs += 1;
+                self.note(
+                    tick,
+                    "fight post: dig to the deck".to_owned(),
+                    format!(
+                        "the spawner at {sp:?}, the deck cell {c:?}; {} in the run",
+                        self.travel.deck_digs
+                    ),
+                );
+                return t;
+            }
         }
         // --- end of the fight post ---
         if world::stage::at_spawner(w) {
+            // Held on the post is the plan (blazes spawn within a strike); off it, the walk and
+            // the dig were both refused. Each said apart, once a while.
+            let posted = w
+                .body
+                .zip(defend::spawner_near(w))
+                .is_some_and(|(b, sp)| defend::on_post(path::feet_cell(b.pos), sp));
+            if !posted && tick >= self.unposted_at {
+                self.unposted_at = tick + FAILURE_MEMORY_TICKS;
+                self.note(
+                    tick,
+                    "at the spawner: no post".to_owned(),
+                    "off the deck, no walk and no dig to it; waiting".to_owned(),
+                );
+            }
             self.retry_at = tick + RETRY_TICKS;
             return Task::Idle;
         }
