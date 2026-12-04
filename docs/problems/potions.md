@@ -22,6 +22,17 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Judged (Dec 2), cold spawn, 14 bots, cap 72,000:** branch 46983823515 (eda52715) crafted bottles in 3/14 and filled three water bottles in 2/14 (rs-l00-b03 at 17,060, rs-l00-b04 at 35,580); main 46983829094 (7230613e) 0/14. The bottle tasks took 2,400 ticks across the 14 bots. Stages equal (gear 6/14, nether 1/14 on both); the one Nether bot saw no sand on its way and ended "brewing over: no water bottle". Deaths 5 on the branch, 8 on main, none by fire or lava. From the real iron_kit snapshot of race 46946714845 lane 0 (jungle, race 47026196499): sand dug at 11,260, three bottles filled at 28,580; the bot did not reach the portal by 52,800.
 - **Still the wall:** no bot of these races reached the fortress with water bottles, so nothing was brewed or drunk. Fire resistance now waits on bots that reach the fortress, not on the bottles.
 
+## Wall 4. No bot ever held magma cream (85c)
+- **Needs:** one magma cream in the Nether, with awkward potions or water bottles and wart.
+- **Recorded failure:** race 47246527650 (far-fortress, from a Nether snapshot holding three water bottles, 16 bots): 28 magma cubes came into sight, 18 blows landed on them in defends, no cream was picked up, and no brew note was written. The rods_7 snapshot it led to (race 47254212236, lane 0) holds 3 water bottles, 7 rods, no wart and no cream.
+- **Cause:** no leg kills a magma cube on purpose: the defend row fights only one that comes within 4, and a cube's cream lies where it died.
+- **Fix:** `cream_hunt`: while water or awkward potions are held and no cream, a cube of size 2 or more in sight within `cream_reach` with a route is hunted, over `engage_health` and never at a lava edge, at most `cream_hunts` times; its cream is picked up. Tests: `tests/cream.rs`.
+
+## Wall 5. Bottles reach the Nether on one world only (85c)
+- **Needs:** a second world's bot at the fortress holding water bottles.
+- **Recorded failure:** every late snapshot on typecraft, pale-garden and cold since Dec 2 (16 nether, fortress and spawner snapshots read) holds no potion. The typecraft ready snapshot of race 47244713296 (lane 0) holds 3 glass bottles, unfilled: its bot (b06) tried one water source with no way to it nine times (`scoop failed: NoWay`) until the detour's cap, while the bottle branch ignored refusals. Pale-garden's lane of race 47099898451 saw no sand at all.
+- **Fix (first):** a bottle fill passes sources refused a while. Judged by racing typecraft from that ready snapshot.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
