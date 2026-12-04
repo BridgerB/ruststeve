@@ -1057,9 +1057,13 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
     let r = rules();
     assert!(r.bow_answer);
     let v = VolleyState::default();
-    // On the level 8 off, whole: shot back, and the volley takes a melee defend's ticks on it.
+    // On the level 8 off, whole: the melee's (an answer at any health cost the funnel).
     let mut w = world();
     add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    assert!(!volley::answers(&w, &r, SKELETON));
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    // Hurt under engage_health: shot back, and the volley takes a melee defend's ticks on it.
+    w.player.health = Some(r.engage_health - 1.0);
     assert!(volley::answers(&w, &r, SKELETON));
     assert_eq!(
         volley::shot_foe(&w, &r, &v, &[], &[], 1),

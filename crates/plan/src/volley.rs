@@ -273,14 +273,17 @@ pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
 // >>> 76 (bow-mobs wall 21): cold 47272543955 b07 held a new bow and 2 arrows with four
 // skeletons 5 to 24 off shooting it; under engage_health the melee left them all, the draw was
 // barred at the retreat and danger lines, and nothing answered while health went 8.2 to 4.3.
-// Whole, the melee closed on a level skeleton across open ground: of 21 arrow deaths in five
-// races of Dec 3, about 16 went from near 20 to 0 inside 600 ticks, most in such a fight.
-/// Whether the bow answers shooter `foe`: `bow_answer` on, a `ranged` kind but a blaze (the
-/// blaze fight is the rods' and is shot only in flight), seen, past `defend_radius` and within
-/// `ranged_radius` and its shot range. Such a foe is shot, not closed on (`shot_foe`, and the
-/// volley takes the ticks of a melee defend on it, `melee_cannot_reach`), and the bot's own hurt
-/// (the danger and retreat lines, a Retreat stance) bars no draw at it: the volley is the defence.
-/// Within `defend_radius` the melee has it again.
+// Answered at any health (47afac31), the bow cost the funnel and saved no one: three armed
+// snapshot pairs (42 bots an arm) reached gear 4 against 10, with deaths 7 against 8 and arrow
+// hits taken 46 against 40 (bow-mobs wall 21). So only under engage_health, where the melee
+// leaves the shooter anyway.
+/// Whether the bow answers shooter `foe`: `bow_answer` on, health under `engage_health` (the
+/// melee leaves a shooter past `defend_radius` then: `defend::foe_except`), a `ranged` kind but
+/// a blaze (the blaze fight is the rods' and is shot only in flight), seen, past `defend_radius`
+/// and within `ranged_radius` and its shot range. Such a foe is shot (`shot_foe`, and the
+/// volley takes the ticks of a running melee defend on it, `melee_cannot_reach`), and the bot's
+/// own hurt (the danger and retreat lines, a Retreat stance) bars no draw at it: the volley is
+/// the defence. Within `defend_radius` the melee has it again.
 pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
     let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
         return false;
@@ -290,6 +293,7 @@ pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
         && !e.dead
         && rules.ranged.contains(&e.kind)
         && e.kind != EntityKind::Blaze
+        && w.player.health.is_some_and(|h| h < rules.engage_health)
         && d > rules.defend_radius
         && d <= rules.ranged_radius.min(max_range(e.kind, rules))
         && crate::seen::entity_id_seen(w, foe)
