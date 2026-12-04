@@ -262,12 +262,14 @@ fn a_gold_block_needs_an_iron_pickaxe() {
     set(&mut w, [12, 63, 8], BlockKind::GoldBlock);
     w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
     w.inventory.slots.insert(37, (ItemKind::IronPickaxe, 1));
-    // Skipped by default (the census: bastions, brutes).
-    assert_eq!(barter::source(&w, &rules(), &[]), None);
-    let r = BarterRules {
-        gold_blocks: true,
+    // Skipped with `gold_blocks` off; goals.toml has it on (the ruling: gold from bastions).
+    let off = BarterRules {
+        gold_blocks: false,
         ..rules()
     };
+    assert_eq!(barter::source(&w, &off, &[]), None);
+    let r = rules();
+    assert!(r.gold_blocks);
     assert_eq!(
         barter::source(&w, &r, &[]).map(|s| s.kind),
         Some(BlockKind::GoldBlock)
