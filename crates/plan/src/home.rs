@@ -3274,7 +3274,7 @@ impl Plan {
                 return Some(Task::Idle);
             }
             // >>> Q7: by day, far legs east for animals (fresh land), before the look round.
-            if let Some(t) = self.arrival_food_walk(w, tick) {
+            if let Some(t) = self.arrival_food_walk(w, &rules, tick) {
                 return Some(t);
             }
             // <<< Q7

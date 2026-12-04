@@ -233,3 +233,103 @@ fn on_the_surface_by_day_with_food_six_the_eyes_take_over() {
     );
     assert!(p.home_done());
 }
+
+/// Seeds wall 1: the bearing for animals is the axis away from the columns on record, never a
+/// place (it was `typecraft`'s stronghold, east on every seed).
+#[test]
+fn the_bearing_for_animals_leads_away_from_the_columns_seen() {
+    use std::collections::BTreeSet;
+    // Columns seen to the east of the feet: the legs go west (bearing 180).
+    let east: BTreeSet<(i32, i32)> = (4..8)
+        .flat_map(|cx| (-1..=1).map(move |cz| (cx, cz)))
+        .collect();
+    let (deg, _) = arrival::food_bearing((0, 64, 0), &east);
+    assert!((deg.abs() - 180.0).abs() < 1e-9, "{deg}");
+    // Columns seen to the south (+z): the legs go north (bearing -90).
+    let south: BTreeSet<(i32, i32)> = (-1..=1)
+        .flat_map(|cx| (4..8).map(move |cz| (cx, cz)))
+        .collect();
+    let (deg, _) = arrival::food_bearing((0, 64, 0), &south);
+    assert!((deg + 90.0).abs() < 1e-9, "{deg}");
+}
+
+/// Hungry on the surface by day: an animal in sight past the hunt's reach steers the leg; with
+/// none, the bearing is chosen once from the columns seen, noted, and held.
+fn hungry_by_day(w: &mut World) {
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: 1000,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: 1000,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(9, (ItemKind::EnderEye, 14));
+    w.held = 0;
+    w.player.food = Some(3);
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+}
+
+fn notes_after(w: &mut World) -> Vec<(String, String)> {
+    let mut p = Plan::with_table(Aim::Race, table());
+    for t in 100..110 {
+        w.ticks = t;
+        p.step(w);
+        p.take_acts();
+    }
+    p.events
+        .iter()
+        .map(|e| (e.what.clone(), e.why.clone()))
+        .collect()
+}
+
+#[test]
+fn hungry_with_no_animal_the_legs_hold_a_bearing_chosen_from_what_was_seen() {
+    let mut w = world([8.5, 96.0, 8.5]);
+    hungry_by_day(&mut w);
+    let notes = notes_after(&mut w);
+    assert!(
+        notes
+            .iter()
+            .any(|(n, _)| n.starts_with("arrival: the bearing for animals chosen")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|(n, why)| n.starts_with("arrival: a walk for animals")
+                && why.contains("the bearing chosen")),
+        "{notes:?}"
+    );
+    assert!(
+        !notes.iter().any(|(_, why)| why.contains("1648")),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn hungry_with_a_cow_in_sight_past_the_hunt_the_leg_heads_for_it() {
+    let mut w = world([8.5, 96.0, 8.5]);
+    hungry_by_day(&mut w);
+    // West of the feet, 40 off: past the hunt's reach (24), in sight over the bare plain.
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 77,
+        uuid: [0; 16],
+        kind: data::EntityKind::Cow.id(),
+        x: -31.5,
+        y: 96.0,
+        z: 8.5,
+        velocity: [0.0; 3],
+    }));
+    let notes = notes_after(&mut w);
+    let walk = notes
+        .iter()
+        .find(|(n, _)| n.starts_with("arrival: a walk for animals"));
+    assert!(
+        walk.is_some_and(|(_, why)| why.contains("Cow in sight")),
+        "{notes:?}"
+    );
+}

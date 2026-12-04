@@ -121,13 +121,19 @@ pub const SIDE_REACH: i32 = 3;
 /// 45737410143: "the cursor's SoulSoil put away" 14 times a shaft, nine shafts that never rose).
 /// The planner's own cursor rule waits 100 (`lib.rs`, "cursor put down").
 pub const CURSOR_WAIT: u64 = 100;
-/// Where the walk out for animals heads: the stronghold's `locate` point (1648, -16), known
-/// geography (Bridger's ruling of 2026-11-24; docs/problems/eyes-observe.md), 1,537 east of the
-/// portal over plains (y 65 to 81 for the first 320, then a river, forest). Round the portal and
-/// the old stairs, where issue 16's bots hunted, no animal was in view in 12 looks (race
-/// 45737410143, both lanes, from (112, 65, -73)); fresh land east has them, and the eyes' way is
-/// east too.
-pub const FOOD_POINT: [f64; 2] = [1648.0, -16.0];
+/// The walk out for animals heads by what the bot has seen, never a place (docs/problems/seeds.md
+/// wall 1: it was the `typecraft` stronghold's `locate` point (1648, -16), east on every seed):
+/// toward a game animal in sight past the hunt's radius, else on a bearing held from the first
+/// leg, away from the overworld columns on record (`heading::choose_dir`: fresh ground, where
+/// issue 16's bots found animals after 12 empty looks round the portal, race 45737410143), and
+/// turned a quarter when no leg leaves on it (`FOOD_QUARTER`), so the legs go round the portal.
+/// How far an animal in sight still steers the walk: an animal's client tracking range (the
+/// jar's `EntityType` `clientTrackingRange` 10 chunks, 160 blocks; the server sends none
+/// farther).
+pub const FOOD_SIGHT: f64 = 160.0;
+/// The held bearing's turn when no leg leaves on any of `FOOD_TURNS` off it: a quarter, the
+/// next compass axis (degrees).
+pub const FOOD_QUARTER: f64 = 90.0;
 /// A leg's length out for animals (the hunt sees prey within `hunt_radius` 24: a leg of 48 looks
 /// over new ground at each end), the shortest leg taken, and the step the target is sought in.
 pub const FOOD_LEG: i32 = 48;
@@ -135,7 +141,7 @@ pub const FOOD_LEG_MIN: i32 = 24;
 pub const FOOD_STEP: i32 = 8;
 /// Legs out for animals at most: 24 of 48 is about 1,150 blocks, most of the way east.
 pub const FOOD_LEGS: u32 = 24;
-/// The bearings tried for a leg, off the one to `FOOD_POINT` (degrees).
+/// The bearings tried for a leg, off the one aimed at (degrees).
 const FOOD_TURNS: [f64; 5] = [0.0, 30.0, -30.0, 60.0, -60.0];
 /// Bridges a leg may lay (a stream), and the blocks kept: the overland's `bridge_max` and
 /// `bridge_keep` ([overland], config/goals.toml).
@@ -150,6 +156,17 @@ pub const HAND_OVER_FOOD: i32 = 6;
 pub const ROOF_DIGS: u32 = 2;
 /// Cells over a cell checked for the sky: `world::stage::SKY_CHECK`, the open-sky rule's own.
 const SKY: i32 = world::stage::SKY_CHECK;
+
+/// The bearing for the legs out for animals from `feet`, with why: the compass axis away from the
+/// columns on record (`heading::choose_dir` with no soul signs: away from their centroid, ties to
+/// the fewest seen ahead), as an `overland::bearing` in degrees. Pure.
+pub fn food_bearing(feet: Cell, seen: &std::collections::BTreeSet<(i32, i32)>) -> (f64, String) {
+    let (dir, why) =
+        crate::heading::choose_dir(feet, seen, &std::collections::BTreeMap::new(), &[])
+            .unwrap_or(((1, 0), "no axis scored".to_owned()));
+    let deg = f64::from(dir.1).atan2(f64::from(dir.0)).to_degrees();
+    (deg, why)
+}
 
 /// The arrival's state, one field of the way home's (`HomeState::arrival`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -168,8 +185,12 @@ pub struct Arrival {
     pub table_out: bool,
     /// Tables taken along after a run.
     pub tables_taken: u32,
-    /// Legs walked (or refused) out for animals toward `FOOD_POINT`.
+    /// Legs walked (or refused) out for animals.
     pub food_legs: u32,
+    /// The bearing the legs out for animals hold (degrees, `overland::bearing`'s), chosen at the
+    /// first leg from the columns seen (`food_bearing`).
+    #[serde(default)]
+    pub food_bearing: Option<f64>,
     /// Digs of the block over the head before the hand-over.
     pub roof_digs: u32,
 }
@@ -621,9 +642,16 @@ impl Plan {
         Some(Task::Dig(Dig::new(w, c, tick)))
     }
 
-    /// On the surface by day, hungry, no prey in view: a far walk of `FOOD_LEG` toward
-    /// `FOOD_POINT` (a bearing off it when that has no leg), noted; `None` after `FOOD_LEGS`.
-    pub(crate) fn arrival_food_walk(&mut self, w: &World, tick: u64) -> Option<Task> {
+    /// On the surface by day, hungry, no prey in the hunt's reach: a far walk of `FOOD_LEG`
+    /// toward a game animal in sight within `FOOD_SIGHT`, else on the held bearing (chosen once
+    /// from the columns seen, `food_bearing`; a bearing off it when that has no leg, a quarter
+    /// turn of it when none has), noted; `None` after `FOOD_LEGS`.
+    pub(crate) fn arrival_food_walk(
+        &mut self,
+        w: &World,
+        rules: &crate::make::SurvivalRules,
+        tick: u64,
+    ) -> Option<Task> {
         if self.ender.home.arrival.food_legs >= FOOD_LEGS
             || w.player.food.unwrap_or(0) >= HAND_OVER_FOOD
         {
@@ -634,7 +662,30 @@ impl Plan {
         self.ender.home.arrival.food_legs += 1;
         let n = self.ender.home.arrival.food_legs;
         let from = [body.pos[0], body.pos[2]];
-        let deg = crate::overland::bearing(from, FOOD_POINT);
+        let animal = crate::hunt::prey(w, rules, FOOD_SIGHT, &self.refused_prey)
+            .into_iter()
+            .find_map(|(id, kind)| w.entities.get(&id).map(|e| (kind, e.pos)));
+        let (deg, toward) = if let Some((kind, pos)) = animal {
+            let deg = crate::overland::bearing(from, [pos[0], pos[2]]);
+            let off = (pos[0] - from[0]).hypot(pos[2] - from[1]);
+            (deg, format!("{kind:?} in sight at {pos:.0?}, {off:.0} off"))
+        } else if let Some(deg) = self.ender.home.arrival.food_bearing {
+            (deg, "the held bearing".to_owned())
+        } else {
+            let seen: std::collections::BTreeSet<(i32, i32)> = w
+                .dimension
+                .as_ref()
+                .map(|d| w.memory.seen_columns(&d.name).into_iter().collect())
+                .unwrap_or_default();
+            let (deg, why) = food_bearing(feet, &seen);
+            self.ender.home.arrival.food_bearing = Some(deg);
+            self.note(
+                tick,
+                format!("arrival: the bearing for animals chosen: {deg:.0}"),
+                format!("{why}; {} columns seen", seen.len()),
+            );
+            (deg, "the bearing chosen".to_owned())
+        };
         for turn in FOOD_TURNS {
             let Some(target) =
                 crate::overland::leg_target(w, feet, deg + turn, FOOD_LEG, FOOD_LEG_MIN, FOOD_STEP)
@@ -658,7 +709,7 @@ impl Plan {
                 tick,
                 format!("arrival: a walk for animals to {target:?}"),
                 format!(
-                    "leg {n} of {FOOD_LEGS}, bearing {:.0} (turned {turn:.0}) toward {FOOD_POINT:?}; food {:?}, health {:?}",
+                    "leg {n} of {FOOD_LEGS}, bearing {:.0} (turned {turn:.0}) on {toward}; food {:?}, health {:?}",
                     deg + turn,
                     w.player.food,
                     w.player.health
@@ -666,10 +717,23 @@ impl Plan {
             );
             return Some(Task::Explore(walk));
         }
+        // No leg off this bearing: the held one turns a quarter, so the next leg tries new ground
+        // round the portal (an animal's bearing is not held).
+        let turned = self
+            .ender
+            .home
+            .arrival
+            .food_bearing
+            .map(|b| (b + FOOD_QUARTER).rem_euclid(360.0));
+        if animal.is_none() {
+            self.ender.home.arrival.food_bearing = turned;
+        }
         self.note(
             tick,
             "arrival: no walk for animals".to_owned(),
-            format!("leg {n} of {FOOD_LEGS}: no leg on any bearing from {feet:?}"),
+            format!(
+                "leg {n} of {FOOD_LEGS}: no leg on any bearing from {feet:?} on {toward}; the held bearing now {turned:.0?}"
+            ),
         );
         None
     }

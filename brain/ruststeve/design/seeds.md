@@ -13,7 +13,7 @@ sourceRefs:
   - "ruststeve:crates/xtask/src/main.rs#fn seed_value(seeds: &results::config::Seeds, name: &str) -> Result<String, String> {"
   - "ruststeve:crates/xtask/src/main.rs#struct ServerArgs {"
   - "ruststeve:config/race.toml#seed = \"typecraft\""
-  - "ruststeve:crates/plan/src/arrival.rs#pub const FOOD_POINT: [f64; 2] = [1648.0, -16.0];"
+  - "ruststeve:crates/plan/src/arrival.rs#pub fn food_bearing(feet: Cell, seen: &std::collections::BTreeSet<(i32, i32)>) -> (f64, String) {"
   - "ruststeve:crates/bot/src/lib.rs#p.spikes.geography = end_spikes(\"config/end.toml\");"
   - "ruststeve:config/goals.toml#travel_way = []"
   - "ruststeve:crates/plan/src/end.rs#pub const BRIDGE_FLOOR: i32 = 52;"
@@ -58,7 +58,7 @@ typecraft matched `config/end.toml` exactly, which checks the method. These fact
 
 ## Seed coupling
 The win's lineage put the world's own geography into the bot, under Bridger's 2026-11-24 ruling that known geography may steer the bot to win. That geography is right only on `typecraft`. The full audit is in `docs/problems/seeds.md`. The walls, the values the bot reads, are:
-- `plan::arrival::FOOD_POINT`, the `typecraft` stronghold;
+- `plan::arrival::FOOD_POINT`, the `typecraft` stronghold (gen-g4, 2026-12-04: gone; the walk for animals heads for an animal in sight, else a bearing held away from the columns seen, `arrival::food_bearing`);
 - `[pearls] travel_way` and `hunt_point`, that world's warped forest (gen-g4, 2026-12-03: `travel_way` is empty and `hunt_point_seen` picks the point from the forests seen; judge pending);
 - `[home] way`, `portal` and `bridges`, that lineage's Nether route;
 - `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room;
@@ -79,7 +79,7 @@ So on another seed every `[[spike]]` row matches a centre but carries the wrong 
 - Each seed's furthest snapshot is its frontier, `config/frontier/<seed>.toml` ([[relay]]).
 
 ## Gotchas
-- **A wrong geography value is a slow stage, not a crash.** Read the ledger lines that name it (`toward [1648.0, -16.0]`, `known geography (travel_way ...)`) before blaming behaviour.
+- **A wrong geography value is a slow stage, not a crash.** Read the ledger lines that name it (`known geography (travel_way ...)`) before blaming behaviour.
 - **Never change a seed's value.** Its frontier and every number measured on it would then describe another world. Add a new seed instead.
 - **Numbers or text.** `value = 42` and `value = "42"` are the same world in vanilla, since a string that parses as a number is used as the number. `-1234567890` and `"-1234567890"` are the same too. Keep each seed as it was first written.
 
