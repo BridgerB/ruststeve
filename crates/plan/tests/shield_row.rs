@@ -4,7 +4,7 @@
 
 use data::{BlockKind, ItemKind};
 use plan::make::{Act, Choice, Counts, Goals, Table, Wear, make_with_wear};
-use plan::shield::{cook_choice, kit_act, kit_row};
+use plan::shield::{cook_after, cook_choice, kit_act, kit_row};
 
 fn real_table() -> Table {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -253,4 +253,15 @@ fn a_shield_held_from_the_surface_ends_the_nether_row() {
     assert_eq!(plan::shield::nether_row(&c), None);
     c.insert(ItemKind::Shield, 2);
     assert_eq!(plan::shield::nether_row(&c), None);
+}
+
+/// Fortress-search.md wall 10: raw meat held is cooked at the furnace an iron smelt just used,
+/// never after a cook (no chain), and not without fuel.
+#[test]
+fn raw_meat_is_cooked_after_another_smelt() {
+    let c = counts(&[(ItemKind::Mutton, 2), (ItemKind::Coal, 1)]);
+    let (r, n) = cook_after(ItemKind::IronIngot, &c).unwrap();
+    assert_eq!((r.result, n), (ItemKind::CookedMutton, 2));
+    assert!(cook_after(ItemKind::CookedMutton, &c).is_none());
+    assert!(cook_after(ItemKind::IronIngot, &counts(&[(ItemKind::Mutton, 2)])).is_none());
 }

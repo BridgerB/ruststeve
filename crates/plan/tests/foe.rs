@@ -254,6 +254,52 @@ fn an_ignored_blaze_in_touch_is_answered() {
     assert_eq!(foe(&w, &r, &[118]), None, "out of touch it waits");
 }
 
+/// Wall 17 (race 47298622476, b00 and b02): with the brewing wanted the spawner task stays for 9
+/// rods, but a blaze was left alone from 7, and the bots stood 2,160 and 5,600 ticks among
+/// blazes they no longer fought. A blaze is fought until the rods wanted (`rods_wanted`) are held.
+#[test]
+fn a_blaze_is_fought_until_the_rods_wanted_are_held() {
+    use plan::defend::{Defend, DefendStatus};
+    let mut r = rules();
+    let mut w = beside(EntityKind::Blaze, 3.5);
+    w.player.health = Some(20.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::BlazeRod, plan::RODS_WANTED));
+    assert_eq!(r.rods_wanted, plan::RODS_WANTED);
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(
+        matches!(d.step(&w, &r, 0).2, DefendStatus::Done),
+        "held: left"
+    );
+    r.rods_wanted = plan::RODS_WANTED + 2;
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(
+        matches!(d.step(&w, &r, 0).2, DefendStatus::Running),
+        "two short of the brewing's: fought on"
+    );
+}
+
+/// Wall 17, the leave walk: b00 and b02 walked off with blazes 0.5 to 2 blocks away, every one
+/// left alone with the rods held, and burned from 20 to 0 in 120 ticks. A blaze in touch is
+/// answered and struck with the rods held; one out of touch is still left.
+#[test]
+fn with_the_rods_held_a_blaze_in_touch_is_struck() {
+    use plan::defend::{Defend, DefendStatus};
+    let r = rules();
+    let mut w = beside(EntityKind::Blaze, 2.0);
+    w.player.health = Some(20.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::BlazeRod, plan::RODS_WANTED));
+    assert_eq!(foe(&w, &r, &[118]), Some((118, EntityKind::Blaze)));
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(matches!(d.step(&w, &r, 0).2, DefendStatus::Running));
+    assert!(d.touch_after_rods, "noted");
+    let w = beside(EntityKind::Blaze, 4.0);
+    assert_eq!(foe(&w, &r, &[118]), None, "out of touch: left");
+}
+
 // >>> sight (issue 76): the foes stand in a held world, open air over stone, so the sight rule
 // judges them as it would in a race (an entity is a target only when seen).
 /// Stone under y 0, open air from y 0 up, 5 by 5 chunk columns round the origin.
@@ -293,3 +339,21 @@ fn ground() -> World {
     w
 }
 // <<< sight
+
+/// gen-g4 wall 16 (docs/problems/fortress-search.md, race 47292172752): after a "no way to" a
+/// blaze, every blaze out of a strike's reach waits, so ten under a ledge no longer cut the dig
+/// to the deck in turn; a blaze in reach is still the foe.
+#[test]
+fn after_no_way_the_kind_out_of_reach_waits_and_one_in_reach_is_fought() {
+    let r = rules();
+    let mut w = standing();
+    add(&mut w, 7, EntityKind::Blaze, [2.5, -3.5, 0.5]);
+    add(&mut w, 9, EntityKind::Blaze, [0.5, -4.0, 2.5]);
+    let held = plan::defend::out_of_reach_of_kind(&w, EntityKind::Blaze);
+    assert_eq!(held, vec![7, 9]);
+    assert_eq!(foe(&w, &r, &held), None);
+    add(&mut w, 8, EntityKind::Blaze, [1.5, 0.0, 0.5]);
+    let held = plan::defend::out_of_reach_of_kind(&w, EntityKind::Blaze);
+    assert_eq!(held, vec![7, 9]);
+    assert_eq!(foe(&w, &r, &held), Some((8, EntityKind::Blaze)));
+}

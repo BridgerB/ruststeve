@@ -21,6 +21,7 @@ pub mod barter;
 // <<< barter
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
+pub mod cache; // recovery (81): the pickaxe cache
 // <<< E8
 // >>> potions (issue 85)
 pub mod brew;
@@ -789,6 +790,9 @@ pub struct Plan {
     /// Walks away from the spawner begun with 7 rods held.
     #[serde(default)]
     pub leave_tries: u32,
+    /// The rod count last noted as held past `RODS_WANTED` for the brewing (wall 17's count).
+    #[serde(default)]
+    pub brew_rods_noted: i32,
     /// Issue 17: after the rods, on to an enderman (`endermen`; E3's state, one field).
     #[serde(default)]
     pub ender: endermen::EnderState,
@@ -813,6 +817,10 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
+    /// gen-g4 wall 16: a shooter kind a fight found no way to, until when, and the health then.
+    /// Every one of that kind out of a strike's reach is left alone meanwhile, while unhurt.
+    #[serde(default)]
+    pub no_way_hold: Option<(data::EntityKind, u64, f32)>,
     /// Events ever made (`events` keeps the last few): the shell records the new ones.
     pub event_count: u64,
     /// The task ledger (issue 16e): the serial `begin` gives each task, the one open, the records
@@ -1235,6 +1243,7 @@ impl Plan {
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
+            brew_rods_noted: 0,
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
             explored: Vec::new(),
@@ -1242,6 +1251,7 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
+            no_way_hold: None,
             event_count: 0,
             task_serial: 0,
             open: None,
@@ -2324,6 +2334,9 @@ impl Plan {
                 // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
                 let chosen = self.stash_gate(w, chosen, tick);
                 // <<< stash
+                // >>> recovery (issue 81): the pickaxe cache put down, or fetched after a death.
+                let chosen = self.cache_gate(w, chosen, tick);
+                // <<< recovery (issue 81)
                 // >>> structures (84): a detour to a seen structure when its loot is worth the
                 // walk.
                 let chosen = self.structures_gate(w, chosen, tick);
@@ -2768,13 +2781,31 @@ impl Plan {
                 ),
             );
         }
-        let rules = &table.survival;
+        // Blazes are fought until the rods the spawner task stays for are held (wall 17).
+        let survival = crate::make::SurvivalRules {
+            rods_wanted: self.rods_wanted(w),
+            ..table.survival.clone()
+        };
+        let rules = &survival;
         let mut ignored: Vec<i32> = self
             .ignored_foes
             .iter()
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // gen-g4 wall 16 (docs/problems/fortress-search.md): after a "no way to" give-up, every
+        // foe of that kind out of a strike's reach waits too, while the bot is unhurt. A blaze
+        // spawner keeps ten blazes under a ledge; each one, left alone only by its own id, began
+        // a 20-tick defend in turn and cut the dig to the deck every 20 to 120 ticks (race
+        // 47292172752: the deck reached at 11,000 ticks).
+        if let Some((kind, until, health)) = self.no_way_hold {
+            let hurt = w.player.health.is_some_and(|h| h < health);
+            if tick >= until || hurt {
+                self.no_way_hold = None;
+            } else {
+                ignored.extend(defend::out_of_reach_of_kind(w, kind));
+            }
+        }
         // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
         // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
         let soft = ignored.clone();
@@ -3012,6 +3043,18 @@ impl Plan {
                 .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
                 .flatten()
         };
+        // Wall 12 (bow-mobs.md): a shooter passed with a bow and arrows held, noted once.
+        if !home_trip
+            && let Some((id, k, d, why)) =
+                volley::passed_shooter(w, rules, &self.volley, &soft, &hard, tick)
+        {
+            self.volley.passed.push(id);
+            self.note(
+                tick,
+                format!("volley: passed {k:?} {id}"),
+                format!("{why}; {d:.0} off, during {}", self.task.name()),
+            );
+        }
         // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
@@ -3105,7 +3148,8 @@ impl Plan {
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
                         || (hunt_may_cut(&self.task)
                             && tick >= self.always_retry_at
-                            && self.string_chance(w, tick).is_some())
+                            && (self.string_chance(w, tick).is_some()
+                                || self.bow_kit.heard.is_some()))
                     // <<< string
                 }
             };
@@ -3165,6 +3209,7 @@ impl Plan {
             self.finish_walk();
             self.keep_batch();
             let cut = self.task.name();
+            self.recover_cut(cut, tick); // recovery (issue 81): a cut walk is not a strike
             let task = match row {
                 make::Always::Escape(k) => {
                     self.escapes += 1;
@@ -3246,7 +3291,7 @@ impl Plan {
                 }),
                 // >>> string (76, 4d): the string chance first, noted by the kit.
                 make::Always::Hunt => match self.string_hunt(w, tick) {
-                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    Some(t) => t,
                     // <<< string
                     None => self.choose_prey(w, rules, tick).map(|h| {
                         self.note(
@@ -3339,6 +3384,22 @@ impl Plan {
                             .health_start
                             .zip(w.player.health)
                             .is_some_and(|(was, now)| now >= was);
+                        // gen-g4 wall 16: no way to a shooter and no hurt: its whole kind out
+                        // of reach waits (the hold is read where `ignored` is built).
+                        if d.given_up
+                            && d.landed == 0
+                            && unhurt
+                            && rules.ranged.contains(&d.kind)
+                            && self.no_way_hold.is_none()
+                            && let Some(h) = w.player.health
+                        {
+                            self.no_way_hold = Some((d.kind, tick + FAILURE_MEMORY_TICKS, h));
+                            self.travel.no_way_holds += 1;
+                            said.push(format!(
+                                "no way to {:?}: its kind out of reach waits {FAILURE_MEMORY_TICKS} ticks while health holds at {h:.1}; {} in the run",
+                                d.kind, self.travel.no_way_holds
+                            ));
+                        }
                         if !rules.never_fight.contains(&d.kind)
                             && d.last_hit_at == d.started
                             && (rules.ranged.contains(&d.kind) || unhurt)
@@ -3385,6 +3446,11 @@ impl Plan {
                             d.foot_counts.stands,
                             d.foot_counts.stand_ticks,
                             d.dug_in_ticks
+                        )
+                        // 75e: the stays in a blaze's touch while it is spent.
+                        + &format!(
+                            ", stayed in a blaze's touch {} ({} ticks)",
+                            d.touch_stays, d.touch_stay_ticks
                         )
                         // >>> 76
                         + &format!(
@@ -4349,6 +4415,20 @@ impl Plan {
             );
             return self.endermen_task(w, tick);
         }
+        // Wall 17: past the race's 7, short of the brewing's two more, the blazes are fought on
+        // (`always` sets the defend's count to `rods_wanted`); noted once a rod.
+        let rods = craft::count(w, data::ItemKind::BlazeRod);
+        if rods >= RODS_WANTED && rods != self.brew_rods_noted {
+            self.brew_rods_noted = rods;
+            self.note(
+                tick,
+                format!(
+                    "rods for the brewing: blazes fought on to {}",
+                    self.rods_wanted(w)
+                ),
+                format!("{rods} blaze rods held"),
+            );
+        }
         // Hurt: out of every blaze's sight, and rest there until the health is back; the eat row
         // feeds the heal (clojurecraft's heal and rest; blaze wall 3: resumed bots at 6 health
         // walked back to the spawner and died to its fireballs, 7 of 7).
@@ -4436,9 +4516,58 @@ impl Plan {
                     return Task::Explore(walk);
                 }
             }
+            // gen-g4 (docs/problems/fortress-search.md wall 15): no walk to any cell of the deck,
+            // so a dig to it, stairs down or up to the spawner's own height. Race 47246527650
+            // l00-b00 stood at full health two to six blocks over the blazes, gave each up "no
+            // way to Blaze" 92 times and idled 5,600 ticks with no note.
+            // Only a cell of the deck itself (no fall beside it), and never one whose straight dig
+            // runs through the spawner: on a pillar deck with no such cell, the sides of the
+            // spawner were dug at, and six-block stairs cut the spawner away and the fortress
+            // breach after went down into the lava sea (nether_walls'
+            // the_spawner_is_reached_from_the_foot_of_the_pillar, CI 47304428163).
+            let feet = path::feet_cell(body.pos);
+            let deck = defend::post_cells(w, sp, body.pos)
+                .into_iter()
+                .filter(|c| defend::dig_line_clear(feet, *c, sp))
+                .filter(|c| !self.refused_now(*c, tick))
+                .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c));
+            if let Some(c) = deck
+                && let Some(t) = self.dig_toward(
+                    w,
+                    c,
+                    true,
+                    ("the spawner's deck", "no walk to the fight post"),
+                    tick,
+                )
+            {
+                self.travel.deck_digs += 1;
+                self.note(
+                    tick,
+                    "fight post: dig to the deck".to_owned(),
+                    format!(
+                        "the spawner at {sp:?}, the deck cell {c:?}; {} in the run",
+                        self.travel.deck_digs
+                    ),
+                );
+                return t;
+            }
         }
         // --- end of the fight post ---
         if world::stage::at_spawner(w) {
+            // Held on the post is the plan (blazes spawn within a strike); off it, the walk and
+            // the dig were both refused. Each said apart, once a while.
+            let posted = w
+                .body
+                .zip(defend::spawner_near(w))
+                .is_some_and(|(b, sp)| defend::on_post(path::feet_cell(b.pos), sp));
+            if !posted && tick >= self.unposted_at {
+                self.unposted_at = tick + FAILURE_MEMORY_TICKS;
+                self.note(
+                    tick,
+                    "at the spawner: no post".to_owned(),
+                    "off the deck, no walk and no dig to it; waiting".to_owned(),
+                );
+            }
             self.retry_at = tick + RETRY_TICKS;
             return Task::Idle;
         }
@@ -4975,7 +5104,9 @@ impl Plan {
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
             // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
-            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow). Wall 18: an ended kit
+            // with string held is begun again once.
+            self.bow_kit_reopen(w, tick);
             if let Some(t) = self.bow_kit_task(w, tick) {
                 return Flow::Task(Box::new(t));
             }
@@ -5005,6 +5136,28 @@ impl Plan {
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
             if !world::stage::open_sky(w) && self.hut_blocks == 0 {
                 if let Some(t) = self.stairs_to_surface(w, tick) {
+                    return Flow::Task(Box::new(t));
+                }
+                // gen-g4 (docs/problems/fortress-search.md wall 11): every way up refused from one
+                // place is that place, not the climb. 8 of 42 bots of races 47181872643,
+                // 47181877973 and 47181885053 spent all 8 tries in a few hundred ticks from one
+                // cell ("after 0 stairs", or boxed in water) and went to the cast with no food.
+                // A walk elsewhere first, and the tries again from there.
+                if self.travel.surface_moves < SURFACE_MOVES
+                    && let Some(t) = self.explore_walk(w, tick, "no way up from here")
+                {
+                    self.travel.surface_moves += 1;
+                    self.surface_tries = 0;
+                    self.surface_target = None;
+                    self.note(
+                        tick,
+                        "surface: up from elsewhere".to_owned(),
+                        format!(
+                            "{SURFACE_TRIES} ways up refused from {:?}; place {} of {SURFACE_MOVES}",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            self.travel.surface_moves
+                        ),
+                    );
                     return Flow::Task(Box::new(t));
                 }
                 self.readied = true;
@@ -5231,6 +5384,13 @@ impl Plan {
             return t;
         }
         // <<< beds (79)
+        // gen-g4 (fortress-search.md wall 10): the cook on the way, once no window is open.
+        if self.travel.cook_due && w.window.is_none() {
+            self.travel.cook_due = false;
+            if let Some(t) = self.cook_held(w, tick) {
+                return t;
+            }
+        }
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -6096,12 +6256,33 @@ impl Plan {
                 self.smelts += 1;
                 self.failed_in_row = 0;
                 self.batch = None;
-                self.task = Task::Idle;
+                let done = std::mem::replace(&mut self.task, Task::Idle);
                 self.note(
                     tick,
                     "smelted".to_owned(),
                     "the batch's results are held".to_owned(),
                 );
+                // gen-g4 (docs/problems/fortress-search.md wall 10): raw meat held is cooked at
+                // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
+                // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
+                // raw (2 food points each, cooked 6), then went into the Nether with none.
+                if let Task::Smelt(sm) = done
+                    && shield::cook_after(sm.result, &held(w)).is_some()
+                {
+                    self.travel.side_cooks += 1;
+                    // Begun at the next choice, once the batch's window is shut: begun in the
+                    // same tick, 6 of 15 failed "Occupied" on the window still open (race
+                    // 47181872643).
+                    self.travel.cook_due = true;
+                    self.note(
+                        tick,
+                        "cook on the way".to_owned(),
+                        format!(
+                            "raw meat held at the furnace {:?} after {:?}; cook {} in the run",
+                            sm.furnace, sm.result, self.travel.side_cooks
+                        ),
+                    );
+                }
             }
             smelt::SmeltStatus::Failed(f) => {
                 self.smelt_want(w, f, tick); // keep (issue 77): the want line
@@ -6109,10 +6290,8 @@ impl Plan {
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
                 self.batch = None;
-                if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle)
-                    && f == smelt::SmeltFailure::Unopened
-                {
-                    self.refuse(sm.furnace, tick);
+                if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle) {
+                    self.furnace_failed(f, sm.furnace, tick);
                 }
                 self.note(
                     tick,
@@ -6123,6 +6302,34 @@ impl Plan {
             }
         }
         Controls::default()
+    }
+
+    /// A smelt failed at `furnace`: one that would not open is refused, and so (gen-g4,
+    /// docs/problems/fortress-search.md wall 13) is one whose batch missed its cook time, a
+    /// furnace someone else works (its results taken, its input swapped). The next smelt uses
+    /// another or places its own. 36 races: furnaces worked by 6 or more bots failed `Slow` 811
+    /// of 1,311 smelts, a bot's own 5 of 202; race 47219188134 ended 9 of 14 bots no-progress at
+    /// one furnace.
+    pub fn furnace_failed(&mut self, f: smelt::SmeltFailure, furnace: Cell, tick: u64) {
+        match f {
+            smelt::SmeltFailure::Unopened => self.refuse(furnace, tick),
+            smelt::SmeltFailure::Slow => {
+                self.refuse(furnace, tick);
+                self.travel.slow_furnaces += 1;
+                self.note(
+                    tick,
+                    "furnace refused: slow".to_owned(),
+                    format!(
+                        "the batch at {furnace:?} missed its cook time; another furnace or our own ({} in the run)",
+                        self.travel.slow_furnaces
+                    ),
+                );
+            }
+            smelt::SmeltFailure::Missing
+            | smelt::SmeltFailure::Occupied
+            | smelt::SmeltFailure::StaleWindow
+            | smelt::SmeltFailure::TooManyClicks => {}
+        }
     }
 
     /// Stairs down, or a level tunnel, toward the bank over a source seen with no walk to it
@@ -7316,6 +7523,16 @@ impl Plan {
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
+        // gen-g4 (docs/problems/fortress-search.md wall 9): a leg along the heading's quarter
+        // first, as the wood explore's (`explore::wood_explore`, G2). The `Afar` leg below ends
+        // anywhere far enough from the feet, and its cheapest end was where the last leg began:
+        // race 46226837408 lane 1 (far-fortress, from spawn) had 14 of 14 bots fail 36 to 71 of
+        // their 46 to 81 "look for animals" legs `NoProgress` on a target the route did not go
+        // to, pacing between two points about 35 blocks apart for up to 9,000 ticks with 4 of
+        // the portal's 48 food points found. `Afar` stays the fallback when no quarter has a way.
+        if let Some(t) = self.explore_ahead(w, tick, why) {
+            return Some(t);
+        }
         // The full distance first, then shorter: a bot on a shore or a ledge may have only a
         // short way off it (docs/problems/iron-kit.md wall 7).
         for d in [f64::from(EXPLORE_DISTANCE), 16.0, 8.0]
@@ -7342,7 +7559,12 @@ impl Plan {
             );
             if walk.route_now(w, tick) {
                 self.walks += 1;
-                self.note(tick, format!("explore toward {target:?}"), why.to_owned());
+                self.travel.any_legs += 1; // gen-g4
+                self.note(
+                    tick,
+                    format!("explore toward {target:?}"),
+                    format!("{why}; any way (no leg ahead on a quarter)"),
+                );
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;
@@ -7436,6 +7658,17 @@ impl Plan {
     /// nearest first; one refused (a walk to it failed) does not count, so an unreachable table is
     /// replaced instead of walked at.
     pub fn near_block(&self, w: &World, kind: data::BlockKind, tick: u64) -> Option<Cell> {
+        self.near_block_within(w, kind, TABLE_SEARCH, tick)
+    }
+
+    /// `near_block` within `reach` (76, bow-mobs wall 13: the bow's walk to a table further off).
+    pub fn near_block_within(
+        &self,
+        w: &World,
+        kind: data::BlockKind,
+        reach: f64,
+        tick: u64,
+    ) -> Option<Cell> {
         let body = w.body?;
         let dim = w.dimension.as_ref()?.name.clone();
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
@@ -7443,7 +7676,7 @@ impl Plan {
             (body.pos[0].floor() as i32) >> 4,
             (body.pos[2].floor() as i32) >> 4,
         );
-        let r = (TABLE_SEARCH as i32 >> 4) + 1;
+        let r = (reach as i32 >> 4) + 1;
         let mut best: Option<(f64, Cell)> = None;
         for dx in -r..=r {
             for dz in -r..=r {
@@ -7460,9 +7693,7 @@ impl Plan {
                     let (x, y, z) = s.pos;
                     let c = [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5];
                     let d = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
-                    if d <= TABLE_SEARCH
-                        && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc))
-                    {
+                    if d <= reach && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc)) {
                         best = Some((d, s.pos));
                     }
                 }
@@ -8227,6 +8458,10 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// Places the climb to the surface before the cast is tried from, each after a walk away, before
+/// the bot goes to the cast as it is (fortress-search.md wall 11): three, a walk of up to 48
+/// blocks each, so a pocket, a pool or one bad rock face does not decide the Nether's food.
+pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
 

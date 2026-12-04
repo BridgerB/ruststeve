@@ -1368,3 +1368,34 @@ fn a_sprint_reported_is_a_fact_with_its_reason() {
     w.controls.sprint = false;
     assert_eq!(observe::sprint_why(&w), "released");
 }
+
+/// Bow-mobs wall 14: the world keeps the newest 64 sounds, and the ledger diffed that list's
+/// length, so after a bot's 64th sound it logged none (no hostile mob sound in any Dec 3 race).
+#[test]
+fn sounds_past_the_kept_64_still_reach_the_ledger() {
+    let hear = |w: &mut World| {
+        w.step(&Event::Packet(S2c::Sound {
+            sound: protocol::SoundRef::Registry(1),
+            source: 0,
+            pos: [0.0; 3],
+            volume: 1.0,
+            pitch: 1.0,
+        }));
+    };
+    let mut w = World::new();
+    for _ in 0..70 {
+        hear(&mut w);
+    }
+    let a = snapshot(&w);
+    hear(&mut w);
+    let mut b = snapshot(&w);
+    let facts: Vec<Fact> = diff(&a, &mut b, &w).into_iter().map(|s| s.fact).collect();
+    assert_eq!(
+        facts
+            .iter()
+            .filter(|f| matches!(f, Fact::Sound { .. }))
+            .count(),
+        1,
+        "{facts:?}"
+    );
+}

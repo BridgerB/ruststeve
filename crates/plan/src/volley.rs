@@ -241,19 +241,28 @@ pub enum Bar {
     // <<< string
 }
 
-/// The most uses left on a bow held, if any is held.
+/// The most uses left on a bow held, if any is held. A bow on the cursor counts (taken at full
+/// uses: the cursor's wear is not kept): it is a bow half way through `hold::toward`'s swap into
+/// the hotbar (bow-mobs wall 19).
 pub fn bow_uses(w: &World) -> Option<i32> {
+    let full = data::generated::item_props::max_damage(ItemKind::Bow);
     w.inventory
         .slots
         .iter()
         .filter(|(_, (k, _))| *k == ItemKind::Bow)
-        .map(|(s, _)| {
-            w.inventory
-                .uses_left(*s)
-                .unwrap_or_else(|| data::generated::item_props::max_damage(ItemKind::Bow))
-        })
+        .map(|(s, _)| w.inventory.uses_left(*s).unwrap_or(full))
+        .chain(bow_on_cursor(w).then_some(full))
         .max()
 }
+
+// >>> string (76, wall 19): cold 47254904170 b07 aimed at a skeleton with its new bow on the
+// cursor (the hold's swap into the hotbar); the next tick's bar read no bow ("no shot ... (NoBow)")
+// and the skeleton was left alone.
+/// Whether the bow is on the cursor (in no slot).
+pub fn bow_on_cursor(w: &World) -> bool {
+    w.inventory.carried.is_some_and(|(k, _)| k == ItemKind::Bow)
+}
+// <<< string
 
 /// The nearest live never-fight kind within `flee_radius` of the feet.
 pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
@@ -307,7 +316,7 @@ pub fn bar(
     if let Some((id, k)) = defend::pressing(w, rules, foe) {
         return Some(Bar::Pressed(id, k));
     }
-    if kind == EntityKind::Blaze && crate::craft::count(w, ItemKind::BlazeRod) >= crate::RODS_WANTED
+    if kind == EntityKind::Blaze && crate::craft::count(w, ItemKind::BlazeRod) >= rules.rods_wanted
     {
         return Some(Bar::Rods);
     }
@@ -437,6 +446,12 @@ pub struct VolleyState {
     pub dodging: Option<(u64, f64)>,
     /// Fireballs a dodge was begun for (each noted once).
     pub dodged: Vec<i32>,
+    /// Shooters passed with a bow and an arrow held, noted once each (bow-mobs wall 12).
+    pub passed: Vec<i32>,
+    /// Wall 19: the foe of the last volley the bow on the cursor was counted for (noted once a
+    /// foe), and the times.
+    pub cursor_noted: Option<i32>,
+    pub cursor_bows: u32,
     /// Dodges begun by the volley.
     pub dodges: u32,
     /// Ticks a dodge found no safe step either side.
@@ -758,6 +773,19 @@ impl VolleyState {
             self.dodging = None;
             return self.no_shot(d, tick, &format!("{b:?}"));
         }
+        // >>> string (76, wall 19): the bow is held through its swap, and the count is kept.
+        if bow_on_cursor(w)
+            && !w.inventory.slots.values().any(|(k, _)| *k == ItemKind::Bow)
+            && self.cursor_noted != Some(d.foe)
+        {
+            self.cursor_noted = Some(d.foe);
+            self.cursor_bows += 1;
+            self.note(
+                "volley: the bow on the cursor, the hold goes on".to_owned(),
+                format!("{:?} {}; {} times", d.kind, d.foe, self.cursor_bows),
+            );
+        }
+        // <<< string
         if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, d, e) {
             self.let_go("the melee reaches it".to_owned());
             return None;
@@ -770,7 +798,7 @@ impl VolleyState {
                 self.note(
                     format!("volley: aim at {:?} {}", d.kind, d.foe),
                     format!(
-                        "from {:?}, {:.1} off, {:.1} over the eye, pitch {:.1}, yaw {:.1}, {} ticks of flight; {} arrows, the bow {:?} uses",
+                        "from {:?}, {:.1} off, {:.1} over the eye, pitch {:.1}, yaw {:.1}, {} ticks of flight; {} arrows, the bow {:?} uses{}",
                         path::feet_cell(body.pos),
                         a.range,
                         e.pos[1] - (body.pos[1] + physics::EYE_HEIGHT),
@@ -778,7 +806,12 @@ impl VolleyState {
                         a.yaw,
                         a.ticks,
                         bow::arrows(w),
-                        bow_uses(w)
+                        bow_uses(w),
+                        if bow_on_cursor(w) {
+                            " (the bow on the cursor)"
+                        } else {
+                            ""
+                        }
                     ),
                 );
                 Volley {
@@ -1100,6 +1133,48 @@ impl VolleyState {
 /// blaze in flight), or any `shot_only` kind (a ghast) within `shot_only_max_range`, not in
 /// `hard` (ignored for any other reason: on the way home every ghast is), with a shot from where
 /// the bot stands through cells seen open (no X-ray) and nothing barring a new draw.
+// >>> 76 (bow-mobs wall 12): the main races of Dec 3 had two bots holding a bow and arrows
+// with skeletons 14 to 27 off and no volley, and nothing in the ledger said why.
+/// The nearest ranged foe within its shot range, with a bow and an arrow held, that `shot_foe`
+/// does not take, not yet in `state.passed`, and why: the bar first, then the foe list's rule
+/// (a ranged foe is shot only when out of melee reach, over the strike reach or shooting), then
+/// the leave-alone, then no arrow path. `None` when none, or when it would be shot.
+pub fn passed_shooter(
+    w: &World,
+    rules: &SurvivalRules,
+    state: &VolleyState,
+    soft: &[i32],
+    hard: &[i32],
+    tick: u64,
+) -> Option<(i32, EntityKind, f64, String)> {
+    if bow_uses(w).is_none() || bow::arrows(w) < 1 {
+        return None;
+    }
+    let body = w.body?;
+    let eye_y = body.pos[1] + physics::EYE_HEIGHT;
+    let (d, id, kind) = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && rules.ranged.contains(&e.kind) && !state.passed.contains(id))
+        .map(|(id, e)| (dist(body.pos, e.pos), *id, e.kind))
+        .filter(|(d, _, k)| *d <= max_range(*k, rules))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
+    let e = w.entities.get(&id)?;
+    let why = if let Some(b) = bar(w, rules, id, kind, state.refused(id, tick), true) {
+        format!("barred: {b:?}")
+    } else if !(soft.contains(&id) || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)) {
+        "not shooting, not over the strike reach, not out of melee reach".to_owned()
+    } else if hard.contains(&id) {
+        "left alone".to_owned()
+    } else if let Err(m) = aim_at(w, body.pos, e, max_range(kind, rules)) {
+        format!("no arrow path: {m:?}")
+    } else {
+        return None;
+    };
+    Some((id, kind, d, why))
+}
+// <<< 76
+
 pub fn shot_foe(
     w: &World,
     rules: &SurvivalRules,
