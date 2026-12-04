@@ -53,7 +53,7 @@ nearer = 4.0
 overrun = 2.0
 # The judge's switch (LOOP section 2.5): false takes no detour and completes no ruin, while the
 # sightings are still noted, so the off arm reads like the on arm.
-enabled = true
+enabled = false
 
 # --- What each structure is, from its markers ---
 # markers: [block name or #tag, weight]. A structure's confidence is 1 minus the product of
