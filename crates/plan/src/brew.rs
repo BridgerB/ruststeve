@@ -697,6 +697,13 @@ const WART_NONE_MAX: u32 = 3;
 const WART_SEARCH_HEIGHT: i32 = 16;
 /// Our own: floors asked for a route each wart search (`hunt::CANDIDATES`' budget).
 const WART_SEARCH_TRIES: usize = 8;
+/// Our own: tunnels a wart search may begin when no seen floor has a walk. Race 47292262325
+/// (probe 47307785758, navmap at b03's tick 25,560): the far-fortress wings at z -418 are cut by
+/// 14 blocks of netherrack, every walk west ended Partial within the far walk's 40,000 nodes, and
+/// the only walked way (200,000 nodes) ran 431 cells round by z -526; a tunnel is about 60.
+const WART_TUNNELS: u32 = 3;
+/// Our own: within this of the tunnel's floor (on the plane) it is reached (`stronghold`'s 4).
+const WART_TUNNEL_NEAR: f64 = 4.0;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -809,6 +816,12 @@ pub struct Leg {
     pub wart_none_noted_at: u64,
     #[serde(default)]
     pub wart_none: u32,
+    /// Issue 85d: the floor a wart search tunnels to (no walk reached any seen floor), and the
+    /// tunnels begun.
+    #[serde(default)]
+    pub wart_tunnel: Option<Cell>,
+    #[serde(default)]
+    pub wart_tunnels: u32,
     /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
     #[serde(default)]
     pub awaiting_cream: bool,
@@ -1131,6 +1144,10 @@ impl crate::Plan {
         }
         let body = w.body?;
         let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
+            return Some(t);
+        }
+        let rules = &self.potions.rules;
         let r = rules.wart_search_reach;
         let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
         let air = |c: Cell| matches!(at(c), Some(B::Air | B::CaveAir));
@@ -1180,6 +1197,7 @@ impl crate::Plan {
             .take(WART_SEARCH_TRIES)
             .collect();
         let tried = seen.len();
+        let farthest = seen.first().copied();
         for stand in seen {
             let goal = crate::path::Goal::Near {
                 pos: stand,
@@ -1250,6 +1268,28 @@ impl crate::Plan {
         }
         // Where the bot stands when nothing is walked to is covered too (other legs move it).
         self.potions.wart_walked.push((fx, fy, fz));
+        // Floors seen and none walked to: the one farthest from the ground covered is tunnelled
+        // to (the wings of a fortress can be cut by rock a walk goes far round).
+        if let Some(floor) = farthest
+            && self.potions.wart_tunnels < WART_TUNNELS
+        {
+            self.potions.wart_tunnels += 1;
+            self.potions.wart_walks += 1;
+            self.potions.tasks += 1;
+            self.potions.wart_tunnel = Some(floor);
+            self.note(
+                tick,
+                format!("wart search: tunnel to {floor:?}"),
+                format!(
+                    "{total} brick floors within {r}, {tried} seen tried, none with a walk; \
+                     tunnel {} of {WART_TUNNELS}",
+                    self.potions.wart_tunnels
+                ),
+            );
+            if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
+                return Some(t);
+            }
+        }
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
         // (race 47275609760: four bots ended "no wart" with no walk and no note).
         self.potions.wart_none += 1;
@@ -1264,6 +1304,35 @@ impl crate::Plan {
                 ),
             );
         }
+        None
+    }
+
+    /// Issue 85d: the wart search's tunnel, one stretch at a time: on while its floor is more
+    /// than `WART_TUNNEL_NEAR` off; reached or given up (the tunnel refuses it), it ends and its
+    /// floor counts as walked.
+    fn wart_tunnel_on(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        let floor = self.potions.wart_tunnel?;
+        if crate::path::octile(feet, floor) > WART_TUNNEL_NEAR {
+            let why = "no seen floor of the fortress had a walk".to_owned();
+            if let Some(t) = self.tunnel_toward(w, floor, ("the wart search", &why), tick) {
+                return Some(t);
+            }
+            self.note(
+                tick,
+                format!("wart search: tunnel to {floor:?} given up"),
+                format!("from {feet:?}"),
+            );
+        } else {
+            self.note(
+                tick,
+                format!("wart search: tunnelled to {floor:?}"),
+                format!("from {feet:?}"),
+            );
+        }
+        self.potions.wart_tunnel = None;
+        self.potions.wart_walked.push(floor);
+        // A new floor reached is new ground: the empty searches start again.
+        self.potions.wart_none = 0;
         None
     }
 

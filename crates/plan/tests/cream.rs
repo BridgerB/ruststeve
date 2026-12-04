@@ -254,3 +254,39 @@ fn unsafe_ground_still_walks_for_wart() {
     );
     assert_eq!(p.potions.wart_walks, 1, "{all:#?}");
 }
+
+/// Issue 85d: shut in by rock (a box of netherrack round the feet) in a fortress, the brick
+/// floors outside seen and none with a walk, the wart search tunnels to the farthest, noted and
+/// counted, and keeps tunnelling on the next look (race 47292262325: the far-fortress wings at
+/// z -418 cut by 14 blocks of netherrack, probe 47307785758).
+#[test]
+fn no_walk_to_any_floor_tunnels_to_one() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    for x in -2i32..=2 {
+        for z in -2i32..=2 {
+            for y in 64..=66 {
+                let inside = x.abs() < 2 && z.abs() < 2 && y < 66;
+                if !inside {
+                    w.step(&Event::Packet(S2c::BlockUpdate {
+                        pos: (x, y, z),
+                        state: state(BlockKind::Netherrack),
+                    }));
+                }
+            }
+        }
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("wart search: tunnel to")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_tunnels, 1, "{all:#?}");
+    assert!(p.potions.wart_tunnel.is_some(), "{all:#?}");
+    assert!(!all.iter().any(|n| n.contains("given up")), "{all:#?}");
+}
