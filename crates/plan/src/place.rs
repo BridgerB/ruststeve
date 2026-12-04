@@ -240,10 +240,39 @@ impl Place {
         };
         self.tried.push(c);
         self.at = Some((c, tick));
+        // A bucket has no use on a block: the server pours along the look (`handleUseItem`), so
+        // the use goes with `bucket_look` (race 47285061796: 14 pours sent as uses on the
+        // hole's floor, each `NoRoom` with no water).
+        if self.bucket() {
+            return (Some(Act::UseItem), PlaceStatus::Running);
+        }
         let act = Act::UseOn {
             pos: BlockPos::new(c.0, c.1 - 1, c.2),
             face: 1,
         };
         (Some(act), PlaceStatus::Running)
+    }
+
+    fn bucket(&self) -> bool {
+        matches!(self.item, ItemKind::WaterBucket | ItemKind::LavaBucket)
+    }
+
+    /// A bucket's place: the look at the top of the floor in the cell chosen (the controls carry
+    /// it on the use's tick), else none.
+    pub fn bucket_look(&self, w: &World) -> Option<(f64, f32)> {
+        if !self.bucket() {
+            return None;
+        }
+        let body = w.body?;
+        let c = self.at.map(|(c, _)| c).or_else(|| self.choose(w))?;
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        Some(crate::walk::look_at(
+            eye,
+            [
+                f64::from(c.0) + 0.5,
+                f64::from(c.1) + 0.02,
+                f64::from(c.2) + 0.5,
+            ],
+        ))
     }
 }

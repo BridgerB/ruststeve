@@ -113,3 +113,22 @@ fn bottles_and_a_bucket_begin_with_the_hole() {
     );
     assert_eq!(p.potions.pour, Some((1, 63, 0)));
 }
+
+/// The pour into the dug hole is a use of the bucket along the look (a bucket has no use on a
+/// block), the look down at the hole's floor (race 47285061796: 14 pours sent as uses on a block,
+/// none poured).
+#[test]
+fn the_pour_is_a_use_along_the_look_into_the_hole() {
+    let mut w = field();
+    w.inventory.slots.insert(36, (ItemKind::WaterBucket, 1));
+    w.inventory.slots.remove(&38);
+    set(&mut w, (1, 63, 0), BlockKind::Air);
+    let mut p =
+        plan::place::Place::into_cell(BlockKind::Water, ItemKind::WaterBucket, (1, 63, 0), 0);
+    let (yaw, pitch) = p.bucket_look(&w).unwrap();
+    assert!(pitch > 45.0, "{pitch}");
+    // Facing +x: Minecraft's yaw for east is -90.
+    assert!((yaw + 90.0).abs() < 1.0, "{yaw}");
+    let (act, _) = p.step(&w, 0);
+    assert_eq!(act, Some(world::Act::UseItem));
+}

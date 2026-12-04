@@ -2379,8 +2379,15 @@ impl Plan {
             }
             Task::Place(p) => {
                 let (act, status) = p.step(w, tick);
+                let look = p.bucket_look(w);
                 self.acts.extend(act);
-                return self.after_place(status, tick);
+                let c = self.after_place(status, tick);
+                // Issue 85c: a bucket's pour goes along the look.
+                return look.map_or(c, |(yaw, pitch)| Controls {
+                    yaw,
+                    pitch: Some(pitch),
+                    ..c
+                });
             }
             Task::Stairs(st) => {
                 let (c, act, status) = st.step(w, tick);

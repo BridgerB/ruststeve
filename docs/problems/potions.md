@@ -33,6 +33,12 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** every late snapshot on typecraft, pale-garden and cold since Dec 2 (16 nether, fortress and spawner snapshots read) holds no potion. The typecraft ready snapshot of race 47244713296 (lane 0) holds 3 glass bottles, unfilled: its bot (b06) tried one water source with no way to it nine times (`scoop failed: NoWay`) until the detour's cap, while the bottle branch ignored refusals. Pale-garden's lane of race 47099898451 saw no sand at all.
 - **Fix (first):** a bottle fill passes sources refused a while. Judged by racing typecraft from that ready snapshot.
 - **Fix (second):** the bottles need no water seen: with a water bucket held (every portal kit holds one), a hole is dug beside the feet, the bucket poured in, the bottles filled there, the water scooped back (`pour_step`, `pour_back`; tests/pour.rs).
+- **Recorded failure (second):** race 47285061796 (typecraft, from race 47259116950's gear snapshot, the lineage that reached the typecraft fortress): b01 and b03 crafted 3 glass bottles each; b03 dug the hole and sent 14 pours, every one `place failed: NoRoom`, no water. The pour was a use on the hole's floor, and a bucket has no use on a block: the server pours along the look.
+- **Fix (third):** a `Place` of a bucket sends a use with the look at the top of the hole's floor (`Place::bucket_look`; test `the_pour_is_a_use_along_the_look_into_the_hole`).
+
+## Wall 7. By the spawner, the brewing waited out its leg (85c)
+- **Recorded failure:** race 47287749488 (rods_7): the one bot left (three died to blazes by tick 2,140) noted "brewing waits for safe ground (a spawner within 18)" 20 times until the leg's cap, with water bottles and no wart: the wait held the wart walks too, and they were what led off that ground.
+- **Fix:** unsafe ground holds the stand and the brews only; the wart walk and search go on, noted "brewing walks off unsafe ground for wart" (test `unsafe_ground_still_walks_for_wart`).
 
 ## Wall 6. No wart ever reached in the far-fortress (85c)
 - **Needs:** nether wart in hand at the fortress, with water bottles.
