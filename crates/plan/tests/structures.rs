@@ -148,6 +148,36 @@ fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
     assert_eq!(p.events.len(), before, "{:#?}", &p.events[before..]);
 }
 
+/// Wall 8: a village gone to is never gone to again, though its first marker and its centre
+/// change as the bot moves and more of it is seen.
+#[test]
+fn a_village_gone_to_is_never_weighed_again_from_another_marker() {
+    let mut w = world(5, &[], [0.5, 64.0, 0.5]);
+    for x in [30, 50, 70] {
+        see(&mut w, (x, 64, 0), BlockKind::DirtPath, 10);
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.structures_gate(&w, Task::Idle, 100);
+    let taken = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure detour taken: village"))
+            .count()
+    };
+    assert_eq!(taken(&p), 1);
+    p.structures.trip = None;
+    p.structures
+        .visited
+        .insert((plan::structures::StructureKind::Village, (50, 64, 0)));
+    p.structures.weighed.clear();
+    // More of it, with an older marker than any before: another anchor.
+    for x in [20, 85] {
+        see(&mut w, (x, 64, 0), BlockKind::DirtPath, 5);
+    }
+    let _ = p.structures_gate(&w, Task::Idle, 200);
+    assert_eq!(taken(&p), 1, "{:#?}", p.events);
+}
+
 /// A marker buried in rock is never seen, so no structure is read from it.
 #[test]
 fn a_buried_marker_makes_no_structure() {
@@ -447,4 +477,285 @@ fn markers_wait_for_the_look_round_when_the_loads_rays_are_short() {
         "{:#?}",
         p.events
     );
+}
+
+/// Wall 8's (111, 78, 49): a structure chest up a wall that no walk reaches was sought again and
+/// again ("no way within reach") and never opened. After its fetch, a chest still unopened and
+/// out of reach gets a dug way (the travel tunnel), said with its leg, and is fetched from once
+/// more; the legs stop at `DIG_WAY_TRIES`.
+#[test]
+fn a_structure_chest_no_walk_reaches_gets_a_dug_way() {
+    const CHEST: (i32, i32, i32) = (14, 72, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> =
+        (64..72).map(|y| ((14, y, 0), BlockKind::Stone)).collect();
+    blocks.push((CHEST, BlockKind::Chest));
+    let mut w = world(3, &blocks, [0.5, 64.0, 0.5]);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::IronPickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 64));
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+    w.memory.record(seen, 5);
+    assert!(w.memory.chest(OVERWORLD, CHEST).is_some());
+    see(&mut w, (16, 64, 2), BlockKind::CryingObsidian, 10);
+    see(&mut w, (17, 64, 3), BlockKind::Netherrack, 11);
+    see(&mut w, (15, 64, 1), BlockKind::Obsidian, 12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let notes = |p: &Plan| {
+        p.events
+            .iter()
+            .map(|e| format!("{} ({})", e.what, e.why))
+            .collect::<Vec<_>>()
+    };
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(p.structures.trip.is_some(), "{:#?}", notes(&p));
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    // The fetch ended with the chest unopened (no walk reached it): a dug way, leg 1.
+    let t = p.structures_gate(&w, Task::Idle, 200);
+    let n = notes(&p);
+    assert!(
+        n.iter().any(
+            |e| e.starts_with("structure chest: dig a way to (14, 72, 0)")
+                && e.contains("leg 1 of")
+        ),
+        "{t:?} {n:#?}"
+    );
+    assert!(!matches!(t, Task::Idle | Task::Fetch(_)), "{t:?}");
+    assert_eq!(p.structures.dug.get(&CHEST), Some(&1));
+    // The leg over and the chest still out of reach: fetched from once more.
+    let t = p.structures_gate(&w, Task::Idle, 300);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    // Legs stop at the cap.
+    for tick in [400, 500, 600, 700, 800, 900] {
+        let _ = p.structures_gate(&w, Task::Idle, tick);
+    }
+    let legs = notes(&p)
+        .iter()
+        .filter(|e| e.starts_with("structure chest: dig a way to"))
+        .count();
+    assert_eq!(
+        legs as u32,
+        plan::structures::DIG_WAY_TRIES,
+        "{:#?}",
+        notes(&p)
+    );
+}
+
+/// Wall 9: a trip that arrived at a village's centre ended "arrived, 0 chests" (judge
+/// 46987365837, 11 of 21 village trips): its chests stand inside houses out of sight. Once
+/// arrived, the trip surveys: walks to the village's own markers, the rarest kind first, none
+/// within 8 blocks of the feet or of a stop made, each noted, and ends once none is left.
+#[test]
+fn an_arrived_village_trip_surveys_its_markers_rarest_first() {
+    let mut w = world(3, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (0, 64, 2), BlockKind::Bell, 10);
+    see(&mut w, (-3, 64, 0), BlockKind::DirtPath, 11);
+    see(&mut w, (3, 64, 0), BlockKind::DirtPath, 12);
+    see(&mut w, (0, 64, 22), BlockKind::DirtPath, 13);
+    see(&mut w, (-24, 64, 0), BlockKind::RedBed, 14);
+    see(&mut w, (24, 64, 0), BlockKind::RedBed, 15);
+    see(&mut w, (0, 64, -24), BlockKind::Lectern, 16);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let stops = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure survey: the village"))
+            .map(|e| e.what.clone())
+            .collect::<Vec<_>>()
+    };
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", p.events);
+    let s = stops(&p);
+    assert_eq!(s.len(), 1, "{s:#?}");
+    assert!(
+        s[0].ends_with("stop 1 of 8 at the lectern (0, 64, -24)"),
+        "{s:#?}"
+    );
+    for tick in [200, 300, 400] {
+        let t = p.structures_gate(&w, Task::Idle, tick);
+        assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", stops(&p));
+    }
+    let s = stops(&p);
+    assert!(s[1].ends_with("at the #beds (-24, 64, 0)"), "{s:#?}");
+    assert!(s[2].ends_with("at the #beds (24, 64, 0)"), "{s:#?}");
+    assert!(s[3].ends_with("at the dirt_path (0, 64, 22)"), "{s:#?}");
+    // None left (the bell and the near paths are within 8 of the feet): over, with the count.
+    let _ = p.structures_gate(&w, Task::Idle, 500);
+    assert!(p.structures.trip.is_none());
+    let over = p
+        .events
+        .iter()
+        .find(|e| e.what.starts_with("structure detour over: the village"))
+        .unwrap_or_else(|| unreachable!("{:#?}", p.events));
+    assert!(
+        over.why.starts_with("arrived, 4 survey stops"),
+        "{}",
+        over.why
+    );
+}
+
+/// Wall 11: a village's iron is in its smiths' chests, so the survey goes to their job blocks
+/// first (`survey_first`: smithing table, grindstone, blast furnace), before the rarest kind.
+#[test]
+fn a_village_survey_goes_to_the_smiths_job_blocks_first() {
+    let mut w = world(3, &[], [0.5, 64.0, 0.5]);
+    see(&mut w, (0, 64, 2), BlockKind::Bell, 10);
+    see(&mut w, (-3, 64, 0), BlockKind::DirtPath, 11);
+    see(&mut w, (3, 64, 0), BlockKind::DirtPath, 12);
+    see(&mut w, (0, 64, -24), BlockKind::Lectern, 16);
+    see(&mut w, (24, 64, 0), BlockKind::Grindstone, 17);
+    see(&mut w, (-24, 64, 0), BlockKind::SmithingTable, 18);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let stops = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("structure survey: the village"))
+            .map(|e| e.what.clone())
+            .collect::<Vec<_>>()
+    };
+    for tick in [100, 200, 300] {
+        let t = p.structures_gate(&w, Task::Idle, tick);
+        assert!(matches!(t, Task::Explore(_)), "{t:?} {:#?}", p.events);
+    }
+    let s = stops(&p);
+    assert!(
+        s[0].ends_with("at the smithing_table (-24, 64, 0)"),
+        "{s:#?}"
+    );
+    assert!(s[1].ends_with("at the grindstone (24, 64, 0)"), "{s:#?}");
+    assert!(s[2].ends_with("at the lectern (0, 64, -24)"), "{s:#?}");
+}
+
+/// Wall 12: a wreck's chest under its sunk deck (smoke 47121787808, wreck-treasure: 28 fetches
+/// "no way within reach"). The trip walks to the deck over a water cell within reach of the
+/// chest, then digs it open (no pickaxe: the deck is wood), each said, and fetches once more.
+#[test]
+fn a_chest_under_a_sunk_deck_gets_a_hole_in_the_deck() {
+    const CHEST: (i32, i32, i32) = (8, 60, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> = Vec::new();
+    for x in 7..=9 {
+        for z in -1..=1 {
+            for y in 60..=62 {
+                blocks.push(((x, y, z), BlockKind::Water));
+            }
+            blocks.push(((x, 63, z), BlockKind::SpruceSlab));
+        }
+    }
+    blocks.push((CHEST, BlockKind::Chest));
+    let near = |at: [f64; 3]| {
+        let mut w = world(3, &blocks, at);
+        let air = Some(state(BlockKind::Air));
+        let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+        let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+        w.memory.record(seen, 5);
+        see(&mut w, (12, 64, 2), BlockKind::CryingObsidian, 10);
+        see(&mut w, (13, 64, 3), BlockKind::Netherrack, 11);
+        see(&mut w, (11, 64, 1), BlockKind::Obsidian, 12);
+        w
+    };
+    let notes = |p: &Plan| {
+        p.events
+            .iter()
+            .map(|e| format!("{} ({})", e.what, e.why))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        plan::structures::deck_over(&near([0.5, 64.0, 0.5]), CHEST),
+        Some(((8, 62, 0), (8, 63, 0)))
+    );
+    // Far from the deck: the fetch fails, then a walk to the deck.
+    let w = near([0.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.structures_gate(&w, Task::Idle, 100);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    let t = p.structures_gate(&w, Task::Idle, 200);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|e| e.starts_with("structure chest: to the deck at (8, 63, 0) over (8, 60, 0)")),
+        "{t:?} {n:#?}"
+    );
+    assert!(matches!(t, Task::Explore(_)), "{t:?}");
+    // On the deck, within reach of it: the fetch once more, then the deck dug.
+    let w = near([8.5, 64.0, 2.5]);
+    let t = p.structures_gate(&w, Task::Idle, 300);
+    assert!(matches!(t, Task::Fetch(_)), "{t:?} {:#?}", notes(&p));
+    let t = p.structures_gate(&w, Task::Idle, 400);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|e| e.starts_with("structure chest: open the deck at (8, 63, 0) for (8, 60, 0)")),
+        "{t:?} {n:#?}"
+    );
+    assert!(matches!(t, Task::Dig(_)), "{t:?}");
+    assert_eq!(p.structures.holed.get(&CHEST), Some(&2));
+    // The dig stands in water on purpose: a water trap waits for it.
+    assert!(p.structures.in_deck_work(&t), "{t:?}");
+}
+
+/// Wall 12, the question the judge's lane 1 asked (race 47162920124: two deck blocks dug over
+/// the chest and the fetch still "no way within reach"): with the deck open over the water, does
+/// a walk from the deck reach the chest, and from which cells does a route start?
+#[test]
+fn a_hole_in_the_deck_and_the_walk_to_the_chest() {
+    const CHEST: (i32, i32, i32) = (8, 60, 0);
+    let mut blocks: Vec<((i32, i32, i32), BlockKind)> = Vec::new();
+    for x in 7..=9 {
+        for z in -1..=1 {
+            for y in 60..=62 {
+                blocks.push(((x, y, z), BlockKind::Water));
+            }
+            blocks.push(((x, 63, z), BlockKind::SpruceSlab));
+        }
+    }
+    blocks.push((CHEST, BlockKind::Chest));
+    blocks.push(((8, 63, 0), BlockKind::Air));
+    let mut found = Vec::new();
+    for at in [[8.5, 63.5, 1.5], [8.5, 64.0, 2.5], [8.5, 62.2, 0.5]] {
+        let w = world(3, &blocks, at);
+        let mut walk = plan::walk::Walk::to_block(CHEST, 0);
+        let reach = walk.route_now(&w, 0);
+        let water = (8, 62, 0);
+        let goals = [
+            Goal::Block { pos: water },
+            Goal::Xz { pos: water },
+            Goal::Near {
+                pos: water,
+                range: 1.0,
+            },
+        ];
+        let others: Vec<bool> = goals
+            .into_iter()
+            .map(|g| plan::walk::Walk::new(water, g, plan::walk::Arrive::Goal, 0).route_now(&w, 0))
+            .collect();
+        let feet = plan::path::stand_cell(&w, at);
+        eprintln!("from {at:?} (stand {feet:?}): to_block {reach}, block/xz/near water {others:?}");
+        found.push((at, reach));
+    }
+    // Printed for the probe: from the slab and the water a route; from the full block beside
+    // the deck none (probe 47170433739), so the fetch steps into the water straight.
+    eprintln!("deck hole routes: {found:?}");
+    assert!(found[2].1, "{found:?}");
+    let mut w = world(3, &blocks, [8.5, 64.0, 2.5]);
+    let air = Some(state(BlockKind::Air));
+    let n = [Some(state(BlockKind::Stone)), air, air, air, air, air];
+    let seen = Seen::check(OVERWORLD, CHEST, state(BlockKind::Chest), n, RAY).unwrap();
+    w.memory.record(seen, 5);
+    let mut f = plan::stash::Fetch::new(&w, CHEST, &[(data::ItemKind::IronIngot, 64)], 0)
+        .unwrap_or_else(|| unreachable!("a fetch"));
+    let (c, _, status) = f.step(&w, 1);
+    assert!(
+        f.0.notes
+            .iter()
+            .any(|n| n.contains("no route; a step straight into the water at (8, 62, 0)")),
+        "{:?} {status:?}",
+        f.0.notes
+    );
+    assert!(!c.forward, "the step is set up still: {c:?}");
+    let (c, _, status) = f.step(&w, 2);
+    assert!(c.forward, "{c:?} {status:?}");
 }

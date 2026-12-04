@@ -29,6 +29,9 @@ pub struct Chunk {
     pub cx: i32,
     pub cz: i32,
     sections: Vec<Section>,
+    /// Its block entities that name a loot table not yet rolled (issue 84: a structure chest's
+    /// `LootTable`, kept until a player opens it): the cell, the entity id and the table.
+    pub loot: Vec<((i32, i32, i32), String, String)>,
 }
 
 /// A named root (a file's NBT) read as the network's anonymous root.
@@ -132,7 +135,27 @@ fn chunk(root: &Nbt) -> Option<Chunk> {
         _ => Vec::new(),
     };
     sections.sort_by_key(|s| s.y);
-    Some(Chunk { cx, cz, sections })
+    let loot = match root.get("block_entities") {
+        Some(Nbt::List(es)) => es
+            .iter()
+            .filter_map(|e| {
+                let table = e.get("LootTable").and_then(Nbt::as_str)?.to_owned();
+                let id = e.get("id").and_then(Nbt::as_str).unwrap_or("?").to_owned();
+                Some((
+                    (int(e.get("x"))?, int(e.get("y"))?, int(e.get("z"))?),
+                    id,
+                    table,
+                ))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(Chunk {
+        cx,
+        cz,
+        sections,
+        loot,
+    })
 }
 
 /// Every generated chunk of a region file (`status` full or not: a strip point forceloaded is
