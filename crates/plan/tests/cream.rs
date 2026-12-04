@@ -558,6 +558,36 @@ fn no_wood_in_sight_looks_for_a_nether_forest() {
     assert!(p.potions.table_forest_legs >= 1, "{all:#?}");
 }
 
+/// Issue 85h: the same wait by an awake spawner takes no wood leg; the hold is noted (race
+/// 47397782430's b06 began a leg with a piglin shooting and died to piglin arrows; potions.md
+/// wall 12).
+#[test]
+fn no_wood_leg_on_unsafe_ground() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (6, 64, 0),
+        state: state(BlockKind::Spawner),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::cover::unsafe_to_work(&w).is_some());
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: wood leg held: not safe")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.table_forest_legs, 0, "{all:#?}");
+}
+
 /// Issue 85g: a wart tunnel's floor reached starts the leg again (its cap was held off while it
 /// tunnelled) and the search waits a look round before it walks anywhere (race 47389170492's
 /// b07 came out 24 blocks from the garden, walked back east 76 blocks in that tick, and its

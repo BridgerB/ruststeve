@@ -922,6 +922,9 @@ pub struct Leg {
     pub wart_held_noted_at: u64,
     #[serde(default)]
     pub wart_cover_walks: u32,
+    /// Issue 85h: the next tick a Nether-wood leg held for a shooter or a spawner may be noted.
+    #[serde(default)]
+    pub forest_held_noted_at: u64,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -1998,6 +2001,23 @@ impl crate::Plan {
         }
         let survival = self.table.as_ref()?.survival.clone();
         if w.player.health? < survival.engage_health.max(survival.danger_health) {
+            return None;
+        }
+        // Not under a shooter's eye or by an awake spawner: race 47397782430's b06 began its
+        // second leg at full health with a piglin shooting (1 shooter in range), walked on into
+        // three piglins and died to their arrows 1,100 ticks later (potions.md wall 12).
+        if let Some(why) = crate::cover::unsafe_to_work(w) {
+            if tick >= self.potions.forest_held_noted_at {
+                self.potions.forest_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "brewing: wood leg held: not safe".to_owned(),
+                    format!(
+                        "{why}; leg {} of {TABLE_FOREST_LEGS} taken",
+                        self.potions.table_forest_legs
+                    ),
+                );
+            }
             return None;
         }
         let t = self.explore_walk(w, tick, "brewing: look for Nether wood")?;
