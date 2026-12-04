@@ -578,6 +578,37 @@ pub fn spike_for(w: &World, geography: &[Spike], pos: [f64; 3]) -> Option<Spike>
         .or_else(|| spike_by_rule(cx, cz, by))
 }
 
+/// Where `spike_for` reads the spike of the crystal standing over `centre` from (the pillar's
+/// note, so the rule's firings are counted): "geography", "blocks", "the jar's rule", or "none".
+pub fn spike_source(w: &World, geography: &[Spike], centre: [i32; 2]) -> &'static str {
+    let Some(pos) = w
+        .entities
+        .values()
+        .filter(|e| !e.dead && e.kind == data::EntityKind::EndCrystal)
+        .map(|e| e.pos)
+        .find(|p| {
+            (p[0].floor() as i32 - centre[0]).abs() <= 1
+                && (p[2].floor() as i32 - centre[1]).abs() <= 1
+        })
+    else {
+        return "none";
+    };
+    let (cx, cz) = (pos[0].floor() as i32, pos[2].floor() as i32);
+    let by = (pos[1] + 0.01).floor() as i32 - 1;
+    if geography
+        .iter()
+        .any(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1)
+    {
+        "geography"
+    } else if spike_seen(w, cx, cz, by).is_some() {
+        "blocks"
+    } else if spike_by_rule(cx, cz, by).is_some() {
+        "the jar's rule"
+    } else {
+        "none"
+    }
+}
+
 /// The spike read from its blocks seen: bedrock at (cx, by, cz), obsidian out along +x under it.
 fn spike_seen(w: &World, cx: i32, cz: i32, by: i32) -> Option<Spike> {
     if crate::cast::seen(w, (cx, by, cz)) != Some(BlockKind::Bedrock) {
@@ -2970,7 +3001,8 @@ impl Plan {
                     tick,
                     format!("spikes: pillar up from {feet:?}"),
                     format!(
-                        "to feet {top} for the spike at {centre:?} along {axis:?}; health {health:?}, the dragon {:?}",
+                        "to feet {top} for the spike at {centre:?} along {axis:?} (read by {}); health {health:?}, the dragon {:?}",
+                        spike_source(w, &self.spikes.geography, centre),
                         d.map(|d| (d.dist, d.phase))
                     ),
                 );
