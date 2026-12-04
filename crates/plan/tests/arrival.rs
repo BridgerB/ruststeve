@@ -314,12 +314,12 @@ fn hungry_with_no_animal_the_legs_hold_a_bearing_chosen_from_what_was_seen() {
 fn hungry_with_a_cow_in_sight_past_the_hunt_the_leg_heads_for_it() {
     let mut w = world([8.5, 96.0, 8.5]);
     hungry_by_day(&mut w);
-    // West of the feet, 40 off: past the hunt's reach (24), in sight over the bare plain.
+    // East of the feet, 54 off: past the starving hunt's reach (48), in sight over the bare plain.
     w.step(&Event::Packet(S2c::AddEntity {
         id: 77,
         uuid: [0; 16],
         kind: data::EntityKind::Cow.id(),
-        x: -31.5,
+        x: 62.5,
         y: 96.0,
         z: 8.5,
         velocity: [0.0; 3],
@@ -332,4 +332,34 @@ fn hungry_with_a_cow_in_sight_past_the_hunt_the_leg_heads_for_it() {
         walk.is_some_and(|(_, why)| why.contains("Cow in sight")),
         "{notes:?}"
     );
+}
+
+/// Seeds wall 5: the way up from a portal room is read from the bot's own walked trail (its
+/// stairs dug down), never the `typecraft` lineage's points: legs of at most `TRAIL_RISE` up the
+/// stairs, the last out under the sky. With nothing walked over the feet, no way (the dry stairs).
+#[test]
+fn the_way_up_is_read_from_the_stairs_the_bot_walked() {
+    let mut w = world([-19.5, 60.0, 8.5]);
+    assert!(plan::end_portal::trail_way(&w, (-20, 60, 8)).is_empty());
+    // A stair cut from (-20, 60, 8) up +x to the surface at y 96: feet, head and one over each.
+    for k in 0..=36 {
+        let (x, y) = (-20 + k, 60 + k);
+        for dy in 0..=2 {
+            set(&mut w, (x, y + dy, 8), BlockKind::Air);
+        }
+        w.memory.trail_mut().walk(home::OVERWORLD, (x, y, 8));
+    }
+    let way = plan::end_portal::trail_way(&w, (-20, 60, 8));
+    assert!(way.len() >= 6, "{way:?}");
+    let mut at = (-20, 60, 8);
+    for p in &way {
+        assert!(
+            p.1 > at.1 && p.1 - at.1 <= plan::end_portal::TRAIL_RISE,
+            "{way:?}"
+        );
+        at = *p;
+    }
+    let top = *way.last().unwrap();
+    assert!(top.1 >= 94, "{way:?}");
+    assert!(world::stage::open_sky_at(&w, top), "{way:?}");
 }

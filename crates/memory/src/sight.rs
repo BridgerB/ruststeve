@@ -485,6 +485,16 @@ impl Trail {
         keep(&mut self.rayed, dimension, c)
     }
 
+    /// The walked cells on record in one chunk column, in key order (seeds wall 5: the bot's own
+    /// stairs read back as its way up).
+    pub fn walked_in_column(&self, dimension: &str, column: (i32, i32)) -> Vec<Cell> {
+        self.walked
+            .get(dimension)
+            .and_then(|columns| columns.get(&column))
+            .map(|set| set.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
     pub fn walked(&self, dimension: &str, c: Cell) -> bool {
         holds(&self.walked, dimension, c)
     }

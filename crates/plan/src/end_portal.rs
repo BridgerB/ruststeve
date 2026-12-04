@@ -40,9 +40,11 @@ pub const STAND_MARGIN: f64 = 0.4;
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct EndKitRules {
-    /// The top of the bot's own stairs down to the room (the frontier's ledger).
+    /// The top of the bot's own stairs down to the room, and the way's points under it from the
+    /// room up (its legs' ends): read only with `way` set (seeds wall 5: they were the
+    /// `typecraft` frontier's, from race 45800967549 lane 4's ledger, the off arm's values). With
+    /// `way` empty the way is the bot's own (`trail_way`) and the top where it came out.
     pub way_up: [i32; 3],
-    /// The way's points under it, from the room up (its legs' ends).
     pub way: Vec<[i32; 3]>,
     /// Walks to one way point before it is skipped.
     pub up_walks: u32,
@@ -59,6 +61,10 @@ pub struct EndKitRules {
     /// reached.
     pub wood_points: Vec<[i32; 2]>,
     pub point_reach: f64,
+    /// With no look points set (`wood_points`, `bow_points`, `pumpkin_points` all empty), the
+    /// look points are this far out round the stairs' top, north, east, south and west at each
+    /// (seeds wall 5; `look_points`).
+    pub look_ring: Vec<i32>,
     /// Stone (or better) pickaxes held after the row.
     pub stone_pickaxes: i32,
     /// Food eaten up to.
@@ -148,31 +154,17 @@ pub struct EndKitRules {
 impl Default for EndKitRules {
     fn default() -> Self {
         Self {
-            way_up: [1608, 63, -32],
-            way: vec![
-                [1620, 17, -36],
-                [1609, 23, -38],
-                [1602, 27, -38],
-                [1596, 33, -38],
-                [1590, 39, -38],
-                [1596, 45, -38],
-                [1602, 51, -38],
-                [1608, 57, -38],
-            ],
+            way_up: [0, 0, 0],
+            way: Vec::new(),
             up_walks: 3,
             logs: 14,
             log_reach: 48.0,
             log_rise: 16,
             log_walks: 24,
             look_walks: 24,
-            wood_points: vec![
-                [1530, -45],
-                [1610, -130],
-                [1610, 60],
-                [1700, -35],
-                [1420, -70],
-            ],
+            wood_points: Vec::new(),
             point_reach: 12.0,
+            look_ring: vec![60, 100],
             stone_pickaxes: 3,
             fed: 20,
             eat_tasks: 12,
@@ -280,6 +272,14 @@ pub struct EndPortalState {
     pub failures_seen: u64,
     pub up_walks: u32,
     pub climb_noted: bool,
+    // >>> seeds wall 5
+    /// The bot's own way up (`trail_way`), read once when the climb begins with no `[end_kit]
+    /// way` set; and the stairs' top, the feet where the up phase came out under the sky.
+    #[serde(default)]
+    pub own_way: Option<Vec<Cell>>,
+    #[serde(default)]
+    pub top: Option<Cell>,
+    // <<< seeds wall 5
     /// The way point walked to next, and whether a surface phase is climbing back up.
     pub way_at: Option<usize>,
     pub reclimb: bool,
@@ -874,6 +874,65 @@ fn flat(a: Cell, b: Cell) -> f64 {
     f64::from((a.0 - b.0).pow(2) + (a.2 - b.2).pow(2)).sqrt()
 }
 
+// >>> seeds wall 5 (docs/problems/seeds.md): the way up read from the bot's own trail, never the
+// typecraft lineage's stairs.
+/// A leg of the own way rises at most this: the frontier's own stairs' legs rose 4 to 6 (the old
+/// `[end_kit] way`, race 45800967549 lane 4's ledger).
+pub const TRAIL_RISE: i32 = 6;
+/// A leg of the own way reaches at most this flat: that way's legs were 6 to 12 apart.
+pub const TRAIL_FLAT: f64 = 12.0;
+/// Chunk columns round the feet the walked trail is read in (a leg of `TRAIL_FLAT` crosses at
+/// most one; the stairs from the surface to a room at y 17 ran 18 flat).
+pub const TRAIL_COLUMNS: i32 = 3;
+
+/// The bot's own way up from `feet`, from the cells it walked (memory's trail): from the feet,
+/// each point the highest stand on record (a walked cell clear at the feet and the head, solid
+/// under) within `TRAIL_RISE` over the last point and `TRAIL_FLAT` flat of it, the nearest flat
+/// on a tie, to the first under the open sky (`open_sky_at`). Empty with no stand over the feet
+/// on record. The last point is the way's top. Pure over the world.
+pub fn trail_way(w: &World, feet: Cell) -> Vec<Cell> {
+    let Some(dim) = w.dimension.as_ref() else {
+        return Vec::new();
+    };
+    let trail = w.memory.trail();
+    let mut cells = path::Cells::new(w);
+    let (cx, cz) = (feet.0 >> 4, feet.2 >> 4);
+    let mut stands: Vec<Cell> = Vec::new();
+    for dx in -TRAIL_COLUMNS..=TRAIL_COLUMNS {
+        for dz in -TRAIL_COLUMNS..=TRAIL_COLUMNS {
+            for c in trail.walked_in_column(&dim.name, (cx + dx, cz + dz)) {
+                if c.1 > feet.1
+                    && cells.at(c) == path::Class::Clear
+                    && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
+                    && cells.at((c.0, c.1 - 1, c.2)) == path::Class::Solid
+                {
+                    stands.push(c);
+                }
+            }
+        }
+    }
+    let mut way: Vec<Cell> = Vec::new();
+    let mut at = feet;
+    while !world::stage::open_sky_at(w, at) {
+        let next = stands
+            .iter()
+            .filter(|c| c.1 > at.1 && c.1 <= at.1 + TRAIL_RISE && flat(at, **c) <= TRAIL_FLAT)
+            .min_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then(flat(at, **a).total_cmp(&flat(at, **b)))
+                    .then(a.cmp(b))
+            })
+            .copied();
+        let Some(c) = next else {
+            break;
+        };
+        way.push(c);
+        at = c;
+    }
+    way
+}
+// <<< seeds wall 5
+
 impl Plan {
     /// A dimension change: the task in hand ended and the traps' belief cleared, noted
     /// "dimension changed (task ended)". The first tick only records the dimension.
@@ -905,6 +964,63 @@ impl Plan {
             .map(|t| t.end_kit.clone())
             .unwrap_or_default()
     }
+
+    // >>> seeds wall 5
+    /// The way from the room up, the top last: `[end_kit] way` and `way_up` when the way is set
+    /// (the off arm), else the bot's own: `trail_way` from `feet`, read once (noted "end kit:
+    /// its own way from the trail"), then the stairs' top once known.
+    fn kit_way(&mut self, w: &World, r: &EndKitRules, feet: Cell, tick: u64) -> Vec<Cell> {
+        if !r.way.is_empty() {
+            return r
+                .way
+                .iter()
+                .chain(std::iter::once(&r.way_up))
+                .map(|p| (p[0], p[1], p[2]))
+                .collect();
+        }
+        if self.end_portal.own_way.is_none() {
+            let v = trail_way(w, feet);
+            self.note(
+                tick,
+                "end kit: its own way from the trail".to_owned(),
+                format!("{} points from {feet:?} up to {:?}", v.len(), v.last()),
+            );
+            self.end_portal.own_way = Some(v);
+        }
+        let mut v = self.end_portal.own_way.clone().unwrap_or_default();
+        if let Some(t) = self.end_portal.top
+            && v.last() != Some(&t)
+        {
+            v.push(t);
+        }
+        v
+    }
+
+    /// The stairs' top: `[end_kit] way_up` with the way set (the off arm), else where the up
+    /// phase came out under the sky, else the own way's last point.
+    pub(crate) fn kit_top(&self, r: &EndKitRules) -> Option<Cell> {
+        if !r.way.is_empty() {
+            return Some((r.way_up[0], r.way_up[1], r.way_up[2]));
+        }
+        self.end_portal
+            .top
+            .or_else(|| self.end_portal.own_way.as_ref()?.last().copied())
+    }
+
+    /// The look points: the first of `lists` that is set, else `look_ring` round the stairs'
+    /// top (round `feet` with no top), north, east, south and west at each distance.
+    fn look_points(&self, r: &EndKitRules, lists: &[&Vec<[i32; 2]>], feet: Cell) -> Vec<[i32; 2]> {
+        if let Some(v) = lists.iter().find(|v| !v.is_empty()) {
+            return (*v).clone();
+        }
+        let c = self.kit_top(r).unwrap_or(feet);
+        r.look_ring
+            .iter()
+            .flat_map(|d| [(0, -d), (*d, 0), (0, *d), (-d, 0)])
+            .map(|(dx, dz)| [c.0 + dx, c.2 + dz])
+            .collect()
+    }
+    // <<< seeds wall 5
 
     fn end_kit_note(&mut self, tick: u64, what: String, w: &World) {
         let line = kit_line(w);
@@ -1050,6 +1166,11 @@ impl Plan {
     fn end_kit_up(&mut self, w: &World, r: &EndKitRules, tick: u64) -> Option<Task> {
         if world::stage::open_sky(w) {
             let feet = w.body.map(|b| path::feet_cell(b.pos));
+            // >>> seeds wall 5: the stairs' top is where the bot came out.
+            if self.end_portal.top.is_none() {
+                self.end_portal.top = feet;
+            }
+            // <<< seeds wall 5
             self.end_kit_advance(w, tick, &format!("on the surface at {feet:?}"));
             return None;
         }
@@ -1062,13 +1183,8 @@ impl Plan {
         // The way: the legs' ends from the room up, then the stairs' top; walked a leg at a time
         // from the point after the nearest one (a single route of 100 cells through the stairs
         // and the tunnel ran out of the search's budget).
-        let way: Vec<Cell> = r
-            .way
-            .iter()
-            .chain(std::iter::once(&r.way_up))
-            .map(|p| (p[0], p[1], p[2]))
-            .collect();
         let feet = path::stand_cell(w, w.body?.pos);
+        let way = self.kit_way(w, r, feet, tick);
         let near = |a: Cell, b: Cell| path::octile(a, b) + f64::from((a.1 - b.1).abs());
         if self.end_portal.way_at.is_none() {
             let i = way
@@ -1233,7 +1349,7 @@ impl Plan {
         // from the trees to (1597, 47, -38), and the wood's legs then tunnelled by hand): up again
         // first, by the same way.
         let feet = path::feet_cell(w.body?.pos);
-        if feet.1 < r.way_up[1] - 4 && !world::stage::open_sky(w) {
+        if self.kit_top(r).is_some_and(|t| feet.1 < t.1 - 4) && !world::stage::open_sky(w) {
             if !self.end_portal.reclimb {
                 self.end_portal.reclimb = true;
                 self.end_portal.way_at = None;
@@ -1675,11 +1791,11 @@ impl Plan {
             self.refused_prey.push(id);
         }
         // None in sight: the overland's legs to the next look point.
-        let points = if r.bow_points.is_empty() {
-            &r.wood_points
-        } else {
-            &r.bow_points
-        };
+        let points = self.look_points(
+            r,
+            &[&r.bow_points, &r.wood_points],
+            path::feet_cell(body.pos),
+        );
         let Some(p) = points.get(self.end_portal.bow_point).copied() else {
             let line = bow_line(w);
             self.end_kit_advance(
@@ -1932,7 +2048,7 @@ impl Plan {
             return Vec::new();
         };
         let feet = path::feet_cell(body.pos);
-        let top = (r.way_up[0], r.way_up[1], r.way_up[2]);
+        let top = self.kit_top(r).unwrap_or(feet);
         let (cx, cz) = (feet.0 >> 4, feet.2 >> 4);
         let mut v: Vec<Cell> = Vec::new();
         for dx in -crate::SEARCH_COLUMNS..=crate::SEARCH_COLUMNS {
@@ -1993,7 +2109,7 @@ impl Plan {
         }
         let body = w.body?;
         let feet = path::feet_cell(body.pos);
-        let top = (r.way_up[0], r.way_up[1], r.way_up[2]);
+        let top = self.kit_top(r).unwrap_or(feet);
         // Memory's pumpkins (sightings need an exposed face: strict no X-ray) within the radius
         // of the stairs' top, each noted once.
         for c in self.pumpkins_on_record(w, r) {
@@ -2219,17 +2335,17 @@ impl Plan {
     /// No pumpkin seen: the overland's legs to the next look point (`pumpkin_points`, else the
     /// bow's); over (noted) when the points are spent.
     fn pumpkin_look(&mut self, w: &World, r: &EndKitRules, tick: u64) -> Option<Task> {
-        let points = if r.pumpkin_points.is_empty() {
-            &r.bow_points
-        } else {
-            &r.pumpkin_points
-        };
+        let body = w.body?;
+        let points = self.look_points(
+            r,
+            &[&r.pumpkin_points, &r.bow_points, &r.wood_points],
+            path::feet_cell(body.pos),
+        );
         let Some(p) = points.get(self.end_portal.pumpkin_point).copied() else {
             let n = points.len();
             self.pumpkin_give_up(w, &format!("none seen at {n} look points"), tick);
             return None;
         };
-        let body = w.body?;
         let p = [f64::from(p[0]), f64::from(p[1])];
         let dd = (p[0] - body.pos[0]).hypot(p[1] - body.pos[2]);
         if dd <= r.point_reach
@@ -2286,7 +2402,10 @@ impl Plan {
         let feet = path::feet_cell(w.body?.pos);
         // A hut is on the surface: in the bot's own stairs a wall is no hut (race 45877404722
         // lane 0 dug its stair's side at (1591, 39, -38)).
-        if feet.1 < self.end_rules().way_up[1] - 8 {
+        if self
+            .kit_top(&self.end_rules())
+            .is_some_and(|t| feet.1 < t.1 - 8)
+        {
             return None;
         }
         let mut cells = path::Cells::new(w);
@@ -2416,7 +2535,8 @@ impl Plan {
                 )
             })
             .or_else(|| {
-                r.wood_points.get(self.end_portal.wood_point).map(|p| {
+                let points = self.look_points(r, &[&r.wood_points], path::feet_cell(body.pos));
+                points.get(self.end_portal.wood_point).map(|p| {
                     (
                         [f64::from(p[0]), f64::from(p[1])],
                         format!("wood point {}", self.end_portal.wood_point),
@@ -2704,8 +2824,10 @@ impl Plan {
             // >>> E8 (issue 20, the bow line): far off its stairs (the bow's look points, race
             // 46053975527 lane 1 at (1522, 65, -32), 86 off), the frames are out of the search:
             // the overland's legs back to the stairs' top first.
-            let top = [f64::from(r.way_up[0]) + 0.5, f64::from(r.way_up[2]) + 0.5];
             let pos = w.body?.pos;
+            let top = self.kit_top(r).map_or([pos[0], pos[2]], |t| {
+                [f64::from(t.0) + 0.5, f64::from(t.2) + 0.5]
+            });
             let off = (pos[0] - top[0]).hypot(pos[2] - top[1]);
             if off > 48.0 {
                 if self
@@ -2834,12 +2956,7 @@ impl Plan {
             return None;
         }
         // <<< kit down
-        let way: Vec<Cell> = r
-            .way
-            .iter()
-            .chain(std::iter::once(&r.way_up))
-            .map(|p| (p[0], p[1], p[2]))
-            .collect();
+        let way = self.kit_way(w, r, feet, tick);
         let near = |a: Cell, b: Cell| path::octile(a, b) + f64::from((a.1 - b.1).abs());
         if self.end_portal.down_at.is_none() {
             let i = way

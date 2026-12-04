@@ -287,11 +287,18 @@ pub fn open_sky(w: &World) -> bool {
     let Some(body) = w.body else {
         return false;
     };
-    let (x, y, z) = (
-        body.pos[0].floor() as i32,
-        body.pos[1].floor() as i32,
-        body.pos[2].floor() as i32,
-    );
+    open_sky_at(
+        w,
+        (
+            body.pos[0].floor() as i32,
+            body.pos[1].floor() as i32,
+            body.pos[2].floor() as i32,
+        ),
+    )
+}
+
+/// `open_sky` for feet in the cell `(x, y, z)`.
+pub fn open_sky_at(w: &World, (x, y, z): (i32, i32, i32)) -> bool {
     let tree = |k: data::BlockKind| {
         ["leaves", "logs"]
             .iter()

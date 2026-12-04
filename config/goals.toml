@@ -1317,11 +1317,16 @@ provides = [["item:stone_pickaxe", 3], ["item:iron_sword", 1], ["item:iron_boots
 # The top of the bot's own stairs down to the room: race 45800967549 lane 4's ledger at tick
 # 43,720, "stronghold stairs down leg 1 ... from (1608, 63, -32)"; its stairs and tunnel from there
 # to the room's floor at (1624, 17, -36) are cells it dug (ticks 43,720 to 55,560).
-way_up = [1608, 63, -32]
 # The way's points under the top, from the room up: the same ledger's leg starts (stronghold stairs
 # down legs 7 to 2 at ticks 46,180 to 44,120, and the tunnel's start at (1609, 23, -38), tick 49,480)
 # and the tunnel's end at the room's wall, (1620, 17, -36) at tick 53,460.
-way = [[1620, 17, -36], [1609, 23, -38], [1602, 27, -38], [1596, 33, -38], [1590, 39, -38], [1596, 45, -38], [1602, 51, -38], [1608, 57, -38]]
+# Seeds wall 5 (docs/problems/seeds.md): those are typecraft's places, so both are unset and the bot
+# reads its own way up from the cells it walked (plan::end_portal::trail_way), the top where it
+# comes out under the sky. The off arm sets them back:
+# way_up = [1608, 63, -32]
+# way = [[1620, 17, -36], [1609, 23, -38], [1602, 27, -38], [1596, 33, -38], [1590, 39, -38], [1596, 45, -38], [1602, 51, -38], [1608, 57, -38]]
+way_up = [0, 0, 0]
+way = []
 # Walks to one way point before it is skipped (a walk ends at its timeout, a partial route, or a
 # fight with the spawner's silverfish cutting it; the frontier bot fought 10 in its first 800 ticks).
 up_walks = 3
@@ -1342,8 +1347,13 @@ log_walks = 24
 # plains), then 100 north, south and east of the stairs' top, then further west; race
 # 45873894148 saw no log within 48 of the top (plains and a river).
 look_walks = 24
-wood_points = [[1530, -45], [1610, -130], [1610, 60], [1700, -35], [1420, -70]]
+# Seeds wall 5: those points are typecraft's ([[1530, -45], [1610, -130], [1610, 60], [1700, -35],
+# [1420, -70]], the off arm's); unset, the look points are look_ring round the stairs' top.
+wood_points = []
 point_reach = 12.0
+# Look points 60 out round the stairs' top, north, east, south, west, then 100 out (the bow's
+# points below, race 46060386538: the wood points went to 190 off and the way back was lost).
+look_ring = [60, 100]
 stone_pickaxes = 3
 # Eaten to 20 before the End: no food grows there (the plan, risk 8).
 fed = 20
@@ -1388,8 +1398,10 @@ bow_fails = 24
 # Chickens and spiders hunted within 48 (the forest base's stem_radius, as log_reach).
 bow_radius = 48.0
 # Look points 60 out round the stairs' top (1608, -32), north, east, south, west, then 100 out:
-# the wood points went to 190 off and the way back was lost (race 46060386538).
-bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [1708, -32], [1608, 68], [1508, -32]]
+# the wood points went to 190 off and the way back was lost (race 46060386538). Seeds wall 5: that
+# ring is look_ring round the top the bot came out at; the typecraft points are the off arm's:
+# bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [1708, -32], [1608, 68], [1508, -32]]
+bow_points = []
 # <<< E8
 
 # >>> pumpkin (issue 80, docs/problems/pumpkin.md): a carved pumpkin worn from the way down
