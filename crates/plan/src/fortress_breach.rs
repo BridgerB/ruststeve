@@ -159,9 +159,10 @@ const FACE_WALKS: u32 = 16;
 /// Stands tried for a face walk a choice.
 const FACE_TRIES: usize = 4;
 
-/// The open cells before a brick face (`bricks` nearest first): a brick on record within a block
-/// of the feet's height, the cell beside it and the one over that open. A stand there has the
-/// brick level with its feet, the first stair's floor.
+/// The open cells before a brick face (`bricks` nearest first): a brick on record level with the
+/// feet, the cell beside it and the one over that open. A stand there has the brick level with
+/// its feet, the first stair's floor, and the bridge to it runs on at the feet's height (race
+/// 47381924405: stands a block lower were routed 93 to 149 cells round and never reached).
 pub fn face_stands(w: &World, bricks: &[Cell], feet: Cell) -> Vec<Cell> {
     let open = |c: Cell| {
         matches!(
@@ -171,7 +172,7 @@ pub fn face_stands(w: &World, bricks: &[Cell], feet: Cell) -> Vec<Cell> {
     };
     bricks
         .iter()
-        .filter(|b| (b.1 - feet.1).abs() <= 1)
+        .filter(|b| b.1 == feet.1)
         .flat_map(|b| {
             FACINGS
                 .into_iter()
