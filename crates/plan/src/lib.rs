@@ -814,6 +814,10 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
+    // >>> pocket (G3): when a shooter under the feet with no way down was last noted.
+    #[serde(default)]
+    pub under_noted_at: Option<u64>,
+    // <<< pocket
     /// Events ever made (`events` keeps the last few): the shell records the new ones.
     pub event_count: u64,
     /// The task ledger (issue 16e): the serial `begin` gives each task, the one open, the records
@@ -1243,6 +1247,7 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
+            under_noted_at: None, // pocket (G3)
             event_count: 0,
             task_serial: 0,
             open: None,
@@ -2090,14 +2095,26 @@ impl Plan {
             } else {
                 notes.last()
             };
+            // >>> pocket (G3): a task cut by the next one begun with no note of its own (a defend
+            // over stairs) ends "cut by" that task, with its start note as the reason: race
+            // 47231802983's stairs out of a pocket ended "- (-)" sixteen times.
+            let (outcome, why) = match note {
+                Some(n) => (Some(n.what.clone()), Some(n.why.clone())),
+                None if begun => (
+                    Some(format!("cut by {}", self.task.name())),
+                    notes.last().map(|n| format!("{} ({})", n.what, n.why)),
+                ),
+                None => (None, None),
+            };
+            // <<< pocket
             self.task_counts.ended += 1;
             self.records.push(TaskRecord::Ended {
                 id: o.id,
                 at,
                 task: o.task,
                 ticks: at.saturating_sub(o.at),
-                outcome: note.map(|n| n.what.clone()),
-                why: note.map(|n| n.why.clone()),
+                outcome,
+                why,
             });
         }
         if begun {
@@ -3131,6 +3148,27 @@ impl Plan {
                 break;
             }
         }
+        // >>> pocket (G3): a shooter the defend leaves under the feet, said at most every
+        // `FAILURE_MEMORY_TICKS` (the count of `defend::shooter_under`'s firings).
+        if chosen
+            .as_ref()
+            .is_none_or(|(_, r)| *r != make::Always::Defend)
+            && self
+                .under_noted_at
+                .is_none_or(|t| tick >= t + FAILURE_MEMORY_TICKS)
+            && let Some((foe, kind, d)) = defend::shooter_left_under(w, rules, &ignored)
+        {
+            self.under_noted_at = Some(tick);
+            self.note(
+                tick,
+                format!("shooter under the feet left: {kind:?} {foe}"),
+                format!(
+                    "{d:.1} away, more than {} under the feet, no safe step toward it",
+                    defend::STRIKE_REACH
+                ),
+            );
+        }
+        // <<< pocket
         let Some((id, row)) = chosen else {
             if let Some(make::Always::Escape(k)) = running {
                 let said = match std::mem::replace(&mut self.task, Task::Idle) {
@@ -7496,8 +7534,44 @@ impl Plan {
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
-        None
+        // >>> pocket (G3)
+        self.stairs_up_the_trail(w, tick)
+        // <<< pocket
     }
+
+    // >>> pocket (G3)
+    /// No walk off ahead and none back along the trail: stairs up toward the highest place the
+    /// bot has stood (its start or a trail mark) more than a block over the feet. A bot with no
+    /// pickaxe that dropped down a cave's 2- and 3-block steps cannot climb back: five to seven
+    /// badlands bots a race sat 24,000 ticks in one pocket at (-19, 37, 22), 7 under their start
+    /// (docs/problems/iron-search.md). Stone breaks by hand, slowly and with no drop; the stairs
+    /// are bounded by `dig_toward`'s three stalls.
+    fn stairs_up_the_trail(&mut self, w: &World, tick: u64) -> Option<Task> {
+        // The overworld's caves only: the Nether's dead ends have their tunnel and its lava.
+        if !world::stage::in_overworld(w) {
+            return None;
+        }
+        let body = w.body?;
+        let fy = path::feet_cell(body.pos).1;
+        let top = self
+            .origin
+            .iter()
+            .chain(self.trail.iter())
+            .map(|p| path::feet_cell(*p))
+            .filter(|c| c.1 > fy + 1 && !self.refused_now(*c, tick))
+            .max_by_key(|c| c.1)?;
+        self.dig_toward(
+            w,
+            top,
+            true,
+            (
+                "its own trail",
+                "boxed in: no walk off ahead and no walk back along the trail",
+            ),
+            tick,
+        )
+    }
+    // <<< pocket
 
     fn after_craft(&mut self, w: &World, status: CraftStatus, tick: u64) -> Controls {
         match status {
@@ -8592,6 +8666,39 @@ mod bank_tests {
         assert_eq!(cursor_step(&slots, None, &junk), None);
         slots.retain(|s, _| *s != 30);
         assert_eq!(cursor_step(&slots, pick, &junk), None, "a slot is free");
+    }
+
+    /// G3 pocket (race 47223988795: bots 7 under their start with no walk back): stairs up toward
+    /// the highest place stood, its start; none from a mark a block up, nor in the Nether.
+    #[test]
+    fn boxed_under_its_own_trail_cuts_stairs_up_toward_it() {
+        let dim = |name: &str| world::Dimension {
+            type_id: 0,
+            name: name.to_owned(),
+            min_y: Some(-64),
+            height: Some(384),
+        };
+        let mut w = at(37.0);
+        w.dimension = Some(dim("minecraft:overworld"));
+        let mut p = Plan::new(Aim::IronKit);
+        p.origin = Some([-5.5, 44.0, 3.5]);
+        p.trail = vec![[-1.5, 41.0, 2.5], [0.5, 38.0, 0.5]];
+        let t = p.stairs_up_the_trail(&w, 0);
+        assert!(matches!(&t, Some(Task::Stairs(s)) if s.up), "{t:?}");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what == "stairs up toward its own trail at (-6, 44, 3)"),
+            "{:#?}",
+            p.events
+        );
+        let mut p = Plan::new(Aim::IronKit);
+        p.trail = vec![[3.5, 38.0, 0.5]];
+        assert!(p.stairs_up_the_trail(&w, 0).is_none(), "a block up");
+        w.dimension = Some(dim("minecraft:the_nether"));
+        let mut p = Plan::new(Aim::IronKit);
+        p.origin = Some([-5.5, 44.0, 3.5]);
+        assert!(p.stairs_up_the_trail(&w, 0).is_none(), "the Nether");
     }
 
     /// Blaze wall 5: a source 20 blocks over the feet is reached by stairs up, not refused.

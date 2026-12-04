@@ -312,3 +312,24 @@ fn the_own_drop_fallen_past_the_dig_range_is_followed() {
         other => panic!("no walk to the fallen drop: {other:?}"),
     }
 }
+
+/// Race 47231802983 (G3 pocket): skeletons 13 under a bare-handed bot, seen down the drop
+/// beside it with no safe step toward them, cut its stairs out every 100 to 180 ticks with a
+/// defend that gave up "no way" at once. Such a shooter is left (and said); one on the bot's own
+/// level is still answered.
+#[test]
+fn a_shooter_far_under_the_feet_with_no_step_down_is_left_and_one_level_is_taken() {
+    let r = rules();
+    let mut w = world();
+    let pit = cave(&mut w, (2, 50, 0));
+    open_shaft(&mut w, (2, 50, 0));
+    add(&mut w, 90, EntityKind::Skeleton, pit);
+    assert!(seen::entity_id_seen(&w, 90), "seen down the shaft");
+    let foe = plan::defend::foe_except(&w, &r, &[], &[]);
+    assert!(foe.is_none(), "a shooter 14 under with no step: {foe:?}");
+    let left = plan::defend::shooter_left_under(&w, &r, &[]);
+    assert_eq!(left.map(|l| l.0), Some(90), "{left:?}");
+    add(&mut w, 91, EntityKind::Skeleton, [-9.5, 64.0, 0.5]);
+    let foe = plan::defend::foe_except(&w, &r, &[], &[]);
+    assert_eq!(foe.map(|f| f.0), Some(91));
+}
