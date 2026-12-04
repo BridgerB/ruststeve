@@ -85,6 +85,17 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Why still no wart:** b03, b04 and b06 tunnelled west by hand for 13,000 to 26,000 ticks and gave their tunnels up from x 100, on the east side (the tunnel's routes wander; wall 9's hand digging). b07 came out in the west wing at (-21, 60, -402) at 16,880, 24 blocks from the garden, searched in that tick with only the east wing's floors on record, walked back east, and the leg's cap (held off while it tunnelled) ended the brewing at 17,600.
 - **Fix 3 (ceaeeec7):** a tunnel's floor reached starts the leg again (clock and task count) and the search waits `WART_LOOK_TICKS` for a look round. Test `a_tunnel_reached_starts_the_leg_again`.
 
+## Wall 12. A wood leg walked into piglins (85h)
+- **Needs:** the explore legs that look for Nether wood (wall 10) taken where nothing is shooting.
+- **Recorded failure:** race 47397782430 (ceaeeec7), b06 held wart and waited for a table. It began its second wood leg at 23,740 at full health with a piglin shooting (1 shooter in range), walked on into three piglins (no gold worn), lost 17 health in 300 ticks, and died to piglin arrows at 24,840 at 1.6 health in a pocket.
+- **Cause:** the leg checked health only; a leg begun under a shooter's eye walks on under it.
+- **Fix (e3ce5419):** `table_forest` held while `cover::unsafe_to_work` (a shooter sees the body, or a spawner is awake within its quiet range), noted "brewing: wood leg held: not safe". Test `no_wood_leg_on_unsafe_ground`.
+
+## Wall 13. No cream hunt ever killed a cube (85h)
+- **Needs:** one magma cream: a cube of size 2 or more killed (about one in four drops one, wall 2) and its cream picked up.
+- **Recorded failure:** race 47393935091 (far-fortress, from a Nether snapshot, 8 bots): 35 cream hunts in 6 bots, no kill: 25 ended `NoProgress` (200 ticks without getting closer), 5 `NoPath`, 1 `Lost`, 4 were cut. b06 hunted one cube six times while digging toward it; b07 hunted one cube 21 blocks off six times standing still on one cell of a basalt delta (its explore failed `NoProgress` there too).
+- **Fix 1 (b4771531):** a cube hunted `CUBE_HUNTS` (2) times is refused and the next one in sight hunted, noted "cream hunt: cube N given up". Test `a_cube_hunted_twice_is_given_up`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
