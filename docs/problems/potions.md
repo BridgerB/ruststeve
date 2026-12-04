@@ -102,6 +102,11 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** race 47351418118 (typecraft, from the gear snapshot of race 47259116950, the lineage behind that rods_7): b01 dug 3 sand and smelted 3 glass by 26,780 holding 6 oak logs, no planks and no table (it had used its table at 19,280). The bottle step returned nothing, unnoted, to the end of the run (it ended trapped in water at 50,240).
 - **Fix (85h):** glass held and no table at hand or held: four planks make a table ("craft a crafting table for glass bottles"), a log held makes planks ("glass bottles: planks for a table"), and with neither the wait is noted ("glass bottles wait for a table"). Test `glass_with_no_table_makes_one_of_wood`.
 
+## Wall 15. Twelve wood legs in 360 ticks (85h)
+- **Recorded failure:** race 47420246258 (6b0ee7eb, the wood-leg hold; rods_7 of race 47292262325 lane 0, far-fortress, 1x8 cap 40000): b02 reached wart at (-45, 60, -401) at 18,180, waited for a table, and took all twelve wood legs from 19,320 to 19,680: each failed NoPath in 0 to 40 ticks, the quarter flipping north and south. Its second set (after the leg restarted at 21,780) went somewhere; b05's leg 11 was held by a spawner ("brewing: wood leg held: not safe", the hold's one firing).
+- **Race totals:** 7 rods kept 8/8, no deaths, wart reached in 2/8 (b02 and b05, at the garden), both then waiting for a table (wall 10); no stand, no awkward. The snapshot's memory writes "seeded sighting admitted" lines (a snapshot from before gen-xray).
+- **Fix (85h):** wood legs begin at least `TABLE_FOREST_APART` (the walk's patience, 200 ticks) apart. Test `wood_legs_are_spaced`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.

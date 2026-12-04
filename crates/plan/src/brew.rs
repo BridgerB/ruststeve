@@ -748,6 +748,10 @@ const TABLE_WOOD_WALKS: u32 = 4;
 /// Our own: explore legs the waited table looks for a Nether forest with (a leg is up to the
 /// explore distance; twelve cover a few hundred blocks, a forest biome is wider).
 const TABLE_FOREST_LEGS: u32 = 12;
+/// Issue 85h: ticks between the starts of two wood legs, the walk's own patience
+/// (`walk::PATIENCE_TICKS`). Race 47420246258's b02 took all twelve legs in 360 ticks, each
+/// failing NoPath in 0 to 40 ticks, flipping north and south (potions.md wall 15).
+const TABLE_FOREST_APART: u64 = crate::walk::PATIENCE_TICKS;
 /// Our own: a crafting table seen within this of the eye is taken along before the portal (the
 /// cook's or the cast's, left in the mine: potions.md wall 10), in at most `ENTRY_TABLE_TRIES` walks or
 /// digs.
@@ -936,6 +940,9 @@ pub struct Leg {
     pub forest_held_noted_at: u64,
     #[serde(default)]
     pub bottles_table_noted_at: u64,
+    /// Issue 85h: no wood leg begins before this tick (`TABLE_FOREST_APART`).
+    #[serde(default)]
+    pub forest_leg_at: u64,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -2007,6 +2014,7 @@ impl crate::Plan {
     fn table_forest(&mut self, w: &World, near: Option<(Cell, i32)>, tick: u64) -> Option<Task> {
         if self.potions.table_forest_legs >= TABLE_FOREST_LEGS
             || !in_dimension(w, "minecraft:the_nether")
+            || tick < self.potions.forest_leg_at
         {
             return None;
         }
@@ -2033,6 +2041,7 @@ impl crate::Plan {
         }
         let t = self.explore_walk(w, tick, "brewing: look for Nether wood")?;
         self.potions.table_forest_legs += 1;
+        self.potions.forest_leg_at = tick + TABLE_FOREST_APART;
         self.note(
             tick,
             format!(

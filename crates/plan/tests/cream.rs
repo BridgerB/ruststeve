@@ -582,7 +582,27 @@ fn no_wood_in_sight_looks_for_a_nether_forest() {
             .any(|n| n.contains("brewing: a leg to look for Nether wood")),
         "{all:#?}"
     );
-    assert!(p.potions.table_forest_legs >= 1, "{all:#?}");
+    assert_eq!(p.potions.table_forest_legs, 1, "{all:#?}");
+    assert!(p.potions.forest_leg_at > 0, "{all:#?}");
+}
+
+/// Issue 85h: no wood leg before `forest_leg_at` (legs spaced a walk's patience apart; race
+/// 47420246258's b02 took twelve in 360 ticks, each NoPath at once; potions.md wall 15).
+#[test]
+fn wood_legs_are_spaced() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    p.potions.forest_leg_at = 1_000;
+    run(&mut w, &mut p, 3);
+    assert_eq!(p.potions.table_forest_legs, 0, "{:#?}", notes(&p));
 }
 
 /// Issue 85h: the same wait by an awake spawner takes no wood leg; the hold is noted (race
