@@ -263,6 +263,9 @@ pub struct IronSearch {
     pub holds: u32,
     pub holds_cover: u32,
     pub holds_dug: u32,
+    /// G3: holds let go (or not begun) for want of any way to heal, and when last said.
+    pub holds_unhealed: u32,
+    pub unhealed_said: Option<u64>,
     pub counts: IronCounts,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
@@ -1258,6 +1261,45 @@ impl Plan {
             self.iron.shooter_at = Some(tick);
         }
         let hurt = w.player.health.is_some_and(|h| h <= rules.hold_health);
+        // >>> G3: a hold waits for health to come back; with the food bar under
+        // `eat::HEALS_FROM` and no food held it never does (race 47315600567, jungle: two bots
+        // held 24,000 ticks at health 5.3 and 11.5, food 16 and 17, a skeleton they could not
+        // reach below them the whole time). Then the hold is no plan: work goes on, but only over
+        // `danger_health` (round 1, 00c55f48: holds let go at 7 and 1.5 health died to arrows).
+        let heals = w.player.food.is_some_and(|f| f >= crate::eat::HEALS_FROM)
+            || crate::held(w)
+                .iter()
+                .any(|(k, n)| *n > 0 && data::generated::item_props::food_of(*k).is_some());
+        let over_danger = self.table.as_ref().is_some_and(|t| {
+            w.player
+                .health
+                .is_some_and(|h| h > t.survival.danger_health)
+        });
+        if hurt && !heals && over_danger && (self.iron.hold_from.is_some() || !eyes.is_empty()) {
+            self.iron.hold_from = None;
+            self.iron.holds_unhealed += 1;
+            if self
+                .iron
+                .unhealed_said
+                .is_none_or(|t| tick >= t + crate::FAILURE_MEMORY_TICKS)
+            {
+                self.iron.unhealed_said = Some(tick);
+                self.note(
+                    tick,
+                    "shot hold: none, no way to heal".to_owned(),
+                    format!(
+                        "health {:?} at or under {}, food {:?} under {} and none held: a hold would never end ({} so far)",
+                        w.player.health,
+                        rules.hold_health,
+                        w.player.food,
+                        crate::eat::HEALS_FROM,
+                        self.iron.holds_unhealed
+                    ),
+                );
+            }
+            return None;
+        }
+        // <<< G3
         let clear = self
             .iron
             .shooter_at
