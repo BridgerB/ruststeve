@@ -95,7 +95,7 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Needs:** one magma cream: a cube of size 2 or more killed (about one in four drops one, wall 2) and its cream picked up.
 - **Recorded failure:** race 47393935091 (far-fortress, from a Nether snapshot, 8 bots): 35 cream hunts in 6 bots, no kill: 25 ended `NoProgress` (200 ticks without getting closer), 5 `NoPath`, 1 `Lost`, 4 were cut. b06 hunted one cube six times while digging toward it; b07 hunted one cube 21 blocks off six times standing still on one cell of a basalt delta (its explore failed `NoProgress` there too).
 - **Why (probe 47422914959):** b06 at (64.5, 70, 71.4) on basalt, the cube 10 off at (55.8, 75, 72.5): five blocks up behind a basalt wall; b07 at (96.5, 65, 54.6), the cube 21.7 off at (111.5, 52, 63.5): 13 blocks down past lava. Each walk had a route and did not get closer; NoProgress after 200 ticks was right, the six hunts of the one cube were the waste.
-- **Fix 1 (b4771531):** a cube hunted `CUBE_HUNTS` (2) times is refused and the next one in sight hunted, noted "cream hunt: cube N given up". Test `a_cube_hunted_twice_is_given_up`.
+- **Fix 1 (b4771531):** a cube hunted `CUBE_HUNTS` (2) times is refused and the next one in sight hunted, noted "cream hunt: cube N given up". Test `a_cube_hunted_twice_is_given_up`. `cream_hunts` 6 to 18 (`config/brewing.toml`): the six assumed a kill a hunt.
 
 ## Wall 14. Typecraft glass and no table (85h)
 - **Needs:** a second world (typecraft) at the fortress with water bottles; the typecraft rods_7 snapshot of race 47381924405 holds none (race 47420241827: all 8 bots "brewing over: no water bottle or awkward potion held" at tick 100).
