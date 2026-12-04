@@ -301,10 +301,13 @@ impl Plan {
         }
         let feet = w.body?.pos;
         let line = rules.danger.sea_level - rules.danger.deep;
-        // Under the open sky only: a cache in a tunnel is under a roof (a chest under a full block
-        // does not open) and as enclosed from the surface as the cave deaths it is for.
-        if (feet[1].floor() as i32) < line || !world::stage::open_sky(w) || self.stash_danger_now(w)
-        {
+        // A cell beside the feet with no full block over it (a chest under one does not open:
+        // race 47210955723 rs-l01-b04's, in a tunnel). The open sky was asked first (race
+        // 47227965217): 6 of 42 put down, the bots being in their staircases by then; the cache
+        // at the top of the bot's own stairs is reached down them.
+        let room = crate::place::Place::with_headroom(data::BlockKind::Chest, tick)
+            .is_some_and(|p| p.has_room(w));
+        if (feet[1].floor() as i32) < line || !room || self.stash_danger_now(w) {
             return None;
         }
         if self.recover.cache.tasks >= CACHE_TASKS {
@@ -342,7 +345,7 @@ impl Plan {
         if chests >= 2
             && let Some(spare) = spare_now
         {
-            let p = crate::place::Place::new(data::BlockKind::Chest, tick)?;
+            let p = crate::place::Place::with_headroom(data::BlockKind::Chest, tick)?;
             self.recover.cache.placing = Some(
                 w.memory
                     .chests(crate::stronghold::OVERWORLD)
