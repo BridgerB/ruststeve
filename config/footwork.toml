@@ -37,12 +37,6 @@ let_come = 1.5
 # (shield::BLOCK_DELAY) and 3 ticks of the wire is "due".
 blow_window = 8
 
-# 75g: the danger line against a kind whose blow is given (`blow` below): no fight at or under
-# `danger_blows` of its blows and `danger_margin`, as goals.toml's danger_health (8) is two zombie
-# blows of 3 and a margin of 2.
-danger_blows = 2.0
-danger_margin = 2.0
-
 # 75i: while the bot burns, its health counts this much less for the fight's lines (the danger
 # line, a shooter's retreat line): a blaze's small fireball sets its target alight for 5 seconds
 # (SmallFireball.onHitEntity, igniteForSeconds 5.0), one point a second on fire (goals.toml: "the
@@ -132,10 +126,6 @@ height = 0.5
 name = "wither_skeleton"
 width = 0.7
 height = 2.4
-# The health one blow took, measured: 9.8 to 4.6 in each of three blows that began the fortress
-# deaths of race 47215309473 (rs-l00-b03, b09, b11; an iron helmet and leggings worn), and the
-# wither effect after it. Two are 10.4: at 9.76 a bot entered the fight two blows from death.
-blow = 5.2
 
 [[kinds]]
 name = "enderman"

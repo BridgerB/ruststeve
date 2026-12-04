@@ -71,6 +71,12 @@ The director kept the fortress clause (issue #75, Dec 3): the design puts footwo
 - **A config slip (75g, 1f10ce4a):** `danger_blows` and `danger_margin` went in under `[swarm]`, so `FootRules` did not parse and every footwork test failed (probe 47223055049); the two races on that tree were cancelled. Fixed in af7063f8 (probe 47224915589: footwork 30, shield 16, plan 114).
 - **Fortress pairs on af7063f8** (race-46868574843 lane 0, 14 bots an arm, cap 24,000; off 14c5d62b): pair 1 on 47224920236 2.57 a kill (38.5 for 15), 2 deaths (a wither skeleton, a fireball), against off 47224925652 5.62 (73.1 for 13), 3 (two burning by blazes, a skeleton's arrow); pair 2 on 47226387393 1.37 (38.3 for 28), 4 (a fireball, two burning, a wither skeleton) against off 47229963431 2.11 (25.3 for 12), 3 (fireballs). **Pooled: on 1.79 (76.8 for 43), off 3.94 (98.4 for 25); deaths 6 and 6.** The line fired 10 times in each on arm (`footwork: no fight with WitherSkeleton`), and wither skeletons landed 1 blow in each on arm. The spawner stage was reached by 8 and 7 of 14 on, 8 and 6 off. The on arms' deaths are blazes' (4 of 6) and two wither skeletons'; damage a kill halves, deaths do not drop.
 
+## Issue 75i: the burn counted, and 75g reverted (Dec 3, evening)
+The director kept the bar (Dec 3, 5:40 PM): deaths 6 and 6 is not lower. Of the on arms' 6, 4 were blazes' (b05 and b13 of 47226387393 burned to death after a fireball's hit) and 2 wither skeletons'.
+- **75i (19850198):** while alight the fight reads the health less `burn` 5 (a small fireball sets its target alight for 5 seconds, `SmallFireball.onHitEntity`), against the danger line and a shooter's retreat line, at the fight's start (`stance_for`) and every tick; noted `footwork: burning at health <h>: it counts as <f>`. Test `a_burning_bot_counts_the_burn_off_its_health`. Probe 47238238679 green (footwork 31, shield 16, plan 114).
+- **Fortress pair 3 on 19850198 (75g and 75i):** on 47238242511 4.01 a kill (56.1 for 14), 5 deaths (3 wither skeletons, a fireball, a burn) against off 47238246252 3.13 (59.4 for 19), 3. Pair 4 on 47239262739 4.22 (50.7 for 12), 4 deaths (2 skeleton arrows, a fireball, a burn). The burn's note fired 0 times in pair 3.
+- **75g reverted.** Every wither skeleton death in its on arms (fh1on rs-l00-b00, fh2on b08, fi3on b00, b07, b08) came after `no fight with WitherSkeleton` turned the fight into a walking retreat: the sprint refused for the food budget, the wither skeleton within 2 to 4 caught it, the dig-in failed (`the feet left the shaft`), and its blow killed. Its off arms had 1 wither skeleton death. A wither skeleton is fought, not walked from, at that health.
+
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
 - An arrow in flight at the bot meets a raised shield.
@@ -85,4 +91,4 @@ The director kept the fortress clause (issue #75, Dec 3): the design puts footwo
 - The weave walks the bot about a deck under blazes: `open_way` keeps lava, fire and drops out of its steps, but a step can take it into a second blaze's touch.
 
 ## Last recorded failure
-Fortress snapshot, af7063f8 against footwork off, two pairs pooled: damage a kill 1.79 against 3.94, but fight deaths 6 against 6 (on: 4 by blazes, 2 by wither skeletons). The clause "fight deaths are lower" is a tie there; put to the director.
+Fortress snapshot: deaths are not lower on. On af7063f8 (75g) 6 against 6; on 19850198 (75g and 75i) pair 3 5 against 3. 75g's retreat from wither skeletons was the cause of every wither skeleton death in its arms and is reverted; 75i is kept and is re-judged without it.

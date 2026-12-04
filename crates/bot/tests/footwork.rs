@@ -870,39 +870,6 @@ fn a_blaze_in_touch_is_stayed_on_while_its_touch_is_spent() {
 }
 // <<< 75e
 
-/// 75g: a wither skeleton is not fought at or under two of its blows and the margin (12.4), as a
-/// zombie is not under the plain line; over it, it is.
-#[test]
-fn a_wither_skeleton_is_not_fought_two_blows_from_death() {
-    let r = rules();
-    assert!(
-        (foot_rules()
-            .danger_line(EntityKind::WitherSkeleton)
-            .unwrap()
-            - 12.4)
-            .abs()
-            < 1e-9
-    );
-    assert_eq!(foot_rules().danger_line(EntityKind::Zombie), None);
-    let mut w = floor(false);
-    add(&mut w, 40, EntityKind::WitherSkeleton, [2.5, 64.0, 0.5]);
-    w.player.health = Some(9.76);
-    let d = Defend::new(&w, 40, EntityKind::WitherSkeleton, &r, 0);
-    assert_eq!(d.stance, Stance::Retreat);
-    assert!(
-        d.notes
-            .iter()
-            .any(|n| n.starts_with("footwork: no fight with WitherSkeleton 40")),
-        "{:?}",
-        d.notes
-    );
-    let z = Defend::new(&w, 40, EntityKind::Zombie, &r, 0);
-    assert_eq!(z.stance, Stance::Fight, "a zombie at 9.76 is fought");
-    w.player.health = Some(16.0);
-    let d = Defend::new(&w, 40, EntityKind::WitherSkeleton, &r, 0);
-    assert_eq!(d.stance, Stance::Fight);
-}
-
 /// 75i: alight, the health counts the burn off: a blaze not fought at 10 with nothing to heal
 /// (its line 8, felt 5), nor a zombie at 12 (felt 7); not alight, both are.
 #[test]
