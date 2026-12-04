@@ -151,8 +151,9 @@ pack_radius = 16.0
 # `death_hold` ticks. The radius, the bot's choice: a skeleton shoots from up to 15 blocks (approach
 # 9's `[cover] near` reasoning), and 24 leaves a margin past it. The hold, the bot's choice: half
 # a game day (12,000 ticks); a dark cave spawns again whatever was killed.
-death_hold = 12000
-death_radius = 24.0
+# Control arm: the hold off.
+# death_hold = 12000
+# death_radius = 24.0
 
 # --- What a dropped item is worth to the run ---
 # The rows of config/structures.toml's [[worth]], [[counts_as]] and [food] (iron, flint, obsidian,
