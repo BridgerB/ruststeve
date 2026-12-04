@@ -340,6 +340,11 @@ fn no_table_waits_then_resumes() {
     assert!(p.potions.awaiting_table, "{all:#?}");
     assert!(!p.potions.over, "{all:#?}");
 
+    // A plan as the waiting one, its explore over: the table comes on a later look.
+    let waiting = p.potions.clone();
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions = waiting;
     w.inventory.slots.insert(40, (ItemKind::CraftingTable, 1));
     run(&mut w, &mut p, 3);
     let all = notes(&p);
