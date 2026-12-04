@@ -808,7 +808,7 @@ const CUBE_HUNTS: usize = 2;
 /// Our own (issue 85h, `cream_lure`): a cube in sight this near is waited for rather than walked
 /// to (the three cream of races 47430254946 and 47430260438 came from cubes that closed in);
 /// 400 ticks a cube (20 s, a cube hops about every second), 1,200 ticks in all.
-const CUBE_LURE_RANGE: f64 = 16.0;
+const CUBE_LURE_RANGE: f64 = -1.0;
 const CUBE_LURE_TICKS: u64 = 400;
 const CREAM_LURE_TICKS: u64 = 1_200;
 
