@@ -13,8 +13,21 @@ use world::{Event, World};
 fn table() -> std::sync::Arc<plan::make::Table> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("goals.toml: {e}"));
-    let goals: plan::make::Goals =
+    let mut goals: plan::make::Goals =
         toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    // The way's fixture: typecraft's lineage way (seeds wall 5 unset it in goals.toml; its values
+    // stay there as the off arm's), the hand-built rock below is cut round it.
+    goals.end_kit.way_up = [1608, 63, -32];
+    goals.end_kit.way = vec![
+        [1620, 17, -36],
+        [1609, 23, -38],
+        [1602, 27, -38],
+        [1596, 33, -38],
+        [1590, 39, -38],
+        [1596, 45, -38],
+        [1602, 51, -38],
+        [1608, 57, -38],
+    ];
     std::sync::Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
 }
 
