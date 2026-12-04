@@ -253,6 +253,10 @@ const EQUIP_TICKS: u64 = 20;
 const ESCAPE_REPORT_TICKS: u64 = 2400;
 /// Blocks from the feet a lying blaze rod is walked to (issue 16d).
 const ROD_REACH: f64 = 8.0;
+/// Issue 76 (bow-mobs wall 28): arrows lying near are picked up in the rods stage while fewer
+/// than this are held: about 4 hits a blaze kill (config/archery.toml: 20 health, 5 or 6 a hit)
+/// for the 7 rods' blazes that fly out of a strike's reach, and a miss each.
+const ARROWS_KEPT: i32 = 32;
 /// A brick within this of a trail mark has been visited (issue 16b, the spawner search).
 const VISITED_NEAR: f64 = 8.0;
 /// What a shelter is made of, the first held: cobblestone does not burn on; netherrack burns for
@@ -4471,14 +4475,35 @@ impl Plan {
         if let Some(t) = self.take_cover(w, tick) {
             return t;
         }
-        // A rod lying near is picked up first (a kill drops one half the time).
+        // A rod lying near is picked up first (a kill drops one half the time). Issue 76 (the
+        // fortress route, docs/problems/bow-mobs.md wall 28): a bow a fortress skeleton dropped
+        // (a player's kill, 0.085: config/archery.toml) when none is held, and its arrows while
+        // short of `ARROWS_KEPT`, are the same pick-up; the blazes the sword cannot reach are
+        // then the volley's.
         if let Some(body) = w.body {
-            let rod = w
+            let bows = craft::count(w, data::ItemKind::Bow);
+            let wanted = |k: data::ItemKind| {
+                k == data::ItemKind::BlazeRod
+                    || (k == data::ItemKind::Bow && bows == 0)
+                    || (k == data::ItemKind::Arrow && bow::arrows(w) < ARROWS_KEPT)
+            };
+            let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+            let loot = w
                 .entities
                 .values()
-                .filter(|e| e.item().is_some_and(|(k, _)| k == data::ItemKind::BlazeRod))
-                .map(|e| path::feet_cell(e.pos))
-                .filter(|c| {
+                .filter_map(|e| {
+                    e.item()
+                        .filter(|(k, _)| wanted(*k))
+                        .map(|(k, n)| (e.pos, k, n))
+                })
+                // The bow's loot only in plain sight of the eye (no X-ray, for entities too); the
+                // rod's pick-up is as it was.
+                .filter(|(p, k, _)| {
+                    *k == data::ItemKind::BlazeRod
+                        || defend::sight(w, eye, [p[0], p[1] + 0.1, p[2]])
+                })
+                .map(|(p, k, n)| (path::feet_cell(p), k, n))
+                .filter(|(c, _, _)| {
                     let d = [
                         f64::from(c.0) + 0.5 - body.pos[0],
                         f64::from(c.1) - body.pos[1],
@@ -4486,17 +4511,24 @@ impl Plan {
                     ];
                     (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= ROD_REACH
                 })
-                .find(|c| !self.refused_now(*c, tick));
-            if let Some(c) = rod {
+                .find(|(c, _, _)| !self.refused_now(*c, tick));
+            if let Some((c, k, n)) = loot {
                 let mut walk = Walk::new(c, Goal::Near { pos: c, range: 1.0 }, Arrive::Goal, tick);
                 self.refuse(c, tick);
                 if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                     self.walks += 1;
-                    self.note(
-                        tick,
-                        format!("pick up a rod at {c:?}"),
-                        "a blaze rod lying near".to_owned(),
-                    );
+                    let (what, why) = if k == data::ItemKind::BlazeRod {
+                        ("a rod".to_owned(), "a blaze rod lying near".to_owned())
+                    } else {
+                        (
+                            format!("{n} {}", k.name().unwrap_or_default()),
+                            format!(
+                                "the fortress route (76): {bows} bows and {} arrows held",
+                                bow::arrows(w)
+                            ),
+                        )
+                    };
+                    self.note(tick, format!("pick up {what} at {c:?}"), why);
                     return Task::Explore(walk);
                 }
             }
