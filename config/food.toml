@@ -101,3 +101,6 @@ place_every = 10
 # after a death the respawned bot was idle in 81% of its surface night rows (races 47079448133,
 # 47115106707, 47336992688). Iron first (a stone pickaxe), else coal (any pickaxe). Empty: shelter.
 mine_rows = []
+# Control arm: approach 12b off.
+log_near = 0.0
+log_route = 16

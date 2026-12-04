@@ -336,3 +336,34 @@ fn a_stone_pickaxe_mines_iron_through_the_night() {
         "{all:#?}"
     );
 }
+
+/// Approach 12b (issue 81): a tree beside the bot is still dug after dusk; the far one is not.
+#[test]
+fn a_near_log_is_dug_after_dusk() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    for y in 0..4 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (3, 64 + y, 0),
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    for t in 0..5 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: near log (3, 64, 0) at 3 (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: no shelter (")),
+        "{all:#?}"
+    );
+}
