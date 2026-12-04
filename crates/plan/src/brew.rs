@@ -722,6 +722,9 @@ pub struct Leg {
     /// Issue 85c: "potions off" noted once.
     #[serde(default)]
     pub off_noted: bool,
+    /// Issue 85c: the next tick refused bottle fills may be noted.
+    #[serde(default)]
+    pub refused_fills_noted_at: u64,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1317,7 +1320,23 @@ impl crate::Plan {
         let glass = craft::count(w, ItemKind::Glass);
         let sand = craft::count(w, ItemKind::Sand) + craft::count(w, ItemKind::RedSand);
         if craft::count(w, ItemKind::GlassBottle) > 0 {
-            for s in crate::scoop::sources(w).into_iter().take(3) {
+            // Issue 85c: a source a fill failed at is refused a while (`scoop_step`), and the
+            // next is tried: race 47244713296's b06 held three bottles and tried one source with
+            // no way to it nine times, to the detour's cap, with others in reach.
+            let (refused, open): (Vec<Cell>, Vec<Cell>) = crate::scoop::sources(w)
+                .into_iter()
+                .filter(|s| dist(w, *s) <= self.potions.rules.fill_reach)
+                .partition(|s| self.refused_now(*s, tick));
+            let (refused, sources) = (refused.len(), open.into_iter().take(3));
+            if refused > 0 && self.potions.refused_fills_noted_at <= tick {
+                self.potions.refused_fills_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "bottle fill: refused sources passed".to_owned(),
+                    format!("{refused} sources refused a while, the others tried"),
+                );
+            }
+            for s in sources {
                 if dist(w, s) > self.potions.rules.fill_reach {
                     break;
                 }
