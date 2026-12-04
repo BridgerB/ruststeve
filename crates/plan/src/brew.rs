@@ -704,6 +704,11 @@ const WART_SEARCH_TRIES: usize = 8;
 const WART_TUNNELS: u32 = 3;
 /// Our own: within this of the tunnel's floor (on the plane) it is reached (`stronghold`'s 4).
 const WART_TUNNEL_NEAR: f64 = 4.0;
+/// Our own: the longest tunnel a wart search begins, in steps (a stair or a level cut each). The
+/// far-fortress wall is 14 blocks thick, about 30 steps from the east wing's end to the west
+/// wing's floors (probe 47307785758); race 47309720210's 108-step tunnel, dug by hand, outran its
+/// leg's cap.
+const WART_TUNNEL_STEPS: usize = 40;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -875,6 +880,25 @@ pub fn recipe_for(item: ItemKind) -> Option<&'static data::types::Recipe> {
     data::generated::recipes::RECIPES
         .iter()
         .find(|r| r.result == item)
+}
+
+/// The floor of `floors` with the shortest found tunnel from the feet at `pos`, and its steps.
+fn shortest_tunnel(w: &World, pos: [f64; 3], floors: &[Cell]) -> Option<(Cell, usize)> {
+    let feet = crate::path::stand_cell(w, pos);
+    floors
+        .iter()
+        .filter_map(|f| {
+            let r = crate::tunnel::route(
+                w,
+                feet,
+                &[*f],
+                &std::collections::BTreeSet::new(),
+                true,
+                crate::tunnel::MAX_NODES,
+            )?;
+            r.found.then_some((*f, r.cells.len()))
+        })
+        .min_by_key(|(f, n)| (*n, *f))
 }
 
 /// Planks held of any wood the crafting table's recipe takes (its one ingredient, the `#planks`
@@ -1220,7 +1244,7 @@ impl crate::Plan {
             .take(WART_SEARCH_TRIES)
             .collect();
         let tried = seen.len();
-        let farthest = seen.first().copied();
+        let mut unwalked: Vec<Cell> = Vec::new();
         for stand in seen {
             let goal = crate::path::Goal::Near {
                 pos: stand,
@@ -1261,6 +1285,7 @@ impl crate::Plan {
                 }
             }
             let Some((walk, bridges)) = chosen else {
+                unwalked.push(stand);
                 self.refuse(stand, tick);
                 continue;
             };
@@ -1291,26 +1316,42 @@ impl crate::Plan {
         }
         // Where the bot stands when nothing is walked to is covered too (other legs move it).
         self.potions.wart_walked.push((fx, fy, fz));
-        // Floors seen and none walked to: the one farthest from the ground covered is tunnelled
-        // to (the wings of a fortress can be cut by rock a walk goes far round).
-        if let Some(floor) = farthest
+        // Floors seen and none walked to: the one with the shortest tunnel is tunnelled to, if that
+        // is short (the wings of a fortress can be cut by rock a walk goes far round; race
+        // 47309720210's b01 tunnelled by hand to the farthest, 108 steps, and its leg ran out at
+        // step 48). Looked for once a note's span: each look is up to `WART_SEARCH_TRIES` searches.
+        if !unwalked.is_empty()
             && self.potions.wart_tunnels < WART_TUNNELS
+            && tick >= self.potions.wart_none_noted_at
+            && let Some((floor, steps)) = shortest_tunnel(w, body.pos, &unwalked)
         {
-            self.potions.wart_tunnels += 1;
-            self.potions.wart_walks += 1;
-            self.potions.tasks += 1;
-            self.potions.wart_tunnel = Some(floor);
-            self.note(
-                tick,
-                format!("wart search: tunnel to {floor:?}"),
-                format!(
-                    "{total} brick floors within {r}, {tried} seen tried, none with a walk; \
-                     tunnel {} of {WART_TUNNELS}",
-                    self.potions.wart_tunnels
-                ),
-            );
-            if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
-                return Some(t);
+            if steps <= WART_TUNNEL_STEPS {
+                self.potions.wart_tunnels += 1;
+                self.potions.wart_walks += 1;
+                self.potions.tasks += 1;
+                self.potions.wart_tunnel = Some(floor);
+                self.note(
+                    tick,
+                    format!("wart search: tunnel to {floor:?}"),
+                    format!(
+                        "{total} brick floors within {r}, {tried} seen tried, none with a walk; \
+                         {steps} steps; tunnel {} of {WART_TUNNELS}",
+                        self.potions.wart_tunnels
+                    ),
+                );
+                if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
+                    return Some(t);
+                }
+            } else {
+                self.note(
+                    tick,
+                    "wart search: no short tunnel".to_owned(),
+                    format!(
+                        "the shortest of {} floors with no walk is {steps} steps to {floor:?}, \
+                         over {WART_TUNNEL_STEPS}",
+                        unwalked.len()
+                    ),
+                );
             }
         }
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
