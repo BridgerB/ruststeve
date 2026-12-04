@@ -908,6 +908,9 @@ pub struct Leg {
     /// Issue 85c: the next tick a held cream hunt may be noted.
     #[serde(default)]
     pub cream_held_noted_at: u64,
+    /// Issue 85g: the next tick a wart search held for a shooter or a spawner may be noted.
+    #[serde(default)]
+    pub wart_held_noted_at: u64,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1270,11 +1273,38 @@ impl crate::Plan {
         self.potions.wart_walks < self.potions.rules.wart_walks
             && w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Fortress)
-            && (w
-                .player
-                .health
-                .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
+            && (crate::cover::unsafe_to_work(w).is_some()
+                || w.player
+                    .health
+                    .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
                 || (self.potions.wart_none > 0 && self.potions.wart_none < WART_NONE_MAX))
+    }
+
+    /// Issue 85g: no wart tunnel begun or routed again, and no pickaxe made for one, while a
+    /// shooter sees the body or a spawner is awake beside it (`cover::unsafe_to_work`, the rule
+    /// standing work already keeps). Walks still go: they lead off such ground. A tunnel is
+    /// minutes of digging in one place: race 47365956794's b03 routed its tunnel again at tick
+    /// 2,420 with a blaze in touch and 8 in range, and burned to death at 3,960. Noted at most
+    /// every `WAIT_NOTE_TICKS`; the leg waits (`wart_search_waits`), it does not end.
+    fn wart_dig_held(&mut self, w: &World, tick: u64) -> bool {
+        let Some(why) = crate::cover::unsafe_to_work(w) else {
+            return false;
+        };
+        if tick >= self.potions.wart_held_noted_at {
+            self.potions.wart_held_noted_at = tick + WAIT_NOTE_TICKS;
+            self.note(
+                tick,
+                "wart tunnel held: not safe".to_owned(),
+                format!(
+                    "{why}; tunnel {} of {}; walk {} of {}",
+                    self.potions.wart_tunnels,
+                    WART_TUNNELS,
+                    self.potions.wart_walks,
+                    self.potions.rules.wart_walks
+                ),
+            );
+        }
+        true
     }
 
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -1292,12 +1322,18 @@ impl crate::Plan {
         }
         let body = w.body?;
         let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        if self.potions.wart_tunnel.is_some() && self.wart_dig_held(w, tick) {
+            return None;
+        }
         if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
             return Some(t);
         }
         // Issue 85e: the pickaxe wanted for a tunnel is made first, then the tunnel is chosen
         // from the floors kept for it (a search now would find them refused).
         if self.potions.wart_pick_wanted {
+            if self.wart_dig_held(w, tick) {
+                return None;
+            }
             if let Some(t) = self.wart_pickaxe(w, tick) {
                 return Some(t);
             }
@@ -1431,6 +1467,11 @@ impl crate::Plan {
         }
         // Where the bot stands when nothing is walked to is covered too (other legs move it).
         self.potions.wart_walked.push((fx, fy, fz));
+        // Floors seen but none walked to, on unsafe ground: no tunnel from here, and no empty
+        // search counted (the floors are there; the ground is what is wrong).
+        if !unwalked.is_empty() && self.wart_dig_held(w, tick) {
+            return None;
+        }
         // Floors seen and none walked to: the one with the shortest tunnel is tunnelled to, if that
         // is short (the wings of a fortress can be cut by rock a walk goes far round; race
         // 47309720210's b01 tunnelled by hand to the farthest, 108 steps, and its leg ran out at

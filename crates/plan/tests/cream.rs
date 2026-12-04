@@ -292,6 +292,47 @@ fn no_walk_to_any_floor_tunnels_to_one() {
     assert!(!all.iter().any(|n| n.contains("given up")), "{all:#?}");
 }
 
+/// Issue 85g: shut in by rock as above, but a spawner awake beside the bot (unsafe ground): no
+/// tunnel is begun, the hold is noted, and the brewing waits instead of ending (race 47365956794
+/// b03 tunnelled with 8 blazes in range and burned to death in the tunnel).
+#[test]
+fn no_wart_tunnel_on_unsafe_ground() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (6, 64, 0),
+        state: state(BlockKind::Spawner),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    for x in -2i32..=2 {
+        for z in -2i32..=2 {
+            for y in 64..=66 {
+                let inside = x.abs() < 2 && z.abs() < 2 && y < 66;
+                if !inside {
+                    w.step(&Event::Packet(S2c::BlockUpdate {
+                        pos: (x, y, z),
+                        state: state(BlockKind::Netherrack),
+                    }));
+                }
+            }
+        }
+    }
+    assert!(plan::cover::unsafe_to_work(&w).is_some());
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("wart tunnel held: not safe")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_tunnels, 0, "{all:#?}");
+    assert!(p.potions.wart_tunnel.is_none(), "{all:#?}");
+    assert!(!all.iter().any(|n| n.contains("brewing over")), "{all:#?}");
+}
+
 /// Issue 85d: no brick floor in sight, the empty wart searches of a few ticks count once, so the
 /// brewing waits and does not end in the tick of its first empty search (race 47309720210).
 #[test]
