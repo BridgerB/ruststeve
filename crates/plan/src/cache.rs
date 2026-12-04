@@ -51,6 +51,9 @@ fn tier(k: ItemKind) -> Option<usize> {
 /// and the spare pickaxe crafted, the chest put down and the spare stashed are 7; one failure
 /// each besides is 14 (the home chest's `CHEST_TASKS` rule).
 pub const CACHE_TASKS: u32 = 14;
+/// Caches put down anew as the work moves past `[cache] reach` of the last: each costs a chest
+/// (2 logs) and a stone pickaxe (3 cobblestone, 2 sticks).
+pub const MOVES: u32 = 4;
 /// Within this of the cache (eye to the chest's centre, blocks) the fetch opens it; farther, a
 /// far walk goes there first. The chest's reach (`walk::REACH` 4.5) less a step.
 pub const FETCH_NEAR: f64 = 3.5;
@@ -83,6 +86,8 @@ pub struct CacheState {
     /// Put down and stocked, or given up.
     pub stocked: bool,
     pub over: bool,
+    /// Caches left behind for a new one nearer the work (`MOVES`).
+    pub moves: u32,
     /// The stocked cache was found gone from memory (noted once).
     pub gone: bool,
     /// The stash into the chest put down was begun: next time its window must show the spare.
@@ -250,6 +255,33 @@ impl Plan {
         if self.recover.cache.stocked && std::mem::take(&mut self.recover.cache.table_placed) {
             return self.carry_table(w, tick);
         }
+        // The work moved on past `reach` of the cache (race 47235578434: three deaths 345 to 430
+        // blocks from theirs, past the fetch's reach): another is put down where the bot is.
+        if self.recover.cache.stocked
+            && self.recover.cache.moves < MOVES
+            && overworld(w)
+            && let (Some(at), Some(b), Some(cr)) =
+                (self.recover.cache.at, w.body, rules.cache.as_ref())
+            && dist(b.pos, centre(at)) > cr.reach
+        {
+            let c = &mut self.recover.cache;
+            c.moves += 1;
+            c.stocked = false;
+            c.at = None;
+            c.tasks = 0;
+            c.over = false;
+            c.gone = false;
+            let moves = c.moves;
+            self.note(
+                tick,
+                format!("cache left behind at {at:?}"),
+                format!(
+                    "{:.0} blocks off, past {}: another put down here (move {moves} of {MOVES})",
+                    dist(b.pos, centre(at)),
+                    cr.reach
+                ),
+            );
+        }
         let c = &self.recover.cache;
         if c.stocked || c.over || c.placing.is_some() || !overworld(w) {
             return None;
@@ -305,9 +337,12 @@ impl Plan {
         // race 47210955723 rs-l01-b04's, in a tunnel). The open sky was asked first (race
         // 47227965217): 6 of 42 put down, the bots being in their staircases by then; the cache
         // at the top of the bot's own stairs is reached down them.
+        // Asked at the put-down only: a table put down for the craft may fill the one such cell
+        // (race 47235578434 rs-l00-b05: the gate stood down, the planner dug the table, and the
+        // table went down again, 14 times).
         let room = crate::place::Place::with_headroom(data::BlockKind::Chest, tick)
             .is_some_and(|p| p.has_room(w));
-        if (feet[1].floor() as i32) < line || !room || self.stash_danger_now(w) {
+        if (feet[1].floor() as i32) < line || self.stash_danger_now(w) {
             return None;
         }
         if self.recover.cache.tasks >= CACHE_TASKS {
@@ -345,6 +380,9 @@ impl Plan {
         if chests >= 2
             && let Some(spare) = spare_now
         {
+            if !room {
+                return None;
+            }
             let p = crate::place::Place::with_headroom(data::BlockKind::Chest, tick)?;
             self.recover.cache.placing = Some(
                 w.memory
