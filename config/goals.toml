@@ -1598,8 +1598,10 @@ gold_every = 100
 # ores show air only to a sealed pocket (probe 46184708796, barter.md wall 2) and are never reached.
 gold_tries = 3
 clump_radius = 2
-# Gold blocks are skipped: they need an iron pickaxe and stand in bastions by brutes (the census).
-gold_blocks = false
+# Gold blocks: nine ingots each, in bastions (the ruling above); dug only with a pickaxe that
+# harvests them (iron: `survey` skips one no held tool takes) and no piglin in the anger box
+# (`dig_guard`). Off until 2026-12-04 (the census: by brutes).
+gold_blocks = true
 # Pickaxe uses are the scarce resource (the census): no gold dug once the pickaxes held have 100
 # uses left or fewer (about three quarters of a stone pickaxe's 131), kept for the hunt and the way
 # home. To be set by the pearls stage's pickaxe use, measured.
@@ -1712,6 +1714,16 @@ open_walks = 12
 # barter-observe.md: `removeOneItemFromItemEntity`, ADMIRE_ITEM per piglin): with another calm
 # piglin by the bot, the next ingot goes to it at once, never waiting out the first's 119 ticks.
 parallel = true
+# The bastion (the director's ruling on #82, 2026-12-04: the gold comes from bastions; ore gives
+# 0.064 pearls an ingot, 188 ingots for 12). A bot ready to barter (golden boots on, a pickaxe, short
+# of its pearls) walks toward a bastion seen (structures.toml's markers, the detour's bar) until within
+# `bastion_near` 12 of its centre (its gold blocks then in sight); a look every 200 ticks (the
+# supply's own `gold_every` is 100; a walk is the longer act), 6 walks a run (a walk is a route of
+# about 30 blocks, `partner_walk`'s reach, so 6 cover a bastion seen up to ~180 off).
+bastion = true
+bastion_walks = 6
+bastion_near = 12.0
+bastion_every = 200
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No

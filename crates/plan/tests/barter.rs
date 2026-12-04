@@ -727,7 +727,8 @@ fn barter_rules_read_from_goals_toml() {
     assert_eq!(r.anger_radius, 16.0);
     assert_eq!(r.gold_radius, 64.0);
     assert_eq!(r.gold_dy, 8);
-    assert!(!r.gold_blocks);
+    assert!(r.gold_blocks);
+    assert!(r.bastion);
     assert!(r.max_ticks_per_ingot > 0);
 }
 
@@ -1872,6 +1873,78 @@ fn by_a_portal_the_bot_steps_off_before_a_table() {
     assert!(!matches!(p.task, Task::Place(_)));
     assert_eq!(
         noted(&p, "barter table held: by a portal"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+// --- the bastion (the director's ruling on #82) ---
+
+/// A bastion's markers seen exposed 32 east of B (gilded blackstone and polished bricks, as race
+/// 47418552798 lane 0 saw one), in memory.
+fn bastion_world() -> World {
+    let mut w = floor_world(B);
+    let air = Some(state(BlockKind::Air));
+    let rock = Some(state(BlockKind::Netherrack));
+    let open = [rock, air, rock, rock, rock, rock];
+    for (k, c) in [
+        (BlockKind::GildedBlackstone, (40, 64, 8)),
+        (BlockKind::PolishedBlackstoneBricks, (40, 64, 9)),
+        (BlockKind::PolishedBlackstoneBricks, (41, 64, 8)),
+    ] {
+        set(&mut w, [c.0, c.1, c.2], k);
+        let seen = memory::Seen::check(
+            "minecraft:the_nether",
+            c,
+            state(k),
+            open,
+            Some(memory::sight::Source::Ray),
+        )
+        .unwrap_or_else(|| panic!("seen"));
+        w.memory.record_marker(&seen, open, 100);
+    }
+    w
+}
+
+fn bastion_planner(w: &mut World) -> Plan {
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.structures.rules = Some(Arc::new(
+        plan::structures::rules().unwrap_or_else(|e| panic!("structures.toml: {e}")),
+    ));
+    p
+}
+
+#[test]
+fn a_barter_ready_bot_walks_to_a_seen_bastion() {
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk to"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.bastion_walks, 1);
+}
+
+#[test]
+fn no_bastion_walk_without_gold_worn_or_with_a_brute_in_sight() {
+    // No golden boots: no walk.
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    w.inventory.slots.remove(&barter::FEET);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk"), 0, "{:?}", notes(&p));
+    // A brute 6 off in sight: refused, and said.
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    add(&mut w, 70, EntityKind::PiglinBrute, [14.5, 64.0, 8.5]);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk to"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion walk refused: a brute in sight"),
         1,
         "{:?}",
         notes(&p)

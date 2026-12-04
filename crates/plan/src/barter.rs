@@ -109,6 +109,10 @@ pub struct BarterRules {
     pub open_reach: f64,
     pub open_walks: u32,
     pub parallel: bool,
+    pub bastion: bool,
+    pub bastion_walks: u32,
+    pub bastion_near: f64,
+    pub bastion_every: u64,
 }
 
 impl Default for BarterRules {
@@ -167,6 +171,10 @@ impl Default for BarterRules {
             open_reach: 2.5,
             open_walks: 12,
             parallel: false,
+            bastion: false,
+            bastion_walks: 6,
+            bastion_near: 12.0,
+            bastion_every: 200,
         }
     }
 }
@@ -941,6 +949,11 @@ pub struct BarterState {
     /// Walks begun off a nether portal before a table (`OFF_PORTAL_WALKS` at most, wall 18).
     #[serde(default)]
     pub off_portal: u32,
+    /// Walks begun toward a seen bastion (`bastion_walks` at most) and the last look for one.
+    #[serde(default)]
+    pub bastion_walks: u32,
+    #[serde(default)]
+    pub bastion_looked: Option<u64>,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1190,6 +1203,9 @@ impl Plan {
             if let Some(c) = self.barter_supply(w, tick, &r) {
                 return c;
             }
+            if let Some(c) = self.barter_bastion(w, tick, &r) {
+                return Some(c);
+            }
             return self.boots_rule(w, tick, &r);
         }
         let feet = arr(path::stand_cell(w, body.pos));
@@ -1378,6 +1394,116 @@ impl Plan {
         };
         self.barter_row(tick, Row::Wait, || "in B, the window watched".to_owned());
         Some(look(stand.out_yaw(), r.throw_pitch))
+    }
+
+    /// The bastion (the director's ruling on #82, 2026-12-04: gold from bastions): a bot ready to
+    /// barter there (a piglin-safe piece worn, a pickaxe held, short of its pearls, quiet) walks
+    /// toward the nearest bastion seen (`structures::read` over memory's markers, at the detour's
+    /// confidence bar) until within `bastion_near` of its centre, where the supply's gold (its
+    /// gold blocks, `gold_blocks`) and the trades take over. A brute in sight within
+    /// `anger_radius` refuses the walk (a brute is never neutral). Looked at once a
+    /// `bastion_every`, `bastion_walks` walks a run (`barter bastion walk`, `... refused`).
+    fn barter_bastion(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Controls> {
+        if !r.bastion
+            || !in_nether(w)
+            || self.barter.bastion_walks >= r.bastion_walks
+            || self
+                .barter
+                .bastion_looked
+                .is_some_and(|at| tick < at + r.bastion_every)
+        {
+            return None;
+        }
+        self.barter.bastion_looked = Some(tick);
+        if !safe_armour(w)
+            || craft::count(w, ItemKind::EnderPearl) >= self.pearls_wanted()
+            || crate::endermen::pickaxe_uses_left(w) <= 0
+            || !self.barter_quiet(w, tick, r)
+        {
+            return None;
+        }
+        let rules = self.structures.rules.clone()?;
+        let body = w.body?;
+        let dim = w.dimension.as_ref()?.name.clone();
+        let at = path::feet_cell(body.pos);
+        let markers = w
+            .memory
+            .markers_near(&dim, at.0 >> 4, at.2 >> 4, rules.detour.look_columns);
+        let centre = |s: &crate::structures::Seen| {
+            [
+                f64::from(s.centre.0) + 0.5,
+                f64::from(s.centre.1),
+                f64::from(s.centre.2) + 0.5,
+            ]
+        };
+        let best = crate::structures::read(&rules, &dim, &markers)
+            .into_iter()
+            .filter(|s| {
+                s.kind == crate::structures::StructureKind::Bastion
+                    && s.confidence >= rules.detour.bar
+            })
+            .min_by(|a, b| {
+                dist(centre(a), body.pos)
+                    .total_cmp(&dist(centre(b), body.pos))
+                    .then(a.anchor.cmp(&b.anchor))
+            })?;
+        let c = centre(&best);
+        let d = dist(c, body.pos);
+        if d <= r.bastion_near {
+            return None;
+        }
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        if let Some((id, bd)) = w
+            .entities
+            .iter()
+            .filter(|(_, e)| !e.dead && e.kind == EntityKind::PiglinBrute)
+            .map(|(id, e)| (*id, dist(e.pos, eye)))
+            .find(|(id, bd)| {
+                *bd <= r.anger_radius
+                    && w.entities
+                        .get(id)
+                        .is_some_and(|e| crate::pearls::line_open(w, eye_of(e), eye))
+            })
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "bastion brute",
+                "barter bastion walk refused: a brute in sight".to_owned(),
+                format!("brute {id} {bd:.1} off; the bastion at {:?}", best.centre),
+            );
+            return None;
+        }
+        self.barter.bastion_walks += 1;
+        match self.partner_walk(w, tick, r.bastion_near, c) {
+            Ok(walk) => {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("barter bastion walk to {:?}", best.centre),
+                    format!(
+                        "{d:.1} off, confidence {:.2}, walk {} of {}, {} moves, every one reversible",
+                        best.confidence,
+                        self.barter.bastion_walks,
+                        r.bastion_walks,
+                        walk.waypoints.as_ref().map_or(0, Vec::len)
+                    ),
+                );
+                self.barter_begin(tick, Task::Explore(walk), "barter bastion walk".to_owned());
+                Some(Controls::default())
+            }
+            Err(why) => {
+                self.note(
+                    tick,
+                    format!(
+                        "barter bastion walk refused: the bastion at {:?}",
+                        best.centre
+                    ),
+                    format!("{d:.1} off: {why}"),
+                );
+                None
+            }
+        }
     }
 
     /// Row 11, open: the nearest calm piglin within `start_near` but past `give_reach` walked to
