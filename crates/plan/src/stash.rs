@@ -115,6 +115,56 @@ pub struct Transfer {
     /// Ledger lines made since the planner last took them.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// A step straight into open water from which the chest is in reach, when no route is
+    /// found (structures wall 12): the water cell and the tick the step began.
+    #[serde(default)]
+    pub plunge: Option<(Cell, u64)>,
+}
+
+/// Open water within this of the feet (on the plane) may be stepped into straight (structures
+/// wall 12: a sunk deck's hole beside the bot; the path search does not step from a full block
+/// onto the slab deck round it, probe 47170433739).
+const PLUNGE_RANGE: f64 = 2.5;
+/// Ticks a step into the water may take: 2.5 blocks at a walk is about 12 ticks; five times
+/// that leaves room for the edge and the drop.
+const PLUNGE_TICKS: u64 = 60;
+/// A body floating in a water cell has its eyes about this far over the cell's floor (the
+/// structures deck's own estimate).
+const FLOAT_EYE: f64 = 1.4;
+
+/// Open water (water with air over it) within `PLUNGE_RANGE` of the feet on the plane, at the
+/// feet's height or up to two under, from which a floating body reaches the chest: the nearest.
+fn plunge_cell(w: &World, feet: [f64; 3], chest: Cell) -> Option<Cell> {
+    let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+    let c = [
+        f64::from(chest.0) + 0.5,
+        f64::from(chest.1) + 0.5,
+        f64::from(chest.2) + 0.5,
+    ];
+    let fy = feet[1].floor() as i32;
+    let (fx, fz) = (feet[0].floor() as i32, feet[2].floor() as i32);
+    let mut best: Option<(f64, Cell)> = None;
+    for dx in -3..=3 {
+        for dz in -3..=3 {
+            for y in fy - 2..=fy {
+                let wc = (fx + dx, y, fz + dz);
+                let centre = [f64::from(wc.0) + 0.5, f64::from(wc.2) + 0.5];
+                let flat = (centre[0] - feet[0]).hypot(centre[1] - feet[2]);
+                if flat > PLUNGE_RANGE
+                    || at(wc) != Some(data::BlockKind::Water)
+                    || at((wc.0, wc.1 + 1, wc.2)) != Some(data::BlockKind::Air)
+                {
+                    continue;
+                }
+                let eye = [centre[0], f64::from(wc.1) + FLOAT_EYE, centre[1]];
+                let r = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
+                if r <= crate::walk::REACH && best.is_none_or(|(b, _)| flat < b) {
+                    best = Some((flat, wc));
+                }
+            }
+        }
+    }
+    best.map(|(_, wc)| wc)
 }
 
 fn menu_name(w: &world::Window) -> Option<&'static str> {
@@ -198,6 +248,7 @@ impl Transfer {
             started: tick,
             pending: None,
             notes: Vec::new(),
+            plunge: None,
         })
     }
 
@@ -263,9 +314,36 @@ impl Transfer {
             self.stage = ChestStage::Open { since: 0 };
             return (still, None, ChestStatus::Running);
         }
+        if let Some((wc, since)) = self.plunge {
+            if tick.saturating_sub(since) > PLUNGE_TICKS {
+                self.notes.push(format!(
+                    "{} chest at {:?}: the step into the water at {:?} did not reach it",
+                    self.way.word(),
+                    t,
+                    wc
+                ));
+                return (still, None, ChestStatus::Failed(ChestFailure::Unopened));
+            }
+            let to = [f64::from(wc.0) + 0.5, body.pos[1], f64::from(wc.2) + 0.5];
+            return (
+                crate::dragon::toward(body.pos, to),
+                None,
+                ChestStatus::Running,
+            );
+        }
         if self.walk.is_none() {
             let mut wk = Walk::to_block(t, tick);
             if !wk.route_now(w, tick) {
+                if let Some(wc) = plunge_cell(w, body.pos, t) {
+                    self.notes.push(format!(
+                        "{} chest at {:?}: no route; a step straight into the water at {:?}",
+                        self.way.word(),
+                        t,
+                        wc
+                    ));
+                    self.plunge = Some((wc, tick));
+                    return (still, None, ChestStatus::Running);
+                }
                 self.notes.push(format!(
                     "{} chest at {:?}: no way within reach",
                     self.way.word(),

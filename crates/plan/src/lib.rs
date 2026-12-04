@@ -3021,6 +3021,18 @@ impl Plan {
         {
             return None;
         }
+        // A sunk deck's dig and the fetch under it are in water on purpose (structures wall 12).
+        if trap == Some(escape::TrapKind::Water) && self.structures.in_deck_work(&self.task) {
+            if !self.structures.deck_waited {
+                self.structures.deck_waited = true;
+                self.note(
+                    tick,
+                    format!("structure chest: {} stays in the water", self.task.name()),
+                    "a sunk deck's work is in water on purpose; a water trap waits".to_owned(),
+                );
+            }
+            return None;
+        }
         // What is running: an escape whose trap holds, an eat or a hunt, else nothing.
         let running = match &self.task {
             Task::Escape(e) => Some(make::Always::Escape(e.kind)),
@@ -5000,6 +5012,28 @@ impl Plan {
                 if let Some(t) = self.stairs_to_surface(w, tick) {
                     return Flow::Task(Box::new(t));
                 }
+                // gen-g4 (docs/problems/fortress-search.md wall 11): every way up refused from one
+                // place is that place, not the climb. 8 of 42 bots of races 47181872643,
+                // 47181877973 and 47181885053 spent all 8 tries in a few hundred ticks from one
+                // cell ("after 0 stairs", or boxed in water) and went to the cast with no food.
+                // A walk elsewhere first, and the tries again from there.
+                if self.travel.surface_moves < SURFACE_MOVES
+                    && let Some(t) = self.explore_walk(w, tick, "no way up from here")
+                {
+                    self.travel.surface_moves += 1;
+                    self.surface_tries = 0;
+                    self.surface_target = None;
+                    self.note(
+                        tick,
+                        "surface: up from elsewhere".to_owned(),
+                        format!(
+                            "{SURFACE_TRIES} ways up refused from {:?}; place {} of {SURFACE_MOVES}",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            self.travel.surface_moves
+                        ),
+                    );
+                    return Flow::Task(Box::new(t));
+                }
                 self.readied = true;
                 self.note(
                     tick,
@@ -5224,6 +5258,13 @@ impl Plan {
             return t;
         }
         // <<< beds (79)
+        // gen-g4 (fortress-search.md wall 10): the cook on the way, once no window is open.
+        if self.travel.cook_due && w.window.is_none() {
+            self.travel.cook_due = false;
+            if let Some(t) = self.cook_held(w, tick) {
+                return t;
+            }
+        }
         // The clean flow first (issue 16): stock up above ground before the first descent, and
         // come back up, stocked, before the cast.
         let mut stock_row = false;
@@ -6089,12 +6130,33 @@ impl Plan {
                 self.smelts += 1;
                 self.failed_in_row = 0;
                 self.batch = None;
-                self.task = Task::Idle;
+                let done = std::mem::replace(&mut self.task, Task::Idle);
                 self.note(
                     tick,
                     "smelted".to_owned(),
                     "the batch's results are held".to_owned(),
                 );
+                // gen-g4 (docs/problems/fortress-search.md wall 10): raw meat held is cooked at
+                // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
+                // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
+                // raw (2 food points each, cooked 6), then went into the Nether with none.
+                if let Task::Smelt(sm) = done
+                    && shield::cook_after(sm.result, &held(w)).is_some()
+                {
+                    self.travel.side_cooks += 1;
+                    // Begun at the next choice, once the batch's window is shut: begun in the
+                    // same tick, 6 of 15 failed "Occupied" on the window still open (race
+                    // 47181872643).
+                    self.travel.cook_due = true;
+                    self.note(
+                        tick,
+                        "cook on the way".to_owned(),
+                        format!(
+                            "raw meat held at the furnace {:?} after {:?}; cook {} in the run",
+                            sm.furnace, sm.result, self.travel.side_cooks
+                        ),
+                    );
+                }
             }
             smelt::SmeltStatus::Failed(f) => {
                 self.smelt_want(w, f, tick); // keep (issue 77): the want line
@@ -7309,6 +7371,16 @@ impl Plan {
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
+        // gen-g4 (docs/problems/fortress-search.md wall 9): a leg along the heading's quarter
+        // first, as the wood explore's (`explore::wood_explore`, G2). The `Afar` leg below ends
+        // anywhere far enough from the feet, and its cheapest end was where the last leg began:
+        // race 46226837408 lane 1 (far-fortress, from spawn) had 14 of 14 bots fail 36 to 71 of
+        // their 46 to 81 "look for animals" legs `NoProgress` on a target the route did not go
+        // to, pacing between two points about 35 blocks apart for up to 9,000 ticks with 4 of
+        // the portal's 48 food points found. `Afar` stays the fallback when no quarter has a way.
+        if let Some(t) = self.explore_ahead(w, tick, why) {
+            return Some(t);
+        }
         // The full distance first, then shorter: a bot on a shore or a ledge may have only a
         // short way off it (docs/problems/iron-kit.md wall 7).
         for d in [f64::from(EXPLORE_DISTANCE), 16.0, 8.0]
@@ -7335,7 +7407,12 @@ impl Plan {
             );
             if walk.route_now(w, tick) {
                 self.walks += 1;
-                self.note(tick, format!("explore toward {target:?}"), why.to_owned());
+                self.travel.any_legs += 1; // gen-g4
+                self.note(
+                    tick,
+                    format!("explore toward {target:?}"),
+                    format!("{why}; any way (no leg ahead on a quarter)"),
+                );
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;
@@ -8220,6 +8297,10 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// Places the climb to the surface before the cast is tried from, each after a walk away, before
+/// the bot goes to the cast as it is (fortress-search.md wall 11): three, a walk of up to 48
+/// blocks each, so a pocket, a pool or one bad rock face does not decide the Nether's food.
+pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
 
