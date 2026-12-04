@@ -629,6 +629,11 @@ pub struct Travel {
     // >>> gen-g4: fortress breaches begun (`Plan::fortress_breach`).
     #[serde(default)]
     pub breaches: u32,
+    /// Wall 19: far walks bridged to a fortress pillar's face, and stairs cut up into it.
+    #[serde(default)]
+    pub face_walks: u32,
+    #[serde(default)]
+    pub face_climbs: u32,
     /// The explore legs' progress invariant (`explore_stuck`).
     #[serde(default)]
     pub stuck: crate::explore_stuck::Stuck,

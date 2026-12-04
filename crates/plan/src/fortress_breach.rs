@@ -74,6 +74,14 @@ impl Plan {
             "no spawner seen, every brick seen stood near; the highest of {} seen near",
             bricks.len()
         );
+        // Wall 19: off rock (a causeway over the lava sea) with the breach brick over the head,
+        // the pillar is climbed from inside it.
+        if brick.1 > feet.1 + 1
+            && !crate::walk::rock_to_tunnel(w, feet)
+            && let Some(t) = self.breach_face(w, &bricks, tick)
+        {
+            return Some(t);
+        }
         let task = self.dig_toward(w, brick, true, ("the fortress breach", &why), tick);
         if task.is_none() {
             self.refuse(brick, tick);
@@ -85,4 +93,90 @@ impl Plan {
         }
         task
     }
+
+    /// Wall 19 (typecraft race 47368447219: eight bots on their own causeway at y 34, three
+    /// blocks short of a fortress's brick foundation that stands in the lava sea up to its deck
+    /// at y 61; stairs are never laid out over the sea and no tunnel crosses it, so every breach
+    /// was refused for 36,000 ticks). A player bridges to the foundation's face and cuts stairs up
+    /// inside it. A brick on record level with the feet beside them: stairs up into it (each stair
+    /// stands on the brick under it). Otherwise the far walk, bridging, to the open cell before the
+    /// nearest brick on record at about the feet's height.
+    pub fn breach_face(&mut self, w: &World, bricks: &[Cell], tick: u64) -> Option<Task> {
+        let feet = path::feet_cell(w.body?.pos);
+        let on_record = |c: Cell| bricks.contains(&c);
+        if self.travel.face_climbs < BREACHES
+            && let Some(dir) = FACINGS
+                .into_iter()
+                .find(|(dx, dz)| on_record((feet.0 + dx, feet.1, feet.2 + dz)))
+        {
+            self.travel.face_climbs += 1;
+            self.note(
+                tick,
+                format!("fortress breach: stairs up into the pillar from {feet:?}"),
+                format!(
+                    "a brick level with the feet toward {dir:?}, the fortress over the head; climb {}",
+                    self.travel.face_climbs
+                ),
+            );
+            return Some(Task::Stairs(Box::new(crate::stairs::Stairs::up(dir, tick))));
+        }
+        let stands = face_stands(w, bricks, feet)
+            .into_iter()
+            .filter(|s| !self.refused_now(*s, tick))
+            .take(if self.travel.face_walks < FACE_WALKS {
+                FACE_TRIES
+            } else {
+                0
+            })
+            .collect::<Vec<_>>();
+        for s in stands {
+            let mut walk = crate::walk::Walk::far_to(s, path::Goal::Block { pos: s }, tick);
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.travel.face_walks += 1;
+                self.note(
+                    tick,
+                    format!("fortress breach: bridge to the pillar's face at {s:?}"),
+                    format!(
+                        "{} to bridge, feet {feet:?}; walk {}",
+                        walk.bridges_ahead(),
+                        self.travel.face_walks
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.refuse(s, tick);
+        }
+        None
+    }
+}
+
+/// The four headings, in the order tried.
+const FACINGS: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+
+/// Face walks begun in a run.
+const FACE_WALKS: u32 = 16;
+
+/// Stands tried for a face walk a choice.
+const FACE_TRIES: usize = 4;
+
+/// The open cells before a brick face (`bricks` nearest first): a brick on record within a block
+/// of the feet's height, the cell beside it and the one over that open. A stand there has the
+/// brick level with its feet, the first stair's floor.
+pub fn face_stands(w: &World, bricks: &[Cell], feet: Cell) -> Vec<Cell> {
+    let open = |c: Cell| {
+        matches!(
+            w.block_at(world::BlockPos::new(c.0, c.1, c.2)),
+            Some(data::BlockKind::Air | data::BlockKind::CaveAir)
+        )
+    };
+    bricks
+        .iter()
+        .filter(|b| (b.1 - feet.1).abs() <= 1)
+        .flat_map(|b| {
+            FACINGS
+                .into_iter()
+                .map(move |(dx, dz)| (b.0 - dx, b.1, b.2 - dz))
+        })
+        .filter(|s| open(*s) && open((s.0, s.1 + 1, s.2)))
+        .collect()
 }
