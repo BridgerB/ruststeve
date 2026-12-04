@@ -88,6 +88,8 @@ pub struct BowKitRules {
     /// remembered table walked to for it.
     pub bow_retry: u64,
     pub bow_table_reach: f64,
+    /// Wall 16: string hunts of one spider before it is left alone.
+    pub string_hunt_tries: u32,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -125,6 +127,7 @@ impl Default for BowKitRules {
             string_tunnels: 0,
             string_tunnel_tries: 0,
             bow_retry: u64::MAX,
+            string_hunt_tries: 3,
             bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
@@ -272,6 +275,8 @@ pub struct BowKitState {
     pub heard: Option<(u64, [f64; 3], f64)>,
     pub heard_used: Option<u64>,
     pub heard_tunnels: u32,
+    /// String hunts begun by spider (wall 16).
+    pub hunt_tries: Vec<(i32, u32)>,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -1302,6 +1307,26 @@ impl Plan {
         }
         // <<< spiders
         let (id, kind, d) = chance?;
+        // >>> spiders (76, wall 16): a spider hunted `string_hunt_tries` times is left alone
+        // (far-fortress 47227445477 b04 hunted spider 4306 109 times, each hunt cut by a defend
+        // that backed off it 3.5 over the eye, 0 string).
+        let r = self.bow_kit_rules(tick);
+        let tries = self
+            .bow_kit
+            .hunt_tries
+            .iter()
+            .find(|x| x.0 == id)
+            .map_or(0, |x| x.1);
+        if tries >= r.string_hunt_tries {
+            self.refused_prey.push(id);
+            self.note(
+                tick,
+                format!("bow kit: string hunts spent on {kind:?} {id}"),
+                format!("{tries} hunts, no string; {d:.0} off, left alone"),
+            );
+            return Some(None);
+        }
+        // <<< spiders
         let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         let night = w.day_time().is_some_and(world::time::is_night);
@@ -1335,7 +1360,12 @@ impl Plan {
             Source::DayHunt
         });
         self.bow_kit.hunted = Some((id, kind));
-        let r = self.bow_kit_rules(tick);
+        // >>> spiders (76, wall 16)
+        match self.bow_kit.hunt_tries.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += 1,
+            None => self.bow_kit.hunt_tries.push((id, 1)),
+        }
+        // <<< spiders
         // >>> spiders (76, wall 9)
         let worn = iron_worn(w);
         if !worn {

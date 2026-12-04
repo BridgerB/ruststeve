@@ -254,3 +254,8 @@ A `ranged` foe the melee loop cannot reach, a blaze in flight, and a ghast are s
 ### 15. A spider in reach is "not in sight" (the wall 11 notes)
 - **Seen:** the "spider in reach passed" notes of the 075b576f and 4168128d races: 21 of 23 say "not in sight" (the spider behind rock or round a bend), 2 daylight.
 - **Fix (issue-76-spiders):** with none seen, a spider heard within `string_reach` in the last `HEARD_FRESH` (40) server ticks (a sound `entity.spider.*` with its place: what a player hears, no X-ray) is cut toward a tunnel stretch, under the same guards (the night guards with the armour, else `unarmoured_guard` and no other hostile seen within `string_crowd`), each sound once (`heard_used`), within the run's `string_tunnels`. Noted "bow kit: string tunnel toward a heard spider at <cell>" (`BowKitState::heard_tunnels`). Test `a_spider_heard_and_not_seen_is_tunnelled_toward_once_a_sound`. Needs wall 14 to be judged: before it, the ledger never showed a spider heard.
+
+### 16. One spider hunted 109 times (0fc00b80 far-fortress 47227445477)
+- **Seen:** b04 began 116 string hunts, 109 of them on spider 4306, from 11,520 to 43,320; each was cut within 20 to 60 ticks by a defend that backed off that spider ("Retreat", 3.5 over the eye: it sat on a ledge), and the string chance took it again. 0 string. In a spider-thick cave (some 10 spiders heard and seen at y 31 to 35).
+- **Cause:** no progress invariant on the string hunt: a spider whose hunts gain nothing was hunted again for ever.
+- **Fix (issue-76-spiders):** a spider hunted `string_hunt_tries` (3) times is left alone (`refused_prey`), noted "bow kit: string hunts spent on <kind> <id>" (`BowKitState::hunt_tries`). Test `a_spider_hunted_three_times_is_left_alone`.

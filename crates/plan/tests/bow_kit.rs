@@ -1259,6 +1259,33 @@ fn an_explore_walk_not_found_is_noted_and_not_spent() {
 
 // ---- 4d, main's decision 2026-12-02: string is opportunistic, the run never idles for it
 
+// Wall 16: far-fortress 47227445477 b04 hunted one spider 109 times for no string.
+#[test]
+fn a_spider_hunted_three_times_is_left_alone() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for i in 0..3 {
+        let t = p.string_hunt(&w, 100 + i * 20);
+        assert!(matches!(t, Some(Some(Task::Hunt(_)))), "{i}: {t:?}");
+    }
+    assert!(
+        matches!(p.string_hunt(&w, 200), Some(None)),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.refused_prey.contains(&51));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string hunts spent on Spider 51"
+                && e.why.starts_with("3 hunts, no string")),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.string_chance(&w, 220).is_none());
+}
+
 #[test]
 fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
     // Under a roof by day (no clock): dark enough, a spider 5 off in sight.

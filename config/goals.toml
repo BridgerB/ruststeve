@@ -1722,6 +1722,11 @@ bow_retry = 2400
 # ... and a table remembered within this (and beyond the row's own TABLE_SEARCH, 64) is walked to,
 # on a found route. 128: twice the table search, a judgement.
 bow_table_reach = 128.0
+# Wall 16: string hunts of one spider before it is left alone. Far-fortress 47227445477 b04 hunted
+# one spider 109 times from 11,520 to 43,320, each hunt cut by a defend backing off it (3.5 over
+# the eye), for no string. 3: a kill takes 4 to 6 swings and a hunt cut once can still land; a
+# judgement.
+string_hunt_tries = 3
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
