@@ -4976,7 +4976,9 @@ impl Plan {
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
             // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
-            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow). Wall 18: an ended kit
+            // with string held is begun again once.
+            self.bow_kit_reopen(w, tick);
             if let Some(t) = self.bow_kit_task(w, tick) {
                 return Flow::Task(Box::new(t));
             }

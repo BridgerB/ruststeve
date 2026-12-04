@@ -469,6 +469,59 @@ fn three_string_and_no_wood_walk_to_a_table_further_off_and_retry_later() {
     assert_eq!(said(&p), 2, "{:?}", told(&p));
 }
 
+// Wall 18: the readiness stock. An ended kit with string held is begun again once before ready.
+#[test]
+fn string_held_at_the_readiness_stock_begins_the_ended_kit_again_once() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::String, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    p.bow_kit.why = Some("clock out".to_owned());
+    p.bow_kit.night_from = Some(40);
+    assert!(p.bow_kit_reopen(&w, 100));
+    assert!(p.bow_kit.ended.is_none());
+    assert_eq!(p.bow_kit.begun, Some(100));
+    assert!(p.bow_kit.night_from.is_none());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: begun again before ready" && e.why.contains("clock out")),
+        "{:?}",
+        told(&p)
+    );
+    // Once a run.
+    p.bow_kit.ended = Some(200);
+    assert!(!p.bow_kit_reopen(&w, 300));
+    // Its own clock (6,000), not the kit's 12,000.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.ended = Some(50);
+    assert!(p.bow_kit_reopen(&w, 100));
+    let _ = p.bow_kit_task(&w, 6200);
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("clock out"),
+        "{:?}",
+        told(&p)
+    );
+    // No string and no bow: nothing to begin again.
+    let bare = ready_world();
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(!q.bow_kit_reopen(&bare, 100));
+    // A bow short of arrows: begun again; a bow with the kit's arrows: not.
+    let mut b = ready_world();
+    b.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    b.inventory.slots.insert(14, (ItemKind::Arrow, 4));
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(q.bow_kit_reopen(&b, 100));
+    b.inventory.slots.insert(14, (ItemKind::Arrow, 16));
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(!q.bow_kit_reopen(&b, 100));
+}
+
 #[test]
 fn after_the_kit_a_cobweb_on_the_way_down_is_cut_before_the_nether() {
     let mut w = ready_world();

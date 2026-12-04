@@ -1757,6 +1757,15 @@ string_hunt_tries = 3
 # melee foes within 6 and died. 3: two spiders are a fight a stone sword wins over danger, three
 # are the nest; a judgement.
 string_heard_crowd = 3
+# Wall 18, the readiness stock (director, Dec 3 7:35 PM: no snapshot holds a bow-holding bot at
+# the Nether; a player makes the bow before the portal): an ended kit is begun again once before
+# ready with this much string held (any: string comes in ones and twos off-task), or a bow short of
+# `arrows`. Typecraft 47244713296 b11 made a bow at 14,560 from string picked up and held it with
+# no arrows to its death at 30,200.
+ready_string = 1
+# Its clock: 6,000 ticks (5 minutes), half the kit's own `ticks`, a judgement: a chicken or two and
+# a gravel dig at the surface, where the kit's first run had spent its clock or its wait.
+ready_bow_ticks = 6000
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

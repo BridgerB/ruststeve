@@ -93,6 +93,11 @@ pub struct BowKitRules {
     /// Wall 17: no string hunt or tunnel toward a place with this many hostiles heard within
     /// `string_crowd` of it in the last `HEARD_CROWD_TICKS` (`heard_crowd`). 0 is off.
     pub string_heard_crowd: usize,
+    /// Wall 18 (the readiness stock): an ended kit is begun again once before ready when this
+    /// much string is held, or a bow short of `arrows`, with `ready_bow_ticks` for its clock
+    /// (`Plan::bow_kit_reopen`). 0 is off.
+    pub ready_string: i32,
+    pub ready_bow_ticks: u64,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -132,6 +137,8 @@ impl Default for BowKitRules {
             bow_retry: u64::MAX,
             string_hunt_tries: 3,
             string_heard_crowd: 0,
+            ready_string: 0,
+            ready_bow_ticks: 0,
             bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
@@ -283,6 +290,8 @@ pub struct BowKitState {
     pub hunt_tries: Vec<(i32, u32)>,
     /// String hunts and tunnels refused for a crowd heard about them (wall 17).
     pub crowd_refused: u32,
+    /// The kit begun again before ready with string held (wall 18), once a run.
+    pub reopened: bool,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -917,6 +926,58 @@ impl Plan {
         }
     }
 
+    // >>> spiders (76, wall 18)
+    /// The readiness stock's bow (director, Dec 3 7:35 PM: no snapshot had a bow-holding bot at
+    /// the Nether; a player makes the bow before the portal): before ready, an ended kit with
+    /// `ready_string` string held, or a bow and fewer than `arrows`, is begun again once, on
+    /// `ready_bow_ticks`, so the string held is made a bow and arrows, and string hunts and
+    /// feathers have a deadline. Noted "bow kit: begun again before ready". Whether it began.
+    pub fn bow_kit_reopen(&mut self, w: &World, tick: u64) -> bool {
+        let r = self.bow_kit_rules(tick);
+        if !r.on || r.ready_string <= 0 || self.bow_kit.reopened || self.bow_kit.ended.is_none() {
+            return false;
+        }
+        let n = |k: ItemKind| craft::count(w, k);
+        let bow = n(ItemKind::Bow) >= 1;
+        let arrows = n(ItemKind::Arrow);
+        let string = n(ItemKind::String);
+        let short = if bow {
+            arrows < r.arrows
+        } else {
+            string >= r.ready_string
+        };
+        if !short {
+            return false;
+        }
+        let was = self.bow_kit.why.clone().unwrap_or_default();
+        let k = &mut self.bow_kit;
+        k.reopened = true;
+        k.ended = None;
+        k.why = None;
+        k.begun = Some(tick);
+        k.string_seen_at = Some(tick);
+        k.night_since = None;
+        k.night_from = None;
+        k.night_begun = None;
+        k.night_up_refused = false;
+        k.refused_dark = false;
+        k.climb_noted = false;
+        k.paused = false;
+        k.day_free = false;
+        self.note(
+            tick,
+            "bow kit: begun again before ready".to_owned(),
+            format!(
+                "string {string} held (bow {}, arrows {arrows} of {}); it had ended \"{was}\"; up to {} ticks",
+                u8::from(bow),
+                r.arrows,
+                r.ready_bow_ticks
+            ),
+        );
+        true
+    }
+    // <<< spiders
+
     /// The kit's task this tick, or `None` once it is over (or off, or not under the open sky:
     /// the clean flow climbs first). Called by `clean_flow` before the `ready` test.
     pub fn bow_kit_task(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -976,7 +1037,14 @@ impl Plan {
         let spent = tick.saturating_sub(begun);
         // Waiting for the night, or in it, the kit's own clock does not end it: the wait and the
         // night have their own budgets (wall 4c).
-        if spent >= r.ticks && self.bow_kit.night_from.is_none() {
+        // >>> spiders (76, wall 18): a kit begun again at the readiness stock has its own clock.
+        let clock = if self.bow_kit.reopened {
+            r.ready_bow_ticks
+        } else {
+            r.ticks
+        };
+        // <<< spiders
+        if spent >= clock && self.bow_kit.night_from.is_none() {
             return self.bow_kit_end(w, &r, tick, "clock out");
         }
         let want = wants(&r, bow, arrows, string, feathers, flint, gravel);
