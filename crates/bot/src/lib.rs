@@ -144,10 +144,10 @@ pub enum SnapKind {
 }
 
 // >>> 76 (bow-mobs wall 21)
-/// Arrows held, with a bow, for the armed snapshot: a skeleton's 20 health takes 3 to 4
-/// full-draw arrows (6 to 10 each: `AbstractArrow` base damage 2 times the speed 3, rounded up,
-/// plus the crit's random part), so 4 is one kill's worth.
-pub const ARMED_ARROWS: i32 = 4;
+/// Arrows held, with a bow, for the armed snapshot. One: in ten races of Dec 3 (140 bots from
+/// spawn, races 47244713296 to 47272543955) two bots ever held a bow with arrows, at most 4 and
+/// 2; the run goes on gathering after the snapshot, and its fights are the start's to judge.
+pub const ARMED_ARROWS: i32 = 1;
 
 /// Whether the bot holds a bow and `ARMED_ARROWS` arrows.
 pub fn armed(w: &world::World) -> bool {
