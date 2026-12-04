@@ -501,3 +501,57 @@ fn the_dig_to_the_deck_keeps_off_the_spawner_s_line() {
     assert!(dig_line_clear((0, 66, 0), (1, 58, 2), sp));
     assert!(!dig_line_clear((3, 58, -4), (3, 58, -2), sp));
 }
+
+/// gen-g4 wall 20 (typecraft race 47368447219): a causeway over the lava sea stops short of a
+/// fortress's brick foundation. Off rock with the fortress over the head, the breach bridges to
+/// the foundation's face, and from beside a brick level with the feet cuts stairs up into it.
+fn foundation(at: [f64; 3], stand: bool) -> (World, Plan) {
+    let mut s = Stage::over((-8, 8), (-8, 16), 27, 80);
+    s.lava_lake((-8, 8), (-8, 16), 30, 3);
+    s.fill((0, 0), (31, 31), (-8, 1), data::BlockKind::Netherrack);
+    if stand {
+        s.fill((0, 0), (31, 31), (2, 3), data::BlockKind::Netherrack);
+    }
+    s.fill((-3, 3), (28, 60), (4, 8), data::BlockKind::NetherBricks);
+    let mut w = load(&s, at);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    give(&mut w, 36, ItemKind::Netherrack, 64);
+    give(&mut w, 37, ItemKind::StonePickaxe, 1);
+    (w, searcher())
+}
+
+#[test]
+fn off_rock_the_breach_bridges_to_the_foundation_s_face() {
+    let (w, mut p) = foundation([0.5, 32.0, 0.5], false);
+    let feet = (0, 32, 0);
+    let bricks = world::stage::bricks_near(&w, plan::fortress_breach::BREACH_CHUNKS);
+    assert!(!bricks.is_empty());
+    let stands = plan::fortress_breach::face_stands(&w, &bricks, feet);
+    assert_eq!(stands.first().map(|s| s.2), Some(3), "{stands:?}");
+    let t = p.breach_face(&w, &bricks, 0);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert_eq!(p.travel.face_walks, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("fortress breach: bridge to the pillar's face at")),
+        "{n:#?}"
+    );
+}
+
+#[test]
+fn beside_the_face_the_breach_cuts_stairs_up_into_it() {
+    let (w, mut p) = foundation([0.5, 32.0, 3.5], true);
+    let bricks = world::stage::bricks_near(&w, plan::fortress_breach::BREACH_CHUNKS);
+    let t = p.breach_face(&w, &bricks, 0);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
+    assert_eq!(p.travel.face_climbs, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("fortress breach: stairs up into the pillar from (0, 32, 3)")),
+        "{n:#?}"
+    );
+}

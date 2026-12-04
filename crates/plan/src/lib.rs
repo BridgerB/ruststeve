@@ -891,6 +891,9 @@ pub struct Plan {
     /// Tasks begun for the kit: past `KIT_TASKS` it is given up.
     #[serde(default)]
     pub kit_tasks: u32,
+    /// The last tick `kit_tasks` was counted in (potions.md wall 10).
+    #[serde(default)]
+    pub kit_tick: Option<u64>,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1276,6 +1279,7 @@ impl Plan {
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
+            kit_tick: None,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -2401,8 +2405,15 @@ impl Plan {
             }
             Task::Place(p) => {
                 let (act, status) = p.step(w, tick);
+                let look = p.bucket_look(w);
                 self.acts.extend(act);
-                return self.after_place(status, tick);
+                let c = self.after_place(status, tick);
+                // Issue 85c: a bucket's pour goes along the look.
+                return look.map_or(c, |(yaw, pitch)| Controls {
+                    yaw,
+                    pitch: Some(pitch),
+                    ..c
+                });
             }
             Task::Stairs(st) => {
                 let (c, act, status) = st.step(w, tick);
@@ -3272,6 +3283,19 @@ impl Plan {
                         None => shot(&self.volley).map(|(foe, kind)| {
                             let mut d = defend::Defend::new(w, foe, kind, rules, tick);
                             d.by_bow = true;
+                            // >>> 76 (bow-mobs wall 21): a shooter the melee leaves for health.
+                            if volley::answers(w, rules, foe) {
+                                self.note(
+                                    tick,
+                                    format!("volley: the bow answers {kind:?} {foe}"),
+                                    format!(
+                                        "health {:?}, {} arrows: shot back, not closed on",
+                                        w.player.health,
+                                        bow::arrows(w)
+                                    ),
+                                );
+                            }
+                            // <<< 76
                             self.note(
                                 tick,
                                 format!("defend {kind:?} {foe} (by the bow)"),
@@ -3974,8 +3998,13 @@ impl Plan {
             self.kit_row = true;
             let t = self.decide(w, origin, tick);
             self.kit_row = false;
-            // A bound on the kit (wall 21: its crafts failed until the planner was stuck).
-            self.kit_tasks += 1;
+            // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
+            // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
+            // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
+            if self.kit_tick != Some(tick) {
+                self.kit_tick = Some(tick);
+                self.kit_tasks += 1;
+            }
             if self.kit_tasks > KIT_TASKS && !self.kit_done {
                 self.kit_done = true;
                 self.note(
@@ -3987,6 +4016,13 @@ impl Plan {
             if !self.kit_done {
                 return t;
             }
+        }
+        // Issue 85e: a crafting table is entry stock (potions.md wall 10).
+        if self.aim == Aim::Race
+            && !cells.is_empty()
+            && let Some(t) = self.entry_table(w, tick)
+        {
+            return t;
         }
         for c in cells {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
@@ -6058,6 +6094,7 @@ impl Plan {
         if d > walk::REACH {
             return None;
         }
+        self.bed_table_let_go(w, tick);
         self.note(
             tick,
             format!("dig the table {t:?}"),

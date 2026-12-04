@@ -142,12 +142,45 @@ pub fn enderman_cells(w: &World) -> Vec<Cell> {
     out
 }
 
+// >>> 76 (bow-mobs wall 23): armed-snapshot races of Dec 4 took 12 arrow hits "by player" on
+// the volley's side against 4 with it off (47327528186, 47329101598 against 47308494611,
+// 47318550770, 47318330021): a bot drew through another.
+/// A player's box: the jar's `EntityType.PLAYER` sized 0.6 by 1.8.
+pub const PLAYER_HALF_WIDTH: f64 = 0.3;
+pub const PLAYER_HEIGHT: f64 = 1.8;
+
+/// The cells another player's box overlaps (not the bot's own): an arrow is never drawn through
+/// one.
+pub fn player_cells(w: &World) -> Vec<Cell> {
+    let me = w.player.entity_id;
+    let mut out = Vec::new();
+    for (id, e) in &w.entities {
+        if e.dead || e.kind != EntityKind::Player || Some(*id) == me {
+            continue;
+        }
+        let h = PLAYER_HALF_WIDTH;
+        let lo = path::feet_cell([e.pos[0] - h, e.pos[1], e.pos[2] - h]);
+        let hi = path::feet_cell([e.pos[0] + h, e.pos[1] + PLAYER_HEIGHT, e.pos[2] + h]);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for z in lo.2..=hi.2 {
+                    out.push((x, y, z));
+                }
+            }
+        }
+    }
+    out
+}
+// <<< 76
+
 /// The aim from feet at `feet` at the mob `e`, within `max_range`: through cells seen open,
-/// never through an enderman.
+/// never through an enderman or another player.
 pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<Aim, Miss> {
     let body = bow::body_of(e.kind).ok_or(Miss::NoArc)?;
     let endermen = enderman_cells(w);
-    let mut blocked = |c: Cell| endermen.contains(&c) || blocks_flight(w, c);
+    let players = player_cells(w);
+    let mut blocked =
+        |c: Cell| endermen.contains(&c) || players.contains(&c) || blocks_flight(w, c);
     let (pos, vel) = lead(w, e);
     bow::aim_moving(
         feet,
@@ -270,8 +303,59 @@ pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
     defend::creeper_within(w, rules, body.pos).map(|(id, _, d)| (id, d))
 }
 
+// >>> 76 (bow-mobs wall 21): cold 47272543955 b07 held a new bow and 2 arrows with four
+// skeletons 5 to 24 off shooting it; under engage_health the melee left them all, the draw was
+// barred at the retreat and danger lines, and nothing answered while health went 8.2 to 4.3.
+// Answered at any health (47afac31), the bow cost the funnel and saved no one: three armed
+// snapshot pairs (42 bots an arm) reached gear 4 against 10, with deaths 7 against 8 and arrow
+// hits taken 46 against 40 (bow-mobs wall 21). So only under engage_health, where the melee
+// leaves the shooter anyway.
+/// Whether the bow answers shooter `foe`: `bow_answer` on, health under `engage_health` (the
+/// melee leaves a shooter past `defend_radius` then: `defend::foe_except`), a `ranged` kind but
+/// a blaze (the blaze fight is the rods' and is shot only in flight), seen, past `defend_radius`
+/// and within `ranged_radius` and its shot range. Such a foe is shot (`shot_foe`, and the
+/// volley takes the ticks of a running melee defend on it, `melee_cannot_reach`), and the bot's
+/// own hurt (the danger and retreat lines, a Retreat stance) bars no draw at it: the volley is
+/// the defence. Within `defend_radius` the melee has it again.
+pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
+    let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
+        return false;
+    };
+    let d = dist(body.pos, e.pos);
+    rules.bow_answer
+        && !e.dead
+        && rules.ranged.contains(&e.kind)
+        && e.kind != EntityKind::Blaze
+        && w.player.health.is_some_and(|h| h < rules.engage_health)
+        // >>> approach 4 (bow-mobs wall 21): at or under the retreat line the defend's cover is
+        // the defence, and a draw seen by a second shooter is a draw in a crossfire (cold
+        // 47342435047 b04 drew at 12.6 out of its cover, 12.6 to 8.6, and at 15.2 with two
+        // shooters on it, 15.6 to 12.1; seven of that race's eight dead died to arrows in a nest).
+        && w.player.health.is_some_and(|h| h > defend::retreat_line(w, rules))
+        && shooters_seeing(w) <= 1
+        // <<< approach 4
+        && d > rules.defend_radius.max(rules.bow_answer_min)
+        && d <= rules.ranged_radius.min(max_range(e.kind, rules))
+        && crate::seen::entity_id_seen(w, foe)
+}
+// <<< 76
+
+// >>> 76 (bow-mobs wall 21, approach 4)
+/// How many shooters in range see the body (`cover::shooters`, `cover::seen_body`): the cover's
+/// own count.
+pub fn shooters_seeing(w: &World) -> usize {
+    let Some(body) = w.body else {
+        return 0;
+    };
+    crate::cover::shooters(w)
+        .iter()
+        .filter(|eye| crate::cover::seen_body(w, &[**eye], body.pos))
+        .count()
+}
+// <<< 76
+
 /// What bars a draw on a `kind` foe `foe` now, in order; `None` when nothing does. `start`: a new
-/// shot, which also wants health over the shooter retreat line.
+/// shot, which also wants health over the shooter retreat line, unless the bow `answers` it.
 pub fn bar(
     w: &World,
     rules: &SurvivalRules,
@@ -295,10 +379,12 @@ pub fn bar(
     if bow::arrows(w) < 1 {
         return Some(Bar::NoArrows);
     }
-    if defend::in_danger(w, rules) {
+    let answer = answers(w, rules, foe);
+    if !answer && defend::in_danger(w, rules) {
         return Some(Bar::Danger);
     }
     if start
+        && !answer
         && w.player
             .health
             .is_some_and(|h| h <= defend::retreat_line(w, rules))
@@ -345,12 +431,18 @@ pub fn in_flight(w: &World, e: &Entity) -> bool {
 /// Whether the melee loop cannot reach this foe: its feet over a strike's reach above the eye, a
 /// blaze in flight, or a shooter's fight with no safe step toward it (`Defend::no_way`), or a
 /// defend begun for the bow. A foe within a strike is never shot (`aim_moving`'s least range).
-pub fn melee_cannot_reach(w: &World, d: &Defend, e: &Entity) -> bool {
+pub fn melee_cannot_reach(w: &World, rules: &SurvivalRules, d: &Defend, e: &Entity) -> bool {
     let Some(body) = w.body else {
         return false;
     };
     let eye_y = body.pos[1] + physics::EYE_HEIGHT;
-    d.by_bow || d.no_way > 0 || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)
+    d.by_bow
+        || d.no_way > 0
+        || e.pos[1] - eye_y > defend::STRIKE_REACH
+        || in_flight(w, e)
+        // >>> 76 (bow-mobs wall 21)
+        || (bow_uses(w).is_some() && bow::arrows(w) >= 1 && answers(w, rules, d.foe))
+    // <<< 76
 }
 
 /// The shot in hand.
@@ -452,6 +544,14 @@ pub struct VolleyState {
     /// foe), and the times.
     pub cursor_noted: Option<i32>,
     pub cursor_bows: u32,
+    // >>> 76 (bow-mobs wall 21)
+    /// Foes the volley took from a melee defend (`answers`), noted once a foe, and the count.
+    pub answered_noted: Vec<i32>,
+    pub answered: u32,
+    /// The foe last noted with a player in the line (wall 23), and the count.
+    pub player_noted: Option<i32>,
+    pub player_lines: u32,
+    // <<< 76
     /// Dodges begun by the volley.
     pub dodges: u32,
     /// Ticks a dodge found no safe step either side.
@@ -741,9 +841,10 @@ impl VolleyState {
         }
         let refused = self.refused(d.foe, tick);
         let start = self.doing.is_none();
-        if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start)
-            .or_else(|| (d.stance == defend::Stance::Retreat).then_some(Bar::Retreat))
-        {
+        if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start).or_else(|| {
+            (d.stance == defend::Stance::Retreat && !answers(w, rules, d.foe))
+                .then_some(Bar::Retreat)
+        }) {
             if let Bar::Worn(uses) = b
                 && !self.worn_noted
             {
@@ -786,15 +887,47 @@ impl VolleyState {
             );
         }
         // <<< string
-        if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, d, e) {
+        if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, rules, d, e) {
             self.let_go("the melee reaches it".to_owned());
             return None;
         }
         self.dodging = None;
         let aim = aim_at(w, body.pos, e, max_range(e.kind, rules));
+        // >>> 76 (bow-mobs wall 23): a player in the line, noted once a foe.
+        if let Err(Miss::Blocked(c)) = &aim
+            && player_cells(w).contains(c)
+            && self.player_noted != Some(d.foe)
+        {
+            self.player_noted = Some(d.foe);
+            self.player_lines += 1;
+            self.note(
+                format!("volley: a player in the line to {:?} {}", d.kind, d.foe),
+                format!("at {c:?}: no draw through it; {} times", self.player_lines),
+            );
+        }
+        // <<< 76
         let mut v = match (self.doing.take(), aim) {
             (None, Ok(a)) => {
                 self.no_aim = 0;
+                // >>> 76 (bow-mobs wall 21): a melee defend's foe shot back instead.
+                if !d.by_bow && answers(w, rules, d.foe) && !self.answered_noted.contains(&d.foe) {
+                    self.answered_noted.push(d.foe);
+                    if self.answered_noted.len() > 64 {
+                        self.answered_noted.remove(0);
+                    }
+                    self.answered += 1;
+                    self.note(
+                        format!(
+                            "volley: the bow answers {:?} {} (the melee fight)",
+                            d.kind, d.foe
+                        ),
+                        format!(
+                            "{:.1} off, past defend_radius {}: shot back, not closed on; {} times",
+                            a.range, rules.defend_radius, self.answered
+                        ),
+                    );
+                }
+                // <<< 76
                 self.note(
                     format!("volley: aim at {:?} {}", d.kind, d.foe),
                     format!(
@@ -1162,8 +1295,12 @@ pub fn passed_shooter(
     let e = w.entities.get(&id)?;
     let why = if let Some(b) = bar(w, rules, id, kind, state.refused(id, tick), true) {
         format!("barred: {b:?}")
-    } else if !(soft.contains(&id) || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)) {
-        "not shooting, not over the strike reach, not out of melee reach".to_owned()
+    } else if !(soft.contains(&id)
+        || e.pos[1] - eye_y > defend::STRIKE_REACH
+        || in_flight(w, e)
+        || answers(w, rules, id))
+    {
+        "not shooting, not over the strike reach, not out of melee reach, not answered".to_owned()
     } else if hard.contains(&id) {
         "left alone".to_owned()
     } else if let Err(m) = aim_at(w, body.pos, e, max_range(kind, rules)) {
@@ -1195,7 +1332,8 @@ pub fn shot_foe(
                     || (rules.ranged.contains(&e.kind)
                         && (soft.contains(id)
                             || e.pos[1] - eye_y > defend::STRIKE_REACH
-                            || in_flight(w, e))))
+                            || in_flight(w, e)
+                            || answers(w, rules, **id))))
         })
         .map(|(id, e)| (dist(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, k)| *d <= max_range(*k, rules))

@@ -120,6 +120,39 @@ pub fn wool_held(w: &World) -> Option<(ItemKind, i32)> {
         })
 }
 
+/// Whether the bed of the held wool's colour is made from the pack at a table: three wool and
+/// planks held, or wood to cut them from. The needs planner's own next step decides, a table
+/// counted as near; a gather (no wood held) is not makeable.
+pub fn bed_makeable(table: &crate::make::Table, w: &World) -> bool {
+    let Some(bed) = wool_held(w)
+        .filter(|(_, n)| *n >= WOOL_PER_BED)
+        .and_then(|(wool, _)| bed_of(wool))
+    else {
+        return false;
+    };
+    let Some(provides) = bed
+        .name()
+        .and_then(|n| crate::make::Need::parse(&format!("item:{n}")))
+    else {
+        return false;
+    };
+    let row = crate::make::Row {
+        id: "bed".to_owned(),
+        needs: Vec::new(),
+        provides: vec![(provides, 1)],
+        holds: Vec::new(),
+        spares: Vec::new(),
+        wants: Vec::new(),
+        act: None,
+    };
+    let near = |b: BlockKind| b == BlockKind::CraftingTable;
+    matches!(
+        crate::make::make(table, &crate::held(w), &near, &row),
+        crate::make::Choice::Act(r)
+            if matches!(r.act, Some(crate::make::Act::Craft(_) | crate::make::Act::Place(_)))
+    )
+}
+
 /// A sheep's fleece: its wool item and whether it is sheared. `None` for anything else. A sheep
 /// whose wool byte was never sent holds the default, 0: white and unsheared (entity data sends
 /// only values off their default; race 46839516371: every white sheep read as no fleece, and
@@ -423,6 +456,9 @@ pub struct Beds {
     /// The table kept for the bed's craft, said once.
     #[serde(default)]
     pub table_kept_noted: bool,
+    /// Tables taken along while the bed was wanted but not makeable from the pack (wall 18).
+    #[serde(default)]
+    pub tables_let_go: u32,
     /// The day the dark found a bed held away from the wood gather, said once a night.
     #[serde(default)]
     pub anywhere_noted: Option<i64>,
@@ -1069,13 +1105,14 @@ impl crate::Plan {
     /// The table is not carried off while the bed's craft wants it: three wool of one colour
     /// held, no bed, the craft not given up (race 46845339865 lane 3: the table placed for the
     /// bed was dug again at once, "take the table along", five times, until the craft gave up).
-    /// Noted once a run.
+    /// Noted once a run. Only while the pack makes the bed at a table (G4 wall 18: typecraft race
+    /// 47285061796 b03 held three wool and no wood from tick 40, so every table it placed was left
+    /// behind, the Nether kit's too, and its Nether lineage dug netherrack by hand from 3,000 to
+    /// 23,000 ticks in with 20 sticks and 122 cobblestone in the pack; race 47333162613 spawner
+    /// 0/8). A table taken along so is counted where it is dug (`bed_table_let_go`).
     pub(crate) fn bed_keeps_table(&mut self, w: &World, tick: u64) -> bool {
-        let keep = overworld(w)
-            && bed_held(w).is_none()
-            && self.beds.placed.is_none()
-            && !self.beds.craft_noted
-            && wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED);
+        let keep =
+            self.bed_wants_table(w) && self.table.as_ref().is_some_and(|t| bed_makeable(t, w));
         if keep && !self.beds.table_kept_noted {
             self.beds.table_kept_noted = true;
             self.note(
@@ -1086,6 +1123,33 @@ impl crate::Plan {
             );
         }
         keep
+    }
+
+    /// The bed would keep a table if the pack made it: three wool of one colour held, no bed,
+    /// none placed, the craft not given up, in the overworld.
+    fn bed_wants_table(&self, w: &World) -> bool {
+        overworld(w)
+            && bed_held(w).is_none()
+            && self.beds.placed.is_none()
+            && !self.beds.craft_noted
+            && wool_held(w).is_some_and(|(_, n)| n >= WOOL_PER_BED)
+    }
+
+    /// Called as a table is dug to be taken along: with the bed wanting it but no wood to make
+    /// the bed, the table goes (wall 18), counted and noted.
+    pub(crate) fn bed_table_let_go(&mut self, w: &World, tick: u64) {
+        if !self.bed_wants_table(w) {
+            return;
+        }
+        self.beds.tables_let_go += 1;
+        self.note(
+            tick,
+            "bed: the table not kept, no wood for the bed".to_owned(),
+            format!(
+                "three wool held, no planks or logs: the table goes along ({} this run)",
+                self.beds.tables_let_go
+            ),
+        );
     }
 
     /// The run's bed counts, for the run's close note.
