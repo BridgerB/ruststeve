@@ -652,6 +652,15 @@ pub struct Travel {
     /// Walks away to climb to the surface from elsewhere (`SURFACE_MOVES`, wall 11).
     #[serde(default)]
     pub surface_moves: u32,
+    /// Furnaces refused after a batch failed `Slow` there (`Plan::after_smelt`, wall 13).
+    #[serde(default)]
+    pub slow_furnaces: u32,
+    /// Digs to the spawner's deck with no walk to its fight post (`Plan::spawner_task`, wall 15).
+    #[serde(default)]
+    pub deck_digs: u32,
+    /// Holds of a shooter kind out of reach after a "no way to" give-up (wall 16).
+    #[serde(default)]
+    pub no_way_holds: u32,
     // <<< gen-g4
 }
 

@@ -684,6 +684,11 @@ pub struct SurvivalRules {
     pub shot_only: Vec<data::EntityKind>,
     pub shot_only_max_range: f64,
     // <<< 76
+    /// The blaze rods the race holds out for at the spawner (`RODS_WANTED`, set by the planner
+    /// each tick to `rods_wanted`: two more while the brewing is wanted). Not read from a file:
+    /// a blaze is fought until this many are held, the count the spawner task stays for (wall
+    /// 17: at 7 the blazes were left alone while the task stayed for 9, up to 5,600 ticks).
+    pub rods_wanted: i32,
 }
 
 /// An always-row of `config/goals.toml` (clojurecraft's `:goal/always?` rows): a trap it
@@ -1030,6 +1035,7 @@ impl Table {
                     .collect::<Result<_, _>>()?,
                 shot_only_max_range: g.survival.shot_only_max_range,
                 // <<< 76
+                rods_wanted: crate::RODS_WANTED,
             },
             base: g.base.clone(),
             // >>> overland and stronghold (Q4)

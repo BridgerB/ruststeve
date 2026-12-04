@@ -423,3 +423,81 @@ fn no_leg_ahead_under_rock_at_the_danger_line() {
     assert!(matches!(t, Some(Task::Explore(_))), "{t:?}");
     assert_eq!(p.travel.ahead_legs, 1);
 }
+
+/// Wall 13: a furnace whose batch missed its cook time (`Slow`) is someone else's to work, and is
+/// refused as one that would not open is, so the next smelt finds another or places its own;
+/// `Occupied` leaves it (the bot's own leftovers are collected there). Race 47219188134 ended 9
+/// of 14 bots no-progress smelting at one furnace, 680 `Slow` failures there.
+#[test]
+fn a_slow_furnace_is_refused() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.set((2, 58, 0), data::BlockKind::Furnace);
+    let w = load(&s, [0.5, 58.0, 0.5]);
+    let mut p = searcher();
+    let furnace = (2, 58, 0);
+    assert_eq!(p.near_block(&w, data::BlockKind::Furnace, 0), Some(furnace));
+    p.furnace_failed(plan::smelt::SmeltFailure::Occupied, furnace, 5);
+    assert_eq!(p.near_block(&w, data::BlockKind::Furnace, 6), Some(furnace));
+    assert_eq!(p.travel.slow_furnaces, 0);
+    p.furnace_failed(plan::smelt::SmeltFailure::Slow, furnace, 10);
+    let n = notes(&p);
+    assert_eq!(
+        p.near_block(&w, data::BlockKind::Furnace, 20),
+        None,
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.slow_furnaces, 1);
+    assert!(
+        n.iter().any(|n| n.starts_with("furnace refused: slow")),
+        "{n:#?}"
+    );
+    // Refused a while, as a target that failed is (`FAILURE_MEMORY_TICKS`).
+    let back = 10 + plan::FAILURE_MEMORY_TICKS;
+    assert_eq!(
+        p.near_block(&w, data::BlockKind::Furnace, back),
+        Some(furnace)
+    );
+}
+
+/// Wall 15: at the spawner, healthy, with no walk to any cell of its deck (the bot on a pillar
+/// eight over it), the spawner task digs to the deck instead of idling. Race 47246527650 l00-b00
+/// stood over the blazes at full health and idled 5,600 ticks with no note.
+#[test]
+fn no_walk_to_the_deck_digs_to_it() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.set((3, 58, 0), data::BlockKind::Spawner);
+    s.fill((0, 0), (58, 65), (0, 0), data::BlockKind::NetherBricks);
+    let mut w = load(&s, [0.5, 66.0, 0.5]);
+    w.step(&Event::Packet(S2c::SetHealth {
+        health: 20.0,
+        food: 20,
+        saturation: 5.0,
+    }));
+    let mut p = searcher();
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    assert!(matches!(t, Task::Stairs(_)), "{t:?} {n:#?}");
+    assert_eq!(p.travel.deck_digs, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("fight post: dig to the deck")),
+        "{n:#?}"
+    );
+}
+
+/// gen-g4 wall 16: the dig to the deck never takes a heading through the spawner (the pillar test
+/// of nether_walls dug the spawner away with six-block stairs and breached into the lava sea).
+#[test]
+fn the_dig_to_the_deck_keeps_off_the_spawner_s_line() {
+    use plan::defend::dig_line_clear;
+    let sp = (3, 58, 0);
+    // Along x, the spawner ahead on the feet's row: refused at any height.
+    assert!(!dig_line_clear((0, 66, 0), (1, 58, 0), sp));
+    assert!(!dig_line_clear((0, 58, 0), (5, 58, 0), sp));
+    // Along x, behind the feet or off the row: clear.
+    assert!(dig_line_clear((6, 58, 0), (7, 58, 0), sp));
+    assert!(dig_line_clear((0, 66, 1), (1, 58, 1), sp));
+    // Along z, off the spawner's column: clear; on it and ahead: refused.
+    assert!(dig_line_clear((0, 66, 0), (1, 58, 2), sp));
+    assert!(!dig_line_clear((3, 58, -4), (3, 58, -2), sp));
+}
