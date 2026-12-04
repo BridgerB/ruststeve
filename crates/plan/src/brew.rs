@@ -805,6 +805,11 @@ pub struct Leg {
     pub wart_none_noted_at: u64,
     #[serde(default)]
     pub wart_none: u32,
+    /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
+    #[serde(default)]
+    pub awaiting_cream: bool,
+    #[serde(default)]
+    pub stand_taken: bool,
     /// Issue 85c: the next tick a held cream hunt may be noted.
     #[serde(default)]
     pub cream_held_noted_at: u64,
@@ -982,6 +987,9 @@ impl crate::Plan {
             return None;
         }
         if in_dimension(w, "minecraft:the_nether") {
+            if self.potions.awaiting_cream {
+                return self.cream_wait(w, tick);
+            }
             return self.brew_leg(w, tick);
         }
         if in_dimension(w, "minecraft:overworld") {
@@ -1210,6 +1218,53 @@ impl crate::Plan {
             );
         }
         None
+    }
+
+    /// Issue 85c: awkward potions held and the brewing waiting for cream: the stand dug up once,
+    /// then cream lying near picked up and cubes hunted on safe ground; with cream held the
+    /// brewing resumes as a new leg.
+    fn cream_wait(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if craft::count(w, ItemKind::MagmaCream) > 0 {
+            self.potions.awaiting_cream = false;
+            self.potions.started = None;
+            self.potions.tasks = 0;
+            self.note(
+                tick,
+                "brewing resumes: cream held".to_owned(),
+                format!(
+                    "{} awkward, {} stands, {} blaze powder held",
+                    potions_held(w, "awkward"),
+                    craft::count(w, ItemKind::BrewingStand),
+                    craft::count(w, ItemKind::BlazePowder)
+                ),
+            );
+            return self.brew_leg(w, tick);
+        }
+        if potions_held(w, "awkward") == 0 {
+            self.potions.awaiting_cream = false;
+            return self.brew_over(w, tick, "the awkward potions are gone");
+        }
+        if !self.potions.stand_taken
+            && craft::count(w, ItemKind::BrewingStand) == 0
+            && let Some(c) = self.near_block(w, B::BrewingStand, tick)
+        {
+            self.potions.stand_taken = true;
+            self.note(
+                tick,
+                format!("dig the brewing stand {c:?}"),
+                "taken along while the cream is wanted".to_owned(),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        if tick < self.potions.bottles_look_at || crate::cover::unsafe_to_work(w).is_some() {
+            return None;
+        }
+        self.potions.bottles_look_at = tick + self.potions.rules.look_ticks;
+        if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {
+            return Some(t);
+        }
+        self.cream_hunt(w, tick)
     }
 
     /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
@@ -1447,6 +1502,25 @@ impl crate::Plan {
             None
         };
         let Some(mix) = mix else {
+            // Issue 85c: awkward potions and no cream: the cream stays wanted for the rest of the
+            // Nether, the stand and the table are taken along, and the brewing resumes once cream
+            // is held (race 47273413218: 9 cubes met on the endermen leg, after the brewing ends).
+            if awkward > 0 {
+                self.potions.awaiting_cream = true;
+                self.note(
+                    tick,
+                    "brewing waits for cream".to_owned(),
+                    format!(
+                        "{awkward} awkward held, no magma cream; the stand at {stand:?} taken along"
+                    ),
+                );
+                if std::mem::take(&mut self.potions.table_placed)
+                    && let Some(t) = self.carry_table(w, tick)
+                {
+                    return Some(t);
+                }
+                return None;
+            }
             let why = if awkward > 0 {
                 "awkward held, no magma cream"
             } else {

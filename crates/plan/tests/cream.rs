@@ -190,3 +190,40 @@ fn no_wart_seen_in_the_fortress_walks_it() {
     );
     assert_eq!(p.potions.wart_walks, 1);
 }
+
+/// Awkward potions held and the brewing waiting for cream: a cube in sight is hunted; with
+/// cream held, the brewing resumes, noted.
+#[test]
+fn awkward_held_waits_for_cream_then_resumes() {
+    let awkward = data::generated::registries::POTION
+        .iter()
+        .position(|n| *n == "awkward")
+        .and_then(|i| u32::try_from(i).ok())
+        .unwrap();
+    let mut w = nether();
+    w.inventory.potions.insert(36, awkward);
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.potions.awaiting_cream = true;
+    p.potions.stand_taken = true;
+    run(&mut w, &mut p, 3);
+    assert_eq!(p.potions.cream_hunts, 1, "{:#?}", notes(&p));
+
+    let mut w = nether();
+    w.inventory.potions.insert(36, awkward);
+    w.inventory.slots.insert(37, (ItemKind::MagmaCream, 1));
+    let mut p = race_plan();
+    p.potions.awaiting_cream = true;
+    p.potions.stand_taken = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing resumes: cream held")),
+        "{all:#?}"
+    );
+    assert!(!p.potions.awaiting_cream);
+}
