@@ -21,6 +21,7 @@ pub mod barter;
 // <<< barter
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
+pub mod cache; // recovery (81): the pickaxe cache
 // <<< E8
 // >>> potions (issue 85)
 pub mod brew;
@@ -2324,6 +2325,9 @@ impl Plan {
                 // >>> stash (issue 77): a fetch after a respawn, a stash before a leg's portal.
                 let chosen = self.stash_gate(w, chosen, tick);
                 // <<< stash
+                // >>> recovery (issue 81): the pickaxe cache put down, or fetched after a death.
+                let chosen = self.cache_gate(w, chosen, tick);
+                // <<< recovery (issue 81)
                 // >>> structures (84): a detour to a seen structure when its loot is worth the
                 // walk.
                 let chosen = self.structures_gate(w, chosen, tick);
@@ -3178,6 +3182,7 @@ impl Plan {
             self.finish_walk();
             self.keep_batch();
             let cut = self.task.name();
+            self.recover_cut(cut, tick); // recovery (issue 81): a cut walk is not a strike
             let task = match row {
                 make::Always::Escape(k) => {
                     self.escapes += 1;
