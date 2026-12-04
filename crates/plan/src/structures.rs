@@ -73,6 +73,14 @@ pub struct Detour {
     pub note_from: f64,
     pub nearer: f64,
     pub overrun: f64,
+    /// The paired arm's switch (issue 84's judge, LOOP section 2.5): `false` takes no detour and
+    /// completes no ruin; structures are still seen and noted, so both arms read the same.
+    #[serde(default = "on")]
+    pub enabled: bool,
+}
+
+const fn on() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -83,8 +91,24 @@ pub struct StructureRule {
     pub markers: Vec<(String, f64)>,
     pub band: (i32, i32),
     pub tables: Vec<(String, f64)>,
+    /// A table counted only once its marker is seen in the structure: [table, marker] (wall 13:
+    /// a village's weaponsmith chest stands by its grindstone; with none seen it is not there).
+    #[serde(default)]
+    pub table_needs: Vec<(String, String)>,
     #[serde(default)]
     pub refuse: Option<String>,
+    /// Markers join within `radius` of any marker's span, not only of the first: a village is
+    /// one structure however far its houses spread (wall 8).
+    #[serde(default)]
+    pub chain: bool,
+    /// Stops of the survey once a trip has arrived: walks to the structure's own markers seen,
+    /// the rarest kind first, so chests inside its rooms come into sight (wall 9). 0: none.
+    #[serde(default)]
+    pub survey: u32,
+    /// Markers the survey visits before any other, in this order: a village's iron is in its
+    /// smiths' chests, beside their job blocks (wall 11). Empty: the rarest kind first.
+    #[serde(default)]
+    pub survey_first: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -116,6 +140,14 @@ pub struct CountsAs {
     pub item: String,
     #[serde(rename = "as")]
     pub counts: Vec<(String, i64)>,
+    /// Items of this kind that make the counts once: nine iron nuggets craft one ingot
+    /// (`iron_ingot_from_nuggets`). Held items count in whole sets only.
+    #[serde(default = "one")]
+    pub per: i64,
+}
+
+fn one() -> i64 {
+    1
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -175,7 +207,46 @@ pub struct Seen {
     pub counts: BTreeMap<String, usize>,
     pub confidence: f64,
     pub first_tick: u64,
+    /// The markers' least and greatest x and z.
+    #[serde(default)]
+    pub span: Span,
 }
+
+/// A structure's markers' extent: least x and z, greatest x and z.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Span {
+    pub lo: (i32, i32),
+    pub hi: (i32, i32),
+}
+
+impl Span {
+    fn at(c: Cell) -> Self {
+        Self {
+            lo: (c.0, c.2),
+            hi: (c.0, c.2),
+        }
+    }
+
+    fn join(&mut self, o: Span) {
+        self.lo = (self.lo.0.min(o.lo.0), self.lo.1.min(o.lo.1));
+        self.hi = (self.hi.0.max(o.hi.0), self.hi.1.max(o.hi.1));
+    }
+
+    /// Blocks on the plane between two spans, 0 when they overlap.
+    fn gap(&self, o: &Span) -> f64 {
+        let one = |al: i32, ah: i32, bl: i32, bh: i32| f64::from((bl - ah).max(al - bh).max(0));
+        one(self.lo.0, self.hi.0, o.lo.0, o.hi.0).hypot(one(self.lo.1, self.hi.1, o.lo.1, o.hi.1))
+    }
+
+    fn off(&self, c: Cell) -> f64 {
+        self.gap(&Span::at(c))
+    }
+}
+
+/// Blocks outside a structure's markers' span a place, or a chest, still counts as its own: a
+/// house's wall and room past the path that marks it (an estimate; villages' houses are 7 to 13
+/// blocks across).
+const OWN_MARGIN: f64 = 16.0;
 
 fn flat(a: Cell, b: Cell) -> f64 {
     let (dx, dz) = (f64::from(a.0 - b.0), f64::from(a.2 - b.2));
@@ -189,8 +260,9 @@ fn flat(a: Cell, b: Cell) -> f64 {
 pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
     let mut sorted: Vec<&Marker> = markers.iter().collect();
     sorted.sort_by_key(|m| (m.first_tick, m.pos));
-    let mut out: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
+    let mut all: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
     for rule in rules.structure.iter().filter(|r| r.dimension == dimension) {
+        let mut out: Vec<(Seen, Vec<(String, Cell)>)> = Vec::new();
         for m in &sorted {
             if m.pos.1 < rule.band.0 || m.pos.1 > rule.band.1 {
                 continue;
@@ -199,10 +271,17 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
                 continue;
             };
             let found = out.iter_mut().find(|(s, _)| {
-                s.kind == rule.kind && flat(s.anchor, m.pos) <= f64::from(rule.radius)
+                if rule.chain {
+                    s.span.off(m.pos) <= f64::from(rule.radius)
+                } else {
+                    flat(s.anchor, m.pos) <= f64::from(rule.radius)
+                }
             });
             match found {
-                Some((_, cells)) => cells.push((name.clone(), m.pos)),
+                Some((s, cells)) => {
+                    s.span.join(Span::at(m.pos));
+                    cells.push((name.clone(), m.pos));
+                }
                 None => out.push((
                     Seen {
                         kind: rule.kind,
@@ -211,13 +290,31 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
                         counts: BTreeMap::new(),
                         confidence: 0.0,
                         first_tick: m.first_tick,
+                        span: Span::at(m.pos),
                     },
                     vec![(name.clone(), m.pos)],
                 )),
             }
         }
+        // Two chains that grew to meet are one (a bridge of markers came last).
+        if rule.chain {
+            let mut i = 0;
+            while i < out.len() {
+                let near = (i + 1..out.len())
+                    .find(|j| out[i].0.span.gap(&out[*j].0.span) <= f64::from(rule.radius));
+                if let Some(j) = near {
+                    let (s, cells) = out.remove(j);
+                    out[i].0.span.join(s.span);
+                    out[i].1.extend(cells);
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        all.append(&mut out);
     }
-    out.into_iter()
+    let mut seen: Vec<Seen> = all
+        .into_iter()
         .map(|(mut s, cells)| {
             for (name, _) in &cells {
                 *s.counts.entry(name.clone()).or_insert(0) += 1;
@@ -244,7 +341,25 @@ pub fn read(rules: &Rules, dimension: &str, markers: &[Marker]) -> Vec<Seen> {
             s.confidence = 1.0 - miss;
             s
         })
-        .collect()
+        .collect();
+    // Planks in a village's pond or well are its own, never a wreck (wall 8: two "shipwrecks" at
+    // y 62 in seed 100's village).
+    let villages: Vec<Span> = seen
+        .iter()
+        .filter(|s| s.kind == StructureKind::Village && s.confidence >= rules.detour.bar)
+        .map(|s| s.span)
+        .collect();
+    seen.retain(|s| {
+        s.kind != StructureKind::Shipwreck || villages.iter().all(|v| v.gap(&s.span) > OWN_MARGIN)
+    });
+    seen
+}
+
+/// Whether a kept place (a kind and a cell) is this structure: its cell within the structure's
+/// own margin of its span. A structure's first marker changes as the columns in view do, so a
+/// place is never known by its anchor alone (wall 8).
+fn same_place(s: &Seen, kind: StructureKind, at: Cell) -> bool {
+    s.kind == kind && s.span.off(at) <= OWN_MARGIN
 }
 
 /// What the run still wants and holds, for the worth of a structure's loot.
@@ -273,7 +388,7 @@ impl Want {
             let n = w.inventory.count(k);
             for (base, per) in &row.counts {
                 if let Some(b) = item(base) {
-                    *held.entry(b).or_insert(0) += n * per;
+                    *held.entry(b).or_insert(0) += n / row.per.max(1) * per;
                 }
             }
         }
@@ -314,6 +429,13 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         let Some(t) = rules.table.iter().find(|t| &t.name == table) else {
             continue;
         };
+        let unseen = rule
+            .table_needs
+            .iter()
+            .any(|(n, m)| n == table && s.counts.get(m).copied().unwrap_or(0) == 0);
+        if unseen {
+            continue;
+        }
         for (name, n) in &t.items {
             *expected.entry(name.clone()).or_insert(0.0) += n * chests;
         }
@@ -329,7 +451,7 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         if let Some(row) = rules.counts_as.iter().find(|c| &c.item == name) {
             for (b, per) in &row.counts {
                 let e = base.entry(b.clone()).or_default();
-                e.0 += n * *per as f64;
+                e.0 += n * *per as f64 / row.per.max(1) as f64;
                 e.1.insert(name.clone());
             }
         }
@@ -389,15 +511,17 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
     out
 }
 
-/// The detour's cost in ticks: the walk there and back from the feet, and each chest's opening.
+/// The detour's cost in ticks: the walk there and back from the feet, each chest's opening, and
+/// the survey's stops once arrived (each a walk of twice `SURVEY_COVER`, an estimate). The trip's
+/// overrun cap is a multiple of it, so the survey has its own budget.
 pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
-    let chests: f64 = rules
-        .structure
-        .iter()
-        .find(|r| r.kind == s.kind)
-        .map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
+    let rule = rules.structure.iter().find(|r| r.kind == s.kind);
+    let chests: f64 = rule.map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
+    let stops = f64::from(rule.map_or(0, |r| r.survey));
     let d = &rules.detour;
-    flat(feet, s.centre) * d.ticks_per_block * d.legs + chests.ceil() * d.open_ticks
+    flat(feet, s.centre) * d.ticks_per_block * d.legs
+        + chests.ceil() * d.open_ticks
+        + stops * 2.0 * SURVEY_COVER * d.ticks_per_block
 }
 
 /// What the detour rule says of one structure.
@@ -549,6 +673,16 @@ pub struct Trip {
     /// The detour's cost in ticks when it was taken: the trip ends past `overrun` times it.
     #[serde(default)]
     pub cost: f64,
+    /// The structure's markers' span when it was taken (a trip read from an older snapshot has
+    /// none: its radius alone).
+    #[serde(default)]
+    pub span: Option<Span>,
+    /// The trip reached the centre once: from then on it surveys, and never walks back to it.
+    #[serde(default)]
+    pub arrived: bool,
+    /// The survey's stops so far (markers walked to, or tried with no way).
+    #[serde(default)]
+    pub stops: Vec<Cell>,
 }
 
 /// The planner's structure state (a `Plan` field).
@@ -561,6 +695,25 @@ pub struct StructuresState {
     pub weighed: BTreeMap<(StructureKind, Cell), Option<Stage>>,
     /// Structures a detour went to: never again.
     pub visited: BTreeSet<(StructureKind, Cell)>,
+    /// Chests a trip has gone to: never again, opened or not, save once after each leg of a dug
+    /// way (`dug`).
+    #[serde(default)]
+    pub tried: BTreeSet<Cell>,
+    /// Chests no walk reached, by the legs of a dug way begun toward each (at most
+    /// `DIG_WAY_TRIES`).
+    #[serde(default)]
+    pub dug: BTreeMap<Cell, u32>,
+    /// Chests under a sunk deck, by the holes begun in the deck over them (wall 12, at most
+    /// `DECK_TRIES`).
+    #[serde(default)]
+    pub holed: BTreeMap<Cell, u32>,
+    /// The deck block being opened and the chest under it: its dig and the fetch after it are
+    /// in water on purpose (`in_deck_work`).
+    #[serde(default)]
+    pub deck: Option<(Cell, Cell)>,
+    /// A water trap has waited for this deck's work (noted once a deck).
+    #[serde(default)]
+    pub deck_waited: bool,
     /// The detour in hand.
     pub trip: Option<Trip>,
     /// The tick of the last look at the markers.
@@ -575,6 +728,105 @@ pub struct StructuresState {
     #[serde(skip)]
     pub rules: Option<std::sync::Arc<Rules>>,
 }
+
+/// A survey stop sees the rooms within this many blocks of it (flat): no other stop is made
+/// that near it, nor that near the feet. An estimate: a village house is 7 to 13 blocks across
+/// (`OWN_MARGIN`'s note), so a stop covers the house it is in and its door's neighbours.
+const SURVEY_COVER: f64 = 8.0;
+/// A survey walk ends this near its marker (flat): inside the room of a bed or a job site, whose
+/// block itself is no place to stand.
+const SURVEY_RANGE: f64 = 2.5;
+
+/// The legs of a dug way toward one structure chest no walk reached: the travel tunnel ends each
+/// leg nearer or within reach (`Plan::tunnel_toward`); three bound a chest 40 blocks up a peak
+/// (an estimate; the "dig a way" notes count the legs taken).
+pub const DIG_WAY_TRIES: u32 = 3;
+/// Tries at a sunk deck over one chest: the walk to the deck, its dig, and one more dig (smoke
+/// 47151088280: the walk took the first of two and a cut dig the second); the notes count them.
+pub const DECK_TRIES: u32 = 3;
+/// A body floating in a water cell has its eyes about this far over the cell's floor (the
+/// player floats with its eyes at the surface: the cell's top, 1.0, plus a margin under
+/// `physics::EYE_HEIGHT` for the bob; an estimate the fetch's own reach check confirms).
+const FLOAT_EYE: f64 = 1.4;
+/// The deck blocks a hand opens quickly: a wreck's wood (the shipwreck templates are planks,
+/// slabs, stairs, fences, trapdoors and logs).
+const DECK_TAGS: [&str; 6] = [
+    "planks",
+    "wooden_slabs",
+    "wooden_stairs",
+    "wooden_fences",
+    "wooden_trapdoors",
+    "logs",
+];
+
+impl StructuresState {
+    /// Wall 12: the deck's dig or the fetch from the chest under it, which stand in water on
+    /// purpose (smoke 47151088280: every deck dig was cut within 40 ticks, "trapped in water;
+    /// cut dig", and the hole never opened). Only a water trap waits for them.
+    pub fn in_deck_work(&self, task: &Task) -> bool {
+        let Some((deck, chest)) = self.deck else {
+            return false;
+        };
+        if let Task::Dig(d) = task {
+            return d.target == deck;
+        }
+        matches!(task, Task::Fetch(f) if f.0.chest == chest)
+    }
+}
+
+/// Wall 12: a wreck's chest under its sunk deck. A water cell `W` at or over the chest's column
+/// or beside it, with a wooden deck block `D` on it and air over `D` (the deck's top face
+/// seen), from which a body floating at `W` would reach the chest once `D` is gone: `(W, D)`,
+/// the nearest to the chest first. None when no such cell is known.
+pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
+    let at = |c: Cell| w.block_at(world::BlockPos::new(c.0, c.1, c.2));
+    let wood = |c: Cell| {
+        at(c).is_some_and(|k| {
+            DECK_TAGS
+                .iter()
+                .any(|t| data::generated::tags::block_tag(t).is_some_and(|s| s.contains(&k)))
+        })
+    };
+    let centre = [
+        f64::from(chest.0) + 0.5,
+        f64::from(chest.1) + 0.5,
+        f64::from(chest.2) + 0.5,
+    ];
+    let mut best: Option<(f64, Cell, Cell)> = None;
+    for dy in 0..=3 {
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                let wc = (chest.0 + dx, chest.1 + dy, chest.2 + dz);
+                if wc == chest || at(wc) != Some(BlockKind::Water) {
+                    continue;
+                }
+                let d = (wc.0, wc.1 + 1, wc.2);
+                if !wood(d) || at((d.0, d.1 + 1, d.2)) != Some(BlockKind::Air) {
+                    continue;
+                }
+                let eye = [
+                    f64::from(wc.0) + 0.5,
+                    f64::from(wc.1) + FLOAT_EYE,
+                    f64::from(wc.2) + 0.5,
+                ];
+                let r = (0..3)
+                    .map(|i| (eye[i] - centre[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                if r > crate::walk::REACH {
+                    continue;
+                }
+                if best.is_none_or(|(b, ..)| r < b) {
+                    best = Some((r, wc, d));
+                }
+            }
+        }
+    }
+    best.map(|(_, wc, d)| (wc, d))
+}
+/// Pickaxe uses kept to dig a way to a chest: `home::WOOD_TUNNEL_USES`'s 10, the same short
+/// dig through a wall or a slope.
+pub const DIG_WAY_USES: i32 = crate::home::WOOD_TUNNEL_USES;
 
 fn feet(w: &World) -> Option<Cell> {
     w.body.map(|b| crate::path::feet_cell(b.pos))
@@ -686,18 +938,26 @@ impl Plan {
         }
         // Under danger, or with a trip in hand (waiting for its next search), nothing new is
         // weighed: a second structure never takes the first one's place.
-        if self.structure_danger(w).is_some() || self.structures.trip.is_some() {
+        if !rules.detour.enabled
+            || self.structure_danger(w).is_some()
+            || self.structures.trip.is_some()
+        {
             return chosen;
         }
         let want = Want::of(&rules, w);
         for s in seen.iter().filter(|s| s.confidence >= rules.detour.bar) {
             let key = (s.kind, s.anchor);
-            if self.structures.visited.contains(&key)
-                || self.structures.weighed.get(&key) == Some(&want.reached)
+            let st = &mut self.structures;
+            if st.visited.iter().any(|(k, c)| same_place(s, *k, *c))
+                || st
+                    .weighed
+                    .iter()
+                    .any(|((k, c), r)| *r == want.reached && same_place(s, *k, *c))
             {
                 continue;
             }
-            self.structures.weighed.insert(key, want.reached);
+            st.weighed.retain(|(k, c), _| !same_place(s, *k, *c));
+            st.weighed.insert(key, want.reached);
             let name = format!(
                 "{} at {} (confidence {:.2})",
                 s.kind.name(),
@@ -756,6 +1016,9 @@ impl Plan {
                         retry_at: 0,
                         walked: false,
                         cost,
+                        span: Some(s.span),
+                        arrived: false,
+                        stops: Vec::new(),
                     });
                     if let Some(t) = self.structure_trip(w, &rules, tick) {
                         return t;
@@ -770,7 +1033,13 @@ impl Plan {
     /// A structure first seen, or its confidence first past the detour's bar: one note each.
     fn note_structure(&mut self, rules: &Rules, s: &Seen, tick: u64) {
         let key = (s.kind, s.anchor);
-        let was = self.structures.noted.get(&key).copied();
+        let was = self
+            .structures
+            .noted
+            .iter()
+            .filter(|((k, c), _)| same_place(s, *k, *c))
+            .map(|(_, n)| *n)
+            .reduce(f64::max);
         let bar = rules.detour.bar;
         // A weak reading (one magma block in a cave) is not said: a structure is noted once it
         // reaches `note_from`, and again once past the bar.
@@ -846,15 +1115,22 @@ impl Plan {
         }
         let dim = w.dimension.as_ref()?.name.clone();
         let at = feet(w)?;
-        let near = |c: Cell| flat(c, trip.centre) <= f64::from(trip.radius);
+        let near = |c: Cell| {
+            flat(c, trip.centre) <= f64::from(trip.radius)
+                || trip.span.is_some_and(|s| s.off(c) <= OWN_MARGIN)
+        };
+        // Never opened, and no trip went to it: a chest whose window has shown its contents has
+        // nothing new, or is the bot's own stash.
         let chest = w
             .memory
             .chests(&dim)
             .into_iter()
+            .filter(|(_, c)| c.contents.is_none())
             .map(|(c, _)| c)
-            .filter(|c| near(*c) && !trip.chests.contains(c))
+            .filter(|c| near(*c) && !self.structures.tried.contains(c))
             .min_by(|a, b| flat(*a, at).total_cmp(&flat(*b, at)));
         if let Some(c) = chest {
+            self.structures.tried.insert(c);
             if let Some(t) = self.structures.trip.as_mut() {
                 t.chests.insert(c);
             }
@@ -872,11 +1148,147 @@ impl Plan {
                 return Some(Task::Fetch(Box::new(f)));
             }
         }
-        let off = flat(at, trip.centre);
-        if off <= rules.detour.arrive_range {
+        // A chest this trip went to that is still unopened and out of reach had no way to it (a
+        // chest up a house wall, wall 8's (111, 78, 49) sought 6 times): a dug way to it, at most
+        // `DIG_WAY_TRIES` legs, with pickaxe uses to spare, each leg followed by one more fetch.
+        // Inside the trip's budget only (the overrun cap below).
+        let over = trip.cost > 0.0
+            && tick.saturating_sub(trip.began) as f64 > trip.cost * rules.detour.overrun;
+        let eye = w
+            .body
+            .map(|b| [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]]);
+        let out_of_reach = |c: Cell| {
+            eye.is_some_and(|e| {
+                let m = [
+                    f64::from(c.0) + 0.5,
+                    f64::from(c.1) + 0.5,
+                    f64::from(c.2) + 0.5,
+                ];
+                (0..3).map(|i| (e[i] - m[i]).powi(2)).sum::<f64>().sqrt() > crate::walk::REACH
+            })
+        };
+        let unopened: BTreeSet<Cell> = w
+            .memory
+            .chests(&dim)
+            .into_iter()
+            .filter(|(_, c)| c.contents.is_none())
+            .map(|(c, _)| c)
+            .collect();
+        let stuck = trip.chests.iter().copied().find(|c| {
+            unopened.contains(c)
+                && self.structures.dug.get(c).copied().unwrap_or(0) < DIG_WAY_TRIES
+                && out_of_reach(*c)
+        });
+        // Wall 12: a wreck's chest under its sunk deck, which no walk reaches (the walk does
+        // not dive): a hole in the deck over a water cell within reach of it, then one more
+        // fetch, floating there. No pickaxe needed: the deck is wood. Every chest out of reach
+        // is asked, not the first alone (smoke 47145046288: the wreck's deep supply chest came
+        // first, with no deck over it, and its treasure chest was never asked).
+        let decked = trip.chests.iter().copied().find_map(|c| {
+            (unopened.contains(&c)
+                && out_of_reach(c)
+                && self.structures.holed.get(&c).copied().unwrap_or(0) < DECK_TRIES)
+                .then(|| deck_over(w, c).map(|d| (c, d)))
+                .flatten()
+        });
+        if !over && let Some((c, (water, deck))) = decked {
+            let n = self.structures.holed.get(&c).copied().unwrap_or(0) + 1;
+            self.structures.holed.insert(c, n);
+            self.structures.tried.remove(&c);
             let why = format!(
-                "arrived, {} chests seen and fetched from",
-                trip.chests.len()
+                "the {} at {}: no walk reached it, the deck over the water at {} is wood; try {n} of {DECK_TRIES}",
+                trip.kind.name(),
+                fmt_cell(trip.centre),
+                fmt_cell(water)
+            );
+            let in_reach = eye.is_some_and(|e| {
+                let m = [
+                    f64::from(deck.0) + 0.5,
+                    f64::from(deck.1) + 0.5,
+                    f64::from(deck.2) + 0.5,
+                ];
+                (0..3).map(|i| (e[i] - m[i]).powi(2)).sum::<f64>().sqrt() <= crate::walk::REACH
+            });
+            self.structures.deck = Some((deck, c));
+            self.structures.deck_waited = false;
+            if in_reach {
+                self.note(
+                    tick,
+                    format!(
+                        "structure chest: open the deck at {} for {}",
+                        fmt_cell(deck),
+                        fmt_cell(c)
+                    ),
+                    why,
+                );
+                return Some(Task::Dig(crate::dig::Dig::new(w, deck, tick)));
+            }
+            let mut walk = Walk::to_block(deck, tick);
+            if walk.route_now(w, tick) {
+                self.note(
+                    tick,
+                    format!(
+                        "structure chest: to the deck at {} over {}",
+                        fmt_cell(deck),
+                        fmt_cell(c)
+                    ),
+                    why,
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.note(
+                tick,
+                format!("structure chest: no way to the deck at {}", fmt_cell(deck)),
+                why,
+            );
+        }
+        if !over
+            && let Some(c) = stuck
+            && crate::endermen::pickaxe_uses_left(w) >= DIG_WAY_USES
+        {
+            let n = self.structures.dug.get(&c).copied().unwrap_or(0) + 1;
+            let why = format!(
+                "the {} at {}: no walk reached it; leg {n} of {DIG_WAY_TRIES}",
+                trip.kind.name(),
+                fmt_cell(trip.centre)
+            );
+            if let Some(t) = self.tunnel_toward(w, c, ("a structure chest", &why), tick) {
+                self.structures.dug.insert(c, n);
+                // The leg ends nearer, or within reach: the chest is fetched from once more.
+                self.structures.tried.remove(&c);
+                self.note(
+                    tick,
+                    format!("structure chest: dig a way to {}", fmt_cell(c)),
+                    why,
+                );
+                return Some(t);
+            }
+            self.structures.dug.insert(c, DIG_WAY_TRIES);
+            self.note(
+                tick,
+                format!("structure chest: no dug way to {}", fmt_cell(c)),
+                why,
+            );
+        }
+        let off = flat(at, trip.centre);
+        if off <= rules.detour.arrive_range || trip.arrived {
+            if !trip.arrived
+                && let Some(t) = self.structures.trip.as_mut()
+            {
+                t.arrived = true;
+            }
+            // Wall 9: arriving at the markers' centre saw no chest in a village's rooms (judge
+            // 46987365837: 11 of 21 village trips over "arrived, 0 chests"). The survey walks
+            // to its markers until its stops or its budget are spent; chests seen on the way are
+            // fetched from first (above).
+            if !over && let Some(t) = self.structure_survey(w, rules, &trip, &dim, at, tick) {
+                return Some(t);
+            }
+            let why = format!(
+                "arrived, {} survey stops, {} chests seen and fetched from{}",
+                self.structures.trip.as_ref().map_or(0, |t| t.stops.len()),
+                trip.chests.len(),
+                if over { ", its budget spent" } else { "" }
             );
             self.structure_trip_end(w, &trip, tick, why);
             return None;
@@ -991,6 +1403,116 @@ impl Plan {
         None
     }
 
+    /// The survey's next stop once a trip has arrived: a walk to one of the structure's own
+    /// markers seen, the rarest kind among them first (a job site or a bed marks a room; a
+    /// village's paths are many), then the nearest, never within `SURVEY_COVER` of the feet or of
+    /// a stop already made. A stop with no way is counted and the next is tried. `None` once the
+    /// rule's `survey` stops are made or none is left. Each stop is noted.
+    fn structure_survey(
+        &mut self,
+        w: &World,
+        rules: &Rules,
+        trip: &Trip,
+        dim: &str,
+        at: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        let rule = rules.structure.iter().find(|r| r.kind == trip.kind)?;
+        let near = |c: Cell| {
+            flat(c, trip.centre) <= f64::from(trip.radius)
+                || trip.span.is_some_and(|s| s.off(c) <= OWN_MARGIN)
+        };
+        let markers: Vec<(String, Cell)> = w
+            .memory
+            .markers_near(
+                dim,
+                trip.centre.0 >> 4,
+                trip.centre.2 >> 4,
+                rules.detour.look_columns,
+            )
+            .into_iter()
+            .filter(|m| (rule.band.0..=rule.band.1).contains(&m.pos.1) && near(m.pos))
+            .filter_map(|m| {
+                rule.markers
+                    .iter()
+                    .find(|(n, _)| names(n, m.kind))
+                    .map(|(n, _)| (n.clone(), m.pos))
+            })
+            .collect();
+        let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+        for (n, _) in &markers {
+            *count.entry(n.as_str()).or_insert(0) += 1;
+        }
+        let mut stops = self
+            .structures
+            .trip
+            .as_ref()
+            .map(|t| t.stops.clone())
+            .unwrap_or_default();
+        let first = |n: &str| {
+            rule.survey_first
+                .iter()
+                .position(|f| f == n)
+                .unwrap_or(usize::MAX)
+        };
+        let mut order: Vec<&(String, Cell)> = markers.iter().collect();
+        order.sort_by(|a, b| {
+            let ka = count.get(a.0.as_str()).copied().unwrap_or(0);
+            let kb = count.get(b.0.as_str()).copied().unwrap_or(0);
+            first(&a.0)
+                .cmp(&first(&b.0))
+                .then(ka.cmp(&kb))
+                .then(flat(a.1, at).total_cmp(&flat(b.1, at)))
+                .then(a.1.cmp(&b.1))
+        });
+        let mut result = None;
+        for (name, c) in order {
+            if stops.len() as u32 >= rule.survey {
+                break;
+            }
+            if flat(*c, at) <= SURVEY_COVER || stops.iter().any(|s| flat(*s, *c) <= SURVEY_COVER) {
+                continue;
+            }
+            stops.push(*c);
+            let mut walk = Walk::far(*c, SURVEY_RANGE, tick);
+            let way = walk.route_now(w, tick);
+            let what = format!(
+                "structure survey: the {} at {}, stop {} of {} at the {name} {}",
+                trip.kind.name(),
+                fmt_cell(trip.centre),
+                stops.len(),
+                rule.survey,
+                fmt_cell(*c)
+            );
+            if way {
+                self.note(
+                    tick,
+                    what,
+                    format!(
+                        "{:?} route of {} cells; {} chests seen so far",
+                        walk.route,
+                        walk.waypoints.as_ref().map_or(0, Vec::len),
+                        trip.chests.len()
+                    ),
+                );
+                result = Some(Task::Explore(walk));
+                break;
+            }
+            self.note(
+                tick,
+                what,
+                format!(
+                    "no way: {:?} after {} expansions",
+                    walk.route, walk.expanded
+                ),
+            );
+        }
+        if let Some(t) = self.structures.trip.as_mut() {
+            t.stops = stops;
+        }
+        result
+    }
+
     fn structure_trip_end(&mut self, w: &World, trip: &Trip, tick: u64, why: String) {
         let got = trip
             .held_before
@@ -1015,6 +1537,7 @@ impl Plan {
             format!("{why}, {} ticks", tick.saturating_sub(trip.began)),
         );
         self.structures.visited.insert((trip.kind, trip.anchor));
+        self.structures.visited.insert((trip.kind, trip.centre));
         self.structures.trip = None;
     }
 }
@@ -1292,6 +1815,9 @@ pub fn ruin_choice(
     lava_site: Option<crate::cast::Site>,
 ) -> Option<crate::cast::SiteChoice> {
     let rules = rules().ok()?;
+    if !rules.detour.enabled {
+        return None;
+    }
     let p = &rules.portal;
     let from = crate::path::feet_cell(w.body?.pos);
     let refused = |c: Cell| {
@@ -1503,7 +2029,11 @@ mod tests {
         };
         assert!(value.ticks > *cost, "{} > {cost}", value.ticks);
         assert!(value.take.contains(&(ItemKind::FlintAndSteel, 64)));
-        assert!((cost - (60.0 * 6.0 * 2.0 + 100.0)).abs() < 1.0, "{cost}");
+        // The walk there and back, one chest, and the ruin's 2 survey stops of 16 blocks each.
+        assert!(
+            (cost - (60.0 * 6.0 * 2.0 + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
+            "{cost}"
+        );
         let past = Want {
             held: BTreeMap::new(),
             food: 40,
@@ -1513,6 +2043,34 @@ mod tests {
             decide(&r, s, feet, &past),
             Decision::Refuse { .. }
         ));
+    }
+
+    /// Wall 12: a ruin's or a wreck's iron is mostly nuggets; nine count as an ingot, so they
+    /// are worth taking and are taken.
+    #[test]
+    fn iron_nuggets_count_nine_to_an_ingot_and_are_taken() {
+        let r = rules().unwrap();
+        let seen = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((60, 70, 0)),
+        );
+        let lacking = Want {
+            held: BTreeMap::new(),
+            food: 0,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let v = value(&r, &seen[0], &lacking);
+        assert!(v.take.contains(&(ItemKind::IronNugget, 64)), "{:?}", v.take);
+        let iron = v
+            .parts
+            .iter()
+            .find(|(n, _)| n == "iron_ingot")
+            .map(|(_, t)| *t)
+            .unwrap_or(0.0);
+        // The ruin's 8.141 nuggets are 0.9 of an ingot, its flint and steel's 0.603 one more.
+        let ingots = (8.141 / 9.0 + 0.603) * 1380.0 * seen[0].confidence;
+        assert!((iron - ingots).abs() < 1.0, "{iron} against {ingots}");
     }
 
     #[test]
@@ -1595,6 +2153,71 @@ mod tests {
             .map(|i| marker(BlockKind::OakPlanks, (40 + i, 10, 10), 5))
             .collect();
         assert!(read(&r, memory::structures::OVERWORLD, &shaft).is_empty());
+    }
+
+    /// Wall 8 (race 46975865258): a village's houses spread past `radius` of its first marker,
+    /// and it read as about ten villages; it is one, whatever marker is oldest in view, and a
+    /// place already gone to is known again by its span. Planks in its pond are no wreck.
+    #[test]
+    fn a_village_spread_over_200_blocks_is_one_and_its_pond_is_no_wreck() {
+        let rules = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let path = |x: i32, tick: u64| marker(BlockKind::DirtPath, (x, 70, 0), tick);
+        let mut m: Vec<Marker> = (0..7).map(|i| path(i * 30, 10 + i as u64)).collect();
+        m.push(marker(BlockKind::AcaciaPlanks, (95, 62, 8), 5));
+        let seen = read(&rules, "minecraft:overworld", &m);
+        assert_eq!(seen.len(), 1, "{seen:#?}");
+        let s = &seen[0];
+        assert_eq!(s.kind, StructureKind::Village);
+        // The near end out of view: another anchor and centre, the same place.
+        let later = read(&rules, "minecraft:overworld", &m[3..]);
+        let l = &later[0];
+        assert_ne!(l.anchor, s.anchor);
+        assert!(same_place(l, s.kind, s.centre));
+        // Far apart, two villages stay two.
+        let two = read(&rules, "minecraft:overworld", &[path(0, 1), path(200, 2)]);
+        assert_eq!(two.len(), 2, "{two:#?}");
+    }
+
+    /// Wall 13: a village's weaponsmith table counts only once a grindstone is seen in it: with
+    /// none, its worth holds no iron; with one, it does.
+    #[test]
+    fn a_village_counts_its_smiths_iron_only_once_a_grindstone_is_seen() {
+        let r = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let base = vec![
+            marker(BlockKind::Bell, (0, 70, 0), 10),
+            marker(BlockKind::DirtPath, (3, 70, 0), 11),
+            marker(BlockKind::DirtPath, (-3, 70, 0), 12),
+        ];
+        let lacking = Want {
+            held: BTreeMap::new(),
+            food: 0,
+            reached: Some(Stage::StonePickaxe),
+        };
+        let iron = |m: &[Marker]| {
+            let seen = read(&r, "minecraft:overworld", m);
+            value(&r, &seen[0], &lacking)
+                .parts
+                .iter()
+                .find(|(n, _)| n == "iron_ingot")
+                .map_or(0.0, |(_, t)| *t)
+        };
+        assert!(iron(&base) <= 0.0, "{}", iron(&base));
+        let mut smith = base.clone();
+        smith.push(marker(BlockKind::Grindstone, (8, 70, 4), 13));
+        assert!(iron(&smith) > 0.0, "{}", iron(&smith));
+    }
+
+    /// Two chains that grew to meet are one, whatever order their markers were seen in.
+    #[test]
+    fn two_ends_of_a_village_joined_by_a_later_marker_are_one() {
+        let rules = rules().unwrap_or_else(|e| unreachable!("{e}"));
+        let path = |x: i32, tick: u64| marker(BlockKind::DirtPath, (x, 70, 0), tick);
+        let seen = read(
+            &rules,
+            "minecraft:overworld",
+            &[path(0, 1), path(70, 2), path(35, 3)],
+        );
+        assert_eq!(seen.len(), 1, "{seen:#?}");
     }
 
     #[test]

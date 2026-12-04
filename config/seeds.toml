@@ -113,3 +113,52 @@ tests = "a pale garden spawn: the creaking at night, pale oak, no ocean near"
 name = "shore"
 value = 11
 tests = "a shore spawn by a warm ocean: water and a coast from the first minute"
+
+[[seed]]
+# Issue 84: a structure in view of spawn (probe 46972148810, `locate` from spawn on 26.1.2): a
+# savanna village 112 blocks east and a ruined portal 144. It tests a village detour.
+name = "near-village"
+value = 100
+tests = "structures near spawn: a savanna village (112 blocks) and a ruined portal (144)"
+
+[[seed]]
+# Issue 84: a ruined portal 32 blocks from spawn (probe 46972148810). It tests a ruin's chest and
+# obsidian taken early.
+name = "near-portal"
+value = 128
+tests = "structures near spawn: a ruined portal (32 blocks)"
+
+[[seed]]
+# Issue 84: a shipwreck 22 blocks from spawn (probe 46972148810, at (-256, ~, -96)); the next
+# village 381 and ruined portal 249. It tests a wreck's iron for the first tools.
+name = "near-wreck"
+value = 101
+tests = "structures near spawn: a shipwreck (22 blocks)"
+
+[[seed]]
+# Issue 84: a mountain ruined portal 80 blocks from spawn (probe 46972148810, at (80, ~, 0)).
+name = "mountain-portal"
+value = 109
+tests = "structures near spawn: a mountain ruined portal (80 blocks)"
+
+[[seed]]
+# Issue 84: a shipwreck's treasure chest 68 blocks from spawn, near the surface (scout probe
+# 47111530059, `results region-loot`: shipwreck_treasure at (-291, 60, -147), supply at
+# (-307, 58, -145); spawn (-336, 64, -96)). It tests a wreck's iron for the iron kit.
+name = "wreck-treasure"
+value = 104
+tests = "structures near spawn: a shipwreck's treasure chest (68 blocks, y 60)"
+
+[[seed]]
+# Issue 84: a beached shipwreck's treasure chest 123 blocks from spawn (scout probe 47111530059:
+# shipwreck_treasure at (86, 64, -88), supply at (84, 62, -104); spawn (0, 81, 0)).
+name = "beached-wreck"
+value = 129
+tests = "structures near spawn: a beached shipwreck's treasure chest (123 blocks, y 64)"
+
+[[seed]]
+# Issue 84: a shipwreck's treasure chest 87 blocks from spawn (scout probe 47111530059:
+# shipwreck_treasure at (-510, 61, -586), supply at (-508, 59, -570); spawn (-432, 75, -624)).
+name = "shore-wreck"
+value = 121
+tests = "structures near spawn: a shipwreck's treasure chest (87 blocks, y 61)"
