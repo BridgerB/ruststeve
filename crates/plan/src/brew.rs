@@ -685,7 +685,9 @@ const WART_SEARCH_APART: i32 = 16;
 /// Our own: past this far from every cell walked, a floor is far enough and the nearest such is
 /// walked to (a route is found within it). Was 24: race 47287745256's walks, judged against
 /// their ends only, went back over the east wing they had crossed.
-const WART_SEARCH_FAR: i32 = 32;
+/// 64 since race 47326912897 (85d, reach 96): with 32 the nearest unwalked corner came first,
+/// and every walk and tunnel went north and east, never to the garden 80 west of the spawner.
+const WART_SEARCH_FAR: i32 = 64;
 /// Our own: every this many of a wart walk's waypoints is kept as ground covered (a corridor's
 /// look reaches past it; `WART_SEARCH_APART` keeps the next walk off it).
 const WART_SEARCH_TRACE: usize = 6;
