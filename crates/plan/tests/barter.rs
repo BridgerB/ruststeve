@@ -1746,3 +1746,44 @@ fn open_a_partner_far_off_is_walked_to_then_waited_for() {
     assert!(!p.barter.on, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter end: wait"), 1, "{:?}", notes(&p));
 }
+
+#[test]
+fn open_parallel_a_second_calm_piglin_is_given_while_the_first_admires() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    add(&mut w, PIGLIN + 1, EntityKind::Piglin, [8.5, 64.0, 10.5]);
+    let mut p = open_trader(&mut w);
+    assert!(p.barter_rules().parallel);
+    p.barter_step(&w, 200);
+    let (first, _, _) = giving(&p).unwrap_or_else(|| panic!("{:?}", notes(&p)));
+    // The ingot leaves; the first piglin admires it (an ingot in its off hand).
+    p.barter_step(&w, 201);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    p.barter_step(&w, 210);
+    assert_eq!(p.barter.thrown, 1);
+    if let Some(e) = w.entities.get_mut(&first) {
+        e.equipment.insert(1, ItemKind::GoldIngot);
+    }
+    p.task = Task::Idle;
+    p.barter_step(&w, 211);
+    assert_eq!(noted(&p, "barter give parallel"), 1, "{:?}", notes(&p));
+    let (second, _, _) = giving(&p).unwrap_or_else(|| panic!("{:?}", notes(&p)));
+    assert_ne!(first, second);
+    // Off: the first's admire is waited out.
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    add(&mut w, PIGLIN + 1, EntityKind::Piglin, [8.5, 64.0, 10.5]);
+    let state = open_trader(&mut w).barter;
+    let mut t = (*table_open()).clone();
+    t.barter.parallel = false;
+    let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+    p.barter = state;
+    p.barter_step(&w, 200);
+    p.barter_step(&w, 201);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    p.barter_step(&w, 210);
+    p.task = Task::Idle;
+    p.barter_step(&w, 211);
+    assert_eq!(noted(&p, "barter give parallel"), 0);
+    assert_eq!(giving(&p), None);
+}

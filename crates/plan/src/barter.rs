@@ -108,6 +108,7 @@ pub struct BarterRules {
     pub stand: bool,
     pub open_reach: f64,
     pub open_walks: u32,
+    pub parallel: bool,
 }
 
 impl Default for BarterRules {
@@ -165,6 +166,7 @@ impl Default for BarterRules {
             stand: true,
             open_reach: 2.5,
             open_walks: 12,
+            parallel: false,
         }
     }
 }
@@ -904,6 +906,10 @@ pub struct Given {
 pub struct BarterState {
     /// A barter is on (started, not ended).
     pub on: bool,
+    /// Piglins given an ingot and the tick it left, while their admire and loot last
+    /// (`parallel`: none of them is given another).
+    #[serde(default)]
+    pub busy: Vec<(i32, u64)>,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1120,10 +1126,15 @@ impl Plan {
     /// The nearest calm piglin within `range` of `from` the bot sees (`seen::entity_seen`,
     /// the sight rule of #102: a piglin behind rock is never a partner).
     fn calm_piglin(w: &World, from: [f64; 3], range: f64) -> Option<(i32, [f64; 3])> {
+        Self::calm_free(w, from, range, &[])
+    }
+
+    /// `calm_piglin` but none of `busy` (given an ingot whose admire is not over).
+    fn calm_free(w: &World, from: [f64; 3], range: f64, busy: &[i32]) -> Option<(i32, [f64; 3])> {
         // The sight test last: it casts rays, so only for a calm piglin within range.
         w.entities
             .iter()
-            .filter(|(_, e)| calm(e))
+            .filter(|(id, e)| calm(e) && !busy.contains(id))
             .map(|(id, e)| (*id, e, dist(e.pos, from)))
             .filter(|(_, e, d)| *d <= range && crate::seen::entity_seen(w, e))
             .map(|(id, e, d)| (id, e.pos, d))
@@ -1266,7 +1277,10 @@ impl Plan {
         };
         let o = stand.map_or(body.pos, |s| Stand::centre(s.o));
         // 10. throw.
-        let partner = Self::calm_piglin(w, o, r.give_reach)
+        let span = r.admire_ticks + r.loot_ticks;
+        self.barter.busy.retain(|(_, at)| tick < at + span);
+        let busy: Vec<i32> = self.barter.busy.iter().map(|(id, _)| *id).collect();
+        let partner = Self::calm_free(w, o, r.give_reach, &busy)
             .filter(|(_, at)| crate::pearls::line_open(w, eye, [at[0], at[1] + 1.79, at[2]]));
         if partner.is_some() {
             self.barter.partner_at = tick;
@@ -1477,6 +1491,7 @@ impl Plan {
         self.barter.partner_at = tick;
         self.barter.row = None;
         self.barter.given = None;
+        self.barter.busy.clear();
         self.note(
             tick,
             "barter start".to_owned(),
@@ -1748,6 +1763,30 @@ impl Plan {
             None if self.barter_task_in_hand() => Some(None),
             None => Some(Some(out)),
             Some(left) => {
+                // `parallel`: another calm piglin by the bot is given the next ingot now, while
+                // this one admires (the jar: each piglin admires its own ingot at once).
+                if r.parallel && craft::count(w, ItemKind::GoldIngot) > 0 {
+                    let o = stand.map_or_else(
+                        || w.body.map_or([0.0; 3], |b| b.pos),
+                        |s| Stand::centre(s.o),
+                    );
+                    let mut busy: Vec<i32> = self.barter.busy.iter().map(|(id, _)| *id).collect();
+                    busy.push(g.piglin);
+                    if let Some((next, _)) = Self::calm_free(w, o, r.give_reach, &busy) {
+                        self.barter.busy.push((g.piglin, left));
+                        self.barter.given = None;
+                        self.note(
+                            tick,
+                            "barter give parallel".to_owned(),
+                            format!(
+                                "piglin {} admiring, piglin {next} calm by the bot; {} busy",
+                                g.piglin,
+                                self.barter.busy.len()
+                            ),
+                        );
+                        return None;
+                    }
+                }
                 let admired = w.entities.get(&g.piglin).is_some_and(Entity::admiring);
                 let since = tick.saturating_sub(left);
                 // Its admire and the loot's flight waited for; an admire seen past twice its time

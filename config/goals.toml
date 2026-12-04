@@ -1705,6 +1705,10 @@ craft_fails_max = 6
 stand = false
 open_reach = 2.5
 open_walks = 12
+# A piglin admires one ingot at a time and several admire their own at once (the jar,
+# barter-observe.md: `removeOneItemFromItemEntity`, ADMIRE_ITEM per piglin): with another calm
+# piglin by the bot, the next ingot goes to it at once, never waiting out the first's 119 ticks.
+parallel = true
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No
