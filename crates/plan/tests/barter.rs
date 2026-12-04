@@ -1787,3 +1787,25 @@ fn open_parallel_a_second_calm_piglin_is_given_while_the_first_admires() {
     assert_eq!(noted(&p, "barter give parallel"), 0);
     assert_eq!(giving(&p), None);
 }
+
+// --- wall 18: no table beside a nether portal ---
+
+#[test]
+fn a_table_is_never_put_beside_a_nether_portal() {
+    let mut w = floor_world(B);
+    for dx in -1..=1 {
+        set(&mut w, [B[0] + dx, B[1], B[2] + 1], BlockKind::NetherPortal);
+        set(&mut w, [B[0] + dx, B[1], B[2] - 1], BlockKind::NetherPortal);
+    }
+    let table = plan::place::Place::new(BlockKind::CraftingTable, 0)
+        .unwrap_or_else(|| panic!("a table place"));
+    assert!(!table.has_room(&w));
+    assert!(plan::place::by_portal(&w, (B[0] + 1, B[1], B[2])));
+    // A filler block may go there: only what is taken back is kept off the portal.
+    let block = plan::place::Place::new(BlockKind::Cobblestone, 0)
+        .unwrap_or_else(|| panic!("a block place"));
+    assert!(block.has_room(&w));
+    // No portal: the table has room.
+    let w = floor_world(B);
+    assert!(table.has_room(&w));
+}
