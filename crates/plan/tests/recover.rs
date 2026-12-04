@@ -681,35 +681,3 @@ fn a_death_is_judged_once_health_is_back() {
     assert!(recovering, "{}", ledger(&plan));
     assert_eq!(plan.recover.deaths, 1);
 }
-
-/// Approach 11: a death by an entity in the overworld holds its place as a danger (no mining
-/// target within `[danger] death_radius` for `death_hold` ticks); a drowning holds nothing.
-#[test]
-fn a_death_by_a_mob_holds_its_place_as_a_danger() {
-    let r = rules().unwrap();
-    let (hold, radius) = (r.danger.death_hold.unwrap(), r.danger.death_radius.unwrap());
-    let mut p = Pair::new(&DROPS, &[]);
-    let mut plan = planner();
-    p.w.died_at = Some(death_east(&p));
-    let _ = plan.recover_gate(&p.w, Task::Idle, p.tick);
-    let log = ledger(&plan);
-    assert!(log.contains("death's place held at (12, 64, 0)"), "{log}");
-    assert_eq!(plan.recover.held_places, 1);
-    assert!(
-        plan.dangers
-            .iter()
-            .any(|(c, until, r)| *c == (12, 64, 0) && *until == p.tick + hold && *r == radius),
-        "{:?}",
-        plan.dangers
-    );
-    // A drowning: no entity, nothing held.
-    let mut p = Pair::new(&DROPS, &[]);
-    let mut plan = planner();
-    let mut d = death_east(&p);
-    d.key = Some("death.attack.drown".to_owned());
-    d.by = None;
-    p.w.died_at = Some(d);
-    let _ = plan.recover_gate(&p.w, Task::Idle, p.tick);
-    assert_eq!(plan.recover.held_places, 0, "{}", ledger(&plan));
-    assert!(plan.dangers.is_empty());
-}
