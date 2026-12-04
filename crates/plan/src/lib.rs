@@ -166,9 +166,6 @@ use crate::walk::{Arrive, TaskStatus, Walk};
 pub const FAILURE_MEMORY_TICKS: u64 = 600;
 /// After this many failures a target is refused for good (`blocked-after`).
 pub const BLOCKED_AFTER: u32 = 3;
-/// Walks to one log that failed `NoPath` before it is given up for the run (G3): the cell's own
-/// `BLOCKED_AFTER`, which a relocation forgets.
-pub const LOG_GIVE_UP: u32 = BLOCKED_AFTER;
 /// An explore walks this far on its heading (`explore-distance`).
 pub const EXPLORE_DISTANCE: i32 = 48;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
@@ -817,10 +814,6 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
-    // >>> logs (G3): walks to each log that failed `NoPath`, kept through relocations.
-    #[serde(default)]
-    pub log_nopath: BTreeMap<Cell, u32>,
-    // <<< logs
     /// Events ever made (`events` keeps the last few): the shell records the new ones.
     pub event_count: u64,
     /// The task ledger (issue 16e): the serial `begin` gives each task, the one open, the records
@@ -1250,7 +1243,6 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
-            log_nopath: BTreeMap::new(), // logs (G3)
             event_count: 0,
             task_serial: 0,
             open: None,
@@ -2641,7 +2633,6 @@ impl Plan {
                     // <<< walk short
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
-                        self.log_walk_failed(w, walk.target, f, tick); // logs (G3)
                         match f {
                             walk::Failure::NoPath => self
                                 .refused_areas
@@ -7543,37 +7534,6 @@ impl Plan {
         // <<< pocket
     }
 
-    // >>> logs (G3)
-    /// A walk to a log failed: `NoPath` `LOG_GIVE_UP` times over the run gives the log up for
-    /// the run, through relocations (which forget every other refusal). In race 47274016276
-    /// lane 2 (badlands, main) rs-l02-b08 made 68 walks to logs, 19,720 ticks, every one
-    /// `NoPath`: 15 to one crown log at (-118, 72, 13), five over the ground it could stand on,
-    /// each retried after a relocation cleared its refusal; it never held a log in 36,000 ticks.
-    pub fn log_walk_failed(&mut self, w: &World, log: Cell, f: walk::Failure, tick: u64) {
-        let is_log = block_tag("logs").is_some_and(|logs| {
-            w.block_at(world::BlockPos::new(log.0, log.1, log.2))
-                .is_some_and(|k| logs.contains(&k))
-        });
-        if f != walk::Failure::NoPath || !is_log {
-            return;
-        }
-        let n = self.log_nopath.entry(log).or_default();
-        *n += 1;
-        let n = *n;
-        if n == LOG_GIVE_UP {
-            self.note(
-                tick,
-                format!("log given up for the run: {log:?}"),
-                format!("{n} walks to it failed NoPath; relocations do not bring it back"),
-            );
-        }
-    }
-
-    pub fn log_given_up(&self, log: Cell) -> bool {
-        self.log_nopath.get(&log).is_some_and(|n| *n >= LOG_GIVE_UP)
-    }
-    // <<< logs
-
     // >>> pocket (G3)
     /// No walk off ahead and none back along the trail: stairs up toward the highest place the
     /// bot has stood (its start or a trail mark) more than a block over the feet. A bot with no
@@ -7746,7 +7706,6 @@ impl Plan {
                             data::block_of_state(s.state).is_some_and(|k| logs.contains(&k));
                         if !is_log
                             || self.refused_now(s.pos, tick)
-                            || self.log_given_up(s.pos) // logs (G3)
                             || flat(origin, s.pos) < min
                             || crowded(w, s.pos)
                         {
