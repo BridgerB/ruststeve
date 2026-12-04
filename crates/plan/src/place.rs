@@ -218,6 +218,9 @@ impl Place {
             .find(|c| {
                 full(kind(w, *c))
                     && full(kind(w, (c.0, c.1 - 1, c.2)))
+                    // Wall 18: never a portal's frame dug for a table's room (race 47428491729
+                    // lane 0 stood in its portal and its place ran 4,700 ticks on the frame).
+                    && !(TAKEN_BACK.contains(&self.block) && by_portal(w, *c))
                     && crate::stairs::refusal(w, &[*c], (c.0, c.1 - 1, c.2)).is_none()
                     // Never into an aquifer: a wall with water on any side floods when dug, and a
                     // bot at y 12 dug flooding walls for 23,000 ticks (docs/problems/iron-kit.md

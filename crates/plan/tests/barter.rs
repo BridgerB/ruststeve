@@ -1809,3 +1809,28 @@ fn a_table_is_never_put_beside_a_nether_portal() {
     let w = floor_world(B);
     assert!(table.has_room(&w));
 }
+
+#[test]
+fn a_table_place_in_a_portal_fails_no_room_at_once() {
+    // The bot stands in a portal two high, its obsidian frame on each side (race 47428491729).
+    let mut w = floor_world(B);
+    for y in [B[1], B[1] + 1] {
+        set(&mut w, [B[0], y, B[2]], BlockKind::NetherPortal);
+        set(&mut w, [B[0] - 1, y, B[2]], BlockKind::Obsidian);
+        set(&mut w, [B[0] + 1, y, B[2]], BlockKind::Obsidian);
+    }
+    w.inventory.slots.insert(36, (ItemKind::CraftingTable, 1));
+    w.held = 0;
+    let mut p = plan::place::Place::new(BlockKind::CraftingTable, 0)
+        .unwrap_or_else(|| panic!("a table place"));
+    let status = (0..5)
+        .map(|t| p.step(&w, t).1)
+        .find(|s| *s != plan::place::PlaceStatus::Running);
+    assert_eq!(
+        status,
+        Some(plan::place::PlaceStatus::Failed(
+            plan::place::PlaceFailure::NoRoom
+        ))
+    );
+    assert!(p.clearing.is_none());
+}
