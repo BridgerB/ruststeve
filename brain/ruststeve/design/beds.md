@@ -6,7 +6,7 @@ tags: [plan, bed, sleep, night, respawn, wool, sheep]
 aliases: [bed, beds, sleep, sleeping, plan::bed, BedRules, Beds, bed_night, bed_day, bed_morning, respawn point, set_spawn, players_sleeping_percentage, sleep.players_sleeping, LeaveBed, STOP_SLEEPING, wool, sheep]
 status: draft
 lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@ce37fffc
+verifiedAgainst: ruststeve@2ab0a6fd
 sourceRefs:
   - "ruststeve:crates/plan/src/bed.rs#pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {"
   - "ruststeve:crates/plan/src/bed.rs#pub fn monsters_near(w: &World, head: Cell, rules: &BedRules) -> Vec<i32> {"
