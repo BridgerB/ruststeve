@@ -652,6 +652,9 @@ pub struct Travel {
     /// Walks away to climb to the surface from elsewhere (`SURFACE_MOVES`, wall 11).
     #[serde(default)]
     pub surface_moves: u32,
+    /// Furnaces refused after a batch failed `Slow` there (`Plan::after_smelt`, wall 13).
+    #[serde(default)]
+    pub slow_furnaces: u32,
     // <<< gen-g4
 }
 
