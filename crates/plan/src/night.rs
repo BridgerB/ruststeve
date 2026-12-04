@@ -76,6 +76,9 @@ pub struct Night {
     /// Near logs walked to after dusk (approach 12b, issue 81), counted in the note.
     #[serde(default)]
     pub near_logs: u32,
+    /// The day the night's mining was held back for the dig reserve (noted once a night).
+    #[serde(default)]
+    pub reserve_day: Option<i64>,
 }
 
 /// `config/food.toml [night]`.
@@ -556,8 +559,25 @@ impl crate::Plan {
         let Some(crate::make::Act::Mine { blocks, depth }) = row.act.as_ref() else {
             return None;
         };
-        night.phase = Phase::Day;
         let day = day_time.div_euclid(24_000);
+        // The digs to get back out are kept (race 47372149200 rs-l00-b04 mined coal at y 18 all
+        // night, its pickaxes down from 83 uses to none, and spent the next day's 10,000 ticks
+        // cutting stairs at a log it could not reach): under the travel reserve the night is
+        // sheltered, as the planner keeps it for a walk out (blaze wall 7).
+        let digs = crate::dig_budget(w, false);
+        let reserve = table.survival.travel_reserve_digs;
+        if digs < reserve {
+            if night.reserve_day != Some(day) {
+                night.reserve_day = Some(day);
+                self.note(
+                    tick,
+                    format!("night: mining held back ({})", row.id),
+                    format!("{digs} digs held, under the travel reserve {reserve}: sheltered"),
+                );
+            }
+            return None;
+        }
+        night.phase = Phase::Day;
         if night.mined_day != Some(day) {
             night.mined_day = Some(day);
             self.note(

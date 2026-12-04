@@ -404,3 +404,36 @@ fn on_grass_the_bot_digs_in_by_hand() {
         "{all:#?}"
     );
 }
+
+/// Under the travel reserve (a stone pickaxe with 40 uses left) the night is not mined: the digs
+/// to get back out are kept (race 47372149200 rs-l00-b04 mined its pickaxes to none at y 18).
+#[test]
+fn a_worn_pickaxe_keeps_its_digs_and_shelters() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    w.held = 0;
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    let held_back: Vec<&String> = all
+        .iter()
+        .filter(|n| n.contains(": night: mining held back (mine-iron) ("))
+        .collect();
+    assert_eq!(held_back.len(), 1, "{all:#?}");
+    assert!(
+        !all.iter()
+            .any(|n| n.contains(": night: mining (mine-iron) (")),
+        "{all:#?}"
+    );
+}
