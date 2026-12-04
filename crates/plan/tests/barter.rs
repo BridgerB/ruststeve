@@ -48,7 +48,17 @@ fn table() -> Arc<make::Table> {
     ))
     .unwrap_or_default();
     let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
-    Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+    let mut t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    // The stand's rows are tested with the stand on; goals.toml barters open (wall 16).
+    t.barter.stand = true;
+    Arc::new(t)
+}
+
+/// The goal table as goals.toml has it: the barter open, no stand (wall 16).
+fn table_open() -> Arc<make::Table> {
+    let mut t = (*table()).clone();
+    t.barter.stand = false;
+    Arc::new(t)
 }
 
 fn rules() -> BarterRules {
@@ -1671,4 +1681,68 @@ fn the_table_comes_along_before_the_stand() {
     assert_eq!(noted(&p, "barter table along"), 1, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter stand site at"), 0);
     assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+}
+
+// --- open: no stand (wall 16) ---
+
+/// A planner in an open barter on the bare floor at B: three ingots in slot 20, golden boots worn.
+fn open_trader(w: &mut World) -> Plan {
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.starts = 1;
+    p.barter.progress_at = 100;
+    p
+}
+
+#[test]
+fn goals_toml_barters_open() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/goals.toml"
+    ))
+    .unwrap_or_default();
+    let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    assert!(!t.barter.stand);
+    assert!(t.barter.open_reach <= t.barter.hand_reach);
+    assert!(t.barter.open_walks > 0);
+}
+
+#[test]
+fn open_a_calm_piglin_by_the_bot_is_given_by_hand_with_no_stand() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    let mut p = open_trader(&mut w);
+    assert_eq!(p.barter_step(&w, 200), None);
+    assert_eq!(giving(&p), Some((PIGLIN, 20, How::Hand)), "{:?}", notes(&p));
+    assert!(p.barter.stand.is_none());
+    assert_eq!(noted(&p, "barter stand"), 0);
+}
+
+#[test]
+fn open_a_partner_far_off_is_walked_to_then_waited_for() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [22.5, 64.0, 8.5]);
+    let mut p = open_trader(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter open walk"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(giving(&p), None);
+    // The walks are capped: past `open_walks` the bot waits where it is, and a partner gone
+    // `partner_wait` ends the barter `wait`.
+    p.task = Task::Idle;
+    p.barter.partner_walks = p.barter_rules().open_walks;
+    let c = p.barter_step(&w, 300);
+    assert!(c.is_some());
+    assert_eq!(noted(&p, "barter open walk"), 1);
+    w.entities.remove(&PIGLIN);
+    p.barter.progress_at = 300 + p.barter_rules().partner_wait;
+    p.barter_step(&w, 301 + p.barter_rules().partner_wait);
+    assert!(!p.barter.on, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter end: wait"), 1, "{:?}", notes(&p));
 }

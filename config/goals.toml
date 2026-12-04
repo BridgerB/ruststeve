@@ -1695,6 +1695,16 @@ partner_walks = 3
 # and at 6 none is begun, half the planner's stuck line of 12.
 craft_settle_ticks = 40
 craft_fails_max = 6
+# Wall 16: the stand's partner wait ended 4 of 6 barters `wait` (races 47027211959, 47042650138,
+# 47047576144: a partner 27 to 32 off never came within 6 of O in 1,800 ticks). Off, the barter is
+# open: no stand, the bot walks to within `open_reach` of the nearest calm adult piglin (a
+# right-click reaches 3 from the eye, `hand_reach`; 2.5 leaves room for its step) and gives there,
+# its golden boots keeping the piglins neutral (the jar: a piglin targets only a player with no
+# `#piglin_safe_armor` worn); the trade is thrown at the nearest visible player (`throwItems`).
+# `open_walks` walks a barter at most, four times the stand's `partner_walks` as a piglin wanders.
+stand = false
+open_reach = 2.5
+open_walks = 12
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No

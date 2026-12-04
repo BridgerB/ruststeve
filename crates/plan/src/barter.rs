@@ -105,6 +105,9 @@ pub struct BarterRules {
     pub partner_walks: u32,
     pub craft_settle_ticks: u64,
     pub craft_fails_max: u32,
+    pub stand: bool,
+    pub open_reach: f64,
+    pub open_walks: u32,
 }
 
 impl Default for BarterRules {
@@ -159,6 +162,9 @@ impl Default for BarterRules {
             partner_walks: 3,
             craft_settle_ticks: 40,
             craft_fails_max: 6,
+            stand: true,
+            open_reach: 2.5,
+            open_walks: 12,
         }
     }
 }
@@ -1248,13 +1254,19 @@ impl Plan {
             let why = format!("{g:?} held: no ingot to throw and none near enough to make");
             return self.barter_end(w, tick, Row::Out, why);
         }
-        // 9. stand.
-        if let Some(c) = self.barter_stand(w, tick, &r, feet) {
-            return Some(c);
-        }
-        let stand = self.barter.stand?;
+        // 9. stand; open (`stand` off, wall 16), none: the bot gives where it stands, by its
+        // partner.
+        let stand = if r.stand {
+            if let Some(c) = self.barter_stand(w, tick, &r, feet) {
+                return Some(c);
+            }
+            Some(self.barter.stand?)
+        } else {
+            None
+        };
+        let o = stand.map_or(body.pos, |s| Stand::centre(s.o));
         // 10. throw.
-        let partner = Self::calm_piglin(w, Stand::centre(stand.o), r.give_reach)
+        let partner = Self::calm_piglin(w, o, r.give_reach)
             .filter(|(_, at)| crate::pearls::line_open(w, eye, [at[0], at[1] + 1.79, at[2]]));
         if partner.is_some() {
             self.barter.partner_at = tick;
@@ -1295,17 +1307,67 @@ impl Plan {
             );
             return None;
         }
-        // 11. wait, for a partner at most `partner_wait`.
+        // 11. open: no partner by the bot, the nearest calm one within `start_near` walked to.
+        if stand.is_none()
+            && partner.is_none()
+            && self.barter.given.is_none()
+            && let Some(c) = self.barter_open_walk(w, tick, &r)
+        {
+            return Some(c);
+        }
+        // 12. wait, for a partner at most `partner_wait`.
         let since = tick.saturating_sub(self.barter.partner_at.max(started));
-        if self.barter.built && self.barter.given.is_none() && since > r.partner_wait {
+        if (self.barter.built || stand.is_none())
+            && self.barter.given.is_none()
+            && since > r.partner_wait
+        {
             let why = format!(
                 "no calm adult piglin within {} of O in sight for {since} ticks",
                 r.give_reach
             );
             return self.barter_end(w, tick, Row::Wait, why);
         }
+        let Some(stand) = stand else {
+            self.barter_row(tick, Row::Wait, || "open, a partner waited for".to_owned());
+            return Some(Controls::default());
+        };
         self.barter_row(tick, Row::Wait, || "in B, the window watched".to_owned());
         Some(look(stand.out_yaw(), r.throw_pitch))
+    }
+
+    /// Row 11, open: the nearest calm piglin within `start_near` but past `give_reach` walked to
+    /// within `open_reach` (a right-click's reach), by a route whose every move reverses,
+    /// `open_walks` a barter at most (`barter open walk`, or `barter open walk refused`).
+    fn barter_open_walk(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Controls> {
+        let body = w.body?;
+        let (id, p) = Self::calm_piglin(w, body.pos, r.start_near)?;
+        if self.barter.partner_walks >= r.open_walks {
+            return None;
+        }
+        self.barter.partner_walks += 1;
+        match self.partner_walk(w, tick, r.open_reach, p) {
+            Ok(walk) => {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    "barter open walk".to_owned(),
+                    format!(
+                        "to piglin {id} {:.1} off, walk {} of {}, {} moves, every one reversible",
+                        dist(p, body.pos),
+                        self.barter.partner_walks,
+                        r.open_walks,
+                        walk.waypoints.as_ref().map_or(0, Vec::len)
+                    ),
+                );
+                self.barter_begin(tick, Task::Explore(walk), "barter open walk".to_owned());
+            }
+            Err(why) => self.note(
+                tick,
+                "barter open walk refused".to_owned(),
+                format!("piglin {id} {:.1} off: {why}", dist(p, body.pos)),
+            ),
+        }
+        Some(Controls::default())
     }
 
     /// Whether a barter starts now (and starts it): in the Nether, under the pearls' goal, a calm
@@ -1384,7 +1446,7 @@ impl Plan {
         }
         if dist(p, body.pos) > r.partner_near
             && !in_stand(w, arr(path::stand_cell(w, body.pos)), r)
-            && let Err(why) = self.partner_walk(w, tick, r, p)
+            && let Err(why) = self.partner_walk(w, tick, r.partner_near, p)
         {
             self.barter_note(
                 tick,
@@ -2392,18 +2454,9 @@ impl Plan {
 
     /// A walk to within `partner_near` of a partner at `at`: a found route whose every move
     /// reverses (`no_way_back`), else why not.
-    fn partner_walk(
-        &self,
-        w: &World,
-        tick: u64,
-        r: &BarterRules,
-        at: [f64; 3],
-    ) -> Result<Walk, String> {
+    fn partner_walk(&self, w: &World, tick: u64, range: f64, at: [f64; 3]) -> Result<Walk, String> {
         let to = cell(arr(path::feet_cell(at)));
-        let goal = Goal::Near {
-            pos: to,
-            range: r.partner_near,
-        };
+        let goal = Goal::Near { pos: to, range };
         let mut walk = Walk::new(to, goal, Arrive::Goal, tick);
         if !walk.route_now(w, tick) || walk.route != Some(path::Status::Found) {
             return Err("no whole route".to_owned());
@@ -2434,7 +2487,7 @@ impl Plan {
                 && self.barter.partner_walks < r.partner_walks
             {
                 self.barter.partner_walks += 1;
-                match self.partner_walk(w, tick, r, p) {
+                match self.partner_walk(w, tick, r.partner_near, p) {
                     Ok(walk) => {
                         self.walks += 1;
                         self.note(
