@@ -60,6 +60,7 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 
 ## Wall 9. The far-fortress lineage digs by hand (85d)
 - **Recorded failure:** the far-fortress rods_7 snapshots hold no pickaxe ("picks 0" in every senses row). Race 47309720210's b01 tunnelled 108 steps toward a floor 58 off and its leg's cap (12,000 ticks) came at step 48. Race 47317108894 (495c2d6f, the shortest tunnel within 40 steps): a bot tunnelled 24 steps by hand to (60, 60, -379) in about 7,600 ticks ("tunnelled to"), began a second of 30 steps, and the leg's cap came at 14,840. The tunnels went north and east, where the floors farthest from the ground covered lay, and never west to the garden.
+- **Tried and reverted (2700419d):** `WART_SEARCH_FAR` 64 (floors 64 off the walked ground first). Race 47330242014: 2 walks a bot, then "no short tunnel" (61 to 95 steps, one at (-26, 60, -409), the first west target) and "brewing over: no nether wart" by 5,100, against 9 walks with 32 (race 47323618574). The far floors have no walk and no short tunnel from the spawner wing.
 - **Open:** the wart search ranks floors by distance from the ground covered within 48 of the feet, and the garden is 80 west of the spawner. A pickaxe from the 33 blackstone held needs sticks, and so a log.
 
 ## Not met, because
