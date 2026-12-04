@@ -887,6 +887,9 @@ pub struct Plan {
     /// Tasks begun for the kit: past `KIT_TASKS` it is given up.
     #[serde(default)]
     pub kit_tasks: u32,
+    /// The last tick `kit_tasks` was counted in (potions.md wall 10).
+    #[serde(default)]
+    pub kit_tick: Option<u64>,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1271,6 +1274,7 @@ impl Plan {
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
+            kit_tick: None,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -3963,8 +3967,13 @@ impl Plan {
             self.kit_row = true;
             let t = self.decide(w, origin, tick);
             self.kit_row = false;
-            // A bound on the kit (wall 21: its crafts failed until the planner was stuck).
-            self.kit_tasks += 1;
+            // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
+            // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
+            // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
+            if self.kit_tick != Some(tick) {
+                self.kit_tick = Some(tick);
+                self.kit_tasks += 1;
+            }
             if self.kit_tasks > KIT_TASKS && !self.kit_done {
                 self.kit_done = true;
                 self.note(
