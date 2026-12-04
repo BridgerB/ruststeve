@@ -805,6 +805,13 @@ pub fn pour_hole(w: &World) -> Option<Cell> {
 /// whole hunt budget on one cube (potions.md wall 13).
 const CUBE_HUNTS: usize = 2;
 
+/// Our own (issue 85h, `cream_lure`): a cube in sight this near is waited for rather than walked
+/// to (the three cream of races 47430254946 and 47430260438 came from cubes that closed in);
+/// 400 ticks a cube (20 s, a cube hops about every second), 1,200 ticks in all.
+const CUBE_LURE_RANGE: f64 = 16.0;
+const CUBE_LURE_TICKS: u64 = 400;
+const CREAM_LURE_TICKS: u64 = 1_200;
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -943,6 +950,14 @@ pub struct Leg {
     /// Issue 85h: no wood leg begins before this tick (`TABLE_FOREST_APART`).
     #[serde(default)]
     pub forest_leg_at: u64,
+    /// Issue 85h: the cube waited for (id, since, the last tick), the lure ticks spent, and the
+    /// cubes that did not come.
+    #[serde(default)]
+    pub lure: Option<(i32, u64, u64)>,
+    #[serde(default)]
+    pub lure_spent: u64,
+    #[serde(default)]
+    pub lured_cubes: Vec<i32>,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -2104,6 +2119,55 @@ impl crate::Plan {
         self.cream_hunt(w, tick)
     }
 
+    /// Issue 85h: a cube is waited for, not walked to. Every cream real bots held came from a
+    /// cube that came to them (the defend row's fight, then "pick up [MagmaCream] lying near"):
+    /// races 47430254946 and 47430260438, 3 cream in 16 bots, none from the 70 hunts (potions.md
+    /// wall 17). The nearest cube in sight within `CUBE_LURE_RANGE` is waited for, holding still,
+    /// at most `CUBE_LURE_TICKS` a cube and `CREAM_LURE_TICKS` in all; never while
+    /// `cover::unsafe_to_work`. Then the hunt as before.
+    fn cream_lure(&mut self, w: &World, cubes: &[(f64, i32, i32)], tick: u64) -> Option<Task> {
+        if crate::cover::unsafe_to_work(w).is_some() {
+            self.potions.lure = None;
+            return None;
+        }
+        if let Some((_, _, last)) = self.potions.lure {
+            self.potions.lure_spent += tick.saturating_sub(last);
+        }
+        if self.potions.lure_spent >= CREAM_LURE_TICKS {
+            self.potions.lure = None;
+            return None;
+        }
+        let &(d, id, size) = cubes
+            .iter()
+            .find(|(d, id, _)| *d <= CUBE_LURE_RANGE && !self.potions.lured_cubes.contains(id))?;
+        let since = match self.potions.lure {
+            Some((lid, since, _)) if lid == id => since,
+            _ => {
+                self.note(
+                    tick,
+                    format!("cream: wait for magma cube {id} to come"),
+                    format!(
+                        "size {size}, {d:.1} off; {} of {CREAM_LURE_TICKS} lure ticks spent",
+                        self.potions.lure_spent
+                    ),
+                );
+                tick
+            }
+        };
+        if tick.saturating_sub(since) >= CUBE_LURE_TICKS {
+            self.potions.lured_cubes.push(id);
+            self.potions.lure = None;
+            self.note(
+                tick,
+                format!("cream: magma cube {id} did not come"),
+                format!("{d:.1} off after {CUBE_LURE_TICKS} ticks; hunted instead"),
+            );
+            return None;
+        }
+        self.potions.lure = Some((id, since, tick));
+        Some(Task::Idle)
+    }
+
     /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
     /// basalt deltas'; none of the race's legs kills one on purpose, so no bot held cream (race
     /// 47246527650: 28 cubes in sight of 16 Nether bots, 0 cream). A cube big enough to drop it,
@@ -2145,6 +2209,9 @@ impl crate::Plan {
                 );
             }
             return None;
+        }
+        if let Some(t) = self.cream_lure(w, &cubes, tick) {
+            return Some(t);
         }
         let n = cubes.len();
         for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {

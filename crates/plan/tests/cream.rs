@@ -143,6 +143,8 @@ fn a_cube_in_sight_is_hunted_for_cream() {
         w.look_round();
     }
     let mut p = race_plan();
+    // Waited for already (`cream_lure`) and it did not come.
+    p.potions.lured_cubes = vec![71];
     run(&mut w, &mut p, 3);
     let all = notes(&p);
     assert!(
@@ -175,6 +177,7 @@ fn a_cube_hunted_twice_is_given_up() {
     }
     let mut p = race_plan();
     p.potions.hunted_cubes = vec![71, 71];
+    p.potions.lured_cubes = vec![71, 73];
     run(&mut w, &mut p, 3);
     let all = notes(&p);
     assert!(
@@ -188,6 +191,41 @@ fn a_cube_hunted_twice_is_given_up() {
         "{all:#?}"
     );
     assert!(p.potions.refused_cubes.contains(&71), "{all:#?}");
+}
+
+/// Issue 85h: a cube in sight within the lure range is waited for, holding still (no hunt),
+/// noted; after `CUBE_LURE_TICKS` it is noted as not come and hunted (races 47430254946 and
+/// 47430260438: all three cream came from cubes that closed in).
+#[test]
+fn a_near_cube_is_waited_for_then_hunted() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: wait for magma cube 71 to come")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+    assert_eq!(p.potions.lure.map(|l| l.0), Some(71), "{all:#?}");
+    for t in 400..403 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: magma cube 71 did not come")),
+        "{all:#?}"
+    );
+    assert!(p.potions.lured_cubes.contains(&71), "{all:#?}");
+    assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
 }
 
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
