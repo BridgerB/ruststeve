@@ -1257,6 +1257,10 @@ impl crate::Plan {
                     return Some(t);
                 }
                 None if awkward == 0 => {
+                    // Issue 85c: the fortress walked for a garden before the brewing ends.
+                    if let Some(t) = self.wart_search(w, tick) {
+                        return Some(t);
+                    }
                     return self.brew_over(w, tick, "no nether wart seen with a walk to it");
                 }
                 None => {}
