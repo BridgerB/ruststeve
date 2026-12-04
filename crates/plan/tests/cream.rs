@@ -227,3 +227,30 @@ fn awkward_held_waits_for_cream_then_resumes() {
     );
     assert!(!p.potions.awaiting_cream);
 }
+
+/// Past the endermen leg, with water bottles and no wart, a spawner within its quiet range makes
+/// the ground unsafe: the brewing still walks the fortress for wart (off that ground), noted,
+/// instead of waiting through its leg (race 47287749488: 20 waits by the spawner, no walk).
+#[test]
+fn unsafe_ground_still_walks_for_wart() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (6, 64, 0),
+        state: state(BlockKind::Spawner),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::cover::unsafe_to_work(&w).is_some());
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing walks off unsafe ground for wart")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_walks, 1, "{all:#?}");
+}

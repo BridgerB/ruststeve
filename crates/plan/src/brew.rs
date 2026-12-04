@@ -1389,7 +1389,6 @@ impl crate::Plan {
     /// The Nether's brewing (issue 85): nether wart seen, a stand made and placed, blaze powder
     /// for fuel, the water brewed awkward, the awkward brewed fire resistant with magma cream.
     fn brew_leg(&mut self, w: &World, tick: u64) -> Option<Task> {
-        use data::BlockKind as B;
         if self.potions.over {
             return None;
         }
@@ -1424,15 +1423,49 @@ impl crate::Plan {
         if tick.saturating_sub(started) > LEG_CAP_TICKS || self.potions.tasks >= LEG_TASKS {
             return self.brew_over(w, tick, "the leg's cap");
         }
-        if let Some(why) = crate::cover::unsafe_to_work(w) {
+        // Unsafe ground holds the stand and the brews, not the walks for wart: they lead off it
+        // (race 47287749488: by the spawner, 20 waits through the leg's cap, no walk begun).
+        let unsafe_why = crate::cover::unsafe_to_work(w);
+        let reach = self.potions.rules.wart_reach;
+        let no_wart = water > 0 && craft::count(w, ItemKind::NetherWart) == 0;
+        if no_wart && (awkward == 0 || unsafe_why.is_none()) {
+            // Awkward held, the mix needs no wart: only a safe stand goes on to it.
+            if let Some(why) = unsafe_why.as_ref() {
+                let walked = self.potions.tasks;
+                let t = self.wart_walk(w, water, awkward, reach, tick);
+                if self.potions.tasks > walked {
+                    self.note(
+                        tick,
+                        "brewing walks off unsafe ground for wart".to_owned(),
+                        why.clone(),
+                    );
+                }
+                return t;
+            }
+            return self.wart_walk(w, water, awkward, reach, tick);
+        }
+        if let Some(why) = unsafe_why {
             if tick >= self.potions.wait_noted_at {
                 self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
                 self.note(tick, "brewing waits for safe ground".to_owned(), why);
             }
             return None;
         }
-        let reach = self.potions.rules.wart_reach;
-        if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
+        self.brew_mix(w, water, awkward, tick)
+    }
+
+    /// The wart for the brews: one seen walked to and dug, else the fortress searched; `None`
+    /// while the search waits or the brewing has ended.
+    fn wart_walk(
+        &mut self,
+        w: &World,
+        water: i32,
+        awkward: i32,
+        reach: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        use data::BlockKind as B;
+        {
             let seen = seen_within(w, &[B::NetherWart], reach);
             match self.walk_to_dig(w, &seen, tick) {
                 Some((c, t)) => {
@@ -1476,6 +1509,13 @@ impl crate::Plan {
                 None => {}
             }
         }
+        // Awkward held: the wart is not needed; the mix goes on.
+        self.brew_mix(w, water, awkward, tick)
+    }
+
+    /// The stand found or placed, then the brews: on safe ground only.
+    fn brew_mix(&mut self, w: &World, water: i32, awkward: i32, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
         let rods = craft::count(w, ItemKind::BlazeRod);
         let Some(stand) = self.near_block(w, B::BrewingStand, tick) else {
             if craft::count(w, ItemKind::BrewingStand) > 0 {
