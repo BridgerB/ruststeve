@@ -527,22 +527,55 @@ pub fn ground(w: &World, x: i32, z: i32, top: i32) -> Option<i32> {
     None
 }
 
-/// The spike under a crystal at `pos`: from the geography when one there is known, else from the
-/// blocks seen round it (its bedrock under the crystal, its top layer followed out along +x, bars
-/// two out over it).
+// >>> seeds wall 6 (docs/problems/seeds.md): the spike from what the bot sees and the jar's rule,
+// never from typecraft's measured rows.
+/// `SpikeFeature`'s spikes (the 26.1.2 jar, `SpikeFeature.SpikeCacheLoader`): the spike of
+/// shuffled index j is `SPIKE_BASE` + `SPIKE_STEP` j high, `SPIKE_RADIUS` + j / 3 in radius, and
+/// caged (iron bars round its crystal) for j 1 and 2; j runs over the ten spikes, 0 to 9.
+pub const SPIKE_BASE: i32 = 76;
+pub const SPIKE_STEP: i32 = 3;
+pub const SPIKE_RADIUS: i32 = 2;
+pub const SPIKE_CAGED: [i32; 2] = [1, 2];
+pub const SPIKE_INDICES: i32 = 10;
+
+/// The spike under a crystal on bedrock at `top_y` in column (cx, cz), by the jar's rule: the
+/// index from the height (`SPIKE_BASE` + `SPIKE_STEP` j), its radius and cage from the index.
+/// `None` off the jar's ring (`world::stage::SPIKES`, within 1) or at a height no index gives.
+pub fn spike_by_rule(cx: i32, cz: i32, top_y: i32) -> Option<Spike> {
+    let centre = world::stage::SPIKES
+        .iter()
+        .find(|c| (c[0] - cx).abs() <= 1 && (c[1] - cz).abs() <= 1)?;
+    let rise = top_y - SPIKE_BASE;
+    if rise < 0 || rise % SPIKE_STEP != 0 || rise / SPIKE_STEP >= SPIKE_INDICES {
+        return None;
+    }
+    let j = rise / SPIKE_STEP;
+    Some(Spike {
+        centre: *centre,
+        radius: SPIKE_RADIUS + j / 3,
+        top_y,
+        caged: SPIKE_CAGED.contains(&j),
+    })
+}
+// <<< seeds wall 6
+
+/// The spike under a crystal at `pos`: by the jar's rule from the crystal's own height, one over
+/// its bedrock, on the ring (`spike_by_rule`); else from the blocks seen round it (its bedrock
+/// under the crystal, its top layer followed out along +x, bars two out over it); else from
+/// `geography` (empty in a race since seeds wall 6: typecraft's rows, the off arm's).
 pub fn spike_for(w: &World, geography: &[Spike], pos: [f64; 3]) -> Option<Spike> {
     let (cx, cz) = (pos[0].floor() as i32, pos[2].floor() as i32);
-    if let Some(s) = geography
-        .iter()
-        .find(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1)
-    {
-        return Some(*s);
-    }
     // The crystal stands on its bedrock (`SpikeFeature`: bedrock at the spike's height, the
     // crystal one over it), in the fire it lights.
     let by = (pos[1] + 0.01).floor() as i32 - 1;
+    if let Some(s) = spike_by_rule(cx, cz, by) {
+        return Some(s);
+    }
     if crate::cast::seen(w, (cx, by, cz)) != Some(BlockKind::Bedrock) {
-        return None;
+        return geography
+            .iter()
+            .find(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1)
+            .copied();
     }
     let top_y = by;
     let radius = (1..=SPIKE_SEARCH)

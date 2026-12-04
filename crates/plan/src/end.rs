@@ -39,12 +39,35 @@ pub const END: &str = "minecraft:the_end";
 /// the obsidian 5x5 platform one under it (`EndPlatformFeature`; config/starts.toml
 /// dev-end-arrival builds the same).
 pub const PLATFORM: Cell = (100, 48, 0);
-/// The bridge's floor height (E1's measure of this seed, docs/problems/end-observe.md): the gap
-/// is void at x 73 to 97, and the island ends at x 72 in a lip one block thick at y 52 (x 68 to
-/// 72), thickening at x 65 (y 50 to 54). A bridge at the platform's height (floor 48) runs under
-/// the lip into its side, so the bot first pillars up 4 on the platform and bridges at floor 52,
-/// onto the lip's top.
-pub const BRIDGE_FLOOR: i32 = 52;
+// >>> seeds wall 7 (docs/problems/seeds.md): the bridge's floor was `BRIDGE_FLOOR` 52, typecraft's
+// lip (E1, docs/problems/end-observe.md: the gap void at x 73 to 97, the island ending at x 72 in
+// a lip one block thick at y 52; a bridge at the platform's floor 48 runs under it into its side).
+// The kept seeds' lips at z 0 are 40 to 59 high (probe 46118698150), so the floor is read from the
+// end stone seen west of the platform (`bridge_floor`).
+/// The island's end stone is looked for this far under and over the platform's floor (the kept
+/// seeds' lips at z 0: y 40 to 59, probe 46118698150).
+pub const LIP_BELOW: i32 = 12;
+pub const LIP_ABOVE: i32 = 16;
+/// Ticks the platform waits for the lip to be seen: ten look rounds (`LOOK_EVERY` 20).
+pub const FLOOR_LOOK: u64 = 200;
+
+/// The bridge's floor from what is seen: west of the platform along z 0 (`BRIDGE_DIR`), the first
+/// column with end stone seen (an exposed face) within `BRIDGE_MAX`, and in it the highest seen
+/// within `LIP_BELOW` and `LIP_ABOVE` of the platform's floor: the lip's top, so the bridge runs
+/// onto it. Never under the platform's floor (the bot bridges from where it stands). With the
+/// column, or `None` with no end stone seen. Pure over the world.
+pub fn bridge_floor(w: &World) -> Option<(i32, i32)> {
+    let (px, py, pz) = PLATFORM;
+    (1..=i32::try_from(BRIDGE_MAX).unwrap_or(96))
+        .map(|k| px + BRIDGE_DIR.0 * (k + 2))
+        .find_map(|x| {
+            ((py - LIP_BELOW)..=(py + LIP_ABOVE))
+                .rev()
+                .find(|y| crate::cast::seen(w, (x, *y, pz)) == Some(BlockKind::EndStone))
+                .map(|y| (y.max(py), x))
+        })
+}
+// <<< seeds wall 7
 /// The bridge runs west from the platform toward the fountain at (0, 0) along z 0 (the platform
 /// is on the +x axis: `END_SPAWN_POINT`).
 pub const BRIDGE_DIR: (i32, i32) = (-1, 0);
@@ -747,6 +770,14 @@ pub struct EndState {
     pub bridged: bool,
     #[serde(default)]
     pub bridge: Option<Bridge>,
+    // >>> seeds wall 7
+    /// The bridge's floor read from the end stone seen (`bridge_floor`), once.
+    #[serde(default)]
+    pub floor_seen: Option<i32>,
+    /// The first tick the floor was looked for (`FLOOR_LOOK`).
+    #[serde(default)]
+    pub floor_look: Option<u64>,
+    // <<< seeds wall 7
     /// Bridge blocks laid, guards laid, guard cells given up, dragon waits begun.
     #[serde(default)]
     pub laid: u32,
@@ -1051,16 +1082,21 @@ impl Plan {
                 );
             } else if self.cliff_ahead(w, feet) || floor == Some(BlockKind::EndStone) {
                 return self.cliff_stairs(w, feet, tick);
-            } else if feet.1 <= BRIDGE_FLOOR && body.on_ground {
+            } else if let Some(t) = self.end_floor_wait(w, tick) {
+                return Some(t);
+            } else if let Some(floor) = self.end.floor_seen
+                && feet.1 <= floor
+                && body.on_ground
+            {
                 // Under the bridge's height on the platform: a pillar up first.
-                let rises = BRIDGE_FLOOR + 1 - feet.1;
+                let rises = floor + 1 - feet.1;
                 let mut ops = vec![Op::Centre];
                 ops.extend((0..rises).map(|_| Op::Rise));
                 self.note(
                     tick,
                     format!("end: pillar up {rises} at {feet:?}"),
                     format!(
-                        "the bridge runs at floor {BRIDGE_FLOOR}, onto the island's lip; {} blocks held",
+                        "the bridge runs at floor {floor}, onto the island's lip; {} blocks held",
                         path::bridge_blocks(w)
                     ),
                 );
@@ -2054,6 +2090,45 @@ impl Plan {
     }
 
     /// The feet-level or head-level cell ahead along the bridge is end stone: a cliff.
+    // >>> seeds wall 7
+    /// The bridge's floor, read once from the end stone seen (`bridge_floor`, noted "end: the
+    /// bridge's floor seen"), looked for at each look round (`LOOK_EVERY`) for `FLOOR_LOOK`
+    /// ticks, the bot waiting on the platform; then the platform's own floor, noted. `Some(Idle)`
+    /// while it waits.
+    fn end_floor_wait(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.end.floor_seen.is_some() {
+            return None;
+        }
+        let first = *self.end.floor_look.get_or_insert(tick);
+        if !tick.is_multiple_of(memory::sight::LOOK_EVERY) && tick != first {
+            return Some(Task::Idle);
+        }
+        if let Some((floor, x)) = bridge_floor(w) {
+            self.end.floor_seen = Some(floor);
+            self.note(
+                tick,
+                format!("end: the bridge's floor seen: {floor}"),
+                format!(
+                    "end stone seen at x {x}, z {} (the lip's top), {} ticks looking",
+                    PLATFORM.2,
+                    tick - first
+                ),
+            );
+            return None;
+        }
+        if tick.saturating_sub(first) < FLOOR_LOOK {
+            return Some(Task::Idle);
+        }
+        self.end.floor_seen = Some(PLATFORM.1);
+        self.note(
+            tick,
+            format!("end: no island seen, the bridge at floor {}", PLATFORM.1),
+            format!("{FLOOR_LOOK} ticks looking west along z {}", PLATFORM.2),
+        );
+        None
+    }
+    // <<< seeds wall 7
+
     fn cliff_ahead(&self, w: &World, feet: Cell) -> bool {
         let (dx, dz) = BRIDGE_DIR;
         [0, 1]
@@ -2510,7 +2585,7 @@ impl Plan {
             WorkKind::Pillar => self.note(
                 tick,
                 format!("end: pillar up to the bridge's height at {feet:?}"),
-                format!("{} ops; floor {BRIDGE_FLOOR}", work.done),
+                format!("{} ops; floor {:?}", work.done, self.end.floor_seen),
             ),
             WorkKind::Open => {
                 self.end.exit_walk = true;

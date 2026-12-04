@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind, ItemKind};
-use plan::end::{self, BRIDGE_FLOOR, end_look, stock_dir, void_column, void_edge};
+use plan::end::{self, end_look, stock_dir, void_column, void_edge};
 use plan::look::ENDERMAN_EYE;
 use plan::{Aim, Plan, make};
 use protocol::S2c;
@@ -78,13 +78,29 @@ fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
 }
 
 /// The arrival platform over the void: 5x5 obsidian at y 48 (E1's measure of this seed).
-fn platform(pos: [f64; 3]) -> World {
+fn bare_platform(pos: [f64; 3]) -> World {
     let mut w = world(0, 4..=7, pos);
     // Just arrived: the stage is the End's.
     w.stage_reached = Some(world::stage::Stage::End);
     for x in 98..=102 {
         for z in -2..=2 {
             set(&mut w, (x, 48, z), BlockKind::Obsidian);
+        }
+    }
+    w
+}
+
+/// The island's lip top in the hand-built End: typecraft's (E1), y 52 at x 64 to 72.
+const LIP: i32 = 52;
+
+/// The platform with the island's lip west of it: end stone at x 64 to 72, y 50 to `LIP`.
+fn platform(pos: [f64; 3]) -> World {
+    let mut w = bare_platform(pos);
+    for x in 64..=72 {
+        for z in -2..=2 {
+            for y in 50..=LIP {
+                set(&mut w, (x, y, z), BlockKind::EndStone);
+            }
         }
     }
     w
@@ -173,19 +189,52 @@ fn on_the_platform_the_bot_pillars_up_to_the_bridges_height() {
     p.step(&w);
     assert!(noted(&p, "end: arrived at (100, 49, 0)"), "{:?}", notes(&p));
     assert!(
-        noted(&p, &format!("end: pillar up {} at", BRIDGE_FLOOR + 1 - 49)),
+        noted(&p, &format!("end: pillar up {} at", LIP + 1 - 49)),
         "{:?}",
         notes(&p)
     );
     // Centred and holding a block, it jumps.
     let jumped = (0..4).any(|_| p.step(&w).jump);
     assert!(jumped, "{:?}", notes(&p));
+    assert!(
+        noted(&p, "end: the bridge's floor seen: 52"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// Seeds wall 7: the floor comes from the lip seen, on any seed's height; with no island seen the
+/// bot waits on the platform `FLOOR_LOOK`, then bridges from the platform's floor.
+#[test]
+fn the_bridges_floor_is_the_lip_seen() {
+    let mut w = platform([100.5, 49.0, 0.5]);
+    for x in 64..=72 {
+        for z in -2..=2 {
+            set(&mut w, (x, 53, z), BlockKind::EndStone);
+            set(&mut w, (x, 54, z), BlockKind::EndStone);
+        }
+    }
+    assert_eq!(end::bridge_floor(&w), Some((54, 72)));
+    let w = bare_platform([100.5, 49.0, 0.5]);
+    assert_eq!(end::bridge_floor(&w), None);
+    let mut w = w;
+    let mut p = racer();
+    p.step(&w);
+    assert!(!noted(&p, "end: pillar up"), "{:?}", notes(&p));
+    w.ticks = end::FLOOR_LOOK;
+    p.step(&w);
+    assert!(
+        noted(&p, "end: no island seen, the bridge at floor 48"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(!noted(&p, "end: pillar up"), "{:?}", notes(&p));
 }
 
 /// The bot on its pillar at the bridge's height, the column under it of cobblestone.
 fn on_the_pillar() -> World {
-    let mut w = platform([100.5, f64::from(BRIDGE_FLOOR + 1), 0.5]);
-    for y in 49..=BRIDGE_FLOOR {
+    let mut w = platform([100.5, f64::from(LIP + 1), 0.5]);
+    for y in 49..=LIP {
         set(&mut w, (100, y, 0), BlockKind::Cobblestone);
     }
     w
@@ -210,8 +259,8 @@ fn the_bridge_lays_a_guard_first_then_the_floor_ahead() {
     // With both sides guarded, the floor ahead (99, 52, 0) is laid against the block stood on.
     let mut w = on_the_pillar();
     for z in [-1, 1] {
-        set(&mut w, (100, BRIDGE_FLOOR, z), BlockKind::Cobblestone);
-        set(&mut w, (100, BRIDGE_FLOOR + 1, z), BlockKind::Cobblestone);
+        set(&mut w, (100, LIP, z), BlockKind::Cobblestone);
+        set(&mut w, (100, LIP + 1, z), BlockKind::Cobblestone);
     }
     let mut p = racer();
     let mut acts = Vec::new();
@@ -220,16 +269,13 @@ fn the_bridge_lays_a_guard_first_then_the_floor_ahead() {
         acts.extend(p.take_acts());
     }
     assert!(
-        noted(
-            &p,
-            &format!("end: bridge block into (99, {BRIDGE_FLOOR}, 0)")
-        ),
+        noted(&p, &format!("end: bridge block into (99, {LIP}, 0)")),
         "{:?}",
         notes(&p)
     );
     assert!(
         acts.contains(&Act::UseOn {
-            pos: world::BlockPos::new(100, BRIDGE_FLOOR, 0),
+            pos: world::BlockPos::new(100, LIP, 0),
             face: 4
         }),
         "{acts:?}"

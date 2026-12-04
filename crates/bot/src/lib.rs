@@ -615,10 +615,9 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         p.restore_eyes(k);
     }
     // <<< eyes
-    // >>> E4 (issue 20f): the spikes' geography, E1's measured `[[spike]]` rows.
-    if let Some(p) = planner.as_mut() {
-        p.spikes.geography = end_spikes("config/end.toml");
-    }
+    // >>> E4 (issue 20f): the spikes' geography, E1's measured `[[spike]]` rows: since seeds
+    // wall 6 never loaded (they are typecraft's; `plan::spikes::spike_by_rule` reads a spike from
+    // its crystal's height by the jar's rule on every seed). `end_spikes` stays for the off arm.
     // <<< E4
     let mut plan_seen: u64 = 0;
     let mut aim_met_at: Option<u64> = None;

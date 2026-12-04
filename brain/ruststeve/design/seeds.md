@@ -14,9 +14,9 @@ sourceRefs:
   - "ruststeve:crates/xtask/src/main.rs#struct ServerArgs {"
   - "ruststeve:config/race.toml#seed = \"typecraft\""
   - "ruststeve:crates/plan/src/arrival.rs#pub fn food_bearing(feet: Cell, seen: &std::collections::BTreeSet<(i32, i32)>) -> (f64, String) {"
-  - "ruststeve:crates/bot/src/lib.rs#p.spikes.geography = end_spikes(\"config/end.toml\");"
+  - "ruststeve:crates/plan/src/spikes.rs#pub fn spike_by_rule(cx: i32, cz: i32, top_y: i32) -> Option<Spike> {"
   - "ruststeve:config/goals.toml#travel_way = []"
-  - "ruststeve:crates/plan/src/end.rs#pub const BRIDGE_FLOOR: i32 = 52;"
+  - "ruststeve:crates/plan/src/end.rs#pub fn bridge_floor(w: &World) -> Option<(i32, i32)> {"
   - "ruststeve:config/seeds.toml#tests = \"a shore spawn by a warm ocean: water and a coast from the first minute\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -61,10 +61,10 @@ The win's lineage put the world's own geography into the bot, under Bridger's 20
 - `plan::arrival::FOOD_POINT`, the `typecraft` stronghold (gen-g4, 2026-12-04: gone; the walk for animals heads for an animal in sight, else a bearing held away from the columns seen, `arrival::food_bearing`);
 - `[pearls] travel_way` and `hunt_point`, that world's warped forest (gen-g4, 2026-12-03: `travel_way` is empty and `hunt_point_seen` picks the point from the forests seen; judge pending);
 - `[home] way`, `portal` and `bridges`, that lineage's Nether route;
-- `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room;
-- `config/end.toml`'s `[[spike]]` rows, read as geography by `bot::end_spikes`.
+- `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room (gen-g4, 2026-12-04: unset; the way up is read from the bot's own walked trail, `end_portal::trail_way`, else the open cells it sees, `flood_up`; the wood and bow look points are a ring round its own stairs' top);
+- `config/end.toml`'s `[[spike]]` rows, read as geography by `bot::end_spikes` (gen-g4, 2026-12-04: no longer loaded; `spikes::spike_by_rule` reads each spike from its crystal's height by the jar's rule);
 
-- `plan::end::BRIDGE_FLOOR`, the height of typecraft's island lip.
+- `plan::end::BRIDGE_FLOOR`, the height of typecraft's island lip (gen-g4, 2026-12-04: gone; `end::bridge_floor` reads the lip's top from the end stone seen west of the platform).
 
 The End is not the same on every seed. The spike centres (the jar's ring), the arrival platform and the fountain's (0, 0) are fixed. But the probe shows:
 - each spike's height and cage shuffled on every kept seed, by up to 27 blocks, with the caged two on other spikes;

@@ -3307,3 +3307,37 @@ fn a_column_between_a_pillar_and_the_spike_is_no_corner() {
     assert!(!spikes::lands_wide(&w, (9, 70, 5)));
 }
 // <<< end (80)
+
+/// Seeds wall 6: the jar's rule read from a crystal's height gives every spike of
+/// `config/end.toml`'s typecraft rows (radius and cage), so the measured rows are no longer read;
+/// and the other kept seeds' heights (probe 46118698150, docs/problems/seeds.md) give their cages.
+#[test]
+fn the_spike_by_the_jars_rule_matches_the_measured_rows() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/end.toml");
+    let end: toml::Table = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let rows = end["spike"].as_array().unwrap();
+    assert_eq!(rows.len(), 10);
+    for row in rows {
+        let c = row["centre"].as_array().unwrap();
+        let (cx, cz) = (
+            i32::try_from(c[0].as_integer().unwrap()).unwrap(),
+            i32::try_from(c[1].as_integer().unwrap()).unwrap(),
+        );
+        let top_y = i32::try_from(row["top_y"].as_integer().unwrap()).unwrap();
+        let s = plan::spikes::spike_by_rule(cx, cz, top_y).unwrap();
+        assert_eq!(s.centre, [cx, cz]);
+        assert_eq!(
+            i64::from(s.radius),
+            row["radius"].as_integer().unwrap(),
+            "{row:?}"
+        );
+        assert_eq!(s.caged, row["caged"].as_bool().unwrap(), "{row:?}");
+    }
+    // far-fortress: [12, 39] at 82 is caged, [-34, 24] at 88 is not (the probe's table).
+    assert!(plan::spikes::spike_by_rule(12, 39, 82).unwrap().caged);
+    assert!(!plan::spikes::spike_by_rule(-34, 24, 88).unwrap().caged);
+    // Off the ring, or at a height no index gives: none.
+    assert_eq!(plan::spikes::spike_by_rule(0, 0, 76), None);
+    assert_eq!(plan::spikes::spike_by_rule(12, 39, 77), None);
+    assert_eq!(plan::spikes::spike_by_rule(12, 39, 106), None);
+}

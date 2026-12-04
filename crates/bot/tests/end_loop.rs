@@ -17,7 +17,7 @@ const CONFIG: Config = Config {
 };
 /// Full iron with boots (2 + 6 + 5 + 2), the kit 20c makes.
 const IRON: f32 = 15.0;
-/// E1's measure of the seed (docs/problems/end-observe.md, `plan::end::BRIDGE_FLOOR`): the
+/// E1's measure of typecraft (docs/problems/end-observe.md; `plan::end::bridge_floor` reads it): the
 /// island's lip is end stone at y 52 from x 68 to 72, the void from 73 to 97.
 const LIP_TOP: i32 = 52;
 const LIP_EDGE: i32 = 72;
