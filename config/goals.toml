@@ -1809,7 +1809,7 @@ arrow_acts = 48
 # Walls 24 to 27 (docs/problems/bow-mobs.md; the director, Dec 4: the bow and arrows into the
 # readiness stock): no craft cut for string (24), arrow acts spent only with a table at hand and
 # begun again after bow_retry (25), a kill's bow and arrows picked up with no bow held (26), and
-# no bow at the lit portal by night: the kit takes that night, once (27).
+# no bow when ready by night: the kit takes that night, once (27).
 # false: as before the walls (the paired races' off arm).
 supply = true
 # <<< 76

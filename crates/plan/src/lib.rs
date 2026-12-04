@@ -4015,14 +4015,6 @@ impl Plan {
         {
             return t;
         }
-        // >>> supply (76, wall 27): no bow at the lit portal by night: the night's string first.
-        if self.aim == Aim::Race
-            && !cells.is_empty()
-            && let Some(t) = self.portal_night(w, tick)
-        {
-            return t;
-        }
-        // <<< supply
         for c in cells {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
@@ -5165,6 +5157,12 @@ impl Plan {
                     food >= rules.food_reserve
                 }
             {
+                // >>> supply (76, wall 27): ready under the open sky at dusk or by night with no
+                // bow: the kit takes that night first, once.
+                if let Some(t) = self.ready_night(w, tick) {
+                    return Flow::Task(Box::new(t));
+                }
+                // <<< supply
                 self.readied = true;
                 self.note(
                     tick,

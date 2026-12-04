@@ -312,8 +312,8 @@ pub struct BowKitState {
     pub arrow_table_walks: u32,
     /// Wall 26: bows and arrows lying walked to with no bow held.
     pub drop_picks: u32,
-    /// Wall 27: the tick the night at the lit portal took the kit up (once a run).
-    pub portal_night: Option<u64>,
+    /// Wall 27: the tick the night at the ready gate took the kit up (once a run).
+    pub ready_night: Option<u64>,
     // <<< supply
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
@@ -1142,28 +1142,29 @@ impl Plan {
     // <<< spiders
 
     // >>> supply (76, wall 27)
-    /// The night at the lit portal: a bot there with no bow and under 3 string, under the open
-    /// sky at dusk or by night, takes the kit up again for that night (its hunt, guards and hut,
-    /// to dawn or `night_budget`), once a run; by day it goes in (the run never idles for the
-    /// kit, main's decision of 2026-12-02). Of 17 kit waits for the night in four spawn races
+    /// The night at the ready gate (the clean flow's last stop under the open sky; every portal
+    /// entered in the Dec 4 races was cast at y -53 to -55, so the sky is never seen after it): a
+    /// bot ready with no bow and under 3 string, at dusk or by night, takes the kit up again for
+    /// that night (its hunt, guards and hut, to dawn or `night_budget`), once a run; by day it
+    /// goes on (the run never idles for the kit, main's decision of 2026-12-02). Of 17 kit waits for the night in four spawn races
     /// one night hunt began: 12 were refused under ground ("dark, no hut"), and the 5 that
     /// climbed were handed back to the day on the surface; wall 4d named "taking the kit up
     /// again at dusk" the structural fix. `None`: no night here, or the night is over.
-    pub fn portal_night(&mut self, w: &World, tick: u64) -> Option<Task> {
+    pub fn ready_night(&mut self, w: &World, tick: u64) -> Option<Task> {
         let r = self.bow_kit_rules(tick);
         if !r.on || !r.supply || !r.night_hunt {
             return None;
         }
-        if self.bow_kit.portal_night.is_none() {
+        if self.bow_kit.ready_night.is_none() {
             let wants =
                 craft::count(w, ItemKind::Bow) == 0 && craft::count(w, ItemKind::String) < 3;
             let night = w.day_time().is_some_and(world::time::is_night);
             if !wants || !world::stage::open_sky(w) || !(night || self.dusk_near(w, tick)) {
                 return None;
             }
-            self.bow_kit_close(w, tick, "the night at the portal");
+            self.bow_kit_close(w, tick, "the night at the ready gate");
             let k = &mut self.bow_kit;
-            k.portal_night = Some(tick);
+            k.ready_night = Some(tick);
             k.ended = None;
             k.why = None;
             k.begun = Some(tick);
@@ -1178,7 +1179,7 @@ impl Plan {
             k.day_free = false;
             self.note(
                 tick,
-                "bow kit: the night at the portal".to_owned(),
+                "bow kit: the night at the ready gate".to_owned(),
                 format!(
                     "day time {:?}; the kit taken up for the night; {}",
                     w.day_time(),
