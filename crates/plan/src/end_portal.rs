@@ -279,9 +279,11 @@ pub struct EndPortalState {
     pub own_way: Option<Vec<Cell>>,
     #[serde(default)]
     pub top: Option<Cell>,
-    /// Legs walked up the open cells round the feet (`flood_up`).
+    /// Legs walked up the open cells round the feet (`flood_up`), and each leg's end aimed at.
     #[serde(default)]
     pub flood_legs: u32,
+    #[serde(default)]
+    pub flood_aims: Vec<Cell>,
     // <<< seeds wall 5
     /// The way point walked to next, and whether a surface phase is climbing back up.
     pub way_at: Option<usize>,
@@ -935,13 +937,18 @@ pub fn trail_way(w: &World, feet: Cell) -> Vec<Cell> {
     way
 }
 
-/// A leg up the open cells reaches at most this taxicab from the feet: the sight flood's own
-/// reach (`memory::sight::FLOOD_NEAR`), so the leg's end is air the bot sees from where it
-/// stands, never a cell behind rock.
-pub const FLOOD_REACH: i32 = memory::sight::FLOOD_NEAR;
-/// Stands a leg's search takes at most (a 24 reach holds about 2,300 cells of a stairwell's
-/// width; the stronghold's corridors more, and the search stops there).
-pub const FLOOD_CELLS: usize = 4096;
+/// A leg up the open cells reaches at most this taxicab from the feet: half the sight's ray range
+/// (`memory::sight::RANGE` 128; a stair's taxicab is about twice its straight length). Its end is
+/// always a stand the sight rule admits (`seen::source`), never a cell behind rock. Race
+/// 47431587413 (24, the flood's own reach): from typecraft's portal room every leg aimed at the
+/// portal's dais, 3 up, and none at the bot's own tunnel 29 off.
+pub const FLOOD_REACH: i32 = 64;
+/// Stands a leg's search takes at most (the stronghold's corridors hold thousands; the search
+/// stops there).
+pub const FLOOD_CELLS: usize = 8192;
+/// A leg's end aimed at this many times and not reached is refused (race 47431587413: one stand
+/// on the frame ring aimed at 24 times).
+pub const FLOOD_TRIES: usize = 2;
 /// A leg is taken only for this rise at least (a step's height and one).
 pub const FLOOD_RISE: i32 = 2;
 /// Legs up the open cells before the dry stairs: the kit's other walk caps' 24 (`[end_kit]
@@ -951,9 +958,11 @@ pub const FLOOD_LEGS: u32 = 24;
 /// The stand to walk to next up the open cells round `feet`: a breadth-first search over stands
 /// (clear at the feet and the head, solid under) joined by a step across, up (the head's cell
 /// over the lower stand clear) or down, within `FLOOD_REACH` taxicab of the feet and
-/// `FLOOD_CELLS` stands; the one under the open sky first, then the highest, then the nearest.
-/// `None` when none is `FLOOD_RISE` over the feet. Pure over the world.
-pub fn flood_up(w: &World, feet: Cell) -> Option<Cell> {
+/// `FLOOD_CELLS` stands; of those the sight rule admits (`seen::source`), not on an end portal
+/// frame (the portal's ring, over lava) and not in `refused`: the one under the open sky first,
+/// then the highest, then the nearest. `None` when none is `FLOOD_RISE` over the feet. Pure over
+/// the world.
+pub fn flood_up(w: &World, feet: Cell, refused: &[Cell]) -> Option<Cell> {
     let mut cells = path::Cells::new(w);
     let clear = |cells: &mut path::Cells, c: Cell| cells.at(c) == path::Class::Clear;
     let taxi = |a: Cell, b: Cell| (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs();
@@ -963,9 +972,12 @@ pub fn flood_up(w: &World, feet: Cell) -> Option<Cell> {
     queue.push_back(feet);
     let mut best: Option<(bool, i32, i32, Cell)> = None;
     while let Some(c) = queue.pop_front() {
-        if c != feet {
+        if c != feet && c.1 >= feet.1 + FLOOD_RISE && !refused.contains(&c) {
             let key = (world::stage::open_sky_at(w, c), c.1, -taxi(c, feet), c);
-            if best.is_none_or(|b| (key.0, key.1, key.2) > (b.0, b.1, b.2)) {
+            if best.is_none_or(|b| (key.0, key.1, key.2) > (b.0, b.1, b.2))
+                && w.block_at(BlockPos::new(c.0, c.1 - 1, c.2)) != Some(BlockKind::EndPortalFrame)
+                && crate::seen::source(w, c).is_some()
+            {
                 best = Some(key);
             }
         }
@@ -995,7 +1007,7 @@ pub fn flood_up(w: &World, feet: Cell) -> Option<Cell> {
             }
         }
     }
-    best.map(|b| b.3).filter(|c| c.1 >= feet.1 + FLOOD_RISE)
+    best.map(|b| b.3)
 }
 // <<< seeds wall 5
 
@@ -1060,6 +1072,15 @@ impl Plan {
             v.push(t);
         }
         v
+    }
+
+    /// Leg ends aimed at `FLOOD_TRIES` times: never reached, so refused.
+    fn flood_refused(&self) -> Vec<Cell> {
+        let aims = &self.end_portal.flood_aims;
+        aims.iter()
+            .filter(|c| aims.iter().filter(|d| d == c).count() >= FLOOD_TRIES)
+            .copied()
+            .collect()
     }
 
     /// The stairs' top: `[end_kit] way_up` with the way set (the off arm), else where the up
@@ -1395,9 +1416,10 @@ impl Plan {
         // spent): up the open cells the bot sees round it, a leg at a time, before the dry stairs.
         if r.way.is_empty()
             && self.end_portal.flood_legs < FLOOD_LEGS
-            && let Some(t) = flood_up(w, feet)
+            && let Some(t) = flood_up(w, feet, &self.flood_refused())
         {
             self.end_portal.flood_legs += 1;
+            self.end_portal.flood_aims.push(t);
             let mut walk = Walk::new(t, Goal::Near { pos: t, range: 1.5 }, Arrive::Goal, tick);
             if walk.route_now(w, tick)
                 && matches!(

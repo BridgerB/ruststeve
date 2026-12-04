@@ -369,16 +369,21 @@ fn the_way_up_is_read_from_the_stairs_the_bot_walked() {
 #[test]
 fn with_no_trail_the_leg_up_follows_the_open_stair() {
     let mut w = world([-19.5, 60.0, 8.5]);
-    assert_eq!(plan::end_portal::flood_up(&w, (-20, 60, 8)), None);
+    assert_eq!(plan::end_portal::flood_up(&w, (-20, 60, 8), &[]), None);
     for k in 0..=36 {
         let (x, y) = (-20 + k, 60 + k);
         for dy in 0..=2 {
             set(&mut w, (x, y + dy, 8), BlockKind::Air);
         }
     }
-    // Taxicab 24 along a stair of one across and one up a step: 12 steps, y 72.
-    assert_eq!(
-        plan::end_portal::flood_up(&w, (-20, 60, 8)),
-        Some((-8, 72, 8))
+    // Within FLOOD_REACH 64 along a stair of one across and one up a step: a stand on the stair
+    // the sight admits, up to 32 steps (y 92); refused, another lower on it.
+    let up = plan::end_portal::flood_up(&w, (-20, 60, 8), &[]);
+    let c = up.expect("a leg up the stair");
+    assert!(
+        c.1 > 72 && c.1 <= 92 && c.1 - c.0 == 80 && c.2 == 8,
+        "{c:?}"
     );
+    let next = plan::end_portal::flood_up(&w, (-20, 60, 8), &[c]).expect("another");
+    assert!(next.1 < c.1 && next.1 - next.0 == 80, "{next:?}");
 }
