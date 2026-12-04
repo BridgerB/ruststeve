@@ -73,6 +73,9 @@ pub struct Night {
     /// The day the night's mining was noted (once a night; approach 12, issue 81).
     #[serde(default)]
     pub mined_day: Option<i64>,
+    /// Near logs walked to after dusk (approach 12b, issue 81), counted in the note.
+    #[serde(default)]
+    pub near_logs: u32,
 }
 
 /// `config/food.toml [night]`.
@@ -91,6 +94,12 @@ pub struct NightRules {
     /// Empty: every bot shelters (the control arm).
     #[serde(default)]
     pub mine_rows: Vec<String>,
+    /// Approach 12b (issue 81): a log seen within this many blocks (flat) of the feet is still dug
+    /// after dusk, its walk at most `log_route` cells. 0: no log after dusk (the control arm).
+    #[serde(default)]
+    pub log_near: f64,
+    #[serde(default)]
+    pub log_route: usize,
 }
 
 const SIDES: [(i32, i32, i32); 6] = [
@@ -208,8 +217,10 @@ impl crate::Plan {
             }
             // Approach 12 (issue 81): a pickaxe held, no bed and no shelter begun: the night is
             // worked under ground (the row's own stairs down are the dig-in), not waited out.
-            let mined = if matches!(night.phase, Phase::Day | Phase::Bare) && !self.bed_wanted(w) {
+            let free = matches!(night.phase, Phase::Day | Phase::Bare) && !self.bed_wanted(w);
+            let mined = if free {
                 self.night_mine(w, &rules, &mut night, day_time, tick)
+                    .or_else(|| self.night_log(w, &rules, &mut night, tick))
             } else {
                 None
             };
@@ -553,6 +564,49 @@ impl crate::Plan {
             );
         }
         Some(self.mine(w, blocks, *depth, tick))
+    }
+
+    /// Approach 12b (issue 81): the night's wait was mostly beside a tree. At the dusk refusal
+    /// the nearest seen log was within 5 blocks on 20 of 29 nights (race 47336992688), and a
+    /// bot with no pickaxe then waited the night out. A log within `log_near` whose dig walk
+    /// routes in at most `log_route` cells is still dug (wall 6's deaths were walks to far logs);
+    /// with a pickaxe made from it, the night's mining (`night_mine`) follows. Noted
+    /// "night: near log".
+    fn night_log(
+        &mut self,
+        w: &World,
+        rules: &NightRules,
+        night: &mut Night,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        if rules.log_near <= 0.0 {
+            return None;
+        }
+        let body = w.body?;
+        let log = self.nearest_log(w, body.pos, 0.0, tick)?;
+        let d = ((body.pos[0] - (f64::from(log.0) + 0.5)).powi(2)
+            + (body.pos[2] - (f64::from(log.2) + 0.5)).powi(2))
+        .sqrt();
+        if d > rules.log_near {
+            return None;
+        }
+        let mut walk = Walk::to_dig(log, tick);
+        if !walk.route_now(w, tick) || walk.waypoints.as_ref().map_or(0, Vec::len) > rules.log_route
+        {
+            return None;
+        }
+        night.phase = Phase::Day;
+        night.near_logs += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("night: near log {log:?} at {d:.0}"),
+            format!(
+                "within {} blocks with a route of {} cells or fewer; near log {} tonight's walks",
+                rules.log_near, rules.log_route, night.near_logs
+            ),
+        );
+        Some(crate::Task::ToLog(walk))
     }
 
     fn bare(&mut self, night: &mut Night, tick: u64, why: &str) -> Option<crate::Task> {

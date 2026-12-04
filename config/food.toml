@@ -101,3 +101,8 @@ place_every = 10
 # after a death the respawned bot was idle in 81% of its surface night rows (races 47079448133,
 # 47115106707, 47336992688). Iron first (a stone pickaxe), else coal (any pickaxe). Empty: shelter.
 mine_rows = ["mine-iron", "mine-coal"]
+# Approach 12b: a seen log this near (flat blocks) is still dug after dusk. At the dusk refusal the
+# nearest seen log was within 5 blocks on 20 of 29 nights (race 47336992688); wall 6's deaths were
+# walks to far logs (docs/problems/food.md). 8 takes a tree beside the bot; its walk at most 16 cells.
+log_near = 8.0
+log_route = 16
