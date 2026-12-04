@@ -3016,6 +3016,18 @@ impl Plan {
                 .then(|| volley::shot_foe(w, rules, state, &soft, &hard, tick))
                 .flatten()
         };
+        // Wall 12 (bow-mobs.md): a shooter passed with a bow and arrows held, noted once.
+        if !home_trip
+            && let Some((id, k, d, why)) =
+                volley::passed_shooter(w, rules, &self.volley, &soft, &hard, tick)
+        {
+            self.volley.passed.push(id);
+            self.note(
+                tick,
+                format!("volley: passed {k:?} {id}"),
+                format!("{why}; {d:.0} off, during {}", self.task.name()),
+            );
+        }
         // <<< 76
         // <<< pearls
         // A swim off an island is in water on purpose: only another trap (lava, fire, a wall)
@@ -3109,7 +3121,8 @@ impl Plan {
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
                         || (hunt_may_cut(&self.task)
                             && tick >= self.always_retry_at
-                            && self.string_chance(w, tick).is_some())
+                            && (self.string_chance(w, tick).is_some()
+                                || self.bow_kit.heard.is_some()))
                     // <<< string
                 }
             };
@@ -3251,7 +3264,7 @@ impl Plan {
                 }),
                 // >>> string (76, 4d): the string chance first, noted by the kit.
                 make::Always::Hunt => match self.string_hunt(w, tick) {
-                    Some(h) => h.map(|h| Task::Hunt(Box::new(h))),
+                    Some(t) => t,
                     // <<< string
                     None => self.choose_prey(w, rules, tick).map(|h| {
                         self.note(
@@ -4980,7 +4993,9 @@ impl Plan {
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
             // >>> 76 (bow_kit): the bow and arrows made under the open sky before the bot counts
-            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow).
+            // as ready (bow-mobs.md wall 1: no fortress snapshot held a bow). Wall 18: an ended kit
+            // with string held is begun again once.
+            self.bow_kit_reopen(w, tick);
             if let Some(t) = self.bow_kit_task(w, tick) {
                 return Flow::Task(Box::new(t));
             }
@@ -7506,6 +7521,17 @@ impl Plan {
     /// nearest first; one refused (a walk to it failed) does not count, so an unreachable table is
     /// replaced instead of walked at.
     pub fn near_block(&self, w: &World, kind: data::BlockKind, tick: u64) -> Option<Cell> {
+        self.near_block_within(w, kind, TABLE_SEARCH, tick)
+    }
+
+    /// `near_block` within `reach` (76, bow-mobs wall 13: the bow's walk to a table further off).
+    pub fn near_block_within(
+        &self,
+        w: &World,
+        kind: data::BlockKind,
+        reach: f64,
+        tick: u64,
+    ) -> Option<Cell> {
         let body = w.body?;
         let dim = w.dimension.as_ref()?.name.clone();
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
@@ -7513,7 +7539,7 @@ impl Plan {
             (body.pos[0].floor() as i32) >> 4,
             (body.pos[2].floor() as i32) >> 4,
         );
-        let r = (TABLE_SEARCH as i32 >> 4) + 1;
+        let r = (reach as i32 >> 4) + 1;
         let mut best: Option<(f64, Cell)> = None;
         for dx in -r..=r {
             for dz in -r..=r {
@@ -7530,9 +7556,7 @@ impl Plan {
                     let (x, y, z) = s.pos;
                     let c = [f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5];
                     let d = (0..3).map(|i| (eye[i] - c[i]).powi(2)).sum::<f64>().sqrt();
-                    if d <= TABLE_SEARCH
-                        && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc))
-                    {
+                    if d <= reach && best.is_none_or(|(bd, bc)| d < bd || (d == bd && s.pos < bc)) {
                         best = Some((d, s.pos));
                     }
                 }
