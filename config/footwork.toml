@@ -2,6 +2,10 @@
 # Read from the 26.1.2 client jar (which carries the server's classes) with javap, probe
 # 46833225147 (2026-12-02): each value names the class and method it was read from.
 
+# The switch for paired races (issue 75): false and a melee fight's feet are not chosen (no
+# let-come, back, circle, guard or stand); the swarm's retreat and dig-in stay either way.
+enabled = true
+
 # Mob.isWithinMeleeAttackRange(target): getAttackBoundingBox().intersects(target.getHitbox()).
 # Mob.getAttackBoundingBox: the mob's box grown sideways (x and z, not y) by
 # DEFAULT_ATTACK_REACH (Mob.<clinit>: `ldc2_w 2.0399999618530273; Math.sqrt; ldc2_w
@@ -18,12 +22,27 @@ player_height = 1.8
 # the body 0.216 a tick (config/strafe.toml straight_walk 4.317 / 20): half a block is four
 # ticks of a zombie's closing.
 margin = 0.5
+# The step (docs/problems/footwork.md; blows probe 46975449462): a foe a block or two under or
+# over the bot strikes a few ticks on. A mob jumps a one-block step (1.25 at the top of a jump,
+# physics), and falls three blocks unhurt (config/crit.toml safe_drop).
+climb = 1.25
+drop = 3.0
+# Out of the bot's reach (3) and nearer its own than this: let it come. A zombie's gap at a
+# strike from 3 is 1.57, so this covers the last block and a half of its closing. Ours.
+let_come = 1.5
 # MeleeAttackGoal.checkAndPerformAttack: canPerformAttack (ticksUntilNextAttack <= 0, the attack
 # box meets the target's, line of sight) then resetAttackCooldown (adjustedTickDelay(20)), then
 # swing(MAIN_HAND) (the animate packet the bot reads) and doHurtTarget: a blow every 20 ticks
 # (config/crit.toml foe_attack_every). A blow due within the shield's 5-tick raise
 # (shield::BLOCK_DELAY) and 3 ticks of the wire is "due".
 blow_window = 8
+
+# 75i: while the bot burns, its health counts this much less for the fight's lines (the danger
+# line, a shooter's retreat line): a blaze's small fireball sets its target alight for 5 seconds
+# (SmallFireball.onHitEntity, igniteForSeconds 5.0), one point a second on fire (goals.toml: "the
+# fire a fireball lights takes 4 to 5 more after the hit"). Fortress deaths of race 47226387393
+# (rs-l00-b05, b13): a fireball's burn took bots from 6.2 and 3.3 to death after the hit.
+burn = 5.0
 
 # The swarm (docs/problems/footwork.md "The swarm"; race 46855683980 rs-l00-b00: five spiders,
 # a 900-tick fight from 20 health to death). With this many melee foes (the kinds below) within
@@ -52,6 +71,18 @@ dig_max_ticks = 40
 lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
+
+# 75e: a blaze's touch clock. Blaze$BlazeAttackGoal.tick (26.1.2 client jar, javap, probe
+# 47197382557) keeps one attackTime for the touch and the volley, counted down each tick: within
+# distanceToSqr < 4.0 of its target, with attackTime <= 0, it touches (doHurtTarget) and sets 20;
+# out of touch and in sight, with attackTime <= 0, attackStep 1 sets 60 and the charge flag
+# (setCharged(true), metadata 16 bit 1), steps 2 to 4 set 6 and fire, step 5 sets 100 and clears
+# the flag. So after the flag is seen set its touch cannot land for 60 ticks, after it is seen
+# cleared not for 100, and after a touch not for 20.
+[blaze]
+touch_every = 20
+charge = 60
+after_volley = 100
 
 # The melee kinds footwork answers, with their boxes: EntityType.<clinit>, each kind's
 # Builder.sized(width, height) (all read in probe 46833225147; the player's 0.6 x 1.8 too).

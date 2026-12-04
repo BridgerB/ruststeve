@@ -1,8 +1,8 @@
 # The frontier of seed `far-fortress` (issue 69, brain/ruststeve/design/relay.md): the furthest stage a
 # real bot has reached on this world, as a snapshot that race.yml `seed=far-fortress snapshot=frontier`
 # resumes from. Moved by a commit (by the lead) when a bot first passes a stage on this seed.
-stage = "spawner"
-tag = "race-47065124190"
-asset = "snapshot-spawner-47065124190-race-47065124190-lane-0.tar.zst"
-commit = "304fa224"
-how = "gen-g4's breach race (race 47065124190 lane 0, 2026-12-03) from the fortress snapshot of race 47055356172 lane 0 (itself from the post-gen-xray nether snapshot of race 46226837408 lane 1): rs-l00-b06 the first at the spawner, 11,820 session ticks in, after the fortress breach (docs/problems/fortress-search.md wall 5); 2 of 8 reached the spawner. Same stage as the old frontier (race 46140744043 lane 3, 2026-11-28), whose memory came from before gen-xray and may hold X-ray cells: this one is strict no X-ray."
+stage = "rods_7"
+tag = "race-47254212236"
+asset = "snapshot-rods_7-47254212236-race-47254212236-lane-0.tar.zst"
+commit = "67838073"
+how = "gen-g4's fight-post race (race 47254212236 lane 0, 2026-12-03, fix M: no walk to the spawner's deck digs to it) from the spawner snapshot of race 47246527650 lane 0, itself from the nether snapshot of race 47237006650 lane 2 and the ready snapshot of race 47192172087 lane 0 (post-gen-xray, from the gear snapshot of race 46226837408 lane 1): rs-l00-b00 held 7 blaze rods 6,540 session ticks in, holding food (fortress-search.md walls 9 to 12); 1 of 8 reached rods_7, none died. Strict no X-ray. The frontier before was the spawner (race 47065124190 lane 0)."

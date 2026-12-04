@@ -71,6 +71,34 @@ pub struct BowKitRules {
     /// A seen spider in the dark this near is hunted during any task (`Plan::string_hunt`).
     pub string_reach: f64,
     // <<< string
+    // >>> spiders (76, wall 9): string taken before the iron armour.
+    /// Without the iron armour worn, a lone seen spider (never a cave spider: poison) is taken
+    /// off-task only with the health at or over this, a weapon whose fight leaves it over
+    /// danger, and no other hostile seen within `string_crowd`. 0 keeps the armour a guard.
+    pub string_health: f64,
+    pub string_crowd: f64,
+    /// A spider's hit and the ticks between its hits (`spider_fight_cost`).
+    pub spider_hit: f64,
+    pub spider_hit_ticks: f64,
+    /// A seen spider with no walk to it is tunnelled toward (`Plan::string_tunnel`): at most
+    /// this many stretches a run, and `string_tunnel_tries` a spider (wall 10).
+    pub string_tunnels: u32,
+    pub string_tunnel_tries: u32,
+    /// Wall 13: ticks "no bow on the way" holds before the bow is tried again, and the reach of a
+    /// remembered table walked to for it.
+    pub bow_retry: u64,
+    pub bow_table_reach: f64,
+    /// Wall 16: string hunts of one spider before it is left alone.
+    pub string_hunt_tries: u32,
+    /// Wall 17: no string hunt or tunnel toward a place with this many hostiles heard within
+    /// `string_crowd` of it in the last `HEARD_CROWD_TICKS` (`heard_crowd`). 0 is off.
+    pub string_heard_crowd: usize,
+    /// Wall 18 (the readiness stock): an ended kit is begun again once before ready when this
+    /// much string is held, or a bow short of `arrows`, with `ready_bow_ticks` for its clock
+    /// (`Plan::bow_kit_reopen`). 0 is off.
+    pub ready_string: i32,
+    pub ready_bow_ticks: u64,
+    // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
     /// Acts begun at most to make arrows on the way with a bow held (wall 7).
@@ -100,6 +128,18 @@ impl Default for BowKitRules {
             night_budget: 0,
             climb_block_ticks: 90,
             string_reach: 0.0,
+            string_health: 0.0,
+            string_crowd: 16.0,
+            spider_hit: 2.0,
+            spider_hit_ticks: 20.0,
+            string_tunnels: 0,
+            string_tunnel_tries: 0,
+            bow_retry: u64::MAX,
+            string_hunt_tries: 3,
+            string_heard_crowd: 0,
+            ready_string: 0,
+            ready_bow_ticks: 0,
+            bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
         }
@@ -225,6 +265,33 @@ pub struct BowKitState {
     pub web_sword_said: Option<String>,
     /// Arrow-making acts begun on the way with a bow held (wall 7).
     pub arrow_acts: u32,
+    /// Spiders in string reach refused by the unarmoured guard (noted once each), and spiders
+    /// taken off-task without the iron armour (wall 9).
+    pub string_refused: Vec<i32>,
+    pub unarmoured: u32,
+    /// Tunnel stretches begun toward seen spiders with no walk to them, the stretches by spider,
+    /// and the start tick of the last one (its `Stairs::started`), wall 10.
+    pub tunnels: u32,
+    pub tunnel_tries: Vec<(i32, u32)>,
+    pub tunnel_at: Option<u64>,
+    /// Spiders in string reach passed by a gate (not dark, unseen, the armour's guards), noted
+    /// once each (wall 11).
+    pub string_passed: Vec<i32>,
+    /// When "no bow on the way" was last said, and the walks begun to a table for the bow (wall
+    /// 13).
+    pub bow_over_at: Option<u64>,
+    pub table_walks: u32,
+    /// Wall 15: a spider heard and none seen (its sound's tick, place, distance), set by
+    /// `string_chance`; the newest sound tick acted on; the tunnels begun toward heard spiders.
+    pub heard: Option<(u64, [f64; 3], f64)>,
+    pub heard_used: Option<u64>,
+    pub heard_tunnels: u32,
+    /// String hunts begun by spider (wall 16).
+    pub hunt_tries: Vec<(i32, u32)>,
+    /// String hunts and tunnels refused for a crowd heard about them (wall 17).
+    pub crowd_refused: u32,
+    /// The kit begun again before ready with string held (wall 18), once a run.
+    pub reopened: bool,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -402,16 +469,146 @@ pub fn fed_feathers(feathers: i32, flint: i32, gravel: i32) -> i32 {
 /// 5 to 7), the health over `danger_health`, and no never-fought kind within `flee_radius`. The
 /// first guard that fails, or `None`.
 pub fn night_guard(w: &World, rules: &crate::make::SurvivalRules) -> Option<String> {
-    let worn = [
+    if !iron_worn(w) {
+        return Some("the iron armour not worn".to_owned());
+    }
+    flee_guard(w, rules)
+}
+
+/// The iron helmet, chestplate and leggings worn (armour slots 5 to 7).
+pub fn iron_worn(w: &World) -> bool {
+    [
         (5, ItemKind::IronHelmet),
         (6, ItemKind::IronChestplate),
         (7, ItemKind::IronLeggings),
     ]
     .iter()
-    .all(|(s, k)| w.inventory.slots.get(s).is_some_and(|x| x.0 == *k));
-    if !worn {
+    .all(|(s, k)| w.inventory.slots.get(s).is_some_and(|x| x.0 == *k))
+}
+
+// >>> spiders (76, wall 9)
+/// The damage a spider fight costs with the hardest-hitting item held (`hunt::weapon`): the swings
+/// to take the spider's health, their ticks at the item's attack speed (20 / (4 + speed)), and the
+/// spider's hits in that time. `None` with no weapon held. From the 26.1.2 jar's item
+/// components (a hit is 1 + the attack damage modifier), the spider's max health from its mob row,
+/// and `spider_hit`, `spider_hit_ticks`.
+pub fn spider_fight_cost(w: &World, r: &BowKitRules) -> Option<(ItemKind, f64)> {
+    let k = crate::hunt::weapon(w)?;
+    let wp = data::generated::item_props::weapon_of(k)?;
+    let health = data::generated::mobs::MOBS
+        .iter()
+        .find(|m| m.entity == EntityKind::Spider)
+        .map_or(16.0, |m| m.max_health);
+    let hits = (health / (1.0 + wp.damage)).ceil();
+    let ticks = hits * 20.0 / (4.0 + wp.speed).max(0.1);
+    Some((k, (ticks / r.spider_hit_ticks).ceil() * r.spider_hit))
+}
+
+/// The guard for a spider taken without the iron armour (wall 9): `string_health` set, the health
+/// at or over it, a weapon held whose fight (`spider_fight_cost`) leaves the health over
+/// `danger_health`, and no never-fought kind within `flee_radius`. The first that fails, or
+/// `None`. The lone-spider check is the caller's.
+pub fn unarmoured_guard(
+    w: &World,
+    rules: &crate::make::SurvivalRules,
+    r: &BowKitRules,
+) -> Option<String> {
+    if r.string_health <= 0.0 {
         return Some("the iron armour not worn".to_owned());
     }
+    let health = f64::from(w.player.health.unwrap_or(0.0));
+    if health < r.string_health {
+        return Some(format!(
+            "health {health} under {} without the iron armour",
+            r.string_health
+        ));
+    }
+    let Some((k, cost)) = spider_fight_cost(w, r) else {
+        return Some("no weapon held".to_owned());
+    };
+    if health - cost <= f64::from(rules.danger_health) {
+        return Some(format!(
+            "a {k:?} fight costs {cost} of {health}, to danger {}",
+            rules.danger_health
+        ));
+    }
+    flee_guard(w, rules)
+}
+// <<< spiders
+
+// >>> spiders (76, wall 15)
+/// The newest spider sound (`entity.spider.*`, a cave spider's too: the jar gives both the same
+/// sounds) heard within `string_reach` in the last `HEARD_FRESH` server ticks and after `used`:
+/// (its tick, its place, how far).
+pub fn heard_spider(
+    w: &World,
+    r: &BowKitRules,
+    at: [f64; 3],
+    used: Option<u64>,
+) -> Option<(u64, [f64; 3], f64)> {
+    let now = w.session.server_ticks;
+    w.sounds
+        .iter()
+        .rev()
+        .filter(|s| s.name.starts_with("entity.spider.") && used.is_none_or(|u| s.at_tick > u))
+        .filter(|s| now.saturating_sub(s.at_tick) <= HEARD_FRESH)
+        .filter_map(|s| s.pos.map(|p| (s.at_tick, p, dist(at, p))))
+        .find(|x| x.2 <= r.string_reach)
+}
+
+/// A sound this many server ticks old is still where the spider is: a spider walks about 0.3
+/// blocks a tick at most (the jar's spider movement speed 0.3), so 40 ticks is a cut toward
+/// within its own follow range. A judgement.
+pub const HEARD_FRESH: u64 = 40;
+// <<< spiders
+
+// >>> spiders (76, wall 17)
+/// Sounds of the kinds that fight back, by name prefix (the jar's sound events; a cave spider
+/// plays the spider's). Steps are left out: one walker's steps would count as a crowd.
+const HOSTILE_SOUNDS: [&str; 9] = [
+    "entity.zombie.",
+    "entity.husk.",
+    "entity.drowned.",
+    "entity.zombie_villager.",
+    "entity.skeleton.",
+    "entity.stray.",
+    "entity.spider.",
+    "entity.creeper.",
+    "entity.witch.",
+];
+
+/// Hostile sounds this many server ticks old still count toward a crowd: 5 s, about one
+/// ambient call per mob (a mob's ambient sound plays every 80 ticks on average). A judgement.
+pub const HEARD_CROWD_TICKS: u64 = 100;
+
+/// Two hostile sounds this near are taken for one mob (a mob walks about 0.3 a tick; less in
+/// a cave). A judgement.
+const HEARD_SAME: f64 = 3.0;
+
+/// The hostiles heard near `at` (within `string_crowd`) in the last `HEARD_CROWD_TICKS`:
+/// sounds (no steps) clustered by place, `HEARD_SAME` apart.
+pub fn heard_crowd(w: &World, r: &BowKitRules, at: [f64; 3]) -> usize {
+    let now = w.session.server_ticks;
+    w.sounds
+        .iter()
+        .rev()
+        .filter(|s| now.saturating_sub(s.at_tick) <= HEARD_CROWD_TICKS)
+        .filter(|s| !s.name.ends_with(".step"))
+        .filter(|s| HOSTILE_SOUNDS.iter().any(|p| s.name.starts_with(p)))
+        .filter_map(|s| s.pos)
+        .filter(|p| dist(at, *p) <= r.string_crowd)
+        .fold(Vec::<[f64; 3]>::new(), |mut seen, p| {
+            if !seen.iter().any(|q| dist(*q, p) <= HEARD_SAME) {
+                seen.push(p);
+            }
+            seen
+        })
+        .len()
+}
+// <<< spiders
+
+/// The health over `danger_health` and no never-fought kind within `flee_radius`.
+fn flee_guard(w: &World, rules: &crate::make::SurvivalRules) -> Option<String> {
     let health = w.player.health.unwrap_or(0.0);
     if health <= rules.danger_health {
         return Some(format!(
@@ -658,9 +855,19 @@ impl Plan {
     /// The bow alone from 3 string held, where the bot stands (the win line's room row: a
     /// table placed or crafted from what is held, no trip for wood). Noted once when over.
     fn bow_kit_bow_here(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if self.bow_kit.row_said.as_deref() == Some(BOW_HERE_OVER) {
+        // >>> spiders (76, wall 13): "over" was for good, so a bot that gained wood or came near
+        // a table never made its bow (typecraft 47181744888 b08: 4 string from 39,420, 2 arrows
+        // from 40,280, no bow to the cap). The verdict holds `bow_retry` ticks.
+        let r = self.bow_kit_rules(tick);
+        if self.bow_kit.row_said.as_deref() == Some(BOW_HERE_OVER)
+            && self
+                .bow_kit
+                .bow_over_at
+                .is_some_and(|t| tick < t + r.bow_retry)
+        {
             return None;
         }
+        // <<< spiders
         let er = self.table.as_ref()?.end_kit.clone();
         let row = crate::make::Row {
             id: end_portal::BOW_ROOM_ROW.to_owned(),
@@ -679,7 +886,36 @@ impl Plan {
                 Some(t.unwrap_or(Task::Idle))
             }
             RowStep::Over(why) => {
+                // >>> spiders (76, wall 13): a table remembered further than the row's own search
+                // (TABLE_SEARCH) and within `bow_table_reach` is walked to; the row crafts there.
+                let held_table = craft::count(w, ItemKind::CraftingTable) > 0;
+                if !held_table
+                    && self.near_block(w, BlockKind::CraftingTable, tick).is_none()
+                    && let Some(c) =
+                        self.near_block_within(w, BlockKind::CraftingTable, r.bow_table_reach, tick)
+                {
+                    let mut walk =
+                        Walk::new(c, Goal::Near { pos: c, range: 3.0 }, Arrive::Goal, tick);
+                    if walk.route_now(w, tick) && walk.ends_in_reach() {
+                        self.bow_kit.table_walks += 1;
+                        let d = w.body.map_or(0.0, |b| {
+                            dist(
+                                b.pos,
+                                [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+                            )
+                        });
+                        self.note(
+                            tick,
+                            format!("bow kit: to the table at {c:?} for the bow"),
+                            format!("{why}; {d:.0} off, walk {}", self.bow_kit.table_walks),
+                        );
+                        return Some(Task::Explore(walk));
+                    }
+                    self.refuse(c, tick);
+                }
+                // <<< spiders
                 self.bow_kit.row_said = Some(BOW_HERE_OVER.to_owned());
+                self.bow_kit.bow_over_at = Some(tick);
                 self.note(
                     tick,
                     format!("bow kit: no bow on the way ({why})"),
@@ -689,6 +925,58 @@ impl Plan {
             }
         }
     }
+
+    // >>> spiders (76, wall 18)
+    /// The readiness stock's bow (director, Dec 3 7:35 PM: no snapshot had a bow-holding bot at
+    /// the Nether; a player makes the bow before the portal): before ready, an ended kit with
+    /// `ready_string` string held, or a bow and fewer than `arrows`, is begun again once, on
+    /// `ready_bow_ticks`, so the string held is made a bow and arrows, and string hunts and
+    /// feathers have a deadline. Noted "bow kit: begun again before ready". Whether it began.
+    pub fn bow_kit_reopen(&mut self, w: &World, tick: u64) -> bool {
+        let r = self.bow_kit_rules(tick);
+        if !r.on || r.ready_string <= 0 || self.bow_kit.reopened || self.bow_kit.ended.is_none() {
+            return false;
+        }
+        let n = |k: ItemKind| craft::count(w, k);
+        let bow = n(ItemKind::Bow) >= 1;
+        let arrows = n(ItemKind::Arrow);
+        let string = n(ItemKind::String);
+        let short = if bow {
+            arrows < r.arrows
+        } else {
+            string >= r.ready_string
+        };
+        if !short {
+            return false;
+        }
+        let was = self.bow_kit.why.clone().unwrap_or_default();
+        let k = &mut self.bow_kit;
+        k.reopened = true;
+        k.ended = None;
+        k.why = None;
+        k.begun = Some(tick);
+        k.string_seen_at = Some(tick);
+        k.night_since = None;
+        k.night_from = None;
+        k.night_begun = None;
+        k.night_up_refused = false;
+        k.refused_dark = false;
+        k.climb_noted = false;
+        k.paused = false;
+        k.day_free = false;
+        self.note(
+            tick,
+            "bow kit: begun again before ready".to_owned(),
+            format!(
+                "string {string} held (bow {}, arrows {arrows} of {}); it had ended \"{was}\"; up to {} ticks",
+                u8::from(bow),
+                r.arrows,
+                r.ready_bow_ticks
+            ),
+        );
+        true
+    }
+    // <<< spiders
 
     /// The kit's task this tick, or `None` once it is over (or off, or not under the open sky:
     /// the clean flow climbs first). Called by `clean_flow` before the `ready` test.
@@ -749,7 +1037,14 @@ impl Plan {
         let spent = tick.saturating_sub(begun);
         // Waiting for the night, or in it, the kit's own clock does not end it: the wait and the
         // night have their own budgets (wall 4c).
-        if spent >= r.ticks && self.bow_kit.night_from.is_none() {
+        // >>> spiders (76, wall 18): a kit begun again at the readiness stock has its own clock.
+        let clock = if self.bow_kit.reopened {
+            r.ready_bow_ticks
+        } else {
+            r.ticks
+        };
+        // <<< spiders
+        if spent >= clock && self.bow_kit.night_from.is_none() {
             return self.bow_kit_end(w, &r, tick, "clock out");
         }
         let want = wants(&r, bow, arrows, string, feathers, flint, gravel);
@@ -1000,12 +1295,22 @@ impl Plan {
     /// place), the night guards met (`night_guard`), seen, not refused, within `string_reach`:
     /// the nearest. Read by the hunt row (`always`).
     pub fn string_chance(&mut self, w: &World, tick: u64) -> Option<(i32, EntityKind, f64)> {
+        // >>> spiders (76, wall 15): set below when no spider is seen but one is heard.
+        self.bow_kit.heard = None;
+        // <<< spiders
         if self.aim != Aim::Race
             || craft::count(w, ItemKind::Bow) >= 1
             || craft::count(w, ItemKind::String) >= 3
         {
             return None;
         }
+        // >>> spiders (76, wall 10): the string tunnel's stretch runs to its end.
+        if let (Task::Stairs(st), Some(at)) = (&self.task, self.bow_kit.tunnel_at)
+            && st.started == at
+        {
+            return None;
+        }
+        // <<< spiders
         let overworld = w
             .dimension
             .as_ref()
@@ -1013,8 +1318,7 @@ impl Plan {
         let before = w
             .stage_reached
             .is_none_or(|s| s < world::stage::Stage::Nether);
-        let dark = w.day_time().is_some_and(world::time::is_night) || !world::stage::open_sky(w);
-        if !overworld || !before || !dark {
+        if !overworld || !before {
             return None;
         }
         let r = self.bow_kit_rules(tick);
@@ -1022,11 +1326,25 @@ impl Plan {
             return None;
         }
         let rules = self.table.as_ref()?.survival.clone();
-        if night_guard(w, &rules).is_some() {
+        let body = w.body?;
+        // >>> spiders (76, wall 11): why a spider in reach was not taken, noted once a spider
+        // (the fcc65bb9 races met 6 spiders in reach before the armour and took none, unnoted).
+        let dark = w.day_time().is_some_and(world::time::is_night) || !world::stage::open_sky(w);
+        let worn = iron_worn(w);
+        let gate = if !dark {
+            Some("daylight under the open sky (a spider is not hostile there)".to_owned())
+        } else if worn {
+            night_guard(w, &rules)
+        } else {
+            None
+        };
+        if let Some(why) = gate {
+            self.note_spider_passed(w, &r, body.pos, &why, tick);
             return None;
         }
-        let body = w.body?;
-        w.entities
+        // <<< spiders
+        let pick = w
+            .entities
             .iter()
             .filter(|(id, e)| {
                 !e.dead
@@ -1036,19 +1354,124 @@ impl Plan {
             .map(|(id, e)| (*id, e.kind, dist(body.pos, e.pos)))
             .filter(|x| x.2 <= r.string_reach)
             .filter(|x| crate::seen::entity_id_seen(w, x.0))
-            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+        // >>> spiders (76, wall 11)
+        let Some(pick) = pick else {
+            // >>> spiders (76, wall 15): none seen; one heard within reach is a place to cut
+            // toward (a sound's place is what a player hears, not X-ray), under the same guards.
+            if let Some((at, p, d)) = heard_spider(w, &r, body.pos, self.bow_kit.heard_used)
+                && (worn || self.unarmoured_ok(w, &rules, &r, body.pos, None))
+            {
+                self.bow_kit.heard = Some((at, p, d));
+                return None;
+            }
+            // <<< spiders
+            self.note_spider_passed(w, &r, body.pos, "not in sight", tick);
+            return None;
+        };
+        // <<< spiders
+        if worn {
+            return Some(pick);
+        }
+        // >>> spiders (76, wall 9): every spider met in string reach on the Dec 3 typecraft and
+        // far-fortress races (31 of 31) came before the iron armour, so the armour guard alone
+        // let none be taken.
+        let why = unarmoured_guard(w, &rules, &r).or_else(|| {
+            if pick.1 == EntityKind::CaveSpider {
+                return Some("a cave spider (poison) without the iron armour".to_owned());
+            }
+            w.entities
+                .iter()
+                .filter(|(id, e)| {
+                    **id != pick.0
+                        && !e.dead
+                        && crate::defend::hostile(e.kind)
+                        && dist(body.pos, e.pos) <= r.string_crowd
+                })
+                .find(|(id, _)| crate::seen::entity_id_seen(w, **id))
+                .map(|(id, e)| {
+                    format!(
+                        "{:?} {id} seen {:.0} off, within {} without the iron armour",
+                        e.kind,
+                        dist(body.pos, e.pos),
+                        r.string_crowd
+                    )
+                })
+        });
+        let Some(why) = why else {
+            return Some(pick);
+        };
+        if !self.bow_kit.string_refused.contains(&pick.0) {
+            self.bow_kit.string_refused.push(pick.0);
+            self.note(
+                tick,
+                format!("bow kit: string chance refused, {:?} {}", pick.1, pick.0),
+                format!("{why}; {:.0} off, during {}", pick.2, self.task.name()),
+            );
+        }
+        None
+        // <<< spiders
     }
 
     /// The hunt row's string chance (`string_chance`): `None` when there is none; `Some(None)`
     /// when a spider was there but no way to it (refused, noted); else its sighted hunt, noted
     /// "bow kit: string taken off-task" with the task it cut.
-    pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<crate::hunt::Hunt>> {
-        let (id, kind, d) = self.string_chance(w, tick)?;
+    pub fn string_hunt(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
+        let chance = self.string_chance(w, tick);
+        // >>> spiders (76, wall 15)
+        if chance.is_none()
+            && let Some((at, p, d)) = self.bow_kit.heard
+        {
+            return self.string_heard_tunnel(w, at, p, d, tick).map(Some);
+        }
+        // <<< spiders
+        let (id, kind, d) = chance?;
+        // >>> spiders (76, wall 16): a spider hunted `string_hunt_tries` times is left alone
+        // (far-fortress 47227445477 b04 hunted spider 4306 109 times, each hunt cut by a defend
+        // that backed off it 3.5 over the eye, 0 string).
+        let r = self.bow_kit_rules(tick);
+        let tries = self
+            .bow_kit
+            .hunt_tries
+            .iter()
+            .find(|x| x.0 == id)
+            .map_or(0, |x| x.1);
+        // >>> spiders (76, wall 17)
+        if let Some(e) = w.entities.get(&id)
+            && self.heard_crowded(w, &r, e.pos, &format!("{kind:?} {id}"), tick)
+        {
+            self.refused_prey.push(id);
+            return Some(None);
+        }
+        // <<< spiders
+        if tries >= r.string_hunt_tries {
+            self.refused_prey.push(id);
+            self.note(
+                tick,
+                format!("bow kit: string hunts spent on {kind:?} {id}"),
+                format!("{tries} hunts, no string; {d:.0} off, left alone"),
+            );
+            return Some(None);
+        }
+        // <<< spiders
         let mut h = crate::hunt::Hunt::sighted(w, id, kind, tick);
         h.extra = vec![ItemKind::Feather, ItemKind::String];
         let night = w.day_time().is_some_and(world::time::is_night);
         let place = if night { "by night" } else { "under ground" };
-        if !h.reachable(w, tick) {
+        // >>> spiders (76, wall 10): a route the search ran out of budget on (`Partial`) counts as
+        // a way for a hunt, but the wall 9 races' spider hunts on such routes all failed NoPath:
+        // for string the route must be found, or end within reach of its stand.
+        let way = h.reachable(w, tick)
+            && h.walk
+                .as_ref()
+                .is_some_and(|wk| wk.route == Some(path::Status::Found) || wk.ends_in_reach());
+        // <<< spiders
+        if !way {
+            // >>> spiders (76, wall 10)
+            if let Some(t) = self.string_tunnel(w, id, kind, d, tick) {
+                return Some(Some(t));
+            }
+            // <<< spiders
             self.refused_prey.push(id);
             self.note(
                 tick,
@@ -1064,10 +1487,28 @@ impl Plan {
             Source::DayHunt
         });
         self.bow_kit.hunted = Some((id, kind));
-        let r = self.bow_kit_rules(tick);
+        // >>> spiders (76, wall 16)
+        match self.bow_kit.hunt_tries.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += 1,
+            None => self.bow_kit.hunt_tries.push((id, 1)),
+        }
+        // <<< spiders
+        // >>> spiders (76, wall 9)
+        let worn = iron_worn(w);
+        if !worn {
+            self.bow_kit.unarmoured += 1;
+        }
         self.note(
             tick,
-            "bow kit: string taken off-task".to_owned(),
+            if worn {
+                "bow kit: string taken off-task".to_owned()
+            } else {
+                format!(
+                    "bow kit: string taken off-task, unarmoured (health {})",
+                    w.player.health.unwrap_or(0.0)
+                )
+            },
+            // <<< spiders
             format!(
                 "hunt {kind:?} {id}, {d:.0} off, {place}, during {}; off-task {}; {}",
                 self.task.name(),
@@ -1075,9 +1516,193 @@ impl Plan {
                 line(w, &r)
             ),
         );
-        Some(Some(h))
+        Some(Some(Task::Hunt(Box::new(h))))
     }
 
+    // >>> spiders (76, wall 17)
+    /// A string hunt or tunnel toward `at` with `string_heard_crowd` hostiles heard about it
+    /// (`heard_crowd`): refused, noted "bow kit: string refused, a crowd heard" (far-fortress
+    /// 47227445477 b00 tunnelled toward a spider with spiders heard at 5 to 14 all about it, met
+    /// "6 melee foes within 6" and died 660 ticks on).
+    fn heard_crowded(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        at: [f64; 3],
+        what: &str,
+        tick: u64,
+    ) -> bool {
+        if r.string_heard_crowd == 0 {
+            return false;
+        }
+        let n = heard_crowd(w, r, at);
+        if n < r.string_heard_crowd {
+            return false;
+        }
+        self.bow_kit.crowd_refused += 1;
+        self.note(
+            tick,
+            format!("bow kit: string refused, a crowd heard about {what}"),
+            format!(
+                "{n} hostiles heard within {} in {} ticks (bar {}); refusal {}",
+                r.string_crowd, HEARD_CROWD_TICKS, r.string_heard_crowd, self.bow_kit.crowd_refused
+            ),
+        );
+        true
+    }
+    // <<< spiders
+
+    // >>> spiders (76, wall 15)
+    /// The unarmoured guard with no other hostile seen within `string_crowd` (but `except`).
+    fn unarmoured_ok(
+        &self,
+        w: &World,
+        rules: &crate::make::SurvivalRules,
+        r: &BowKitRules,
+        at: [f64; 3],
+        except: Option<i32>,
+    ) -> bool {
+        unarmoured_guard(w, rules, r).is_none()
+            && !w.entities.iter().any(|(id, e)| {
+                Some(*id) != except
+                    && !e.dead
+                    && crate::defend::hostile(e.kind)
+                    && dist(at, e.pos) <= r.string_crowd
+                    && crate::seen::entity_id_seen(w, *id)
+            })
+    }
+
+    /// A stretch of the travel tunnel toward a heard spider's place (wall 15), within the run's
+    /// `string_tunnels`; the sound is spent (`heard_used`) whether the tunnel begins or not.
+    fn string_heard_tunnel(
+        &mut self,
+        w: &World,
+        at: u64,
+        p: [f64; 3],
+        d: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        self.bow_kit.heard_used = Some(at);
+        let r = self.bow_kit_rules(tick);
+        if self.bow_kit.tunnels >= r.string_tunnels {
+            return None;
+        }
+        let target = path::feet_cell(p);
+        // >>> spiders (76, wall 17)
+        if self.heard_crowded(w, &r, p, "a heard spider", tick) {
+            // The nest is still there: no sound in the next `HEARD_CROWD_TICKS` asks again.
+            self.bow_kit.heard_used = Some(w.session.server_ticks + HEARD_CROWD_TICKS);
+            return None;
+        }
+        // <<< spiders
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("a heard spider for string", "a spider heard, none seen"),
+            tick,
+        )?;
+        self.bow_kit.tunnels += 1;
+        self.bow_kit.heard_tunnels += 1;
+        self.bow_kit.tunnel_at = Some(tick);
+        self.note(
+            tick,
+            format!("bow kit: string tunnel toward a heard spider at {target:?}"),
+            format!(
+                "{d:.0} off, heard at {at}; stretch {} of {} a run; during {}",
+                self.bow_kit.tunnels,
+                r.string_tunnels,
+                self.task.name()
+            ),
+        );
+        Some(t)
+    }
+    // <<< spiders
+
+    // >>> spiders (76, wall 10)
+    /// A seen spider with no walk to it (the Dec 3 570cc73f races: 8 of 8 spider hunts ended
+    /// NoPath or NoStand, the spiders on cave walls and across drops): a stretch of the travel
+    /// tunnel toward its cell (`tunnel_toward`, cut through what is unseen, no X-ray), within
+    /// `string_tunnels` a run and `string_tunnel_tries` a spider. Noted "bow kit: string tunnel".
+    fn string_tunnel(
+        &mut self,
+        w: &World,
+        id: i32,
+        kind: EntityKind,
+        d: f64,
+        tick: u64,
+    ) -> Option<Task> {
+        let r = self.bow_kit_rules(tick);
+        let tries = self
+            .bow_kit
+            .tunnel_tries
+            .iter()
+            .find(|x| x.0 == id)
+            .map_or(0, |x| x.1);
+        if self.bow_kit.tunnels >= r.string_tunnels || tries >= r.string_tunnel_tries {
+            return None;
+        }
+        let target = path::feet_cell(w.entities.get(&id)?.pos);
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("a spider for string", "a seen spider, no walk to it"),
+            tick,
+        )?;
+        self.bow_kit.tunnels += 1;
+        match self.bow_kit.tunnel_tries.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += 1,
+            None => self.bow_kit.tunnel_tries.push((id, 1)),
+        }
+        self.bow_kit.tunnel_at = Some(tick);
+        self.note(
+            tick,
+            format!("bow kit: string tunnel toward {kind:?} {id}"),
+            format!(
+                "{d:.0} off, no walk; try {} of {}, stretch {} of {} a run; during {}",
+                tries + 1,
+                r.string_tunnel_tries,
+                self.bow_kit.tunnels,
+                r.string_tunnels,
+                self.task.name()
+            ),
+        );
+        Some(t)
+    }
+
+    /// The nearest spider within `string_reach` not yet passed, noted once with why it was not
+    /// taken ("bow kit: spider in reach passed"), wall 11. Reads the server's entity list for the
+    /// note only; nothing acts on a spider unseen.
+    fn note_spider_passed(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        at: [f64; 3],
+        why: &str,
+        tick: u64,
+    ) {
+        let near = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead
+                    && matches!(e.kind, EntityKind::Spider | EntityKind::CaveSpider)
+                    && !self.bow_kit.string_passed.contains(id)
+                    && !self.bow_kit.string_refused.contains(id)
+            })
+            .map(|(id, e)| (*id, e.kind, dist(at, e.pos)))
+            .filter(|x| x.2 <= r.string_reach)
+            .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+        let Some((id, kind, d)) = near else {
+            return;
+        };
+        self.bow_kit.string_passed.push(id);
+        self.note(
+            tick,
+            format!("bow kit: spider in reach passed, {kind:?} {id}"),
+            format!("{why}; {d:.0} off, during {}", self.task.name()),
+        );
+    }
+    // <<< spiders
     /// Spiders in the kit's radius that the bot does not see, noted once each ("not in sight,
     /// never a target: Spider <id>").
     fn bow_kit_note_unseen_spiders(&mut self, w: &World, r: &BowKitRules, tick: u64) {

@@ -879,7 +879,9 @@ mod tests {
         let leg = span(Stage::Nether..=Stage::Pearls12);
         let after = span(Stage::Overworld..=Stage::Win);
         assert_eq!(k.need_in(Cobblestone, &leg), 64);
-        assert_eq!(k.need_in(Feather, &leg), 0);
+        // The leg's bow and arrows are made from what is held (bow-mobs wall 20).
+        assert_eq!(k.need_in(Feather, &leg), 16);
+        assert_eq!(k.need_in(Str, &leg), 8);
         assert_eq!(k.need_in(Feather, &after), 16);
         assert_eq!(k.need_in(Str, &after), 8);
         assert_eq!(k.need_in(Gravel, &leg), 16);

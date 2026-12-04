@@ -702,6 +702,9 @@ pub struct Leg {
     pub bottles_table: bool,
     #[serde(default)]
     pub bottles_furnace: bool,
+    /// Choices of sand for bottles that left sand touching water (`by_water`, gen-g4 wall 14).
+    #[serde(default)]
+    pub wet_sand_left: u32,
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
@@ -742,6 +745,25 @@ pub(crate) fn dist(w: &World, c: Cell) -> f64 {
 }
 
 /// Cells of `kinds` seen exposed (strict no X-ray: the sight rules of `mine`) within `reach`.
+/// Water on a side of `c` or over it: dug, `c` floods (wall 14).
+pub fn by_water(w: &World, (x, y, z): Cell) -> bool {
+    [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)]
+        .iter()
+        .any(|(dx, dy, dz)| {
+            w.block_at(world::BlockPos::new(x + dx, y + dy, z + dz)) == Some(data::BlockKind::Water)
+        })
+}
+
+/// The feet's cell or the one over it holds water (wall 14).
+pub fn feet_in_water(w: &World) -> bool {
+    w.body.is_some_and(|b| {
+        let (x, y, z) = crate::path::feet_cell(b.pos);
+        [y, y + 1]
+            .iter()
+            .any(|y| w.block_at(world::BlockPos::new(x, *y, z)) == Some(data::BlockKind::Water))
+    })
+}
+
 fn seen_within(w: &World, kinds: &[data::BlockKind], reach: f64) -> Vec<Cell> {
     crate::exposed_near_admitted(w, kinds)
         .0
@@ -1249,6 +1271,21 @@ impl crate::Plan {
             if crate::smelt::fuels_held(w).is_empty() {
                 return None;
             }
+            // Wall 14: never from the water. A furnace put down from the water goes on the bank
+            // the escape needs, and the smelt keeps the feet there (race 47247949954 b03 dug its
+            // sand from the shallows, put the furnace on the bank and was soaked 340 ticks on).
+            if feet_in_water(w) {
+                self.potions.wet_sand_left += 1;
+                self.note(
+                    tick,
+                    "glass waits for dry feet".to_owned(),
+                    format!(
+                        "{sand} sand held, the feet in water; {} times in the run",
+                        self.potions.wet_sand_left
+                    ),
+                );
+                return None;
+            }
             if let Some(f) = self.at_hand(w, B::Furnace, tick) {
                 let r = data::generated::recipes::SMELTING
                     .iter()
@@ -1281,7 +1318,25 @@ impl crate::Plan {
         // Only sand with a walk to it: a dig toward sand behind rock, or stairs down for it, is no
         // cheap detour (race 46903394570: 1,006 ticks spent so, none dug).
         let reach = self.potions.rules.sand_reach;
-        let seen = seen_within(w, &[B::Sand, B::RedSand], reach);
+        let all = seen_within(w, &[B::Sand, B::RedSand], reach);
+        // gen-g4 (docs/problems/fortress-search.md wall 14): sand with water beside it or over it
+        // is left. A dug cell by water floods, the next dug beside it widens the pool, and the
+        // bot is swimming in a pit of its own with its furnace on the one bank: race 47237006650
+        // (far-fortress, the ready snapshot) ended 6 of 24 bots "trapped in water" so at y 62.
+        let (seen, wet): (Vec<Cell>, Vec<Cell>) = all.into_iter().partition(|c| !by_water(w, *c));
+        if !wet.is_empty() {
+            self.potions.wet_sand_left += 1;
+            self.note(
+                tick,
+                "sand by water left".to_owned(),
+                format!(
+                    "{} of {} seen sand touch water; {} times in the run",
+                    wet.len(),
+                    wet.len() + seen.len(),
+                    self.potions.wet_sand_left
+                ),
+            );
+        }
         let (c, t) = self.walk_to_dig(w, &seen, tick)?;
         self.note(
             tick,
@@ -1624,6 +1679,55 @@ mod tests {
         give(&mut w, 39, ItemKind::Coal, 2);
         assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Place(_))));
         assert!(p.potions.bottles_furnace);
+    }
+
+    /// gen-g4 wall 14: sand with water on a side or over it floods when dug, so it is left; sand
+    /// with water only under it or a diagonal off is dug. Race 47237006650 ended 6 of 24 bots
+    /// trapped in water in pits dug for bottle sand at the shore.
+    #[test]
+    fn sand_by_water_is_left() {
+        let mut w = World::new();
+        let put = |w: &mut World, (x, y, z): Cell, b: data::BlockKind| {
+            let pos = BlockPos::new(x, y, z);
+            let state = b.info().map_or(0, |i| i.default_state);
+            w.overlay.entry(pos.chunk()).or_default().insert(pos, state);
+        };
+        put(&mut w, (0, 62, 0), data::BlockKind::Sand);
+        assert!(!by_water(&w, (0, 62, 0)));
+        put(&mut w, (0, 61, 0), data::BlockKind::Water);
+        put(&mut w, (1, 62, 1), data::BlockKind::Water);
+        assert!(
+            !by_water(&w, (0, 62, 0)),
+            "under and diagonal do not flood it"
+        );
+        put(&mut w, (-1, 62, 0), data::BlockKind::Water);
+        assert!(by_water(&w, (0, 62, 0)), "a side");
+        put(&mut w, (-1, 62, 0), data::BlockKind::Sand);
+        put(&mut w, (0, 63, 0), data::BlockKind::Water);
+        assert!(by_water(&w, (0, 62, 0)), "over it");
+    }
+
+    /// gen-g4 wall 14: no glass furnace is put down from the water; on dry feet it is.
+    #[test]
+    fn glass_waits_for_dry_feet() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Sand, 3);
+        give(&mut w, 38, ItemKind::Furnace, 1);
+        give(&mut w, 39, ItemKind::Coal, 2);
+        let pos = BlockPos::new(0, 64, 0);
+        let water = data::BlockKind::Water.info().map_or(0, |i| i.default_state);
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, water);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "feet in water");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass waits for dry feet"))
+        );
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, 0);
+        assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Place(_))));
     }
 
     /// Issue 85b: bare after a respawn (no pickaxe), no bottle step at all.

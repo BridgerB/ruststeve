@@ -5,12 +5,13 @@ type: reference
 tags: [smelting, furnace, window, sim, plan, parity]
 aliases: [furnace, Furnace, smelt, Smelt, SmeltStage, container_set_data, furnace window, cook, fuel, burn order, lit, smelt rows, half rows]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@9b5da2e clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@4afa88f clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/furnace.rs#pub fn tick(&mut self) -> bool {"
   - "ruststeve:crates/sim/src/survival.rs#fn furnace_quick_move(&mut self, i: usize, l: Loc, stack: Stack) {"
   - "ruststeve:crates/plan/src/smelt.rs#pub fn fuels_held(w: &World) -> Vec<(ItemKind, u32)> {"
+  - "ruststeve:crates/plan/src/lib.rs#pub fn furnace_failed(&mut self, f: smelt::SmeltFailure, furnace: Cell, tick: u64) {"
   - "ruststeve:crates/bot/tests/smelt.rs#fn planks_burn_only_what_the_batch_needs() {"
   - "ruststeve:config/moments.toml#id = \"f00-half\""
   - "clojurecraft:src/clojurecraft/smelt.clj#(def cook-slack 5000)"
@@ -38,6 +39,7 @@ Issue 13a. The furnace is the first window whose slots change on their own: the 
 - **The window**: `open_screen` with the `furnace` menu; slots 0 input, 1 fuel, 2 result, 3-38 the inventory (window 0's 9-44). Properties by `container_set_data`: 0 lit time left, 1 lit total, 2 cook, 3 cook total.
 - **The model's furnace** (`AbstractFurnaceBlockEntity.serverTick`, read with `javap`): a lit furnace burns a tick; lit, or with fuel and input, and a smelting recipe whose result fits: an unlit one lights from the fuel (`fuel_ticks`, one item taken, a lava bucket leaving its bucket), the cook rises and at the recipe's time (200) turns one input into the result; not able, the cook resets; neither lit nor fed, it cools by 2. A new input item restarts the cook with its recipe's time. The `lit` block state follows. It cooks with its window closed. `quickMoveStack`: the result to the inventory from the end; from the inventory, what smelts to the input, else fuel to the fuel slot, else between main and hotbar. Only fuel (or a bucket) goes in the fuel slot.
 - **The smelt task**: approach and open as a table craft; settle the cursor; **fuel** first: the batch's cook time less what burns now and what sits in the fuel slot, from the hottest held fuel (coal, charcoal, a coal block, then planks, then last the sticks over `make::STICK_RESERVE` 2; logs and tools are never burned), the fewest items that cover it, one per right-click; then the **input**; then **cook**: results are shift-clicked out as they show; done when the batch's results are held; past the batch's cook time by the slowdown and 5 s, `Slow`. One click per round trip; loads are judged by the window's slots, never its state id (the furnace's own changes move it).
+- **A furnace refused** (`Plan::furnace_failed`): one that would not open (`Unopened`) and, since gen-g4's wall 13 (docs/problems/fortress-search.md), one whose batch failed `Slow`, are refused a while (for good after three), so the next smelt finds another furnace or places its own. A furnace another bot or player works loses the batch's results to them: over 36 races, furnaces worked by 6 or more bots of a lane failed `Slow` 811 of 1,311 smelts, a bot's own 5 of 202. Note "furnace refused: slow", `Travel::slow_furnaces`. `Occupied` is not refused: the bot's own leftovers are collected there.
 - **A leftover in the fuel slot** of a fuel no longer held, with the batch needing more: it is taken out first so the fuel held can go in (a plank left and only sticks held, iron-kit wall 12).
 - **Collect** (`Smelt::collect`, issue 13b): a task that only goes back to a loaded furnace and takes the results, skipping fuel and input; `loaded()` is true once a task is at its cook ([[fuel-and-smelt-needs]]).
 
