@@ -48,6 +48,7 @@ fn now() -> Now {
         sculk_near: false,
         armour: 0,
         night: false,
+        can_dig: false,
     }
 }
 
@@ -505,6 +506,13 @@ fn a_death_in_a_cave_is_a_guarded_trip_and_the_night_is_refused() {
         Judgement::Refuse(Refusal::Killer(why)) => {
             assert!(why.contains("shoots from beyond the guard"), "{why}");
         }
+        other => panic!("{other:?}"),
+    }
+    // With a pickaxe to dig with (held, or the cache's): taken, covered (approach 9).
+    let mut n = now();
+    n.can_dig = true;
+    match judge(&r, &worth(), &d, &n) {
+        Judgement::Go { guard: Some(g), .. } => assert!(g.contains("covered:"), "{g}"),
         other => panic!("{other:?}"),
     }
     // The same skeleton under the open sky by day: taken, unguarded.

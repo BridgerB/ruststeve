@@ -612,6 +612,18 @@ impl Plan {
         Some(Task::Explore(walk))
     }
 
+    /// A stocked cache in the bot's dimension whose window showed a pickaxe.
+    pub fn cache_ready(&self, w: &World) -> bool {
+        overworld(w)
+            && self.recover.cache.stocked
+            && self.recover.cache.at.is_some_and(|at| {
+                w.memory
+                    .chest(crate::stronghold::OVERWORLD, at)
+                    .and_then(|s| s.contents.as_ref())
+                    .is_some_and(|c| !pickaxes_in(c).is_empty())
+            })
+    }
+
     /// Danger that holds a chest trip (the stash's own rule).
     fn stash_danger_now(&self, w: &World) -> bool {
         let Some(rules) = self.table.as_ref().map(|t| &t.survival) else {

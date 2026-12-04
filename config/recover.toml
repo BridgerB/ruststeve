@@ -78,6 +78,15 @@ walks = 3
 # ticks, less than remaking a stone pickaxe from nothing (approach 4: over 6,000 ticks).
 reach = 200.0
 
+# --- The covered trip (approach 9) ---
+# A shooter's kill in a cave (`refuse_guarded`) is gone back to when a pickaxe is held or the
+# cache shows one: within `near` blocks of the place the way is dug as a tunnel keeping rock over
+# the head (`tunnel_toward_covered`, issue 19's Q6). A skeleton shoots at up to 15 blocks (its
+# RangedBowAttackGoal's attackRadius in the 26.1.2 jar); 24 keeps the open walk out of its range
+# with a margin. Race 47241013581: 21 of 36 judged deaths were refused as a shooter's kill.
+[cover]
+near = 24.0
+
 # --- The danger ---
 [danger]
 # Death message keys whose drops are gone, or whose place is never walked into again. Items in

@@ -43,9 +43,19 @@ pub struct Rules {
     pub worth: Vec<structures::Worth>,
     #[serde(default)]
     pub counts_as: Vec<structures::CountsAs>,
+    /// The covered trip to a shooter's kill (approach 9); none, shooters' kills in caves are
+    /// refused.
+    #[serde(default)]
+    pub cover: Option<Cover>,
     /// The pickaxe cache (`cache`); none, no cache.
     #[serde(default)]
     pub cache: Option<crate::cache::CacheRules>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+pub struct Cover {
+    /// Within this many blocks of a shooter's kill, the way there is dug under rock.
+    pub near: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -121,6 +131,9 @@ pub struct Now {
     /// Armour pieces held now (worn or carried), and whether it is night now.
     pub armour: i64,
     pub night: bool,
+    /// A pickaxe is held, or a stocked cache shows one (approach 9): a shooter's kill in a cave
+    /// is gone back to under rock.
+    pub can_dig: bool,
 }
 
 impl Now {
@@ -151,6 +164,7 @@ impl Now {
                 .map(|(_, n)| i64::from(*n))
                 .sum(),
             night: w.is_night().unwrap_or(false),
+            can_dig: holds_pickaxe(w),
         }
     }
 }
@@ -454,11 +468,16 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     if let Some(why) = dark(died, now) {
         return Judgement::Refuse(Refusal::Dark(why));
     }
-    if let Some(g) = guard(rules, died)
-        && let Some((_, why)) = died
-            .by
+    let shooter = guard(rules, died).and_then(|g| {
+        died.by
             .as_ref()
             .and_then(|b| rules.danger.refuse_guarded.iter().find(|(k, _)| k == b))
+            .map(|(_, why)| (g, why.clone()))
+    });
+    // With a pickaxe to dig with (held, or in the cache), a shooter's kill is gone back to under
+    // rock (approach 9: race 47241013581 refused 21 of its 36 judged deaths so).
+    if let Some((g, why)) = &shooter
+        && !(now.can_dig && rules.cover.is_some())
     {
         return Judgement::Refuse(Refusal::Killer(format!("{why} (guarded: {g})")));
     }
@@ -483,7 +502,10 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
         cost,
         left,
         parts,
-        guard: guard(rules, died),
+        guard: guard(rules, died).map(|g| match &shooter {
+            Some(_) => format!("{g}; covered: a shooter's kill, dug to under rock"),
+            None => g,
+        }),
     }
 }
 
@@ -569,6 +591,9 @@ pub struct Trip {
     /// The feet when it began (the respawn's place, on the surface): the way back's end.
     #[serde(default)]
     pub start: Option<[f64; 3]>,
+    /// A shooter's kill (approach 9): the last `[cover] near` blocks are dug under rock.
+    #[serde(default)]
+    pub covered: bool,
 }
 
 /// The way back out after a guarded trip that ended with no pickaxe held and the feet under its
@@ -808,7 +833,8 @@ impl Plan {
                 return;
             }
         };
-        let now = Now::of(rules, w, &died);
+        let mut now = Now::of(rules, w, &died);
+        now.can_dig = now.can_dig || self.cache_ready(w);
         // The trail to the death: the points kept before it (a point taken after the respawn,
         // at the respawn's place, is not the way there).
         let mut trail = self.trail.clone();
@@ -864,6 +890,7 @@ impl Plan {
                             .unwrap_or_default()
                     ),
                 );
+                let guard_covered = guard.as_ref().is_some_and(|g| g.contains("covered:"));
                 self.recover.trip = Some(Trip {
                     died,
                     began: tick,
@@ -888,6 +915,7 @@ impl Plan {
                     guard,
                     began_server: w.session.server_ticks,
                     start: Some(now.feet),
+                    covered: guard_covered,
                 });
             }
         }
@@ -976,6 +1004,40 @@ impl Plan {
         // No pickaxe held: the cache's first (approach 8), when the detour is within its rule.
         if let Some(t) = self.cache_fetch(w, rules, Some((trip.died.pos, off)), tick) {
             return Some(t);
+        }
+        // A covered trip (approach 9): near the shooter's kill, dug under rock; with no pickaxe
+        // (the cache's fetch given up) it is over.
+        if trip.covered
+            && let Some(cover) = rules.cover.as_ref()
+            && off <= cover.near
+        {
+            if !holds_pickaxe(w) {
+                self.recover_end(w, &trip, tick, "a covered trip with no pickaxe".to_owned());
+                return None;
+            }
+            let target = path::feet_cell(trip.died.pos);
+            if let Some(t) = self.tunnel_toward_covered(
+                w,
+                target,
+                ("the death's place", "a shooter's kill: dug under rock"),
+                tick,
+            ) {
+                self.recover.digs += 1;
+                if let Some(tr) = self.recover.trip.as_mut() {
+                    tr.walks += 1;
+                    tr.walked = true;
+                    tr.best = Some(tr.best.map_or(off, |b| b.min(off)));
+                }
+                self.note(
+                    tick,
+                    format!("recovery covered dig toward {}", fmt_cell(target)),
+                    format!(
+                        "{off:.0} blocks off, within {} of a shooter's kill",
+                        cover.near
+                    ),
+                );
+                return Some(t);
+            }
         }
         self.recover_walk(w, rules, &trip, off, tick)
     }
