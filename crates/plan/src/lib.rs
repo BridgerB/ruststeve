@@ -4425,12 +4425,8 @@ impl Plan {
                     continue;
                 }
                 let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-                // gen-g4 (wall 15): only a cell with no route is refused. Refused on every try,
-                // the walks a blaze within 4 cut (each one, at the spawner) used the deck up:
-                // race 47254212236's bots had routes and still noted "no post" 22 to 25 times.
-                if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
-                    self.refuse(c, tick);
-                } else {
+                self.refuse(c, tick);
+                if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                     self.walks += 1;
                     self.note(
                         tick,
