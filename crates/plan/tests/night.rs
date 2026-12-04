@@ -437,3 +437,35 @@ fn a_worn_pickaxe_keeps_its_digs_and_shelters() {
         "{all:#?}"
     );
 }
+
+/// Approach 12b's guard: just hurt (an arrow from a shooter unseen), the near log is not walked to.
+#[test]
+fn a_near_log_is_held_while_hurt() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    for y in 0..4 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (3, 64 + y, 0),
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    w.hurt_from = Some((w.session.server_ticks, 0.0));
+    let mut p = race_plan();
+    for t in 0..5 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: near log held (hurt at ")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: near log (")),
+        "{all:#?}"
+    );
+}

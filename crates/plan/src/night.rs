@@ -79,6 +79,9 @@ pub struct Night {
     /// The day the night's mining was held back for the dig reserve (noted once a night).
     #[serde(default)]
     pub reserve_day: Option<i64>,
+    /// The day a near log was held for a hostile seen (noted once a night).
+    #[serde(default)]
+    pub guard_day: Option<i64>,
 }
 
 /// `config/food.toml [night]`.
@@ -103,6 +106,12 @@ pub struct NightRules {
     pub log_near: f64,
     #[serde(default)]
     pub log_route: usize,
+    /// No near log while a hostile is seen within this many blocks of the feet.
+    #[serde(default)]
+    pub log_guard: f64,
+    /// No near log within this many server ticks of a hurt (an arrow from a shooter unseen).
+    #[serde(default)]
+    pub log_hurt_ticks: u64,
 }
 
 const SIDES: [(i32, i32, i32); 6] = [
@@ -610,6 +619,47 @@ impl crate::Plan {
             return None;
         }
         let body = w.body?;
+        // A hostile seen near holds the walk (race 47404110342: rs-l01-b06 and rs-l02-b08 died
+        // three times each to skeletons and strays within 1,000 ticks of a near log's walk).
+        let foe = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && e.kind != data::EntityKind::Enderman)
+            .filter(|e| crate::defend::hostile(e.kind) && crate::seen::entity_seen(w, e))
+            .map(|e| {
+                (
+                    e.kind,
+                    (0..3)
+                        .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                        .sum::<f64>()
+                        .sqrt(),
+                )
+            })
+            .filter(|(_, d)| *d <= rules.log_guard)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, d)| format!("{k:?} at {d:.0}"))
+            .or_else(|| {
+                w.hurt_from
+                    .filter(|(at, _)| {
+                        w.session.server_ticks.saturating_sub(*at) <= rules.log_hurt_ticks
+                    })
+                    .map(|(at, _)| format!("hurt at {at}"))
+            });
+        if let Some(why) = foe {
+            let day = w.day_time().map(|t| t.div_euclid(24_000));
+            if night.guard_day != day {
+                night.guard_day = day;
+                self.note(
+                    tick,
+                    format!("night: near log held ({why})"),
+                    format!(
+                        "a hostile seen within {} or a hurt within {} ticks",
+                        rules.log_guard, rules.log_hurt_ticks
+                    ),
+                );
+            }
+            return None;
+        }
         // The nearest few, as the wood gather tries them: one out of reach (race 47365763085
         // rs-l02-b06: the nearest log 5 blocks over the feet, no route) is refused and the next
         // tried.
