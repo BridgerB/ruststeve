@@ -5,8 +5,8 @@ type: reference
 tags: [plan, mine, ore, vein, flint, gravel, stairs]
 aliases: [mine-coal, mine-iron, dig-gravel, flint-from-gravel, Redig, redig, depth, tunnel, Stairs::level, vein, chance drops, make room, NoRoom]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@201dfcf clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@d96db30a clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/redig.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>, RedigStatus) {"
   - "ruststeve:crates/plan/src/stairs.rs#pub fn level(dir: (i32, i32), tick: u64) -> Self {"
@@ -31,7 +31,7 @@ Issue 13b.
 - **The vein**: after each ore the planner decides again, and the exposed search runs out from the feet, so the ore the last dig uncovered beside it is the next taken while the row still wants its item: the whole vein before moving on (clojurecraft's `vein.clj`, by construction here).
 - **Chance drops**: a dig collects what the block always drops when nothing rarer does (gravel's gravel) and its chance drops before that (gravel's flint): either one picked up ends the collect.
 - **Flint** (`flint-from-gravel`, `Act::Redig`): a held gravel is put down beside the feet and dug again, one cycle a task; the planner asks again until flint is held (one in ten); the gravel is a need, so running out of it sends the bot for gravel.
-- **Room to place** ([[placing]]): with no free floor cell beside the feet (a one-wide staircase whose only free cell the table took), a wall block at the feet's height with a full floor under it, no fluid near, is dug first (at most two). A floor whose block opens a menu (a table, furnace, chest, barrel) is never placed on.
+- **Room to place** ([[placing]]): with no free floor cell beside the feet (a one-wide staircase whose only free cell the table took), a wall block at the feet's height with a full floor under it, no fluid near, is dug first (at most two). A floor whose block opens a menu (a table, furnace, chest, barrel) is never placed on. A cell holding a single snow layer counts as room, as vanilla replaces it (issue 76 wall 8: a cold bot "in snow" failed every gravel redig with no room).
 
 ## Gotchas
 - A re-dig that never saw its pickup: the slot update for the gravel put down can come after the block update that ends the place, so a count taken at the dig's start never rose. `Redig` counts what was held before the place and the dig counts its pickup against one less (iron-kit wall 8). A failed re-dig names the dig's own failure (`RedigFailure::Dig(DigFailure)`).

@@ -10,6 +10,7 @@
 //! cargo run -p results -- memory <memory.rsw> [kind]...    # a snapshot memory by dimension and kind (19a)
 //! cargo run -p results -- region-find <region dir> <block|*>... [--box x0,y0,z0,x1,y1,z1]  # a block's cells (19a)
 //! cargo run -p results -- region-strip <region dir> x0,z0 x1,z1 step   # column tops and biomes (19a)
+//! cargo run -p results -- region-loot <region dir> x,z radius    # unrolled loot chests near a place (84)
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -163,6 +164,33 @@ fn run(args: &[String]) -> Result<(), String> {
                 .collect();
             for (n, p, biome) in results::region::find(Path::new(dir), &names, within)? {
                 println!("{n} {} {} {} {biome}", p[0], p[1], p[2]);
+            }
+            Ok(())
+        }
+        Some("region-loot") => {
+            // region-loot <dir> x,z radius: each block entity whose loot table is not yet rolled
+            // (a structure chest no one opened) within the radius (flat) of x,z, nearest first.
+            // Development knowledge for choosing worlds (issue 84); no bot reads a world file.
+            let dir = args.get(1).ok_or("region-loot needs a region directory")?;
+            let at = args.get(2).ok_or("region-loot needs x,z")?;
+            let (x, z) = at
+                .split_once(',')
+                .and_then(|(a, b)| Some((a.parse::<i32>().ok()?, b.parse::<i32>().ok()?)))
+                .ok_or("region-loot: x,z")?;
+            let radius: f64 = args
+                .get(3)
+                .and_then(|s| s.parse().ok())
+                .ok_or("region-loot needs a radius")?;
+            let chunks = results::region::all_chunks(Path::new(dir))?;
+            let flat = |p: &(i32, i32, i32)| f64::from(p.0 - x).hypot(f64::from(p.2 - z));
+            let mut found: Vec<_> = chunks
+                .iter()
+                .flat_map(|c| c.loot.iter())
+                .filter(|(p, ..)| flat(p) <= radius)
+                .collect();
+            found.sort_by(|a, b| flat(&a.0).total_cmp(&flat(&b.0)).then(a.0.cmp(&b.0)));
+            for (p, id, t) in found {
+                println!("{:.0} {p:?} {id} {t}", flat(p));
             }
             Ok(())
         }

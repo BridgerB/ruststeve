@@ -39,6 +39,10 @@ pub struct SearchRules {
     pub wood_reach: i32,
     /// Walks for wood in a run.
     pub wood_walks: u32,
+    // >>> gen-g4 (fortress-search.md wall 4)
+    /// The lowest feet height a leg's walk route may pass: under it the route is refused.
+    pub walk_floor: i32,
+    // <<< gen-g4
 }
 
 impl Default for SearchRules {
@@ -46,13 +50,14 @@ impl Default for SearchRules {
         Self {
             band: (54, 62),
             walk_tries: 3,
-            far_bridges: 6,
+            far_bridges: 48,
             keep: 32,
             reach: 5,
             wood_below: 20,
             wood_want: 16,
             wood_reach: 24,
             wood_walks: 48,
+            walk_floor: 48,
         }
     }
 }
@@ -100,6 +105,13 @@ pub fn wood_sticks(w: &World) -> i32 {
         + 2 * crate::base::planks_held(w)
         + 8 * crate::base::logs_held(w)
 }
+
+// >>> gen-g4
+/// The lowest feet height on a walk's route, `None` with no route.
+pub fn route_lowest(walk: &Walk) -> Option<i32> {
+    walk.waypoints.as_ref()?.iter().map(|c| c.1).min()
+}
+// <<< gen-g4
 
 impl Plan {
     /// Wood for the tool reserve's pickaxes (`crate::reserve`): under `wood_below` pickaxe uses
@@ -217,7 +229,13 @@ impl Plan {
             let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
             self.expanded += walk.expanded;
             let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
-            let ok = found
+            // >>> gen-g4: a route down toward the lava sea is refused (race 47055356172's far
+            // walkers died to fire at y 33 and to ghasts).
+            let lowest = route_lowest(&walk);
+            let low = lowest.is_some_and(|y| y < r.walk_floor);
+            // <<< gen-g4
+            let ok = !low
+                && found
                 && match how {
                     LegWalk::Open => bridges == 0,
                     LegWalk::Bridged => bridges <= r.far_bridges && bridges <= filler - r.keep,
@@ -236,7 +254,14 @@ impl Plan {
                 );
                 return Some(Task::Explore(walk));
             }
-            refusals.push(if found {
+            refusals.push(if found && low {
+                format!(
+                    "{}: dips to y {} under {}",
+                    how.name(),
+                    lowest.unwrap_or_default(),
+                    r.walk_floor
+                )
+            } else if found {
                 format!("{}: {bridges} to bridge ({filler} filler)", how.name())
             } else {
                 format!("{}: {:?}", how.name(), walk.route)

@@ -56,6 +56,12 @@ pub const MAX_PLACE_TRIES: u32 = 8;
 pub const BRIDGE_TICKS: u64 = 40;
 /// Laying a block, the body stays this near the centre of the block it stands on.
 pub const BRIDGE_STAND: f64 = 0.45;
+/// 72b: where the body stands to lay a ladder in its own cell: this far from the cell's centre,
+/// away from the wall, within `LADDER_STAND_REACH`. The ladder's box is the 3/16 against the wall
+/// and the server refuses a block whose box meets the body (`BlockItem.canPlace`): a body 0.3 wide
+/// either side clears it with its centre no nearer the wall than the cell's centre.
+pub const LADDER_STAND_OFF: f64 = 0.15;
+pub const LADDER_STAND_REACH: f64 = 0.12;
 
 /// Brick columns within the nine 16-block squares round a brick that make it part of a fortress's
 /// body and not a lone pillar: a corridor five wide crossing three squares is 240; the pillar in
@@ -215,6 +221,9 @@ pub struct More {
     /// This walk has climbed a ladder or vine (issue 72), and said so once.
     #[serde(default)]
     pub climbed: bool,
+    /// Ladders this walk laid up a wall (72b), each said in the ledger.
+    #[serde(default)]
+    pub ladders_laid: u32,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -489,8 +498,47 @@ impl Walk {
         } else {
             self.cells(w).blocking(self.more.blocked.clone())
         };
+        if !self.more.water
+            && crate::craft::count(w, data::ItemKind::Ladder) > 0
+            && !crate::cover::shooters(w).is_empty()
+        {
+            self.more.said.push((
+                "walk: no ladders under a shooter".to_owned(),
+                format!("{} shooters in range", crate::cover::shooters(w).len()),
+            ));
+        }
         let mut r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
         self.expanded += u64::from(r.expanded);
+        // 72b: a route lays no more ladders than are held (the search does not count them):
+        // one that would is searched again with none.
+        let ladders = r.kinds.iter().filter(|k| **k == MoveKind::Ladder).count();
+        let held = crate::craft::count(w, data::ItemKind::Ladder).max(0) as usize;
+        if ladders > 0 {
+            // Each rung but the route's first lays one; the first may lay two (the feet's cell).
+            if ladders + 1 > held {
+                let none = self.cells(w).laddering(0);
+                let none = if self.more.blocked.is_empty() {
+                    none
+                } else {
+                    none.blocking(self.more.blocked.clone())
+                };
+                r = path::plan_over(none, path::feet_cell(pos), &self.goal, nodes, weight);
+                self.expanded += u64::from(r.expanded);
+                self.more.said.push((
+                    "walk: route lays too many ladders".to_owned(),
+                    format!("{ladders} rungs and {held} held: planned again with none"),
+                ));
+            } else {
+                self.more.said.push((
+                    "walk: route lays ladders".to_owned(),
+                    format!(
+                        "{ladders} rungs of {}; {:?}; {held} held",
+                        r.waypoints.len(),
+                        r.status
+                    ),
+                ));
+            }
+        }
         // A reach walk's goal is its arrival's rule (`Goal::Reach`): a found route that ends
         // where the arrival cannot hold is a bug of the goal, said if it ever comes.
         if self.arrive == Arrive::Reach
@@ -600,7 +648,16 @@ impl Walk {
         if self.more.water {
             cells
         } else {
-            cells.wading()
+            // 72b: no rung is laid with a skeleton or a piglin in bow range. A bot on a ladder
+            // climbs one rung a few ticks and cannot fight back: race 47071064151's
+            // rs-l00-b08 laid six rungs in 500 ticks under one skeleton, every walk ending
+            // NoPath, and was shot from 20 to 0.
+            let held = if crate::cover::shooters(w).is_empty() {
+                crate::craft::count(w, data::ItemKind::Ladder)
+            } else {
+                0
+            };
+            cells.wading().laddering(held)
         }
     }
 
@@ -764,9 +821,21 @@ impl Walk {
             pos[2].floor() as i32,
         )) == Some(data::BlockKind::SoulSand);
         let mut c = follow(body, next, soul);
+        // 72b: a ladder move lays its rungs before it climbs.
+        if self.more.kinds.get(self.at) == Some(&MoveKind::Ladder)
+            && let Some((mut c, status)) = self.ladder(w, body, next, tick)
+        {
+            c.sprint = false;
+            self.more.step = Some(crate::sprint::Step::Bridge);
+            return (c, status);
+        }
         // Issue 72: up a ladder or vine, jump held climbs (`physics::CLIMB_SPEED`), the body kept
         // in its cell; down one it slides with no key (`follow` lets go over a lower waypoint).
-        if self.more.kinds.get(self.at) == Some(&MoveKind::Climb) && f64::from(next.1) > pos[1] {
+        let climb_kind = matches!(
+            self.more.kinds.get(self.at),
+            Some(MoveKind::Climb | MoveKind::Ladder)
+        );
+        if climb_kind && f64::from(next.1) > pos[1] {
             c = Controls {
                 jump: true,
                 yaw: c.yaw,
@@ -949,6 +1018,110 @@ impl Walk {
             }
         }
         Some((still, TaskStatus::Running))
+    }
+}
+
+impl Walk {
+    /// The ladder move's executor (72b): the rung cells, the one climbed from and `next`, each
+    /// given a ladder on its wall (`Cells::ladder_wall`) from where the body is, the lower first.
+    /// In its own cell the body first stands `LADDER_STAND_OFF` off the cell's centre away from
+    /// the wall; on a rung it holds by sneaking (`handleOnClimbable`). `None` once both rungs are
+    /// ladders: climb on. A ladder not held, or one not laid in `MAX_PLACE_TRIES` clicks, fails
+    /// the walk `NoPath`.
+    fn ladder(
+        &mut self,
+        w: &World,
+        body: physics::Body,
+        next: Cell,
+        tick: u64,
+    ) -> Option<(Controls, TaskStatus)> {
+        let from = (next.0, next.1 - 1, next.2);
+        let rung = |c: Cell| {
+            matches!(
+                w.block_at(BlockPos::new(c.0, c.1, c.2)),
+                Some(data::BlockKind::Ladder | data::BlockKind::Vine)
+            )
+        };
+        if let Some(c) = self.more.laying.filter(|c| rung(*c)) {
+            self.more.laying = None;
+            self.more.place_tries = 0;
+            self.more.ladders_laid += 1;
+            self.more.said.push((
+                format!("walk: ladder laid at {c:?}"),
+                format!(
+                    "the route's ladder move, {} laid on this walk",
+                    self.more.ladders_laid
+                ),
+            ));
+        }
+        let cell = [from, next].into_iter().find(|c| !rung(*c))?;
+        let still = Controls::default();
+        let lost = Some((still, TaskStatus::Failed(Failure::NoPath)));
+        let mut cells = path::Cells::new(w);
+        let Some((wall, face)) = cells.ladder_wall(cell) else {
+            self.more.said.push((
+                format!("walk: no wall for a ladder at {cell:?}"),
+                "the wall the route planned is gone".to_owned(),
+            ));
+            return lost;
+        };
+        // Progress here is a rung laid, not ground gained.
+        self.best_tick = tick;
+        let feet = path::feet_cell(body.pos);
+        let on_rung = rung(feet);
+        // In the cell to be laid: stand off its centre away from the wall first.
+        if cell == feet && !on_rung {
+            let away = [
+                f64::from(cell.0 - wall.0) * LADDER_STAND_OFF,
+                f64::from(cell.2 - wall.2) * LADDER_STAND_OFF,
+            ];
+            let stand = [
+                f64::from(cell.0) + 0.5 + away[0],
+                body.pos[1],
+                f64::from(cell.2) + 0.5 + away[1],
+            ];
+            if horizontal(body.pos, stand) > LADDER_STAND_REACH || !body.on_ground {
+                let mut c = toward(body, stand);
+                c.jump = false;
+                c.sneak = true;
+                c.forward = body.on_ground;
+                return Some((c, TaskStatus::Running));
+            }
+        }
+        let hold_still = Controls {
+            sneak: on_rung,
+            ..Controls::default()
+        };
+        match crate::hold::toward(w, data::ItemKind::Ladder) {
+            crate::hold::Hold::Act(a) => self.more.acts.push(a),
+            crate::hold::Hold::Wait => {}
+            crate::hold::Hold::Missing => {
+                self.more.said.push((
+                    format!("walk: no ladder for {cell:?}"),
+                    "none held".to_owned(),
+                ));
+                return lost;
+            }
+            crate::hold::Hold::Held => {
+                if tick.saturating_sub(self.more.place_tick) >= PLACE_EVERY_TICKS {
+                    if self.more.place_tries >= MAX_PLACE_TRIES {
+                        self.more.said.push((
+                            format!("walk: ladder at {cell:?} not laid"),
+                            format!("{MAX_PLACE_TRIES} clicks on {wall:?} face {face}"),
+                        ));
+                        return lost;
+                    }
+                    self.more.place_tries += 1;
+                    self.more.place_tick = tick;
+                    self.more.laying = Some(cell);
+                    self.more.acts.push(Act::UseOn {
+                        pos: BlockPos::new(wall.0, wall.1, wall.2),
+                        face,
+                    });
+                }
+            }
+        }
+        Some((hold_still, TaskStatus::Running))
     }
 }
 

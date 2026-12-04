@@ -89,7 +89,71 @@ impl Plan {
         }
         None
     }
+
+    /// gen-g4 (docs/problems/fortress-search.md wall 9): `explore_walk`'s leg along the
+    /// heading's quarter, the full distance then `AHEAD_SHORT`, each quarter turned to in turn;
+    /// `None` when none has a way (the caller falls back to an `Afar` leg). A leg that ends is
+    /// ground gained on that axis, so the walk's progress invariant measures the way the route
+    /// goes.
+    pub fn explore_ahead(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        let feet = path::feet_cell(w.body?.pos);
+        // gen-g4 (fortress-search.md wall 12): at or under the danger line with no open sky,
+        // no leg into ground not yet walked. Race 47192183444 (cold, from gear) b11 at 3.9
+        // health, food 11 (no regeneration under 18), walked ahead legs for food and a relocate
+        // through a cave at y -10 to -23 into a zombie and a skeleton and died; on main the
+        // `Afar` leg stays near ground already walked. The `Afar` fallback still answers.
+        let danger = self
+            .table
+            .as_ref()
+            .map_or(8.0, |t| t.survival.danger_health);
+        if let Some(h) = w.player.health.filter(|h| *h <= danger)
+            && !world::stage::open_sky(w)
+        {
+            self.note(
+                tick,
+                "explore: no leg ahead under rock at the danger line".to_owned(),
+                format!("{why}; health {h:.1} at or under {danger}"),
+            );
+            return None;
+        }
+        for d in [EXPLORE_DISTANCE, AHEAD_SHORT] {
+            for _ in 0..4 {
+                let dir = quarter(self.heading);
+                let target = ahead_of(feet, dir, d);
+                let mut walk = Walk::new(
+                    target,
+                    Goal::Ahead {
+                        from: feet,
+                        dir,
+                        gain: d - 4,
+                    },
+                    Arrive::Goal,
+                    tick,
+                );
+                if walk.route_now(w, tick) {
+                    self.walks += 1;
+                    self.travel.ahead_legs += 1;
+                    self.note(
+                        tick,
+                        format!("explore toward {target:?}"),
+                        format!(
+                            "{why}; ahead on the quarter {dir:?}, {d} blocks, leg {} ahead and {} any way",
+                            self.travel.ahead_legs, self.travel.any_legs
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+                self.expanded += walk.expanded;
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+            }
+        }
+        None
+    }
 }
+
+/// The shorter leg ahead when no quarter has a full one: a bot on a shore or a ledge may have
+/// only a short way off it (docs/problems/iron-kit.md wall 7, `explore_walk`'s 16).
+pub const AHEAD_SHORT: i32 = 16;
 
 #[cfg(test)]
 mod tests {

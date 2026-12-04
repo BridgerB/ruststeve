@@ -335,6 +335,19 @@ pub fn fuel_ticks_held(counts: &crate::make::Counts) -> i64 {
     wood + sticks * ticks(ItemKind::Stick)
 }
 
+/// gen-g4 (docs/problems/fortress-search.md wall 10): after a smelt whose result was not food,
+/// at that furnace, the raw meat held to cook (`cook_choice`); `None` after a cook (no chain),
+/// with no raw meat, or no fuel for one.
+pub fn cook_after(
+    result: ItemKind,
+    counts: &crate::make::Counts,
+) -> Option<(&'static data::types::Smelt, i32)> {
+    if COOKED.contains(&result) {
+        return None;
+    }
+    cook_choice(counts)
+}
+
 /// After the shield, at its furnace: the raw meat held most of, cooked as far as the fuel left
 /// burns (a raw beef is 3 hunger, a cooked one 8: the fight is won fed, docs/problems/shield.md).
 /// `None` with no raw meat or no fuel for one.
