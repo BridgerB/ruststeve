@@ -523,7 +523,7 @@ bow_shoot = true
 # answered nothing (cold 47272543955 b07: four skeletons 5 to 24 off, a new bow and 2 arrows,
 # health 8.2 to 4.3, no defend and no draw; it dug iron). On: a seen shooter in ranged_radius
 # past defend_radius that the melee leaves is shot back, and hurt does not bar that draw.
-bow_answer = true
+bow_answer = false
 # A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
 # hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
 bow_min_uses = 2
