@@ -3986,6 +3986,13 @@ impl Plan {
                 return t;
             }
         }
+        // Issue 85e: a crafting table is entry stock (potions.md wall 10).
+        if self.aim == Aim::Race
+            && !cells.is_empty()
+            && let Some(t) = self.entry_table(w, tick)
+        {
+            return t;
+        }
         for c in cells {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {

@@ -740,6 +740,11 @@ const TABLE_WOOD_WALKS: u32 = 4;
 /// Our own: explore legs the waited table looks for a Nether forest with (a leg is up to the
 /// explore distance; twelve cover a few hundred blocks, a forest biome is wider).
 const TABLE_FOREST_LEGS: u32 = 12;
+/// Our own: a crafting table seen within this of the eye is taken along before the portal (the
+/// cook's or the cast's, left in the mine: potions.md wall 10), in at most `ENTRY_TABLE_TRIES` walks or
+/// digs.
+const ENTRY_TABLE_REACH: f64 = 32.0;
+const ENTRY_TABLE_TRIES: u32 = 4;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -889,6 +894,12 @@ pub struct Leg {
     /// Issue 85e: explore legs taken to look for a Nether forest for the waited table.
     #[serde(default)]
     pub table_forest_legs: u32,
+    /// Issue 85e: walks and digs to take a seen table along before the portal, and whether the
+    /// entry stock was noted.
+    #[serde(default)]
+    pub entry_table_tries: u32,
+    #[serde(default)]
+    pub entry_noted: bool,
     /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
     #[serde(default)]
     pub awaiting_cream: bool,
@@ -1776,6 +1787,97 @@ impl crate::Plan {
             ),
         );
         Some(Task::ToLog(walk))
+    }
+
+    /// Issue 85e (the director, 2026-12-04): a crafting table, or four planks, is Nether entry
+    /// stock (`config/keep.toml`'s `crafting_table` row keeps it through the stash). Asked at the
+    /// lit portal, after the kit: with neither held, a log held is made planks, or a table seen
+    /// within `ENTRY_TABLE_REACH` (never the floor under the body) is walked to and dug, at most
+    /// `ENTRY_TABLE_TRIES`. What goes in is noted once ("nether entry: ...").
+    pub(crate) fn entry_table(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if !in_dimension(w, "minecraft:overworld") || self.potions.entry_noted {
+            return None;
+        }
+        let tables = craft::count(w, ItemKind::CraftingTable);
+        let planks = planks_held(w);
+        let held = |p: &mut Self, what: &str| {
+            p.potions.entry_noted = true;
+            p.note(
+                tick,
+                format!("nether entry: {what}"),
+                format!(
+                    "{} tables, {} planks, {} logs, {} sticks held; {} takes",
+                    craft::count(w, ItemKind::CraftingTable),
+                    planks_held(w),
+                    crate::base::logs_held(w),
+                    craft::count(w, ItemKind::Stick),
+                    p.potions.entry_table_tries
+                ),
+            );
+            None
+        };
+        if tables > 0 {
+            return held(self, "a crafting table carried");
+        }
+        if planks >= 4 {
+            return held(self, "planks for a table carried");
+        }
+        if let Some(r) = planks_recipe(w) {
+            self.note(
+                tick,
+                "nether entry: planks for a table".to_owned(),
+                format!("{} logs held", crate::base::logs_held(w)),
+            );
+            return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        if self.potions.entry_table_tries >= ENTRY_TABLE_TRIES {
+            return held(self, "no table");
+        }
+        let body = w.body?;
+        let feet = crate::path::stand_cell(w, body.pos);
+        let under_body =
+            |c: Cell| c.1 == feet.1 - 1 && (c.0 - feet.0).abs() <= 1 && (c.2 - feet.2).abs() <= 1;
+        if let Some(c) = self
+            .at_hand(w, B::CraftingTable, tick)
+            .filter(|c| !under_body(*c))
+        {
+            self.potions.entry_table_tries += 1;
+            self.note(
+                tick,
+                format!("nether entry: the table at {c:?} taken along"),
+                format!(
+                    "take {} of {ENTRY_TABLE_TRIES}",
+                    self.potions.entry_table_tries
+                ),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        let Some(c) = self
+            .near_block_within(w, B::CraftingTable, ENTRY_TABLE_REACH, tick)
+            .filter(|c| !under_body(*c))
+        else {
+            return held(self, "no table");
+        };
+        let goal = crate::path::Goal::Near { pos: c, range: 2.0 };
+        let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+        let found = walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+        self.expanded += walk.expanded;
+        self.potions.entry_table_tries += 1;
+        if !found {
+            self.refuse(c, tick);
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("nether entry: walk to the table at {c:?}"),
+            format!(
+                "take {} of {ENTRY_TABLE_TRIES}",
+                self.potions.entry_table_tries
+            ),
+        );
+        Some(Task::Explore(walk))
     }
 
     /// Issue 85e: no log or stem seen within `TABLE_WOOD_REACH` while the brewing waits for a
