@@ -1811,5 +1811,5 @@ arrow_acts = 48
 # begun again after bow_retry (25), a kill's bow and arrows picked up with no bow held (26), and
 # no bow when ready by night: the kit takes that night, once (27).
 # false: as before the walls (the paired races' off arm).
-supply = true
+supply = false
 # <<< 76
