@@ -131,6 +131,10 @@ pub struct Worth {
 pub struct Food {
     pub want: i64,
     pub until: String,
+    /// Food counts from this stage on (the ready stocking), or sooner only while hungry.
+    pub from: String,
+    /// Hungry: the server's food under this.
+    pub hungry_below: i32,
     pub ticks_per_point: f64,
     pub items: Vec<String>,
 }
@@ -371,6 +375,9 @@ pub struct Want {
     pub food: i64,
     /// The stage reached, if any.
     pub reached: Option<Stage>,
+    /// The server's food under the food rule's `hungry_below` (director, Dec 4: a detour for
+    /// food only when short of it).
+    pub hungry: bool,
 }
 
 impl Want {
@@ -396,6 +403,7 @@ impl Want {
             held,
             food: world::stage::safe_food(w),
             reached: w.stage_reached,
+            hungry: w.player.food.is_some_and(|f| f < rules.food.hungry_below),
         }
     }
 }
@@ -478,7 +486,11 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         out.parts.push((row.item.clone(), t));
         take.extend(from.iter().cloned());
     }
-    if before(want.reached, &rules.food.until) {
+    // Food is short only while hungry or once the ready stocking has begun (`from`): before
+    // it, the plan eats and hunts only when hungry (structures wall 13: seed 100's village was
+    // taken at spawn for its bread, on a full stomach, and the iron kit came later).
+    let stocking = !before(want.reached, &rules.food.from);
+    if before(want.reached, &rules.food.until) && (stocking || want.hungry) {
         let short = (rules.food.want - want.food).max(0) as f64;
         let mut points = 0.0;
         for name in &rules.food.items {
@@ -2046,6 +2058,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let d = decide(&r, s, feet, &lacking);
         let Decision::Take { value, cost } = &d else {
@@ -2062,6 +2075,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 40,
             reached: Some(Stage::Nether),
+            hungry: true,
         };
         assert!(matches!(
             decide(&r, s, feet, &past),
@@ -2083,6 +2097,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let v = value(&r, &seen[0], &lacking);
         assert!(v.take.contains(&(ItemKind::IronNugget, 64)), "{:?}", v.take);
@@ -2107,6 +2122,7 @@ mod tests {
         );
         let lacking = Want {
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
             ..Want::default()
         };
         assert!(matches!(
@@ -2121,6 +2137,7 @@ mod tests {
             held,
             food: 40,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let near = read(
             &r,
@@ -2129,6 +2146,37 @@ mod tests {
         );
         let v = value(&r, &near[0], &full);
         assert_eq!(v.ticks, 0.0, "{v:?}");
+    }
+
+    /// Wall 13 and the director's rule of Dec 4: a structure's food counts only while the bot is
+    /// hungry, or once the ready stocking has begun (gear reached), never on a full stomach
+    /// before it.
+    #[test]
+    fn food_counts_only_when_hungry_or_stocking() {
+        let r = rules().unwrap();
+        let near = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((20, 70, 0)),
+        );
+        let food = |want: &Want| {
+            value(&r, &near[0], want)
+                .parts
+                .iter()
+                .any(|(n, t)| n == "food" && *t > 0.0)
+        };
+        let at = |reached: Stage, hungry: bool| Want {
+            reached: Some(reached),
+            hungry,
+            ..Want::default()
+        };
+        assert!(!food(&at(Stage::StonePickaxe, false)), "full, before gear");
+        assert!(food(&at(Stage::StonePickaxe, true)), "hungry, before gear");
+        assert!(food(&at(Stage::Gear, false)), "stocking, from gear");
+        assert!(
+            !food(&at(Stage::Ready, true)),
+            "past ready: nothing to stock"
+        );
     }
 
     #[test]
@@ -2166,6 +2214,7 @@ mod tests {
             &seen[0],
             &Want {
                 reached: Some(Stage::StonePickaxe),
+                hungry: true,
                 food: 40,
                 ..Want::default()
             },
@@ -2216,6 +2265,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let iron = |m: &[Marker]| {
             let seen = read(&r, "minecraft:overworld", m);

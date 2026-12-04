@@ -223,6 +223,11 @@ ticks = 0
 [food]
 want = 32
 until = "ready"
+# Food is short from the ready stocking on (world::stage: gear, then ready's READY_FOOD), or
+# sooner only while hungry: the plan eats and hunts before then only under hungry_below
+# (config/goals.toml, hungry_below = 14). Director, Dec 4: a village for food only when short.
+from = "gear"
+hungry_below = 14
 ticks_per_point = 375
 # The safe foods the loot tables hold (world::stage::safe_food leaves out rotten flesh, spider eyes,
 # poisonous potatoes, suspicious stew and golden apples); each counts its nutrition (the jar).
