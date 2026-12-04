@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@68c87f01 clojurecraft@be85a92
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@d6a78576 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -64,6 +64,8 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - Soul sand is dry land for a trap to clear on.
 - **No X-ray at the door** (`lava_door_at`): only lava with an open face counts (`escape::exposed`); lava shut in round a one-wide tunnel is never seen (test `lava_shut_in_over_a_tunnel_is_not_at_the_door`).
 - **A notch before another bank**: once a bank is refused, a notch beside the body is tried before the next bank ("notch before another bank at …"), and a notch never opens a cell with water over or beside it (race 45343519424 lane 2 floated 21,000 ticks in an aquifer; test `water_far_from_any_bank_is_notched_beside_the_body`).
+- **A notch under a capped surface** (G3): the notch is looked for at the water's surface and a block under it (never lower than the cell over the feet), and only the cells it must dig are judged as holding water back: an open cell beside water holds nothing. A water column capped by a block has its surface at the cap; race 47267285102 lane 1 (jungle) held three bots afloat 24,000 ticks in a one-wide hole at (35, 57, -52) capped at y 59, the open cell (35, 58, -51) beside it under one dirt, every bank 3 over the feet refused in turn. Trail "notch under the surface: target …"; test `a_capped_water_hole_is_notched_a_block_under_its_cap`.
+- **A task cut by water refuses its block** (G3, `Plan` always-rows): a `Dig` or a `ToLog` walk cut by a water trap refuses its block, noted "refused X: its <task> cut by water" (race 47274016276 lane 2 rs-l02-b02: 122 escapes and 135 digs, each a swim to one stone and its dig, cut by the escape).
 
 
 ## Issue 56: the escape's pace

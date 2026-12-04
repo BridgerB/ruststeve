@@ -5,8 +5,8 @@ type: reference
 tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@a39208c4 clojurecraft@be85a92
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@d6a78576 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -59,7 +59,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **The retreat's path is noted** when it changes ("retreat path: routed / away steps / straight / held back", issue 70); its flee route asks for ground that runs on (`Goal::AwayOpen`) and is held inside `NEVER_CLOSE` down to `route_held_within` (4.5); with no route away from a never-fought foe it digs, walls or pillars its way out of the pocket (`retreat_out`); and a work site returned to with its foe beside it is held: [[retreat-loop]].
 - **A held-back retreat ends** (issue 70, wall L6). A Retreat from a kind that is fought ends after `retreat_stall_ticks` (600) held back with no gain of `retreat_stall_gain` (1 block, on the foe's distance or the feet) and no blow either way. It notes "retreat given up: held back" (`defend::StallMark`). The foe, never struck and the bot unhurt, is then left alone for `FAILURE_MEMORY_TICKS` unless its kind hits the bot. A never-fight retreat never ends this way. In race 46803680664 (lane 2), three bots shut in by the way out's walls stood held back from a spider at 7.2 for 19,000 ticks. Test: `crates/plan/tests/retreat_stall.rs`.
 - **Unreachable ranged foes**: one that a fight landed nothing on is left alone 600 ticks unless it comes within `defend_radius` (one bot fought one skeleton 51 times with no swing, wall 30).
-- **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16).
+- **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16). Not one whose feet are more than a strike's reach under the bot's with no safe step toward it (`defend::shooter_under`, G3 pocket): its fight would only give up "no way" after 20 ticks, and meanwhile cut the task it took over (race 47231802983: five skeletons 13 under a badlands pocket cut a bare-handed bot's stairs out every 100 to 180 ticks). The planner notes "shooter under the feet left" at most every 600 ticks.
 - **`never_fight`** kinds (creeper, warden) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
 - **Wardens** are never fought (the fleet safety fix): 500 health and 30 a hit (vanilla `Warden.createAttributes`); main 3cc8fc5b fought one twice in race 46214366003 (pale garden, lane 2, rs-l02-b10 at 44,180, rs-l02-b11 at 44,320) and both died. Test: `crates/plan/tests/warden.rs`.
 

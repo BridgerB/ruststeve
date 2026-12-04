@@ -5,8 +5,8 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@e9ebb9ec clojurecraft@be85a92
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@d6a78576 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -66,12 +66,16 @@ Every tick, before its task and before checking whether the aim is met, the plan
 The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is a structure, not a threshold.
 - **Relocate**: a goal aim's 12 failed walks relocate it (at most 6): failures and refused areas are forgotten and it explores from elsewhere. After the sixth it rests 600 ticks and starts again; only the log aim stops for good (wall 19).
 - **Explore fallbacks**: 48, then 16, then 8 blocks on each of four headings (a bot on a ledge or a shore has only a short way off, wall 7); then back along the **trail**, a mark every 200 ticks (60 kept), the newest at least 10 blocks off that a route reaches (wall 18).
+- **Stairs up the trail** (G3 pocket, `Plan::stairs_up_the_trail`): in the overworld, no walk ahead and none back along the trail, the bot cuts stairs (`dig_toward`, three stalls refuse it) toward the highest place it has stood, its start or a trail mark, more than a block over the feet; note "stairs up toward its own trail at". A bare-handed bot down a cave's 2- and 3-block drops cannot climb back: five to seven badlands bots a race sat 24,000 ticks in one pocket 7 under their start (docs/problems/iron-search.md).
 - **Swim** (walls 24, 26): giving up with water beside the feet, or an explore that finds no walk and no trail mark beside water, swims to dry footing 10 to 32 blocks across (`Task::Swim`, the escape's own swimming, [[escapes]]), done on that shore or after 1,200 ticks.
 - **Boat** (issue 73b): `Task::Boat` holds a `boat_trip::Trip` begun by the overland at an ocean: a walk to the shore, the boat used on the water a tick after the look, boarded by an interact, paddled to the far shore under a progress invariant (4 blocks in 100 ticks), left by shift, broken by blows and picked up; each phase writes a "boat:" note, the end "boat: trip ended <End>". Like a swim, a foe or hunger waits for the far shore.
 - **Stalled areas** (wall 25): a walk that fails `NoProgress` refuses its target's area (6 blocks), for good after 3 stalls there until a relocation; `NoPath` refuses the area only a while (another log of the tree may still have a way).
 - **Dangers** (wall 29): when a retreat from a `never_fight` mob ends, targets within `flee_clear` of where it was are refused 600 ticks ([[combat-and-pacing]]).
 - **Opportunity**: a block a goal's provide (or a `wants` item) will need dug, exposed within 6 with a route, is dug now rather than walked back for (wall 9).
 - **Dig toward**: a mine row whose nearest exposed block has no route digs toward it, with a 3-cut stall invariant (wall 11).
+- **A log given up** (G3, `Plan::log_walk_failed`): walks to one log that failed `NoPath` are counted through relocations (which forget every other refusal); at `LOG_GIVE_UP` (3) the log is skipped for the run, noted "log given up for the run" (race 47274016276 lane 2 rs-l02-b08: 68 log walks all `NoPath`, 15 to one crown log, no log in 36,000 ticks).
+- **A seen ledge** (G3, `seen_ledge_over`): with no place stood over the feet, the trail stairs aim at the highest seen standable cell within 8 on the plane and 16 up ("stairs up toward a seen ledge at"): a bot spawned on a one-wide canyon ledge idled 24,000 ticks with no task.
+- **A cut's end** (G3): a task replaced by one begun with no note of its own (a defend over stairs) ends "cut by <task>" with the new task's start note as the reason, never "- (-)".
 - **Watchdog**: no task done in 1,200 ticks ends the task in hand and plans again (wall 14).
 - **Table search**: a remembered table or furnace counts as near within 64, so a deep miner walks back to its own rather than planning a new one from surface wood (wall 22).
 
