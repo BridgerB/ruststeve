@@ -1806,4 +1806,9 @@ web_sword_acts = 8
 # can take about 40 redigs at worst; a redig task digs one placed gravel. 48: the 40 and a few
 # crafts, a judgement.
 arrow_acts = 48
+# Walls 24 to 26 (docs/problems/bow-mobs.md; the director, Dec 4: the bow and arrows into the
+# readiness stock): no craft cut for string (24), arrow acts spent only with a table at hand and
+# begun again after bow_retry (25), a kill's bow and arrows picked up with no bow held (26).
+# false: as before the walls (the paired races' off arm).
+supply = true
 # <<< 76

@@ -103,6 +103,13 @@ pub struct BowKitRules {
     pub web_sword_acts: u32,
     /// Acts begun at most to make arrows on the way with a bow held (wall 7).
     pub arrow_acts: u32,
+    // >>> supply (76, walls 24 to 26): the bow and arrows into the readiness stock.
+    /// Wall 24: no string hunt or tunnel cuts a running craft. Wall 25: arrow acts are spent only
+    /// with a table at hand (or wood for one), a remembered one walked to, and the acts begun
+    /// again after `bow_retry`. Wall 26: a bow or arrows lying from a kill are picked up with no
+    /// bow held. Off: as before the walls.
+    pub supply: bool,
+    // <<< supply
 }
 
 impl Default for BowKitRules {
@@ -142,6 +149,7 @@ impl Default for BowKitRules {
             bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
+            supply: false,
         }
     }
 }
@@ -292,6 +300,19 @@ pub struct BowKitState {
     pub crowd_refused: u32,
     /// The kit begun again before ready with string held (wall 18), once a run.
     pub reopened: bool,
+    // >>> supply (76, walls 24 to 26)
+    /// Wall 24: the craft start ticks a string hunt waited for (noted once each).
+    pub craft_waits: Vec<u64>,
+    /// Wall 25: the tick the arrow acts ran out (they begin again after `bow_retry`), the times
+    /// they began again, the arrow crafts held for a table (noted once a wait), and the walks
+    /// begun to a remembered table for arrows.
+    pub arrows_over_at: Option<u64>,
+    pub arrows_again: u32,
+    pub arrow_table_wait: bool,
+    pub arrow_table_walks: u32,
+    /// Wall 26: bows and arrows lying walked to with no bow held.
+    pub drop_picks: u32,
+    // <<< supply
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -784,6 +805,36 @@ impl Plan {
             );
             return Some(t);
         }
+        // >>> supply (76, wall 26): a skeleton's bow and arrows lying from a kill, picked up with
+        // no bow held. Arrows were wanted only with a bow held (wall 7), so a kill's arrows lay:
+        // 42 skeletons killed within 6 in seven races, arrows gained after 16, bones after 7
+        // (0 to 2 of each drop, so about 28 of each lay; 76f-scripts/skdrop.ts).
+        if r.supply {
+            let also: Vec<ItemKind> = std::iter::once(ItemKind::Bow)
+                .chain((craft::count(w, ItemKind::Arrow) < r.arrows).then_some(ItemKind::Arrow))
+                .collect();
+            let none = Wants {
+                string: false,
+                feathers: false,
+                flint: false,
+            };
+            if let Some(t) =
+                self.bow_kit_pick(w, &r, none, &also, tick, "a kill's drop, no bow held")
+            {
+                self.bow_kit.drop_picks += 1;
+                self.note(
+                    tick,
+                    "bow kit: drop pickup".to_owned(),
+                    format!(
+                        "pickup {} begun before the Nether; {} arrows held",
+                        self.bow_kit.drop_picks,
+                        craft::count(w, ItemKind::Arrow)
+                    ),
+                );
+                return Some(t);
+            }
+        }
+        // <<< supply
         // A seen cobweb on the way down (wall 4b: a mineshaft the caves cross), the sure source:
         // no fight, so taken here; spiders stay with the kit's own guards.
         let t = self.bow_kit_string_source(w, &r, 3 - string, false, tick)?;
@@ -826,9 +877,23 @@ impl Plan {
         let feathers = craft::count(w, ItemKind::Feather);
         let flint = craft::count(w, ItemKind::Flint);
         let gravel = craft::count(w, ItemKind::Gravel);
+        // >>> supply (76, wall 25)
+        if r.supply && self.bow_kit_arrows_again(w, r, tick) {
+            return None;
+        }
+        // <<< supply
         if feathers == 0 || flint + gravel == 0 || self.bow_kit.arrow_acts >= r.arrow_acts {
             return None;
         }
+        // >>> supply (76, wall 25)
+        if r.supply
+            && flint >= 1
+            && craft::count(w, ItemKind::Stick) >= 1
+            && let Some(t) = self.bow_kit_arrow_table(w, r, tick)
+        {
+            return t;
+        }
+        // <<< supply
         let t = self.bow_kit_make(
             w,
             r,
@@ -851,6 +916,102 @@ impl Plan {
         );
         Some(t)
     }
+
+    // >>> supply (76, wall 25)
+    /// The arrow acts ran out: noted once, and begun again `bow_retry` ticks on. Far-fortress
+    /// 47295301754 b03 spent its 48 acts by 40,300 (27 of them in one tick, the craft waiting
+    /// for a table it had no wood for) and held a bow, 6 feathers, 4 flint and 17 sticks to the
+    /// cap at 72,000 with no arrow. `true`: the acts are out this tick.
+    fn bow_kit_arrows_again(&mut self, w: &World, r: &BowKitRules, tick: u64) -> bool {
+        if self.bow_kit.arrow_acts < r.arrow_acts {
+            return false;
+        }
+        let Some(at) = self.bow_kit.arrows_over_at else {
+            self.bow_kit.arrows_over_at = Some(tick);
+            self.note(
+                tick,
+                "bow kit: arrows over".to_owned(),
+                format!(
+                    "{} acts spent; again in {} ticks; {}",
+                    self.bow_kit.arrow_acts,
+                    r.bow_retry,
+                    line(w, r)
+                ),
+            );
+            return true;
+        };
+        if tick < at.saturating_add(r.bow_retry) {
+            return true;
+        }
+        self.bow_kit.arrow_acts = 0;
+        self.bow_kit.arrows_over_at = None;
+        self.bow_kit.arrows_again += 1;
+        self.note(
+            tick,
+            "bow kit: arrows begun again".to_owned(),
+            format!(
+                "time {} of the run; {} ticks after the acts ran out; {}",
+                self.bow_kit.arrows_again,
+                tick - at,
+                line(w, r)
+            ),
+        );
+        false
+    }
+
+    /// Arrows are a 3x3 recipe: with flint, a feather and a stick held, the craft needs a table.
+    /// None held, none remembered within `TABLE_SEARCH`, and no wood for one: a table remembered
+    /// within `bow_table_reach` is walked to (as the bow's, wall 13), else the craft waits,
+    /// noted once a wait, and no act is spent (`Some(None)`). `None`: a table is at hand.
+    fn bow_kit_arrow_table(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        tick: u64,
+    ) -> Option<Option<Task>> {
+        let at_hand = craft::count(w, ItemKind::CraftingTable) > 0
+            || crate::base::planks_held(w) >= 4
+            || crate::base::logs_held(w) >= 1
+            || self.near_block(w, BlockKind::CraftingTable, tick).is_some();
+        if at_hand {
+            self.bow_kit.arrow_table_wait = false;
+            return None;
+        }
+        if let Some(c) =
+            self.near_block_within(w, BlockKind::CraftingTable, r.bow_table_reach, tick)
+        {
+            let mut walk = Walk::new(c, Goal::Near { pos: c, range: 3.0 }, Arrive::Goal, tick);
+            if walk.route_now(w, tick) && walk.ends_in_reach() {
+                self.bow_kit.arrow_table_walks += 1;
+                let d = w.body.map_or(0.0, |b| {
+                    dist(
+                        b.pos,
+                        [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+                    )
+                });
+                self.note(
+                    tick,
+                    format!("bow kit: to the table at {c:?} for arrows"),
+                    format!("{d:.0} off, walk {}", self.bow_kit.arrow_table_walks),
+                );
+                return Some(Some(Task::Explore(walk)));
+            }
+            self.refuse(c, tick);
+        }
+        if !self.bow_kit.arrow_table_wait {
+            self.bow_kit.arrow_table_wait = true;
+            self.note(
+                tick,
+                "bow kit: arrows wait for a table".to_owned(),
+                format!(
+                    "no table, planks or log held, none remembered; {}",
+                    line(w, r)
+                ),
+            );
+        }
+        Some(None)
+    }
+    // <<< supply
 
     /// The bow alone from 3 string held, where the bot stands (the win line's room row: a
     /// table placed or crafted from what is held, no trip for wood). Noted once when over.
@@ -1304,6 +1465,28 @@ impl Plan {
         {
             return None;
         }
+        // >>> supply (76, wall 24): a running craft is never cut for string. The bow's craft puts
+        // the string in the grid, so the count read under 3 and a tunnel toward a heard spider
+        // cut it (typecraft 47292498798 b11: 3 string at 67,840, "string 3 -> 1" in the grid at
+        // 67,880, a tunnel, dead to a spider at 69,380 with no bow).
+        if let Task::Craft(c) = &self.task {
+            let (started, recipe) = (c.started, c.recipe.clone());
+            if self.bow_kit_rules(tick).supply {
+                if recipe == "bow" && !self.bow_kit.craft_waits.contains(&started) {
+                    self.bow_kit.craft_waits.push(started);
+                    self.note(
+                        tick,
+                        "bow kit: string hunt waits for the craft".to_owned(),
+                        format!(
+                            "{recipe} begun at {started}; {} string held out of the grid",
+                            craft::count(w, ItemKind::String)
+                        ),
+                    );
+                }
+                return None;
+            }
+        }
+        // <<< supply
         // >>> spiders (76, wall 10): the string tunnel's stretch runs to its end.
         if let (Task::Stairs(st), Some(at)) = (&self.task, self.bow_kit.tunnel_at)
             && st.started == at
