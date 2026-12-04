@@ -669,8 +669,10 @@ impl Brew {
 /// Our own: tasks the Nether's brewing leg may begin, and its ticks from the first, before it is
 /// given up (a progress invariant: a leg that loops ends, noted). Six thousand ticks is five
 /// minutes: a wart walk, two crafts, two placings and two brews of 400 ticks fit three times.
+/// Issue 85c: doubled for the wart search (up to `wart_walks` walks of the fortress, about 400
+/// ticks each, race 47264521615) before the brews.
 pub const LEG_TASKS: u32 = 40;
-pub const LEG_CAP_TICKS: u64 = 6_000;
+pub const LEG_CAP_TICKS: u64 = 12_000;
 /// Our own: tasks the overworld's bottle detour may begin (its ticks are `detour_cap_ticks`).
 pub const DETOUR_TASKS: u32 = 30;
 /// Our own: the most ticks one bottle task is charged (a fight that cut it is not the bottles').
@@ -1077,6 +1079,18 @@ impl crate::Plan {
     /// no wart seen, the fortress is walked: to a nether brick floor seen (strict no X-ray) within
     /// `wart_search_reach`, the farthest on the plane from every cell walked from or to before
     /// (at least `WART_SEARCH_APART`), on a found route; at most `wart_walks` walks, over `engage_health`.
+    fn wart_search_waits(&self, w: &World) -> bool {
+        let Some(survival) = self.table.as_ref().map(|t| &t.survival) else {
+            return false;
+        };
+        self.potions.wart_walks < self.potions.rules.wart_walks
+            && w.stage_reached
+                .is_some_and(|s| s >= world::stage::Stage::Fortress)
+            && w.player
+                .health
+                .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
+    }
+
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
         use data::BlockKind as B;
         let rules = &self.potions.rules;
@@ -1299,6 +1313,24 @@ impl crate::Plan {
                     // Issue 85c: the fortress walked for a garden before the brewing ends.
                     if let Some(t) = self.wart_search(w, tick) {
                         return Some(t);
+                    }
+                    // Walks left but the health under the line: the leg waits for it, never ends
+                    // (race 47273409711: one walk, then "no wart" at 13 health after the blazes).
+                    if self.wart_search_waits(w) {
+                        if tick >= self.potions.wait_noted_at {
+                            self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
+                            self.note(
+                                tick,
+                                "wart search waits for health".to_owned(),
+                                format!(
+                                    "health {:?}; walk {} of {}",
+                                    w.player.health,
+                                    self.potions.wart_walks,
+                                    self.potions.rules.wart_walks
+                                ),
+                            );
+                        }
+                        return None;
                     }
                     return self.brew_over(w, tick, "no nether wart seen with a walk to it");
                 }
