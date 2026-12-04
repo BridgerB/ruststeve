@@ -191,6 +191,9 @@ pub struct Defend {
     pub foot: Option<crate::footwork::Move>,
     #[serde(default)]
     pub foot_counts: FootCounts,
+    /// The last footing went up a step (75c): its note is at the start of each.
+    #[serde(default)]
+    pub foot_climb: bool,
     /// The shield wanted up against a melee blow this tick, toward this yaw: the planner hands
     /// it to the shield (`shield::Duty::guard`).
     #[serde(default)]
@@ -205,10 +208,36 @@ pub struct Defend {
     pub dug_in_ticks: u32,
     #[serde(default)]
     pub swarm_noted: bool,
+    /// Ticks in a row an approaching foe out of reach has been let come.
+    #[serde(default)]
+    pub let_come: u64,
+    /// A crowd kept the fight from letting its foe come (noted once).
+    #[serde(default)]
+    pub crowd_noted: bool,
+    /// 75e: the foe blaze's touch clock (`footwork::BlazeClock`), the last blaze touch on the bot
+    /// read (its tick, and whether a read was made), and the stays in its touch while it is spent:
+    /// episodes, ticks, and whether one runs.
+    #[serde(default)]
+    pub blaze_clock: crate::footwork::BlazeClock,
+    #[serde(default)]
+    pub blaze_touch_read: (Option<u64>, bool),
+    #[serde(default)]
+    pub touch_stays: u32,
+    #[serde(default)]
+    pub touch_stay_ticks: u32,
+    #[serde(default)]
+    pub touch_staying: bool,
+    /// 75i: the burn's line was noted this defend.
+    #[serde(default)]
+    pub burn_noted: bool,
     // <<< footwork (75)
 }
 
 // >>> footwork (75)
+/// Ticks a foe out of reach is let come before it is closed in on: a zombie covers the last block
+/// and a half in about 13 (0.12 a tick, config/footwork.toml); three times that.
+const LET_COME_TICKS: u64 = 40;
+
 /// What a fight's footing did (`footwork::choose`), for the fight's note: ticks of each move
 /// in the foe's reach, the episodes of each (a change into it), and the blows the foe's kind
 /// landed on the bot while the fight was in reach.
@@ -223,6 +252,11 @@ pub struct FootCounts {
     pub stand_ticks: u32,
     pub stands: u32,
     pub taken: u32,
+    /// Back moves up a step (`Footing::climb`, 75c): ticks and episodes.
+    #[serde(default)]
+    pub climb_ticks: u32,
+    #[serde(default)]
+    pub climbs: u32,
 }
 // <<< footwork (75)
 
@@ -944,6 +978,31 @@ pub fn retreat_line(w: &World, rules: &SurvivalRules) -> f32 {
 /// The stance a foe of `kind` is met with: a retreat from a `never_fight` kind, under the danger
 /// line, and from a shooter at or under its own line (a fight begun at 9.9 with two blazes in
 /// touch ended in 20 ticks: blaze-fight wall 4).
+// >>> 75i
+/// The health the fight's lines read: the health, less `burn` while the bot is alight (footwork
+/// on). A bot hit by a fireball and burning at 9 is a bot at 4 that has not yet felt it.
+pub fn felt_health(w: &World) -> Option<f32> {
+    let h = w.player.health?;
+    let owed = crate::footwork::FootRules::compiled()
+        .ok()
+        .filter(|fr| fr.enabled && w.player.on_fire)
+        .map_or(0.0, |fr| fr.burn);
+    #[allow(clippy::cast_possible_truncation)]
+    Some(h - owed as f32)
+}
+
+/// Whether the burn alone puts the felt health at or under the danger line (the plain one,
+/// or a shooter's retreat line for `shooter`): the health itself is over it.
+pub fn burn_danger(w: &World, rules: &SurvivalRules, shooter: bool) -> bool {
+    let line = if shooter {
+        retreat_line(w, rules)
+    } else {
+        rules.danger_health
+    };
+    w.player.health.is_some_and(|h| h > line) && felt_health(w).is_some_and(|f| f <= line)
+}
+// <<< 75i
+
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
@@ -952,7 +1011,12 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         .ok()
         .and_then(|fr| crate::footwork::swarm(w, &fr))
         .is_some();
-    if rules.never_fight.contains(&kind) || in_danger(w, rules) || hurt || swarmed {
+    if rules.never_fight.contains(&kind)
+        || in_danger(w, rules)
+        || hurt
+        || swarmed
+        || burn_danger(w, rules, rules.ranged.contains(&kind))
+    {
         Stance::Retreat
     } else {
         Stance::Fight
@@ -1007,6 +1071,20 @@ impl Defend {
     }
 
     pub fn new(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
+        let mut d = Self::begun(w, foe, kind, rules, tick);
+        // 75i: a fight not begun while the burn puts the bot under its line, noted.
+        if burn_danger(w, rules, rules.ranged.contains(&kind)) {
+            d.burn_noted = true;
+            d.notes.push(format!(
+                "footwork: burning at health {:?}: it counts as {:?}; {kind:?} {foe} not fought",
+                w.player.health,
+                felt_health(w)
+            ));
+        }
+        d
+    }
+
+    fn begun(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let stance = stance_for(w, kind, rules);
         Self {
             foe,
@@ -1065,11 +1143,20 @@ impl Defend {
             side: crate::footwork::Side::default(),
             foot: None,
             foot_counts: FootCounts::default(),
+            foot_climb: false,
             guard_yaw: None,
             dig_in: None,
             dig_in_failed: false,
             dug_in_ticks: 0,
             swarm_noted: false,
+            let_come: 0,
+            crowd_noted: false,
+            blaze_clock: crate::footwork::BlazeClock::default(), // 75e
+            blaze_touch_read: (None, false),                     // 75e
+            touch_stays: 0,                                      // 75e
+            touch_stay_ticks: 0,                                 // 75e
+            touch_staying: false,                                // 75e
+            burn_noted: false,                                   // 75i
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1335,6 +1422,73 @@ impl Defend {
         }
     }
 
+    // >>> 75e
+    /// The foe blaze's flag and its touches on the bot, into its clock: a touch is a new hit of
+    /// `mob_attack` by a blaze since the last read (the first read only marks where it stands).
+    fn read_blaze_clock(&mut self, w: &World, tick: u64) {
+        let charged = w
+            .entities
+            .get(&self.foe)
+            .is_some_and(world::Entity::blaze_charged);
+        let last = w
+            .hits
+            .iter()
+            .rev()
+            .find(|h| h.cause == Some(EntityKind::Blaze) && h.damage_type.contains("mob_attack"))
+            .map(|h| h.at_tick);
+        let (was, read) = self.blaze_touch_read;
+        let touched = read && last.is_some() && last != was;
+        self.blaze_touch_read = (last, true);
+        self.blaze_clock.read(charged, touched, tick);
+    }
+
+    /// Whether the bot stays where it is in a blaze's touch, striking, instead of stepping off
+    /// (the keep-off, blaze-fight wall 4): the one in touch at `at` is the foe, footwork is on, and
+    /// the foe's clock says its touch cannot land within `blow_window` (it touched, or its volley
+    /// ended, a moment ago). Noted at each start and counted.
+    fn stays_in_touch(&mut self, w: &World, at: [f64; 3], tick: u64) -> bool {
+        let foe_at = w.entities.get(&self.foe).map(|e| e.pos);
+        let stay = self.kind == EntityKind::Blaze
+            && foe_at == Some(at)
+            && crate::footwork::FootRules::compiled().is_ok_and(|fr| {
+                fr.enabled
+                    && matches!(
+                        self.blaze_clock.next(&fr.blaze, tick),
+                        crate::strike::FoeNext::Due(n) if n > fr.blow_window
+                    )
+            });
+        if stay {
+            self.touch_stay_ticks += 1;
+            if !self.touch_staying {
+                self.touch_stays += 1;
+                let next = crate::footwork::FootRules::compiled()
+                    .map(|fr| self.blaze_clock.next(&fr.blaze, tick))
+                    .ok();
+                self.notes.push(format!(
+                    "footwork: stay in the touch of {:?} {}, its touch spent ({next:?}, {:?})",
+                    self.kind, self.foe, self.blaze_clock.turned
+                ));
+            }
+        }
+        self.touch_staying = stay;
+        stay
+    }
+    // <<< 75e
+
+    /// Whether the fight's foe is the only melee mob within the swarm radius; a crowd is noted
+    /// once (`footwork: a crowd of N, its foe not let come`).
+    fn lone_foe(&mut self, w: &World, fr: &crate::footwork::FootRules) -> bool {
+        let n = crate::footwork::melee_near(w, fr, fr.swarm.radius).len();
+        if n > 1 && !self.crowd_noted {
+            self.crowd_noted = true;
+            self.notes.push(format!(
+                "footwork: a crowd of {n} melee foes within {}, {:?} {} not let come",
+                fr.swarm.radius, self.kind, self.foe
+            ));
+        }
+        n <= 1
+    }
+
     /// The tick's footing applied: its keys on the fight's controls (facing the foe), its side
     /// kept, the shield asked up for a guard, its counts, and a note when the move changes.
     fn footwork(&mut self, f: crate::footwork::Footing, toward: f64, face: Controls) -> Controls {
@@ -1366,15 +1520,33 @@ impl Defend {
                 counts.stands += u32::from(changed);
             }
         }
+        // 75c: a back move up a step, noted at each start (the previous tick's move was not one).
+        if f.climb {
+            let counts = &mut self.foot_counts;
+            counts.climb_ticks += 1;
+            if !self.foot_climb {
+                counts.climbs += 1;
+                self.notes.push(format!(
+                    "footwork: back up a step from {:?} {}, {:+.2} outside its reach, its blow {}",
+                    self.kind,
+                    self.foe,
+                    f.gap,
+                    f.due
+                        .map_or("not seen yet".to_owned(), |n| format!("due in {n}"))
+                ));
+            }
+        }
+        self.foot_climb = f.climb;
         if changed && f.mv != Move::Hold {
             self.notes.push(format!(
-                "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}",
+                "footwork: {} on {:?} {}, {:+.2} outside its reach, its blow {}{}",
                 f.mv.word(),
                 self.kind,
                 self.foe,
                 f.gap,
                 f.due
-                    .map_or("not seen yet".to_owned(), |n| format!("due in {n}"))
+                    .map_or("not seen yet".to_owned(), |n| format!("due in {n}")),
+                if f.off_level { ", off its level" } else { "" }
             ));
         }
         self.foot = Some(f.mv);
@@ -1383,6 +1555,7 @@ impl Defend {
             back,
             left,
             right,
+            jump: face.jump || f.climb,
             sprint: false,
             ..face
         }
@@ -1576,6 +1749,7 @@ impl Defend {
                 own.unwrap_or(f64::NAN)
             ));
             self.foe = id;
+            self.blaze_clock = crate::footwork::BlazeClock::default(); // 75e
             self.kind = kind;
             self.stance = stance_for(w, kind, rules);
             self.last_health = mob_health(w, id);
@@ -1605,6 +1779,10 @@ impl Defend {
             .is_some_and(world::Entity::blaze_charged)
         {
             self.charged_ticks += 1;
+        }
+        // 75e: the foe blaze's touch clock, read every tick of the fight.
+        if self.kind == EntityKind::Blaze {
+            self.read_blaze_clock(w, tick);
         }
         let d = distance(body.pos, pos);
         let never = rules.never_fight.contains(&self.kind);
@@ -1674,7 +1852,20 @@ impl Defend {
                     self.kind, self.foe, w.player.health
                 ));
             }
+            // 75i: the burn counted, noted once.
+            let burned = burn_danger(w, rules, shooter);
+            if burned && !self.burn_noted {
+                self.burn_noted = true;
+                self.notes.push(format!(
+                    "footwork: burning at health {:?}: it counts as {:?}; {:?} {} not fought on",
+                    w.player.health,
+                    felt_health(w),
+                    self.kind,
+                    self.foe
+                ));
+            }
             if in_danger(w, rules)
+                || burned
                 || hurt
                 || stale
                 || swarmed.is_some()
@@ -2127,6 +2318,7 @@ impl Defend {
                     self.notes
                         .push(format!("struck {id} in reach, not {}", self.foe));
                     self.foe = id;
+                    self.blaze_clock = crate::footwork::BlazeClock::default(); // 75e
                     self.last_health = mob_health(w, id);
                     self.faced_at = None;
                     let at = w.entities.get(&id).map_or(pos, |e| e.pos);
@@ -2215,9 +2407,11 @@ impl Defend {
                 }
                 // A shooter in touch is stepped away from, the strikes going on: its touch costs
                 // more than its fireballs (blaze-fight wall 4).
+                // 75e: not while the foe blaze's touch is spent (`stays_in_touch`): it is struck.
                 let face = match self
                     .in_touch(w, body.pos)
                     .filter(|_| shooter && rules.shooter_keep_off)
+                    .filter(|at| !self.stays_in_touch(w, *at, tick))
                 {
                     Some(at) => {
                         let away = (yaw_to(body.pos, middle(at)) + 180.0) % 360.0;
@@ -2271,6 +2465,50 @@ impl Defend {
                         );
                     }
                 }
+                // >>> footwork (75): a melee foe coming is met from where the bot stands, backing
+                // out of its reach when it must (docs/problems/footwork.md "The close-in"). A lone
+                // foe only: in a crowd the wait let the others strike (75b, paired race 47024662555).
+                if out_of_reach
+                    && !shooter
+                    && let Ok(fr) = crate::footwork::FootRules::compiled()
+                    && fr.enabled
+                    && crate::footwork::gap(w, self.foe, &fr).is_some_and(|g| g < fr.let_come)
+                    && self.lone_foe(w, &fr)
+                    && let Some(f) = crate::footwork::choose(
+                        w,
+                        &body,
+                        &crate::footwork::Foe {
+                            pos,
+                            kind: self.kind,
+                            next: crate::strike::FoeNext::Unknown,
+                        },
+                        self.side,
+                        crate::shield::held(w),
+                        &fr,
+                    )
+                {
+                    self.faced_at = None;
+                    if self.let_come == 0 {
+                        self.notes.push(format!(
+                            "footwork: let {:?} {} come, {:+.2} outside its reach",
+                            self.kind, self.foe, f.gap
+                        ));
+                    }
+                    self.let_come += 1;
+                    let f = match f.mv {
+                        crate::footwork::Move::Circle(_) => crate::footwork::Footing {
+                            mv: crate::footwork::Move::Hold,
+                            ..f
+                        },
+                        _ => f,
+                    };
+                    // A foe that does not come is closed in on after all.
+                    if self.let_come <= LET_COME_TICKS {
+                        let c = self.footwork(f, toward, face);
+                        return (c, None, DefendStatus::Running);
+                    }
+                }
+                // <<< footwork (75)
                 if out_of_reach {
                     // Close in, facing it, unless lava or a deep drop lies between: then wait for
                     // it facing it (wall 29). A shooter's fight steps only onto a floor, never
@@ -2331,6 +2569,7 @@ impl Defend {
                     );
                 }
                 self.no_way = 0;
+                self.let_come = 0;
                 if let Some(wp) = crate::hunt::weapon(w) {
                     match hold::toward(w, wp) {
                         Hold::Held | Hold::Missing => {}
@@ -2436,7 +2675,7 @@ impl Defend {
                 // out of its reach while its blow is due, across its approach while the charge
                 // fills, the shield up with no way back.
                 let footing = match crate::footwork::FootRules::compiled() {
-                    Ok(fr) if !shooter => crate::footwork::choose(
+                    Ok(fr) if !shooter && fr.enabled => crate::footwork::choose(
                         w,
                         &body,
                         &crate::footwork::Foe {
@@ -2469,6 +2708,7 @@ impl Defend {
                     Some(f) => self.footwork(f, toward, face),
                     None => {
                         self.foot = None;
+                        self.foot_climb = false;
                         face
                     }
                 };
