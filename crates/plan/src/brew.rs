@@ -754,6 +754,16 @@ pub fn by_water(w: &World, (x, y, z): Cell) -> bool {
         })
 }
 
+/// The feet's cell or the one over it holds water (wall 14).
+pub fn feet_in_water(w: &World) -> bool {
+    w.body.is_some_and(|b| {
+        let (x, y, z) = crate::path::feet_cell(b.pos);
+        [y, y + 1]
+            .iter()
+            .any(|y| w.block_at(world::BlockPos::new(x, *y, z)) == Some(data::BlockKind::Water))
+    })
+}
+
 fn seen_within(w: &World, kinds: &[data::BlockKind], reach: f64) -> Vec<Cell> {
     crate::exposed_near_admitted(w, kinds)
         .0
@@ -1261,6 +1271,21 @@ impl crate::Plan {
             if crate::smelt::fuels_held(w).is_empty() {
                 return None;
             }
+            // Wall 14: never from the water. A furnace put down from the water goes on the bank
+            // the escape needs, and the smelt keeps the feet there (race 47247949954 b03 dug its
+            // sand from the shallows, put the furnace on the bank and was soaked 340 ticks on).
+            if feet_in_water(w) {
+                self.potions.wet_sand_left += 1;
+                self.note(
+                    tick,
+                    "glass waits for dry feet".to_owned(),
+                    format!(
+                        "{sand} sand held, the feet in water; {} times in the run",
+                        self.potions.wet_sand_left
+                    ),
+                );
+                return None;
+            }
             if let Some(f) = self.at_hand(w, B::Furnace, tick) {
                 let r = data::generated::recipes::SMELTING
                     .iter()
@@ -1680,6 +1705,29 @@ mod tests {
         put(&mut w, (-1, 62, 0), data::BlockKind::Sand);
         put(&mut w, (0, 63, 0), data::BlockKind::Water);
         assert!(by_water(&w, (0, 62, 0)), "over it");
+    }
+
+    /// gen-g4 wall 14: no glass furnace is put down from the water; on dry feet it is.
+    #[test]
+    fn glass_waits_for_dry_feet() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Sand, 3);
+        give(&mut w, 38, ItemKind::Furnace, 1);
+        give(&mut w, 39, ItemKind::Coal, 2);
+        let pos = BlockPos::new(0, 64, 0);
+        let water = data::BlockKind::Water.info().map_or(0, |i| i.default_state);
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, water);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "feet in water");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass waits for dry feet"))
+        );
+        w.overlay.entry(pos.chunk()).or_default().insert(pos, 0);
+        assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Place(_))));
     }
 
     /// Issue 85b: bare after a respawn (no pickaxe), no bottle step at all.
