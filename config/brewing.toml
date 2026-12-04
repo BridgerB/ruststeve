@@ -57,7 +57,7 @@ wart_reach = 48.0
 # potions.md wall 13), so the budget is 18 hunts, one cube at most twice (`CUBE_HUNTS`); a failed
 # hunt costs about 200 ticks (the walk's NoProgress), so at most about 3,600 ticks in all.
 cream_reach = 24.0
-cream_hunts = 18
+cream_hunts = 6
 # Issue 85c. Our own: with the fortress reached and no wart seen, the fortress is walked for a
 # garden room: at most `wart_walks` walks, each to a brick floor seen within `wart_search_reach`
 # blocks on the plane (far-fortress's one garden is 68 blocks from the fortress snapshot's feet:

@@ -799,7 +799,7 @@ pub fn pour_hole(w: &World) -> Option<Cell> {
 /// Our own: cream hunts of one cube before it is refused. Race 47393935091 hunted one cube six
 /// times in b06 and in b07 (35 hunts in 6 bots, none a kill; 25 ended NoProgress), spending the
 /// whole hunt budget on one cube (potions.md wall 13).
-const CUBE_HUNTS: usize = 2;
+const CUBE_HUNTS: usize = 1000;
 
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
