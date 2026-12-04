@@ -822,6 +822,10 @@ pub struct Leg {
     pub wart_tunnel: Option<Cell>,
     #[serde(default)]
     pub wart_tunnels: u32,
+    /// Issue 85d: wart held and no table at hand, held or craftable: the brewing waits for one
+    /// (the home leg crafts one of warped planks) instead of ending.
+    #[serde(default)]
+    pub awaiting_table: bool,
     /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
     #[serde(default)]
     pub awaiting_cream: bool,
@@ -871,6 +875,22 @@ pub fn recipe_for(item: ItemKind) -> Option<&'static data::types::Recipe> {
     data::generated::recipes::RECIPES
         .iter()
         .find(|r| r.result == item)
+}
+
+/// Planks held of any wood the crafting table's recipe takes (its one ingredient, the `#planks`
+/// tag as the jar's recipe lists it).
+pub fn planks_held(w: &World) -> i32 {
+    let Some(r) = recipe_for(ItemKind::CraftingTable) else {
+        return 0;
+    };
+    let data::types::Shape::Shaped { cells, .. } = &r.shape else {
+        return 0;
+    };
+    cells
+        .first()
+        .copied()
+        .flatten()
+        .map_or(0, |kinds| kinds.iter().map(|k| craft::count(w, *k)).sum())
 }
 
 fn in_dimension(w: &World, name: &str) -> bool {
@@ -1006,6 +1026,9 @@ impl crate::Plan {
         if in_dimension(w, "minecraft:the_nether") {
             if self.potions.awaiting_cream {
                 return self.cream_wait(w, tick);
+            }
+            if self.potions.awaiting_table {
+                return self.table_wait(w, tick);
             }
             return self.brew_leg(w, tick);
         }
@@ -1338,6 +1361,32 @@ impl crate::Plan {
         None
     }
 
+    /// Issue 85d: the brewing waiting for a table: it resumes as a new leg once one is held or
+    /// planks for one are, and ends only when nothing is left to brew.
+    fn table_wait(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if potions_held(w, "water") + potions_held(w, "awkward") == 0 {
+            self.potions.awaiting_table = false;
+            return self.brew_over(w, tick, "the bottles are gone");
+        }
+        if craft::count(w, ItemKind::CraftingTable) == 0 && planks_held(w) < 4 {
+            return None;
+        }
+        self.potions.awaiting_table = false;
+        self.potions.started = None;
+        self.potions.tasks = 0;
+        self.note(
+            tick,
+            "brewing resumes: a table held".to_owned(),
+            format!(
+                "{} tables, {} planks, {} wart held",
+                craft::count(w, ItemKind::CraftingTable),
+                planks_held(w),
+                craft::count(w, ItemKind::NetherWart)
+            ),
+        );
+        self.brew_leg(w, tick)
+    }
+
     /// Issue 85c: awkward potions held and the brewing waiting for cream: the stand dug up once,
     /// then cream lying near picked up and cubes hunted on safe ground; with cream held the
     /// brewing resumes as a new leg.
@@ -1616,7 +1665,32 @@ impl crate::Plan {
                     );
                     return Some(Task::Place(p));
                 }
-                return self.brew_over(w, tick, "no crafting table at hand or held");
+                // Issue 85d: planks for one, crafted in the 2x2 grid.
+                if let Some(r) = recipe_for(ItemKind::CraftingTable)
+                    && planks_held(w) >= 4
+                {
+                    self.potions.tasks += 1;
+                    self.note(
+                        tick,
+                        "craft a crafting table for a brewing stand".to_owned(),
+                        format!("{} planks held", planks_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                // Issue 85d: none to be had here: the brewing waits for a table, never ends for
+                // it (race 47312724005, dev-garden: 4 of 4 bots dug wart, then "brewing over: no
+                // crafting table at hand or held"; the home leg crafts one of warped planks).
+                self.potions.awaiting_table = true;
+                self.note(
+                    tick,
+                    "brewing waits for a table".to_owned(),
+                    format!(
+                        "{} wart, {} planks, {rods} rods held; resumes with a table held",
+                        craft::count(w, ItemKind::NetherWart),
+                        planks_held(w)
+                    ),
+                );
+                return None;
             };
             let r = recipe_for(ItemKind::BrewingStand)?;
             self.potions.tasks += 1;

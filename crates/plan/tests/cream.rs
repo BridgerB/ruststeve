@@ -308,3 +308,56 @@ fn empty_wart_searches_count_once_a_span() {
     assert_eq!(p.potions.wart_none, 1, "{all:#?}");
     assert!(!p.potions.over, "{all:#?}");
 }
+
+/// Issue 85d: wart and rods held, no table and no planks: the brewing waits for a table instead
+/// of ending; with one held it resumes, noted; with four planks it crafts one (race 47312724005,
+/// dev-garden: 4 of 4 bots dug wart, then ended "no crafting table at hand or held").
+#[test]
+fn no_table_waits_then_resumes() {
+    let wart_world = |extra: Option<(ItemKind, i32)>| {
+        let mut w = nether_of(BlockKind::NetherBricks);
+        w.stage_reached = Some(world::stage::Stage::Fortress);
+        w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+        w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+        w.inventory.slots.insert(39, (ItemKind::Blackstone, 33));
+        if let Some(e) = extra {
+            w.inventory.slots.insert(40, e);
+        }
+        for _ in 0..64 {
+            w.look_round();
+        }
+        w
+    };
+    let mut w = wart_world(None);
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("brewing waits for a table")),
+        "{all:#?}"
+    );
+    assert!(p.potions.awaiting_table, "{all:#?}");
+    assert!(!p.potions.over, "{all:#?}");
+
+    w.inventory.slots.insert(40, (ItemKind::CraftingTable, 1));
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing resumes: a table held")),
+        "{all:#?}"
+    );
+    assert!(!p.potions.awaiting_table, "{all:#?}");
+
+    let mut w = wart_world(Some((ItemKind::WarpedPlanks, 4)));
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("craft a crafting table for a brewing stand")),
+        "{all:#?}"
+    );
+}
