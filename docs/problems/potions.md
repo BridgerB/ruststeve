@@ -32,6 +32,7 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Needs:** a second world's bot at the fortress holding water bottles.
 - **Recorded failure:** every late snapshot on typecraft, pale-garden and cold since Dec 2 (16 nether, fortress and spawner snapshots read) holds no potion. The typecraft ready snapshot of race 47244713296 (lane 0) holds 3 glass bottles, unfilled: its bot (b06) tried one water source with no way to it nine times (`scoop failed: NoWay`) until the detour's cap, while the bottle branch ignored refusals. Pale-garden's lane of race 47099898451 saw no sand at all.
 - **Fix (first):** a bottle fill passes sources refused a while. Judged by racing typecraft from that ready snapshot.
+- **Fix (second):** the bottles need no water seen: with a water bucket held (every portal kit holds one), a hole is dug beside the feet, the bucket poured in, the bottles filled there, the water scooped back (`pour_step`, `pour_back`; tests/pour.rs).
 
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
