@@ -636,6 +636,22 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// `explore_walk`'s legs begun along a quarter (`Plan::explore_ahead`) and its `Afar`
+    /// fallbacks (fortress-search.md wall 9).
+    #[serde(default)]
+    pub ahead_legs: u32,
+    #[serde(default)]
+    pub any_legs: u32,
+    /// Raw meat cooked at a furnace right after another smelt (`Plan::after_smelt`,
+    /// fortress-search.md wall 10).
+    #[serde(default)]
+    pub side_cooks: u32,
+    /// A cook on the way waits for the next choice (`Plan::choose`) with no window open.
+    #[serde(default)]
+    pub cook_due: bool,
+    /// Walks away to climb to the surface from elsewhere (`SURFACE_MOVES`, wall 11).
+    #[serde(default)]
+    pub surface_moves: u32,
     // <<< gen-g4
 }
 

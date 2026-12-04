@@ -356,3 +356,70 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
         .unwrap_or_else(|| panic!("{walk}"));
     assert!(x.abs() >= 8, "{walk}");
 }
+
+/// Fortress-search.md wall 9: `explore_walk`'s leg holds the heading's quarter. In a cavern,
+/// the heading 0 (+z): the leg is `Goal::Ahead` along +z, 44 gained, its target 48 on, never an
+/// `Afar` leg that may end back where the last one began (race 46226837408 lane 1 paced so for
+/// 9,000 ticks).
+#[test]
+fn explore_legs_hold_a_quarter() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let w = load(&s, [0.5, 58.0, 0.5]);
+    let mut p = searcher();
+    p.heading = 0.0;
+    let t = p.explore_ahead(&w, 0, "test");
+    let n = notes(&p);
+    let Some(Task::Explore(walk)) = t else {
+        panic!("{t:?} {n:#?}");
+    };
+    assert!(
+        matches!(
+            walk.goal,
+            plan::path::Goal::Ahead {
+                dir: (0, 1),
+                gain: 44,
+                ..
+            }
+        ),
+        "{:?} {n:#?}",
+        walk.goal
+    );
+    assert_eq!(walk.target, (0, 58, 48), "{n:#?}");
+    assert_eq!(p.travel.ahead_legs, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.contains("ahead on the quarter (0, 1), 48 blocks")),
+        "{n:#?}"
+    );
+}
+
+/// Wall 12: at the danger line under rock no leg ahead is walked into ground not yet seen (race
+/// 47192183444 b11 died so at 3.9 health); over the line the same cavern gets its leg.
+#[test]
+fn no_leg_ahead_under_rock_at_the_danger_line() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    let health = |w: &mut World, health: f32| {
+        w.step(&Event::Packet(S2c::SetHealth {
+            health,
+            food: 11,
+            saturation: 0.0,
+        }));
+    };
+    health(&mut w, 3.9);
+    let mut p = searcher();
+    p.heading = 0.0;
+    let t = p.explore_ahead(&w, 0, "test");
+    let n = notes(&p);
+    assert!(t.is_none(), "{t:?} {n:#?}");
+    assert_eq!(p.travel.ahead_legs, 0);
+    assert!(
+        n.iter()
+            .any(|n| n.contains("no leg ahead under rock at the danger line")),
+        "{n:#?}"
+    );
+    health(&mut w, 15.0);
+    let t = p.explore_ahead(&w, 20, "test");
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?}");
+    assert_eq!(p.travel.ahead_legs, 1);
+}
