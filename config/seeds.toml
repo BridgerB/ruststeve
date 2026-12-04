@@ -162,3 +162,12 @@ tests = "structures near spawn: a beached shipwreck's treasure chest (123 blocks
 name = "shore-wreck"
 value = 121
 tests = "structures near spawn: a shipwreck's treasure chest (87 blocks, y 61)"
+
+[[seed]]
+# Issue 84: a ruined portal's chest 38 blocks from spawn at the surface (scout probe 47111530059,
+# `results region-loot`: chests/ruined_portal at (22, 64, 14); spawn (-16, 80, 16)). Shore-wreck's
+# wreck (87 blocks) was seen by no one-bot lane in 5, so the judge needs a seed where one bot sees
+# the structure (LOOP section 2.4). It tests a ruin's iron nuggets for the iron kit.
+name = "near-ruin"
+value = 144
+tests = "structures near spawn: a ruined portal's chest (38 blocks, y 64)"
