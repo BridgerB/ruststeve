@@ -626,6 +626,17 @@ pub struct Travel {
     #[serde(default)]
     pub search_leg: Option<Cell>,
     // <<< G4
+    // >>> gen-g4: fortress breaches begun (`Plan::fortress_breach`).
+    #[serde(default)]
+    pub breaches: u32,
+    /// The explore legs' progress invariant (`explore_stuck`).
+    #[serde(default)]
+    pub stuck: crate::explore_stuck::Stuck,
+    /// Bricks the spawner search's corridor walk tried, and the tick each may be tried again:
+    /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
+    #[serde(default)]
+    pub corridor_tried: Vec<(Cell, u64)>,
+    // <<< gen-g4
 }
 
 /// What a stretch of route does, for the note: "stairs up", "level" or "stairs down".

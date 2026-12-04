@@ -65,6 +65,54 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Only two worlds, and one snapshot from before gen-xray.** The far-fortress snapshot (race 46226837408) ran on 07c2a897, gen-xray's merge. The typecraft snapshot (race 46213510644) ran on b168f144, which does not hold gen-xray, so its memory may carry X-ray cells. Both typecraft arms' code holds the seeded-memory fix (78a28c12: seeded sightings are untrusted until seen).
 - **Every arm ran before the flood fix** (0f4df435, lava stops the sight flood): the walk could see bricks through lava then.
 
+### 3. Caverns tunnelled round by hand (gen-g4, from the same three races' ledgers)
+- **Read** (all "search leg: no open way" notes of races 46907034154, 46923331619 and 46932064245, 41 bots, 1,175 legs): the far walk had a found route in 543 of them, 21 with 7 to 10 bridge cells, 49 with 11 to 20, 109 with 21 to 40, 213 with 41 to 80 and 151 with more; it was refused by `far_bridges` 6 every time, and the leg was tunnelled. A found far walk of that many bridges is a cavern or a lava sea's open air across the leg: the one place a look's rays reach 128 blocks. The tunnel went round it in rock, mostly by hand (the senses' "picks 0" from about tick 5,000).
+- **Cause (hypothesis until counted):** the cap keeps the search blind and slow. Bridging needs no pickaxe; netherrack filler is plentiful (283 to 586 held).
+- **Fix** (gen-g4): `far_bridges` 48, a leg's length; still found routes only, `keep` 32 held back. The note is "search leg by far walk toward … N to bridge".
+
+### 4. Far walks down to the lava sea (race 47055356172, 421ada35, A)
+- **A** (far_bridges 48; far-fortress snapshot race-46226837408 lane 1, 1 lane of 8 bots, cap 48,000): fortress 2 of 8, at 10,220 and 10,260 (both the north fortress); 4 deaths: a piglin's spear (b02), a ghast's fireball (b05, 19 far-walk notes), fire (b06, 11 far-walk notes, at y 33 by the sea), a ghast's fireball (b07, at about 2,440 ticks). The far walk fired in all 8 bots.
+- **Cause (b06):** the leg's goal is a plane goal, so a route may end, or pass, far under the band, down by the lava sea.
+- **Fix B** (`[fortress_search] walk_floor` 48, the fortress band's floor): a leg's walk route whose feet pass under it is refused (note "walk: dips to y N under 48") and the leg tunnelled.
+
+### 5. At the fortress, no spawner and nothing more to see (race 47055356172)
+- **Read** (b01's ledger): the tunnel struck bricks at (-42, 43, -366), the pillar's foot under the north fortress (the fortress's bricks at y 58); the stage went to `fortress` at 10,220. Then 23,000 ticks of "explore … (no spawner and no unvisited bricks in view)" back and forth along x -41 from z -285 to -349 at y 43 to 45. Every brick seen had been stood near; the fortress, hollow, lay in rock above, unseen.
+- **Fix C** (`plan::fortress_breach`): with no spawner on record and every brick seen stood near, the highest brick seen within 3 chunks is dug (or tunnelled to), then the next highest, up the pillar and into the corridors, 48 at most a run. Notes "fortress breach: dig the brick at …" and "fortress breach: no way to the brick at …".
+- **Pair** (far-fortress, the fortress snapshot of race 47055356172 lane 0, 1 lane of 8 bots, cap 24,000): C 304fa224 (race 47065124190) **spawner 2 of 8**, at 11,820 and 15,300, 1 death (a blaze's fireball at the spawner); main 46b17553 (race 47065128675) **spawner 0 of 8**, 0 deaths, all 8 pacing at y 43 under the fortress to the cap. The breach fired in all 8 C bots (6 to 48 dig notes a bot); they stood among 1,100 to 6,100 bricks seen by the cap. The far-fortress frontier moves to the C race's spawner snapshot (strict no X-ray).
+
+### 6. Explore legs that never got farther (race 47126571691, before C was on main)
+- **Read** (the fortress snapshot of race 46868574843 lane 0, far-fortress, 1 lane of 14, cap 24,000; issue 75's footwork arm, the switch the only change): 10 of 14 bots wrote "explore to … failed: NoPath (turn the heading a quarter)" 252 to 365 times each, from one cell near (-35, 61, -368) beside the bricks at (-35, 58, -370), until the cap; 5 of 14 met the spawner. Its pair 47126578941 (the switch off) had 0 such lines and 12 of 14. Footwork is not the cause: the run had no fight and no footwork note. Both arms entered the spawner search from the same pocket (the seeded bricks admitted at 340 to 1,660); the off arm's first explore walks moved (NoProgress after 200 ticks, the feet carried off to the corridors at z -397), the on arm's failed NoPath in 20 to 40 ticks and the feet never left. Which of the two a bot got is chance on one tree; the loop it fell into is structural.
+- **Cause, two parts.** (1) The corridor walk `refuse`d every brick it tried before the route came back, so the dig toward the nearest brick right after it was always refused (dead code), and the breach (C, not in that race) filters refused bricks too: with every brick tried, both saw none. (2) Explore legs had no progress invariant: a failed leg turned the heading a quarter and the next leg left from the same feet, forever.
+- **Fix D** (`plan::explore_stuck`): the corridor walk keeps its own list of bricks tried (`Travel::corridor_tried`, 600 ticks), so the dig and the breach still see them; and failed explore legs with the feet within 8 of where the run of failures began are counted (`Travel::stuck`), and at 4 (a full turn) the spawner search cuts the search tunnel instead of another walk. Note "explore legs stuck: the search tunnel instead".
+
+### 7. Inside the fortress, a brick at a time (race 47065124190 b03, C)
+- **Read**: with 4,754 bricks seen, the corridor walk went to (-49, 59, -415), then -50, -51, -52, -53 at 13,700 to 13,740, each "explored after 0 ticks". "Stood near" read only the trail, a mark every 200 ticks, so a walk of 0 to 40 ticks left none and the brick beside the feet was always the nearest unvisited one. The same bot spent its 48 breaches on the roof bricks at y 72 over its corridor.
+- **Fix E**: the feet and the last 24 explore ends count as stood near, so each corridor walk goes past the 8 blocks round the feet.
+
+### 8. A rest that heals nothing, to the cap (races 47144129965 and 47144136460)
+- **Read**: the fortress snapshot of race 46868574843 lane 0 starts every bot at health 9.76 and food 13 with no food held (the 36 food points a portal is entered with were eaten on the way). One hit put a bot under the danger line (8); `take_cover` then hid it for good. Rest ticks out of 24,000: D 8 bots at 8,360 to 20,500; main 10 bots at 80 to 21,120. Food under 18 heals nothing. The bots that reach the spawner arrive at about 10 health, are burned to 2.86 by the first blazes and rest: no rods at 7 in any arm.
+- **Tried F and reverted** (14558b7b, `plan::carry_on`): under the danger line with nothing to heal with, the spawner search went on once quiet (no hostile within 16 for 200 ticks, no spawner awake). It fired in 7 of 14 bots and total rest fell from about 84,700 to 14,700 ticks, but deaths rose from 5 to 13 of 14 (6 to wither skeletons; race 47151930879 against main 47144136460, far-fortress), spawner 8/14 against 7/14. On typecraft (47151945885 against 47153031955) spawner 0/14 against 1/14, deaths 8 against 11. A bot at 3 to 7 health walking the corridors dies: reverted.
+- **The wall is food.** No real fortress snapshot holds food (46868574843 lane 0 and 47055356172 lane 0: food 13 to 14, none held), and the blaze fight needs health. Next: food at the fortress (the way back to the overworld to hunt, by a recorded trail, or hoglins in a crimson forest), then the spawner.
+
+### The judge of A, B and C (gen-g4; each arm 1 lane of 8 bots; the same snapshots)
+| world (snapshot) | arm | run | fortress k/n | ticks to the fortress (median, p25 to p75) | spawner k/n | deaths | farthest from the portal (median of 8) |
+|---|---|---|---|---|---|---|---|
+| far-fortress nether (race 46226837408 lane 1), cap 48,000 | main 46b17553 | 47057896977 | 2/8 | 8,980 and 9,100 | - | 2 | 447 |
+| far-fortress | main 46b17553, a second lane | 47081788987 | 5/8 | 14,460 (14,420 to 14,520) | - | 3 | 403 |
+| far-fortress | A 421ada35 | 47055356172 | 2/8 | 10,220 and 10,260 | - | 4 | 434 |
+| far-fortress | A+B dc39c311 | 47063036823 | 2/8 | 8,620 and 10,340 | - | 1 | 791 |
+| far-fortress | A+B+C 304fa224 | 47073151322 | 4/8 | 13,180 (13,060 to 19,280) | 0/8 | 2 | 451 |
+| far-fortress fortress (race 47055356172 lane 0), cap 24,000 | main 46b17553 | 47065128675 | 8/8 | - | 0/8 | 0 | - |
+| far-fortress fortress | A+B+C 304fa224 | 47065124190 | 8/8 | - | 2/8 (11,820 and 15,300) | 1 | - |
+| typecraft fortress (race 46213510644 lane 0, before gen-xray), cap 24,000 | main 46b17553 | 47096133991 | 8/8 | - | 0/8 | 3 | - |
+| typecraft fortress | A+B+C 304fa224 | 47091969592 | 8/8 | - | 2/8 (4,120 and 20,860) | 3 | - |
+| typecraft nether (race 46213510644 lane 0, before gen-xray), cap 36,000 | main 46b17553 | 47070721902 | 4/8 | 9,300 (8,040 to 11,040) | 0/8 | 3 | - |
+| typecraft nether | A+B+C 304fa224 | 47070717635 | 6/8 | 2,020 (1,700 to 2,440) | 0/8 | 4 | - |
+
+- **The breach on two worlds:** spawner 4 of 16 against 0 of 16 (2 of 8 on each world), the same deaths (4 against 3). The breach fired in 14 of 16 bots.
+- **The far walk fired** in all 8 bots of each far-fortress arm (2 to 19 "search leg by far walk" task starts a bot); "dips to y" in 6 of 8 B bots.
+- **On far-fortress the fortress rate did not move.** Pooled over two lanes an arm, main 7 of 16, the search with B (dc39c311 and 304fa224, the same search code) 6 of 16; deaths 5 of 16 against 3 of 16. In every lane the bots whose heading was north met the north fortress, and the rest did not. B carries the others farther (a median 791 blocks from the portal against 447 on main; the bots that did not meet a fortress reached 497 to 1,068 against 517 to 538), and one B bot saw the bricks of a third fortress, east at (651, 62, 55), as the cap came. The heading's axis, not the speed, decides which fortress is met; one world and 8 bots an arm cannot show a rate.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
