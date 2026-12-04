@@ -140,6 +140,12 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Fix K** (`Plan::furnace_failed`): a smelt that fails `Slow` refuses its furnace, as `Unopened` did (`FAILURE_MEMORY_TICKS`, for good after `BLOCKED_AFTER`); the next smelt finds another or places its own. `Occupied` does not (the bot's own leftovers are collected there). Note "furnace refused: slow", `Travel::slow_furnaces`. Test `a_slow_furnace_is_refused`.
 - **Done** when a gear race's `Slow` count at furnaces of 6 or more bots falls and no arm ends no-progress on smelt, with the fix's note counted.
 
+### 14. Pits dug for bottle sand at the shore (race 47237006650, far-fortress, the ready snapshot)
+- **Needs**: from `ready` to the cast without a stall; the bottles row (issue 85b) is a cheap detour and must stay one.
+- **Read** (the ready snapshot of race 47192172087 lane 0, the only far-fortress one holding food; 3 lanes of 8, cap 60,000, g4d 4afa88f7; evidence at tick ~36,000): 15 of 24 bots wrote "escape: soaked, in water too long" at y 61 to 62, and 6 ended there "trapped in water" for 20,000 ticks and more. Each had been digging "sand for glass bottles" on the beach at sea level: every cell dug beside water floods, the next widens the pool, the furnace for glass goes down on the last dry cell beside it (l00-b05: furnace at (62, 63, -70), the escape's only bank target (62, 64, -70) on top of it, refused, "notch before another bank" failing, 1,200-tick stalls to the end).
+- **Fix L** (`brew::by_water`): sand with water on a side or over it is not dug for bottles; sand back from the shore is. Note "sand by water left" (`Potions::wet_sand_left`). Test `sand_by_water_is_left`.
+- **Done** when the ready-snapshot race's bots no longer end trapped in water after a bottle dig, with the note counted, and bottles are still made.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
