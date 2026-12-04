@@ -3213,27 +3213,6 @@ impl Plan {
                         .flatten()
                         .map(|c| format!(" (at the door, {c:?}, the body not in it)"))
                         .unwrap_or_default();
-                    // >>> water cut (G3): a dig or a walk to a block cut by a water trap refuses
-                    // its block, or the next choice walks into the same water for it (race
-                    // 47274016276 lane 2 rs-l02-b02, badlands: 122 escapes and 135 digs over
-                    // 20,000 ticks, each a walk through water to the stone at (136, 63, 61), then
-                    // its dig, cut by the escape). Said before the trap's note: the cut task's end.
-                    let block = match &self.task {
-                        Task::Dig(d) => Some(d.target),
-                        Task::ToLog(walk) => Some(walk.target),
-                        _ => None,
-                    };
-                    if k == escape::TrapKind::Water
-                        && let Some(b) = block
-                    {
-                        self.refuse(b, tick);
-                        self.note(
-                            tick,
-                            format!("refused {b:?}: its {cut} cut by water"),
-                            "a water trap cut the task for it; choose another".to_owned(),
-                        );
-                    }
-                    // <<< water cut
                     self.note(
                         tick,
                         id,
