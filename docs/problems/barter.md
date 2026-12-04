@@ -68,3 +68,51 @@ On the final code, the ledgers trace none of the three typecraft deaths to a bar
 ### 6. The gather dug down beside lava in the sim's real Nether exit (fix in test, 2026-12-02)
 
 CI 46907520517 on 208c8589: `the_kit_bot_reaches_the_bricks_from_the_real_exit` (`crates/bot/tests/nether_exit.rs`, main passes it on 5ac8d01f) died. From tick 340 the gather dug nether gold ore at (21, 32, -21), then (21, 31, -21), two under the feet's level by a lava pocket. The digs failed (`Uncollected`, `DropWalkFailed`, `DropUnreachable`), the bot's tunnel stairs met lava at 600, and an `escape-lava` ran 3,600 ticks with no bank or notch until it died. Fix: the gather takes no gold cell more than one under the feet's level, none in the column under the feet, and none with lava in the 26 cells round it (`lava_by`). It notes `barter gather refused: under the feet or by lava` once a `note_every`. Test: `no_gather_two_under_the_feet_or_beside_lava`.
+
+### 7. The pickaxe reserve held every dig while the makings of two pickaxes were held (fix in test, 2026-12-02)
+
+Race 46859347828 (far-fortress nether snapshot, solo, 4 lanes): every lane noted `barter dig held: pickaxe reserve` (83 uses left at tick 40 to 60, 51 to 62 at 660) and gathered nothing. Each bot held a table, 54 cobblestone and 5 sticks, which make two stone pickaxes (262 uses). None was made: in all four lanes both stone pickaxes were gone by tick 700 to 1,040 and the count never rose again. The reserve counts uses left on held pickaxes only.
+
+Fix: when seen gold passes every other gather rule and only the reserve holds it, the gather makes a stone pickaxe at a table near, or at a held one placed first (`barter pickaxe`, `[barter] pick_tasks` 6: a place and a craft each count). A table the barter placed is taken along afterwards (`barter table along`), since the boots and every nine nuggets need one. `trades_min` goes from 3 to 1, so a bot without boots starts at 5 ingots; a bot that made its boots early already needed one. Test: `a_pickaxe_is_made_when_the_reserve_holds_seen_gold`.
+
+### 8. The barter sealed its own tunnel with its table, and looked for a stand by itself (fix in test, 2026-12-02)
+
+Race 46977607686 (ce3dc539, far-fortress nether snapshot, solo, 2 lanes) at 12,000 ticks: wall 7's fix fired in both lanes (`barter pickaxe`), each bot dug 36 nuggets' worth and made golden boots (tick 1,540 and 1,780), the first solo bots to do so. Lane 1 started a barter at 11,060 with 74 nuggets (8 ingots) and a calm piglin 27.3 off. It placed its table at (-206, 68, -8), in the one-wide tunnel it was cutting, and then every stand site was refused (`no route to B`, seven times): the table filled the tunnel. With no site left it stood idle on the stall clock. A stand there would have traded with nobody: a piglin walks only to gold within 9.
+
+Fix: the table is taken along once the crafts are done, before the stand. A partner farther than `partner_near` (9) is walked to first, by a found route whose every move reverses, `partner_walks` (3) a barter (`barter walk to the partner`). A start needs that route (`barter not started: no route to the partner`). No stand site ends the barter (`barter end: out`). Tests: `a_partner_far_off_is_walked_to_and_one_without_a_route_starts_no_barter`, `the_table_comes_along_before_the_stand`.
+
+### 9. The supply never saw an idle step while the search tunnelled (fix in test, 2026-12-02)
+
+Race 46986280367 (21f28422, far-fortress nether snapshot, solo, 1 lane, to the 72,000 cap): at tick 60 wall 7's pickaxe was made and the table taken along; at 160 the bot noted 9 gold ores in sight (`barter end: no table`, a note only, made the step before the table's drop landed). After that it cut 600 legs of search stairs and never dug gold: 0 `barter gather` notes. Every task ended and the next began in the same step, after `barter_step`, so the supply's gate (`Task::Idle`) was never true again. It ended at the cap with no fortress, 0 nuggets.
+
+Fix: the supply also looks at the first step of each new travel leg (`Task::Stairs` or `Task::Explore`, a serial not yet looked at, `leg_seen`), and cuts that leg for a gather, a pickaxe or the boots (`barter supply between legs`). A leg is never cut past its first step. Test: `a_travel_leg_just_begun_is_cut_once_for_gold_in_reach`.
+
+Race 47006859800 (f29ed2e6, the same snapshot, 2 lanes): the leg check fired 5 times, but each time on the gather's own walk at its first step, which gave the walk's cluster up in the step it began (`barter gather cluster given up`, 5 of 5): 0 gold dug. Fix: a task the supply begins is marked looked at (`leg_seen`). Both bots died to piglins before tick 4,400 (lane 0 at 5.6 health after a magma cube, lane 1 to arrows from 3,480): with no gold worn every piglin is hostile, so the gather's gold for golden boots is also the bot's safety in the Nether.
+
+Race 47010843340 (542a5263, the same snapshot, 2 lanes): the gather works. Lane 0 dug 11 ores by tick 2,960 and wore golden boots from 3,900, reached the fortress stage at 52,800 alive, and held 6 nuggets (1 ingot is the start's need) for the rest of the run with no gold dug after 2,960 (the path that passed seen gold wrote nothing; `barter gold passed` now says why). Lane 1 died to a ghast at 920 while tunnelling, no barter task in hand.
+
+### 10. The quiet rule's health line held every gather while health never mended (fix in test, 2026-12-02)
+
+Race 47018092939 (5190cbc6, the same snapshot) lane 0: from tick 2,120 to past 28,000 the bot sat at 8.9 health with food 14 (no regeneration under 18; the bot eats under 14), and `barter_quiet` asked for `engage_health` 18: `barter held: not quiet` 35 times, no gather, no start. Fix: the quiet line is over `danger_health` (8), with the shooter and fresh-hit rules kept (wall 5's skeleton is held by those). Counted: `barter quiet under engage health`. Test: `no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh`.
+
+### 11. The barter's crafts failed in a burst and the run ended stuck (fix in test, 2026-12-02)
+
+Race 47018092939 lane 1: 10 ores dug, 36 nuggets at tick 1,900, a table placed for the ingots, then 12 crafts begun in 100 ticks, each failing `Missing` or `TooManyClicks` while the table and nugget slots were still landing (6 nuggets left on the cursor); the planner's 12 failures in a row ended the run `stuck` at 2,000. Fix: after 2 failed tasks in a row a barter craft waits `craft_settle_ticks` (40), and at `craft_fails_max` (6) none is begun (`barter craft held: settling`, `barter craft given up: failures in a row`). Test: `a_barter_craft_waits_after_failures_and_stops_at_the_cap`.
+
+### 12. Crafts held to settle spent the pickaxe budget (fix in test, 2026-12-02)
+
+Race 47022808669 (1db5b003, the same snapshot) lane 0: the pickaxe craft at the table placed in the same tick failed `Missing` twice (5 sticks left on the cursor); wall 11's settle then held the next crafts, but each held call still counted a pickaxe task, so all 6 were spent by tick 80 and no pickaxe was made; the run dug no gold to 28,700 (`barter gold passed` 29 times). Fix: a held craft spends no task, and while it settles the bot stands by the table instead of taking it along. `barter gold passed` now names a piglin's hold and the count under the barter's price. Lane 1 sat under `danger_health` (7.2) and did no barter work, as the rules say. Test: `a_pickaxe_is_made_when_the_reserve_holds_seen_gold`.
+
+### 13. Every throw read as not taken: a drop gets no slot update (fix in test, 2026-12-02)
+
+Race 47027211959 (ff7e7403, the same snapshot): the supply works. Lane 0 dug 18 ores, wore golden boots from 5,160 and started 3 barters; lane 1 dug 28 ores, held 8 ingots and started 3; both lived to the 72,000 cap. 0 pearls. Ends: `wait` 4 (each partner 32 off at the start, never within 6 of O in 1,800 ticks), `out` 1 (no stand site within 12), `throw` 1. The throw (lane 0, tick 11,437): the recording (probe 47040349017, `replay export`) shows the ingots clicked from slot 11 to the hotbar's slot 44, slot 8 held, then `player_action` 4: the server spawned an item entity holding one gold ingot, and sent no slot update. The model still held 3, so the give read the ingot as not taken and dropped again (a second ingot spawned at the next try), and after 3 tries the barter ended `throw` with 2 ingots on the stand's sill, at (-61.2, 69.0, 33.7), a piglin 3.2 off. Fix: `Act::DropOne` takes one off the held stack at once, as the vanilla client does. Test: `world::tests::a_drop_takes_one_from_the_held_stack`.
+
+Open: whether the piglin takes an ingot from the sill (the drop did not clear it); partners far off (4 of 6 ends).
+
+### 14. Every barter after the first walked back to the first's stand (fix in test, 2026-12-02)
+
+Race 47042650138 (389fe666, the same snapshot; tests green, probe 47042646805): no throw came, so wall 13 is unjudged. Lane 1 started 3 barters, all ended `wait`. The second started 31.8 off its partner at about (-31, 68, -151), then walked 900 ticks to the stand at (-48, 66, -31) that the first barter had built 120 blocks away: `stand`, `built` and `stand_blocks` were never cleared. Fix: a start drops the last barter's stand (`barter stand of the last barter dropped`). Test: `a_barter_starts_with_gold_and_a_calm_piglin_near`.
+
+### 15. The table taken along was lost when dug with its window open (fix in test, 2026-12-02)
+
+Race 47042650138 lane 0: the table dig began in the step the pickaxe craft at it ended (tick 60); the drop read `Taken` with no mob near, and the bot held 66 nuggets (7 ingots) and no table, `barter end: no table` to tick 36,000. The 3 other lanes began that dig a step later and got the table back at 180. A hypothesis from one bot: the dig with the table's window still open. Fix: the take-along waits while a window is open or a click is in flight (`barter table along held: window open`).

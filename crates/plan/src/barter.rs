@@ -100,6 +100,11 @@ pub struct BarterRules {
     pub gather_ticks_per_ingot: u64,
     pub gather_ingots: i32,
     pub quiet_ticks: u64,
+    pub pick_tasks: u32,
+    pub partner_near: f64,
+    pub partner_walks: u32,
+    pub craft_settle_ticks: u64,
+    pub craft_fails_max: u32,
 }
 
 impl Default for BarterRules {
@@ -119,7 +124,7 @@ impl Default for BarterRules {
             gold_tries: 3,
             clump_radius: 2,
             pick_reserve: 100,
-            trades_min: 3,
+            trades_min: 1,
             partner_wait: 1800,
             max_ticks_per_ingot: 240,
             walk_blocks_per_tick: 0.216,
@@ -149,6 +154,11 @@ impl Default for BarterRules {
             gather_ticks_per_ingot: 160,
             gather_ingots: 20,
             quiet_ticks: 120,
+            pick_tasks: 6,
+            partner_near: 9.0,
+            partner_walks: 3,
+            craft_settle_ticks: 40,
+            craft_fails_max: 6,
         }
     }
 }
@@ -439,11 +449,13 @@ pub fn recipe(id: &str) -> Option<&'static data::types::Recipe> {
 /// Whether the held items lay the recipe in the 2x2 grid: it fits, and each of its ingredient
 /// sets has a held item with as many as the cells that take it.
 pub fn makeable(w: &World, r: &data::types::Recipe) -> bool {
-    if !crate::make::fits_grid(r) {
-        return false;
-    }
+    crate::make::fits_grid(r) && lays(w, r, 2)
+}
+
+/// Whether the held items lay the recipe in a grid `side` wide (a table's is 3).
+fn lays(w: &World, r: &data::types::Recipe, side: usize) -> bool {
     let mut need: Vec<(&'static [ItemKind], i32)> = Vec::new();
-    for (_, set) in craft::layout(r, 2) {
+    for (_, set) in craft::layout(r, side) {
         match need.iter_mut().find(|(s, _)| *s == set) {
             Some(e) => e.1 += 1,
             None => need.push((set, 1)),
@@ -758,6 +770,16 @@ pub fn no_way_back(walk: &Walk) -> Option<(Cell, i32)> {
     })
 }
 
+/// Whether `feet` is the B of a whole stand, every block of its shell there: a partner comes to
+/// its window, so none is walked to.
+fn in_stand(w: &World, feet: [i32; 3], r: &BarterRules) -> bool {
+    let mut cells = path::Cells::new(w);
+    DIRS.iter().any(|d| {
+        let s = Stand::at(feet, *d);
+        missing(w, &s).is_empty() && refuse(w, &mut cells, &s, r).is_none()
+    })
+}
+
 /// A piglin's eye: its feet plus its eye height (`EntityType.PIGLIN`, 1.79 of 1.95).
 fn eye_of(e: &Entity) -> [f64; 3] {
     [e.pos[0], e.pos[1] + 1.79, e.pos[2]]
@@ -918,6 +940,21 @@ pub struct BarterState {
     pub task_serial: Option<u64>,
     pub row: Option<Row>,
     pub noted: BTreeMap<String, u64>,
+    /// Tasks begun for the gather's pickaxes, a table's place or a craft (`pick_tasks` at most).
+    #[serde(default)]
+    pub pick_tasks: u32,
+    /// The barter placed the table it crafts at, and has not taken it along yet.
+    #[serde(default)]
+    pub table_out: bool,
+    /// Walks begun to a partner in this barter (`partner_walks` at most).
+    #[serde(default)]
+    pub partner_walks: u32,
+    /// The serial of the last travel leg the supply looked at (`barter supply between legs`).
+    #[serde(default)]
+    pub leg_seen: u64,
+    /// The tick a craft held after failures may be tried again (`craft_settle_ticks`, wall 11).
+    #[serde(default)]
+    pub craft_settle: Option<u64>,
 }
 
 /// The barter's controls while it stands: a look.
@@ -1165,6 +1202,10 @@ impl Plan {
             );
             return self.barter_end(w, tick, Row::Out, why);
         }
+        // The table it crafted at taken along: in a tunnel it stands in the only way out (wall 8).
+        if let Some(c) = self.barter_table_along(w, tick) {
+            return c;
+        }
         // 7. boots (the swap's last click first: what came off the feet put down).
         if self.boots_cursor(w, tick) {
             return Some(Controls::default());
@@ -1336,6 +1377,37 @@ impl Plan {
         if !self.barter_quiet(w, tick, r) {
             return false;
         }
+        // A partner the bot cannot walk to and back is none (wall 8), asked once a `note_every`.
+        let asked = self.barter.noted.get("no partner route").copied();
+        if asked.is_some_and(|at| tick < at + r.note_every) {
+            return false;
+        }
+        if dist(p, body.pos) > r.partner_near
+            && !in_stand(w, arr(path::stand_cell(w, body.pos)), r)
+            && let Err(why) = self.partner_walk(w, tick, r, p)
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "no partner route",
+                "barter not started: no route to the partner".to_owned(),
+                format!("a calm piglin {id} {:.1} off: {why}", dist(p, body.pos)),
+            );
+            return false;
+        }
+        self.barter.partner_walks = 0;
+        // Wall 14: a stand is this barter's, by this partner. Race 47042650138 lane 1: the
+        // second and third barters walked 900 ticks back to the first's stand, 120 blocks off
+        // their partner, and ended `wait`.
+        if let Some(old) = self.barter.stand.take() {
+            self.note(
+                tick,
+                "barter stand of the last barter dropped".to_owned(),
+                format!("{old:?}, built {}", self.barter.built),
+            );
+        }
+        self.barter.built = false;
+        self.barter.stand_blocks = 0;
         self.barter.on = true;
         self.barter.started = Some(tick);
         self.barter.starts += 1;
@@ -1678,17 +1750,19 @@ impl Plan {
     }
 
     /// Whether the planner's own safety rows have nothing to answer, so the barter may begin
-    /// work (a gather, a start): health at or over `engage_health` (the rest's line), no shooter
+    /// work (a gather, a start): health over `danger_health` (wall 10: race 47018092939 lane 0
+    /// sat at 8.9 health with food 14 for 26,000 ticks, no regeneration under food 18, and the
+    /// old `engage_health` line of 18 held every gather), no shooter
     /// in range (`cover::shooters`' kinds and ranges, a calm piglin not one), and no hit in
     /// `quiet_ticks`. Race 46874463690 lane 1: a
     /// skeleton shooting every 60 ticks, the gather dug seven ores between its arrows ahead of
     /// the cover row, from 17.5 health to 7.9 before the bot took cover, and it died. Noted once
     /// a `note_every` when it holds the barter back: `barter held: not quiet`.
     fn barter_quiet(&mut self, w: &World, tick: u64, r: &BarterRules) -> bool {
-        let engage = self
+        let danger = self
             .table
             .as_ref()
-            .map_or(18.0, |t| t.survival.engage_health);
+            .map_or(8.0, |t| t.survival.danger_health);
         let health = w.player.health.unwrap_or(0.0);
         // `cover::shooters`'s kinds and ranges, but a calm piglin (an adult, not aggressive) is
         // the barter's partner, not a shooter: counted, it would hold every start.
@@ -1710,7 +1784,23 @@ impl Plan {
             .filter(|h| h.at_tick <= tick && tick - h.at_tick < r.quiet_ticks)
             .map(|h| h.at_tick)
             .max();
-        if health >= engage && shooters == 0 && hit.is_none() {
+        if health > danger && shooters == 0 && hit.is_none() {
+            let engage = self
+                .table
+                .as_ref()
+                .map_or(18.0, |t| t.survival.engage_health);
+            if health < engage {
+                // Wall 10's path, counted: quiet under the old line.
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "quiet low",
+                    "barter quiet under engage health".to_owned(),
+                    format!(
+                        "health {health:.1} (danger {danger}, engage {engage}), no shooter, no hit"
+                    ),
+                );
+            }
             return true;
         }
         self.barter_note(
@@ -1719,7 +1809,7 @@ impl Plan {
             "not quiet",
             "barter held: not quiet".to_owned(),
             format!(
-                "health {health:.1} (engage {engage}), {shooters} shooters in range, last hit {}",
+                "health {health:.1} (danger {danger}), {shooters} shooters in range, last hit {}",
                 hit.map_or_else(|| "none".to_owned(), |t| format!("at {t}"))
             ),
         );
@@ -1737,20 +1827,63 @@ impl Plan {
     /// - **gather**: under `gather_ingots` held, a seen gold source within `dig_reach` of the
     ///   eye at no more than `gather_ticks_per_ingot` (`survey`'s price, the anger box kept) dug
     ///   from where the bot stands, never walked to (wall 4) (`barter gather`, then
-    ///   `barter gold mined`).
+    ///   `barter gold mined`);
+    /// - **pickaxe**: seen gold held back only by `pick_reserve`, and a stone pickaxe's makings
+    ///   and a table held: one made, by `pick_tasks` tasks at most in a run (`barter pickaxe`, wall 7),
+    ///   and the table placed for a craft taken along after (`barter table along`).
     ///
     /// The dig in hand is watched every tick (`barter_dig_watch`). `None` lets the planner run.
     fn barter_supply(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Option<Controls>> {
         let body = w.body?;
         self.barter_dig_watch(w, tick, r, body.pos);
+        // Between tasks, or at the first step of a new travel leg: a task's end and the next
+        // one's start fall in one step, after this call, so `Idle` is never seen while the
+        // search tunnels (race 46986280367: 9 gold ores in sight, a pickaxe made for them, then
+        // 600 legs of stairs and no gold dug). A leg is cut only at its first step.
+        let leg = matches!(self.task, Task::Stairs(_) | Task::Explore(_))
+            && self.barter.leg_seen != self.task_serial;
+        if leg {
+            self.barter.leg_seen = self.task_serial;
+        }
         if !r.gather
             || !r.dig_gold
             || !in_nether(w)
-            || !matches!(self.task, Task::Idle)
+            || !(leg || matches!(self.task, Task::Idle))
             || craft::count(w, ItemKind::EnderPearl) >= self.pearls_wanted()
         {
             return None;
         }
+        let serial = self.task_serial;
+        let c = self.barter_supply_between(w, tick, r, body)?;
+        // A task the supply begins is its own, never a leg to look at again: its gather walk,
+        // looked at on its first step, gave its cluster up at once (race 47006859800: 5 walks,
+        // each `cluster given up` in the step it began, no gold dug).
+        self.barter.leg_seen = self.task_serial;
+        if leg {
+            self.note(
+                tick,
+                "barter supply between legs".to_owned(),
+                format!(
+                    "at the first step of travel task {serial}; {}",
+                    if self.task_serial == serial {
+                        "the leg kept"
+                    } else {
+                        "the leg cut for a barter task"
+                    }
+                ),
+            );
+        }
+        Some(c)
+    }
+
+    /// `barter_supply`'s rows once it may act (see there).
+    fn barter_supply_between(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        body: physics::Body,
+    ) -> Option<Option<Controls>> {
         let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
         if self.barter_danger(w, r, eye).is_some() || !self.barter_quiet(w, tick, r) {
             return None;
@@ -1817,8 +1950,82 @@ impl Plan {
             .best
             .filter(|s| s.ticks_per_ingot <= r.gather_ticks_per_ingot);
         // The pickaxe reserve asked (and noted) only with gold to dig.
-        if (reach.is_none() && far.is_none()) || !self.mining_allowed(w, tick, r) {
-            return None;
+        if reach.is_none() && far.is_none() {
+            // Why safe gold seen is passed by: race 47010843340 lane 0 dug 11 ores by tick
+            // 2,960, then none in 21,000 ticks with 2 to 9 safe cells seen, and wrote nothing.
+            if !safe.is_empty() {
+                let refused = safe
+                    .iter()
+                    .filter(|c| self.barter.source_refused.contains(c))
+                    .count();
+                let sv = survey(w, r, &safe, &self.barter.source_refused);
+                let best = sv.best;
+                // A cell with no `best` is either held by a piglin's anger box (`held`) or past
+                // the barter's own `max_ticks_per_ingot`, or has no tool, face or gold left.
+                let held = sv.held.map_or_else(
+                    || "none held by a piglin".to_owned(),
+                    |(s, id, d)| format!("{:?} held by piglin {id} {d:.1} off", s.cell),
+                );
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "gather none",
+                    "barter gold passed: priced out or refused".to_owned(),
+                    format!(
+                        "{} safe gold cells seen, {refused} given up, {} under the barter's price; {held}; the cheapest free {}, {} the most",
+                        safe.len(),
+                        sv.cheap,
+                        best.map_or_else(
+                            || "none".to_owned(),
+                            |s| format!(
+                                "{:?} at {:?}, {} ticks an ingot",
+                                s.kind, s.cell, s.ticks_per_ingot
+                            )
+                        ),
+                        r.gather_ticks_per_ingot
+                    ),
+                );
+            }
+            return self.barter_table_along(w, tick);
+        }
+        if !self.mining_allowed(w, tick, r) {
+            // Seen gold held back only by the reserve: a stone pickaxe from what is held (wall 7).
+            if self.barter.pick_tasks < r.pick_tasks
+                && self.table_at_hand(w, tick)
+                && recipe("stone_pickaxe").is_some_and(|rec| lays(w, rec, 3))
+            {
+                // The table's place and the craft each count, so a place that fails is bounded;
+                // a craft held to settle (wall 11) is no task and spends none (wall 12: race
+                // 47022808669 lane 0 spent 3 of its 6 on held crafts and made no pickaxe).
+                let c = self.barter_make(w, tick, "stone_pickaxe", true);
+                if c.is_none() {
+                    // Settling: stand by the table, never dig it up to take it along.
+                    if self.barter.craft_settle.is_some() {
+                        return Some(Some(Controls::default()));
+                    }
+                    return self.barter_table_along(w, tick);
+                }
+                self.barter.pick_tasks += 1;
+                if self.near_block(w, BlockKind::CraftingTable, tick).is_some() {
+                    self.note(
+                        tick,
+                        "barter pickaxe".to_owned(),
+                        format!(
+                            "{} pickaxe uses left, {} kept, gold seen: a stone pickaxe, task {} of {}",
+                            crate::endermen::pickaxe_uses_left(w),
+                            r.pick_reserve,
+                            self.barter.pick_tasks,
+                            r.pick_tasks
+                        ),
+                    );
+                }
+                return c;
+            }
+            return self.barter_table_along(w, tick);
+        }
+        // A table the barter placed is taken along before the bot goes on to the gold.
+        if let Some(c) = self.barter_table_along(w, tick) {
+            return Some(c);
         }
         if let Some(s) = reach {
             self.note(
@@ -1973,7 +2180,23 @@ impl Plan {
         } else {
             return None;
         };
+        self.barter_make(w, tick, id, table)
+    }
+
+    /// One craft of the barter's: `id` in the 2x2, or at a table near, else a held one placed
+    /// first, else one made from planks or logs.
+    fn barter_make(
+        &mut self,
+        w: &World,
+        tick: u64,
+        id: &'static str,
+        table: bool,
+    ) -> Option<Option<Controls>> {
+        let g = Gold::held(w);
         let rec = recipe(id)?;
+        if self.barter_craft_held(tick, id) {
+            return None;
+        }
         if !table {
             self.barter_row(tick, Row::Craft, || format!("{g:?} held: {id}"));
             self.barter.progress_at = tick;
@@ -1998,6 +2221,7 @@ impl Plan {
             && let Some(p) = crate::place::Place::new(BlockKind::CraftingTable, tick)
         {
             self.barter_row(tick, Row::Craft, || format!("{g:?} held: a table for {id}"));
+            self.barter.table_out = true;
             self.barter_begin(
                 tick,
                 Task::Place(p),
@@ -2016,6 +2240,87 @@ impl Plan {
             Task::Craft(craft::Craft::new(make, tick)),
             format!("barter craft {} toward a table for {id}", make.id),
         );
+        Some(None)
+    }
+
+    /// Wall 11: after two failed tasks in a row a craft waits `craft_settle_ticks` for the
+    /// inventory to settle, and at `craft_fails_max` none is begun (race 47018092939 lane 1:
+    /// the nuggets' crafts began again in the step each failed, `Missing` while the slots
+    /// were still landing, and the run ended stuck at 12 failures in a row).
+    fn barter_craft_held(&mut self, tick: u64, id: &str) -> bool {
+        let r = self.barter_rules();
+        if self.failed_in_row < 2 {
+            self.barter.craft_settle = None;
+            return false;
+        }
+        if self.failed_in_row >= r.craft_fails_max {
+            self.barter.craft_settle = None;
+            self.barter_note(
+                tick,
+                r.note_every,
+                "craft fails",
+                "barter craft given up: failures in a row".to_owned(),
+                format!(
+                    "{} tasks failed in a row; {id} not begun",
+                    self.failed_in_row
+                ),
+            );
+            return true;
+        }
+        let until = *self
+            .barter
+            .craft_settle
+            .get_or_insert(tick + r.craft_settle_ticks);
+        if tick < until {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "craft settle",
+                "barter craft held: settling".to_owned(),
+                format!(
+                    "{} tasks failed in a row; {id} waits to tick {until}",
+                    self.failed_in_row
+                ),
+            );
+            return true;
+        }
+        self.barter.craft_settle = None;
+        false
+    }
+
+    /// The table the barter placed taken along, once (`carry_table`), so the next craft has one:
+    /// the boots and every nine nuggets need a table, and the Nether has no wood for another.
+    fn barter_table_along(&mut self, w: &World, tick: u64) -> Option<Option<Controls>> {
+        if !self.barter.table_out {
+            return None;
+        }
+        if craft::count(w, ItemKind::CraftingTable) > 0 {
+            self.barter.table_out = false;
+            return None;
+        }
+        // Wall 15: never dug while its window is open or a click is in flight. Race
+        // 47042650138 lane 0 began the dig in the step its pickaxe craft ended, the drop read
+        // `Taken`, and the bot held 66 nuggets and no table to the end; the three lanes that dug
+        // a step later got the table back.
+        if w.window.is_some() || w.click.is_some() {
+            let r = self.barter_rules();
+            self.barter_note(
+                tick,
+                r.note_every,
+                "table wait",
+                "barter table along held: window open".to_owned(),
+                format!("window {}, click {}", w.window.is_some(), w.click.is_some()),
+            );
+            return Some(Some(Controls::default()));
+        }
+        let task = self.carry_table(w, tick)?;
+        self.barter.table_out = false;
+        self.note(
+            tick,
+            "barter table along".to_owned(),
+            "the table it placed, for the next craft".to_owned(),
+        );
+        self.barter_begin(tick, task, "barter: the table taken along".to_owned());
         Some(None)
     }
 
@@ -2085,6 +2390,30 @@ impl Plan {
         None
     }
 
+    /// A walk to within `partner_near` of a partner at `at`: a found route whose every move
+    /// reverses (`no_way_back`), else why not.
+    fn partner_walk(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        at: [f64; 3],
+    ) -> Result<Walk, String> {
+        let to = cell(arr(path::feet_cell(at)));
+        let goal = Goal::Near {
+            pos: to,
+            range: r.partner_near,
+        };
+        let mut walk = Walk::new(to, goal, Arrive::Goal, tick);
+        if !walk.route_now(w, tick) || walk.route != Some(path::Status::Found) {
+            return Err("no whole route".to_owned());
+        }
+        match no_way_back(&walk) {
+            Some((c, fall)) => Err(format!("a drop of {fall} at {c:?}: no climb back")),
+            None => Ok(walk),
+        }
+    }
+
     /// Row 9: the stand found, walked to, built and mended; `None` once the bot stands in its
     /// built B.
     fn barter_stand(
@@ -2097,6 +2426,38 @@ impl Plan {
         let body = w.body?;
         if self.barter.stand.is_none() {
             let toward = Self::calm_piglin(w, body.pos, r.start_near).map(|(_, p)| p);
+            // The stand goes up by the partner: one farther is walked to first, a few times (a
+            // piglin walks only to gold within 9, so a stand 27 away trades with nobody, wall 8).
+            if let Some(p) = toward
+                && dist(p, body.pos) > r.partner_near
+                && !in_stand(w, feet, r)
+                && self.barter.partner_walks < r.partner_walks
+            {
+                self.barter.partner_walks += 1;
+                match self.partner_walk(w, tick, r, p) {
+                    Ok(walk) => {
+                        self.walks += 1;
+                        self.note(
+                            tick,
+                            "barter walk to the partner".to_owned(),
+                            format!(
+                                "{:.1} off, a walk of {} moves, every one reversible",
+                                dist(p, body.pos),
+                                walk.waypoints.as_ref().map_or(0, Vec::len)
+                            ),
+                        );
+                        self.barter_begin(
+                            tick,
+                            Task::Explore(walk),
+                            "barter walk to the partner".to_owned(),
+                        );
+                    }
+                    Err(why) => {
+                        self.note(tick, "barter walk to the partner refused".to_owned(), why)
+                    }
+                }
+                return Some(Controls::default());
+            }
             match site(w, feet, toward, &self.barter.refused, r) {
                 Some(s) => {
                     self.barter.stand = Some(s);
@@ -2113,14 +2474,9 @@ impl Plan {
                     );
                 }
                 None => {
-                    self.barter_note(
-                        tick,
-                        r.note_every,
-                        "no stand",
-                        "barter: no stand site".to_owned(),
-                        format!("none within {} of {feet:?}", r.stand_radius),
-                    );
-                    return Some(Controls::default());
+                    let why = format!("no stand site within {} of {feet:?}", r.stand_radius);
+                    // An `out` end, never an idle to the stall clock (wall 8).
+                    return self.barter_end(w, tick, Row::Out, why);
                 }
             }
         }
