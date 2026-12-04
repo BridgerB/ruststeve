@@ -100,4 +100,4 @@ place_every = 10
 # rows' holds (goals.toml ids, the first met wins) mines through the night instead of sheltering;
 # after a death the respawned bot was idle in 81% of its surface night rows (races 47079448133,
 # 47115106707, 47336992688). Iron first (a stone pickaxe), else coal (any pickaxe). Empty: shelter.
-mine_rows = ["mine-iron", "mine-coal"]
+mine_rows = []
