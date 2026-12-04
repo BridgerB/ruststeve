@@ -484,3 +484,29 @@ fn no_walk_to_the_deck_digs_to_it() {
         "{n:#?}"
     );
 }
+
+/// Wall 15: a fight post cell with a route is not refused for being tried (a blaze within 4 cuts
+/// every walk at the spawner); the next choice walks to it again.
+#[test]
+fn a_post_with_a_route_is_tried_again() {
+    let mut s = Stage::over((-12, 90), (-8, 8), 57, 70);
+    s.set((3, 58, 0), data::BlockKind::Spawner);
+    let mut w = load(&s, [-7.5, 58.0, 0.5]);
+    w.step(&Event::Packet(S2c::SetHealth {
+        health: 20.0,
+        food: 20,
+        saturation: 5.0,
+    }));
+    let mut p = searcher();
+    let first = p.spawner_task(&w, 0);
+    let Task::Explore(a) = &first else {
+        panic!("{first:?} {:#?}", notes(&p));
+    };
+    let target = a.target;
+    assert!(!p.refused.contains_key(&target), "{:?}", p.refused);
+    let again = p.spawner_task(&w, 20);
+    assert!(
+        matches!(&again, Task::Explore(b) if b.target == target),
+        "{again:?}"
+    );
+}
