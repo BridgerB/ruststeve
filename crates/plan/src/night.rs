@@ -70,10 +70,13 @@ pub struct Night {
     pub noted_day: Option<i64>,
     /// The next tick a block may be placed (the cook hut's pace).
     pub place_at: u64,
+    /// The day the night's mining was noted (once a night; approach 12, issue 81).
+    #[serde(default)]
+    pub mined_day: Option<i64>,
 }
 
 /// `config/food.toml [night]`.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 pub struct NightRules {
     /// The most ticks a block may take to break by hand to be dug in.
     pub dig_max_ticks: u64,
@@ -83,6 +86,11 @@ pub struct NightRules {
     pub hut_max: u32,
     /// Ticks between two placings.
     pub place_every: u64,
+    /// Approach 12 (issue 81): the mine rows (`config/goals.toml` ids, first held first) a bot
+    /// whose held tools meet the row's `holds` works through the night instead of sheltering.
+    /// Empty: every bot shelters (the control arm).
+    #[serde(default)]
+    pub mine_rows: Vec<String>,
 }
 
 const SIDES: [(i32, i32, i32); 6] = [
@@ -198,7 +206,17 @@ impl crate::Plan {
                     format!("day time {day_time}: after dusk the wood gather shelters instead"),
                 );
             }
-            self.night_step(w, &rules, &mut night, feet, tick)
+            // Approach 12 (issue 81): a pickaxe held, no bed and no shelter begun: the night is
+            // worked under ground (the row's own stairs down are the dig-in), not waited out.
+            let mined = if matches!(night.phase, Phase::Day | Phase::Bare) && !self.bed_wanted(w) {
+                self.night_mine(w, &rules, &mut night, day_time, tick)
+            } else {
+                None
+            };
+            match mined {
+                Some(t) => Some(t),
+                None => self.night_step(w, &rules, &mut night, feet, tick),
+            }
         } else {
             match night.phase {
                 Phase::Day => None,
@@ -493,6 +511,48 @@ impl crate::Plan {
                 // <<< beds (79)
             }
         }
+    }
+
+    /// Approach 12 (issue 81, docs/problems/recovery.md): after a death the respawned bot spent
+    /// 81% of its surface nights idle in the wood gather's shelter, while in its first life it
+    /// mined through them under ground. With a pickaxe that meets one of `[night] mine_rows`,
+    /// the night goes to that row's mining (its stairs down from the surface); noted once a
+    /// night, "night: mining".
+    fn night_mine(
+        &mut self,
+        w: &World,
+        rules: &NightRules,
+        night: &mut Night,
+        day_time: i64,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let table = self.table.clone()?;
+        let counts = crate::held(w);
+        let row = rules.mine_rows.iter().find_map(|id| {
+            table.producers.iter().find(|r| {
+                &r.id == id
+                    && !r.holds.is_empty()
+                    && r.holds.iter().all(|(k, n)| k.have(&counts) >= *n)
+            })
+        })?;
+        let Some(crate::make::Act::Mine { blocks, depth }) = row.act.as_ref() else {
+            return None;
+        };
+        night.phase = Phase::Day;
+        let day = day_time.div_euclid(24_000);
+        if night.mined_day != Some(day) {
+            night.mined_day = Some(day);
+            self.note(
+                tick,
+                format!("night: mining ({})", row.id),
+                format!(
+                    "day time {day_time}: a pickaxe meets {}'s holds, so the night is worked under \
+                     ground, not sheltered",
+                    row.id
+                ),
+            );
+        }
+        Some(self.mine(w, blocks, *depth, tick))
     }
 
     fn bare(&mut self, night: &mut Night, tick: u64, why: &str) -> Option<crate::Task> {

@@ -304,3 +304,35 @@ fn on_dirt_the_pocket_is_dug_and_sealed() {
         );
     }
 }
+
+/// Approach 12 (issue 81, docs/problems/recovery.md): a pickaxe held at dusk in the wood gather
+/// works the night under ground (its mine row's stairs down) instead of sheltering or waiting.
+fn night_with(item: ItemKind) -> Vec<String> {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    w.inventory.slots.insert(36, (item, 1));
+    w.held = 0;
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    notes(&p)
+}
+
+#[test]
+fn a_stone_pickaxe_mines_iron_through_the_night() {
+    let all = night_with(ItemKind::StonePickaxe);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": night: mining (mine-iron) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains(": night: no shelter (") || n.contains("walk to log")),
+        "{all:#?}"
+    );
+}

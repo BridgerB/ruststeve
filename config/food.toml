@@ -96,3 +96,8 @@ shaft = 3
 # The cook hut's own numbers (plan lib.rs HUT_MAX 24, SHELTER_EVERY_TICKS 10).
 hut_max = 24
 place_every = 10
+# Approach 12 (issue 81, docs/problems/recovery.md): a bot whose pickaxe meets one of these mine
+# rows' holds (goals.toml ids, the first met wins) mines through the night instead of sheltering;
+# after a death the respawned bot was idle in 81% of its surface night rows (races 47079448133,
+# 47115106707, 47336992688). Iron first (a stone pickaxe), else coal (any pickaxe). Empty: shelter.
+mine_rows = ["mine-iron", "mine-coal"]
