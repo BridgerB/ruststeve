@@ -24,6 +24,10 @@ pub const FOOTWORK_TOML: &str = include_str!("../../../config/footwork.toml");
 /// config/footwork.toml: each number with its source there.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct FootRules {
+    /// The switch for the paired races (issue 75): false and a melee fight's feet are not
+    /// chosen (no let-come, no back, circle, guard or stand); the swarm's retreat and dig-in stay.
+    #[serde(default = "on")]
+    pub enabled: bool,
     /// How far a mob's attack box reaches past its own box, sideways.
     pub attack_reach: f64,
     /// Half the player's width.
@@ -32,12 +36,75 @@ pub struct FootRules {
     pub player_height: f64,
     /// Blocks outside the mob's reach the bot keeps when its blow is due.
     pub margin: f64,
+    /// A foe this far under the bot's reach in height (a step it can jump) is answered as if level.
+    pub climb: f64,
+    /// A foe this far over the bot's head (a drop it takes in its stride) is answered as if level.
+    pub drop: f64,
+    /// A foe out of the bot's reach but this near its own reach is not walked at: it comes.
+    pub let_come: f64,
     /// A blow due within this many ticks is "due": the bot gets out of reach first.
     pub blow_window: u64,
     /// The kinds footwork answers, with their boxes.
     pub kinds: Vec<Size>,
     /// When a fight is no fight (`swarm`).
     pub swarm: Swarm,
+    /// 75e: a blaze's touch clock (`BlazeClock`).
+    pub blaze: BlazeTouch,
+    /// 75i: the health a burn still owes, counted off while the bot is alight.
+    pub burn: f64,
+}
+
+// >>> 75e: the blaze's touch clock (docs/problems/footwork.md "Issue 75e")
+/// config/footwork.toml [blaze]: ticks from each sign to the earliest touch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct BlazeTouch {
+    pub touch_every: u64,
+    pub charge: u64,
+    pub after_volley: u64,
+}
+
+/// When a blaze's next touch can land, from what the bot has seen of it: its charge flag turning
+/// on or off (`Entity::blaze_charged`) and its touches on the bot. A blaze's touch and its
+/// volley share one timer (config/footwork.toml [blaze]), so the end of a volley spends its touch
+/// for 100 ticks, as a zombie's swing spends its blow for 20.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BlazeClock {
+    /// The flag as last read.
+    pub seen: Option<bool>,
+    /// The last change of the flag seen: to what, and the tick.
+    pub turned: Option<(bool, u64)>,
+    /// The tick of its last touch on the bot.
+    pub touched: Option<u64>,
+}
+
+impl BlazeClock {
+    /// One tick's read: the flag now, and whether a touch of it landed since the last read.
+    pub fn read(&mut self, charged: bool, touched: bool, tick: u64) {
+        if self.seen.is_some_and(|s| s != charged) {
+            self.turned = Some((charged, tick));
+        }
+        self.seen = Some(charged);
+        if touched {
+            self.touched = Some(tick);
+        }
+    }
+
+    /// Its next touch: `Due(n)` from the latest sign, `Unknown` with none seen (no change of the
+    /// flag and no touch: the timer could be spent).
+    pub fn next(&self, rules: &BlazeTouch, tick: u64) -> FoeNext {
+        let from_flag = self
+            .turned
+            .map(|(on, at)| at + if on { rules.charge } else { rules.after_volley });
+        let from_touch = self.touched.map(|at| at + rules.touch_every);
+        from_flag
+            .max(from_touch)
+            .map_or(FoeNext::Unknown, |at| FoeNext::Due(at.saturating_sub(tick)))
+    }
+}
+// <<< 75e
+
+const fn on() -> bool {
+    true
 }
 
 /// config/footwork.toml [swarm].
@@ -217,6 +284,12 @@ pub struct Footing {
     pub mv: Move,
     pub gap: f64,
     pub due: Option<u64>,
+    /// Its box is not in height with the bot's yet: a step under or a drop over it.
+    pub off_level: bool,
+    /// The back move goes up a one-block step, with a jump (`step_up_way`): no level way back
+    /// was open (75c, race 47107563576 rs-l01-b02: a bot that cut stairs down stood in a zombie's
+    /// reach, its blow due, and took it).
+    pub climb: bool,
 }
 
 /// Whether the body can step along `yaw`: no lava, fire or deep drop ahead (the fight's own
@@ -239,12 +312,50 @@ pub fn open_way(w: &World, body: &Body, yaw: f64) -> bool {
     open(ahead) && open((ahead.0, ahead.1 + 1, ahead.2))
 }
 
+/// Whether the body can back up a one-block step along `yaw`: the cell ahead at the feet a full
+/// block, the two over it air (seen), the cell over the head air (the jump's room), and no fire
+/// ahead. Air, not merely open: lava and water have no collision either.
+pub fn step_up_way(w: &World, body: &Body, yaw: f64) -> bool {
+    if crate::defend::fire_ahead(w, body.pos, yaw) {
+        return false;
+    }
+    let rad = yaw.to_radians();
+    let ahead = crate::path::feet_cell([
+        body.pos[0] - rad.sin() * 0.9,
+        body.pos[1],
+        body.pos[2] + rad.cos() * 0.9,
+    ]);
+    let feet = crate::path::feet_cell(body.pos);
+    let air = |c: crate::path::Cell| {
+        matches!(
+            crate::cast::seen(w, c),
+            Some(data::BlockKind::Air | data::BlockKind::CaveAir | data::BlockKind::VoidAir)
+        )
+    };
+    let full = crate::cast::seen(w, ahead).and_then(data::generated::shapes::collision)
+        == Some(data::types::Collision::Full);
+    full && air((ahead.0, ahead.1 + 1, ahead.2))
+        && air((ahead.0, ahead.1 + 2, ahead.2))
+        && air((feet.0, feet.1 + 2, feet.2))
+}
+
 /// The melee foe as the fight sees it: its feet, its kind and when its next blow can land.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Foe {
     pub pos: [f64; 3],
     pub kind: EntityKind,
     pub next: FoeNext,
+}
+
+/// How far the bot stands outside the reach of the mob `id` (negative: inside), on the wider of
+/// the two axes. `None`: no such mob, or a kind footwork does not answer.
+pub fn gap(w: &World, id: i32, rules: &FootRules) -> Option<f64> {
+    let body = w.body?;
+    let e = w.entities.get(&id).filter(|e| !e.dead)?;
+    let axis = (e.pos[0] - body.pos[0])
+        .abs()
+        .max((e.pos[2] - body.pos[2]).abs());
+    Some(axis - rules.its_reach(e.kind)?)
 }
 
 /// The footing against a melee `foe`, the bot circling to `side`, with a shield in the off
@@ -270,8 +381,11 @@ pub fn choose(
         return None;
     }
     // The attack box is grown sideways only: a mob whose box does not overlap the bot's in
-    // height cannot strike it whatever the distance.
-    if foe[1] >= body.pos[1] + rules.player_height || foe[1] + height <= body.pos[1] {
+    // height cannot strike it, but one a step under or a drop over it is in height within a few
+    // ticks (docs/problems/footwork.md "The step").
+    if foe[1] >= body.pos[1] + rules.player_height + rules.drop
+        || foe[1] + height + rules.climb <= body.pos[1]
+    {
         return None;
     }
     let due = match next {
@@ -286,15 +400,23 @@ pub fn choose(
     let soon = due.is_none_or(|n| n <= rules.blow_window);
     let facing = crate::walk::yaw_to(body.pos, foe);
     let way = |mv: Move| mv.heading(facing).is_some_and(|y| open_way(w, body, y));
+    let backs = [
+        Move::Back(Some(side)),
+        Move::Back(None),
+        Move::Back(Some(side.other())),
+    ];
+    let up = |mv: Move| mv.heading(facing).is_some_and(|y| step_up_way(w, body, y));
+    let mut climb = false;
     let mv = if gap < rules.margin && soon {
-        [
-            Move::Back(Some(side)),
-            Move::Back(None),
-            Move::Back(Some(side.other())),
-        ]
-        .into_iter()
-        .find(|m| way(*m))
-        .unwrap_or(if shield { Move::Guard } else { Move::Stand })
+        backs
+            .into_iter()
+            .find(|m| way(*m))
+            .or_else(|| {
+                let m = backs.into_iter().find(|m| up(*m));
+                climb = m.is_some();
+                m
+            })
+            .unwrap_or(if shield { Move::Guard } else { Move::Stand })
     } else if gap >= rules.margin {
         [Move::Circle(side), Move::Circle(side.other())]
             .into_iter()
@@ -303,5 +425,12 @@ pub fn choose(
     } else {
         Move::Hold
     };
-    Some(Footing { mv, gap, due })
+    let off_level = foe[1] >= body.pos[1] + rules.player_height || foe[1] + height <= body.pos[1];
+    Some(Footing {
+        mv,
+        gap,
+        due,
+        off_level,
+        climb,
+    })
 }
