@@ -366,3 +366,27 @@ fn no_table_waits_then_resumes() {
         "{all:#?}"
     );
 }
+
+/// Issue 85d: waiting for a table with a stem held, the brewing makes planks of it (the home
+/// leg's warped stems are the Nether's wood), noted.
+#[test]
+fn a_stem_held_while_waiting_is_made_planks() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    w.inventory.slots.insert(39, (ItemKind::WarpedStem, 1));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: planks for a table")),
+        "{all:#?}"
+    );
+}

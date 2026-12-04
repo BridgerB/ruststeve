@@ -709,6 +709,11 @@ const WART_TUNNEL_NEAR: f64 = 4.0;
 /// wing's floors (probe 47307785758); race 47309720210's 108-step tunnel, dug by hand, outran its
 /// leg's cap.
 const WART_TUNNEL_STEPS: usize = 40;
+/// Our own: a log or stem for the waited table is walked to within this (the home leg's
+/// `WOOD_REACH`).
+const TABLE_WOOD_REACH: i32 = 24;
+/// Our own: walks for the waited table's wood (one log is four planks, a table).
+const TABLE_WOOD_WALKS: u32 = 4;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -831,6 +836,9 @@ pub struct Leg {
     /// (the home leg crafts one of warped planks) instead of ending.
     #[serde(default)]
     pub awaiting_table: bool,
+    /// Issue 85d: walks to a log or stem for the waited table.
+    #[serde(default)]
+    pub table_wood_walks: u32,
     /// Issue 85c: awkward held, the cream wanted for the rest of the Nether; the stand dug once.
     #[serde(default)]
     pub awaiting_cream: bool,
@@ -899,6 +907,19 @@ fn shortest_tunnel(w: &World, pos: [f64; 3], floors: &[Cell]) -> Option<(Cell, u
             r.found.then_some((*f, r.cells.len()))
         })
         .min_by_key(|(f, n)| (*n, *f))
+}
+
+/// The planks recipe of a log or stem held (`oak_log` to `oak_planks`, `warped_stem` to
+/// `warped_planks`: a one-ingredient recipe of the `#planks` tag whose ingredient is held).
+fn planks_recipe(w: &World) -> Option<&'static data::types::Recipe> {
+    let planks = data::generated::tags::item_tag("planks").unwrap_or(&[]);
+    data::generated::recipes::RECIPES.iter().find(|r| {
+        planks.contains(&r.result)
+            && matches!(&r.shape, data::types::Shape::Shapeless { ingredients }
+                if ingredients.len() == 1
+                    && ingredients[0].iter().any(|k| craft::count(w, *k) > 0
+                        && data::generated::tags::item_tag("logs").unwrap_or(&[]).contains(k)))
+    })
 }
 
 /// Planks held of any wood the crafting table's recipe takes (its one ingredient, the `#planks`
@@ -1410,7 +1431,7 @@ impl crate::Plan {
             return self.brew_over(w, tick, "the bottles are gone");
         }
         if craft::count(w, ItemKind::CraftingTable) == 0 && planks_held(w) < 4 {
-            return None;
+            return self.table_wood(w, tick);
         }
         self.potions.awaiting_table = false;
         self.potions.started = None;
@@ -1426,6 +1447,47 @@ impl crate::Plan {
             ),
         );
         self.brew_leg(w, tick)
+    }
+
+    /// Issue 85d: wood for the waited table: a log held is made planks; else a log or stem seen
+    /// within `TABLE_WOOD_REACH` with a found walk is dug by hand (`Task::ToLog`, the home leg's
+    /// wood), at most `TABLE_WOOD_WALKS`. Noted; `None` while none is to be had.
+    fn table_wood(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if let Some(r) = planks_recipe(w) {
+            self.note(
+                tick,
+                "brewing: planks for a table".to_owned(),
+                format!("{} logs held", crate::base::logs_held(w)),
+            );
+            return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        if self.potions.table_wood_walks >= TABLE_WOOD_WALKS {
+            return None;
+        }
+        let body = w.body?;
+        let log = self.nearest_log(w, body.pos, 0.0, tick)?;
+        let feet = crate::path::feet_cell(body.pos);
+        let d = (feet.0 - log.0).abs().max((feet.2 - log.2).abs());
+        if d > TABLE_WOOD_REACH {
+            return None;
+        }
+        let mut walk = Walk::to_dig(log, tick);
+        if !walk.route_now(w, tick) || walk.route != Some(crate::path::Status::Found) {
+            self.expanded += walk.expanded;
+            self.refuse(log, tick);
+            return None;
+        }
+        self.potions.table_wood_walks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("brewing: wood for a table at {log:?}"),
+            format!(
+                "{d} off; walk {} of {TABLE_WOOD_WALKS}",
+                self.potions.table_wood_walks
+            ),
+        );
+        Some(Task::ToLog(walk))
     }
 
     /// Issue 85c: awkward potions held and the brewing waiting for cream: the stand dug up once,
