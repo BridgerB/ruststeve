@@ -6,7 +6,7 @@ tags: [plan, food, eat, hunt, survival, always-rows, loot]
 aliases: [food plan, FoodPlan, food look, eat, hunt, Eat, Hunt, hungry_below, unsafe_foods, hunt_radius, starving_radius, prey, game animals, MOB_DROPS, mob_drops_of, meals, kills, survival rules]
 status: verified
 lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@3440e327 clojurecraft@be85a92
+verifiedAgainst: ruststeve@5b0cdba2 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/eat.rs#pub fn best_food(w: &World, rules: &SurvivalRules) -> Option<ItemKind> {"
   - "ruststeve:crates/plan/src/hunt.rs#pub fn game(kind: EntityKind, rules: &SurvivalRules) -> bool {"

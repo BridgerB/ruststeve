@@ -6,7 +6,7 @@ tags: [recovery, death, respawn, plan, items, no-xray]
 aliases: [death recovery, recovery, DiedAt, died_at, recover_gate, RecoverState, recover.toml, revive, respawn recovery, drops despawn, ItemEntity.LIFETIME]
 status: draft
 lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@29601fb9
+verifiedAgainst: ruststeve@5b0cdba2
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub struct DiedAt {"
   - "ruststeve:crates/plan/src/recover.rs#pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {"
@@ -52,6 +52,7 @@ Issue 81. A death ended every frontier race (`revive=false`). With `revive=true`
 - **The bed at the work** (`plan::spawn_bed`, approach 10; switch `[cache] spawn_bed`). Every respawn was at the world spawn, far from the cave deaths (races 47241013581, 47254821319). By day, in the overworld before the Nether leg, above the deep line, out of danger, with a bed and a stone-up pickaxe held, no bed placed by the night's flow and none at the work within `[cache] reach`: the bed is put down beside the feet (`bed::spot`) and used. The server sets the respawn point before the time check (`ServerPlayer.startSleepInBed`, note `beds`), so a day use sets it and refuses the sleep. Confirmed by `set_spawn`; at most 3 tries a run. The morning's pick-up leaves it standing (`Plan::spawn_bed_keeps`), at dusk within 48 blocks it is the night's bed (`Plan::spawn_bed_night`); a bed gone is forgotten. Called from the cache gate after the cache's step.
 - **A chest or a bed is never cut** by a stair or tunnel step (`stairs::refusal`: "a chest at", "a bed at"): race 47227965217 rs-l01-b09 cut through its own cache.
 - **The dig toward the place.** A trip's walk with no route found all the way and no trail leg, with a pickaxe held, digs the travel tunnel toward the place (`tunnel_toward`, its own invariant), counted as a walk for the trip's strikes (`recover_dig`).
+- **The respawned bot's nights** (approach 12, a general night rule in [[food-and-hunting]]): after a death the bot was idle in 81% of its surface night rows, back in the wood gather's shelter. Now at dusk a pickaxe over the dig reserve mines its row through the night, and with none a seen log within 8 blocks is still dug when no hostile is seen near and no hurt is recent. Paired against the same head with both off (races 47421785948 and 47386400110, 42 bots each): a new stage after the first death 5 of 13 against 0 of 15, gear 29 against 21 (docs/problems/recovery.md).
 - **The ledger.** `recovery taken` or `recovery refused`, each with its worth (by part), its cost, the risk and the reason, `recovery waits`, `recovery walk`, `recovery walk ended no nearer`, `recovery drop`, `recovery drop given up`, `recovery dig toward`, `cache chest put down`, `cache chest at`, `cache stash at`, `cache stocked at`, `cache chest ... not stocked`, `cache walk`, `cache fetch at`, `cache fetch given up`, `recovery over: N of M items back`, `re-equip`, `bed at the work: put down at`, `... placed at ..., used`, `... spawn set at`, `... not set`, `... left standing at`, `... the night's bed at`, `bed at the work gone at`, and the close note's `bed at the work: N set, ...`. `RecoverState` counts deaths judged, taken, refused, trips with items back, and items back.
 
 ## Limits
