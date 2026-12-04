@@ -4,7 +4,7 @@
 
 # The switch for paired races (issue 75): false and a melee fight's feet are not chosen (no
 # let-come, back, circle, guard or stand); the swarm's retreat and dig-in stay either way.
-enabled = true
+enabled = false
 
 # Mob.isWithinMeleeAttackRange(target): getAttackBoundingBox().intersects(target.getHitbox()).
 # Mob.getAttackBoundingBox: the mob's box grown sideways (x and z, not y) by
