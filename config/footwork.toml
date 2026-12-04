@@ -43,6 +43,13 @@ blow_window = 8
 danger_blows = 2.0
 danger_margin = 2.0
 
+# 75i: while the bot burns, its health counts this much less for the fight's lines (the danger
+# line, a shooter's retreat line): a blaze's small fireball sets its target alight for 5 seconds
+# (SmallFireball.onHitEntity, igniteForSeconds 5.0), one point a second on fire (goals.toml: "the
+# fire a fireball lights takes 4 to 5 more after the hit"). Fortress deaths of race 47226387393
+# (rs-l00-b05, b13): a fireball's burn took bots from 6.2 and 3.3 to death after the hit.
+burn = 5.0
+
 # The swarm (docs/problems/footwork.md "The swarm"; race 46855683980 rs-l00-b00: five spiders,
 # a 900-tick fight from 20 health to death). With this many melee foes (the kinds below) within
 # `radius` of the feet, the defend never fights: it retreats (the director's rule for issue 75:

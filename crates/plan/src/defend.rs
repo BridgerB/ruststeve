@@ -230,6 +230,9 @@ pub struct Defend {
     /// 75g: the foe-aware danger line was noted this defend.
     #[serde(default)]
     pub foe_line_noted: bool,
+    /// 75i: the burn's line was noted this defend.
+    #[serde(default)]
+    pub burn_noted: bool,
     // <<< footwork (75)
 }
 
@@ -978,6 +981,31 @@ pub fn retreat_line(w: &World, rules: &SurvivalRules) -> f32 {
 /// The stance a foe of `kind` is met with: a retreat from a `never_fight` kind, under the danger
 /// line, and from a shooter at or under its own line (a fight begun at 9.9 with two blazes in
 /// touch ended in 20 ticks: blaze-fight wall 4).
+// >>> 75i
+/// The health the fight's lines read: the health, less `burn` while the bot is alight (footwork
+/// on). A bot hit by a fireball and burning at 9 is a bot at 4 that has not yet felt it.
+pub fn felt_health(w: &World) -> Option<f32> {
+    let h = w.player.health?;
+    let owed = crate::footwork::FootRules::compiled()
+        .ok()
+        .filter(|fr| fr.enabled && w.player.on_fire)
+        .map_or(0.0, |fr| fr.burn);
+    #[allow(clippy::cast_possible_truncation)]
+    Some(h - owed as f32)
+}
+
+/// Whether the burn alone puts the felt health at or under the danger line (the plain one,
+/// or a shooter's retreat line for `shooter`): the health itself is over it.
+pub fn burn_danger(w: &World, rules: &SurvivalRules, shooter: bool) -> bool {
+    let line = if shooter {
+        retreat_line(w, rules)
+    } else {
+        rules.danger_health
+    };
+    w.player.health.is_some_and(|h| h > line) && felt_health(w).is_some_and(|f| f <= line)
+}
+// <<< 75i
+
 // >>> 75g
 /// The foe-aware danger line (`footwork::FootRules::danger_line`), when footwork is on and the
 /// health is at or under it: the line. A wither skeleton's blow takes 5.2, so two of them kill a
@@ -1007,6 +1035,7 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         || hurt
         || swarmed
         || foe_danger(w, kind).is_some()
+        || burn_danger(w, rules, rules.ranged.contains(&kind))
     {
         Stance::Retreat
     } else {
@@ -1063,6 +1092,15 @@ impl Defend {
 
     pub fn new(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let mut d = Self::begun(w, foe, kind, rules, tick);
+        // 75i: a fight not begun while the burn puts the bot under its line, noted.
+        if burn_danger(w, rules, rules.ranged.contains(&kind)) {
+            d.burn_noted = true;
+            d.notes.push(format!(
+                "footwork: burning at health {:?}: it counts as {:?}; {kind:?} {foe} not fought",
+                w.player.health,
+                felt_health(w)
+            ));
+        }
         // 75g: a fight not begun under its kind's own line, noted.
         if let Some(line) = foe_danger(w, kind) {
             d.foe_line_noted = true;
@@ -1147,6 +1185,7 @@ impl Defend {
             touch_stay_ticks: 0,                                 // 75e
             touch_staying: false,                                // 75e
             foe_line_noted: false,                               // 75g
+            burn_noted: false,                                   // 75i
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1851,8 +1890,21 @@ impl Defend {
                     self.kind, self.foe, w.player.health
                 ));
             }
+            // 75i: the burn counted, noted once.
+            let burned = burn_danger(w, rules, shooter);
+            if burned && !self.burn_noted {
+                self.burn_noted = true;
+                self.notes.push(format!(
+                    "footwork: burning at health {:?}: it counts as {:?}; {:?} {} not fought on",
+                    w.player.health,
+                    felt_health(w),
+                    self.kind,
+                    self.foe
+                ));
+            }
             if in_danger(w, rules)
                 || foe_line.is_some()
+                || burned
                 || hurt
                 || stale
                 || swarmed.is_some()

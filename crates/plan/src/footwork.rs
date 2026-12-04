@@ -53,6 +53,8 @@ pub struct FootRules {
     /// 75g: the danger line against a kind with a `blow`: this many of its blows and the margin.
     pub danger_blows: f64,
     pub danger_margin: f64,
+    /// 75i: the health a burn still owes, counted off while the bot is alight.
+    pub burn: f64,
 }
 
 // >>> 75e: the blaze's touch clock (docs/problems/footwork.md "Issue 75e")

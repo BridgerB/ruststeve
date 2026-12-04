@@ -902,3 +902,39 @@ fn a_wither_skeleton_is_not_fought_two_blows_from_death() {
     let d = Defend::new(&w, 40, EntityKind::WitherSkeleton, &r, 0);
     assert_eq!(d.stance, Stance::Fight);
 }
+
+/// 75i: alight, the health counts the burn off: a blaze not fought at 10 with nothing to heal
+/// (its line 8, felt 5), nor a zombie at 12 (felt 7); not alight, both are.
+#[test]
+fn a_burning_bot_counts_the_burn_off_its_health() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, BLAZE, EntityKind::Blaze, [2.5, 64.0, 0.5]);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [-1.5, 64.0, 0.5]);
+    w.player.food = Some(9);
+    w.player.health = Some(10.0);
+    assert_eq!(
+        Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0).stance,
+        Stance::Fight
+    );
+    w.player.on_fire = true;
+    let d = Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: burning at health Some(10.0)")),
+        "{:?}",
+        d.notes
+    );
+    w.player.health = Some(12.0);
+    assert_eq!(
+        Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0).stance,
+        Stance::Retreat
+    );
+    w.player.on_fire = false;
+    assert_eq!(
+        Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0).stance,
+        Stance::Fight
+    );
+}
