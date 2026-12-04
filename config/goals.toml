@@ -1669,9 +1669,12 @@ note_every = 600
 # to by a safe walk only (wall 4: race 46834522024 left 8 of 14 bots in a cliff nook), and the
 # boots made once their 4 ingots are held (a bot of that race with no gold died to two piglins).
 gather = true
-# A detour, not a hunt: a lone ore (4 nuggets, 0.44 of an ingot) within about 12 blocks at the
-# walk's 0.216 blocks a tick, or a clump farther; two thirds of the barter's own 240.
-gather_ticks_per_ingot = 160
+# A detour, not a hunt: a lone ore (4 nuggets, 0.44 of an ingot) within about 15 blocks at the
+# walk's 0.216 blocks a tick, or a clump farther. The ingot is worth 240 (`max_ticks_per_ingot`);
+# the open, parallel give (walls 16, 17) spends about `give_wait` 40 of it, so gold at 200 or less
+# still pays. 160 until 2026-12-04: race 47047576144 lane 0 held 3 ingots of the 5 a start needs
+# and passed the cheapest seen ore at 174 to 203 ticks an ingot (`barter gold passed` 54 times).
+gather_ticks_per_ingot = 200
 # Gather stops at 20 ingots' worth held: the boots' 4 and 16 throws, about one pearl at the jar's
 # 0.064 an ingot (probe 46181408588).
 gather_ingots = 20
