@@ -1057,9 +1057,9 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
     let r = rules();
     assert!(r.bow_answer);
     let v = VolleyState::default();
-    // On the level 10 off, whole: the melee's (an answer at any health cost the funnel).
+    // On the level 9.5 off (clear of the pillar), whole: the melee's (an answer at any health cost the funnel).
     let mut w = world();
-    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 10.5]);
+    add(&mut w, SKELETON, EntityKind::Skeleton, [3.5, 64.0, 9.5]);
     assert!(!volley::answers(&w, &r, SKELETON));
     assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
     // Hurt under engage_health: shot back, and the volley takes a melee defend's ticks on it.
@@ -1142,7 +1142,7 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         ..r.clone()
     };
     let mut w = world();
-    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 10.5]);
+    add(&mut w, SKELETON, EntityKind::Skeleton, [3.5, 64.0, 9.5]);
     w.player.health = Some(r.danger_health);
     assert!(!volley::answers(&w, &off, SKELETON));
     assert_eq!(volley::shot_foe(&w, &off, &v, &[], &[], 1), None);
@@ -1152,10 +1152,12 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
 #[test]
 fn no_draw_through_another_player() {
     let r = rules();
-    let mut w = armed_with_skeleton();
+    // A skeleton on the level 9.5 off, clear of the pillar: a flat shot.
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [3.5, 64.0, 9.5]);
     assert!(volley::aim_at(&w, FEET, w.entities.get(&SKELETON).unwrap(), 24.0).is_ok());
-    // Another bot stands in the line, 5 off toward the pillar.
-    add(&mut w, 50, EntityKind::Player, [0.5, 64.0, 5.5]);
+    // Another bot stands half way, in the line.
+    add(&mut w, 50, EntityKind::Player, [2.0, 64.0, 5.0]);
     let a = volley::aim_at(&w, FEET, w.entities.get(&SKELETON).unwrap(), 24.0);
     assert!(matches!(a, Err(bow::Miss::Blocked(_))), "{a:?}");
     let mut d = by_bow(&w, &r);
