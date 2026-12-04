@@ -241,19 +241,28 @@ pub enum Bar {
     // <<< string
 }
 
-/// The most uses left on a bow held, if any is held.
+/// The most uses left on a bow held, if any is held. A bow on the cursor counts (taken at full
+/// uses: the cursor's wear is not kept): it is a bow half way through `hold::toward`'s swap into
+/// the hotbar (bow-mobs wall 19).
 pub fn bow_uses(w: &World) -> Option<i32> {
+    let full = data::generated::item_props::max_damage(ItemKind::Bow);
     w.inventory
         .slots
         .iter()
         .filter(|(_, (k, _))| *k == ItemKind::Bow)
-        .map(|(s, _)| {
-            w.inventory
-                .uses_left(*s)
-                .unwrap_or_else(|| data::generated::item_props::max_damage(ItemKind::Bow))
-        })
+        .map(|(s, _)| w.inventory.uses_left(*s).unwrap_or(full))
+        .chain(bow_on_cursor(w).then_some(full))
         .max()
 }
+
+// >>> string (76, wall 19): cold 47254904170 b07 aimed at a skeleton with its new bow on the
+// cursor (the hold's swap into the hotbar); the next tick's bar read no bow ("no shot ... (NoBow)")
+// and the skeleton was left alone.
+/// Whether the bow is on the cursor (in no slot).
+pub fn bow_on_cursor(w: &World) -> bool {
+    w.inventory.carried.is_some_and(|(k, _)| k == ItemKind::Bow)
+}
+// <<< string
 
 /// The nearest live never-fight kind within `flee_radius` of the feet.
 pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
@@ -439,6 +448,10 @@ pub struct VolleyState {
     pub dodged: Vec<i32>,
     /// Shooters passed with a bow and an arrow held, noted once each (bow-mobs wall 12).
     pub passed: Vec<i32>,
+    /// Wall 19: the foe of the last volley the bow on the cursor was counted for (noted once a
+    /// foe), and the times.
+    pub cursor_noted: Option<i32>,
+    pub cursor_bows: u32,
     /// Dodges begun by the volley.
     pub dodges: u32,
     /// Ticks a dodge found no safe step either side.
@@ -760,6 +773,19 @@ impl VolleyState {
             self.dodging = None;
             return self.no_shot(d, tick, &format!("{b:?}"));
         }
+        // >>> string (76, wall 19): the bow is held through its swap, and the count is kept.
+        if bow_on_cursor(w)
+            && !w.inventory.slots.values().any(|(k, _)| *k == ItemKind::Bow)
+            && self.cursor_noted != Some(d.foe)
+        {
+            self.cursor_noted = Some(d.foe);
+            self.cursor_bows += 1;
+            self.note(
+                "volley: the bow on the cursor, the hold goes on".to_owned(),
+                format!("{:?} {}; {} times", d.kind, d.foe, self.cursor_bows),
+            );
+        }
+        // <<< string
         if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, d, e) {
             self.let_go("the melee reaches it".to_owned());
             return None;
@@ -772,7 +798,7 @@ impl VolleyState {
                 self.note(
                     format!("volley: aim at {:?} {}", d.kind, d.foe),
                     format!(
-                        "from {:?}, {:.1} off, {:.1} over the eye, pitch {:.1}, yaw {:.1}, {} ticks of flight; {} arrows, the bow {:?} uses",
+                        "from {:?}, {:.1} off, {:.1} over the eye, pitch {:.1}, yaw {:.1}, {} ticks of flight; {} arrows, the bow {:?} uses{}",
                         path::feet_cell(body.pos),
                         a.range,
                         e.pos[1] - (body.pos[1] + physics::EYE_HEIGHT),
@@ -780,7 +806,12 @@ impl VolleyState {
                         a.yaw,
                         a.ticks,
                         bow::arrows(w),
-                        bow_uses(w)
+                        bow_uses(w),
+                        if bow_on_cursor(w) {
+                            " (the bow on the cursor)"
+                        } else {
+                            ""
+                        }
                     ),
                 );
                 Volley {

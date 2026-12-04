@@ -1011,3 +1011,29 @@ fn a_ghast_fireball_passing_wide_is_no_dodge() {
     d.step(&w, &r, 1);
     assert_eq!((d.dodges, d.large_dodges), (0, 0));
 }
+
+// Wall 19: cold 47254904170 b07's new bow was on the cursor (the hold's swap into the hotbar) when
+// the next tick's bar read no bow, and the skeleton was left alone ("no shot ... (NoBow)").
+#[test]
+fn a_bow_on_the_cursor_is_held_through_its_swap() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    w.inventory.slots.remove(&36);
+    w.inventory.carried = Some((ItemKind::Bow, 1));
+    assert!(plan::volley::bow_uses(&w).is_some());
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let (_, act, s) = v
+        .step(&w, &r, &mut d, 1)
+        .expect("the volley takes the tick");
+    assert_eq!(s, DefendStatus::Running);
+    assert!(matches!(act, Some(Act::Click { .. })), "{act:?}");
+    let told = notes(&mut v);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: the bow on the cursor, the hold goes on")),
+        "{told:?}"
+    );
+    assert!(!told.iter().any(|n| n.contains("no shot")), "{told:?}");
+    assert_eq!(v.cursor_bows, 1);
+}
