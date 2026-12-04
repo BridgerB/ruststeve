@@ -291,3 +291,20 @@ fn no_walk_to_any_floor_tunnels_to_one() {
     assert!(p.potions.wart_tunnel.is_some(), "{all:#?}");
     assert!(!all.iter().any(|n| n.contains("given up")), "{all:#?}");
 }
+
+/// Issue 85d: no brick floor in sight, the empty wart searches of a few ticks count once, so the
+/// brewing waits and does not end in the tick of its first empty search (race 47309720210).
+#[test]
+fn empty_wart_searches_count_once_a_span() {
+    let mut w = nether();
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 5);
+    let all = notes(&p);
+    assert_eq!(p.potions.wart_none, 1, "{all:#?}");
+    assert!(!p.potions.over, "{all:#?}");
+}
