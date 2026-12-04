@@ -2048,5 +2048,42 @@ mod tests {
         assert!(crate::logs_held(&p.w) >= 4, "{text}");
         assert_eq!(plan.chest_logs(&p.w), 0);
     }
+
+    /// Issue 85e: a crafting table is Nether entry stock: a log held is made planks at the
+    /// portal; a table held goes in, noted once; with neither and none seen, "no table" is noted
+    /// once and the walk in goes on (potions.md wall 10).
+    #[test]
+    fn a_table_is_nether_entry_stock() {
+        let p = Pair::new(&[(ItemKind::OakLog, 2)]);
+        let mut plan = planner();
+        assert!(matches!(
+            plan.entry_table(&p.w, p.tick),
+            Some(Task::Craft(_))
+        ));
+        assert!(
+            whats(&plan)
+                .iter()
+                .any(|x| x == "nether entry: planks for a table")
+        );
+
+        let p = Pair::new(&[(ItemKind::CraftingTable, 1)]);
+        let mut plan = planner();
+        assert!(plan.entry_table(&p.w, p.tick).is_none());
+        let n = plan.event_count;
+        assert!(plan.entry_table(&p.w, p.tick).is_none());
+        assert_eq!(plan.event_count, n, "noted once");
+        assert!(
+            whats(&plan)
+                .iter()
+                .any(|x| x == "nether entry: a crafting table carried"),
+            "{:?}",
+            whats(&plan)
+        );
+
+        let p = Pair::new(&[(ItemKind::Cobblestone, 8)]);
+        let mut plan = planner();
+        assert!(plan.entry_table(&p.w, p.tick).is_none());
+        assert!(whats(&plan).iter().any(|x| x == "nether entry: no table"));
+    }
 }
 // <<< stash

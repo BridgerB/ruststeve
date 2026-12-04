@@ -412,3 +412,23 @@ setup = [
   "execute at {bot} run setblock ~ ~2 ~ minecraft:lava",
 ]
 # <<< potions
+
+# >>> potions (issue 85)
+# A DEVELOPMENT start for the chain from the fortress's own wart (issue 85d, 2026-12-04; never
+# evidence, never the frontier: a made-up place). Race it only with
+# `snapshot=race-47254212236/snapshot-rods_7-47254212236-race-47254212236-lane-0.tar.zst` (a real
+# far-fortress bot after the blaze fight: 7 rods, three water bottles, a water bucket, honest
+# memory). The bot is put on the brick floor a few blocks east of the far fortress's one nether
+# wart garden (x -49..-45, z -401..-395, y 60: the region scan of that snapshot,
+# docs/problems/potions.md wall 6), which no real bot has walked to yet (the wings are cut by
+# rock). The kit adds the brewing's two rods and the one magma cream no bot has met: the chain
+# gathered wart, stand, awkward, fire resistance and the drink is run on a real server.
+[[start]]
+name = "dev-garden"
+stage = "rods_7"
+place = { dimension = "minecraft:the_nether", x = -39.5, y = 60, z = -398.5 }
+setup = [
+  "give {bot} minecraft:blaze_rod 2",
+  "give {bot} minecraft:magma_cream 1",
+]
+# <<< potions
