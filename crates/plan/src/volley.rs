@@ -316,7 +316,7 @@ pub fn bar(
     if let Some((id, k)) = defend::pressing(w, rules, foe) {
         return Some(Bar::Pressed(id, k));
     }
-    if kind == EntityKind::Blaze && crate::craft::count(w, ItemKind::BlazeRod) >= crate::RODS_WANTED
+    if kind == EntityKind::Blaze && crate::craft::count(w, ItemKind::BlazeRod) >= rules.rods_wanted
     {
         return Some(Bar::Rods);
     }
