@@ -48,6 +48,10 @@ pub struct Place {
     pub clearing: Option<Dig>,
     #[serde(default)]
     pub cleared: u32,
+    /// Only a cell with no full block over it (a chest under one does not open): recovery's
+    /// pickaxe cache (issue 81). No wall is dug for room then.
+    #[serde(default)]
+    pub headroom: bool,
 }
 
 /// Wall cells dug to make room before the task fails `NoRoom`.
@@ -102,7 +106,21 @@ impl Place {
             started: tick,
             clearing: None,
             cleared: 0,
+            headroom: false,
         })
+    }
+
+    /// As `new`, onto a cell with no full block over it (`headroom`).
+    pub fn with_headroom(block: BlockKind, tick: u64) -> Option<Self> {
+        Self::new(block, tick).map(|p| Self {
+            headroom: true,
+            ..p
+        })
+    }
+
+    /// Whether a cell to put the block on is beside the feet now.
+    pub fn has_room(&self, w: &World) -> bool {
+        self.choose(w).is_some()
     }
 
     /// A floor cell beside the feet (straight neighbours first, then diagonals) that is empty,
@@ -142,12 +160,16 @@ impl Place {
                 && full(kind(w, (c.0, c.1 - 1, c.2)))
                 && !kind(w, (c.0, c.1 - 1, c.2)).is_some_and(|k| OPENS.contains(&k))
                 && !in_body(*c)
+                && (!self.headroom || !full(kind(w, (c.0, c.1 + 1, c.2))))
         })
     }
 
     /// A wall cell beside the feet to dig for room: a full block at the feet's height with a full
     /// block under it, nothing above it at head height but air or another wall, no fluid near.
     fn wall(&self, w: &World) -> Option<Cell> {
+        if self.headroom {
+            return None;
+        }
         let body = w.body?;
         let (fx, fy, fz) = crate::path::feet_cell(body.pos);
         [(1, 0), (-1, 0), (0, 1), (0, -1)]

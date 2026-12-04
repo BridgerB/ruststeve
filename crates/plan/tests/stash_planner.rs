@@ -59,15 +59,12 @@ fn the_stash_takes_what_is_needed_after_the_leg_and_keeps_the_legs_own() {
         (ItemKind::Dirt, 10),
     ]);
     let list = stash_list(&held, &needs(), &nether());
-    // Feathers up to the bow's 16 (4 over are junk, not stashed); all 3 string; the stone over
-    // the leg's 64; no row for dirt.
+    // The feathers over the leg's own 16 (bow-mobs wall 20: the leg's bow and arrows are made
+    // from what is held); the 3 string are the leg's; the stone over the leg's 64; the dirt
+    // within the leg's 16.
     assert_eq!(
         counts(&list),
-        counts(&[
-            (ItemKind::Cobblestone, 36),
-            (ItemKind::String, 3),
-            (ItemKind::Feather, 16),
-        ])
+        counts(&[(ItemKind::Cobblestone, 36), (ItemKind::Feather, 4)])
     );
     // The End: no stage after it, nothing stashed.
     let end = parse_legs(STASH_TOML).unwrap().pop().unwrap();
@@ -241,6 +238,7 @@ fn before_the_nether_the_home_chest_is_made_and_the_surplus_for_the_leg_stashed_
         (ItemKind::CraftingTable, 1),
         (ItemKind::Feather, 16),
         (ItemKind::String, 8),
+        (ItemKind::Basalt, 64),
         (ItemKind::Cobblestone, 64),
     ]);
     let mut plan = planner();
@@ -253,16 +251,20 @@ fn before_the_nether_the_home_chest_is_made_and_the_surplus_for_the_leg_stashed_
     let (dim, home) = plan.stash.home.clone().expect("a home chest");
     assert!(log.contains("home chest at"), "{log}");
     assert!(log.contains("stash before the nether at"), "{log}");
-    assert!(log.contains("stash moved 16 feather"), "{log}");
+    assert!(log.contains("stash moved 64 basalt"), "{log}");
     assert!(log.contains("stash done"), "{log}");
     assert_eq!(plan.stash.stashes, 1);
     assert_eq!(plan.stash.legs, vec!["nether".to_owned()]);
-    // The bow's feathers and string are in the chest; the leg's 64 stone stays held.
+    // The basalt (needed after the leg only) is in the chest; the leg's 64 stone, and the
+    // feathers and string the leg's bow and arrows are made from (wall 20), stay held.
     let model = p.sim.survival.chests.get(&home).expect("the model's chest");
-    assert_eq!(model.count(ItemKind::Feather), 16);
-    assert_eq!(model.count(ItemKind::String), 8);
+    assert_eq!(model.count(ItemKind::Basalt), 64);
+    assert_eq!(model.count(ItemKind::Feather), 0);
+    assert_eq!(model.count(ItemKind::String), 0);
     assert_eq!(model.count(ItemKind::Cobblestone), 0);
-    assert_eq!(p.held(ItemKind::Feather), 0);
+    assert_eq!(p.held(ItemKind::Basalt), 0);
+    assert_eq!(p.held(ItemKind::Feather), 16);
+    assert_eq!(p.held(ItemKind::String), 8);
     assert_eq!(p.held(ItemKind::Cobblestone), 64);
     // The table put down for the chest came along again.
     assert_eq!(p.held(ItemKind::CraftingTable), 1, "{log}");
@@ -281,10 +283,9 @@ fn before_the_nether_the_home_chest_is_made_and_the_surplus_for_the_leg_stashed_
     assert_eq!(begun, vec!["fetch"], "{log}");
     assert!(log.contains("fetch after the respawn at"), "{log}");
     assert_eq!(plan.stash.fetches, 1, "{log}");
-    assert_eq!(p.held(ItemKind::Feather), 16, "{log}");
-    assert_eq!(p.held(ItemKind::String), 8, "{log}");
+    assert_eq!(p.held(ItemKind::Basalt), 64, "{log}");
     let seen = p.w.memory.chest(&dim, home).unwrap();
-    assert_eq!(seen.count(ItemKind::Feather), Some(0));
+    assert_eq!(seen.count(ItemKind::Basalt), Some(0));
     assert!(!plan.stash.fetch_due);
     assert!(p.sim.violations.is_empty(), "{:?}", p.sim.violations);
 }
@@ -294,7 +295,7 @@ fn a_run_without_planks_to_spare_never_begins_a_chest() {
     let mut p = Pair::new(&[
         (ItemKind::OakLog, 4),
         (ItemKind::CraftingTable, 1),
-        (ItemKind::Feather, 16),
+        (ItemKind::Basalt, 16),
     ]);
     let mut plan = planner();
     let leg = nether();
@@ -308,7 +309,7 @@ fn a_run_without_planks_to_spare_never_begins_a_chest() {
     );
     assert!(log.contains("wood to spare 0 planks of 8"), "{log}");
     assert_eq!(plan.stash.legs, vec!["nether".to_owned()]);
-    assert_eq!(p.held(ItemKind::Feather), 16);
+    assert_eq!(p.held(ItemKind::Basalt), 16);
 }
 
 #[test]
@@ -391,7 +392,7 @@ fn the_home_chest_is_the_one_put_down_never_a_buried_one() {
         &[
             (ItemKind::OakPlanks, 32),
             (ItemKind::CraftingTable, 1),
-            (ItemKind::Feather, 16),
+            (ItemKind::Basalt, 16),
         ],
     );
     let dim = p.w.dimension.as_ref().unwrap().name.clone();
@@ -412,7 +413,7 @@ fn the_home_chest_is_the_one_put_down_never_a_buried_one() {
             .survival
             .chests
             .get(&home)
-            .map(|c| c.count(ItemKind::Feather)),
+            .map(|c| c.count(ItemKind::Basalt)),
         Some(16)
     );
 }
@@ -473,7 +474,7 @@ fn the_home_chest_is_crafted_early_and_put_down_at_the_portal() {
     let mut p = Pair::new(&[
         (ItemKind::OakPlanks, 32),
         (ItemKind::CraftingTable, 1),
-        (ItemKind::Feather, 16),
+        (ItemKind::Basalt, 16),
     ]);
     let mut plan = planner();
     let begun = run(&mut p, &mut plan, early);
@@ -500,7 +501,7 @@ fn the_home_chest_is_crafted_early_and_put_down_at_the_portal() {
             .survival
             .chests
             .get(&home)
-            .map(|c| c.count(ItemKind::Feather)),
+            .map(|c| c.count(ItemKind::Basalt)),
         Some(16),
         "{log}"
     );

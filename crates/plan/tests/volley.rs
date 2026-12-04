@@ -355,6 +355,40 @@ fn endermen_creepers_and_the_dragon_are_never_shot() {
     assert!(!r.ranged.contains(&EntityKind::Ghast));
 }
 
+// bow-mobs wall 12: a shooter passed with a bow and arrows held is named with why.
+#[test]
+fn a_shooter_the_volley_passes_is_named_with_why() {
+    let r = rules();
+    let v = VolleyState::default();
+    // Over the reach: shot, so not passed.
+    let w = armed_with_skeleton();
+    assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
+    // On the level 8 off, not shooting: the melee's.
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    let p = volley::passed_shooter(&w, &r, &v, &[], &[], 1);
+    assert!(
+        p.as_ref().is_some_and(|x| x.0 == SKELETON
+            && x.3 == "not shooting, not over the strike reach, not out of melee reach"),
+        "{p:?}"
+    );
+    // Noted once: a passed id is not named again.
+    let v = VolleyState {
+        passed: vec![SKELETON],
+        ..VolleyState::default()
+    };
+    assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
+    // A creeper in its radius: the bar.
+    let v = VolleyState::default();
+    add(&mut w, 30, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    let p = volley::passed_shooter(&w, &r, &v, &[], &[], 1);
+    assert!(
+        p.as_ref()
+            .is_some_and(|x| x.3.starts_with("barred: Creeper")),
+        "{p:?}"
+    );
+}
+
 #[test]
 fn the_shot_foe_is_one_the_melee_leaves() {
     let r = rules();
@@ -976,4 +1010,30 @@ fn a_ghast_fireball_passing_wide_is_no_dodge() {
     ball_west(&mut w, 62, EntityKind::Fireball, 2.5);
     d.step(&w, &r, 1);
     assert_eq!((d.dodges, d.large_dodges), (0, 0));
+}
+
+// Wall 19: cold 47254904170 b07's new bow was on the cursor (the hold's swap into the hotbar) when
+// the next tick's bar read no bow, and the skeleton was left alone ("no shot ... (NoBow)").
+#[test]
+fn a_bow_on_the_cursor_is_held_through_its_swap() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    w.inventory.slots.remove(&36);
+    w.inventory.carried = Some((ItemKind::Bow, 1));
+    assert!(plan::volley::bow_uses(&w).is_some());
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    let (_, act, s) = v
+        .step(&w, &r, &mut d, 1)
+        .expect("the volley takes the tick");
+    assert_eq!(s, DefendStatus::Running);
+    assert!(matches!(act, Some(Act::Click { .. })), "{act:?}");
+    let told = notes(&mut v);
+    assert!(
+        told.iter()
+            .any(|n| n.starts_with("volley: the bow on the cursor, the hold goes on")),
+        "{told:?}"
+    );
+    assert!(!told.iter().any(|n| n.contains("no shot")), "{told:?}");
+    assert_eq!(v.cursor_bows, 1);
 }

@@ -1666,12 +1666,13 @@ mod tests {
         plan.events.iter().map(|e| e.what.clone()).collect()
     }
 
-    /// A bot at the Nether portal with the bow's feathers to stash and only the leg's 4 logs:
+    /// A bot at the Nether portal with basalt to stash (needed after the leg only) and only the
+    /// leg's 4 logs:
     /// no home chest was ever placed and none can be, so the stash is skipped with a note, the
     /// walk in goes ahead with its own reason, and the trigger never runs again for the leg.
     #[test]
     fn at_the_portal_without_a_home_chest_the_stash_is_skipped_and_the_run_goes_on() {
-        let mut p = Pair::new(&[(ItemKind::OakLog, 4), (ItemKind::Feather, 16)]);
+        let mut p = Pair::new(&[(ItemKind::OakLog, 4), (ItemKind::Basalt, 16)]);
         let mut plan = planner();
         let t = enter(&mut plan, &p.w, p.tick);
         let out = plan.stash_gate(&p.w, t, p.tick);
@@ -1689,7 +1690,7 @@ mod tests {
             .collect::<Vec<_>>();
         assert!(
             why.iter()
-                .any(|x| x.contains("wood to spare 0 planks of 12") && x.contains("16 feather")),
+                .any(|x| x.contains("wood to spare 0 planks of 12") && x.contains("16 basalt")),
             "{why:?}"
         );
         // The tick's last note is the walk's own again: the task ledger's reason for it.
@@ -1723,7 +1724,7 @@ mod tests {
         ));
         assert_eq!(plan.event_count, before, "no note the second time");
         assert!(plan.event_count >= notes);
-        assert_eq!(crate::craft::count(&p.w, ItemKind::Feather), 16);
+        assert_eq!(crate::craft::count(&p.w, ItemKind::Basalt), 16);
     }
 
     /// The same portal with nothing to stash: noted as such, no chest begun.
