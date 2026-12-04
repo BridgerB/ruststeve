@@ -367,3 +367,40 @@ fn a_near_log_is_dug_after_dusk() {
         "{all:#?}"
     );
 }
+
+/// Approach 12 (issue 81): grass drops dirt, not itself; it is still dug in by hand (8 of 13 bare
+/// nights in race 47365763085 stood on grass).
+#[test]
+fn on_grass_the_bot_digs_in_by_hand() {
+    let mut w = world(
+        &[
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::GrassBlock,
+        ],
+        11_800,
+    );
+    let mut p = race_plan();
+    let mut dug = Vec::new();
+    for t in 0..400 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        serve(&mut w, &mut p, &mut dug);
+        if notes(&p)
+            .iter()
+            .any(|n| n.contains(": night: dug in by hand ("))
+        {
+            break;
+        }
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(": night: dug in by hand (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: no shelter (")),
+        "{all:#?}"
+    );
+}
