@@ -150,6 +150,9 @@ pub struct Defend {
     /// Ticks in a row a shooter's fight has had no way to its foe.
     #[serde(default)]
     pub no_way: u32,
+    /// The rods held, a blaze in touch was struck in this defend (wall 17, noted once).
+    #[serde(default)]
+    pub touch_after_rods: bool,
     #[serde(default)]
     pub sweeps_held: u32,
     /// What the fight did that the ledger should hold, taken by the planner each tick.
@@ -735,10 +738,8 @@ pub fn foe_except(
                     // A blaze in touch is never out of reach, ignored or not: a blaze left alone
                     // 600 ticks after a retreat that landed nothing stood in touch with no defend
                     // (review of bba8161; the touch was the model's top damage with the shield).
-                    // Not once the rods wanted are held: then every blaze is left (walls 16, 17).
-                    || (e.kind == EntityKind::Blaze
-                        && distance(body.pos, e.pos) < KEEP_OFF
-                        && crate::craft::count(w, data::ItemKind::BlazeRod) < rules.rods_wanted))
+                    // The rods held too: one in touch follows the leave walk (wall 17).
+                    || (e.kind == EntityKind::Blaze && distance(body.pos, e.pos) < KEEP_OFF))
         })
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.defend_radius)
@@ -1166,6 +1167,7 @@ impl Defend {
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
+            touch_after_rods: false,
             sweeps_held: 0,
             // >>> strafe (70)
             route_held: 0,
@@ -1792,16 +1794,32 @@ impl Defend {
             self.flee = None;
             self.cover = None;
             self.no_way = 0;
+            self.touch_after_rods = false;
         }
         // The rods wanted held: a blaze is fought no longer; the spawner task walks the bot away
         // (two model seeds held 7 and died at the spawner afterwards). The same count the task
         // stays for (`rules.rods_wanted`, 9 while the brewing wants two: wall 17).
+        // A blaze in touch is struck all the same: it hits once a second and follows the walk
+        // (race 47298622476: b00 and b02 left with blazes 0.5 to 2 off, unanswered, and died in
+        // 120 ticks). The leave walk goes on once it is out of touch or dead (wall 17).
+        let touch = w
+            .entities
+            .get(&self.foe)
+            .filter(|e| !e.dead)
+            .is_some_and(|e| distance(body.pos, e.pos) < KEEP_OFF);
         if self.kind == EntityKind::Blaze
             && crate::craft::count(w, data::ItemKind::BlazeRod) >= rules.rods_wanted
         {
-            self.notes
-                .push(format!("rods held: Blaze {} left alone", self.foe));
-            return (still, None, DefendStatus::Done);
+            if !touch {
+                self.notes
+                    .push(format!("rods held: Blaze {} left alone", self.foe));
+                return (still, None, DefendStatus::Done);
+            }
+            if !self.touch_after_rods {
+                self.touch_after_rods = true;
+                self.notes
+                    .push(format!("rods held: Blaze {} in touch struck", self.foe));
+            }
         }
         let Some(pos) = w.entities.get(&self.foe).filter(|e| !e.dead).map(|e| e.pos) else {
             return (still, None, DefendStatus::Done);

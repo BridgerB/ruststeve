@@ -261,23 +261,43 @@ fn an_ignored_blaze_in_touch_is_answered() {
 fn a_blaze_is_fought_until_the_rods_wanted_are_held() {
     use plan::defend::{Defend, DefendStatus};
     let mut r = rules();
-    let mut w = beside(EntityKind::Blaze, 2.0);
+    let mut w = beside(EntityKind::Blaze, 3.5);
     w.player.health = Some(20.0);
     w.inventory
         .slots
         .insert(36, (data::ItemKind::BlazeRod, plan::RODS_WANTED));
     assert_eq!(r.rods_wanted, plan::RODS_WANTED);
-    assert_eq!(foe(&w, &r, &[118]), None, "the rods held: left alone");
     let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
-    assert!(matches!(d.step(&w, &r, 0).2, DefendStatus::Done));
+    assert!(
+        matches!(d.step(&w, &r, 0).2, DefendStatus::Done),
+        "held: left"
+    );
     r.rods_wanted = plan::RODS_WANTED + 2;
-    assert_eq!(
-        foe(&w, &r, &[118]),
-        Some((118, EntityKind::Blaze)),
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(
+        matches!(d.step(&w, &r, 0).2, DefendStatus::Running),
         "two short of the brewing's: fought on"
     );
+}
+
+/// Wall 17, the leave walk: b00 and b02 walked off with blazes 0.5 to 2 blocks away, every one
+/// left alone with the rods held, and burned from 20 to 0 in 120 ticks. A blaze in touch is
+/// answered and struck with the rods held; one out of touch is still left.
+#[test]
+fn with_the_rods_held_a_blaze_in_touch_is_struck() {
+    use plan::defend::{Defend, DefendStatus};
+    let r = rules();
+    let mut w = beside(EntityKind::Blaze, 2.0);
+    w.player.health = Some(20.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::BlazeRod, plan::RODS_WANTED));
+    assert_eq!(foe(&w, &r, &[118]), Some((118, EntityKind::Blaze)));
     let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
     assert!(matches!(d.step(&w, &r, 0).2, DefendStatus::Running));
+    assert!(d.touch_after_rods, "noted");
+    let w = beside(EntityKind::Blaze, 4.0);
+    assert_eq!(foe(&w, &r, &[118]), None, "out of touch: left");
 }
 
 // >>> sight (issue 76): the foes stand in a held world, open air over stone, so the sight rule
