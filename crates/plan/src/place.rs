@@ -48,6 +48,10 @@ pub struct Place {
     pub clearing: Option<Dig>,
     #[serde(default)]
     pub cleared: u32,
+    /// Issue 85c: the one cell it may go in (a bucket's water poured into a hole dug for it);
+    /// no other is chosen and no wall is dug for room.
+    #[serde(default)]
+    pub only: Option<Cell>,
 }
 
 /// Wall cells dug to make room before the task fails `NoRoom`.
@@ -102,7 +106,23 @@ impl Place {
             started: tick,
             clearing: None,
             cleared: 0,
+            only: None,
         })
+    }
+
+    /// Issue 85c: `item` used on the floor under `cell` puts `block` there (a water bucket's
+    /// water), into that cell only.
+    pub fn into_cell(block: BlockKind, item: ItemKind, cell: Cell, tick: u64) -> Self {
+        Self {
+            block,
+            item,
+            at: None,
+            tried: Vec::new(),
+            started: tick,
+            clearing: None,
+            cleared: 0,
+            only: Some(cell),
+        }
     }
 
     /// A floor cell beside the feet (straight neighbours first, then diagonals) that is empty,
@@ -136,6 +156,8 @@ impl Place {
         // At the feet's height, then a block up (the stair just come down, in a staircase
         // whose walls are solid at the feet: found by issue 11b's sim measure), then a block down.
         .flat_map(|(dx, dz)| [0, 1, -1].map(|dy| (fx + dx, fy + dy, fz + dz)))
+        .chain(self.only)
+        .filter(|c| self.only.is_none_or(|o| o == *c))
         .find(|c| {
             !self.tried.contains(c)
                 && (empty(kind(w, *c)) || one_snow_layer(w, *c))
@@ -207,6 +229,7 @@ impl Place {
         }
         let Some(c) = self.choose(w) else {
             if self.cleared < MAX_CLEARED
+                && self.only.is_none()
                 && let Some(wall) = self.wall(w)
             {
                 self.cleared += 1;

@@ -672,6 +672,49 @@ pub const DETOUR_TASKS: u32 = 30;
 const BOTTLE_TASK_TICKS: u64 = 1_200;
 /// Our own: smelts of the glass begun before the bottles are given up.
 const BOTTLE_SMELTS: u32 = 3;
+/// Our own: pours of the held bucket begun before the bottles go back to seen water only.
+const MAX_POURS: u32 = 2;
+/// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
+/// 50 and bedrock's -1 are never).
+const POUR_HARDNESS: f32 = 3.0;
+
+fn full_at(w: &World, c: Cell) -> bool {
+    w.block_at(BlockPos::new(c.0, c.1, c.2))
+        .and_then(data::generated::shapes::collision)
+        == Some(data::types::Collision::Full)
+}
+
+/// Issue 85c: the hole for the held bucket's water, so the bottles need no water seen: a straight
+/// neighbour of the feet one under the floor, a full block (hardness up to `POUR_HARDNESS`, no
+/// block a click opens) with a full block under it and air over it, no fluid on any side.
+/// Water poured into it stays there: it has no lower air to run into.
+pub fn pour_hole(w: &World) -> Option<Cell> {
+    use data::BlockKind as B;
+    let body = w.body?;
+    let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+    let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .map(|(dx, dz)| (fx + dx, fy - 1, fz + dz))
+        .find(|c| {
+            let k = at(*c);
+            full_at(w, *c)
+                && full_at(w, (c.0, c.1 - 1, c.2))
+                && matches!(at((c.0, c.1 + 1, c.2)), Some(B::Air | B::CaveAir))
+                && k.and_then(data::generated::hardness::hardness)
+                    .is_some_and(|h| (0.0..=POUR_HARDNESS).contains(&h))
+                && !k.is_some_and(|k| crate::place::OPENS.contains(&k))
+                && [(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)]
+                    .iter()
+                    .all(|(dx, dy, dz)| {
+                        !matches!(
+                            at((c.0 + dx, c.1 + dy, c.2 + dz)),
+                            Some(B::Water | B::Lava | B::BubbleColumn)
+                        )
+                    })
+        })
+}
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -725,6 +768,12 @@ pub struct Leg {
     /// Issue 85c: the next tick refused bottle fills may be noted.
     #[serde(default)]
     pub refused_fills_noted_at: u64,
+    /// Issue 85c: the hole the held bucket's water is poured into for the bottles, and the pours
+    /// begun.
+    #[serde(default)]
+    pub pour: Option<Cell>,
+    #[serde(default)]
+    pub pours: u32,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1253,6 +1302,11 @@ impl crate::Plan {
         if let Some(from) = self.potions.bottles_last.take() {
             self.potions.bottles_spent += tick.saturating_sub(from).min(BOTTLE_TASK_TICKS);
         }
+        // The poured water comes back into the bucket before anything else (the portal's cast
+        // needs it), the leg over or not.
+        if let Some(t) = self.pour_back(w, tick) {
+            return Some(t);
+        }
         if self.potions.bottles_over
             || w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Nether)
@@ -1283,6 +1337,95 @@ impl crate::Plan {
         self.potions.bottles_last = Some(tick);
         self.potions.bottles_look_at = tick;
         Some(t)
+    }
+
+    /// Issue 85c: the bottles filled from the held bucket's water, so no water need be seen near
+    /// (race 47244713296's b06 held three bottles and a water bucket and filled none: its one
+    /// source had no way to it). A hole is dug beside the feet, the water poured in, the bottles
+    /// filled there, and `pour_back` scoops it up again. Each step is noted "bottle water: ...".
+    fn pour_step(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if let Some(h) = self.potions.pour {
+            let k = w.block_at(BlockPos::new(h.0, h.1, h.2));
+            if k == Some(B::Water) {
+                self.note(
+                    tick,
+                    format!("fill a glass bottle at {h:?}"),
+                    format!(
+                        "the bucket's water; {} of {} water bottles held",
+                        potions_held(w, "water"),
+                        self.potions.rules.bottles
+                    ),
+                );
+                return Some(Task::Scoop(Box::new(crate::scoop::Scoop::bottle(h, tick))));
+            }
+            if matches!(k, Some(B::Air | B::CaveAir)) && craft::count(w, ItemKind::WaterBucket) > 0
+            {
+                self.note(
+                    tick,
+                    format!("bottle water: pour the bucket into {h:?}"),
+                    "the hole dug for it".to_owned(),
+                );
+                return Some(Task::Place(crate::place::Place::into_cell(
+                    B::Water,
+                    ItemKind::WaterBucket,
+                    h,
+                    tick,
+                )));
+            }
+            // Not dug, the water gone, or no bucket of it: the seen sources only.
+            self.refuse(h, tick);
+            self.potions.pour = None;
+            self.note(
+                tick,
+                format!("bottle water: the hole {h:?} given up"),
+                format!("{k:?} there"),
+            );
+            return None;
+        }
+        if self.potions.pours >= MAX_POURS
+            || craft::count(w, ItemKind::WaterBucket) == 0
+            || !in_dimension(w, "minecraft:overworld")
+        {
+            return None;
+        }
+        let h = pour_hole(w).filter(|h| !self.refused_now(*h, tick))?;
+        self.potions.pour = Some(h);
+        self.potions.pours += 1;
+        self.note(
+            tick,
+            format!("bottle water: dig a hole at {h:?} for the bucket's water"),
+            format!(
+                "{} glass bottles held; pour {} of {MAX_POURS}",
+                craft::count(w, ItemKind::GlassBottle),
+                self.potions.pours
+            ),
+        );
+        Some(Task::Dig(crate::dig::Dig::new(w, h, tick)))
+    }
+
+    /// Issue 85c: the poured water scooped back into the bucket once the bottles are filled, or
+    /// the leg is over.
+    fn pour_back(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let h = self.potions.pour?;
+        let done = craft::count(w, ItemKind::GlassBottle) == 0
+            || self.potions.bottles_over
+            || potions_held(w, "water") >= self.potions.rules.bottles;
+        if !done {
+            return None;
+        }
+        self.potions.pour = None;
+        if w.block_at(BlockPos::new(h.0, h.1, h.2)) != Some(data::BlockKind::Water)
+            || craft::count(w, ItemKind::Bucket) == 0
+        {
+            return None;
+        }
+        self.note(
+            tick,
+            format!("bottle water: scoop the water back at {h:?}"),
+            format!("{} water bottles held", potions_held(w, "water")),
+        );
+        Some(Task::Scoop(Box::new(crate::scoop::Scoop::new(h, tick))))
     }
 
     /// The table or furnace put down for the bottles, dug back once its craft or smelt is done.
@@ -1320,6 +1463,9 @@ impl crate::Plan {
         let glass = craft::count(w, ItemKind::Glass);
         let sand = craft::count(w, ItemKind::Sand) + craft::count(w, ItemKind::RedSand);
         if craft::count(w, ItemKind::GlassBottle) > 0 {
+            if let Some(t) = self.pour_step(w, tick) {
+                return Some(t);
+            }
             // Issue 85c: a source a fill failed at is refused a while (`scoop_step`), and the
             // next is tried: race 47244713296's b06 held three bottles and tried one source with
             // no way to it nine times, to the detour's cap, with others in reach.
