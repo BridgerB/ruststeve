@@ -3438,6 +3438,11 @@ impl Plan {
                             d.foot_counts.stand_ticks,
                             d.dug_in_ticks
                         )
+                        // 75e: the stays in a blaze's touch while it is spent.
+                        + &format!(
+                            ", stayed in a blaze's touch {} ({} ticks)",
+                            d.touch_stays, d.touch_stay_ticks
+                        )
                         // >>> 76
                         + &format!(
                             ", {} creeper ranks{}; volley {} shots, {} hits, {} misses, {} kills",

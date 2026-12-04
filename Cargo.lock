@@ -1226,6 +1226,7 @@ dependencies = [
  "data",
  "memory",
  "observe",
+ "physics",
  "plan",
  "protocol",
  "record",
