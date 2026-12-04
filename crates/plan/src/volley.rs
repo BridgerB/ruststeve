@@ -327,9 +327,30 @@ pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
         && rules.ranged.contains(&e.kind)
         && e.kind != EntityKind::Blaze
         && w.player.health.is_some_and(|h| h < rules.engage_health)
+        // >>> approach 4 (bow-mobs wall 21): at or under the retreat line the defend's cover is
+        // the defence, and a draw seen by a second shooter is a draw in a crossfire (cold
+        // 47342435047 b04 drew at 12.6 out of its cover, 12.6 to 8.6, and at 15.2 with two
+        // shooters on it, 15.6 to 12.1; seven of that race's eight dead died to arrows in a nest).
+        && w.player.health.is_some_and(|h| h > defend::retreat_line(w, rules))
+        && shooters_seeing(w) <= 1
+        // <<< approach 4
         && d > rules.defend_radius.max(rules.bow_answer_min)
         && d <= rules.ranged_radius.min(max_range(e.kind, rules))
         && crate::seen::entity_id_seen(w, foe)
+}
+// <<< 76
+
+// >>> 76 (bow-mobs wall 21, approach 4)
+/// How many shooters in range see the body (`cover::shooters`, `cover::seen_body`): the cover's
+/// own count.
+pub fn shooters_seeing(w: &World) -> usize {
+    let Some(body) = w.body else {
+        return 0;
+    };
+    crate::cover::shooters(w)
+        .iter()
+        .filter(|eye| crate::cover::seen_body(w, &[**eye], body.pos))
+        .count()
 }
 // <<< 76
 

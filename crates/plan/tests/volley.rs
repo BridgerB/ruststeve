@@ -1101,26 +1101,34 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         Some((SKELETON, EntityKind::Skeleton))
     );
     assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
-    // Under the retreat line and at the danger line: still answered, no bar.
-    for h in [r.shooter_retreat_health, r.danger_health, 3.0] {
+    // A second shooter that sees the bot: a crossfire, the cover's (approach 4).
+    let mut two = w.clone();
+    add(&mut two, 21, EntityKind::Skeleton, [-3.5, 64.0, 9.5]);
+    assert_eq!(volley::shooters_seeing(&two), 2);
+    assert!(!volley::answers(&two, &r, SKELETON));
+    // At the retreat line and under it: no answer, the old bars (the defend's cover takes it).
+    for (h, b) in [
+        (r.shooter_retreat_health, Bar::Hurt),
+        (r.danger_health, Bar::Danger),
+    ] {
         w.player.health = Some(h);
+        assert!(!volley::answers(&w, &r, SKELETON), "health {h}");
         assert_eq!(
             volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, true),
-            None,
+            Some(b),
             "health {h}"
         );
     }
-    // A Retreat-stance defend begun for the bow draws: the volley is the defence.
+    // A Retreat-stance defend begun for the bow never draws.
+    w.player.health = Some(3.0);
     let mut d = by_bow(&w, &r);
     assert_eq!(d.stance, Stance::Retreat);
     let mut v = VolleyState::default();
-    let mut drew = false;
     for t in 1..10 {
         if let Some((_, act, _)) = v.step(&w, &r, &mut d, t) {
-            drew |= act == Some(Act::UseItem);
+            assert_ne!(act, Some(Act::UseItem), "a draw in a retreat at {t}");
         }
     }
-    assert!(drew, "{:?}", notes(&mut v));
     // Hurt, 6 off: nearer than bow_answer_min (a draw there cost 5.6 health an answer).
     let mut near = world();
     add(&mut near, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 6.5]);
