@@ -279,6 +279,9 @@ pub struct EndPortalState {
     pub own_way: Option<Vec<Cell>>,
     #[serde(default)]
     pub top: Option<Cell>,
+    /// Legs walked up the open cells round the feet (`flood_up`).
+    #[serde(default)]
+    pub flood_legs: u32,
     // <<< seeds wall 5
     /// The way point walked to next, and whether a surface phase is climbing back up.
     pub way_at: Option<usize>,
@@ -931,6 +934,69 @@ pub fn trail_way(w: &World, feet: Cell) -> Vec<Cell> {
     }
     way
 }
+
+/// A leg up the open cells reaches at most this taxicab from the feet: the sight flood's own
+/// reach (`memory::sight::FLOOD_NEAR`), so the leg's end is air the bot sees from where it
+/// stands, never a cell behind rock.
+pub const FLOOD_REACH: i32 = memory::sight::FLOOD_NEAR;
+/// Stands a leg's search takes at most (a 24 reach holds about 2,300 cells of a stairwell's
+/// width; the stronghold's corridors more, and the search stops there).
+pub const FLOOD_CELLS: usize = 4096;
+/// A leg is taken only for this rise at least (a step's height and one).
+pub const FLOOD_RISE: i32 = 2;
+/// Legs up the open cells before the dry stairs: the kit's other walk caps' 24 (`[end_kit]
+/// look_walks`, `log_walks`).
+pub const FLOOD_LEGS: u32 = 24;
+
+/// The stand to walk to next up the open cells round `feet`: a breadth-first search over stands
+/// (clear at the feet and the head, solid under) joined by a step across, up (the head's cell
+/// over the lower stand clear) or down, within `FLOOD_REACH` taxicab of the feet and
+/// `FLOOD_CELLS` stands; the one under the open sky first, then the highest, then the nearest.
+/// `None` when none is `FLOOD_RISE` over the feet. Pure over the world.
+pub fn flood_up(w: &World, feet: Cell) -> Option<Cell> {
+    let mut cells = path::Cells::new(w);
+    let clear = |cells: &mut path::Cells, c: Cell| cells.at(c) == path::Class::Clear;
+    let taxi = |a: Cell, b: Cell| (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs();
+    let mut seen: std::collections::BTreeSet<Cell> = std::collections::BTreeSet::new();
+    let mut queue: std::collections::VecDeque<Cell> = std::collections::VecDeque::new();
+    seen.insert(feet);
+    queue.push_back(feet);
+    let mut best: Option<(bool, i32, i32, Cell)> = None;
+    while let Some(c) = queue.pop_front() {
+        if c != feet {
+            let key = (world::stage::open_sky_at(w, c), c.1, -taxi(c, feet), c);
+            if best.is_none_or(|b| (key.0, key.1, key.2) > (b.0, b.1, b.2)) {
+                best = Some(key);
+            }
+        }
+        if seen.len() >= FLOOD_CELLS {
+            continue;
+        }
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            for dy in [1, 0, -1] {
+                let n = (c.0 + dx, c.1 + dy, c.2 + dz);
+                if seen.contains(&n) || taxi(n, feet) > FLOOD_REACH {
+                    continue;
+                }
+                // The step's head room: over the lower of the two stands.
+                let room = match dy {
+                    1 => clear(&mut cells, (c.0, c.1 + 2, c.2)),
+                    -1 => clear(&mut cells, (n.0, n.1 + 2, n.2)),
+                    _ => true,
+                };
+                if room
+                    && clear(&mut cells, n)
+                    && clear(&mut cells, (n.0, n.1 + 1, n.2))
+                    && cells.at((n.0, n.1 - 1, n.2)) == path::Class::Solid
+                {
+                    seen.insert(n);
+                    queue.push_back(n);
+                }
+            }
+        }
+    }
+    best.map(|b| b.3).filter(|c| c.1 >= feet.1 + FLOOD_RISE)
+}
 // <<< seeds wall 5
 
 impl Plan {
@@ -1325,6 +1391,35 @@ impl Plan {
             );
             return Some(Task::Idle);
         }
+        // >>> seeds wall 5: no way on record (a snapshot from before the trail, or its points
+        // spent): up the open cells the bot sees round it, a leg at a time, before the dry stairs.
+        if r.way.is_empty()
+            && self.end_portal.flood_legs < FLOOD_LEGS
+            && let Some(t) = flood_up(w, feet)
+        {
+            self.end_portal.flood_legs += 1;
+            let mut walk = Walk::new(t, Goal::Near { pos: t, range: 1.5 }, Arrive::Goal, tick);
+            if walk.route_now(w, tick)
+                && matches!(
+                    walk.route,
+                    Some(path::Status::Found | path::Status::Partial)
+                )
+            {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("end kit: up the open way to {t:?}"),
+                    format!(
+                        "from {feet:?}, leg {} of {FLOOD_LEGS}, {} up",
+                        self.end_portal.flood_legs,
+                        t.1 - feet.1
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.expanded += walk.expanded;
+        }
+        // <<< seeds wall 5
         if !self.end_portal.climb_noted {
             self.end_portal.climb_noted = true;
             self.note(

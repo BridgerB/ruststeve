@@ -363,3 +363,22 @@ fn the_way_up_is_read_from_the_stairs_the_bot_walked() {
     assert!(top.1 >= 94, "{way:?}");
     assert!(world::stage::open_sky_at(&w, top), "{way:?}");
 }
+
+/// Seeds wall 5, with no trail on record (a snapshot from before it): a leg up the open cells
+/// round the feet, to the highest stand within the sight flood's reach, up the stair cut.
+#[test]
+fn with_no_trail_the_leg_up_follows_the_open_stair() {
+    let mut w = world([-19.5, 60.0, 8.5]);
+    assert_eq!(plan::end_portal::flood_up(&w, (-20, 60, 8)), None);
+    for k in 0..=36 {
+        let (x, y) = (-20 + k, 60 + k);
+        for dy in 0..=2 {
+            set(&mut w, (x, y + dy, 8), BlockKind::Air);
+        }
+    }
+    // Taxicab 24 along a stair of one across and one up a step: 12 steps, y 72.
+    assert_eq!(
+        plan::end_portal::flood_up(&w, (-20, 60, 8)),
+        Some((-8, 72, 8))
+    );
+}
