@@ -923,13 +923,19 @@ impl crate::Plan {
         self.drink_step(w, tick)
     }
 
-    /// Water or awkward potions held and the Nether's brewing not over: the race's rods take
-    /// `extra_rods` more (a stand, the fuel).
+    /// Water or awkward potions held with what brews them fire resistant, and the Nether's brewing
+    /// not over: the race's rods take `extra_rods` more (a stand, the fuel).
     pub(crate) fn brewing_wanted(&self, w: &World) -> bool {
         self.aim == crate::Aim::Race
             && !self.potions.rules.off
             && !self.potions.over
             && potions_held(w, "water") + potions_held(w, "awkward") > 0
+            // Issue 85c: the extra rods only once fire resistance can be brewed from what is
+            // held. Held out for with nothing to brew, they kept the bots at the spawner (race
+            // 47271083708 from the rods_7 snapshot: 3 of 4 dead to blazes by tick 4,820, no wart
+            // or cream held); the brewing's rods are spent from the race's own when it comes.
+            && craft::count(w, ItemKind::MagmaCream) > 0
+            && (potions_held(w, "awkward") > 0 || craft::count(w, ItemKind::NetherWart) > 0)
     }
 
     /// The blaze rods the race holds out for (`RODS_WANTED`, and the brewing's when it is wanted).
@@ -2071,6 +2077,11 @@ mod tests {
         give(&mut w, 38, ItemKind::BlazeRod, 2);
         let mut p = crate::Plan::new(crate::Aim::Race);
         assert!(!p.brew_ready(&w, 1, 0, 0), "no cream");
+        assert_eq!(
+            p.rods_wanted(&w),
+            crate::RODS_WANTED,
+            "no cream: no extra rods"
+        );
         give(&mut w, 39, ItemKind::MagmaCream, 1);
         assert!(p.brew_ready(&w, 1, 0, 0));
         give(&mut w, 38, ItemKind::BlazeRod, 1);
