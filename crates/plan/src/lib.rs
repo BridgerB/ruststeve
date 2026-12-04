@@ -6072,6 +6072,7 @@ impl Plan {
         if d > walk::REACH {
             return None;
         }
+        self.bed_table_let_go(w, tick);
         self.note(
             tick,
             format!("dig the table {t:?}"),
