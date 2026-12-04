@@ -1074,8 +1074,9 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         w.entities.get(&SKELETON).unwrap()
     ));
     // A blaze on the level is the blaze fight's.
-    add(&mut w, 40, EntityKind::Blaze, [6.5, 64.0, 0.5]);
-    assert!(!volley::answers(&w, &r, 40));
+    let mut b = world();
+    add(&mut b, 40, EntityKind::Blaze, [6.5, 64.0, 0.5]);
+    assert!(!volley::answers(&b, &r, 40));
     // Under engage_health, over the retreat line: the melee leaves it, the bow answers.
     w.player.health = Some(r.engage_health - 1.0);
     assert!(volley::answers(&w, &r, SKELETON));
