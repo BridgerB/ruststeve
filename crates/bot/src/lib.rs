@@ -136,7 +136,24 @@ pub enum SnapKind {
     At(u64),
     /// The run is ending `NoProgress`: the stuck spot, to resume and study.
     Stuck,
+    // >>> 76 (bow-mobs wall 21)
+    /// The run first holds a bow and `ARMED_ARROWS` arrows: a real start for the bow's fights,
+    /// which from spawn come to about one bot a race.
+    Armed,
+    // <<< 76
 }
+
+// >>> 76 (bow-mobs wall 21)
+/// Arrows held, with a bow, for the armed snapshot: a skeleton's 20 health takes 3 to 4
+/// full-draw arrows (6 to 10 each: `AbstractArrow` base damage 2 times the speed 3, rounded up,
+/// plus the crit's random part), so 4 is one kill's worth.
+pub const ARMED_ARROWS: i32 = 4;
+
+/// Whether the bot holds a bow and `ARMED_ARROWS` arrows.
+pub fn armed(w: &world::World) -> bool {
+    plan::volley::bow_uses(w).is_some() && plan::bow::arrows(w) >= ARMED_ARROWS
+}
+// <<< 76
 
 /// What the bot counts while it runs.
 #[derive(Clone, Debug, Default)]
@@ -643,6 +660,7 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
 
     let mut deaths: u32 = 0;
     let mut snapshot_at_sent = false;
+    let mut armed_sent = false;
     let ending = 'run: loop {
         if run.world.stage_reached > stage_told {
             stage_told = run.world.stage_reached;
@@ -681,6 +699,21 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         if deadline.is_some_and(|d| Instant::now() >= d) {
             break Ending::Cut;
         }
+        // >>> 76 (bow-mobs wall 21): once a run, the first time it holds a bow and its arrows.
+        if !armed_sent
+            && let Some(tx) = on_stage.as_ref()
+            && armed(&run.world)
+        {
+            armed_sent = true;
+            let _ = tx.send(StageUp {
+                bot: name.clone(),
+                stage: run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+                world: Box::new(run.world.clone()),
+                kind: SnapKind::Armed,
+                eyes: planner.as_ref().map(plan::Plan::eyes_kept),
+            });
+        }
+        // <<< 76
         // A snapshot on request: once, when the run has played the ticks asked for.
         if let (Some(at), Some(tx), Some(_)) = (snapshot_at, on_stage.as_ref(), play_since)
             && !snapshot_at_sent
