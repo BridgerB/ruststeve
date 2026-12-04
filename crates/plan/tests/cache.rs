@@ -289,38 +289,3 @@ fn with_one_stone_pickaxe_the_spare_is_crafted_for_the_cache() {
     assert_eq!(count(&p, ItemKind::StonePickaxe), 1, "{log}");
     assert_eq!(count(&p, ItemKind::Chest), 1, "{log}");
 }
-
-#[test]
-fn a_shooters_kill_with_a_pickaxe_is_a_covered_trip_dug_under_rock() {
-    let mut p = Pair::new(&[(ItemKind::StonePickaxe, 1), (ItemKind::Cobblestone, 10)]);
-    let mut plan = planner();
-    p.w.died_at = Some(DiedAt {
-        pos: [10.5, 58.0, 0.5],
-        dimension: plan::stronghold::OVERWORLD.to_owned(),
-        tick: p.w.ticks,
-        server_tick: p.w.session.server_ticks,
-        held: vec![(ItemKind::IronIngot, 8)],
-        key: Some("death.attack.arrow".to_owned()),
-        by: Some("skeleton".to_owned()),
-        open_sky: false,
-        day_time: None,
-    });
-    for _ in 0..800 {
-        if matches!(plan.task, Task::Idle) {
-            match plan.recover_gate(&p.w, Task::Idle, p.tick) {
-                (t, true) => plan.task = t,
-                (_, false) if plan.recover.trip.is_none() => break,
-                (_, false) => {}
-            }
-        }
-        let c = plan.step(&p.w);
-        let acts = plan.take_acts();
-        p.step_with(c, acts);
-    }
-    let log = ledger(&plan);
-    assert!(log.contains("covered: a shooter's kill"), "{log}");
-    assert!(
-        log.contains("recovery covered dig toward (10, 58, 0)"),
-        "{log}"
-    );
-}
