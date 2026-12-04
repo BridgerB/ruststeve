@@ -81,6 +81,15 @@ pub struct Rules {
     pub spawner_near: f64,
     #[serde(default)]
     pub lava_work: Vec<String>,
+    /// Issue 85c: magma cubes hunted for their cream, within this reach, at most this many.
+    #[serde(default)]
+    pub cream_reach: f64,
+    #[serde(default)]
+    pub cream_hunts: u32,
+    /// Issue 85c: the paired races' switch. `true` is no potion work at all: no bottles, no
+    /// brewing, no drink, no extra rods (the control arm).
+    #[serde(default)]
+    pub off: bool,
 }
 
 impl Rules {
@@ -705,6 +714,39 @@ pub struct Leg {
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
+    /// Issue 85c: magma cubes hunted for cream, and those no route reached.
+    #[serde(default)]
+    pub cream_hunts: u32,
+    #[serde(default)]
+    pub refused_cubes: Vec<i32>,
+    /// Issue 85c: "potions off" noted once.
+    #[serde(default)]
+    pub off_noted: bool,
+}
+
+/// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
+/// `type_specific` size condition; docs/problems/potions.md wall 2).
+pub const CREAM_SIZE: i32 = 2;
+
+/// Magma cubes in sight (no X-ray: `seen::entity_id_seen`) of a size that drops cream, within
+/// `reach` and not in `refused`: `(distance, id, size)`, the nearest first.
+pub fn cream_cubes(w: &World, reach: f64, refused: &[i32]) -> Vec<(f64, i32, i32)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let mut v: Vec<(f64, i32, i32)> = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && e.kind == data::EntityKind::MagmaCube && !refused.contains(id))
+        .filter_map(|(id, e)| {
+            let s = crate::home::cube_size(e);
+            let d = crate::home::dist(e.pos, body.pos);
+            (s >= CREAM_SIZE && d <= reach).then_some((d, *id, s))
+        })
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v
 }
 
 impl Leg {
@@ -755,6 +797,9 @@ impl crate::Plan {
     /// A drink under way, or one begun because a potion held saves a death now: ahead of every
     /// always-row (`always`). `Some` holds the body still while it drinks.
     pub(crate) fn drink_step(&mut self, w: &World, tick: u64) -> Option<physics::Controls> {
+        if self.potions.rules.off {
+            return None;
+        }
         let still = physics::Controls::default();
         if let Some(d) = self.potions.drink.as_mut() {
             let (act, status) = d.step(w, tick);
@@ -812,6 +857,7 @@ impl crate::Plan {
     /// `extra_rods` more (a stand, the fuel).
     pub(crate) fn brewing_wanted(&self, w: &World) -> bool {
         self.aim == crate::Aim::Race
+            && !self.potions.rules.off
             && !self.potions.over
             && potions_held(w, "water") + potions_held(w, "awkward") > 0
     }
@@ -830,6 +876,17 @@ impl crate::Plan {
     /// the brewing in the Nether once the rods are held and the spawner left.
     pub(crate) fn potions_task(&mut self, w: &World, tick: u64) -> Option<Task> {
         if self.aim != crate::Aim::Race {
+            return None;
+        }
+        if self.potions.rules.off {
+            if !std::mem::replace(&mut self.potions.off_noted, true) {
+                self.note(
+                    tick,
+                    "potions off".to_owned(),
+                    "config/brewing.toml off = true: no bottles, brewing or drinks (the control arm)"
+                        .to_owned(),
+                );
+            }
             return None;
         }
         if in_dimension(w, "minecraft:the_nether") {
@@ -912,6 +969,9 @@ impl crate::Plan {
             self.potions.tasks += 1;
             return Some(t);
         }
+        if let Some(t) = self.cream_hunt(w, tick) {
+            return Some(t);
+        }
         if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
             let reach = self.potions.rules.sand_reach;
             let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
@@ -923,6 +983,49 @@ impl crate::Plan {
                 format!("{} seen within {reach}, before the rods", seen.len()),
             );
             return Some(t);
+        }
+        None
+    }
+
+    /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
+    /// basalt deltas'; none of the race's legs kills one on purpose, so no bot held cream (race
+    /// 47246527650: 28 cubes in sight of 16 Nether bots, 0 cream). A cube big enough to drop it,
+    /// in sight within `cream_reach` and reached by a route, is hunted (the `hunt` row walks to it,
+    /// the defend row fights it, its cream is picked up after): over `engage_health` only, never
+    /// at a lava edge (a split knocks the bot in: `home`'s Q8), at most `cream_hunts` times.
+    fn cream_hunt(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = &self.potions.rules;
+        if craft::count(w, ItemKind::MagmaCream) > 0
+            || self.potions.cream_hunts >= rules.cream_hunts
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        let health = w.player.health?;
+        if health < survival.engage_health.max(survival.danger_health)
+            || crate::home::near_lava_edge(w)
+        {
+            return None;
+        }
+        let cubes = cream_cubes(w, rules.cream_reach, &self.potions.refused_cubes);
+        for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {
+            let mut h = crate::hunt::Hunt::new(w, id, data::EntityKind::MagmaCube, tick);
+            h.extra = vec![ItemKind::MagmaCream];
+            if !h.reachable(w, tick) {
+                self.potions.refused_cubes.push(id);
+                continue;
+            }
+            self.potions.cream_hunts += 1;
+            self.potions.tasks += 1;
+            self.note(
+                tick,
+                format!("hunt magma cube {id} for cream"),
+                format!(
+                    "size {size}, {d:.1} off; hunt {} of {}; health {health:.1}",
+                    self.potions.cream_hunts, self.potions.rules.cream_hunts
+                ),
+            );
+            return Some(Task::Hunt(Box::new(h)));
         }
         None
     }
@@ -1047,6 +1150,16 @@ impl crate::Plan {
                 format!("{rods} rods held"),
             );
             return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+        }
+        // Issue 85c: the cream before the awkward potions are all that is left to brew.
+        if craft::count(w, ItemKind::MagmaCream) == 0 {
+            if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {
+                self.potions.tasks += 1;
+                return Some(t);
+            }
+            if let Some(t) = self.cream_hunt(w, tick) {
+                return Some(t);
+            }
         }
         let mix = if water > 0 && craft::count(w, ItemKind::NetherWart) > 0 {
             self.potions.rules.mix_for("awkward").cloned()

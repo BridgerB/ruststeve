@@ -1,0 +1,160 @@
+//! Issue 85c (docs/problems/potions.md wall 4): magma cream for fire resistance, hunted from a
+//! magma cube in sight that is big enough to drop it, on a hand-built Nether floor.
+
+use std::sync::Arc;
+
+use data::{BlockKind, EntityKind, ItemKind};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use protocol::metadata::MetaValue;
+use world::{Event, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+/// Netherrack up to y 64, air over it, chunks -4 to 4 of the Nether; the bot at (0.5, 64, 0.5)
+/// at full health, holding one water bottle (slot 36).
+fn nether() -> World {
+    let mut sections: Vec<Section> = (0..4).map(|_| section(BlockKind::Netherrack)).collect();
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:the_nether".to_owned(),
+        game_type: 0,
+    }));
+    for x in -4..=4 {
+        for z in -4..=4 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    let pos = [0.5, 64.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.player.saturation = Some(5.0);
+    let water = data::generated::registries::POTION
+        .iter()
+        .position(|n| *n == "water")
+        .and_then(|i| u32::try_from(i).ok())
+        .unwrap();
+    w.inventory.slots.insert(36, (ItemKind::Potion, 1));
+    w.inventory.potions.insert(36, water);
+    w
+}
+
+fn cube(w: &mut World, id: i32, at: [f64; 3], size: i32) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [id as u8; 16],
+        kind: EntityKind::MagmaCube.id(),
+        x: at[0],
+        y: at[1],
+        z: at[2],
+        velocity: [0.0; 3],
+    }));
+    w.step(&Event::Packet(S2c::SetEntityData {
+        id,
+        entries: vec![(16, MetaValue::Int(size))],
+    }));
+}
+
+fn race_plan() -> plan::Plan {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = plan::Plan::with_table(
+        plan::Aim::Race,
+        Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    p.stocked = true;
+    p
+}
+
+fn notes(p: &plan::Plan) -> Vec<String> {
+    p.events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+fn run(w: &mut World, p: &mut plan::Plan, steps: u64) {
+    for t in 0..steps {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(w);
+    }
+}
+
+/// A small cube (no cream) is passed, a medium one in sight is the one picked; one past
+/// `cream_reach` is not.
+#[test]
+fn only_a_cube_that_drops_cream_is_picked() {
+    let mut w = nether();
+    cube(&mut w, 70, [3.5, 64.0, 0.5], 1);
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    cube(&mut w, 72, [40.5, 64.0, 0.5], 4);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let reach = plan::brew::Rules::load().cream_reach;
+    assert!(reach > 8.0 && reach < 40.0, "{reach}");
+    let ids: Vec<i32> = plan::brew::cream_cubes(&w, reach, &[])
+        .into_iter()
+        .map(|(_, id, _)| id)
+        .collect();
+    assert_eq!(ids, vec![71]);
+    assert!(plan::brew::cream_cubes(&w, reach, &[71]).is_empty());
+}
+
+/// In the Nether with a water bottle and no cream, a medium cube in sight is hunted, noted, and
+/// counted; with cream held, none is.
+#[test]
+fn a_cube_in_sight_is_hunted_for_cream() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("hunt magma cube 71 for cream (size 2,")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 1);
+
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    w.inventory.slots.insert(37, (ItemKind::MagmaCream, 1));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    assert_eq!(p.potions.cream_hunts, 0, "{:#?}", notes(&p));
+}
