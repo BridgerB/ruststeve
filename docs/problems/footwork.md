@@ -77,6 +77,22 @@ The director kept the bar (Dec 3, 5:40 PM): deaths 6 and 6 is not lower. Of the 
 - **Fortress pair 3 on 19850198 (75g and 75i):** on 47238242511 4.01 a kill (56.1 for 14), 5 deaths (3 wither skeletons, a fireball, a burn) against off 47238246252 3.13 (59.4 for 19), 3. Pair 4 on 47239262739 4.22 (50.7 for 12), 4 deaths (2 skeleton arrows, a fireball, a burn). The burn's note fired 0 times in pair 3.
 - **75g reverted.** Every wither skeleton death in its on arms (fh1on rs-l00-b00, fh2on b08, fi3on b00, b07, b08) came after `no fight with WitherSkeleton` turned the fight into a walking retreat: the sprint refused for the food budget, the wither skeleton within 2 to 4 caught it, the dig-in failed (`the feet left the shaft`), and its blow killed. Its off arms had 1 wither skeleton death. A wither skeleton is fought, not walked from, at that health.
 
+## Every fortress arm (Dec 3, 8 PM)
+From the fortress snapshot (race-46868574843 lane 0, 14 bots an arm, cap 24,000). Footwork off is the same play on every tree (all of 75's code is behind `enabled`), so the off arms are one control.
+
+| tree | on: run, damage a kill, deaths | off: run, damage a kill, deaths |
+|---|---|---|
+| 75e dc903118 | 47200323522 2.47 (37.1/15), 3 | 47208584389 1.76 (56.3/32), 6 |
+| 75e dc903118 | 47215309473 3.12 (46.8/15), 4 | 47215314534 1.85 (48.0/26), 3 |
+| 75g+fix af7063f8 | 47224920236 2.57 (38.5/15), 2 | 47224925652 5.62 (73.1/13), 3 |
+| 75g+fix af7063f8 | 47226387393 1.37 (38.3/28), 4 | 47229963431 2.11 (25.3/12), 3 |
+| 75i 19850198 | 47238242511 4.01 (56.1/14), 5 | 47238246252 3.13 (59.4/19), 3 |
+| 75i 19850198 | 47239262739 4.22 (50.7/12), 4 | 47243340981 3.11 (43.5/14), 5 |
+| 66c3b1ad | 47245953523 2.18 (32.7/15), 3 | 47245958066 5.19 (46.7/9), 3 |
+| 66c3b1ad | 47250829758 26.1 (26.1/1), 3 | 47252811954 5.15 (56.7/11), 6 |
+
+All on arms: 326.3 damage for 115 kills, **2.84 a kill**, 28 deaths in 112 bots (0.25 a bot). All off arms: 409.0 for 136, **3.01**, 32 in 112 (0.29). **On the final tree (66c3b1ad), its two pairs pooled: on 3.68 a kill (58.8 for 16), 6 deaths; off 5.17 (103.4 for 20), 9 deaths.** From this snapshot every bot starts at 9.76 health with food 13 and no food held, so nothing heals and a fireball with its burn (5 to 7) or two wither skeleton blows end it; deaths run 2 to 6 an arm whatever footwork does, and they are mostly blazes' (on the final tree, all 6). No variant of footwork moved the fortress deaths beyond that spread.
+
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
 - An arrow in flight at the bot meets a raised shield.
@@ -91,4 +107,4 @@ The director kept the bar (Dec 3, 5:40 PM): deaths 6 and 6 is not lower. Of the 
 - The weave walks the bot about a deck under blazes: `open_way` keeps lava, fire and drops out of its steps, but a step can take it into a second blaze's touch.
 
 ## Last recorded failure
-Fortress snapshot: deaths are not lower on. On af7063f8 (75g) 6 against 6; on 19850198 (75g and 75i) pair 3 5 against 3. 75g's retreat from wither skeletons was the cause of every wither skeleton death in its arms and is reverted; 75i is kept and is re-judged without it.
+None open on the final tree: from the fortress snapshot its two pairs pooled give 3.68 against 5.17 a kill and 6 against 9 deaths. The fortress deaths spread 2 to 6 an arm on every tree, so the margin is within one arm's spread; the 75e and 75g trees tied or lost on deaths.
