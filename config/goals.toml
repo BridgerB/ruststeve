@@ -1400,7 +1400,7 @@ bow_points = [[1608, -92], [1668, -32], [1608, 28], [1548, -32], [1608, -132], [
 # (UseOn, held) carve a pumpkin in place, the carved block is dug (hardness 1, an axe best, drops
 # itself) and picked up. Patches are rare (patch_pumpkin: 1 chunk in 300, over grass, 46 of 65
 # biomes, the same probe), so the phase gives up cleanly on its clock and the kit goes on.
-pumpkin = true
+pumpkin = false
 # The end-kit row makes the shears (2 ingots, the shears recipe) ahead of the iron boots: the
 # armed pack's 7 raw iron make the sword's 2 and the boots' 4 and leave 1 (lead-80, 2026-11-28).
 # The boots are made only from iron beyond that; false puts the boots first again.
