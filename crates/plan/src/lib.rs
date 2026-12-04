@@ -257,6 +257,15 @@ const ROD_REACH: f64 = 8.0;
 /// than this are held: about 4 hits a blaze kill (config/archery.toml: 20 health, 5 or 6 a hit)
 /// for the 7 rods' blazes that fly out of a strike's reach, and a miss each.
 const ARROWS_KEPT: i32 = 32;
+/// Issue 76 (bow-mobs wall 29): a skeleton seen within this, in the rods stage with no bow held,
+/// is walked toward until the defend takes it (`ranged_radius`, 16). The fortress-snapshot races
+/// saw their skeletons at 12 to 32 (base 47444488586's "facing at" lines); 32 is the far end.
+const HUNT_RADIUS: f64 = 32.0;
+/// Walks begun toward one skeleton before it is left: one, and one more after a cut walk.
+const HUNT_TRIES: u32 = 2;
+/// Hunt walks in all before the hunt ends for the run (a progress invariant): at 0.085 a bow a
+/// kill, about 12 kills give one; 24 walks is two a kill's worth, a judgement.
+const HUNT_WALKS: u32 = 24;
 /// A brick within this of a trail mark has been visited (issue 16b, the spawner search).
 const VISITED_NEAR: f64 = 8.0;
 /// What a shelter is made of, the first held: cobblestone does not burn on; netherrack burns for
@@ -794,6 +803,10 @@ pub struct Plan {
     /// Walks away from the spawner begun with 7 rods held.
     #[serde(default)]
     pub leave_tries: u32,
+    /// Issue 76 (bow-mobs wall 29): skeletons walked toward for their bow in the rods stage, with
+    /// the walks begun on each.
+    #[serde(default)]
+    pub hunted: Vec<(i32, u32)>,
     /// The rod count last noted as held past `RODS_WANTED` for the brewing (wall 17's count).
     #[serde(default)]
     pub brew_rods_noted: i32,
@@ -1250,6 +1263,7 @@ impl Plan {
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
+            hunted: Vec::new(),
             brew_rods_noted: 0,
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
@@ -4408,6 +4422,76 @@ impl Plan {
     /// seen exposed is walked to on a found route, else tunnelled toward; with none seen, the nearest
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
     /// At the spawner the bot holds its ground: the `defend` row fights the blazes that come.
+    /// Issue 76 (bow-mobs wall 29): the walk toward a seen skeleton for its bow, or `None`.
+    fn hunt_skeleton(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = &self.table.as_ref()?.survival;
+        let body = w.body?;
+        if craft::count(w, data::ItemKind::Bow) > 0
+            || w.player.health.is_none_or(|h| h < rules.engage_health)
+            || self.hunted.iter().map(|(_, n)| n).sum::<u32>() >= HUNT_WALKS
+        {
+            return None;
+        }
+        let radius = rules.ranged_radius;
+        let dist = |p: [f64; 3]| {
+            ((p[0] - body.pos[0]).powi(2)
+                + (p[1] - body.pos[1]).powi(2)
+                + (p[2] - body.pos[2]).powi(2))
+            .sqrt()
+        };
+        let tries = |id: i32| {
+            self.hunted
+                .iter()
+                .find(|(h, _)| *h == id)
+                .map_or(0, |(_, n)| *n)
+        };
+        let mut seen: Vec<(f64, i32, [f64; 3])> = w
+            .entities
+            .iter()
+            .filter(|(_, e)| !e.dead && e.kind == data::EntityKind::Skeleton)
+            .filter(|(_, e)| crate::seen::entity_seen(w, e))
+            .map(|(id, e)| (dist(e.pos), *id, e.pos))
+            .filter(|(d, id, _)| *d > radius && *d <= HUNT_RADIUS && tries(*id) < HUNT_TRIES)
+            .collect();
+        seen.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let (d, id, pos) = seen.first().copied()?;
+        let c = path::feet_cell(pos);
+        let mut walk = Walk::new(
+            c,
+            Goal::Near {
+                pos: c,
+                range: radius - 4.0,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        let n = tries(id) + 1;
+        match self.hunted.iter_mut().find(|(h, _)| *h == id) {
+            Some(h) => h.1 = n,
+            None => self.hunted.push((id, n)),
+        }
+        if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
+            self.note(
+                tick,
+                format!("hunt: no route to Skeleton {id}"),
+                format!("for its bow, {d:.1} off; try {n} of {HUNT_TRIES}"),
+            );
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("hunt: toward Skeleton {id} at {c:?}"),
+            format!(
+                "the fortress route (76): no bow held, {} arrows, health {:?}; {d:.1} off, to within {:.0}; try {n} of {HUNT_TRIES}",
+                bow::arrows(w),
+                w.player.health,
+                radius - 4.0
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
     pub fn spawner_task(&mut self, w: &World, tick: u64) -> Task {
         // potions (issue 85): two more rods while the brewing is wanted.
         if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
@@ -4532,6 +4616,14 @@ impl Plan {
                     return Task::Explore(walk);
                 }
             }
+        }
+        // Issue 76 (bow-mobs wall 29, the fortress route): with no bow held and the health to
+        // fight, a skeleton seen is walked toward on a found route until it is within the defend's
+        // `ranged_radius`; the defend kills it in melee, and a player's kill drops its bow at
+        // 0.085 (config/archery.toml) and 0 to 2 arrows, picked up above. Its blazes the sword
+        // cannot reach are then the volley's.
+        if let Some(t) = self.hunt_skeleton(w, tick) {
+            return t;
         }
         // --- the fight post (docs/problems/blaze-fight.md wall 10; defend.rs owns the rule) ---
         // Healthy at the spawner with no fight on, the bot stands on the spawner's deck, where
