@@ -461,6 +461,57 @@ fn b00s_swarm_digs_in_under_the_feet() {
     );
 }
 
+/// 75k: a dig-in not yet begun, the feet carried a cell off (the retreat's run, a blow): begun
+/// again where they land, and the dig takes the block under them there. Three times at most;
+/// a fourth carry fails it, as every carry did before.
+#[test]
+fn a_dig_in_carried_off_before_it_began_begins_again_there() {
+    let mut w = floor(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
+    let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Dig);
+    assert_eq!(di.mouth, (0, 64, 0));
+    let to = |w: &mut World, x: f64| w.body.as_mut().unwrap().pos = [x, 64.0, 0.5];
+    to(&mut w, 1.5);
+    let s = di.step(&w, 1, 3, 40, None);
+    assert!(
+        matches!(s, plan::dig_in::Status::Running(..)),
+        "not failed: {s:?}"
+    );
+    assert_eq!(di.mouth, (1, 64, 0));
+    assert!(
+        di.notes
+            .iter()
+            .any(|n| n.starts_with("dig in: carried from (0, 64, 0) to (1, 64, 0)")),
+        "{:?}",
+        di.notes
+    );
+    let dug = (2..30).find_map(|t| match di.step(&w, t, 3, 40, None) {
+        plan::dig_in::Status::Running(_, Some(Act::Dig { pos, .. })) => Some((pos.x, pos.y, pos.z)),
+        _ => None,
+    });
+    assert_eq!(dug, Some((1, 63, 0)), "the block under the new feet");
+    // A fresh dig-in carried four times: the fourth fails it.
+    let mut w = floor(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
+    let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    for (t, x) in [1.5, 0.5, 1.5].into_iter().enumerate() {
+        to(&mut w, x);
+        let s = di.step(&w, u64::try_from(t).unwrap() + 1, 3, 40, None);
+        assert!(matches!(s, plan::dig_in::Status::Running(..)), "{s:?}");
+    }
+    assert_eq!(di.moved, foot_rules().swarm.dig_in_moves);
+    to(&mut w, 0.5);
+    assert!(
+        matches!(
+            di.step(&w, 9, 3, 40, None),
+            plan::dig_in::Status::Failed(ref why) if why.starts_with("the feet left the shaft")
+        ),
+        "{:?}",
+        di.notes
+    );
+}
+
 /// Under the danger line one melee foe in the face is enough to dig in.
 #[test]
 fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
