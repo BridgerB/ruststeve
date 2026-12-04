@@ -333,3 +333,22 @@ fn a_shooter_far_under_the_feet_with_no_step_down_is_left_and_one_level_is_taken
     let foe = plan::defend::foe_except(&w, &r, &[], &[]);
     assert_eq!(foe.map(|f| f.0), Some(91));
 }
+
+/// G3 (race 47267285102 lane 2 rs-l02-b09): a bot boxed where it spawned takes the highest seen
+/// place to stand over its feet as the stairs' target; nothing over it, nothing.
+#[test]
+fn the_highest_seen_ledge_over_a_boxed_bot_is_the_rim_of_its_shaft() {
+    let mut w = world();
+    for y in 60..64 {
+        set(&mut w, (0, y, 0), BlockKind::Air);
+    }
+    w.body = Some(physics::Body {
+        pos: [0.5, 60.0, 0.5],
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    let ledge = plan::seen_ledge_over(&w, (0, 60, 0));
+    assert!(ledge.is_some_and(|c| c.1 == 64), "{ledge:?}");
+    let flat = world();
+    assert_eq!(plan::seen_ledge_over(&flat, (0, 64, 0)), None);
+}

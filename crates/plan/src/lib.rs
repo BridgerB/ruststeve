@@ -7613,21 +7613,36 @@ impl Plan {
             return None;
         }
         let body = w.body?;
-        let fy = path::feet_cell(body.pos).1;
-        let top = self
+        let feet = path::feet_cell(body.pos);
+        let fy = feet.1;
+        let trail = self
             .origin
             .iter()
             .chain(self.trail.iter())
             .map(|p| path::feet_cell(*p))
             .filter(|c| c.1 > fy + 1 && !self.refused_now(*c, tick))
-            .max_by_key(|c| c.1)?;
+            .max_by_key(|c| c.1);
+        if let Some(top) = trail {
+            return self.dig_toward(
+                w,
+                top,
+                true,
+                (
+                    "its own trail",
+                    "boxed in: no walk off ahead and no walk back along the trail",
+                ),
+                tick,
+            );
+        }
+        // No place stood over the feet (boxed where it spawned): the highest seen ledge.
+        let ledge = seen_ledge_over(w, feet).filter(|c| !self.refused_now(*c, tick))?;
         self.dig_toward(
             w,
-            top,
+            ledge,
             true,
             (
-                "its own trail",
-                "boxed in: no walk off ahead and no walk back along the trail",
+                "a seen ledge",
+                "boxed in where it began: no walk off and no place stood over the feet",
             ),
             tick,
         )
@@ -7804,6 +7819,47 @@ pub const EXPOSED_WANTED: usize = 8;
 /// Blocks refused for an unseen face the planner remembers having said, so each is noted once.
 pub const UNSEEN_KEPT: usize = 256;
 // <<< seen (gen)
+
+// >>> pocket (G3)
+/// Cells each way on the plane, and up, `seen_ledge_over` looks.
+pub const LEDGE_REACH: i32 = 8;
+pub const LEDGE_RISE: i32 = 16;
+
+/// The highest seen place to stand more than a block over `feet` and within `LEDGE_REACH` on
+/// the plane, `LEDGE_RISE` up: a seen full floor under two seen open cells, the nearest of the
+/// highest. Race 47267285102 lane 2 rs-l02-b09 (badlands) spawned on a one-wide ledge of a
+/// canyon wall at (-8, 58, 2), every way off a fall past the drop rule or a wall, and idled
+/// 24,000 ticks with no task; the wall's top at y 65, seen over it, is the way out.
+pub fn seen_ledge_over(w: &World, feet: Cell) -> Option<Cell> {
+    let open = |c: Cell| {
+        crate::seen::seen(w, c).is_some_and(|k| {
+            data::generated::shapes::collision(k) == Some(data::types::Collision::Empty)
+                && !matches!(k, data::BlockKind::Water | data::BlockKind::Lava)
+        })
+    };
+    let floor = |c: Cell| {
+        crate::seen::seen(w, c).is_some_and(|k| {
+            data::generated::shapes::collision(k) == Some(data::types::Collision::Full)
+        })
+    };
+    let mut best: Option<(i32, i32, Cell)> = None;
+    for dx in -LEDGE_REACH..=LEDGE_REACH {
+        for dz in -LEDGE_REACH..=LEDGE_REACH {
+            for y in (feet.1 + 2)..=(feet.1 + LEDGE_RISE) {
+                let c = (feet.0 + dx, y, feet.2 + dz);
+                if !(floor((c.0, y - 1, c.2)) && open(c) && open((c.0, y + 1, c.2))) {
+                    continue;
+                }
+                let key = (y, -(dx * dx + dz * dz), c);
+                if best.is_none_or(|b| (key.0, key.1) > (b.0, b.1)) {
+                    best = Some(key);
+                }
+            }
+        }
+    }
+    best.map(|(_, _, c)| c)
+}
+// <<< pocket
 
 /// Whether a log at height `log_y` with no walk to it is worth stairs up from feet at `feet_y`:
 /// more than 3 over the feet (nearer is a ledge or a bank, explored round), with `roof`, the
