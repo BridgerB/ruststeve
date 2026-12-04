@@ -140,6 +140,7 @@ fn snapshot(
         bot::SnapKind::Stage => None,
         bot::SnapKind::At(t) => Some(("at", t)),
         bot::SnapKind::Stuck => Some(("stuck", 0)),
+        bot::SnapKind::Armed => Some(("armed", 0)),
     };
     let dir = out.join(match kind {
         None => up.stage.name().to_owned(),
@@ -291,6 +292,7 @@ fn race(a: &Args) -> Result<bool, String> {
         std::thread::spawn(move || {
             let mut best = from;
             let mut at_taken = false;
+            let mut armed_taken = false;
             for up in rx {
                 match up.kind {
                     bot::SnapKind::Stage => {
@@ -307,6 +309,13 @@ fn race(a: &Args) -> Result<bool, String> {
                         at_taken = true;
                     }
                     bot::SnapKind::Stuck => {}
+                    // >>> 76 (bow-mobs wall 21): one armed world a lane, the first bot's.
+                    bot::SnapKind::Armed => {
+                        if armed_taken {
+                            continue;
+                        }
+                        armed_taken = true;
+                    } // <<< 76
                 }
                 if let Err(e) = snapshot(&up, &server_world, &out, &rcon_addr, &password, &race) {
                     eprintln!("snapshot {}: {e}", up.stage.name());

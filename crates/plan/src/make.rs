@@ -414,6 +414,13 @@ pub struct Survival {
     /// Issue 76 (crate::volley): shooters the melee loop cannot reach are shot with the bow.
     #[serde(default)]
     pub bow_shoot: bool,
+    /// Issue 76 (bow-mobs wall 21): a seen shooter the melee leaves for the bot's health is shot
+    /// back, and the bot's own hurt does not bar that draw.
+    #[serde(default)]
+    pub bow_answer: bool,
+    /// No answer to a shooter nearer than this (bow-mobs wall 21, approach 3).
+    #[serde(default)]
+    pub bow_answer_min: f64,
     /// A bow with fewer uses left is never drawn (it breaks on the release).
     #[serde(default = "bow_min_uses")]
     pub bow_min_uses: i32,
@@ -589,6 +596,8 @@ impl Default for Survival {
             valley_wait_ticks: 0,
             // >>> 76 (volley)
             bow_shoot: false,
+            bow_answer: false,
+            bow_answer_min: 0.0,
             bow_min_uses: bow_min_uses(),
             volley_misses: volley_misses(),
             volley_max_range: volley_max_range(),
@@ -666,6 +675,8 @@ pub struct SurvivalRules {
     pub spare_pickaxes: i32,
     // >>> 76 (volley)
     pub bow_shoot: bool,
+    pub bow_answer: bool,
+    pub bow_answer_min: f64,
     pub bow_min_uses: i32,
     pub volley_misses: u32,
     pub volley_max_range: f64,
@@ -1010,6 +1021,8 @@ impl Table {
                 valley_wait_ticks: g.survival.valley_wait_ticks,
                 // >>> 76 (volley)
                 bow_shoot: g.survival.bow_shoot,
+                bow_answer: g.survival.bow_answer,
+                bow_answer_min: g.survival.bow_answer_min,
                 bow_min_uses: g.survival.bow_min_uses,
                 volley_misses: g.survival.volley_misses,
                 volley_max_range: g.survival.volley_max_range,

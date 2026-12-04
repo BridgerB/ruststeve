@@ -170,6 +170,7 @@ mod tests {
         assert_eq!(snap_kind(&both).as_deref(), Some("stuck"));
         assert_eq!(request_dir("at", 36_000, "rs-l00-b00"), "at-36000");
         assert_eq!(request_dir("stuck", 0, "rs-l00-b00"), "stuck-rs-l00-b00");
+        assert_eq!(request_dir("armed", 0, "rs-l00-b03"), "armed-rs-l00-b03");
         for dir in ["at-36000", "stuck-rs-l00-b00"] {
             assert!(world::stage::Stage::from_name(dir).is_none());
             let frontier = format!(
