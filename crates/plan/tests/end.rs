@@ -221,8 +221,10 @@ fn the_bridges_floor_is_the_lip_seen() {
     let mut p = racer();
     p.step(&w);
     assert!(!noted(&p, "end: pillar up"), "{:?}", notes(&p));
-    w.ticks = end::FLOOR_LOOK;
-    p.step(&w);
+    for t in (20..=end::FLOOR_LOOK + 40).step_by(20) {
+        w.ticks = t;
+        p.step(&w);
+    }
     assert!(
         noted(&p, "end: no island seen, the bridge at floor 48"),
         "{:?}",
@@ -1415,7 +1417,8 @@ fn the_first_surface_stock_stops_at_enough_for_the_tallest_pillar() {
     let mut w = world(4, 0..=7, [50.5, 64.0, 0.5]);
     surface_kit(&mut w);
     w.stage_reached = Some(world::stage::Stage::Island);
-    with_entity(&mut w, 12, EntityKind::EndCrystal, [42.5, 83.0, 0.5]);
+    // At a height no spike of the jar's rule has (seeds wall 6): no spike known.
+    with_entity(&mut w, 12, EntityKind::EndCrystal, [42.5, 84.0, 0.5]);
     w.inventory
         .slots
         .insert(40, (ItemKind::EndStone, plan::end::STOCK_ENOUGH - 1));

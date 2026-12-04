@@ -559,23 +559,29 @@ pub fn spike_by_rule(cx: i32, cz: i32, top_y: i32) -> Option<Spike> {
 }
 // <<< seeds wall 6
 
-/// The spike under a crystal at `pos`: by the jar's rule from the crystal's own height, one over
-/// its bedrock, on the ring (`spike_by_rule`); else from the blocks seen round it (its bedrock
-/// under the crystal, its top layer followed out along +x, bars two out over it); else from
-/// `geography` (empty in a race since seeds wall 6: typecraft's rows, the off arm's).
+/// The spike under a crystal at `pos`: from `geography` when a row is there (empty in a race since
+/// seeds wall 6, when the shell stopped loading typecraft's rows: an off arm's or a test's); else
+/// from the blocks seen round it (its bedrock under the crystal, its top layer followed out along
+/// +x, bars two out over it); else by the jar's rule from the crystal's own height, one over its
+/// bedrock, on the ring (`spike_by_rule`, seeds wall 6: a spike whose top is not yet seen is read
+/// from its crystal, never from typecraft's rows).
 pub fn spike_for(w: &World, geography: &[Spike], pos: [f64; 3]) -> Option<Spike> {
     let (cx, cz) = (pos[0].floor() as i32, pos[2].floor() as i32);
     // The crystal stands on its bedrock (`SpikeFeature`: bedrock at the spike's height, the
     // crystal one over it), in the fire it lights.
     let by = (pos[1] + 0.01).floor() as i32 - 1;
-    if let Some(s) = spike_by_rule(cx, cz, by) {
-        return Some(s);
-    }
+    geography
+        .iter()
+        .find(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1)
+        .copied()
+        .or_else(|| spike_seen(w, cx, cz, by))
+        .or_else(|| spike_by_rule(cx, cz, by))
+}
+
+/// The spike read from its blocks seen: bedrock at (cx, by, cz), obsidian out along +x under it.
+fn spike_seen(w: &World, cx: i32, cz: i32, by: i32) -> Option<Spike> {
     if crate::cast::seen(w, (cx, by, cz)) != Some(BlockKind::Bedrock) {
-        return geography
-            .iter()
-            .find(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1)
-            .copied();
+        return None;
     }
     let top_y = by;
     let radius = (1..=SPIKE_SEARCH)
