@@ -43,6 +43,9 @@ pub struct Rules {
     pub worth: Vec<structures::Worth>,
     #[serde(default)]
     pub counts_as: Vec<structures::CountsAs>,
+    /// The pickaxe cache (`cache`); none, no cache.
+    #[serde(default)]
+    pub cache: Option<crate::cache::CacheRules>,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -63,6 +66,10 @@ pub struct WalkRules {
     pub trail_leg: f64,
     /// The trip is taken only when what fell is worth more than its cost times this.
     pub risk: f64,
+    /// A guarded trip over with no pickaxe held and the feet more than this under its start
+    /// walks back to the start.
+    #[serde(default)]
+    pub back_under: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -71,12 +78,19 @@ pub struct Danger {
     /// Killers whose place is never gone back to: the entity name and the reason.
     #[serde(default)]
     pub refuse_killers: Vec<(String, String)>,
+    /// Killers whose place is not gone back to when the trip would be guarded (a cave, a deep
+    /// place): the entity name and the reason.
+    #[serde(default)]
+    pub refuse_guarded: Vec<(String, String)>,
     pub lava_near: i32,
     /// Sculk memory holds within this of the death's feet cell refuses the trip (the deep dark).
     pub sculk_near: i32,
     /// The overworld's sea level, and how far under it a death is deep (in the caves).
     pub sea_level: i32,
     pub deep: i32,
+    /// Health at or under this ends any trip (a reserve kept above the danger line).
+    #[serde(default)]
+    pub reserve: f32,
     pub pack: usize,
     pub pack_radius: f64,
 }
@@ -208,8 +222,8 @@ pub enum Refusal {
     Lava,
     /// Sculk memory holds at the place: the deep dark.
     Sculk,
-    /// A hostile mob killed the bot in the dark, or the place is deep: the same danger waits
-    /// there, and the bot is no better armed than when it died. Its reason.
+    /// A hostile mob killed the bot under the open sky at night, and it is night still: the
+    /// same danger waits there, and the bot is no better armed than when it died. Its reason.
     Dark(String),
     /// The death was in another dimension.
     Elsewhere(String),
@@ -251,6 +265,8 @@ pub enum Judgement {
         cost: f64,
         left: u64,
         parts: Vec<(String, f64)>,
+        /// A guarded trip (a cave or a deep place): ended at the first hit. Its reason.
+        guard: Option<String>,
     },
     Refuse(Refusal),
 }
@@ -365,12 +381,13 @@ pub fn cost(rules: &Rules, died: &DiedAt, now: &Now) -> f64 {
     dist(now.feet, died.pos) * rules.walk.ticks_per_block
 }
 
-/// The cave rule (the director's, 2026-12-02, after rounds 3 and 4: 50 deaths against main's
-/// 31, 17 of them a bot's second or later against 6, three on a trip back into the cave that
-/// killed it): a hostile killer in the dark (no open sky at the death, or a night not yet over),
-/// or a place `deep` under sea level, refuses the trip, unless the bot now holds more armour
-/// than it died with. Health and food are not counted: a respawn always fills them.
-pub fn dark(rules: &Rules, died: &DiedAt, now: &Now) -> Option<String> {
+/// The night rule: a hostile killer under the open sky at night, while it is night still,
+/// refuses the trip (the night's spawns stand on all open ground, and the window of 6,000
+/// ticks is shorter than a night), unless the bot now holds more armour than it died with.
+///
+/// The cave rule it replaces (round 5, race 46947567011: 26 of 32 deaths refused, no trip ran)
+/// refused every death in a cave; a death there is now a guarded trip (`guard`) instead.
+pub fn dark(died: &DiedAt, now: &Now) -> Option<String> {
     let worn_then: i64 = died
         .held
         .iter()
@@ -380,22 +397,29 @@ pub fn dark(rules: &Rules, died: &DiedAt, now: &Now) -> Option<String> {
     if now.armour > worn_then {
         return None;
     }
-    let hostile = killer_kind(died).filter(|k| crate::defend::hostile(*k));
     let night_then = died.day_time.is_some_and(world::time::is_night);
-    let deep_y = rules.danger.sea_level - rules.danger.deep;
-    let why = if died.pos[1] < f64::from(deep_y) {
-        format!("the place is deep (y {:.0}, under {deep_y})", died.pos[1])
-    } else if let Some(k) = hostile.filter(|_| !died.open_sky) {
-        format!("killed by a {k:?} under no open sky")
-    } else if let Some(k) = hostile.filter(|_| night_then && now.night) {
-        format!("killed by a {k:?} at night, and it is night still")
-    } else {
-        return None;
-    };
+    let k = killer_kind(died)
+        .filter(|k| crate::defend::hostile(*k))
+        .filter(|_| died.open_sky && night_then && now.night)?;
     Some(format!(
-        "{why}; {} armour now against {worn_then} at the death",
+        "killed by a {k:?} at night, and it is night still; {} armour now against {worn_then} \
+         at the death",
         now.armour
     ))
+}
+
+/// Whether a trip is guarded, and why: a death under no open sky or `deep` under sea level is in
+/// the caves, where the dark that killed the bot still spawns mobs. A guarded trip is taken, but
+/// ends at the first hit by an entity on the way (`Plan::recover_hurt`): the cause is still there.
+pub fn guard(rules: &Rules, died: &DiedAt) -> Option<String> {
+    let deep_y = rules.danger.sea_level - rules.danger.deep;
+    if died.pos[1] < f64::from(deep_y) {
+        Some(format!("deep: y {:.0}, under {deep_y}", died.pos[1]))
+    } else if !died.open_sky {
+        Some("under no open sky".to_owned())
+    } else {
+        None
+    }
 }
 
 /// The judgement of one death (see the module's head). A mob pack at the place is not judged
@@ -427,8 +451,16 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
     if now.sculk_near {
         return Judgement::Refuse(Refusal::Sculk);
     }
-    if let Some(why) = dark(rules, died, now) {
+    if let Some(why) = dark(died, now) {
         return Judgement::Refuse(Refusal::Dark(why));
+    }
+    if let Some(g) = guard(rules, died)
+        && let Some((_, why)) = died
+            .by
+            .as_ref()
+            .and_then(|b| rules.danger.refuse_guarded.iter().find(|(k, _)| k == b))
+    {
+        return Judgement::Refuse(Refusal::Killer(format!("{why} (guarded: {g})")));
     }
     let fell: BTreeMap<ItemKind, i64> =
         died.held.iter().map(|(k, n)| (*k, i64::from(*n))).collect();
@@ -451,7 +483,39 @@ pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now)
         cost,
         left,
         parts,
+        guard: guard(rules, died),
     }
+}
+
+/// What ends a trip for the bot's own safety, and why: health at or under the reserve (any
+/// trip), or a hit by an entity since a guarded trip began (the cave's danger is still there).
+/// The planner's own choice (a defence, an escape) takes over; the bot does not walk on in.
+pub fn recover_hurt(w: &World, rules: &Rules, trip: &Trip) -> Option<String> {
+    let health = w.player.health?;
+    if rules.danger.reserve > 0.0 && health <= rules.danger.reserve {
+        return Some(format!(
+            "health {health:.1} at or under the trip's reserve {}",
+            rules.danger.reserve
+        ));
+    }
+    let g = trip.guard.as_ref()?;
+    let (by, kind) = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick >= trip.began_server)
+        .find_map(|h| h.cause.map(|k| (k, &h.damage_type)))?;
+    Some(format!(
+        "hit by a {by:?} ({kind}) on a guarded trip ({g}): the cause is still there; health \
+         {health:.1}"
+    ))
+}
+
+/// Whether any pickaxe is held (worn slots and carried alike).
+pub fn holds_pickaxe(w: &World) -> bool {
+    w.inventory
+        .slots
+        .values()
+        .any(|(k, n)| *n > 0 && k.name().is_some_and(|s| s.ends_with("_pickaxe")))
 }
 
 /// A recovery in hand.
@@ -496,6 +560,28 @@ pub struct Trip {
     pub trail: Vec<[f64; 3]>,
     #[serde(default)]
     pub trail_at: usize,
+    /// A guarded trip's reason (a cave, a deep place): its first hit by an entity ends it.
+    #[serde(default)]
+    pub guard: Option<String>,
+    /// The server tick it began: hits since then count against a guarded trip.
+    #[serde(default)]
+    pub began_server: u64,
+    /// The feet when it began (the respawn's place, on the surface): the way back's end.
+    #[serde(default)]
+    pub start: Option<[f64; 3]>,
+}
+
+/// The way back out after a guarded trip that ended with no pickaxe held and the feet under its
+/// start: a walk back to the start over the ground the trip just walked.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Back {
+    pub to: [f64; 3],
+    pub began: u64,
+    /// Ticks it may take: its distance at `ticks_per_block` times `overrun`.
+    pub budget: f64,
+    pub walked: bool,
+    pub best: Option<f64>,
+    pub strikes: u32,
 }
 
 /// The planner's recovery state.
@@ -512,6 +598,15 @@ pub struct RecoverState {
     pub items_back: i64,
     /// The rules' read failure is said once.
     pub rules_noted: bool,
+    /// The way back out in hand.
+    #[serde(default)]
+    pub back: Option<Back>,
+    /// The pickaxe cache (`cache`, approach 8).
+    #[serde(default)]
+    pub cache: crate::cache::CacheState,
+    /// Stretches of tunnel dug toward a death's place (approach 8).
+    #[serde(default)]
+    pub digs: u32,
 }
 
 fn fmt_cell(c: Cell) -> String {
@@ -565,10 +660,95 @@ impl Plan {
             return (chosen, false);
         };
         self.recover_judge(w, &rules, tick);
-        match self.recover_trip(w, &rules, tick) {
+        if let Some(t) = self.recover_trip(w, &rules, tick) {
+            return (t, true);
+        }
+        match self.recover_back(w, &rules, tick) {
             Some(t) => (t, true),
             None => (chosen, false),
         }
+    }
+
+    /// The way back's next walk: over once within `arrive_range` of its end, past its budget,
+    /// or at `walks` walks that ended no nearer; each noted.
+    fn recover_back(&mut self, w: &World, rules: &Rules, tick: u64) -> Option<Task> {
+        let back = self.recover.back.clone()?;
+        let feet = w.body?.pos;
+        let off = dist(feet, back.to);
+        let spent = tick.saturating_sub(back.began) as f64;
+        let mut strikes = back.strikes;
+        if back.walked && back.best.is_some_and(|b| off > b - rules.walk.nearer) {
+            strikes += 1;
+        }
+        let over = if off <= rules.walk.arrive_range {
+            Some(format!("back at the trip's start, {off:.0} blocks off"))
+        } else if spent > back.budget {
+            Some(format!(
+                "{spent:.0} ticks spent against {:.0}, {off:.0} blocks off",
+                back.budget
+            ))
+        } else if strikes >= rules.walk.walks {
+            Some(format!(
+                "{strikes} walks came no nearer, {off:.0} blocks off"
+            ))
+        } else {
+            None
+        };
+        if let Some(why) = over {
+            self.recover.back = None;
+            self.note(tick, "recovery way back over".to_owned(), why);
+            return None;
+        }
+        let target = path::feet_cell(back.to);
+        let mut walk = Walk::far(target, rules.walk.arrive_range, tick);
+        if !walk.route_now(w, tick) {
+            self.recover.back = None;
+            self.note(
+                tick,
+                "recovery way back over".to_owned(),
+                format!(
+                    "no route to {}: {:?}, {off:.0} blocks off",
+                    fmt_cell(target),
+                    walk.route
+                ),
+            );
+            return None;
+        }
+        if let Some(b) = self.recover.back.as_mut() {
+            b.walked = true;
+            b.strikes = strikes;
+            b.best = Some(b.best.map_or(off, |x| x.min(off)));
+        }
+        self.note(
+            tick,
+            format!("recovery way back: to {}", fmt_cell(target)),
+            format!("{off:.0} blocks off, {:?} route", walk.route),
+        );
+        Some(Task::Explore(walk))
+    }
+
+    /// An always-row (a defence, an escape, a meal) cuts the task in hand, named `cut`: a
+    /// recovery walk cut so did not end no nearer on its own, so it is not a strike. Race
+    /// 47056463014 rs-l00-b06's trip ended at three strikes, each a walk cut by a retreat from a
+    /// creeper; 5 of that race's 13 strikes followed a cut walk.
+    pub fn recover_cut(&mut self, cut: &str, tick: u64) {
+        if cut == "explore"
+            && let Some(b) = self.recover.back.as_mut()
+        {
+            b.walked = false;
+        }
+        let Some(t) = self.recover.trip.as_mut() else {
+            return;
+        };
+        if !t.walked || cut != "explore" {
+            return;
+        }
+        t.walked = false;
+        self.note(
+            tick,
+            "recovery walk cut".to_owned(),
+            "by an always-row: not a strike; the walk is begun again after it".to_owned(),
+        );
     }
 
     fn recover_rules(&mut self, tick: u64) -> Option<Rules> {
@@ -596,8 +776,16 @@ impl Plan {
         if self.recover.judged == Some(died.server_tick) || w.death.is_some() || w.body.is_none() {
             return;
         }
+        // Judged once the respawn's health has come: a judgement at the dead body's 0 began a
+        // trip the reserve ended at once (races 47099898451 rs-l02-b01, 47147888372: 2 of 7
+        // reserve ends were "health 0.0, 0 ticks since the death").
+        if w.player.health.is_some_and(|h| h <= 0.0) {
+            return;
+        }
         self.recover.judged = Some(died.server_tick);
         self.recover.deaths += 1;
+        // A way back from before this death leads from a place the body has left.
+        self.recover.back = None;
         let place = fmt_cell(path::feet_cell(died.pos));
         let killer = died
             .by
@@ -655,17 +843,25 @@ impl Plan {
                 cost,
                 left,
                 parts,
+                guard,
             } => {
                 self.recover.taken += 1;
                 self.note(
                     tick,
-                    format!("recovery taken: back to {place} ({killer})"),
+                    format!(
+                        "recovery taken{}: back to {place} ({killer})",
+                        if guard.is_some() { ", guarded" } else { "" }
+                    ),
                     format!(
                         "worth {value:.0} ticks ({}) against a trip of {cost:.0} times the risk \
-                         {}, {left} ticks left of the drops' window; held {}",
+                         {}, {left} ticks left of the drops' window; held {}{}",
                         fmt_parts(&parts),
                         rules.walk.risk,
-                        fmt_held(&died.held)
+                        fmt_held(&died.held),
+                        guard
+                            .as_ref()
+                            .map(|g| format!("; guarded ({g}): the first hit ends it"))
+                            .unwrap_or_default()
                     ),
                 );
                 self.recover.trip = Some(Trip {
@@ -689,6 +885,9 @@ impl Plan {
                     picked: BTreeMap::new(),
                     trail,
                     trail_at: 0,
+                    guard,
+                    began_server: w.session.server_ticks,
+                    start: Some(now.feet),
                 });
             }
         }
@@ -712,6 +911,10 @@ impl Plan {
                 trip.died.dimension,
                 dim.unwrap_or_default()
             );
+            self.recover_end(w, &trip, tick, why);
+            return None;
+        }
+        if let Some(why) = recover_hurt(w, rules, &trip) {
             self.recover_end(w, &trip, tick, why);
             return None;
         }
@@ -769,6 +972,10 @@ impl Plan {
                 self.recover_end(w, &trip, tick, why);
                 return None;
             }
+        }
+        // No pickaxe held: the cache's first (approach 8), when the detour is within its rule.
+        if let Some(t) = self.cache_fetch(w, rules, Some((trip.died.pos, off)), tick) {
+            return Some(t);
         }
         self.recover_walk(w, rules, &trip, off, tick)
     }
@@ -926,6 +1133,14 @@ impl Plan {
         {
             return Some(t);
         }
+        // Still no route all the way and a pickaxe held: a tunnel dug toward the place (approach
+        // 8: races 47179016989 and 47192932233's cave deaths were reachable only by digging).
+        if walk.route != Some(path::Status::Found)
+            && holds_pickaxe(w)
+            && let Some(t) = self.recover_dig(w, trip, off, tick)
+        {
+            return Some(t);
+        }
         if way {
             let steps = walk.waypoints.as_ref().map_or(0, Vec::len);
             if let Some(t) = self.recover.trip.as_mut() {
@@ -971,6 +1186,35 @@ impl Plan {
             ),
         );
         None
+    }
+
+    /// A stretch of the travel tunnel toward the death's place (`tunnel_toward`: its own
+    /// progress invariant blocks refused steps and gives up a tunnel that stops coming nearer),
+    /// counted as a walk for the trip's strikes; noted.
+    fn recover_dig(&mut self, w: &World, trip: &Trip, off: f64, tick: u64) -> Option<Task> {
+        let target = path::feet_cell(trip.died.pos);
+        let t = self.tunnel_toward(
+            w,
+            target,
+            ("the death's place", "no walk there: dug toward it"),
+            tick,
+        )?;
+        self.recover.digs += 1;
+        if let Some(tr) = self.recover.trip.as_mut() {
+            tr.walks += 1;
+            tr.walked = true;
+            tr.best = Some(tr.best.map_or(off, |b| b.min(off)));
+        }
+        self.note(
+            tick,
+            format!("recovery dig toward {}", fmt_cell(target)),
+            format!(
+                "walk {}, {off:.0} blocks off, no route found; stretch {} dug",
+                trip.walks + 1,
+                self.recover.digs
+            ),
+        );
+        Some(t)
     }
 
     /// The next leg along the trail: the furthest point not yet taken within `trail_leg` of the
@@ -1111,5 +1355,38 @@ impl Plan {
             );
         }
         self.recover.trip = None;
+        // The held path back: a guarded trip over with no pickaxe held and the feet under its
+        // start walks back to the start (race 47056463014 rs-l01-b13: a failed trip left it at y
+        // 11 with no tool, 40,000 ticks stairing up to a log by hand).
+        let Ok(rules) = rules() else {
+            return;
+        };
+        if let (Some(_), Some(start), Some(body)) = (&trip.guard, trip.start, w.body)
+            && !holds_pickaxe(w)
+            && body.pos[1] < start[1] - rules.walk.back_under
+        {
+            let off = dist(body.pos, start);
+            let budget = off * rules.walk.ticks_per_block * rules.walk.overrun;
+            self.recover.back = Some(Back {
+                to: start,
+                began: tick,
+                budget,
+                walked: false,
+                best: None,
+                strikes: 0,
+            });
+            self.note(
+                tick,
+                format!(
+                    "recovery way back begun: to {}",
+                    fmt_cell(path::feet_cell(start))
+                ),
+                format!(
+                    "no pickaxe held, {:.0} blocks under the trip's start, {off:.0} blocks off; \
+                     {budget:.0} ticks at most",
+                    start[1] - body.pos[1]
+                ),
+            );
+        }
     }
 }

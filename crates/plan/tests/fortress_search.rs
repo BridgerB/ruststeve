@@ -423,3 +423,38 @@ fn no_leg_ahead_under_rock_at_the_danger_line() {
     assert!(matches!(t, Some(Task::Explore(_))), "{t:?}");
     assert_eq!(p.travel.ahead_legs, 1);
 }
+
+/// Wall 13: a furnace whose batch missed its cook time (`Slow`) is someone else's to work, and is
+/// refused as one that would not open is, so the next smelt finds another or places its own;
+/// `Occupied` leaves it (the bot's own leftovers are collected there). Race 47219188134 ended 9
+/// of 14 bots no-progress smelting at one furnace, 680 `Slow` failures there.
+#[test]
+fn a_slow_furnace_is_refused() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.set((2, 58, 0), data::BlockKind::Furnace);
+    let w = load(&s, [0.5, 58.0, 0.5]);
+    let mut p = searcher();
+    let furnace = (2, 58, 0);
+    assert_eq!(p.near_block(&w, data::BlockKind::Furnace, 0), Some(furnace));
+    p.furnace_failed(plan::smelt::SmeltFailure::Occupied, furnace, 5);
+    assert_eq!(p.near_block(&w, data::BlockKind::Furnace, 6), Some(furnace));
+    assert_eq!(p.travel.slow_furnaces, 0);
+    p.furnace_failed(plan::smelt::SmeltFailure::Slow, furnace, 10);
+    let n = notes(&p);
+    assert_eq!(
+        p.near_block(&w, data::BlockKind::Furnace, 20),
+        None,
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.slow_furnaces, 1);
+    assert!(
+        n.iter().any(|n| n.starts_with("furnace refused: slow")),
+        "{n:#?}"
+    );
+    // Refused a while, as a target that failed is (`FAILURE_MEMORY_TICKS`).
+    let back = 10 + plan::FAILURE_MEMORY_TICKS;
+    assert_eq!(
+        p.near_block(&w, data::BlockKind::Furnace, back),
+        Some(furnace)
+    );
+}

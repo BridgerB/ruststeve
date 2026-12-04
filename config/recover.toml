@@ -22,8 +22,12 @@ margin = 600
 # Ticks a block of the walk back, measured: race 46889956217's two trips walked 134 blocks in
 # 1,620 ticks (rs-l00-b06, to a cave at y 29) and 141 in about 1,740 (rs-l00-b08, partial far
 # routes): 12 a block. The structures' 6.0 (the walk's 4.63 a block times 1.3 for bends) was
-# half of it: a far route back over unknown ground replans and climbs.
-ticks_per_block = 12.0
+# half of it: a far route back over unknown ground replans and climbs. Re-measured on the 11
+# trips that reached their drops in races 47056463014, 47099898451 and 47130059837 (from the
+# taking to the first drop walk, waits included): 10.8 to 78 ticks a block, median 22; none
+# arrived from beyond 198 blocks, and 7 of the 8 trips begun 248 to 400 blocks off ran out of
+# window or route. 22 a block (with the 600-tick margin) refuses a walk over about 245 blocks.
+ticks_per_block = 22.0
 # Within this (blocks, on the plane and in height) of the death's place the walk there is over and
 # the drops are looked for: a far walk ends within its arrive range of 3 (structures' arrive
 # range is 6 for a structure's centre; a death's drops lie closer).
@@ -52,6 +56,27 @@ trail_leg = 24.0
 # 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
 # its worth, so it pays only past 12/5 = 2.4 times its cost.
 risk = 2.4
+# The held path back: a guarded trip over with no pickaxe held and the feet more than this many
+# blocks under where it began walks back there (the ground it just walked) before the planner
+# goes on. A jump rises about 1.25 blocks: with no pickaxe and no blocks, a body more than 2
+# under the surface it came from may have no way up but the way it came. Race 47056463014
+# rs-l01-b13 ended a trip at y 11, far under its start, and spent 40,000 ticks stairing by hand.
+back_under = 2.0
+
+# --- The pickaxe cache (approach 8, plan::cache) ---
+# A chest put down above the deep line before the caves with a spare pickaxe, fetched after a
+# death with no pickaxe held. Races 47179016989 and 47192932233: cave deaths were reachable only
+# by digging, and a respawned bot had nothing to dig with.
+[cache]
+# A trip goes by the cache when the walk there and on is at most this times the straight walk:
+# the trail from the respawn to a cave death passes near the cave's mouth, where the cache is
+# put down; 1.5 keeps the detour inside the window's margin for the 245-block walks taken.
+detour = 1.5
+# Far walks to the cache ending no nearer before the fetch is given up (the trip's `walks`).
+walks = 3
+# With no trip in hand, the fetch is begun within this many blocks: at 22 ticks a block, 4,400
+# ticks, less than remaking a stone pickaxe from nothing (approach 4: over 6,000 ticks).
+reach = 200.0
 
 # --- The danger ---
 [danger]
@@ -73,19 +98,37 @@ refuse = [
 refuse_killers = [
   ["warden", "a warden holds the deep dark: two trips back to one died again"],
 ]
+# Killers whose place is not gone back to when the trip would be guarded (a cave or a deep
+# place): the skeletons, every kind that shoots (the jar's AbstractSkeleton kinds). A shooter
+# in a cave outranges the guard: its first hit lands before the bot can leave. Races
+# 47099898451 and 47130059837: 17 guarded trips back to a skeleton's kill, 5 with items back,
+# 7 followed by a death within 6,000 ticks of the trip's end (against 2 of 10 for zombies).
+refuse_guarded = [
+  ["skeleton", "a skeleton shoots from beyond the guard"],
+  ["stray", "a stray shoots from beyond the guard"],
+  ["bogged", "a bogged shoots from beyond the guard"],
+  ["parched", "a parched shoots from beyond the guard"],
+]
 # Sculk memory holds within this many blocks of the death's feet cell refuses the trip: the deep
 # dark, where a sensor (it hears 8 blocks) or a shrieker calls the warden; 12 is a sensor's
 # reach and a step more. Race 46904788745's main arm lost four bots to wardens.
 sculk_near = 12
-# The cave rule (the director's, 2026-12-02): a hostile killer in the dark (no open sky at the
-# death, or a night not yet over) or a place this far under sea level refuses the trip unless
-# the bot holds more armour than it died with. Rounds 3 and 4 (races 46923256724, 46932777656,
-# 46932779532): 50 deaths against main's 31, 17 a bot's second or later against 6, three of
-# them on a trip back into the cave that killed it. Sea level: the overworld's 63 (the jar's
-# noise settings). 16 under it (y 47) is below the open ground a bot walks: a death there is in
-# the caves (an estimate; each refusal notes the y it read).
+# The guarded trip (replacing the cave rule, which refused 26 of round 5's 32 deaths and let no
+# trip run: race 46947567011). A death under no open sky, or this far under sea level, is in the
+# caves, where the dark that killed the bot still spawns mobs. Such a trip is taken, but its
+# first hit by an entity ends it (the cause is still there), noted with the hit. Rounds 3 and 4
+# (races 46923256724, 46932777656, 46932779532) saw three deaths on trips back into the cave that
+# killed the bot, each after several hits. Sea level: the overworld's 63 (the jar's noise
+# settings). 16 under it (y 47) is below the open ground a bot walks (an estimate; each guarded
+# trip's note says the y it read). A hostile killer under the open sky at night, while it is
+# night still, is refused (the night rule, recover::dark).
 sea_level = 63
 deep = 16
+# Health at or under this ends any trip (not a wait: the walk back is given up), noted. The
+# danger line is 8 (config/goals.toml danger_health); a zombie's hit is 3 on normal (its
+# ATTACK_DAMAGE attribute) and a skeleton's arrow up to about 4: 12 keeps one hit's margin
+# above the line for the walk out.
+reserve = 12.0
 # Lava memory holds within this many blocks of the death's feet cell refuses the trip: an onFire
 # death after a lava fall leaves its drops at the lava's edge, the same way in (the issue's
 # "never by the same path into lava").
