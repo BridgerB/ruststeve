@@ -254,6 +254,32 @@ fn an_ignored_blaze_in_touch_is_answered() {
     assert_eq!(foe(&w, &r, &[118]), None, "out of touch it waits");
 }
 
+/// Wall 17 (race 47298622476, b00 and b02): with the brewing wanted the spawner task stays for 9
+/// rods, but a blaze was left alone from 7, and the bots stood 2,160 and 5,600 ticks among
+/// blazes they no longer fought. A blaze is fought until the rods wanted (`rods_wanted`) are held.
+#[test]
+fn a_blaze_is_fought_until_the_rods_wanted_are_held() {
+    use plan::defend::{Defend, DefendStatus};
+    let mut r = rules();
+    let mut w = beside(EntityKind::Blaze, 2.0);
+    w.player.health = Some(20.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::BlazeRod, plan::RODS_WANTED));
+    assert_eq!(r.rods_wanted, plan::RODS_WANTED);
+    assert_eq!(foe(&w, &r, &[118]), None, "the rods held: left alone");
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(matches!(d.step(&w, &r, 0).2, DefendStatus::Done));
+    r.rods_wanted = plan::RODS_WANTED + 2;
+    assert_eq!(
+        foe(&w, &r, &[118]),
+        Some((118, EntityKind::Blaze)),
+        "two short of the brewing's: fought on"
+    );
+    let mut d = Defend::new(&w, 118, EntityKind::Blaze, &r, 0);
+    assert!(matches!(d.step(&w, &r, 0).2, DefendStatus::Running));
+}
+
 // >>> sight (issue 76): the foes stand in a held world, open air over stone, so the sight rule
 // judges them as it would in a race (an entity is a target only when seen).
 /// Stone under y 0, open air from y 0 up, 5 by 5 chunk columns round the origin.

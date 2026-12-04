@@ -735,10 +735,10 @@ pub fn foe_except(
                     // A blaze in touch is never out of reach, ignored or not: a blaze left alone
                     // 600 ticks after a retreat that landed nothing stood in touch with no defend
                     // (review of bba8161; the touch was the model's top damage with the shield).
-                    // Not once 7 rods are held: then every blaze is left (wall 16).
+                    // Not once the rods wanted are held: then every blaze is left (walls 16, 17).
                     || (e.kind == EntityKind::Blaze
                         && distance(body.pos, e.pos) < KEEP_OFF
-                        && crate::craft::count(w, data::ItemKind::BlazeRod) < crate::RODS_WANTED))
+                        && crate::craft::count(w, data::ItemKind::BlazeRod) < rules.rods_wanted))
         })
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.defend_radius)
@@ -1793,10 +1793,11 @@ impl Defend {
             self.cover = None;
             self.no_way = 0;
         }
-        // Seven rods held: a blaze is fought no longer; the spawner task walks the bot away
-        // (two model seeds held 7 and died at the spawner afterwards).
+        // The rods wanted held: a blaze is fought no longer; the spawner task walks the bot away
+        // (two model seeds held 7 and died at the spawner afterwards). The same count the task
+        // stays for (`rules.rods_wanted`, 9 while the brewing wants two: wall 17).
         if self.kind == EntityKind::Blaze
-            && crate::craft::count(w, data::ItemKind::BlazeRod) >= crate::RODS_WANTED
+            && crate::craft::count(w, data::ItemKind::BlazeRod) >= rules.rods_wanted
         {
             self.notes
                 .push(format!("rods held: Blaze {} left alone", self.foe));
