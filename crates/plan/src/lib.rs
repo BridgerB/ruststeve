@@ -4436,57 +4436,9 @@ impl Plan {
                     return Task::Explore(walk);
                 }
             }
-            // gen-g4 (docs/problems/fortress-search.md wall 15): no walk to any cell of the deck,
-            // so a dig to it, stairs down or up to the spawner's own height. Race 47246527650
-            // l00-b00 stood at full health two to six blocks over the blazes, gave each up "no
-            // way to Blaze" 92 times and idled 5,600 ticks with no note.
-            let feet = path::feet_cell(body.pos);
-            let deck = defend::post_cells(w, sp, body.pos)
-                .into_iter()
-                .chain(
-                    [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                        .iter()
-                        .map(|(dx, dz)| (sp.0 + dx, sp.1, sp.2 + dz)),
-                )
-                .filter(|c| !self.refused_now(*c, tick))
-                .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c));
-            if let Some(c) = deck
-                && let Some(t) = self.dig_toward(
-                    w,
-                    c,
-                    true,
-                    ("the spawner's deck", "no walk to the fight post"),
-                    tick,
-                )
-            {
-                self.travel.deck_digs += 1;
-                self.note(
-                    tick,
-                    "fight post: dig to the deck".to_owned(),
-                    format!(
-                        "the spawner at {sp:?}, the deck cell {c:?}; {} in the run",
-                        self.travel.deck_digs
-                    ),
-                );
-                return t;
-            }
         }
         // --- end of the fight post ---
         if world::stage::at_spawner(w) {
-            // Held on the post is the plan (blazes spawn within a strike); off it, the walk and
-            // the dig were both refused. Each said apart, once a while.
-            let posted = w
-                .body
-                .zip(defend::spawner_near(w))
-                .is_some_and(|(b, sp)| defend::on_post(path::feet_cell(b.pos), sp));
-            if !posted && tick >= self.unposted_at {
-                self.unposted_at = tick + FAILURE_MEMORY_TICKS;
-                self.note(
-                    tick,
-                    "at the spawner: no post".to_owned(),
-                    "off the deck, no walk and no dig to it; waiting".to_owned(),
-                );
-            }
             self.retry_at = tick + RETRY_TICKS;
             return Task::Idle;
         }

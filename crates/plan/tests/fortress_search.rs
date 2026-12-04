@@ -458,29 +458,3 @@ fn a_slow_furnace_is_refused() {
         Some(furnace)
     );
 }
-
-/// Wall 15: at the spawner, healthy, with no walk to any cell of its deck (the bot on a pillar
-/// eight over it), the spawner task digs to the deck instead of idling. Race 47246527650 l00-b00
-/// stood over the blazes at full health and idled 5,600 ticks with no note.
-#[test]
-fn no_walk_to_the_deck_digs_to_it() {
-    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
-    s.set((3, 58, 0), data::BlockKind::Spawner);
-    s.fill((0, 0), (58, 65), (0, 0), data::BlockKind::NetherBricks);
-    let mut w = load(&s, [0.5, 66.0, 0.5]);
-    w.step(&Event::Packet(S2c::SetHealth {
-        health: 20.0,
-        food: 20,
-        saturation: 5.0,
-    }));
-    let mut p = searcher();
-    let t = p.spawner_task(&w, 0);
-    let n = notes(&p);
-    assert!(matches!(t, Task::Stairs(_)), "{t:?} {n:#?}");
-    assert_eq!(p.travel.deck_digs, 1);
-    assert!(
-        n.iter()
-            .any(|n| n.starts_with("fight post: dig to the deck")),
-        "{n:#?}"
-    );
-}
