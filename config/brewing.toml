@@ -58,8 +58,9 @@ cream_hunts = 6
 # Issue 85c. Our own: with the fortress reached and no wart seen, the fortress is walked for a
 # garden room: at most `wart_walks` walks, each to a brick floor seen within `wart_search_reach`
 # blocks on the plane (far-fortress's one garden is 68 blocks from the fortress snapshot's feet:
-# three or four walks of up to 32).
-wart_walks = 8
+# three or four walks of up to 32 the right way; race 47264521615's bots spent their 8 walks on
+# the other wings, so 16).
+wart_walks = 16
 wart_search_reach = 32
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
 # (the control arm's ref sets it; the ledger says "potions off" once).

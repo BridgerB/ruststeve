@@ -1066,8 +1066,8 @@ impl crate::Plan {
     /// blocks from the spawner and 68 from the fortress snapshot's feet; races 47260065244 and
     /// 47261274813 ended "no nether wart seen with a walk to it"). With the fortress reached and
     /// no wart seen, the fortress is walked: to a nether brick floor seen (strict no X-ray) within
-    /// `wart_search_reach`, the farthest from the feet that is `WART_SEARCH_APART` from every
-    /// cell walked to before, on a found route; at most `wart_walks` walks, over `engage_health`.
+    /// `wart_search_reach`, the farthest on the plane from every cell walked from or to before
+    /// (at least `WART_SEARCH_APART`), on a found route; at most `wart_walks` walks, over `engage_health`.
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
         use data::BlockKind as B;
         let rules = &self.potions.rules;
@@ -1086,11 +1086,18 @@ impl crate::Plan {
         let r = rules.wart_search_reach;
         let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
         let air = |c: Cell| matches!(at(c), Some(B::Air | B::CaveAir));
-        let apart = |c: Cell| {
-            self.potions.wart_walked.iter().all(|v| {
-                let (dx, dz) = (v.0 - c.0, v.2 - c.2);
-                dx * dx + dz * dz >= WART_SEARCH_APART * WART_SEARCH_APART
-            })
+        // The plane's squared distance to the nearest cell walked from or to (the feet when none
+        // is): the walks spread over the fortress instead of going back and forth along its
+        // longest corridor (race 47264521615: farthest-from-the-feet walks went east six times,
+        // the one garden lies west).
+        let walked = &self.potions.wart_walked;
+        let spread = |c: Cell| {
+            walked
+                .iter()
+                .chain(walked.is_empty().then_some(&(fx, fy, fz)))
+                .map(|v| (v.0 - c.0).pow(2) + (v.2 - c.2).pow(2))
+                .min()
+                .unwrap_or(0)
         };
         let mut floors: Vec<(i32, Cell)> = Vec::new();
         for dx in -r..=r {
@@ -1101,10 +1108,10 @@ impl crate::Plan {
                     if at(c) == Some(B::NetherBricks)
                         && air(stand)
                         && air((c.0, c.1 + 2, c.2))
-                        && apart(stand)
+                        && spread(stand) >= WART_SEARCH_APART * WART_SEARCH_APART
                         && !self.refused_now(stand, tick)
                     {
-                        floors.push((dx * dx + dz * dz, stand));
+                        floors.push((spread(stand), stand));
                     }
                 }
             }
