@@ -6,7 +6,7 @@ tags: [recovery, death, respawn, plan, items, no-xray]
 aliases: [death recovery, recovery, DiedAt, died_at, recover_gate, RecoverState, recover.toml, revive, respawn recovery, drops despawn, ItemEntity.LIFETIME]
 status: draft
 lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@fba17d2
+verifiedAgainst: ruststeve@9172f66
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub struct DiedAt {"
   - "ruststeve:crates/plan/src/recover.rs#pub fn judge(rules: &Rules, worth: &structures::Rules, died: &DiedAt, now: &Now) -> Judgement {"
