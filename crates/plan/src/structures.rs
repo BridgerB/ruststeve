@@ -2073,10 +2073,14 @@ mod tests {
         };
         assert!(value.ticks > *cost, "{} > {cost}", value.ticks);
         assert!(value.take.contains(&(ItemKind::FlintAndSteel, 64)));
-        // The walk there and back, one chest, and the ruin's 2 survey stops of 16 blocks each.
+        // The walk there and back, the climb to the ruin's centre (wall 15), one chest, and the
+        // ruin's 2 survey stops of 16 blocks each.
+        let rise = f64::from((s.centre.1 - feet.1).abs()) * r.detour.ticks_per_rise;
+        let plane = flat(feet, s.centre) * 6.0 * 2.0;
         assert!(
-            (cost - (60.0 * 6.0 * 2.0 + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
-            "{cost}"
+            (cost - (plane + rise + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
+            "{cost}: plane {plane}, rise {rise}, centre {:?}",
+            s.centre
         );
         let past = Want {
             held: BTreeMap::new(),
