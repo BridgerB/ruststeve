@@ -390,3 +390,72 @@ fn a_stem_held_while_waiting_is_made_planks() {
         "{all:#?}"
     );
 }
+
+/// The far-fortress shut-in of `no_walk_to_any_floor_tunnels_to_one`: brick floors seen, then
+/// netherrack closed round the feet.
+fn boxed_fortress() -> World {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    for x in -2i32..=2 {
+        for z in -2i32..=2 {
+            for y in 64..=66 {
+                let inside = x.abs() < 2 && z.abs() < 2 && y < 66;
+                if !inside {
+                    w.step(&Event::Packet(S2c::BlockUpdate {
+                        pos: (x, y, z),
+                        state: state(BlockKind::Netherrack),
+                    }));
+                }
+            }
+        }
+    }
+    w
+}
+
+/// Issue 85e: shut in with no pickaxe, blackstone and two logs held, the wart search makes a
+/// stone pickaxe before it tunnels: planks first, noted, the floors kept for the tunnel after
+/// (the far-fortress lineage holds 33 blackstone and digs by hand: potions.md wall 9).
+#[test]
+fn a_pickaxe_is_made_before_the_tunnel() {
+    let mut w = boxed_fortress();
+    w.inventory.slots.insert(37, (ItemKind::Blackstone, 33));
+    w.inventory.slots.insert(38, (ItemKind::CrimsonStem, 2));
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("wart search: a pickaxe before the tunnel")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains("wart pickaxe: planks")),
+        "{all:#?}"
+    );
+    assert!(p.potions.wart_pick_wanted, "{all:#?}");
+    assert!(!p.potions.wart_pick_floors.is_empty(), "{all:#?}");
+    assert_eq!(p.potions.wart_tunnels, 0, "{all:#?}");
+}
+
+/// Issue 85e: blackstone held and no wood held or seen, the pickaxe is noted as wanting wood and
+/// the tunnel goes on by hand.
+#[test]
+fn no_wood_for_the_pickaxe_tunnels_by_hand() {
+    let mut w = boxed_fortress();
+    w.inventory.slots.insert(37, (ItemKind::Blackstone, 33));
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("wart pickaxe: no wood")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains("wart search: tunnel to")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_tunnels, 1, "{all:#?}");
+}

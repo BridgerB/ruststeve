@@ -712,6 +712,24 @@ const WART_TUNNEL_NEAR: f64 = 4.0;
 /// leg's cap. 48 since race 47323618574: from the east wing's west end the west wing's nearest
 /// floor was 42 steps.
 const WART_TUNNEL_STEPS: usize = 48;
+/// Our own: the longest tunnel begun with a pickaxe held. A stone pickaxe is 131 uses (the jar's
+/// `stone` tool material) and a step digs two blocks or fewer; the far-fortress garden's floors were
+/// 61 to 95 steps off the east wing (race 47326912897, "no short tunnel"), and a worn pickaxe is
+/// made again on the way (`wart_pickaxe`).
+const WART_TUNNEL_STEPS_PICK: usize = 100;
+/// Our own: under this many pickaxe uses held a stone pickaxe is made before a wart tunnel (a step
+/// is two blocks; about ten steps left).
+const WART_PICK_USES: i32 = 20;
+/// Our own: stone pickaxes the wart search makes (the far-fortress lineage holds 33 blackstone,
+/// eleven pickaxes' worth; two logs are sticks for four).
+const WART_PICKS: u32 = 4;
+/// Our own: walks to a log or stem for the wart search's pickaxe, and the reach a seen one is
+/// walked to within (twice the table's: the fortress stands in the wastes, a forest further).
+const WART_PICK_WOOD_WALKS: u32 = 4;
+const WART_PICK_WOOD_REACH: i32 = 48;
+/// Our own: tasks the wart search's pickaxe may take in all (planks, sticks, a table crafted,
+/// placed and dug back, the pickaxes, the wood walks): a bound on a craft that never lands.
+const WART_PICK_TASKS: u32 = 24;
 /// Our own: a log or stem for the waited table is walked to within this (the home leg's
 /// `WOOD_REACH`).
 const TABLE_WOOD_REACH: i32 = 24;
@@ -835,6 +853,24 @@ pub struct Leg {
     pub wart_tunnel: Option<Cell>,
     #[serde(default)]
     pub wart_tunnels: u32,
+    /// Issue 85e: a stone pickaxe wanted before the wart search's next tunnel, the floors the
+    /// tunnel is to choose from, and the pickaxes made, wood walks and tasks spent on them.
+    #[serde(default)]
+    pub wart_pick_wanted: bool,
+    #[serde(default)]
+    pub wart_pick_floors: Vec<Cell>,
+    #[serde(default)]
+    pub wart_picks: u32,
+    #[serde(default)]
+    pub wart_pick_walks: u32,
+    #[serde(default)]
+    pub wart_pick_tasks: u32,
+    /// Issue 85e: a table placed for the pickaxe, dug back once it is made; the next tick a
+    /// pickaxe with no wood may be noted.
+    #[serde(default)]
+    pub wart_pick_table_out: bool,
+    #[serde(default)]
+    pub wart_pick_noted_at: u64,
     /// Issue 85d: wart held and no table at hand, held or craftable: the brewing waits for one
     /// (the home leg crafts one of warped planks) instead of ending.
     #[serde(default)]
@@ -1218,6 +1254,18 @@ impl crate::Plan {
         if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
             return Some(t);
         }
+        // Issue 85e: the pickaxe wanted for a tunnel is made first, then the tunnel is chosen
+        // from the floors kept for it (a search now would find them refused).
+        if self.potions.wart_pick_wanted {
+            if let Some(t) = self.wart_pickaxe(w, tick) {
+                return Some(t);
+            }
+            self.potions.wart_pick_wanted = false;
+            let floors = std::mem::take(&mut self.potions.wart_pick_floors);
+            if let Some(t) = self.wart_tunnel_begin(w, body.pos, &floors, false, tick) {
+                return Some(t);
+            }
+        }
         let rules = &self.potions.rules;
         let r = rules.wart_search_reach;
         let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
@@ -1347,38 +1395,10 @@ impl crate::Plan {
         // 47309720210's b01 tunnelled by hand to the farthest, 108 steps, and its leg ran out at
         // step 48). Looked for once a note's span: each look is up to `WART_SEARCH_TRIES` searches.
         if !unwalked.is_empty()
-            && self.potions.wart_tunnels < WART_TUNNELS
             && tick >= self.potions.wart_none_noted_at
-            && let Some((floor, steps)) = shortest_tunnel(w, body.pos, &unwalked)
+            && let Some(t) = self.wart_tunnel_begin(w, body.pos, &unwalked, true, tick)
         {
-            if steps <= WART_TUNNEL_STEPS {
-                self.potions.wart_tunnels += 1;
-                self.potions.wart_walks += 1;
-                self.potions.tasks += 1;
-                self.potions.wart_tunnel = Some(floor);
-                self.note(
-                    tick,
-                    format!("wart search: tunnel to {floor:?}"),
-                    format!(
-                        "{total} brick floors within {r}, {tried} seen tried, none with a walk; \
-                         {steps} steps; tunnel {} of {WART_TUNNELS}",
-                        self.potions.wart_tunnels
-                    ),
-                );
-                if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
-                    return Some(t);
-                }
-            } else {
-                self.note(
-                    tick,
-                    "wart search: no short tunnel".to_owned(),
-                    format!(
-                        "the shortest of {} floors with no walk is {steps} steps to {floor:?}, \
-                         over {WART_TUNNEL_STEPS}",
-                        unwalked.len()
-                    ),
-                );
-            }
+            return Some(t);
         }
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
         // (race 47275609760: four bots ended "no wart" with no walk and no note).
@@ -1399,11 +1419,243 @@ impl crate::Plan {
         None
     }
 
+    /// Issue 85d: of `floors` (seen, none with a walk), the one with the shortest tunnel is
+    /// tunnelled to if that is at most `WART_TUNNEL_STEPS` by hand, `WART_TUNNEL_STEPS_PICK` with
+    /// a pickaxe held. Issue 85e: with `pick` and a stone pickaxe makeable, one is made first and
+    /// the floors kept for after it (the far-fortress lineage digs by hand, about 300 ticks a
+    /// step: docs/problems/potions.md wall 9).
+    fn wart_tunnel_begin(
+        &mut self,
+        w: &World,
+        pos: [f64; 3],
+        floors: &[Cell],
+        pick: bool,
+        tick: u64,
+    ) -> Option<Task> {
+        if floors.is_empty() || self.potions.wart_tunnels >= WART_TUNNELS {
+            return None;
+        }
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        if pick && uses < WART_PICK_USES && self.wart_pick_makeable(w) {
+            self.potions.wart_pick_wanted = true;
+            self.potions.wart_pick_floors = floors.to_vec();
+            self.note(
+                tick,
+                "wart search: a pickaxe before the tunnel".to_owned(),
+                format!(
+                    "{} floors with no walk; pickaxe uses {uses}; {} blackstone, {} cobblestone, \
+                     {} sticks, {} planks, {} logs, {} tables",
+                    floors.len(),
+                    craft::count(w, ItemKind::Blackstone),
+                    craft::count(w, ItemKind::Cobblestone),
+                    craft::count(w, ItemKind::Stick),
+                    planks_held(w),
+                    crate::base::logs_held(w),
+                    craft::count(w, ItemKind::CraftingTable)
+                ),
+            );
+            if let Some(t) = self.wart_pickaxe(w, tick) {
+                return Some(t);
+            }
+            self.potions.wart_pick_wanted = false;
+            self.potions.wart_pick_floors.clear();
+        }
+        let (floor, steps) = shortest_tunnel(w, pos, floors)?;
+        let most = if uses >= WART_PICK_USES {
+            WART_TUNNEL_STEPS_PICK
+        } else {
+            WART_TUNNEL_STEPS
+        };
+        if steps > most {
+            self.note(
+                tick,
+                "wart search: no short tunnel".to_owned(),
+                format!(
+                    "the shortest of {} floors with no walk is {steps} steps to {floor:?}, over \
+                     {most} (pickaxe uses {uses})",
+                    floors.len()
+                ),
+            );
+            return None;
+        }
+        self.potions.wart_tunnels += 1;
+        self.potions.wart_walks += 1;
+        self.potions.tasks += 1;
+        self.potions.wart_tunnel = Some(floor);
+        self.note(
+            tick,
+            format!("wart search: tunnel to {floor:?}"),
+            format!(
+                "{} floors with no walk; {steps} steps; pickaxe uses {uses}; tunnel {} of \
+                 {WART_TUNNELS}",
+                floors.len(),
+                self.potions.wart_tunnels
+            ),
+        );
+        let feet = crate::path::feet_cell(pos);
+        self.wart_tunnel_on(w, feet, tick)
+    }
+
+    /// Issue 85e: a stone pickaxe can be begun: three stone-tool blocks held (`#stone_tool_materials`:
+    /// blackstone, cobblestone, cobbled deepslate) and the search's bounds not spent.
+    fn wart_pick_makeable(&self, w: &World) -> bool {
+        let stone = craft::count(w, ItemKind::Blackstone)
+            + craft::count(w, ItemKind::Cobblestone)
+            + craft::count(w, ItemKind::CobbledDeepslate);
+        stone >= 3
+            && self.potions.wart_picks < WART_PICKS
+            && self.potions.wart_pick_tasks < WART_PICK_TASKS
+    }
+
+    /// Issue 85e: one step toward a stone pickaxe for the wart search's tunnels (the way home's
+    /// `CLIMB_STEPS` made from the deltas' blackstone, here by hand in the 2x2 grid and at a
+    /// carried table): the table placed for it dug back once the pickaxe is held; planks from a
+    /// log held; a log or stem seen within `WART_PICK_WOOD_REACH` walked to and dug; sticks; a
+    /// table crafted and placed; the pickaxe. `None` once one is held or none can be had (noted).
+    fn wart_pickaxe(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        let table = self.at_hand(w, B::CraftingTable, tick);
+        if uses >= WART_PICK_USES {
+            if self.potions.wart_pick_table_out {
+                self.potions.wart_pick_table_out = false;
+                if let Some(c) = table {
+                    self.potions.wart_pick_tasks += 1;
+                    self.note(
+                        tick,
+                        format!("wart pickaxe: the table at {c:?} taken back"),
+                        format!("pickaxe uses {uses}"),
+                    );
+                    return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+                }
+            }
+            return None;
+        }
+        if !self.wart_pick_makeable(w) {
+            return None;
+        }
+        let tables = craft::count(w, ItemKind::CraftingTable);
+        let sticks = craft::count(w, ItemKind::Stick);
+        let planks = planks_held(w);
+        // A table is four planks and two sticks are two (the jar's `crafting_table` and `stick`).
+        let need =
+            (if table.is_none() && tables == 0 { 4 } else { 0 }) + (if sticks < 2 { 2 } else { 0 });
+        let step: Option<(String, Task)> = if planks < need {
+            if let Some(r) = planks_recipe(w) {
+                Some((
+                    "wart pickaxe: planks".to_owned(),
+                    Task::Craft(crate::craft::Craft::new(r, tick)),
+                ))
+            } else {
+                return self.wart_pick_wood(w, need - planks, tick);
+            }
+        } else if sticks < 2 {
+            let r = recipe_for(ItemKind::Stick)?;
+            Some((
+                "wart pickaxe: sticks".to_owned(),
+                Task::Craft(crate::craft::Craft::new(r, tick)),
+            ))
+        } else if let Some(c) = table {
+            let r = recipe_for(ItemKind::StonePickaxe)?;
+            self.potions.wart_picks += 1;
+            Some((
+                format!(
+                    "wart pickaxe: stone pickaxe {} at {c:?}",
+                    self.potions.wart_picks
+                ),
+                Task::Craft(crate::craft::Craft::at_table(r, c, tick)),
+            ))
+        } else if tables > 0 {
+            let p = crate::place::Place::new(B::CraftingTable, tick)?;
+            self.potions.wart_pick_table_out = true;
+            Some(("wart pickaxe: table placed".to_owned(), Task::Place(p)))
+        } else {
+            let r = recipe_for(ItemKind::CraftingTable)?;
+            Some((
+                "wart pickaxe: table crafted".to_owned(),
+                Task::Craft(crate::craft::Craft::new(r, tick)),
+            ))
+        };
+        let (what, task) = step?;
+        self.potions.wart_pick_tasks += 1;
+        self.note(
+            tick,
+            what,
+            format!(
+                "pickaxe uses {uses}; {} blackstone, {} cobblestone, {sticks} sticks, {planks} \
+                 planks, {} logs, {tables} tables; task {} of {WART_PICK_TASKS}",
+                craft::count(w, ItemKind::Blackstone),
+                craft::count(w, ItemKind::Cobblestone),
+                crate::base::logs_held(w),
+                self.potions.wart_pick_tasks
+            ),
+        );
+        Some(task)
+    }
+
+    /// Issue 85e: wood for the wart search's pickaxe: the nearest log or stem seen, walked to and
+    /// dug when within `WART_PICK_WOOD_REACH` with a found walk; else noted with how far the
+    /// nearest seen one is (none seen reads as such).
+    fn wart_pick_wood(&mut self, w: &World, short: i32, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let feet = crate::path::feet_cell(body.pos);
+        let log = self.nearest_log(w, body.pos, 0.0, tick);
+        let d = log.map(|c| (feet.0 - c.0).abs().max((feet.2 - c.2).abs()));
+        let walk = (self.potions.wart_pick_walks < WART_PICK_WOOD_WALKS)
+            .then_some(log.zip(d))
+            .flatten()
+            .filter(|(_, d)| *d <= WART_PICK_WOOD_REACH)
+            .and_then(|(c, _)| {
+                let mut walk = Walk::to_dig(c, tick);
+                let found =
+                    walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
+                self.expanded += walk.expanded;
+                if !found {
+                    self.refuse(c, tick);
+                }
+                found.then_some((c, walk))
+            });
+        let Some((c, walk)) = walk else {
+            if tick >= self.potions.wart_pick_noted_at {
+                self.potions.wart_pick_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "wart pickaxe: no wood".to_owned(),
+                    format!(
+                        "{short} planks short; nearest log or stem seen {}; walk {} of \
+                         {WART_PICK_WOOD_WALKS} within {WART_PICK_WOOD_REACH}",
+                        d.map_or("none".to_owned(), |d| format!("{d} off at {log:?}")),
+                        self.potions.wart_pick_walks
+                    ),
+                );
+            }
+            return None;
+        };
+        self.potions.wart_pick_walks += 1;
+        self.potions.wart_pick_tasks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("wart pickaxe: wood at {c:?}"),
+            format!(
+                "{short} planks short; {} off; walk {} of {WART_PICK_WOOD_WALKS}",
+                d.unwrap_or(0),
+                self.potions.wart_pick_walks
+            ),
+        );
+        Some(Task::ToLog(walk))
+    }
+
     /// Issue 85d: the wart search's tunnel, one stretch at a time: on while its floor is more
     /// than `WART_TUNNEL_NEAR` off; reached or given up (the tunnel refuses it), it ends and its
-    /// floor counts as walked.
+    /// floor counts as walked. Issue 85e: a pickaxe worn out on the way is made again first.
     fn wart_tunnel_on(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
         let floor = self.potions.wart_tunnel?;
+        if self.potions.wart_picks > 0
+            && let Some(t) = self.wart_pickaxe(w, tick)
+        {
+            return Some(t);
+        }
         if crate::path::octile(feet, floor) > WART_TUNNEL_NEAR {
             let why = "no seen floor of the fortress had a walk".to_owned();
             if let Some(t) = self.tunnel_toward(w, floor, ("the wart search", &why), tick) {
