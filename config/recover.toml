@@ -55,7 +55,9 @@ trail_leg = 24.0
 # The risk: a trip is taken only when what fell is worth more than its cost times this. Of race
 # 46905476005's twelve trips, five brought anything back: a trip's expected return is 5/12 of
 # its worth, so it pays only past 12/5 = 2.4 times its cost.
-risk = 2.4
+# Control arm only (race-81-off2, never merged): recovery off; the [cache] table renamed, so
+# the cache and the bed at the work are off too.
+risk = 1.0e12
 # The held path back: a guarded trip over with no pickaxe held and the feet more than this many
 # blocks under where it began walks back there (the ground it just walked) before the planner
 # goes on. A jump rises about 1.25 blocks: with no pickaxe and no blocks, a body more than 2
@@ -67,7 +69,7 @@ back_under = 2.0
 # A chest put down above the deep line before the caves with a spare pickaxe, fetched after a
 # death with no pickaxe held. Races 47179016989 and 47192932233: cave deaths were reachable only
 # by digging, and a respawned bot had nothing to dig with.
-[cache]
+[cache_off]
 # A trip goes by the cache when the walk there and on is at most this times the straight walk:
 # the trail from the respawn to a cave death passes near the cave's mouth, where the cache is
 # put down; 1.5 keeps the detour inside the window's margin for the 245-block walks taken.
