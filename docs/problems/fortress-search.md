@@ -158,6 +158,11 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Also read, a lead, not fixed here**: that bot came into the Nether with no sticks, 1 plank and 2 cobbled deepslate, so the tool reserve could make nothing; its pickaxes broke at 320, 4,920 and 5,760 and it dug 30,360 ticks by hand. The stone went to "press stone into a furnace" (49 furnaces held), but wood is the binding limit: 2 planks short of any pickaxe.
 - **Done** when bots at the spawner with food reach the deck, kill blazes and hold 7 rods, on this snapshot and a second world.
 
+### 16. Rods with food at the spawner: one lane fights, the other swings at nothing (race 47267723736)
+- **Measured** (the food-holding spawner snapshot of race 47246527650 lane 0; 2 lanes of 8, cap 40,000, bb0128b1): spawner 15 of 16, rods_7 7 of 16 (median 30,640 session ticks, 25,200 to 33,480), deaths 3 (a wither skeleton, fire, a blaze). Every earlier far-fortress spawner and fortress snapshot held no food and gave rods_7 0 (walls 8 and 9). All 7 are lane 1: 7 of 8 there, 0 of 8 in lane 0, from the same snapshot.
+- **Read**: lane 0's bots began 361 to 497 defends each, 358 to 495 of them "defended: 0 swings", with "no way to Blaze" 123 to 443 times, and landed 0 to 39 blows; lane 1's began 8 to 181, landed 24 to 130 (b07 130, 14 rods). Three lane-0 bots ended no-progress in defend (24,000 ticks), the blaze 1.4 to 2.6 under the eye within 4 and never struck. Not read yet: what differs at lane 0's spawner (the blazes' cells against the deck, a wall or fence between, the bots' own digging).
+- **Next**: read the lane-0 bots' positions against the spawner and the blazes from the recording (`why` at a 0-swing defend), then fix what keeps the strike from landing; judge on both lanes.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
