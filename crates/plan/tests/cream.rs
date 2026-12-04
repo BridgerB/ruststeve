@@ -557,3 +557,34 @@ fn no_wood_in_sight_looks_for_a_nether_forest() {
     );
     assert!(p.potions.table_forest_legs >= 1, "{all:#?}");
 }
+
+/// Issue 85g: a wart tunnel's floor reached starts the leg again (its cap was held off while it
+/// tunnelled) and the search waits a look round before it walks anywhere (race 47389170492's
+/// b07 came out 24 blocks from the garden, walked back east 76 blocks in that tick, and its
+/// leg's cap ended the brewing 720 ticks later).
+#[test]
+fn a_tunnel_reached_starts_the_leg_again() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.started = Some(0);
+    p.potions.wart_tunnel = Some((1, 63, 0));
+    for t in 20_000..20_003 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("wart search: tunnelled to") && n.contains("the leg starts again")),
+        "{all:#?}"
+    );
+    assert!(p.potions.started.is_some_and(|s| s >= 20_000), "{all:#?}");
+    assert_eq!(p.potions.wart_walks, 0, "{all:#?}");
+    assert!(!all.iter().any(|n| n.contains("brewing over")), "{all:#?}");
+}
