@@ -4473,12 +4473,18 @@ impl Plan {
         }
         // --- end of the fight post ---
         if world::stage::at_spawner(w) {
-            if tick >= self.unposted_at {
+            // Held on the post is the plan (blazes spawn within a strike); off it, the walk and
+            // the dig were both refused. Each said apart, once a while.
+            let posted = w
+                .body
+                .zip(defend::spawner_near(w))
+                .is_some_and(|(b, sp)| defend::on_post(path::feet_cell(b.pos), sp));
+            if !posted && tick >= self.unposted_at {
                 self.unposted_at = tick + FAILURE_MEMORY_TICKS;
                 self.note(
                     tick,
                     "at the spawner: no post".to_owned(),
-                    "no walk and no dig to the spawner's deck; waiting".to_owned(),
+                    "off the deck, no walk and no dig to it; waiting".to_owned(),
                 );
             }
             self.retry_at = tick + RETRY_TICKS;
