@@ -362,7 +362,11 @@ fn endermen_creepers_and_the_dragon_are_never_shot() {
 // bow-mobs wall 12: a shooter passed with a bow and arrows held is named with why.
 #[test]
 fn a_shooter_the_volley_passes_is_named_with_why() {
-    let r = rules();
+    // Wall 21 off: a level shooter is the melee's.
+    let r = SurvivalRules {
+        bow_answer: false,
+        ..rules()
+    };
     let v = VolleyState::default();
     // Over the reach: shot, so not passed.
     let w = armed_with_skeleton();
@@ -396,7 +400,11 @@ fn a_shooter_the_volley_passes_is_named_with_why() {
 
 #[test]
 fn the_shot_foe_is_one_the_melee_leaves() {
-    let r = rules();
+    // Wall 21 off: a level shooter is the melee's.
+    let r = SurvivalRules {
+        bow_answer: false,
+        ..rules()
+    };
     let w = armed_with_skeleton();
     let v = VolleyState::default();
     // Over the reach: the bow's.
@@ -1043,17 +1051,31 @@ fn a_bow_on_the_cursor_is_held_through_its_swap() {
     assert_eq!(v.cursor_bows, 1);
 }
 
-// bow-mobs wall 21: a hurt bot answers the shooter the melee leaves, with the bow, hurt or not.
+// bow-mobs wall 21: a shooter past defend_radius is shot back, not closed on, hurt or not.
 #[test]
 fn a_hurt_bot_answers_a_shooter_with_the_bow() {
     let r = rules();
     assert!(r.bow_answer);
     let v = VolleyState::default();
-    // On the level 8 off: whole, the melee's (the far branch closes on it).
+    // On the level 8 off, whole: shot back, and the volley takes a melee defend's ticks on it.
     let mut w = world();
     add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
-    assert!(!volley::answers(&w, &r, SKELETON));
-    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    assert!(volley::answers(&w, &r, SKELETON));
+    assert_eq!(
+        volley::shot_foe(&w, &r, &v, &[], &[], 1),
+        Some((SKELETON, EntityKind::Skeleton))
+    );
+    let melee = Defend::new(&w, SKELETON, EntityKind::Skeleton, &r, 0);
+    assert!(!melee.by_bow);
+    assert!(volley::melee_cannot_reach(
+        &w,
+        &r,
+        &melee,
+        w.entities.get(&SKELETON).unwrap()
+    ));
+    // A blaze on the level is the blaze fight's.
+    add(&mut w, 40, EntityKind::Blaze, [6.5, 64.0, 0.5]);
+    assert!(!volley::answers(&w, &r, 40));
     // Under engage_health, over the retreat line: the melee leaves it, the bow answers.
     w.player.health = Some(r.engage_health - 1.0);
     assert!(volley::answers(&w, &r, SKELETON));

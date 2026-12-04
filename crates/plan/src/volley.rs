@@ -273,10 +273,14 @@ pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
 // >>> 76 (bow-mobs wall 21): cold 47272543955 b07 held a new bow and 2 arrows with four
 // skeletons 5 to 24 off shooting it; under engage_health the melee left them all, the draw was
 // barred at the retreat and danger lines, and nothing answered while health went 8.2 to 4.3.
-/// Whether the bow answers shooter `foe`: `bow_answer` on, a `ranged` kind seen, past
-/// `defend_radius` and within `ranged_radius` and its shot range, while the melee leaves it
-/// (`defend::foe_except` goes after a shooter that far only at `engage_health` or more). Then the
-/// bot's own hurt (the danger and retreat lines) bars no draw at it: the volley is the defence.
+// Whole, the melee closed on a level skeleton across open ground: of 21 arrow deaths in five
+// races of Dec 3, about 16 went from near 20 to 0 inside 600 ticks, most in such a fight.
+/// Whether the bow answers shooter `foe`: `bow_answer` on, a `ranged` kind but a blaze (the
+/// blaze fight is the rods' and is shot only in flight), seen, past `defend_radius` and within
+/// `ranged_radius` and its shot range. Such a foe is shot, not closed on (`shot_foe`, and the
+/// volley takes the ticks of a melee defend on it, `melee_cannot_reach`), and the bot's own hurt
+/// (the danger and retreat lines, a Retreat stance) bars no draw at it: the volley is the defence.
+/// Within `defend_radius` the melee has it again.
 pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
     let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
         return false;
@@ -285,7 +289,7 @@ pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
     rules.bow_answer
         && !e.dead
         && rules.ranged.contains(&e.kind)
-        && w.player.health.is_some_and(|h| h < rules.engage_health)
+        && e.kind != EntityKind::Blaze
         && d > rules.defend_radius
         && d <= rules.ranged_radius.min(max_range(e.kind, rules))
         && crate::seen::entity_id_seen(w, foe)
@@ -369,12 +373,18 @@ pub fn in_flight(w: &World, e: &Entity) -> bool {
 /// Whether the melee loop cannot reach this foe: its feet over a strike's reach above the eye, a
 /// blaze in flight, or a shooter's fight with no safe step toward it (`Defend::no_way`), or a
 /// defend begun for the bow. A foe within a strike is never shot (`aim_moving`'s least range).
-pub fn melee_cannot_reach(w: &World, d: &Defend, e: &Entity) -> bool {
+pub fn melee_cannot_reach(w: &World, rules: &SurvivalRules, d: &Defend, e: &Entity) -> bool {
     let Some(body) = w.body else {
         return false;
     };
     let eye_y = body.pos[1] + physics::EYE_HEIGHT;
-    d.by_bow || d.no_way > 0 || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)
+    d.by_bow
+        || d.no_way > 0
+        || e.pos[1] - eye_y > defend::STRIKE_REACH
+        || in_flight(w, e)
+        // >>> 76 (bow-mobs wall 21)
+        || (bow_uses(w).is_some() && bow::arrows(w) >= 1 && answers(w, rules, d.foe))
+    // <<< 76
 }
 
 /// The shot in hand.
@@ -766,7 +776,7 @@ impl VolleyState {
         let refused = self.refused(d.foe, tick);
         let start = self.doing.is_none();
         if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start).or_else(|| {
-            (d.stance == defend::Stance::Retreat && !(d.by_bow && answers(w, rules, d.foe)))
+            (d.stance == defend::Stance::Retreat && !answers(w, rules, d.foe))
                 .then_some(Bar::Retreat)
         }) {
             if let Bar::Worn(uses) = b
@@ -811,7 +821,7 @@ impl VolleyState {
             );
         }
         // <<< string
-        if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, d, e) {
+        if !rules.shot_only.contains(&e.kind) && !melee_cannot_reach(w, rules, d, e) {
             self.let_go("the melee reaches it".to_owned());
             return None;
         }

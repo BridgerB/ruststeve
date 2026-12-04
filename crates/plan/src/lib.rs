@@ -3237,8 +3237,9 @@ impl Plan {
                                     tick,
                                     format!("volley: the bow answers {kind:?} {foe}"),
                                     format!(
-                                        "health {:?} under engage_health {}: the melee leaves it",
-                                        w.player.health, rules.engage_health
+                                        "health {:?}, {} arrows: shot back, not closed on",
+                                        w.player.health,
+                                        bow::arrows(w)
                                     ),
                                 );
                             }
