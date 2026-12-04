@@ -1,12 +1,12 @@
 ---
 title: The barter
-description: How the bot trades gold ingots to piglins for ender pearls (plan::barter, issue 82) - a top-up to the hunt, gated by the jar's odds - with gold counted, gold dug only when seen exposed and no piglin is in the anger box, golden boots worn on the feet only, a window stand a piglin cannot follow into, one ingot at a time, and stop rules that hand back to the hunt.
+description: How the bot trades gold ingots to piglins for ender pearls (plan::barter, issue 82) - a top-up to the hunt, gated by the jar's odds - with gold counted, gold dug only when seen exposed and no piglin is in the anger box, golden boots worn on the feet only, open by default (walked to a calm piglin and given by hand; the window stand a piglin cannot follow into is the switch's other side), ingots given to several piglins at once, and stop rules that hand back to the hunt.
 type: reference
 tags: [plan, pearls, piglins, barter, gold, rules]
 aliases: [barter, barter_step, piglin trade, window stand, golden boots, Task::Give]
 status: draft
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@bcd451ca
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@c65cc7f5
 sourceRefs:
   - "ruststeve:crates/plan/src/barter.rs#pub fn barter_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Option<(i32, f64)> {"
@@ -39,7 +39,8 @@ Issue 82: piglins trade an ender pearl for a gold ingot at weight 10 of 469, two
 7. `boots`: golden boots held, not worn, go on the feet slot.
 8. `gold`: fewer ingots than the trade needs (one with boots; without, the boots' four and `trades_min` throws), and a cheap source (below). No dig once the pickaxes held are down to `pick_reserve` uses (`barter dig held: pickaxe reserve`).
 9. `stand`: first the table it crafted at taken along (`barter table along`) and a partner farther than `partner_near` walked to by a reversible route (`barter walk to the partner`, wall 8); no site ends the barter. Then find the stand, walk to B, build it, mend it (`barter stand` once built).
-10. `throw`: in B, the stand built, a piglin-safe piece worn, the cursor empty, and a calm adult piglin within `give_reach` of O, in sight. The row begins `Task::Give` (82-machine's `give.rs`, which writes `give sent` and `give done`/`give failed`). It is `How::Hand`, a right-click, when the piglin is within `hand_reach` of the eye, else `How::Drop`, a drop toward it. A give again is always a drop.
+Open (`[barter] stand = false`, goals.toml's own since wall 16, 2026-12-04: 4 of 6 stand barters ended `wait`, the partner never by O): no stand; O is the bot's own position. With no calm piglin within `give_reach` in sight, the nearest one within `start_near` is walked to within `open_reach` (2.5, a right-click's reach) by a reversible route, `open_walks` (12) a barter (`barter open walk`, `barter open walk refused`), then `wait` as below. Tests `open_a_calm_piglin_by_the_bot_is_given_by_hand_with_no_stand`, `open_a_partner_far_off_is_walked_to_then_waited_for`.
+10. `throw`: in B (open: where the bot stands), the stand built, a piglin-safe piece worn, the cursor empty, and a calm adult piglin within `give_reach` of O, in sight. The row begins `Task::Give` (82-machine's `give.rs`, which writes `give sent` and `give done`/`give failed`). It is `How::Hand`, a right-click, when the piglin is within `hand_reach` of the eye, else `How::Drop`, a drop toward it. A give again is always a drop.
 11. `wait`: in B, looking out of the window. With no calm adult piglin by O in sight for `partner_wait`, the barter ends.
 
 A barter starts with a calm adult piglin the bot sees (`seen::entity_seen`, the sight rule of #102; every partner the barter picks, start, stand and throw, passes it, and one in range but out of sight is noted once, `not in sight, never a target: Piglin <id>` with "a barter partner", test `a_piglin_out_of_sight_never_starts_a_barter`) within `start_near` (32; the census saw one within 32 in 21 to 52% of samples at the fortress snapshots, almost never within 16) and the ingots held plus the cheap gold in sight enough for the trade. With a seen partner but too little gold (the ingots held and reachable plus the cheap gold in sight short of the boots and `trades_min` throws), it notes `barter not started: gold short` once a `note_every`, with what it holds, reaches and sees against what it needs.
@@ -69,7 +70,7 @@ A piglin throws its trade at the nearest visible player's position + (0, 1, 0), 
 ## Progress invariants
 
 - A give whose ingot is still held after `give_wait` goes again as a drop, `give_tries` times; then the barter ends (`barter end: throw`). Before wall 13 every drop read as still held: the server sends no slot update for a drop, and the world now predicts it (`Act::DropOne`).
-- The ingot leaving is `barter gold thrown to piglin <id>` (ingots thrown, ingots left). The admire (119 ticks) and the loot's flight (`loot_ticks`) are waited before the next give.
+- The ingot leaving is `barter gold thrown to piglin <id>` (ingots thrown, ingots left). The admire (119 ticks) and the loot's flight (`loot_ticks`) are waited before the next give, unless `parallel` (wall 17): with another calm piglin within `give_reach` of O, the next ingot goes to it at once (`barter give parallel`), and a piglin given one is busy (never given again) until its admire and loot are over (`open_parallel_a_second_calm_piglin_is_given_while_the_first_admires`).
 - Stall and cap (row 4). Gold walks are priced before they start.
 - `barter end: <row>` gives the reason, ingots thrown, pearls got, pearls per ingot, gold mined, what was got and the ticks spent. The hunt goes on. A new barter needs `again_ticks` since the last end, and there are at most `starts_max` in a run.
 
