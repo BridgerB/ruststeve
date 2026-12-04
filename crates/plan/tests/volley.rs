@@ -1057,9 +1057,9 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
     let r = rules();
     assert!(r.bow_answer);
     let v = VolleyState::default();
-    // On the level 8 off, whole: the melee's (an answer at any health cost the funnel).
+    // On the level 10 off, whole: the melee's (an answer at any health cost the funnel).
     let mut w = world();
-    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 10.5]);
     assert!(!volley::answers(&w, &r, SKELETON));
     assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
     // Hurt under engage_health: shot back, and the volley takes a melee defend's ticks on it.
@@ -1121,6 +1121,12 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         }
     }
     assert!(drew, "{:?}", notes(&mut v));
+    // Hurt, 6 off: nearer than bow_answer_min (a draw there cost 5.6 health an answer).
+    let mut near = world();
+    add(&mut near, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 6.5]);
+    near.player.health = Some(r.engage_health - 1.0);
+    assert!(r.bow_answer_min > 6.0);
+    assert!(!volley::answers(&near, &r, SKELETON));
     // Within defend_radius it is no answer: the danger line bars the draw.
     let mut w = world();
     add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 3.5]);
@@ -1136,8 +1142,34 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         ..r.clone()
     };
     let mut w = world();
-    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 10.5]);
     w.player.health = Some(r.danger_health);
     assert!(!volley::answers(&w, &off, SKELETON));
     assert_eq!(volley::shot_foe(&w, &off, &v, &[], &[], 1), None);
+}
+
+// bow-mobs wall 23: an arrow is never drawn through another player.
+#[test]
+fn no_draw_through_another_player() {
+    let r = rules();
+    let mut w = armed_with_skeleton();
+    assert!(volley::aim_at(&w, FEET, w.entities.get(&SKELETON).unwrap(), 24.0).is_ok());
+    // Another bot stands in the line, 5 off toward the pillar.
+    add(&mut w, 50, EntityKind::Player, [0.5, 64.0, 5.5]);
+    let a = volley::aim_at(&w, FEET, w.entities.get(&SKELETON).unwrap(), 24.0);
+    assert!(matches!(a, Err(bow::Miss::Blocked(_))), "{a:?}");
+    let mut d = by_bow(&w, &r);
+    let mut v = VolleyState::default();
+    v.step(&w, &r, &mut d, 1);
+    assert_eq!(v.player_lines, 1);
+    assert!(
+        notes(&mut v)
+            .iter()
+            .any(|n| n.starts_with("volley: a player in the line to Skeleton 20"))
+    );
+    // The bot's own id is never in its own way.
+    let mut w = armed_with_skeleton();
+    w.player.entity_id = Some(50);
+    add(&mut w, 50, EntityKind::Player, [0.5, 64.0, 5.5]);
+    assert!(volley::player_cells(&w).is_empty());
 }

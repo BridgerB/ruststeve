@@ -142,12 +142,45 @@ pub fn enderman_cells(w: &World) -> Vec<Cell> {
     out
 }
 
+// >>> 76 (bow-mobs wall 23): armed-snapshot races of Dec 4 took 12 arrow hits "by player" on
+// the volley's side against 4 with it off (47327528186, 47329101598 against 47308494611,
+// 47318550770, 47318330021): a bot drew through another.
+/// A player's box: the jar's `EntityType.PLAYER` sized 0.6 by 1.8.
+pub const PLAYER_HALF_WIDTH: f64 = 0.3;
+pub const PLAYER_HEIGHT: f64 = 1.8;
+
+/// The cells another player's box overlaps (not the bot's own): an arrow is never drawn through
+/// one.
+pub fn player_cells(w: &World) -> Vec<Cell> {
+    let me = w.player.entity_id;
+    let mut out = Vec::new();
+    for (id, e) in &w.entities {
+        if e.dead || e.kind != EntityKind::Player || Some(*id) == me {
+            continue;
+        }
+        let h = PLAYER_HALF_WIDTH;
+        let lo = path::feet_cell([e.pos[0] - h, e.pos[1], e.pos[2] - h]);
+        let hi = path::feet_cell([e.pos[0] + h, e.pos[1] + PLAYER_HEIGHT, e.pos[2] + h]);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for z in lo.2..=hi.2 {
+                    out.push((x, y, z));
+                }
+            }
+        }
+    }
+    out
+}
+// <<< 76
+
 /// The aim from feet at `feet` at the mob `e`, within `max_range`: through cells seen open,
-/// never through an enderman.
+/// never through an enderman or another player.
 pub fn aim_at(w: &World, feet: [f64; 3], e: &Entity, max_range: f64) -> Result<Aim, Miss> {
     let body = bow::body_of(e.kind).ok_or(Miss::NoArc)?;
     let endermen = enderman_cells(w);
-    let mut blocked = |c: Cell| endermen.contains(&c) || blocks_flight(w, c);
+    let players = player_cells(w);
+    let mut blocked =
+        |c: Cell| endermen.contains(&c) || players.contains(&c) || blocks_flight(w, c);
     let (pos, vel) = lead(w, e);
     bow::aim_moving(
         feet,
@@ -294,7 +327,7 @@ pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
         && rules.ranged.contains(&e.kind)
         && e.kind != EntityKind::Blaze
         && w.player.health.is_some_and(|h| h < rules.engage_health)
-        && d > rules.defend_radius
+        && d > rules.defend_radius.max(rules.bow_answer_min)
         && d <= rules.ranged_radius.min(max_range(e.kind, rules))
         && crate::seen::entity_id_seen(w, foe)
 }
@@ -494,6 +527,9 @@ pub struct VolleyState {
     /// Foes the volley took from a melee defend (`answers`), noted once a foe, and the count.
     pub answered_noted: Vec<i32>,
     pub answered: u32,
+    /// The foe last noted with a player in the line (wall 23), and the count.
+    pub player_noted: Option<i32>,
+    pub player_lines: u32,
     // <<< 76
     /// Dodges begun by the volley.
     pub dodges: u32,
@@ -836,6 +872,19 @@ impl VolleyState {
         }
         self.dodging = None;
         let aim = aim_at(w, body.pos, e, max_range(e.kind, rules));
+        // >>> 76 (bow-mobs wall 23): a player in the line, noted once a foe.
+        if let Err(Miss::Blocked(c)) = &aim
+            && player_cells(w).contains(c)
+            && self.player_noted != Some(d.foe)
+        {
+            self.player_noted = Some(d.foe);
+            self.player_lines += 1;
+            self.note(
+                format!("volley: a player in the line to {:?} {}", d.kind, d.foe),
+                format!("at {c:?}: no draw through it; {} times", self.player_lines),
+            );
+        }
+        // <<< 76
         let mut v = match (self.doing.take(), aim) {
             (None, Ok(a)) => {
                 self.no_aim = 0;

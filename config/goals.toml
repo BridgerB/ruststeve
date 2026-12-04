@@ -524,6 +524,11 @@ bow_shoot = true
 # health 8.2 to 4.3, no defend and no draw; it dug iron). On: a seen shooter in ranged_radius
 # past defend_radius that the melee leaves is shot back, and hurt does not bar that draw.
 bow_answer = true
+# Approach 3 of wall 21: hurt, a draw at a skeleton 4 to 8 off cost 5.6 health an answer (1.38
+# arrow hits taken in the next 100 ticks, 13 answers), at 8 to 16 off 0.9 to 1.6 (29 answers):
+# three armed-snapshot races of 24d968d8 (47327528186, 47329101598, 47327585050;
+# 76e-scripts/ansr.ts). Nearer than this the bow does not answer.
+bow_answer_min = 8.0
 # A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
 # hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
 bow_min_uses = 2
