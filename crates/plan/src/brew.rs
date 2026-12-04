@@ -708,6 +708,10 @@ const WART_TUNNELS: u32 = 3;
 /// cover cells routed to for one (defend's `COVER_TRIES` is the same idea, per retreat).
 const WART_COVER_WALKS: u32 = 8;
 const WART_COVER_TRIES: usize = 4;
+/// Our own: ticks a bot just out of a wart tunnel looks round before it searches again (five
+/// seconds). Race 47389170492's b07 searched in the tick it came out in the west wing, with only
+/// the east wing's floors on record, and walked back east 76 blocks.
+const WART_LOOK_TICKS: u64 = 100;
 /// Our own: within this of the tunnel's floor (on the plane) it is reached (`stronghold`'s 4).
 const WART_TUNNEL_NEAR: f64 = 4.0;
 /// Our own: the longest tunnel a wart search begins, in steps (a stair or a level cut each). The
@@ -918,6 +922,9 @@ pub struct Leg {
     pub wart_held_noted_at: u64,
     #[serde(default)]
     pub wart_cover_walks: u32,
+    /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
+    #[serde(default)]
+    pub wart_look_at: u64,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1273,7 +1280,7 @@ impl crate::Plan {
     /// no wart seen, the fortress is walked: to a nether brick floor seen (strict no X-ray) within
     /// `wart_search_reach`, the farthest on the plane from every cell walked from or to before
     /// (at least `WART_SEARCH_APART`), on a found route; at most `wart_walks` walks, over `engage_health`.
-    fn wart_search_waits(&self, w: &World) -> bool {
+    fn wart_search_waits(&self, w: &World, tick: u64) -> bool {
         let Some(survival) = self.table.as_ref().map(|t| &t.survival) else {
             return false;
         };
@@ -1281,6 +1288,7 @@ impl crate::Plan {
             && w.stage_reached
                 .is_some_and(|s| s >= world::stage::Stage::Fortress)
             && (crate::cover::unsafe_to_work(w).is_some()
+                || tick < self.potions.wart_look_at
                 || w.player
                     .health
                     .is_some_and(|h| h < survival.engage_health.max(survival.danger_health))
@@ -1371,6 +1379,9 @@ impl crate::Plan {
         }
         if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
             return Some(t);
+        }
+        if tick < self.potions.wart_look_at {
+            return None;
         }
         // Issue 85e: the pickaxe wanted for a tunnel is made first, then the tunnel is chosen
         // from the floors kept for it (a search now would find them refused).
@@ -1795,10 +1806,17 @@ impl crate::Plan {
                 format!("from {feet:?}"),
             );
         } else {
+            // Issue 85g: the floor reached is new ground; the leg starts again from it (as a
+            // table found does, `table_wait`), after a look round. Race 47389170492's b07 came
+            // out in the west wing at 16,880, 24 blocks from its garden, and its leg's cap (held
+            // off while it tunnelled) ended the brewing at 17,600.
+            self.potions.started = Some(tick);
+            self.potions.tasks = 0;
+            self.potions.wart_look_at = tick + WART_LOOK_TICKS;
             self.note(
                 tick,
                 format!("wart search: tunnelled to {floor:?}"),
-                format!("from {feet:?}"),
+                format!("from {feet:?}; the leg starts again, a look round first"),
             );
         }
         self.potions.wart_tunnel = None;
@@ -2226,7 +2244,7 @@ impl crate::Plan {
                     }
                     // Walks left but the health under the line: the leg waits for it, never ends
                     // (race 47273409711: one walk, then "no wart" at 13 health after the blazes).
-                    if self.wart_search_waits(w) {
+                    if self.wart_search_waits(w, tick) {
                         if tick >= self.potions.wait_noted_at {
                             self.potions.wait_noted_at = tick + WAIT_NOTE_TICKS;
                             self.note(
