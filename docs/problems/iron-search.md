@@ -125,3 +125,9 @@ Round 1 (issue-g3-iron 4d37e275, not merged) left three walls, in order of bots 
 
 ### Wall 3: badlands wood
 - **Crown logs** (race 47274016276 lane 2 rs-l02-b08): 68 walks to logs, 19,720 ticks, every one `NoPath`, 15 to one crown log at (-118, 72, 13), each retried after a relocation forgot its refusal; no log in 36,000 ticks. Round 1's rank by rise was tried and reverted (badlands 2/14 on one race). Fix: a log whose walks failed `NoPath` three times is given up for the run ("log given up for the run").
+- **Judged alone**: arm d4ece3f1 without it (race-g3c-nogu 18c4b1ff) did no better on either seed: badlands 3/14 (arm 2/14), jungle 5/14 with 6 deaths (arm 12/14). Kept.
+
+### Tried and reverted: the shot hold let go with no way to heal
+- **The wall** (race 47315600567, jungle, e0530bf6): two bots held out of shooters' sight 24,000 ticks at health 11.5 and 5.3, food 17 and 16, nothing held to eat: under 18 food health never comes back, so the hold never ends.
+- **The fix** (d1b6d4b3): over `danger_health`, hurt, food under `eat::HEALS_FROM` and none held, no hold ("shot hold: none, no way to heal").
+- **Why it went**: arm-jungle-2 (race 47356580520) 4/14 against main 11/14, 6 skeleton-arrow deaths; 5 bots fired it and 3 of them died. rs-l00-b00 let go at 10.2 at tick 10,200 and went back to work in the skeletons' sight: 7.2, 4.2, 0.2, dead at 16,400. In nogu-jungle-1, 2 of the 6 dead fired it. A bot that cannot heal is no safer for walking into the shooters; the long hold stays a wall (food, not the hold, is the fix).
