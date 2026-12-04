@@ -104,11 +104,15 @@ impl Plan {
     pub fn breach_face(&mut self, w: &World, bricks: &[Cell], tick: u64) -> Option<Task> {
         let feet = path::feet_cell(w.body?.pos);
         let on_record = |c: Cell| bricks.contains(&c);
+        // One climb from a cell a while: a climb that cut no stair leaves the feet where they were
+        // (race 47392304499 b05 began 11 from (-269, 38, 167) in 300 ticks).
         if self.travel.face_climbs < BREACHES
+            && !self.refused_now(feet, tick)
             && let Some(dir) = FACINGS
                 .into_iter()
                 .find(|(dx, dz)| on_record((feet.0 + dx, feet.1, feet.2 + dz)))
         {
+            self.refuse(feet, tick);
             self.travel.face_climbs += 1;
             self.note(
                 tick,
