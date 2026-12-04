@@ -5,8 +5,8 @@ type: reference
 tags: [plan, bed, sleep, night, respawn, wool, sheep]
 aliases: [bed, beds, sleep, sleeping, plan::bed, BedRules, Beds, bed_night, bed_day, bed_morning, respawn point, set_spawn, players_sleeping_percentage, sleep.players_sleeping, LeaveBed, STOP_SLEEPING, wool, sheep]
 status: draft
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@ce37fffc
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@2ab0a6fd
 sourceRefs:
   - "ruststeve:crates/plan/src/bed.rs#pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {"
   - "ruststeve:crates/plan/src/bed.rs#pub fn monsters_near(w: &World, head: Cell, rules: &BedRules) -> Vec<i32> {"
@@ -35,7 +35,7 @@ Issue 79 (`plan::bed`, `config/bed.toml`, docs/problems/beds.md). Night mobs wer
 
 ## The planner's pieces
 - **Wool, by day** (`Plan::bed_day`, from the wood gather after the night's check): a sheep seen (`seen::entity_seen`), alive, unsheared, within `wool_radius`, of the colour held most of; hunted with the hunt task (`Hunt::extra` the wool), at most `wool_hunts` a run. "bed: hunt sheep".
-- **The craft, by day**: three wool of one colour, then the needs planner's row for the bed (planks, a table placed or near, the bed at the table), at most `crafts` begun. "bed: craft ...", "bed: craft given up".
+- **The craft, by day**: three wool of one colour, then the needs planner's row for the bed (planks, a table placed or near, the bed at the table), at most `crafts` begun. "bed: craft ...", "bed: craft given up". A table is kept back from `carry_table` for the bed only while `bed::bed_makeable` says the pack makes it (planks, or a log to cut them; the needs planner's step with a table counted near); three wool and no wood let the table go along, noted "bed: the table not kept, no wood for the bed" (`Beds::tables_let_go`; G4 wall 18: typecraft race 47285061796 left every table behind, the Nether kit's too, and its Nether lineage ran out of pickaxes).
 - **At night** (`night.rs`: a bed held or placed comes before the hut and the dig-in, `Phase::Bed`; and wherever the dark finds the bot, `Plan::decide` asks `bed_anywhere` first: "bed: dark, a bed held or placed"): a spot (`bed::spot`: a foot cell and the head beside it in any of the four facings, the idle look turned to it (`Beds::face`), both air, free over both, full floor under both, no lava beside, out of the body, in reach), the look settled, the bed placed on the floor's top; then used on its head once dark with no monster seen in the server's box. Asleep is the server's sleeping pose; a refusal is read off the action bar. With fewer asleep than needed (`leave_unless_skipping`) the bot gets up (`Act::LeaveBed`, `player_command` STOP_SLEEPING) and shelters; the respawn point stays at the bed. Notes: "bed: place", "bed: placed at", "bed: use at", "bed: asleep at", "bed: refused (<key>)", "bed: monsters near", "bed: the night will not pass", "bed: none tonight".
 - **The morning** (`Plan::bed_morning`): a wake before 1,000 is a skipped night ("bed: woke, the night skipped"), else "bed: woke at dawn"; the bed dug at its head and carried on (`pick_up`), or left after `pickup_ticks`.
 - **After a death** (`Plan::bed_respawn_watch`, every tick): the body's place against the bed that set the respawn point: "bed: respawned at the bed", "away from the bed", or "with no bed set" (dug up since).

@@ -638,3 +638,25 @@ fn with_no_sheep_of_the_colour_held_any_colour_is_hunted() {
         "{all:#?}"
     );
 }
+
+/// G4 wall 18 (typecraft race 47285061796 b03): three wool and no wood keep no table for the bed;
+/// planks, or a log to cut them from, do.
+#[test]
+fn the_table_is_kept_for_the_bed_only_when_the_pack_makes_it() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let table = plan::make::Table::new(&goals).unwrap();
+    let mut w = world(1_000);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::Stick, 20);
+    give(&mut w, 39, ItemKind::Cobblestone, 64);
+    assert!(!bed::bed_makeable(&table, &w));
+    give(&mut w, 40, ItemKind::OakPlanks, 3);
+    assert!(bed::bed_makeable(&table, &w));
+    w.inventory.slots.remove(&40);
+    give(&mut w, 40, ItemKind::SpruceLog, 1);
+    assert!(bed::bed_makeable(&table, &w));
+    w.inventory.slots.remove(&37);
+    give(&mut w, 37, ItemKind::WhiteWool, 2);
+    assert!(!bed::bed_makeable(&table, &w));
+}
