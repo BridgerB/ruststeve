@@ -67,7 +67,7 @@ wart_walks = 16
 wart_search_reach = 96
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
 # (the control arm's ref sets it; the ledger says "potions off" once).
-off = false
+off = true
 
 # Tables last: in TOML every key after a [[table]] header is that table's.
 # The mixes the bot brews, from PotionBrewing.addVanillaMixes (the order is the jar's):
