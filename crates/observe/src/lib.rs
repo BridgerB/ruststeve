@@ -1222,9 +1222,10 @@ pub fn snapshot(w: &World) -> Snapshot {
         projectiles,
         landed,
         hits: w.hits.len(),
-        sounds: w.sounds.len(),
-        level_events: w.level_events.len(),
-        chat: w.chat.len(),
+        // bow-mobs wall 14: counts ever kept, not the capped lists' lengths.
+        sounds: usize::try_from(w.sounds_heard).unwrap_or(usize::MAX),
+        level_events: usize::try_from(w.level_events_seen).unwrap_or(usize::MAX),
+        chat: usize::try_from(w.chat_seen).unwrap_or(usize::MAX),
         day_time: w.day_time(),
         biome: w.feet_biome().map(str::to_owned),
         endermen: endermen_near(w, bot, at),
@@ -1754,7 +1755,7 @@ pub fn diff(prev: &Snapshot, next: &mut Snapshot, w: &World) -> Vec<Stamped> {
             });
         }
     }
-    let new_sounds = next.sounds.saturating_sub(prev.sounds);
+    let new_sounds = next.sounds.saturating_sub(prev.sounds).min(w.sounds.len());
     for s in w.sounds.iter().rev().take(new_sounds).rev() {
         let d = s.pos.map(|p| dist(p, bot));
         if d.is_none_or(|d| d <= HEAR) || loud(&s.name) {
@@ -1764,7 +1765,10 @@ pub fn diff(prev: &Snapshot, next: &mut Snapshot, w: &World) -> Vec<Stamped> {
             });
         }
     }
-    let new_events = next.level_events.saturating_sub(prev.level_events);
+    let new_events = next
+        .level_events
+        .saturating_sub(prev.level_events)
+        .min(w.level_events.len());
     for e in w.level_events.iter().rev().take(new_events).rev() {
         let p = [f64::from(e.pos.0), f64::from(e.pos.1), f64::from(e.pos.2)];
         let d = dist(p, bot);
@@ -1776,7 +1780,7 @@ pub fn diff(prev: &Snapshot, next: &mut Snapshot, w: &World) -> Vec<Stamped> {
             out.push(Fact::LevelEvent { name, d });
         }
     }
-    let new_chat = next.chat.saturating_sub(prev.chat);
+    let new_chat = next.chat.saturating_sub(prev.chat).min(w.chat.len());
     for c in w.chat.iter().rev().take(new_chat).rev() {
         out.push(Fact::Chat {
             via: c.via.clone(),
