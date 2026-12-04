@@ -796,6 +796,11 @@ pub fn pour_hole(w: &World) -> Option<Cell> {
         })
 }
 
+/// Our own: cream hunts of one cube before it is refused. Race 47393935091 hunted one cube six
+/// times in b06 and in b07 (36 hunts in 6 bots, none a kill), each ending NoProgress from the same
+/// cell, while other cubes were in sight (potions.md wall 13).
+const CUBE_HUNTS: usize = 2;
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -846,6 +851,9 @@ pub struct Leg {
     pub cream_hunts: u32,
     #[serde(default)]
     pub refused_cubes: Vec<i32>,
+    /// Issue 85h: the cube of each cream hunt begun, one entry a hunt (`CUBE_HUNTS` each).
+    #[serde(default)]
+    pub hunted_cubes: Vec<i32>,
     /// Issue 85c: "potions off" noted once.
     #[serde(default)]
     pub off_noted: bool,
@@ -2128,6 +2136,21 @@ impl crate::Plan {
         }
         let n = cubes.len();
         for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {
+            let before = self
+                .potions
+                .hunted_cubes
+                .iter()
+                .filter(|c| **c == id)
+                .count();
+            if before >= CUBE_HUNTS {
+                self.potions.refused_cubes.push(id);
+                self.note(
+                    tick,
+                    format!("cream hunt: cube {id} given up"),
+                    format!("{before} hunts of it ended without a kill; {d:.1} off"),
+                );
+                continue;
+            }
             let mut h = crate::hunt::Hunt::new(w, id, data::EntityKind::MagmaCube, tick);
             h.extra = vec![ItemKind::MagmaCream];
             if !h.reachable(w, tick) {
@@ -2135,6 +2158,7 @@ impl crate::Plan {
                 continue;
             }
             self.potions.cream_hunts += 1;
+            self.potions.hunted_cubes.push(id);
             self.potions.tasks += 1;
             self.note(
                 tick,

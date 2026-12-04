@@ -163,6 +163,33 @@ fn a_cube_in_sight_is_hunted_for_cream() {
     assert_eq!(p.potions.cream_hunts, 0, "{:#?}", notes(&p));
 }
 
+/// Issue 85h: a cube hunted `CUBE_HUNTS` times without a kill is given up, noted, and the next
+/// cube in sight is hunted instead (race 47393935091: six hunts of one cube in b06 and b07).
+#[test]
+fn a_cube_hunted_twice_is_given_up() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    cube(&mut w, 73, [0.5, 64.0, 9.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.potions.hunted_cubes = vec![71, 71];
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream hunt: cube 71 given up")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .any(|n| n.contains("hunt magma cube 73 for cream (size 2,")),
+        "{all:#?}"
+    );
+    assert!(p.potions.refused_cubes.contains(&71), "{all:#?}");
+}
+
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
 /// fortress is walked for a garden room, noted and counted; before the fortress stage, not.
 #[test]
