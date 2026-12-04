@@ -697,9 +697,6 @@ pub fn foe_except(
         // (a blaze 18.9 over the eye and a skeleton 16.2 over it were each held as the foe while
         // a wither skeleton or a fall killed the bot: race 45337951964).
         .filter(|(_, e)| e.pos[1] - (body.pos[1] + physics::EYE_HEIGHT) <= STRIKE_REACH)
-        // >>> pocket (G3)
-        .filter(|(_, e)| !shooter_under(w, &body, e))
-        // <<< pocket
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.ranged_radius)
         // >>> sight (issue 76): a shooter chosen at range only when seen.
@@ -708,35 +705,6 @@ pub fn foe_except(
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(_, id, k)| (id, k))
 }
-
-// >>> pocket (G3)
-/// A shooter more than a strike's reach under the feet with no safe step toward it: the fight
-/// would hold back and give up "no way" after `NO_WAY_TICKS` (the shooter branch's own rule),
-/// and meanwhile it cuts the task it took over. In race 47231802983 five skeletons 13 under a
-/// badlands pocket took turns cutting a bare-handed bot's stairs out every 100 to 180 ticks,
-/// each fight given up after 20 with no swing, before a block of stone broke.
-pub fn shooter_under(w: &World, body: &physics::Body, e: &world::Entity) -> bool {
-    body.pos[1] - e.pos[1] > STRIKE_REACH
-        && !safe_step(w, body.pos, crate::walk::yaw_to(body.pos, e.pos))
-}
-
-/// The nearest live seen shooter `shooter_under` leaves, within `ranged_radius`: for the
-/// planner's note.
-pub fn shooter_left_under(
-    w: &World,
-    rules: &SurvivalRules,
-    ignored: &[i32],
-) -> Option<(i32, EntityKind, f64)> {
-    let body = w.body?;
-    w.entities
-        .iter()
-        .filter(|(id, e)| !e.dead && rules.ranged.contains(&e.kind) && !ignored.contains(id))
-        .filter(|(_, e)| shooter_under(w, &body, e))
-        .map(|(id, e)| (*id, e.kind, distance(body.pos, e.pos)))
-        .filter(|(id, _, d)| *d <= rules.ranged_radius && crate::seen::entity_id_seen(w, *id))
-        .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))
-}
-// <<< pocket
 
 // >>> 76 (sprint wall L2)
 /// The nearest live never-fight kind (a creeper) within `flee_radius` of `pos`, with its distance.

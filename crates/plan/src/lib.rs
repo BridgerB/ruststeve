@@ -817,10 +817,6 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
-    // >>> pocket (G3): when a shooter under the feet with no way down was last noted.
-    #[serde(default)]
-    pub under_noted_at: Option<u64>,
-    // <<< pocket
     // >>> logs (G3): walks to each log that failed `NoPath`, kept through relocations.
     #[serde(default)]
     pub log_nopath: BTreeMap<Cell, u32>,
@@ -1254,7 +1250,6 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
-            under_noted_at: None,        // pocket (G3)
             log_nopath: BTreeMap::new(), // logs (G3)
             event_count: 0,
             task_serial: 0,
@@ -3157,27 +3152,6 @@ impl Plan {
                 break;
             }
         }
-        // >>> pocket (G3): a shooter the defend leaves under the feet, said at most every
-        // `FAILURE_MEMORY_TICKS` (the count of `defend::shooter_under`'s firings).
-        if chosen
-            .as_ref()
-            .is_none_or(|(_, r)| *r != make::Always::Defend)
-            && self
-                .under_noted_at
-                .is_none_or(|t| tick >= t + FAILURE_MEMORY_TICKS)
-            && let Some((foe, kind, d)) = defend::shooter_left_under(w, rules, &ignored)
-        {
-            self.under_noted_at = Some(tick);
-            self.note(
-                tick,
-                format!("shooter under the feet left: {kind:?} {foe}"),
-                format!(
-                    "{d:.1} away, more than {} under the feet, no safe step toward it",
-                    defend::STRIKE_REACH
-                ),
-            );
-        }
-        // <<< pocket
         let Some((id, row)) = chosen else {
             if let Some(make::Always::Escape(k)) = running {
                 let said = match std::mem::replace(&mut self.task, Task::Idle) {
