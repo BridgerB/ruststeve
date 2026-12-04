@@ -131,3 +131,20 @@ Round 1 (issue-g3-iron 4d37e275, not merged) left three walls, in order of bots 
 - **The wall** (race 47315600567, jungle, e0530bf6): two bots held out of shooters' sight 24,000 ticks at health 11.5 and 5.3, food 17 and 16, nothing held to eat: under 18 food health never comes back, so the hold never ends.
 - **The fix** (d1b6d4b3): over `danger_health`, hurt, food under `eat::HEALS_FROM` and none held, no hold ("shot hold: none, no way to heal").
 - **Why it went**: arm-jungle-2 (race 47356580520) 4/14 against main 11/14, 6 skeleton-arrow deaths; 5 bots fired it and 3 of them died. rs-l00-b00 let go at 10.2 at tick 10,200 and went back to work in the skeletons' sight: 7.2, 4.2, 0.2, dead at 16,400. In nogu-jungle-1, 2 of the 6 dead fired it. A bot that cannot heal is no safer for walking into the shooters; the long hold stays a wall (food, not the hold, is the fix).
+
+### The judge (not passed)
+Goal iron-kit from spawn, cap 36,000, 14 bots a race, one lane; main is ba562059 (`race-g3c-main`). Iron kits:
+
+| seed | arm | main |
+|---|---|---|
+| badlands | 2, 4 (d4ece3f1) | 4, 3 |
+| cold | 8, 7 (d4ece3f1) | 8, 10 |
+| jungle | 8, 8 (40a64761) | 13, 11, 10 |
+| pale garden | 10, 9 (d4ece3f1) | 5, 11 |
+| typecraft | 9 (d4ece3f1), 10 (40a64761) | 13, 14 |
+| all | 75 / 140 | 92 / 140 (jungle's first two) |
+
+- **Not clearly higher; lower on jungle and typecraft.** Every jungle race of a build from this branch came in under main's lowest: 12, 4, 6 (e0530bf6), 5 (without the log give-up), 8, 8 (40a64761), 6 (40a64761 without the water cut, race 47391675936); main 13, 11, 10.
+- **Not explained by the new paths.** In 40a64761's typecraft race the new paths fired in one bot; in its jungle races, the water cut in 7 of 28, the trail stairs in 2, the log give-up in 1. Taking out the log give-up (jungle 5, badlands 3) or the water cut (jungle 6) did not bring jungle back. The `track` change is ledger text only (no reader of a record's outcome in plan or bot), every path notes when it acts, and tick rate (20.0) and plan time per tick match main's.
+- **Run to run spread is wide**: main's pale garden went 5 then 11 on one commit; the ledgers of one bot in two races part at tick 40 (spawns differ per race), so bots are not paired across races.
+- **What did measure**: pale garden arm 19/28 against 16/28; deaths fewer on badlands (2 against 6) and cold kit median 11,620 against 14,160. None is clear of the spread.
