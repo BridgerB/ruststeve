@@ -61,8 +61,10 @@ cream_hunts = 6
 # three or four walks of up to 32 the right way; race 47264521615's bots spent their 8 walks on
 # the other wings, so 16).
 wart_walks = 16
-# 48 since race 47275609760: the leave walk ends outside the fortress, its floors farther.
-wart_search_reach = 48
+# 48 since race 47275609760: the leave walk ends outside the fortress, its floors farther. 96
+# since race 47317108894 (85d): the far-fortress garden is 80 west of the spawner, and searches
+# within 48 of the feet walked and tunnelled north and east only (read every 2nd column).
+wart_search_reach = 96
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
 # (the control arm's ref sets it; the ledger says "potions off" once).
 off = false

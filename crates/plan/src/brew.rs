@@ -697,6 +697,8 @@ const WART_NONE_MAX: u32 = 3;
 const WART_SEARCH_HEIGHT: i32 = 16;
 /// Our own: floors asked for a route each wart search (`hunt::CANDIDATES`' budget).
 const WART_SEARCH_TRIES: usize = 8;
+/// Our own: the wart search reads every this many columns (corridor floors are 3 to 5 wide).
+const WART_SEARCH_STRIDE: usize = 2;
 /// Our own: tunnels a wart search may begin when no seen floor has a walk. Race 47292262325
 /// (probe 47307785758, navmap at b03's tick 25,560): the far-fortress wings at z -418 are cut by
 /// 14 blocks of netherrack, every walk west ended Partial within the far walk's 40,000 nodes, and
@@ -1233,8 +1235,10 @@ impl crate::Plan {
                 .unwrap_or(0)
         };
         let mut floors: Vec<(i32, i32, Cell)> = Vec::new();
-        for dx in -r..=r {
-            for dz in -r..=r {
+        // Every `WART_SEARCH_STRIDE`th column: a corridor's floor is 3 to 5 wide, and the reach
+        // doubled at the cost it had.
+        for dx in (-r..=r).step_by(WART_SEARCH_STRIDE) {
+            for dz in (-r..=r).step_by(WART_SEARCH_STRIDE) {
                 for dy in -WART_SEARCH_HEIGHT..=WART_SEARCH_HEIGHT {
                     let c = (fx + dx, fy + dy, fz + dz);
                     let stand = (c.0, c.1 + 1, c.2);
