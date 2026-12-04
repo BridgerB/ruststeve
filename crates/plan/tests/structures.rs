@@ -153,6 +153,8 @@ fn the_gate_takes_a_ruined_portal_60_blocks_away_and_says_why() {
 #[test]
 fn a_village_gone_to_is_never_weighed_again_from_another_marker() {
     let mut w = world(5, &[], [0.5, 64.0, 0.5]);
+    // Hungry: a village's bread counts before gear only then (wall 13).
+    w.player.food = Some(8);
     for x in [30, 50, 70] {
         see(&mut w, (x, 64, 0), BlockKind::DirtPath, 10);
     }
@@ -552,6 +554,8 @@ fn a_structure_chest_no_walk_reaches_gets_a_dug_way() {
 #[test]
 fn an_arrived_village_trip_surveys_its_markers_rarest_first() {
     let mut w = world(3, &[], [0.5, 64.0, 0.5]);
+    // Hungry: a village's bread counts before gear only then (wall 13).
+    w.player.food = Some(8);
     see(&mut w, (0, 64, 2), BlockKind::Bell, 10);
     see(&mut w, (-3, 64, 0), BlockKind::DirtPath, 11);
     see(&mut w, (3, 64, 0), BlockKind::DirtPath, 12);
