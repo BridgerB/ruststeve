@@ -486,6 +486,11 @@ pub struct VolleyState {
     /// foe), and the times.
     pub cursor_noted: Option<i32>,
     pub cursor_bows: u32,
+    // >>> 76 (bow-mobs wall 21)
+    /// Foes the volley took from a melee defend (`answers`), noted once a foe, and the count.
+    pub answered_noted: Vec<i32>,
+    pub answered: u32,
+    // <<< 76
     /// Dodges begun by the volley.
     pub dodges: u32,
     /// Ticks a dodge found no safe step either side.
@@ -830,6 +835,25 @@ impl VolleyState {
         let mut v = match (self.doing.take(), aim) {
             (None, Ok(a)) => {
                 self.no_aim = 0;
+                // >>> 76 (bow-mobs wall 21): a melee defend's foe shot back instead.
+                if !d.by_bow && answers(w, rules, d.foe) && !self.answered_noted.contains(&d.foe) {
+                    self.answered_noted.push(d.foe);
+                    if self.answered_noted.len() > 64 {
+                        self.answered_noted.remove(0);
+                    }
+                    self.answered += 1;
+                    self.note(
+                        format!(
+                            "volley: the bow answers {:?} {} (the melee fight)",
+                            d.kind, d.foe
+                        ),
+                        format!(
+                            "{:.1} off, past defend_radius {}: shot back, not closed on; {} times",
+                            a.range, rules.defend_radius, self.answered
+                        ),
+                    );
+                }
+                // <<< 76
                 self.note(
                     format!("volley: aim at {:?} {}", d.kind, d.foe),
                     format!(

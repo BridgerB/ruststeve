@@ -1073,6 +1073,18 @@ fn a_hurt_bot_answers_a_shooter_with_the_bow() {
         &melee,
         w.entities.get(&SKELETON).unwrap()
     ));
+    let mut melee = melee;
+    let mut mv = VolleyState::default();
+    assert!(
+        mv.step(&w, &r, &mut melee, 1).is_some(),
+        "the volley takes the tick"
+    );
+    assert_eq!(mv.answered, 1);
+    assert!(
+        notes(&mut mv)
+            .iter()
+            .any(|n| n.starts_with("volley: the bow answers Skeleton 20 (the melee fight)"))
+    );
     // A blaze on the level is the blaze fight's.
     let mut b = world();
     add(&mut b, 40, EntityKind::Blaze, [6.5, 64.0, 0.5]);
