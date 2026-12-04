@@ -588,6 +588,34 @@ pub fn seen_gold(w: &World, r: &BarterRules) -> Vec<[i32; 3]> {
         .collect()
 }
 
+/// Walks off a nether portal before a table goes down (wall 18), in a run.
+pub const OFF_PORTAL_WALKS: u32 = 3;
+
+/// The nearest cell within 4 of `feet` on the plane and 1 up or down that a bot stands in, with no
+/// nether portal block within 2 of it (so a table beside it is clear of the portal too).
+pub fn off_portal(w: &World, feet: [i32; 3]) -> Option<[i32; 3]> {
+    let mut cells = path::Cells::new(w);
+    let mut best: Option<(i32, [i32; 3])> = None;
+    for dx in -4..=4 {
+        for dz in -4..=4 {
+            for dy in -1..=1 {
+                let c = add(feet, dx, dy, dz);
+                let far = (-1..=1).all(|ax| {
+                    (-1..=1).all(|az| !crate::place::by_portal(w, (c[0] + ax, c[1], c[2] + az)))
+                });
+                if !far || !cells.standable(cell(c)) {
+                    continue;
+                }
+                let d = dx * dx + dz * dz + dy * dy;
+                if best.is_none_or(|(b, bc)| (d, c) < (b, bc)) {
+                    best = Some((d, c));
+                }
+            }
+        }
+    }
+    best.map(|(_, c)| c)
+}
+
 /// The pickaxes held, from the inventory.
 fn tools(w: &World) -> Vec<ItemKind> {
     w.inventory.slots.values().map(|(k, _)| *k).collect()
@@ -910,6 +938,9 @@ pub struct BarterState {
     /// (`parallel`: none of them is given another).
     #[serde(default)]
     pub busy: Vec<(i32, u64)>,
+    /// Walks begun off a nether portal before a table (`OFF_PORTAL_WALKS` at most, wall 18).
+    #[serde(default)]
+    pub off_portal: u32,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -2325,6 +2356,31 @@ impl Plan {
         if craft::count(w, ItemKind::CraftingTable) > 0
             && feet.is_some_and(|c| crate::place::by_portal(w, c))
         {
+            // A few steps off the portal first, to a cell a table can go beside (the gold the bot
+            // arrived by stays near), at most `OFF_PORTAL_WALKS` a run.
+            if self.barter.off_portal < OFF_PORTAL_WALKS
+                && let Some(c) = feet.and_then(|f| off_portal(w, arr(f)))
+            {
+                let mut walk = Walk::new(cell(c), Goal::Block { pos: cell(c) }, Arrive::Goal, tick);
+                if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                    self.barter.off_portal += 1;
+                    self.walks += 1;
+                    self.note(
+                        tick,
+                        "barter step off the portal".to_owned(),
+                        format!(
+                            "to {c:?} for {id}, walk {} of {OFF_PORTAL_WALKS}",
+                            self.barter.off_portal
+                        ),
+                    );
+                    self.barter_begin(
+                        tick,
+                        Task::Explore(walk),
+                        "barter step off the portal".to_owned(),
+                    );
+                    return Some(None);
+                }
+            }
             self.barter_note(
                 tick,
                 self.barter_rules().note_every,

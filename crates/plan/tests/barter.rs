@@ -1836,7 +1836,7 @@ fn a_table_place_in_a_portal_fails_no_room_at_once() {
 }
 
 #[test]
-fn no_table_is_begun_by_a_portal_and_no_pickaxe_task_spent() {
+fn by_a_portal_the_bot_steps_off_before_a_table() {
     let mut w = floor_world(B);
     for y in [B[1], B[1] + 1] {
         set(&mut w, [B[0], y, B[2]], BlockKind::NetherPortal);
@@ -1855,6 +1855,21 @@ fn no_table_is_begun_by_a_portal_and_no_pickaxe_task_spent() {
     }
     assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
     assert_eq!(p.barter.pick_tasks, 0);
+    // It steps off the portal to a cell two clear of it, by a walk.
+    assert_eq!(
+        noted(&p, "barter step off the portal"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    let c = barter::off_portal(&w, B).unwrap_or_else(|| panic!("an off-portal cell"));
+    assert!(!plan::place::by_portal(&w, (c[0], c[1], c[2])));
+    // The walks spent, it waits and says so.
+    p.task = Task::Idle;
+    p.barter.off_portal = barter::OFF_PORTAL_WALKS;
+    p.barter_step(&w, 300);
+    assert!(!matches!(p.task, Task::Place(_)));
     assert_eq!(
         noted(&p, "barter table held: by a portal"),
         1,
