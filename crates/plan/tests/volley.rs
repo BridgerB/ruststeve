@@ -1054,8 +1054,12 @@ fn a_bow_on_the_cursor_is_held_through_its_swap() {
 // bow-mobs wall 21: a shooter past defend_radius is shot back, not closed on, hurt or not.
 #[test]
 fn a_hurt_bot_answers_a_shooter_with_the_bow() {
-    let r = rules();
-    assert!(r.bow_answer);
+    // bow_answer is off in goals.toml (unproven in races); the path is tested switched on.
+    let r = SurvivalRules {
+        bow_answer: true,
+        ..rules()
+    };
+    assert!(!rules().bow_answer);
     let v = VolleyState::default();
     // On the level 9.5 off (clear of the pillar), whole: the melee's (an answer at any health cost the funnel).
     let mut w = world();

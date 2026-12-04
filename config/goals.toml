@@ -541,7 +541,9 @@ bow_shoot = true
 # answered nothing (cold 47272543955 b07: four skeletons 5 to 24 off, a new bow and 2 arrows,
 # health 8.2 to 4.3, no defend and no draw; it dug iron). On: a seen shooter in ranged_radius
 # past defend_radius that the melee leaves is shot back, and hurt does not bar that draw.
-bow_answer = true
+# Off by default (director, Dec 4): four approaches on armed-snapshot pairs (42 bots an arm)
+# did not lower arrow deaths; approach 4 fired 5 times with gear 1 vs 6 unexplained.
+bow_answer = false
 # Approach 3 of wall 21: hurt, a draw at a skeleton 4 to 8 off cost 5.6 health an answer (1.38
 # arrow hits taken in the next 100 ticks, 13 answers), at 8 to 16 off 0.9 to 1.6 (29 answers):
 # three armed-snapshot races of 24d968d8 (47327528186, 47329101598, 47327585050;
