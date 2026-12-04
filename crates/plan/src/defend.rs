@@ -535,6 +535,21 @@ pub fn fire_near(w: &World, c: crate::path::Cell) -> bool {
     })
 }
 
+/// Every mob of `kind` out of a strike's reach of the eye, measured to its box as the game
+/// does (gen-g4 wall 16: after a "no way to" give-up, these wait while the bot is unhurt; one
+/// in reach is still fought).
+pub fn out_of_reach_of_kind(w: &World, kind: EntityKind) -> Vec<i32> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    w.entities
+        .iter()
+        .filter(|(_, e)| e.kind == kind && box_distance_of(eye, e.pos, kind) > STRIKE_REACH)
+        .map(|(id, _)| *id)
+        .collect()
+}
+
 /// The blaze spawner seen nearest the feet, within `POST_RANGE`.
 pub fn spawner_near(w: &World) -> Option<crate::path::Cell> {
     let body = w.body?;

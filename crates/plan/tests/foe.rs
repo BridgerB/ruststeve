@@ -293,3 +293,21 @@ fn ground() -> World {
     w
 }
 // <<< sight
+
+/// gen-g4 wall 16 (docs/problems/fortress-search.md, race 47292172752): after a "no way to" a
+/// blaze, every blaze out of a strike's reach waits, so ten under a ledge no longer cut the dig
+/// to the deck in turn; a blaze in reach is still the foe.
+#[test]
+fn after_no_way_the_kind_out_of_reach_waits_and_one_in_reach_is_fought() {
+    let r = rules();
+    let mut w = standing();
+    add(&mut w, 7, EntityKind::Blaze, [2.5, -3.5, 0.5]);
+    add(&mut w, 9, EntityKind::Blaze, [0.5, -4.0, 2.5]);
+    let held = plan::defend::out_of_reach_of_kind(&w, EntityKind::Blaze);
+    assert_eq!(held, vec![7, 9]);
+    assert_eq!(foe(&w, &r, &held), None);
+    add(&mut w, 8, EntityKind::Blaze, [1.5, 0.0, 0.5]);
+    let held = plan::defend::out_of_reach_of_kind(&w, EntityKind::Blaze);
+    assert_eq!(held, vec![7, 9]);
+    assert_eq!(foe(&w, &r, &held), Some((8, EntityKind::Blaze)));
+}

@@ -813,6 +813,10 @@ pub struct Plan {
     pub portal: Option<Cell>,
     /// Ranged foes a fight landed nothing on, and until when they are left alone (wall 30).
     pub ignored_foes: Vec<(i32, u64)>,
+    /// gen-g4 wall 16: a shooter kind a fight found no way to, until when, and the health then.
+    /// Every one of that kind out of a strike's reach is left alone meanwhile, while unhurt.
+    #[serde(default)]
+    pub no_way_hold: Option<(data::EntityKind, u64, f32)>,
     /// Events ever made (`events` keeps the last few): the shell records the new ones.
     pub event_count: u64,
     /// The task ledger (issue 16e): the serial `begin` gives each task, the one open, the records
@@ -1242,6 +1246,7 @@ impl Plan {
             explore_reach: 0.0, // wood explore (G2)
             portal: None,
             ignored_foes: Vec::new(),
+            no_way_hold: None,
             event_count: 0,
             task_serial: 0,
             open: None,
@@ -2775,6 +2780,19 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // gen-g4 wall 16 (docs/problems/fortress-search.md): after a "no way to" give-up, every
+        // foe of that kind out of a strike's reach waits too, while the bot is unhurt. A blaze
+        // spawner keeps ten blazes under a ledge; each one, left alone only by its own id, began
+        // a 20-tick defend in turn and cut the dig to the deck every 20 to 120 ticks (race
+        // 47292172752: the deck reached at 11,000 ticks).
+        if let Some((kind, until, health)) = self.no_way_hold {
+            let hurt = w.player.health.is_some_and(|h| h < health);
+            if tick >= until || hurt {
+                self.no_way_hold = None;
+            } else {
+                ignored.extend(defend::out_of_reach_of_kind(w, kind));
+            }
+        }
         // >>> 76 (volley): wall 30's leave-alone, kept apart: a foe the melee left is the bow's.
         // The arrows loosed are judged every tick, whatever runs (a hit is the mob's hurt).
         let soft = ignored.clone();
@@ -3339,6 +3357,22 @@ impl Plan {
                             .health_start
                             .zip(w.player.health)
                             .is_some_and(|(was, now)| now >= was);
+                        // gen-g4 wall 16: no way to a shooter and no hurt: its whole kind out
+                        // of reach waits (the hold is read where `ignored` is built).
+                        if d.given_up
+                            && d.landed == 0
+                            && unhurt
+                            && rules.ranged.contains(&d.kind)
+                            && self.no_way_hold.is_none()
+                            && let Some(h) = w.player.health
+                        {
+                            self.no_way_hold = Some((d.kind, tick + FAILURE_MEMORY_TICKS, h));
+                            self.travel.no_way_holds += 1;
+                            said.push(format!(
+                                "no way to {:?}: its kind out of reach waits {FAILURE_MEMORY_TICKS} ticks while health holds at {h:.1}; {} in the run",
+                                d.kind, self.travel.no_way_holds
+                            ));
+                        }
                         if !rules.never_fight.contains(&d.kind)
                             && d.last_hit_at == d.started
                             && (rules.ranged.contains(&d.kind) || unhurt)
