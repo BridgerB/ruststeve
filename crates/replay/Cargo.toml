@@ -34,6 +34,11 @@ path = "src/bin/seen.rs"
 name = "whom"
 path = "src/bin/whom.rs"
 
+# The ticks before each melee blow (75).
+[[bin]]
+name = "blows"
+path = "src/bin/blows.rs"
+
 [[bin]]
 name = "cuts"
 path = "src/bin/cuts.rs"
@@ -46,6 +51,7 @@ path = "src/bin/memkinds.rs"
 
 [dependencies]
 data = { path = "../data" }
+physics = { path = "../physics" }
 plan = { path = "../plan" }
 toml = "1"
 protocol = { path = "../protocol" }

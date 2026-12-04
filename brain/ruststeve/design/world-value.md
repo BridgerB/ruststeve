@@ -5,8 +5,8 @@ type: reference
 tags: [world, chunks, overlay, fold, state]
 aliases: [World, World::step, block_at, state_at, overlay, chunk columns, Event, Effect, world crate]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@4c0b0a1b clojurecraft@be85a92
+lastUpdated: 2026-12-03
+verifiedAgainst: ruststeve@d2da0691 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/world/src/lib.rs#pub fn step(&mut self, e: &Event) -> Vec<Effect> {"
   - "ruststeve:crates/world/src/lib.rs#pub fn state_at(&self, pos: BlockPos) -> Option<u32> {"
@@ -43,7 +43,7 @@ related:
   - `body`, `controls` and what was last sent (position, look, `sent_input`, the keys, and `sent_sprinting`, the sprint reported): the physics body and what it presses ([[physics]]);
   - `hits`, `death` and `stage_reached`: the hits on the bot in the last minute, the server's death message, the highest stage held ([[entities-and-inventory]], [[race-and-results]]); since issue 81 `died_at`, the last death's place, ticks, held stacks and killer, taken at the bot's own `player_combat_kill` before the drop and kept through the respawn ([[death-recovery]]);
   - `window` and `closed_window`: the window open besides the inventory and the one the bot last closed ([[table-window]], [[wire-container-click]]); `kills` ([[entities-and-inventory]]);
-  - what the bot hears and is told (issue 16e), each list the newest 64 (`SOUNDS_KEPT`): `sounds`, `level_events`, `explosions`, `game_events`, `chat`; and `bosses`, `spawner_mobs` (each spawner's mob from its block-entity data), `cracks`, `cooldowns`, `hurt_from`, `won` (the `win_game` game event), `dragon_dead` (issue 20b: the server tick of the dragon's entity event 3, or its boss bar removed in the End), `attacks_sent` and `last_attack` (the strikes the ledger names), `crystals_removed` and `crystals_absent` (issue 20 part 2: a crystal's removal held for its blast, a spike seen bare; a destruction goes to memory, [[entities-and-inventory]]), `chunk_center`, `view_radius`, `simulation_distance`, `biome_updates`;
+  - what the bot hears and is told (issue 16e), each list the newest 64 (`SOUNDS_KEPT`): `sounds`, `level_events`, `explosions`, `game_events`, `chat`; `sounds_heard`, `level_events_seen` and `chat_seen` count every one ever kept, so a reader diffing two moments takes the new ones by count, not by the capped list's length (bow-mobs wall 14: the ledger logged no sound after a bot's 64th); and `bosses`, `spawner_mobs` (each spawner's mob from its block-entity data), `cracks`, `cooldowns`, `hurt_from`, `won` (the `win_game` game event), `dragon_dead` (issue 20b: the server tick of the dragon's entity event 3, or its boss bar removed in the End), `attacks_sent` and `last_attack` (the strikes the ledger names), `crystals_removed` and `crystals_absent` (issue 20 part 2: a crystal's removal held for its blast, a spike seen bare; a destruction goes to memory, [[entities-and-inventory]]), `chunk_center`, `view_radius`, `simulation_distance`, `biome_updates`;
   - `game_time` and `day_clock`: the level's game time and the overworld clock from the newest `set_time` (issue 16, `docs/problems/day-clock.md`). `World::day_time()` is the time of day, 0 to 23,999, run on from the last overworld clock by the game ticks since; `World::is_night()` and the pure `world::time` helpers (`is_night`, `ticks_to_dusk`, `ticks_to_dawn`, `DUSK` 12542 and `DAWN` 23460 from the jar's `timeline/day.json` `monsters_burn` track) are what the planner asks;
   - `now_ms`, `seed`.
 - **Acts**: `Event::Act` is what the bot does (dig, hold, click, close, swing, resync, use on a block, attack, use item, use the off hand, release use, respawn); the world turns it into the packet and the state it waits on, so an act is an input like a tick, recorded and replayed ([[wire-actions]]).

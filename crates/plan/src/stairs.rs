@@ -253,6 +253,15 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
         if let Some(f) = fluid(kind(w, *c)) {
             return Some(format!("{f} at {c:?}"));
         }
+        // >>> recovery (81): a chest is never cut through: race 47227965217 rs-l01-b09 stairs
+        // dug its own pickaxe cache 100 ticks after stocking it ("item chest 1 -> 2").
+        if matches!(
+            kind(w, *c),
+            Some(BlockKind::Chest | BlockKind::TrappedChest)
+        ) {
+            return Some(format!("a chest at {c:?}"));
+        }
+        // <<< recovery (81)
         // Issue 19f: a block broken that hides a silverfish wakes it and its neighbours.
         if infested(kind(w, *c)) {
             return Some(format!("{INFESTED_AT} {c:?}"));

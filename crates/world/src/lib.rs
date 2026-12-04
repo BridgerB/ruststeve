@@ -1066,6 +1066,15 @@ pub struct World {
     /// Chat and the screen's text, newest last (`SOUNDS_KEPT`).
     #[serde(default)]
     pub chat: Vec<ChatLine>,
+    // >>> 76 (bow-mobs wall 14): the kept lists stop growing at `SOUNDS_KEPT`, so a reader that
+    // diffed their lengths saw nothing new after the 64th; these count every one ever kept.
+    #[serde(default)]
+    pub sounds_heard: u64,
+    #[serde(default)]
+    pub level_events_seen: u64,
+    #[serde(default)]
+    pub chat_seen: u64,
+    // <<< 76
     /// Boss bars by uuid: name and health 0 to 1 (the dragon's, issue 20).
     #[serde(default)]
     pub bosses: BTreeMap<[u8; 16], (String, f32)>,
@@ -2541,6 +2550,7 @@ impl World {
 
     /// A line of chat or screen text, kept with the newest `SOUNDS_KEPT`.
     fn say(&mut self, via: &str, text: &str) {
+        self.chat_seen += 1;
         self.chat.push(ChatLine {
             at_tick: self.session.server_ticks,
             via: via.to_owned(),
@@ -2552,6 +2562,7 @@ impl World {
 
     /// A sound heard, kept with the newest `SOUNDS_KEPT`.
     fn hear(&mut self, h: Heard) {
+        self.sounds_heard += 1;
         self.sounds.push(h);
         let over = self.sounds.len().saturating_sub(SOUNDS_KEPT);
         self.sounds.drain(..over);
@@ -3127,6 +3138,7 @@ impl World {
                 event, pos, data, ..
             } => {
                 let tick = self.session.server_ticks;
+                self.level_events_seen += 1;
                 self.level_events.push(LevelEventSeen {
                     at_tick: tick,
                     id: *event,

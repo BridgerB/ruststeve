@@ -79,6 +79,14 @@ fn the_rules_read_and_every_row_names_a_known_item_and_stage() {
     for row in &r.counts_as {
         assert!(ItemKind::from_name(&row.item).is_some(), "{}", row.item);
     }
+    for (name, _) in r
+        .danger
+        .refuse_killers
+        .iter()
+        .chain(&r.danger.refuse_guarded)
+    {
+        assert!(EntityKind::from_name(name).is_some(), "{name}");
+    }
 }
 
 #[test]
@@ -126,9 +134,10 @@ fn a_zombie_at_night_now_gone_is_taken() {
             cost,
             left,
             parts,
+            guard: None,
         } => {
-            // 50 blocks at 12 ticks a block.
-            assert!((cost - 600.0).abs() < 1e-6, "{cost}");
+            // 50 blocks at 22 ticks a block.
+            assert!((cost - 1_100.0).abs() < 1e-6, "{cost}");
             assert_eq!(left, 5_800);
             assert!(value > cost * 2.4, "{value} {parts:?}");
             let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
@@ -477,28 +486,35 @@ fn the_killers_kind_seen_at_the_place_holds_the_trip() {
     );
 }
 
-/// The cave rule: a hostile killer in the dark (a cave, or a night not yet over) or a deep place
-/// refuses the trip, unless the bot now holds more armour than it died with.
+/// The guarded trip: a death in a cave (no open sky) or deep is taken, guarded; a hostile
+/// killer under the open sky at night, while it is night still, is refused unless the bot is
+/// better armed now.
 #[test]
-fn a_death_in_the_dark_or_deep_is_refused_unless_better_armed() {
+fn a_death_in_a_cave_is_a_guarded_trip_and_the_night_is_refused() {
     let r = rules().unwrap();
-    // A skeleton in a cave (no open sky), at y 50.
-    let mut d = died(
-        "death.attack.arrow",
-        Some("skeleton"),
-        [10.5, 50.0, 0.5],
-        &KIT,
-    );
+    // A zombie in a cave (no open sky), at y 50: taken, guarded.
+    let mut d = died("death.attack.mob", Some("zombie"), [10.5, 50.0, 0.5], &KIT);
     d.open_sky = false;
     match judge(&r, &worth(), &d, &now()) {
-        Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("no open sky"), "{why}"),
+        Judgement::Go { guard: Some(g), .. } => assert!(g.contains("no open sky"), "{g}"),
         other => panic!("{other:?}"),
     }
-    // Better armed now: two pieces against none at the death.
-    let mut n = now();
-    n.armour = 2;
-    assert!(matches!(judge(&r, &worth(), &d, &n), Judgement::Go { .. }));
-    // A zombie at night, and it is night still.
+    // A skeleton there: a shooter outranges the guard, refused.
+    d.by = Some("skeleton".to_owned());
+    match judge(&r, &worth(), &d, &now()) {
+        Judgement::Refuse(Refusal::Killer(why)) => {
+            assert!(why.contains("shoots from beyond the guard"), "{why}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // The same skeleton under the open sky by day: taken, unguarded.
+    d.open_sky = true;
+    d.pos = [10.5, 64.0, 0.5];
+    assert!(matches!(
+        judge(&r, &worth(), &d, &now()),
+        Judgement::Go { guard: None, .. }
+    ));
+    // A zombie at night under the open sky, and it is night still: refused.
     let mut d = died("death.attack.mob", Some("zombie"), [10.5, 64.0, 0.5], &KIT);
     d.day_time = Some(18_000);
     let mut n = now();
@@ -507,16 +523,161 @@ fn a_death_in_the_dark_or_deep_is_refused_unless_better_armed() {
         Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("night still"), "{why}"),
         other => panic!("{other:?}"),
     }
-    // A fall deep under sea level: refused whatever killed it.
+    // Better armed now: two pieces against none at the death.
+    n.armour = 2;
+    assert!(matches!(
+        judge(&r, &worth(), &d, &n),
+        Judgement::Go { guard: None, .. }
+    ));
+    // A fall deep under sea level: taken, guarded.
     let d = died("death.fell.accident.generic", None, [10.5, 20.0, 0.5], &KIT);
     match judge(&r, &worth(), &d, &now()) {
-        Judgement::Refuse(Refusal::Dark(why)) => assert!(why.contains("deep"), "{why}"),
+        Judgement::Go { guard: Some(g), .. } => assert!(g.contains("deep"), "{g}"),
         other => panic!("{other:?}"),
     }
-    // The same fall under the open sky at y 60 is taken.
+    // The same fall under the open sky at y 60 is taken unguarded.
     let d = died("death.fell.accident.generic", None, [10.5, 60.0, 0.5], &KIT);
     assert!(matches!(
         judge(&r, &worth(), &d, &now()),
-        Judgement::Go { .. }
+        Judgement::Go { guard: None, .. }
     ));
+}
+
+/// A guarded trip ends at the first hit by an entity since it began; any trip ends at the
+/// health reserve. Both are noted.
+#[test]
+fn a_guarded_trip_ends_at_its_first_hit_and_any_trip_at_the_reserve() {
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    let mut d = death_east(&p);
+    d.open_sky = false;
+    d.by = Some("zombie".to_owned());
+    p.w.died_at = Some(d);
+    p.w.player.health = Some(20.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    let log = ledger(&plan);
+    assert!(recovering, "{log}");
+    assert!(log.contains("recovery taken, guarded"), "{log}");
+    // A hit from before the trip does not count; one after it ends the trip.
+    p.w.hits.push(world::Hit {
+        at_tick: p.w.session.server_ticks + 1,
+        damage_type: "arrow".to_owned(),
+        cause: Some(EntityKind::Skeleton),
+        direct: Some(EntityKind::Arrow),
+    });
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    let log = ledger(&plan);
+    assert!(!recovering, "{log}");
+    assert!(
+        log.contains("hit by a Skeleton (arrow) on a guarded trip"),
+        "{log}"
+    );
+    assert!(plan.recover.trip.is_none());
+
+    // An unguarded trip: a hit does not end it, health at the reserve does.
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    p.w.player.health = Some(20.0);
+    p.w.hits.push(world::Hit {
+        at_tick: p.w.session.server_ticks + 1,
+        damage_type: "mob_attack".to_owned(),
+        cause: Some(EntityKind::Zombie),
+        direct: Some(EntityKind::Zombie),
+    });
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(recovering, "{}", ledger(&plan));
+    p.w.player.health = Some(12.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    let log = ledger(&plan);
+    assert!(!recovering, "{log}");
+    assert!(log.contains("at or under the trip's reserve 12"), "{log}");
+}
+
+/// A recovery walk cut by an always-row (a defence's retreat) is not a strike: noted, and the
+/// walk is begun again after it.
+#[test]
+fn a_walk_cut_by_a_defence_is_not_a_strike() {
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    let (t, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(recovering, "{}", ledger(&plan));
+    assert_eq!(t.name(), "explore");
+    assert!(plan.recover.trip.as_ref().is_some_and(|t| t.walked));
+    // Another task cut is not the walk: nothing changes.
+    plan.recover_cut("craft", p.tick);
+    assert!(plan.recover.trip.as_ref().is_some_and(|t| t.walked));
+    plan.recover_cut("explore", p.tick);
+    let log = ledger(&plan);
+    assert!(log.contains("recovery walk cut"), "{log}");
+    let trip = plan.recover.trip.as_ref().unwrap();
+    assert!(!trip.walked);
+    assert_eq!(trip.strikes, 0);
+}
+
+/// The held path back: a guarded trip over with no pickaxe held and the feet under its start
+/// walks back to the start, noted; with a pickaxe held, or unguarded, it does not.
+#[test]
+fn a_guarded_trip_over_with_no_pickaxe_walks_back_to_its_start() {
+    let begin = |pickaxe: bool, guarded: bool| {
+        let mut p = Pair::new(&DROPS, &[]);
+        let mut plan = planner();
+        let mut d = death_east(&p);
+        d.open_sky = !guarded;
+        p.w.died_at = Some(d);
+        if pickaxe {
+            p.w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
+        }
+        let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+        assert!(recovering, "{}", ledger(&plan));
+        // The trip began 6 blocks over where the feet are now (it walked down into a cave).
+        if let Some(t) = plan.recover.trip.as_mut() {
+            t.start = Some([-4.5, 70.0, 0.5]);
+        }
+        // The window closes: the trip is over.
+        p.w.session.server_ticks += 6_000;
+        let _ = plan.recover_gate(&p.w, Task::Idle, p.tick);
+        (p, plan)
+    };
+    let (p, mut plan) = begin(false, true);
+    let log = ledger(&plan);
+    assert!(log.contains("the drops' window closed"), "{log}");
+    assert!(
+        log.contains("recovery way back begun: to (-5, 70, 0)"),
+        "{log}"
+    );
+    assert!(
+        log.contains("no pickaxe held, 6 blocks under the trip's start"),
+        "{log}"
+    );
+    assert!(plan.recover.back.is_some());
+    // Its next step: a walk there, or over (noted) when none is found.
+    let _ = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    let log = ledger(&plan);
+    assert!(
+        log.contains("recovery way back: to (-5, 70, 0)") || log.contains("recovery way back over"),
+        "{log}"
+    );
+    // A pickaxe held, or an unguarded trip: no way back.
+    for (pickaxe, guarded) in [(true, true), (false, false)] {
+        let (_, plan) = begin(pickaxe, guarded);
+        assert!(plan.recover.back.is_none(), "{}", ledger(&plan));
+    }
+}
+
+/// A death is judged once the respawn's health has come, not at the dead body's 0.
+#[test]
+fn a_death_is_judged_once_health_is_back() {
+    let mut p = Pair::new(&DROPS, &[]);
+    let mut plan = planner();
+    p.w.died_at = Some(death_east(&p));
+    p.w.player.health = Some(0.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick);
+    assert!(!recovering);
+    assert_eq!(plan.recover.deaths, 0, "{}", ledger(&plan));
+    p.w.player.health = Some(20.0);
+    let (_, recovering) = plan.recover_gate(&p.w, Task::Idle, p.tick + 1);
+    assert!(recovering, "{}", ledger(&plan));
+    assert_eq!(plan.recover.deaths, 1);
 }

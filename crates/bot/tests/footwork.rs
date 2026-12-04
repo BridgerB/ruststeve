@@ -162,6 +162,78 @@ fn fight(w: &World) -> Defend {
     d
 }
 
+/// A zombie a step or two under the bot, or a drop over it, is backed out from as a level one is
+/// (blows probe 46975449462: the fight stood still, or walked off the edge, until it struck).
+#[test]
+fn a_zombie_off_the_level_is_answered() {
+    let w = floor(false);
+    for y in [61.2, 66.0] {
+        let f = choose(&w, [1.7, y, 0.5], FoeNext::Unknown, false);
+        assert!(matches!(f.mv, Move::Back(_)), "{y}: {f:?}");
+        assert!(f.off_level);
+    }
+    let body = w.body.unwrap();
+    for y in [60.0, 69.0] {
+        let foe = Foe {
+            pos: [1.7, y, 0.5],
+            kind: EntityKind::Zombie,
+            next: FoeNext::Unknown,
+        };
+        let f = footwork::choose(&w, &body, &foe, Side::Left, false, &foot_rules());
+        assert_eq!(f, None, "{y}");
+    }
+}
+
+/// A zombie just out of the bot's reach is let come, not walked at; one that does not come is
+/// closed in on.
+#[test]
+fn a_zombie_coming_is_let_come() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 62.5, 1.5]);
+    let mut d = fight(&w);
+    let (c, _, _) = d.step(&w, &r, 1);
+    assert!(!c.forward, "let come: {c:?}");
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: let Zombie")),
+        "{:?}",
+        d.notes
+    );
+    let mut forward = false;
+    for t in 2..60 {
+        forward |= d.step(&w, &r, t).0.forward;
+    }
+    assert!(forward, "closed in on after the wait: {:?}", d.notes);
+}
+
+/// With a second zombie near, the coming one is not let come: in a crowd the wait let the
+/// others strike (paired race 47024662555).
+#[test]
+fn a_zombie_in_a_crowd_is_not_let_come() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.0, 62.5, 1.5]);
+    add(&mut w, ZOMBIE + 1, EntityKind::Zombie, [-3.5, 62.5, 4.5]);
+    let mut d = fight(&w);
+    let _ = d.step(&w, &r, 1);
+    assert!(
+        !d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: let Zombie")),
+        "{:?}",
+        d.notes
+    );
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: a crowd of 2")),
+        "{:?}",
+        d.notes
+    );
+}
+
 /// The fight in reach of a zombie whose swing is read: struck while its blow is spent (no step
 /// back), backed out of its reach once its next blow is due. So the blow it would trade lands
 /// on air: the zombie is struck without being hit back.
@@ -679,5 +751,157 @@ fn a_silverfish_in_the_shaft_ends_the_hold() {
         d.notes.iter().any(|n| n.starts_with("dig in broken: ")),
         "{:?}",
         d.notes
+    );
+}
+
+/// 75c (race 47107563576 rs-l01-b02, a bot that cut stairs down): the way back is a one-block
+/// step up. With the blow due and no level way, the bot backs up the step with a jump instead of
+/// standing in reach.
+#[test]
+fn no_level_way_back_climbs_a_step() {
+    let mut m = flat_world(2, 63).unwrap();
+    for i in -1..=2 {
+        for y in 64..=65 {
+            m.set_block(i, y, -1, state(BlockKind::Stone)).unwrap();
+            m.set_block(i, y, 2, state(BlockKind::Stone)).unwrap();
+        }
+        // West: a step, one block high, air over it.
+        m.set_block(-1, 64, i, state(BlockKind::Stone)).unwrap();
+    }
+    let w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    let f = choose(&w, [1.7, 64.0, 0.5], FoeNext::Due(3), false);
+    assert!(matches!(f.mv, Move::Back(_)), "{:?}", f.mv);
+    assert!(f.climb);
+    // A wall two high is no step: the old answer stands.
+    let f = choose(&floor(true), [1.7, 64.0, 0.5], FoeNext::Due(3), false);
+    assert_eq!(f.mv, Move::Stand);
+    assert!(!f.climb);
+}
+
+// >>> 75e: the blaze's touch clock and the wither skeleton (docs/problems/footwork.md "Issue 75e").
+
+const BLAZE: i32 = 30;
+
+/// A blaze's charge flag (metadata 16, bit 1).
+fn charge(w: &mut World, id: i32, on: bool) {
+    w.entities
+        .get_mut(&id)
+        .unwrap()
+        .metadata
+        .insert(16, protocol::metadata::MetaValue::Byte(u8::from(on)));
+}
+
+/// The clock reads the jar's timer: nothing seen, unknown; the flag turned on, 60 ticks; turned
+/// off (the volley's end), 100; a touch, 20; the latest sign wins.
+#[test]
+fn a_blazes_touch_clock_follows_its_flag_and_touches() {
+    let rules = foot_rules().blaze;
+    let mut c = plan::footwork::BlazeClock::default();
+    c.read(false, false, 10);
+    assert_eq!(c.next(&rules, 10), FoeNext::Unknown, "no change seen");
+    c.read(true, false, 20);
+    assert_eq!(c.next(&rules, 30), FoeNext::Due(50));
+    c.read(false, false, 92);
+    assert_eq!(c.next(&rules, 92), FoeNext::Due(100));
+    assert_eq!(c.next(&rules, 200), FoeNext::Due(0));
+    c.read(false, true, 300);
+    assert_eq!(c.next(&rules, 305), FoeNext::Due(15));
+}
+
+/// A wither skeleton's blow due, inside its reach: backed out of, as a zombie's (its box is 0.7
+/// wide: its reach is a little longer); its blow spent: held.
+#[test]
+fn a_wither_skeletons_blow_due_is_backed_out() {
+    let w = floor(false);
+    let body = w.body.unwrap();
+    let r = foot_rules().its_reach(EntityKind::WitherSkeleton).unwrap();
+    assert!((r - (0.35 + 0.8282856 + 0.3)).abs() < 1e-9, "{r}");
+    let foe = Foe {
+        pos: [1.8, 64.0, 0.5],
+        kind: EntityKind::WitherSkeleton,
+        next: FoeNext::Due(2),
+    };
+    let f = footwork::choose(&w, &body, &foe, Side::Left, false, &foot_rules()).unwrap();
+    assert_eq!(f.mv, Move::Back(Some(Side::Left)));
+    let spent = Foe {
+        next: FoeNext::Due(15),
+        ..foe
+    };
+    let f = footwork::choose(&w, &body, &spent, Side::Left, false, &foot_rules()).unwrap();
+    assert_eq!(f.mv, Move::Hold);
+}
+
+/// The fight on a blaze in touch: stepped off while its touch could land (nothing seen of its
+/// timer), stayed in and struck once its volley is seen to begin (no touch for 60 ticks), stepped
+/// off again as the 60 run out.
+#[test]
+fn a_blaze_in_touch_is_stayed_on_while_its_touch_is_spent() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, BLAZE, EntityKind::Blaze, [2.0, 64.0, 0.5]);
+    let mut d = Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0);
+    let (c, _, _) = d.step(&w, &r, 1);
+    assert_eq!(
+        d.kept_off, 1,
+        "stepped off, its timer unknown: {c:?} {:?}",
+        d.notes
+    );
+    charge(&mut w, BLAZE, true);
+    let (c, _, _) = d.step(&w, &r, 2);
+    assert_eq!(d.kept_off, 1, "stays: {c:?} {:?}", d.notes);
+    assert!(!c.forward, "{c:?}");
+    assert_eq!(d.touch_stays, 1);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: stay in the touch of Blaze 30")),
+        "{:?}",
+        d.notes
+    );
+    // 60 from the flag at tick 2: due at 62, within the 8-tick window from 54.
+    let _ = d.step(&w, &r, 50);
+    assert_eq!(d.kept_off, 1);
+    let _ = d.step(&w, &r, 55);
+    assert_eq!(d.kept_off, 2, "its touch near: stepped off");
+    assert_eq!(d.touch_stay_ticks, 2);
+}
+// <<< 75e
+
+/// 75i: alight, the health counts the burn off: a blaze not fought at 10 with nothing to heal
+/// (its line 8, felt 5), nor a zombie at 12 (felt 7); not alight, both are.
+#[test]
+fn a_burning_bot_counts_the_burn_off_its_health() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, BLAZE, EntityKind::Blaze, [2.5, 64.0, 0.5]);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [-1.5, 64.0, 0.5]);
+    w.player.food = Some(9);
+    w.player.health = Some(10.0);
+    assert_eq!(
+        Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0).stance,
+        Stance::Fight
+    );
+    w.player.on_fire = true;
+    let d = Defend::new(&w, BLAZE, EntityKind::Blaze, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: burning at health Some(10.0)")),
+        "{:?}",
+        d.notes
+    );
+    w.player.health = Some(12.0);
+    assert_eq!(
+        Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0).stance,
+        Stance::Retreat
+    );
+    w.player.on_fire = false;
+    assert_eq!(
+        Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0).stance,
+        Stance::Fight
     );
 }
