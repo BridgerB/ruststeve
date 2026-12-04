@@ -49,6 +49,25 @@ extra_rods = 2
 # Our own: nether wart seen within `wart_reach` blocks of the feet is walked to and dug (a
 # fortress's garden rooms are inside its bounds; FORTRESS_CHUNKS reach further).
 wart_reach = 48.0
+# Issue 85c. Our own: a magma cube of size 2 or more in sight within `cream_reach` blocks is hunted
+# for its cream (a walk of about five seconds at 4.3 m/s; farther ones are passed). The jar's loot
+# table gives such a cube uniform(-2, 1) cream, so one kill in four drops one (potions.md wall 2):
+# six hunts give at least one cream about 82% of the time (1 - 0.75^6), and bound the time spent.
+cream_reach = 24.0
+cream_hunts = 6
+# Issue 85c. Our own: with the fortress reached and no wart seen, the fortress is walked for a
+# garden room: at most `wart_walks` walks, each to a brick floor seen within `wart_search_reach`
+# blocks on the plane (far-fortress's one garden is 68 blocks from the fortress snapshot's feet:
+# three or four walks of up to 32 the right way; race 47264521615's bots spent their 8 walks on
+# the other wings, so 16).
+wart_walks = 16
+# 48 since race 47275609760: the leave walk ends outside the fortress, its floors farther. 96
+# since race 47317108894 (85d): the far-fortress garden is 80 west of the spawner, and searches
+# within 48 of the feet walked and tunnelled north and east only (read every 2nd column).
+wart_search_reach = 96
+# Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
+# (the control arm's ref sets it; the ledger says "potions off" once).
+off = false
 
 # Tables last: in TOML every key after a [[table]] header is that table's.
 # The mixes the bot brews, from PotionBrewing.addVanillaMixes (the order is the jar's):
