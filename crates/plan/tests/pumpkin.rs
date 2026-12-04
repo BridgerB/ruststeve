@@ -272,6 +272,54 @@ fn the_pumpkin_goes_on_and_the_helmet_is_held() {
     assert!(look::pumpkin_worn(&w));
 }
 
+/// Issue 80c: `pumpkin = false` is a real off. A pumpkin already worn (a wearer's snapshot)
+/// comes off, noted, and the helmet is free to go back on; the switch on leaves it worn.
+#[test]
+fn the_switch_off_takes_a_worn_pumpkin_off() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    let off = text.replacen("\npumpkin = true\n", "\npumpkin = false\n", 1);
+    let goals: plan::make::Goals = toml::from_str(&off).unwrap();
+    assert!(!goals.end_kit.pumpkin);
+    let (mut w, _) = on_the_way_down();
+    let mut p = Plan::with_table(
+        Aim::Race,
+        std::sync::Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    p.end_portal.begun = true;
+    p.end_portal.phase = KitPhase::Down;
+    w.inventory.slots.insert(5, (ItemKind::CarvedPumpkin, 1));
+    w.inventory.slots.insert(21, (ItemKind::IronHelmet, 1));
+    assert!(!p.helmet_off(&w));
+    assert!(p.pumpkin_head(&w, 1));
+    let acts = p.take_acts();
+    assert!(
+        acts.contains(&Act::Click {
+            slot: 5,
+            button: 0,
+            mode: 1
+        }),
+        "{acts:?}"
+    );
+    assert!(
+        whats(&p)
+            .iter()
+            .any(|e| e == "pumpkin off: the switch is off"),
+        "{:#?}",
+        whats(&p)
+    );
+    // Off the head: nothing more from the pumpkin, the helmet goes back on.
+    w.inventory.slots.remove(&5);
+    w.inventory.slots.insert(22, (ItemKind::CarvedPumpkin, 1));
+    assert!(!p.pumpkin_head(&w, 30));
+    assert!(p.take_acts().is_empty());
+    assert_eq!(
+        plan::unworn_armour_kept(&w.inventory.slots, p.helmet_off(&w)),
+        Some(21)
+    );
+    assert!(!look::pumpkin_worn(&w));
+}
+
 #[test]
 fn before_the_way_down_the_helmet_stays_on() {
     let (mut w, mut p) = on_the_way_down();

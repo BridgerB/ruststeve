@@ -1827,17 +1827,36 @@ impl Plan {
     /// pumpkin off for the dragon fight when the data says so.
     pub fn pumpkin_head(&mut self, w: &World, tick: u64) -> bool {
         let r = self.end_rules();
-        if !r.pumpkin || w.click.is_some() || w.inventory.carried.is_some() {
+        if w.click.is_some() || w.inventory.carried.is_some() {
             return false;
         }
         let head = w.inventory.slots.get(&5).map(|(k, _)| *k);
-        let wanted = self.pumpkin_wanted(w, &r);
         let click = |slot: i16| Act::Click {
             slot,
             button: 0,
             mode: 1,
         };
         let free = (9i16..=44).any(|s| !w.inventory.slots.contains_key(&s));
+        if !r.pumpkin {
+            // The switch off is a real off (issue 80c): a pumpkin already on the head (a
+            // wearer's snapshot) comes off once, so the off arm of a pair from one snapshot
+            // wears the helmet (`equip` puts it on next) and no disguise. Before, `pumpkin =
+            // false` left a worn pumpkin on, and every off arm ran disguised (STATE-80b). A
+            // refused click leaves it on the head, so it is tried again on `equip`'s clock.
+            if head != Some(ItemKind::CarvedPumpkin) || !free {
+                return false;
+            }
+            self.equip_at = tick + crate::EQUIP_TICKS;
+            self.acts.push(click(5));
+            let line = pumpkin_line(w);
+            self.note(
+                tick,
+                "pumpkin off: the switch is off".to_owned(),
+                format!("[end_kit] pumpkin = false; the helmet next; {line}"),
+            );
+            return true;
+        }
+        let wanted = self.pumpkin_wanted(w, &r);
         if !wanted {
             // The dragon fight with `dragon_helmet`: the pumpkin comes off; `equip` then puts
             // the helmet on.
