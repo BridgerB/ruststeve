@@ -146,6 +146,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Fix L** (`brew::by_water`): sand with water on a side or over it is not dug for bottles; sand back from the shore is. Note "sand by water left" (`Potions::wet_sand_left`). Test `sand_by_water_is_left`.
 - **Done** when the ready-snapshot race's bots no longer end trapped in water after a bottle dig, with the note counted, and bottles are still made.
 
+### 15. At the spawner, healthy and fed, over the blazes with no way down (race 47246527650, the food-holding Nether snapshot)
+- **Needs**: rods_7 from a bot at the spawner with food (walls 8 to 12 gave it food: race 47237006650 put 3 of 24 bots into the Nether holding 15 to 20 food and 20 to 30 cooked pieces).
+- **Read** (Nether snapshot race-47237006650 lane 2, 2 lanes of 8, cap 48,000, K+L e044a3fc): l00-b00 reached the fortress at 26,180 and the spawner at 30,520, 20 health, food 15, an iron sword. It stood on bricks at (27, 65, -409), the blazes 2 to 6 blocks under its eye: 92 "shooter fight given up: no way to Blaze … for 20 ticks", 2 blows landed in 5,600 ticks, and between them the spawner task chose `Idle` with no note: no walk to any fight post cell (`defend::post_cells` on the spawner's own height), and nothing tried after it.
+- **Fix M** (`Plan::spawner_task`): no walk to the deck, a dig to it, the nearest post cell or a side of the spawner, by `dig_toward` (stairs down or up, its own three-stall refusal). Note "fight post: dig to the deck", `Travel::deck_digs`; the idle that is left notes "at the spawner: no post". Test `no_walk_to_the_deck_digs_to_it`.
+- **Also read, a lead, not fixed here**: that bot came into the Nether with no sticks, 1 plank and 2 cobbled deepslate, so the tool reserve could make nothing; its pickaxes broke at 320, 4,920 and 5,760 and it dug 30,360 ticks by hand. The stone went to "press stone into a furnace" (49 furnaces held), but wood is the binding limit: 2 planks short of any pickaxe.
+- **Done** when bots at the spawner with food reach the deck, kill blazes and hold 7 rods, on this snapshot and a second world.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
