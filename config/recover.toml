@@ -145,6 +145,14 @@ lava_near = 2
 # the count the dig-in's swarm rule takes as more than a fight (footwork.rs, issue 75).
 pack = 3
 pack_radius = 16.0
+# The death's place held (approach 11): races 47079448133, 47115106707, 47241013581 and
+# 47254821319 had 39 deaths after a first, 24 within 32 blocks of the one before. An overworld
+# death by an entity holds its place as a danger: no mining target within `death_radius` for
+# `death_hold` ticks. The radius, the bot's choice: a skeleton shoots from up to 15 blocks (approach
+# 9's `[cover] near` reasoning), and 24 leaves a margin past it. The hold, the bot's choice: half
+# a game day (12,000 ticks); a dark cave spawns again whatever was killed.
+death_hold = 12000
+death_radius = 24.0
 
 # --- What a dropped item is worth to the run ---
 # The rows of config/structures.toml's [[worth]], [[counts_as]] and [food] (iron, flint, obsidian,

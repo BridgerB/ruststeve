@@ -333,3 +333,29 @@ fn under_the_deep_line_no_bed_at_the_work() {
     let all = notes(&p);
     assert!(!has(&all, ": bed at the work: put down"), "{all:#?}");
 }
+
+/// Three wool of one colour held past the wood gather (a pickaxe held, the goal at its mining):
+/// the bed's craft is begun all the same (race 47284158065: 4 of 24 bots held 3 to 6 and never
+/// began one).
+#[test]
+fn three_wool_held_at_the_mining_begin_the_beds_craft() {
+    let mut w = world(1_000);
+    give(&mut w, 36, ItemKind::StonePickaxe, 1);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakPlanks, 8);
+    give(&mut w, 39, ItemKind::CraftingTable, 1);
+    let mut p = race_plan();
+    let mut s = Server {
+        night: false,
+        yaw: 0.0,
+        acts: Vec::new(),
+    };
+    run(&mut w, &mut p, &mut s, 0, 20);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed at the work: the bed's craft from wool held"),
+        "{all:#?}"
+    );
+    assert!(has(&all, "bed: "), "{all:#?}");
+    assert!(p.recover.spawn_bed.crafts >= 1);
+}
