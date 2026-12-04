@@ -1292,8 +1292,10 @@ impl crate::Plan {
         }
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
         // (race 47275609760: four bots ended "no wart" with no walk and no note).
-        self.potions.wart_none += 1;
+        // One empty search a note's span: the planner looks several times a tick, and race
+        // 47309720210's b00 and b02 counted all three in the tick of the first (1,320, 1,200).
         if tick >= self.potions.wart_none_noted_at {
+            self.potions.wart_none += 1;
             self.potions.wart_none_noted_at = tick + WAIT_NOTE_TICKS;
             self.note(
                 tick,
