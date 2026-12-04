@@ -5,8 +5,8 @@ type: reference
 tags: [plan, overworld, stronghold, end, portal, kit]
 aliases: [end_portal_task, end kit, end-kit row, frame_has_eye, empty_frames, eye_stands, KitPhase, armed, carved pumpkin, pumpkin phase, helmet_off]
 status: draft
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@bb74cd4
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@1d21022
 sourceRefs:
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn end_portal_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn frame_has_eye(state: u32) -> Option<bool> {"
@@ -47,7 +47,7 @@ Each phase is noted as it ends ("end kit: <phase> over, <next> next" with the ki
 - **Want lines** (issue 77): the kit's `make` calls (its rows and the smelt's fuel row) write `want <kinds> <n> for goal <id> (end_portal)` once an episode ([[keep-rule]]).
 
 ## The head slot (issue 80)
-From the way down (`KitPhase::Down` or `Over` in the overworld, and in the End: `Plan::pumpkin_leg`; never before `armed`, the pearl hunt stares on purpose) a held carved pumpkin goes on: the iron helmet shift-clicked out of slot 5 first, then the pumpkin shift-clicked in (its quick move fills slot 5 only when empty, probe 46159976076), on `equip`'s clock (`Plan::pumpkin_head`), "pumpkin worn (helmet held)" noted once. The one rule `Plan::helmet_off` keeps the helmet in the pack: `equip` and the Nether's armour branch (`unworn_armour_kept`) never put it back over the pumpkin's place. `[end_kit] dragon_helmet` (false) would take the pumpkin off in `Task::Dragon` for the helmet's 2 armour points; the numbers against it are in the config's comment. The kit line carries the carved pumpkins, the shears and the head.
+From the way down (`KitPhase::Down` or `Over` in the overworld, and in the End: `Plan::pumpkin_leg`; never before `armed`, the pearl hunt stares on purpose) a held carved pumpkin goes on: the iron helmet shift-clicked out of slot 5 first, then the pumpkin shift-clicked in (its quick move fills slot 5 only when empty, probe 46159976076), on `equip`'s clock (`Plan::pumpkin_head`), "pumpkin worn (helmet held)" noted once. The one rule `Plan::helmet_off` keeps the helmet in the pack: `equip` and the Nether's armour branch (`unworn_armour_kept`) never put it back over the pumpkin's place. `[end_kit] dragon_helmet` (false) would take the pumpkin off in `Task::Dragon` for the helmet's 2 armour points; the numbers against it are in the config's comment. `[end_kit] pumpkin = false` is a real off (issue 80c): a pumpkin already worn, from a wearer's snapshot, is shift-clicked off the head on `equip`'s clock, "pumpkin off: the switch is off", and the helmet goes on next; before, the switch left it on and every off arm ran disguised. The kit line carries the carved pumpkins, the shears and the head.
 
 ## The portal
 - `frame_has_eye` reads the frame's `eye` property from the block report (state 9469 to 9472 hold one).
