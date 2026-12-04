@@ -2318,6 +2318,22 @@ impl Plan {
             );
             return Some(None);
         }
+        // Wall 18: by a nether portal no table is put down (its drop goes through when dug), so
+        // none is begun there: race 47431643452 lane 0 spent its 6 pickaxe tasks on places that
+        // failed `NoRoom` in its arrival portal, and made no pickaxe.
+        let feet = w.body.map(|b| path::feet_cell(b.pos));
+        if craft::count(w, ItemKind::CraftingTable) > 0
+            && feet.is_some_and(|c| crate::place::by_portal(w, c))
+        {
+            self.barter_note(
+                tick,
+                self.barter_rules().note_every,
+                "table by portal",
+                "barter table held: by a portal".to_owned(),
+                format!("{id} waits: no table put down by a nether portal"),
+            );
+            return None;
+        }
         if craft::count(w, ItemKind::CraftingTable) > 0
             && let Some(p) = crate::place::Place::new(BlockKind::CraftingTable, tick)
         {

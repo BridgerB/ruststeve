@@ -1834,3 +1834,31 @@ fn a_table_place_in_a_portal_fails_no_room_at_once() {
     );
     assert!(p.clearing.is_none());
 }
+
+#[test]
+fn no_table_is_begun_by_a_portal_and_no_pickaxe_task_spent() {
+    let mut w = floor_world(B);
+    for y in [B[1], B[1] + 1] {
+        set(&mut w, [B[0], y, B[2]], BlockKind::NetherPortal);
+        set(&mut w, [B[0] - 1, y, B[2]], BlockKind::Obsidian);
+        set(&mut w, [B[0] + 1, y, B[2]], BlockKind::Obsidian);
+    }
+    w.inventory.slots.insert(36, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(20, (ItemKind::GoldNugget, 18));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.starts = 1;
+    p.barter.progress_at = 100;
+    for t in 200..210 {
+        p.barter_step(&w, t);
+    }
+    assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.pick_tasks, 0);
+    assert_eq!(
+        noted(&p, "barter table held: by a portal"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
