@@ -68,6 +68,8 @@ The director kept the fortress clause (issue #75, Dec 3): the design puts footwo
 
 ## Issue 75g: the foe-aware danger line (Dec 3)
 - **Fix (1f10ce4a):** a footwork kind may carry `blow`, the health one of its blows takes (wither skeleton 5.2, measured above). Its danger line is `danger_blows` 2 of them and `danger_margin` 2 (`FootRules::danger_line`). At or under it the fight is not begun (`stance_for`) or is turned to a retreat (the fight's per-tick check), noted `footwork: no fight with <kind> <id> at health <h>: its line is <l>`. Kinds with no blow keep the plain line. Behind `enabled`. Test `a_wither_skeleton_is_not_fought_two_blows_from_death`.
+- **A config slip (75g, 1f10ce4a):** `danger_blows` and `danger_margin` went in under `[swarm]`, so `FootRules` did not parse and every footwork test failed (probe 47223055049); the two races on that tree were cancelled. Fixed in af7063f8 (probe 47224915589: footwork 30, shield 16, plan 114).
+- **Fortress pairs on af7063f8** (race-46868574843 lane 0, 14 bots an arm, cap 24,000; off 14c5d62b): pair 1 on 47224920236 2.57 a kill (38.5 for 15), 2 deaths (a wither skeleton, a fireball), against off 47224925652 5.62 (73.1 for 13), 3 (two burning by blazes, a skeleton's arrow); pair 2 on 47226387393 1.37 (38.3 for 28), 4 (a fireball, two burning, a wither skeleton) against off 47229963431 2.11 (25.3 for 12), 3 (fireballs). **Pooled: on 1.79 (76.8 for 43), off 3.94 (98.4 for 25); deaths 6 and 6.** The line fired 10 times in each on arm (`footwork: no fight with WitherSkeleton`), and wither skeletons landed 1 blow in each on arm. The spawner stage was reached by 8 and 7 of 14 on, 8 and 6 off. The on arms' deaths are blazes' (4 of 6) and two wither skeletons'; damage a kill halves, deaths do not drop.
 
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
@@ -83,4 +85,4 @@ The director kept the fortress clause (issue #75, Dec 3): the design puts footwo
 - The weave walks the bot about a deck under blazes: `open_way` keeps lava, fire and drops out of its steps, but a step can take it into a second blaze's touch.
 
 ## Last recorded failure
-The fortress clause of the done condition: three fortress snapshots (far-fortress fortress and spawner, typecraft fortress) produced no melee fight in 84 bots, so footwork never fired there. Far-fortress from its fortress snapshot is also blocked on main by an explore NoPath loop. The bar is put to the director on issue #75.
+Fortress snapshot, af7063f8 against footwork off, two pairs pooled: damage a kill 1.79 against 3.94, but fight deaths 6 against 6 (on: 4 by blazes, 2 by wither skeletons). The clause "fight deaths are lower" is a tie there; put to the director.

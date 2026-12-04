@@ -37,16 +37,16 @@ let_come = 1.5
 # (shield::BLOCK_DELAY) and 3 ticks of the wire is "due".
 blow_window = 8
 
-# The swarm (docs/problems/footwork.md "The swarm"; race 46855683980 rs-l00-b00: five spiders,
-# a 900-tick fight from 20 health to death). With this many melee foes (the kinds below) within
-# `radius` of the feet, the defend never fights: it retreats (the director's rule for issue 75:
-# three or more). Ours.
 # 75g: the danger line against a kind whose blow is given (`blow` below): no fight at or under
 # `danger_blows` of its blows and `danger_margin`, as goals.toml's danger_health (8) is two zombie
 # blows of 3 and a margin of 2.
 danger_blows = 2.0
 danger_margin = 2.0
 
+# The swarm (docs/problems/footwork.md "The swarm"; race 46855683980 rs-l00-b00: five spiders,
+# a 900-tick fight from 20 health to death). With this many melee foes (the kinds below) within
+# `radius` of the feet, the defend never fights: it retreats (the director's rule for issue 75:
+# three or more). Ours.
 [swarm]
 count = 3
 # Blocks: a spider covers 6 in about two seconds (its movement_speed 0.3, Spider.createAttributes).
