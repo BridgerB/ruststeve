@@ -93,6 +93,13 @@ pub struct Danger {
     pub reserve: f32,
     pub pack: usize,
     pub pack_radius: f64,
+    /// The death's place held (approach 11): an overworld death by an entity makes its place a
+    /// danger (`Plan::dangers`) for this many ticks, within `death_radius`: no mining target
+    /// there. Absent: off (the control arm).
+    #[serde(default)]
+    pub death_hold: Option<u64>,
+    #[serde(default)]
+    pub death_radius: Option<f64>,
 }
 
 /// The rules from the compiled-in file.
@@ -610,6 +617,9 @@ pub struct RecoverState {
     /// The bed at the work (`spawn_bed`, approach 10).
     #[serde(default)]
     pub spawn_bed: crate::spawn_bed::SpawnBed,
+    /// Deaths' places held as dangers (approach 11).
+    #[serde(default)]
+    pub held_places: u32,
 }
 
 fn fmt_cell(c: Cell) -> String {
@@ -771,6 +781,36 @@ impl Plan {
         }
     }
 
+    /// The death's place held as a danger (approach 11): races 47079448133, 47115106707,
+    /// 47241013581 and 47254821319 had 39 deaths after a first, 24 of them within 32 blocks of
+    /// the death before (the respawned bot, with nothing, mined its way back to the cave that
+    /// killed it). An overworld death by an entity puts its place in `dangers` for
+    /// `[danger] death_hold` ticks within `death_radius`: mining and iron targets there are
+    /// refused (`Plan::refused_now`). The recovery trip's own walk is not held by it.
+    fn recover_hold_place(&mut self, rules: &Rules, died: &DiedAt, tick: u64) {
+        let (Some(hold), Some(r)) = (rules.danger.death_hold, rules.danger.death_radius) else {
+            return;
+        };
+        let Some(by) = died.by.as_ref() else {
+            return;
+        };
+        if died.dimension != crate::stronghold::OVERWORLD {
+            return;
+        }
+        let at = path::feet_cell(died.pos);
+        self.dangers.retain(|(_, until, _)| tick < *until);
+        self.dangers.push((at, tick + hold, r));
+        self.recover.held_places += 1;
+        self.note(
+            tick,
+            format!("death's place held at {}", fmt_cell(at)),
+            format!(
+                "killed by {by}: no mining target within {r} for {hold} ticks (held {} of the run)",
+                self.recover.held_places
+            ),
+        );
+    }
+
     /// A death not yet judged: judged, noted, and a trip begun when taken.
     fn recover_judge(&mut self, w: &World, rules: &Rules, tick: u64) {
         let Some(died) = w.died_at.clone() else {
@@ -787,6 +827,7 @@ impl Plan {
         }
         self.recover.judged = Some(died.server_tick);
         self.recover.deaths += 1;
+        self.recover_hold_place(rules, &died, tick);
         // A way back from before this death leads from a place the body has left.
         self.recover.back = None;
         let place = fmt_cell(path::feet_cell(died.pos));
