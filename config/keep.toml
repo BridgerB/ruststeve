@@ -58,10 +58,16 @@ during = [["nether", 16]]
 [[item]]
 name = "feather"
 needs = [["bow_armed", 16], ["win", 16]]
+# The Nether leg uses them too (issue 76, bow-mobs wall 20): the bow and arrows for the blaze fight
+# are made on the way from what is held. Typecraft 47259116950 b06 stashed its 1 string and 2
+# feathers in the home chest before the portal and went in with 6 arrows and no bow.
+during = [["nether", 16]]
 
 [[item]]
 name = "string"
 needs = [["bow_armed", 8], ["win", 8]]
+# The Nether leg too (wall 20, above): 3 make the bow; the kit keeps what it holds.
+during = [["nether", 8]]
 
 # Never used by any stage (the old list's 0s): blaze wall 13's stone kinds and drops, and the
 # hunt's by-products (overworld-leg wall 10: eggs, wool and the like filled a cook-site pack).

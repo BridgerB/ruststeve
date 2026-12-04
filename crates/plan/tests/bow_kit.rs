@@ -394,6 +394,134 @@ fn the_flow_closing_the_kit_writes_its_reason_once() {
     assert!(q.bow_kit.ended.is_none());
 }
 
+// Wall 13: typecraft 47181744888 b08 held 4 string and 2 arrows to the cap with no bow; its
+// "no bow on the way (no wood underground)" held for good and its table was 100 off.
+#[test]
+fn three_string_and_no_wood_walk_to_a_table_further_off_and_retry_later() {
+    let mut w = ready_world();
+    let col = Arc::new(Column {
+        min_y: 0,
+        sections: {
+            let mut s = vec![section(BlockKind::Dirt); 4];
+            s.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+            s
+        },
+    });
+    for x in 3..=6 {
+        for z in -2..=2 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for s in [9, 12] {
+        w.inventory.slots.remove(&s);
+    }
+    w.inventory.slots.insert(13, (ItemKind::String, 3));
+    // A roof: under ground, as b08 was.
+    set(&mut w, (0, 67, 0), BlockKind::Stone);
+    set(&mut w, (80, 64, 0), BlockKind::CraftingTable);
+    let seen = memory::Seen::check(
+        "minecraft:overworld",
+        (80, 64, 0),
+        state(BlockKind::CraftingTable),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: to the table at (80, 64, 0) for the bow"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.table_walks, 1);
+    // With no table in reach the verdict is said, held bow_retry (2,400) ticks, then tried again.
+    let mut w2 = ready_world();
+    for s in [9, 12] {
+        w2.inventory.slots.remove(&s);
+    }
+    w2.inventory.slots.insert(13, (ItemKind::String, 3));
+    set(&mut w2, (0, 67, 0), BlockKind::Stone);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    let _ = p.bow_kit_string_step(&w2, 100);
+    let said = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("bow kit: no bow on the way"))
+            .count()
+    };
+    assert_eq!(said(&p), 1, "{:?}", told(&p));
+    let _ = p.bow_kit_string_step(&w2, 2000);
+    assert_eq!(said(&p), 1, "{:?}", told(&p));
+    let _ = p.bow_kit_string_step(&w2, 2600);
+    assert_eq!(said(&p), 2, "{:?}", told(&p));
+}
+
+// Wall 18: the readiness stock. An ended kit with string held is begun again once before ready.
+#[test]
+fn string_held_at_the_readiness_stock_begins_the_ended_kit_again_once() {
+    let mut w = ready_world();
+    w.inventory.slots.insert(13, (ItemKind::String, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.begun = Some(10);
+    p.bow_kit.ended = Some(50);
+    p.bow_kit.why = Some("clock out".to_owned());
+    p.bow_kit.night_from = Some(40);
+    assert!(p.bow_kit_reopen(&w, 100));
+    assert!(p.bow_kit.ended.is_none());
+    assert_eq!(p.bow_kit.begun, Some(100));
+    assert!(p.bow_kit.night_from.is_none());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: begun again before ready" && e.why.contains("clock out")),
+        "{:?}",
+        told(&p)
+    );
+    // Once a run.
+    p.bow_kit.ended = Some(200);
+    assert!(!p.bow_kit_reopen(&w, 300));
+    // Its own clock (6,000), not the kit's 12,000.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.bow_kit.ended = Some(50);
+    assert!(p.bow_kit_reopen(&w, 100));
+    let _ = p.bow_kit_task(&w, 6200);
+    assert_eq!(
+        p.bow_kit.why.as_deref(),
+        Some("clock out"),
+        "{:?}",
+        told(&p)
+    );
+    // No string and no bow: nothing to begin again.
+    let bare = ready_world();
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(!q.bow_kit_reopen(&bare, 100));
+    // A bow short of arrows: begun again; a bow with the kit's arrows: not.
+    let mut b = ready_world();
+    b.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    b.inventory.slots.insert(14, (ItemKind::Arrow, 4));
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(q.bow_kit_reopen(&b, 100));
+    b.inventory.slots.insert(14, (ItemKind::Arrow, 16));
+    let mut q = Plan::with_table(Aim::Race, table());
+    q.bow_kit.ended = Some(50);
+    assert!(!q.bow_kit_reopen(&b, 100));
+}
+
 #[test]
 fn after_the_kit_a_cobweb_on_the_way_down_is_cut_before_the_nether() {
     let mut w = ready_world();
@@ -1184,6 +1312,33 @@ fn an_explore_walk_not_found_is_noted_and_not_spent() {
 
 // ---- 4d, main's decision 2026-12-02: string is opportunistic, the run never idles for it
 
+// Wall 16: far-fortress 47227445477 b04 hunted one spider 109 times for no string.
+#[test]
+fn a_spider_hunted_three_times_is_left_alone() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for i in 0..3 {
+        let t = p.string_hunt(&w, 100 + i * 20);
+        assert!(matches!(t, Some(Some(Task::Hunt(_)))), "{i}: {t:?}");
+    }
+    assert!(
+        matches!(p.string_hunt(&w, 200), Some(None)),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.refused_prey.contains(&51));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string hunts spent on Spider 51"
+                && e.why.starts_with("3 hunts, no string")),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.string_chance(&w, 220).is_none());
+}
+
 #[test]
 fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
     // Under a roof by day (no clock): dark enough, a spider 5 off in sight.
@@ -1195,7 +1350,7 @@ fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
         p.string_chance(&w, 100).map(|x| (x.0, x.1)),
         Some((51, EntityKind::Spider))
     );
-    let Some(Some(h)) = p.string_hunt(&w, 100) else {
+    let Some(Some(Task::Hunt(h))) = p.string_hunt(&w, 100) else {
         panic!("{:?}", told(&p));
     };
     assert_eq!(h.prey, 51);
@@ -1216,6 +1371,115 @@ fn a_seen_spider_in_the_dark_is_taken_off_task_by_any_task() {
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
     let mut p = Plan::with_table(Aim::Race, table());
     assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
+}
+
+// Wall 15: most spiders in reach were "not in sight"; a heard one is a place to cut toward.
+#[test]
+fn a_spider_heard_and_not_seen_is_tunnelled_toward_once_a_sound() {
+    let mut w = night_world();
+    // Its place, sealed in rock under the feet: the sound is all the bot has.
+    let deep = cave(&mut w, (5, 54, 0));
+    w.step(&Event::Packet(S2c::Sound {
+        sound: protocol::SoundRef::Inline("minecraft:entity.spider.ambient".to_owned()),
+        source: 5,
+        pos: deep,
+        volume: 1.0,
+        pitch: 1.0,
+    }));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_none());
+    assert!(p.bow_kit.heard.is_some(), "{:?}", told(&p));
+    let t = p.string_hunt(&w, 100);
+    assert!(
+        matches!(t, Some(Some(Task::Stairs(_)))),
+        "{t:?} {:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.heard_tunnels, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string tunnel toward a heard spider at (5, 54, 0)"),
+        "{:?}",
+        told(&p)
+    );
+    // The same sound is spent: no second tunnel from it.
+    p.task = Task::Idle;
+    assert!(p.string_chance(&w, 120).is_none());
+    assert!(p.bow_kit.heard.is_none(), "{:?}", told(&p));
+}
+
+// Wall 17: far-fortress 47227445477 b00 tunnelled toward a spider in a nest it could hear.
+#[test]
+fn a_spider_heard_in_a_heard_crowd_is_not_tunnelled_toward_and_the_refusal_noted() {
+    let mut w = night_world();
+    let deep = cave(&mut w, (5, 54, 0));
+    let hear = |w: &mut World, name: &str, pos: [f64; 3]| {
+        w.step(&Event::Packet(S2c::Sound {
+            sound: protocol::SoundRef::Inline(format!("minecraft:{name}")),
+            source: 5,
+            pos,
+            volume: 1.0,
+            pitch: 1.0,
+        }));
+    };
+    // Steps, and two calls from one place, are one mob: no crowd yet.
+    hear(&mut w, "entity.zombie.step", [9.5, 54.0, 0.5]);
+    hear(&mut w, "entity.zombie.step", [9.5, 54.0, 4.5]);
+    hear(&mut w, "entity.skeleton.ambient", [5.5, 54.0, 6.5]);
+    hear(&mut w, "entity.skeleton.ambient", [6.5, 54.0, 6.5]);
+    let r = bow_kit::parse(bow_kit::GOALS_TOML).unwrap();
+    assert_eq!(bow_kit::heard_crowd(&w, &r, deep), 1);
+    hear(&mut w, "entity.zombie.ambient", [5.5, 54.0, -6.5]);
+    hear(&mut w, "entity.spider.ambient", deep);
+    assert_eq!(bow_kit::heard_crowd(&w, &r, deep), 3);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_none());
+    assert!(p.bow_kit.heard.is_some(), "{:?}", told(&p));
+    let t = p.string_hunt(&w, 100);
+    assert!(t.is_none(), "{t:?} {:?}", told(&p));
+    assert_eq!(p.bow_kit.heard_tunnels, 0);
+    assert_eq!(p.bow_kit.crowd_refused, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string refused, a crowd heard about a heard spider"),
+        "{:?}",
+        told(&p)
+    );
+    // The nest's next call within 5 s asks nothing again.
+    hear(&mut w, "entity.spider.ambient", deep);
+    assert!(p.string_chance(&w, 120).is_none());
+    assert!(p.bow_kit.heard.is_none(), "{:?}", told(&p));
+}
+
+// Wall 11: the fcc65bb9 races met spiders in reach and took none, with nothing noted.
+#[test]
+fn a_spider_in_reach_passed_is_noted_once_with_its_gate() {
+    let passed = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        assert!(p.string_chance(w, 100).is_none(), "{why}");
+        assert!(p.string_chance(w, 120).is_none(), "{why}");
+        let notes: Vec<_> = p
+            .events
+            .iter()
+            .filter(|e| e.what == "bow kit: spider in reach passed, Spider 51")
+            .map(|e| e.why.clone())
+            .collect();
+        assert_eq!(notes.len(), 1, "{why}: {:?}", told(&p));
+        assert!(notes[0].starts_with(why), "{why}: {notes:?}");
+    };
+    let mut w = ready_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    passed(&w, "daylight under the open sky");
+    let mut w = night_world();
+    let deep = cave(&mut w, (5, 50, 0));
+    add(&mut w, 51, EntityKind::Spider, deep);
+    passed(&w, "not in sight");
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Creeper, [-5.5, 64.0, 0.5]);
+    passed(&w, "a Creeper 6 off");
 }
 
 #[test]
@@ -1249,6 +1513,135 @@ fn no_string_off_task_by_day_in_the_open_out_of_sight_out_of_reach_or_unguarded(
     add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
     w.inventory.slots.insert(13, (ItemKind::String, 3));
     none(&w, "3 string held");
+}
+
+// ---- Wall 9: every spider met in string reach on the Dec 3 races came before the iron armour.
+
+fn unarmoured_night() -> World {
+    let mut w = night_world();
+    for s in [5, 6, 7] {
+        w.inventory.slots.remove(&s);
+    }
+    w.inventory.slots.insert(36, (ItemKind::StoneSword, 1));
+    w
+}
+
+#[test]
+fn without_the_iron_armour_a_lone_spider_is_taken_with_a_stone_sword_and_health() {
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let Some(Some(Task::Hunt(h))) = p.string_hunt(&w, 100) else {
+        panic!("{:?}", told(&p));
+    };
+    assert_eq!(h.prey, 51);
+    assert_eq!(p.bow_kit.unarmoured, 1);
+    assert!(
+        p.events.iter().any(
+            |e| e.what == "bow kit: string taken off-task, unarmoured (health 20)"
+                && e.why.starts_with("hunt Spider 51, 5 off, by night")
+        ),
+        "{:?}",
+        told(&p)
+    );
+}
+
+// Wall 10: the 570cc73f races' 8 spider hunts all ended NoPath or NoStand.
+#[test]
+fn a_seen_spider_with_no_walk_is_tunnelled_toward_within_its_tries() {
+    // A pit 7 deep (past path::MAX_FALL) from x 1 to 4, the spider at its floor, seen over the lip.
+    let mut w = unarmoured_night();
+    for x in 1..=4 {
+        for z in -1..=1 {
+            for y in 57..=63 {
+                set(&mut w, (x, y, z), BlockKind::Air);
+            }
+        }
+    }
+    add(&mut w, 51, EntityKind::Spider, [3.5, 57.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.string_hunt(&w, 100);
+    let Some(Some(Task::Stairs(st))) = t else {
+        panic!("{t:?} {:?}", told(&p));
+    };
+    assert_eq!(p.bow_kit.tunnels, 1);
+    assert_eq!(p.bow_kit.tunnel_at, Some(st.started));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string tunnel toward Spider 51"
+                && e.why
+                    .starts_with("8 off, no walk; try 1 of 4, stretch 1 of 24")),
+        "{:?}",
+        told(&p)
+    );
+    // While its stretch runs, no new chance cuts it.
+    p.task = Task::Stairs(st);
+    assert!(p.string_chance(&w, 120).is_none(), "{:?}", told(&p));
+    // Its tries spent: the spider is refused as before.
+    p.task = Task::Idle;
+    p.bow_kit.tunnel_tries = vec![(51, 4)];
+    assert!(
+        matches!(p.string_hunt(&w, 140), Some(None)),
+        "{:?}",
+        told(&p)
+    );
+    assert!(p.refused_prey.contains(&51));
+}
+
+#[test]
+fn without_the_iron_armour_no_spider_unguarded_each_refusal_noted_once() {
+    let refused = |w: &World, why: &str| {
+        let mut p = Plan::with_table(Aim::Race, table());
+        assert!(p.string_chance(w, 100).is_none(), "{why}");
+        assert!(p.string_chance(w, 120).is_none(), "{why}");
+        let notes: Vec<_> = p
+            .events
+            .iter()
+            .filter(|e| e.what.starts_with("bow kit: string chance refused"))
+            .map(|e| e.why.clone())
+            .collect();
+        assert_eq!(notes.len(), 1, "{why}: {:?}", told(&p));
+        assert!(notes[0].starts_with(why), "{why}: {notes:?}");
+    };
+    let mut w = unarmoured_night();
+    w.inventory.slots.remove(&36);
+    w.inventory.slots.remove(&37);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "no weapon held");
+    // A stone pickaxe only: 6 swings at 1.2 a second, 100 ticks, 5 spider hits of 2.
+    let mut w = unarmoured_night();
+    w.inventory.slots.remove(&36);
+    w.player.health = Some(16.0);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "a StonePickaxe fight costs 10 of 16");
+    let mut w = unarmoured_night();
+    w.inventory.slots.remove(&36);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(
+        p.string_chance(&w, 100).is_some(),
+        "a stone pickaxe at full health: {:?}",
+        told(&p)
+    );
+    let mut w = unarmoured_night();
+    w.player.health = Some(14.0);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    refused(&w, "health 14 under 16");
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::CaveSpider, [5.5, 64.0, 0.5]);
+    refused(&w, "a cave spider (poison)");
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    add(&mut w, 52, EntityKind::Zombie, [-9.5, 64.0, 0.5]);
+    refused(&w, "Zombie 52 seen 10 off");
+    // A zombie out of sight in a sealed cave is not a guard's (no X-ray for entities).
+    let mut w = unarmoured_night();
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    let deep = cave(&mut w, (-5, 50, 0));
+    add(&mut w, 52, EntityKind::Zombie, deep);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
 }
 
 // Wall 5: 76 of 99 cobweb cuts of the Dec 2 spawn races were made with no sword and dropped nothing.

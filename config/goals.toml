@@ -1715,6 +1715,57 @@ climb_block_ticks = 90
 # follow range (the default mob FOLLOW_RANGE of 16; not re-read from the 26.1.2 jar), so it is one that
 # would come at the bot anyway; a guess at the detour, judged on the paired races.
 string_reach = 16.0
+# Wall 9 (docs/problems/bow-mobs.md): on the Dec 3 typecraft and far-fortress races every spider
+# met within string_reach (31 of 31) came before the iron armour was worn, so the armour guard
+# let none be taken. Without the armour a lone seen spider is taken with the health at or over
+# this and a weapon whose fight leaves the health over danger_health (bow_kit::spider_fight_cost:
+# the swings to take the spider's 16 health with the hardest-hitting item held, at its attack
+# speed, against the spider's hits in that time). The race bots carry pickaxes and an axe, no
+# sword, before the iron sword (race 47117705402: 6 of 6 spiders refused "no sword"). 16: a
+# judgement, judged on the paired races.
+string_health = 16.0
+# ... and no other hostile seen within this: a spider's own follow range (string_reach above).
+string_crowd = 16.0
+# A spider's hit and the ticks between its hits: the 26.1.2 jar's monster attack damage 2
+# (Monster.createMonsterAttributes; normal difficulty takes it as is) and MeleeAttackGoal's 20
+# ticks between attacks (not re-read from the jar). With a stone pickaxe (3 a hit, 1.2 swings a
+# second) the fight is 6 swings, 100 ticks, 5 spider hits: 10, so it needs the health at 19 or
+# more; a stone sword's is 4 swings, 50 ticks, 6.
+spider_hit = 2.0
+spider_hit_ticks = 20.0
+# Wall 10: a seen spider with no walk to it is tunnelled toward, a stretch at a time (tunnel.rs
+# STRETCH steps), at most this many stretches a run and string_tunnel_tries a spider. The
+# 570cc73f races' 8 spider hunts all ended NoPath or NoStand; the spiders stayed 9 to 16 off for
+# thousands of ticks (far-fortress b11). 4 a spider, 24 a run: judgements, judged on the races.
+string_tunnels = 24
+string_tunnel_tries = 4
+# Wall 13: "no bow on the way" (no table, no wood) held for good, so typecraft 47181744888 b08 kept
+# 4 string and 2 arrows from 40,280 to the cap with no bow; its last table was 100 off. The verdict
+# now holds this long (2 game minutes, a judgement) before the bow is tried again ...
+bow_retry = 2400
+# ... and a table remembered within this (and beyond the row's own TABLE_SEARCH, 64) is walked to,
+# on a found route. 128: twice the table search, a judgement.
+bow_table_reach = 128.0
+# Wall 16: string hunts of one spider before it is left alone. Far-fortress 47227445477 b04 hunted
+# one spider 109 times from 11,520 to 43,320, each hunt cut by a defend backing off it (3.5 over
+# the eye), for no string. 3: a kill takes 4 to 6 swings and a hunt cut once can still land; a
+# judgement.
+string_hunt_tries = 3
+# Wall 17: no string hunt or tunnel toward a place with this many hostiles heard within string_crowd
+# of it in 5 s (sounds clustered 3 apart, steps left out). Far-fortress 47227445477 b00 tunnelled
+# toward a spider with spiders heard at 5, 7, 11, 13 and 14 off in the 260 ticks before, met six
+# melee foes within 6 and died. 3: two spiders are a fight a stone sword wins over danger, three
+# are the nest; a judgement.
+string_heard_crowd = 3
+# Wall 18, the readiness stock (director, Dec 3 7:35 PM: no snapshot holds a bow-holding bot at
+# the Nether; a player makes the bow before the portal): an ended kit is begun again once before
+# ready with this much string held (any: string comes in ones and twos off-task), or a bow short of
+# `arrows`. Typecraft 47244713296 b11 made a bow at 14,560 from string picked up and held it with
+# no arrows to its death at 30,200.
+ready_string = 1
+# Its clock: 6,000 ticks (5 minutes), half the kit's own `ticks`, a judgement: a chicken or two and
+# a gravel dig at the surface, where the kit's first run had spent its clock or its wait.
+ready_bow_ticks = 6000
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.
