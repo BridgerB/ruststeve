@@ -96,6 +96,11 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** race 47393935091 (far-fortress, from a Nether snapshot, 8 bots): 35 cream hunts in 6 bots, no kill: 25 ended `NoProgress` (200 ticks without getting closer), 5 `NoPath`, 1 `Lost`, 4 were cut. b06 hunted one cube six times while digging toward it; b07 hunted one cube 21 blocks off six times standing still on one cell of a basalt delta (its explore failed `NoProgress` there too).
 - **Fix 1 (b4771531):** a cube hunted `CUBE_HUNTS` (2) times is refused and the next one in sight hunted, noted "cream hunt: cube N given up". Test `a_cube_hunted_twice_is_given_up`.
 
+## Wall 14. Typecraft glass and no table (85h)
+- **Needs:** a second world (typecraft) at the fortress with water bottles; the typecraft rods_7 snapshot of race 47381924405 holds none (race 47420241827: all 8 bots "brewing over: no water bottle or awkward potion held" at tick 100).
+- **Recorded failure:** race 47351418118 (typecraft, from the gear snapshot of race 47259116950, the lineage behind that rods_7): b01 dug 3 sand and smelted 3 glass by 26,780 holding 6 oak logs, no planks and no table (it had used its table at 19,280). The bottle step returned nothing, unnoted, to the end of the run (it ended trapped in water at 50,240).
+- **Fix (85h):** glass held and no table at hand or held: four planks make a table ("craft a crafting table for glass bottles"), a log held makes planks ("glass bottles: planks for a table"), and with neither the wait is noted ("glass bottles wait for a table"). Test `glass_with_no_table_makes_one_of_wood`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.

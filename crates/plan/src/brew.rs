@@ -930,9 +930,12 @@ pub struct Leg {
     pub wart_held_noted_at: u64,
     #[serde(default)]
     pub wart_cover_walks: u32,
-    /// Issue 85h: the next tick a Nether-wood leg held for a shooter or a spawner may be noted.
+    /// Issue 85h: the next tick a Nether-wood leg held for a shooter or a spawner may be noted,
+    /// and the next a bottle craft waiting for a table may.
     #[serde(default)]
     pub forest_held_noted_at: u64,
+    #[serde(default)]
+    pub bottles_table_noted_at: u64,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -2721,6 +2724,36 @@ impl crate::Plan {
                 return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
             }
             if craft::count(w, ItemKind::CraftingTable) == 0 {
+                // Issue 85h: no table at hand or held: one from four planks, the planks from a
+                // log held (both in the 2x2 grid). Race 47351418118's typecraft b01 smelted its
+                // three glass at 26,780 holding 6 oak logs and no table, and waited here, unnoted,
+                // to the end of the run (potions.md wall 14).
+                if let Some(r) = recipe_for(ItemKind::CraftingTable)
+                    && planks_held(w) >= 4
+                {
+                    self.note(
+                        tick,
+                        "craft a crafting table for glass bottles".to_owned(),
+                        format!("{} planks held", planks_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                if let Some(r) = planks_recipe(w) {
+                    self.note(
+                        tick,
+                        "glass bottles: planks for a table".to_owned(),
+                        format!("{} logs held", crate::base::logs_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                if tick >= self.potions.bottles_table_noted_at {
+                    self.potions.bottles_table_noted_at = tick + WAIT_NOTE_TICKS;
+                    self.note(
+                        tick,
+                        "glass bottles wait for a table".to_owned(),
+                        format!("{glass} glass, {} planks, no log held", planks_held(w)),
+                    );
+                }
                 return None;
             }
             let p = crate::place::Place::new(B::CraftingTable, tick)?;
@@ -3222,6 +3255,37 @@ mod tests {
         give(&mut w, 38, ItemKind::CraftingTable, 1);
         assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Place(_))));
         assert!(p.potions.bottles_table);
+    }
+
+    /// Issue 85h: glass held and no table: a log held is made planks, four planks a table;
+    /// with neither, the wait is noted (race 47351418118's b01 waited unnoted with 6 logs held).
+    #[test]
+    fn glass_with_no_table_makes_one_of_wood() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Glass, 3);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "no wood");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass bottles wait for a table"))
+        );
+        give(&mut w, 38, ItemKind::OakLog, 6);
+        assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Craft(_))));
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass bottles: planks for a table"))
+        );
+        w.inventory.slots.remove(&38);
+        give(&mut w, 38, ItemKind::OakPlanks, 4);
+        assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Craft(_))));
+        assert!(p.events.iter().any(|e| {
+            e.what
+                .starts_with("craft a crafting table for glass bottles")
+        }));
     }
 
     /// Issue 85b: the tasks' ticks past the cap end the bottles for the run.
