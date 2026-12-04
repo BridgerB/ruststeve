@@ -90,6 +90,11 @@ pub struct Rules {
     /// brewing, no drink, no extra rods (the control arm).
     #[serde(default)]
     pub off: bool,
+    /// Issue 85c: the fortress walked for wart: walks, and the reach of the floors chosen.
+    #[serde(default)]
+    pub wart_walks: u32,
+    #[serde(default)]
+    pub wart_search_reach: i32,
 }
 
 impl Rules {
@@ -672,6 +677,14 @@ pub const DETOUR_TASKS: u32 = 30;
 const BOTTLE_TASK_TICKS: u64 = 1_200;
 /// Our own: smelts of the glass begun before the bottles are given up.
 const BOTTLE_SMELTS: u32 = 3;
+/// Our own: a wart search's walk goes this far on the plane from every cell walked from or to
+/// before (a corridor's look reaches past it).
+const WART_SEARCH_APART: i32 = 16;
+/// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
+/// span about a dozen).
+const WART_SEARCH_HEIGHT: i32 = 8;
+/// Our own: floors asked for a route each wart search (`hunt::CANDIDATES`' budget).
+const WART_SEARCH_TRIES: usize = 4;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -774,6 +787,11 @@ pub struct Leg {
     pub pour: Option<Cell>,
     #[serde(default)]
     pub pours: u32,
+    /// Issue 85c: walks of the fortress for wart, and the cells walked from and to.
+    #[serde(default)]
+    pub wart_walks: u32,
+    #[serde(default)]
+    pub wart_walked: Vec<Cell>,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1025,9 +1043,13 @@ impl crate::Plan {
             return Some(t);
         }
         if water > 0 && craft::count(w, ItemKind::NetherWart) == 0 {
-            let reach = self.potions.rules.sand_reach;
+            // Issue 85c: wart seen within `wart_reach` (85b asked `sand_reach`, 12: a garden room
+            // is rarely that near the way in).
+            let reach = self.potions.rules.wart_reach;
             let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
-            let (c, t) = self.walk_to_dig(w, &seen, tick)?;
+            let Some((c, t)) = self.walk_to_dig(w, &seen, tick) else {
+                return self.wart_search(w, tick);
+            };
             self.potions.tasks += 1;
             self.note(
                 tick,
@@ -1035,6 +1057,90 @@ impl crate::Plan {
                 format!("{} seen within {reach}, before the rods", seen.len()),
             );
             return Some(t);
+        }
+        None
+    }
+
+    /// Issue 85c: nether wart grows only in a fortress's garden rooms, and none is near the way
+    /// in (far-fortress: the one garden in its loaded chunks, 40 plants at (-46, 60, -398), is 80
+    /// blocks from the spawner and 68 from the fortress snapshot's feet; races 47260065244 and
+    /// 47261274813 ended "no nether wart seen with a walk to it"). With the fortress reached and
+    /// no wart seen, the fortress is walked: to a nether brick floor seen (strict no X-ray) within
+    /// `wart_search_reach`, the farthest from the feet that is `WART_SEARCH_APART` from every
+    /// cell walked to before, on a found route; at most `wart_walks` walks, over `engage_health`.
+    fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        let rules = &self.potions.rules;
+        if self.potions.wart_walks >= rules.wart_walks
+            || w.stage_reached
+                .is_none_or(|s| s < world::stage::Stage::Fortress)
+        {
+            return None;
+        }
+        let survival = self.table.as_ref()?.survival.clone();
+        if w.player.health? < survival.engage_health.max(survival.danger_health) {
+            return None;
+        }
+        let body = w.body?;
+        let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        let r = rules.wart_search_reach;
+        let at = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+        let air = |c: Cell| matches!(at(c), Some(B::Air | B::CaveAir));
+        let apart = |c: Cell| {
+            self.potions.wart_walked.iter().all(|v| {
+                let (dx, dz) = (v.0 - c.0, v.2 - c.2);
+                dx * dx + dz * dz >= WART_SEARCH_APART * WART_SEARCH_APART
+            })
+        };
+        let mut floors: Vec<(i32, Cell)> = Vec::new();
+        for dx in -r..=r {
+            for dz in -r..=r {
+                for dy in -WART_SEARCH_HEIGHT..=WART_SEARCH_HEIGHT {
+                    let c = (fx + dx, fy + dy, fz + dz);
+                    let stand = (c.0, c.1 + 1, c.2);
+                    if at(c) == Some(B::NetherBricks)
+                        && air(stand)
+                        && air((c.0, c.1 + 2, c.2))
+                        && apart(stand)
+                        && !self.refused_now(stand, tick)
+                    {
+                        floors.push((dx * dx + dz * dz, stand));
+                    }
+                }
+            }
+        }
+        floors.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let total = floors.len();
+        for (_, stand) in floors
+            .into_iter()
+            .filter(|(_, s)| crate::seen::exposed(w, (s.0, s.1 - 1, s.2)))
+            .take(WART_SEARCH_TRIES)
+        {
+            let goal = crate::path::Goal::Near {
+                pos: stand,
+                range: 2.0,
+            };
+            let mut walk = Walk::new(stand, goal, crate::walk::Arrive::Goal, tick);
+            if !(walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found)) {
+                self.refuse(stand, tick);
+                continue;
+            }
+            self.potions.wart_walks += 1;
+            self.potions.tasks += 1;
+            self.potions.wart_walked.push((fx, fy, fz));
+            self.potions.wart_walked.push(stand);
+            self.walks += 1;
+            self.note(
+                tick,
+                format!("wart search: walk the fortress to {stand:?}"),
+                format!(
+                    "no wart seen within {}; {total} brick floors apart within {r}; walk {} of {}",
+                    self.potions.rules.wart_reach,
+                    self.potions.wart_walks,
+                    self.potions.rules.wart_walks
+                ),
+            );
+            return Some(Task::Explore(walk));
         }
         None
     }

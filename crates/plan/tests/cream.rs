@@ -25,7 +25,11 @@ fn section(k: BlockKind) -> Section {
 /// Netherrack up to y 64, air over it, chunks -4 to 4 of the Nether; the bot at (0.5, 64, 0.5)
 /// at full health, holding one water bottle (slot 36).
 fn nether() -> World {
-    let mut sections: Vec<Section> = (0..4).map(|_| section(BlockKind::Netherrack)).collect();
+    nether_of(BlockKind::Netherrack)
+}
+
+fn nether_of(floor: BlockKind) -> World {
+    let mut sections: Vec<Section> = (0..4).map(|_| section(floor)).collect();
     sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
     let col = Arc::new(Column { min_y: 0, sections });
     let mut w = World::new();
@@ -157,4 +161,32 @@ fn a_cube_in_sight_is_hunted_for_cream() {
     let mut p = race_plan();
     run(&mut w, &mut p, 3);
     assert_eq!(p.potions.cream_hunts, 0, "{:#?}", notes(&p));
+}
+
+/// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
+/// fortress is walked for a garden room, noted and counted; before the fortress stage, not.
+#[test]
+fn no_wart_seen_in_the_fortress_walks_it() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    assert_eq!(p.potions.wart_walks, 0, "{:#?}", notes(&p));
+
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("wart search: walk the fortress to")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_walks, 1);
 }

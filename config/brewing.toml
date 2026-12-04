@@ -55,6 +55,12 @@ wart_reach = 48.0
 # six hunts give at least one cream about 82% of the time (1 - 0.75^6), and bound the time spent.
 cream_reach = 24.0
 cream_hunts = 6
+# Issue 85c. Our own: with the fortress reached and no wart seen, the fortress is walked for a
+# garden room: at most `wart_walks` walks, each to a brick floor seen within `wart_search_reach`
+# blocks on the plane (far-fortress's one garden is 68 blocks from the fortress snapshot's feet:
+# three or four walks of up to 32).
+wart_walks = 8
+wart_search_reach = 32
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
 # (the control arm's ref sets it; the ledger says "potions off" once).
 off = false
