@@ -330,7 +330,39 @@ fn no_wart_tunnel_on_unsafe_ground() {
     );
     assert_eq!(p.potions.wart_tunnels, 0, "{all:#?}");
     assert!(p.potions.wart_tunnel.is_none(), "{all:#?}");
+    // Every cell within the cover radius is in the spawner's quiet range: no cover to walk to.
+    assert_eq!(p.potions.wart_cover_walks, 0, "{all:#?}");
     assert!(!all.iter().any(|n| n.contains("brewing over")), "{all:#?}");
+}
+
+/// Issue 85g: a held tunnel walks to the nearest cover (out of the spawner's quiet range), so it
+/// begins from about where it was chosen instead of the bot being walked off by the next leg
+/// (race 47378200547's b00, held 16 blocks from the spawner, tunnelled the other way from afar).
+#[test]
+fn a_held_wart_tunnel_walks_to_cover() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (16, 64, 0),
+        state: state(BlockKind::Spawner),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::cover::unsafe_to_work(&w).is_some());
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.wart_pick_wanted = true;
+    p.potions.wart_pick_floors = vec![(-30, 64, 0)];
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("wart tunnel held: to cover at")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.wart_cover_walks, 1, "{all:#?}");
+    assert_eq!(p.potions.wart_tunnels, 0, "{all:#?}");
 }
 
 /// Issue 85d: no brick floor in sight, the empty wart searches of a few ticks count once, so the

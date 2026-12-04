@@ -704,6 +704,10 @@ const WART_SEARCH_STRIDE: usize = 2;
 /// 14 blocks of netherrack, every walk west ended Partial within the far walk's 40,000 nodes, and
 /// the only walked way (200,000 nodes) ran 431 cells round by z -526; a tunnel is about 60.
 const WART_TUNNELS: u32 = 3;
+/// Our own: walks to cover a held wart tunnel may take in a leg (`wart_dig_held`), and the
+/// cover cells routed to for one (defend's `COVER_TRIES` is the same idea, per retreat).
+const WART_COVER_WALKS: u32 = 8;
+const WART_COVER_TRIES: usize = 4;
 /// Our own: within this of the tunnel's floor (on the plane) it is reached (`stronghold`'s 4).
 const WART_TUNNEL_NEAR: f64 = 4.0;
 /// Our own: the longest tunnel a wart search begins, in steps (a stair or a level cut each). The
@@ -908,9 +912,12 @@ pub struct Leg {
     /// Issue 85c: the next tick a held cream hunt may be noted.
     #[serde(default)]
     pub cream_held_noted_at: u64,
-    /// Issue 85g: the next tick a wart search held for a shooter or a spawner may be noted.
+    /// Issue 85g: the next tick a wart search held for a shooter or a spawner may be noted, and
+    /// the walks to cover a held tunnel took.
     #[serde(default)]
     pub wart_held_noted_at: u64,
+    #[serde(default)]
+    pub wart_cover_walks: u32,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -1284,12 +1291,16 @@ impl crate::Plan {
     /// shooter sees the body or a spawner is awake beside it (`cover::unsafe_to_work`, the rule
     /// standing work already keeps). Walks still go: they lead off such ground. A tunnel is
     /// minutes of digging in one place: race 47365956794's b03 routed its tunnel again at tick
-    /// 2,420 with a blaze in touch and 8 in range, and burned to death at 3,960. Noted at most
-    /// every `WAIT_NOTE_TICKS`; the leg waits (`wart_search_waits`), it does not end.
-    fn wart_dig_held(&mut self, w: &World, tick: u64) -> bool {
-        let Some(why) = crate::cover::unsafe_to_work(w) else {
-            return false;
-        };
+    /// 2,420 with a blaze in touch and 8 in range, and burned to death at 3,960. `None` when the
+    /// ground is safe; else `Some` of a walk to the nearest cover cell (`cover::cover_cells`:
+    /// unseen and out of every spawner's quiet range, within `COVER_RADIUS`), at most
+    /// `WART_COVER_WALKS` a leg, so the tunnel begins from about where it was chosen: a hold that
+    /// only waited let the next leg walk the bot off (race 47378200547's b00, held 16 blocks from
+    /// the spawner at the west end of its wing, walked east, and tunnelled east from there; the
+    /// off arm's b00 tunnelled west from that spot to the garden). Noted at most every
+    /// `WAIT_NOTE_TICKS`, the cover walks every time; the leg waits (`wart_search_waits`).
+    fn wart_dig_held(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
+        let why = crate::cover::unsafe_to_work(w)?;
         if tick >= self.potions.wart_held_noted_at {
             self.potions.wart_held_noted_at = tick + WAIT_NOTE_TICKS;
             self.note(
@@ -1304,7 +1315,36 @@ impl crate::Plan {
                 ),
             );
         }
-        true
+        if self.potions.wart_cover_walks >= WART_COVER_WALKS {
+            return Some(None);
+        }
+        let eyes = crate::cover::shooters(w);
+        let feet = crate::path::feet_cell(w.body?.pos);
+        let cells: Vec<Cell> = crate::cover::cover_cells(w, &eyes)
+            .into_iter()
+            .filter(|c| !self.refused_now(*c, tick))
+            .take(WART_COVER_TRIES)
+            .collect();
+        for c in cells {
+            let goal = crate::path::Goal::Block { pos: c };
+            let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+            self.refuse(c, tick);
+            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                self.potions.wart_cover_walks += 1;
+                self.potions.tasks += 1;
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("wart tunnel held: to cover at {c:?}"),
+                    format!(
+                        "{why}; from {feet:?}; cover walk {} of {WART_COVER_WALKS}",
+                        self.potions.wart_cover_walks
+                    ),
+                );
+                return Some(Some(Task::Explore(walk)));
+            }
+        }
+        Some(None)
     }
 
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -1322,8 +1362,10 @@ impl crate::Plan {
         }
         let body = w.body?;
         let (fx, fy, fz) = crate::path::feet_cell(body.pos);
-        if self.potions.wart_tunnel.is_some() && self.wart_dig_held(w, tick) {
-            return None;
+        if self.potions.wart_tunnel.is_some()
+            && let Some(t) = self.wart_dig_held(w, tick)
+        {
+            return t;
         }
         if let Some(t) = self.wart_tunnel_on(w, (fx, fy, fz), tick) {
             return Some(t);
@@ -1331,8 +1373,8 @@ impl crate::Plan {
         // Issue 85e: the pickaxe wanted for a tunnel is made first, then the tunnel is chosen
         // from the floors kept for it (a search now would find them refused).
         if self.potions.wart_pick_wanted {
-            if self.wart_dig_held(w, tick) {
-                return None;
+            if let Some(t) = self.wart_dig_held(w, tick) {
+                return t;
             }
             if let Some(t) = self.wart_pickaxe(w, tick) {
                 return Some(t);
@@ -1469,8 +1511,10 @@ impl crate::Plan {
         self.potions.wart_walked.push((fx, fy, fz));
         // Floors seen but none walked to, on unsafe ground: no tunnel from here, and no empty
         // search counted (the floors are there; the ground is what is wrong).
-        if !unwalked.is_empty() && self.wart_dig_held(w, tick) {
-            return None;
+        if !unwalked.is_empty()
+            && let Some(t) = self.wart_dig_held(w, tick)
+        {
+            return t;
         }
         // Floors seen and none walked to: the one with the shortest tunnel is tunnelled to, if that
         // is short (the wings of a fortress can be cut by rock a walk goes far round; race
