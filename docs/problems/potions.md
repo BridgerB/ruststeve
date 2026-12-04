@@ -51,6 +51,16 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Walks counted over their ground:** a walk's waypoints join the cells walked, so the next walk leaves the ground crossed (race 47287745256: walks re-crossed the east wing).
 - **Awkward with no cream:** a bot holding awkward potions and no cream used to end its brewing; it now waits (`awaiting_cream`), carries the stand, hunts a cube in sight on any later Nether leg (the endermen leg is where cubes are seen: 9 in race 47273413218), and resumes on cream held.
 
+## Wall 8. Wart held, and no table to make the stand (85d)
+- **Needs:** a crafting table at hand or held when the brewing reaches its stand (a blaze rod over three blackstone or cobblestone is a table recipe).
+- **Recorded failure:** race 47312724005 (`dev-garden`, development only): 4 of 4 bots dug nether wart at the far-fortress garden in their first 100 ticks, then "brewing over: no crafting table at hand or held". The far-fortress rods_7 bot holds 33 blackstone and 1 oak plank, no table and no logs.
+- **Fix (84217664, e4733f54):** four planks held make a table in the 2x2 grid; else the brewing waits for a table ("brewing waits for a table", `awaiting_table`) and never ends for one. While it waits, a log or stem held is made planks ("brewing: planks for a table") and one seen within 24 with a found walk is dug by hand ("brewing: wood for a table"); with a table or four planks held it resumes as a new leg ("brewing resumes: a table held"). Race 47316590954 (`dev-garden`, aac2a12a): the wait fired 4 of 4 and the bots went on to the endermen stage at about tick 5,000 with no table yet (before the wood step).
+- **Tests:** `no_table_waits_then_resumes`, `a_stem_held_while_waiting_is_made_planks` (crates/plan/tests/cream.rs).
+
+## Wall 9. The far-fortress lineage digs by hand (85d)
+- **Recorded failure:** the far-fortress rods_7 snapshots hold no pickaxe ("picks 0" in every senses row). Race 47309720210's b01 tunnelled 108 steps toward a floor 58 off and its leg's cap (12,000 ticks) came at step 48. Race 47317108894 (495c2d6f, the shortest tunnel within 40 steps): a bot tunnelled 24 steps by hand to (60, 60, -379) in about 7,600 ticks ("tunnelled to"), began a second of 30 steps, and the leg's cap came at 14,840. The tunnels went north and east, where the floors farthest from the ground covered lay, and never west to the garden.
+- **Open:** the wart search ranks floors by distance from the ground covered within 48 of the feet, and the garden is 80 west of the spawner. A pickaxe from the 33 blackstone held needs sticks, and so a log.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
