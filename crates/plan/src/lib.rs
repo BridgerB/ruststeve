@@ -3231,6 +3231,18 @@ impl Plan {
                         None => shot(&self.volley).map(|(foe, kind)| {
                             let mut d = defend::Defend::new(w, foe, kind, rules, tick);
                             d.by_bow = true;
+                            // >>> 76 (bow-mobs wall 21): a shooter the melee leaves for health.
+                            if volley::answers(w, rules, foe) {
+                                self.note(
+                                    tick,
+                                    format!("volley: the bow answers {kind:?} {foe}"),
+                                    format!(
+                                        "health {:?} under engage_health {}: the melee leaves it",
+                                        w.player.health, rules.engage_health
+                                    ),
+                                );
+                            }
+                            // <<< 76
                             self.note(
                                 tick,
                                 format!("defend {kind:?} {foe} (by the bow)"),

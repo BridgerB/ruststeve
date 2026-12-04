@@ -518,6 +518,12 @@ flee_clear = 20.0
 # shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
 # flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
 bow_shoot = true
+# Wall 21 (docs/problems/bow-mobs.md): under engage_health the melee leaves every shooter past
+# defend_radius, and the draw was barred at the danger and retreat lines, so a hurt bot with a bow
+# answered nothing (cold 47272543955 b07: four skeletons 5 to 24 off, a new bow and 2 arrows,
+# health 8.2 to 4.3, no defend and no draw; it dug iron). On: a seen shooter in ranged_radius
+# past defend_radius that the melee leaves is shot back, and hurt does not bar that draw.
+bow_answer = true
 # A bow with fewer uses is never drawn: the release spends one (BowItem.releaseUsing:
 # hurtAndBreak(1)), so at 1 it breaks with the arrow and the next fight has no bow.
 bow_min_uses = 2

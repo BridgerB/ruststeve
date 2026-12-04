@@ -261,7 +261,11 @@ fn four_misses_leave_the_foe_alone() {
 
 #[test]
 fn no_draw_under_danger_health() {
-    let r = rules();
+    // Wall 21 off: the shooter on the pillar is the bow's only while the bot is whole.
+    let r = SurvivalRules {
+        bow_answer: false,
+        ..rules()
+    };
     let mut w = armed_with_skeleton();
     w.player.health = Some(r.danger_health);
     assert_eq!(
@@ -369,7 +373,8 @@ fn a_shooter_the_volley_passes_is_named_with_why() {
     let p = volley::passed_shooter(&w, &r, &v, &[], &[], 1);
     assert!(
         p.as_ref().is_some_and(|x| x.0 == SKELETON
-            && x.3 == "not shooting, not over the strike reach, not out of melee reach"),
+            && x.3
+                == "not shooting, not over the strike reach, not out of melee reach, not answered"),
         "{p:?}"
     );
     // Noted once: a passed id is not named again.
@@ -1036,4 +1041,64 @@ fn a_bow_on_the_cursor_is_held_through_its_swap() {
     );
     assert!(!told.iter().any(|n| n.contains("no shot")), "{told:?}");
     assert_eq!(v.cursor_bows, 1);
+}
+
+// bow-mobs wall 21: a hurt bot answers the shooter the melee leaves, with the bow, hurt or not.
+#[test]
+fn a_hurt_bot_answers_a_shooter_with_the_bow() {
+    let r = rules();
+    assert!(r.bow_answer);
+    let v = VolleyState::default();
+    // On the level 8 off: whole, the melee's (the far branch closes on it).
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    assert!(!volley::answers(&w, &r, SKELETON));
+    assert_eq!(volley::shot_foe(&w, &r, &v, &[], &[], 1), None);
+    // Under engage_health, over the retreat line: the melee leaves it, the bow answers.
+    w.player.health = Some(r.engage_health - 1.0);
+    assert!(volley::answers(&w, &r, SKELETON));
+    assert_eq!(
+        volley::shot_foe(&w, &r, &v, &[], &[], 1),
+        Some((SKELETON, EntityKind::Skeleton))
+    );
+    assert_eq!(volley::passed_shooter(&w, &r, &v, &[], &[], 1), None);
+    // Under the retreat line and at the danger line: still answered, no bar.
+    for h in [r.shooter_retreat_health, r.danger_health, 3.0] {
+        w.player.health = Some(h);
+        assert_eq!(
+            volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, true),
+            None,
+            "health {h}"
+        );
+    }
+    // A Retreat-stance defend begun for the bow draws: the volley is the defence.
+    let mut d = by_bow(&w, &r);
+    assert_eq!(d.stance, Stance::Retreat);
+    let mut v = VolleyState::default();
+    let mut drew = false;
+    for t in 1..10 {
+        if let Some((_, act, _)) = v.step(&w, &r, &mut d, t) {
+            drew |= act == Some(Act::UseItem);
+        }
+    }
+    assert!(drew, "{:?}", notes(&mut v));
+    // Within defend_radius it is no answer: the danger line bars the draw.
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 3.5]);
+    w.player.health = Some(r.danger_health);
+    assert!(!volley::answers(&w, &r, SKELETON));
+    assert_eq!(
+        volley::bar(&w, &r, SKELETON, EntityKind::Skeleton, false, true),
+        Some(Bar::Danger)
+    );
+    // Switched off: the old bars.
+    let off = SurvivalRules {
+        bow_answer: false,
+        ..r.clone()
+    };
+    let mut w = world();
+    add(&mut w, SKELETON, EntityKind::Skeleton, [0.5, 64.0, 8.5]);
+    w.player.health = Some(r.danger_health);
+    assert!(!volley::answers(&w, &off, SKELETON));
+    assert_eq!(volley::shot_foe(&w, &off, &v, &[], &[], 1), None);
 }

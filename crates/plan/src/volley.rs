@@ -270,8 +270,30 @@ pub fn creeper_near(w: &World, rules: &SurvivalRules) -> Option<(i32, f64)> {
     defend::creeper_within(w, rules, body.pos).map(|(id, _, d)| (id, d))
 }
 
+// >>> 76 (bow-mobs wall 21): cold 47272543955 b07 held a new bow and 2 arrows with four
+// skeletons 5 to 24 off shooting it; under engage_health the melee left them all, the draw was
+// barred at the retreat and danger lines, and nothing answered while health went 8.2 to 4.3.
+/// Whether the bow answers shooter `foe`: `bow_answer` on, a `ranged` kind seen, past
+/// `defend_radius` and within `ranged_radius` and its shot range, while the melee leaves it
+/// (`defend::foe_except` goes after a shooter that far only at `engage_health` or more). Then the
+/// bot's own hurt (the danger and retreat lines) bars no draw at it: the volley is the defence.
+pub fn answers(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
+    let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
+        return false;
+    };
+    let d = dist(body.pos, e.pos);
+    rules.bow_answer
+        && !e.dead
+        && rules.ranged.contains(&e.kind)
+        && w.player.health.is_some_and(|h| h < rules.engage_health)
+        && d > rules.defend_radius
+        && d <= rules.ranged_radius.min(max_range(e.kind, rules))
+        && crate::seen::entity_id_seen(w, foe)
+}
+// <<< 76
+
 /// What bars a draw on a `kind` foe `foe` now, in order; `None` when nothing does. `start`: a new
-/// shot, which also wants health over the shooter retreat line.
+/// shot, which also wants health over the shooter retreat line, unless the bow `answers` it.
 pub fn bar(
     w: &World,
     rules: &SurvivalRules,
@@ -295,10 +317,12 @@ pub fn bar(
     if bow::arrows(w) < 1 {
         return Some(Bar::NoArrows);
     }
-    if defend::in_danger(w, rules) {
+    let answer = answers(w, rules, foe);
+    if !answer && defend::in_danger(w, rules) {
         return Some(Bar::Danger);
     }
     if start
+        && !answer
         && w.player
             .health
             .is_some_and(|h| h <= defend::retreat_line(w, rules))
@@ -741,9 +765,10 @@ impl VolleyState {
         }
         let refused = self.refused(d.foe, tick);
         let start = self.doing.is_none();
-        if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start)
-            .or_else(|| (d.stance == defend::Stance::Retreat).then_some(Bar::Retreat))
-        {
+        if let Some(b) = bar(w, rules, d.foe, d.kind, refused, start).or_else(|| {
+            (d.stance == defend::Stance::Retreat && !(d.by_bow && answers(w, rules, d.foe)))
+                .then_some(Bar::Retreat)
+        }) {
             if let Bar::Worn(uses) = b
                 && !self.worn_noted
             {
@@ -1162,8 +1187,12 @@ pub fn passed_shooter(
     let e = w.entities.get(&id)?;
     let why = if let Some(b) = bar(w, rules, id, kind, state.refused(id, tick), true) {
         format!("barred: {b:?}")
-    } else if !(soft.contains(&id) || e.pos[1] - eye_y > defend::STRIKE_REACH || in_flight(w, e)) {
-        "not shooting, not over the strike reach, not out of melee reach".to_owned()
+    } else if !(soft.contains(&id)
+        || e.pos[1] - eye_y > defend::STRIKE_REACH
+        || in_flight(w, e)
+        || answers(w, rules, id))
+    {
+        "not shooting, not over the strike reach, not out of melee reach, not answered".to_owned()
     } else if hard.contains(&id) {
         "left alone".to_owned()
     } else if let Err(m) = aim_at(w, body.pos, e, max_range(kind, rules)) {
@@ -1195,7 +1224,8 @@ pub fn shot_foe(
                     || (rules.ranged.contains(&e.kind)
                         && (soft.contains(id)
                             || e.pos[1] - eye_y > defend::STRIKE_REACH
-                            || in_flight(w, e))))
+                            || in_flight(w, e)
+                            || answers(w, rules, **id))))
         })
         .map(|(id, e)| (dist(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, k)| *d <= max_range(*k, rules))
