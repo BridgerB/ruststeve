@@ -485,18 +485,11 @@ impl Escape {
         )
     }
 
-    /// A wall to notch: a cell at the water's surface, or a block under it over the feet's,
-    /// beside water, with a full floor, whose two cells hold something to dig and no fluid; the
-    /// one quickest to break with what is held (dirt before stone by hand), then the nearest.
-    ///
-    /// The block under the surface (G3): a water column capped by a block has its "surface" at
-    /// the cap, and the cell beside the water under it can be open with only its head cell to
-    /// dig (race 47267285102 lane 1, jungle: three bots afloat 24,000 ticks in a one-wide water
-    /// hole at (35, 57, -52) capped at y 59, the air at (35, 58, -51) on copper ore beside it
-    /// under one block of dirt, every bank 3 over the feet refused in turn).
+    /// A wall to notch: a cell at the water's surface, beside water, with a full floor, whose
+    /// two cells hold something to dig and no fluid; the one quickest to break with what is held
+    /// (dirt before stone by hand), then the nearest.
     fn notch(&self, w: &World, feet: Cell) -> Option<(Cell, Vec<Cell>)> {
         let top = surface(w, feet);
-        let low = (top - 1).max(feet.1 + 1);
         let mut c = Cells::new(w);
         let held = crate::dig::held_item(w);
         let cost = |cells: &[Cell]| -> u64 {
@@ -509,7 +502,7 @@ impl Escape {
                 })
                 .sum()
         };
-        let mut found: Vec<(u64, usize, Cell, Vec<Cell>)> = around(feet, NOTCH_RADIUS, low..=top)
+        let mut found: Vec<(u64, usize, Cell, Vec<Cell>)> = around(feet, NOTCH_RADIUS, top..=top)
             .into_iter()
             .filter(|cell| !self.refused.contains(cell))
             .filter_map(|(x, y, z)| {
@@ -520,14 +513,13 @@ impl Escape {
                 // Never a cell holding water back: over it, or beside it on the level. Dug, it
                 // floods the notch, and a body in water on the notch's floor is never on dry land
                 // (race 45343519424 lane 2: the aquifer round (42, 55, -136) stood at three heights).
-                // An open cell holds nothing back: only the cells to dig are judged (G3).
                 let wet = |(kx, ky, kz): Cell| {
                     [(0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)]
                         .iter()
                         .any(|(dx, dy, dz)| is_water(w, (kx + dx, ky + dy, kz + dz)))
                 };
                 let ok = beside_water
-                    && !cells.iter().any(|k| wet(*k) && c.at(*k) != Class::Clear)
+                    && !cells.iter().any(|k| wet(*k))
                     && c.floor((x, y - 1, z))
                     && cells
                         .iter()
@@ -792,12 +784,6 @@ impl Escape {
                 self.queue = dig;
             }
             let found = match self.target {
-                // >>> G3: the notch a block under a capped surface, said apart (its count).
-                Some(t) if !self.queue.is_empty() && t.1 < surface(w, feet) => format!(
-                    "notch under the surface: target {t:?} from {feet:?}, {} queued",
-                    self.queue.len()
-                ),
-                // <<< G3
                 Some(t) => format!("target {t:?} from {feet:?}, {} queued", self.queue.len()),
                 None => format!("no bank or notch from {feet:?}"),
             };

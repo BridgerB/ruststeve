@@ -38,23 +38,9 @@ fn escape_with(
     give: &[(data::ItemKind, i32)],
     ticks: u64,
 ) -> Ended {
-    escape_states(spawn, set, &[], give, ticks)
-}
-
-/// `escape_with`, with `raw` block states laid last (a flowing water's level).
-fn escape_states(
-    spawn: [f64; 3],
-    set: &[((i32, i32, i32), BlockKind)],
-    raw: &[((i32, i32, i32), u32)],
-    give: &[(data::ItemKind, i32)],
-    ticks: u64,
-) -> Ended {
     let mut m = flat_world(2, 63).unwrap();
     for ((x, y, z), k) in set {
         m.set_block(*x, *y, *z, state(*k)).unwrap();
-    }
-    for ((x, y, z), st) in raw {
-        m.set_block(*x, *y, *z, *st).unwrap();
     }
     m.spawn = spawn;
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -197,9 +183,15 @@ fn a_pit_with_no_bank_is_notched() {
         4000,
     );
     assert_out(&e, TrapKind::Water);
+    // Out of the water by a notch dug (the trail's target with cells queued), not a climb: once
+    // out, the planner's stairs up to the seen rim (G3, `seen_ledge_over`) may take it on up.
+    let notched = |n: &String| {
+        n.contains("out of the water") && (1..=9).any(|q| n.contains(&format!("{q} queued")))
+    };
     assert!(
-        e.run.world.body.unwrap().pos[1] < 61.0,
-        "climbed out instead"
+        e.notes.iter().any(notched),
+        "climbed out instead: {:#?}",
+        e.notes
     );
 }
 
@@ -289,37 +281,5 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
             .iter()
             .any(|n| n.contains("notch before another bank")),
         "{escape:#?}"
-    );
-}
-
-#[test]
-fn a_capped_water_hole_is_notched_a_block_under_its_cap() {
-    // Race 47267285102 lane 1 (jungle): three bots afloat, eyes out, 24,000 ticks in a
-    // one-wide hole of water, (35, 57, -52) and a thin flow over it, capped by a block at y 59;
-    // beside it at y 58 an open cell on a solid floor under one block of dirt, every bank three
-    // over the feet refused in turn. The notch is that open cell, its dirt head dug: not a cell
-    // at the cap's height, two over the feet.
-    let mut set = cells(-6..=6, 50..=63, -6..=6, BlockKind::Stone);
-    set.push(((0, 57, 0), BlockKind::Water));
-    set.push(((0, 59, 0), BlockKind::Cobblestone));
-    set.push(((0, 58, 1), BlockKind::Air));
-    set.push(((0, 59, 1), BlockKind::Dirt));
-    // Water's states run by level from its default (0, a source): 7 is the thinnest flow.
-    let thin = state(BlockKind::Water) + 7;
-    let e = escape_states([0.5, 57.0, 0.5], &set, &[((0, 58, 0), thin)], &[], 3000);
-    assert_out(&e, TrapKind::Water);
-    let body = e.run.world.body.unwrap();
-    assert_eq!(
-        plan::path::feet_cell(body.pos),
-        (0, 58, 1),
-        "{:#?}",
-        e.notes
-    );
-    assert!(
-        e.notes
-            .iter()
-            .any(|n| n.contains("notch under the surface")),
-        "{:#?}",
-        e.notes
     );
 }
