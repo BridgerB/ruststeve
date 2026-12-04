@@ -683,10 +683,11 @@ const BOTTLE_SMELTS: u32 = 3;
 /// before (a corridor's look reaches past it).
 const WART_SEARCH_APART: i32 = 16;
 /// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
-/// span about a dozen).
-const WART_SEARCH_HEIGHT: i32 = 8;
+/// span about a dozen; the spawner's leave walk ends on the netherrack up to 8 over them, race
+/// 47275609760).
+const WART_SEARCH_HEIGHT: i32 = 16;
 /// Our own: floors asked for a route each wart search (`hunt::CANDIDATES`' budget).
-const WART_SEARCH_TRIES: usize = 4;
+const WART_SEARCH_TRIES: usize = 8;
 /// Our own: pours of the held bucket begun before the bottles go back to seen water only.
 const MAX_POURS: u32 = 2;
 /// Our own: the hardest block a hole for the poured water is dug in (deepslate's 3.0; obsidian's
@@ -794,6 +795,9 @@ pub struct Leg {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_walked: Vec<Cell>,
+    /// Issue 85c: the next tick a wart search with nothing to walk to may be noted.
+    #[serde(default)]
+    pub wart_none_noted_at: u64,
     /// Issue 85c: the next tick a held cream hunt may be noted.
     #[serde(default)]
     pub cream_held_noted_at: u64,
@@ -1141,11 +1145,14 @@ impl crate::Plan {
         }
         floors.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         let total = floors.len();
-        for (_, stand) in floors
+        let seen: Vec<Cell> = floors
             .into_iter()
-            .filter(|(_, s)| crate::seen::exposed(w, (s.0, s.1 - 1, s.2)))
+            .map(|(_, s)| s)
+            .filter(|s| crate::seen::exposed(w, (s.0, s.1 - 1, s.2)))
             .take(WART_SEARCH_TRIES)
-        {
+            .collect();
+        let tried = seen.len();
+        for stand in seen {
             let goal = crate::path::Goal::Near {
                 pos: stand,
                 range: 2.0,
@@ -1171,6 +1178,19 @@ impl crate::Plan {
                 ),
             );
             return Some(Task::Explore(walk));
+        }
+        // Nothing to walk to: said, so a search that never walks reads as held, not as absent
+        // (race 47275609760: four bots ended "no wart" with no walk and no note).
+        if tick >= self.potions.wart_none_noted_at {
+            self.potions.wart_none_noted_at = tick + WAIT_NOTE_TICKS;
+            self.note(
+                tick,
+                "wart search: no floor to walk to".to_owned(),
+                format!(
+                    "{total} brick floors within {r} and {WART_SEARCH_HEIGHT} up or down, {tried} \
+                     seen tried, none with a route"
+                ),
+            );
         }
         None
     }
