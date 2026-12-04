@@ -709,8 +709,9 @@ const WART_TUNNEL_NEAR: f64 = 4.0;
 /// Our own: the longest tunnel a wart search begins, in steps (a stair or a level cut each). The
 /// far-fortress wall is 14 blocks thick, about 30 steps from the east wing's end to the west
 /// wing's floors (probe 47307785758); race 47309720210's 108-step tunnel, dug by hand, outran its
-/// leg's cap.
-const WART_TUNNEL_STEPS: usize = 40;
+/// leg's cap. 48 since race 47323618574: from the east wing's west end the west wing's nearest
+/// floor was 42 steps.
+const WART_TUNNEL_STEPS: usize = 48;
 /// Our own: a log or stem for the waited table is walked to within this (the home leg's
 /// `WOOD_REACH`).
 const TABLE_WOOD_REACH: i32 = 24;
@@ -1648,7 +1649,13 @@ impl crate::Plan {
                 ),
             );
         }
-        if tick.saturating_sub(started) > LEG_CAP_TICKS || self.potions.tasks >= LEG_TASKS {
+        // A wart tunnel under way is bounded by its own progress (the tunnel's stalls and
+        // refusals, `tunnel::MAX_STALLS`), not by the leg's clock: race 47317108894's bot dug by
+        // hand, about 300 ticks a step, and its leg's cap came 12 steps from the floor.
+        let tunnelling = self.potions.wart_tunnel.is_some();
+        if (tick.saturating_sub(started) > LEG_CAP_TICKS && !tunnelling)
+            || self.potions.tasks >= LEG_TASKS
+        {
             return self.brew_over(w, tick, "the leg's cap");
         }
         // Unsafe ground holds the stand and the brews, not the walks for wart: they lead off it
