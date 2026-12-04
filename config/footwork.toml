@@ -71,13 +71,6 @@ dig_max_ticks = 40
 lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
-# 75k: a dig-in begins where the feet stand, often mid-retreat: the run's momentum or a blow's
-# knockback carries them a cell off before the first block is dug or placed, and 22 of 36
-# dig-ins in eight iron-kit arms failed so ("the feet left the shaft/pillar", 0 to 40 ticks in;
-# docs/problems/footwork.md "Issue 75k"). Not begun yet, it is begun again where they land, this
-# many times at most (a bot knocked about three times is in a fight the dig cannot finish).
-# Behind `enabled`.
-dig_in_moves = 3
 
 # 75e: a blaze's touch clock. Blaze$BlazeAttackGoal.tick (26.1.2 client jar, javap, probe
 # 47197382557) keeps one attackTime for the touch and the volley, counted down each tick: within

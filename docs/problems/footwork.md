@@ -93,6 +93,21 @@ From the fortress snapshot (race-46868574843 lane 0, 14 bots an arm, cap 24,000)
 
 All on arms: 326.3 damage for 115 kills, **2.84 a kill**, 28 deaths in 112 bots (0.25 a bot). All off arms: 409.0 for 136, **3.01**, 32 in 112 (0.29). **On the final tree (66c3b1ad), its two pairs pooled: on 3.68 a kill (58.8 for 16), 6 deaths; off 5.17 (103.4 for 20), 9 deaths.** From this snapshot every bot starts at 9.76 health with food 13 and no food held, so nothing heals and a fireball with its burn (5 to 7) or two wither skeleton blows end it; deaths run 2 to 6 an arm whatever footwork does, and they are mostly blazes' (on the final tree, all 6). No variant of footwork moved the fortress deaths beyond that spread.
 
+## Issue 75k: the iron-kit pairs on the final tree, and the dig-in carried off (Dec 4)
+The director (Dec 3, 9:40 PM) asked for the iron-kit evidence on the commit that merges. Two pairs on d6c9500c (on 47267285102, 47278965325 against off c2e760af 47274016276, 47284464500; iron-kit, `hold=true`, cap 36,000, cold, jungle and badlands, 14 bots each):
+
+| pair | on: blows, damage/kills, a kill, melee deaths | off: blows, damage/kills, a kill, melee deaths |
+|---|---|---|
+| K1 | 9, 27.0/10, 2.70, 2 | 19, 55.9/18, 3.11, 2 |
+| K2 | 2, 5.0/6, 0.83, 1 | 22, 55.0/12, 4.58, 1 |
+| pooled | 11, 32.0/16, **2.00**, **3** | 41, 110.9/30, **3.70**, **3** |
+
+Damage per kill is lower; melee deaths tie at 3 (all mob deaths 9 against 15). The iron-kit funnel is 40 of 84 against 46: five on-arm jungle bots sat 24,000 ticks in `escape-water` and ended `no-progress` (K1 b07, b08, b09 in one pool at (35, 57, -52) from tick 3,600; K2 b00, b03). None ran a defend before the trap, and every read of the switch is inside the defend, so no footwork path ran in them; every iron-kit arm since 75c pooled reaches iron-kit 87 of 168 either way.
+
+Two of the three on-arm melee deaths (K1 l01 b04, l02 b07) came after `dig in failed: the feet left the pillar` / `the shaft`, and so did the 75g wither skeleton deaths. Over eight iron-kit arms 22 of 36 dig-ins failed so, 0 to 40 ticks after they began and a cell off the mouth, before a block was dug or placed: a dig-in begins mid-retreat, and the run's momentum or a blow's knockback carries the feet off.
+- **75k (8e44c5b7):** a dig-in not yet begun (nothing dug, nothing placed) whose feet are carried up to two cells off is begun again where they land (waiting out the air), a dig or a pillar as the new floor allows, `dig_in_moves` (3) times at most, behind `enabled`. Note `dig in: carried from <a> to <b> before it began, begun again there (n of 3)`. Test `a_dig_in_carried_off_before_it_began_begins_again_there` (probe 47291227087 green).
+- **75k failed, reverted.** One iron-kit on arm on 8e44c5b7 (47291230837, same seeds): the note fired 4 times and no dig-in was finished. One shaft was carried off again once its dig had begun (the blows keep landing). One turned to a pillar. Two pillars were begun again under a foe's blows and the bot died there (rs-l02-b00 at 3 health to a zombie; rs-l02-b08 to a spider, which climbs a pillar, hit four times while it stood building). The arm: 2.39 a kill (67.0 for 28), 3 melee deaths, iron-kit 17 of 42. Its second arm was cancelled. The dig-in cannot be begun inside a foe's reach: it is knocked off wherever it begins. A dig-in that holds needs the foe out of reach first, which is the retreat's job.
+
 ## Done (world terms)
 - Inside a melee mob's reach with its blow due, the bot is out of it before the blow; outside it, the bot strikes as its charge fills. With no way back and a shield, the blow lands on the shield.
 - An arrow in flight at the bot meets a raised shield.

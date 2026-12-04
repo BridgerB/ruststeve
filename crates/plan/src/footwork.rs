@@ -118,9 +118,6 @@ pub struct Swarm {
     pub dig_in_ticks: u64,
     /// In the overworld, no shaft whose floor reaches this y or lower.
     pub lava_level: i32,
-    /// 75k: times a dig-in not yet begun is begun again where the feet were carried (0: never).
-    #[serde(default)]
-    pub dig_in_moves: u32,
 }
 
 /// The melee foes (kinds footwork answers, alive) within `radius` of the feet, nearest first:

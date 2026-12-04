@@ -84,9 +84,6 @@ pub struct DigIn {
     pub meals: u32,
     /// The notes it owes the ledger, taken by the defend.
     pub notes: Vec<String>,
-    /// 75k: times it was begun again where the feet were carried before it began.
-    #[serde(default)]
-    pub moved: u32,
 }
 
 /// What a tick of the dig-in did.
@@ -265,7 +262,6 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes,
-            moved: 0,
         })
     }
 
@@ -289,7 +285,6 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes: Vec::new(),
-            moved: 0,
         }
     }
 
@@ -307,9 +302,6 @@ impl DigIn {
             return Status::Failed("no body".to_owned());
         };
         let feet = feet_cell(body.pos);
-        if let Some(s) = self.moved_off(w, &body, feet) {
-            return s;
-        }
         match self.phase.clone() {
             Phase::Dig => {
                 if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
@@ -376,52 +368,6 @@ impl DigIn {
             }
         }
     }
-
-    // >>> 75k: a dig-in carried off before it began (docs/problems/footwork.md "Issue 75k")
-    /// Nothing dug and nothing placed yet, and the feet carried off the mouth (the retreat's run
-    /// or a blow's knockback, a cell or two): begun again where they land, a dig or a pillar as
-    /// the new floor allows, `dig_in_moves` times at most (footwork on). In the air, it waits
-    /// for the landing. `None`: not so; the step goes on (a mouth left after the dig began still
-    /// fails it).
-    fn moved_off(&mut self, w: &World, body: &physics::Body, feet: Cell) -> Option<Status> {
-        let begun = match self.phase {
-            Phase::Dig => self.dug > 0,
-            Phase::Pillar { placed } => placed > 0,
-            Phase::Seal | Phase::Sealed | Phase::Open | Phase::OnPillar => true,
-        };
-        let (dx, dy, dz) = (
-            feet.0 - self.mouth.0,
-            feet.1 - self.mouth.1,
-            feet.2 - self.mouth.2,
-        );
-        if begun || (dx, dz) == (0, 0) || dx.abs().max(dz.abs()) > 2 || dy.abs() > 1 {
-            return None;
-        }
-        let moves = crate::footwork::FootRules::compiled()
-            .ok()
-            .filter(|fr| fr.enabled)
-            .map_or(0, |fr| fr.swarm.dig_in_moves);
-        if self.moved >= moves {
-            return None;
-        }
-        if !body.on_ground {
-            return Some(Status::Running(Controls::default(), None));
-        }
-        if matches!(self.phase, Phase::Pillar { .. }) && !pillar_room(w, feet) {
-            return None;
-        }
-        self.moved += 1;
-        self.notes.push(format!(
-            "dig in: carried from {:?} to {feet:?} before it began, begun again there ({} of {moves})",
-            self.mouth, self.moved
-        ));
-        self.mouth = feet;
-        self.dig = None;
-        self.clicks = 0;
-        self.clicked_at = None;
-        Some(Status::Running(Controls::default(), None))
-    }
-    // <<< 75k
 
     /// A dig that stopped short: a pillar from where the feet stand (`mouth` set to them).
     fn pillar_instead(&mut self, why: &str) -> Status {
