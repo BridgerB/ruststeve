@@ -689,9 +689,6 @@ const WART_SEARCH_FAR: i32 = 32;
 /// Our own: every this many of a wart walk's waypoints is kept as ground covered (a corridor's
 /// look reaches past it; `WART_SEARCH_APART` keeps the next walk off it).
 const WART_SEARCH_TRACE: usize = 6;
-/// Our own: the most bridge cells a wart search's walk lays (a lava pool's width, far-fortress's
-/// is 9 across at the bridge's end; the fortress search allows its far walks more).
-const WART_SEARCH_BRIDGES: i64 = 10;
 /// Our own: empty wart searches (no floor to walk to) before the brewing ends for want of wart.
 const WART_NONE_MAX: u32 = 3;
 /// Our own: floors over or under the feet a wart search looks at (a fortress's rooms and bridges
@@ -1191,7 +1188,11 @@ impl crate::Plan {
             // Open ground first, else a far walk laying a few bridge cells (far-fortress: the
             // bridge to the one garden ends at a lava pool, race 47281994019's 50 walks stayed
             // east of it), as the fortress search's legs do (`fortress_search::search_walk`).
-            let keep = crate::fortress_search::rules(self).keep;
+            // The fortress search's own bound (`far_bridges`): race 47292262325's walks reached the
+            // spawner wing's west end and stopped, two lava pools 13 across (and a 22-block gap
+            // north) from the corridor to the garden, past a bound of 10.
+            let search = crate::fortress_search::rules(self);
+            let keep = search.keep;
             let filler = crate::path::bridge_blocks(w);
             let mut chosen: Option<(Walk, i64)> = None;
             for bridged in [false, true] {
@@ -1209,7 +1210,7 @@ impl crate::Plan {
                 let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
                 let ok = found
                     && if bridged {
-                        bridges <= WART_SEARCH_BRIDGES && bridges <= filler - keep
+                        bridges <= search.far_bridges && bridges <= filler - keep
                     } else {
                         bridges == 0
                     };

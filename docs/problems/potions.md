@@ -44,7 +44,9 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Needs:** nether wart in hand at the fortress, with water bottles.
 - **Recorded failure:** races 47279959193 (rods_7) and 47281994019 (fortress snapshot): up to 13 wart walks per bot, every target at x 20 to 121, no wart seen. A region scan of the rods_7 snapshot finds one garden of 40 plants (x -49..-45, z -401..-395, y 60), 80 blocks west of the spawner. The brick bridge to it (z -404..-406) ends at a lava pool about 9 wide at x 10..20 by the spawner wing, so an open walk has no route west.
 - **Cause:** the wart search walked open ground only, and the fortress's one garden lay past a gap.
-- **Fix:** an open walk first, else a far walk that lays at most `WART_SEARCH_BRIDGES` (10) bridge cells, keeping the fortress search's filler reserve, as the fortress search's legs do. Judged by on10 races 47284858937 (fortress snapshot) and 47284862655 (rods_7).
+- **Fix:** an open walk first, else a far walk that lays bridge cells within the fortress search's own bound (`far_bridges`, 48) and keeps its filler reserve, as the fortress search's legs do.
+- **Recorded failure (second):** race 47292262325 (a bound of 10 bridge cells): walks laid 5 to 8 cells and reached the spawner wing's west end (7..9, -420), then "none with a route". The floor map shows two lava pools 13 across between the wing and the north-south corridor to the west bridge, and a 22-block gap north between the east and west corridors at z -418.
+- **Walks counted over their ground:** a walk's waypoints join the cells walked, so the next walk leaves the ground crossed (race 47287745256: walks re-crossed the east wing).
 - **Awkward with no cream:** a bot holding awkward potions and no cream used to end its brewing; it now waits (`awaiting_cream`), carries the stand, hunts a cube in sight on any later Nether leg (the endermen leg is where cubes are seen: 9 in race 47273413218), and resumes on cream held.
 
 ## Not met, because
