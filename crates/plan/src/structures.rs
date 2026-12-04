@@ -77,6 +77,10 @@ pub struct Detour {
     /// completes no ruin; structures are still seen and noted, so both arms read the same.
     #[serde(default = "on")]
     pub enabled: bool,
+    /// Ticks a block of height between the feet and the structure costs, over a level block's:
+    /// a trip there and back climbs it once (structures wall 15).
+    #[serde(default)]
+    pub ticks_per_rise: f64,
 }
 
 const fn on() -> bool {
@@ -523,7 +527,8 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
     out
 }
 
-/// The detour's cost in ticks: the walk there and back from the feet, each chest's opening, and
+/// The detour's cost in ticks: the walk there and back from the feet, the climb between their
+/// heights (once: up one way, down the other), each chest's opening, and
 /// the survey's stops once arrived (each a walk of twice `SURVEY_COVER`, an estimate). The trip's
 /// overrun cap is a multiple of it, so the survey has its own budget.
 pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
@@ -531,7 +536,9 @@ pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
     let chests: f64 = rule.map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
     let stops = f64::from(rule.map_or(0, |r| r.survey));
     let d = &rules.detour;
+    let rise = f64::from((s.centre.1 - feet.1).abs());
     flat(feet, s.centre) * d.ticks_per_block * d.legs
+        + rise * d.ticks_per_rise
         + chests.ceil() * d.open_ticks
         + stops * 2.0 * SURVEY_COVER * d.ticks_per_block
 }
@@ -2177,6 +2184,26 @@ mod tests {
             !food(&at(Stage::Ready, true)),
             "past ready: nothing to stock"
         );
+    }
+
+    /// Wall 15: a structure far over the feet (a ruin at the surface, the bot in a cave) costs
+    /// its climb, so a trip that looked cheap on the plane is weighed with the stairs up.
+    #[test]
+    fn a_structure_over_a_cave_costs_its_climb() {
+        let r = rules().unwrap();
+        let near = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((20, 70, 0)),
+        );
+        let s = &near[0];
+        let level = cost(&r, s, (s.centre.0 - 100, s.centre.1, s.centre.2));
+        let deep = cost(&r, s, (s.centre.0 - 100, s.centre.1 - 50, s.centre.2));
+        assert!(
+            (deep - level - 50.0 * r.detour.ticks_per_rise).abs() < 1e-6,
+            "{level} {deep}"
+        );
+        assert!(r.detour.ticks_per_rise > 0.0);
     }
 
     #[test]
