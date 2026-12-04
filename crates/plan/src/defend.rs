@@ -230,6 +230,12 @@ pub struct Defend {
     /// 75i: the burn's line was noted this defend.
     #[serde(default)]
     pub burn_noted: bool,
+    /// 75m: under the danger line, a lone melee foe too near to outrun is fought on (held while
+    /// it stays the only one near), and the times it began.
+    #[serde(default)]
+    pub standing: bool,
+    #[serde(default)]
+    pub stands_under: u32,
     // <<< footwork (75)
 }
 
@@ -1157,6 +1163,8 @@ impl Defend {
             touch_stay_ticks: 0,                                 // 75e
             touch_staying: false,                                // 75e
             burn_noted: false,                                   // 75i
+            standing: false,                                     // 75m
+            stands_under: 0,                                     // 75m
             // <<< footwork (75)
             notes: Vec::new(),
             // >>> 76
@@ -1474,6 +1482,46 @@ impl Defend {
         stay
     }
     // <<< 75e
+
+    // >>> 75m (docs/problems/footwork.md "Issue 75m")
+    /// Under the danger line, whether the foe is fought on rather than walked from (footwork
+    /// on): a melee kind footwork answers, not a shooter or a never-fought kind, the bot not
+    /// alight, no swarm, the only melee foe near, and within `dig_in_within` (the line at which
+    /// the swarm rule already says a melee foe is not outrun) when it begins, within the swarm
+    /// radius while it holds. A retreat at a walk from a zombie a block or three off takes its
+    /// blows in the back (the iron-kit pairs on d6c9500c, and 75g's wither skeletons). Noted
+    /// once each time it begins.
+    fn stands_ground(&mut self, w: &World, rules: &SurvivalRules, d: f64) -> bool {
+        let Ok(fr) = crate::footwork::FootRules::compiled() else {
+            return false;
+        };
+        let melee = fr.enabled
+            && fr.size(self.kind).is_some()
+            && !rules.never_fight.contains(&self.kind)
+            && !rules.ranged.contains(&self.kind)
+            && !w.player.on_fire
+            && crate::footwork::swarm(w, &fr).is_none();
+        let within = if self.standing {
+            fr.swarm.radius
+        } else {
+            fr.swarm.dig_in_within
+        };
+        if !melee || d > within || !self.lone_foe(w, &fr) {
+            self.standing = false;
+            return false;
+        }
+        if !self.standing {
+            self.standing = true;
+            self.stands_under += 1;
+            self.notes.push(format!(
+                "footwork: stand and fight {:?} {} at {d:.1} under the danger line (health {:?}): \
+                 a lone melee foe too near to outrun",
+                self.kind, self.foe, w.player.health
+            ));
+        }
+        true
+    }
+    // <<< 75m
 
     /// Whether the fight's foe is the only melee mob within the swarm radius; a crowd is noted
     /// once (`footwork: a crowd of N, its foe not let come`).
@@ -1797,6 +1845,17 @@ impl Defend {
         if d > reach + CLEAR_MARGIN {
             return (still, None, DefendStatus::Done);
         }
+        // 75m: a retreat under the danger line from a lone melee foe too near to outrun turns
+        // back to the fight, inside the fight's own time.
+        if self.stance == Stance::Retreat
+            && in_danger(w, rules)
+            && tick.saturating_sub(self.started) <= FIGHT_TICKS
+            && self.stands_ground(w, rules, d)
+        {
+            self.stance = Stance::Fight;
+            self.last_health = mob_health(w, self.foe);
+            self.last_hit_at = tick;
+        }
         // The progress invariants: the danger line, a fight that lands nothing, a long fight.
         if self.stance == Stance::Fight {
             let health = mob_health(w, self.foe);
@@ -1864,7 +1923,7 @@ impl Defend {
                     self.foe
                 ));
             }
-            if in_danger(w, rules)
+            if (in_danger(w, rules) && !self.stands_ground(w, rules, d))
                 || burned
                 || hurt
                 || stale

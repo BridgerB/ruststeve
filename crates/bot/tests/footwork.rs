@@ -461,12 +461,42 @@ fn b00s_swarm_digs_in_under_the_feet() {
     );
 }
 
-/// Under the danger line one melee foe in the face is enough to dig in.
+/// 75m: under the danger line a lone zombie in the face is not walked from (it catches a bot
+/// at a walk): fought on, with a note, and no dig-in begun.
 #[test]
-fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
+fn under_the_danger_line_a_lone_zombie_in_the_face_is_fought_on() {
     let r = rules();
     let mut w = floor(false);
     add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
+    w.player.health = Some(r.danger_health - 1.0);
+    let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat);
+    let (_, _, status) = d.step(&w, &r, 1);
+    assert_eq!(status, DefendStatus::Running);
+    assert_eq!(d.stance, Stance::Fight, "{:?}", d.notes);
+    assert_eq!(d.stands_under, 1);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("footwork: stand and fight Zombie")),
+        "{:?}",
+        d.notes
+    );
+    assert!(!d.notes.iter().any(|n| n.starts_with("dig in: ")));
+    // Still the only foe, and still under the line: held, not noted again.
+    let _ = d.step(&w, &r, 2);
+    assert_eq!(d.stance, Stance::Fight);
+    assert_eq!(d.stands_under, 1);
+}
+
+/// Under the danger line two melee foes in the face (no swarm, no lone foe) are dug in from.
+#[test]
+fn under_the_danger_line_two_zombies_in_the_face_dig_in() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
+    add(&mut w, ZOMBIE + 1, EntityKind::Zombie, [0.5, 64.0, 2.0]);
     give(&mut w, ItemKind::Cobblestone, 16, 37);
     w.player.health = Some(r.danger_health - 1.0);
     let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
