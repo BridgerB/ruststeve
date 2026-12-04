@@ -1751,6 +1751,12 @@ bow_table_reach = 128.0
 # the eye), for no string. 3: a kill takes 4 to 6 swings and a hunt cut once can still land; a
 # judgement.
 string_hunt_tries = 3
+# Wall 17: no string hunt or tunnel toward a place with this many hostiles heard within string_crowd
+# of it in 5 s (sounds clustered 3 apart, steps left out). Far-fortress 47227445477 b00 tunnelled
+# toward a spider with spiders heard at 5, 7, 11, 13 and 14 off in the 260 ticks before, met six
+# melee foes within 6 and died. 3: two spiders are a fight a stone sword wins over danger, three
+# are the nest; a judgement.
+string_heard_crowd = 3
 # Wall 5: acts begun at most toward a stone sword by a seen cobweb, from what is held. The row is
 # at most five (planks, sticks, a table crafted, placed, the sword); 8 leaves three for an act cut
 # by a fight.

@@ -90,6 +90,9 @@ pub struct BowKitRules {
     pub bow_table_reach: f64,
     /// Wall 16: string hunts of one spider before it is left alone.
     pub string_hunt_tries: u32,
+    /// Wall 17: no string hunt or tunnel toward a place with this many hostiles heard within
+    /// `string_crowd` of it in the last `HEARD_CROWD_TICKS` (`heard_crowd`). 0 is off.
+    pub string_heard_crowd: usize,
     // <<< spiders
     /// Acts begun at most to make a stone sword by a seen cobweb (wall 5).
     pub web_sword_acts: u32,
@@ -128,6 +131,7 @@ impl Default for BowKitRules {
             string_tunnel_tries: 0,
             bow_retry: u64::MAX,
             string_hunt_tries: 3,
+            string_heard_crowd: 0,
             bow_table_reach: 0.0,
             web_sword_acts: 0,
             arrow_acts: 0,
@@ -277,6 +281,8 @@ pub struct BowKitState {
     pub heard_tunnels: u32,
     /// String hunts begun by spider (wall 16).
     pub hunt_tries: Vec<(i32, u32)>,
+    /// String hunts and tunnels refused for a crowd heard about them (wall 17).
+    pub crowd_refused: u32,
     #[serde(skip)]
     pub rules: Option<BowKitRules>,
 }
@@ -545,6 +551,51 @@ pub fn heard_spider(
 /// blocks a tick at most (the jar's spider movement speed 0.3), so 40 ticks is a cut toward
 /// within its own follow range. A judgement.
 pub const HEARD_FRESH: u64 = 40;
+// <<< spiders
+
+// >>> spiders (76, wall 17)
+/// Sounds of the kinds that fight back, by name prefix (the jar's sound events; a cave spider
+/// plays the spider's). Steps are left out: one walker's steps would count as a crowd.
+const HOSTILE_SOUNDS: [&str; 9] = [
+    "entity.zombie.",
+    "entity.husk.",
+    "entity.drowned.",
+    "entity.zombie_villager.",
+    "entity.skeleton.",
+    "entity.stray.",
+    "entity.spider.",
+    "entity.creeper.",
+    "entity.witch.",
+];
+
+/// Hostile sounds this many server ticks old still count toward a crowd: 5 s, about one
+/// ambient call per mob (a mob's ambient sound plays every 80 ticks on average). A judgement.
+pub const HEARD_CROWD_TICKS: u64 = 100;
+
+/// Two hostile sounds this near are taken for one mob (a mob walks about 0.3 a tick; less in
+/// a cave). A judgement.
+const HEARD_SAME: f64 = 3.0;
+
+/// The hostiles heard near `at` (within `string_crowd`) in the last `HEARD_CROWD_TICKS`:
+/// sounds (no steps) clustered by place, `HEARD_SAME` apart.
+pub fn heard_crowd(w: &World, r: &BowKitRules, at: [f64; 3]) -> usize {
+    let now = w.session.server_ticks;
+    w.sounds
+        .iter()
+        .rev()
+        .filter(|s| now.saturating_sub(s.at_tick) <= HEARD_CROWD_TICKS)
+        .filter(|s| !s.name.ends_with(".step"))
+        .filter(|s| HOSTILE_SOUNDS.iter().any(|p| s.name.starts_with(p)))
+        .filter_map(|s| s.pos)
+        .filter(|p| dist(at, *p) <= r.string_crowd)
+        .fold(Vec::<[f64; 3]>::new(), |mut seen, p| {
+            if !seen.iter().any(|q| dist(*q, p) <= HEARD_SAME) {
+                seen.push(p);
+            }
+            seen
+        })
+        .len()
+}
 // <<< spiders
 
 /// The health over `danger_health` and no never-fought kind within `flee_radius`.
@@ -1317,6 +1368,14 @@ impl Plan {
             .iter()
             .find(|x| x.0 == id)
             .map_or(0, |x| x.1);
+        // >>> spiders (76, wall 17)
+        if let Some(e) = w.entities.get(&id)
+            && self.heard_crowded(w, &r, e.pos, &format!("{kind:?} {id}"), tick)
+        {
+            self.refused_prey.push(id);
+            return Some(None);
+        }
+        // <<< spiders
         if tries >= r.string_hunt_tries {
             self.refused_prey.push(id);
             self.note(
@@ -1392,6 +1451,39 @@ impl Plan {
         Some(Some(Task::Hunt(Box::new(h))))
     }
 
+    // >>> spiders (76, wall 17)
+    /// A string hunt or tunnel toward `at` with `string_heard_crowd` hostiles heard about it
+    /// (`heard_crowd`): refused, noted "bow kit: string refused, a crowd heard" (far-fortress
+    /// 47227445477 b00 tunnelled toward a spider with spiders heard at 5 to 14 all about it, met
+    /// "6 melee foes within 6" and died 660 ticks on).
+    fn heard_crowded(
+        &mut self,
+        w: &World,
+        r: &BowKitRules,
+        at: [f64; 3],
+        what: &str,
+        tick: u64,
+    ) -> bool {
+        if r.string_heard_crowd == 0 {
+            return false;
+        }
+        let n = heard_crowd(w, r, at);
+        if n < r.string_heard_crowd {
+            return false;
+        }
+        self.bow_kit.crowd_refused += 1;
+        self.note(
+            tick,
+            format!("bow kit: string refused, a crowd heard about {what}"),
+            format!(
+                "{n} hostiles heard within {} in {} ticks (bar {}); refusal {}",
+                r.string_crowd, HEARD_CROWD_TICKS, r.string_heard_crowd, self.bow_kit.crowd_refused
+            ),
+        );
+        true
+    }
+    // <<< spiders
+
     // >>> spiders (76, wall 15)
     /// The unarmoured guard with no other hostile seen within `string_crowd` (but `except`).
     fn unarmoured_ok(
@@ -1428,6 +1520,13 @@ impl Plan {
             return None;
         }
         let target = path::feet_cell(p);
+        // >>> spiders (76, wall 17)
+        if self.heard_crowded(w, &r, p, "a heard spider", tick) {
+            // The nest is still there: no sound in the next `HEARD_CROWD_TICKS` asks again.
+            self.bow_kit.heard_used = Some(w.session.server_ticks + HEARD_CROWD_TICKS);
+            return None;
+        }
+        // <<< spiders
         let t = self.tunnel_toward(
             w,
             target,

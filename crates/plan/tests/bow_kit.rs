@@ -1356,6 +1356,50 @@ fn a_spider_heard_and_not_seen_is_tunnelled_toward_once_a_sound() {
     assert!(p.bow_kit.heard.is_none(), "{:?}", told(&p));
 }
 
+// Wall 17: far-fortress 47227445477 b00 tunnelled toward a spider in a nest it could hear.
+#[test]
+fn a_spider_heard_in_a_heard_crowd_is_not_tunnelled_toward_and_the_refusal_noted() {
+    let mut w = night_world();
+    let deep = cave(&mut w, (5, 54, 0));
+    let hear = |w: &mut World, name: &str, pos: [f64; 3]| {
+        w.step(&Event::Packet(S2c::Sound {
+            sound: protocol::SoundRef::Inline(format!("minecraft:{name}")),
+            source: 5,
+            pos,
+            volume: 1.0,
+            pitch: 1.0,
+        }));
+    };
+    // Steps, and two calls from one place, are one mob: no crowd yet.
+    hear(&mut w, "entity.zombie.step", [9.5, 54.0, 0.5]);
+    hear(&mut w, "entity.zombie.step", [9.5, 54.0, 4.5]);
+    hear(&mut w, "entity.skeleton.ambient", [5.5, 54.0, 6.5]);
+    hear(&mut w, "entity.skeleton.ambient", [6.5, 54.0, 6.5]);
+    let r = bow_kit::parse(bow_kit::GOALS_TOML).unwrap();
+    assert_eq!(bow_kit::heard_crowd(&w, &r, deep), 1);
+    hear(&mut w, "entity.zombie.ambient", [5.5, 54.0, -6.5]);
+    hear(&mut w, "entity.spider.ambient", deep);
+    assert_eq!(bow_kit::heard_crowd(&w, &r, deep), 3);
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.string_chance(&w, 100).is_none());
+    assert!(p.bow_kit.heard.is_some(), "{:?}", told(&p));
+    let t = p.string_hunt(&w, 100);
+    assert!(t.is_none(), "{t:?} {:?}", told(&p));
+    assert_eq!(p.bow_kit.heard_tunnels, 0);
+    assert_eq!(p.bow_kit.crowd_refused, 1);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "bow kit: string refused, a crowd heard about a heard spider"),
+        "{:?}",
+        told(&p)
+    );
+    // The nest's next call within 5 s asks nothing again.
+    hear(&mut w, "entity.spider.ambient", deep);
+    assert!(p.string_chance(&w, 120).is_none());
+    assert!(p.bow_kit.heard.is_none(), "{:?}", told(&p));
+}
+
 // Wall 11: the fcc65bb9 races met spiders in reach and took none, with nothing noted.
 #[test]
 fn a_spider_in_reach_passed_is_noted_once_with_its_gate() {
