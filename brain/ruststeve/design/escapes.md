@@ -77,6 +77,9 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - Unit tests: `escape::fill_tests::a_stream_through_the_head_is_fed_from_upstream`, `tests/escape_far.rs`. Judged in the G3 judge (749d63ec, 140 bots): stream seals fired in 15 bots, far banks 1, no seal under a source 2, partial digs 2.
 - **Open: the one-block step out of a pool.** On the final head two bots held one feet cell for 23,880 and 24,000 ticks, banks one block up and over refused "no nearer in 40" in turn and chosen again, nothing in the way to dig and no notch: typecraft 47218397312 rs-l00-b11 at (-65, 41, 62) on gravel in one deep water (why probe 47226483697), cold 47214300618 rs-l00-b04 at (-67, 60, -82). Whether the body gets the out-of-water lift at that wall is not read yet.
 
+## Issue 84: work in water on purpose
+A sunk wreck's deck dig, and the fetch from the chest under it, stand in water on purpose: while `StructuresState::in_deck_work` holds, a water trap waits for them (other traps do not), noted once a deck "structure chest: ... stays in the water". Smoke 47151088280: escape-water cut every deck dig within 40 ticks and the hole never opened. Swims and boats were already exempt the same way.
+
 ## See also
 - [[mc-water]] - the water physics the escape relies on.
 - [[server-model]] - the damage the trap costs.
