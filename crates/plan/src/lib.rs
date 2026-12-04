@@ -6174,10 +6174,8 @@ impl Plan {
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
                 self.batch = None;
-                if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle)
-                    && f == smelt::SmeltFailure::Unopened
-                {
-                    self.refuse(sm.furnace, tick);
+                if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle) {
+                    self.furnace_failed(f, sm.furnace, tick);
                 }
                 self.note(
                     tick,
@@ -6188,6 +6186,34 @@ impl Plan {
             }
         }
         Controls::default()
+    }
+
+    /// A smelt failed at `furnace`: one that would not open is refused, and so (gen-g4,
+    /// docs/problems/fortress-search.md wall 13) is one whose batch missed its cook time, a
+    /// furnace someone else works (its results taken, its input swapped). The next smelt uses
+    /// another or places its own. 36 races: furnaces worked by 6 or more bots failed `Slow` 811
+    /// of 1,311 smelts, a bot's own 5 of 202; race 47219188134 ended 9 of 14 bots no-progress at
+    /// one furnace.
+    pub fn furnace_failed(&mut self, f: smelt::SmeltFailure, furnace: Cell, tick: u64) {
+        match f {
+            smelt::SmeltFailure::Unopened => self.refuse(furnace, tick),
+            smelt::SmeltFailure::Slow => {
+                self.refuse(furnace, tick);
+                self.travel.slow_furnaces += 1;
+                self.note(
+                    tick,
+                    "furnace refused: slow".to_owned(),
+                    format!(
+                        "the batch at {furnace:?} missed its cook time; another furnace or our own ({} in the run)",
+                        self.travel.slow_furnaces
+                    ),
+                );
+            }
+            smelt::SmeltFailure::Missing
+            | smelt::SmeltFailure::Occupied
+            | smelt::SmeltFailure::StaleWindow
+            | smelt::SmeltFailure::TooManyClicks => {}
+        }
     }
 
     /// Stairs down, or a level tunnel, toward the bank over a source seen with no walk to it
