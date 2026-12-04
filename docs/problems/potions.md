@@ -34,6 +34,13 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Fix (first):** a bottle fill passes sources refused a while. Judged by racing typecraft from that ready snapshot.
 - **Fix (second):** the bottles need no water seen: with a water bucket held (every portal kit holds one), a hole is dug beside the feet, the bucket poured in, the bottles filled there, the water scooped back (`pour_step`, `pour_back`; tests/pour.rs).
 
+## Wall 6. No wart ever reached in the far-fortress (85c)
+- **Needs:** nether wart in hand at the fortress, with water bottles.
+- **Recorded failure:** races 47279959193 (rods_7) and 47281994019 (fortress snapshot): up to 13 wart walks per bot, every target at x 20 to 121, no wart seen. A region scan of the rods_7 snapshot finds one garden of 40 plants (x -49..-45, z -401..-395, y 60), 80 blocks west of the spawner. The brick bridge to it (z -404..-406) ends at a lava pool about 9 wide at x 10..20 by the spawner wing, so an open walk has no route west.
+- **Cause:** the wart search walked open ground only, and the fortress's one garden lay past a gap.
+- **Fix:** an open walk first, else a far walk that lays at most `WART_SEARCH_BRIDGES` (10) bridge cells, keeping the fortress search's filler reserve, as the fortress search's legs do. Judged by on10 races 47284858937 (fortress snapshot) and 47284862655 (rods_7).
+- **Awkward with no cream:** a bot holding awkward potions and no cream used to end its brewing; it now waits (`awaiting_cream`), carries the stand, hunts a cube in sight on any later Nether leg (the endermen leg is where cubes are seen: 9 in race 47273413218), and resumes on cream held.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.

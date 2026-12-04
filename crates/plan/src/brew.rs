@@ -683,8 +683,12 @@ const BOTTLE_SMELTS: u32 = 3;
 /// before (a corridor's look reaches past it).
 const WART_SEARCH_APART: i32 = 16;
 /// Our own: past this far from every cell walked, a floor is far enough and the nearest such is
-/// walked to (a route is found within it).
-const WART_SEARCH_FAR: i32 = 24;
+/// walked to (a route is found within it). Was 24: race 47287745256's walks, judged against
+/// their ends only, went back over the east wing they had crossed.
+const WART_SEARCH_FAR: i32 = 32;
+/// Our own: every this many of a wart walk's waypoints is kept as ground covered (a corridor's
+/// look reaches past it; `WART_SEARCH_APART` keeps the next walk off it).
+const WART_SEARCH_TRACE: usize = 6;
 /// Our own: the most bridge cells a wart search's walk lays (a lava pool's width, far-fortress's
 /// is 9 across at the bridge's end; the fortress search allows its far walks more).
 const WART_SEARCH_BRIDGES: i64 = 10;
@@ -1221,6 +1225,13 @@ impl crate::Plan {
             self.potions.wart_walks += 1;
             self.potions.tasks += 1;
             self.potions.wart_walked.push((fx, fy, fz));
+            // The ground the walk crosses counts as walked, not only its ends (race
+            // 47287745256: walks to the east wing's middle went back over its far end).
+            if let Some(points) = walk.waypoints.as_ref() {
+                self.potions
+                    .wart_walked
+                    .extend(points.iter().step_by(WART_SEARCH_TRACE).copied());
+            }
             self.potions.wart_walked.push(stand);
             self.walks += 1;
             self.note(
@@ -1236,6 +1247,8 @@ impl crate::Plan {
             );
             return Some(Task::Explore(walk));
         }
+        // Where the bot stands when nothing is walked to is covered too (other legs move it).
+        self.potions.wart_walked.push((fx, fy, fz));
         // Nothing to walk to: said, so a search that never walks reads as held, not as absent
         // (race 47275609760: four bots ended "no wart" with no walk and no note).
         self.potions.wart_none += 1;
