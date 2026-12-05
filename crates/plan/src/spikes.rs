@@ -1068,7 +1068,15 @@ pub fn chosen_approach(w: &World, st: &SpikeState, pos: [f64; 3], tick: u64) -> 
                     .find(|a| a.plan.column == (r.x, r.z))
             })
         };
-        landed
+        // >>> pumpkin (issue 80, wall 7): up a pillar of its own, the approach that pillar is
+        // for goes first, refused or not: its own column, or the stub it is the side pillar of
+        // (race 47569480526 lane 0: at the West pillar's top beside the caged crystal, the first
+        // stub on record, East's, was chosen, the feet were on no stand of it, and the pillar was
+        // dug down at once, "down by the dig, calm").
+        let underfoot = pillar_approach(w, st, &spike, pos);
+        // <<< pumpkin
+        underfoot
+            .or(landed)
             .or_else(stubbed)
             .or_else(|| best_approach(w, &spike, pos, &st.refused, tick))
             .map(|a| (spike, a))
@@ -1094,6 +1102,31 @@ pub fn pillar_wants(w: &World, st: &SpikeState, a: &Approach) -> i32 {
 }
 
 // >>> pumpkin (issue 80, wall 7)
+/// Up a pillar of the bot's own (recorded, the feet over its base), the approach of `spike` that
+/// pillar is for: its own column, or the stub on record it is the side pillar of. `None` off any
+/// pillar or when the pillar is for no approach of this spike.
+pub fn pillar_approach(
+    w: &World,
+    st: &SpikeState,
+    spike: &Spike,
+    pos: [f64; 3],
+) -> Option<Approach> {
+    let under = (pos[0].floor() as i32, pos[2].floor() as i32);
+    let r = st
+        .pillars
+        .iter()
+        .find(|r| (r.x, r.z) == under && pos[1].floor() as i32 > r.base)?;
+    Axis::ALL
+        .iter()
+        .filter_map(|a| approach_along(w, spike, *a))
+        .find(|a| {
+            a.plan.column == (r.x, r.z)
+                || st.stubs.iter().any(|s| {
+                    (s.x, s.z) == a.plan.column && (s.x - r.x).abs() + (s.z - r.z).abs() == 1
+                })
+        })
+}
+
 /// The approach columns of the crystals left that stand 2 or more over the ground of every side
 /// but the spike's and are no stub on record: a pillar of the bot's own from before a resume (the plan's
 /// stub records are not in a snapshot). Race 47545750288 and its 31 paired lanes, from the
@@ -1293,6 +1326,8 @@ pub struct SpikeState {
     /// Pillars of the bot's own left standing (come down by water, or a climb stopped): their
     /// columns and bases, so their approach is resumed beside them, never refused for them.
     pub stubs: Vec<PillarRec>,
+    /// The pillar whose own approach was last noted chosen over the stubs (issue 80, wall 7).
+    pub underfoot_noted: Option<(i32, i32)>,
     /// The tick the crystals' task last ran at: the refusals `blocks_wanted` reads are those
     /// active then.
     pub now: u64,
@@ -1376,6 +1411,7 @@ impl Default for SpikeState {
             take_back_from: None,
             now: 0,
             stubs: Vec::new(),
+            underfoot_noted: None,
             left_water: Vec::new(),
             left_water_fails: Vec::new(),
             open_hold_since: None,
@@ -2283,6 +2319,28 @@ impl Plan {
                 tick,
                 format!("spikes: a stub of no record at ({x}, {z})"),
                 format!("a column standing 2 or more over its four sides; its base {base}"),
+            );
+        }
+        // The pillar's own approach chosen over the stubs on record: noted once a pillar.
+        if !self.spikes.stubs.is_empty()
+            && let Some((_, cpos)) = crystals_in_order(w, body.pos).first().copied()
+            && let Some(spike) = spike_for(w, &self.spikes.geography, cpos)
+            && let Some(a) = pillar_approach(w, &self.spikes, &spike, body.pos)
+            && self.spikes.underfoot_noted != Some((feet.0, feet.2))
+        {
+            self.spikes.underfoot_noted = Some((feet.0, feet.2));
+            self.note(
+                tick,
+                format!(
+                    "spikes: the pillar's own approach at ({}, {})",
+                    feet.0, feet.2
+                ),
+                format!(
+                    "up it to {:?} along {:?}; {} stubs on record",
+                    a.plan.stand,
+                    a.plan.axis,
+                    self.spikes.stubs.len()
+                ),
             );
         }
         // <<< pumpkin
