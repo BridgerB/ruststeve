@@ -134,6 +134,12 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** race 47482637798 (2x8, from the fortress snapshot of race 47466542015, the table-and-bottle lineage whose fortress is at about (555, 57, 1320), a spawner wing with up to 18 blazes in range): 14 of 16 bots died, 10 to blaze fire, fireballs or lava. In lane 0, 9 "nether wart for brewing" walks began at 7.6 health or less; b07 began them at 2.7, 6.7 and 1.0 and died on the last (8,720). The wart search (`wart_search_waits`) and the cream hunt wait under `engage_health`; `brew_gather`'s walk to wart in sight did not.
 - **Fix (85i):** `brew_gather` takes no walk under `engage_health` (the larger of it and `danger_health`), noted "brewing gather held: health" at most every `WAIT_NOTE_TICKS`. Test `no_gather_walk_under_engage_health`.
 
+## Wall 19. A furnace window left open starves the bot (85i)
+- **Needs:** a meal that cuts a task reaches the hand whatever that task left open.
+- **Recorded failure:** typecraft gear race 47431655179 (race-85h-v4, 20d0e3a2, 1x8): b00, b01, b02 and b04 looped "eat beef" then "eat cut: over the meal's cap (Beef after 101 ticks)" about 230 times each from tick 740 to 860 on, a stone pickaxe held throughout, the bot standing on one cell for 23,000 ticks. In all four the first meal began "cut smelt", 20 ticks into a smelt's "collect" (b01: smelt #5 cut by a defend at 780, collect #7 at 820, eat #8 at 840). b07 looped 5 times after an eat cut the same collect at 17,400.
+- **Cause:** `Smelt::step` closes its furnace window only when the smelt itself ends; an always row that cuts it leaves the window up. With a window open `hold::toward` answers `Wait` (no hotbar change, no swap) for ever, so the beef never comes to the hand; the meal's cap cuts it, and hunger starts it again in the same tick.
+- **Fix:** `Eat::step` closes the window when the hold waits on it with no click in flight (a meal never needs a window), noted "eat: a window left open closed". Test `eat::tests::a_window_left_open_is_closed_for_the_meal`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
