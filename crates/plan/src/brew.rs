@@ -988,6 +988,9 @@ pub struct Leg {
     /// Issue 85i: walks off a lava edge for the cream.
     #[serde(default)]
     pub cream_edge_walks: u32,
+    /// Issue 85i: the next tick a held gather may be noted.
+    #[serde(default)]
+    pub gather_held_noted_at: u64,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -1318,6 +1321,25 @@ impl crate::Plan {
         }
         self.potions.bottles_look_at = tick + self.potions.rules.look_ticks;
         if self.potions.tasks >= LEG_TASKS || crate::cover::unsafe_to_work(w).is_some() {
+            return None;
+        }
+        // Issue 85i (wall 23): no gather walk under `engage_health`; the heal comes first
+        // (race 47482637798 lane 0: 9 wart walks began at 7.6 health or less beside a spawner
+        // with up to 18 blazes; b07 began one at 1.0 and died on it).
+        let engage = self.table.as_ref().map_or(0.0, |t| {
+            t.survival.engage_health.max(t.survival.danger_health)
+        });
+        if let Some(h) = w.player.health
+            && h < engage
+        {
+            if tick >= self.potions.gather_held_noted_at {
+                self.potions.gather_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "brewing gather held: health".to_owned(),
+                    format!("health {h:.1} under {engage}: no wart or cream walk"),
+                );
+            }
             return None;
         }
         if let Some(t) = self.pick_up_near(w, &[ItemKind::MagmaCream], tick) {

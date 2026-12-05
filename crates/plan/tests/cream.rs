@@ -297,6 +297,42 @@ fn a_cube_beside_the_bot_is_fought_not_waited_for() {
     assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
 }
 
+/// Issue 85i (wall 23): wart in sight and a water bottle held: walked to at full health, held
+/// (noted) under `engage_health`, the heal first.
+#[test]
+fn no_gather_walk_under_engage_health() {
+    let seen_wart = |health: f32| {
+        let mut w = nether();
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (6, 64, 0),
+            state: state(BlockKind::NetherWart),
+        }));
+        w.player.health = Some(health);
+        for _ in 0..64 {
+            w.look_round();
+        }
+        let mut p = race_plan();
+        run(&mut w, &mut p, 3);
+        notes(&p)
+    };
+    let full = seen_wart(20.0);
+    assert!(
+        full.iter()
+            .any(|n| n.contains("nether wart for brewing at")),
+        "{full:#?}"
+    );
+    let low = seen_wart(8.0);
+    assert!(
+        !low.iter().any(|n| n.contains("nether wart for brewing at")),
+        "{low:#?}"
+    );
+    assert!(
+        low.iter()
+            .any(|n| n.contains("brewing gather held: health")),
+        "{low:#?}"
+    );
+}
+
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
 /// fortress is walked for a garden room, noted and counted; before the fortress stage, not.
 #[test]

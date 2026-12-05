@@ -129,6 +129,11 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Cause:** the lava edge hold (`home::near_lava_edge`, the feet or a cell beside them) gives up the cream at once, and in the deltas most cells are edges; a cube left alive after a defend is waited for by the lure (it was within 16) instead of fought.
 - **Fix (85i):** at a lava edge with health to fight, the bot walks to a cell within `CREAM_EDGE_REACH` (5) that stands with no lava edge at it or beside it, on a found route, at most `CREAM_EDGE_WALKS` (12) walks ("cream: off the lava edge to <cell>"); a cube within `CUBE_ENGAGE` (6) is hunted at once, never lured. Tests `at_a_lava_edge_the_cream_walk_steps_off_it`, `a_cube_beside_the_bot_is_fought_not_waited_for`.
 
+## Wall 23. Wart walks at the spawner on one heart (85i)
+- **Needs:** the brewing's gathers (wart, cream lying near, cubes) never taken where the bot should be healing.
+- **Recorded failure:** race 47482637798 (2x8, from the fortress snapshot of race 47466542015, the table-and-bottle lineage whose fortress is at about (555, 57, 1320), a spawner wing with up to 18 blazes in range): 14 of 16 bots died, 10 to blaze fire, fireballs or lava. In lane 0, 9 "nether wart for brewing" walks began at 7.6 health or less; b07 began them at 2.7, 6.7 and 1.0 and died on the last (8,720). The wart search (`wart_search_waits`) and the cream hunt wait under `engage_health`; `brew_gather`'s walk to wart in sight did not.
+- **Fix (85i):** `brew_gather` takes no walk under `engage_health` (the larger of it and `danger_health`), noted "brewing gather held: health" at most every `WAIT_NOTE_TICKS`. Test `no_gather_walk_under_engage_health`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
