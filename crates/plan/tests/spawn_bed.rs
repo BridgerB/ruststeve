@@ -371,6 +371,13 @@ fn with_the_works_bed_standing_three_wool_make_a_second_bed_to_carry() {
     give(&mut w, 38, ItemKind::OakPlanks, 8);
     give(&mut w, 39, ItemKind::CraftingTable, 1);
     let mut p = race_plan();
+    // The work's bed, standing where it was put down.
+    for x in [20, 21] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, 64, 0),
+            state: state(BlockKind::WhiteBed),
+        }));
+    }
     p.recover.spawn_bed.at = Some(((20, 64, 0), (21, 64, 0)));
     let mut s = Server {
         night: false,
