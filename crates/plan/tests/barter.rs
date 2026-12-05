@@ -1988,7 +1988,7 @@ fn a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral() {
     assert_eq!(p.barter.search_legs, 1);
     // The first corner is a leg's length along the heading from the feet.
     let at = p.barter.search_at.unwrap_or_default();
-    assert_eq!((at[0], at[2]), (B[0], B[2] + 48), "{at:?}");
+    assert_eq!((at[0], at[2]), (B[0], B[2] + rules().search_leg), "{at:?}");
 }
 
 #[test]

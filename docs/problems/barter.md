@@ -168,3 +168,5 @@ Dev race 47513080636 (544413c0, `dev-boots`, development only): 4 legs walked, 2
 ### 25. The pickaxe tasks were all spent in one corridor (fix in test, 2026-12-05)
 
 Race 47496051765 lane 1 (typecraft `rods_7`, real start): wall 7's stone pickaxe spent its 6 `pick_tasks` in 160 ticks (a craft at a remembered table `Unopened`, then four table places `NoRoom` in a fortress corridor), and the reserve then held every gold dig for the rest of the run (`barter dig held: pickaxe reserve` 31 times in dev race 47500423523's same lane). Fix: the spent tasks renew once the bot stands more than `PICK_RENEW_BLOCKS` (16) from where they were first spent, `PICK_RENEWALS` (3) times a run (`barter pickaxe tasks renewed`). Test: `spent_pickaxe_tasks_renew_once_the_bot_has_moved_on`.
+
+Dev race 47517687481 (f4dfed58, `dev-boots`, development only): the spiral runs as built (lane 1: 12 legs, corners out to x -544 and z 310 and 22, 24 skipped), but after 14,000 ticks it was 290 blocks out, short of the bastion 455 off, with no bastion seen. Legs grew by 48 while a look reaches 128: `search_leg` is 96 now. Lane 1 died to a blaze's fire at the fortress.
