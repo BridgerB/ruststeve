@@ -5,7 +5,7 @@ type: decision
 tags: [decision, data, storage, surrealdb, frontend]
 aliases: [no Postgres, SurrealDB, insight store, ingest, batch file, snapshot stream, steve front end, SurrealKV]
 status: verified
-lastUpdated: 2026-11-12
+lastUpdated: 2026-12-05
 verifiedAgainst: clojurecraft@be85a92 ruststeve@c87ac55
 sourceRefs:
   - "clojurecraft:docs/HANDOFF-RUSTSTEVE.md#Rust only, backend only. No HTML, no viewer and no dashboard in ruststeve."
@@ -18,6 +18,7 @@ related:
   - "[[recording-format]]"
   - "[[observability]]"
   - "[[insight-store]]"
+  - "[[tracker]]"
   - "[[measurement-rules]]"
 ---
 
@@ -30,7 +31,7 @@ related:
    - **pre-computed views** that stay current as batches arrive: k/n per stage per commit and start, deaths by killer and stage, coverage per batch;
    - **time travel** on the versioned store: what the results looked like before a merge;
    - **live queries** for the front end when a new batch lands.
-3. **steve is the front end** (Bridger, 2026-11-11). It runs as a SvelteKit app only, never the TypeScript bot, and reads SurrealDB through the JavaScript SDK's embedded Node engine (`@surrealdb/node`, `surrealkv://` path) or a SurrealDB server: checkpoints, stage progress, runs, case files. No ruststeve code in steve; the contract is the SurrealDB schema plus the snapshot-stream schema, both versioned files in this repo.
+3. **steve is the front end** (Bridger, 2026-11-11). It runs as a SvelteKit app only, never the TypeScript bot, and reads SurrealDB through the JavaScript SDK's embedded Node engine (`@surrealdb/node`, `surrealkv://` path) or a SurrealDB server: checkpoints, stage progress, runs, case files. No ruststeve code in steve; the contract is the SurrealDB schema plus the snapshot-stream schema, both versioned files in this repo. Its first pages over the store are the Road and Trends ([[tracker]], Dec 2026), served on hal over Tailscale from a local copy of the published store.
 4. **Live view of one bot**: the read-only snapshot stream, snapshots only, never commands; not routed through the database. The bot is the client: it pushes frames out to steve's relay, local only ([[snapshot-stream]]).
 
 ## Why both, and what each is for

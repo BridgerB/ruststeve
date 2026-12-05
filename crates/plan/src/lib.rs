@@ -22,6 +22,7 @@ pub mod barter;
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 pub mod cache; // recovery (81): the pickaxe cache
+pub mod spawn_bed; // recovery (81): the bed at the work
 // <<< E8
 // >>> potions (issue 85)
 pub mod brew;
@@ -291,6 +292,12 @@ const REPICKUP_TICKS: u64 = 200;
 /// Stone over the junk keep at which the carried table is put down to press it: a stack, a slot
 /// (wall 12).
 const PRESS_AT: i32 = 64;
+/// Presses failed in a row that stop pressing for `PRESS_REST` ticks: the same craft repeated
+/// at one table ran a bot into "stuck (12 tasks failed in a row)" (race 47493236587 lane 0, three
+/// bots); three is a press retried twice, well short of `MAX_UNWALKABLE`.
+const PRESS_FAILS: u32 = 3;
+/// A minute without pressing after `PRESS_FAILS`: the junk keep's drop holds the stone meanwhile.
+const PRESS_REST: u64 = 1200;
 /// Looks at one far lava target that come no nearer than the best before it is given up: a leg
 /// of stairs or a walk each (overworld-leg wall 13).
 const LAVA_AIM_STALLS: u32 = 4;
@@ -959,6 +966,14 @@ pub struct Plan {
     /// A table put down to press stone at, to be taken along after (wall 12).
     #[serde(default)]
     pub press_table: bool,
+    /// The task running is a press (wall 12), its failures in a row, and the tick pressing may
+    /// start again after `PRESS_FAILS` of them stopped it.
+    #[serde(default)]
+    pub press_task: bool,
+    #[serde(default)]
+    pub press_fails: u32,
+    #[serde(default)]
+    pub press_rest_until: u64,
     #[serde(default)]
     pub repickups: u32,
     #[serde(default)]
@@ -1306,6 +1321,9 @@ impl Plan {
             full_since: None,
             dusk_noted: false,
             pressed: 0,
+            press_task: false,
+            press_fails: 0,
+            press_rest_until: 0,
             lava_aims: Vec::new(),
             // >>> lava hunt (issue 83)
             lava_hold: None,
@@ -2011,6 +2029,14 @@ impl Plan {
             "the run's bed counts (issue 79)".to_owned(),
         );
         // <<< beds (79)
+        // >>> recovery (81): the bed at the work's counts, once.
+        let home = self.spawn_bed_counts();
+        self.note(
+            at,
+            home,
+            "the run's bed at the work counts (issue 81)".to_owned(),
+        );
+        // <<< recovery (81)
         // >>> seeded (gen): the seeded cells no source of this run ever admitted.
         if self.seeded.told.is_some() {
             self.note(
@@ -2197,6 +2223,20 @@ impl Plan {
                         String::new()
                     };
                     self.stalls += 1;
+                    // >>> 85 (wall 24): a stalled smelt drops the batch it was collecting, or the
+                    // next choice collects it again for ever (race 47472584550 b02: "collect 6
+                    // CookedBeef" stalled 16 times, ~24,000 ticks; a furnace emptied by another
+                    // bot, or lost, holds no count to come).
+                    if matches!(self.task, Task::Smelt(_))
+                        && let Some((furnace, result, count)) = self.batch.take()
+                    {
+                        self.note(
+                            tick,
+                            "smelt collect dropped: stalled".to_owned(),
+                            format!("{count} {result:?} at {furnace:?} never came"),
+                        );
+                    }
+                    // <<< 85
                     self.task = Task::Idle;
                     self.retry_at = tick;
                     self.failed_in_row += 1;
@@ -3178,7 +3218,30 @@ impl Plan {
         let Some((id, row)) = chosen else {
             if let Some(make::Always::Escape(k)) = running {
                 let said = match std::mem::replace(&mut self.task, Task::Idle) {
-                    Task::Escape(e) => e.report(),
+                    Task::Escape(e) => {
+                        // A lava door fled unsealed and unhurt, counted; at
+                        // `DOOR_STILL_AFTER` it is still lava, no longer a trap (barter.md:
+                        // escape and explorer took turns at one door for 11,000 ticks).
+                        if let Some(door) = escape::unsealed_flee(&e, w) {
+                            let n = self.traps.fled_unsealed(door);
+                            let what = if n == escape::DOOR_STILL_AFTER {
+                                format!("lava door {door:?} held still")
+                            } else {
+                                format!("lava door {door:?} fled unsealed")
+                            };
+                            self.note(
+                                tick,
+                                what,
+                                format!(
+                                    "{n} of {} flees with no seal and no health lost; at {} \
+                                     it is no longer a trap",
+                                    escape::DOOR_STILL_AFTER,
+                                    escape::DOOR_STILL_AFTER
+                                ),
+                            );
+                        }
+                        e.report()
+                    }
                     Task::Idle
                     | Task::ToLog(_)
                     | Task::Explore(_)
@@ -3231,9 +3294,10 @@ impl Plan {
                 make::Always::Escape(k) => {
                     self.escapes += 1;
                     // Which lava: on the body, or at the door and where (nether-walk.md).
-                    let door = (k == escape::TrapKind::Lava && !body.in_lava)
-                        .then(|| escape::lava_door_at(w, path::feet_cell(body.pos)))
-                        .flatten()
+                    let door_cell = (k == escape::TrapKind::Lava && !body.in_lava)
+                        .then(|| self.traps.door_at(w, path::feet_cell(body.pos)))
+                        .flatten();
+                    let door = door_cell
                         .map(|c| format!(" (at the door, {c:?}, the body not in it)"))
                         .unwrap_or_default();
                     self.note(
@@ -3255,7 +3319,9 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
-                    Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
+                    let mut e = escape::Escape::new(k, w, tick);
+                    e.door = door_cell;
+                    Some(Task::Escape(Box::new(e)))
                 }
                 make::Always::Defend => {
                     // >>> sight (issue 76): hostiles in range the defend may not choose, noted.
@@ -5530,11 +5596,14 @@ impl Plan {
         // Stone over the junk keep, with a table at hand: eight pressed into a furnace, a slot
         // for 512, instead of a stack thrown down and picked up again 40 ticks later (wall 12:
         // a bot idled 14,700 ticks on one pile, race 45354021804 lane 1).
+        let press_resting = tick < self.press_rest_until;
         if self.aim == Aim::Race
+            && !press_resting
             && let Some(t) = self.at_hand(w, data::BlockKind::CraftingTable, tick)
             && let Some(r) = press_recipe(w, &table.survival)
         {
             self.pressed += 1;
+            self.press_task = true;
             self.note(
                 tick,
                 format!("press stone into a furnace at the table {t:?}"),
@@ -5552,6 +5621,7 @@ impl Plan {
             let over = stone_over_keep(w, &table.survival);
             let carried = craft::count(w, data::ItemKind::CraftingTable) > 0;
             if over >= PRESS_AT
+                && !press_resting
                 && carried
                 && press_recipe(w, &table.survival).is_some()
                 && let Some(p) = Place::new(data::BlockKind::CraftingTable, tick)
@@ -5564,7 +5634,7 @@ impl Plan {
                 );
                 return Task::Place(p);
             }
-            if self.press_table && press_recipe(w, &table.survival).is_none() {
+            if self.press_table && (press_resting || press_recipe(w, &table.survival).is_none()) {
                 self.press_table = false;
                 if let Some(t) = self.carry_table(w, tick) {
                     return t;
@@ -7673,10 +7743,13 @@ impl Plan {
                 self.failed_in_row = 0;
                 self.crafts_failed_in_row = 0;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
+                    if std::mem::take(&mut self.press_task) && c.recipe == "furnace" {
+                        self.press_fails = 0;
+                    }
                     self.note(
                         tick,
                         format!("crafted {}", c.recipe),
-                        format!("in {} clicks", c.clicks),
+                        format!("in {} clicks{}", c.clicks, content_waited(&c)),
                     );
                 }
             }
@@ -7687,6 +7760,22 @@ impl Plan {
                 self.failed_in_row += 1;
                 self.crafts_failed_in_row += 1;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
+                    // The same press failing again and again stops the row for a while instead
+                    // of running the bot to "stuck" (wall 12).
+                    if std::mem::take(&mut self.press_task) && c.recipe == "furnace" {
+                        self.press_fails += 1;
+                        if self.press_fails >= PRESS_FAILS {
+                            self.press_fails = 0;
+                            self.press_rest_until = tick + PRESS_REST;
+                            self.note(
+                                tick,
+                                "press stopped".to_owned(),
+                                format!(
+                                    "{PRESS_FAILS} presses failed in a row (last {f:?}): none for {PRESS_REST} ticks"
+                                ),
+                            );
+                        }
+                    }
                     // A table that will not open (no way to it, another bot's up a cliff) is refused
                     // like any failed target, so the next choice places one instead (issue 11b).
                     if let (craft::CraftFailure::Unopened, Some(t)) = (f, c.table) {
@@ -7695,7 +7784,7 @@ impl Plan {
                     self.note(
                         tick,
                         format!("craft {} failed: {f:?}", c.recipe),
-                        "settle the window and choose again".to_owned(),
+                        format!("settle the window and choose again{}", content_waited(&c)),
                     );
                 }
                 if self.failed_in_row >= MAX_UNWALKABLE {
@@ -8014,6 +8103,18 @@ pub fn stone_over_keep(w: &World, rules: &make::SurvivalRules) -> i32 {
         .map_or(64, |(_, n)| *n);
     craft::count(w, data::ItemKind::Cobblestone) + craft::count(w, data::ItemKind::CobbledDeepslate)
         - keep
+}
+
+/// The ledger's count of a table craft's steps spent waiting for its window's content
+/// (`Craft::content_waits`), empty when it waited none.
+fn content_waited(c: &Craft) -> String {
+    if c.content_waits == 0 {
+        return String::new();
+    }
+    format!(
+        ", waited {} steps for the window's content",
+        c.content_waits
+    )
 }
 
 /// The furnace recipe, when eight stone over the keep are held and fewer than 64 furnaces

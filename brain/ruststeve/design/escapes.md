@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@68c87f01 clojurecraft@be85a92
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@2c48a1d8 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -64,6 +64,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - Soul sand is dry land for a trap to clear on.
 - **No X-ray at the door** (`lava_door_at`): only lava with an open face counts (`escape::exposed`); lava shut in round a one-wide tunnel is never seen (test `lava_shut_in_over_a_tunnel_is_not_at_the_door`).
 - **A notch before another bank**: once a bank is refused, a notch beside the body is tried before the next bank ("notch before another bank at …"), and a notch never opens a cell with water over or beside it (race 45343519424 lane 2 floated 21,000 ticks in an aquifer; test `water_far_from_any_bank_is_notched_beside_the_body`).
+- **A still lava door** (issue 82's races, docs/problems/nether-walk.md): a lava escape that ends with no seal and no health lost counts a flee of its door (`Traps::fled_unsealed`, "lava door … fled unsealed"); at `DOOR_STILL_AFTER` (3) that door is still lava ("… held still") and `Traps::door_at` no longer answers it. Race 47537426132 had the escape and the explorer take turns at a soul sand valley's pool edge for 11,000 ticks, soul sand leaving the seal no face (tests `a_door_fled_unsealed_three_times_is_still_lava`, `a_flee_counts_unsealed_and_unhurt_only`).
 
 
 ## Issue 56: the escape's pace

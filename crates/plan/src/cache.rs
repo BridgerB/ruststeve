@@ -70,6 +70,10 @@ pub struct CacheRules {
     /// A fetch with no trip in hand is not begun past this many blocks (the walk's ticks a
     /// block times this is the most the fetch may cost the run).
     pub reach: f64,
+    /// The bed at the work (`spawn_bed`, approach 10): a bed held by day put down at the mining
+    /// and used, so a death respawns by the work. Off when absent (the off arm).
+    #[serde(default)]
+    pub spawn_bed: bool,
 }
 
 /// The cache's state.
@@ -175,10 +179,11 @@ impl Plan {
         }
         self.cache_placed(w, tick);
         self.cache_watch(w, tick);
-        match self.cache_step(w, &rules, tick) {
-            Some(t) => t,
-            None => chosen,
+        if let Some(t) = self.cache_step(w, &rules, tick) {
+            return t;
         }
+        // The bed at the work (approach 10), after the cache: by the cache when both are made.
+        self.spawn_bed_step(w, &rules, tick).unwrap_or(chosen)
     }
 
     /// The chest just put down for the cache: the nearest chest memory holds that it did not
@@ -613,7 +618,7 @@ impl Plan {
     }
 
     /// Danger that holds a chest trip (the stash's own rule).
-    fn stash_danger_now(&self, w: &World) -> bool {
+    pub(crate) fn stash_danger_now(&self, w: &World) -> bool {
         let Some(rules) = self.table.as_ref().map(|t| &t.survival) else {
             return false;
         };

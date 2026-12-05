@@ -114,6 +114,49 @@ fn bottles_and_a_bucket_begin_with_the_hole() {
     assert_eq!(p.potions.pour, Some((1, 63, 0)));
 }
 
+/// Issue 85h: the body standing in the dug hole leaves no room for the water: the hole is given
+/// up, noted, and no pour sent (race 47423559885's b00 poured NoRoom to the detour's cap).
+#[test]
+fn a_hole_the_body_stands_in_is_given_up() {
+    let mut w = field();
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = plan::Plan::with_table(
+        plan::Aim::Race,
+        Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    p.stocked = true;
+    set(&mut w, (1, 63, 0), BlockKind::Air);
+    let pos = [1.5, 63.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    p.potions.pour = Some((1, 63, 0));
+    p.potions.pours = 1;
+    w.ticks = 0;
+    w.session.server_ticks = 0;
+    p.step(&w);
+    let all: Vec<String> = p
+        .events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect();
+    assert!(
+        all.iter()
+            .any(|n| n
+                .contains("bottle water: the hole (1, 63, 0) given up (the body stands in it)")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("pour the bucket into (1, 63, 0)")),
+        "{all:#?}"
+    );
+}
+
 /// The pour into the dug hole is a use of the bucket along the look (a bucket has no use on a
 /// block), the look down at the hole's floor (race 47285061796: 14 pours sent as uses on a block,
 /// none poured).
