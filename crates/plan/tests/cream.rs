@@ -252,6 +252,50 @@ fn a_cube_over_the_bot_is_climbed_to_not_hunted() {
     assert!(matches!(p.task, plan::Task::Stairs(_)), "{all:#?}");
 }
 
+/// Issue 85i (wall 22): lava under the floor beside the feet, a cube in sight: the bot walks to
+/// a cell off the lava edge, noted and counted, rather than holding the hunt.
+#[test]
+fn at_a_lava_edge_the_cream_walk_steps_off_it() {
+    let mut w = nether();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (1, 63, 0),
+        state: state(BlockKind::Lava),
+    }));
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::home::near_lava_edge(&w));
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: off the lava edge to")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_edge_walks, 1, "{all:#?}");
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+}
+
+/// Issue 85i (wall 22): a cube within `CUBE_ENGAGE` is hunted at once, never waited for.
+#[test]
+fn a_cube_beside_the_bot_is_fought_not_waited_for() {
+    let mut w = nether();
+    cube(&mut w, 71, [4.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("cream: wait for magma cube")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
+}
+
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
 /// fortress is walked for a garden room, noted and counted; before the fortress stage, not.
 #[test]

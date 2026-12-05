@@ -819,6 +819,19 @@ const CREAM_LURE_TICKS: u64 = 1_200;
 /// tunnel); the 3 with the cube within 4 never failed on the walk.
 pub const CUBE_RISE: f64 = 4.0;
 
+/// Our own (issue 85i, wall 22): a cream cube this near (a defend's reach plus a hop) is hunted
+/// at once, not waited for; race 47456661333's 11 defends against cubes ended with the cube
+/// alive beside the bot, and the lure then waited on it.
+const CUBE_ENGAGE: f64 = 6.0;
+
+/// Our own (issue 85i, wall 22): a cell off a lava edge is looked for this far from the feet
+/// (a cube's knock-back is about 2; 5 leaves room for the fight), tried at most
+/// `CREAM_EDGE_TRIES` cells a time and walked to at most `CREAM_EDGE_WALKS` times a run.
+/// Race 47456661333: 56 "cream hunt held (at a lava edge)" notes in 8 bots.
+const CREAM_EDGE_REACH: i32 = 5;
+const CREAM_EDGE_TRIES: usize = 6;
+const CREAM_EDGE_WALKS: u32 = 12;
+
 /// Our own (issue 85i): stair runs (`Stairs::up`, six steps each) cut up toward cubes standing
 /// over the bot, at most; four runs climb 24, past the 22 seen in race 47437410789.
 const CREAM_CLIMBS: u32 = 4;
@@ -972,6 +985,9 @@ pub struct Leg {
     /// Issue 85i: stair runs cut up toward cubes standing over the bot.
     #[serde(default)]
     pub cream_climbs: u32,
+    /// Issue 85i: walks off a lava edge for the cream.
+    #[serde(default)]
+    pub cream_edge_walks: u32,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -2196,6 +2212,64 @@ impl crate::Plan {
         Some(Task::Idle)
     }
 
+    /// Issue 85i (wall 22): a cell within `CREAM_EDGE_REACH` of the feet, on the feet's level or
+    /// one off, that stands and has no lava edge at it or beside it (`home::near_lava_edge`'s
+    /// test), walked to on a found route, the nearest first; at most `CREAM_EDGE_WALKS` walks.
+    /// Noted "cream: off the lava edge to <cell>".
+    fn cream_off_edge(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.potions.cream_edge_walks >= CREAM_EDGE_WALKS {
+            return None;
+        }
+        let feet = crate::path::stand_cell(w, w.body?.pos);
+        let mut cells = crate::path::Cells::new(w);
+        let r = CREAM_EDGE_REACH;
+        let mut near: Vec<(i32, Cell)> = (-r..=r)
+            .flat_map(|dx| (-1..=1).flat_map(move |dy| (-r..=r).map(move |dz| (dx, dy, dz))))
+            .map(|(dx, dy, dz)| (feet.0 + dx, feet.1 + dy, feet.2 + dz))
+            .filter(|c| *c != feet && !self.refused_now(*c, tick))
+            .map(|c| {
+                (
+                    (c.0 - feet.0).pow(2) + (c.1 - feet.1).pow(2) + (c.2 - feet.2).pow(2),
+                    c,
+                )
+            })
+            .collect();
+        near.sort();
+        let safe: Vec<Cell> = near
+            .into_iter()
+            .map(|(_, c)| c)
+            .filter(|c| {
+                cells.standable(*c)
+                    && ![(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|(dx, dz)| {
+                            crate::walk::lava_edge(&mut cells, (c.0 + dx, c.1, c.2 + dz))
+                        })
+            })
+            .take(CREAM_EDGE_TRIES)
+            .collect();
+        for c in safe {
+            let goal = crate::path::Goal::Block { pos: c };
+            let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+            self.refuse(c, tick);
+            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                self.potions.cream_edge_walks += 1;
+                self.potions.tasks += 1;
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("cream: off the lava edge to {c:?}"),
+                    format!(
+                        "from {feet:?}; walk {} of {CREAM_EDGE_WALKS}",
+                        self.potions.cream_edge_walks
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        None
+    }
+
     /// Issue 85i: every cube in sight more than `CUBE_RISE` over or under the feet. With the
     /// nearest of them over the bot, a stair run is cut up toward it (along the larger of its
     /// two flat offsets), at most `CREAM_CLIMBS` runs; noted "cream: stairs up toward magma
@@ -2282,6 +2356,12 @@ impl crate::Plan {
         } else {
             None
         };
+        // Issue 85i (wall 22): at a lava edge with health to fight, a cell off the edge near by
+        // is walked to first; the hunt or the lure begins there.
+        let at_edge = held.as_deref() == Some("at a lava edge");
+        if at_edge && let Some(t) = self.cream_off_edge(w, tick) {
+            return Some(t);
+        }
         if let Some(why) = held {
             if tick >= self.potions.cream_held_noted_at {
                 self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
@@ -2303,7 +2383,12 @@ impl crate::Plan {
         if cubes.is_empty() {
             return self.cream_climb(w, &off, tick);
         }
-        if let Some(t) = self.cream_lure(w, &cubes, tick) {
+        // Issue 85i (wall 22): a cube already this near is fought, not waited for (a defend that
+        // ended with it, or its splits, still beside the bot).
+        let engaged = cubes.first().is_some_and(|(d, _, _)| *d <= CUBE_ENGAGE);
+        if engaged {
+            self.potions.lure = None;
+        } else if let Some(t) = self.cream_lure(w, &cubes, tick) {
             return Some(t);
         }
         let n = cubes.len();
