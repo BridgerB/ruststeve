@@ -287,3 +287,32 @@ fn far_out_in_open_water_the_escape_swims_to_the_far_bank() {
     assert!(b.pos[0] < 5.0, "{:?}", b.pos);
     assert!(e.far >= 1, "{}", e.report());
 }
+
+#[test]
+fn seated_in_a_boat_over_water_is_no_trap() {
+    // Issue 73: a rider's feet are over water, off the ground; a ride is no trap, however long
+    // (the soak trap at 600 ticks would cut a crossing).
+    let mut w = world([8.5, 63.95, 8.5]);
+    pond(&mut w, (8, 8), 7, 3);
+    w.riding = Some(world::Riding {
+        vehicle: 50,
+        boat: physics::boat::Boat::at([8.5, 63.4, 8.5], 0.0),
+    });
+    let seated = physics::Body {
+        pos: [8.5, 63.95, 8.5],
+        vel: [0.0; 3],
+        on_ground: false,
+        ..physics::Body::default()
+    };
+    let mut t = plan::escape::Traps::default();
+    for _ in 0..plan::escape::SOAK_AFTER_TICKS + 100 {
+        assert_eq!(t.tick(&w, &seated, false), None);
+    }
+    // Out of the boat, the same body afloat: the trap as before.
+    w.riding = None;
+    let mut kind = None;
+    for _ in 0..plan::escape::AFLOAT_AFTER_TICKS {
+        kind = t.tick(&w, &seated, false);
+    }
+    assert_eq!(kind, Some(plan::escape::TrapKind::Water));
+}

@@ -245,7 +245,9 @@ impl Traps {
         // Issue 71: a route may swim; afloat with the eyes out and swimming on is no trap (the
         // eyes under still are, and the air rule watches the air).
         let swim_on = !body.eye_in_water && body.vel[0].hypot(body.vel[2]) >= SWIM_PACE;
-        let floating = afloat(w, body);
+        // Issue 73: seated in a boat the feet are over water but the body is dry; a ride is no
+        // trap, and a ride of 600 ticks would spring the soak trap mid-crossing.
+        let floating = w.riding.is_none() && afloat(w, body);
         self.swimming = if floating && swim_on {
             self.swimming + 1
         } else {
@@ -262,7 +264,7 @@ impl Traps {
         // Cleared only by dry land: a bob out of the water at the surface holds the count.
         self.soaked = if self.dry > 0 {
             0
-        } else if body.in_water || floating {
+        } else if (body.in_water && w.riding.is_none()) || floating {
             self.soaked + 1
         } else {
             self.soaked
