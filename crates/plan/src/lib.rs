@@ -4571,22 +4571,20 @@ impl Plan {
                     || (k == data::ItemKind::Bow && bows == 0)
                     || (k == data::ItemKind::Arrow && bow::arrows(w) < ARROWS_KEPT)
             };
-            let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
             let loot = w
                 .entities
                 .values()
+                // The bow's loot only when seen (`seen::entity_seen`: no X-ray, for entities
+                // too); the rod's pick-up is as it was.
                 .filter_map(|e| {
                     e.item()
-                        .filter(|(k, _)| wanted(*k))
-                        .map(|(k, n)| (e.pos, k, n))
+                        .filter(|(k, _)| {
+                            wanted(*k)
+                                && (*k == data::ItemKind::BlazeRod
+                                    || crate::seen::entity_seen(w, e))
+                        })
+                        .map(|(k, n)| (path::feet_cell(e.pos), k, n))
                 })
-                // The bow's loot only in plain sight of the eye (no X-ray, for entities too); the
-                // rod's pick-up is as it was.
-                .filter(|(p, k, _)| {
-                    *k == data::ItemKind::BlazeRod
-                        || defend::sight(w, eye, [p[0], p[1] + 0.1, p[2]])
-                })
-                .map(|(p, k, n)| (path::feet_cell(p), k, n))
                 .filter(|(c, _, _)| {
                     let d = [
                         f64::from(c.0) + 0.5 - body.pos[0],
