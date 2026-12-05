@@ -673,6 +673,40 @@ impl Brew {
 /// ticks each, race 47264521615) before the brews.
 pub const LEG_TASKS: u32 = 40;
 pub const LEG_CAP_TICKS: u64 = 12_000;
+/// Issue 85j (docs/problems/potions.md wall 25): main slots kept free while the brews are made,
+/// one for a craft's result (the stand, the powder) and one for a pick-up that lands mid-craft.
+/// Race 47498003106 b03: 35 of 36 slots held, a nether brick picked up 40 ticks into the stand's
+/// craft took the last, and every take of the stand drew no reply (`StaleWindow`, 9 times).
+pub const BREW_FREE_SLOTS: usize = 2;
+/// Our own: filler stacks the brewing may drop for room in a run (a progress invariant: drops
+/// that come back are not dropped for ever). Four covers b03's pack with room to spare.
+pub const BREW_ROOM_DROPS: u32 = 4;
+/// Ticks between one room drop and the next: the keep rule's clock (`EQUIP_TICKS`), so the
+/// inventory shows the last drop before another is judged.
+pub const ROOM_DROP_TICKS: u64 = 20;
+/// Filler the brewing never needs, dropped largest first for room: the Nether's and the dig's
+/// blocks. Never the stand's stones (blackstone, cobblestone, cobbled deepslate).
+const ROOM_FILLER: [ItemKind; 9] = [
+    ItemKind::SoulSand,
+    ItemKind::SoulSoil,
+    ItemKind::Netherrack,
+    ItemKind::Basalt,
+    ItemKind::Sand,
+    ItemKind::Gravel,
+    ItemKind::Dirt,
+    ItemKind::Granite,
+    ItemKind::Diorite,
+];
+
+/// The main slot (window 0's 9 to 44) of the largest filler stack, for the brewing's room.
+pub fn room_slot(w: &World) -> Option<(i16, ItemKind, i32)> {
+    w.inventory
+        .slots
+        .iter()
+        .filter(|(s, (k, _))| (9..=44).contains(*s) && ROOM_FILLER.contains(k))
+        .map(|(s, (k, n))| (*s, *k, *n))
+        .max_by_key(|(s, _, n)| (*n, -*s))
+}
 /// Our own: tasks the overworld's bottle detour may begin (its ticks are `detour_cap_ticks`).
 pub const DETOUR_TASKS: u32 = 30;
 /// Our own: the most ticks one bottle task is charged (a fight that cut it is not the bottles').
@@ -994,6 +1028,12 @@ pub struct Leg {
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
+    /// Issue 85j: filler stacks dropped to make room for the stand's and the powder's crafts.
+    #[serde(default)]
+    pub room_drops: u32,
+    /// Issue 85j: no room drop before this tick.
+    #[serde(default)]
+    pub room_at: u64,
 }
 
 /// A magma cube drops cream only at size 2 or more (the `entities/magma_cube` loot table's
@@ -2596,6 +2636,36 @@ impl crate::Plan {
     /// The stand found or placed, then the brews: on safe ground only.
     fn brew_mix(&mut self, w: &World, water: i32, awkward: i32, tick: u64) -> Option<Task> {
         use data::BlockKind as B;
+        // Issue 85j (wall 25): room for the crafts' results first. The keep rule drops only
+        // whole stacks over their kept counts and never with a window up, so a pack of single
+        // filler stacks stays full and a craft's take draws no reply.
+        if crate::base::free_slots(w) < BREW_FREE_SLOTS
+            && self.potions.room_drops < BREW_ROOM_DROPS
+            && tick >= self.potions.room_at
+            && w.window.is_none()
+            && w.click.is_none()
+            && w.inventory.carried.is_none()
+            && let Some((slot, kind, n)) = room_slot(w)
+        {
+            self.potions.room_drops += 1;
+            self.potions.room_at = tick + ROOM_DROP_TICKS;
+            // Mode 4 button 1: drop the whole stack (the client's ctrl+Q over the slot).
+            self.acts.push(Act::Click {
+                slot,
+                button: 1,
+                mode: 4,
+            });
+            self.note(
+                tick,
+                format!("brewing: a slot made, drop {n} {kind:?}"),
+                format!(
+                    "{} main slots free, {BREW_FREE_SLOTS} kept for the crafts; drop {} of {BREW_ROOM_DROPS}",
+                    crate::base::free_slots(w),
+                    self.potions.room_drops
+                ),
+            );
+            return Some(Task::Idle);
+        }
         let rods = craft::count(w, ItemKind::BlazeRod);
         let Some(stand) = self.near_block(w, B::BrewingStand, tick) else {
             if craft::count(w, ItemKind::BrewingStand) > 0 {

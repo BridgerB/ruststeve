@@ -612,6 +612,57 @@ fn no_table_waits_then_resumes() {
     );
 }
 
+/// Issue 85j (wall 25): wart, rods, the stand's stones and a table held, and no main slot free
+/// (race 47498003106 b03): the largest filler stack is dropped for the stand's craft, noted,
+/// never the stand's stones; with the drops spent, none.
+#[test]
+fn a_full_pack_drops_filler_before_the_stand() {
+    let full_world = || {
+        let mut w = nether_of(BlockKind::NetherBricks);
+        w.stage_reached = Some(world::stage::Stage::Fortress);
+        w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+        w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+        w.inventory.slots.insert(39, (ItemKind::Blackstone, 60));
+        w.inventory.slots.insert(40, (ItemKind::CraftingTable, 1));
+        w.inventory.slots.insert(41, (ItemKind::SoulSand, 62));
+        w.inventory.slots.insert(42, (ItemKind::Sand, 36));
+        for s in 9..=44 {
+            w.inventory.slots.entry(s).or_insert((ItemKind::Quartz, 1));
+        }
+        for _ in 0..64 {
+            w.look_round();
+        }
+        w
+    };
+    let mut w = full_world();
+    let mut p = race_plan();
+    p.ender.left = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: a slot made, drop 62 SoulSand")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("Blackstone") && n.contains("slot made")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.room_drops, 1, "{all:#?}");
+
+    let mut w = full_world();
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.room_drops = plan::brew::BREW_ROOM_DROPS;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("brewing: a slot made")),
+        "{all:#?}"
+    );
+}
+
 /// Issue 85d: waiting for a table with a stem held, the brewing makes planks of it (the home
 /// leg's warped stems are the Nether's wood), noted.
 #[test]
