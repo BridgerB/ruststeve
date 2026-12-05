@@ -308,16 +308,47 @@ fn the_switch_off_takes_a_worn_pumpkin_off() {
         "{:#?}",
         whats(&p)
     );
-    // Off the head: nothing more from the pumpkin, the helmet goes back on.
+    // Off the head: the helmet goes on next, on the step's own call (the End's steps return
+    // before `equip`), not before `equip`'s clock.
     w.inventory.slots.remove(&5);
     w.inventory.slots.insert(22, (ItemKind::CarvedPumpkin, 1));
-    assert!(!p.pumpkin_head(&w, 30));
-    assert!(p.take_acts().is_empty());
+    assert!(!look::pumpkin_worn(&w));
     assert_eq!(
         plan::unworn_armour_kept(&w.inventory.slots, p.helmet_off(&w)),
         Some(21)
     );
-    assert!(!look::pumpkin_worn(&w));
+    assert!(!p.pumpkin_switch_off(&w, 10));
+    assert!(p.pumpkin_switch_off(&w, 30));
+    let acts = p.take_acts();
+    assert!(
+        acts.contains(&Act::Click {
+            slot: 21,
+            button: 0,
+            mode: 1
+        }),
+        "{acts:?}"
+    );
+    assert!(
+        whats(&p)
+            .iter()
+            .any(|e| e == "helmet on: the switch is off")
+    );
+    // The helmet worn: nothing more.
+    w.inventory.slots.remove(&21);
+    w.inventory.slots.insert(5, (ItemKind::IronHelmet, 1));
+    assert!(!p.pumpkin_switch_off(&w, 60));
+    assert!(!p.pumpkin_head(&w, 90));
+    assert!(p.take_acts().is_empty());
+}
+
+/// The switch on: `pumpkin_switch_off` never touches a worn pumpkin.
+#[test]
+fn the_switch_on_leaves_the_pumpkin_worn() {
+    let (mut w, mut p) = on_the_way_down();
+    w.inventory.slots.insert(5, (ItemKind::CarvedPumpkin, 1));
+    w.inventory.slots.insert(21, (ItemKind::IronHelmet, 1));
+    assert!(!p.pumpkin_switch_off(&w, 100));
+    assert!(p.take_acts().is_empty());
 }
 
 #[test]
