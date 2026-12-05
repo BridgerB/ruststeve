@@ -270,3 +270,19 @@ fn with_no_frame_on_record_the_kit_goes_down_its_own_way() {
     );
     assert_eq!(p.end_portal.phase, KitPhase::Down, "{n:#?}");
 }
+
+/// Wall 6: the old leg from way point 4 down to point 3 (race 47512926566 lane 1, no route) is
+/// a stair a block down each step, ending on the point.
+#[test]
+fn the_old_leg_down_is_a_stair_to_the_point() {
+    let route = plan::end_portal::descend_route((1590, 39, -38), (1596, 33, -38));
+    assert_eq!(route.first(), Some(&(1590, 39, -38)));
+    assert_eq!(route.last(), Some(&(1596, 33, -38)));
+    assert_eq!(route.len(), 7);
+    assert!(
+        route
+            .windows(2)
+            .all(|s| s[1].1 == s[0].1 - 1 && s[1].0 == s[0].0 + 1),
+        "{route:?}"
+    );
+}

@@ -285,6 +285,8 @@ pub struct EndPortalState {
     pub reclimb: bool,
     /// The way down begun with no frame on record (wall 6), noted once.
     pub down_no_frame_noted: bool,
+    /// The way points whose old leg was cut down again (once each, wall 6).
+    pub leg_cut: Vec<usize>,
     pub log_walks: u32,
     pub look_walks: u32,
     pub eat_tasks: u32,
@@ -853,6 +855,36 @@ pub fn climb_route(from: Cell, to: Cell) -> Vec<Cell> {
     }
     v
 }
+
+// >>> pumpkin (issue 80, wall 6)
+/// The cells of a stair leg down from `from` to `to`: the level steps across the minor axis,
+/// then the major axis a step at a time, one down a step while the drop lasts (`climb_route`'s
+/// mirror: the bot's own leg cut down again).
+pub fn descend_route(from: Cell, to: Cell) -> Vec<Cell> {
+    let (dx, dz) = (to.0 - from.0, to.2 - from.2);
+    let x_major = dx.abs() >= dz.abs();
+    let (major, minor) = if x_major { (dx, dz) } else { (dz, dx) };
+    let drop = (from.1 - to.1).max(0);
+    let mut c = from;
+    let mut v = vec![c];
+    let step = |c: Cell, along_x: bool, s: i32, down: i32| {
+        if along_x {
+            (c.0 + s, c.1 - down, c.2)
+        } else {
+            (c.0, c.1 - down, c.2 + s)
+        }
+    };
+    for _ in 0..minor.abs() {
+        c = step(c, !x_major, minor.signum(), 0);
+        v.push(c);
+    }
+    for k in 0..major.abs() {
+        c = step(c, x_major, major.signum(), i32::from(k < drop));
+        v.push(c);
+    }
+    v
+}
+// <<< pumpkin
 
 /// The body stands on a frame's top (feet 0.6 to 1.0 over the frames' y) with a lit portal
 /// block at the frames' height within one cell of the feet: the last step is a push in.
@@ -3099,6 +3131,29 @@ impl Plan {
                 return Some(Task::Explore(walk));
             }
             self.expanded += walk.expanded;
+            // >>> pumpkin (issue 80, wall 6): no walk down from a way point to the next: the
+            // bot's own leg cut down again, cell by cell (race 47512926566 lane 1, a wearer: from
+            // point 4 at (1590, 39, -38) every route to points 3 to 0 was "Some(None)", and each
+            // point's walks were spent in the same tick, the way given up in 40 ticks unmoved).
+            if p.1 < feet.1
+                && way.get(i + 1).is_some_and(|q| near(feet, *q) <= 3.0)
+                && !self.end_portal.leg_cut.contains(&i)
+            {
+                self.end_portal.leg_cut.push(i);
+                let route = descend_route(feet, p);
+                self.note(
+                    tick,
+                    format!("end kit: down the old leg to point {i} at {p:?}"),
+                    format!(
+                        "from {feet:?}, {} steps, no walk (route {found:?})",
+                        route.len()
+                    ),
+                );
+                return Some(Task::Stairs(Box::new(crate::stairs::Stairs::along(
+                    route, tick,
+                ))));
+            }
+            // <<< pumpkin
             let under = (feet.0, feet.1 - 1, feet.2);
             let mut cells = path::Cells::new(w);
             let safe = cells.at((under.0, under.1 - 1, under.2)) != path::Class::Lava
