@@ -988,6 +988,9 @@ pub struct BarterState {
     /// Wall 24: the chest a fetch is held at, and since when.
     #[serde(default)]
     pub chest_held: Option<([i32; 3], u64)>,
+    /// Wall 20: the spiral's first direction, kept from the search's first look.
+    #[serde(default)]
+    pub search_dir: Option<(i32, i32)>,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1644,7 +1647,13 @@ impl Plan {
         let feet = path::feet_cell(body.pos);
         let fr = crate::fortress_search::rules(self);
         let y = crate::fortress_search::band_y(feet.1, fr.band);
-        let start = crate::explore::quarter(self.heading);
+        // The spiral's first direction is the lane's heading when the search begins, kept: the
+        // explorer turns the heading as it goes (dev race 47513080636: legs 1 and 2 both west
+        // and east, the spiral lost).
+        let start = *self
+            .barter
+            .search_dir
+            .get_or_insert_with(|| crate::explore::quarter(self.heading));
         let filler = path::bridge_blocks(w);
         let mut refused: Vec<String> = Vec::new();
         // One corner a look: a leg with no way is skipped to the next corner at the next look
@@ -1659,12 +1668,30 @@ impl Plan {
             // 96 and more found no route at all from cliffs); with neither, the corner stays and
             // the next look turns from it, so a skip does not carry the spiral away.
             self.barter.search_at = Some(corner);
-            for (len, far) in [(len, false), (len, true), (len / 2, false), (len / 2, true)] {
+            // Last, ground gained along the leg's direction by any route (the explorer's own
+            // leg goal): from a cliff no route reached a point 48 off at all (dev race
+            // 47513080636, `Some(None)` 22 times), where the explorer's legs still walk.
+            let tries = [
+                (len, false, false),
+                (len, true, false),
+                (len / 2, false, false),
+                (len / 2, true, false),
+                (len / 2, false, true),
+            ];
+            for (len, far, ahead) in tries {
                 let target = [corner[0] + dir.0 * len, y, corner[2] + dir.1 * len];
                 let to = cell(target);
-                let goal = Goal::Plane {
-                    pos: to,
-                    range: f64::from(fr.reach - 1),
+                let goal = if ahead {
+                    Goal::Ahead {
+                        from: feet,
+                        dir,
+                        gain: len - 4,
+                    }
+                } else {
+                    Goal::Plane {
+                        pos: to,
+                        range: f64::from(fr.reach - 1),
+                    }
                 };
                 {
                     let mut walk = if far {
@@ -1705,7 +1732,13 @@ impl Plan {
                             self.barter.search_legs,
                             r.search_legs,
                             walk.waypoints.as_ref().map_or(0, Vec::len),
-                            if far { "far walk" } else { "walk" }
+                    if ahead {
+                                "walk ahead"
+                            } else if far {
+                                "far walk"
+                            } else {
+                                "walk"
+                            }
                         ),
                     );
                         self.barter_begin(
@@ -1717,7 +1750,13 @@ impl Plan {
                     }
                     refused.push(format!(
                         "{target:?} {}: {}",
-                        if far { "far" } else { "open" },
+                        if ahead {
+                            "ahead"
+                        } else if far {
+                            "far"
+                        } else {
+                            "open"
+                        },
                         if low {
                             "dips under the floor".to_owned()
                         } else if found {
