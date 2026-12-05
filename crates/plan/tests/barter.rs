@@ -1437,6 +1437,13 @@ fn gold_with_no_walk_to_it_is_cut_toward() {
     assert_eq!(noted(&p, "barter gather walk refused: no way back"), 0);
     assert!(!matches!(p.task, Task::Idle), "{:?}", p.task);
     assert_eq!(p.barter.cuts.get(&[14, 63, 8]).copied(), Some(1));
+    // Past `gather_cut_reach`: no cut, and the refusal says why.
+    let mut t = (*table()).clone();
+    t.barter.gather_cut_reach = 2;
+    let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 0, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather cut refused"), 1, "{:?}", notes(&p));
 }
 
 /// An ore 5 east on the open floor, out of reach: a walk, every move level, so reversible.

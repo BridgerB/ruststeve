@@ -2805,16 +2805,38 @@ impl Plan {
         let feet = path::feet_cell(body.pos);
         let flat = (s.cell[0] - feet.0).abs().max((s.cell[2] - feet.2).abs());
         let n = self.barter.cuts.get(&s.cell).copied().unwrap_or(0);
-        if r.gather_cut_reach <= 0 || flat > r.gather_cut_reach || n >= r.gather_cuts {
+        if r.gather_cut_reach <= 0 {
             return None;
         }
-        let t = self.dig_toward(
-            w,
-            cell(s.cell),
-            true,
-            ("barter gold", "gold with no walk to it"),
-            tick,
-        )?;
+        let why = if flat > r.gather_cut_reach {
+            Some(format!(
+                "{flat} blocks off on the plane, over {}",
+                r.gather_cut_reach
+            ))
+        } else if n >= r.gather_cuts {
+            Some(format!("{n} cuts spent of {}", r.gather_cuts))
+        } else {
+            None
+        };
+        let t = match why {
+            Some(_) => None,
+            None => self.dig_toward(
+                w,
+                cell(s.cell),
+                true,
+                ("barter gold", "gold with no walk to it"),
+                tick,
+            ),
+        };
+        let Some(t) = t else {
+            let why = why.unwrap_or_else(|| "no stairs or tunnel toward it".to_owned());
+            self.note(
+                tick,
+                format!("barter gather cut refused: {:?} at {:?}", s.kind, s.cell),
+                why,
+            );
+            return None;
+        };
         self.barter.cuts.insert(s.cell, n + 1);
         self.barter.dig = Some((s.cell, s.kind));
         self.barter.progress_at = tick;

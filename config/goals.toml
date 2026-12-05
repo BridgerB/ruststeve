@@ -1756,7 +1756,9 @@ search_food = 12
 # Race 47527839035 gave up all 10 gold cells it saw for no route, most in walls, and made no
 # boots; 24 is the search-of-sight window the gather already reads gold in (three chunks of rock
 # at about a cut a block: the cut costs the pickaxe what the gold walk would in the open).
-gather_cut_reach = 24
+# Wall 30b: 48, since race 47534359167 saw its walled gold 34, 45 and 34 blocks off on the plane
+# from the feet (tick 3,480), all past 24, and cut none.
+gather_cut_reach = 48
 gather_cuts = 8
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
