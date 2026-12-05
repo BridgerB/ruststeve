@@ -252,3 +252,38 @@ fn in_water_too_long_is_a_trap_however_it_swims() {
     assert!(kinds[..kinds.len() - 1].iter().all(Option::is_none));
     assert_eq!(kinds.last(), Some(&Some(plan::escape::TrapKind::Water)));
 }
+
+#[test]
+fn far_out_in_open_water_the_escape_swims_to_the_far_bank() {
+    // Issue 73 (races 47493236587 and 47493239148, near-wreck): an explore leg swam 32 blocks
+    // out, the soak trap cut it, and with no bank within 16 and no wall to notch the escape trod
+    // water in place for the rest of the run. A lake 3 deep from x 4 to the world's edge, the
+    // feet 36 blocks out: the escape takes the far bank and swims to it.
+    let mut w = world([40.5, 63.4, 8.5]);
+    for x in 4..=47 {
+        for z in -16..=47 {
+            for y in 61..=63 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+    let mut body = w.body.unwrap_or_default();
+    body.on_ground = false;
+    body.in_water = true;
+    w.body = Some(body);
+    let mut e = plan::escape::Escape::new(plan::escape::TrapKind::Water, &w, 0);
+    let mut out = None;
+    for tick in 0..3000 {
+        let (c, _) = e.step(&w, tick);
+        move_body(&mut w, &c);
+        let b = w.body.unwrap_or_default();
+        if plan::escape::dry_land(&w, &b) {
+            out = Some(tick);
+            break;
+        }
+    }
+    let b = w.body.unwrap_or_default();
+    assert!(out.is_some(), "still afloat at {:?}: {}", b.pos, e.report());
+    assert!(b.pos[0] < 5.0, "{:?}", b.pos);
+    assert!(e.far >= 1, "{}", e.report());
+}
