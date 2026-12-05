@@ -161,8 +161,59 @@ impl Eat {
                 (Some(Act::UseItem), EatStatus::Running)
             }
             Hold::Act(a) => (Some(a), EatStatus::Running),
+            // A window left open by the task this meal cut (a furnace a smelt's collect opened)
+            // holds the hand for ever: a meal never needs one, so it is closed (issue 85 wall
+            // 19: race 47431655179, 4 of 8 bots cut a smelt's collect and looped "eat beef" /
+            // "eat cut: over the meal's cap" 229 times, the beef never in hand).
+            Hold::Wait if w.window.is_some() && w.click.is_none() => {
+                (Some(Act::CloseWindow), EatStatus::Running)
+            }
             Hold::Wait => (None, EatStatus::Running),
             Hold::Missing => (None, EatStatus::Failed(EatFailure::Missing)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use world::Window;
+
+    /// Wall 19 (race 47431655179 b01, tick 840): a stone pickaxe in hand, beef in the hotbar, the
+    /// furnace window a cut smelt's collect opened still up. The meal closes it, then holds the
+    /// beef and eats; before, `hold::toward` waited on the window for ever.
+    #[test]
+    fn a_window_left_open_is_closed_for_the_meal() {
+        let mut w = World::new();
+        w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+        w.inventory.slots.insert(38, (ItemKind::Beef, 6));
+        w.held = 0;
+        w.window = Some(Window {
+            id: 3,
+            menu: 14,
+            size: 39,
+            ..Window::default()
+        });
+        let mut e = Eat::new(&w, ItemKind::Beef, 840);
+        assert_eq!(
+            e.step(&w, 841),
+            (Some(Act::CloseWindow), EatStatus::Running)
+        );
+        // A click still in flight in the window: it is waited for, not closed under.
+        w.click = Some(world::PendingClick {
+            window: 3,
+            slot: 0,
+            state_id: 1,
+            at_tick: 840,
+        });
+        assert_eq!(e.step(&w, 842), (None, EatStatus::Running));
+        w.click = None;
+        w.window = None;
+        assert_eq!(
+            e.step(&w, 843),
+            (Some(Act::Hold { slot: 2 }), EatStatus::Running)
+        );
+        w.held = 2;
+        assert_eq!(e.step(&w, 844), (Some(Act::UseItem), EatStatus::Running));
     }
 }
