@@ -5,8 +5,8 @@ type: reference
 tags: [plan, craft, window, clicks]
 aliases: [Craft, Stage, CraftFailure, StaleWindow, WrongResult, TooManyClicks, Missing, layout, Act::Resync, resync click, put_down]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@a72fe40 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/craft.rs#fn stages(&mut self, w: &World, tick: u64) -> (Option<Act>, CraftStatus) {"
   - "ruststeve:crates/plan/src/craft.rs#pub fn layout(r: &Recipe, side: usize) -> Vec<(i16, &'static [ItemKind])> {"
@@ -39,6 +39,8 @@ Issue 10c. `plan::craft::Craft` makes one run of a recipe, a 2x2 one in window 0
 
 ## At a crafting table (issue 11b)
 `Craft::at_table`: walk within reach of the remembered table (`Approach`), open it with `use_item_on` on the face toward the bot and wait for its window (`Open`, 40 ticks, three tries, else `Unopened`), then the same stages on the table's window (grid 1-9, the inventory 10-45, [[table-window]]); the craft closes the window as it ends, done or failed. A window that closes under it is opened again.
+
+The window counts as open only once its content has come (`container_set_content` sets its size): `open_screen` alone is an empty window, and the plan steps on a timer between packets, so a step can fall between the two. Read as open, every store slot looked empty and the craft failed `Missing` with every ingredient held (wall 12's press, race 47493236587 lane 0: 135 such failures in 7 of 14 bots). The steps waited are counted (`content_waits`) and written on the craft's end line ("waited N steps for the window's content"); test `a_table_window_without_its_content_is_waited_for`.
 
 ## Evidence
 - The sim measure's first run failed 2,376 crafts `TooManyClicks`: leftover planks went back to Settle, which emptied the grid, and the craft began again. Place now puts the cursor down itself.
