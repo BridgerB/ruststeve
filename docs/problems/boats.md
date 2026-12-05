@@ -44,3 +44,17 @@ The overland runs only after the eyes give a fix, near the end of a run. The one
 **Counted:** `boat leg N`, `boat craft N`, `boat leg refused`, and each trip's `boat: ashore ... afloat T ticks over D blocks, S a tick (a sprint 0.2806)` and `boat: trip ended <End>`.
 
 **Judge (to run):** races from spawn or real snapshots on `shore`, `cold` and a third watery seed, ON against OFF (the same commit with `[boats] enabled = false`), 8 or more bots an arm a world: trips across and their speed afloat against a sprint, the swum cells and ticks in water per bot, and the funnel (log, table, stone pickaxe, gear) no worse.
+
+**Approach 1, judged (Dec 3):** shore ON 47056481986 (84f33b7) against OFF 47056520023 (7cdeccd), 14 bots each from spawn, cap 30,000: the gate fired 0 times. Every route swimming 24 or more came before the first log (no wood) or before the first pickaxe (the gate waited for one). Funnel: log 11/14 against 13/14, stone pickaxe 11 against 12, gear 2 against 2. A dev-boat race (47066508991, shore, a boat at spawn, development only, never evidence) ran the trip on a real server: 4 Across, 1 AcrossNoBoat, 3 NoStart ("no boat seen after 3 uses"); afloat 0.27 to 0.35 a tick over 18 to 31 blocks, against the escape's swims at 0.05 to 0.10.
+
+## 73d: the overworld leg on the ocean seeds (Dec 5)
+
+**Where water costs ticks** (81c's spawn races of all 12 seeds, 14 bots a seed an arm, cap 72,000: 47442523315, 47466142276, 47484552129, 47493236587 and their revive=false pairs 47455086262, 47475764877, 47493233902, 47493239148; scripts in the fleet's notes):
+- No bot reached the Nether by 72,000 on any seed, so a spawn-to-Nether median is censored on every world.
+- **The open-water trap** is the biggest cost: a water escape with no bank within 16 and no wall to notch rose and trod water in place (`escape.rs`, "nowhere yet": forward off in water) for the rest of the run. Bots stuck so to the run's end: near-wreck 7 and 5 of 14, jungle 6 and 3, near-village 2 and 2, cold 1 and 2. Every one began with an explore leg or a walk to a log routed through 30 to 77 swum cells, cut by the soak trap 600 ticks in.
+- Long swims (24 or more cells) by stage: mostly before the first log or between the log and the first pickaxe (jungle 9 and 4, shore 12 and 14, near-wreck 4 and 16); after a pickaxe 0 to 7 a seed. Jungle bots before a pickaxe held 44 to 52 planks' worth of wood and a table.
+
+**Changes:**
+1. `escape::far_bank`: no bank within 16 and no notch, the nearest standable dry cell within 64 (an explore leg's reach) is swum to; none, the body swims on. The report counts "far banks" and "swum on". Test `far_out_in_open_water_the_escape_swims_to_the_far_bank` (36 blocks out in an open lake).
+2. `boat_leg::spare_for_boat`: before a pickaxe, the gate makes the boat from wood over the first tools' 9 planks (5 with a table) plus the boat's 5. Test `before_a_pickaxe_only_spare_wood_makes_a_boat`.
+3. `boat_trip::place_cell`: the boat goes on the first water cell toward the far side (up to 3 on, within reach) whose 1.375-wide hull clears every solid block; on a level bank the first water cell collides, and `BoatItem.use` refuses it. Test `the_boat_goes_where_its_hull_is_clear_of_the_bank`.
