@@ -3383,6 +3383,28 @@ impl Plan {
             self.feet_click(w, tick, ItemKind::GoldenBoots);
             return Some(Controls::default());
         }
+        // Wall 26: past the rods in the Nether, with the feet bare, golden boots held go on with
+        // no piglin near too: they cost no better pair, and they make the bot barter-ready for
+        // the bastion search (race 47522612678 made its boots at 14,920 and never wore them, so
+        // the search never armed).
+        if nether
+            && worn.is_none()
+            && w.stage_reached >= Some(world::stage::Stage::Rods7)
+            && craft::count(w, ItemKind::GoldenBoots) > 0
+        {
+            self.barter_row(tick, Row::Boots, || {
+                "past the rods, the feet bare: golden boots on".to_owned()
+            });
+            self.barter_note(
+                tick,
+                r.note_every,
+                "boots bare feet",
+                "barter boots on: bare feet past the rods".to_owned(),
+                "golden boots held, no boots worn".to_owned(),
+            );
+            self.feet_click(w, tick, ItemKind::GoldenBoots);
+            return Some(Controls::default());
+        }
         // The best back: the golden pair ours, none near (or out of the Nether), better held.
         let wants_back = self.barter.boots_ours
             && worn == Some(ItemKind::GoldenBoots)

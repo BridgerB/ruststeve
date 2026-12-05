@@ -2147,3 +2147,26 @@ fn spent_pickaxe_tasks_renew_once_the_bot_has_moved_on() {
     assert_eq!(noted(&p, "barter pickaxe tasks renewed"), 0);
     assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
 }
+
+// --- golden boots on bare feet past the rods (wall 26) ---
+
+#[test]
+fn past_the_rods_golden_boots_go_on_bare_feet_with_no_piglin_near() {
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.barter_step(&w, 100).is_some());
+    assert_eq!(
+        noted(&p, "barter boots on: bare feet past the rods"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    // Before the rods: kept in the pack until a piglin comes near.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots on: bare feet past the rods"), 0);
+}
