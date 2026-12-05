@@ -1566,6 +1566,9 @@ impl Plan {
         self.pick_watch(w);
         // <<< iron pickaxe
         self.count_repickup(w);
+        // >>> pumpkin (issue 80c): the switch off on every tick; `equip` rarely runs in the End.
+        self.pumpkin_switch_off(w, w.session.server_ticks);
+        // <<< pumpkin
         let c = self.shield_step(w, c, swings_before);
         // <<< shield
         // >>> E5 (issue 20g): no walk steps into a breath's reach; it waits (`breath_ahead`).
