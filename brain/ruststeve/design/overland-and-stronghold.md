@@ -5,8 +5,8 @@ type: reference
 tags: [plan, overworld, stronghold, travel, stairs, tunnel]
 aliases: [overland, overland_task, stronghold_task, Room, room_of, stand_target, portal room, infested]
 status: draft
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@bdd8ecea
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@5b0cdba2
 sourceRefs:
   - "ruststeve:crates/plan/src/overland.rs#pub fn overland_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/overland.rs#pub fn top(w: &World, x: i32, z: i32, near_y: i32) -> Option<Top> {"
