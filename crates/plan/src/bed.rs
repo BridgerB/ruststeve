@@ -380,6 +380,96 @@ pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {
     })
 }
 
+/// Blocks a night's bed may dig for its spot: the four cells of a 2x1 and the two over it, and
+/// two spare for a block the dig drops back (a sand fall is refused below).
+pub const CARVE_DIGS: u32 = 6;
+
+/// A block dug for the bed's spot: a full cube that does not fall and is not one the hand cannot
+/// break.
+fn carvable(k: Option<BlockKind>) -> bool {
+    full(k)
+        && !matches!(
+            k,
+            Some(
+                BlockKind::Sand
+                    | BlockKind::RedSand
+                    | BlockKind::Gravel
+                    | BlockKind::SuspiciousSand
+                    | BlockKind::SuspiciousGravel
+                    | BlockKind::Bedrock
+                    | BlockKind::Obsidian
+                    | BlockKind::CryingObsidian
+                    | BlockKind::ReinforcedDeepslate
+                    | BlockKind::Spawner
+                    | BlockKind::Chest
+                    | BlockKind::Furnace
+                    | BlockKind::CraftingTable
+            )
+        )
+}
+
+fn fluid(k: Option<BlockKind>) -> bool {
+    matches!(k, Some(BlockKind::Water | BlockKind::Lava))
+}
+
+/// The bed's spot dug out when `spot` finds none: the foot beside the feet and the head beyond,
+/// on the feet's level, full floor under both; each of the two cells and the cell over each free
+/// or carvable, no fluid in or beside any of them, nothing that falls over them. The facing with
+/// fewest blocks to dig; its next block (the upper first, so nothing is left hanging over the
+/// feet) and the count left. `None` when no facing will do or nothing is left to dig.
+pub fn carve(w: &World) -> Option<(Cell, usize)> {
+    let body = w.body?;
+    let feet = path::feet_cell(body.pos);
+    let mut best: Option<(usize, Cell)> = None;
+    for (d, _) in FACINGS {
+        let foot = (feet.0 + d.0, feet.1, feet.2 + d.1);
+        let head = head_of(foot, d);
+        let cells = [
+            (foot.0, foot.1 + 1, foot.2),
+            (head.0, head.1 + 1, head.2),
+            foot,
+            head,
+        ];
+        let floor_ok = [foot, head]
+            .iter()
+            .all(|c| full(kind(w, (c.0, c.1 - 1, c.2))));
+        let cells_ok = cells.iter().all(|c| {
+            let k = kind(w, *c);
+            (free(k) || carvable(k))
+                && !fluid(k)
+                && !SIDES
+                    .iter()
+                    .any(|(sx, sy, sz)| fluid(kind(w, (c.0 + sx, c.1 + sy, c.2 + sz))))
+        });
+        let roof_ok = [foot, head].iter().all(|c| {
+            let k = kind(w, (c.0, c.1 + 2, c.2));
+            !matches!(
+                k,
+                Some(
+                    BlockKind::Sand
+                        | BlockKind::RedSand
+                        | BlockKind::Gravel
+                        | BlockKind::PointedDripstone
+                )
+            )
+        });
+        if !(floor_ok && cells_ok && roof_ok) {
+            continue;
+        }
+        let digs: Vec<Cell> = cells
+            .iter()
+            .copied()
+            .filter(|c| !free(kind(w, *c)))
+            .collect();
+        if let Some(first) = digs.first()
+            && best.is_none_or(|(n, _)| digs.len() < n)
+        {
+            best = Some((digs.len(), *first));
+        }
+    }
+    best.map(|(n, c)| (c, n))
+}
+
 /// What the server said on the action bar since `since` (a server tick) about a bed: its
 /// translate key (`block.minecraft.bed.not_safe`, `sleep.not_possible`, ...).
 pub fn bed_problem(w: &World, since: u64) -> Option<String> {
@@ -514,6 +604,11 @@ pub struct Beds {
     /// Windows left open that a bed's settle closed (`close_stale_window`).
     #[serde(default)]
     pub windows_closed: u32,
+    /// Blocks dug tonight for the bed's spot (`carve`), and in the run.
+    #[serde(default)]
+    pub carve_night: u32,
+    #[serde(default)]
+    pub carved: u32,
 }
 
 fn overworld(w: &World) -> bool {
@@ -562,6 +657,7 @@ impl crate::Plan {
         if self.beds.night != Some(day) {
             self.beds.night = Some(day);
             self.beds.tries = 0;
+            self.beds.carve_night = 0;
         }
         // The cap ends the night's tries only between them: a use in flight is its own try's answer
         // (race 47554360671 typecraft: the third try was the use, the next step gave up as the
@@ -621,6 +717,24 @@ impl crate::Plan {
                     return self.bed_give_up(w, "no bed held", tick);
                 }
                 let Some((foot, head, yaw)) = spot(w, &rules) else {
+                    // No 2x1 where the dark found the bot (a mine's stairs: races 47574056073
+                    // typecraft and 47574059023 jungle held a bed and slept on neither night): the
+                    // spot is dug out beside the feet, block by block, capped a night.
+                    if self.beds.carve_night < CARVE_DIGS
+                        && let Some((c, n)) = carve(w)
+                    {
+                        self.beds.carve_night += 1;
+                        self.beds.carved += 1;
+                        self.note(
+                            tick,
+                            format!("bed: a spot dug out, {c:?}"),
+                            format!(
+                                "no free 2x1 in reach: {n} blocks to dig beside the feet; {} tonight of {CARVE_DIGS}",
+                                self.beds.carve_night
+                            ),
+                        );
+                        return Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)));
+                    }
                     return self.bed_give_up(w, "no free 2x1 on solid floor in reach", tick);
                 };
                 // The idle look turns to the bed's facing (`Plan::step`'s idle controls).

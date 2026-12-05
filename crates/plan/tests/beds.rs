@@ -162,6 +162,13 @@ impl Server {
                     }));
                 }
             }
+            // Any other block dug is air after (the bed's spot dug out).
+            if !bed::is_bed_block(k) {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: c,
+                    state: state(BlockKind::Air),
+                }));
+            }
             if let Some(item) = k.and_then(|k| ItemKind::from_name(k.name()?)) {
                 give(w, 37, item, 1);
             }
@@ -779,4 +786,42 @@ fn a_window_left_open_is_closed_and_the_bed_slept_in() {
     assert!(has(&all, ": bed: a window left open closed ("), "{all:#?}");
     assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
     assert_eq!(p.beds.sleeps, 1);
+}
+
+/// At night in a one-cell shaft of stone (a mine's stairs): no 2x1 in reach, so the spot is dug
+/// out beside the feet and the bed placed and slept in (races 47574056073 and 47574059023: two
+/// beds held, no night slept, "no free 2x1 on solid floor in reach").
+#[test]
+fn with_no_spot_in_reach_one_is_dug_out_and_slept_in() {
+    let mut w = world(13_000);
+    for x in -4..=4 {
+        for z in -4..=4 {
+            for y in 64..=67 {
+                if (x, z) == (0, 0) && y <= 65 {
+                    continue;
+                }
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, y, z),
+                    state: state(BlockKind::Stone),
+                }));
+            }
+        }
+    }
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    give(&mut w, 38, ItemKind::StonePickaxe, 1);
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 120);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: a spot dug out, "), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert!(
+        p.beds.carved >= 1 && p.beds.carved <= bed::CARVE_DIGS,
+        "{all:#?}"
+    );
 }
