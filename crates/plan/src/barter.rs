@@ -113,6 +113,9 @@ pub struct BarterRules {
     pub bastion_walks: u32,
     pub bastion_near: f64,
     pub bastion_every: u64,
+    /// Wall 22: the most an ingot may cost (gather and survey alike) while a bot past the rods
+    /// has no piglin-safe piece and no golden boots to put on: the boots open the bastion.
+    pub boots_ticks_per_ingot: u64,
     /// Wall 20: a barter-ready bot with no bastion seen searches for one by sight.
     pub bastion_search: bool,
     /// Search legs begun in a run at most.
@@ -183,6 +186,7 @@ impl Default for BarterRules {
             bastion_walks: 6,
             bastion_near: 12.0,
             bastion_every: 200,
+            boots_ticks_per_ingot: 0,
             bastion_search: false,
             search_legs: 24,
             search_leg: 48,
@@ -1088,6 +1092,33 @@ impl Plan {
         self.table.as_ref().map_or(12, |t| t.pearls.pearls_wanted)
     }
 
+    /// Wall 22: past the rods, with no piglin-safe piece worn and no golden boots held, the
+    /// gold's price caps (`max_ticks_per_ingot`, `gather_ticks_per_ingot`) rise to
+    /// `boots_ticks_per_ingot` until the boots are made: they open the bastion (walls 20, 21).
+    /// Noted once a `note_every` while it holds (`barter boots priced up`).
+    fn boots_priced(&mut self, w: &World, tick: u64, mut r: BarterRules) -> BarterRules {
+        if r.boots_ticks_per_ingot <= r.max_ticks_per_ingot.max(r.gather_ticks_per_ingot)
+            || safe_armour(w)
+            || craft::count(w, ItemKind::GoldenBoots) > 0
+            || w.stage_reached < Some(world::stage::Stage::Rods7)
+        {
+            return r;
+        }
+        self.barter_note(
+            tick,
+            r.note_every,
+            "boots priced",
+            "barter boots priced up".to_owned(),
+            format!(
+                "no piglin-safe piece past the rods: gold up to {} ticks an ingot (from {}, {})",
+                r.boots_ticks_per_ingot, r.max_ticks_per_ingot, r.gather_ticks_per_ingot
+            ),
+        );
+        r.max_ticks_per_ingot = r.boots_ticks_per_ingot;
+        r.gather_ticks_per_ingot = r.boots_ticks_per_ingot;
+        r
+    }
+
     /// Whether a barter is on: the plan's hook skips the hunt's rows while it is (the task the
     /// barter began runs).
     pub fn barter_on(&self) -> bool {
@@ -1226,6 +1257,11 @@ impl Plan {
     /// lets that task run); row 1, the boots rule, out of it. `None` lets everything else run.
     pub fn barter_step(&mut self, w: &World, tick: u64) -> Option<Controls> {
         let r = self.barter_rules();
+        let r = if r.enabled && in_nether(w) {
+            self.boots_priced(w, tick, r)
+        } else {
+            r
+        };
         let body = w.body?;
         // Before the switch: the defend leaves a calm piglin alone for any bot in gold.
         self.calm_piglin_notes(w, tick, body.pos);

@@ -1724,6 +1724,12 @@ bastion = true
 bastion_walks = 6
 bastion_near = 12.0
 bastion_every = 200
+# Wall 22 (docs/problems/barter.md): past the rods with no piglin-safe piece, the gold's price caps
+# rise to this until the golden boots are made. From the typecraft rods_7 snapshot the hunt got 0
+# pearls in 36,000 ticks (race 47409753492) and the supply at 240 had 28 nuggets of the boots' 36
+# at tick 13,740 (race 47496051765 lane 0): the boots' 4 ingots at 900 are 3,600 ticks, a tenth of
+# that cap, and they open the bastion (walls 20 and 21). An estimate; the gathers' notes measure it.
+boots_ticks_per_ingot = 900
 # Wall 20, the bastion search by sight (docs/problems/barter.md): a barter-ready bot holding the
 # race's rods with no bastion's markers seen walks a square spiral of legs. A look's rays reach
 # 128 blocks in open air, so legs of 48 growing by 48 every second turn keep each new strip of

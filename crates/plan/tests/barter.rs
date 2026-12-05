@@ -2012,3 +2012,25 @@ fn no_search_with_a_bastion_seen_without_rods_or_switched_off() {
     p.barter_step(&w, 200);
     assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
 }
+
+// --- the boots priced up past the rods (wall 22) ---
+
+#[test]
+fn past_the_rods_with_no_boots_a_far_gold_ore_is_gathered() {
+    // The far ore of `a_far_gold_ore_is_not_gathered`, with the rods reached: the boots' gold
+    // is worth more, so it is gathered, and the rule says so.
+    let mut w = ore_world([24, 63, 8]);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots priced up"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    // With golden boots held: the old price, no gather.
+    let mut w = ore_world([24, 63, 8]);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots priced up"), 0, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+}
