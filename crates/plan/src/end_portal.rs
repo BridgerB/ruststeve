@@ -357,6 +357,9 @@ pub struct EndPortalState {
     pub row_clock_at: u64,
     pub row_pause_day: Option<i64>,
     pub search_under_noted: bool,
+    /// `row_paused` when the shears' search began: the search's clock stands still with the
+    /// row's through the night (probe 47496555177 gave the search up at 7,000 night ticks).
+    pub shears_paused_from: u64,
     /// The shears given up in the row (no iron held or in reach).
     pub shears_given_up: bool,
     // <<< pumpkin
@@ -1837,10 +1840,19 @@ impl Plan {
         depth: Option<i32>,
         tick: u64,
     ) -> RowStep {
+        if self.end_portal.shears_mine_from.is_none() {
+            self.end_portal.shears_paused_from = self.end_portal.row_paused;
+        }
         let from = *self.end_portal.shears_mine_from.get_or_insert(tick);
+        // The night's ticks since the search began do not count against it (wall 5).
+        let paused = self
+            .end_portal
+            .row_paused
+            .saturating_sub(self.end_portal.shears_paused_from);
         let iron = craft::count(w, ItemKind::IronIngot) + craft::count(w, ItemKind::RawIron);
-        if tick.saturating_sub(from) > r.shears_mine_ticks {
-            let (n, spent) = (self.end_portal.shears_mine_tries, tick - from);
+        let elapsed = tick.saturating_sub(from).saturating_sub(paused);
+        if elapsed > r.shears_mine_ticks {
+            let (n, spent) = (self.end_portal.shears_mine_tries, elapsed);
             self.pumpkin_given_up(
                 w,
                 KitPhase::Pumpkin,
@@ -1860,7 +1872,7 @@ impl Plan {
             format!(
                 "from {feet:?}; {iron} iron held, 2 wanted; act {}; {} of {} ticks; {}",
                 self.end_portal.shears_mine_tries,
-                tick - from,
+                elapsed,
                 r.shears_mine_ticks,
                 pumpkin_line(w)
             ),
