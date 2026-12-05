@@ -114,6 +114,46 @@ pub struct Traps {
     /// a trap, the bound on a swim on purpose.
     #[serde(default)]
     pub soaked: u32,
+    /// Lava doors fled with no seal and no health lost, and how often (`DOOR_STILL_AFTER`).
+    #[serde(default)]
+    pub fled: Vec<(Cell, u32)>,
+}
+
+/// A lava door fled this often with no seal and no health lost is still lava: it is no longer a
+/// trap. Race 47537426132 (barter.md): the explorer stepped back beside lava at (-312, 51, 200)
+/// that no block could be clicked against, the escape stepped one cell off and ended, and the two
+/// took turns every 40 to 60 ticks for 11,000 ticks. Three flees are at least 120 ticks: Nether
+/// lava spreads a cell in 10, so lava that has not reached the body by then is held in.
+pub const DOOR_STILL_AFTER: u32 = 3;
+/// Still doors remembered, the oldest dropped first.
+const FLED_KEPT: usize = 64;
+
+impl Traps {
+    /// Lava at the door that is not known to be still (`DOOR_STILL_AFTER`).
+    pub fn door_at(&self, w: &World, feet: Cell) -> Option<Cell> {
+        lava_door(feet, |c| seen_lava(w, c) && !self.still(c))
+    }
+
+    /// Has this door been fled `DOOR_STILL_AFTER` times unsealed and unhurt?
+    pub fn still(&self, door: Cell) -> bool {
+        self.fled
+            .iter()
+            .any(|(c, n)| *c == door && *n >= DOOR_STILL_AFTER)
+    }
+
+    /// A lava escape from `door` ended on dry land with no seal and no health lost: count it.
+    /// Returns the count.
+    pub fn fled_unsealed(&mut self, door: Cell) -> u32 {
+        if let Some((_, n)) = self.fled.iter_mut().find(|(c, _)| *c == door) {
+            *n += 1;
+            return *n;
+        }
+        if self.fled.len() >= FLED_KEPT {
+            self.fled.remove(0);
+        }
+        self.fled.push((door, 1));
+        1
+    }
 }
 
 /// In water this long without dry land (30 s, a swim of about 60 blocks at water's pace) is a
@@ -187,6 +227,17 @@ pub fn exposed(w: &World, (x, y, z): Cell) -> bool {
     .any(|(dx, dy, dz)| kind_at(w, (x + dx, y + dy, z + dz)).is_some_and(|k| !full(Some(k))))
 }
 
+/// The door of a lava escape that ended with no seal and no health lost since it began.
+pub fn unsealed_flee(e: &Escape, w: &World) -> Option<Cell> {
+    let unhurt = match (e.health, w.player.health) {
+        (Some(then), Some(now)) => now >= then,
+        _ => false,
+    };
+    (e.kind == TrapKind::Lava && e.seals == 0 && unhurt)
+        .then_some(e.door)
+        .flatten()
+}
+
 /// Seals tried against lava at the door before the escape flees without one.
 pub const MAX_LAVA_SEALS: u32 = 16;
 
@@ -240,7 +291,7 @@ fn afloat(w: &World, body: &physics::Body) -> bool {
 impl Traps {
     /// The trap this tick (clojurecraft's `trapped-tick`).
     pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {
-        let at_door = door && lava_door_at(w, feet_cell(body.pos)).is_some();
+        let at_door = door && self.door_at(w, feet_cell(body.pos)).is_some();
         self.wet = if body.eye_in_water { self.wet + 1 } else { 0 };
         // Issue 71: a route may swim; afloat with the eyes out and swimming on is no trap (the
         // eyes under still are, and the air rule watches the air).
@@ -331,6 +382,11 @@ pub struct Escape {
     pub far: u32,
     #[serde(default)]
     pub swum_on: u32,
+    /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
+    #[serde(default)]
+    pub door: Option<Cell>,
+    #[serde(default)]
+    pub health: Option<f32>,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -469,6 +525,8 @@ impl Escape {
             reports: 0,
             far: 0,
             swum_on: 0,
+            door: None,
+            health: w.player.health,
         }
     }
 
@@ -1005,5 +1063,47 @@ mod fill_tests {
             Some((30, 31, -19))
         );
         assert_eq!(lava_door(feet, at(&[(31, 33, -19), (30, 34, -18)])), None);
+    }
+
+    /// Barter.md (race 47537426132, tick 17,420 on): feet at (-313, 49, 200), lava at
+    /// (-312, 51, 200) beside the head's column a cell up, no face to seal it against; the escape
+    /// stepped off and ended, the explorer stepped back, 11,000 ticks. After `DOOR_STILL_AFTER`
+    /// unsealed, unhurt flees that door is no longer at the door; new lava beside the body is.
+    #[test]
+    fn a_door_fled_unsealed_three_times_is_still_lava() {
+        let feet = (-313, 49, 200);
+        let door = (-312, 51, 200);
+        let mut traps = Traps::default();
+        let at = |t: &Traps, lava: &[Cell]| lava_door(feet, |c| lava.contains(&c) && !t.still(c));
+        assert_eq!(at(&traps, &[door]), Some(door));
+        assert_eq!(traps.fled_unsealed(door), 1);
+        assert_eq!(traps.fled_unsealed(door), 2);
+        assert_eq!(at(&traps, &[door]), Some(door));
+        assert_eq!(traps.fled_unsealed(door), DOOR_STILL_AFTER);
+        assert_eq!(at(&traps, &[door]), None);
+        // Lava that moves is a new cell, and a trap at once.
+        assert_eq!(at(&traps, &[door, (-312, 50, 200)]), Some((-312, 50, 200)));
+        // Another door's count is its own.
+        assert_eq!(traps.fled_unsealed((-700, 33, 212)), 1);
+        assert!(!traps.still((-700, 33, 212)));
+    }
+
+    /// Only a lava escape from a door, with no seal and no health lost, counts as a flee.
+    #[test]
+    fn a_flee_counts_unsealed_and_unhurt_only() {
+        let mut w = World::new();
+        w.player.health = Some(20.0);
+        let mut e = Escape::new(TrapKind::Lava, &w, 0);
+        assert_eq!(unsealed_flee(&e, &w), None);
+        e.door = Some((-312, 51, 200));
+        assert_eq!(unsealed_flee(&e, &w), Some((-312, 51, 200)));
+        e.seals = 1;
+        assert_eq!(unsealed_flee(&e, &w), None);
+        e.seals = 0;
+        w.player.health = Some(19.0);
+        assert_eq!(unsealed_flee(&e, &w), None);
+        w.player.health = Some(20.0);
+        e.kind = TrapKind::Water;
+        assert_eq!(unsealed_flee(&e, &w), None);
     }
 }
