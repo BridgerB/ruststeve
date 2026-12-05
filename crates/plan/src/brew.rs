@@ -679,23 +679,21 @@ pub const LEG_CAP_TICKS: u64 = 12_000;
 /// craft took the last, and every take of the stand drew no reply (`StaleWindow`, 9 times).
 pub const BREW_FREE_SLOTS: usize = 2;
 /// Our own: filler stacks the brewing may drop for room in a run (a progress invariant: drops
-/// that come back are not dropped for ever). Four covers b03's pack with room to spare.
-pub const BREW_ROOM_DROPS: u32 = 4;
+/// that come back are not dropped for ever). Race 47511076420 spent all four on 9 of 16 bots: a
+/// drop the same tick a walk began never landed, and a stack walked over came back; eight.
+pub const BREW_ROOM_DROPS: u32 = 8;
 /// Ticks between one room drop and the next: the keep rule's clock (`EQUIP_TICKS`), so the
 /// inventory shows the last drop before another is judged.
 pub const ROOM_DROP_TICKS: u64 = 20;
-/// Filler the brewing never needs, dropped largest first for room: the Nether's and the dig's
-/// blocks. Never the stand's stones (blackstone, cobblestone, cobbled deepslate).
-const ROOM_FILLER: [ItemKind; 9] = [
+/// Blocks the bot never builds with, dropped largest first for the brewing's room: what falls
+/// out of a floor (sand, gravel: `cast::FILLERS` takes neither) and soul sand, which slows. Never
+/// a bridge's or a seal's filler (`endermen::FILLER`, `cast::FILLERS`: race 47511076420 b03
+/// dropped its bridging dirt twice and dug or picked it back each time) nor the stand's stones.
+const ROOM_FILLER: [ItemKind; 4] = [
     ItemKind::SoulSand,
-    ItemKind::SoulSoil,
-    ItemKind::Netherrack,
-    ItemKind::Basalt,
     ItemKind::Sand,
+    ItemKind::RedSand,
     ItemKind::Gravel,
-    ItemKind::Dirt,
-    ItemKind::Granite,
-    ItemKind::Diorite,
 ];
 
 /// The main slot (window 0's 9 to 44) of the largest filler stack, for the brewing's room.
