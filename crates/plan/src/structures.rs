@@ -101,6 +101,11 @@ pub struct StructureRule {
     pub table_needs: Vec<(String, String)>,
     #[serde(default)]
     pub refuse: Option<String>,
+    /// Issue 82 wall 21: `refuse` lifts for a barter-ready bot (`Want::barter`): a bastion's
+    /// piglins are neutral to a bot in gold, and its chests hold the barter's gold and the iron
+    /// of the pickaxe its gold blocks need.
+    #[serde(default)]
+    pub barter: bool,
     /// Markers join within `radius` of any marker's span, not only of the first: a village is
     /// one structure however far its houses spread (wall 8).
     #[serde(default)]
@@ -129,6 +134,9 @@ pub struct Worth {
     pub want: i64,
     pub until: String,
     pub ticks: f64,
+    /// Counted only for a barter-ready bot (`Want::barter`, issue 82 wall 21).
+    #[serde(default)]
+    pub barter: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -382,6 +390,9 @@ pub struct Want {
     /// The server's food under the food rule's `hungry_below` (director, Dec 4: a detour for
     /// food only when short of it).
     pub hungry: bool,
+    /// Issue 82 wall 21: ready to barter at a bastion, a piglin-safe piece worn with the race's
+    /// rods reached (the pearls stage's own gold).
+    pub barter: bool,
 }
 
 impl Want {
@@ -408,6 +419,7 @@ impl Want {
             food: world::stage::safe_food(w),
             reached: w.stage_reached,
             hungry: w.player.food.is_some_and(|f| f < rules.food.hungry_below),
+            barter: crate::barter::safe_armour(w) && w.stage_reached >= Some(Stage::Rods7),
         }
     }
 }
@@ -474,7 +486,7 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         let Some((n, from)) = base.get(&row.item) else {
             continue;
         };
-        if row.ticks <= 0.0 || !before(want.reached, &row.until) {
+        if row.ticks <= 0.0 || !before(want.reached, &row.until) || (row.barter && !want.barter) {
             continue;
         }
         let held = item(&row.item)
@@ -561,6 +573,7 @@ pub fn decide(rules: &Rules, s: &Seen, feet: Cell, want: &Want) -> Decision {
         .structure
         .iter()
         .find(|r| r.kind == s.kind)
+        .filter(|r| !(r.barter && want.barter))
         .and_then(|r| r.refuse.clone())
     {
         return Decision::Barred(why);
@@ -743,6 +756,9 @@ pub struct StructuresState {
     /// again each time the count doubles.
     #[serde(default)]
     pub deferred_said: u64,
+    /// `Want::barter` at the last look (issue 82 wall 21).
+    #[serde(default)]
+    pub barter_ready: bool,
     /// The rules, read once (not kept in a snapshot: read again after a resume).
     #[serde(skip)]
     pub rules: Option<std::sync::Arc<Rules>>,
@@ -988,6 +1004,20 @@ impl Plan {
             return chosen;
         }
         let want = Want::of(&rules, w);
+        // A bot that turns barter-ready (or stops being) weighs the barter's structures again:
+        // a bastion refused before the boots were made is a different question after.
+        if want.barter != self.structures.barter_ready {
+            self.structures.barter_ready = want.barter;
+            let kinds: Vec<StructureKind> = rules
+                .structure
+                .iter()
+                .filter(|r| r.barter)
+                .map(|r| r.kind)
+                .collect();
+            self.structures
+                .weighed
+                .retain(|(k, _), _| !kinds.contains(k));
+        }
         for s in seen.iter().filter(|s| s.confidence >= rules.detour.bar) {
             let key = (s.kind, s.anchor);
             let st = &mut self.structures;
@@ -2066,6 +2096,7 @@ mod tests {
             food: 0,
             reached: Some(Stage::StonePickaxe),
             hungry: true,
+            barter: false,
         };
         let d = decide(&r, s, feet, &lacking);
         let Decision::Take { value, cost } = &d else {
@@ -2087,6 +2118,7 @@ mod tests {
             food: 40,
             reached: Some(Stage::Nether),
             hungry: true,
+            barter: false,
         };
         assert!(matches!(
             decide(&r, s, feet, &past),
@@ -2109,6 +2141,7 @@ mod tests {
             food: 0,
             reached: Some(Stage::StonePickaxe),
             hungry: true,
+            barter: false,
         };
         let v = value(&r, &seen[0], &lacking);
         assert!(v.take.contains(&(ItemKind::IronNugget, 64)), "{:?}", v.take);
@@ -2149,6 +2182,7 @@ mod tests {
             food: 40,
             reached: Some(Stage::StonePickaxe),
             hungry: true,
+            barter: false,
         };
         let near = read(
             &r,
@@ -2232,6 +2266,63 @@ mod tests {
         ));
     }
 
+    /// Issue 82 wall 21: for a barter-ready bot past the rods the bastion's bar lifts, and its
+    /// chests are worth their gold and the iron pickaxe's iron; in no gold it stays barred.
+    #[test]
+    fn a_bastion_is_open_to_a_barter_ready_bot_for_its_gold_and_iron() {
+        let r = rules().unwrap();
+        let ready = Want {
+            reached: Some(Stage::Rods7),
+            barter: true,
+            ..Want::default()
+        };
+        let bastion = vec![
+            marker(BlockKind::GildedBlackstone, (0, 40, 0), 1),
+            marker(BlockKind::PolishedBlackstoneBricks, (2, 40, 0), 2),
+        ];
+        let seen = read(&r, "minecraft:the_nether", &bastion);
+        let d = decide(&r, &seen[0], (5, 40, 5), &ready);
+        assert!(matches!(d, Decision::Take { .. }), "{d:?}");
+        let value = match d {
+            Decision::Take { value, .. } => value,
+            Decision::Refuse { value, .. } => value,
+            Decision::Barred(_) => Value::default(),
+        };
+        let parts: Vec<&str> = value.parts.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(parts.contains(&"gold_ingot"), "{parts:?}");
+        assert!(parts.contains(&"iron_pickaxe"), "{parts:?}");
+        for k in [
+            ItemKind::GoldIngot,
+            ItemKind::GoldBlock,
+            ItemKind::IronIngot,
+        ] {
+            assert!(value.take.iter().any(|(t, _)| *t == k), "{:?}", value.take);
+        }
+        // Past the rods but in no gold: barred.
+        let bare = Want {
+            barter: false,
+            ..ready.clone()
+        };
+        assert!(matches!(
+            decide(&r, &seen[0], (5, 40, 5), &bare),
+            Decision::Barred(_)
+        ));
+        // An iron pickaxe held: its iron is worth nothing more.
+        let mut held = ready;
+        held.held.insert(ItemKind::IronPickaxe, 1);
+        let d = decide(&r, &seen[0], (5, 40, 5), &held);
+        assert!(
+            matches!(d, Decision::Take { .. }),
+            "gold alone is worth the walk: {d:?}"
+        );
+        let value = match d {
+            Decision::Take { value, .. } => value,
+            Decision::Refuse { value, .. } => value,
+            Decision::Barred(_) => Value::default(),
+        };
+        assert!(value.parts.iter().all(|(n, _)| n != "iron_pickaxe"));
+    }
+
     #[test]
     fn a_shipwreck_is_worth_its_iron_before_the_gear() {
         let r = rules().unwrap();
@@ -2297,6 +2388,7 @@ mod tests {
             food: 0,
             reached: Some(Stage::StonePickaxe),
             hungry: true,
+            barter: false,
         };
         let iron = |m: &[Marker]| {
             let seen = read(&r, "minecraft:overworld", m);
