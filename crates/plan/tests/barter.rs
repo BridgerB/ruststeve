@@ -1387,6 +1387,28 @@ fn other_tasks_failures_never_hold_a_barter_craft() {
 
 // --- the gather's walk (wall 4): one walk a cluster, no piglin near the gold, a way back ---
 
+/// Wall 30: the bot walled in (three high all round), a gold ore seen outside: no walk reaches
+/// it, so it is cut toward instead of its clump refused.
+#[test]
+fn gold_with_no_walk_to_it_is_cut_toward() {
+    let mut w = ore_world([14, 63, 8]);
+    for x in 6..=10 {
+        for z in 6..=10 {
+            if x == 6 || x == 10 || z == 6 || z == 10 {
+                for y in 64..=66 {
+                    set(&mut w, [x, y, z], BlockKind::Netherrack);
+                }
+            }
+        }
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather walk refused: no way back"), 0);
+    assert!(!matches!(p.task, Task::Idle), "{:?}", p.task);
+    assert_eq!(p.barter.cuts.get(&[14, 63, 8]).copied(), Some(1));
+}
+
 /// An ore 5 east on the open floor, out of reach: a walk, every move level, so reversible.
 #[test]
 fn a_gold_ore_out_of_reach_is_walked_to_on_a_level_route() {

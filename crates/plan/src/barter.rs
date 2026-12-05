@@ -132,6 +132,11 @@ pub struct BarterRules {
     /// Wall 29: hunger points of safe food held (`eat::food_points`) below which no search leg
     /// is begun: the search is a long walk away from any food.
     pub search_food: i32,
+    /// Wall 30: gold with no walk to it within this many blocks on the plane is cut toward
+    /// (`Plan::dig_toward`); 0 is off.
+    pub gather_cut_reach: i32,
+    /// Cuts toward one gold cell at most.
+    pub gather_cuts: u32,
 }
 
 impl Default for BarterRules {
@@ -202,6 +207,8 @@ impl Default for BarterRules {
             search_leg: 48,
             search_columns: 8,
             search_food: 0,
+            gather_cut_reach: 0,
+            gather_cuts: 8,
         }
     }
 }
@@ -1038,6 +1045,9 @@ pub struct BarterState {
     pub calm_noted: std::collections::BTreeSet<i32>,
     /// Walks begun to each gold cell (`gold_tries`).
     pub approaches: BTreeMap<[i32; 3], u32>,
+    /// Wall 30: cuts begun toward each gold cell with no walk to it (`gather_cuts`).
+    #[serde(default)]
+    pub cuts: BTreeMap<[i32; 3], u32>,
     /// The serial of the last task the barter began (`Plan::task_serial`).
     pub task_serial: Option<u64>,
     pub row: Option<Row>,
@@ -2727,6 +2737,10 @@ impl Plan {
             });
         let found = routed && (walk.route == Some(path::Status::Found) || ends_in_reach);
         let drop = if found { no_way_back(&walk) } else { None };
+        self.expanded += walk.expanded;
+        if !found && let Some(c) = self.gather_cut(w, tick, r, s) {
+            return Some(c);
+        }
         if !found || drop.is_some() {
             let gone = clump(s.cell, &self.barter.gold_cells);
             self.barter.source_refused.extend(gone.iter().copied());
@@ -2763,6 +2777,50 @@ impl Plan {
             Task::Explore(walk),
             format!("barter walk to {:?} at {:?}", s.kind, s.cell),
         );
+        Some(None)
+    }
+
+    /// Wall 30: gold with no route ending in reach of it, within `gather_cut_reach` on the
+    /// plane, is cut toward (`Plan::dig_toward`: stairs down, a level tunnel, stairs up, its own
+    /// three cuts with no gain refuse it), at most `gather_cuts` cuts a cell. Race 47527839035
+    /// (b62ba25c, typecraft `rods_7`) gave up all 10 gold cells it saw as `no way back`, most
+    /// with no route at all (ore in walls), made no boots, and sat 19,000 ticks in one basalt
+    /// delta pocket. Note: `barter gather cut toward`.
+    fn gather_cut(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        s: Source,
+    ) -> Option<Option<Controls>> {
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let flat = (s.cell[0] - feet.0).abs().max((s.cell[2] - feet.2).abs());
+        let n = self.barter.cuts.get(&s.cell).copied().unwrap_or(0);
+        if r.gather_cut_reach <= 0 || flat > r.gather_cut_reach || n >= r.gather_cuts {
+            return None;
+        }
+        let t = self.dig_toward(
+            w,
+            cell(s.cell),
+            true,
+            ("barter gold", "gold with no walk to it"),
+            tick,
+        )?;
+        self.barter.cuts.insert(s.cell, n + 1);
+        self.barter.dig = Some((s.cell, s.kind));
+        self.barter.progress_at = tick;
+        self.note(
+            tick,
+            format!("barter gather cut toward {:?} at {:?}", s.kind, s.cell),
+            format!(
+                "{flat} blocks off on the plane with no walk; cut {} of {}; {} ticks an ingot",
+                n + 1,
+                r.gather_cuts,
+                s.ticks_per_ingot
+            ),
+        );
+        self.barter_begin(tick, t, format!("barter cut toward {:?}", s.kind));
         Some(None)
     }
 

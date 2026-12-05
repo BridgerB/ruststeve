@@ -190,3 +190,7 @@ The lane 1 of wall 27: each leg ended early (`Deadline`, `NoProgress`), and the 
 ### 29. The search walked the food away (fix in test, 2026-12-05)
 
 The lane 1 of wall 27 ate its last of 3 cooked mutton at tick 18,900 on the search's legs, and from 37,900 held in cover at health 7.9 and food 17 (`hold in cover: nothing to heal with`; regeneration wants 18) to the end. Fix: no leg is begun below `search_food` (12, two cooked mutton) hunger points of safe food held (`barter bastion search held: food`). Test: `no_search_leg_without_food_for_it`.
+
+### 30. Gold in walls was refused for no route (fix in test, 2026-12-05)
+
+Race 47527839035 (b62ba25c, typecraft `rods_7`, a real start, 1 lane): the bot reached `endermen` at tick 860, then from about 9,600 sat in one basalt delta pocket (`explore ... failed: NoPath` on every quarter, 12 walks failed in a row) to past 28,800. Its barter saw 10 gold cells and gave up all 10 (`barter gather walk refused: no way back`, most `no route ending within reach of it`: ore in walls), so no boots were made and the search never armed. Fix: gold with no route ending in reach of it, within `gather_cut_reach` (24) on the plane, is cut toward with the planner's own `dig_toward` (stairs down, a level tunnel, stairs up; three cuts with no gain refuse it), at most `gather_cuts` (8) cuts a cell (`barter gather cut toward`). Test: `gold_with_no_walk_to_it_is_cut_toward`.
