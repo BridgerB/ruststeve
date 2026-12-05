@@ -73,6 +73,8 @@ pub struct SpawnBed {
     pub crafts: u32,
     /// The bed at the work found gone (noted once a bed).
     pub gone: bool,
+    /// The day a lone bed was kept in hand for the night, not put down (noted once a day).
+    pub carried_noted: Option<i64>,
 }
 
 fn centre(c: Cell) -> [f64; 3] {
@@ -238,6 +240,28 @@ impl Plan {
         }
         let line = rules.danger.sea_level - rules.danger.deep;
         if (body.pos[1].floor() as i32) < line {
+            return None;
+        }
+        // A lone bed is carried, the night's bed wherever the dark finds the bot (it sets the
+        // respawn point there, at the work); the work's bed is put down by day only with a second
+        // bed or three wool of one colour for one (issue 79, races 47542456816 and 47524667413:
+        // 4 of 5 beds made went down by day, and at night 3 had no way back to them).
+        let beds: i32 = crate::held(w)
+            .iter()
+            .filter(|(k, _)| crate::bed::is_bed_item(**k))
+            .map(|(_, n)| *n)
+            .sum();
+        let spare = crate::bed::wool_held(w).is_some_and(|(_, n)| n >= crate::bed::WOOL_PER_BED);
+        if beds < 2 && !spare {
+            let day = w.day_count();
+            if self.recover.spawn_bed.carried_noted != day {
+                self.recover.spawn_bed.carried_noted = day;
+                self.note(
+                    tick,
+                    "bed at the work: a lone bed carried for the night".to_owned(),
+                    "no second bed and no three wool for one: the night's bed sets the respawn point where the dark finds the bot".to_owned(),
+                );
+            }
             return None;
         }
         let (foot, head, yaw) = spot(w, bed_rules)?;
