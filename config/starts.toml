@@ -419,9 +419,11 @@ setup = [
 # head at once, so the bot burned 15.5 -> 6.6 while it drank (race 46896620420). Here the bot
 # stands in a 1x1 obsidian shaft (it cannot dig out: no diamond pickaxe) with a still lava pit
 # in the floor beside it (the planner's "lava within 3" drink: config/brewing.toml lava_near) and
-# a lava source 9 over the feet that falls down the shaft: 7 empty cells at the Nether's 10 ticks
-# a cell, ~70 ticks, past the 32-tick drink. The row: "drink fire_resistance", "drank", then the
-# lava reaches the body and the health holds.
+# a lava source 12 over the feet that falls down the shaft: 10 empty cells at the Nether's 10
+# ticks a cell, ~100 ticks, past the drink. The row: "drink fire_resistance", "drank", then the
+# lava reaches the body and the health holds. (With the source at 9, race 47537208833, the drink
+# ran ticks 60-100 and the lava came in its last ticks: one 2.2 hit, then 1,100 ticks in lava at
+# 17.8 health with no hit.)
 [[start]]
 name = "dev-drink-shaft"
 stage = "fortress"
@@ -429,11 +431,11 @@ place = "spawn"
 setup = [
   "effect give {bot} minecraft:instant_health 1 5",
   "give {bot} minecraft:potion[minecraft:potion_contents={potion:\"minecraft:fire_resistance\"}] 1",
-  "execute at {bot} run fill ~-2 ~-1 ~-2 ~2 ~10 ~2 minecraft:obsidian",
-  "execute at {bot} run fill ~ ~ ~ ~ ~9 ~ minecraft:air",
+  "execute at {bot} run fill ~-2 ~-1 ~-2 ~2 ~13 ~2 minecraft:obsidian",
+  "execute at {bot} run fill ~ ~ ~ ~ ~12 ~ minecraft:air",
   "execute at {bot} run fill ~-1 ~ ~ ~-1 ~1 ~ minecraft:air",
   "execute at {bot} run setblock ~-1 ~-1 ~ minecraft:lava",
-  "execute at {bot} run setblock ~ ~9 ~ minecraft:lava",
+  "execute at {bot} run setblock ~ ~12 ~ minecraft:lava",
 ]
 # <<< potions
 
