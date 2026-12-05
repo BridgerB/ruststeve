@@ -5,7 +5,7 @@ type: reference
 tags: [plan, bed, sleep, night, respawn, wool, sheep]
 aliases: [bed, beds, sleep, sleeping, plan::bed, BedRules, Beds, bed_night, bed_day, bed_morning, respawn point, set_spawn, players_sleeping_percentage, sleep.players_sleeping, LeaveBed, STOP_SLEEPING, wool, sheep]
 status: draft
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-05
 verifiedAgainst: ruststeve@5b0cdba2
 sourceRefs:
   - "ruststeve:crates/plan/src/bed.rs#pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {"
@@ -17,6 +17,9 @@ sourceRefs:
   - "ruststeve:config/bed.toml#sleep_from = 12523"
   - "ruststeve:config/bed.toml#wool_index = 18"
   - "ruststeve:crates/plan/tests/beds.rs#fn a_night_that_will_not_pass_gets_the_bot_up_to_shelter() {"
+  - "ruststeve:config/bed.toml#enabled = true"
+  - "ruststeve:crates/sim/src/bed.rs#pub(crate) fn on_bed_use(&mut self, pos: (i32, i32, i32)) -> Result<Vec<Wire>, EncodeError> {"
+  - "ruststeve:config/moments.toml#id = \"z01-bed-sleep\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[food-and-hunting]]"
@@ -40,6 +43,11 @@ Issue 79 (`plan::bed`, `config/bed.toml`, docs/problems/beds.md). Night mobs wer
 - **The morning** (`Plan::bed_morning`): a wake before 1,000 is a skipped night ("bed: woke, the night skipped"), else "bed: woke at dawn"; the bed dug at its head and carried on (`pick_up`), or left after `pickup_ticks`. The bed at the work (issue 81, `plan::spawn_bed`, note `death-recovery`) is never picked up: `Plan::spawn_bed_keeps` leaves it standing with its respawn point, and at dusk within 48 blocks it is the night's bed (`Plan::spawn_bed_night`).
 - **After a death** (`Plan::bed_respawn_watch`, every tick): the body's place against the bed that set the respawn point: "bed: respawned at the bed", "away from the bed", or "with no bed set" (dug up since).
 - The run's counts close the ledger: "beds: wool hunts, crafts, placings, uses, sleeps, skipped, refusals, left, picked, respawns at the bed, away".
+
+## The switch and the parity rows
+- `config/bed.toml` `enabled` (on when absent) is the judge's off arm: off, `bed_day` hunts and crafts nothing ("bed: beds off", once a run), `bed_anywhere` and `bed_wanted` say no, and no wool or table is kept for a bed. Main with beds off stands for "the previous commit" (beds and night mining, issue 81, both merged).
+- The model plays a use on a bed (`sim::bed`, `Sim::on_bed_use`): the jar's order above, the pose and the sleeping pos in the player's entity data, the bed occupied, "sleep.skipping_night" for its one player, and a move more than a block from the bed sent back (`handleMovePlayer` while asleep). The skip after 100 ticks, the wake and the stand-up are not modelled.
+- Parity rows (`config/moments.toml`, a row's `time` is `time set` in real and the model's clock; timed rows run alone and last): `z01-bed-sleep`, a white bed on a stone floor at 14,000, used on its head, asleep; `z02-bed-zombie`, the same with a zombie (no AI) 3 east of the head at normal difficulty, refused `not_safe`. The class compares `asleep` and `bed_said` (the last bed refusal's key).
 
 ## Limits
 - Shearing is not built (shears cost 2 iron, none early): wool comes from kills only. While a bed is wanted the drop rule's junk list loses every wool (`bed::wool_kept`, "bed: wool kept off the junk list").

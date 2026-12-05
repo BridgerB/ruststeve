@@ -12,8 +12,8 @@ Night mobs are the biggest killer from spawn (race 46803479148, badlands, 14 bot
 - A bed in the Nether or the End explodes. The bed's rows run only in the overworld.
 
 ## Done (in world terms)
-- Parity rows: a bot sleeps at night on a flat field; a bot is refused with a zombie near (unit tests `tests/beds.rs` on hand-built worlds with a stand-in server; the jar's rules are in `config/bed.toml`).
-- From spawn, on lanes of one bot (badlands and cold, cap 72,000), nights cost fewer ticks than on main and there are fewer night deaths.
+- Parity rows (the issue's bar, read literally): `z01-bed-sleep`, asleep at night on a flat field, and `z02-bed-zombie`, refused with a zombie near, real against the model (`sim::bed`), in `config/moments.toml`. The planner's own pieces also have unit tests (`crates/plan/tests/beds.rs`, a stand-in server).
+- From spawn on the seeds of `config/seeds.toml` (all 16), nights cost fewer ticks than on the previous commit and there are fewer night deaths. The previous commit is main with the beds switched off (`config/bed.toml` `enabled = false`; night mining, issue 81, is merged and stays on in both arms).
 
 ## Wall 1: no sheep on badlands and cold
 ### Needs
@@ -34,7 +34,9 @@ Branch `issue-79-bed-explore` at af0c2382 added `Plan::bed_look`. Once the first
 - **Shears**: two iron; a sheared sheep gives 1 to 3 wool and lives. Not built: iron comes after the first night, and shears still need a sheep in sight, the very thing these seeds lack.
 
 ## Judge
-Per arm (this branch and main at the same base): `race.yml -f seed=typecraft,far-stronghold -f lanes=2 -f bots=1 -f start=spawn -f goal=race -f cap=72000 -f revive=true`, 8 runners in all (main's call, 2026-12-02: the seeds whose spawn biomes hold sheep; lanes of one bot, since a 14-bot lane never skips a night). Counted per arm: sleeps, nights skipped, night deaths, deaths by day, respawns at the bed and away, wool hunts, crafts and beds placed (the close note "beds: ..."), and the senses rows at night (the night's ticks).
+From Dec 5 (issue79c, director's reorientation): per arm, main at 3aff4172 plus the switch, beds on (`race-79c-on`) against off (`race-79c-off`), `race.yml -f lanes=1 -f bots=1 -f start=spawn -f goal=race -f cap=48000 -f revive=true` on every seed of `config/seeds.toml`, in batches of four seeds a side (8 runners). Lanes of one bot: in a lane of 14 one sleeper never skips the night (`sleepersNeeded` is every player). Counted (`judge.ts` of the agent's scripts) per bot from the senses rows (every 200 ticks): the ticks lived in the dark (day time 12,523 to 23,477), the dark ticks idle (the hut, the dig-in, the bed's wait), the bot's own deaths at night and by day, and the bed notes ("bed: beds off" proves the off arm).
+
+Before (Dec 2): per arm (this branch and main at the same base): `race.yml -f seed=typecraft,far-stronghold -f lanes=2 -f bots=1 -f start=spawn -f goal=race -f cap=72000 -f revive=true`, 8 runners in all (main's call, 2026-12-02: the seeds whose spawn biomes hold sheep; lanes of one bot, since a 14-bot lane never skips a night). Counted per arm: sleeps, nights skipped, night deaths, deaths by day, respawns at the bed and away, wool hunts, crafts and beds placed (the close note "beds: ..."), and the senses rows at night (the night's ticks).
 
 ## Wool on the junk list
 The keep rule lists every wool as junk (overworld-leg wall 10). While a bed is wanted (none held or placed, the craft not given up, wool held) the drop rule's junk list loses every wool (`bed::wool_kept`), noted "bed: wool kept off the junk list" once a run.

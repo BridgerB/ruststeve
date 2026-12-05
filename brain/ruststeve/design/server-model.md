@@ -5,7 +5,7 @@ type: reference
 tags: [sim, model, server, body, closed-loop]
 aliases: [arrow, bow draw, walker, Sim::walk, arrow_hits, air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits, sprint, player_command, sprint exhaustion, checkMovementStatistics]
 status: verified
-lastUpdated: 2026-12-03
+lastUpdated: 2026-12-05
 verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
@@ -161,6 +161,9 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 - Fluids, buckets along the look, obsidian and portal lighting (`crates/sim/src/fluid.rs`), and the player's look kept from each move with rotation ([[buckets-and-fluids]]).
 
 - **Boats** (issue 73, `sim::boat`): `summon_boat`; an interact boards (not sneaking), the rider teleported to the seat and `set_passengers` sent; `move_vehicle` is judged on the hull (100 squared, 0.0625 squared with 0.5 of vertical slack, or into something new) and put back with a clientbound `move_vehicle`; a sneaking rider leaves on the next tick beside the hull or on its top; a blow adds 10 a point, falling 1 a tick, over 40 breaks it into its item. Not modelled: two riders, flowing water's push, a boat under water ejecting its rider.
+
+## Beds (issue 79, `sim::bed`)
+A use on a bed block (`BedBlock.useWithoutItem`, a foot turned to its head, then `startSleepInBed` in the jar's order): too far, obstructed, the respawn point set (`block.minecraft.set_spawn`, only when it moves), not dark (`no_sleep`), a monster in the 8, 5, 8 box (`not_safe`), each refusal an overlay; asleep, the pose 2 and the sleeping pos in entity data, both parts occupied, "sleep.skipping_night", and while asleep a move more than a block from the bed sent back. Not modelled: the skip after 100 ticks, the wake, the stand-up, beds outside the overworld. See [[beds]].
 
 ## See also
 - [[cc-sim]] - clojurecraft's model, the original.
