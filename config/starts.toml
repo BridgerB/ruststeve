@@ -414,6 +414,30 @@ setup = [
 # <<< potions
 
 # >>> potions (issue 85)
+# A DEVELOPMENT start for the drink row done in its order (issue 85l, 2026-12-05; never evidence,
+# never the frontier; race it only with the dev-drink snapshot above). dev-drink's lava touched the
+# head at once, so the bot burned 15.5 -> 6.6 while it drank (race 46896620420). Here the bot
+# stands in a 1x1 obsidian shaft (it cannot dig out: no diamond pickaxe) with a still lava pit
+# in the floor beside it (the planner's "lava within 3" drink: config/brewing.toml lava_near) and
+# a lava source 9 over the feet that falls down the shaft: 7 empty cells at the Nether's 10 ticks
+# a cell, ~70 ticks, past the 32-tick drink. The row: "drink fire_resistance", "drank", then the
+# lava reaches the body and the health holds.
+[[start]]
+name = "dev-drink-shaft"
+stage = "fortress"
+place = "spawn"
+setup = [
+  "effect give {bot} minecraft:instant_health 1 5",
+  "give {bot} minecraft:potion[minecraft:potion_contents={potion:\"minecraft:fire_resistance\"}] 1",
+  "execute at {bot} run fill ~-2 ~-1 ~-2 ~2 ~10 ~2 minecraft:obsidian",
+  "execute at {bot} run fill ~ ~ ~ ~ ~9 ~ minecraft:air",
+  "execute at {bot} run fill ~-1 ~ ~ ~-1 ~1 ~ minecraft:air",
+  "execute at {bot} run setblock ~-1 ~-1 ~ minecraft:lava",
+  "execute at {bot} run setblock ~ ~9 ~ minecraft:lava",
+]
+# <<< potions
+
+# >>> potions (issue 85)
 # A DEVELOPMENT start for the chain from the fortress's own wart (issue 85d, 2026-12-04; never
 # evidence, never the frontier: a made-up place). Race it only with
 # `snapshot=race-47254212236/snapshot-rods_7-47254212236-race-47254212236-lane-0.tar.zst` (a real
