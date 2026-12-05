@@ -85,6 +85,12 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Why still no wart:** b03, b04 and b06 tunnelled west by hand for 13,000 to 26,000 ticks and gave their tunnels up from x 100, on the east side (the tunnel's routes wander; wall 9's hand digging). b07 came out in the west wing at (-21, 60, -402) at 16,880, 24 blocks from the garden, searched in that tick with only the east wing's floors on record, walked back east, and the leg's cap (held off while it tunnelled) ended the brewing at 17,600.
 - **Fix 3 (ceaeeec7):** a tunnel's floor reached starts the leg again (clock and task count) and the search waits `WART_LOOK_TICKS` for a look round. Test `a_tunnel_reached_starts_the_leg_again`.
 
+## Wall 19. A furnace window left open starves the bot (85i)
+- **Needs:** a meal that cuts a task reaches the hand whatever that task left open.
+- **Recorded failure:** typecraft gear race 47431655179 (race-85h-v4, 20d0e3a2, 1x8): b00, b01, b02 and b04 looped "eat beef" then "eat cut: over the meal's cap (Beef after 101 ticks)" about 230 times each from tick 740 to 860 on, a stone pickaxe held throughout, the bot standing on one cell for 23,000 ticks. In all four the first meal began "cut smelt", 20 ticks into a smelt's "collect" (b01: smelt #5 cut by a defend at 780, collect #7 at 820, eat #8 at 840). b07 looped 5 times after an eat cut the same collect at 17,400.
+- **Cause:** `Smelt::step` closes its furnace window only when the smelt itself ends; an always row that cuts it leaves the window up. With a window open `hold::toward` answers `Wait` (no hotbar change, no swap) for ever, so the beef never comes to the hand; the meal's cap cuts it, and hunger starts it again in the same tick.
+- **Fix:** `Eat::step` closes the window when the hold waits on it with no click in flight (a meal never needs a window), noted "eat: a window left open closed". Test `eat::tests::a_window_left_open_is_closed_for_the_meal`.
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
