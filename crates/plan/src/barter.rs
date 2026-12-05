@@ -1634,6 +1634,29 @@ impl Plan {
             return None;
         }
         let body = w.body?;
+        // Pork lying near first: the defend row comes before the hunt's, so a hoglin that turns
+        // on the bot is killed by the defend and its drops are left for this walk.
+        let pork = [ItemKind::Porkchop, ItemKind::CookedPorkchop];
+        if let Some(c) = w
+            .entities
+            .values()
+            .filter(|e| e.item().is_some_and(|(k, _)| pork.contains(&k)))
+            .filter(|e| dist(e.pos, body.pos) <= crate::ROD_REACH)
+            .map(|e| path::feet_cell(e.pos))
+            .find(|c| !self.refused_now(*c, tick))
+        {
+            self.refuse(c, tick);
+            let mut walk = Walk::new(c, Goal::Near { pos: c, range: 1.0 }, Arrive::Goal, tick);
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.barter_begin(
+                    tick,
+                    Task::Explore(walk),
+                    format!("barter search food: pick up pork at {c:?} ({food} food points held)"),
+                );
+                return Some(Controls::default());
+            }
+        }
         let mut hogs: Vec<(f64, i32)> = w
             .entities
             .iter()

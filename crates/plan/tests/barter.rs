@@ -2148,6 +2148,42 @@ fn short_of_the_carry_a_seen_hoglin_is_hunted_before_a_leg() {
     assert!(matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter task hunt"), 1, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // Pork lying near (a hoglin the defend killed) is walked to before any hoglin.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        78,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    add(
+        &mut w,
+        79,
+        EntityKind::Item,
+        [
+            f64::from(B[0]) + 3.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    meta(
+        &mut w,
+        79,
+        vec![(
+            8,
+            MetaValue::Item(protocol::slot::Slot::item(ItemKind::Porkchop.id(), 2)),
+        )],
+    );
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter task explore"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
 }
 
 #[test]
