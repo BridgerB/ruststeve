@@ -360,6 +360,8 @@ pub struct EndPortalState {
     /// `row_paused` when the shears' search began: the search's clock stands still with the
     /// row's through the night (probe 47496555177 gave the search up at 7,000 night ticks).
     pub shears_paused_from: u64,
+    /// The search put first in the row once begun (wall 5), noted once a search.
+    pub search_first_noted: bool,
     /// The shears given up in the row (no iron held or in reach).
     pub shears_given_up: bool,
     // <<< pumpkin
@@ -467,6 +469,19 @@ pub fn shears_first(row: &make::Row) -> make::Row {
         .position(|(n, _)| Some(n) == boots.as_ref())
         .unwrap_or(out.provides.len());
     out.provides.insert(at, (shears, 1));
+    out
+}
+
+/// The shears first of all the row's provides (wall 5): the search's tools are its own.
+pub fn search_first(row: &make::Row) -> make::Row {
+    let mut out = shears_first(row);
+    let Some(shears) = make::Need::parse("item:shears") else {
+        return out;
+    };
+    if let Some(at) = out.provides.iter().position(|(n, _)| *n == shears) {
+        let p = out.provides.remove(at);
+        out.provides.insert(0, p);
+    }
     out
 }
 
@@ -2604,6 +2619,23 @@ impl Plan {
         // (`shears_mine`, wall 5); the pumpkin is given up only when that clock runs out.
         if self.shears_still_wanted(w, r) {
             row = shears_first(&row);
+            // Wall 5: once the search has begun the shears come first in the row, so the search
+            // asks only its own pickaxe and spare (`mine-iron`), not the row's three beside them
+            // (race 47498344030: in both lanes a stone pickaxe broke at 16,480 and 16,660 ticks,
+            // the row then wanted a fifth from wood, and the legs to wood spent the search's
+            // clock on the surface with 4 pickaxes held).
+            if self.end_portal.shears_mine_from.is_some() {
+                row = search_first(&row);
+                if !self.end_portal.search_first_noted {
+                    self.end_portal.search_first_noted = true;
+                    let picks = craft::count(w, ItemKind::StonePickaxe);
+                    self.note(
+                        tick,
+                        "end kit: the shears' search first in the row".to_owned(),
+                        format!("its own pickaxe and spare; {picks} stone pickaxes held"),
+                    );
+                }
+            }
         }
         // <<< pumpkin
         match self.kit_row_step(w, r, &row, tick) {

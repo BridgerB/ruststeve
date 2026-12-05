@@ -540,6 +540,32 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     assert!(!ev.iter().any(|e| e.contains("(1612, 60, -32)")), "{ev:#?}");
 }
 
+/// Wall 5: a pickaxe broken in the search (4 held, the row's 3 and the search's 2 wanted) does
+/// not send the row for wood (race 47498344030, both lanes); the search goes on, noted.
+#[test]
+fn a_broken_pickaxe_in_the_search_does_not_send_the_row_for_wood() {
+    let (mut w, mut p) = shears_ready();
+    // The spare broke: its slot now holds dirt.
+    give(&mut w, 13, ItemKind::Dirt, 1);
+    p.end_portal.shears_mine_from = Some(1);
+    let _ = p.end_portal_task(&w, 200);
+    let ev = whats(&p);
+    assert!(
+        ev.iter()
+            .any(|e| e == "end kit: the shears' search first in the row"),
+        "{ev:#?}"
+    );
+    assert!(
+        ev.iter()
+            .any(|e| e == "end kit: iron search for the shears"),
+        "{ev:#?}"
+    );
+    assert!(
+        !ev.iter().any(|e| e.starts_with("end kit: legs toward")),
+        "{ev:#?}"
+    );
+}
+
 /// Wall 5: with the shears still wanted, the row's clock stands still through the night (race
 /// 47492421300: five lanes spent the row's 6,000 ticks in the hut and never searched), noted.
 #[test]
