@@ -40,3 +40,13 @@ Before (Dec 2): per arm (this branch and main at the same base): `race.yml -f se
 
 ## Wool on the junk list
 The keep rule lists every wool as junk (overworld-leg wall 10). While a bed is wanted (none held or placed, the craft not given up, wool held) the drop rule's junk list loses every wool (`bed::wool_kept`), noted "bed: wool kept off the junk list" once a run.
+
+## Wall 2: beds not made before the first dusk
+### The record
+On the base (3aff4172) with beds on, races 47531678868, 47536513722, 47538962293 and 47542456816 (all 16 seeds, 1 lane x 1 bot, from spawn, cap 48,000): 5 beds crafted in 16 bots, 2 before the first dusk, 1 night slept. The bed was asked only inside the wood gather and once mining; shore held five brown wool at day time 10,679 and spent its logs on the goal's gather, so dusk came with no bed. A bed put down by day at the work (issue 81) was out of reach at night 3 times out of 4 (beached-wreck: NoPath 9 short, from water).
+### The fix
+- `Plan::bed_food_wool`: a food hunt of a sheep picks up its wool too (noted "bed: the food hunt of sheep ... picks up its ... too").
+- `Plan::bed_by_day` (director, Dec 5 10:35 AM): at every choice of the goal flow by day, three wool held crafts the bed (inside the dusk margin too), otherwise a sheep seen is hunted (noted "bed: the bed's step at the goal's choice").
+- The work's bed is put down only with a second bed or three spare wool; a lone bed is carried for the night (noted "bed at the work: a lone bed carried for the night"); with wool to spare a second bed is crafted to carry ("bed: a second bed to carry, from wool held").
+### Wall 3: the night's try cap gave up on the use in flight
+Race 47554360671 (7da025fc, typecraft): two beds by day time 10,719, the night's bed placed on the second try and used on the third; the bot fell asleep (the `sleep_in_bed` advancement) and on the same step `bed_night` read the cap (3 tries) and gave up, and the hut's walk woke it. The cap is now read only between tries (b6e8315c, test `the_last_try_of_the_night_still_sleeps`).

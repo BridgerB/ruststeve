@@ -754,3 +754,29 @@ fn the_last_try_of_the_night_still_sleeps() {
     assert!(!has(&all, ": bed: none tonight ("), "{all:#?}");
     assert_eq!(p.beds.sleeps, 1);
 }
+
+/// A window left open at night (a craft that failed `StaleWindow`): the bed's settle closes it
+/// and the bed is placed and slept in (race 47563644720 shore: idle the whole night behind it).
+#[test]
+fn a_window_left_open_is_closed_and_the_bed_slept_in() {
+    let mut w = world(13_000);
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    w.window = Some(world::Window {
+        id: 3,
+        menu: 12,
+        size: 46,
+        ..world::Window::default()
+    });
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 60);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: a window left open closed ("), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert_eq!(p.beds.sleeps, 1);
+}

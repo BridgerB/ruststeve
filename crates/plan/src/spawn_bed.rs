@@ -297,7 +297,20 @@ impl Plan {
             self.spawn_bed_failed(w, tick, "no bed held".to_owned());
             return None;
         };
-        if tick < since + bed_rules.settle_ticks || !self.spawn_bed_hands_free(w) {
+        if tick < since + bed_rules.settle_ticks {
+            return Some(Task::Idle);
+        }
+        if !self.spawn_bed_hands_free(w) {
+            // A window left open (race 47563644720 shore: a craft failed StaleWindow, and the
+            // bed's wait for free hands held the bot idle 24,000 ticks): closed, and the wait capped.
+            if crate::bed::close_stale_window(self, w, tick) {
+                return Some(Task::Idle);
+            }
+            if tick > since + crate::bed::settle_cap(bed_rules) {
+                self.beds.face = None;
+                self.spawn_bed_failed(w, tick, "the hands never came free".to_owned());
+                return None;
+            }
             return Some(Task::Idle);
         }
         match crate::hold::toward(w, bed) {

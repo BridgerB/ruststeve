@@ -426,6 +426,29 @@ pub enum Stage {
     PickUp { since: u64 },
 }
 
+/// Ticks a bed's settle waits for free hands before the try ends: five times a placing's wait
+/// (`confirm_ticks`; the hut's and the craft's windows close in a few ticks).
+pub(crate) fn settle_cap(rules: &BedRules) -> u64 {
+    rules.settle_ticks + 5 * rules.confirm_ticks
+}
+
+/// A window open with no click and no act in hand, while a bed waits to be put down: closed
+/// (`Act::CloseWindow`), noted "bed: a window left open closed". `true` when the close went out.
+pub(crate) fn close_stale_window(p: &mut crate::Plan, w: &World, tick: u64) -> bool {
+    if w.window.is_none() || w.click.is_some() || !p.acts.is_empty() {
+        return false;
+    }
+    p.acts.push(Act::CloseWindow);
+    p.beds.windows_closed += 1;
+    let n = p.beds.windows_closed;
+    p.note(
+        tick,
+        "bed: a window left open closed".to_owned(),
+        format!("the bed waits for free hands; {n} this run"),
+    );
+    true
+}
+
 /// The run's beds: the plan's own field (`Plan::beds`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Beds {
@@ -488,6 +511,9 @@ pub struct Beds {
     /// The bed's steps taken at a choice of the goal flow (`Plan::bed_by_day`).
     #[serde(default)]
     pub by_day: u32,
+    /// Windows left open that a bed's settle closed (`close_stale_window`).
+    #[serde(default)]
+    pub windows_closed: u32,
 }
 
 fn overworld(w: &World) -> bool {
@@ -610,11 +636,18 @@ impl crate::Plan {
                 let Some(bed) = bed_held(w) else {
                     return self.bed_give_up(w, "no bed held", tick);
                 };
-                if tick < since + rules.settle_ticks
-                    || w.window.is_some()
-                    || w.click.is_some()
-                    || !self.acts.is_empty()
-                {
+                if tick < since + rules.settle_ticks {
+                    return Some(crate::Task::Idle);
+                }
+                if w.window.is_some() || w.click.is_some() || !self.acts.is_empty() {
+                    // A window left open is closed; hands that never come free end the night's
+                    // bed (race 47563644720 shore: idle the whole night behind a stale window).
+                    if close_stale_window(self, w, tick) {
+                        return Some(crate::Task::Idle);
+                    }
+                    if tick > since + settle_cap(&rules) {
+                        return self.bed_give_up(w, "the hands never came free", tick);
+                    }
                     return Some(crate::Task::Idle);
                 }
                 match crate::hold::toward(w, bed) {
