@@ -1724,6 +1724,12 @@ bastion = true
 bastion_walks = 6
 bastion_near = 12.0
 bastion_every = 200
+# Wall 24 (docs/problems/barter.md): a Nether chest fetch is held within 6 of its chest (a step
+# past the 4.5 reach a window opens from) while a piglin is in the anger box (the jar angers the
+# piglins within 16 of a guarded chest opened), at most 600 ticks (30 s, the anger's own
+# length in PiglinAi: angry for 600 ticks), then given up.
+chest_hold_reach = 6.0
+chest_wait = 600
 # Wall 22 (docs/problems/barter.md): past the rods with no piglin-safe piece, the gold's price caps
 # rise to this until the golden boots are made. From the typecraft rods_7 snapshot the hunt got 0
 # pearls in 36,000 ticks (race 47409753492) and the supply at 240 had 28 nuggets of the boots' 36

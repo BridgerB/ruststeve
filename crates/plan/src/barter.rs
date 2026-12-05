@@ -113,6 +113,11 @@ pub struct BarterRules {
     pub bastion_walks: u32,
     pub bastion_near: f64,
     pub bastion_every: u64,
+    /// Wall 24: a chest fetch is held within this of the chest while a piglin is in the anger
+    /// box (the jar angers the piglins within 16 when a guarded chest is opened), at most
+    /// `chest_wait` ticks, then given up.
+    pub chest_hold_reach: f64,
+    pub chest_wait: u64,
     /// Wall 22: the most an ingot may cost (gather and survey alike) while a bot past the rods
     /// has no piglin-safe piece and no golden boots to put on: the boots open the bastion.
     pub boots_ticks_per_ingot: u64,
@@ -186,6 +191,8 @@ impl Default for BarterRules {
             bastion_walks: 6,
             bastion_near: 12.0,
             bastion_every: 200,
+            chest_hold_reach: 6.0,
+            chest_wait: 600,
             boots_ticks_per_ingot: 0,
             bastion_search: false,
             search_legs: 24,
@@ -978,6 +985,9 @@ pub struct BarterState {
     pub search_at: Option<[i32; 3]>,
     #[serde(default)]
     pub search_looked: Option<u64>,
+    /// Wall 24: the chest a fetch is held at, and since when.
+    #[serde(default)]
+    pub chest_held: Option<([i32; 3], u64)>,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1269,6 +1279,9 @@ impl Plan {
             return None;
         }
         self.barter_pickups(w, tick);
+        if let Some(c) = self.barter_chest_watch(w, tick, &r) {
+            return Some(c);
+        }
         if !self.barter.on && !self.barter_start(w, tick, &r) {
             // 1. off: the gold supply (`barter_supply`), then the boots rule.
             if let Some(c) = self.barter_supply(w, tick, &r) {
@@ -2634,6 +2647,55 @@ impl Plan {
             format!("barter walk to {:?} at {:?}", s.kind, s.cell),
         );
         Some(None)
+    }
+
+    /// Wall 24: a chest fetch in the Nether (a bastion's, a fortress's) is held near its chest
+    /// while a piglin is in the anger box round it (`dig_guard`: a chest is
+    /// `guarded_by_piglins`, and its opening angers every piglin within 16), standing still, at
+    /// most `chest_wait` ticks a chest; then the fetch is given up (the trip has the chest as
+    /// tried). Notes: `barter chest held`, `barter chest given up: watched`.
+    fn barter_chest_watch(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Controls> {
+        let Task::Fetch(f) = &self.task else {
+            self.barter.chest_held = None;
+            return None;
+        };
+        let chest = arr(f.0.chest);
+        let approach = matches!(f.0.stage, crate::stash::ChestStage::Approach);
+        let body = w.body?;
+        let mid = [
+            f64::from(chest[0]) + 0.5,
+            f64::from(chest[1]) + 0.5,
+            f64::from(chest[2]) + 0.5,
+        ];
+        if !in_nether(w) || !approach || dist(mid, body.pos) > r.chest_hold_reach {
+            return None;
+        }
+        let (id, d) = dig_guard(w, chest, body.pos, r)?;
+        let since = match self.barter.chest_held {
+            Some((c, at)) if c == chest => at,
+            _ => {
+                self.barter.chest_held = Some((chest, tick));
+                tick
+            }
+        };
+        if tick.saturating_sub(since) > r.chest_wait {
+            self.barter.chest_held = None;
+            self.note(
+                tick,
+                format!("barter chest given up: watched at {chest:?}"),
+                format!("piglin {id} {d:.1} off after {} ticks", tick - since),
+            );
+            self.begin(Task::Idle);
+            return Some(Controls::default());
+        }
+        self.barter_note(
+            tick,
+            r.note_every,
+            "chest held",
+            format!("barter chest held at {chest:?}"),
+            format!("piglin {id} {d:.1} off, inside the anger box: the opening would anger it"),
+        );
+        Some(Controls::default())
     }
 
     /// Wall 23: the iron pickaxe a gold block needs (the jar's `needs_iron_tool`), from the iron a

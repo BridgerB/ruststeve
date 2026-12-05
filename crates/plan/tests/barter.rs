@@ -2061,3 +2061,53 @@ fn a_barter_ready_bot_makes_an_iron_pickaxe_from_three_ingots() {
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter iron pickaxe"), 0, "{:?}", notes(&p));
 }
+
+// --- a Nether chest's opening held while a piglin is in the anger box (wall 24) ---
+
+/// A chest 2 east of B, seen with its top open, and a fetch of gold from it in hand.
+fn chest_fetch_planner(w: &mut World) -> Plan {
+    let chest = [10, 64, 8];
+    set(w, chest, BlockKind::Chest);
+    let air = Some(state(BlockKind::Air));
+    let rock = Some(state(BlockKind::Netherrack));
+    let open = [rock, air, air, air, air, air];
+    let seen = memory::Seen::check(
+        "minecraft:the_nether",
+        (chest[0], chest[1], chest[2]),
+        state(BlockKind::Chest),
+        open,
+        Some(memory::sight::Source::Ray),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 5);
+    let f = plan::stash::Fetch::new(w, (10, 64, 8), &[(ItemKind::GoldIngot, 64)], 0)
+        .unwrap_or_else(|| panic!("a fetch"));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::Fetch(Box::new(f));
+    p
+}
+
+#[test]
+fn a_nether_chest_is_not_opened_with_a_piglin_in_the_anger_box() {
+    let mut w = floor_world(B);
+    let mut p = chest_fetch_planner(&mut w);
+    add(&mut w, 70, EntityKind::Piglin, [16.5, 64.0, 8.5]);
+    assert!(p.barter_step(&w, 100).is_some());
+    assert_eq!(noted(&p, "barter chest held"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Fetch(_)));
+    // Past the wait: given up.
+    assert!(p.barter_step(&w, 800).is_some());
+    assert_eq!(
+        noted(&p, "barter chest given up: watched"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    // No piglin: the fetch goes on untouched.
+    let mut w = floor_world(B);
+    let mut p = chest_fetch_planner(&mut w);
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter chest held"), 0, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Fetch(_)));
+}
