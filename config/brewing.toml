@@ -68,6 +68,12 @@ wart_walks = 16
 # since race 47317108894 (85d): the far-fortress garden is 80 west of the spawner, and searches
 # within 48 of the feet walked and tunnelled north and east only (read every 2nd column).
 wart_search_reach = 96
+# Issue 85k (docs/problems/potions.md wall 27): Nether ticks with no magma cream held and no
+# magma cube or cream lying seen, after which the brewing is over. 6,000 (five game minutes):
+# the deltas lineage met its cubes within ~1,400 ticks of the Nether snapshot (race 47381125967's
+# hunts began at ~1,400); far-fortress rods_7 saw none in 40,000 (race 47537211658), and its
+# brewing held all 16 bots in the fortress to the cap.
+cream_grace_ticks = 6000
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
 # (the control arm's ref sets it; the ledger says "potions off" once).
 off = false

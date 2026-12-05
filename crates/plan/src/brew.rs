@@ -95,6 +95,10 @@ pub struct Rules {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_search_reach: i32,
+    /// Issue 85k (wall 27): Nether ticks with no magma cream held and none in sight, no magma
+    /// cube seen, after which the brewing is over; 0 is never.
+    #[serde(default)]
+    pub cream_grace_ticks: u64,
 }
 
 impl Rules {
@@ -881,6 +885,12 @@ pub struct Leg {
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
+    /// Issue 85k (wall 27): the first Nether tick the potions were asked, and whether a magma
+    /// cube or a magma cream lying was seen in the Nether since.
+    #[serde(default)]
+    pub nether_since: Option<u64>,
+    #[serde(default)]
+    pub cream_seen: bool,
     /// Issue 85c: magma cubes hunted for cream, and those no route reached.
     #[serde(default)]
     pub cream_hunts: u32,
@@ -1232,6 +1242,9 @@ impl crate::Plan {
             return None;
         }
         if in_dimension(w, "minecraft:the_nether") {
+            if let Some(t) = self.cream_grace(w, tick) {
+                return t;
+            }
             if self.potions.awaiting_cream {
                 return self.cream_wait(w, tick);
             }
@@ -1244,6 +1257,39 @@ impl crate::Plan {
             return self.bottles_leg(w, tick);
         }
         None
+    }
+
+    /// Issue 85k (wall 27): fire resistance needs magma cream, and a Nether with none to be had
+    /// held the bots for nothing. Far-fortress rods_7 (race 47537211658, 2x8): no cube in the
+    /// spawner wing, no wood for a table; the wart search, the table wait and the wood legs held
+    /// all 16 bots in the fortress to the cap and none left rods_7 (potions off, 47543007266: 5 of
+    /// 8 reached endermen). With no cream held, no cube or cream lying seen within
+    /// `cream_grace_ticks` of the first Nether ask, the brewing is over. `Some` when it ends here
+    /// (the inner `Option` is what `brew_over` hands on: the carried table).
+    fn cream_grace(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
+        if self.potions.over || self.potions.cream_seen {
+            return None;
+        }
+        let seen = craft::count(w, ItemKind::MagmaCream) > 0
+            || w.entities.values().any(|e| {
+                !e.dead
+                    && (e.kind == data::EntityKind::MagmaCube
+                        || e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
+            });
+        if seen {
+            self.potions.cream_seen = true;
+            return None;
+        }
+        let since = *self.potions.nether_since.get_or_insert(tick);
+        let grace = self.potions.rules.cream_grace_ticks;
+        if grace == 0 || tick.saturating_sub(since) <= grace {
+            return None;
+        }
+        Some(self.brew_over(
+            w,
+            tick,
+            &format!("no magma cream held and no magma cube seen in {grace} Nether ticks"),
+        ))
     }
 
     fn brew_over(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {

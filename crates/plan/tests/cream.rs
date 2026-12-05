@@ -774,3 +774,39 @@ fn a_tunnel_reached_starts_the_leg_again() {
     assert_eq!(p.potions.wart_walks, 0, "{all:#?}");
     assert!(!all.iter().any(|n| n.contains("brewing over")), "{all:#?}");
 }
+
+/// Issue 85k (wall 27): far-fortress rods_7 has no magma cube near and no wood, and the brewing
+/// held all 16 bots of race 47537211658 in the fortress to the cap. With no cream held and no
+/// cube or cream seen for `cream_grace_ticks` of Nether, the brewing is over and noted; a cube
+/// seen keeps it on.
+#[test]
+fn no_cream_and_no_cube_seen_ends_the_brewing() {
+    let grace = plan::brew::Rules::load().cream_grace_ticks;
+    assert!(grace > 0, "{grace}");
+    let at = |w: &mut World, p: &mut plan::Plan, t: u64| {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(w);
+    };
+    let over = |p: &plan::Plan| {
+        notes(p)
+            .iter()
+            .any(|n| n.contains("brewing over: no magma cream held and no magma cube seen"))
+    };
+    let mut w = nether();
+    let mut p = race_plan();
+    at(&mut w, &mut p, 1);
+    at(&mut w, &mut p, grace);
+    assert!(!over(&p), "{:#?}", notes(&p));
+    at(&mut w, &mut p, grace + 2);
+    assert!(over(&p), "{:#?}", notes(&p));
+    assert!(p.potions.over);
+
+    let mut w = nether();
+    cube(&mut w, 71, [30.5, 64.0, 0.5], 2);
+    let mut p = race_plan();
+    at(&mut w, &mut p, 1);
+    at(&mut w, &mut p, grace + 2);
+    assert!(p.potions.cream_seen);
+    assert!(!over(&p), "{:#?}", notes(&p));
+}
