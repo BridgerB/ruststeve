@@ -689,6 +689,35 @@ fn a_full_pack_drops_filler_before_the_wart() {
     );
 }
 
+/// Issue 85j (wall 25): no sand, gravel or soul sand left and the pack full of bricks (race
+/// 47516304883 b06: 320 nether bricks): a brick stack goes, never the stand's stones; with the
+/// filler at the bridge reserve (`FILLER_KEEP`), none.
+#[test]
+fn a_full_pack_of_bricks_drops_one_over_the_reserve() {
+    let full_with = |bricks: i32| {
+        let mut w = nether();
+        w.inventory
+            .slots
+            .insert(40, (ItemKind::CobbledDeepslate, 64));
+        w.inventory
+            .slots
+            .insert(41, (ItemKind::NetherBricks, bricks));
+        for s in 9..=44 {
+            w.inventory.slots.entry(s).or_insert((ItemKind::Quartz, 1));
+        }
+        w
+    };
+    let w = full_with(64);
+    assert_eq!(
+        plan::brew::room_slot(&w),
+        Some((41, ItemKind::NetherBricks, 64))
+    );
+    // 20 bricks the only filler: their drop would leave none, under the reserve, so they stay.
+    let mut w = full_with(20);
+    w.inventory.slots.insert(40, (ItemKind::Quartz, 1));
+    assert_eq!(plan::brew::room_slot(&w), None);
+}
+
 /// Issue 85d: waiting for a table with a stem held, the brewing makes planks of it (the home
 /// leg's warped stems are the Nether's wood), noted.
 #[test]

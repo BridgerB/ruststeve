@@ -696,12 +696,43 @@ const ROOM_FILLER: [ItemKind; 4] = [
     ItemKind::Gravel,
 ];
 
-/// The main slot (window 0's 9 to 44) of the largest filler stack, for the brewing's room.
+/// The stand's stones (`brewing_stand`'s recipe: `#stone_crafting_materials`), never dropped.
+const STAND_STONES: [ItemKind; 3] = [
+    ItemKind::Blackstone,
+    ItemKind::Cobblestone,
+    ItemKind::CobbledDeepslate,
+];
+
+/// The main slot (window 0's 9 to 44) of the stack the brewing drops for room: the largest
+/// `ROOM_FILLER` stack; with none, the largest stack of a bridge's filler (`endermen::FILLER`,
+/// not the stand's stones) whose drop leaves at least `endermen::FILLER_KEEP` filler held.
+/// Race 47516304883 b06: sand, gravel and soul sand all gone and the pack still full of 320
+/// nether bricks, 82 basalt and 64 dirt, so its wart lay uncollected 24 times.
 pub fn room_slot(w: &World) -> Option<(i16, ItemKind, i32)> {
+    let main = |s: &i16| (9..=44).contains(s);
+    let first = w
+        .inventory
+        .slots
+        .iter()
+        .filter(|(s, (k, _))| main(s) && ROOM_FILLER.contains(k))
+        .map(|(s, (k, n))| (*s, *k, *n))
+        .max_by_key(|(s, _, n)| (*n, -*s));
+    if first.is_some() {
+        return first;
+    }
+    let filler: i32 = crate::endermen::FILLER
+        .iter()
+        .map(|k| craft::count(w, *k))
+        .sum();
     w.inventory
         .slots
         .iter()
-        .filter(|(s, (k, _))| (9..=44).contains(*s) && ROOM_FILLER.contains(k))
+        .filter(|(s, (k, n))| {
+            main(s)
+                && crate::endermen::FILLER.contains(k)
+                && !STAND_STONES.contains(k)
+                && filler - n >= crate::endermen::FILLER_KEEP
+        })
         .map(|(s, (k, n))| (*s, *k, *n))
         .max_by_key(|(s, _, n)| (*n, -*s))
 }
