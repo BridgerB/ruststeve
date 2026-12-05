@@ -445,9 +445,10 @@ fn armed_row(s: &Stage) -> (World, Plan) {
     (w, p)
 }
 
-// >>> pumpkin (issue 80, main's option 1): no shears detour without 2 iron held.
-#[test]
-fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
+// >>> pumpkin (issue 80, wall 5): the shears' iron searched for on its own clock.
+/// The armed row with the iron its first need: an exposed ore beside it, the smelt's table and
+/// furnace at hand, fuel, and `mine-iron`'s spare pickaxe and sticks held.
+fn shears_ready() -> (World, Plan) {
     let ore: Cell = (1614, 64, -32);
     let mut s = ground();
     s.set(ore, BlockKind::IronOre);
@@ -456,7 +457,7 @@ fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
     // probe 46184705087).
     s.set((1607, 64, -31), BlockKind::CraftingTable);
     s.set((1607, 64, -33), BlockKind::Furnace);
-    let (mut w, mut p) = armed_row(&s);
+    let (mut w, p) = armed_row(&s);
     give(&mut w, 11, ItemKind::Coal, 8);
     // `mine-iron` (config/goals.toml) holds one stone pickaxe and keeps a spare one and 24 sticks
     // beside the row's three: with fewer the row makes them first (a wooden pickaxe toward a
@@ -464,21 +465,60 @@ fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
     give(&mut w, 12, ItemKind::StonePickaxe, 1);
     give(&mut w, 13, ItemKind::StonePickaxe, 1);
     give(&mut w, 14, ItemKind::Stick, 6);
+    (w, p)
+}
+
+#[test]
+fn with_one_iron_held_the_row_searches_for_the_shears_iron() {
+    let (w, mut p) = shears_ready();
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
-    // Race 46221362912: the ore's detour is a trip; with 1 iron the pumpkin is given up at
-    // once, said, and the row goes on without the shears.
-    assert!(
-        !ev.iter()
-            .any(|e| e.starts_with("end kit: mine iron for the shears")),
-        "{t:?} {ev:#?}"
-    );
+    // Race 46221362912 gave the pumpkin up with 1 iron; now the row's mine act runs the search.
     assert!(
         ev.iter()
-            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"),
+            .any(|e| e == "end kit: iron search for the shears"),
         "{t:?} {ev:#?}"
     );
-    assert!(p.end_portal.shears_given_up);
+    assert!(t.is_some(), "{ev:#?}");
+    assert!(!p.end_portal.shears_given_up, "{ev:#?}");
+    assert_eq!(p.end_portal.shears_mine_from, Some(1));
+}
+
+#[test]
+fn the_shears_iron_search_gives_up_on_its_clock() {
+    let (w, mut p) = shears_ready();
+    let clock = toml::from_str::<plan::make::Goals>(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/goals.toml"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .end_kit
+    .shears_mine_ticks;
+    p.end_portal.shears_mine_from = Some(100);
+    p.end_portal.since = 100;
+    // Many failed tasks inside the search's clock do not end the row (wall 5).
+    p.end_portal.fails = 40;
+    let _ = p.end_portal_task(&w, clock);
+    let _ = p.take_acts();
+    assert_eq!(p.end_portal.phase, KitPhase::Row, "{:#?}", whats(&p));
+    assert!(!p.end_portal.shears_given_up, "{:#?}", whats(&p));
+    for tick in [clock + 120, clock + 140, clock + 160] {
+        let _ = p.end_portal_task(&w, tick);
+        let _ = p.take_acts();
+        if p.end_portal.shears_given_up {
+            break;
+        }
+    }
+    let ev = whats(&p);
+    assert!(p.end_portal.shears_given_up, "{ev:#?}");
+    assert!(
+        ev.iter()
+            .any(|e| e.starts_with("pumpkin given up: the shears' iron not found in")),
+        "{ev:#?}"
+    );
 }
 // <<< pumpkin
 
@@ -488,7 +528,6 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     let mut s = ground();
     s.set((1612, 60, -32), BlockKind::IronOre);
     let (w, mut p) = armed_row(&s);
-    // A few planner calls: the row may take a craft step before the shears' iron.
     for tick in 1..=6 {
         let _ = p.end_portal_task(&w, tick * 20);
         let _ = p.take_acts();
@@ -497,27 +536,71 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
         }
     }
     let ev = whats(&p);
+    // The search may cut stairs or a strip, but never goes for the buried ore itself.
+    assert!(!ev.iter().any(|e| e.contains("(1612, 60, -32)")), "{ev:#?}");
+}
+
+/// Wall 5: a pickaxe broken in the search (4 held, the row's 3 and the search's 2 wanted) does
+/// not send the row for wood (race 47498344030, both lanes); the search goes on, noted.
+#[test]
+fn a_broken_pickaxe_in_the_search_does_not_send_the_row_for_wood() {
+    let (mut w, mut p) = shears_ready();
+    // The spare broke: its slot now holds dirt.
+    give(&mut w, 13, ItemKind::Dirt, 1);
+    p.end_portal.shears_mine_from = Some(1);
+    let _ = p.end_portal_task(&w, 200);
+    let ev = whats(&p);
     assert!(
-        !ev.iter()
-            .any(|e| e.starts_with("end kit: mine iron for the shears")),
+        ev.iter()
+            .any(|e| e == "end kit: the shears' search first in the row"),
         "{ev:#?}"
     );
     assert!(
         ev.iter()
-            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"), // pumpkin (issue 80): the guard
+            .any(|e| e == "end kit: iron search for the shears"),
         "{ev:#?}"
     );
-    // No craft of the shears' chain inside the row: every note before the row is over. (The bow
-    // phase after it crafts its own table, CI 46181363981.)
-    let row_over = ev
-        .iter()
-        .position(|e| e.starts_with("end kit: row over"))
-        .unwrap_or(ev.len());
     assert!(
-        !ev[..row_over]
-            .iter()
-            .any(|e| e.starts_with("end kit: craft")),
-        "no step of the shears' chain: {ev:#?}"
+        !ev.iter().any(|e| e.starts_with("end kit: legs toward")),
+        "{ev:#?}"
     );
-    assert!(p.end_portal.shears_given_up);
+}
+
+/// Wall 5: with the shears still wanted, the row's clock stands still through the night (race
+/// 47492421300: five lanes spent the row's 6,000 ticks in the hut and never searched), noted.
+#[test]
+fn the_rows_clock_stands_still_at_night_while_the_shears_are_wanted() {
+    let (mut w, mut p) = shears_ready();
+    // Day time 18,000: midnight.
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: 18_000,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: 18_000,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+    assert_eq!(w.is_night(), Some(true));
+    p.end_portal.since = 100;
+    p.end_portal.row_clock_at = 120;
+    // A night's calls, 9,000 ticks past the row's 6,000: the clock stands still.
+    for tick in (140..9_140).step_by(1_000) {
+        let _ = p.end_portal_task(&w, tick);
+        let _ = p.take_acts();
+    }
+    let ev = whats(&p);
+    assert_eq!(p.end_portal.phase, KitPhase::Row, "{ev:#?}");
+    assert!(
+        p.end_portal.row_paused >= 8_000,
+        "{}",
+        p.end_portal.row_paused
+    );
+    assert_eq!(
+        ev.iter()
+            .filter(|e| *e == "end kit: the row's clock stands still for the night")
+            .count(),
+        1,
+        "{ev:#?}"
+    );
 }

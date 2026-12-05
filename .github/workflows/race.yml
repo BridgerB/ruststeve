@@ -59,6 +59,9 @@ on:
       minutes:
         description: The lane job's timeout; bots still running 10 minutes before it end Cut (72,000 ticks, a game hour, needs over 60 of play)
         default: "60"
+      scoreboard:
+        description: The nightly like-for-like race (hal's tracker loop dispatches it; Trends draws it as its own line) - true or false
+        default: "false"
 
 permissions:
   contents: read
@@ -622,8 +625,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          # The race's inputs, for race-inputs-<id>.toml (the tracker, brain/ruststeve/design/tracker.md).
+          IN_GOAL: ${{ inputs.goal }}
+          IN_CAP: ${{ inputs.cap }}
+          IN_HOLD: ${{ inputs.hold }}
+          IN_REVIVE: ${{ inputs.revive }}
+          IN_MINUTES: ${{ inputs.minutes }}
+          IN_BOTS: ${{ inputs.bots }}
+          IN_LANES: ${{ inputs.lanes }}
+          IN_START: ${{ inputs.start }}
+          IN_SNAPSHOT: ${{ inputs.snapshot }}
+          IN_SEED: ${{ inputs.seed }}
+          IN_RELAY: ${{ inputs.relay }}
+          IN_LEG: ${{ inputs.leg }}
+          IN_SCOREBOARD: ${{ inputs.scoreboard }}
+          IN_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # The race's inputs as data (the tracker): the insight store reads goal, cap, the
+          # scoreboard flag and the time from it; lanes.toml has each lane's seed and snapshot.
+          # Every value a TOML basic string, its backslashes and quotes escaped.
+          q() { local v="${1//\\/\\\\}"; printf '"%s"' "${v//\"/\\\"}"; }
+          {
+            echo "run = $(q "${{ github.run_id }}")"
+            echo "at = $(q "$(date -u +%Y-%m-%dT%H:%M:%SZ)")"
+            echo "ref = $(q "$IN_REF")"
+            echo "commit = $(q "$(git rev-parse HEAD)")"
+            echo "goal = $(q "$IN_GOAL")"
+            echo "cap = $(q "$IN_CAP")"
+            echo "hold = $(q "$IN_HOLD")"
+            echo "revive = $(q "$IN_REVIVE")"
+            echo "minutes = $(q "$IN_MINUTES")"
+            echo "bots = $(q "$IN_BOTS")"
+            echo "lanes = $(q "$IN_LANES")"
+            echo "start = $(q "$IN_START")"
+            echo "snapshot = $(q "$IN_SNAPSHOT")"
+            echo "seed = $(q "$IN_SEED")"
+            echo "relay = $(q "$IN_RELAY")"
+            echo "leg = $(q "$IN_LEG")"
+            echo "scoreboard = $(q "$IN_SCOREBOARD")"
+          } > "race-inputs-${{ github.run_id }}.toml"
+          cat "race-inputs-${{ github.run_id }}.toml"
           # Batches, cases, ledgers, senses and moments (all small): recordings stay in the lane artifacts.
           find lanes \( -name 'batch.rsb' -o -name '*.case.rsc' -o -name '*.case.txt' -o -name '*.ledger.rsl' -o -name '*.senses.rss' -o -name '*.moments.rsm' -o -name '*.truth.rst' -o -name '*.ledger.txt' -o -name '*.senses.txt' \) -print0 \
             | tar --zstd --null -T - -cf "batches-${{ github.run_id }}.tar.zst"
@@ -689,7 +731,7 @@ jobs:
           retry ensure_release
           rows=()
           if [ -f "seed-rows-${{ github.run_id }}.toml" ]; then rows=("seed-rows-${{ github.run_id }}.toml"); fi
-          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "${rows[@]}" "${snaps[@]}" --clobber
+          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${snaps[@]}" --clobber
           retry gh release edit "$tag" --title "race ${{ github.run_id }} (${{ inputs.start }}, $(git rev-parse --short HEAD))" \
             --notes-file summary.md
 
