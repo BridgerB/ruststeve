@@ -106,7 +106,7 @@ pub struct LegRow {
 }
 
 impl LegRow {
-    fn from_spawn(&self) -> bool {
+    fn spawn_start(&self) -> bool {
         self.from_rank < 0
     }
 
@@ -148,16 +148,18 @@ pub struct StageRow {
     pub stops: Vec<(String, u64)>,
 }
 
+/// A stage being folded: its row, its leg ticks, its ticks from spawn and its stops by name.
+type Acc = (StageRow, Vec<u64>, Vec<u64>, BTreeMap<String, u64>);
+
 /// The funnel: a row per stage some run entered, in ladder order.
 pub fn road(rows: &[LegRow]) -> Vec<(Stage, StageRow)> {
     let spawn_n = rows
         .iter()
-        .filter(|r| r.from_spawn())
+        .filter(|r| r.spawn_start())
         .map(|r| (&r.race_run, &r.bot))
         .collect::<BTreeSet<_>>()
         .len() as u64;
-    let mut by: BTreeMap<Stage, (StageRow, Vec<u64>, Vec<u64>, BTreeMap<String, u64>)> =
-        BTreeMap::new();
+    let mut by: BTreeMap<Stage, Acc> = BTreeMap::new();
     for r in rows {
         let Some(stage) = Stage::from_name(&r.stage) else {
             continue;
@@ -166,7 +168,7 @@ pub fn road(rows: &[LegRow]) -> Vec<(Stage, StageRow)> {
         e.0.entered += 1;
         if r.reached == 1 {
             e.0.reached += 1;
-            if r.from_spawn() {
+            if r.spawn_start() {
                 e.0.spawn_k += 1;
                 e.2.extend(r.tick);
             }
@@ -214,7 +216,7 @@ fn ticks_cell(t: Option<u64>) -> String {
 /// race run id).
 pub fn frontier(rows: &[LegRow]) -> BTreeMap<String, (Stage, String, String)> {
     let mut out: BTreeMap<String, (Stage, String, String)> = BTreeMap::new();
-    for r in rows.iter().filter(|r| r.from_spawn() && r.reached == 1) {
+    for r in rows.iter().filter(|r| r.spawn_start() && r.reached == 1) {
         let Some(s) = Stage::from_name(&r.stage) else {
             continue;
         };
