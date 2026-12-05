@@ -457,6 +457,40 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
     assert_eq!(p.beds.wool_hunts, 1);
 }
 
+/// A food hunt of a sheep (nothing edible held) picks up the wool with the meat while a bed is
+/// wanted (race 47515635226: four food kills of sheep, two wool, no bed).
+#[test]
+fn a_food_hunt_of_a_sheep_picks_up_its_wool_too() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(1_000);
+    w.player.food = Some(20);
+    add_mob(&mut w, 60, EntityKind::Sheep, [6.5, 64.0, 0.5]);
+    w.step(&Event::Packet(S2c::SetEntityData {
+        id: 60,
+        entries: vec![(rules.wool_index, MetaValue::Byte(14))],
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = log_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(
+            &all,
+            ": bed: the food hunt of sheep 60 picks up its RedWool too ("
+        ),
+        "{all:#?}"
+    );
+    assert_eq!(p.beds.food_wool, 1);
+}
+
 /// Three white wool and a log held by day: the needs planner's way to the bed begins (planks
 /// first, no table near).
 #[test]

@@ -3628,7 +3628,14 @@ impl Plan {
                 h.extra = vec![data::ItemKind::Feather];
             }
             // <<< 76
+            // >>> beds (79): a sheep's wool picked up with its meat while a bed is wanted.
+            let wool = self.bed_food_wool(w, id);
+            h.extra.extend(wool);
+            // <<< beds
             if h.reachable(w, tick) {
+                if let Some(k) = wool {
+                    self.bed_food_wool_noted(id, k, tick);
+                }
                 return Some(h);
             }
             self.refused_prey.push(id);

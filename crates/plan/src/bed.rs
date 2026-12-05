@@ -482,6 +482,9 @@ pub struct Beds {
     /// The beds switched off (`BedRules::enabled`), said once a run.
     #[serde(default)]
     pub off_noted: bool,
+    /// Food hunts of sheep that pick up the wool too (`Plan::bed_food_wool`).
+    #[serde(default)]
+    pub food_wool: u32,
 }
 
 fn overworld(w: &World) -> bool {
@@ -1189,11 +1192,43 @@ impl crate::Plan {
         );
     }
 
+    /// The wool a food hunt of the sheep `id` picks up besides its meat: its fleece's, while
+    /// the beds are on and a bed is wanted (none held or placed, the craft not given up), in the
+    /// overworld. Race 47515635226 (far-stronghold, beds on): four food hunts of sheep took four
+    /// mutton drops and two wool, the hunt's collect looking only for meat, and with the sheep
+    /// near all killed no bed was ever made ("bed: hunt sheep" 0).
+    pub(crate) fn bed_food_wool(&self, w: &World, id: i32) -> Option<ItemKind> {
+        let rules = BedRules::compiled().ok()?;
+        if !rules.enabled
+            || !overworld(w)
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+            || self.beds.craft_noted
+        {
+            return None;
+        }
+        let (wool, sheared) = fleece(w.entities.get(&id)?, &rules)?;
+        (!sheared).then_some(wool)
+    }
+
+    /// A food hunt that picks up the wool too, counted and noted.
+    pub(crate) fn bed_food_wool_noted(&mut self, id: i32, wool: ItemKind, tick: u64) {
+        self.beds.food_wool += 1;
+        self.note(
+            tick,
+            format!("bed: the food hunt of sheep {id} picks up its {wool:?} too"),
+            format!(
+                "a bed is wanted: the wool is the bed's ({} such hunts)",
+                self.beds.food_wool
+            ),
+        );
+    }
+
     /// The run's bed counts, for the run's close note.
     pub fn bed_counts(&self) -> String {
         let b = &self.beds;
         format!(
-            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}",
+            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}, food hunts with wool {}",
             b.wool_hunts,
             b.crafts,
             b.placings,
@@ -1204,7 +1239,8 @@ impl crate::Plan {
             b.left,
             b.picked,
             b.respawns_at_bed,
-            b.respawns_away
+            b.respawns_away,
+            b.food_wool
         )
     }
 }
