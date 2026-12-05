@@ -11,12 +11,23 @@
 //!
 //! `add` is idempotent: a batch already in the store (same race run and lane) is skipped, so
 //! each publish adds only the new race to the downloaded store, and SurrealKV's versions keep
-//! what the store said before it.
+//! what the store said before it. A batch an older ingest wrote (`batch.ingest` below
+//! `INGEST`) is added again, and `add --force` adds every batch again. `add --main <file>`
+//! (a sha a line, `git rev-list origin/main`) marks the runs whose commit is on main.
+//!
+//! ```text
+//! ingest add [--force] [--main <file>] <store dir> <paths>...
+//! ingest query <store dir> road [--since 1d] [--seed <s>] [--race <run id>] [--main] [--real]
+//! ```
 
+mod road;
+
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use results::{Batch, Case, Source};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use surrealdb::Surreal;
 use surrealdb::engine::local::{Db, SurrealKv};
@@ -26,6 +37,10 @@ use world::Stage;
 /// The schema this build writes: the contract file itself, compiled in.
 const SCHEMA: &str = include_str!("../../../schema/insight-v1.surql");
 const SCHEMA_VERSION: u32 = 1;
+/// The accretion this build writes into each batch (`batch.ingest`): 2 added the tracker's
+/// fields and `leg_try` rows (brain/ruststeve/design/tracker.md). A batch written by an older
+/// ingest is added again.
+const INGEST: i64 = 2;
 const NS: &str = "ruststeve";
 const DB: &str = "insight";
 
@@ -169,21 +184,177 @@ async fn schema(db: &Surreal<Db>) -> Res<()> {
     Ok(())
 }
 
-/// Add one lane's batch and its cases; `false` when it was already in the store.
-async fn add_batch(db: &Surreal<Db>, path: &Path, b: &Batch) -> Res<bool> {
+/// race.yml's `race-inputs-<id>.toml` (the publish job writes it from the dispatch's inputs):
+/// every value a string, as the inputs are.
+#[derive(Debug, Default, Deserialize)]
+struct RaceInputs {
+    #[serde(default)]
+    at: Option<String>,
+    #[serde(default)]
+    goal: Option<String>,
+    #[serde(default)]
+    cap: Option<String>,
+    #[serde(default)]
+    scoreboard: Option<String>,
+}
+
+/// The keys of `lanes.toml` read here: each lane's seed and snapshot.
+#[derive(Debug, Default, Deserialize)]
+struct LanesToml {
+    #[serde(default)]
+    lane: Vec<LaneRow>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LaneRow {
+    lane: u32,
+    #[serde(default)]
+    seed: String,
+    #[serde(default)]
+    snapshot: String,
+}
+
+/// `release.toml`, written beside a race's files by ingest.yml from the release listing: when
+/// the release was made, the race's time when it has no race-inputs (every race before them).
+#[derive(Debug, Default, Deserialize)]
+struct ReleaseToml {
+    #[serde(default)]
+    created_at: Option<String>,
+}
+
+/// What a batch's race says about it, from the files at or above its directory.
+#[derive(Debug, Default)]
+struct RaceFiles {
+    inputs: RaceInputs,
+    lanes: LanesToml,
+    release: ReleaseToml,
+}
+
+fn read_toml<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
+    match std::fs::read_to_string(path).map(|t| toml::from_str(&t)) {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => {
+            eprintln!("ingest: {}: {e}", path.display());
+            T::default()
+        }
+        Err(_) => T::default(),
+    }
+}
+
+/// The nearest file at or above the batch's directory that `keep` accepts.
+fn nearest(batch_path: &Path, keep: impl Fn(&str) -> bool) -> Option<PathBuf> {
+    batch_path.ancestors().skip(1).find_map(|d| {
+        let mut names: Vec<PathBuf> = std::fs::read_dir(d)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(&keep))
+            .collect();
+        names.sort();
+        names.into_iter().next()
+    })
+}
+
+fn race_files(batch_path: &Path) -> RaceFiles {
+    let read = |keep: fn(&str) -> bool| nearest(batch_path, keep);
+    RaceFiles {
+        inputs: read(|n| n.starts_with("race-inputs") && n.ends_with(".toml"))
+            .map(|p| read_toml(&p))
+            .unwrap_or_default(),
+        lanes: read(|n| n == "lanes.toml")
+            .map(|p| read_toml(&p))
+            .unwrap_or_default(),
+        release: read(|n| n == "release.toml")
+            .map(|p| read_toml(&p))
+            .unwrap_or_default(),
+    }
+}
+
+/// The commits on main the `--main` file lists, if given.
+type MainSet = Option<BTreeSet<String>>;
+
+/// Add one lane's batch and its cases; `false` when it was already in the store and written by
+/// this accretion (and not forced).
+async fn add_batch(
+    db: &Surreal<Db>,
+    path: &Path,
+    b: &Batch,
+    force: bool,
+    main: &MainSet,
+) -> Res<bool> {
     let batch_key = format!("{}/{}", b.run, b.lane);
     let existing: Option<Value> = db
         .select(("batch", batch_key.as_str()))
         .await
         .map_err(err)?;
-    if existing.is_some() {
-        return Ok(false);
+    if let Some(old) = &existing {
+        let version = old.get("ingest").and_then(Value::as_i64).unwrap_or(1);
+        if !force && version >= INGEST {
+            return Ok(false);
+        }
+        // Again: the edges are made fresh below, so the old ones go first.
+        for row in &b.rows {
+            let run_id = RecordId::new("run", format!("{}/{}", b.run, row.bot).as_str());
+            run(
+                db,
+                db.query(
+                    "DELETE $run->played; DELETE $run->in_batch; DELETE $run->reached; DELETE $run<-ran;",
+                )
+                .bind(("run", run_id)),
+            )
+            .await?;
+        }
+        let _: Option<Value> = db
+            .delete(("batch", batch_key.as_str()))
+            .await
+            .map_err(err)?;
     }
+    let mut b = b.clone();
     let dir = path.parent().unwrap_or(Path::new("."));
+    // Rows from before issue 56 kept no ticks; their ledgers beside the batch have them.
+    results::fill_stage_ticks(&mut b, dir);
+    let b = &b;
+    let files = race_files(path);
+    let lane = files.lanes.lane.iter().find(|l| l.lane == b.lane);
+    let seed = lane
+        .map(|l| l.seed.clone())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| results::seeds::batch_seed(path, b.lane));
+    let snapshot = lane.map_or(String::new(), |l| l.snapshot.clone());
+    let at = files
+        .inputs
+        .at
+        .clone()
+        .or_else(|| files.release.created_at.clone());
+    let goal = files.inputs.goal.clone();
+    let cap: Option<i64> = files.inputs.cap.as_deref().and_then(|c| c.parse().ok());
+    let scoreboard = files.inputs.scoreboard.as_deref() == Some("true");
+    let stored_main: Option<Value> = db
+        .select(("commit", b.commit.as_str()))
+        .await
+        .map_err(err)?;
+    let on_main = match main {
+        Some(m) => m.contains(&b.commit),
+        None => stored_main
+            .as_ref()
+            .and_then(|c| c.get("on_main"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    };
+    // Real: the real server, from spawn or a real snapshot, never a made-up start or a
+    // development snapshot (bot::devstart's REAL_STARTS and `dev-` prefix).
+    let real = b.source == Source::Real
+        && matches!(b.start.as_str(), "spawn" | "fresh" | "snapshot")
+        && !snapshot
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .starts_with("dev-");
     let short = b.commit.get(..7).unwrap_or(&b.commit).to_owned();
     let _: Option<Value> = db
         .upsert(("commit", b.commit.as_str()))
-        .content(json!({ "sha": b.commit, "short": short }))
+        .content(json!({ "sha": b.commit, "short": short, "on_main": on_main }))
         .await
         .map_err(err)?;
     let _: Option<Value> = db
@@ -202,6 +373,7 @@ async fn add_batch(db: &Surreal<Db>, path: &Path, b: &Batch) -> Res<bool> {
             "coverage": c.cases_ratio(), "events_dropped": c.events_dropped,
             "unknown_packets": c.unknown_packets,
             "artifact": format!("race-{}-lane-{}", b.run, b.lane),
+            "ingest": INGEST,
         }))
         .await
         .map_err(err)?;
@@ -212,6 +384,7 @@ async fn add_batch(db: &Surreal<Db>, path: &Path, b: &Batch) -> Res<bool> {
         };
         let key = format!("{}/{}", b.run, row.bot);
         let signature = &row.signature;
+        let from = road::from_stage(&b.start, &row.stage_ticks, &snapshot);
         let case_json = case
             .as_ref()
             .map(|c| serde_json::to_value(c).map_err(err))
@@ -230,6 +403,10 @@ async fn add_batch(db: &Surreal<Db>, path: &Path, b: &Batch) -> Res<bool> {
                 "recording": row.recording,
                 "replay": case.as_ref().map_or("-".to_owned(), |c| c.replay.clone()),
                 "case": case_json,
+                "seed": seed, "snapshot": snapshot, "goal": goal, "cap": cap, "at": at,
+                "on_main": on_main, "scoreboard": scoreboard, "real": real,
+                "from_stage": from.map(|f| f.map_or("spawn", Stage::name)),
+                "from_rank": from.map(|f| f.map_or(-1, rank)),
             })))
             .await
             .map_err(err)?;
@@ -253,21 +430,75 @@ async fn add_batch(db: &Surreal<Db>, path: &Path, b: &Batch) -> Res<bool> {
                 )),
         )
         .await?;
-        if row.ending.counted() {
-            for s in Stage::ALL {
-                let reached = i64::from(row.stage_reached.is_some_and(|r| r >= s));
-                let _: Option<Value> = db
-                    .upsert(("attempt", format!("{key}/{}", s.name()).as_str()))
-                    .content(json!({
-                        "commit": b.commit, "start": b.start, "source": source_name(b.source),
-                        "stage": s.name(), "rank": rank(s), "reached": reached,
-                    }))
-                    .await
-                    .map_err(err)?;
-            }
+        if !row.ending.counted() {
+            continue;
+        }
+        let tick_of = |s: Stage| row.stage_ticks.iter().find(|t| t.0 == s).map(|t| t.1);
+        let from_name = from.map(|f| f.map_or("spawn", Stage::name));
+        for s in Stage::ALL {
+            let reached = i64::from(row.stage_reached.is_some_and(|r| r >= s));
+            let _: Option<Value> = db
+                .upsert(("attempt", format!("{key}/{}", s.name()).as_str()))
+                .content(absent_nulls(json!({
+                    "commit": b.commit, "start": b.start, "source": source_name(b.source),
+                    "stage": s.name(), "rank": rank(s), "reached": reached,
+                    "tick": tick_of(s), "from_stage": from_name,
+                })))
+                .await
+                .map_err(err)?;
+        }
+        // The legs it entered (road.rs); none when its start stage cannot be told.
+        let Some(from) = from else {
+            continue;
+        };
+        for leg in road::legs(from, row.stage_reached, &row.stage_ticks) {
+            let _: Option<Value> = db
+                .upsert(("leg_try", format!("{key}/{}", leg.stage.name()).as_str()))
+                .content(absent_nulls(json!({
+                    "race_run": b.run, "bot": row.bot, "commit": b.commit, "lane": b.lane,
+                    "seed": seed, "start": b.start, "source": source_name(b.source),
+                    "real": real, "on_main": on_main, "scoreboard": scoreboard, "at": at,
+                    "from_stage": from.map_or("spawn", Stage::name),
+                    "from_rank": from.map_or(-1, rank),
+                    "prev": leg.prev.map_or("spawn", Stage::name),
+                    "stage": leg.stage.name(), "rank": rank(leg.stage),
+                    "reached": i64::from(leg.reached), "stopped": i64::from(!leg.reached),
+                    "tick": leg.tick, "leg_ticks": leg.leg_ticks,
+                    "ending": row.ending.name(), "killer": signature[1],
+                    "doing": signature[2], "why": signature[3],
+                })))
+                .await
+                .map_err(err)?;
         }
     }
     Ok(true)
+}
+
+/// Marks on main every commit the `--main` file lists that the store has not marked yet, with
+/// its runs and legs (main only grows, so a mark is never taken back). Returns the commits marked.
+async fn mark_main(db: &Surreal<Db>, main: &BTreeSet<String>) -> Res<usize> {
+    let commits = select_all(db, "SELECT sha FROM commit WHERE on_main != true").await?;
+    let mut marked = 0;
+    for c in commits {
+        let Some(sha) = c.get("sha").and_then(Value::as_str) else {
+            continue;
+        };
+        if !main.contains(sha) {
+            continue;
+        }
+        run(
+            db,
+            db.query(
+                "UPDATE type::record('commit', $c) SET on_main = true; \
+                 UPDATE run SET on_main = true WHERE commit = $c; \
+                 UPDATE leg_try SET on_main = true WHERE commit = $c;",
+            )
+            .bind(("c", sha.to_owned())),
+        )
+        .await?;
+        marked += 1;
+    }
+    Ok(marked)
 }
 
 async fn select_all(db: &Surreal<Db>, q: &str) -> Res<Vec<Value>> {
@@ -342,12 +573,113 @@ fn strip_id(v: &Value) -> Value {
     }
 }
 
+/// The road's filters (`query road`), all optional.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct RoadFilter {
+    /// A SurrealQL duration: `24h`, `1d`, `7d`, `30d`.
+    since: Option<String>,
+    seed: Option<String>,
+    /// One race's run id, to hold the road against that race's `results summary`.
+    race: Option<String>,
+    main: bool,
+    real: bool,
+}
+
+fn road_filter(args: &[String]) -> Res<RoadFilter> {
+    let mut f = RoadFilter::default();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--since" => {
+                let d = it.next().ok_or("--since needs a duration (24h, 7d)")?;
+                let ok = d.len() > 1
+                    && d[..d.len() - 1].bytes().all(|c| c.is_ascii_digit())
+                    && matches!(d.as_bytes()[d.len() - 1], b'h' | b'd' | b'w');
+                if !ok {
+                    return Err(format!("--since {d}: a number and h, d or w"));
+                }
+                f.since = Some(d.clone());
+            }
+            "--seed" => f.seed = Some(it.next().ok_or("--seed needs a name")?.clone()),
+            "--race" => f.race = Some(it.next().ok_or("--race needs a run id")?.clone()),
+            "--main" => f.main = true,
+            "--real" => f.real = true,
+            other => return Err(format!("road: unknown option {other}")),
+        }
+    }
+    Ok(f)
+}
+
+/// The road's lines for the filter (road.rs).
+async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
+    let mut wheres = Vec::new();
+    if let Some(d) = &f.since {
+        // `at` is UTC RFC 3339 to the second, so a string compare is a time compare.
+        wheres.push(format!(
+            "at >= time::format(time::now() - {d}, '%Y-%m-%dT%H:%M:%SZ')"
+        ));
+    }
+    if f.seed.is_some() {
+        wheres.push("seed = $seed".to_owned());
+    }
+    if f.race.is_some() {
+        wheres.push("race_run = $race".to_owned());
+    }
+    if f.main {
+        wheres.push("on_main = true".to_owned());
+    }
+    if f.real {
+        wheres.push("real = true".to_owned());
+    }
+    let mut q = String::from(
+        "SELECT race_run, bot, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing FROM leg_try",
+    );
+    if !wheres.is_empty() {
+        q.push_str(" WHERE ");
+        q.push_str(&wheres.join(" AND "));
+    }
+    let mut r = run(
+        db,
+        db.query(q)
+            .bind(("seed", f.seed.clone()))
+            .bind(("race", f.race.clone())),
+    )
+    .await?;
+    let rows: Vec<Value> = r.take(0).map_err(err)?;
+    let rows: Vec<road::LegRow> = rows
+        .into_iter()
+        .map(serde_json::from_value)
+        .collect::<Result<_, _>>()
+        .map_err(err)?;
+    let title = format!(
+        "since {}, {}, {}{}{}",
+        f.since.as_deref().unwrap_or("the start"),
+        f.seed
+            .as_deref()
+            .map_or("every seed".to_owned(), |s| format!("seed {s}")),
+        if f.main { "main" } else { "main and branches" },
+        f.race
+            .as_deref()
+            .map_or(String::new(), |r| format!(", race {r}")),
+        if f.real { ", real only" } else { "" },
+    );
+    Ok(road::road_lines(&rows, &title))
+}
+
 /// Add every batch under the paths: (added, already in the store). Seed rows under the same
 /// paths are upserted beside them (issue 69).
-async fn add_all(db: &Surreal<Db>, paths: &[String]) -> Res<(u32, u32)> {
+async fn add_all(
+    db: &Surreal<Db>,
+    paths: &[String],
+    force: bool,
+    main: &MainSet,
+) -> Res<(u32, u32)> {
     let files = batches_under(paths);
     if files.is_empty() {
-        return Err("no batch.rsb found".to_owned());
+        // A race whose lanes all failed has none; said, not an error, so the races beside it
+        // in the same add go in.
+        println!("ingest: no batch.rsb found");
+        return Ok((0, 0));
     }
     schema(db).await?;
     let seed_files = seed_rows_under(paths);
@@ -363,22 +695,75 @@ async fn add_all(db: &Surreal<Db>, paths: &[String]) -> Res<(u32, u32)> {
     }
     let (mut added, mut skipped) = (0, 0);
     for f in &files {
-        let b = results::read_batch(f)?;
-        if add_batch(db, f, &b).await? {
+        // A batch this build cannot read (another format version) is said and left out: it
+        // would read no better on the next add.
+        let b = match results::read_batch(f) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("ingest: left out: {e}");
+                skipped += 1;
+                continue;
+            }
+        };
+        if add_batch(db, f, &b, force, main).await? {
             added += 1;
         } else {
             skipped += 1;
         }
     }
+    if let Some(m) = main {
+        let marked = mark_main(db, m).await?;
+        if marked > 0 {
+            println!("ingest: {marked} commits marked on main");
+        }
+    }
     Ok((added, skipped))
+}
+
+/// `add`'s options before the store: `--force`, `--main <file>`.
+fn add_options(args: &[String]) -> Res<(bool, MainSet, &[String])> {
+    let (mut force, mut main) = (false, None);
+    let mut rest = args;
+    loop {
+        match rest {
+            [f, tail @ ..] if f == "--force" => {
+                force = true;
+                rest = tail;
+            }
+            [f, file, tail @ ..] if f == "--main" => {
+                let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                main = Some(
+                    text.lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                );
+                rest = tail;
+            }
+            _ => return Ok((force, main, rest)),
+        }
+    }
 }
 
 async fn main_async(args: &[String]) -> Res<()> {
     match args {
-        [cmd, store, rest @ ..] if cmd == "add" => {
+        [cmd, rest @ ..] if cmd == "add" => {
+            let (force, main, rest) = add_options(rest)?;
+            let [store, paths @ ..] = rest else {
+                return Err("usage: ingest add [--force] [--main <file>] <store> <paths>...".to_owned());
+            };
             let db = open(Path::new(store)).await?;
-            let (added, skipped) = add_all(&db, rest).await?;
+            let (added, skipped) = add_all(&db, paths, force, &main).await?;
             println!("ingest: {added} batches added, {skipped} already in the store");
+            Ok(())
+        }
+        [cmd, store, what, opts @ ..] if cmd == "query" && what == "road" => {
+            let f = road_filter(opts)?;
+            let db = open(Path::new(store)).await?;
+            for line in road_query(&db, &f).await? {
+                println!("{line}");
+            }
             Ok(())
         }
         [cmd, store, what] if cmd == "query" => {
@@ -398,7 +783,7 @@ async fn main_async(args: &[String]) -> Res<()> {
             print!("{}", case.render());
             Ok(())
         }
-        _ => Err("usage: ingest add <store> <paths>... | query <store> <view> | case <store> <run> <bot>".to_owned()),
+        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] | case <store> <run> <bot>".to_owned()),
     }
 }
 
@@ -432,6 +817,10 @@ mod tests {
     use world::Stage;
 
     use super::*;
+
+    fn cases_commit() -> String {
+        "c0ffee0000000000000000000000000000000000".to_owned()
+    }
 
     fn case(bot: &str, stage: Option<Stage>, ending: Ending) -> Case {
         Case {
@@ -573,14 +962,26 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
+        // The tracker's race files (brain/ruststeve/design/tracker.md): the race's inputs and its
+        // lanes, at the race's root above the lane.
+        std::fs::write(
+            root.join("race-inputs-r1.toml"),
+            "at = \"2026-12-04T08:00:00Z\"\ngoal = \"race\"\ncap = \"72000\"\nscoreboard = \"true\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("lanes.toml"),
+            "[[lane]]\nlane = 0\nseed = \"jungle\"\nstart = \"spawn\"\nsnapshot = \"\"\n",
+        )
+        .unwrap();
         let store = root.join("store");
         let lane_s = vec![lane.to_string_lossy().into_owned()];
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
             let db = open(&store).await.unwrap();
-            assert_eq!(add_all(&db, &lane_s).await.unwrap(), (1, 0));
+            assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (1, 0));
             // Idempotent: the same batch again adds nothing.
-            assert_eq!(add_all(&db, &lane_s).await.unwrap(), (0, 1));
+            assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (0, 1));
             let kn = query(&db, "kn").await.unwrap();
             let get = |stage: &str| {
                 kn.iter()
@@ -612,6 +1013,97 @@ mod tests {
             let deaths = query(&db, "deaths").await.unwrap();
             assert_eq!(deaths.len(), 1);
             assert!(deaths[0].contains("death.attack.mob zombie"), "{deaths:?}");
+            // The tracker's fields on the run and its legs.
+            let a: Value = db.select(("run", "r1/a")).await.unwrap().unwrap();
+            assert_eq!(a["seed"], "jungle");
+            assert_eq!(a["cap"], 72000);
+            assert_eq!(a["scoreboard"], true);
+            assert_eq!(a["from_stage"], "spawn");
+            assert_eq!(a["on_main"], false);
+            let legs = select_all(
+                &db,
+                "SELECT bot, stage, reached, stopped, ending, at FROM leg_try ORDER BY bot, rank",
+            )
+            .await
+            .unwrap();
+            let legs: Vec<String> = legs
+                .iter()
+                .map(|v| {
+                    format!(
+                        "{} {} {}{}",
+                        v["bot"].as_str().unwrap(),
+                        v["stage"].as_str().unwrap(),
+                        v["reached"],
+                        v["stopped"]
+                    )
+                })
+                .collect();
+            // a reached table and stopped (cap) on the leg after; b died on the leg to log; the
+            // cut run c entered none.
+            assert_eq!(
+                legs,
+                [
+                    "a in_world 10",
+                    "a log 10",
+                    "a table 10",
+                    "a stone_pickaxe 01",
+                    "b in_world 10",
+                    "b log 01"
+                ]
+            );
+            let leg: Vec<Value> = select_all(
+                &db,
+                "SELECT stage, entered, reached FROM leg WHERE stage = 'log'",
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                (leg[0]["entered"].as_i64(), leg[0]["reached"].as_i64()),
+                (Some(2), Some(1))
+            );
+            let stops = select_all(&db, "SELECT stage, ending, n FROM leg_stop ORDER BY rank")
+                .await
+                .unwrap();
+            assert_eq!(stops.len(), 2, "{stops:?}");
+            let road = road_query(&db, &RoadFilter::default()).await.unwrap();
+            assert!(
+                road.iter()
+                    .any(|l| l.starts_with("| log | 1/2 | 1/2 50% |")),
+                "{road:?}"
+            );
+            assert!(
+                road.iter().any(|l| l.contains("frontier jungle: table")),
+                "{road:?}"
+            );
+            // The main filter: nothing is on main until the --main file says so.
+            let f = RoadFilter {
+                main: true,
+                ..RoadFilter::default()
+            };
+            assert!(road_query(&db, &f).await.unwrap()[0].starts_with("road: 0 runs"));
+            // Forced again with main: the same rows, one edge each, and now on main.
+            let main: MainSet = Some([cases_commit()].into_iter().collect());
+            assert_eq!(add_all(&db, &lane_s, true, &main).await.unwrap(), (1, 0));
+            let edges = select_all(&db, "SELECT count() AS n FROM played GROUP ALL")
+                .await
+                .unwrap();
+            assert_eq!(edges[0]["n"], 3, "{edges:?}");
+            let ran = select_all(&db, "SELECT count() AS n FROM ran GROUP ALL")
+                .await
+                .unwrap();
+            assert_eq!(ran[0]["n"], 3, "{ran:?}");
+            assert!(road_query(&db, &f).await.unwrap()[0].starts_with("road: 2 runs"));
+            // The race is dated 2026-12-04 08:00Z; a day from now is only true near that time,
+            // so the window is checked from the other side: a hundred years holds it.
+            let century = RoadFilter {
+                since: Some("36500d".to_owned()),
+                ..RoadFilter::default()
+            };
+            assert!(road_query(&db, &century).await.unwrap()[0].starts_with("road: 2 runs"));
+            assert_eq!(
+                road_filter(&["--since".to_owned(), "7x".to_owned()]).map_err(|_| ()),
+                Err(())
+            );
             let row: Option<Value> = db.select(("run", "r1/b")).await.unwrap();
             let back: Case = serde_json::from_value(row.unwrap()["case"].clone()).unwrap();
             assert_eq!(

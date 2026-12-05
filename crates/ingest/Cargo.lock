@@ -2074,6 +2074,7 @@ dependencies = [
  "serde_json",
  "surrealdb",
  "tokio",
+ "toml",
  "world",
 ]
 
