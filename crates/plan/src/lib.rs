@@ -2200,6 +2200,20 @@ impl Plan {
                         String::new()
                     };
                     self.stalls += 1;
+                    // >>> 85 (wall 24): a stalled smelt drops the batch it was collecting, or the
+                    // next choice collects it again for ever (race 47472584550 b02: "collect 6
+                    // CookedBeef" stalled 16 times, ~24,000 ticks; a furnace emptied by another
+                    // bot, or lost, holds no count to come).
+                    if matches!(self.task, Task::Smelt(_))
+                        && let Some((furnace, result, count)) = self.batch.take()
+                    {
+                        self.note(
+                            tick,
+                            "smelt collect dropped: stalled".to_owned(),
+                            format!("{count} {result:?} at {furnace:?} never came"),
+                        );
+                    }
+                    // <<< 85
                     self.task = Task::Idle;
                     self.retry_at = tick;
                     self.failed_in_row += 1;
