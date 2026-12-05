@@ -39,7 +39,7 @@ pose_sleeping = 2
 # The beds at all (issue 79's judge: main with beds off is "the previous commit"). False: no wool
 # hunted or kept for a bed, no bed crafted, none slept in, no table kept for one; the plan notes
 # "bed: beds off" once a run, so the off arm's ledgers prove the switch switched.
-enabled = true
+enabled = false
 
 # Sheep looked at for wool within this of the feet: the hunt row's own reach for game.
 wool_radius = 32.0
