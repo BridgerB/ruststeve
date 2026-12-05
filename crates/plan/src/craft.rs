@@ -435,7 +435,8 @@ impl Craft {
                 // The grid spent and the result gone from slot 0: the take landed, and the
                 // inventory's slot update is still to come. Laid again now, the craft is made
                 // twice (issue 85l: race 47538738504's brewing stand, 19 clicks, two stands and
-                // two rods; 15 of 564 furnaces took 21 to 33 clicks against the usual 11).
+                // two rods; the only doubled craft in issue 85's stored ledgers, 0 of 668 in the
+                // gear races: rare, and dear when it is a stand).
                 let spent = grid.iter().all(|s| self.held(w, *s).is_none())
                     && self.held(w, RESULT).is_none();
                 let first = if spent_at == 0 { tick.max(1) } else { spent_at };
