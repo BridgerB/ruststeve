@@ -6,7 +6,7 @@ tags: [insight, surrealdb, ingest, results, steve, contract]
 aliases: [ingest, insight store, seed_stage, seed_best, seed rows, results seeds, level-time, insight-latest, insight.surrealkv.tar.zst, insight-v1.surql, SurrealKV, kn view, deaths view, endings view, steve contract]
 status: verified
 lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@5ac8d01
+verifiedAgainst: ruststeve@7d28a2d
 sourceRefs:
   - "ruststeve:crates/ingest/src/main.rs#async fn add_batch("
   - "ruststeve:crates/ingest/src/main.rs#fn absent_nulls(v: Value) -> Value {"
@@ -29,7 +29,7 @@ related:
 Issue 07b: the race's files folded into an embedded SurrealDB 4 store, the pattern finder across runs that [[data-out]] decided on. Files stay the truth; the store is built from them and never written back.
 
 ## Key files
-- `crates/ingest/src/main.rs`: `ingest add | query | case`.
+- `crates/ingest/src/main.rs`: `ingest add | query | case | export` (the export: [[tracker]]).
 - `schema/insight-v1.surql`: the schema, compiled into ingest and the whole contract with steve.
 - `.github/workflows/ingest.yml`: the crate's check, and the publish job race.yml calls.
 

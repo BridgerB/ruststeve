@@ -18,8 +18,13 @@
 //! ```text
 //! ingest add [--force] [--main <file>] <store dir> <paths>...
 //! ingest query <store dir> road [--since 1d] [--seed <s>] [--race <run id>] [--main] [--real]
+//! ingest export <store dir> <out.json> <stamp>
 //! ```
+//!
+//! `export` writes the dashboard export (export.rs): the rows steve's tracker pages read, a few MB
+//! beside the 2.2 GB store, so hal downloads only that.
 
+mod export;
 mod road;
 
 use std::collections::BTreeSet;
@@ -666,6 +671,21 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
     Ok(road::road_lines(&rows, &title))
 }
 
+/// The dashboard export (export.rs) to `out`: (legs, runs).
+async fn export_to(db: &Surreal<Db>, out: &Path, stamp: &str) -> Res<(usize, usize)> {
+    let legs = select_all(db, &export::select(export::LEG_FIELDS, "leg_try", "")).await?;
+    let runs = select_all(
+        db,
+        &export::select(export::RUN_FIELDS, "run", export::RUN_FILTER),
+    )
+    .await?;
+    let file = std::fs::File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut w = std::io::BufWriter::new(file);
+    serde_json::to_writer(&mut w, &export::export(stamp, &legs, &runs)).map_err(err)?;
+    std::io::Write::flush(&mut w).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok((legs.len(), runs.len()))
+}
+
 /// Add every batch under the paths: (added, already in the store). Seed rows under the same
 /// paths are upserted beside them (issue 69).
 async fn add_all(
@@ -773,6 +793,12 @@ async fn main_async(args: &[String]) -> Res<()> {
             }
             Ok(())
         }
+        [cmd, store, out, stamp] if cmd == "export" => {
+            let db = open(Path::new(store)).await?;
+            let (legs, runs) = export_to(&db, Path::new(out), stamp).await?;
+            println!("ingest: exported {legs} legs and {runs} runs to {out}");
+            Ok(())
+        }
         [cmd, store, race_run, bot] if cmd == "case" => {
             let db = open(Path::new(store)).await?;
             let key = format!("{race_run}/{bot}");
@@ -783,7 +809,7 @@ async fn main_async(args: &[String]) -> Res<()> {
             print!("{}", case.render());
             Ok(())
         }
-        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] | case <store> <run> <bot>".to_owned()),
+        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] | case <store> <run> <bot> | export <store> <out.json> <stamp>".to_owned()),
     }
 }
 
