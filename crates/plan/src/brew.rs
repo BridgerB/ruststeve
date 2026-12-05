@@ -1290,6 +1290,13 @@ impl crate::Plan {
     /// Before the brewing (issue 85b): nether wart seen near and magma cream lying near, with a
     /// found route, on safe ground.
     fn brew_gather(&mut self, w: &World, water: i32, tick: u64) -> Option<Task> {
+        // Issue 85i: a lure in force holds every tick, not once a look (it held one tick and the
+        // search leg took the next: race 47437407167, 4 lures, one cube waited out).
+        if self.potions.lure.is_some()
+            && let Some(t) = self.cream_hunt(w, tick)
+        {
+            return Some(t);
+        }
         if tick < self.potions.bottles_look_at {
             return None;
         }
@@ -2122,6 +2129,13 @@ impl crate::Plan {
                 "taken along while the cream is wanted".to_owned(),
             );
             return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        // Issue 85i: a lure in force holds every tick, not once a look (it held one tick and the
+        // search leg took the next: race 47437407167, 4 lures, one cube waited out).
+        if self.potions.lure.is_some()
+            && let Some(t) = self.cream_hunt(w, tick)
+        {
+            return Some(t);
         }
         if tick < self.potions.bottles_look_at || crate::cover::unsafe_to_work(w).is_some() {
             return None;
