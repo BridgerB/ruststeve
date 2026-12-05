@@ -1672,7 +1672,21 @@ impl Plan {
             let n = self.barter.search_legs;
             let dir = spiral_dir(start, n);
             let len = r.search_leg * (1 + i32::try_from(n / 2).unwrap_or(i32::MAX / 2));
-            let corner = self.barter.search_at.unwrap_or([feet.0, y, feet.2]);
+            let here = [feet.0, y, feet.2];
+            let mut corner = self.barter.search_at.unwrap_or(here);
+            // Wall 28: a leg that ended short leaves the corner where the bot stands, not where
+            // the leg aimed (dev race 47522600438 lane 1: corners out to 960 blocks while its
+            // senses never put it 200 from its start; each leg ended early and the next was
+            // laid from the last one's unreached end).
+            let off = f64::from(corner[0] - here[0]).hypot(f64::from(corner[2] - here[2]));
+            if off > f64::from(r.search_leg) / 2.0 {
+                self.note(
+                    tick,
+                    format!("barter bastion search corner moved to the feet at {here:?}"),
+                    format!("{off:.0} short of the corner {corner:?}"),
+                );
+                corner = here;
+            }
             self.barter.search_legs += 1;
             // A leg with no route at its length is tried at half (dev race 47508571244: legs of
             // 96 and more found no route at all from cliffs); with neither, the corner stays and
@@ -2942,23 +2956,37 @@ impl Plan {
     /// inventory to settle, and at `craft_fails_max` none is begun (race 47018092939 lane 1:
     /// the nuggets' crafts began again in the step each failed, `Missing` while the slots
     /// were still landing, and the run ended stuck at 12 failures in a row).
+    ///
+    /// Wall 27: only crafts' and places' failures count (`crafts_failed_in_row`). Race
+    /// 47522600438 lane 1 held 83 nuggets for 1,744 ticks with "6 tasks failed in a row": the
+    /// bastion search's failed legs, not one craft, so no ingot was made and the barter ended.
     fn barter_craft_held(&mut self, tick: u64, id: &str) -> bool {
         let r = self.barter_rules();
-        if self.failed_in_row < 2 {
+        let fails = self.crafts_failed_in_row;
+        if self.failed_in_row >= r.craft_fails_max && fails < r.craft_fails_max {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "craft not held",
+                "barter craft let through: other tasks' failures".to_owned(),
+                format!(
+                    "{} tasks failed in a row, {fails} of them crafts or places; {id} begun",
+                    self.failed_in_row
+                ),
+            );
+        }
+        if fails < 2 {
             self.barter.craft_settle = None;
             return false;
         }
-        if self.failed_in_row >= r.craft_fails_max {
+        if fails >= r.craft_fails_max {
             self.barter.craft_settle = None;
             self.barter_note(
                 tick,
                 r.note_every,
                 "craft fails",
                 "barter craft given up: failures in a row".to_owned(),
-                format!(
-                    "{} tasks failed in a row; {id} not begun",
-                    self.failed_in_row
-                ),
+                format!("{fails} crafts or places failed in a row; {id} not begun"),
             );
             return true;
         }
@@ -2972,10 +3000,7 @@ impl Plan {
                 r.note_every,
                 "craft settle",
                 "barter craft held: settling".to_owned(),
-                format!(
-                    "{} tasks failed in a row; {id} waits to tick {until}",
-                    self.failed_in_row
-                ),
+                format!("{fails} crafts or places failed in a row; {id} waits to tick {until}"),
             );
             return true;
         }

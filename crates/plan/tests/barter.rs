@@ -1332,7 +1332,7 @@ fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
     w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
     w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
     let mut p = Plan::with_table(Aim::Race, table());
-    p.failed_in_row = 2;
+    p.crafts_failed_in_row = 2;
     p.barter_step(&w, 100);
     assert_eq!(
         noted(&p, "barter craft held: settling"),
@@ -1349,7 +1349,7 @@ fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
         notes(&p)
     );
     let mut p = Plan::with_table(Aim::Race, table());
-    p.failed_in_row = rules().craft_fails_max;
+    p.crafts_failed_in_row = rules().craft_fails_max;
     p.barter_step(&w, 100);
     assert_eq!(
         noted(&p, "barter craft given up: failures in a row"),
@@ -1358,6 +1358,31 @@ fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
         notes(&p)
     );
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+}
+
+#[test]
+fn other_tasks_failures_never_hold_a_barter_craft() {
+    // Wall 27: the search's failed legs counted in `failed_in_row`; only crafts' and places'
+    // failures hold the barter's craft.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft let through: other tasks' failures"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter craft given up: failures in a row"), 0);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
 }
 
 // --- the gather's walk (wall 4): one walk a cluster, no piglin near the gold, a way back ---
@@ -1574,11 +1599,11 @@ fn a_pickaxe_is_made_when_the_reserve_holds_seen_gold() {
     p.task = Task::Idle;
     // Wall 12: a craft held to settle spends no pickaxe task.
     let spent = p.barter.pick_tasks;
-    p.failed_in_row = 2;
+    p.crafts_failed_in_row = 2;
     p.barter_step(&w, 120);
     assert_eq!(p.barter.pick_tasks, spent, "{:?}", notes(&p));
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
-    p.failed_in_row = 0;
+    p.crafts_failed_in_row = 0;
     p.barter_step(&w, 140);
     assert_eq!(noted(&p, "barter pickaxe"), 1, "{:?}", notes(&p));
     assert!(matches!(p.task, Task::Craft(_)), "{:?}", p.task);
@@ -1989,6 +2014,17 @@ fn a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral() {
     // The first corner is a leg's length along the heading from the feet.
     let at = p.barter.search_at.unwrap_or_default();
     assert_eq!((at[0], at[2]), (B[0], B[2] + rules().search_leg), "{at:?}");
+    // Wall 28: the leg ended where it began, so the next is laid from the feet, not the
+    // unreached corner.
+    p.task = Task::Idle;
+    p.barter_step(&w, 200 + rules().bastion_every);
+    assert_eq!(
+        noted(&p, "barter bastion search corner moved to the feet"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.barter.search_legs, 2);
 }
 
 #[test]

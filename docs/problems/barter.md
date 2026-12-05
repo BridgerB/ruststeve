@@ -174,3 +174,15 @@ Dev race 47517687481 (f4dfed58, `dev-boots`, development only): the spiral runs 
 ### 26. The boots were made and never worn (fix in test, 2026-12-05)
 
 Race 47522612678 (556ae3e6, typecraft `rods_7`, a real start, 1 lane): wall 22 fired (`barter boots priced up` 25 times), 11 ores dug, and the golden boots were made at tick 14,920 (`barter boots early`), but the boots rule puts them on only with a piglin within `piglin_near`, so to tick 24,040 they stayed in the pack and the bastion search, which needs a piglin-safe piece worn, never armed. Fix: in the Nether past the rods, with the feet bare, held golden boots go on with no piglin near (`barter boots on: bare feet past the rods`); they cost no better pair, so nothing swaps them back. Test: `past_the_rods_golden_boots_go_on_bare_feet_with_no_piglin_near`.
+
+The same race went on to `endermen` at tick 24,060 by the base hunt and to its 36,000 cap in the basalt deltas, with no `pearls_12`.
+
+### 27. Other tasks' failures held the barter's craft (fix in test, 2026-12-05)
+
+Dev race 47522600438 (556ae3e6, `dev-boots`, development only) lane 1 began a barter at tick 10,540 with 83 nuggets (9 ingots) and a table held, and ended it at 12,280 having thrown nothing: `barter craft given up: failures in a row (6 tasks failed in a row; gold_ingot_from_nuggets not begun)`. The six were the bastion search's failed legs (`Deadline`, `NoPath`), not crafts: wall 11's guard read the planner's `failed_in_row`, which every task kind feeds. Fix: crafts and places keep their own count (`crafts_failed_in_row`, reset by a craft or place done), and the guard reads that; when the planner's count alone would have held the craft, `barter craft let through: other tasks' failures` is noted. Test: `other_tasks_failures_never_hold_a_barter_craft`.
+
+In the same race no bastion was seen in 22,000 ticks by either lane: lane 1's spiral announced 14 legs with corners out to 960 blocks, but its senses never put it more than about 200 blocks from its start (each leg ends early, the next corner moves on), and lane 0 found no way on any leg. Lane 1 ate its last of 3 cooked mutton at tick 18,900 and from 37,900 held in cover at health 7.9 and food 17 (`hold in cover: nothing to heal with`), so a search must also count its food.
+
+### 28. The spiral's corners ran away from the bot (fix in test, 2026-12-05)
+
+The lane 1 of wall 27: each leg ended early (`Deadline`, `NoProgress`), and the next was laid from the last one's unreached end, so the corners went out to 960 blocks while the bot stayed within about 200 of its start and saw only ground it had already seen. Fix: a look that finds the bot more than half a leg from its corner lays the next leg from the feet (`barter bastion search corner moved to the feet`). Test: `a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral` (its second look).

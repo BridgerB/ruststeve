@@ -747,6 +747,11 @@ pub struct Plan {
     pub retry_at: u64,
     /// Failed walks since the last one done, and whether the planner has stopped.
     pub failed_in_row: u32,
+    /// Failed crafts and places since the last one done: the barter's craft guard counts these,
+    /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
+    /// `craft_fails_max` and 83 nuggets were never made into ingots).
+    #[serde(default)]
+    pub crafts_failed_in_row: u32,
     pub stuck: bool,
     /// Areas refused after a `NoPath`: their centre and until when.
     pub refused_areas: Vec<(Cell, u64)>,
@@ -1230,6 +1235,7 @@ impl Plan {
             expanded: 0,
             retry_at: 0,
             failed_in_row: 0,
+            crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
             stalled: Vec::new(),
@@ -7355,6 +7361,7 @@ impl Plan {
             PlaceStatus::Running => {}
             PlaceStatus::Done(c) => {
                 self.failed_in_row = 0;
+                self.crafts_failed_in_row = 0;
                 self.task = Task::Idle;
                 self.note(
                     tick,
@@ -7366,6 +7373,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
+                self.crafts_failed_in_row += 1;
                 self.task = Task::Idle;
                 self.note(
                     tick,
@@ -7663,6 +7671,7 @@ impl Plan {
             CraftStatus::Done => {
                 self.crafts += 1;
                 self.failed_in_row = 0;
+                self.crafts_failed_in_row = 0;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
                     self.note(
                         tick,
@@ -7676,6 +7685,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
+                self.crafts_failed_in_row += 1;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
                     // A table that will not open (no way to it, another bot's up a cliff) is refused
                     // like any failed target, so the next choice places one instead (issue 11b).
