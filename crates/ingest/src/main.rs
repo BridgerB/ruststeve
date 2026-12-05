@@ -17,7 +17,7 @@
 //!
 //! ```text
 //! ingest add [--force] [--main <file>] <store dir> <paths>...
-//! ingest query <store dir> road [--since 1d] [--seed <s>] [--main] [--real]
+//! ingest query <store dir> road [--since 1d] [--seed <s>] [--race <run id>] [--main] [--real]
 //! ```
 
 mod road;
@@ -579,6 +579,8 @@ struct RoadFilter {
     /// A SurrealQL duration: `24h`, `1d`, `7d`, `30d`.
     since: Option<String>,
     seed: Option<String>,
+    /// One race's run id, to hold the road against that race's `results summary`.
+    race: Option<String>,
     main: bool,
     real: bool,
 }
@@ -599,6 +601,7 @@ fn road_filter(args: &[String]) -> Res<RoadFilter> {
                 f.since = Some(d.clone());
             }
             "--seed" => f.seed = Some(it.next().ok_or("--seed needs a name")?.clone()),
+            "--race" => f.race = Some(it.next().ok_or("--race needs a run id")?.clone()),
             "--main" => f.main = true,
             "--real" => f.real = true,
             other => return Err(format!("road: unknown option {other}")),
@@ -619,6 +622,9 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
     if f.seed.is_some() {
         wheres.push("seed = $seed".to_owned());
     }
+    if f.race.is_some() {
+        wheres.push("race_run = $race".to_owned());
+    }
     if f.main {
         wheres.push("on_main = true".to_owned());
     }
@@ -632,7 +638,13 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
         q.push_str(" WHERE ");
         q.push_str(&wheres.join(" AND "));
     }
-    let mut r = run(db, db.query(q).bind(("seed", f.seed.clone()))).await?;
+    let mut r = run(
+        db,
+        db.query(q)
+            .bind(("seed", f.seed.clone()))
+            .bind(("race", f.race.clone())),
+    )
+    .await?;
     let rows: Vec<Value> = r.take(0).map_err(err)?;
     let rows: Vec<road::LegRow> = rows
         .into_iter()
@@ -640,12 +652,15 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
         .collect::<Result<_, _>>()
         .map_err(err)?;
     let title = format!(
-        "since {}, {}, {}{}",
+        "since {}, {}, {}{}{}",
         f.since.as_deref().unwrap_or("the start"),
         f.seed
             .as_deref()
             .map_or("every seed".to_owned(), |s| format!("seed {s}")),
         if f.main { "main" } else { "main and branches" },
+        f.race
+            .as_deref()
+            .map_or(String::new(), |r| format!(", race {r}")),
         if f.real { ", real only" } else { "" },
     );
     Ok(road::road_lines(&rows, &title))
@@ -768,7 +783,7 @@ async fn main_async(args: &[String]) -> Res<()> {
             print!("{}", case.render());
             Ok(())
         }
-        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--main] [--real] | case <store> <run> <bot>".to_owned()),
+        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] | case <store> <run> <bot>".to_owned()),
     }
 }
 

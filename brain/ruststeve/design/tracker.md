@@ -58,7 +58,7 @@ A run's start stage (`from_stage`, `from_rank`): `spawn` (rank -1) for the spawn
 
 ingest 2 (`batch.ingest`) re-adds every batch an older ingest wrote; ingest.yml's seen list is `insight-seen-v2.txt` for that one re-walk of every race (about 1,200 races, 2 GB packed), done 40 races at a time so the runner's disk holds. `add --force` re-adds any batch.
 
-`ingest query <store> road [--since 7d] [--seed s] [--main] [--real]` prints the road in about 40 lines: the frontier, the wall and a row per stage. Agents read it instead of heavy race summaries.
+`ingest query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real]` prints the road in about 40 lines: the frontier, the wall and a row per stage. Agents read it instead of heavy race summaries. `--race` holds one race against its `results summary`.
 
 ## hal
 
