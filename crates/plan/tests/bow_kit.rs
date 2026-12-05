@@ -1779,3 +1779,152 @@ fn gravel_for_flint_is_put_into_a_snow_layer_beside_the_feet() {
         "{act:?}"
     );
 }
+
+// ---- walls 24 to 26: the bow and arrows into the readiness stock (supply)
+
+fn supply(p: &mut Plan, on: bool) {
+    let r = bow_kit::parse(bow_kit::GOALS_TOML).expect("the goal table's [bow_kit]");
+    assert!(r.supply, "supply is on in config/goals.toml");
+    p.bow_kit.rules = Some(BowKitRules { supply: on, ..r });
+}
+
+// Wall 24: typecraft 47292498798 b11's bow craft put 2 string in the grid and a heard spider's
+// tunnel cut it.
+#[test]
+fn a_bow_craft_running_is_never_cut_for_string() {
+    let mut w = ready_world();
+    set(&mut w, (0, 67, 0), BlockKind::Stone);
+    add(&mut w, 51, EntityKind::Spider, [5.5, 64.0, 0.5]);
+    w.inventory.slots.insert(13, (ItemKind::String, 1));
+    let bow = data::generated::recipes::RECIPES
+        .iter()
+        .find(|r| r.id == "bow")
+        .expect("the bow's recipe");
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    p.task = Task::Craft(plan::craft::Craft::new(bow, 90));
+    assert!(p.string_chance(&w, 100).is_none(), "{:?}", told(&p));
+    assert!(p.string_chance(&w, 101).is_none(), "{:?}", told(&p));
+    let waits = notes(&p)
+        .iter()
+        .filter(|x| *x == "bow kit: string hunt waits for the craft")
+        .count();
+    assert_eq!(waits, 1, "{:?}", told(&p));
+    // Off: the spider is taken as before.
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, false);
+    p.task = Task::Craft(plan::craft::Craft::new(bow, 90));
+    assert!(p.string_chance(&w, 100).is_some(), "{:?}", told(&p));
+}
+
+// Wall 25: far-fortress 47295301754 b03 spent its 48 arrow acts in a craft waiting for a table it
+// had no wood for, and held a bow, feathers, flint and sticks to the cap with no arrow.
+#[test]
+fn arrows_with_no_table_wait_without_spending_acts_and_begin_again() {
+    let mut w = ready_world();
+    w.inventory.slots.remove(&12);
+    w.inventory.slots.remove(&9);
+    w.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    w.inventory.slots.insert(14, (ItemKind::Feather, 2));
+    w.inventory.slots.insert(15, (ItemKind::Flint, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    assert!(p.bow_kit_string_step(&w, 100).is_none(), "{:?}", told(&p));
+    assert!(p.bow_kit_string_step(&w, 101).is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.arrow_acts, 0);
+    let waits = notes(&p)
+        .iter()
+        .filter(|x| *x == "bow kit: arrows wait for a table")
+        .count();
+    assert_eq!(waits, 1, "{:?}", told(&p));
+    // A table held again: the act goes on.
+    w.inventory.slots.insert(12, (ItemKind::CraftingTable, 1));
+    assert!(p.bow_kit_string_step(&w, 102).is_some(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.arrow_acts, 1);
+    // The acts spent: over, noted once, and begun again bow_retry on.
+    let r = p.bow_kit.rules.clone().expect("rules");
+    p.bow_kit.arrow_acts = r.arrow_acts;
+    assert!(p.bow_kit_string_step(&w, 200).is_none(), "{:?}", told(&p));
+    assert!(p.bow_kit_string_step(&w, 201).is_none(), "{:?}", told(&p));
+    assert_eq!(
+        notes(&p)
+            .iter()
+            .filter(|x| *x == "bow kit: arrows over")
+            .count(),
+        1
+    );
+    assert!(
+        p.bow_kit_string_step(&w, 200 + r.bow_retry).is_some(),
+        "{:?}",
+        told(&p)
+    );
+    assert!(notes(&p).iter().any(|x| x == "bow kit: arrows begun again"));
+    assert_eq!(p.bow_kit.arrow_acts, 1);
+}
+
+// Wall 26: a kill's arrows lay when no bow was held (42 skeletons killed within 6, arrows gained
+// after 16).
+#[test]
+fn with_no_bow_a_kills_bow_and_arrows_are_picked_up() {
+    let mut w = ready_world();
+    item(&mut w, 62, ItemKind::Arrow, [6.5, 64.0, 0.5]);
+    item(&mut w, 63, ItemKind::Bow, [4.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    let t = p.bow_kit_string_step(&w, 100);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {:?}", told(&p));
+    let n = notes(&p);
+    assert!(n.iter().any(|x| x == "bow kit: drop pickup"), "{n:?}");
+    assert!(
+        n.iter().any(|x| x == "bow kit: pick up Bow at (4, 64, 0)"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.bow_kit.drop_picks, 1);
+    // Off: a kill's arrows lie with no bow held.
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, false);
+    let _ = p.bow_kit_string_step(&w, 100);
+    assert!(
+        !notes(&p).iter().any(|x| x.starts_with("bow kit: pick up")),
+        "{:?}",
+        told(&p)
+    );
+}
+
+// Wall 27: one night hunt began of 17 kit waits for the night; ready under the sky by night with
+// no bow, the kit is taken up for that night, once.
+#[test]
+fn ready_by_night_with_no_bow_the_kit_takes_the_night() {
+    let w = night_world();
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    let t = p.ready_night(&w, 100);
+    assert!(t.is_some(), "{:?}", told(&p));
+    let _ = p.ready_night(&w, 101);
+    let n = notes(&p);
+    assert_eq!(
+        n.iter()
+            .filter(|x| *x == "bow kit: the night at the ready gate")
+            .count(),
+        1,
+        "{n:?}"
+    );
+    assert!(n.iter().any(|x| x == "bow kit: night hunt begun"), "{n:?}");
+    assert_eq!(p.bow_kit.ready_night, Some(100));
+    // By day the bot goes on; with a bow held too; and off, as before.
+    let mut day = ready_world();
+    at_time(&mut day, 6_000);
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    assert!(p.ready_night(&day, 100).is_none(), "{:?}", told(&p));
+    let mut armed = night_world();
+    armed.inventory.slots.insert(13, (ItemKind::Bow, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, true);
+    assert!(p.ready_night(&armed, 100).is_none(), "{:?}", told(&p));
+    let mut p = Plan::with_table(Aim::Race, table());
+    supply(&mut p, false);
+    assert!(p.ready_night(&w, 100).is_none(), "{:?}", told(&p));
+    assert_eq!(p.bow_kit.ready_night, None);
+}

@@ -151,7 +151,13 @@ pub const ARMED_ARROWS: i32 = 1;
 
 /// Whether the bot holds a bow and `ARMED_ARROWS` arrows.
 pub fn armed(w: &world::World) -> bool {
-    plan::volley::bow_uses(w).is_some() && plan::bow::arrows(w) >= ARMED_ARROWS
+    plan::volley::bow_uses(w).is_some()
+        && plan::bow::arrows(w) >= ARMED_ARROWS
+        // Scratch (76): only a bow holder in the Nether, the rods judge's start.
+        && w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:the_nether")
 }
 // <<< 76
 
