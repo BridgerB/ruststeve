@@ -991,6 +991,11 @@ pub struct BarterState {
     /// Wall 20: the spiral's first direction, kept from the search's first look.
     #[serde(default)]
     pub search_dir: Option<(i32, i32)>,
+    /// Wall 25: where the pickaxe tasks were first spent, and the renewals made.
+    #[serde(default)]
+    pub pick_spent_at: Option<[i32; 3]>,
+    #[serde(default)]
+    pub pick_renewals: u32,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1067,6 +1072,11 @@ pub fn filler(w: &World) -> Option<ItemKind> {
         .copied()
         .find(|k| craft::count(w, *k) > 0)
 }
+
+/// Wall 25: blocks (on any axis) from where the pickaxe tasks were spent before they renew, and
+/// renewals a run: a table that would not go down in one fortress corridor may in the next.
+pub const PICK_RENEW_BLOCKS: i32 = 16;
+pub const PICK_RENEWALS: u32 = 3;
 
 fn in_nether(w: &World) -> bool {
     w.dimension
@@ -2520,6 +2530,28 @@ impl Plan {
             return self.barter_table_along(w, tick);
         }
         if !self.mining_allowed(w, tick, r) {
+            // Wall 25: the tasks spent where a table would not go (race 47496051765 lane 1: a
+            // craft `Unopened` and four places `NoRoom` in 160 ticks, then the reserve held
+            // every dig for 28,000 ticks) are renewed once the bot stands `PICK_RENEW_BLOCKS`
+            // from there, `PICK_RENEWALS` times a run.
+            let feet = arr(path::stand_cell(w, body.pos));
+            if self.barter.pick_tasks >= r.pick_tasks
+                && self.barter.pick_renewals < PICK_RENEWALS
+                && let Some(at) = self.barter.pick_spent_at
+                && (0..3).map(|i| (at[i] - feet[i]).abs()).max().unwrap_or(0) > PICK_RENEW_BLOCKS
+            {
+                self.barter.pick_tasks = 0;
+                self.barter.pick_spent_at = None;
+                self.barter.pick_renewals += 1;
+                self.note(
+                    tick,
+                    "barter pickaxe tasks renewed".to_owned(),
+                    format!(
+                        "{at:?} to {feet:?}, more than {PICK_RENEW_BLOCKS} off; renewal {} of {PICK_RENEWALS}",
+                        self.barter.pick_renewals
+                    ),
+                );
+            }
             // Seen gold held back only by the reserve: a stone pickaxe from what is held (wall 7).
             if self.barter.pick_tasks < r.pick_tasks
                 && self.table_at_hand(w, tick)
@@ -2537,6 +2569,7 @@ impl Plan {
                     return self.barter_table_along(w, tick);
                 }
                 self.barter.pick_tasks += 1;
+                self.barter.pick_spent_at.get_or_insert(feet);
                 if self.near_block(w, BlockKind::CraftingTable, tick).is_some() {
                     self.note(
                         tick,

@@ -2111,3 +2111,39 @@ fn a_nether_chest_is_not_opened_with_a_piglin_in_the_anger_box() {
     assert_eq!(noted(&p, "barter chest held"), 0, "{:?}", notes(&p));
     assert!(matches!(p.task, Task::Fetch(_)));
 }
+
+// --- the pickaxe tasks renewed away from where they were spent (wall 25) ---
+
+#[test]
+fn spent_pickaxe_tasks_renew_once_the_bot_has_moved_on() {
+    let mut w = ore_world([10, 63, 8]);
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 2));
+    // All spent 40 blocks off: renewed, and a place begun.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.pick_tasks = rules().pick_tasks;
+    p.barter.pick_spent_at = Some([48, 64, 8]);
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter pickaxe tasks renewed"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    // All spent where the bot stands: none renewed, nothing begun.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.pick_tasks = rules().pick_tasks;
+    p.barter.pick_spent_at = Some([8, 64, 8]);
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter pickaxe tasks renewed"), 0);
+    assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+}
