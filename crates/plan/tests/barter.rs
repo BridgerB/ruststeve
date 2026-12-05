@@ -1361,6 +1361,36 @@ fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
 }
 
 #[test]
+fn craft_failures_are_forgotten_once_the_bot_has_moved_on() {
+    // Wall 31: held at the cap where they failed; 20 blocks on, forgotten, and the craft begun.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.crafts_failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter craft given up: failures in a row"), 1);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    let mut w = floor_world([B[0] + 20, B[1], B[2]]);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    p.barter_step(&w, 100 + rules().note_every);
+    assert_eq!(
+        noted(&p, "barter craft failures forgotten: moved on"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.crafts_failed_in_row, 0);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
+}
+
+#[test]
 fn other_tasks_failures_never_hold_a_barter_craft() {
     // Wall 27: the search's failed legs counted in `failed_in_row`; only crafts' and places'
     // failures hold the barter's craft.

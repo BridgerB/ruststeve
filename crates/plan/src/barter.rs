@@ -1045,6 +1045,9 @@ pub struct BarterState {
     pub calm_noted: std::collections::BTreeSet<i32>,
     /// Walks begun to each gold cell (`gold_tries`).
     pub approaches: BTreeMap<[i32; 3], u32>,
+    /// Wall 31: where the barter's craft was first held for failures in a row.
+    #[serde(default)]
+    pub craft_failed_at: Option<[i32; 3]>,
     /// Wall 30: cuts begun toward each gold cell with no walk to it (`gather_cuts`).
     #[serde(default)]
     pub cuts: BTreeMap<[i32; 3], u32>,
@@ -1091,6 +1094,11 @@ pub fn filler(w: &World) -> Option<ItemKind> {
 /// renewals a run: a table that would not go down in one fortress corridor may in the next.
 pub const PICK_RENEW_BLOCKS: i32 = 16;
 pub const PICK_RENEWALS: u32 = 3;
+
+/// More than `blocks` apart on some axis (wall 25's and wall 31's "moved on").
+fn far_from(a: [i32; 3], b: [i32; 3], blocks: i32) -> bool {
+    (0..3).map(|i| (a[i] - b[i]).abs()).max().unwrap_or(0) > blocks
+}
 
 fn in_nether(w: &World) -> bool {
     w.dimension
@@ -2943,7 +2951,7 @@ impl Plan {
     ) -> Option<Option<Controls>> {
         let g = Gold::held(w);
         let rec = recipe(id)?;
-        if self.barter_craft_held(tick, id) {
+        if self.barter_craft_held(w, tick, id) {
             return None;
         }
         if !table {
@@ -3041,8 +3049,35 @@ impl Plan {
     /// Wall 27: only crafts' and places' failures count (`crafts_failed_in_row`). Race
     /// 47522600438 lane 1 held 83 nuggets for 1,744 ticks with "6 tasks failed in a row": the
     /// bastion search's failed legs, not one craft, so no ingot was made and the barter ended.
-    fn barter_craft_held(&mut self, tick: u64, id: &str) -> bool {
+    ///
+    /// Wall 31: the failures belong to a place (a table with no room in a corridor): once the
+    /// bot stands more than `PICK_RENEW_BLOCKS` from where they were first held, they are
+    /// forgotten. Race 47531363636 failed 6 table places `NoRoom` by tick 1,360, and the
+    /// guard then held its stone pickaxe to the end, every gold dig held by the reserve.
+    fn barter_craft_held(&mut self, w: &World, tick: u64, id: &str) -> bool {
         let r = self.barter_rules();
+        let feet = w.body.map(|b| arr(path::feet_cell(b.pos)));
+        if self.crafts_failed_in_row < 2 {
+            self.barter.craft_failed_at = None;
+        } else if let Some(f) = feet {
+            match self.barter.craft_failed_at {
+                None => self.barter.craft_failed_at = Some(f),
+                Some(at) if far_from(at, f, PICK_RENEW_BLOCKS) => {
+                    self.note(
+                        tick,
+                        "barter craft failures forgotten: moved on".to_owned(),
+                        format!(
+                            "{} crafts or places failed by {at:?}, now at {f:?}, more than {PICK_RENEW_BLOCKS} off",
+                            self.crafts_failed_in_row
+                        ),
+                    );
+                    self.crafts_failed_in_row = 0;
+                    self.barter.craft_failed_at = None;
+                    self.barter.craft_settle = None;
+                }
+                Some(_) => {}
+            }
+        }
         let fails = self.crafts_failed_in_row;
         if self.failed_in_row >= r.craft_fails_max && fails < r.craft_fails_max {
             self.barter_note(
