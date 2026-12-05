@@ -361,6 +361,8 @@ pub struct EndPortalState {
     pub row_clock_at: u64,
     pub row_pause_day: Option<i64>,
     pub search_under_noted: bool,
+    /// The shaft up from the search with the shears' iron held, noted once (wall 5).
+    pub search_rise_noted: bool,
     /// `row_paused` when the shears' search began: the search's clock stands still with the
     /// row's through the night (probe 47496555177 gave the search up at 7,000 night ticks).
     pub shears_paused_from: u64,
@@ -1352,6 +1354,24 @@ impl Plan {
                     format!("end kit: under the surface at {feet:?} for the shears' iron"),
                     "the search's own stairs; no climb back and no hut until it ends".to_owned(),
                 );
+            }
+            // Wall 5: the shears' iron held, the row's smelt wants a table and so wood: a shaft
+            // straight up to the sky first (race 47512926566 lane 0 and 47517991410 lane 0: 4
+            // raw iron at y 4 and y 10, then the legs to wood from there turned in place 453
+            // and 487 times, "no seen ground on the bearing", to the no-progress end).
+            let iron = craft::count(w, ItemKind::IronIngot) + craft::count(w, ItemKind::RawIron);
+            if iron >= 2 {
+                if !self.end_portal.search_rise_noted {
+                    self.end_portal.search_rise_noted = true;
+                    self.note(
+                        tick,
+                        format!("end kit: the shears' iron held at {feet:?}, a shaft up"),
+                        format!("{iron} iron held; the row's table and wood are on the surface"),
+                    );
+                }
+                if let Some(t) = self.arrival_rise_to(w, tick, i32::MAX) {
+                    return Some(t);
+                }
             }
             return self.end_kit_row(w, r, tick);
         }

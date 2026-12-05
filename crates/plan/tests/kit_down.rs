@@ -3,10 +3,11 @@
 //! walked back to point 0 and a block on 1,660 times), and a way down that comes no block nearer
 //! the portal room in `down_stall_ticks` is spent and handed to the stronghold's approach.
 
-use data::BlockKind;
+use data::{BlockKind, ItemKind};
 use plan::end_portal::KitPhase;
 use plan::{Aim, Plan};
 use protocol::S2c;
+use protocol::slot::{Slot, Wear};
 use sim::nether::{Stage, nether_type};
 use world::{Event, World};
 
@@ -285,4 +286,42 @@ fn the_old_leg_down_is_a_stair_to_the_point() {
             .all(|s| s[1].1 == s[0].1 - 1 && s[1].0 == s[0].0 + 1),
         "{route:?}"
     );
+}
+
+fn give(w: &mut World, slot: i32, item: ItemKind, n: i32) {
+    w.step(&Event::Packet(S2c::SetPlayerInventory {
+        slot,
+        item: Slot::Item {
+            item: item.id(),
+            count: n,
+            wear: Wear {
+                damage: None,
+                max_damage: None,
+            },
+        },
+    }));
+}
+
+/// Wall 5 (issue 80): the shears' iron held under the surface (2 of it, no shears), the search
+/// rises by a shaft before the row's wood (races 47512926566 and 47517991410, lane 0 each: the
+/// legs to wood from y 4 and y 10 turned in place to the no-progress end), noted once.
+#[test]
+fn with_the_shears_iron_held_under_the_surface_the_search_shafts_up() {
+    let mut w = world([1618.5, 18.0, -35.5]);
+    give(&mut w, 0, ItemKind::StonePickaxe, 1);
+    give(&mut w, 1, ItemKind::StonePickaxe, 1);
+    give(&mut w, 2, ItemKind::StonePickaxe, 1);
+    give(&mut w, 3, ItemKind::IronSword, 1);
+    give(&mut w, 4, ItemKind::IronIngot, 1);
+    give(&mut w, 5, ItemKind::RawIron, 1);
+    give(&mut w, 10, ItemKind::Stick, 18);
+    w.inventory.slots.insert(8, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.end_portal.begun = true;
+    p.end_portal.phase = KitPhase::Row;
+    p.end_portal.shears_mine_from = Some(1);
+    let _ = p.end_portal_task(&w, 100);
+    let n = notes(&p);
+    assert_eq!(count(&p, "end kit: the shears' iron held at"), 1, "{n:#?}");
+    assert_eq!(count(&p, "end kit: legs toward"), 0, "{n:#?}");
 }
