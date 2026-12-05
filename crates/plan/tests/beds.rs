@@ -730,3 +730,27 @@ fn at_dusk_held_wool_is_crafted_into_the_bed_at_the_goals_choice() {
     assert!(has(&all, ": bed: craft "), "{all:#?}");
     assert!(p.beds.by_day >= 1, "{all:#?}");
 }
+
+/// The night's last try is the use: its answer, the sleep, is still read (race 47554360671
+/// typecraft: the cap gave up on the use's own step and the hut's walk woke the bot).
+#[test]
+fn the_last_try_of_the_night_still_sleeps() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(13_000);
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    let mut p = race_plan();
+    p.beds.night = w.day_count();
+    p.beds.tries = rules.tries - 2;
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 40);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: use at "), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert!(!has(&all, ": bed: none tonight ("), "{all:#?}");
+    assert_eq!(p.beds.sleeps, 1);
+}

@@ -537,7 +537,12 @@ impl crate::Plan {
             self.beds.night = Some(day);
             self.beds.tries = 0;
         }
-        if self.beds.tries >= rules.tries {
+        // The cap ends the night's tries only between them: a use in flight is its own try's answer
+        // (race 47554360671 typecraft: the third try was the use, the next step gave up as the
+        // server put the bot to sleep, and the hut's walk woke it).
+        if self.beds.tries >= rules.tries
+            && matches!(self.beds.stage, Stage::Idle | Stage::PickUp { .. })
+        {
             let n = self.beds.tries;
             return self.bed_give_up(w, &format!("{n} tries"), tick);
         }
