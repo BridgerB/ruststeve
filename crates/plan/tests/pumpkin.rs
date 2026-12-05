@@ -445,9 +445,9 @@ fn armed_row(s: &Stage) -> (World, Plan) {
     (w, p)
 }
 
-// >>> pumpkin (issue 80, main's option 1): no shears detour without 2 iron held.
+// >>> pumpkin (issue 80, wall 5): the shears' iron searched for on its own clock.
 #[test]
-fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
+fn with_one_iron_held_the_row_searches_for_the_shears_iron() {
     let ore: Cell = (1614, 64, -32);
     let mut s = ground();
     s.set(ore, BlockKind::IronOre);
@@ -466,19 +466,45 @@ fn with_one_iron_held_no_shears_detour_even_beside_an_exposed_ore() {
     give(&mut w, 14, ItemKind::Stick, 6);
     let t = p.end_portal_task(&w, 1);
     let ev = whats(&p);
-    // Race 46221362912: the ore's detour is a trip; with 1 iron the pumpkin is given up at
-    // once, said, and the row goes on without the shears.
-    assert!(
-        !ev.iter()
-            .any(|e| e.starts_with("end kit: mine iron for the shears")),
-        "{t:?} {ev:#?}"
-    );
+    // Race 46221362912 gave the pumpkin up with 1 iron; now the row's mine act runs the search.
     assert!(
         ev.iter()
-            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"),
+            .any(|e| e == "end kit: iron search for the shears"),
         "{t:?} {ev:#?}"
     );
-    assert!(p.end_portal.shears_given_up);
+    assert!(t.is_some(), "{ev:#?}");
+    assert!(!p.end_portal.shears_given_up, "{ev:#?}");
+    assert_eq!(p.end_portal.shears_mine_from, Some(1));
+}
+
+#[test]
+fn the_shears_iron_search_gives_up_on_its_clock() {
+    let (w, mut p) = armed_row(&ground());
+    let clock = toml::from_str::<plan::make::Goals>(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/goals.toml"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+    .end_kit
+    .shears_mine_ticks;
+    p.end_portal.shears_mine_from = Some(100);
+    for tick in [clock + 120, clock + 140, clock + 160] {
+        let _ = p.end_portal_task(&w, tick);
+        let _ = p.take_acts();
+        if p.end_portal.shears_given_up {
+            break;
+        }
+    }
+    let ev = whats(&p);
+    assert!(p.end_portal.shears_given_up, "{ev:#?}");
+    assert!(
+        ev.iter()
+            .any(|e| e.starts_with("pumpkin given up: the shears' iron not found in")),
+        "{ev:#?}"
+    );
 }
 // <<< pumpkin
 
@@ -488,7 +514,6 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
     let mut s = ground();
     s.set((1612, 60, -32), BlockKind::IronOre);
     let (w, mut p) = armed_row(&s);
-    // A few planner calls: the row may take a craft step before the shears' iron.
     for tick in 1..=6 {
         let _ = p.end_portal_task(&w, tick * 20);
         let _ = p.take_acts();
@@ -497,27 +522,6 @@ fn an_unexposed_ore_in_reach_is_never_mined_for_the_shears() {
         }
     }
     let ev = whats(&p);
-    assert!(
-        !ev.iter()
-            .any(|e| e.starts_with("end kit: mine iron for the shears")),
-        "{ev:#?}"
-    );
-    assert!(
-        ev.iter()
-            .any(|e| e == "pumpkin given up: 1 iron held, no shears detour (2 wanted)"), // pumpkin (issue 80): the guard
-        "{ev:#?}"
-    );
-    // No craft of the shears' chain inside the row: every note before the row is over. (The bow
-    // phase after it crafts its own table, CI 46181363981.)
-    let row_over = ev
-        .iter()
-        .position(|e| e.starts_with("end kit: row over"))
-        .unwrap_or(ev.len());
-    assert!(
-        !ev[..row_over]
-            .iter()
-            .any(|e| e.starts_with("end kit: craft")),
-        "no step of the shears' chain: {ev:#?}"
-    );
-    assert!(p.end_portal.shears_given_up);
+    // The search may cut stairs or a strip, but never goes for the buried ore itself.
+    assert!(!ev.iter().any(|e| e.contains("(1612, 60, -32)")), "{ev:#?}");
 }
