@@ -3493,6 +3493,16 @@ impl Plan {
             }
             Task::Eat(e) => {
                 let (act, status) = e.step(w, tick);
+                // >>> 85 (wall 19): a stray window closed for the meal, counted.
+                if act == Some(world::Act::CloseWindow) {
+                    let item = e.item;
+                    self.note(
+                        tick,
+                        "eat: a window left open closed".to_owned(),
+                        format!("{item:?} could not reach the hand with it open"),
+                    );
+                }
+                // <<< 85
                 let ended = match status {
                     eat::EatStatus::Running => None,
                     eat::EatStatus::Done => Some(Ok("ate".to_owned())),
@@ -6085,6 +6095,7 @@ impl Plan {
         if d > walk::REACH {
             return None;
         }
+        self.bed_table_let_go(w, tick);
         self.note(
             tick,
             format!("dig the table {t:?}"),

@@ -77,6 +77,10 @@ pub struct Detour {
     /// completes no ruin; structures are still seen and noted, so both arms read the same.
     #[serde(default = "on")]
     pub enabled: bool,
+    /// Ticks a block of height between the feet and the structure costs, over a level block's:
+    /// a trip there and back climbs it once (structures wall 15).
+    #[serde(default)]
+    pub ticks_per_rise: f64,
 }
 
 const fn on() -> bool {
@@ -131,6 +135,10 @@ pub struct Worth {
 pub struct Food {
     pub want: i64,
     pub until: String,
+    /// Food counts from this stage on (the ready stocking), or sooner only while hungry.
+    pub from: String,
+    /// Hungry: the server's food under this.
+    pub hungry_below: i32,
     pub ticks_per_point: f64,
     pub items: Vec<String>,
 }
@@ -371,6 +379,9 @@ pub struct Want {
     pub food: i64,
     /// The stage reached, if any.
     pub reached: Option<Stage>,
+    /// The server's food under the food rule's `hungry_below` (director, Dec 4: a detour for
+    /// food only when short of it).
+    pub hungry: bool,
 }
 
 impl Want {
@@ -396,6 +407,7 @@ impl Want {
             held,
             food: world::stage::safe_food(w),
             reached: w.stage_reached,
+            hungry: w.player.food.is_some_and(|f| f < rules.food.hungry_below),
         }
     }
 }
@@ -478,7 +490,11 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
         out.parts.push((row.item.clone(), t));
         take.extend(from.iter().cloned());
     }
-    if before(want.reached, &rules.food.until) {
+    // Food is short only while hungry or once the ready stocking has begun (`from`): before
+    // it, the plan eats and hunts only when hungry (structures wall 13: seed 100's village was
+    // taken at spawn for its bread, on a full stomach, and the iron kit came later).
+    let stocking = !before(want.reached, &rules.food.from);
+    if before(want.reached, &rules.food.until) && (stocking || want.hungry) {
         let short = (rules.food.want - want.food).max(0) as f64;
         let mut points = 0.0;
         for name in &rules.food.items {
@@ -511,7 +527,8 @@ pub fn value(rules: &Rules, s: &Seen, want: &Want) -> Value {
     out
 }
 
-/// The detour's cost in ticks: the walk there and back from the feet, each chest's opening, and
+/// The detour's cost in ticks: the walk there and back from the feet, the climb between their
+/// heights (once: up one way, down the other), each chest's opening, and
 /// the survey's stops once arrived (each a walk of twice `SURVEY_COVER`, an estimate). The trip's
 /// overrun cap is a multiple of it, so the survey has its own budget.
 pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
@@ -519,7 +536,9 @@ pub fn cost(rules: &Rules, s: &Seen, feet: Cell) -> f64 {
     let chests: f64 = rule.map_or(0.0, |r| r.tables.iter().map(|(_, n)| n).sum());
     let stops = f64::from(rule.map_or(0, |r| r.survey));
     let d = &rules.detour;
+    let rise = f64::from((s.centre.1 - feet.1).abs());
     flat(feet, s.centre) * d.ticks_per_block * d.legs
+        + rise * d.ticks_per_rise
         + chests.ceil() * d.open_ticks
         + stops * 2.0 * SURVEY_COVER * d.ticks_per_block
 }
@@ -764,6 +783,11 @@ impl StructuresState {
     /// purpose (smoke 47151088280: every deck dig was cut within 40 ticks, "trapped in water;
     /// cut dig", and the hole never opened). Only a water trap waits for them.
     pub fn in_deck_work(&self, task: &Task) -> bool {
+        // Wall 12a: a fetch diving to its chest (or stepping into the water for it) is in the
+        // water on purpose too; its own air check brings it up.
+        if matches!(task, Task::Fetch(f) if f.0.dive.is_some() || f.0.plunge.is_some()) {
+            return true;
+        }
         let Some((deck, chest)) = self.deck else {
             return false;
         };
@@ -792,8 +816,17 @@ pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
         f64::from(chest.1) + 0.5,
         f64::from(chest.2) + 0.5,
     ];
+    let dist = |eye: [f64; 3]| {
+        (0..3)
+            .map(|i| (eye[i] - centre[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
     let mut best: Option<(f64, Cell, Cell)> = None;
-    for dy in 0..=3 {
+    // Wall 12a: the deck may lie deeper over the chest than a floating body reaches (wreck-
+    // treasure's supply chest, 5 blocks under its deck): a dive down the hole's column reaches it,
+    // so a deck up to `MAX_DIVE_DEPTH` over the chest counts when a cell of its column does.
+    for dy in 0..=crate::stash::MAX_DIVE_DEPTH {
         for dx in -1..=1 {
             for dz in -1..=1 {
                 let wc = (chest.0 + dx, chest.1 + dy, chest.2 + dz);
@@ -804,18 +837,28 @@ pub fn deck_over(w: &World, chest: Cell) -> Option<(Cell, Cell)> {
                 if !wood(d) || at((d.0, d.1 + 1, d.2)) != Some(BlockKind::Air) {
                     continue;
                 }
-                let eye = [
-                    f64::from(wc.0) + 0.5,
-                    f64::from(wc.1) + FLOAT_EYE,
-                    f64::from(wc.2) + 0.5,
-                ];
-                let r = (0..3)
-                    .map(|i| (eye[i] - centre[i]).powi(2))
-                    .sum::<f64>()
-                    .sqrt();
-                if r > crate::walk::REACH {
-                    continue;
+                let x = f64::from(wc.0) + 0.5;
+                let z = f64::from(wc.2) + 0.5;
+                let float = dist([x, f64::from(wc.1) + FLOAT_EYE, z]);
+                // The column's cells under `wc`, water all the way, a body's height of water
+                // at each: the nearest a diving body's eyes come to the chest.
+                let mut dive = f64::INFINITY;
+                let mut y = wc.1 - 1;
+                while y >= chest.1 - 1
+                    && at((wc.0, y, wc.2)) == Some(BlockKind::Water)
+                    && at((wc.0, y + 1, wc.2)) == Some(BlockKind::Water)
+                {
+                    dive = dive.min(dist([x, f64::from(y) + physics::EYE_HEIGHT, z]));
+                    y -= 1;
                 }
+                let r = if float <= crate::walk::REACH {
+                    float
+                } else if dive <= crate::walk::REACH - crate::stash::DIVE_REACH_MARGIN {
+                    // A dive is dearer than a float: ranked after every floating cell.
+                    crate::walk::REACH + dive
+                } else {
+                    continue;
+                };
                 if best.is_none_or(|(b, ..)| r < b) {
                     best = Some((r, wc, d));
                 }
@@ -2022,6 +2065,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let d = decide(&r, s, feet, &lacking);
         let Decision::Take { value, cost } = &d else {
@@ -2029,15 +2073,20 @@ mod tests {
         };
         assert!(value.ticks > *cost, "{} > {cost}", value.ticks);
         assert!(value.take.contains(&(ItemKind::FlintAndSteel, 64)));
-        // The walk there and back, one chest, and the ruin's 2 survey stops of 16 blocks each.
+        // The walk there and back, the climb to the ruin's centre (wall 15), one chest, and the
+        // ruin's 2 survey stops of 16 blocks each.
+        let rise = f64::from((s.centre.1 - feet.1).abs()) * r.detour.ticks_per_rise;
+        let plane = flat(feet, s.centre) * 6.0 * 2.0;
         assert!(
-            (cost - (60.0 * 6.0 * 2.0 + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
-            "{cost}"
+            (cost - (plane + rise + 100.0 + 2.0 * 16.0 * 6.0)).abs() < 1.0,
+            "{cost}: plane {plane}, rise {rise}, centre {:?}",
+            s.centre
         );
         let past = Want {
             held: BTreeMap::new(),
             food: 40,
             reached: Some(Stage::Nether),
+            hungry: true,
         };
         assert!(matches!(
             decide(&r, s, feet, &past),
@@ -2059,6 +2108,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let v = value(&r, &seen[0], &lacking);
         assert!(v.take.contains(&(ItemKind::IronNugget, 64)), "{:?}", v.take);
@@ -2083,6 +2133,7 @@ mod tests {
         );
         let lacking = Want {
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
             ..Want::default()
         };
         assert!(matches!(
@@ -2097,6 +2148,7 @@ mod tests {
             held,
             food: 40,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let near = read(
             &r,
@@ -2105,6 +2157,57 @@ mod tests {
         );
         let v = value(&r, &near[0], &full);
         assert_eq!(v.ticks, 0.0, "{v:?}");
+    }
+
+    /// Wall 13 and the director's rule of Dec 4: a structure's food counts only while the bot is
+    /// hungry, or once the ready stocking has begun (gear reached), never on a full stomach
+    /// before it.
+    #[test]
+    fn food_counts_only_when_hungry_or_stocking() {
+        let r = rules().unwrap();
+        let near = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((20, 70, 0)),
+        );
+        let food = |want: &Want| {
+            value(&r, &near[0], want)
+                .parts
+                .iter()
+                .any(|(n, t)| n == "food" && *t > 0.0)
+        };
+        let at = |reached: Stage, hungry: bool| Want {
+            reached: Some(reached),
+            hungry,
+            ..Want::default()
+        };
+        assert!(!food(&at(Stage::StonePickaxe, false)), "full, before gear");
+        assert!(food(&at(Stage::StonePickaxe, true)), "hungry, before gear");
+        assert!(food(&at(Stage::Gear, false)), "stocking, from gear");
+        assert!(
+            !food(&at(Stage::Ready, true)),
+            "past ready: nothing to stock"
+        );
+    }
+
+    /// Wall 15: a structure far over the feet (a ruin at the surface, the bot in a cave) costs
+    /// its climb, so a trip that looked cheap on the plane is weighed with the stairs up.
+    #[test]
+    fn a_structure_over_a_cave_costs_its_climb() {
+        let r = rules().unwrap();
+        let near = read(
+            &r,
+            memory::structures::OVERWORLD,
+            &portal_markers((20, 70, 0)),
+        );
+        let s = &near[0];
+        let level = cost(&r, s, (s.centre.0 - 100, s.centre.1, s.centre.2));
+        let deep = cost(&r, s, (s.centre.0 - 100, s.centre.1 - 50, s.centre.2));
+        assert!(
+            (deep - level - 50.0 * r.detour.ticks_per_rise).abs() < 1e-6,
+            "{level} {deep}"
+        );
+        assert!(r.detour.ticks_per_rise > 0.0);
     }
 
     #[test]
@@ -2142,6 +2245,7 @@ mod tests {
             &seen[0],
             &Want {
                 reached: Some(Stage::StonePickaxe),
+                hungry: true,
                 food: 40,
                 ..Want::default()
             },
@@ -2192,6 +2296,7 @@ mod tests {
             held: BTreeMap::new(),
             food: 0,
             reached: Some(Stage::StonePickaxe),
+            hungry: true,
         };
         let iron = |m: &[Marker]| {
             let seen = read(&r, "minecraft:overworld", m);
