@@ -22,6 +22,7 @@ pub mod barter;
 // >>> E8 (issue 20, the bow line)
 pub mod bow;
 pub mod cache; // recovery (81): the pickaxe cache
+pub mod spawn_bed; // recovery (81): the bed at the work
 // <<< E8
 // >>> potions (issue 85)
 pub mod brew;
@@ -2005,6 +2006,14 @@ impl Plan {
             "the run's bed counts (issue 79)".to_owned(),
         );
         // <<< beds (79)
+        // >>> recovery (81): the bed at the work's counts, once.
+        let home = self.spawn_bed_counts();
+        self.note(
+            at,
+            home,
+            "the run's bed at the work counts (issue 81)".to_owned(),
+        );
+        // <<< recovery (81)
         // >>> seeded (gen): the seeded cells no source of this run ever admitted.
         if self.seeded.told.is_some() {
             self.note(
@@ -2191,6 +2200,20 @@ impl Plan {
                         String::new()
                     };
                     self.stalls += 1;
+                    // >>> 85 (wall 24): a stalled smelt drops the batch it was collecting, or the
+                    // next choice collects it again for ever (race 47472584550 b02: "collect 6
+                    // CookedBeef" stalled 16 times, ~24,000 ticks; a furnace emptied by another
+                    // bot, or lost, holds no count to come).
+                    if matches!(self.task, Task::Smelt(_))
+                        && let Some((furnace, result, count)) = self.batch.take()
+                    {
+                        self.note(
+                            tick,
+                            "smelt collect dropped: stalled".to_owned(),
+                            format!("{count} {result:?} at {furnace:?} never came"),
+                        );
+                    }
+                    // <<< 85
                     self.task = Task::Idle;
                     self.retry_at = tick;
                     self.failed_in_row += 1;

@@ -5,8 +5,8 @@ type: reference
 tags: [smelting, furnace, window, sim, plan, parity]
 aliases: [furnace, Furnace, smelt, Smelt, SmeltStage, container_set_data, furnace window, cook, fuel, burn order, lit, smelt rows, half rows]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@4afa88f clojurecraft@be85a92
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@19b2b0f clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/furnace.rs#pub fn tick(&mut self) -> bool {"
   - "ruststeve:crates/sim/src/survival.rs#fn furnace_quick_move(&mut self, i: usize, l: Loc, stack: Stack) {"
@@ -51,7 +51,7 @@ Issue 13a. The furnace is the first window whose slots change on their own: the 
 ## Limits
 - Experience from a take is an orb entity, not in the outcome class.
 - A furnace broken with items in it does not drop them in the model.
-- The batch left cooking is remembered by the planner and collected first ([[fuel-and-smelt-needs]]).
+- The batch left cooking is remembered by the planner and collected first ([[fuel-and-smelt-needs]]); a collect the watchdog cuts for no progress drops the batch, so an emptied furnace is not collected for ever (noted "smelt collect dropped: stalled", potions wall 24).
 
 ## See also
 - [[crafting-window]] - the click rules the smelt task shares.

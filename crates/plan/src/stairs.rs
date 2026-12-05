@@ -261,6 +261,10 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
         ) {
             return Some(format!("a chest at {c:?}"));
         }
+        // The bed at the work (approach 10): dug, the respawn point goes with it.
+        if crate::bed::is_bed_block(kind(w, *c)) {
+            return Some(format!("a bed at {c:?}"));
+        }
         // <<< recovery (81)
         // Issue 19f: a block broken that hides a silverfish wakes it and its neighbours.
         if infested(kind(w, *c)) {

@@ -147,6 +147,12 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Second failure, same cause:** race 47506728655 (the same snapshot, 2f4bb4c9, the room made only before the crafts): b05 walked to the garden at (576, 57, 1342) and dug wart five times from 15,860, each "failed: Uncollected" with the drop at its feet; its pack held 34 kinds, every main slot.
 - **Fix (85j):** `brew_room`, asked first in `brew_gather`, `wart_walk` and `brew_mix`, drops the largest filler stack while fewer than `BREW_FREE_SLOTS` (2) main slots are free (`room_slot`: soul sand, sand, red sand, gravel), at most `BREW_ROOM_DROPS` (8) a run (race 47511076420, 2x8 on 373d46c1: the drop fired on 14 of 16 bots, 9 spent all four, two ways: a drop the tick a walk began never landed, and dropped bridging dirt came back; the filler is now soul sand, sand, red sand and gravel only, never a building block), noted "brewing: a slot made, drop <n> <kind>". Tests `a_full_pack_drops_filler_before_the_stand`, `a_full_pack_drops_filler_before_the_wart` (crates/plan/tests/cream.rs).
 
+## Wall 24. A smelt collect that never comes is collected for ever (85i)
+- **Needs:** a batch left cooking is collected once it is done, and given up when it cannot come.
+- **Recorded failure:** race 47472584550 b02: "collect 6 CookedBeef" began, stalled at the watchdog's `STALL_TICKS` (1200) with no progress, and began again, 16 times, about 24,000 ticks. The furnace was emptied (by another bot, or the batch lost), so the count it waited for never showed.
+- **Cause:** the watchdog cut the smelt but left `Plan::batch` set, and the next choice collects a remembered batch first.
+- **Fix:** a smelt cut by the watchdog drops its batch, noted "smelt collect dropped: stalled". Test `a_stalled_collect_drops_its_batch` (crates/plan/tests/collect.rs).
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.
