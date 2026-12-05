@@ -1634,11 +1634,9 @@ impl Plan {
         let start = crate::explore::quarter(self.heading);
         let filler = path::bridge_blocks(w);
         let mut refused: Vec<String> = Vec::new();
-        // Up to four corners a look: a leg with no way is skipped to the next.
-        for _ in 0..4 {
-            if self.barter.search_legs >= r.search_legs {
-                break;
-            }
+        // One corner a look: a leg with no way is skipped to the next corner at the next look
+        // (dev race 47500423523: four corners a look spent all 24 in 1,800 ticks).
+        {
             let n = self.barter.search_legs;
             let dir = spiral_dir(start, n);
             let len = r.search_leg * (1 + i32::try_from(n / 2).unwrap_or(i32::MAX / 2));
@@ -1660,11 +1658,16 @@ impl Plan {
                     Walk::new(to, goal, Arrive::Goal, tick)
                 };
                 walk.more.shun = true;
-                let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+                // A partial far route is a way: it ends nearer (dev race 47500423523: every far
+                // leg of 48 or more found only a partial route), as the structure detour's does.
+                let routed = walk.route_now(w, tick);
+                let found = routed
+                    && (walk.route == Some(path::Status::Found)
+                        || (far && walk.route == Some(path::Status::Partial)));
                 self.expanded += walk.expanded;
                 let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
                 let low = crate::fortress_search::route_lowest(&walk)
-                    .is_some_and(|lo| lo < fr.walk_floor);
+                    .is_some_and(|lo| lo < fr.walk_floor.min(feet.1));
                 let ok = found
                     && !low
                     && if far {
