@@ -129,6 +129,9 @@ pub struct BarterRules {
     pub search_leg: i32,
     /// Chunk columns round the feet read for a bastion's markers by the search.
     pub search_columns: i32,
+    /// Wall 29: hunger points of safe food held (`eat::food_points`) below which no search leg
+    /// is begun: the search is a long walk away from any food.
+    pub search_food: i32,
 }
 
 impl Default for BarterRules {
@@ -198,6 +201,7 @@ impl Default for BarterRules {
             search_legs: 24,
             search_leg: 48,
             search_columns: 8,
+            search_food: 0,
         }
     }
 }
@@ -1636,6 +1640,25 @@ impl Plan {
             || crate::endermen::pickaxe_uses_left(w) <= 0
             || !self.barter_quiet(w, tick, r)
         {
+            return None;
+        }
+        // Wall 29: no leg begun without food for it (dev race 47522600438 lane 1 ate its last
+        // mutton on the search and held in cover at health 7.9, food 17, for 20,000 ticks).
+        let food = self
+            .table
+            .as_ref()
+            .map_or(0, |t| crate::eat::food_points(w, &t.survival));
+        if food < r.search_food {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "search food",
+                "barter bastion search held: food".to_owned(),
+                format!(
+                    "{food} food points held, {} wanted for a leg",
+                    r.search_food
+                ),
+            );
             return None;
         }
         if let Some(s) = self.bastion_seen(w, r.search_columns) {

@@ -1986,6 +1986,8 @@ fn search_planner(w: &mut World) -> Plan {
     w.inventory
         .slots
         .insert(20, (ItemKind::BlazeRod, plan::RODS_WANTED));
+    // The rods_7 snapshot's food: 3 cooked mutton, 18 points (wall 29's line is 12).
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 3));
     p
 }
 
@@ -2025,6 +2027,22 @@ fn a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral() {
         notes(&p)
     );
     assert_eq!(p.barter.search_legs, 2);
+}
+
+#[test]
+fn no_search_leg_without_food_for_it() {
+    // Wall 29: one cooked mutton (6 points) is under `search_food`: no leg, and it says so.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion search held: food"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
 }
 
 #[test]

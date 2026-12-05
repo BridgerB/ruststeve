@@ -186,3 +186,7 @@ In the same race no bastion was seen in 22,000 ticks by either lane: lane 1's sp
 ### 28. The spiral's corners ran away from the bot (fix in test, 2026-12-05)
 
 The lane 1 of wall 27: each leg ended early (`Deadline`, `NoProgress`), and the next was laid from the last one's unreached end, so the corners went out to 960 blocks while the bot stayed within about 200 of its start and saw only ground it had already seen. Fix: a look that finds the bot more than half a leg from its corner lays the next leg from the feet (`barter bastion search corner moved to the feet`). Test: `a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral` (its second look).
+
+### 29. The search walked the food away (fix in test, 2026-12-05)
+
+The lane 1 of wall 27 ate its last of 3 cooked mutton at tick 18,900 on the search's legs, and from 37,900 held in cover at health 7.9 and food 17 (`hold in cover: nothing to heal with`; regeneration wants 18) to the end. Fix: no leg is begun below `search_food` (12, two cooked mutton) hunger points of safe food held (`barter bastion search held: food`). Test: `no_search_leg_without_food_for_it`.
