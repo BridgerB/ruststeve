@@ -1952,3 +1952,63 @@ fn no_bastion_walk_without_gold_worn_or_with_a_brute_in_sight() {
         notes(&p)
     );
 }
+
+// --- the bastion search (wall 20) ---
+
+/// A barter-ready bot holding the race's rods, on open ground with no bastion seen.
+fn search_planner(w: &mut World) -> Plan {
+    let p = bastion_planner(w);
+    w.inventory
+        .slots
+        .insert(20, (ItemKind::BlazeRod, plan::RODS_WANTED));
+    p
+}
+
+#[test]
+fn spiral_legs_turn_a_quarter_each() {
+    assert_eq!(barter::spiral_dir((0, 1), 0), (0, 1));
+    assert_eq!(barter::spiral_dir((0, 1), 1), (-1, 0));
+    assert_eq!(barter::spiral_dir((0, 1), 2), (0, -1));
+    assert_eq!(barter::spiral_dir((0, 1), 3), (1, 0));
+    assert_eq!(barter::spiral_dir((0, 1), 4), (0, 1));
+}
+
+#[test]
+fn a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral() {
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(
+        noted(&p, "barter bastion search leg toward"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.search_legs, 1);
+    // The first corner is a leg's length along the heading from the feet.
+    let at = p.barter.search_at.unwrap_or_default();
+    assert_eq!((at[0], at[2]), (B[0], B[2] + 48), "{at:?}");
+}
+
+#[test]
+fn no_search_with_a_bastion_seen_without_rods_or_switched_off() {
+    // A bastion seen: the walk to it, not the search.
+    let mut w = bastion_world();
+    let mut p = search_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // No rods: no search (the blaze stage comes first).
+    let mut w = floor_world(B);
+    let mut p = bastion_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // Switched off.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    let mut t = (*table_open()).clone();
+    t.barter.bastion_search = false;
+    p.table = Some(Arc::new(t));
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+}

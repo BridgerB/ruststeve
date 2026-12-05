@@ -113,6 +113,14 @@ pub struct BarterRules {
     pub bastion_walks: u32,
     pub bastion_near: f64,
     pub bastion_every: u64,
+    /// Wall 20: a barter-ready bot with no bastion seen searches for one by sight.
+    pub bastion_search: bool,
+    /// Search legs begun in a run at most.
+    pub search_legs: u32,
+    /// The first leg's length in blocks; the spiral grows a leg every second turn.
+    pub search_leg: i32,
+    /// Chunk columns round the feet read for a bastion's markers by the search.
+    pub search_columns: i32,
 }
 
 impl Default for BarterRules {
@@ -175,6 +183,10 @@ impl Default for BarterRules {
             bastion_walks: 6,
             bastion_near: 12.0,
             bastion_every: 200,
+            bastion_search: false,
+            search_legs: 24,
+            search_leg: 48,
+            search_columns: 8,
         }
     }
 }
@@ -954,6 +966,14 @@ pub struct BarterState {
     pub bastion_walks: u32,
     #[serde(default)]
     pub bastion_looked: Option<u64>,
+    /// Wall 20's search: legs begun, the last leg's target (the spiral's corner) and the tick
+    /// the search last looked.
+    #[serde(default)]
+    pub search_legs: u32,
+    #[serde(default)]
+    pub search_at: Option<[i32; 3]>,
+    #[serde(default)]
+    pub search_looked: Option<u64>,
     pub started: Option<u64>,
     pub starts: u32,
     /// The last end, its tick and reason.
@@ -1039,6 +1059,21 @@ fn in_nether(w: &World) -> bool {
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+/// A bastion's centre cell as a point (the cell's middle on the plane).
+fn bastion_centre(s: &crate::structures::Seen) -> [f64; 3] {
+    [
+        f64::from(s.centre.0) + 0.5,
+        f64::from(s.centre.1),
+        f64::from(s.centre.2) + 0.5,
+    ]
+}
+
+/// Wall 20's spiral: leg `n`'s direction on the plane, `start` turned a quarter for each leg
+/// before it ((dx, dz) to (-dz, dx)).
+pub fn spiral_dir(start: (i32, i32), n: u32) -> (i32, i32) {
+    (0..n % 4).fold(start, |(dx, dz), _| (-dz, dx))
 }
 
 impl Plan {
@@ -1204,6 +1239,9 @@ impl Plan {
                 return c;
             }
             if let Some(c) = self.barter_bastion(w, tick, &r) {
+                return Some(c);
+            }
+            if let Some(c) = self.barter_bastion_search(w, tick, &r) {
                 return Some(c);
             }
             return self.boots_rule(w, tick, &r);
@@ -1424,30 +1462,8 @@ impl Plan {
         }
         let rules = self.structures.rules.clone()?;
         let body = w.body?;
-        let dim = w.dimension.as_ref()?.name.clone();
-        let at = path::feet_cell(body.pos);
-        let markers = w
-            .memory
-            .markers_near(&dim, at.0 >> 4, at.2 >> 4, rules.detour.look_columns);
-        let centre = |s: &crate::structures::Seen| {
-            [
-                f64::from(s.centre.0) + 0.5,
-                f64::from(s.centre.1),
-                f64::from(s.centre.2) + 0.5,
-            ]
-        };
-        let best = crate::structures::read(&rules, &dim, &markers)
-            .into_iter()
-            .filter(|s| {
-                s.kind == crate::structures::StructureKind::Bastion
-                    && s.confidence >= rules.detour.bar
-            })
-            .min_by(|a, b| {
-                dist(centre(a), body.pos)
-                    .total_cmp(&dist(centre(b), body.pos))
-                    .then(a.anchor.cmp(&b.anchor))
-            })?;
-        let c = centre(&best);
+        let best = self.bastion_seen(w, rules.detour.look_columns)?;
+        let c = bastion_centre(&best);
         let d = dist(c, body.pos);
         if d <= r.bastion_near {
             return None;
@@ -1504,6 +1520,161 @@ impl Plan {
                 None
             }
         }
+    }
+
+    /// The nearest bastion memory's markers make at the detour's confidence bar, within
+    /// `columns` chunk columns of the feet (`structures::read`, the shared seen path: markers
+    /// seen with an exposed face only).
+    fn bastion_seen(&self, w: &World, columns: i32) -> Option<crate::structures::Seen> {
+        let rules = self.structures.rules.clone()?;
+        let body = w.body?;
+        let dim = w.dimension.as_ref()?.name.clone();
+        let at = path::feet_cell(body.pos);
+        let markers = w.memory.markers_near(&dim, at.0 >> 4, at.2 >> 4, columns);
+        crate::structures::read(&rules, &dim, &markers)
+            .into_iter()
+            .filter(|s| {
+                s.kind == crate::structures::StructureKind::Bastion
+                    && s.confidence >= rules.detour.bar
+            })
+            .min_by(|a, b| {
+                dist(bastion_centre(a), body.pos)
+                    .total_cmp(&dist(bastion_centre(b), body.pos))
+                    .then(a.anchor.cmp(&b.anchor))
+            })
+    }
+
+    /// Wall 20, the bastion search by sight: a bot ready to barter at a bastion (a piglin-safe
+    /// piece worn, a pickaxe held, the race's rods held, short of its pearls, quiet) with no
+    /// bastion's markers seen within `search_columns` walks a square spiral of legs out from
+    /// where the search began, the first along the lane's heading, `search_leg` blocks and one
+    /// leg longer every second turn, so each leg opens new ground to the eye (a look's rays
+    /// reach 128 in open air). A leg is a plain route over open ground, else a far walk with
+    /// the fortress search's bridges (`fortress_search::rules`), at the band's height; a leg
+    /// with neither is skipped to the next corner. Looked at once a `bastion_every`, between
+    /// tasks or at a travel leg's first step, `search_legs` legs a run. Notes: `barter bastion
+    /// search leg`, `... no way`, `... found`.
+    fn barter_bastion_search(&mut self, w: &World, tick: u64, r: &BarterRules) -> Option<Controls> {
+        if !r.bastion_search
+            || !in_nether(w)
+            || self.barter.search_legs >= r.search_legs
+            || self.barter_task_in_hand()
+            || !matches!(self.task, Task::Idle | Task::Explore(_) | Task::Stairs(_))
+            || self
+                .barter
+                .search_looked
+                .is_some_and(|at| tick < at + r.bastion_every)
+        {
+            return None;
+        }
+        self.barter.search_looked = Some(tick);
+        if !safe_armour(w)
+            || craft::count(w, ItemKind::EnderPearl) >= self.pearls_wanted()
+            || craft::count(w, ItemKind::BlazeRod) < crate::RODS_WANTED
+            || crate::endermen::pickaxe_uses_left(w) <= 0
+            || !self.barter_quiet(w, tick, r)
+        {
+            return None;
+        }
+        if let Some(s) = self.bastion_seen(w, r.search_columns) {
+            if self.barter.search_legs > 0 {
+                self.barter_note(
+                    tick,
+                    r.note_every,
+                    "bastion search found",
+                    format!("barter bastion search found a bastion at {:?}", s.centre),
+                    format!(
+                        "confidence {:.2} after {} legs",
+                        s.confidence, self.barter.search_legs
+                    ),
+                );
+            }
+            return None;
+        }
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let fr = crate::fortress_search::rules(self);
+        let y = crate::fortress_search::band_y(feet.1, fr.band);
+        let start = crate::explore::quarter(self.heading);
+        let filler = path::bridge_blocks(w);
+        let mut refused: Vec<String> = Vec::new();
+        // Up to four corners a look: a leg with no way is skipped to the next.
+        for _ in 0..4 {
+            if self.barter.search_legs >= r.search_legs {
+                break;
+            }
+            let n = self.barter.search_legs;
+            let dir = spiral_dir(start, n);
+            let len = r.search_leg * (1 + i32::try_from(n / 2).unwrap_or(i32::MAX / 2));
+            let corner = self.barter.search_at.unwrap_or([feet.0, y, feet.2]);
+            let target = [corner[0] + dir.0 * len, y, corner[2] + dir.1 * len];
+            self.barter.search_legs += 1;
+            self.barter.search_at = Some(target);
+            let to = cell(target);
+            let goal = Goal::Plane {
+                pos: to,
+                range: f64::from(fr.reach - 1),
+            };
+            for far in [false, true] {
+                let mut walk = if far {
+                    let mut walk = Walk::far_to(to, goal, tick);
+                    walk.more.keep = Some(fr.keep);
+                    walk
+                } else {
+                    Walk::new(to, goal, Arrive::Goal, tick)
+                };
+                walk.more.shun = true;
+                let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+                self.expanded += walk.expanded;
+                let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
+                let low = crate::fortress_search::route_lowest(&walk)
+                    .is_some_and(|lo| lo < fr.walk_floor);
+                let ok = found
+                    && !low
+                    && if far {
+                        bridges <= fr.far_bridges && bridges <= filler - fr.keep
+                    } else {
+                        bridges == 0
+                    };
+                if ok {
+                    self.walks += 1;
+                    self.note(
+                        tick,
+                        format!("barter bastion search leg toward {target:?}"),
+                        format!(
+                            "leg {} of {}, {len} blocks on {dir:?}, {} by {}, {bridges} to bridge",
+                            self.barter.search_legs,
+                            r.search_legs,
+                            walk.waypoints.as_ref().map_or(0, Vec::len),
+                            if far { "far walk" } else { "walk" }
+                        ),
+                    );
+                    self.barter_begin(
+                        tick,
+                        Task::Explore(walk),
+                        "barter bastion search".to_owned(),
+                    );
+                    return Some(Controls::default());
+                }
+                refused.push(format!(
+                    "{target:?} {}: {}",
+                    if far { "far" } else { "open" },
+                    if low {
+                        "dips under the floor".to_owned()
+                    } else if found {
+                        format!("{bridges} to bridge ({filler} filler)")
+                    } else {
+                        format!("{:?}", walk.route)
+                    }
+                ));
+            }
+        }
+        self.note(
+            tick,
+            "barter bastion search leg: no way".to_owned(),
+            refused.join("; "),
+        );
+        None
     }
 
     /// Row 11, open: the nearest calm piglin within `start_near` but past `give_reach` walked to

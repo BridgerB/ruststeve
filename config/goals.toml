@@ -1724,6 +1724,16 @@ bastion = true
 bastion_walks = 6
 bastion_near = 12.0
 bastion_every = 200
+# Wall 20, the bastion search by sight (docs/problems/barter.md): a barter-ready bot holding the
+# race's rods with no bastion's markers seen walks a square spiral of legs. A look's rays reach
+# 128 blocks in open air, so legs of 48 growing by 48 every second turn keep each new strip of
+# ground within sight of the last. 24 legs reach about 576 blocks out: typecraft's nearest
+# bastions lie 455 and 512 blocks from its rods_7 bot (RCON locate, probe 47493082225,
+# development knowledge only: no code reads it). 8 columns is 128 blocks, a look's reach.
+bastion_search = true
+search_legs = 24
+search_leg = 48
+search_columns = 8
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No
