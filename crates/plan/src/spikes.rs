@@ -1094,8 +1094,8 @@ pub fn pillar_wants(w: &World, st: &SpikeState, a: &Approach) -> i32 {
 }
 
 // >>> pumpkin (issue 80, wall 7)
-/// The approach columns of the crystals left that stand 2 or more over the ground of all four
-/// sides and are no stub on record: a pillar of the bot's own from before a resume (the plan's
+/// The approach columns of the crystals left that stand 2 or more over the ground of every side
+/// but the spike's and are no stub on record: a pillar of the bot's own from before a resume (the plan's
 /// stub records are not in a snapshot). Race 47545750288 and its 31 paired lanes, from the
 /// wearer's `crystals_1`: the caged crystal's approaches had their feet on such stubs at y 68 to
 /// 72 over ground at 63, every walk to them was refused ("spikes: no way to", about 90 a lane),
@@ -1118,14 +1118,16 @@ pub fn stubs_seen(w: &World, st: &SpikeState, pos: [f64; 3]) -> Vec<(i32, i32, i
             {
                 continue;
             }
+            // The spike's own side is no ground beside the stub (its obsidian stands over it).
             let sides: Option<Vec<i32>> = Axis::ALL
                 .iter()
-                .map(|s| {
-                    let (dx, dz) = s.step();
-                    ground(w, x + dx, z + dz, a.foot.1)
+                .map(|s| s.step())
+                .filter(|(dx, dz)| {
+                    kind(w, (x + dx, a.foot.1 - 1, z + dz)) != Some(BlockKind::Obsidian)
                 })
+                .map(|(dx, dz)| ground(w, x + dx, z + dz, a.foot.1))
                 .collect();
-            let Some(sides) = sides else {
+            let Some(sides) = sides.filter(|v| v.len() >= 2) else {
                 continue;
             };
             if sides.iter().all(|g| *g <= a.foot.1 - 2)
