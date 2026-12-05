@@ -141,10 +141,11 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Fix:** `Eat::step` closes the window when the hold waits on it with no click in flight (a meal never needs a window), noted "eat: a window left open closed". Test `eat::tests::a_window_left_open_is_closed_for_the_meal`.
 
 ## Wall 25. The stand is crafted into a full pack (85j)
-- **Needs:** the stand's craft (and the powder's) has a main slot for its result.
+- **Needs:** the brewing's pick-ups (wart, cream) and crafts (the stand, the powder) have a main slot.
 - **Recorded failure:** race 47498003106 (1x8 from the rods_7 snapshot of race 47489242928 lane 1, the table-and-bottle lineage, woodhold 2df22182): b03 dug wart at 7,160 (the garden at (576, 57, 1347)), placed its table, and failed "craft brewing_stand failed: StaleWindow" 9 times from 7,400 to 10,120, then capped. The first stand craft of any real bot. why-probe 47503598438 at 7,460: main slots 9 to 44 all held (33 kinds: 4 unstackable water bottles, 62 soul sand, 64 gravel, 58 dirt, 36 sand, 12 white wool...); a nether brick picked up at 7,440, 40 ticks into the craft, took the last slot.
 - **Cause:** the craft's take (a shift-click of the result) into a full pack changes nothing, so no reply comes; three misses fail `StaleWindow`. The keep rule (`Plan::equip`) never ran: it stops while a window is up, and before the craft every junk kind was one stack over its kept count (gravel 64 kept 16, dirt 58 kept 16) and it drops whole stacks only; the wool is the bed's.
-- **Fix (85j):** `brew_mix` first drops the largest filler stack while fewer than `BREW_FREE_SLOTS` (2) main slots are free (`room_slot`; never the stand's stones), at most `BREW_ROOM_DROPS` (4) a run, noted "brewing: a slot made, drop <n> <kind>". Test `a_full_pack_drops_filler_before_the_stand` (crates/plan/tests/cream.rs).
+- **Second failure, same cause:** race 47506728655 (the same snapshot, 2f4bb4c9, the room made only before the crafts): b05 walked to the garden at (576, 57, 1342) and dug wart five times from 15,860, each "failed: Uncollected" with the drop at its feet; its pack held 34 kinds, every main slot.
+- **Fix (85j):** `brew_room`, asked first in `brew_gather`, `wart_walk` and `brew_mix`, drops the largest filler stack while fewer than `BREW_FREE_SLOTS` (2) main slots are free (`room_slot`; never the stand's stones), at most `BREW_ROOM_DROPS` (4) a run, noted "brewing: a slot made, drop <n> <kind>". Tests `a_full_pack_drops_filler_before_the_stand`, `a_full_pack_drops_filler_before_the_wart` (crates/plan/tests/cream.rs).
 
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.

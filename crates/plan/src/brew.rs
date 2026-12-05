@@ -1363,6 +1363,9 @@ impl crate::Plan {
         if self.potions.tasks >= LEG_TASKS || crate::cover::unsafe_to_work(w).is_some() {
             return None;
         }
+        if let Some(t) = self.brew_room(w, tick) {
+            return Some(t);
+        }
         // Issue 85i (wall 23): no gather walk under `engage_health`; the heal comes first
         // (race 47482637798 lane 0: 9 wart walks began at 7.6 health or less beside a spawner
         // with up to 18 blazes; b07 began one at 1.0 and died on it).
@@ -2585,6 +2588,9 @@ impl crate::Plan {
         tick: u64,
     ) -> Option<Task> {
         use data::BlockKind as B;
+        if let Some(t) = self.brew_room(w, tick) {
+            return Some(t);
+        }
         {
             let seen = seen_within(w, &[B::NetherWart], reach);
             match self.walk_to_dig(w, &seen, tick) {
@@ -2633,12 +2639,11 @@ impl crate::Plan {
         self.brew_mix(w, water, awkward, tick)
     }
 
-    /// The stand found or placed, then the brews: on safe ground only.
-    fn brew_mix(&mut self, w: &World, water: i32, awkward: i32, tick: u64) -> Option<Task> {
-        use data::BlockKind as B;
-        // Issue 85j (wall 25): room for the crafts' results first. The keep rule drops only
-        // whole stacks over their kept counts and never with a window up, so a pack of single
-        // filler stacks stays full and a craft's take draws no reply.
+    /// Issue 85j (wall 25): room in the pack for the brewing's pick-ups and crafts' results. The
+    /// keep rule drops only whole stacks over their kept counts and never with a window up, so a
+    /// pack of single filler stacks stays full: a wart dug lies at the feet uncollected (race
+    /// 47506728655 b05, five digs) and a craft's take draws no reply (47498003106 b03).
+    fn brew_room(&mut self, w: &World, tick: u64) -> Option<Task> {
         if crate::base::free_slots(w) < BREW_FREE_SLOTS
             && self.potions.room_drops < BREW_ROOM_DROPS
             && tick >= self.potions.room_at
@@ -2656,15 +2661,24 @@ impl crate::Plan {
                 mode: 4,
             });
             self.note(
-                tick,
-                format!("brewing: a slot made, drop {n} {kind:?}"),
-                format!(
-                    "{} main slots free, {BREW_FREE_SLOTS} kept for the crafts; drop {} of {BREW_ROOM_DROPS}",
-                    crate::base::free_slots(w),
-                    self.potions.room_drops
-                ),
-            );
+            tick,
+            format!("brewing: a slot made, drop {n} {kind:?}"),
+            format!(
+                "{} main slots free, {BREW_FREE_SLOTS} kept for the brewing; drop {} of {BREW_ROOM_DROPS}",
+                crate::base::free_slots(w),
+                self.potions.room_drops
+            ),
+        );
             return Some(Task::Idle);
+        }
+        None
+    }
+
+    /// The stand found or placed, then the brews: on safe ground only.
+    fn brew_mix(&mut self, w: &World, water: i32, awkward: i32, tick: u64) -> Option<Task> {
+        use data::BlockKind as B;
+        if let Some(t) = self.brew_room(w, tick) {
+            return Some(t);
         }
         let rods = craft::count(w, ItemKind::BlazeRod);
         let Some(stand) = self.near_block(w, B::BrewingStand, tick) else {

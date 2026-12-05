@@ -663,6 +663,32 @@ fn a_full_pack_drops_filler_before_the_stand() {
     );
 }
 
+/// Issue 85j (wall 25): wart in sight and no main slot free (race 47506728655 b05: five wart
+/// digs, every drop left at the feet): a filler stack is dropped before the wart walk.
+#[test]
+fn a_full_pack_drops_filler_before_the_wart() {
+    let mut w = nether();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (6, 64, 0),
+        state: state(BlockKind::NetherWart),
+    }));
+    w.inventory.slots.insert(41, (ItemKind::SoulSand, 62));
+    for s in 9..=44 {
+        w.inventory.slots.entry(s).or_insert((ItemKind::Quartz, 1));
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: a slot made, drop 62 SoulSand")),
+        "{all:#?}"
+    );
+}
+
 /// Issue 85d: waiting for a table with a stem held, the brewing makes planks of it (the home
 /// leg's warped stems are the Nether's wood), noted.
 #[test]
