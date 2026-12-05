@@ -1820,6 +1820,52 @@ impl Plan {
         RowStep::Task(Some(self.mine(w, blocks, depth, tick)))
     }
 
+    /// The switch off is a real off (issue 80c, docs/problems/pumpkin.md wall 4): with
+    /// `[end_kit] pumpkin = false`, a pumpkin already on the head (a wearer's snapshot) comes
+    /// off, then the iron helmet goes on, one shift-click each on `equip`'s clock (true when one
+    /// was sent). Called from `Plan::step` on every tick as well as from `equip`: in the End the
+    /// End's own steps return before `equip` runs, and race 47459206963's off lane kept the
+    /// pumpkin on for 40,000 ticks. Only a bot holding a carved pumpkin is touched, so a run
+    /// that never had one keeps `equip`'s own helmet rule. A refused click leaves the head as it
+    /// was, so it is tried again.
+    pub fn pumpkin_switch_off(&mut self, w: &World, tick: u64) -> bool {
+        if self.end_rules().pumpkin
+            || tick < self.equip_at
+            || w.window.is_some()
+            || w.click.is_some()
+            || w.inventory.carried.is_some()
+            || craft::count(w, ItemKind::CarvedPumpkin) == 0
+        {
+            return false;
+        }
+        let head = w.inventory.slots.get(&5).map(|(k, _)| *k);
+        let free = (9i16..=44).any(|s| !w.inventory.slots.contains_key(&s));
+        let helmet = w
+            .inventory
+            .slots
+            .iter()
+            .find(|(s, (k, _))| **s >= 9 && *k == ItemKind::IronHelmet)
+            .map(|(s, _)| *s);
+        let (slot, what) = match (head, helmet) {
+            (Some(ItemKind::CarvedPumpkin), _) if free => (5, "pumpkin off: the switch is off"),
+            (None, Some(s)) => (s, "helmet on: the switch is off"),
+            _ => return false,
+        };
+        self.equip_at = tick + crate::EQUIP_TICKS;
+        self.acts.push(Act::Click {
+            slot,
+            button: 0,
+            mode: 1,
+        });
+        let line = pumpkin_line(w);
+        self.note(
+            tick,
+            what.to_owned(),
+            format!("[end_kit] pumpkin = false; from slot {slot}; {line}"),
+        );
+        true
+    }
+
     /// The head's next click, on `equip`'s clock (true when one was sent): the helmet off and
     /// the pumpkin on, two shift-clicks: a carved pumpkin's quick move goes into slot 5 only when
     /// it is empty, and with the helmet there falls through to a main-hotbar move (its
@@ -1838,23 +1884,7 @@ impl Plan {
         };
         let free = (9i16..=44).any(|s| !w.inventory.slots.contains_key(&s));
         if !r.pumpkin {
-            // The switch off is a real off (issue 80c): a pumpkin already on the head (a
-            // wearer's snapshot) comes off once, so the off arm of a pair from one snapshot
-            // wears the helmet (`equip` puts it on next) and no disguise. Before, `pumpkin =
-            // false` left a worn pumpkin on, and every off arm ran disguised (STATE-80b). A
-            // refused click leaves it on the head, so it is tried again on `equip`'s clock.
-            if head != Some(ItemKind::CarvedPumpkin) || !free {
-                return false;
-            }
-            self.equip_at = tick + crate::EQUIP_TICKS;
-            self.acts.push(click(5));
-            let line = pumpkin_line(w);
-            self.note(
-                tick,
-                "pumpkin off: the switch is off".to_owned(),
-                format!("[end_kit] pumpkin = false; the helmet next; {line}"),
-            );
-            return true;
+            return self.pumpkin_switch_off(w, tick);
         }
         let wanted = self.pumpkin_wanted(w, &r);
         if !wanted {
