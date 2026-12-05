@@ -132,6 +132,10 @@ pub struct BarterRules {
     /// Wall 29: hunger points of safe food held (`eat::food_points`) below which no search leg
     /// is begun: the search is a long walk away from any food.
     pub search_food: i32,
+    /// Wall 33: hunger points the search carries (the director, 2026-12-05: "carry it"). Short of
+    /// them, a seen adult hoglin in reach of a route is hunted for its pork before a leg; with
+    /// none seen the legs go on down to `search_food`. 0 is off.
+    pub search_carry: i32,
     /// Wall 30: gold with no walk to it within this many blocks on the plane is cut toward
     /// (`Plan::dig_toward`); 0 is off.
     pub gather_cut_reach: i32,
@@ -207,6 +211,7 @@ impl Default for BarterRules {
             search_leg: 48,
             search_columns: 8,
             search_food: 0,
+            search_carry: 0,
             gather_cut_reach: 0,
             gather_cuts: 8,
         }
@@ -1119,6 +1124,14 @@ fn bastion_centre(s: &crate::structures::Seen) -> [f64; 3] {
     ]
 }
 
+/// A baby hoglin (`AgeableMob`'s baby flag, index 16): it drops nothing.
+fn hoglin_baby(e: &Entity) -> bool {
+    matches!(
+        e.metadata.get(&16),
+        Some(protocol::metadata::MetaValue::Bool(true))
+    )
+}
+
 /// Wall 20's spiral: leg `n`'s direction on the plane, `start` turned a quarter for each leg
 /// before it ((dx, dz) to (-dz, dx)).
 pub fn spiral_dir(start: (i32, i32), n: u32) -> (i32, i32) {
@@ -1606,6 +1619,53 @@ impl Plan {
         }
     }
 
+    /// Wall 33: the nearest seen adult hoglin a route reaches, hunted for its pork when the
+    /// search is short of `search_carry`, at engage health or over (never a fight under danger
+    /// health). A hoglin is the Nether's only meat; its drops are the hunt's (`hunt::meat`).
+    fn barter_hoglin_hunt(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+        food: i32,
+    ) -> Option<Controls> {
+        let survival = self.table.as_ref()?.survival.clone();
+        if w.player.health.unwrap_or(0.0) < survival.engage_health {
+            return None;
+        }
+        let body = w.body?;
+        let mut hogs: Vec<(f64, i32)> = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                e.kind == EntityKind::Hoglin
+                    && !e.dead
+                    && !hoglin_baby(e)
+                    && !self.refused_prey.contains(id)
+            })
+            .map(|(id, e)| (dist(e.pos, body.pos), *id))
+            .filter(|(d, _)| *d <= survival.hunt_radius)
+            .filter(|(_, id)| crate::seen::entity_id_seen(w, *id))
+            .collect();
+        hogs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (d, id) in hogs.into_iter().take(crate::hunt::CANDIDATES) {
+            let mut h = crate::hunt::Hunt::new(w, id, EntityKind::Hoglin, tick);
+            if h.reachable(w, tick) {
+                self.barter_begin(
+                    tick,
+                    Task::Hunt(Box::new(h)),
+                    format!(
+                        "barter search food: hunt hoglin {id} ({d:.0} off; {food} food points held, {} carried)",
+                        r.search_carry
+                    ),
+                );
+                return Some(Controls::default());
+            }
+            self.refused_prey.push(id);
+        }
+        None
+    }
+
     /// The nearest bastion memory's markers make at the detour's confidence bar, within
     /// `columns` chunk columns of the feet (`structures::read`, the shared seen path: markers
     /// seen with an exposed face only).
@@ -1666,6 +1726,12 @@ impl Plan {
             .table
             .as_ref()
             .map_or(0, |t| crate::eat::food_points(w, &t.survival));
+        // Wall 33: short of the carry, a seen hoglin first (the Nether's only meat).
+        if food < r.search_carry
+            && let Some(c) = self.barter_hoglin_hunt(w, tick, r, food)
+        {
+            return Some(c);
+        }
         if food < r.search_food {
             self.barter_note(
                 tick,

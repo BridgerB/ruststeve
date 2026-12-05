@@ -1751,6 +1751,11 @@ search_columns = 8
 # 47522600438 lane 1 ate its last of 3 on the search and starved in cover at health 7.9, food 17
 # (regeneration wants 18). The food left goes to the hunt or the barter at hand.
 search_food = 12
+# Wall 33: the food the search carries (the director, 2026-12-05: "carry it", hoglins only when
+# short). Under it a seen adult hoglin a route reaches is hunted for its pork before a leg. 48 is
+# the survival food_reserve: 16 raw porkchops, the overworld's own bar for going far from food.
+# Race 47544091513 lane 0 held 0 points from tick 11,260 and the search held 30 times.
+search_carry = 48
 # Wall 30: gold with no route ending in reach of it is cut toward when within 24 blocks on the
 # plane (a dig_toward stairs or tunnel; three cuts with no gain refuse it), 8 cuts a cell at most.
 # Race 47527839035 gave up all 10 gold cells it saw for no route, most in walls, and made no

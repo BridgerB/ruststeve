@@ -2105,6 +2105,52 @@ fn no_search_leg_without_food_for_it() {
 }
 
 #[test]
+fn short_of_the_carry_a_seen_hoglin_is_hunted_before_a_leg() {
+    // Wall 33: one cooked mutton (6 points) is under `search_carry`; an adult hoglin in view on
+    // the floor is hunted for its pork, a baby is not, and with none the leg waits on
+    // `search_food` as before.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        77,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    meta(&mut w, 77, vec![(16, MetaValue::Bool(true))]);
+    p.barter_step(&w, 200);
+    assert!(!matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion search held: food"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        78,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter task hunt"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+}
+
+#[test]
 fn no_search_with_a_bastion_seen_without_rods_or_switched_off() {
     // A bastion seen: the walk to it, not the search.
     let mut w = bastion_world();
