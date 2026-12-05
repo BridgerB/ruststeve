@@ -278,11 +278,12 @@ fn at_a_lava_edge_the_cream_walk_steps_off_it() {
     assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
 }
 
-/// Issue 85i (wall 22): a cube within `CUBE_ENGAGE` is hunted at once, never waited for.
+/// Issue 85i (wall 22): a cube within `CUBE_ENGAGE` (and past the defend row's 4) is hunted at
+/// once, never waited for.
 #[test]
 fn a_cube_beside_the_bot_is_fought_not_waited_for() {
     let mut w = nether();
-    cube(&mut w, 71, [4.5, 64.0, 0.5], 2);
+    cube(&mut w, 71, [5.5, 64.0, 0.5], 2);
     for _ in 0..64 {
         w.look_round();
     }
