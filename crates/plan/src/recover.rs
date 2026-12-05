@@ -607,6 +607,9 @@ pub struct RecoverState {
     /// Stretches of tunnel dug toward a death's place (approach 8).
     #[serde(default)]
     pub digs: u32,
+    /// The bed at the work (`spawn_bed`, approach 10).
+    #[serde(default)]
+    pub spawn_bed: crate::spawn_bed::SpawnBed,
 }
 
 fn fmt_cell(c: Cell) -> String {

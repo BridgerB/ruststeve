@@ -1,6 +1,6 @@
 # Problem: every move turns the body (issue 70, strafe and back)
 
-**Status: the machine is in progress.** The lead wrote this file. Each worker appends its own section (measure and machine, parity, planner), and the lead keeps the walls and the races. `physics::Controls` has only forward, jump and sneak, so every dodge, retreat and fight's back-off turns the whole body to move. The End's dodges look away from the dragon to run, and a retreat turns its back on the creeper.
+**Status: the three done conditions met (2026-12-04, "Bar 3 judged" at the end).** The lead wrote this file. Each worker appends its own section (measure and machine, parity, planner), and the lead keeps the walls and the races. `physics::Controls` has only forward, jump and sneak, so every dodge, retreat and fight's back-off turns the whole body to move. The End's dodges look away from the dragon to run, and a retreat turns its back on the creeper.
 
 ## What the bot needs
 - A body that moves backward, left, right and on a diagonal as a 26.1.2 client does: the input vector, its scale, the diagonal, the sneak, and the rule that only a forward impulse sprints. The keys go to the server in `player_input`.
@@ -182,3 +182,29 @@ Seen in the L3 pair, #70 eb323b92, race 46803680664 (seed cold, stone_pickaxe la
 - **Cause (from the ledger; the walk's own failure is not noted):** a Retreat from a foe that is not a never-fight kind has no progress invariant. It ends only past the foe's reach and margin, and a bot shut in by its own walls never gets there.
 - **Done when:** a Retreat held back while the foe does not close ends after a bound, with a note, and a test builds the sealed pocket. Then a pair from stone_pickaxe lane 2 counts the note and the stall.
 - **Fix (a588924d, main's ruling: L6 gates #70):** a Retreat from a kind that is fought, held back `retreat_stall_ticks` (600, config/goals.toml) with no gain of `retreat_stall_gain` (1 block, on the foe's distance or the feet) and no blow either way, ends with "retreat given up: held back N ticks, <kind> <id> at <d> (from <d0>), no gain and no blow either way". The planner then leaves a foe that was never struck alone a while unless its kind hits the bot. A never-fight retreat is never ended this way. Tests: `crates/plan/tests/retreat_stall.rs`, on a one-wide column five high (b01's stand on its own wall block, (36, 41, -47)).
+
+## Bar 3 judged (70c, 2026-12-04)
+
+The issue's third done condition, read literally: from the crystals frontier (release race-46101740935, `snapshot-crystals-46101740935-race-46101740935-lane-1.tar.zst`), with dodges using strafe, knock and charge deaths lower than on 9e1cfa0, pooled over two 8-lane races. The snapshot predates gen-xray, so both arms resume with the same seeded memory.
+
+- **Strafe arm:** main b3dba176 (strafe from #103; L5 reverted; pr-70d's L7 to L10 not in it), ref `race-70c-main`, 16 lanes of one bot, cap 48,000, goal race: races 47442685135 (3), 47447766759 (1), 47450375835 (2), 47453569963 (2), 47456642953 (2), 47461799090 (2), 47464176222 (2), 47466741596 (1), 47471737625 (1). Run with 3 runners at a time, so as nine races, not two.
+- **Baseline:** 9e1cfa0, the same snapshot and cap: races 46108868213 (15) and 46110034183 (7), 22 bots (named at the top of this file).
+
+| | strafe (main b3dba176), 16 | 9e1cfa0, 22 |
+|---|---|---|
+| knock and charge deaths (`death.fell.assist` or `death.attack.mob` by the dragon) | **3 (19%)** | **6 (27%)**: fell 5, mob 1 |
+| wins (stage win) | 4 (25%) | 7 (32%) |
+| breath deaths (`indirectMagic`) | 4 | 6 |
+| other ends | cap 3, no-progress 2 | cap 2, drowned 1 |
+| dragon mob blows per 10,000 fight ticks | 3.04 (122) | 2.76 (147) |
+| knock and charge dodges | 1,415 | 2,108 |
+| mob blows within 40 ticks after one | 47 (3.3 per 100) | 49 (2.3 per 100) |
+
+- **The path fires:** 1,403 of the 1,415 knock and charge dodges carry their `strafe: knock|charge dodge to …, look held on the dragon (keys …)` note.
+- **Lower, as the bar asks, but small:** 3 of 16 against 6 of 22 is not a significant difference at this size, and wins and the mob-blow rate lean the other way, also within noise. The no-progress end (20 game minutes with no progress) is race tooling newer than 9e1cfa0; its two bots were alive when cut.
+- **The three deaths (all `death.fell.assist`):**
+  - 47461799090 lane 0, tick 4,920: striking the head from the head stand (-9, 65, 1); the dragon took off on the bot, the knock dodge (F+L, look held) began in the same 20-tick bucket, blows 5.0 and 2.5, flung 27 up. This is L5's takeoff-at-the-fountain pattern.
+  - 47466741596, tick 31,160: a charge dodge keyed R with no sprint (34 ticks of flight), struck anyway, flung off the island's edge at (86, 44, 28). A walking-pace sideways dodge (Risks: strafe costs the sprint).
+  - 47471737625, tick 1,960: struck at the head stand (-7, 65, 3) in sitting-scanning ("no head stand open"), then hit again as the dragon charged from the perch, flung about 40 up; no dodge began before the blow.
+- **Where main's blows fall (the next wall, not this issue's bar):** 64 of 122 mob blows came within 40 ticks of a perch walk (`dragon: go`), mostly to or from the head stand; 33 after a strafed knock dodge; by phase, 52 of the 122 fell in the takeoff phases (sitting-scanning to takeoff 22, takeoff to holding 30). Stepping off the head before the takeoff, not a faster dodge, is the lead (L5's reading, and two of the three deaths here).
+- Script: a throwaway tally over the ledgers (`hit mob_attack by ender_dragon`, one per 20-tick bucket, classed by the last phase change and the last dodge note within 40 ticks).

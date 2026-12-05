@@ -70,10 +70,22 @@ pub struct Night {
     pub noted_day: Option<i64>,
     /// The next tick a block may be placed (the cook hut's pace).
     pub place_at: u64,
+    /// The day the night's mining was noted (once a night; approach 12, issue 81).
+    #[serde(default)]
+    pub mined_day: Option<i64>,
+    /// Near logs walked to after dusk (approach 12b, issue 81), counted in the note.
+    #[serde(default)]
+    pub near_logs: u32,
+    /// The day the night's mining was held back for the dig reserve (noted once a night).
+    #[serde(default)]
+    pub reserve_day: Option<i64>,
+    /// The day a near log was held for a hostile seen (noted once a night).
+    #[serde(default)]
+    pub guard_day: Option<i64>,
 }
 
 /// `config/food.toml [night]`.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 pub struct NightRules {
     /// The most ticks a block may take to break by hand to be dug in.
     pub dig_max_ticks: u64,
@@ -83,6 +95,23 @@ pub struct NightRules {
     pub hut_max: u32,
     /// Ticks between two placings.
     pub place_every: u64,
+    /// Approach 12 (issue 81): the mine rows (`config/goals.toml` ids, first held first) a bot
+    /// whose held tools meet the row's `holds` works through the night instead of sheltering.
+    /// Empty: every bot shelters (the control arm).
+    #[serde(default)]
+    pub mine_rows: Vec<String>,
+    /// Approach 12b (issue 81): a log seen within this many blocks (flat) of the feet is still dug
+    /// after dusk, its walk at most `log_route` cells. 0: no log after dusk (the control arm).
+    #[serde(default)]
+    pub log_near: f64,
+    #[serde(default)]
+    pub log_route: usize,
+    /// No near log while a hostile is seen within this many blocks of the feet.
+    #[serde(default)]
+    pub log_guard: f64,
+    /// No near log within this many server ticks of a hurt (an arrow from a shooter unseen).
+    #[serde(default)]
+    pub log_hurt_ticks: u64,
 }
 
 const SIDES: [(i32, i32, i32); 6] = [
@@ -115,16 +144,23 @@ fn lava_beside(w: &World, c: Cell) -> bool {
         .any(|(dx, dy, dz)| kind(w, (c.0 + dx, c.1 + dy, c.2 + dz)) == Some(BlockKind::Lava))
 }
 
-/// Breaks by hand in `max` ticks and drops itself (dirt, sand, red sand, gravel, grass, ...).
+/// Breaks by hand in `max` ticks and surely drops a full block to seal with: itself (dirt,
+/// sand, red sand) or another (grass, podzol and mycelium drop dirt). Approach 12 (issue 81):
+/// "itself" alone refused grass, the commonest ground, and 8 of 13 bare nights in race
+/// 47365763085 stood on grass ("GrassBlock under the feet does not dig by hand").
 pub fn hand_diggable(k: Option<BlockKind>, max: u64) -> bool {
     let Some(k) = k else {
         return false;
     };
     full(Some(k))
         && data::dig::break_ticks(k, None, false, true).is_some_and(|t| t <= max)
-        && data::generated::loot::drops_of(k)
-            .iter()
-            .any(|d| d.chance >= 1.0 && k.name().is_some_and(|n| Some(n) == d.item.name()))
+        && data::generated::loot::drops_of(k).iter().any(|d| {
+            d.chance >= 1.0
+                && d.item
+                    .name()
+                    .and_then(BlockKind::from_name)
+                    .is_some_and(|b| full(Some(b)))
+        })
 }
 
 /// Safe to dig `c` for a shelter: hand-diggable, no lava beside, and not water.
@@ -198,7 +234,19 @@ impl crate::Plan {
                     format!("day time {day_time}: after dusk the wood gather shelters instead"),
                 );
             }
-            self.night_step(w, &rules, &mut night, feet, tick)
+            // Approach 12 (issue 81): a pickaxe held, no bed and no shelter begun: the night is
+            // worked under ground (the row's own stairs down are the dig-in), not waited out.
+            let free = matches!(night.phase, Phase::Day | Phase::Bare) && !self.bed_wanted(w);
+            let mined = if free {
+                self.night_mine(w, &rules, &mut night, day_time, tick)
+                    .or_else(|| self.night_log(w, &rules, &mut night, tick))
+            } else {
+                None
+            };
+            match mined {
+                Some(t) => Some(t),
+                None => self.night_step(w, &rules, &mut night, feet, tick),
+            }
         } else {
             match night.phase {
                 Phase::Day => None,
@@ -493,6 +541,160 @@ impl crate::Plan {
                 // <<< beds (79)
             }
         }
+    }
+
+    /// Approach 12 (issue 81, docs/problems/recovery.md): after a death the respawned bot spent
+    /// 81% of its surface nights idle in the wood gather's shelter, while in its first life it
+    /// mined through them under ground. With a pickaxe that meets one of `[night] mine_rows`,
+    /// the night goes to that row's mining (its stairs down from the surface); noted once a
+    /// night, "night: mining".
+    fn night_mine(
+        &mut self,
+        w: &World,
+        rules: &NightRules,
+        night: &mut Night,
+        day_time: i64,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let table = self.table.clone()?;
+        let counts = crate::held(w);
+        let row = rules.mine_rows.iter().find_map(|id| {
+            table.producers.iter().find(|r| {
+                &r.id == id
+                    && !r.holds.is_empty()
+                    && r.holds.iter().all(|(k, n)| k.have(&counts) >= *n)
+            })
+        })?;
+        let Some(crate::make::Act::Mine { blocks, depth }) = row.act.as_ref() else {
+            return None;
+        };
+        let day = day_time.div_euclid(24_000);
+        // The digs to get back out are kept (race 47372149200 rs-l00-b04 mined coal at y 18 all
+        // night, its pickaxes down from 83 uses to none, and spent the next day's 10,000 ticks
+        // cutting stairs at a log it could not reach): under the travel reserve the night is
+        // sheltered, as the planner keeps it for a walk out (blaze wall 7).
+        let digs = crate::dig_budget(w, false);
+        let reserve = table.survival.travel_reserve_digs;
+        if digs < reserve {
+            if night.reserve_day != Some(day) {
+                night.reserve_day = Some(day);
+                self.note(
+                    tick,
+                    format!("night: mining held back ({})", row.id),
+                    format!("{digs} digs held, under the travel reserve {reserve}: sheltered"),
+                );
+            }
+            return None;
+        }
+        night.phase = Phase::Day;
+        if night.mined_day != Some(day) {
+            night.mined_day = Some(day);
+            self.note(
+                tick,
+                format!("night: mining ({})", row.id),
+                format!(
+                    "day time {day_time}: a pickaxe meets {}'s holds, so the night is worked under \
+                     ground, not sheltered",
+                    row.id
+                ),
+            );
+        }
+        Some(self.mine(w, blocks, *depth, tick))
+    }
+
+    /// Approach 12b (issue 81): the night's wait was mostly beside a tree. At the dusk refusal
+    /// the nearest seen log was within 5 blocks on 20 of 29 nights (race 47336992688), and a
+    /// bot with no pickaxe then waited the night out. A log within `log_near` whose dig walk
+    /// routes in at most `log_route` cells is still dug (wall 6's deaths were walks to far logs);
+    /// with a pickaxe made from it, the night's mining (`night_mine`) follows. Noted
+    /// "night: near log".
+    fn night_log(
+        &mut self,
+        w: &World,
+        rules: &NightRules,
+        night: &mut Night,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        if rules.log_near <= 0.0 {
+            return None;
+        }
+        let body = w.body?;
+        // A hostile seen near holds the walk (race 47404110342: rs-l01-b06 and rs-l02-b08 died
+        // three times each to skeletons and strays within 1,000 ticks of a near log's walk).
+        let foe = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && e.kind != data::EntityKind::Enderman)
+            .filter(|e| crate::defend::hostile(e.kind) && crate::seen::entity_seen(w, e))
+            .map(|e| {
+                (
+                    e.kind,
+                    (0..3)
+                        .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                        .sum::<f64>()
+                        .sqrt(),
+                )
+            })
+            .filter(|(_, d)| *d <= rules.log_guard)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, d)| format!("{k:?} at {d:.0}"))
+            .or_else(|| {
+                w.hurt_from
+                    .filter(|(at, _)| {
+                        w.session.server_ticks.saturating_sub(*at) <= rules.log_hurt_ticks
+                    })
+                    .map(|(at, _)| format!("hurt at {at}"))
+            });
+        if let Some(why) = foe {
+            let day = w.day_time().map(|t| t.div_euclid(24_000));
+            if night.guard_day != day {
+                night.guard_day = day;
+                self.note(
+                    tick,
+                    format!("night: near log held ({why})"),
+                    format!(
+                        "a hostile seen within {} or a hurt within {} ticks",
+                        rules.log_guard, rules.log_hurt_ticks
+                    ),
+                );
+            }
+            return None;
+        }
+        // The nearest few, as the wood gather tries them: one out of reach (race 47365763085
+        // rs-l02-b06: the nearest log 5 blocks over the feet, no route) is refused and the next
+        // tried.
+        let mut found = None;
+        for _ in 0..crate::CANDIDATES_PER_TICK {
+            let log = self.nearest_log(w, body.pos, 0.0, tick)?;
+            let d = ((body.pos[0] - (f64::from(log.0) + 0.5)).powi(2)
+                + (body.pos[2] - (f64::from(log.2) + 0.5)).powi(2))
+            .sqrt();
+            if d > rules.log_near {
+                return None;
+            }
+            let mut walk = Walk::to_dig(log, tick);
+            if walk.route_now(w, tick)
+                && walk.waypoints.as_ref().map_or(0, Vec::len) <= rules.log_route
+            {
+                found = Some((log, d, walk));
+                break;
+            }
+            self.expanded += walk.expanded;
+            self.refuse(log, tick);
+        }
+        let (log, d, walk) = found?;
+        night.phase = Phase::Day;
+        night.near_logs += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("night: near log {log:?} at {d:.0}"),
+            format!(
+                "within {} blocks with a route of {} cells or fewer; near log {} tonight's walks",
+                rules.log_near, rules.log_route, night.near_logs
+            ),
+        );
+        Some(crate::Task::ToLog(walk))
     }
 
     fn bare(&mut self, night: &mut Night, tick: u64, why: &str) -> Option<crate::Task> {
