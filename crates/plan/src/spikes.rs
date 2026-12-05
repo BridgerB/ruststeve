@@ -1093,6 +1093,52 @@ pub fn pillar_wants(w: &World, st: &SpikeState, a: &Approach) -> i32 {
     a.plan.stand.1 - floor + PILLAR_SPARE
 }
 
+// >>> pumpkin (issue 80, wall 7)
+/// The approach columns of the crystals left that stand 2 or more over the ground of all four
+/// sides and are no stub on record: a pillar of the bot's own from before a resume (the plan's
+/// stub records are not in a snapshot). Race 47545750288 and its 31 paired lanes, from the
+/// wearer's `crystals_1`: the caged crystal's approaches had their feet on such stubs at y 68 to
+/// 72 over ground at 63, every walk to them was refused ("spikes: no way to", about 90 a lane),
+/// and the dig-out's stair took the rest of the run. Each as (x, z, base), the base the highest
+/// side's ground, so a side qualifies for `stub_side`.
+pub fn stubs_seen(w: &World, st: &SpikeState, pos: [f64; 3]) -> Vec<(i32, i32, i32)> {
+    let mut out: Vec<(i32, i32, i32)> = Vec::new();
+    for (_, cpos) in crystals_in_order(w, pos) {
+        let Some(spike) = spike_for(w, &st.geography, cpos) else {
+            continue;
+        };
+        for axis in Axis::ALL {
+            let Some(a) = approach_along(w, &spike, axis) else {
+                continue;
+            };
+            let (x, z) = a.plan.column;
+            if st.stubs.iter().any(|r| (r.x, r.z) == (x, z))
+                || st.pillars.iter().any(|r| (r.x, r.z) == (x, z))
+                || out.iter().any(|(ox, oz, _)| (*ox, *oz) == (x, z))
+            {
+                continue;
+            }
+            let sides: Option<Vec<i32>> = Axis::ALL
+                .iter()
+                .map(|s| {
+                    let (dx, dz) = s.step();
+                    ground(w, x + dx, z + dz, a.foot.1)
+                })
+                .collect();
+            let Some(sides) = sides else {
+                continue;
+            };
+            if sides.iter().all(|g| *g <= a.foot.1 - 2)
+                && let Some(base) = sides.iter().copied().max()
+            {
+                out.push((x, z, base));
+            }
+        }
+    }
+    out
+}
+// <<< pumpkin
+
 /// The foot of the side pillar a stub of the bot's own is climbed back onto: a column beside the
 /// stub with its ground at the stub's base (or under) and open from there to over the stub's top
 /// (the orchestrator, after wall 43: a spike has 4 axes, and stubs left on each must never leave
@@ -2226,6 +2272,18 @@ impl Plan {
                 ),
             );
         }
+        // >>> pumpkin (issue 80, wall 7): stubs of no record at a crystal's approach (a resume:
+        // the plan's stub records are not in the snapshot) are recorded again from what is seen,
+        // so their approach is the stub's side pillar, not a walk onto the stub's top.
+        for (x, z, base) in stubs_seen(w, &self.spikes, body.pos) {
+            self.spikes.stubs.push(PillarRec { x, z, base });
+            self.note(
+                tick,
+                format!("spikes: a stub of no record at ({x}, {z})"),
+                format!("a column standing 2 or more over its four sides; its base {base}"),
+            );
+        }
+        // <<< pumpkin
         let n = next(w, &self.spikes, tick);
         if !on_pillar(w, feet, &self.spikes.pillars) {
             self.spikes.open_hold_since = None;

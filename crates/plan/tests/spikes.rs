@@ -3307,3 +3307,38 @@ fn a_column_between_a_pillar_and_the_spike_is_no_corner() {
     assert!(!spikes::lands_wide(&w, (9, 70, 5)));
 }
 // <<< end (80)
+
+/// Issue 80, wall 7: stubs of the bot's own at a spike's approaches with no record (a resume: the
+/// plan's stub records are not in a snapshot) are seen again, one each, their base the ground
+/// beside them (race 47545750288: the caged crystal's approaches had their feet on stubs and
+/// every walk was refused). The ground at an approach is no stub.
+#[test]
+fn stubs_of_no_record_at_the_approaches_are_seen_again() {
+    let mut w = world(2, [16.5, 64.0, 16.5]);
+    water(&mut w);
+    let sp = spikes::spike_for(&w, &[], CRYSTAL_AT).expect("the spike");
+    let st = SpikeState::default();
+    assert!(spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]).is_empty());
+    let cols: Vec<(i32, i32)> = Axis::ALL
+        .iter()
+        .map(|a| spikes::stand(&sp, *a).column)
+        .collect();
+    for c in &cols {
+        pillar(&mut w, *c, 64, 66, BlockKind::EndStone);
+    }
+    let mut seen = spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]);
+    seen.sort_unstable();
+    let mut want: Vec<(i32, i32, i32)> = cols.iter().map(|c| (c.0, c.1, 64)).collect();
+    want.sort_unstable();
+    assert_eq!(seen, want);
+    // Once on record, never again.
+    let mut st = st;
+    for (x, z, base) in &seen {
+        st.stubs.push(PillarRec {
+            x: *x,
+            z: *z,
+            base: *base,
+        });
+    }
+    assert!(spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]).is_empty());
+}
