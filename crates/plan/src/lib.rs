@@ -5459,6 +5459,11 @@ impl Plan {
         if let Some(t) = self.bed_anywhere(w, tick) {
             return t;
         }
+        // By day, at every choice: wool from a sheep seen, the bed crafted once its makings are
+        // held (at dusk too).
+        if let Some(t) = self.bed_by_day(w, tick) {
+            return t;
+        }
         // <<< beds (79)
         // gen-g4 (fortress-search.md wall 10): the cook on the way, once no window is open.
         if self.travel.cook_due && w.window.is_none() {

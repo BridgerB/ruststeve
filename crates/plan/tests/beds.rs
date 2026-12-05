@@ -705,3 +705,28 @@ fn the_table_is_kept_for_the_bed_only_when_the_pack_makes_it() {
     give(&mut w, 37, ItemKind::WhiteWool, 2);
     assert!(!bed::bed_makeable(&table, &w));
 }
+
+/// Three white wool and logs held at dusk, inside the margin, under the race plan: the bed's
+/// craft begins at the goal's choice (issue 79: race 47536513722 shore held five wool at day
+/// time 10,679 and had no bed by the dark).
+#[test]
+fn at_dusk_held_wool_is_crafted_into_the_bed_at_the_goals_choice() {
+    let mut w = world(12_000);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakLog, 2);
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: the bed's step at the goal's choice ("),
+        "{all:#?}"
+    );
+    assert!(has(&all, ": bed: craft "), "{all:#?}");
+    assert!(p.beds.by_day >= 1, "{all:#?}");
+}

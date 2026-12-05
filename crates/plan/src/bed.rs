@@ -485,6 +485,9 @@ pub struct Beds {
     /// Food hunts of sheep that pick up the wool too (`Plan::bed_food_wool`).
     #[serde(default)]
     pub food_wool: u32,
+    /// The bed's steps taken at a choice of the goal flow (`Plan::bed_by_day`).
+    #[serde(default)]
+    pub by_day: u32,
 }
 
 fn overworld(w: &World) -> bool {
@@ -980,6 +983,42 @@ impl crate::Plan {
             return Some(crate::Task::Hunt(Box::new(h)));
         }
         None
+    }
+
+    /// By day, at every choice of the goal flow (`Plan::decide`, after `bed_anywhere`): the
+    /// bed's craft once three wool of one colour are held, even inside the dusk margin (a craft is
+    /// a few dozen ticks; race 47536513722 shore held five wool at day time 10,679 and no bed by
+    /// the dark), and otherwise `bed_day`'s hunt for a sheep seen. Before, the bed was asked only
+    /// in the wood gather or once mining (races 47531678868 to 47542456816: 5 beds in 16 bots).
+    /// Noted "bed: the bed's step at the goal's choice".
+    pub(crate) fn bed_by_day(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        let rules = BedRules::compiled().ok()?;
+        let day_time = w.day_time()?;
+        if !rules.enabled
+            || !overworld(w)
+            || sleep_time(day_time, &rules)
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+            || !matches!(self.beds.stage, Stage::Idle)
+        {
+            return None;
+        }
+        let wool = wool_held(w);
+        let task = match wool {
+            Some((k, n)) if n >= WOOL_PER_BED => self.bed_craft(w, &rules, k, tick),
+            _ => self.bed_day(w, tick),
+        }?;
+        self.beds.by_day += 1;
+        self.note(
+            tick,
+            "bed: the bed's step at the goal's choice".to_owned(),
+            format!(
+                "{} wool held, day time {day_time}; {} such steps",
+                wool.map_or(0, |(_, n)| n),
+                self.beds.by_day
+            ),
+        );
+        Some(task)
     }
 
     /// The needs planner's next step to the bed of `wool`'s colour: planks, a table, the bed.
