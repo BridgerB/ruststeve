@@ -49,7 +49,8 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # The tracker's one re-walk of every race (ingest 2, below) is ~1,200 races and 2 GB.
+    timeout-minutes: 150
     permissions:
       contents: write
     concurrency:
@@ -58,7 +59,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      # Full history: `ingest add --main` marks the runs whose commit is on origin/main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
@@ -75,7 +79,7 @@ jobs:
       # on every race's insight job: the token sat at 0, and every race's publish failed on it (races
       # 46885866069 to 46885882057, 4 of 4; this job on race 46896620420 left 570 out). Now:
       # one paged listing (100 releases a page, assets included), and only the batches not yet
-      # in insight-seen.txt (`<tag> <batches asset id> <seed-rows asset id or none>` a line, on
+      # in insight-seen-v2.txt (`<tag> <batches id> <seed-rows id or none> <race-inputs id or none>`, on
       # insight-latest beside the store) are downloaded, from the public release URL
       # (github.com/<repo>/releases/download/<tag>/<name>, the repository is public), which is
       # not an API request. A token at 0 skips the job with a warning: what it did not add is
@@ -90,7 +94,7 @@ jobs:
           gh api rate_limit --jq '.resources.core | "token at the start: \(.used) of \(.limit) used"' || true
           # shellcheck disable=SC2016
           if ! gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | .tag_name as $t | .assets[] | "\($t)\t\(.id)\t\(.name)"' > assets.tsv; then
+            --jq '.[] | .tag_name as $t | .created_at as $c | .assets[] | "\($t)\t\(.id)\t\(.name)\t\($c)"' > assets.tsv; then
             if [ "$(gh api rate_limit --jq '.resources.core.remaining' || echo 1)" = 0 ]; then
               echo "::warning::insight: the workflow token is at 0 (listing); the next race's insight job adds this one"
               echo "INSIGHT_SKIP=1" >> "$GITHUB_ENV"
@@ -120,62 +124,91 @@ jobs:
           fetch insight-latest insight.surrealkv.tar.zst insight.surrealkv.tar.zst
           tar --zstd -xf insight.surrealkv.tar.zst -C store
           echo "restored the published store"
-          seen="$(asset insight-seen.txt)"
+          seen="$(asset insight-seen-v2.txt)"
           if [ -z "$seen" ]; then
             echo "no seen list yet: every race's batches once more (the store skips a batch it holds)"
           else
-            fetch insight-latest insight-seen.txt seen.txt
+            fetch insight-latest insight-seen-v2.txt seen.txt
           fi
           echo "$(wc -l < seen.txt) races already in the store"
 
-      - name: Every race's batches not yet added
+      # Each race's batches with its race files (the tracker, brain/ruststeve/design/tracker.md):
+      # lanes.toml (each lane's seed and snapshot), race-inputs-<id>.toml (goal, cap, scoreboard,
+      # time; races from Dec 2026 on) and release.toml (the release's created_at, written here: the
+      # time of every older race). Added 40 races at a time and the files then removed, so the
+      # one re-walk of every race (ingest 2 re-adds what an older ingest wrote; the seen list is
+      # v2 for it: about 1,200 races, 2 GB packed and 3.5 times that unpacked) fits the runner's
+      # disk. A race's key holds its batches, seed-rows and race-inputs asset ids.
+      - name: Every race's batches not yet added, added
         if: env.INSIGHT_SKIP != '1'
         env:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           fetch() { curl -fsSL --retry 4 --retry-all-errors -o "$3" "https://github.com/$GH_REPO/releases/download/$1/$2"; }
-          mkdir -p races
+          asset_of() { awk -F'\t' -v t="$1" -v re="$2" '$1 == t && $3 ~ re { print $2 "\t" $3; exit }' assets.tsv; }
+          i=crates/ingest/target/release/ingest
+          git rev-list origin/main > main.txt
+          echo "$(wc -l < main.txt) commits on main"
           cp seen.txt seen-new.txt
+          : > ingest.log
+          : > chunk-keys.txt
           total=0
           added=0
           left=0
+          chunk=0
+          rm -rf races
+          mkdir -p races
+          add_chunk() {
+            if [ "$chunk" -eq 0 ]; then return 0; fi
+            "$i" add --main main.txt store/insight races | tee -a ingest.log
+            cat chunk-keys.txt >> seen-new.txt
+            rm -rf races
+            mkdir -p races
+            : > chunk-keys.txt
+            chunk=0
+          }
           # A race still running has its release (opened for progress) and no batches yet: it is
           # not listed (race 45334668363's insight job once failed on another race's open release).
-          while IFS=$'\t' read -r tag id name; do
+          while IFS=$'\t' read -r tag id name created; do
             total=$(( total + 1 ))
             # Issue 69: the race's seed rows (results seeds --rows), when it wrote them. They are
             # in the key, so rows that land after the batches bring the race down once more.
-            rows="$(awk -F'\t' -v t="$tag" '$1 == t && $3 ~ /^seed-rows-.*\.toml$/ { print $2 "\t" $3; exit }' assets.tsv)"
-            key="$tag $id ${rows%%$'\t'*}"
-            if [ -z "$rows" ]; then key="$tag $id none"; fi
+            rows="$(asset_of "$tag" '^seed-rows-.*\\.toml$')"
+            inputs="$(asset_of "$tag" '^race-inputs-.*\\.toml$')"
+            lanes="$(asset_of "$tag" '^lanes\\.toml$')"
+            key="$tag $id ${rows%%$'\t'*} ${inputs%%$'\t'*}"
+            if [ -z "$rows" ]; then key="$tag $id none ${inputs%%$'\t'*}"; fi
+            if [ -z "$inputs" ]; then key="${key% *} none"; fi
             if grep -qxF "$key" seen.txt; then continue; fi
             mkdir -p "races/$tag"
             if fetch "$tag" "$name" "races/$tag/$name" && tar --zstd -xf "races/$tag/$name" -C "races/$tag" \
-              && { [ -z "$rows" ] || fetch "$tag" "${rows#*$'\t'}" "races/$tag/${rows#*$'\t'}"; }; then
-              echo "$key" >> seen-new.txt
+              && { [ -z "$rows" ] || fetch "$tag" "${rows#*$'\t'}" "races/$tag/${rows#*$'\t'}"; } \
+              && { [ -z "$inputs" ] || fetch "$tag" "${inputs#*$'\t'}" "races/$tag/${inputs#*$'\t'}"; } \
+              && { [ -z "$lanes" ] || fetch "$tag" lanes.toml "races/$tag/lanes.toml"; }; then
+              rm -f "races/$tag/$name"
+              printf 'created_at = "%s"\n' "$created" > "races/$tag/release.toml"
+              echo "$key" >> chunk-keys.txt
               added=$(( added + 1 ))
+              chunk=$(( chunk + 1 ))
+              if [ "$chunk" -ge 40 ]; then add_chunk; fi
               continue
             fi
             # Left out, and not in the seen list: the next insight job tries it again.
-            echo "left out: $tag (batches asset $id did not come down)"
+            echo "left out: $tag (an asset did not come down)"
             rm -rf "races/$tag"
             left=$(( left + 1 ))
           done < <(awk -F'\t' '$1 ~ /^race-/ && $3 ~ /^batches-.*\.tar\.zst$/' assets.tsv)
+          add_chunk
+          if [ "$added" -eq 0 ]; then echo "no race to add" | tee -a ingest.log; fi
           echo "$total races with batches: $added added now, $left left out, the rest already in the store"
           echo "INSIGHT_ADDED=$added" >> "$GITHUB_ENV"
 
-      - name: Add them and query
+      - name: Query
         if: env.INSIGHT_SKIP != '1'
         run: |
           set -euo pipefail
           i=crates/ingest/target/release/ingest
-          # Nothing new: the store is published as it is, and only queried.
-          if [ "${INSIGHT_ADDED:-0}" -gt 0 ]; then
-            $i add store/insight races | tee ingest.log
-          else
-            echo "no race to add" | tee ingest.log
-          fi
           if [ ! -d store/insight ]; then exit 0; fi
           {
             echo "## insight store"
@@ -187,6 +220,7 @@ jobs:
             $i query store/insight kn
             $i query store/insight seeds
             $i query store/insight stalls
+            $i query store/insight road --since 7d
             echo '```'
           } > summary.md
           # The job summary takes at most 1,024 KiB (the full queries were 2,470k on race 46901410010):
@@ -223,8 +257,8 @@ jobs:
           done
           # The seen list goes only after the store it describes. Lost, it costs one walk of
           # every race's batches on the next job (the store skips the batches it holds).
-          sort -u seen-new.txt > insight-seen.txt
-          if ! gh release upload insight-latest insight-seen.txt --clobber; then
-            echo "::warning::insight: insight-seen.txt did not upload; the next job walks every race once"
+          sort -u seen-new.txt > insight-seen-v2.txt
+          if ! gh release upload insight-latest insight-seen-v2.txt --clobber; then
+            echo "::warning::insight: insight-seen-v2.txt did not upload; the next job walks every race once"
           fi
           gh api rate_limit --jq '.resources.core | "token at the end: \(.used) of \(.limit) used"' || true

@@ -135,6 +135,12 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Cause:** `Smelt::step` closes its furnace window only when the smelt itself ends; an always row that cuts it leaves the window up. With a window open `hold::toward` answers `Wait` (no hotbar change, no swap) for ever, so the beef never comes to the hand; the meal's cap cuts it, and hunger starts it again in the same tick.
 - **Fix:** `Eat::step` closes the window when the hold waits on it with no click in flight (a meal never needs a window), noted "eat: a window left open closed". Test `eat::tests::a_window_left_open_is_closed_for_the_meal`.
 
+## Wall 24. A smelt collect that never comes is collected for ever (85i)
+- **Needs:** a batch left cooking is collected once it is done, and given up when it cannot come.
+- **Recorded failure:** race 47472584550 b02: "collect 6 CookedBeef" began, stalled at the watchdog's `STALL_TICKS` (1200) with no progress, and began again, 16 times, about 24,000 ticks. The furnace was emptied (by another bot, or the batch lost), so the count it waited for never showed.
+- **Cause:** the watchdog cut the smelt but left `Plan::batch` set, and the next choice collects a remembered batch first.
+- **Fix:** a smelt cut by the watchdog drops its batch, noted "smelt collect dropped: stalled". Test `a_stalled_collect_drops_its_batch` (crates/plan/tests/collect.rs).
+
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
 - **Slow falling:** phantom membrane drops from phantoms, which come only after three nights without sleep, and fly. The bot neither waits for them nor shoots them.

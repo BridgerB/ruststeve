@@ -782,6 +782,9 @@ impl crate::Plan {
             return None;
         }
         if sleep_time(day_time, &rules) {
+            // >>> recovery (81): the bed at the work, when near, is the night's bed.
+            self.spawn_bed_night(w, tick);
+            // <<< recovery (81)
             if !self.bed_wanted(w) {
                 return None;
             }
@@ -837,6 +840,13 @@ impl crate::Plan {
         if !rules.pick_up || !overworld(w) {
             return None;
         }
+        // >>> recovery (81): the bed at the work stays, and its respawn point with it.
+        if self.spawn_bed_keeps(foot, tick) {
+            self.beds.placed = None;
+            self.beds.stage = Stage::Idle;
+            return None;
+        }
+        // <<< recovery (81)
         let since = match self.beds.stage {
             Stage::PickUp { since } => since,
             Stage::Idle
