@@ -298,6 +298,8 @@ fn awkward_held_waits_for_cream_then_resumes() {
     let mut p = race_plan();
     p.potions.awaiting_cream = true;
     p.potions.stand_taken = true;
+    // The lure spent: this test is the hunt's.
+    p.potions.lure_spent = 10_000;
     run(&mut w, &mut p, 3);
     assert_eq!(p.potions.cream_hunts, 1, "{:#?}", notes(&p));
 
