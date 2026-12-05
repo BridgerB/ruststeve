@@ -58,3 +58,17 @@ The overland runs only after the eyes give a fix, near the end of a run. The one
 1. `escape::far_bank`: no bank within 16 and no notch, the nearest standable dry cell within 64 (an explore leg's reach) is swum to; none, the body swims on. The report counts "far banks" and "swum on". Test `far_out_in_open_water_the_escape_swims_to_the_far_bank` (36 blocks out in an open lake).
 2. `boat_leg::spare_for_boat`: before a pickaxe, the gate makes the boat from wood over the first tools' 9 planks (5 with a table) plus the boat's 5. Test `before_a_pickaxe_only_spare_wood_makes_a_boat`.
 3. `boat_trip::place_cell`: the boat goes on the first water cell toward the far side (up to 3 on, within reach) whose 1.375-wide hull clears every solid block; on a level bank the first water cell collides, and `BoatItem.use` refuses it. Test `the_boat_goes_where_its_hull_is_clear_of_the_bank`.
+4. `BoatState::pending`: once the gate begins a boat's crafts, each next choice takes the chain's next step first (race 47553752517: the table placed for the boat was dug again, "take the table along", eight times). And `boat_craft` crafts only at a table within `arrival::TABLE_REACH` (race 47540819804: both crafts went to a table 33 blocks off and failed "Unopened"). 5. A ride is no water trap: seated, the feet are over water and the soak count would cut a crossing at 600 ticks.
+
+**Judged (the bar as the director read it, Dec 5 8:40 AM):** a spawn-to-Nether median is censored (0 of 168 bots reach the Nether by 72,000 in 81c's races), so the overworld leg is each overworld stage's median run tick (unreached = the cap, 36,000), pooled over shore, cold, jungle, near-wreck and beached-wreck, two races an arm, 14 bots a seed a race (140 bots an arm). Main 48c2721d (47543294742, 47550743443, 47556835759, 47565309556) against 32b87d4d (47565306834, 47573273884, 47573276469, 47579386931):
+
+| stage | main k/140, median | 73d k/140, median |
+|---|---|---|
+| log | 116, 1,720 | 132, 1,440 |
+| table | 110, 4,450 | 128, 3,610 |
+| stone_pickaxe | 103, 9,990 | 120, 8,680 |
+| gear | 28, censored | 30, censored |
+
+Bots that trod water to the run's end (5 or more stalled escapes): 26 against 1 (near-wreck 19 against 0). Far banks chosen: 104. Boats: 6 made by 5 bots (spare wood before a pickaxe, or a pickaxe held), 1 leg across (cold, 28 swum cells, 24.3 blocks afloat at 0.300 a tick, picked up). Most of the gain is the far bank; on these seeds long swims after the first wood are rare (16 "boat leg unmet" notes in 140 bots, most with no wood). Per seed, near-wreck carries the change (log 22 against 11 of 28); gear was lower in two single pairs (5 against 10 in the escape pair, where cold went 1 against 6 with the new paths firing 0 times) and not over the four races (30 against 28).
+
+**Not verified:** a boat crossing an ocean on the overland (no ocean seed reaches it); a boat used to escape open water (the far bank swims).
