@@ -472,7 +472,7 @@ fn a_food_hunt_of_a_sheep_picks_up_its_wool_too() {
     for _ in 0..64 {
         w.look_round();
     }
-    let mut p = log_plan();
+    let mut p = race_plan();
     let mut s = Server {
         players: 1,
         refuse: None,
