@@ -147,3 +147,26 @@ fn no_boat_and_no_wood_or_the_switch_off_keeps_the_walk() {
     assert!(matches!(t, Task::Explore(_)), "got {}", t.name());
     assert_eq!(off.boats.legs, 0);
 }
+
+#[test]
+fn before_a_pickaxe_only_spare_wood_makes_a_boat() {
+    // Approach 2: most long swims come between the first log and the first pickaxe. Wood for the
+    // first tools only (3 logs, 12 planks, no table: 9 for the tools leaves 3): the walk is kept.
+    let mut w = lake();
+    w.inventory.slots.insert(37, (ItemKind::OakLog, 3));
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Explore(_)), "got {}", t.name());
+    assert_eq!(p.boats.crafts, 0);
+    // A table held and 3 logs: 5 for the tools leaves 7, a boat's 5: made.
+    w.inventory.slots.insert(38, (ItemKind::CraftingTable, 1));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Craft(_)), "a craft, got {}", t.name());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("boat craft 1:") && e.why.contains("no pickaxe")),
+        "{:?}",
+        p.events.iter().map(|e| &e.why).collect::<Vec<_>>()
+    );
+}

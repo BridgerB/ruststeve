@@ -74,6 +74,44 @@ pub struct BoatState {
 /// Ticks between the notes of long swims with no boat (a minute: the choice runs often).
 pub const UNMET_NOTE_TICKS: u64 = 1200;
 
+/// Planks a boat takes (the jar's `*_boat` recipes: five planks of one wood).
+pub const BOAT_PLANKS: i32 = 5;
+/// Planks the first tools take before a pickaxe: a table 4, a wooden pickaxe 3, and two sticks
+/// (from 2 planks, the stick recipe's 4). The table's 4 drop out once a table is held.
+pub const TOOL_PLANKS: i32 = 9;
+pub const TABLE_PLANKS: i32 = 4;
+
+/// Wood held in planks: a log or stem 4 (the jar's planks recipe), a plank 1.
+pub fn wood_held(w: &World) -> i32 {
+    let logs = data::generated::tags::item_tag("logs").unwrap_or(&[]);
+    let planks = data::generated::tags::item_tag("planks").unwrap_or(&[]);
+    crate::held(w)
+        .iter()
+        .map(|(k, n)| {
+            if logs.contains(k) {
+                4 * n
+            } else if planks.contains(k) {
+                *n
+            } else {
+                0
+            }
+        })
+        .sum()
+}
+
+/// Issue 73 (approach 2): before a pickaxe, a boat is made only from wood over the first tools'.
+/// 81c's spawn races (12 seeds): most long swims came between the first log and the first
+/// pickaxe (jungle, shore, near-wreck), where the gate waited for a pickaxe and never fired.
+pub fn spare_for_boat(w: &World, wood: i32) -> bool {
+    let table = crate::held(w)
+        .get(&data::ItemKind::CraftingTable)
+        .copied()
+        .unwrap_or(0)
+        > 0;
+    let tools = TOOL_PLANKS - if table { TABLE_PLANKS } else { 0 };
+    wood >= tools + BOAT_PLANKS
+}
+
 fn near(a: Cell, b: Cell, r: i32) -> bool {
     (a.0 - b.0).abs() <= r && (a.2 - b.2).abs() <= r
 }
@@ -126,10 +164,18 @@ impl Plan {
                 shore, water, far, tick,
             )));
         }
-        if self.boats.crafts < rules.crafts_max && crate::holds_pickaxe(w) {
+        let wood = wood_held(w);
+        let spare = spare_for_boat(w, wood);
+        if self.boats.crafts < rules.crafts_max && (crate::holds_pickaxe(w) || spare) {
             let what = format!("boat craft {}", self.boats.crafts + 1);
-            let why =
-                format!("{swum} cells swum in the route of {name}, no boat held, a pickaxe held");
+            let why = format!(
+                "{swum} cells swum in the route of {name}, no boat held, {}",
+                if crate::holds_pickaxe(w) {
+                    "a pickaxe held".to_owned()
+                } else {
+                    format!("no pickaxe, wood {wood} planks' worth spare for a boat")
+                }
+            );
             if let Some(t) = self.boat_craft(w, tick, &what, why) {
                 self.boats.crafts += 1;
                 return t;
