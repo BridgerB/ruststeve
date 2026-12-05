@@ -1654,43 +1654,50 @@ impl Plan {
             let dir = spiral_dir(start, n);
             let len = r.search_leg * (1 + i32::try_from(n / 2).unwrap_or(i32::MAX / 2));
             let corner = self.barter.search_at.unwrap_or([feet.0, y, feet.2]);
-            let target = [corner[0] + dir.0 * len, y, corner[2] + dir.1 * len];
             self.barter.search_legs += 1;
-            self.barter.search_at = Some(target);
-            let to = cell(target);
-            let goal = Goal::Plane {
-                pos: to,
-                range: f64::from(fr.reach - 1),
-            };
-            for far in [false, true] {
-                let mut walk = if far {
-                    let mut walk = Walk::far_to(to, goal, tick);
-                    walk.more.keep = Some(fr.keep);
-                    walk
-                } else {
-                    Walk::new(to, goal, Arrive::Goal, tick)
+            // A leg with no route at its length is tried at half (dev race 47508571244: legs of
+            // 96 and more found no route at all from cliffs); with neither, the corner stays and
+            // the next look turns from it, so a skip does not carry the spiral away.
+            self.barter.search_at = Some(corner);
+            for (len, far) in [(len, false), (len, true), (len / 2, false), (len / 2, true)] {
+                let target = [corner[0] + dir.0 * len, y, corner[2] + dir.1 * len];
+                let to = cell(target);
+                let goal = Goal::Plane {
+                    pos: to,
+                    range: f64::from(fr.reach - 1),
                 };
-                walk.more.shun = true;
-                // A partial far route is a way: it ends nearer (dev race 47500423523: every far
-                // leg of 48 or more found only a partial route), as the structure detour's does.
-                let routed = walk.route_now(w, tick);
-                let found = routed
-                    && (walk.route == Some(path::Status::Found)
-                        || (far && walk.route == Some(path::Status::Partial)));
-                self.expanded += walk.expanded;
-                let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
-                let low = crate::fortress_search::route_lowest(&walk)
-                    .is_some_and(|lo| lo < fr.walk_floor.min(feet.1));
-                let ok = found
-                    && !low
-                    && if far {
-                        bridges <= fr.far_bridges && bridges <= filler - fr.keep
+                {
+                    let mut walk = if far {
+                        let mut walk = Walk::far_to(to, goal, tick);
+                        walk.more.keep = Some(fr.keep);
+                        walk
                     } else {
-                        bridges == 0
+                        Walk::new(to, goal, Arrive::Goal, tick)
                     };
-                if ok {
-                    self.walks += 1;
-                    self.note(
+                    walk.more.shun = true;
+                    // A partial route is a way: it ends nearer (dev race 47500423523: every far leg
+                    // of 48 or more found only a partial route), as the structure detour's does.
+                    let routed = walk.route_now(w, tick);
+                    let found = routed
+                        && matches!(
+                            walk.route,
+                            Some(path::Status::Found | path::Status::Partial)
+                        );
+                    self.expanded += walk.expanded;
+                    let bridges = i64::try_from(walk.bridges_ahead()).unwrap_or(i64::MAX);
+                    let low = crate::fortress_search::route_lowest(&walk)
+                        .is_some_and(|lo| lo < fr.walk_floor.min(feet.1));
+                    let ok = found
+                        && !low
+                        && if far {
+                            bridges <= fr.far_bridges && bridges <= filler - fr.keep
+                        } else {
+                            bridges == 0
+                        };
+                    if ok {
+                        self.barter.search_at = Some(target);
+                        self.walks += 1;
+                        self.note(
                         tick,
                         format!("barter bastion search leg toward {target:?}"),
                         format!(
@@ -1701,24 +1708,25 @@ impl Plan {
                             if far { "far walk" } else { "walk" }
                         ),
                     );
-                    self.barter_begin(
-                        tick,
-                        Task::Explore(walk),
-                        "barter bastion search".to_owned(),
-                    );
-                    return Some(Controls::default());
-                }
-                refused.push(format!(
-                    "{target:?} {}: {}",
-                    if far { "far" } else { "open" },
-                    if low {
-                        "dips under the floor".to_owned()
-                    } else if found {
-                        format!("{bridges} to bridge ({filler} filler)")
-                    } else {
-                        format!("{:?}", walk.route)
+                        self.barter_begin(
+                            tick,
+                            Task::Explore(walk),
+                            "barter bastion search".to_owned(),
+                        );
+                        return Some(Controls::default());
                     }
-                ));
+                    refused.push(format!(
+                        "{target:?} {}: {}",
+                        if far { "far" } else { "open" },
+                        if low {
+                            "dips under the floor".to_owned()
+                        } else if found {
+                            format!("{bridges} to bridge ({filler} filler)")
+                        } else {
+                            format!("{:?}", walk.route)
+                        }
+                    ));
+                }
             }
         }
         self.note(
