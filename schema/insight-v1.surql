@@ -128,3 +128,70 @@ DEFINE FIELD IF NOT EXISTS bot ON seed_stall TYPE string;              -- the fi
 DEFINE FIELD IF NOT EXISTS race_run ON seed_stall TYPE string;
 DEFINE FIELD IF NOT EXISTS lane ON seed_stall TYPE int;
 DEFINE FIELD IF NOT EXISTS last_task ON seed_stall TYPE string;        -- its ledger's last task
+
+-- The tracker (accreted, Dec 2026; brain/ruststeve/design/tracker.md): where runs get, how long
+-- each leg takes and where they stop. Every field below is optional, so a store written before
+-- it still reads; `ingest add` re-adds a batch written by an older ingest (batch.ingest < 2).
+-- The ingest accretion that wrote a batch: none for 1, then 2.
+DEFINE FIELD IF NOT EXISTS ingest ON batch TYPE option<int>;
+-- Whether the commit is an ancestor of origin/main, decided at ingest (`add --main <file>`).
+DEFINE FIELD IF NOT EXISTS on_main ON commit TYPE option<bool>;
+-- The race's own inputs (race.yml's race-inputs-<id>.toml) and the lane's (lanes.toml).
+DEFINE FIELD IF NOT EXISTS seed ON run TYPE option<string>;            -- config/seeds.toml's name
+DEFINE FIELD IF NOT EXISTS snapshot ON run TYPE option<string>;        -- "" when none
+DEFINE FIELD IF NOT EXISTS from_stage ON run TYPE option<string>;      -- "spawn", or the snapshot's stage
+DEFINE FIELD IF NOT EXISTS from_rank ON run TYPE option<int>;          -- -1 for spawn
+DEFINE FIELD IF NOT EXISTS goal ON run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS cap ON run TYPE option<int>;
+DEFINE FIELD IF NOT EXISTS at ON run TYPE option<string>;              -- the race's publish, UTC RFC 3339
+DEFINE FIELD IF NOT EXISTS on_main ON run TYPE option<bool>;
+DEFINE FIELD IF NOT EXISTS scoreboard ON run TYPE option<bool>;        -- the nightly like-for-like race
+DEFINE FIELD IF NOT EXISTS real ON run TYPE option<bool>;              -- real source from spawn or a real snapshot
+-- attempt gains the tick the stage was first reached (Row.stage_ticks) and the run's start stage.
+DEFINE FIELD IF NOT EXISTS tick ON attempt TYPE option<int>;
+DEFINE FIELD IF NOT EXISTS from_stage ON attempt TYPE option<string>;
+
+-- One row per counted run and leg it entered: leg_try:[<race run id>, <bot>, <stage name>].
+-- A run enters the leg to a stage once it holds the stage before it (from spawn, or held at its
+-- snapshot's start); it leaves by reaching the stage (reached 1) or by ending on it (stopped 1:
+-- a death, the cap, no-progress, a kick or an error alike). A snapshot start enters only the
+-- legs after its snapshot's stage, so relay and frontier races feed the road without counting
+-- as runs from spawn.
+DEFINE TABLE IF NOT EXISTS leg_try SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS race_run ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS bot ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS commit ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS lane ON leg_try TYPE int;
+DEFINE FIELD IF NOT EXISTS seed ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS start ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS source ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS real ON leg_try TYPE bool;
+DEFINE FIELD IF NOT EXISTS on_main ON leg_try TYPE bool;
+DEFINE FIELD IF NOT EXISTS scoreboard ON leg_try TYPE bool;
+DEFINE FIELD IF NOT EXISTS at ON leg_try TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS from_stage ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS from_rank ON leg_try TYPE int;
+DEFINE FIELD IF NOT EXISTS prev ON leg_try TYPE string;                -- the stage before, "spawn" for in_world
+DEFINE FIELD IF NOT EXISTS stage ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS rank ON leg_try TYPE int;
+DEFINE FIELD IF NOT EXISTS reached ON leg_try TYPE int;                -- 1 or 0
+DEFINE FIELD IF NOT EXISTS stopped ON leg_try TYPE int;                -- 1 - reached
+DEFINE FIELD IF NOT EXISTS tick ON leg_try TYPE option<int>;           -- session tick it was reached
+DEFINE FIELD IF NOT EXISTS leg_ticks ON leg_try TYPE option<int>;      -- tick minus the stage before's
+DEFINE FIELD IF NOT EXISTS ending ON leg_try TYPE string;              -- the run's
+DEFINE FIELD IF NOT EXISTS killer ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS doing ON leg_try TYPE string;
+DEFINE FIELD IF NOT EXISTS why ON leg_try TYPE string;
+-- Per commit, seed, main or not and stage: the runs that entered the leg and those that reached
+-- its stage (the leg's conversion is reached / entered).
+DEFINE TABLE IF NOT EXISTS leg AS
+    SELECT commit, seed, on_main, stage, rank, count() AS entered, math::sum(reached) AS reached
+    FROM leg_try GROUP BY commit, seed, on_main, stage, rank;
+-- The endings that stopped on each leg, by ending, killer and signature.
+DEFINE TABLE IF NOT EXISTS leg_stop AS
+    SELECT commit, seed, on_main, stage, rank, ending, killer, doing, why, count() AS n
+    FROM leg_try WHERE stopped = 1 GROUP BY commit, seed, on_main, stage, rank, ending, killer, doing, why;
+-- Lookups by commit (the on_main update) and by stage (the road's reads).
+DEFINE INDEX IF NOT EXISTS run_commit ON run FIELDS commit;
+DEFINE INDEX IF NOT EXISTS leg_try_commit ON leg_try FIELDS commit;
+DEFINE INDEX IF NOT EXISTS leg_try_at ON leg_try FIELDS at;
