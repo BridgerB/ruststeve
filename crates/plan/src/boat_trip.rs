@@ -124,6 +124,54 @@ fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
 }
 
+/// Issue 73: no solid block where a hull put on `cell` would stand. `BoatItem.use` refuses a
+/// boat whose box collides (`noCollision`): the hull is 1.375 wide (0.19 into each neighbour,
+/// diagonals too) and stands from the surface (0.89 up the cell) 0.5625 high, into the cell over
+/// it. On the dev-boat race 47066508991, 3 of 8 trips ended `NoStart` ("no boat seen after 3
+/// uses") on the first water cell beside a bank.
+pub fn hull_clear(w: &World, (x, y, z): Cell) -> bool {
+    (-1..=1)
+        .all(|dx| (-1..=1).all(|dz| (0..=1).all(|dy| w.solid(x + dx, y + dy, z + dz).is_none())))
+}
+
+/// Where the boat is put: the first water cell with air over it from `water` toward `far` (up to
+/// `PLACE_STEPS` on) whose hull is clear and whose surface is within `PLACE_REACH` of the eye;
+/// none, `water` itself.
+pub fn place_cell(w: &World, water: Cell, far: Cell, eye: [f64; 3]) -> Cell {
+    let (dx, dz) = (f64::from(far.0 - water.0), f64::from(far.2 - water.2));
+    let len = dx.hypot(dz).max(1.0);
+    let mut cells = crate::path::Cells::new(w);
+    (0..=PLACE_STEPS)
+        .map(|k| {
+            let k = f64::from(k);
+            (
+                water.0 + (k * dx / len).round() as i32,
+                water.1,
+                water.2 + (k * dz / len).round() as i32,
+            )
+        })
+        .find(|c| {
+            let point = [
+                f64::from(c.0) + 0.5,
+                f64::from(c.1) + 0.85,
+                f64::from(c.2) + 0.5,
+            ];
+            let reach = (0..3)
+                .map(|i| (eye[i] - point[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            reach <= PLACE_REACH
+                && cells.at(*c) == crate::path::Class::Water
+                && cells.at((c.0, c.1 + 1, c.2)) == crate::path::Class::Clear
+                && hull_clear(w, *c)
+        })
+        .unwrap_or(water)
+}
+
+/// Cells on from the first water cell tried for a clear hull: within `PLACE_REACH` 4 of an eye
+/// at the bank, three on is the most a look can reach.
+pub const PLACE_STEPS: i32 = 3;
+
 fn flat(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).hypot(a[2] - b[2])
 }
@@ -245,9 +293,19 @@ impl Trip {
                         (c, TaskStatus::Running)
                     }
                     TaskStatus::Done => {
+                        let first = self.water;
+                        self.water = place_cell(w, first, self.far, eye);
                         self.say(
                             format!("boat: at the shore, water at {:?}", self.water),
-                            format!("far side {:?}", self.far),
+                            format!(
+                                "far side {:?}; {}",
+                                self.far,
+                                if self.water == first {
+                                    "the first water cell".to_owned()
+                                } else {
+                                    format!("hull clear, past the first {first:?}")
+                                }
+                            ),
                         );
                         self.phase = Phase::Place {
                             tries: 0,
