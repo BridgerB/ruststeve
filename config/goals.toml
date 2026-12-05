@@ -535,7 +535,7 @@ flee_clear = 20.0
 # >>> 76 (volley, docs/problems/bow-mobs.md): the bow against mobs (plan::volley). bow_shoot: a
 # shooter the melee loop cannot reach (feet over the strike's reach above the eye, a blaze in
 # flight, a fight left alone by wall 30) is shot, not walked under; off, the defend is as it was.
-bow_shoot = true
+bow_shoot = false  # control arm of #76 (main: bow_shoot = true)
 # Wall 21 (docs/problems/bow-mobs.md): under engage_health the melee leaves every shooter past
 # defend_radius, and the draw was barred at the danger and retreat lines, so a hurt bot with a bow
 # answered nothing (cold 47272543955 b07: four skeletons 5 to 24 off, a new bow and 2 arrows,
