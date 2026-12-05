@@ -2034,3 +2034,30 @@ fn past_the_rods_with_no_boots_a_far_gold_ore_is_gathered() {
     assert_eq!(noted(&p, "barter boots priced up"), 0, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
 }
+
+// --- the iron pickaxe from a bastion's iron (wall 23) ---
+
+#[test]
+fn a_barter_ready_bot_makes_an_iron_pickaxe_from_three_ingots() {
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(20, (ItemKind::IronIngot, 3));
+    w.inventory.slots.insert(21, (ItemKind::Stick, 2));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter iron pickaxe"), 1, "{:?}", notes(&p));
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?}",
+        p.task
+    );
+    // An iron pickaxe held already: none made.
+    w.inventory.slots.insert(36, (ItemKind::IronPickaxe, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter iron pickaxe"), 0, "{:?}", notes(&p));
+}

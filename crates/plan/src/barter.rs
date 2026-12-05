@@ -2367,6 +2367,9 @@ impl Plan {
                 return Some(c);
             }
         }
+        if let Some(c) = self.barter_iron_pickaxe(w, tick, r) {
+            return Some(c);
+        }
         if g.worth() >= r.gather_ingots {
             return None;
         }
@@ -2628,6 +2631,47 @@ impl Plan {
             format!("barter walk to {:?} at {:?}", s.kind, s.cell),
         );
         Some(None)
+    }
+
+    /// Wall 23: the iron pickaxe a gold block needs (the jar's `needs_iron_tool`), from the iron a
+    /// bastion's chests gave (wall 21): a barter-ready bot past the rods with no iron, diamond or
+    /// netherite pickaxe breaks a held iron block into ingots (2x2), then makes the pickaxe at a
+    /// table from three ingots and two sticks (`barter iron pickaxe`).
+    fn barter_iron_pickaxe(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &BarterRules,
+    ) -> Option<Option<Controls>> {
+        let better = [
+            ItemKind::IronPickaxe,
+            ItemKind::DiamondPickaxe,
+            ItemKind::NetheritePickaxe,
+        ]
+        .iter()
+        .any(|k| craft::count(w, *k) > 0);
+        if better || !safe_armour(w) || w.stage_reached < Some(world::stage::Stage::Rods7) {
+            return None;
+        }
+        let ingots = craft::count(w, ItemKind::IronIngot);
+        let (id, table) = if ingots >= 3 {
+            ("iron_pickaxe", true)
+        } else if craft::count(w, ItemKind::IronBlock) > 0 {
+            ("iron_ingot_from_iron_block", false)
+        } else {
+            return None;
+        };
+        if !recipe(id).is_some_and(|rec| lays(w, rec, if table { 3 } else { 2 })) {
+            return None;
+        }
+        self.barter_note(
+            tick,
+            r.note_every,
+            "iron pickaxe",
+            "barter iron pickaxe".to_owned(),
+            format!("{ingots} iron ingots held: {id}, for the gold blocks"),
+        );
+        self.barter_make(w, tick, id, table)
     }
 
     /// Row 6: a gold block to ingots (2x2), nine nuggets to an ingot at a table, golden boots at a
