@@ -29,6 +29,9 @@ pub const BED_TOML: &str = include_str!("../../../config/bed.toml");
 /// `config/bed.toml`: each number's source is beside it there.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
 pub struct BedRules {
+    /// The beds at all (the judge's off arm); on when absent.
+    #[serde(default = "on")]
+    pub enabled: bool,
     pub monster_reach_xz: f64,
     pub monster_reach_y: f64,
     pub reach_xz: f64,
@@ -48,6 +51,16 @@ pub struct BedRules {
     pub leave_unless_skipping: bool,
     pub pick_up: bool,
     pub pickup_ticks: u64,
+}
+
+fn on() -> bool {
+    true
+}
+
+/// The beds are on in `config/bed.toml` (an unreadable file reads as on: the bed's own steps
+/// then give up with their own note).
+pub fn beds_on() -> bool {
+    BedRules::compiled().map_or(true, |r| r.enabled)
 }
 
 impl BedRules {
@@ -205,7 +218,11 @@ pub fn sheep_for_wool(
 /// Wool is kept while a bed is wanted: none held, none placed, the craft not given up, and wool
 /// held.
 pub fn wool_kept(w: &World, beds: &Beds) -> bool {
-    bed_held(w).is_none() && beds.placed.is_none() && !beds.craft_noted && wool_held(w).is_some()
+    beds_on()
+        && bed_held(w).is_none()
+        && beds.placed.is_none()
+        && !beds.craft_noted
+        && wool_held(w).is_some()
 }
 
 /// A junk list less every wool.
@@ -462,6 +479,9 @@ pub struct Beds {
     /// The day the dark found a bed held away from the wood gather, said once a night.
     #[serde(default)]
     pub anywhere_noted: Option<i64>,
+    /// The beds switched off (`BedRules::enabled`), said once a run.
+    #[serde(default)]
+    pub off_noted: bool,
 }
 
 fn overworld(w: &World) -> bool {
@@ -477,7 +497,8 @@ impl crate::Plan {
         let Some(day) = w.day_count() else {
             return false;
         };
-        overworld(w)
+        beds_on()
+            && overworld(w)
             && self.beds.given_up != Some(day)
             && (bed_held(w).is_some()
                 || self.beds.placed.is_some()
@@ -777,6 +798,9 @@ impl crate::Plan {
     /// Asked at every choice of the goal flow (`Plan::decide`).
     pub(crate) fn bed_anywhere(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
         let rules = BedRules::compiled().ok()?;
+        if !rules.enabled {
+            return None;
+        }
         let day_time = w.day_time()?;
         if !overworld(w) {
             return None;
@@ -893,6 +917,18 @@ impl crate::Plan {
     /// do for a bed now.
     pub(crate) fn bed_day(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
         let rules = BedRules::compiled().ok()?;
+        if !rules.enabled {
+            if !self.beds.off_noted {
+                self.beds.off_noted = true;
+                self.note(
+                    tick,
+                    "bed: beds off".to_owned(),
+                    "config/bed.toml enabled = false: no wool, no bed, the hut or the dig-in"
+                        .to_owned(),
+                );
+            }
+            return None;
+        }
         let day_time = w.day_time()?;
         if !overworld(w)
             || world::time::ticks_to_dusk(day_time) < crate::DUSK_MARGIN
@@ -1128,7 +1164,8 @@ impl crate::Plan {
     /// The bed would keep a table if the pack made it: three wool of one colour held, no bed,
     /// none placed, the craft not given up, in the overworld.
     fn bed_wants_table(&self, w: &World) -> bool {
-        overworld(w)
+        beds_on()
+            && overworld(w)
             && bed_held(w).is_none()
             && self.beds.placed.is_none()
             && !self.beds.craft_noted

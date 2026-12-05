@@ -493,6 +493,17 @@ fn the_rules_read_the_jar() {
     assert!(!bed::is_bed_block(Some(BlockKind::RedWool)));
 }
 
+/// The judge's switch (issue 79): on in the compiled file and when absent, off when said.
+#[test]
+fn the_beds_switch_reads_on_by_default_and_off_when_said() {
+    assert!(BedRules::compiled().unwrap().enabled);
+    assert!(bed::beds_on());
+    let off = bed::BED_TOML.replace("enabled = true", "enabled = false");
+    assert!(!BedRules::parse(&off).unwrap().enabled);
+    let absent = bed::BED_TOML.replace("enabled = true", "");
+    assert!(BedRules::parse(&absent).unwrap().enabled);
+}
+
 /// The server's sleep count, read off the action bar.
 #[test]
 fn the_sleep_count_is_read_off_the_action_bar() {
