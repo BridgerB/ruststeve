@@ -1270,14 +1270,26 @@ impl crate::Plan {
         if self.potions.over || self.potions.cream_seen {
             return None;
         }
-        let seen = craft::count(w, ItemKind::MagmaCream) > 0
-            || w.entities.values().any(|e| {
+        // In sight only (no X-ray: `seen::entity_seen`): the server tracks cubes far past any
+        // sight, and race 47549704698 counted those, so the grace never ran out.
+        let held = craft::count(w, ItemKind::MagmaCream) > 0;
+        let seen = w
+            .entities
+            .values()
+            .filter(|e| {
                 !e.dead
                     && (e.kind == data::EntityKind::MagmaCube
                         || e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
-            });
-        if seen {
+            })
+            .find(|e| crate::seen::entity_seen(w, e))
+            .map(|e| format!("{:?} at {:?}", e.kind, crate::path::feet_cell(e.pos)));
+        if held || seen.is_some() {
             self.potions.cream_seen = true;
+            self.note(
+                tick,
+                "cream: a source seen, the brewing kept".to_owned(),
+                seen.unwrap_or_else(|| "magma cream held".to_owned()),
+            );
             return None;
         }
         let since = *self.potions.nether_since.get_or_insert(tick);
