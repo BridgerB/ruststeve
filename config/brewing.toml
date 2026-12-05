@@ -52,9 +52,12 @@ wart_reach = 48.0
 # Issue 85c. Our own: a magma cube of size 2 or more in sight within `cream_reach` blocks is hunted
 # for its cream (a walk of about five seconds at 4.3 m/s; farther ones are passed). The jar's loot
 # table gives such a cube uniform(-2, 1) cream, so one kill in four drops one (potions.md wall 2):
-# six hunts give at least one cream about 82% of the time (1 - 0.75^6), and bound the time spent.
+# six kills give at least one cream about 82% of the time (1 - 0.75^6). Issue 85h: most hunts end
+# without a kill (race 47393935091: 35 hunts, 0 kills; the cube above a wall or below past lava,
+# potions.md wall 13), so the budget is 18 hunts, one cube at most twice (`CUBE_HUNTS`); a failed
+# hunt costs about 200 ticks (the walk's NoProgress), so at most about 3,600 ticks in all.
 cream_reach = 24.0
-cream_hunts = 6
+cream_hunts = 18
 # Issue 85c. Our own: with the fortress reached and no wart seen, the fortress is walked for a
 # garden room: at most `wart_walks` walks, each to a brick floor seen within `wart_search_reach`
 # blocks on the plane (far-fortress's one garden is 68 blocks from the fortress snapshot's feet:

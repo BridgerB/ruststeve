@@ -143,6 +143,8 @@ fn a_cube_in_sight_is_hunted_for_cream() {
         w.look_round();
     }
     let mut p = race_plan();
+    // Waited for already (`cream_lure`) and it did not come.
+    p.potions.lured_cubes = vec![71];
     run(&mut w, &mut p, 3);
     let all = notes(&p);
     assert!(
@@ -161,6 +163,138 @@ fn a_cube_in_sight_is_hunted_for_cream() {
     let mut p = race_plan();
     run(&mut w, &mut p, 3);
     assert_eq!(p.potions.cream_hunts, 0, "{:#?}", notes(&p));
+}
+
+/// Issue 85h: a cube hunted `CUBE_HUNTS` times without a kill is given up, noted, and the next
+/// cube in sight is hunted instead (race 47393935091: six hunts of one cube in b06 and b07).
+#[test]
+fn a_cube_hunted_twice_is_given_up() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    cube(&mut w, 73, [0.5, 64.0, 9.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.potions.hunted_cubes = vec![71, 71];
+    p.potions.lured_cubes = vec![71, 73];
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream hunt: cube 71 given up")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .any(|n| n.contains("hunt magma cube 73 for cream (size 2,")),
+        "{all:#?}"
+    );
+    assert!(p.potions.refused_cubes.contains(&71), "{all:#?}");
+}
+
+/// Issue 85h: a cube in sight within the lure range is waited for, holding still (no hunt),
+/// noted; after `CUBE_LURE_TICKS` it is noted as not come and hunted (races 47430254946 and
+/// 47430260438: all three cream came from cubes that closed in).
+#[test]
+fn a_near_cube_is_waited_for_then_hunted() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: wait for magma cube 71 to come")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+    assert_eq!(p.potions.lure.map(|l| l.0), Some(71), "{all:#?}");
+    for t in 400..403 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: magma cube 71 did not come")),
+        "{all:#?}"
+    );
+    assert!(p.potions.lured_cubes.contains(&71), "{all:#?}");
+    assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
+}
+
+/// Issue 85i (potions.md wall 21): a cube 10 blocks over the feet is neither hunted nor waited
+/// for; stairs are cut up toward it, noted and counted. A cube at the feet's level is still
+/// waited for.
+#[test]
+fn a_cube_over_the_bot_is_climbed_to_not_hunted() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 74.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: stairs up toward magma cube 71")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+    assert_eq!(p.potions.lure, None, "{all:#?}");
+    assert_eq!(p.potions.cream_climbs, 1, "{all:#?}");
+    assert!(matches!(p.task, plan::Task::Stairs(_)), "{all:#?}");
+}
+
+/// Issue 85i (wall 22): lava under the floor beside the feet, a cube in sight: the bot walks to
+/// a cell off the lava edge, noted and counted, rather than holding the hunt.
+#[test]
+fn at_a_lava_edge_the_cream_walk_steps_off_it() {
+    let mut w = nether();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (1, 63, 0),
+        state: state(BlockKind::Lava),
+    }));
+    cube(&mut w, 71, [8.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::home::near_lava_edge(&w));
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: off the lava edge to")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_edge_walks, 1, "{all:#?}");
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+}
+
+/// Issue 85i (wall 22): a cube within `CUBE_ENGAGE` (and past the defend row's 4) is hunted at
+/// once, never waited for.
+#[test]
+fn a_cube_beside_the_bot_is_fought_not_waited_for() {
+    let mut w = nether();
+    cube(&mut w, 71, [5.5, 64.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("cream: wait for magma cube")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
 }
 
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
@@ -209,6 +343,8 @@ fn awkward_held_waits_for_cream_then_resumes() {
     let mut p = race_plan();
     p.potions.awaiting_cream = true;
     p.potions.stand_taken = true;
+    // The lure spent: this test is the hunt's.
+    p.potions.lure_spent = 10_000;
     run(&mut w, &mut p, 3);
     assert_eq!(p.potions.cream_hunts, 1, "{:#?}", notes(&p));
 
@@ -555,7 +691,57 @@ fn no_wood_in_sight_looks_for_a_nether_forest() {
             .any(|n| n.contains("brewing: a leg to look for Nether wood")),
         "{all:#?}"
     );
-    assert!(p.potions.table_forest_legs >= 1, "{all:#?}");
+    assert_eq!(p.potions.table_forest_legs, 1, "{all:#?}");
+    assert!(p.potions.forest_leg_at > 0, "{all:#?}");
+}
+
+/// Issue 85h: no wood leg before `forest_leg_at` (legs spaced a walk's patience apart; race
+/// 47420246258's b02 took twelve in 360 ticks, each NoPath at once; potions.md wall 15).
+#[test]
+fn wood_legs_are_spaced() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    p.potions.forest_leg_at = 1_000;
+    run(&mut w, &mut p, 3);
+    assert_eq!(p.potions.table_forest_legs, 0, "{:#?}", notes(&p));
+}
+
+/// Issue 85h: the same wait by an awake spawner takes no wood leg; the hold is noted (race
+/// 47397782430's b06 began a leg with a piglin shooting and died to piglin arrows; potions.md
+/// wall 12).
+#[test]
+fn no_wood_leg_on_unsafe_ground() {
+    let mut w = nether_of(BlockKind::NetherBricks);
+    w.stage_reached = Some(world::stage::Stage::Fortress);
+    w.inventory.slots.insert(37, (ItemKind::NetherWart, 1));
+    w.inventory.slots.insert(38, (ItemKind::BlazeRod, 9));
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (6, 64, 0),
+        state: state(BlockKind::Spawner),
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    assert!(plan::cover::unsafe_to_work(&w).is_some());
+    let mut p = race_plan();
+    p.ender.left = true;
+    p.potions.awaiting_table = true;
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("brewing: wood leg held: not safe")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.table_forest_legs, 0, "{all:#?}");
 }
 
 /// Issue 85g: a wart tunnel's floor reached starts the leg again (its cap was held off while it
