@@ -5,8 +5,8 @@ type: reference
 tags: [plan, walk, strafe, dodge, dragon, sprint, movement]
 aliases: [strafe, moves, plan::moves, relative, hold, watching, heading, Walk look, look held, back key, left key, right key, Pace::Dodge]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@673e40ad
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@b3dba176
 sourceRefs:
   - "ruststeve:crates/plan/src/moves.rs#pub fn relative(look_yaw: f64, want_yaw: f64) -> Keys {"
   - "ruststeve:crates/plan/src/moves.rs#pub fn hold(threat_yaw: f64, want_yaw: f64) -> Hold {"
@@ -50,6 +50,7 @@ Issue 70 (docs/problems/strafe.md): `physics::Controls` gained `back`, `left` an
 
 ## Limits
 - A dragon knock or charge dodge keyed B, L or R walks (no sprint without forward). A dodge that gives up the look to face its way and sprint was tried (wall L5, 3f750c24) and reverted: over 8 paired lanes an arm in one End world it showed no benefit, and dragon blows within 40 ticks of such a dodge were 44 against main's 25 (docs/problems/strafe.md, L5).
+- From the crystals frontier, knock and charge deaths with the look held were 3 of 16 against 6 of 22 on 9e1cfa0 (issue 70's third done condition), lower but within noise; most dragon blows still fall at the perch walks and the takeoff, not in a dodge (docs/problems/strafe.md, "Bar 3 judged").
 - Only a `never_fight` retreat with no sprint faces its foe; other retreats and a fight's back-off do not hold a look.
 - A fight does not circle its target yet.
 
