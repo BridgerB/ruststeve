@@ -1568,7 +1568,7 @@ canopy_drop = 3
 # The jar facts are probe 46181408588 (82-jar, docs/problems/barter-observe.md); numbers marked
 # "to be set by barter-observe.md" wait on its census or the parity rows p01 to p03.
 [barter]
-enabled = true
+enabled = false
 # On since gen-xray (PR #95: a sighting needs a source that saw it) and gen-seeded (PR #101: a
 # snapshot's seeded sightings stay out of every index until a source of the run admits them) are
 # both in main: the gold memory offers is seen gold only (barter.md's race gate, wall 2). Off, the
