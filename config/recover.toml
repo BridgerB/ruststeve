@@ -77,6 +77,11 @@ walks = 3
 # With no trip in hand, the fetch is begun within this many blocks: at 22 ticks a block, 4,400
 # ticks, less than remaking a stone pickaxe from nothing (approach 4: over 6,000 ticks).
 reach = 200.0
+# The bed at the work (approach 10, plan::spawn_bed): a bed held by day is put down where the bot
+# mines and used, which sets the respawn point by day (ServerPlayer.startSleepInBed sets it before
+# the time check), and left standing in the morning. Races 47241013581 and 47254821319: every
+# respawn was at the world spawn, far from the cave deaths.
+spawn_bed = true
 
 # --- The danger ---
 [danger]

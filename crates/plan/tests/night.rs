@@ -304,3 +304,168 @@ fn on_dirt_the_pocket_is_dug_and_sealed() {
         );
     }
 }
+
+/// Approach 12 (issue 81, docs/problems/recovery.md): a pickaxe held at dusk in the wood gather
+/// works the night under ground (its mine row's stairs down) instead of sheltering or waiting.
+fn night_with(item: ItemKind) -> Vec<String> {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    w.inventory.slots.insert(36, (item, 1));
+    w.held = 0;
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    notes(&p)
+}
+
+#[test]
+fn a_stone_pickaxe_mines_iron_through_the_night() {
+    let all = night_with(ItemKind::StonePickaxe);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": night: mining (mine-iron) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains(": night: no shelter (") || n.contains("walk to log")),
+        "{all:#?}"
+    );
+}
+
+/// Approach 12b (issue 81): a tree beside the bot is still dug after dusk; the far one is not.
+#[test]
+fn a_near_log_is_dug_after_dusk() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    for y in 0..4 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (3, 64 + y, 0),
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    for t in 0..5 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: near log (3, 64, 0) at 3 (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: no shelter (")),
+        "{all:#?}"
+    );
+}
+
+/// Approach 12 (issue 81): grass drops dirt, not itself; it is still dug in by hand (8 of 13 bare
+/// nights in race 47365763085 stood on grass).
+#[test]
+fn on_grass_the_bot_digs_in_by_hand() {
+    let mut w = world(
+        &[
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::Stone,
+            BlockKind::GrassBlock,
+        ],
+        11_800,
+    );
+    let mut p = race_plan();
+    let mut dug = Vec::new();
+    for t in 0..400 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        serve(&mut w, &mut p, &mut dug);
+        if notes(&p)
+            .iter()
+            .any(|n| n.contains(": night: dug in by hand ("))
+        {
+            break;
+        }
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(": night: dug in by hand (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: no shelter (")),
+        "{all:#?}"
+    );
+}
+
+/// Under the travel reserve (a stone pickaxe with 40 uses left) the night is not mined: the digs
+/// to get back out are kept (race 47372149200 rs-l00-b04 mined its pickaxes to none at y 18).
+#[test]
+fn a_worn_pickaxe_keeps_its_digs_and_shelters() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    w.held = 0;
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    let held_back: Vec<&String> = all
+        .iter()
+        .filter(|n| n.contains(": night: mining held back (mine-iron) ("))
+        .collect();
+    assert_eq!(held_back.len(), 1, "{all:#?}");
+    assert!(
+        !all.iter()
+            .any(|n| n.contains(": night: mining (mine-iron) (")),
+        "{all:#?}"
+    );
+}
+
+/// Approach 12b's guard: just hurt (an arrow from a shooter unseen), the near log is not walked to.
+#[test]
+fn a_near_log_is_held_while_hurt() {
+    let mut w = world(&[BlockKind::Stone; 4], 11_800);
+    for y in 0..4 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (3, 64 + y, 0),
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    w.hurt_from = Some((w.session.server_ticks, 0.0));
+    let mut p = race_plan();
+    for t in 0..5 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(": night: near log held (hurt at ")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": night: near log (")),
+        "{all:#?}"
+    );
+}
