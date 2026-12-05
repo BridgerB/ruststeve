@@ -3475,6 +3475,47 @@ mod tests {
         assert_eq!(d.step(&w, 34), (None, DrinkStatus::Done));
     }
 
+    /// Issue 85k (wall 27): far-fortress rods_7 has no magma cube near and no wood, and the
+    /// brewing held all 16 bots of race 47537211658 in the fortress to the cap. With no cream
+    /// held and no cube or cream lying seen for `cream_grace_ticks` of Nether, the brewing is
+    /// over and noted; cream held keeps it on.
+    #[test]
+    fn no_cream_and_no_cube_seen_ends_the_brewing() {
+        let nether = || {
+            let mut w = World::new();
+            w.step(&world::Event::Packet(protocol::S2c::Login {
+                entity_id: 1,
+                view_distance: 8,
+                simulation_distance: 3,
+                dimension_type: 0,
+                dimension: "minecraft:the_nether".to_owned(),
+                game_type: 0,
+            }));
+            body_at(&mut w, false);
+            w
+        };
+        let w = nether();
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        let grace = p.potions.rules.cream_grace_ticks;
+        assert!(grace > 0, "{grace}");
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 1 + grace).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_some());
+        assert!(p.potions.over);
+        assert!(p.events_since(0).iter().any(|e| {
+            e.what
+                .starts_with("brewing over: no magma cream held and no magma cube seen")
+        }));
+
+        let mut w = nether();
+        give(&mut w, 37, ItemKind::MagmaCream, 1);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_none());
+        assert!(p.potions.cream_seen);
+        assert!(!p.potions.over);
+    }
+
     fn give(w: &mut World, s: i16, k: ItemKind, n: i32) {
         w.inventory.slots.insert(s, (k, n));
     }
