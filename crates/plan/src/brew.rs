@@ -812,6 +812,17 @@ const CUBE_LURE_RANGE: f64 = 16.0;
 const CUBE_LURE_TICKS: u64 = 400;
 const CREAM_LURE_TICKS: u64 = 1_200;
 
+/// Our own (issue 85i, potions.md wall 21): a cube more than this many blocks over or under the
+/// feet is not hunted or waited for. Race 47437410789 (32 cream hunts, the cubes placed by
+/// `why` at each start): all 27 hunts that ended NoProgress or NoPath chased a cube 6 to 22
+/// blocks over or under the bot (most 8 to 19 over: cubes on the delta tops, the bot in a search
+/// tunnel); the 3 with the cube within 4 never failed on the walk.
+pub const CUBE_RISE: f64 = 4.0;
+
+/// Our own (issue 85i): stair runs (`Stairs::up`, six steps each) cut up toward cubes standing
+/// over the bot, at most; four runs climb 24, past the 22 seen in race 47437410789.
+const CREAM_CLIMBS: u32 = 4;
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -958,6 +969,9 @@ pub struct Leg {
     pub lure_spent: u64,
     #[serde(default)]
     pub lured_cubes: Vec<i32>,
+    /// Issue 85i: stair runs cut up toward cubes standing over the bot.
+    #[serde(default)]
+    pub cream_climbs: u32,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -2168,6 +2182,61 @@ impl crate::Plan {
         Some(Task::Idle)
     }
 
+    /// Issue 85i: every cube in sight more than `CUBE_RISE` over or under the feet. With the
+    /// nearest of them over the bot, a stair run is cut up toward it (along the larger of its
+    /// two flat offsets), at most `CREAM_CLIMBS` runs; noted "cream: stairs up toward magma
+    /// cube N". Cubes only under the bot are passed, noted with the held hunts.
+    fn cream_climb(&mut self, w: &World, off: &[(f64, i32, i32)], tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let over = off.iter().find_map(|(d, id, size)| {
+            let e = w.entities.get(id)?;
+            (e.pos[1] - body.pos[1] > CUBE_RISE).then_some((*d, *id, *size, e.pos))
+        });
+        let Some((d, id, size, pos)) = over else {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!(
+                        "{} cubes in sight, none within {CUBE_RISE} of the feet's level",
+                        off.len()
+                    ),
+                );
+            }
+            return None;
+        };
+        if self.potions.cream_climbs >= CREAM_CLIMBS {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!("cube {id} over the bot, {CREAM_CLIMBS} stair runs up spent"),
+                );
+            }
+            return None;
+        }
+        let (dx, dz) = (pos[0] - body.pos[0], pos[2] - body.pos[2]);
+        let dir = if dx.abs() >= dz.abs() {
+            (if dx >= 0.0 { 1 } else { -1 }, 0)
+        } else {
+            (0, if dz >= 0.0 { 1 } else { -1 })
+        };
+        self.potions.cream_climbs += 1;
+        self.potions.tasks += 1;
+        self.note(
+            tick,
+            format!("cream: stairs up toward magma cube {id}"),
+            format!(
+                "size {size}, {d:.1} off, {:.1} over the feet; run {} of {CREAM_CLIMBS}",
+                pos[1] - body.pos[1],
+                self.potions.cream_climbs
+            ),
+        );
+        Some(Task::Stairs(Box::new(crate::stairs::Stairs::up(dir, tick))))
+    }
+
     /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
     /// basalt deltas'; none of the race's legs kills one on purpose, so no bot held cream (race
     /// 47246527650: 28 cubes in sight of 16 Nether bots, 0 cream). A cube big enough to drop it,
@@ -2209,6 +2278,16 @@ impl crate::Plan {
                 );
             }
             return None;
+        }
+        // Issue 85i: only cubes at the feet's level are hunted or waited for; with all of them
+        // over the bot, stairs up toward them.
+        let feet_y = w.body.map_or(0.0, |b| b.pos[1]);
+        let dy = |id: i32| w.entities.get(&id).map_or(0.0, |e| e.pos[1] - feet_y);
+        let (cubes, off): (Vec<_>, Vec<_>) = cubes
+            .into_iter()
+            .partition(|(_, id, _)| dy(*id).abs() <= CUBE_RISE);
+        if cubes.is_empty() {
+            return self.cream_climb(w, &off, tick);
         }
         if let Some(t) = self.cream_lure(w, &cubes, tick) {
             return Some(t);

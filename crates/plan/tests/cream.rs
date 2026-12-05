@@ -228,6 +228,30 @@ fn a_near_cube_is_waited_for_then_hunted() {
     assert_eq!(p.potions.cream_hunts, 1, "{all:#?}");
 }
 
+/// Issue 85i (potions.md wall 21): a cube 10 blocks over the feet is neither hunted nor waited
+/// for; stairs are cut up toward it, noted and counted. A cube at the feet's level is still
+/// waited for.
+#[test]
+fn a_cube_over_the_bot_is_climbed_to_not_hunted() {
+    let mut w = nether();
+    cube(&mut w, 71, [8.5, 74.0, 0.5], 2);
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    run(&mut w, &mut p, 3);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("cream: stairs up toward magma cube 71")),
+        "{all:#?}"
+    );
+    assert_eq!(p.potions.cream_hunts, 0, "{all:#?}");
+    assert_eq!(p.potions.lure, None, "{all:#?}");
+    assert_eq!(p.potions.cream_climbs, 1, "{all:#?}");
+    assert!(matches!(p.task, plan::Task::Stairs(_)), "{all:#?}");
+}
+
 /// In a fortress (a brick floor) with a water bottle, no wart seen and no cube near, the
 /// fortress is walked for a garden room, noted and counted; before the fortress stage, not.
 #[test]
