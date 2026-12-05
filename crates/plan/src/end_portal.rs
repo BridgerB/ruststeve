@@ -351,6 +351,12 @@ pub struct EndPortalState {
     /// Mine acts begun for the shears' iron in the end-kit row, and the tick the first began.
     pub shears_mine_tries: u32,
     pub shears_mine_from: Option<u64>,
+    /// Night ticks the row's clock stood still while the shears were wanted (wall 5), the
+    /// tick the clock was last read, and whether the search's stay underground was noted.
+    pub row_paused: u64,
+    pub row_clock_at: u64,
+    pub row_pause_day: Option<i64>,
+    pub search_under_noted: bool,
     /// The shears given up in the row (no iron held or in reach).
     pub shears_given_up: bool,
     // <<< pumpkin
@@ -918,6 +924,9 @@ impl Plan {
         let to = from.next();
         self.end_portal.phase = to;
         self.end_portal.since = tick;
+        // >>> pumpkin (issue 80, wall 5)
+        self.end_portal.row_paused = 0;
+        // <<< pumpkin
         self.end_portal.tasks = 0;
         self.end_portal.fails = 0;
         self.end_portal.failures_seen = self.failures.values().sum();
@@ -993,20 +1002,63 @@ impl Plan {
                     u32::try_from(failures - self.end_portal.failures_seen).unwrap_or(1);
                 self.end_portal.failures_seen = failures;
             }
-            let spent = tick.saturating_sub(self.end_portal.since);
+            // >>> pumpkin (issue 80, wall 5): with the shears still wanted the row's clock stands
+            // still through the night (race 47492421300: five of six lanes spent the row's 6,000
+            // ticks in the hut, short of the 2 planks the search's sticks wanted, and never
+            // searched); each pause noted once a night by the hut's own note.
+            let night = self.dusk_near(w, tick) || w.is_night() == Some(true);
+            if phase == KitPhase::Row
+                && night
+                && self.shears_still_wanted(w, &r)
+                && self.end_portal.row_clock_at > self.end_portal.since
+            {
+                self.end_portal.row_paused += tick.saturating_sub(self.end_portal.row_clock_at);
+                let day = w.day_time().unwrap_or(0) / 24_000;
+                if self.end_portal.row_pause_day != Some(day) {
+                    self.end_portal.row_pause_day = Some(day);
+                    let paused = self.end_portal.row_paused;
+                    self.note(
+                        tick,
+                        "end kit: the row's clock stands still for the night".to_owned(),
+                        format!("the shears still wanted; {paused} ticks paused in the phase"),
+                    );
+                }
+            }
+            self.end_portal.row_clock_at = tick;
+            let spent = tick
+                .saturating_sub(self.end_portal.since)
+                .saturating_sub(self.end_portal.row_paused);
+            // <<< pumpkin
             // The cook's clock is its own: a furnace cooks a piece in 200 ticks, 30 pieces 6,000
             // (race 45880017656 lane 1 gave the cook up at 6,182 ticks with its last batch done).
+            // >>> pumpkin (issue 80, wall 5): the row's iron search for the shears has its own
+            // clock (`shears_mine`); the row's clock and failure count wait for it, then leave
+            // the row a phase's clock more to smelt and craft (the search's stairs, walks and
+            // digs fail often: a failure count would end it before its clock).
+            let searching = phase == KitPhase::Row && self.shears_still_wanted(w, &r);
+            let search_from = self.end_portal.shears_mine_from.filter(|_| searching);
+            // <<< pumpkin
             let clock = match phase {
                 KitPhase::Cook => r.cook_ticks,
                 KitPhase::Bow => r.bow_ticks,
                 // >>> pumpkin (issue 80)
                 KitPhase::Pumpkin => r.pumpkin_ticks,
+                KitPhase::Row => search_from.map_or(r.phase_ticks, |from| {
+                    r.phase_ticks.max(
+                        from.saturating_sub(self.end_portal.since)
+                            + r.shears_mine_ticks
+                            + r.phase_ticks,
+                    )
+                }),
                 // <<< pumpkin
                 _ => r.phase_ticks,
             };
             let fails_max = match phase {
                 KitPhase::Bow => r.bow_fails,
                 KitPhase::Pumpkin => r.pumpkin_fails,
+                // >>> pumpkin (issue 80, wall 5)
+                KitPhase::Row if search_from.is_some() => u32::MAX,
+                // <<< pumpkin
                 _ => r.phase_fails,
             };
             if phase != KitPhase::Up && phase != KitPhase::Down {
@@ -1234,6 +1286,24 @@ impl Plan {
         // from the trees to (1597, 47, -38), and the wood's legs then tunnelled by hand): up again
         // first, by the same way.
         let feet = path::feet_cell(w.body?.pos);
+        // >>> pumpkin (issue 80, wall 5): the shears' iron search goes down its own stairs and
+        // works at night (race 47492421300 lane 0: 38 search acts, each stairs cut climbed back
+        // up by the rule below, 6 stairs and up again for 5,200 ticks). Noted once a search.
+        let searching = phase == KitPhase::Row
+            && self.end_portal.shears_mine_from.is_some()
+            && self.shears_still_wanted(w, r);
+        if searching && feet.1 < r.way_up[1] - 4 && !world::stage::open_sky(w) {
+            if !self.end_portal.search_under_noted {
+                self.end_portal.search_under_noted = true;
+                self.note(
+                    tick,
+                    format!("end kit: under the surface at {feet:?} for the shears' iron"),
+                    "the search's own stairs; no climb back and no hut until it ends".to_owned(),
+                );
+            }
+            return self.end_kit_row(w, r, tick);
+        }
+        // <<< pumpkin
         if feet.1 < r.way_up[1] - 4 && !world::stage::open_sky(w) {
             if !self.end_portal.reclimb {
                 self.end_portal.reclimb = true;
