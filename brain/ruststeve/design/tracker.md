@@ -1,12 +1,12 @@
 ---
 title: The tracker
-description: How far runs get, how long each leg takes and where they stop - the leg math ingest writes into the insight store (leg_try rows, the leg and leg_stop views, `ingest query road`), how snapshot-started runs count, the race-inputs file race.yml publishes, the hal loop that keeps a local copy of the store, and steve's Road and Trends pages that read it.
+description: How far runs get, how long each leg takes and where they stop - the leg math ingest writes into the insight store (leg_try rows, the leg and leg_stop views, `ingest query road`), how snapshot-started runs count, the race-inputs file race.yml publishes, the dashboard export ingest writes beside the store, the hal loop that keeps a local copy of it, and steve's Road and Trends pages that read it.
 type: reference
-tags: [insight, tracker, road, trends, ingest, steve, hal, scoreboard]
-aliases: [tracker, road, trends, leg_try, leg view, leg_stop, query road, race-inputs, tracker-loop, scoreboard race, nightly race, funnel, leg conversion, wall]
+tags: [insight, tracker, road, trends, ingest, steve, hal, scoreboard, export]
+aliases: [tracker, road, trends, leg_try, leg view, leg_stop, query road, race-inputs, tracker-loop, scoreboard race, nightly race, funnel, leg conversion, wall, dashboard export, dashboard.json]
 status: verified
 lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@b3dba17
+verifiedAgainst: ruststeve@7d28a2d
 sourceRefs:
   - "ruststeve:crates/ingest/src/road.rs#pub fn legs(from: Option<Stage>, reached: Option<Stage>, ticks: &[(Stage, u64)]) -> Vec<Leg> {"
   - "ruststeve:crates/ingest/src/road.rs#pub fn from_stage(start: &str, ticks: &[(Stage, u64)], snapshot: &str) -> Option<Option<Stage>> {"
@@ -19,6 +19,9 @@ sourceRefs:
   - "ruststeve:schema/insight-v1.surql#DEFINE TABLE IF NOT EXISTS leg_stop AS"
   - "ruststeve:.github/workflows/race.yml#} > \"race-inputs-${{ github.run_id }}.toml\""
   - "ruststeve:.github/workflows/ingest.yml#- name: Every race's batches not yet added, added"
+  - "ruststeve:.github/workflows/ingest.yml#- name: Replace the dashboard export on insight-latest"
+  - "ruststeve:crates/ingest/src/export.rs#pub fn export(store: &str, legs: &[Value], runs: &[Value]) -> Value {"
+  - "ruststeve:crates/ingest/src/export.rs#pub const RUN_FILTER: &str = \" WHERE counted = true AND from_rank != NONE\";"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[insight-store]]"
@@ -62,6 +65,10 @@ ingest 2 (`batch.ingest`) re-adds every batch an older ingest wrote; ingest.yml'
 
 ## hal
 
-`/storage/Developer/rs-agents/tracker-loop.sh` runs on hal every 5 minutes, with no LLM and no runners: one API call for insight-latest's store asset (download by public URL, unpack into its own directory, swap the `current` symlink), main's first-parent merges from a bare clone (for Trends' merge axis), one API call for the race runs in progress (their `progress-lane-N.txt` by public URL, the Road's running-now strip), and once a Denver day from 1:07 AM the **scoreboard race**: `race.yml` on main, the first eight seeds, one lane each, 14 bots from spawn, cap 72,000, `scoreboard=true`. Eight runners a night; Trends draws it as its own like-for-like line.
+`/storage/Developer/rs-agents/tracker-loop.sh` runs on hal every 5 minutes, with no LLM and no runners: one API call for insight-latest's `dashboard.json.zst` asset (download by public URL, unpack with zstd, rename into place as `/storage/Developer/rs-tracker/dashboard.json`), main's first-parent merges from a bare clone (for Trends' merge axis), one API call for the race runs in progress (their `progress-lane-N.txt` by public URL, the Road's running-now strip), and once a Denver day from 1:07 AM the **scoreboard race**: `race.yml` on main, the first eight seeds, one lane each, 14 bots from spawn, cap 72,000, `scoreboard=true`. Eight runners a night; Trends draws it as its own like-for-like line.
 
-steve (`BridgerB/steve`) serves `/road` and `/trends` on hal from an adapter-node build (`ADAPTER=node`), reading the local store read-only through `@surrealdb/node`; its fold is a hand-kept copy of `road.rs` with the same tests.
+steve (`BridgerB/steve`) serves `/road` and `/trends` on hal from an adapter-node build (`ADAPTER=node`), reading the local `dashboard.json` with `node:fs` (no SurrealDB on hal); its fold is a hand-kept copy of `road.rs` with the same tests.
+
+## The dashboard export
+
+hal used to download the whole store (2.2 GB) on every change: tens of GB a day. Now the ingest job, right after it uploads the store, runs `ingest export <store> dashboard.json <stamp>` and uploads `dashboard.json.zst` beside it on insight-latest (and once when the asset is missing, even with no new race). It holds only what the pages read: every `leg_try` row's seventeen fields and every counted `run` with a `from_rank`, the same two selects steve made against the store. JSON, because steve reads it with `JSON.parse` and no native addon; columnar (`{fields, rows}`, names once) because the keys were most of its bytes; zstd on the wire. It carries a `version` (steve refuses one it does not know) and the ingest run that made it. The store stays the truth and the `ingest query` source; the export is a view rebuilt from it on every upload, so the pages' numbers are the store's.

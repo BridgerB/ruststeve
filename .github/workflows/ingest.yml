@@ -124,6 +124,8 @@ jobs:
           fetch insight-latest insight.surrealkv.tar.zst insight.surrealkv.tar.zst
           tar --zstd -xf insight.surrealkv.tar.zst -C store
           echo "restored the published store"
+          # No dashboard export beside it yet: the export step makes one even if no race is new.
+          if [ -z "$(asset dashboard.json.zst)" ]; then echo "DASHBOARD_MISSING=1" >> "$GITHUB_ENV"; fi
           seen="$(asset insight-seen-v2.txt)"
           if [ -z "$seen" ]; then
             echo "no seen list yet: every race's batches once more (the store skips a batch it holds)"
@@ -262,3 +264,24 @@ jobs:
             echo "::warning::insight: insight-seen-v2.txt did not upload; the next job walks every race once"
           fi
           gh api rate_limit --jq '.resources.core | "token at the end: \(.used) of \(.limit) used"' || true
+
+      # The dashboard export (ingest export, brain/ruststeve/design/tracker.md): the rows steve's
+      # /road and /trends read, a few MB beside the 2.2 GB store. hal's tracker loop downloads only
+      # this, once a store swap (the store came down whole on every swap: tens of GB a day). It is
+      # made after the store's upload, from that store, so it never says more than the store.
+      - name: Replace the dashboard export on insight-latest
+        if: env.INSIGHT_SKIP != '1' && (env.INSIGHT_ADDED != '0' || env.DASHBOARD_MISSING == '1')
+        run: |
+          set -euo pipefail
+          if [ ! -d store/insight ]; then exit 0; fi
+          crates/ingest/target/release/ingest export store/insight dashboard.json "run ${{ github.run_id }} at $(date -u +%FT%TZ)"
+          zstd -q -19 -T0 -f dashboard.json -o dashboard.json.zst
+          ls -l dashboard.json dashboard.json.zst
+          for i in 1 2 3; do
+            if gh release upload insight-latest dashboard.json.zst --clobber; then break; fi
+            if [ "$i" -eq 3 ]; then
+              echo "::warning::insight: dashboard.json.zst did not upload; hal keeps the one before until the next job"
+              exit 0
+            fi
+            sleep 30
+          done
