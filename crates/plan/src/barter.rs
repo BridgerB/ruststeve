@@ -3550,8 +3550,16 @@ impl Plan {
         // no piglin near too: they cost no better pair, and they make the bot barter-ready for
         // the bastion search (race 47522612678 made its boots at 14,920 and never wore them, so
         // the search never armed).
+        //
+        // Wall 32: never over an open window, a click in flight or a craft running: race
+        // 47538893314 lane 0 made the boots at 39,580 by a craft at a table, and this row took
+        // every step from the next tick, so the craft never closed its window, `feet_step` waited
+        // on that window, and the bot stood 13,000 ticks with the boots in hand.
         if nether
             && worn.is_none()
+            && w.window.is_none()
+            && w.click.is_none()
+            && !matches!(self.task, Task::Craft(_))
             && w.stage_reached >= Some(world::stage::Stage::Rods7)
             && craft::count(w, ItemKind::GoldenBoots) > 0
         {

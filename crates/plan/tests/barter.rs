@@ -2282,4 +2282,13 @@ fn past_the_rods_golden_boots_go_on_bare_feet_with_no_piglin_near() {
     let mut p = Plan::with_table(Aim::Race, table());
     let _ = p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter boots on: bare feet past the rods"), 0);
+    // Wall 32: the table's window still open from the boots' craft: the row stands aside, so
+    // the craft can close it.
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    w.window = Some(world::Window::default());
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots on: bare feet past the rods"), 0);
 }
