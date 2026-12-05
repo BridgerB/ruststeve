@@ -95,8 +95,8 @@ pub struct Rules {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_search_reach: i32,
-    /// Issue 85k (wall 27): Nether ticks with no magma cream held and none in sight, no magma
-    /// cube seen, after which the brewing is over; 0 is never.
+    /// Issue 85k (wall 27): Nether ticks with no magma cream held and no cube the cream hunt could
+    /// take seen (`cream_cubes`), after which the brewing is over; 0 is never.
     #[serde(default)]
     pub cream_grace_ticks: u64,
 }
@@ -1273,16 +1273,21 @@ impl crate::Plan {
         // In sight only (no X-ray: `seen::entity_seen`): the server tracks cubes far past any
         // sight, and race 47549704698 counted those, so the grace never ran out.
         let held = craft::count(w, ItemKind::MagmaCream) > 0;
-        let seen = w
-            .entities
-            .values()
-            .filter(|e| {
-                !e.dead
-                    && (e.kind == data::EntityKind::MagmaCube
-                        || e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
-            })
-            .find(|e| crate::seen::entity_seen(w, e))
-            .map(|e| format!("{:?} at {:?}", e.kind, crate::path::feet_cell(e.pos)));
+        // A cube the cream hunt could take (`cream_cubes`: in sight, a cream size, within
+        // `cream_reach`), or cream lying in sight within it: race 47554716828 latched 15 of 16
+        // bots on cubes 70 blocks off and 40 over, across the open Nether.
+        let reach = self.potions.rules.cream_reach;
+        let seen = cream_cubes(w, reach, &[])
+            .first()
+            .map(|(d, id, size)| format!("magma cube {id} (size {size}) at {d:.0}"))
+            .or_else(|| {
+                w.entities
+                    .values()
+                    .filter(|e| !e.dead && e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
+                    .filter(|e| crate::seen::entity_seen(w, e))
+                    .find(|e| dist(w, crate::path::feet_cell(e.pos)) <= reach)
+                    .map(|e| format!("magma cream lying at {:?}", crate::path::feet_cell(e.pos)))
+            });
         if held || seen.is_some() {
             self.potions.cream_seen = true;
             self.note(

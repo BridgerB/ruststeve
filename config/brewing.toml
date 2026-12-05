@@ -69,7 +69,8 @@ wart_walks = 16
 # within 48 of the feet walked and tunnelled north and east only (read every 2nd column).
 wart_search_reach = 96
 # Issue 85k (docs/problems/potions.md wall 27): Nether ticks with no magma cream held and no
-# magma cube or cream lying seen, after which the brewing is over. 6,000 (five game minutes):
+# cube the cream hunt could take (`cream_cubes`, within cream_reach) or cream lying seen, after
+# which the brewing is over. 6,000 (five game minutes):
 # the deltas lineage met its cubes within ~1,400 ticks of the Nether snapshot (race 47381125967's
 # hunts began at ~1,400); far-fortress rods_7 saw none in 40,000 (race 47537211658), and its
 # brewing held all 16 bots in the fortress to the cap.
