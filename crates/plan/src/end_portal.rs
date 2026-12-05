@@ -283,6 +283,8 @@ pub struct EndPortalState {
     /// The way point walked to next, and whether a surface phase is climbing back up.
     pub way_at: Option<usize>,
     pub reclimb: bool,
+    /// The way down begun with no frame on record (wall 6), noted once.
+    pub down_no_frame_noted: bool,
     pub log_walks: u32,
     pub look_walks: u32,
     pub eat_tasks: u32,
@@ -2853,6 +2855,25 @@ impl Plan {
                 }
             }
             // <<< E8
+            // >>> pumpkin (issue 80, wall 6): with no frame on record, down the bot's own way
+            // first; the room's frames are seen again on the way and the room found. A snapshot
+            // from before the seeded-memory fix holds them only as seeded sightings, admitted once
+            // seen again (race 47505849591 lane 0, a pumpkin worn at 37,620, went to the
+            // stronghold search from the stairs' top and never found the room in 27,000 ticks).
+            if !self.end_portal.way_spent {
+                if !self.end_portal.down_no_frame_noted {
+                    self.end_portal.down_no_frame_noted = true;
+                    self.note(
+                        tick,
+                        "end kit: down its own way with no frame on record".to_owned(),
+                        format!("feet {feet:?}; the frames are seen again from the way"),
+                    );
+                }
+                if let Some(t) = self.end_way_down(w, r, feet, tick) {
+                    return Some(t);
+                }
+            }
+            // <<< pumpkin
             self.end_kit_advance(
                 w,
                 tick,

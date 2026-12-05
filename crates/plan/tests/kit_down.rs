@@ -60,6 +60,11 @@ fn teleport(w: &mut World, at: [f64; 3]) {
 /// Rock to y 63 round `[end_kit]`'s way (its point 0 is (1620, 17, -36)), a corridor cut at
 /// y 18 and 19 from x 1616 to 1626 on z -36, the room's frames on record, the feet at `at`.
 fn world(at: [f64; 3]) -> World {
+    world_with(at, true)
+}
+
+/// `world`, the frames on record or not (a pre-fix snapshot's seeded frames, unseen since).
+fn world_with(at: [f64; 3], on_record: bool) -> World {
     let model = Stage::over((1580, 1660), (-60, -4), 63, 100)
         .build()
         .unwrap_or_else(|e| panic!("stage: {e:?}"));
@@ -93,7 +98,9 @@ fn world(at: [f64; 3]) -> World {
             (cx + 2, 17, cz + d),
         ] {
             set(&mut w, c, BlockKind::EndPortalFrame);
-            remember(&mut w, c, BlockKind::EndPortalFrame);
+            if on_record {
+                remember(&mut w, c, BlockKind::EndPortalFrame);
+            }
         }
     }
     teleport(&mut w, at);
@@ -241,4 +248,25 @@ fn a_target_straight_overhead_is_left_to_the_stairs() {
         notes(&p)
     );
     assert!(p.wall_step(&w, (1633, 13, -30), brick, 300).is_none());
+}
+
+/// Wall 6 (issue 80): with no frame on record the kit goes down its own way, noted, and does not
+/// hand over to the stronghold search from the stairs' top (race 47505849591 lane 0).
+#[test]
+fn with_no_frame_on_record_the_kit_goes_down_its_own_way() {
+    let w = world_with([1608.5, 64.0, -31.5], false);
+    let mut p = down();
+    let _ = p.end_portal_task(&w, 100);
+    let n = notes(&p);
+    assert_eq!(
+        count(&p, "end kit: down its own way with no frame on record"),
+        1,
+        "{n:#?}"
+    );
+    assert_eq!(
+        count(&p, "end kit: down its own way from point"),
+        1,
+        "{n:#?}"
+    );
+    assert_eq!(p.end_portal.phase, KitPhase::Down, "{n:#?}");
 }
