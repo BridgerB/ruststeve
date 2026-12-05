@@ -3,10 +3,11 @@
 //! walked back to point 0 and a block on 1,660 times), and a way down that comes no block nearer
 //! the portal room in `down_stall_ticks` is spent and handed to the stronghold's approach.
 
-use data::BlockKind;
+use data::{BlockKind, ItemKind};
 use plan::end_portal::KitPhase;
 use plan::{Aim, Plan};
 use protocol::S2c;
+use protocol::slot::{Slot, Wear};
 use sim::nether::{Stage, nether_type};
 use world::{Event, World};
 
@@ -60,6 +61,11 @@ fn teleport(w: &mut World, at: [f64; 3]) {
 /// Rock to y 63 round `[end_kit]`'s way (its point 0 is (1620, 17, -36)), a corridor cut at
 /// y 18 and 19 from x 1616 to 1626 on z -36, the room's frames on record, the feet at `at`.
 fn world(at: [f64; 3]) -> World {
+    world_with(at, true)
+}
+
+/// `world`, the frames on record or not (a pre-fix snapshot's seeded frames, unseen since).
+fn world_with(at: [f64; 3], on_record: bool) -> World {
     let model = Stage::over((1580, 1660), (-60, -4), 63, 100)
         .build()
         .unwrap_or_else(|e| panic!("stage: {e:?}"));
@@ -93,7 +99,9 @@ fn world(at: [f64; 3]) -> World {
             (cx + 2, 17, cz + d),
         ] {
             set(&mut w, c, BlockKind::EndPortalFrame);
-            remember(&mut w, c, BlockKind::EndPortalFrame);
+            if on_record {
+                remember(&mut w, c, BlockKind::EndPortalFrame);
+            }
         }
     }
     teleport(&mut w, at);
@@ -241,4 +249,79 @@ fn a_target_straight_overhead_is_left_to_the_stairs() {
         notes(&p)
     );
     assert!(p.wall_step(&w, (1633, 13, -30), brick, 300).is_none());
+}
+
+/// Wall 6 (issue 80): with no frame on record the kit goes down its own way, noted, and does not
+/// hand over to the stronghold search from the stairs' top (race 47505849591 lane 0).
+#[test]
+fn with_no_frame_on_record_the_kit_goes_down_its_own_way() {
+    let w = world_with([1608.5, 64.0, -31.5], false);
+    let mut p = down();
+    let _ = p.end_portal_task(&w, 100);
+    let n = notes(&p);
+    assert_eq!(
+        count(&p, "end kit: down its own way with no frame on record"),
+        1,
+        "{n:#?}"
+    );
+    assert_eq!(
+        count(&p, "end kit: down its own way from point"),
+        1,
+        "{n:#?}"
+    );
+    assert_eq!(p.end_portal.phase, KitPhase::Down, "{n:#?}");
+}
+
+/// Wall 6: the old leg from way point 4 down to point 3 (race 47512926566 lane 1, no route) is
+/// a stair a block down each step, ending on the point.
+#[test]
+fn the_old_leg_down_is_a_stair_to_the_point() {
+    let route = plan::end_portal::descend_route((1590, 39, -38), (1596, 33, -38));
+    assert_eq!(route.first(), Some(&(1590, 39, -38)));
+    assert_eq!(route.last(), Some(&(1596, 33, -38)));
+    assert_eq!(route.len(), 7);
+    assert!(
+        route
+            .windows(2)
+            .all(|s| s[1].1 == s[0].1 - 1 && s[1].0 == s[0].0 + 1),
+        "{route:?}"
+    );
+}
+
+fn give(w: &mut World, slot: i32, item: ItemKind, n: i32) {
+    w.step(&Event::Packet(S2c::SetPlayerInventory {
+        slot,
+        item: Slot::Item {
+            item: item.id(),
+            count: n,
+            wear: Wear {
+                damage: None,
+                max_damage: None,
+            },
+        },
+    }));
+}
+
+/// Wall 5 (issue 80): the shears' iron held under the surface (2 of it, no shears), the search
+/// rises by a shaft before the row's wood (races 47512926566 and 47517991410, lane 0 each: the
+/// legs to wood from y 4 and y 10 turned in place to the no-progress end), noted once.
+#[test]
+fn with_the_shears_iron_held_under_the_surface_the_search_shafts_up() {
+    let mut w = world([1618.5, 18.0, -35.5]);
+    give(&mut w, 0, ItemKind::StonePickaxe, 1);
+    give(&mut w, 1, ItemKind::StonePickaxe, 1);
+    give(&mut w, 2, ItemKind::StonePickaxe, 1);
+    give(&mut w, 3, ItemKind::IronSword, 1);
+    give(&mut w, 4, ItemKind::IronIngot, 1);
+    give(&mut w, 5, ItemKind::RawIron, 1);
+    give(&mut w, 10, ItemKind::Stick, 18);
+    w.inventory.slots.insert(8, (ItemKind::IronBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.end_portal.begun = true;
+    p.end_portal.phase = KitPhase::Row;
+    p.end_portal.shears_mine_from = Some(1);
+    let _ = p.end_portal_task(&w, 100);
+    let n = notes(&p);
+    assert_eq!(count(&p, "end kit: the shears' iron held at"), 1, "{n:#?}");
+    assert_eq!(count(&p, "end kit: legs toward"), 0, "{n:#?}");
 }
