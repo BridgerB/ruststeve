@@ -69,6 +69,10 @@ pub struct BoatState {
     /// spent), and the tick of the last one noted.
     pub unmet: u32,
     pub unmet_noted: u64,
+    /// A boat's craft chain begun and not yet done: its next step comes ahead of the task chosen.
+    /// Race 47553752517 (near-wreck): the table placed for the boat was dug again ("take the
+    /// table along") before the next choice crafted at it, eight times over.
+    pub pending: bool,
 }
 
 /// Ticks between the notes of long swims with no boat (a minute: the choice runs often).
@@ -128,6 +132,24 @@ impl Plan {
         if !rules.enabled || self.boats.fails >= rules.fails_max {
             return chosen;
         }
+        if self.boats.pending {
+            if crate::boat_trip::boat_held(w).is_some() || self.boats.crafts >= rules.crafts_max {
+                self.boats.pending = false;
+            } else {
+                let what = format!("boat craft {} (the chain begun)", self.boats.crafts + 1);
+                let why = format!(
+                    "ahead of {}: the boat's craft chain is not done",
+                    chosen.name()
+                );
+                match self.boat_craft(w, tick, &what, why) {
+                    Some(t) => {
+                        self.boats.crafts += 1;
+                        return t;
+                    }
+                    None => self.boats.pending = false,
+                }
+            }
+        }
         let Some((shore, water, far, swum)) = chosen.walk().and_then(|walk| walk.swim_run(w))
         else {
             return chosen;
@@ -178,6 +200,7 @@ impl Plan {
             );
             if let Some(t) = self.boat_craft(w, tick, &what, why) {
                 self.boats.crafts += 1;
+                self.boats.pending = true;
                 return t;
             }
         }

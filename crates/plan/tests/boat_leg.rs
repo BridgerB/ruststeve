@@ -194,3 +194,34 @@ fn a_table_out_of_reach_is_not_crafted_at() {
         p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn a_boat_craft_chain_begun_is_finished_ahead_of_the_next_task() {
+    // Race 47553752517 (near-wreck): the table placed for the boat was dug again ("take the
+    // table along") before the next choice crafted at it. Once begun, the chain's next step comes
+    // ahead of whatever is chosen, walk or none.
+    let mut w = lake();
+    w.inventory.slots.insert(37, (ItemKind::OakPlanks, 20));
+    w.inventory.slots.insert(38, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Place(_)), "got {}", t.name());
+    assert!(p.boats.pending);
+    // Placed: the table stands beside the bot, none held.
+    w.inventory.slots.remove(&38);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (1, 80, 1),
+        state: state(BlockKind::CraftingTable),
+    }));
+    let t = p.boat_gate(&w, Task::Idle, 20);
+    assert!(
+        matches!(t, Task::Craft(_)),
+        "the boat at the table, got {}",
+        t.name()
+    );
+    // The boat held: the chain is over and the chosen task goes on.
+    w.inventory.slots.insert(39, (ItemKind::OakBoat, 1));
+    let t = p.boat_gate(&w, Task::Idle, 40);
+    assert!(matches!(t, Task::Idle), "got {}", t.name());
+    assert!(!p.boats.pending);
+}
