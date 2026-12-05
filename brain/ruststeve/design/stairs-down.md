@@ -5,8 +5,8 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@46b17553 clojurecraft@be85a92
+lastUpdated: 2026-12-04
+verifiedAgainst: ruststeve@5b0cdba2 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
   - "ruststeve:crates/plan/src/stairs.rs#fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {"
@@ -35,7 +35,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 ## How it works
 - **Exposed** means a face open to air, read from the loaded terrain within 24 blocks and 12 up or down (clojurecraft's `search-radius`, `search-height`): stone is most of the world, and only what is exposed now is worth a route. The search goes ring by ring outward and stops at 8 found (a whole-radius scan cost 0.4 s in one tick); the nearest 3 not refused are routed with the pickup goal and the first with a way is dug ([[digging]]). No block without an open face is ever chosen: no X-ray.
 - **A stair**: from the feet F along the heading (dx, dz), open (F+dx, y+1), (F+dx, y) and the new feet (F+dx, y−1), top first, each by the dig task (its drop collected: digging stone stairs gives cobblestone), then walk onto the new feet. The block under the feet is never dug.
-- **Before any cell is dug** (`refusal`): an unloaded column, water or lava in a cell, lava beside a cell, or no full block under the new feet refuses the stair; the heading turns a quarter. All four refused: a level step (two cells along, a floor under them), at most 3, then `Boxed`.
+- **Before any cell is dug** (`refusal`): an unloaded column, water or lava in a cell, lava beside a cell, no full block under the new feet, a chest (the pickaxe cache) or a bed (the bed at the work, issue 81) in a cell refuses the stair; the heading turns a quarter. All four refused: a level step (two cells along, a floor under them), at most 3, then `Boxed`.
 - A magma block is no floor (blaze wall 23): `refusal` answers "magma under" for it and a short drop never lands on it, as `path::classify` never stands on it. Stairs planned onto magma in the Nether failed `StepFailed after 0 stairs` for ever, nothing refused and no heading turned.
 - **Done** after 6 stairs (`stair-depth`): the planner looks again. Judged by the feet having moved, never by a packet sent.
 - A stair that fails makes the planner turn its heading for the next.
