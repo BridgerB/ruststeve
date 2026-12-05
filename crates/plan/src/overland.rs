@@ -712,7 +712,14 @@ impl Plan {
                 Task::Craft(crate::craft::Craft::new(r, tick)),
                 format!("{} in the grid", r.id),
             )
-        } else if let Some(t) = self.near_block(w, BlockKind::CraftingTable, tick) {
+        } else if let Some(t) = self.near_block_within(
+            w,
+            BlockKind::CraftingTable,
+            // Issue 73: a table in reach only. A remembered one 33 blocks off was taken and the
+            // craft failed "Unopened" (race 47540819804, jungle: both boat crafts at a table).
+            crate::arrival::TABLE_REACH,
+            tick,
+        ) {
             (
                 Task::Craft(crate::craft::Craft::at_table(r, t, tick)),
                 format!("{} at the table {t:?}", r.id),

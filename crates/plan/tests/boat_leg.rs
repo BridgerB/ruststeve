@@ -170,3 +170,27 @@ fn before_a_pickaxe_only_spare_wood_makes_a_boat() {
         p.events.iter().map(|e| &e.why).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn a_table_out_of_reach_is_not_crafted_at() {
+    // Race 47540819804 (jungle): the boat's craft went to a remembered table 33 blocks off and
+    // failed "Unopened". Planks for the boat and a table held, a table 30 blocks back: the held
+    // one is placed.
+    let mut w = lake();
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (-30, 80, 0),
+        state: state(BlockKind::CraftingTable),
+    }));
+    w.inventory.slots.insert(37, (ItemKind::OakPlanks, 20));
+    w.inventory.slots.insert(38, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table(true));
+    let t = p.boat_gate(&w, Task::Explore(across(&w)), 0);
+    assert!(matches!(t, Task::Place(_)), "a place, got {}", t.name());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("boat craft 1: a table placed")),
+        "{:?}",
+        p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+    );
+}
