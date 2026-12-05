@@ -6,7 +6,7 @@ tags: [plan, craft, window, clicks]
 aliases: [Craft, Stage, CraftFailure, StaleWindow, WrongResult, TooManyClicks, Missing, layout, Act::Resync, resync click, put_down]
 status: verified
 lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@5d58008 clojurecraft@be85a92
+verifiedAgainst: ruststeve@a72fe40 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/craft.rs#fn stages(&mut self, w: &World, tick: u64) -> (Option<Act>, CraftStatus) {"
   - "ruststeve:crates/plan/src/craft.rs#pub fn layout(r: &Recipe, side: usize) -> Vec<(i16, &'static [ItemKind])> {"
@@ -33,7 +33,7 @@ Issue 10c. `plan::craft::Craft` makes one run of a recipe, a 2x2 one in window 0
 - **Settle**: the cursor put down (on a same-item stack with room, else an empty slot in 9-44), then every grid slot shift-clicked out.
 - **Place**: `layout` lays the recipe at the grid's top left (a shaped pattern by its rows, a shapeless one in the slots from 1 on). For the next empty cell: pick up a stack that fits it, right-click one item in, and put the cursor back when it holds what no cell still wants. The grid is never cleared here.
 - **Verify**: slot 0 must hold exactly the recipe's result and count; 20 ticks without it fail `WrongResult` (the planner settles and chooses again).
-- **Take**: shift-click slot 0; done when the inventory outside the grid holds more of the result. With the grid and slot 0 spent but the result not yet counted (the shift-click's slot updates fall on both sides of a plan step), it waits up to `TAKE_WAIT_TICKS` (one click patience) rather than lay the recipe again: before, that made the craft twice (issue 85l: dev-brew race 47538738504 made two brewing stands, two rods, from one craft in 19 clicks; the only doubled craft in issue 85's stored ledgers, none in 668 crafts of the gear races: rare, and dear when it is a stand). The craft's ledger end says "take: grid spent, waited N steps".
+- **Take**: shift-click slot 0; done when the inventory outside the grid holds more of the result.
 - **A missed click**: unanswered for 60 ticks (3 s) → `Act::Resync` (a click on slot -1 with a state id the server never has, which draws the whole window) and back to Settle; the third miss fails `StaleWindow`.
 - **The progress invariant**: 40 clicks at most for one run (`TooManyClicks`); a planks craft takes 3, sticks 5, a table 7.
 

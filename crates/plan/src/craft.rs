@@ -40,9 +40,6 @@ const RESULT: i16 = 0;
 pub const OPEN_TICKS: u64 = 40;
 /// Opens tried before the task fails `Unopened`.
 pub const MAX_OPENS: u32 = 3;
-/// Ticks a take that spent the grid waits for the result to show in the inventory before the
-/// craft is laid again (one click round trip: `CLICK_PATIENCE_TICKS`).
-pub const TAKE_WAIT_TICKS: u64 = CLICK_PATIENCE_TICKS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
@@ -59,9 +56,6 @@ pub enum Stage {
     },
     Take {
         before: i32,
-        /// When the take found the grid spent and the result not yet counted (0: not yet).
-        #[serde(default)]
-        spent_at: u64,
     },
 }
 
@@ -106,10 +100,6 @@ pub struct Craft {
     /// `container_set_content`), waited out rather than read as empty.
     #[serde(default)]
     pub content_waits: u32,
-    /// Steps a take waited with the grid spent and the result not yet counted (the shift-click's
-    /// grid and inventory slot updates on either side of a step), not laid again.
-    #[serde(default)]
-    pub take_waits: u32,
 }
 
 /// The recipe's layout at the top left of a grid `side` cells wide (2: window 0, 3: a table):
@@ -197,7 +187,6 @@ impl Craft {
             walk: None,
             opens: 0,
             content_waits: 0,
-            take_waits: 0,
         }
     }
 
@@ -419,7 +408,6 @@ impl Craft {
                 if self.held(w, RESULT) == Some(want) {
                     self.stage = Stage::Take {
                         before: count(w, recipe.result),
-                        spent_at: 0,
                     };
                     return self.click(RESULT, 0, 1);
                 }
@@ -428,25 +416,9 @@ impl Craft {
                 }
                 (None, CraftStatus::Running)
             }
-            Stage::Take { before, spent_at } => {
+            Stage::Take { before } => {
                 if count(w, recipe.result) > before {
                     return (None, CraftStatus::Done);
-                }
-                // The grid spent and the result gone from slot 0: the take landed, and the
-                // inventory's slot update is still to come. Laid again now, the craft is made
-                // twice (issue 85l: race 47538738504's brewing stand, 19 clicks, two stands and
-                // two rods; the only doubled craft in issue 85's stored ledgers, 0 of 668 in the
-                // gear races: rare, and dear when it is a stand).
-                let spent = grid.iter().all(|s| self.held(w, *s).is_none())
-                    && self.held(w, RESULT).is_none();
-                let first = if spent_at == 0 { tick.max(1) } else { spent_at };
-                if spent && tick.saturating_sub(first) <= TAKE_WAIT_TICKS {
-                    self.take_waits += 1;
-                    self.stage = Stage::Take {
-                        before,
-                        spent_at: first,
-                    };
-                    return (None, CraftStatus::Running);
                 }
                 // The take was answered and nothing came: start over (the result is checked
                 // again before it is taken).
@@ -531,90 +503,5 @@ mod tests {
                 mode: 0
             })
         );
-    }
-
-    /// Issue 85l (race 47538738504, dev-brew: "crafted brewing_stand (in 19 clicks)", two
-    /// stands, rods 9 -> 7): the take's grid and result updates came on one side of a plan step,
-    /// the inventory slot's on the other. A spent grid waits for the result; it is not laid again.
-    #[test]
-    fn a_take_that_spent_the_grid_waits_for_its_result() {
-        use protocol::S2c;
-        use protocol::slot::Slot;
-        use world::Event;
-        let mut w = World::new();
-        w.body = Some(physics::Body {
-            pos: [0.5, 64.0, 0.5],
-            on_ground: true,
-            ..physics::Body::default()
-        });
-        let menu = data::generated::registries::MENU
-            .iter()
-            .position(|m| *m == "crafting")
-            .and_then(|i| i32::try_from(i).ok())
-            .unwrap_or(12);
-        w.step(&Event::Packet(S2c::OpenScreen { window: 1, menu }));
-        let mut slots = vec![Slot::Empty; 46];
-        slots[10] = Slot::item(ItemKind::Cobblestone.id(), 50);
-        slots[11] = Slot::item(ItemKind::BlazeRod.id(), 7);
-        w.step(&Event::Packet(S2c::ContainerSetContent {
-            window: 1,
-            state_id: 1,
-            slots,
-            carried: None,
-        }));
-        let mut c = Craft::at_table(recipe("brewing_stand"), (1, 64, 0), 0);
-        // The take answered: the grid and slot 0 empty, no stand counted yet.
-        c.stage = Stage::Take {
-            before: 0,
-            spent_at: 0,
-        };
-        let (_, act, status) = c.step(&w, 10);
-        assert_eq!((act, status), (None, CraftStatus::Running));
-        assert_eq!(c.take_waits, 1);
-        assert!(
-            matches!(c.stage, Stage::Take { spent_at: 10, .. }),
-            "{:?}",
-            c.stage
-        );
-        // The inventory's slot comes on the next step: done, one stand, no second craft.
-        w.step(&Event::Packet(S2c::ContainerSetSlot {
-            window: 1,
-            state_id: 2,
-            slot: 12,
-            item: Slot::item(ItemKind::BrewingStand.id(), 1),
-        }));
-        let (_, _, status) = c.step(&w, 11);
-        assert_eq!(status, CraftStatus::Done);
-        // A grid still laid (the take did nothing: a full pack) starts over, as before.
-        let mut c = Craft::at_table(recipe("brewing_stand"), (1, 64, 0), 0);
-        c.stage = Stage::Take {
-            before: 1,
-            spent_at: 0,
-        };
-        w.step(&Event::Packet(S2c::ContainerSetSlot {
-            window: 1,
-            state_id: 3,
-            slot: 2,
-            item: Slot::item(ItemKind::BlazeRod.id(), 1),
-        }));
-        let (_, _, status) = c.step(&w, 12);
-        assert_eq!(status, CraftStatus::Running);
-        assert_eq!(c.take_waits, 0);
-        assert_eq!(c.stage, Stage::Settle);
-        // A spent grid whose result never shows is laid again after the wait.
-        let mut c = Craft::at_table(recipe("brewing_stand"), (1, 64, 0), 0);
-        c.stage = Stage::Take {
-            before: 1,
-            spent_at: 0,
-        };
-        w.step(&Event::Packet(S2c::ContainerSetSlot {
-            window: 1,
-            state_id: 4,
-            slot: 2,
-            item: Slot::Empty,
-        }));
-        assert_eq!(c.step(&w, 20).1, None);
-        assert_eq!(c.step(&w, 20 + TAKE_WAIT_TICKS + 1).1, None);
-        assert_eq!(c.stage, Stage::Settle);
     }
 }

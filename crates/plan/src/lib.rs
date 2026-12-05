@@ -8072,20 +8072,13 @@ pub fn stone_over_keep(w: &World, rules: &make::SurvivalRules) -> i32 {
 /// The ledger's count of a table craft's steps spent waiting for its window's content
 /// (`Craft::content_waits`), empty when it waited none.
 fn content_waited(c: &Craft) -> String {
-    let content = (c.content_waits > 0).then(|| {
-        format!(
-            ", waited {} steps for the window's content",
-            c.content_waits
-        )
-    });
-    // Issue 85l: a take that spent the grid waits for its result, not a second craft.
-    let take = (c.take_waits > 0).then(|| {
-        format!(
-            ", take: grid spent, waited {} steps for the result",
-            c.take_waits
-        )
-    });
-    [content, take].into_iter().flatten().collect()
+    if c.content_waits == 0 {
+        return String::new();
+    }
+    format!(
+        ", waited {} steps for the window's content",
+        c.content_waits
+    )
 }
 
 /// The furnace recipe, when eight stone over the keep are held and fewer than 64 furnaces

@@ -128,7 +128,7 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** pair from the far-fortress Nether snapshot of race 47381125967 lane 0 (1x8, cap 20000): ON race 47456661333 (1f9d12d5 + 26925241: the climb, wall 21, and the lure held every tick) against base 47456664809 (13621ad8). NoProgress hunts 0 against 15, the climb fired 11 times, the lure waited out 5 cubes; but cream 0/8 against 1/8. All 8 of the ON hunts cut were cut by a defend against a magma cube that closed in, and 11 defends against cubes in ON (25 in base) ended with the cube alive: the bot went back to its stairs. 56 "cream hunt held (at a lava edge)" notes in ON. Base b02's cream (10,920) came from cube 821, fought by three bots in one tunnel, its death heard 2 blocks off.
 - **Cause:** the lava edge hold (`home::near_lava_edge`, the feet or a cell beside them) gives up the cream at once, and in the deltas most cells are edges; a cube left alive after a defend is waited for by the lure (it was within 16) instead of fought.
 - **Fix (85i):** at a lava edge with health to fight, the bot walks to a cell within `CREAM_EDGE_REACH` (5) that stands with no lava edge at it or beside it, on a found route, at most `CREAM_EDGE_WALKS` (12) walks ("cream: off the lava edge to <cell>"); a cube within `CUBE_ENGAGE` (6) is hunted at once, never lured. Tests `at_a_lava_edge_the_cream_walk_steps_off_it`, `a_cube_beside_the_bot_is_fought_not_waited_for`.
-||||||| b3dba176
+
 ## Wall 19. A furnace window left open starves the bot (85i)
 - **Needs:** a meal that cuts a task reaches the hand whatever that task left open.
 - **Recorded failure:** typecraft gear race 47431655179 (race-85h-v4, 20d0e3a2, 1x8): b00, b01, b02 and b04 looped "eat beef" then "eat cut: over the meal's cap (Beef after 101 ticks)" about 230 times each from tick 740 to 860 on, a stone pickaxe held throughout, the bot standing on one cell for 23,000 ticks. In all four the first meal began "cut smelt", 20 ticks into a smelt's "collect" (b01: smelt #5 cut by a defend at 780, collect #7 at 820, eat #8 at 840). b07 looped 5 times after an eat cut the same collect at 17,400.
@@ -140,6 +140,17 @@ Issue 85 brews fire resistance, slow falling and healing and drinks them where t
 - **Recorded failure:** race 47472584550 b02: "collect 6 CookedBeef" began, stalled at the watchdog's `STALL_TICKS` (1200) with no progress, and began again, 16 times, about 24,000 ticks. The furnace was emptied (by another bot, or the batch lost), so the count it waited for never showed.
 - **Cause:** the watchdog cut the smelt but left `Plan::batch` set, and the next choice collects a remembered batch first.
 - **Fix:** a smelt cut by the watchdog drops its batch, noted "smelt collect dropped: stalled". Test `a_stalled_collect_drops_its_batch` (crates/plan/tests/collect.rs).
+
+## Wall 26. One stand craft made two stands (85k, a lead, not fixed)
+- **Needs:** one craft, one stand: a blaze rod is dear at rods_7.
+- **Recorded failure:** dev-brew race 47538738504 (e0407483, a development start): "crafted brewing_stand (in 19 clicks)", rods 9 -> 7, stands 0 -> 2 (a stand craft takes 9 clicks: rerun 47547788434). No other doubled craft in issue 85's stored ledgers (0 in 668 crafts of the gear races; the 21-33 click furnaces of race 47472584550 were the stone press, overworld wall 12).
+- **Hypothesis, not confirmed:** `Craft`'s Take stage starts over at Settle when the answered shift-click's inventory slot lands after the plan step, so the recipe is laid again. `why` folds at 20-tick checkpoints (probe 47546636881) and cannot show the click order. A fix (Take waits on a spent grid, 5d58008a) fired 0 times in the rerun and was reverted (AGENTS 4.8). To confirm: the recording's packets around the craft (`replay export`), or the doubling seen again.
+
+## Wall 27. Far-fortress rods_7 has no cream and no wood: brewing holds the bots and saves none (85k)
+- **Needs (bar 2):** from the rods_7 snapshot on, fire and lava deaths near zero, pooled over two 8-lane races.
+- **Recorded failure:** far-fortress rods_7 (race-47292262325 lane 0), cap 40000. Potions on (race 47537211658, 2x8): fire/lava deaths 3/16 (two blaze fire, one skeleton fire), 1 wither skeleton; wart picked up 9/16, cream 0, stand 0, fire resistance 0, drinks 0; no bot left rods_7 (lane 0 b00: 13,800 ticks of stairs toward the wart search, 9 Nether-wood legs, "brewing waits for a table"). Potions off (race-85l-off2, 1x8 lanes 47543007266 and 47545466195): lane A fire/lava 1/8, 5/8 reached endermen.
+- **Cause:** fire resistance needs magma cream and a crafting table; this world's spawner wing has no magma cubes (walls 13, 17 to 22 are the deltas) and no Nether wood near, so the chain can never close here, yet the gather holds every bot in the fortress to the cap.
+- **Parity rows met (bar 1):** dev-brew 47547788434 brewed 3 fire resistance (stand at 60, awkward 420-840, fire resistance 840-1260); dev-drink-shaft 47541681174 drank at 60-100 at health 20 and stood in lava from tick ~140 to the cap 1,200, burning 1,040 ticks, health 20.0, 0 hits.
 
 ## Not met, because
 - **Healing:** a glistering melon slice needs a melon slice (jungles, village farms) and eight gold nuggets. No leg of the race passes a melon.
