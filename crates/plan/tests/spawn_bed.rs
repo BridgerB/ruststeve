@@ -359,3 +359,29 @@ fn three_wool_held_at_the_mining_begin_the_beds_craft() {
     assert!(has(&all, "bed: "), "{all:#?}");
     assert!(p.recover.spawn_bed.crafts >= 1);
 }
+
+/// The work's bed standing and three wool of one colour held: a second bed is made to carry
+/// (issue 79, race 47524667413 shore: on the second night the work's bed had no way to it from
+/// the mine, three brown wool held, and the night went to the hut).
+#[test]
+fn with_the_works_bed_standing_three_wool_make_a_second_bed_to_carry() {
+    let mut w = world(1_000);
+    give(&mut w, 36, ItemKind::StonePickaxe, 1);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakPlanks, 8);
+    give(&mut w, 39, ItemKind::CraftingTable, 1);
+    let mut p = race_plan();
+    p.recover.spawn_bed.at = Some(((20, 64, 0), (21, 64, 0)));
+    let mut s = Server {
+        night: false,
+        yaw: 0.0,
+        acts: Vec::new(),
+    };
+    run(&mut w, &mut p, &mut s, 0, 20);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: a second bed to carry, from wool held"),
+        "{all:#?}"
+    );
+    assert!(p.recover.spawn_bed.crafts >= 1);
+}

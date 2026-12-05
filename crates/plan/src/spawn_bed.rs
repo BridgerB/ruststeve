@@ -411,8 +411,9 @@ impl Plan {
     /// 47284158065 had 4 of 24 bots holding 3 to 6 wool of one colour past it, with no craft
     /// begun (rs-l01-b00: 3 white at 5,640, stone pickaxe at 6,700, no bed in 72,000 ticks).
     fn spawn_bed_craft(&mut self, w: &World, bed_rules: &BedRules, tick: u64) -> Option<Task> {
+        // The work's bed standing, a second is made to carry (issue 79, race 47524667413 shore: the
+        // work's bed had no way to it from the mine on the second night, three wool held).
         if self.recover.spawn_bed.over
-            || self.recover.spawn_bed.at.is_some()
             || !overworld(w)
             || self.stash.legs.contains(&"nether".to_owned())
             || bed_held(w).is_some()
@@ -434,11 +435,20 @@ impl Plan {
         let t = self.bed_day(w, tick)?;
         self.recover.spawn_bed.crafts += 1;
         let n = self.recover.spawn_bed.crafts;
-        self.note(
-            tick,
-            "bed at the work: the bed's craft from wool held".to_owned(),
-            format!("three wool of one colour held past the wood gather; step {n}"),
-        );
+        match self.recover.spawn_bed.at {
+            Some((foot, _)) => self.note(
+                tick,
+                "bed: a second bed to carry, from wool held".to_owned(),
+                format!(
+                    "the work's bed stands at {foot:?}; three wool of one colour held; step {n}"
+                ),
+            ),
+            None => self.note(
+                tick,
+                "bed at the work: the bed's craft from wool held".to_owned(),
+                format!("three wool of one colour held past the wood gather; step {n}"),
+            ),
+        }
         Some(t)
     }
 
