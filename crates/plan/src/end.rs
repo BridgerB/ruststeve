@@ -149,6 +149,100 @@ pub fn floor_under(w: &World, pos: [f64; 3]) -> bool {
     (1..=2).any(|d| solid(w, (feet.0, feet.1 - d, feet.2)))
 }
 
+/// Issue 170: the most cells a swim back to air may take: 300 air at one cell in 20 ticks
+/// (`escape::SWIM_PACE`, 0.05 blocks a tick, the slowest swim the escape counts as progress).
+pub const AIR_ROUTE_CELLS: i32 = 15;
+pub const AIR_ROUTE_TICKS_A_CELL: i32 = 20;
+/// The cells the air search looks at before it gives up (a 15-cell reach in open water).
+const AIR_ROUTE_NODES: usize = 4000;
+
+fn breathable(k: Option<BlockKind>) -> bool {
+    matches!(k, Some(BlockKind::Air | BlockKind::CaveAir))
+}
+
+fn swimmable(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(BlockKind::Air | BlockKind::CaveAir | BlockKind::Water | BlockKind::BubbleColumn)
+    )
+}
+
+/// Water straight up from the eye ends in air (a surface to rise to), not rock. Water deeper
+/// than the search reaches counts as open: up is the way.
+pub fn air_straight_up(w: &World, eye: Cell) -> bool {
+    // Kelp, seagrass and the like are no roof: only a solid cell over the water shuts it.
+    (1..=AIR_ROUTE_CELLS)
+        .map(|d| (eye.0, eye.1 + d, eye.2))
+        .find(|c| {
+            !matches!(
+                kind(w, *c),
+                Some(BlockKind::Water | BlockKind::BubbleColumn)
+            )
+        })
+        .is_none_or(|c| !solid(w, c))
+}
+
+/// Issue 170: the shortest route for the feet, through water and air only, to a cell whose
+/// cell over it is air (the eye out), at most `budget` cells; the route's cells from the first
+/// step to that cell. The body is two cells high, so a step needs the cell and the one over it
+/// to swim in. Only cells joined to the feet's are walked (each shows a face): no X-ray.
+pub fn nearest_air(w: &World, feet: Cell, budget: i32) -> Option<Vec<Cell>> {
+    let fits = |c: Cell| swimmable(kind(w, c)) && swimmable(kind(w, (c.0, c.1 + 1, c.2)));
+    let mut seen = std::collections::BTreeMap::from([(feet, feet)]);
+    let mut queue = std::collections::VecDeque::from([(feet, 0)]);
+    while let Some((c, n)) = queue.pop_front() {
+        if c != feet && breathable(kind(w, (c.0, c.1 + 1, c.2))) {
+            let mut route = vec![c];
+            let mut at = c;
+            while let Some(&from) = seen.get(&at).filter(|f| **f != feet) {
+                route.push(from);
+                at = from;
+            }
+            route.reverse();
+            return Some(route);
+        }
+        if n >= budget || seen.len() > AIR_ROUTE_NODES {
+            continue;
+        }
+        for (dx, dy, dz) in [
+            (0, 1, 0),
+            (0, -1, 0),
+            (1, 0, 0),
+            (-1, 0, 0),
+            (0, 0, 1),
+            (0, 0, -1),
+        ] {
+            let next = (c.0 + dx, c.1 + dy, c.2 + dz);
+            if !seen.contains_key(&next) && fits(next) {
+                seen.insert(next, c);
+                queue.push_back((next, n + 1));
+            }
+        }
+    }
+    None
+}
+
+/// The controls for a route's next cell: down is let sink (no jump), up is a jump, across is
+/// forward toward its middle with the jump let go so the body settles under a low roof.
+fn route_controls(pos: [f64; 3], feet: Cell, next: Cell, yaw_now: f64) -> Controls {
+    let dx = f64::from(next.0) + 0.5 - pos[0];
+    let dz = f64::from(next.2) + 0.5 - pos[2];
+    let across = next.0 != feet.0 || next.2 != feet.2;
+    Controls {
+        forward: across,
+        jump: next.1 > feet.1,
+        sneak: false,
+        yaw: if across {
+            (-dx).atan2(dz).to_degrees()
+        } else {
+            yaw_now
+        },
+        pitch: Some(crate::endermen::EYES_DOWN),
+        sprint: false,
+        ..Controls::default()
+    }
+}
+
 fn flat_to_fountain(pos: [f64; 3]) -> f64 {
     ((pos[0] - FOUNTAIN[0]).powi(2) + (pos[2] - FOUNTAIN[1]).powi(2)).sqrt()
 }
@@ -847,6 +941,11 @@ pub struct EndState {
     /// dry time, not 25 held afloat).
     #[serde(default)]
     pub drown_floor_digs: u32,
+    /// Issue 170: the air swum back to through the water (no air straight up), and routes begun.
+    #[serde(default)]
+    pub drown_route: Option<Cell>,
+    #[serde(default)]
+    pub drown_routes: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3063,11 +3162,13 @@ impl Plan {
         // for: no rise reaches air, so the guard goes at once. Waiting for `LOW_AIR` left 100
         // ticks for a dig that takes 300 under water off the ground (race 47626280828: 11 bots
         // drowned in their own stairs cut into water, the guard firing at 99 air each time).
-        let roofed_now = side == "air" && wet && solid(w, (eye.0, eye.1 + 1, eye.2));
+        // A sealed pool (its water ends at rock, not air) is the same: rising reaches no air.
+        let roofed_now = side == "air" && wet && !air_straight_up(w, eye);
         if cloud || !((wet && (short || roofed_now)) || hit) {
             self.end.drown_dig = None;
             self.end.drowning = false;
             self.end.drown_side = None;
+            self.end.drown_route = None;
             return None;
         }
         if !self.end.drowning {
@@ -3136,6 +3237,43 @@ impl Plan {
                 sprint: false,
                 ..Controls::default()
             });
+        }
+        // Issue 170: no air straight up (shut over the eye, or a sealed pool whose water ends at
+        // rock), the nearest air through the water the body is in is swum to before any dig
+        // (race 47653656184 lane 0 bot 2: a strip broke into an aquifer roofed at y 20; the
+        // tunnel it had dug, air at head height, was a cell down and a cell south, and the guard
+        // dug up into the pool and drowned). The search walks only cells joined to the body's
+        // own through water or air, so each has a face open to it: no X-ray.
+        let feet = path::feet_cell(body.pos);
+        let budget = w.player.air.map_or(AIR_ROUTE_CELLS, |a| {
+            (a / AIR_ROUTE_TICKS_A_CELL).clamp(1, AIR_ROUTE_CELLS)
+        });
+        let route = (!air_straight_up(w, eye))
+            .then(|| nearest_air(w, feet, budget))
+            .flatten();
+        if let Some(route) = route {
+            let target = route.last().copied().unwrap_or(feet);
+            let next = route.first().copied().unwrap_or(target);
+            if self.end.drown_route != Some(target) {
+                self.end.drown_route = Some(target);
+                self.end.drown_routes += 1;
+                self.note(
+                    tick,
+                    format!("{side}: swim back to the air at {target:?}"),
+                    format!(
+                        "{} cells through water from {feet:?}, budget {budget}; air {:?}; route {}",
+                        route.len(),
+                        w.player.air,
+                        self.end.drown_routes
+                    ),
+                );
+            }
+            return Some(route_controls(
+                body.pos,
+                feet,
+                next,
+                f64::from(w.player.yaw),
+            ));
         }
         if roofed {
             self.note(

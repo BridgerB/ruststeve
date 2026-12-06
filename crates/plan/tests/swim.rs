@@ -354,3 +354,74 @@ fn roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor() {
         notes(&p)
     );
 }
+
+#[test]
+fn in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to() {
+    // Issue 170, race 47653656184 lane 0 bot 2: a strip at y 14 broke into an aquifer roofed at
+    // y 20; the guard dug up into the pool and drowned, with its own tunnel (water on the floor,
+    // air at head height) a cell down and a cell south. Here: a pool x 6 to 8, y 50 to 53, z 7
+    // to 9 under stone; the tunnel (8, 50, 10 to 13) water under (8, 51, 10 to 13) air.
+    let mut w = world([8.5, 51.49, 9.5]);
+    for x in 6..=8 {
+        for y in 50..=53 {
+            for z in 7..=9 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+    for z in 10..=13 {
+        set(&mut w, (8, 50, z), BlockKind::Water);
+        set(&mut w, (8, 51, z), BlockKind::Air);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w.player.air = Some(290);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..300 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if !body.eye_in_water && body.pos[2] > 10.0 {
+            out = Some(tick);
+            break;
+        }
+    }
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 10)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        !noted(&p, "air: dig up out of the water"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        out.is_some(),
+        "still under at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}
+
+#[test]
+fn the_air_search_walks_only_water_and_air_joined_to_the_feet() {
+    // A shut cell of air two cells off in the rock is never a target (no X-ray), and a pool
+    // with no air in reach gives no route.
+    let mut w = world([8.5, 50.0, 8.5]);
+    for y in 50..=52 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    set(&mut w, (10, 51, 8), BlockKind::Air);
+    assert_eq!(plan::end::nearest_air(&w, (8, 50, 8), 15), None);
+    assert!(!plan::end::air_straight_up(&w, (8, 51, 8)));
+    // Open water to the sky: up is the way.
+    let mut w = world([8.5, 62.0, 8.5]);
+    for y in 62..=63 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    assert!(plan::end::air_straight_up(&w, (8, 63, 8)));
+}
