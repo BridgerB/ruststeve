@@ -341,17 +341,17 @@ fn ladders_are_due_at_a_table_from_the_pack_only() {
         .slots
         .insert(36, (data::ItemKind::StonePickaxe, 1));
     w.inventory.slots.insert(37, (data::ItemKind::Stick, 4));
-    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 4));
-    assert_eq!(plan::ladders::sticks_makeable(&w), 12);
+    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 8));
+    assert_eq!(plan::ladders::sticks_makeable(&w), 20);
     assert!(plan::ladders::due(&w, true));
     assert!(!plan::ladders::due(&w, false));
     w.inventory.slots.insert(39, (data::ItemKind::Ladder, 2));
     assert!(!plan::ladders::due(&w, true));
     w.inventory.slots.remove(&39);
-    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 3));
+    w.inventory.slots.insert(38, (data::ItemKind::OakPlanks, 7));
     assert!(
         !plan::ladders::due(&w, true),
-        "10 sticks makeable, 12 asked"
+        "18 sticks makeable, 19 asked (a craft's 7 over the 12 kept)"
     );
     // The row the planner works: six ladders.
     let goals: plan::make::Goals =
@@ -360,4 +360,33 @@ fn ladders_are_due_at_a_table_from_the_pack_only() {
     let row = t.until("ladders").unwrap();
     assert_eq!(row.provides.len(), 1);
     assert_eq!(row.provides[0].1, 6);
+}
+
+/// fx-stall (docs/problems/pickaxe-reserve.md): the row makes six ladders, two crafts of 7
+/// sticks, and its gate asked the kept sticks only before the first. Race 47626280828's
+/// rs-l05-b10 put 14 sticks into ladders, held 1 when its last pickaxe broke at 39,640 and dug
+/// its lava hunt's stairs by hand to the cap (3,280 ticks a six-stair leg). Every craft now leaves
+/// `STICKS_KEPT` (six stone pickaxes' worth): with 19 makeable one craft fits and the next
+/// does not, so the row ends with 3 ladders and 12 sticks, not 6 and 5.
+#[test]
+fn the_ladder_row_keeps_the_sticks_of_the_next_pickaxes() {
+    assert_eq!(plan::ladders::STICKS_KEPT, 12);
+    let mut w = pit();
+    w.inventory.slots.clear();
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(37, (data::ItemKind::Stick, 19));
+    assert!(plan::ladders::due(&w, true));
+    assert!(plan::ladders::craft_fits(&w));
+    // The row's first craft: 7 sticks into 3 ladders.
+    w.inventory.slots.insert(37, (data::ItemKind::Stick, 12));
+    w.inventory.slots.insert(38, (data::ItemKind::Ladder, 3));
+    assert!(
+        !plan::ladders::craft_fits(&w),
+        "12 sticks left: a second craft would take the pickaxes' sticks"
+    );
+    // Logs count as eight sticks each: a pack with wood to spare goes on.
+    w.inventory.slots.insert(39, (data::ItemKind::OakLog, 1));
+    assert!(plan::ladders::craft_fits(&w));
 }
