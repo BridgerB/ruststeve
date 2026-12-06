@@ -5,8 +5,8 @@ type: reference
 tags: [structures, loot, memory, plan, traps, no-xray]
 aliases: [structure, Structures, ruined portal, village, shipwreck, desert temple, bastion, loot table, detour, markers, Marker, record_marker, structures_gate, StructuresState, trap, pressure plate, structures.toml]
 status: verified
-lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@2b0918ab
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@d05f168a
 sourceRefs:
   - "ruststeve:crates/memory/src/structures.rs#pub fn record_marker("
   - "ruststeve:crates/world/src/structures.rs#pub(crate) fn observe_column_markers("
@@ -66,7 +66,7 @@ Issue 84. A seed's structures hold early gear: iron in a shipwreck's treasure ch
 - Food only when short (wall 13): a structure's food is worth its points only while the bot is hungry (`[food] hungry_below`) or from the ready stocking on (`[food] from = "gear"`), so a village is not walked to for bread on a full stomach at spawn.
 - A dug way: a chest the trip went to that is still unopened and out of reach gets `Plan::tunnel_toward` it, at most `DIG_WAY_TRIES` (3) legs with 10 pickaxe uses to spare, each leg followed by one more fetch ("structure chest: dig a way to").
 - The judge's switch: `[detour] enabled = false` takes no detour and completes no ruin (`ruin_choice`); structures are still read and noted.
-- Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes).
+- Refused by rule: a desert temple (its room is sealed and the only way in drops onto the plate) and a bastion (its brutes). Issue 82 wall 21 lifts the bastion's bar for a barter-ready bot (a piglin-safe piece worn, past the rods), only while `[barter] enabled` is on; it is off on main since #82 was parked.
 
 ## The trap
 - From `DesertPyramidPiece.postProcess` (javap, probe 46208059851): under the blue terracotta at the floor's centre, a 3 by 3 shaft of air runs 11 down; the stone pressure plate is at its bottom's centre; 9 TNT lie two under the room's floor; the four chests stand two out from the plate. `trap_cells` gives those cells.
