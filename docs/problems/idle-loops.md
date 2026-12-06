@@ -33,7 +33,21 @@ On the issues' reproduce starts, before (main) against after, 8 bots an arm: few
 - `Plan::always`: a water escape that cuts a `Task::Explore` turns the heading, note "explore leg into water: <target>".
 - The `ToLog` failure: `NoPath` goes through `stalled_area` as `NoProgress` does; at the third failure within `AREA_RADIUS` the note "log area refused for good: <cell>".
 - `Plan::wood_climb`: under the open sky, once `relocations > 0`, `stairs_to_surface_for` with `WOOD_PIT_WHY`.
-- Tests: `lane_seed::a_wood_explore_never_walks_to_an_end_already_reached`, `bank_tests::a_log_area_whose_walks_fail_three_times_is_refused_for_good`, the pit case in `iron_search::shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky`.
+- `Plan::wood_climb_flat` (the progress invariant on the wood explore): `wood_explore` counts legs begun with the farthest reach from the start no farther (`wood_flat`); at `WOOD_FLAT_LEGS` (8) a climb begins ("wood explore reach flat: climb out") and is held over the tasks (`wood_climb_from`) until the feet stand under the open sky `WOOD_CLIMB_RISE` (6) over its start ("wood climb out: done"), reason `WOOD_STUCK_WHY`. Race 47680673808's rs-l00-b06 in the canyon began 306 legs that each failed `NoPath` 0 to 20 ticks in, so the choice never reached `wood_climb`; a first try (70d18a8e: one stairs task on `explore_stuck`'s 4 legs within 8 blocks) fired once in race 47686128070, rs-l00-b03's next legs walked its 6 stairs back down, and its feet wandered 12 blocks so the count never filled again.
+- Tests: `lane_seed::a_wood_explore_never_walks_to_an_end_already_reached`, `bank_tests::a_log_area_whose_walks_fail_three_times_is_refused_for_good`, the pit and flat-reach cases in `iron_search::shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky` (probe 47692495165 green on c5ec767e).
 
-## The judge
-Pending.
+## The judge (Dec 6; 1 lane of 8 bots an arm; before = main 688c29b7, after = this branch)
+
+| signature, start | before (main) | after | the new paths' notes (after) |
+|---|---|---|---|
+| #174, badlands from spawn, cap 48,000 | 47686882771: **4/8** no-progress at `in_world` (explore); 2 gear cap, 2 deaths; 4/8 reached table or further | 47690383655 (c5ec767e): **0/8** at `in_world` (1 drowned at 6,260); 7/8 reached table or further, 1 gear, 3 stone_pickaxe caps | flat climb 2 begun, 1 done (y 37 to 56); log area for good 19; explored end 3; under-rock climb 4; pit 0 |
+| #174, same, earlier head | | 47680673808 (948c1202): 2/8 at `in_world` (the canyon and the cave under it: legs failing in place, which c5ec767e answers) | |
+| #179, typecraft from spawn | 47692506491: 0/8 at `log` | 47680671029 (948c1202): 0/8 at `log`; 2 defend no-progress at stone_pickaxe, 1 death | 0: the loop did not come up on either arm |
+| #173, far-fortress stone_pickaxe snapshot (lane 2), cap 36,000 | 47686879931: 0/8 no-progress; 2 gear caps, 6 deaths (4 drowned) | 47681174829 (948c1202): 0/8 no-progress; 3 gear, 3 stone_pickaxe caps, 2 deaths | log area for good 2; pit 1; under-rock climb 26 |
+
+- **#174 closes**: 4 of 8 to 0 of 8 on its own start, the funnel not lower (table or further 4 to 7), the climb's notes counted.
+- **#179 stays open** (Part of): neither arm stopped at `log` on today's main, and the explore and walk paths fired only on badlands (explored end 3, log area for good 19), so its own loop is unproven by a race.
+- **#173 stays open** (Part of): its snapshot did not stop at gear on either arm; the hut case it names is answered by #184's under-rock climb (26 notes in the after arm), unproven on that bot.
+
+### The next wall (badlands, after the bots get out)
+rs-l00-b03 and b04 of race 47690383655 ended no-progress at `table` (wooden pickaxe held, stone wanted): every stair refused "boxed … falling block over" the four cells at y 62 (sand over rooted dirt at (-235, 61, -142)), and the choice idled. No issue yet; it is the stone search's, not the wood's.
