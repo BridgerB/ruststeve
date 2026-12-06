@@ -76,8 +76,12 @@ wart_search_reach = 96
 # brewing held all 16 bots in the fortress to the cap.
 cream_grace_ticks = 6000
 # Issue 85c: the paired races' switch. `true` turns every potion task, drink and extra rod off
-# (the control arm's ref sets it; the ledger says "potions off" once).
-off = false
+# (the ledger says "potions off" once). Issue 85o (director, 2026-12-06): `true` is the default.
+# Brewing on cost the endermen leg from deltas rods_7 (6/16 bots reached it on, 14/16 off; races
+# 47607352154 + 47608679047 against 47585108194 + 47606620057) and brewed nothing in a real run
+# (0 brewed, 0 drunk; no magma cream held in 16/16). Its parity rows are met and its code stays;
+# an on arm's ref (a pair, a dev-brew start) sets `false`. Dependencies: docs/problems/potions.md, "Parked".
+off = true
 
 # Tables last: in TOML every key after a [[table]] header is that table's.
 # The mixes the bot brews, from PotionBrewing.addVanillaMixes (the order is the jar's):
