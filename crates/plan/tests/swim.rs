@@ -376,17 +376,18 @@ fn in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to() {
     if let Some(b) = w.body.as_mut() {
         b.on_ground = false;
     }
-    // At high air the way back is a reserve: the guard holds off and the tasks keep the body.
+    // At high air the cell over the eye is dug as before, from the floor (an escape's notch is
+    // kept); the way back waits for the air to run short.
     w.player.air = Some(290);
     let mut p = Plan::with_table(Aim::Race, table());
     p.step(&w);
     assert!(
-        noted(&p, "air: air in reach at (8, 50, 10), the guard holds off"),
+        noted(&p, "air: dig from the floor, not afloat, at (8, 54, 9)"),
         "{:?}",
         notes(&p)
     );
     assert!(!noted(&p, "air: swim back"), "{:?}", notes(&p));
-    // The air down to twice the swim back (2 cells at 20 ticks): swum back to.
+    // The air short: swum back to.
     w.player.air = Some(70);
     let mut p = Plan::with_table(Aim::Race, table());
     let mut out = None;
