@@ -3307,3 +3307,72 @@ fn a_column_between_a_pillar_and_the_spike_is_no_corner() {
     assert!(!spikes::lands_wide(&w, (9, 70, 5)));
 }
 // <<< end (80)
+
+/// Issue 80, wall 7: stubs of the bot's own at a spike's approaches with no record (a resume: the
+/// plan's stub records are not in a snapshot) are seen again, one each, their base the ground
+/// beside them (race 47545750288: the caged crystal's approaches had their feet on stubs and
+/// every walk was refused). The ground at an approach is no stub.
+#[test]
+fn stubs_of_no_record_at_the_approaches_are_seen_again() {
+    let mut w = world(2, [16.5, 64.0, 16.5]);
+    water(&mut w);
+    let sp = spikes::spike_for(&w, &[], CRYSTAL_AT).expect("the spike");
+    let st = SpikeState::default();
+    assert!(spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]).is_empty());
+    let cols: Vec<(i32, i32)> = Axis::ALL
+        .iter()
+        .map(|a| spikes::stand(&sp, *a).column)
+        .collect();
+    for c in &cols {
+        pillar(&mut w, *c, 64, 66, BlockKind::EndStone);
+    }
+    let mut seen = spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]);
+    seen.sort_unstable();
+    let mut want: Vec<(i32, i32, i32)> = cols.iter().map(|c| (c.0, c.1, 64)).collect();
+    want.sort_unstable();
+    assert_eq!(seen, want);
+    // Once on record, never again.
+    let mut st = st;
+    for (x, z, base) in &seen {
+        st.stubs.push(PillarRec {
+            x: *x,
+            z: *z,
+            base: *base,
+        });
+    }
+    assert!(spikes::stubs_seen(&w, &st, [16.5, 64.0, 16.5]).is_empty());
+}
+
+/// Race 47569480526 lane 0: up its side pillar by a stub of no record, the bot took another
+/// stub's approach and dug down. Up a pillar of its own, the approach that pillar is for goes
+/// first: its stub's, not any other.
+#[test]
+fn up_its_own_side_pillar_the_stub_beside_it_is_the_approach() {
+    let mut w = world(2, [16.5, 64.0, 16.5]);
+    water(&mut w);
+    let sp = spikes::spike_for(&w, &[], CRYSTAL_AT).expect("the spike");
+    let mut st = SpikeState::default();
+    for a in Axis::ALL {
+        let c = spikes::stand(&sp, a).column;
+        pillar(&mut w, c, 64, 66, BlockKind::EndStone);
+        st.stubs.push(PillarRec {
+            x: c.0,
+            z: c.1,
+            base: 64,
+        });
+    }
+    let east = spikes::stand(&sp, Axis::East).column;
+    let (dx, dz) = Axis::East.step();
+    let side = (east.0 + dx, east.1 + dz);
+    pillar(&mut w, side, 64, 70, BlockKind::EndStone);
+    st.pillars.push(PillarRec {
+        x: side.0,
+        z: side.1,
+        base: 63,
+    });
+    let top = [side.0 as f64 + 0.5, 71.0, side.1 as f64 + 0.5];
+    let a = spikes::pillar_approach(&w, &st, &sp, top).expect("the side pillar's approach");
+    assert_eq!(a.plan.column, east);
+    // Off any pillar of its own, no such choice.
+    assert!(spikes::pillar_approach(&w, &st, &sp, [16.5, 64.0, 16.5]).is_none());
+}

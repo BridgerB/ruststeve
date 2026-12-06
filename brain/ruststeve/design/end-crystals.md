@@ -5,8 +5,8 @@ type: reference
 tags: [plan, end, crystals, pillar, strike, dragon]
 aliases: [spikes, Spike, StandPlan, spikes_task, spikes_step, SpikeState, pillar and strike, end crystal, guard ring, bars_shield, rise_jump, rise_click]
 status: draft
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@6c0f8b0 clojurecraft@be85a92
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@025b3f3 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/spikes.rs#pub fn stand(spike: &Spike, axis: Axis) -> StandPlan {"
   - "ruststeve:crates/plan/src/spikes.rs#pub fn next(w: &World, st: &SpikeState, tick: u64) -> Next {"
@@ -35,7 +35,7 @@ Issue 20f (agent E4, `docs/problems/end-crystals.md`), the port of clojurecraft'
 
 ## The rules
 - A climb begins and goes on only while `Plan::calm` (E3's rule in `end.rs`, shared): no dragon sent, or the dragon holding (phase 0) at least `CALM_FROM` (40) off; and health over danger + `CLIMB_MARGIN` (6) (`climb_refusal`). A perched dragon is no longer a reason to climb: a scan ends in a charge (race 46038776204).
-- A refusal mid-climb stops it ("climb stopped at", "climb stopped by the perch / by a fireball") and the bot comes down by water or holds; there is no climb on through. The one exception: within `STAND_NEAR` (5) of the stand the climb finishes in any phase but a landing, sitting or charge within `KNOCK_NEAR` ("climb on, the stand near", `climb_on_near_stand`). A stopped climb's pillar is kept as a stub and resumed from (a side pillar to its top, "on the stub at"), never refused. Out of blocks half way, down.
+- A refusal mid-climb stops it ("climb stopped at", "climb stopped by the perch / by a fireball") and the bot comes down by water or holds; there is no climb on through. The one exception: within `STAND_NEAR` (5) of the stand the climb finishes in any phase but a landing, sitting or charge within `KNOCK_NEAR` ("climb on, the stand near", `climb_on_near_stand`). A stopped climb's pillar is kept as a stub and resumed from (a side pillar to its top, "on the stub at"), never refused. A resumed plan holds no stub records (plan state is not in snapshots): a column at an approach standing over the ground with no record, the spike's obsidian aside, is recorded again as a stub ("a stub of no record at", `stubs_seen`), and up a pillar of its own the approach that pillar is for goes first ("the pillar's own approach at", `pillar_approach`; issue 80 wall 7). Out of blocks half way, down.
 - The phases in `DESCEND_PHASES` (landing approach, landing, sitting, charge) end a stay up a pillar.
 - Out of the box (down, or out toward a wide spike's pillar) only with the dragon far or perched ("hold in the box"). A blow inside the box is noted ("blow in the box").
 - No strike at or under danger health. A strike attacks every `SWING_EVERY` ticks while the crystal's box (2 by 2) is within 3.0 of the eye.
