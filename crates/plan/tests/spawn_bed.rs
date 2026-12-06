@@ -223,7 +223,8 @@ fn has(all: &[String], s: &str) -> bool {
     all.iter().any(|n| n.contains(s))
 }
 
-/// By day, a bed and a stone pickaxe held at the surface: the bed is put down beside the feet
+/// By day, a bed, three wool for another and a stone pickaxe held at the surface (a lone bed is
+/// carried: issue 79): the bed is put down beside the feet
 /// and used, the server sets the respawn point and refuses the sleep, and the bed at the work is
 /// recorded. The night's flow then sleeps in it, and the morning leaves it standing.
 #[test]
@@ -231,6 +232,7 @@ fn a_bed_held_by_day_at_the_work_sets_the_spawn_and_stays() {
     let mut w = world(1_000);
     give(&mut w, 36, ItemKind::WhiteBed, 1);
     give(&mut w, 37, ItemKind::StonePickaxe, 1);
+    give(&mut w, 38, ItemKind::WhiteWool, 3);
     let mut p = race_plan();
     let mut s = Server {
         night: false,
@@ -358,4 +360,61 @@ fn three_wool_held_at_the_mining_begin_the_beds_craft() {
     );
     assert!(has(&all, "bed: "), "{all:#?}");
     assert!(p.recover.spawn_bed.crafts >= 1);
+}
+
+/// The work's bed standing and three wool of one colour held: a second bed is made to carry
+/// (issue 79, race 47524667413 shore: on the second night the work's bed had no way to it from
+/// the mine, three brown wool held, and the night went to the hut).
+#[test]
+fn with_the_works_bed_standing_three_wool_make_a_second_bed_to_carry() {
+    let mut w = world(1_000);
+    give(&mut w, 36, ItemKind::StonePickaxe, 1);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakPlanks, 8);
+    give(&mut w, 39, ItemKind::CraftingTable, 1);
+    let mut p = race_plan();
+    // The work's bed, standing where it was put down.
+    for x in [20, 21] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, 64, 0),
+            state: state(BlockKind::WhiteBed),
+        }));
+    }
+    p.recover.spawn_bed.at = Some(((20, 64, 0), (21, 64, 0)));
+    let mut s = Server {
+        night: false,
+        yaw: 0.0,
+        acts: Vec::new(),
+    };
+    run(&mut w, &mut p, &mut s, 0, 20);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: a second bed to carry, from wool held"),
+        "{all:#?}"
+    );
+    assert!(p.recover.spawn_bed.crafts >= 1);
+}
+
+/// A lone bed held by day at the work is carried, not put down: the night's bed sets the respawn
+/// point where the dark finds the bot (issue 79: 4 of 5 beds put down by day, 3 with no way back
+/// to them at night).
+#[test]
+fn a_lone_bed_is_carried_for_the_night() {
+    let mut w = world(1_000);
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    give(&mut w, 37, ItemKind::StonePickaxe, 1);
+    let mut p = race_plan();
+    let mut s = Server {
+        night: false,
+        yaw: 0.0,
+        acts: Vec::new(),
+    };
+    run(&mut w, &mut p, &mut s, 0, 60);
+    let all = notes(&p);
+    assert!(!has(&all, ": bed at the work: put down at "), "{all:#?}");
+    assert!(
+        has(&all, ": bed at the work: a lone bed carried for the night"),
+        "{all:#?}"
+    );
+    assert_eq!(bed::bed_held(&w), Some(ItemKind::WhiteBed));
 }
