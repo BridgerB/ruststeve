@@ -53,7 +53,7 @@ With cause 2's fix on (race 47653656184, cold, stone_pickaxe snapshot of lane 4)
 2. **Up was the wrong way.** The pool was sealed, so no dig upward could reach air within a breath. Its own tunnel, with water on the floor and air at head height (4, 15, 10), was one cell down and one cell south. The side rule looks only one cell up beside the eye, so it never saw the tunnel.
 
 **Fix** (`end::Plan::drown_guard`):
-- With no air straight up (a shut cell over the eye, or water that ends at rock), the guard fires at any air. Its first move is `end::nearest_air`: a breadth-first search for the feet through water and air cells joined to the body's own, to a cell with air over it. The search reaches at most 15 cells, and no further than the air left at 20 ticks a cell. It swims there, sinking, rising or going forward. Noted "air: swim back to the air at …". Only cells joined to the body are walked, so each one shows a face: no X-ray.
+- Once the guard fires, with no air straight up (a shut cell over the eye, or water that ends at rock), its first move is `end::nearest_air`: a breadth-first search for the feet through water and air cells joined to the body's own, to a cell with air over it. The search reaches at most 15 cells, and no further than the air left at 20 ticks a cell. It swims there, sinking, rising or going forward. Noted "air: swim back to the air at …". Only cells joined to the body are walked, so each one shows a face: no X-ray.
 - A dig up with a floor within two cells lets go of the jump, so the body lands first. Noted "air: dig from the floor, not afloat, at …".
 
 ## Tests

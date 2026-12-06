@@ -3162,8 +3162,9 @@ impl Plan {
         // for: no rise reaches air, so the guard goes at once. Waiting for `LOW_AIR` left 100
         // ticks for a dig that takes 300 under water off the ground (race 47626280828: 11 bots
         // drowned in their own stairs cut into water, the guard firing at 99 air each time).
-        // A sealed pool (its water ends at rock, not air) is the same: rising reaches no air.
-        let roofed_now = side == "air" && wet && !air_straight_up(w, eye);
+        // Shut over the eye only: a sealed pool deeper down is the escape's to rise in and dig
+        // its lid (`a_shaft_under_a_lid_is_dug_out_of`) until the air runs short.
+        let roofed_now = side == "air" && wet && solid(w, (eye.0, eye.1 + 1, eye.2));
         if cloud || !((wet && (short || roofed_now)) || hit) {
             self.end.drown_dig = None;
             self.end.drowning = false;
