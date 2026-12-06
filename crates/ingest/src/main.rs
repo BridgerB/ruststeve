@@ -46,9 +46,10 @@ const SCHEMA_VERSION: u32 = 1;
 /// The accretion this build writes into each batch (`batch.ingest`): 2 added the tracker's
 /// fields and `leg_try` rows (brain/ruststeve/design/tracker.md); 3 the start held at the first
 /// ticks (a `spawn` run on a played world is a snapshot start), the task at the end as `doing`,
-/// the stop signature and `wide` (brain/ruststeve/design/triage.md). A batch written by an older
-/// ingest is added again.
-const INGEST: i64 = 3;
+/// the stop signature and `wide` (brain/ruststeve/design/triage.md); 4 the same with a re-added
+/// run's old legs deleted first (3 left them beside the new). A batch written by an older ingest
+/// is added again.
+const INGEST: i64 = 4;
 const NS: &str = "ruststeve";
 const DB: &str = "insight";
 
@@ -468,6 +469,16 @@ async fn add_batch(
                 )),
         )
         .await?;
+        // Again: the legs are written fresh. An upsert alone kept every leg the run entered
+        // under an older ingest and no longer does (ingest 3's re-walk left 2,698 runs with
+        // their ingest-2 legs from spawn beside their new ones from the snapshot).
+        if existing.is_some() {
+            let ids: Vec<RecordId> = Stage::ALL
+                .iter()
+                .map(|s| RecordId::new("leg_try", format!("{key}/{}", s.name()).as_str()))
+                .collect();
+            run(db, db.query("DELETE $ids").bind(("ids", ids))).await?;
+        }
         if !row.ending.counted() {
             continue;
         }
@@ -1058,6 +1069,24 @@ mod tests {
             assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (1, 0));
             // Idempotent: the same batch again adds nothing.
             assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (0, 1));
+            // A re-add writes a run's legs fresh: a leg an older ingest wrote and this one does
+            // not enter goes (ingest 4).
+            let _: Option<Value> = db
+                .upsert(("leg_try", "r1/a/nether"))
+                .content(json!({
+                    "race_run": "r1", "bot": "a", "commit": "c", "lane": 0, "seed": "jungle",
+                    "start": "spawn", "source": "real", "real": true, "on_main": false,
+                    "scoreboard": false, "from_stage": "spawn", "from_rank": -1, "prev": "iron_kit",
+                    "stage": "nether", "rank": 7, "reached": 1, "stopped": 0, "ending": "cap",
+                    "killer": "", "doing": "", "why": "",
+                }))
+                .await
+                .unwrap();
+            assert_eq!(add_all(&db, &lane_s, true, &None).await.unwrap(), (1, 0));
+            let stale: Option<Value> = db.select(("leg_try", "r1/a/nether")).await.unwrap();
+            assert!(stale.is_none(), "{stale:?}");
+            let kept: Option<Value> = db.select(("leg_try", "r1/a/table")).await.unwrap();
+            assert!(kept.is_some(), "the legs it enters are written again");
             let kn = query(&db, "kn").await.unwrap();
             let get = |stage: &str| {
                 kn.iter()
