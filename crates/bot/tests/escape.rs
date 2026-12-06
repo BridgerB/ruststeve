@@ -284,3 +284,50 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
         "{escape:#?}"
     );
 }
+
+/// Issue 172 (race 47626280828, lane 0 bot 5, the world read from its stuck snapshot): water a
+/// cell deep in a channel under a roof two cells over its floor, the bank a cell up beside it with
+/// room for the head. The lift out needs the feet 0.4 off the floor and the box 0.6 up free of
+/// stone: the roof over the feet's column is dug, and jump held until the feet are that high.
+/// Before, the bank was refused in turn for 24,000 ticks, bobbing at 37.0 to 37.2.
+fn channel() -> Vec<((i32, i32, i32), BlockKind)> {
+    // The water at y 56 along x 0; the bank's floor at y 56 along x -1, two cells of air over it.
+    let mut set = cells(0..=0, 56..=56, -3..=3, BlockKind::Water);
+    set.extend(cells(0..=0, 57..=57, -3..=3, BlockKind::Air));
+    set.extend(cells(-1..=-1, 57..=58, -3..=3, BlockKind::Air));
+    set
+}
+
+#[test]
+fn water_a_cell_deep_under_a_roof_is_climbed_out_of() {
+    let e = escape_with(
+        [0.5, 56.0, 0.5],
+        &channel(),
+        &[(data::ItemKind::StonePickaxe, 1)],
+        4000,
+    );
+    assert_out(&e, TrapKind::Water);
+    assert!(
+        e.notes.iter().any(|n| n.contains("lid over the lift dug")),
+        "{:#?}",
+        e.notes
+    );
+}
+
+/// Issue 170 (race 47626280828, lane 4 bot 6, from lane 4's stuck snapshot): the stairs cut into
+/// a sealed aquifer, the eyes in water under stone, air one cell beside. The guard goes at once
+/// and swims there; before, it waited for 99 air and dug the stone over the eye, off the ground
+/// under water (25 times slower), and drowned.
+#[test]
+fn shut_over_the_eye_the_air_beside_is_swum_to() {
+    let mut set = cells(-3..=3, 53..=60, -3..=3, BlockKind::Stone);
+    set.extend(cells(0..=0, 55..=56, -1..=1, BlockKind::Water));
+    set.push(((0, 57, 1), BlockKind::Air));
+    let e = escape([0.5, 55.0, 0.5], &set, 1500);
+    assert!(!e.run.died, "drowned: {:#?}", e.notes);
+    assert!(
+        e.notes.iter().any(|n| n.contains("swim to the air beside")),
+        "{:#?}",
+        e.notes
+    );
+}
