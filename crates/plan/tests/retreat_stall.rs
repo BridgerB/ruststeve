@@ -316,6 +316,28 @@ fn new_ground_on_the_creeper_marks_the_standoff_again() {
 }
 
 #[test]
+fn a_creeper_that_walks_in_marks_the_standoff_again() {
+    let r = rules();
+    // From 11.18 (10 west, 5 under) it steps in every 500 ticks, each step more than the gain:
+    // 9.43, 7.81, 6.73. Race 47695483525 left one that walked in from 16.1 to 7.8.
+    let steps: [(u64, f64); 3] = [(500, -7.5), (1000, -5.5), (1500, -4.0)];
+    let mut w = column(EntityKind::Creeper, [-9.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
+        if let Some((_, x)) = steps.iter().find(|(at, _)| *at == t)
+            && let Some(e) = w.entities.get_mut(&FOE)
+        {
+            e.pos = [*x, 64.0, 0.5];
+        }
+    });
+    let done = run.done_at.expect("ends once it stops coming on");
+    assert!(
+        done >= 1500 + r.standoff_ticks,
+        "each step in marks again: done {done}"
+    );
+}
+
+#[test]
 fn the_planner_holds_a_standoff_creeper_while_it_stays_out_and_breaks_when_it_closes() {
     let r = rules();
     let table = std::sync::Arc::new(

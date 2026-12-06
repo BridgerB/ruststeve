@@ -1438,16 +1438,17 @@ impl Defend {
         };
         let mark = *self.standoff.get_or_insert(now);
         let gain = rules.retreat_stall_gain;
-        if d > mark.d + gain || d < rules.standoff_min {
+        let fresh = mark.tick == tick;
+        // The foe on new near ground is coming on (it chases): the retreat is the answer. A
+        // shuttle's lows repeat and never mark again (race 47695483525 left a creeper that
+        // walked in from 16.1 to 7.8 before this).
+        let advanced = !fresh && d < self.standoff_low - gain;
+        if d > mark.d + gain || d < rules.standoff_min || advanced {
             self.standoff = Some(now);
             self.standoff_low = d;
             return false;
         }
-        self.standoff_low = if mark.tick == tick {
-            d
-        } else {
-            self.standoff_low.min(d)
-        };
+        self.standoff_low = if fresh { d } else { self.standoff_low.min(d) };
         let held = tick.saturating_sub(mark.tick);
         if held < rules.standoff_ticks {
             return false;
