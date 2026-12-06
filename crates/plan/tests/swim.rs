@@ -585,9 +585,13 @@ fn under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave() {
         "{:?}",
         notes(&p)
     );
+    // Let sink, a body drifts down 0.025 a tick (water's gravity, 0.005, over its drag): read
+    // with `why` on bot 7, 43.53 to 41.55 from 16680 to 16760. Eleven cells that way are 440
+    // ticks, more than the air; the sneak's pull makes it a few dozen.
+    eprintln!("out at {out:?}, air {:?}", w.player.air);
     assert!(
-        out.is_some(),
-        "still under at {:?} with air {:?}: {:?}",
+        out.is_some_and(|t| t < 200),
+        "still under at {:?} with air {:?} (out at {out:?}): {:?}",
         w.body.map(|b| b.pos),
         w.player.air,
         notes(&p)
