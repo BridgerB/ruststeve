@@ -968,6 +968,12 @@ pub struct EndState {
     pub drown_route_held: bool,
     #[serde(default)]
     pub drown_holds: u32,
+    /// Issue 176: the shut cell over the eye last refused for the water over it, and such
+    /// refusals.
+    #[serde(default)]
+    pub drown_held_back: Option<Cell>,
+    #[serde(default)]
+    pub drown_held_backs: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3242,7 +3248,14 @@ impl Plan {
         // Afloat with no floor in reach, a dig is the 25-fold one (race 47690306120 bots 3 and 7
         // drowned in such digs begun at 266 and 222 air): the swim back goes first there too.
         let floor = floor_under(w, body.pos);
-        let wanted = short || hit || !roofed || !floor || self.end.drown_route.is_some();
+        // Issue 176: a shut cell with water over it is never dug: it holds a pool back, and
+        // opened it lets the pool in over the head (race 47701700122 lane 0 bot 2 dug out
+        // (-64, 34, 150), the seal its own escape had put under an aquifer 100 ticks before,
+        // and drowned under the pool it let in). The escape's digs keep the same rule
+        // (`holds_back_water`); here the swim back goes first, then the press to a side.
+        let holds_water = roofed && kind(w, (over.0, over.1 + 1, over.2)) == Some(BlockKind::Water);
+        let wanted =
+            short || hit || !roofed || !floor || holds_water || self.end.drown_route.is_some();
         let route = (wanted && !air_straight_up(w, eye))
             .then(|| nearest_air(w, feet, budget))
             .flatten();
@@ -3371,7 +3384,19 @@ impl Plan {
             ));
         }
         self.end.drown_route = None;
-        if roofed {
+        if holds_water && self.end.drown_held_back != Some(over) {
+            self.end.drown_held_back = Some(over);
+            self.end.drown_held_backs += 1;
+            self.note(
+                tick,
+                format!("{side}: no dig up, water over {over:?}"),
+                format!(
+                    "it holds water back; air {:?}; refused {}",
+                    w.player.air, self.end.drown_held_backs
+                ),
+            );
+        }
+        if roofed && !holds_water {
             self.note(
                 tick,
                 format!("{side}: dig up out of the water at {over:?}"),
