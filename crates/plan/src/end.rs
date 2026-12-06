@@ -233,14 +233,18 @@ pub fn nearest_air(w: &World, feet: Cell, budget: i32) -> Option<Vec<Cell>> {
 /// down, a body off its column's middle presses toward it too: the box is 0.6 wide, so more than
 /// 0.2 off the middle it rests on the next column's floor and never sinks (race 47695087587
 /// lane 0 bot 6 began a swim back two cells off at 99 air and drowned without reaching it).
-fn route_controls(pos: [f64; 3], feet: Cell, next: Cell, yaw_now: f64) -> Controls {
+/// Straight down, the sneak is held: in water it takes 0.04 a tick off the fall (`LivingEntity
+/// .goDownInWater`), where a body only let sink drifts down slower than the air runs out over a
+/// deep pool (issue 176, race 47701700122 lane 0 bot 7: 13 cells down at 219 air).
+pub fn route_controls(pos: [f64; 3], feet: Cell, next: Cell, yaw_now: f64) -> Controls {
     let dx = f64::from(next.0) + 0.5 - pos[0];
     let dz = f64::from(next.2) + 0.5 - pos[2];
     let across = next.0 != feet.0 || next.2 != feet.2 || dx.abs().max(dz.abs()) > ROUTE_CENTRE;
     Controls {
         forward: across,
         jump: next.1 > feet.1,
-        sneak: false,
+        // Centred first: a sneak on a floor stops at its edge, and it slows the press to 0.3.
+        sneak: next.1 < feet.1 && !across,
         yaw: if across {
             (-dx).atan2(dz).to_degrees()
         } else {
@@ -958,6 +962,12 @@ pub struct EndState {
     /// Issue 170: digs over the head let go (their cell open, or the air short with a way back).
     #[serde(default)]
     pub drown_let_go: u32,
+    /// Issue 176: the route in hand already held past the budget its air gives (noted once a
+    /// route), and such holds.
+    #[serde(default)]
+    pub drown_route_held: bool,
+    #[serde(default)]
+    pub drown_holds: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3188,6 +3198,7 @@ impl Plan {
             self.end.drowning = false;
             self.end.drown_side = None;
             self.end.drown_route = None;
+            self.end.drown_route_held = false;
             return None;
         }
         if !self.end.drowning {
@@ -3211,9 +3222,19 @@ impl Plan {
         // dug up into the pool and drowned). The search walks only cells joined to the body's
         // own through water or air, so each has a face open to it: no X-ray.
         let feet = path::feet_cell(body.pos);
-        let budget = w.player.air.map_or(AIR_ROUTE_CELLS, |a| {
-            ((a + AIR_ROUTE_GRACE) / AIR_ROUTE_TICKS_A_CELL).clamp(1, AIR_ROUTE_CELLS)
-        });
+        // Issue 176: a route begun is held to the search's whole reach. The budget falls a cell
+        // every 20 ticks of air, faster than a body sinks through deep water, so a route begun
+        // at its edge ran out of budget on the way, the guard let go, the escape swam the body
+        // back up under the roof and it drowned in the dig there (race 47701700122 lane 0 bot
+        // 7: 13 cells at 219 air from (-65, 43, 149), dropped within 100 ticks; 102 air left).
+        let begun = self.end.drown_route.is_some();
+        let budget = if begun {
+            AIR_ROUTE_CELLS
+        } else {
+            w.player.air.map_or(AIR_ROUTE_CELLS, |a| {
+                ((a + AIR_ROUTE_GRACE) / AIR_ROUTE_TICKS_A_CELL).clamp(1, AIR_ROUTE_CELLS)
+            })
+        };
         // Fired early (shut over the eye, the air still high), the cell over it is dug as before
         // (an escape notching its way out keeps its notch: swimming back at full air undid it in
         // `water_far_from_any_bank_is_notched_beside_the_body`); the swim back is for the air
@@ -3306,8 +3327,30 @@ impl Plan {
         if let Some(route) = route {
             let target = route.last().copied().unwrap_or(feet);
             let next = route.first().copied().unwrap_or(target);
+            // Held past the budget the air alone gives it: noted, once a route, so its firings
+            // count.
+            let held = begun
+                && w.player.air.is_some_and(|a| {
+                    i32::try_from(route.len()).unwrap_or(i32::MAX)
+                        > (a + AIR_ROUTE_GRACE) / AIR_ROUTE_TICKS_A_CELL
+                });
+            if held && !self.end.drown_route_held {
+                self.end.drown_route_held = true;
+                self.end.drown_holds += 1;
+                self.note(
+                    tick,
+                    format!("{side}: swim back held past its budget to {target:?}"),
+                    format!(
+                        "{} cells left from {feet:?}; air {:?}; held {}",
+                        route.len(),
+                        w.player.air,
+                        self.end.drown_holds
+                    ),
+                );
+            }
             if self.end.drown_route != Some(target) {
                 self.end.drown_route = Some(target);
+                self.end.drown_route_held = false;
                 self.end.drown_routes += 1;
                 self.note(
                     tick,
