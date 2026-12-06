@@ -50,6 +50,12 @@ const PLACE_WAIT: u64 = 10;
 /// knock-back), and none was ever dug in. Three melee foes knock the body about a block each
 /// blow; this many follows a few blows, and `until` bounds the whole.
 pub const MOVES: u32 = 6;
+/// Ticks a dig-in steps back into its mouth when a blow knocks the feet into a cell beside it
+/// (#171: race 47647520810's rs-l00-b00 was knocked back and forth across one cell edge, five
+/// fresh mouths in 40 ticks and no block dug). A walk's step is about 5 ticks a block.
+pub const STEP_BACK_TICKS: u32 = 40;
+/// How far on the plane from the mouth's middle a body is still stepped back in from.
+pub const STEP_BACK_WITHIN: f64 = 1.5;
 
 /// Where a dig-in stands. A closed set.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -94,6 +100,9 @@ pub struct DigIn {
     /// Times it began again where the feet were moved to (`MOVES`; #171).
     #[serde(default)]
     pub moves: u32,
+    /// Ticks spent stepping back into the mouth (`STEP_BACK_TICKS`; #171).
+    #[serde(default)]
+    pub stepped_back: u32,
 }
 
 /// What a tick of the dig-in did.
@@ -273,6 +282,7 @@ impl DigIn {
             meals: 0,
             notes,
             moves: 0,
+            stepped_back: 0,
         })
     }
 
@@ -297,6 +307,7 @@ impl DigIn {
             meals: 0,
             notes: Vec::new(),
             moves: 0,
+            stepped_back: 0,
         }
     }
 
@@ -318,7 +329,7 @@ impl DigIn {
             Phase::Dig => {
                 if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
                     if self.dug == 0
-                        && let Some(s) = self.moved(feet, "shaft")
+                        && let Some(s) = self.moved(&body, feet, "shaft")
                     {
                         return s;
                     }
@@ -388,7 +399,31 @@ impl DigIn {
 
     /// The feet moved off the mouth's column before anything was dug or placed (#171): begun
     /// again from the feet's cell, at most `MOVES` times, noted each. `None`: no more.
-    fn moved(&mut self, feet: Cell, what: &str) -> Option<Status> {
+    fn moved(&mut self, body: &physics::Body, feet: Cell, what: &str) -> Option<Status> {
+        // Knocked into a cell beside the mouth: stepped back in, the dig under way kept.
+        let mid = centre(self.mouth);
+        let off = (body.pos[0] - mid[0]).hypot(body.pos[2] - mid[2]);
+        let beside = feet.1 == self.mouth.1
+            && (feet.0 - self.mouth.0).abs() <= 1
+            && (feet.2 - self.mouth.2).abs() <= 1;
+        if beside && off <= STEP_BACK_WITHIN && self.stepped_back < STEP_BACK_TICKS {
+            if self.stepped_back == 0 {
+                self.notes.push(format!(
+                    "dig in stepped back: knocked to {feet:?}, {off:.1} off the {what} at {:?}",
+                    self.mouth
+                ));
+            }
+            self.stepped_back += 1;
+            let (yaw, _) = crate::walk::look_at(body.pos, [mid[0], body.pos[1], mid[2]]);
+            return Some(Status::Running(
+                Controls {
+                    forward: true,
+                    yaw,
+                    ..Controls::default()
+                },
+                None,
+            ));
+        }
         if self.moves >= MOVES {
             return None;
         }
@@ -545,7 +580,7 @@ impl DigIn {
         }
         if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
             if placed == 0
-                && let Some(s) = self.moved(feet, "pillar")
+                && let Some(s) = self.moved(body, feet, "pillar")
             {
                 return s;
             }

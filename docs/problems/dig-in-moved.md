@@ -18,7 +18,7 @@ From the race's batches, every bot's ledger:
 
 ## The fix
 
-When the feet leave the mouth before anything is dug (or, for a pillar, before anything is placed), the dig-in begins again from the feet's new cell, at most `dig_in::MOVES` (6) times. Each restart is noted: "dig in moved: the feet left the <shaft|pillar> at <c> for <f> before it began; again there (n of 6)". Once a cell is dug or a block placed, a move still ends the dig-in as before. `until` (the dig-in's ticks) still bounds the whole thing.
+Knocked into a cell beside the mouth (within 1.5 of its middle) before anything is dug or placed, the dig-in steps back in for up to `STEP_BACK_TICKS` (40), and keeps the dig under way: "dig in stepped back: knocked to ...". The first try, which began again at every new cell, made five fresh mouths in 40 ticks for race 47647520810's rs-l00-b00, which was knocked back and forth across one cell edge, so nothing got dug. Farther off: when the feet leave the mouth before anything is dug (or, for a pillar, before anything is placed), the dig-in begins again from the feet's new cell, at most `dig_in::MOVES` (6) times. Each restart is noted: "dig in moved: the feet left the <shaft|pillar> at <c> for <f> before it began; again there (n of 6)". Once a cell is dug or a block placed, a move still ends the dig-in as before. `until` (the dig-in's ticks) still bounds the whole thing.
 
 ## Done, in world terms
 

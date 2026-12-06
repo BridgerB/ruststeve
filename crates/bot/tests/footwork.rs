@@ -907,11 +907,11 @@ fn a_burning_bot_counts_the_burn_off_its_health() {
 }
 
 /// #171: in wide race 47626280828 all 14 dig-ins failed "the feet left the shaft" (or the
-/// pillar), 7 within the second they began, and none dug in. Moved before anything is dug, the
-/// dig-in begins again where the feet are, noted, at most `MOVES` times; after a cell is dug a
-/// move still ends it.
+/// pillar), 7 within the second they began, and none dug in. Knocked into a cell beside the
+/// mouth before anything is dug, the dig-in steps back in; moved farther, it begins again where
+/// the feet are, noted, at most `MOVES` times; after a cell is dug a move still ends it.
 #[test]
-fn a_dig_in_moved_before_it_digs_begins_again_where_the_feet_are() {
+fn a_dig_in_moved_before_it_digs_steps_back_or_begins_again() {
     let m = flat_world(3, 63).unwrap();
     let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
         physics::Controls::default()
@@ -920,13 +920,31 @@ fn a_dig_in_moved_before_it_digs_begins_again_where_the_feet_are() {
     give(&mut w, ItemKind::Cobblestone, 16, 36);
     let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
     assert_eq!(di.phase, plan::dig_in::Phase::Dig);
-    let start = plan::path::feet_cell(w.body.unwrap().pos);
+    let start = di.mouth;
+    // A blow puts the feet one cell over: stepped back toward the mouth, the mouth kept.
+    let mut body = w.body.unwrap();
+    body.pos[0] += 1.0;
+    w.body = Some(body);
+    match di.step(&w, 1, 3, 40, None) {
+        plan::dig_in::Status::Running(c, _) => assert!(c.forward, "{c:?}"),
+        s => panic!("{s:?}"),
+    }
+    assert_eq!(di.mouth, start);
+    assert_eq!(di.stepped_back, 1);
+    assert!(
+        di.notes
+            .iter()
+            .any(|n| n.starts_with("dig in stepped back: knocked to")),
+        "{:?}",
+        di.notes
+    );
+    // Farther off: begun again where the feet are, each move noted.
     for n in 1..=plan::dig_in::MOVES {
         let mut body = w.body.unwrap();
-        body.pos[0] += 1.0;
+        body.pos[0] += 3.0;
         w.body = Some(body);
         let feet = plan::path::feet_cell(body.pos);
-        let s = di.step(&w, u64::from(n), 3, 40, None);
+        let s = di.step(&w, u64::from(n) + 1, 3, 40, None);
         assert!(
             matches!(s, plan::dig_in::Status::Running(..)),
             "move {n}: {s:?}"
@@ -934,7 +952,6 @@ fn a_dig_in_moved_before_it_digs_begins_again_where_the_feet_are() {
         assert_eq!(di.mouth, feet);
         assert_eq!(di.moves, n);
     }
-    assert_ne!(di.mouth, start);
     assert_eq!(
         di.notes
             .iter()
@@ -944,7 +961,7 @@ fn a_dig_in_moved_before_it_digs_begins_again_where_the_feet_are() {
     );
     // One more: it ends.
     let mut body = w.body.unwrap();
-    body.pos[0] += 1.0;
+    body.pos[0] += 3.0;
     w.body = Some(body);
     let s = di.step(&w, 100, 3, 40, None);
     assert!(
