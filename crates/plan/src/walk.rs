@@ -632,6 +632,36 @@ impl Walk {
         self.best_tick = tick;
     }
 
+    /// Issue 73c: the route's longest run of swum cells, as a boat would cross it: the node
+    /// before the run (where the bot stands to put a boat on), the run's first cell (the water
+    /// surface), the first node after it (the far side), and the run's length. `None` with no
+    /// route, no swum cell, a run that starts the route with no dry node before it, or a run
+    /// that ends the route (no far side on it). Only the walker's cells are read (no X-ray).
+    pub fn swim_run(&self, w: &World) -> Option<(Cell, Cell, Cell, usize)> {
+        let wps = self.waypoints.as_ref()?;
+        let mut cells = self.cells(w);
+        let swum: Vec<bool> = wps.iter().map(|c| cells.swimmable(*c)).collect();
+        let mut best: Option<(usize, usize)> = None;
+        let mut i = 0;
+        while i < swum.len() {
+            if !swum[i] {
+                i += 1;
+                continue;
+            }
+            let j = (i..swum.len()).find(|k| !swum[*k]).unwrap_or(swum.len());
+            if best.is_none_or(|(a, b)| j - i > b - a) {
+                best = Some((i, j));
+            }
+            i = j;
+        }
+        let (i, j) = best?;
+        let shore = match i.checked_sub(1) {
+            Some(k) => *wps.get(k)?,
+            None => self.more.from.filter(|c| !cells.swimmable(*c))?,
+        };
+        Some((shore, *wps.get(i)?, *wps.get(j)?, j - i))
+    }
+
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
     fn cells<'a>(&self, w: &'a World) -> path::Cells<'a> {
         let cells = match (self.more.far, self.more.keep) {
