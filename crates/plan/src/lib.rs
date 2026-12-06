@@ -3521,6 +3521,8 @@ impl Plan {
         let (c, act, ended) = match &mut self.task {
             Task::Escape(e) => {
                 let (c, act) = e.step(w, tick);
+                // Issue 172: the escape's own notes (a lift lid dug, a rise to the lift).
+                let own = std::mem::take(&mut e.notes);
                 // A long escape says what it tries, though it never stalls (16e: two ran 23,000
                 // ticks, moving, with nothing in the ledger).
                 let ran = tick.saturating_sub(e.started);
@@ -3529,6 +3531,9 @@ impl Plan {
                     e.reports += 1;
                 }
                 let say = due.then(|| format!("{} ticks; trail: {}", ran, e.trail.join(" / ")));
+                for (what, why) in own {
+                    self.note(tick, what, why);
+                }
                 if let Some(why) = say {
                     self.note(tick, "escape still trapped".to_owned(), why);
                 }
