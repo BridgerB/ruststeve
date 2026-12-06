@@ -95,6 +95,13 @@ impl Plan {
             if walk.route_now(w, tick) {
                 self.walks += 1;
                 self.explore_legs += 1;
+                // fx-idle (#174): a leg begun with the reach no farther than when the run began
+                // counts toward the climb out (`Plan::wood_climb_flat`).
+                if self.explore_reach > self.wood_flat.1 + 1.0 {
+                    self.wood_flat = (0, self.explore_reach);
+                } else {
+                    self.wood_flat.0 += 1;
+                }
                 self.note(
                     tick,
                     format!("explore toward {target:?}"),

@@ -825,6 +825,14 @@ pub struct Plan {
     #[serde(default)]
     pub explore_reach: f64,
     // <<< wood explore (G2)
+    /// fx-idle (#174): wood legs begun in a row without the farthest reach growing, and the reach
+    /// when the run began (`explore::wood_explore`).
+    #[serde(default)]
+    pub wood_flat: (u32, f64),
+    /// fx-idle (#174): the climb out begun by `wood_flat`, from this feet height; held till the
+    /// feet stand under the open sky `WOOD_CLIMB_RISE` over it.
+    #[serde(default)]
+    pub wood_climb_from: Option<i32>,
     /// The lit portal's inside cell, once seen (issue 14c; issue 15 walks back to it).
     #[serde(default)]
     pub portal: Option<Cell>,
@@ -1291,6 +1299,8 @@ impl Plan {
             explored: Vec::new(),
             explore_legs: 0,    // wood explore (G2)
             explore_reach: 0.0, // wood explore (G2)
+            wood_flat: (0, 0.0),
+            wood_climb_from: None,
             portal: None,
             ignored_foes: Vec::new(),
             no_way_hold: None,
@@ -5302,14 +5312,13 @@ impl Plan {
             return t;
         }
         // <<< canopy
-        // fx-idle (#174): legs that route at the choice and fail at once, the feet not moving
-        // (`explore_stuck`'s invariant, `STUCK_LEGS` in a row within `STUCK_NEAR`), give way to
-        // one stairs task up, then the legs again. Race 47680673808 (badlands) rs-l00-b06 in the
-        // canyon at (-5, 58, 0): 306 legs "explore to (43, 58, 0) failed: NoPath" 0 to 20 ticks
-        // in, so the choice never came to the climb below.
-        if self.travel.stuck.is_stuck()
-            && !world::stage::in_nether(w)
-            && let Some(t) = self.wood_climb_stuck(w, tick)
+        // fx-idle (#174): wood legs that stop reaching farther (`WOOD_FLAT_LEGS` in a row) give
+        // way to a climb held till the feet are out under the sky. Race 47680673808 (badlands)
+        // rs-l00-b06 in a canyon at (-5, 58, 0) began 306 legs that failed NoPath 0 to 20 ticks
+        // in, so the choice never came to the climb below; race 47686128070's rs-l00-b03, in the
+        // cave under it, climbed 6 stairs once and its next legs walked it back down.
+        if !world::stage::in_nether(w)
+            && let Some(t) = self.wood_climb_flat(w, tick)
         {
             return t;
         }
@@ -5620,22 +5629,43 @@ impl Plan {
         self.stairs_to_surface_for(w, WOOD_PIT_WHY, tick)
     }
 
-    /// The wood climb with the explore legs stuck (fx-idle, #174): one stairs task up, under
-    /// rock or the sky, and the legs' count begun again, so the explore is tried from each new
-    /// height.
-    pub fn wood_climb_stuck(&mut self, w: &World, tick: u64) -> Option<Task> {
-        let legs = self.travel.stuck.legs;
-        let t = self.stairs_to_surface_for(w, WOOD_STUCK_WHY, tick)?;
-        self.travel.stuck.walked();
-        self.note(
-            tick,
-            "wood explore legs stuck: stairs up".to_owned(),
-            format!(
-                "{legs} legs failed in a row with the feet within {}",
-                explore_stuck::STUCK_NEAR
-            ),
-        );
-        Some(t)
+    /// The wood climb with the explore's reach flat (fx-idle, #174): after `WOOD_FLAT_LEGS` legs
+    /// with no farther reach, stairs up, task after task, until the feet stand under the open
+    /// sky `WOOD_CLIMB_RISE` over where the climb began; then the legs again, counted afresh.
+    /// `None` when not climbing, or when the stairs have no way (`SURFACE_TRIES` spent).
+    pub fn wood_climb_flat(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let fy = path::feet_cell(w.body?.pos).1;
+        if self.wood_climb_from.is_none() {
+            if self.wood_flat.0 < WOOD_FLAT_LEGS {
+                return None;
+            }
+            self.wood_climb_from = Some(fy);
+            self.note(
+                tick,
+                "wood explore reach flat: climb out".to_owned(),
+                format!(
+                    "{} legs begun with the farthest reach {:.0} no farther; from y {fy}",
+                    self.wood_flat.0, self.wood_flat.1
+                ),
+            );
+        }
+        let from = self.wood_climb_from?;
+        if world::stage::open_sky(w) && fy >= from + WOOD_CLIMB_RISE {
+            self.wood_climb_from = None;
+            self.wood_flat = (0, self.explore_reach);
+            self.note(
+                tick,
+                "wood climb out: done".to_owned(),
+                format!("under the sky at y {fy}, {} over the start", fy - from),
+            );
+            return None;
+        }
+        let t = self.stairs_to_surface_for(w, WOOD_STUCK_WHY, tick);
+        if t.is_none() {
+            self.wood_climb_from = None;
+            self.wood_flat = (0, self.explore_reach);
+        }
+        t
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -8863,8 +8893,15 @@ pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: u
 /// explore leg with a way, so the feet are at the floor of a pit. Counted in the ledger.
 pub const WOOD_PIT_WHY: &str =
     "no log and no explore with a way after a relocation, under the sky: stairs up out of the pit";
-/// The same climb when the wood explore's legs fail in place (fx-idle, #174). Counted.
-pub const WOOD_STUCK_WHY: &str = "the wood explore's legs fail where the feet stand: stairs up";
+/// The same climb when the wood explore's reach stays flat (fx-idle, #174). Counted.
+pub const WOOD_STUCK_WHY: &str = "the wood explore's legs reach no farther: stairs up and out";
+/// Wood legs begun in a row with no farther reach before the climb out: two full turns of the
+/// four quarters (race 47686128070's rs-l00-b03 began 90 legs at a reach of 25).
+pub const WOOD_FLAT_LEGS: u32 = 8;
+/// Blocks over the climb's start the feet stand, under the open sky, before the climb ends: a
+/// badlands canyon's walls stood four to six over its floor (why at tick 400, probe
+/// 47679719450).
+pub const WOOD_CLIMB_RISE: i32 = 6;
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {
