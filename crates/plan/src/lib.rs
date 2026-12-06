@@ -14,6 +14,7 @@ pub mod arrival;
 // >>> base (P5, issue 18d)
 pub mod base;
 pub mod bed; // beds (79)
+pub mod boat_leg; // boats (73c): a boat on any route that swims far
 pub mod boat_trip; // boats (73b)
 // <<< base
 // >>> barter (82)
@@ -1051,6 +1052,10 @@ pub struct Plan {
     #[serde(default)]
     pub reserve: reserve::ReserveState,
     // <<< G4
+    // >>> boats (73c): the boat gate's counts (`boat_leg`).
+    #[serde(default)]
+    pub boats: boat_leg::BoatState,
+    // <<< boats (73c)
     /// Relocations made, and whether the next choice is one (issue 13b).
     #[serde(default)]
     pub relocations: u32,
@@ -1365,6 +1370,7 @@ impl Plan {
             structures: structures::StructuresState::default(),
             // >>> G4
             reserve: reserve::ReserveState::default(),
+            boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
             recover: recover::RecoverState::default(), // recovery (issue 81)
@@ -2407,6 +2413,9 @@ impl Plan {
                 // >>> G4: no pickaxe and the makings of one: made before a digging task.
                 let chosen = self.reserve_gate(w, chosen, tick);
                 // <<< G4
+                // >>> boats (73c): a route that swims far goes by boat.
+                let chosen = self.boat_gate(w, chosen, tick);
+                // <<< boats (73c)
                 // <<< structures (84)
                 self.begin(chosen);
             } else {
@@ -2555,11 +2564,13 @@ impl Plan {
             Task::Boat(t) => {
                 let (c, status) = t.step(w, tick);
                 let (acts, said) = t.take_out();
+                let (end, water) = (t.end, t.water);
                 self.acts.extend(acts);
                 for (what, why) in said {
                     self.note(tick, what, why);
                 }
                 if status != TaskStatus::Running {
+                    self.boat_ended(end, water); // boats (73c)
                     self.task = Task::Idle;
                     self.retry_at = tick;
                 }
@@ -3266,7 +3277,30 @@ impl Plan {
         let Some((id, row)) = chosen else {
             if let Some(make::Always::Escape(k)) = running {
                 let said = match std::mem::replace(&mut self.task, Task::Idle) {
-                    Task::Escape(e) => e.report(),
+                    Task::Escape(e) => {
+                        // A lava door fled unsealed and unhurt, counted; at
+                        // `DOOR_STILL_AFTER` it is still lava, no longer a trap (barter.md:
+                        // escape and explorer took turns at one door for 11,000 ticks).
+                        if let Some(door) = escape::unsealed_flee(&e, w) {
+                            let n = self.traps.fled_unsealed(door);
+                            let what = if n == escape::DOOR_STILL_AFTER {
+                                format!("lava door {door:?} held still")
+                            } else {
+                                format!("lava door {door:?} fled unsealed")
+                            };
+                            self.note(
+                                tick,
+                                what,
+                                format!(
+                                    "{n} of {} flees with no seal and no health lost; at {} \
+                                     it is no longer a trap",
+                                    escape::DOOR_STILL_AFTER,
+                                    escape::DOOR_STILL_AFTER
+                                ),
+                            );
+                        }
+                        e.report()
+                    }
                     Task::Idle
                     | Task::ToLog(_)
                     | Task::Explore(_)
@@ -3319,9 +3353,10 @@ impl Plan {
                 make::Always::Escape(k) => {
                     self.escapes += 1;
                     // Which lava: on the body, or at the door and where (nether-walk.md).
-                    let door = (k == escape::TrapKind::Lava && !body.in_lava)
-                        .then(|| escape::lava_door_at(w, path::feet_cell(body.pos)))
-                        .flatten()
+                    let door_cell = (k == escape::TrapKind::Lava && !body.in_lava)
+                        .then(|| self.traps.door_at(w, path::feet_cell(body.pos)))
+                        .flatten();
+                    let door = door_cell
                         .map(|c| format!(" (at the door, {c:?}, the body not in it)"))
                         .unwrap_or_default();
                     self.note(
@@ -3343,7 +3378,9 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
-                    Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
+                    let mut e = escape::Escape::new(k, w, tick);
+                    e.door = door_cell;
+                    Some(Task::Escape(Box::new(e)))
                 }
                 make::Always::Defend => {
                     // >>> sight (issue 76): hostiles in range the defend may not choose, noted.
@@ -3699,7 +3736,14 @@ impl Plan {
                 h.extra = vec![data::ItemKind::Feather];
             }
             // <<< 76
+            // >>> beds (79): a sheep's wool picked up with its meat while a bed is wanted.
+            let wool = self.bed_food_wool(w, id);
+            h.extra.extend(wool);
+            // <<< beds
             if h.reachable(w, tick) {
+                if let Some(k) = wool {
+                    self.bed_food_wool_noted(id, k, tick);
+                }
                 return Some(h);
             }
             self.refused_prey.push(id);
@@ -5545,6 +5589,11 @@ impl Plan {
         // <<< food (78)
         // >>> beds (79): the bed wherever the dark finds the bot.
         if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        // By day, at every choice: wool from a sheep seen, the bed crafted once its makings are
+        // held (at dusk too).
+        if let Some(t) = self.bed_by_day(w, tick) {
             return t;
         }
         // <<< beds (79)
