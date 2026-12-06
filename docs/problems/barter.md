@@ -235,3 +235,13 @@ From typecraft `rods_7` (race-47381924405 lane 0), cap 72,000, revive on, 8 lane
 | off | 47573682426, 47594362168 | 0/16 | 72,000 (cap) | 9/16 | 9 |
 
 The bar is not met: the median is not lower and deaths are higher (12 against 9; the race summaries' diagnosis counts 0 deaths in all four because every bot respawned). The barter path fired: boots worn by 4 bots, 11 ingots thrown in 2 bots (race 1 lane 4: 2, lane 5: 1; race 3 lane 1: 8), 0 pearls back (at the jar's rate, 20 in 459 a throw for 2 to 4, about 0.5 pearls were expected from 11 throws). One search leg was walked in all 16 bots; no bastion was found; the search held for food 26 times (wall 34, the hoglin radius, came after this judge). The lava-door fix held 18 doors still across both arms (10, 5, 2 and 1 in races 1 to 4).
+
+## The longer cap, 2026-12-05 night
+
+Race 47607103728 (77d7699a = walls 1 to 34 plus main, barter on, typecraft `rods_7`, 2 lanes, cap 144,000, revive on): `pearls_12` 0/2, `endermen` 1/2 (19,000). Both bots ended `no-progress` in the iron search long before the cap; no golden boots made (`barter boots priced up` 145 times), no ingot thrown, no search leg, no bastion. Doubling the cap did not bring a bot to the pearls: the barter's chain (gold, boots, an iron pickaxe for the bastion's gold blocks, the bastion about 455 blocks off, then about 46 ingots for 12 pearls at the jar's 20 in 459 for 4 to 8) does not complete from this snapshot in a run's time.
+
+## Parked (Phase A deadline, 2026-12-06)
+
+The bar, read literally: from `fortress` or `rods_7`, the pearls stage's median ticks lower and deaths no higher than the previous commit, pooled over two 8-lane races. Pooled: barter on 0/16 `pearls_12` at cap 72,000 (and 0/2 at 144,000), off 0/16; both censored medians are the cap, so the median cannot be lower, and ledger deaths were 12 on against 9 off. Not met; the parity row (a piglin given an ingot throws its trade, p04) is met.
+
+Named dependency: a bot from typecraft `rods_7` that reaches `pearls_12` at all. Neither arm does: the off arm's hunt starves or stalls before 12 pearls (wall 33's ruling: recorded, not fixed here), and the on arm stalls in the iron and gold supply before a bastion is found. Until the pearls stage is reached on one side, a median comparison has nothing to compare. What ships with this record: walls 1 to 35, the parity row, the lava-door fix (its own PR), all behind `[barter] enabled`, which is on.
