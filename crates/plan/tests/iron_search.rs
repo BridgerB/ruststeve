@@ -1028,3 +1028,30 @@ fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
     let w = world();
     assert!(p.canopy_down(&w, 30).is_none());
 }
+
+/// fx-stall (#174): race 47626280828's five badlands bots spawned in a closed cave at
+/// (-19, 37, 22) with nothing held, saw no log and had no explore leg with a way, and waited until
+/// no-progress ended them. Under rock the wood choice now climbs toward the open sky; on the
+/// surface it does not.
+#[test]
+fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
+    let mut w = world();
+    let mut p = Plan::new(Aim::Race);
+    let t = p.wood_climb(&w, 10);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("stairs up toward the surface at")
+                && e.why == plan::WOOD_CLIMB_WHY),
+        "{:?}",
+        p.events
+            .iter()
+            .map(|e| (&e.what, &e.why))
+            .collect::<Vec<_>>()
+    );
+    // Under the open sky: nothing to climb.
+    place_body(&mut w, [0.5, 64.0, 0.5]);
+    let mut p = Plan::new(Aim::Race);
+    assert!(p.wood_climb(&w, 20).is_none());
+}

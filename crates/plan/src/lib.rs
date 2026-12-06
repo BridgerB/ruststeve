@@ -5262,6 +5262,14 @@ impl Plan {
         if let Some(t) = self.wood_explore(w, body.pos, min_distance, tick) {
             return t;
         }
+        // >>> fx-stall (#174): under rock with no log and no explore leg with a way, up to the open
+        // sky by stairs (by hand if need be), never a wait: five badlands bots of race 47626280828
+        // spawned in a closed cave at (-19, 37, 22) with nothing held and waited (424 waits, 33
+        // relocations) until no-progress ended them at about 24,000 ticks.
+        if let Some(t) = self.wood_climb(w, tick) {
+            return t;
+        }
+        // <<< fx-stall (#174)
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
         self.failed_in_row += 1;
@@ -5530,6 +5538,17 @@ impl Plan {
             "the kit is made: up under the open sky before the cast",
             tick,
         )
+    }
+
+    /// The wood choice with nothing to walk to (fx-stall, #174): under rock, stairs up toward the
+    /// open sky (`stairs_to_surface_for`, whose targets are given up after three cuts that come no
+    /// nearer); under the sky, or with every heading given up, `None` and the choice waits as
+    /// before.
+    pub fn wood_climb(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if world::stage::open_sky(w) {
+            return None;
+        }
+        self.stairs_to_surface_for(w, WOOD_CLIMB_WHY, tick)
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -8722,6 +8741,9 @@ const SURFACE_TRIES: u8 = 8;
 pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
+/// The wood choice's climb's reason (fx-stall, #174): no log and no explore leg with a way under
+/// rock. Counted in the ledger.
+pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: up to the open sky";
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {
