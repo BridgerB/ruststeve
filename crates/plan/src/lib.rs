@@ -3215,7 +3215,30 @@ impl Plan {
         let Some((id, row)) = chosen else {
             if let Some(make::Always::Escape(k)) = running {
                 let said = match std::mem::replace(&mut self.task, Task::Idle) {
-                    Task::Escape(e) => e.report(),
+                    Task::Escape(e) => {
+                        // A lava door fled unsealed and unhurt, counted; at
+                        // `DOOR_STILL_AFTER` it is still lava, no longer a trap (barter.md:
+                        // escape and explorer took turns at one door for 11,000 ticks).
+                        if let Some(door) = escape::unsealed_flee(&e, w) {
+                            let n = self.traps.fled_unsealed(door);
+                            let what = if n == escape::DOOR_STILL_AFTER {
+                                format!("lava door {door:?} held still")
+                            } else {
+                                format!("lava door {door:?} fled unsealed")
+                            };
+                            self.note(
+                                tick,
+                                what,
+                                format!(
+                                    "{n} of {} flees with no seal and no health lost; at {} \
+                                     it is no longer a trap",
+                                    escape::DOOR_STILL_AFTER,
+                                    escape::DOOR_STILL_AFTER
+                                ),
+                            );
+                        }
+                        e.report()
+                    }
                     Task::Idle
                     | Task::ToLog(_)
                     | Task::Explore(_)
@@ -3268,9 +3291,10 @@ impl Plan {
                 make::Always::Escape(k) => {
                     self.escapes += 1;
                     // Which lava: on the body, or at the door and where (nether-walk.md).
-                    let door = (k == escape::TrapKind::Lava && !body.in_lava)
-                        .then(|| escape::lava_door_at(w, path::feet_cell(body.pos)))
-                        .flatten()
+                    let door_cell = (k == escape::TrapKind::Lava && !body.in_lava)
+                        .then(|| self.traps.door_at(w, path::feet_cell(body.pos)))
+                        .flatten();
+                    let door = door_cell
                         .map(|c| format!(" (at the door, {c:?}, the body not in it)"))
                         .unwrap_or_default();
                     self.note(
@@ -3292,7 +3316,9 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
-                    Some(Task::Escape(Box::new(escape::Escape::new(k, w, tick))))
+                    let mut e = escape::Escape::new(k, w, tick);
+                    e.door = door_cell;
+                    Some(Task::Escape(Box::new(e)))
                 }
                 make::Always::Defend => {
                     // >>> sight (issue 76): hostiles in range the defend may not choose, noted.
