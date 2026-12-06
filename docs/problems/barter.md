@@ -220,3 +220,14 @@ Fix: `[barter] search_carry` (48, the survival food_reserve): short of it, a see
 ### 34. Hoglins in view were past the hunt radius (fix in test, 2026-12-05)
 
 Judge race 47584311812 (7a7a7b15, typecraft `rods_7`, 8 lanes, barter on) lane 1: golden boots worn, 8 ingots thrown, then 0 food points from tick 9,220 and the search held 11 times (`barter bastion search held: food`). Four hoglins were in view from 11,540, 24 to 34 blocks off at the holds, health 20, but wall 33's hunt never fired: it looked only within the hunt radius (24). Fix: with no food for a leg (under `search_food`) the hoglin is looked for to the starving radius (48), as the planner's own hunt does when starving. A seen hoglin past the radius is noted (`barter search food: hoglin … past the radius`), and so is one with no route (`… has no route`), so a hold beside one is never silent. Test: `with_no_food_for_a_leg_a_hoglin_is_looked_for_to_the_starving_radius`. The judge's pairs (races 1 to 4) run on 7a7a7b15, without this fix.
+
+## The judge at cap 72,000 (the director's 09:40 ruling), 2026-12-05
+
+From typecraft `rods_7` (race-47381924405 lane 0), cap 72,000, revive on, 8 lanes a race, barter on = 7a7a7b15 (walls 1 to 33 and the lava-door fix), barter off = 5936b74b (the same tree with `[barter] enabled = false`), races in turn:
+
+| arm | races | pearls_12 | censored median | endermen | deaths (ledger, respawned) |
+|---|---|---|---|---|---|
+| on | 47562316780, 47584311812 | 0/16 | 72,000 (cap) | 12/16 | 12 |
+| off | 47573682426, 47594362168 | 0/16 | 72,000 (cap) | 9/16 | 9 |
+
+The bar is not met: the median is not lower and deaths are higher (12 against 9; the race summaries' diagnosis counts 0 deaths in all four because every bot respawned). The barter path fired: boots worn by 4 bots, 11 ingots thrown in 2 bots (race 1 lane 4: 2, lane 5: 1; race 3 lane 1: 8), 0 pearls back (at the jar's rate, 20 in 459 a throw for 2 to 4, about 0.5 pearls were expected from 11 throws). One search leg was walked in all 16 bots; no bastion was found; the search held for food 26 times (wall 34, the hoglin radius, came after this judge). The lava-door fix held 17 doors still across both arms.
