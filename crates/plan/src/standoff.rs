@@ -19,33 +19,40 @@ impl crate::Plan {
         };
         let mut held = Vec::new();
         let mut broken = Vec::new();
-        self.standoff_holds.retain(|&(id, until, left)| {
+        let dist =
+            |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
+        self.standoff_holds.retain(|&(id, until, left, at)| {
             if tick >= until {
                 return false;
             }
             let Some(e) = w.entities.get(&id).filter(|e| !e.dead) else {
                 return false;
             };
-            let d = (0..3)
-                .map(|i| (feet[i] - e.pos[i]).powi(2))
-                .sum::<f64>()
-                .sqrt();
-            let line = (left - rules.retreat_stall_gain).max(rules.standoff_min);
-            if d >= line {
+            let d = dist(feet, e.pos);
+            let line = crate::defend::standoff_line(rules, left);
+            // A still foe left inside the blast reach is held only while it stays put.
+            let moved = at
+                .map(|p| dist(p, e.pos))
+                .filter(|m| *m > rules.retreat_stall_gain);
+            if d >= line && moved.is_none() {
                 held.push(id);
                 true
             } else {
-                broken.push((id, e.kind, d, line));
+                broken.push((id, e.kind, d, line, moved));
                 false
             }
         });
-        for (id, kind, d, line) in broken {
+        for (id, kind, d, line, moved) in broken {
             self.standoff_breaks += 1;
+            let why = moved.map_or_else(
+                || format!("inside its line {line:.1}"),
+                |m| format!("moved {m:.1} from where it stood still"),
+            );
             self.note(
                 tick,
                 format!("standoff hold broken: {kind:?} {id} at {d:.1}"),
                 format!(
-                    "inside its line {line:.1}: fled from again; {} breaks of {} holds in the run",
+                    "{why}: fled from again; {} breaks of {} holds in the run",
                     self.standoff_breaks, self.standoffs
                 ),
             );

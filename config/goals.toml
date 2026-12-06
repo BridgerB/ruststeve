@@ -632,7 +632,10 @@ retreat_stall_gain = 1.0
 # Race 47626280828 rs-l06-b09 stood in a dead end 6,700 ticks "retreating" from an idle creeper
 # 8 to 10 off (flee_clear 20 could not be reached) until it came round and blew. 1200 is two
 # retreat_stall_ticks: a creeper that follows (16 blocks, wall 29) closes well inside that.
-# 6.0 is a creeper's blast reach: vanilla Explosion hurts within twice its power, 2 x 3.
+# 6.0 is a creeper's blast reach: vanilla Explosion hurts within twice its power, 2 x 3. Inside
+# it only a foe that has not moved retreat_stall_gain in the window is left (it has no way to the
+# bot), never inside fuse_range plus the gain, and its hold breaks when it moves: race 47706391904
+# rs-l00-b09 backed off 23,800 ticks from Creeper 1592 standing still at 5.2.
 standoff_ticks = 1200
 standoff_min = 6.0
 # <<< strafe (70)

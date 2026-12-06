@@ -191,9 +191,17 @@ pub struct Defend {
     pub standoff: Option<StallMark>,
     #[serde(default)]
     pub standoff_left: Option<f64>,
-    /// The nearest the foe came since the standoff's mark.
+    /// The nearest the foe came since the standoff's mark, where it stood at the mark, and
+    /// whether it has moved `retreat_stall_gain` from there since.
     #[serde(default)]
     pub standoff_low: f64,
+    #[serde(default)]
+    pub standoff_foe: [f64; 3],
+    #[serde(default)]
+    pub standoff_foe_moved: bool,
+    /// A still foe left inside the blast reach: where it stood (its hold breaks if it moves).
+    #[serde(default)]
+    pub standoff_at: Option<[f64; 3]>,
     // >>> footwork (75)
     /// The side the fight circles its foe to: turned when that way is shut.
     #[serde(default)]
@@ -708,6 +716,18 @@ pub fn foe_except(
     never: &[EntityKind],
 ) -> Option<(i32, EntityKind)> {
     foe_except_held(w, rules, ignored, never, &[])
+}
+
+/// #178: the line a standoff's hold keeps its foe past: the nearest it came, less
+/// `retreat_stall_gain`, and past `standoff_min` (a creeper's blast reach); a still foe left
+/// inside the blast reach, past `fuse_range` plus the gain.
+pub fn standoff_line(rules: &SurvivalRules, low: f64) -> f64 {
+    let floor = if low < rules.standoff_min {
+        rules.fuse_range + rules.retreat_stall_gain
+    } else {
+        rules.standoff_min
+    };
+    (low - rules.retreat_stall_gain).max(floor)
 }
 
 /// `foe_except`, with the never-fought foes `held` after a standoff (#178, `Plan::standoff_held`)
@@ -1260,6 +1280,9 @@ impl Defend {
             standoff: None, // #178
             standoff_left: None,
             standoff_low: 0.0,
+            standoff_foe: [0.0; 3],
+            standoff_foe_moved: false,
+            standoff_at: None,
             // >>> footwork (75)
             side: crate::footwork::Side::default(),
             foot: None,
@@ -1416,16 +1439,20 @@ impl Defend {
 
     /// #178 (docs/problems/creeper-standoff.md): a retreat from a never-fought foe (a creeper)
     /// whose distance from it never grows `retreat_stall_gain` past its mark in
-    /// `standoff_ticks`, the foe outside `standoff_min` all the while, ends. Motion is not
-    /// progress: in a dead end with an idle creeper 8 to 10 off, race 47626280828 rs-l06-b09
-    /// "retreated" into the wall 7,540 ticks until the creeper came round; in race 47689762507
-    /// rs-l00-b04 shuttled between two spots 5 apart for 10,000 ticks. The nearest it came in
-    /// the window is kept: the planner then holds the foe while it stays past that, less the
-    /// gain (`Plan::standoff_holds`). Noted.
+    /// `standoff_ticks` ends. Motion is not progress: in a dead end with an idle creeper 8 to 10
+    /// off, race 47626280828 rs-l06-b09 "retreated" into the wall 7,540 ticks until the creeper
+    /// came round; in race 47689762507 rs-l00-b04 shuttled between two spots 5 apart for 10,000
+    /// ticks. Inside `standoff_min` (a creeper's blast reach) only a foe that never moved in the
+    /// window is left, never inside `fuse_range` plus the gain: race 47706391904 rs-l00-b09
+    /// backed off 23,800 ticks from Creeper 1592 standing still at 5.2, with no way to the bot.
+    /// The nearest it came is kept: the planner then holds the foe while it stays past that,
+    /// less the gain, and, for a still one inside the blast reach, while it stays put
+    /// (`Plan::standoff_holds`). Noted.
     fn standoff_ends(
         &mut self,
         rules: &SurvivalRules,
         body: &physics::Body,
+        foe: [f64; 3],
         d: f64,
         tick: u64,
     ) -> bool {
@@ -1443,25 +1470,43 @@ impl Defend {
         // shuttle's lows repeat and never mark again (race 47695483525 left a creeper that
         // walked in from 16.1 to 7.8 before this).
         let advanced = !fresh && d < self.standoff_low - gain;
-        if d > mark.d + gain || d < rules.standoff_min || advanced {
+        if fresh || d > mark.d + gain || d < rules.fuse_range + gain || advanced {
             self.standoff = Some(now);
             self.standoff_low = d;
+            self.standoff_foe = foe;
+            self.standoff_foe_moved = false;
             return false;
         }
-        self.standoff_low = if fresh { d } else { self.standoff_low.min(d) };
+        self.standoff_low = self.standoff_low.min(d);
+        self.standoff_foe_moved |= distance(foe, self.standoff_foe) > gain;
         let held = tick.saturating_sub(mark.tick);
         if held < rules.standoff_ticks {
             return false;
         }
         let low = self.standoff_low;
+        // Inside the blast reach a foe that moved may yet find its way: the retreat goes on.
+        if low < rules.standoff_min && self.standoff_foe_moved {
+            self.standoff = Some(now);
+            self.standoff_low = d;
+            self.standoff_foe = foe;
+            self.standoff_foe_moved = false;
+            return false;
+        }
+        let still = low < rules.standoff_min;
         self.standoff_left = Some(low);
+        self.standoff_at = still.then_some(foe);
         self.notes.push(format!(
             "standoff left: {:?} {} at {d:.1}, never past {:.1} in {held} ticks (nearest {low:.1}); \
-             the foe held while it stays past {:.1}",
+             the foe held while it stays past {:.1}{}",
             self.kind,
             self.foe,
             mark.d + gain,
-            (low - gain).max(rules.standoff_min)
+            standoff_line(rules, low),
+            if still {
+                " and stays put (still inside the blast reach)"
+            } else {
+                ""
+            }
         ));
         true
     }
@@ -1988,7 +2033,7 @@ impl Defend {
             return (still, None, DefendStatus::Done);
         }
         // #178: a standoff with a never-fought foe that neither closes nor is left behind ends.
-        if never && self.standoff_ends(rules, &body, d, tick) {
+        if never && self.standoff_ends(rules, &body, pos, d, tick) {
             return (still, None, DefendStatus::Done);
         }
         // The progress invariants: the danger line, a fight that lands nothing, a long fight.
