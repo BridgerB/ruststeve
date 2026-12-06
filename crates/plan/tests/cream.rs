@@ -774,3 +774,51 @@ fn a_tunnel_reached_starts_the_leg_again() {
     assert_eq!(p.potions.wart_walks, 0, "{all:#?}");
     assert!(!all.iter().any(|n| n.contains("brewing over")), "{all:#?}");
 }
+
+/// Wall 29: past the endermen leg with water bottles, wart seen within a spawner's quiet range
+/// is not walked to; the refusal is noted. The same wart with the spawner 30 blocks off is.
+/// Deltas rods_7 (race 47585030738): the garden 13 blocks from the blaze spawner, 3 of 16 bots
+/// walked to it with blazes awake; the brewing-on arm burned 7 of 16 against 1 of 8 off.
+#[test]
+fn wart_under_a_spawner_is_not_walked_to() {
+    let garden = |spawner_x: i32| {
+        let mut w = nether();
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (10, 64, 0),
+            state: state(BlockKind::NetherWart),
+        }));
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (spawner_x, 64, 0),
+            state: state(BlockKind::Spawner),
+        }));
+        for _ in 0..64 {
+            w.look_round();
+        }
+        let mut p = race_plan();
+        p.ender.left = true;
+        run(&mut w, &mut p, 3);
+        notes(&p)
+    };
+    let near = garden(16);
+    assert!(
+        near.iter()
+            .any(|n| n.contains("brewing refuses wart under a spawner")),
+        "{near:#?}"
+    );
+    assert!(
+        !near
+            .iter()
+            .any(|n| n.contains("nether wart for brewing at")),
+        "{near:#?}"
+    );
+    let far = garden(40);
+    assert!(
+        far.iter()
+            .any(|n| n.contains("nether wart for brewing at (10, 64, 0)")),
+        "{far:#?}"
+    );
+    assert!(
+        !far.iter().any(|n| n.contains("under a spawner")),
+        "{far:#?}"
+    );
+}

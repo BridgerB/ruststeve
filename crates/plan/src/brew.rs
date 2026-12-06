@@ -975,6 +975,10 @@ pub struct Leg {
     pub wart_held_noted_at: u64,
     #[serde(default)]
     pub wart_cover_walks: u32,
+    /// Issue 85, wall 29: the next tick wart or a search floor refused under a spawner may be
+    /// noted.
+    #[serde(default)]
+    pub spawner_wart_noted_at: u64,
     /// Issue 85h: the next tick a Nether-wood leg held for a shooter or a spawner may be noted,
     /// and the next a bottle craft waiting for a table may.
     #[serde(default)]
@@ -1128,6 +1132,21 @@ pub fn feet_in_water(w: &World) -> bool {
             .iter()
             .any(|y| w.block_at(world::BlockPos::new(x, *y, z)) == Some(data::BlockKind::Water))
     })
+}
+
+/// The spawners on record that could be within `cover::SPAWNER_QUIET` of a cell `reach` from the
+/// feet (a chunk column more than the sum, for the feet off a column's centre).
+fn spawners_within(w: &World, reach: f64) -> Vec<Cell> {
+    // Reaches are tens of blocks (brewing.toml), so the cast cannot truncate.
+    #[allow(clippy::cast_possible_truncation)]
+    let chunks = ((reach + crate::cover::SPAWNER_QUIET) / 16.0).ceil() as i32 + 1;
+    world::stage::kind_near(w, data::BlockKind::Spawner, chunks)
+}
+
+/// Whether a body standing in cell `c` is within a spawner's quiet range (wall 29).
+fn under_spawner(spawners: &[Cell], c: Cell) -> bool {
+    let pos = [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5];
+    spawners.iter().any(|s| crate::cover::awake_at(*s, pos))
 }
 
 fn seen_within(w: &World, kinds: &[data::BlockKind], reach: f64) -> Vec<Cell> {
@@ -1394,7 +1413,7 @@ impl crate::Plan {
             // Issue 85c: wart seen within `wart_reach` (85b asked `sand_reach`, 12: a garden room
             // is rarely that near the way in).
             let reach = self.potions.rules.wart_reach;
-            let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
+            let seen = self.wart_off_spawners(w, reach, tick);
             let Some((c, t)) = self.walk_to_dig(w, &seen, tick) else {
                 return self.wart_search(w, tick);
             };
@@ -1493,6 +1512,49 @@ impl crate::Plan {
         Some(None)
     }
 
+    /// Issue 85, wall 29: wart seen within `reach`, less what grows within a spawner's quiet range
+    /// (`cover::SPAWNER_QUIET`). The brewing is optional; a blaze spawner is not walked into for
+    /// it. Deltas rods_7 (race 47585030738): the one garden, (576 to 580, 57, 1341 to 1347), lies
+    /// 13 blocks from the spawner at (571, 60, 1329); 3 of 16 bots walked to it with the rods
+    /// held and blazes awake, and the brewing-on arm burned 7 of 16 against 1 of 8 off.
+    /// Noted with what was refused, at most every `WAIT_NOTE_TICKS`.
+    fn wart_off_spawners(&mut self, w: &World, reach: f64, tick: u64) -> Vec<Cell> {
+        let seen = seen_within(w, &[data::BlockKind::NetherWart], reach);
+        let spawners = spawners_within(w, reach);
+        let (kept, under): (Vec<Cell>, Vec<Cell>) = seen
+            .into_iter()
+            .partition(|c| !under_spawner(&spawners, *c));
+        if let Some(c) = under.first() {
+            self.spawner_refused_note(tick, "wart", under.len(), *c, &spawners);
+        }
+        kept
+    }
+
+    /// Notes cells the brewing refused under a spawner (wall 29), at most every
+    /// `WAIT_NOTE_TICKS`.
+    fn spawner_refused_note(
+        &mut self,
+        tick: u64,
+        what: &str,
+        n: usize,
+        c: Cell,
+        spawners: &[Cell],
+    ) {
+        if tick < self.potions.spawner_wart_noted_at {
+            return;
+        }
+        self.potions.spawner_wart_noted_at = tick + WAIT_NOTE_TICKS;
+        let sp = spawners.iter().find(|s| under_spawner(&[**s], c)).copied();
+        self.note(
+            tick,
+            format!("brewing refuses {what} under a spawner"),
+            format!(
+                "{n} cells within {} of a spawner, first {c:?}, spawner {sp:?}",
+                crate::cover::SPAWNER_QUIET
+            ),
+        );
+    }
+
     fn wart_search(&mut self, w: &World, tick: u64) -> Option<Task> {
         use data::BlockKind as B;
         let rules = &self.potions.rules;
@@ -1576,6 +1638,18 @@ impl crate::Plan {
                     }
                 }
             }
+        }
+        // Wall 29: no search floor within a spawner's quiet range.
+        let spawners = spawners_within(w, f64::from(r));
+        let before = floors.len();
+        let first_under = floors
+            .iter()
+            .map(|f| f.2)
+            .find(|s| under_spawner(&spawners, *s));
+        floors.retain(|f| !under_spawner(&spawners, f.2));
+        if let Some(c) = first_under {
+            let n = before - floors.len();
+            self.spawner_refused_note(tick, "search floors", n, c, &spawners);
         }
         floors.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
         let total = floors.len();
@@ -2585,9 +2659,8 @@ impl crate::Plan {
         reach: f64,
         tick: u64,
     ) -> Option<Task> {
-        use data::BlockKind as B;
         {
-            let seen = seen_within(w, &[B::NetherWart], reach);
+            let seen = self.wart_off_spawners(w, reach, tick);
             match self.walk_to_dig(w, &seen, tick) {
                 Some((c, t)) => {
                     self.potions.tasks += 1;
