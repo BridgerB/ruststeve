@@ -1568,7 +1568,11 @@ canopy_drop = 3
 # The jar facts are probe 46181408588 (82-jar, docs/problems/barter-observe.md); numbers marked
 # "to be set by barter-observe.md" wait on its census or the parity rows p01 to p03.
 [barter]
-enabled = true
+# Off by default since #82 was parked (the director, 2026-12-06 1:40 AM): the judge from the
+# typecraft rods_7 snapshot read barter on vs off as deaths 12 vs 9 and pearls_12 0 vs 0 (races
+# in docs/problems/barter.md "Parked"), so the search, boots, chest and food walls do not run on
+# main. The tests turn it on (crates/plan/tests/barter.rs `table`); a race turns it on here.
+enabled = false
 # On since gen-xray (PR #95: a sighting needs a source that saw it) and gen-seeded (PR #101: a
 # snapshot's seeded sightings stay out of every index until a source of the run admits them) are
 # both in main: the gold memory offers is seen gold only (barter.md's race gate, wall 2). Off, the
@@ -1598,15 +1602,19 @@ gold_every = 100
 # ores show air only to a sealed pocket (probe 46184708796, barter.md wall 2) and are never reached.
 gold_tries = 3
 clump_radius = 2
-# Gold blocks are skipped: they need an iron pickaxe and stand in bastions by brutes (the census).
-gold_blocks = false
+# Gold blocks: nine ingots each, in bastions (the ruling above); dug only with a pickaxe that
+# harvests them (iron: `survey` skips one no held tool takes) and no piglin in the anger box
+# (`dig_guard`). Off until 2026-12-04 (the census: by brutes).
+gold_blocks = true
 # Pickaxe uses are the scarce resource (the census): no gold dug once the pickaxes held have 100
 # uses left or fewer (about three quarters of a stone pickaxe's 131), kept for the hunt and the way
 # home. To be set by the pearls stage's pickaxe use, measured.
 pick_reserve = 100
 # The boots take 4 of about 7.6 ingots at typecraft (the census): they are made only when the
-# ingots held and the cheap gold in sight cover the boots and 3 throws; otherwise no barter starts.
-trades_min = 3
+# ingots held and the cheap gold in sight cover the boots and one throw; otherwise no barter starts (3 throws until 2026-12-02: no solo bot of
+# races 46892439300 and 46859347828 held the 7 ingots that asks, the best 33 nuggets). A bot with
+# golden boots needs one ingot a throw.
+trades_min = 1
 # A built stand with no calm adult piglin by O in sight for 1,800 ticks ends the barter (a piglin
 # within 32 wanders in or not in a minute and a half; under stall_ticks so the reason is its own).
 partner_wait = 1800
@@ -1667,9 +1675,12 @@ note_every = 600
 # to by a safe walk only (wall 4: race 46834522024 left 8 of 14 bots in a cliff nook), and the
 # boots made once their 4 ingots are held (a bot of that race with no gold died to two piglins).
 gather = true
-# A detour, not a hunt: a lone ore (4 nuggets, 0.44 of an ingot) within about 12 blocks at the
-# walk's 0.216 blocks a tick, or a clump farther; two thirds of the barter's own 240.
-gather_ticks_per_ingot = 160
+# A detour, not a hunt: a lone ore (4 nuggets, 0.44 of an ingot) within about 15 blocks at the
+# walk's 0.216 blocks a tick, or a clump farther. The ingot is worth 240 (`max_ticks_per_ingot`);
+# the open, parallel give (walls 16, 17) spends about `give_wait` 40 of it, so gold at 200 or less
+# still pays. 160 until 2026-12-04: race 47047576144 lane 0 held 3 ingots of the 5 a start needs
+# and passed the cheapest seen ore at 174 to 203 ticks an ingot (`barter gold passed` 54 times).
+gather_ticks_per_ingot = 200
 # Gather stops at 20 ingots' worth held: the boots' 4 and 16 throws, about one pearl at the jar's
 # 0.064 an ingot (probe 46181408588).
 gather_ingots = 20
@@ -1678,6 +1689,86 @@ gather_ingots = 20
 # ticks (arrows at 780, 840, 900, 960, 1020, 1080) while the gather dug between them; two
 # intervals.
 quiet_ticks = 120
+# Tasks (a table's place, a craft) the gather spends on stone pickaxes at most in a run, when only the pick_reserve holds seen gold back
+# (wall 7): race 46859347828's bots held 5 sticks, 54 cobblestone and a table, the makings of 2, and
+# the reserve held every dig; 16 sticks at typecraft make 8. 6 tasks are 3
+# pickaxes, 393 uses, over gather_ingots' 45 ores and their walks.
+pick_tasks = 6
+# A stand goes up within 9 of its partner (a piglin walks to gold within 9, the jar); one farther is
+# walked to first, 3 walks a barter at most as it wanders (wall 8: race 46977607686 lane 1 looked
+# for a stand in its own tunnel, 27 off the piglin).
+partner_near = 9.0
+partner_walks = 3
+# Wall 11: after 2 failed tasks in a row a barter craft waits 40 ticks for the inventory to settle
+# (race 47018092939 lane 1: the slots landed 40 to 80 ticks after the crafts that failed Missing),
+# and at 6 none is begun, half the planner's stuck line of 12.
+craft_settle_ticks = 40
+craft_fails_max = 6
+# Wall 16: the stand's partner wait ended 4 of 6 barters `wait` (races 47027211959, 47042650138,
+# 47047576144: a partner 27 to 32 off never came within 6 of O in 1,800 ticks). Off, the barter is
+# open: no stand, the bot walks to within `open_reach` of the nearest calm adult piglin (a
+# right-click reaches 3 from the eye, `hand_reach`; 2.5 leaves room for its step) and gives there,
+# its golden boots keeping the piglins neutral (the jar: a piglin targets only a player with no
+# `#piglin_safe_armor` worn); the trade is thrown at the nearest visible player (`throwItems`).
+# `open_walks` walks a barter at most, four times the stand's `partner_walks` as a piglin wanders.
+stand = false
+open_reach = 2.5
+open_walks = 12
+# A piglin admires one ingot at a time and several admire their own at once (the jar,
+# barter-observe.md: `removeOneItemFromItemEntity`, ADMIRE_ITEM per piglin): with another calm
+# piglin by the bot, the next ingot goes to it at once, never waiting out the first's 119 ticks.
+parallel = true
+# The bastion (the director's ruling on #82, 2026-12-04: the gold comes from bastions; ore gives
+# 0.064 pearls an ingot, 188 ingots for 12). A bot ready to barter (golden boots on, a pickaxe, short
+# of its pearls) walks toward a bastion seen (structures.toml's markers, the detour's bar) until within
+# `bastion_near` 12 of its centre (its gold blocks then in sight); a look every 200 ticks (the
+# supply's own `gold_every` is 100; a walk is the longer act), 6 walks a run (a walk is a route of
+# about 30 blocks, `partner_walk`'s reach, so 6 cover a bastion seen up to ~180 off).
+bastion = true
+bastion_walks = 6
+bastion_near = 12.0
+bastion_every = 200
+# Wall 24 (docs/problems/barter.md): a Nether chest fetch is held within 6 of its chest (a step
+# past the 4.5 reach a window opens from) while a piglin is in the anger box (the jar angers the
+# piglins within 16 of a guarded chest opened), at most 600 ticks (30 s, the anger's own
+# length in PiglinAi: angry for 600 ticks), then given up.
+chest_hold_reach = 6.0
+chest_wait = 600
+# Wall 22 (docs/problems/barter.md): past the rods with no piglin-safe piece, the gold's price caps
+# rise to this until the golden boots are made. From the typecraft rods_7 snapshot the hunt got 0
+# pearls in 36,000 ticks (race 47409753492) and the supply at 240 had 28 nuggets of the boots' 36
+# at tick 13,740 (race 47496051765 lane 0): the boots' 4 ingots at 900 are 3,600 ticks, a tenth of
+# that cap, and they open the bastion (walls 20 and 21). An estimate; the gathers' notes measure it.
+boots_ticks_per_ingot = 900
+# Wall 20, the bastion search by sight (docs/problems/barter.md): a barter-ready bot holding the
+# race's rods with no bastion's markers seen walks a square spiral of legs. A look's rays reach
+# 128 blocks in open air, so legs of 96 growing by 96 every second turn keep each new strip of
+# ground within sight of the last (48 was denser than sight: dev race 47517687481's spiral was
+# 290 blocks out after 12 legs and 14,000 ticks). 24 legs reach about 1,150 blocks out: typecraft's nearest
+# bastions lie 455 and 512 blocks from its rods_7 bot (RCON locate, probe 47493082225,
+# development knowledge only: no code reads it). 8 columns is 128 blocks, a look's reach.
+bastion_search = true
+search_legs = 24
+search_leg = 96
+search_columns = 8
+# Wall 29: no search leg below 12 hunger points of safe food held (two cooked mutton): dev race
+# 47522600438 lane 1 ate its last of 3 on the search and starved in cover at health 7.9, food 17
+# (regeneration wants 18). The food left goes to the hunt or the barter at hand.
+search_food = 12
+# Wall 33: the food the search carries (the director, 2026-12-05: "carry it", hoglins only when
+# short). Under it a seen adult hoglin a route reaches is hunted for its pork before a leg. 48 is
+# the survival food_reserve: 16 raw porkchops, the overworld's own bar for going far from food.
+# Race 47544091513 lane 0 held 0 points from tick 11,260 and the search held 30 times.
+search_carry = 48
+# Wall 30: gold with no route ending in reach of it is cut toward when within 24 blocks on the
+# plane (a dig_toward stairs or tunnel; three cuts with no gain refuse it), 8 cuts a cell at most.
+# Race 47527839035 gave up all 10 gold cells it saw for no route, most in walls, and made no
+# boots; 24 is the search-of-sight window the gather already reads gold in (three chunks of rock
+# at about a cut a block: the cut costs the pickaxe what the gold walk would in the open).
+# Wall 30b: 48, since race 47534359167 saw its walled gold 34, 45 and 34 blocks off on the plane
+# from the feet (tick 3,480), all past 24, and cut none.
+gather_cut_reach = 48
+gather_cuts = 8
 # <<< barter
 # >>> 76 (bow_kit): the pre-Nether bow kit (plan::bow_kit, docs/problems/bow-mobs.md wall 1),
 # made under the open sky in the race's second surface phase, before the bot counts as ready. No

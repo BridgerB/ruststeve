@@ -153,6 +153,13 @@ band = [-64, 320]
 tables = [["bastion_other", 2.0], ["bastion_bridge", 1.0]]
 # Piglin brutes guard it and never turn neutral (probe 46181408588): a detour there is a fight.
 refuse = "piglin brutes guard it: a detour there is a fight"
+# Issue 82 wall 21 (the director's ruling, 2026-12-04: the barter's gold comes from bastions):
+# the bar lifts for a bot in gold with the race's rods; its gold and the iron of the pickaxe its
+# gold blocks need are in the chests (the tables below). The brutes are the barter's own watch
+# (`barter_bastion`'s brute refusal) and the detour's danger pause.
+barter = true
+# Its chests stand inside its rooms: walks to its rarest markers first bring them into sight.
+survey = 3
 
 # --- The trap ---
 # A desert temple's hidden room, from DesertPyramidPiece.postProcess (javap, probe 46208059851):
@@ -218,10 +225,23 @@ ticks = 546
 
 [[worth]]
 item = "gold_ingot"
-want = 4
+# Issue 82 wall 21, a barter-ready bot only: the 12 pearls at the jar's 0.064 pearls an ingot
+# (docs/problems/barter-observe.md, probe 46181408588) are 188 ingots.
+want = 188
 until = "pearls_12"
-# 0 on main: nothing spends gold yet (issue 82's barter and gold boots are not merged).
-ticks = 0
+# The hunt's ~3,790 ticks a pearl (race 45621953332 lane 1) times 0.064 pearls an ingot.
+ticks = 243
+barter = true
+
+[[worth]]
+item = "iron_pickaxe"
+# Issue 82 wall 21, a barter-ready bot only: a gold block needs an iron pickaxe (the jar's
+# needs_iron_tool), and the Nether has no iron ore; a bastion's chests hold iron.
+want = 1
+until = "pearls_12"
+# Its three ingots at the iron row's 1,380 ticks each.
+ticks = 4140
+barter = true
 
 # Food: hunger points of safe food (world::stage::safe_food) up to the ready stocking's
 # READY_FOOD (32). docs/problems/seeds.md G1: the opening hunt explores 18,000 ticks for 48
@@ -280,6 +300,22 @@ as = [["iron_ingot", 3]]
 [[counts_as]]
 item = "raw_iron"
 as = [["iron_ingot", 1]]
+# Issue 82 wall 21: three ingots make the iron pickaxe; a block is nine ingots (the jar's
+# iron_ingot_from_iron_block, gold_ingot_from_gold_block); nine gold nuggets make an ingot.
+[[counts_as]]
+item = "iron_ingot"
+as = [["iron_pickaxe", 1]]
+per = 3
+[[counts_as]]
+item = "iron_block"
+as = [["iron_ingot", 9], ["iron_pickaxe", 3]]
+[[counts_as]]
+item = "gold_block"
+as = [["gold_ingot", 9]]
+[[counts_as]]
+item = "gold_nugget"
+as = [["gold_ingot", 1]]
+per = 9
 
 # --- The loot tables: the expected count of each item in one chest ---
 # From the 26.1.2 jar's data/minecraft/loot_table/chests/*.json (probe 46208059851): for each
@@ -315,13 +351,15 @@ items = [["gold_ingot", 1.154], ["nether_wart", 0.962], ["iron_ingot", 0.577], [
 name = "bastion_treasure"
 items = [["gold_ingot", 2.333], ["iron_ingot", 2.333], ["gold_block", 1.361], ["iron_block", 1.361], ["crying_obsidian", 1.556], ["diamond", 0.536]]
 
+# Issue 82 wall 21: the gold and iron blocks added (probe 47493640397, the same sum); the
+# barter counts them nine ingots each and the iron toward its pickaxe.
 [[table]]
 name = "bastion_other"
-items = [["arrow", 5.923], ["golden_carrot", 1.551], ["iron_nugget", 1.346], ["obsidian", 1.346], ["gold_nugget", 1.346], ["string", 1.346], ["gold_ingot", 0.700], ["iron_ingot", 0.700], ["cooked_porkchop", 0.269], ["iron_sword", 0.200], ["golden_boots", 0.200], ["crossbow", 0.167]]
+items = [["arrow", 5.923], ["golden_carrot", 1.551], ["iron_nugget", 1.346], ["obsidian", 1.346], ["gold_nugget", 1.346], ["string", 1.346], ["gold_ingot", 0.700], ["iron_ingot", 0.700], ["cooked_porkchop", 0.269], ["iron_sword", 0.200], ["golden_boots", 0.200], ["crossbow", 0.167], ["gold_block", 0.200], ["iron_block", 0.200]]
 
 [[table]]
 name = "bastion_bridge"
-items = [["arrow", 6.600], ["iron_nugget", 2.400], ["gold_nugget", 2.400], ["string", 2.100], ["leather", 1.200], ["gold_ingot", 0.750], ["iron_ingot", 0.750], ["crossbow", 0.115], ["golden_boots", 0.115]]
+items = [["arrow", 6.600], ["iron_nugget", 2.400], ["gold_nugget", 2.400], ["string", 2.100], ["leather", 1.200], ["gold_ingot", 0.750], ["iron_ingot", 0.750], ["crossbow", 0.115], ["golden_boots", 0.115], ["gold_block", 0.115]]
 
 [[table]]
 name = "village/village_weaponsmith"

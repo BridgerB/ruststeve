@@ -3513,6 +3513,7 @@ mod tests {
         };
         let w = nether();
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         let grace = p.potions.rules.cream_grace_ticks;
         assert!(grace > 0, "{grace}");
         assert!(p.cream_grace(&w, 1).is_none());
@@ -3527,6 +3528,7 @@ mod tests {
         let mut w = nether();
         give(&mut w, 37, ItemKind::MagmaCream, 1);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.cream_grace(&w, 1).is_none());
         assert!(p.cream_grace(&w, 2 + grace).is_none());
         assert!(p.potions.cream_seen);
@@ -3546,6 +3548,7 @@ mod tests {
         give(&mut w, 36, ItemKind::StonePickaxe, 1);
         give(&mut w, 37, ItemKind::Sand, 3);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.bottles_leg(&w, 0).is_none(), "no furnace");
         give(&mut w, 38, ItemKind::Furnace, 1);
         assert!(p.bottles_leg(&w, 200).is_none(), "no fuel");
@@ -3593,6 +3596,7 @@ mod tests {
         let water = data::BlockKind::Water.info().map_or(0, |i| i.default_state);
         w.overlay.entry(pos.chunk()).or_default().insert(pos, water);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.bottles_leg(&w, 0).is_none(), "feet in water");
         assert!(
             p.events
@@ -3612,6 +3616,7 @@ mod tests {
         give(&mut w, 38, ItemKind::Furnace, 1);
         give(&mut w, 39, ItemKind::Coal, 2);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.bottles_leg(&w, 0).is_none());
     }
 
@@ -3623,6 +3628,7 @@ mod tests {
         give(&mut w, 36, ItemKind::StonePickaxe, 1);
         give(&mut w, 37, ItemKind::Glass, 3);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.bottles_leg(&w, 0).is_none(), "no table");
         give(&mut w, 38, ItemKind::CraftingTable, 1);
         assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Place(_))));
@@ -3638,6 +3644,7 @@ mod tests {
         give(&mut w, 36, ItemKind::StonePickaxe, 1);
         give(&mut w, 37, ItemKind::Glass, 3);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(p.bottles_leg(&w, 0).is_none(), "no wood");
         assert!(
             p.events
@@ -3667,6 +3674,7 @@ mod tests {
         body_at(&mut w, false);
         give(&mut w, 36, ItemKind::StonePickaxe, 1);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         p.potions.bottles_spent = p.potions.rules.detour_cap_ticks;
         p.potions.bottles_last = Some(0);
         assert!(p.bottles_leg(&w, 50).is_none());
@@ -3683,6 +3691,7 @@ mod tests {
         give(&mut w, 37, ItemKind::NetherWart, 1);
         give(&mut w, 38, ItemKind::BlazeRod, 2);
         let mut p = crate::Plan::new(crate::Aim::Race);
+        p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
         assert!(!p.brew_ready(&w, 1, 0, 0), "no cream");
         assert_eq!(
             p.rods_wanted(&w),

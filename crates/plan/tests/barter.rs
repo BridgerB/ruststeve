@@ -48,7 +48,19 @@ fn table() -> Arc<make::Table> {
     ))
     .unwrap_or_default();
     let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
-    Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+    let mut t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    // goals.toml has the barter off since #82 was parked; its rows are tested switched on.
+    t.barter.enabled = true;
+    // The stand's rows are tested with the stand on; goals.toml barters open (wall 16).
+    t.barter.stand = true;
+    Arc::new(t)
+}
+
+/// The goal table as goals.toml has it: the barter open, no stand (wall 16).
+fn table_open() -> Arc<make::Table> {
+    let mut t = (*table()).clone();
+    t.barter.stand = false;
+    Arc::new(t)
 }
 
 fn rules() -> BarterRules {
@@ -252,12 +264,14 @@ fn a_gold_block_needs_an_iron_pickaxe() {
     set(&mut w, [12, 63, 8], BlockKind::GoldBlock);
     w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
     w.inventory.slots.insert(37, (ItemKind::IronPickaxe, 1));
-    // Skipped by default (the census: bastions, brutes).
-    assert_eq!(barter::source(&w, &rules(), &[]), None);
-    let r = BarterRules {
-        gold_blocks: true,
+    // Skipped with `gold_blocks` off; goals.toml has it on (the ruling: gold from bastions).
+    let off = BarterRules {
+        gold_blocks: false,
         ..rules()
     };
+    assert_eq!(barter::source(&w, &off, &[]), None);
+    let r = rules();
+    assert!(r.gold_blocks);
     assert_eq!(
         barter::source(&w, &r, &[]).map(|s| s.kind),
         Some(BlockKind::GoldBlock)
@@ -587,9 +601,29 @@ fn a_barter_starts_with_gold_and_a_calm_piglin_near() {
         .slots
         .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
     let mut p = Plan::with_table(Aim::Race, table());
+    // Wall 14: a stand left from an earlier barter, far off, is dropped at the start.
+    p.barter.stand = Some(Stand {
+        b: [8, 64, 128],
+        m: [9, 64, 128],
+        o: [10, 64, 128],
+        dir: [1, 0],
+    });
+    p.barter.built = true;
+    p.barter.stand_blocks = 9;
     p.barter_step(&w, 100);
     assert!(p.barter.on);
     assert_eq!(noted(&p, "barter start"), 1);
+    assert_eq!(
+        noted(&p, "barter stand of the last barter dropped"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        p.barter.stand.is_none_or(|s| s.b[2] != 128),
+        "{:?}",
+        p.barter.stand
+    );
     // No gold and none seen: no start, and the note says why, once a note_every.
     let (w, _) = built();
     let mut p = Plan::with_table(Aim::Race, table());
@@ -697,7 +731,8 @@ fn barter_rules_read_from_goals_toml() {
     assert_eq!(r.anger_radius, 16.0);
     assert_eq!(r.gold_radius, 64.0);
     assert_eq!(r.gold_dy, 8);
-    assert!(!r.gold_blocks);
+    assert!(r.gold_blocks);
+    assert!(r.bastion);
     assert!(r.max_ticks_per_ingot > 0);
 }
 
@@ -1213,6 +1248,46 @@ fn no_gather_while_a_task_runs_or_with_enough_gold_or_switched_off() {
 }
 
 #[test]
+fn a_travel_leg_just_begun_is_cut_once_for_gold_in_reach() {
+    // Race 46986280367: a task's end and the next one's start fall in one step, so the search's
+    // legs never left the supply an idle step. The first step of a new leg is looked at once.
+    let ore = [10, 63, 8];
+    let w = ore_world(ore);
+    let walk = || {
+        plan::walk::Walk::new(
+            (30, 64, 8),
+            plan::path::Goal::Block { pos: (30, 64, 8) },
+            plan::walk::Arrive::Goal,
+            90,
+        )
+    };
+    // A leg already looked at is kept.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::Explore(walk());
+    p.task_serial = 7;
+    p.barter.leg_seen = 7;
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)));
+    // A new leg: cut for the ore in reach, noted.
+    p.task_serial = 8;
+    p.barter_step(&w, 101);
+    assert_eq!(
+        noted(&p, "barter gather NetherGoldOre at [10, 63, 8]"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter supply between legs"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+}
+
+#[test]
 fn a_far_gold_ore_is_not_gathered() {
     // 16 east, alone: past `gather_ticks_per_ingot`, within the barter's own price.
     let w = ore_world([24, 63, 8]);
@@ -1251,7 +1326,138 @@ fn golden_boots_are_made_early_from_nuggets_at_a_held_table() {
     assert_eq!(noted(&p, "barter boots early"), 0);
 }
 
+#[test]
+fn a_barter_craft_waits_after_failures_and_stops_at_the_cap() {
+    // Wall 11: two failed tasks in a row hold the craft `craft_settle_ticks`; at
+    // `craft_fails_max` none is begun, short of the planner's stuck line.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.crafts_failed_in_row = 2;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft held: settling"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    p.barter_step(&w, 100 + rules().craft_settle_ticks);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.crafts_failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft given up: failures in a row"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+}
+
+#[test]
+fn craft_failures_are_forgotten_once_the_bot_has_moved_on() {
+    // Wall 31: held at the cap where they failed; 20 blocks on, forgotten, and the craft begun.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.crafts_failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter craft given up: failures in a row"), 1);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    let mut w = floor_world([B[0] + 20, B[1], B[2]]);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    p.barter_step(&w, 100 + rules().note_every);
+    assert_eq!(
+        noted(&p, "barter craft failures forgotten: moved on"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.crafts_failed_in_row, 0);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
+}
+
+#[test]
+fn other_tasks_failures_never_hold_a_barter_craft() {
+    // Wall 27: the search's failed legs counted in `failed_in_row`; only crafts' and places'
+    // failures hold the barter's craft.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(21, (ItemKind::GoldNugget, 36));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.failed_in_row = rules().craft_fails_max;
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter craft let through: other tasks' failures"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter craft given up: failures in a row"), 0);
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?} {:?}",
+        p.task,
+        notes(&p)
+    );
+}
+
 // --- the gather's walk (wall 4): one walk a cluster, no piglin near the gold, a way back ---
+
+/// Wall 30: the bot walled in (three high all round), a gold ore seen outside: no walk reaches
+/// it, so it is cut toward instead of its clump refused.
+#[test]
+fn gold_with_no_walk_to_it_is_cut_toward() {
+    let mut w = ore_world([14, 63, 8]);
+    for x in 6..=10 {
+        for z in 6..=10 {
+            if x == 6 || x == 10 || z == 6 || z == 10 {
+                for y in 64..=66 {
+                    set(&mut w, [x, y, z], BlockKind::Netherrack);
+                }
+            }
+        }
+    }
+    // Wall 35: before the rods, no cut; held, and noted.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter gather cut held: before the rods"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather walk refused: no way back"), 0);
+    assert!(!matches!(p.task, Task::Idle), "{:?}", p.task);
+    assert_eq!(p.barter.cuts.get(&[14, 63, 8]).copied(), Some(1));
+    // Past `gather_cut_reach`: no cut, and the refusal says why.
+    let mut t = (*table()).clone();
+    t.barter.gather_cut_reach = 2;
+    let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 0, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather cut refused"), 1, "{:?}", notes(&p));
+}
 
 /// An ore 5 east on the open floor, out of reach: a walk, every move level, so reversible.
 #[test]
@@ -1275,6 +1481,21 @@ fn a_gold_ore_out_of_reach_is_walked_to_on_a_level_route() {
         return;
     };
     assert_eq!(barter::no_way_back(walk), None);
+    // Its own walk is no travel leg: the next step keeps it and its cluster (race 47006859800).
+    p.barter_step(&w, 101);
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", p.task);
+    assert_eq!(
+        noted(&p, "barter gather cluster given up"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(
+        noted(&p, "barter supply between legs"),
+        0,
+        "{:?}",
+        notes(&p)
+    );
 }
 
 #[test]
@@ -1368,13 +1589,20 @@ fn no_gather_while_a_skeleton_is_in_range_or_a_hit_is_fresh() {
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
     assert_eq!(noted(&p, "barter held: not quiet"), 1, "{:?}", notes(&p));
-    // Hurt under engage_health, nothing near.
+    // At danger_health, nothing near: no gather (the danger row holds it first).
     let mut w = ore_world(ore);
-    w.player.health = Some(12.0);
+    w.player.health = Some(8.0);
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
-    assert_eq!(noted(&p, "barter gather"), 0);
-    assert_eq!(noted(&p, "barter held: not quiet"), 1);
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+    // Under engage_health but over danger, nothing near, no hit: the gather goes (wall 10:
+    // health never mends under food 18), noted.
+    let mut w = ore_world(ore);
+    w.player.health = Some(8.9);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter quiet under engage health"), 1);
     // Quiet: the gather goes.
     let w = ore_world(ore);
     let mut p = Plan::with_table(Aim::Race, table());
@@ -1412,4 +1640,780 @@ fn no_gather_two_under_the_feet_or_beside_lava() {
         noted(&p, "barter gather refused: under the feet or by lava"),
         1
     );
+}
+
+/// Wall 7: seen gold held back only by the pickaxe reserve, and a stone pickaxe's makings and a
+/// table held (race 46859347828's bots): the table is placed, the pickaxe made at it, and the
+/// table taken along before the gold. With the makings short, the reserve just holds the dig.
+#[test]
+fn a_pickaxe_is_made_when_the_reserve_holds_seen_gold() {
+    let worn = |w: &mut World| {
+        w.inventory.wear.insert(
+            36,
+            protocol::slot::Wear {
+                damage: Some(91),
+                max_damage: Some(131),
+            },
+        );
+    };
+    let mut w = ore_world([10, 63, 8]);
+    worn(&mut w);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 2));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    assert!(p.barter.table_out);
+    // The table stands: the pickaxe is crafted at it.
+    set(&mut w, [8, 64, 9], BlockKind::CraftingTable);
+    w.inventory.slots.remove(&23);
+    p.task = Task::Idle;
+    // Wall 12: a craft held to settle spends no pickaxe task.
+    let spent = p.barter.pick_tasks;
+    p.crafts_failed_in_row = 2;
+    p.barter_step(&w, 120);
+    assert_eq!(p.barter.pick_tasks, spent, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    p.crafts_failed_in_row = 0;
+    p.barter_step(&w, 140);
+    assert_eq!(noted(&p, "barter pickaxe"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Craft(_)), "{:?}", p.task);
+    // The pickaxe is made: the table comes along, then the gold is dug.
+    w.inventory.slots.remove(&24);
+    w.inventory.slots.remove(&25);
+    w.inventory.slots.insert(26, (ItemKind::StonePickaxe, 1));
+    p.task = Task::Idle;
+    p.barter_step(&w, 180);
+    assert_eq!(noted(&p, "barter table along"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+    set(&mut w, [8, 64, 9], BlockKind::Air);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    p.task = Task::Idle;
+    p.barter_step(&w, 220);
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    // One stick: no pickaxe.
+    let mut w = ore_world([10, 63, 8]);
+    worn(&mut w);
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    assert_eq!(noted(&p, "barter dig held: pickaxe reserve"), 1);
+}
+
+/// Wall 8 (race 46977607686 lane 1): a partner 20 off is walked to before any stand is sought,
+/// and one with no walk to it (on a pillar) starts no barter.
+#[test]
+fn a_partner_far_off_is_walked_to_and_one_without_a_route_starts_no_barter() {
+    let trading = || {
+        let mut w = floor_world(B);
+        w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+        w.inventory
+            .slots
+            .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+        w
+    };
+    let mut w = trading();
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([28, 64, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(p.barter.on, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter walk to the partner"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(noted(&p, "barter stand site at"), 0);
+    let Task::Explore(walk) = &p.task else {
+        panic!("{:?}", p.task);
+    };
+    assert_eq!(walk.target, (28, 64, 8));
+    // On a pillar 13 high: seen, no route within 9 of it.
+    let mut w = trading();
+    for y in 64..84 {
+        set(&mut w, [28, y, 8], BlockKind::Netherrack);
+    }
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([28, 84, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert!(!p.barter.on, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter not started: no route to the partner"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// Wall 8: the table the barter crafted at is taken along before the stand is sought.
+#[test]
+fn the_table_comes_along_before_the_stand() {
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    set(&mut w, [8, 64, 9], BlockKind::CraftingTable);
+    add(
+        &mut w,
+        PIGLIN,
+        EntityKind::Piglin,
+        Stand::centre([12, 64, 8]),
+    );
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.table_out = true;
+    p.barter_step(&w, 100);
+    assert!(p.barter.on, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter table along"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter stand site at"), 0);
+    assert!(matches!(p.task, Task::Dig(_)), "{:?}", p.task);
+}
+
+// --- open: no stand (wall 16) ---
+
+/// A planner in an open barter on the bare floor at B: three ingots in slot 20, golden boots worn.
+fn open_trader(w: &mut World) -> Plan {
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 3));
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.starts = 1;
+    p.barter.progress_at = 100;
+    p
+}
+
+#[test]
+fn goals_toml_barters_open() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/goals.toml"
+    ))
+    .unwrap_or_default();
+    let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    // #82 parked: the barter is off on main by default (the judge's deaths 12 vs 9).
+    assert!(!t.barter.enabled);
+    assert!(!t.barter.stand);
+    assert!(t.barter.open_reach <= t.barter.hand_reach);
+    assert!(t.barter.open_walks > 0);
+}
+
+#[test]
+fn open_a_calm_piglin_by_the_bot_is_given_by_hand_with_no_stand() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    let mut p = open_trader(&mut w);
+    assert_eq!(p.barter_step(&w, 200), None);
+    assert_eq!(giving(&p), Some((PIGLIN, 20, How::Hand)), "{:?}", notes(&p));
+    assert!(p.barter.stand.is_none());
+    assert_eq!(noted(&p, "barter stand"), 0);
+}
+
+#[test]
+fn open_a_partner_far_off_is_walked_to_then_waited_for() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [22.5, 64.0, 8.5]);
+    let mut p = open_trader(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter open walk"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(giving(&p), None);
+    // The walks are capped: past `open_walks` the bot waits where it is, and a partner gone
+    // `partner_wait` ends the barter `wait`.
+    p.task = Task::Idle;
+    p.barter.partner_walks = p.barter_rules().open_walks;
+    let c = p.barter_step(&w, 300);
+    assert!(c.is_some());
+    assert_eq!(noted(&p, "barter open walk"), 1);
+    w.entities.remove(&PIGLIN);
+    p.barter.progress_at = 300 + p.barter_rules().partner_wait;
+    p.barter_step(&w, 301 + p.barter_rules().partner_wait);
+    assert!(!p.barter.on, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter end: wait"), 1, "{:?}", notes(&p));
+}
+
+#[test]
+fn open_parallel_a_second_calm_piglin_is_given_while_the_first_admires() {
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    add(&mut w, PIGLIN + 1, EntityKind::Piglin, [8.5, 64.0, 10.5]);
+    let mut p = open_trader(&mut w);
+    assert!(p.barter_rules().parallel);
+    p.barter_step(&w, 200);
+    let (first, _, _) = giving(&p).unwrap_or_else(|| panic!("{:?}", notes(&p)));
+    // The ingot leaves; the first piglin admires it (an ingot in its off hand).
+    p.barter_step(&w, 201);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    p.barter_step(&w, 210);
+    assert_eq!(p.barter.thrown, 1);
+    if let Some(e) = w.entities.get_mut(&first) {
+        e.equipment.insert(1, ItemKind::GoldIngot);
+    }
+    p.task = Task::Idle;
+    p.barter_step(&w, 211);
+    assert_eq!(noted(&p, "barter give parallel"), 1, "{:?}", notes(&p));
+    let (second, _, _) = giving(&p).unwrap_or_else(|| panic!("{:?}", notes(&p)));
+    assert_ne!(first, second);
+    // Off: the first's admire is waited out.
+    let mut w = floor_world(B);
+    add(&mut w, PIGLIN, EntityKind::Piglin, [10.5, 64.0, 8.5]);
+    add(&mut w, PIGLIN + 1, EntityKind::Piglin, [8.5, 64.0, 10.5]);
+    let state = open_trader(&mut w).barter;
+    let mut t = (*table_open()).clone();
+    t.barter.parallel = false;
+    let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+    p.barter = state;
+    p.barter_step(&w, 200);
+    p.barter_step(&w, 201);
+    w.inventory.slots.insert(20, (ItemKind::GoldIngot, 2));
+    p.barter_step(&w, 210);
+    p.task = Task::Idle;
+    p.barter_step(&w, 211);
+    assert_eq!(noted(&p, "barter give parallel"), 0);
+    assert_eq!(giving(&p), None);
+}
+
+// --- wall 18: no table beside a nether portal ---
+
+#[test]
+fn a_table_is_never_put_beside_a_nether_portal() {
+    let mut w = floor_world(B);
+    for dx in -1..=1 {
+        set(&mut w, [B[0] + dx, B[1], B[2] + 1], BlockKind::NetherPortal);
+        set(&mut w, [B[0] + dx, B[1], B[2] - 1], BlockKind::NetherPortal);
+    }
+    let table = plan::place::Place::new(BlockKind::CraftingTable, 0)
+        .unwrap_or_else(|| panic!("a table place"));
+    assert!(!table.has_room(&w));
+    assert!(plan::place::by_portal(&w, (B[0] + 1, B[1], B[2])));
+    // A filler block may go there: only what is taken back is kept off the portal.
+    let block = plan::place::Place::new(BlockKind::Cobblestone, 0)
+        .unwrap_or_else(|| panic!("a block place"));
+    assert!(block.has_room(&w));
+    // No portal: the table has room.
+    let w = floor_world(B);
+    assert!(table.has_room(&w));
+}
+
+#[test]
+fn a_table_place_in_a_portal_fails_no_room_at_once() {
+    // The bot stands in a portal two high, its obsidian frame on each side (race 47428491729).
+    let mut w = floor_world(B);
+    for y in [B[1], B[1] + 1] {
+        set(&mut w, [B[0], y, B[2]], BlockKind::NetherPortal);
+        set(&mut w, [B[0] - 1, y, B[2]], BlockKind::Obsidian);
+        set(&mut w, [B[0] + 1, y, B[2]], BlockKind::Obsidian);
+    }
+    w.inventory.slots.insert(36, (ItemKind::CraftingTable, 1));
+    w.held = 0;
+    let mut p = plan::place::Place::new(BlockKind::CraftingTable, 0)
+        .unwrap_or_else(|| panic!("a table place"));
+    let status = (0..5)
+        .map(|t| p.step(&w, t).1)
+        .find(|s| *s != plan::place::PlaceStatus::Running);
+    assert_eq!(
+        status,
+        Some(plan::place::PlaceStatus::Failed(
+            plan::place::PlaceFailure::NoRoom
+        ))
+    );
+    assert!(p.clearing.is_none());
+}
+
+#[test]
+fn by_a_portal_the_bot_steps_off_before_a_table() {
+    let mut w = floor_world(B);
+    for y in [B[1], B[1] + 1] {
+        set(&mut w, [B[0], y, B[2]], BlockKind::NetherPortal);
+        set(&mut w, [B[0] - 1, y, B[2]], BlockKind::Obsidian);
+        set(&mut w, [B[0] + 1, y, B[2]], BlockKind::Obsidian);
+    }
+    w.inventory.slots.insert(36, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(20, (ItemKind::GoldNugget, 18));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.barter.on = true;
+    p.barter.started = Some(100);
+    p.barter.starts = 1;
+    p.barter.progress_at = 100;
+    for t in 200..210 {
+        p.barter_step(&w, t);
+    }
+    assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.pick_tasks, 0);
+    // It steps off the portal to a cell two clear of it, by a walk.
+    assert_eq!(
+        noted(&p, "barter step off the portal"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    let c = barter::off_portal(&w, B).unwrap_or_else(|| panic!("an off-portal cell"));
+    assert!(!plan::place::by_portal(&w, (c[0], c[1], c[2])));
+    // The walks spent, it waits and says so.
+    p.task = Task::Idle;
+    p.barter.off_portal = barter::OFF_PORTAL_WALKS;
+    p.barter_step(&w, 300);
+    assert!(!matches!(p.task, Task::Place(_)));
+    assert_eq!(
+        noted(&p, "barter table held: by a portal"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+// --- the bastion (the director's ruling on #82) ---
+
+/// A bastion's markers seen exposed 32 east of B (gilded blackstone and polished bricks, as race
+/// 47418552798 lane 0 saw one), in memory.
+fn bastion_world() -> World {
+    let mut w = floor_world(B);
+    let air = Some(state(BlockKind::Air));
+    let rock = Some(state(BlockKind::Netherrack));
+    let open = [rock, air, rock, rock, rock, rock];
+    for (k, c) in [
+        (BlockKind::GildedBlackstone, (40, 64, 8)),
+        (BlockKind::PolishedBlackstoneBricks, (40, 64, 9)),
+        (BlockKind::PolishedBlackstoneBricks, (41, 64, 8)),
+    ] {
+        set(&mut w, [c.0, c.1, c.2], k);
+        let seen = memory::Seen::check(
+            "minecraft:the_nether",
+            c,
+            state(k),
+            open,
+            Some(memory::sight::Source::Ray),
+        )
+        .unwrap_or_else(|| panic!("seen"));
+        w.memory.record_marker(&seen, open, 100);
+    }
+    w
+}
+
+fn bastion_planner(w: &mut World) -> Plan {
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
+    let mut p = Plan::with_table(Aim::Race, table_open());
+    p.structures.rules = Some(Arc::new(
+        plan::structures::rules().unwrap_or_else(|e| panic!("structures.toml: {e}")),
+    ));
+    p
+}
+
+#[test]
+fn a_barter_ready_bot_walks_to_a_seen_bastion() {
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk to"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.bastion_walks, 1);
+}
+
+#[test]
+fn no_bastion_walk_without_gold_worn_or_with_a_brute_in_sight() {
+    // No golden boots: no walk.
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    w.inventory.slots.remove(&barter::FEET);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk"), 0, "{:?}", notes(&p));
+    // A brute 6 off in sight: refused, and said.
+    let mut w = bastion_world();
+    let mut p = bastion_planner(&mut w);
+    add(&mut w, 70, EntityKind::PiglinBrute, [14.5, 64.0, 8.5]);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion walk to"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion walk refused: a brute in sight"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+// --- the bastion search (wall 20) ---
+
+/// A barter-ready bot holding the race's rods, on open ground with no bastion seen.
+fn search_planner(w: &mut World) -> Plan {
+    let p = bastion_planner(w);
+    w.inventory
+        .slots
+        .insert(20, (ItemKind::BlazeRod, plan::RODS_WANTED));
+    // The rods_7 snapshot's food: 3 cooked mutton, 18 points (wall 29's line is 12).
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 3));
+    p
+}
+
+#[test]
+fn spiral_legs_turn_a_quarter_each() {
+    assert_eq!(barter::spiral_dir((0, 1), 0), (0, 1));
+    assert_eq!(barter::spiral_dir((0, 1), 1), (-1, 0));
+    assert_eq!(barter::spiral_dir((0, 1), 2), (0, -1));
+    assert_eq!(barter::spiral_dir((0, 1), 3), (1, 0));
+    assert_eq!(barter::spiral_dir((0, 1), 4), (0, 1));
+}
+
+#[test]
+fn a_barter_ready_bot_with_no_bastion_seen_searches_by_a_spiral() {
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(
+        noted(&p, "barter bastion search leg toward"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(p.barter.search_legs, 1);
+    // The first corner is a leg's length along the heading from the feet.
+    let at = p.barter.search_at.unwrap_or_default();
+    assert_eq!((at[0], at[2]), (B[0], B[2] + rules().search_leg), "{at:?}");
+    // Wall 28: the leg ended where it began, so the next is laid from the feet, not the
+    // unreached corner.
+    p.task = Task::Idle;
+    p.barter_step(&w, 200 + rules().bastion_every);
+    assert_eq!(
+        noted(&p, "barter bastion search corner moved to the feet"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.barter.search_legs, 2);
+}
+
+#[test]
+fn no_search_leg_without_food_for_it() {
+    // Wall 29: one cooked mutton (6 points) is under `search_food`: no leg, and it says so.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion search held: food"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn short_of_the_carry_a_seen_hoglin_is_hunted_before_a_leg() {
+    // Wall 33: one cooked mutton (6 points) is under `search_carry`; an adult hoglin in view on
+    // the floor is hunted for its pork, a baby is not, and with none the leg waits on
+    // `search_food` as before.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        77,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    meta(&mut w, 77, vec![(16, MetaValue::Bool(true))]);
+    p.barter_step(&w, 200);
+    assert!(!matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter bastion search held: food"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        78,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter task hunt"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // Pork lying near (a hoglin the defend killed) is walked to before any hoglin.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(
+        &mut w,
+        78,
+        EntityKind::Hoglin,
+        [
+            f64::from(B[0]) + 6.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    add(
+        &mut w,
+        79,
+        EntityKind::Item,
+        [
+            f64::from(B[0]) + 3.5,
+            f64::from(B[1]),
+            f64::from(B[2]) + 0.5,
+        ],
+    );
+    meta(
+        &mut w,
+        79,
+        vec![(
+            8,
+            MetaValue::Item(protocol::slot::Slot::item(ItemKind::Porkchop.id(), 2)),
+        )],
+    );
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Explore(_)), "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter task explore"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+}
+
+#[test]
+fn with_no_food_for_a_leg_a_hoglin_is_looked_for_to_the_starving_radius() {
+    // Wall 34 (judge race 47584311812 lane 1): a hoglin 30 off is past the hunt radius (24).
+    // With 18 points (a leg's 12 held) it is only noted; with 6 (no leg) it is hunted.
+    let far = [
+        f64::from(B[0]) + 30.5,
+        f64::from(B[1]),
+        f64::from(B[2]) + 0.5,
+    ];
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    add(&mut w, 80, EntityKind::Hoglin, far);
+    p.barter_step(&w, 200);
+    assert!(!matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter search food: hoglin 80 past the radius"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(&mut w, 80, EntityKind::Hoglin, far);
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+}
+
+#[test]
+fn no_search_with_a_bastion_seen_without_rods_or_switched_off() {
+    // A bastion seen: the walk to it, not the search.
+    let mut w = bastion_world();
+    let mut p = search_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // No rods: no search (the blaze stage comes first).
+    let mut w = floor_world(B);
+    let mut p = bastion_planner(&mut w);
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+    // Switched off.
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    let mut t = (*table_open()).clone();
+    t.barter.bastion_search = false;
+    p.table = Some(Arc::new(t));
+    p.barter_step(&w, 200);
+    assert_eq!(noted(&p, "barter bastion search leg"), 0, "{:?}", notes(&p));
+}
+
+// --- the boots priced up past the rods (wall 22) ---
+
+#[test]
+fn past_the_rods_with_no_boots_a_far_gold_ore_is_gathered() {
+    // The far ore of `a_far_gold_ore_is_not_gathered`, with the rods reached: the boots' gold
+    // is worth more, so it is gathered, and the rule says so.
+    let mut w = ore_world([24, 63, 8]);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots priced up"), 1, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather"), 1, "{:?}", notes(&p));
+    // With golden boots held: the old price, no gather.
+    let mut w = ore_world([24, 63, 8]);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots priced up"), 0, "{:?}", notes(&p));
+    assert_eq!(noted(&p, "barter gather"), 0, "{:?}", notes(&p));
+}
+
+// --- the iron pickaxe from a bastion's iron (wall 23) ---
+
+#[test]
+fn a_barter_ready_bot_makes_an_iron_pickaxe_from_three_ingots() {
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory
+        .slots
+        .insert(barter::FEET, (ItemKind::GoldenBoots, 1));
+    w.inventory.slots.insert(20, (ItemKind::IronIngot, 3));
+    w.inventory.slots.insert(21, (ItemKind::Stick, 2));
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter iron pickaxe"), 1, "{:?}", notes(&p));
+    assert!(
+        matches!(p.task, Task::Place(_) | Task::Craft(_)),
+        "{:?}",
+        p.task
+    );
+    // An iron pickaxe held already: none made.
+    w.inventory.slots.insert(36, (ItemKind::IronPickaxe, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter iron pickaxe"), 0, "{:?}", notes(&p));
+}
+
+// --- a Nether chest's opening held while a piglin is in the anger box (wall 24) ---
+
+/// A chest 2 east of B, seen with its top open, and a fetch of gold from it in hand.
+fn chest_fetch_planner(w: &mut World) -> Plan {
+    let chest = [10, 64, 8];
+    set(w, chest, BlockKind::Chest);
+    let air = Some(state(BlockKind::Air));
+    let rock = Some(state(BlockKind::Netherrack));
+    let open = [rock, air, air, air, air, air];
+    let seen = memory::Seen::check(
+        "minecraft:the_nether",
+        (chest[0], chest[1], chest[2]),
+        state(BlockKind::Chest),
+        open,
+        Some(memory::sight::Source::Ray),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 5);
+    let f = plan::stash::Fetch::new(w, (10, 64, 8), &[(ItemKind::GoldIngot, 64)], 0)
+        .unwrap_or_else(|| panic!("a fetch"));
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::Fetch(Box::new(f));
+    p
+}
+
+#[test]
+fn a_nether_chest_is_not_opened_with_a_piglin_in_the_anger_box() {
+    let mut w = floor_world(B);
+    let mut p = chest_fetch_planner(&mut w);
+    add(&mut w, 70, EntityKind::Piglin, [16.5, 64.0, 8.5]);
+    assert!(p.barter_step(&w, 100).is_some());
+    assert_eq!(noted(&p, "barter chest held"), 1, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Fetch(_)));
+    // Past the wait: given up.
+    assert!(p.barter_step(&w, 800).is_some());
+    assert_eq!(
+        noted(&p, "barter chest given up: watched"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task);
+    // No piglin: the fetch goes on untouched.
+    let mut w = floor_world(B);
+    let mut p = chest_fetch_planner(&mut w);
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter chest held"), 0, "{:?}", notes(&p));
+    assert!(matches!(p.task, Task::Fetch(_)));
+}
+
+// --- the pickaxe tasks renewed away from where they were spent (wall 25) ---
+
+#[test]
+fn spent_pickaxe_tasks_renew_once_the_bot_has_moved_on() {
+    let mut w = ore_world([10, 63, 8]);
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    w.inventory.slots.insert(23, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(24, (ItemKind::Cobblestone, 3));
+    w.inventory.slots.insert(25, (ItemKind::Stick, 2));
+    // All spent 40 blocks off: renewed, and a place begun.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.pick_tasks = rules().pick_tasks;
+    p.barter.pick_spent_at = Some([48, 64, 8]);
+    p.barter_step(&w, 100);
+    assert_eq!(
+        noted(&p, "barter pickaxe tasks renewed"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+    // All spent where the bot stands: none renewed, nothing begun.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter.pick_tasks = rules().pick_tasks;
+    p.barter.pick_spent_at = Some([8, 64, 8]);
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter pickaxe tasks renewed"), 0);
+    assert!(!matches!(p.task, Task::Place(_)), "{:?}", notes(&p));
+}
+
+// --- golden boots on bare feet past the rods (wall 26) ---
+
+#[test]
+fn past_the_rods_golden_boots_go_on_bare_feet_with_no_piglin_near() {
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.barter_step(&w, 100).is_some());
+    assert_eq!(
+        noted(&p, "barter boots on: bare feet past the rods"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    // Before the rods: kept in the pack until a piglin comes near.
+    let mut w = floor_world(B);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots on: bare feet past the rods"), 0);
+    // Wall 32: the table's window still open from the boots' craft: the row stands aside, so
+    // the craft can close it.
+    let mut w = floor_world(B);
+    w.stage_reached = Some(world::stage::Stage::Rods7);
+    w.inventory.slots.insert(22, (ItemKind::GoldenBoots, 1));
+    w.window = Some(world::Window::default());
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter boots on: bare feet past the rods"), 0);
 }
