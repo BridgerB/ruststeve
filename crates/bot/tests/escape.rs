@@ -24,6 +24,9 @@ struct Ended {
     /// The feet height when the trap last cleared: what the planner does after (fx-stall: a bot
     /// shut in under rock climbs to the sky) is not the escape's.
     out_y: Option<f64>,
+    /// The feet when the trap last cleared (fx-idle: after it the wood climb and explore may walk
+    /// the bot anywhere on the flat world).
+    out_pos: Option<[f64; 3]>,
     /// Every note of the run ("what (why)"): the planner keeps only its last 64 events.
     notes: Vec<String>,
 }
@@ -51,6 +54,7 @@ fn escape_with(
     let mut p = Plan::with_table(Aim::Table, table);
     let mut out_at = None;
     let mut out_y = None;
+    let mut out_pos = None;
     let mut was = false;
     let mut notes = Vec::new();
     let mut seen = 0;
@@ -64,6 +68,7 @@ fn escape_with(
         if was && !now {
             out_at = Some(t);
             out_y = w.body.map(|b| b.pos[1]);
+            out_pos = w.body.map(|b| b.pos);
         }
         was = now;
         notes.extend(
@@ -79,6 +84,7 @@ fn escape_with(
         run,
         out_at,
         out_y,
+        out_pos,
         notes,
     }
 }
@@ -274,8 +280,9 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
         3000,
     );
     assert_out(&e, TrapKind::Water);
-    let body = e.run.world.body.unwrap();
-    assert!(body.pos[0] > -1.0, "went west at {:?}", body.pos);
+    // Where the escape left the feet, not where the planner walked after it.
+    let out = e.out_pos.unwrap_or([f64::NAN; 3]);
+    assert!(out[0] > -1.0, "went west at {out:?}");
     let escape: Vec<&String> = e.notes.iter().filter(|n| n.contains("water")).collect();
     assert!(
         e.notes
