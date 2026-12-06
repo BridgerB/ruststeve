@@ -5273,6 +5273,14 @@ impl Plan {
         if let Some(t) = self.wood_explore(w, body.pos, min_distance, tick) {
             return t;
         }
+        // >>> fx-stall (#174): under rock with no log and no explore leg with a way, up to the open
+        // sky by stairs (by hand if need be), never a wait: five badlands bots of race 47626280828
+        // spawned in a closed cave at (-19, 37, 22) with nothing held and waited (424 waits, 33
+        // relocations) until no-progress ended them at about 24,000 ticks.
+        if let Some(t) = self.wood_climb(w, tick) {
+            return t;
+        }
+        // <<< fx-stall (#174)
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
         self.failed_in_row += 1;
@@ -5354,6 +5362,11 @@ impl Plan {
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
             if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+                if let Some(t) =
+                    self.carry_table_out(w, "up under the open sky before the cast", tick)
+                {
+                    return Flow::Task(Box::new(t));
+                }
                 if let Some(t) = self.stairs_to_surface(w, tick) {
                     return Flow::Task(Box::new(t));
                 }
@@ -5541,6 +5554,17 @@ impl Plan {
             "the kit is made: up under the open sky before the cast",
             tick,
         )
+    }
+
+    /// The wood choice with nothing to walk to (fx-stall, #174): under rock, stairs up toward the
+    /// open sky (`stairs_to_surface_for`, whose targets are given up after three cuts that come no
+    /// nearer); under the sky, or with every heading given up, `None` and the choice waits as
+    /// before.
+    pub fn wood_climb(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if world::stage::open_sky(w) {
+            return None;
+        }
+        self.stairs_to_surface_for(w, WOOD_CLIMB_WHY, tick)
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -5984,19 +6008,28 @@ impl Plan {
                 make::Choice::Act(r)
                     if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
             );
-            if choice == make::Choice::Done || !crafts {
+            // fx-stall: every craft of the row, not only its first, leaves the pickaxes' sticks.
+            let kept = !ladders::craft_fits(w);
+            if choice == make::Choice::Done || !crafts || kept {
                 self.laddering = false;
                 if held < path::LADDER_MIN {
                     self.ladders_retry_at = tick + ladders::RETRY_TICKS;
                 }
                 self.note(
                     tick,
-                    if held >= path::LADDER_MIN {
+                    if choice == make::Choice::Done || (held >= path::LADDER_MIN && !kept) {
                         "ladders held".to_owned()
+                    } else if kept {
+                        "ladders: the pickaxe reserve kept".to_owned()
                     } else {
                         "ladders not makeable".to_owned()
                     },
-                    format!("{held} ladders held"),
+                    format!(
+                        "{held} ladders held; {} sticks makeable from the pack, {} kept for \
+                         pickaxes",
+                        ladders::sticks_makeable(w),
+                        ladders::STICKS_KEPT
+                    ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
             }
@@ -6039,6 +6072,9 @@ impl Plan {
                 return Task::Idle;
             }
             if choice == make::Choice::Done {
+                if let Some(t) = self.carry_table_out(w, "the kit made: to the cast", tick) {
+                    return t;
+                }
                 return self.cast_task(w, tick);
             }
         }
@@ -6162,7 +6198,12 @@ impl Plan {
                         }
                     }
                 }
-                Some(make::Act::Scoop) => self.scoop(w, goal.id.clone(), tick),
+                Some(make::Act::Scoop) => {
+                    if let Some(t) = self.carry_table_out(w, "out for water", tick) {
+                        return t;
+                    }
+                    self.scoop(w, goal.id.clone(), tick)
+                }
                 Some(make::Act::Redig(b)) => match redig::Redig::new(w, b, tick) {
                     Some(r) => {
                         self.note(
@@ -6247,6 +6288,22 @@ impl Plan {
                 Controls::default()
             }
         }
+    }
+
+    /// `carry_table` before a leave that never took it (fx-stall): the scoop's walk or stairs to
+    /// water, the climb before the cast and the cast's own stairs left the table placed for the
+    /// kit's crafts. Race 47626280828: rs-l06-b06 left its table at (-140, 21, 221) for "stairs up
+    /// toward the bank", held 25 sticks and no table or planks when its last pickaxe broke, and
+    /// dug by hand for the last 22,980 ticks; four more of the race's long spans with no pickaxe
+    /// began the same way. The leave is noted with its `why`, so the path's firings are counted.
+    pub fn carry_table_out(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
+        let t = self.carry_table(w, tick)?;
+        self.note(
+            tick,
+            "table carried before a leave".to_owned(),
+            why.to_owned(),
+        );
+        Some(t)
     }
 
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach
@@ -8728,6 +8785,9 @@ const SURFACE_TRIES: u8 = 8;
 pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
+/// The wood choice's climb's reason (fx-stall, #174): no log and no explore leg with a way under
+/// rock. Counted in the ledger.
+pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: up to the open sky";
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {
