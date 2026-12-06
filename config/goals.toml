@@ -1807,3 +1807,22 @@ web_sword_acts = 8
 # crafts, a judgement.
 arrow_acts = 48
 # <<< 76
+
+# >>> boats (issue 73c, plan::boat_leg, docs/problems/boats.md): a task chosen with a walk whose
+# route swims a long run of cells goes over that run by boat, one made first from held wood.
+[boats]
+# The switch, for the paired arm: false turns off the gate and the overland's boat (73b).
+enabled = true
+# Swum cells in one run before a boat is taken. A boat makes 0.4 a tick (config/boat.toml), a
+# swim about half that; the trip's fixed ticks (place, board, leave, break, pick up) are about
+# 80 by the trip's own timeouts' scale, so the boat gains past about 32 swum cells at 0.2 against
+# 0.4. 24 is taken lower on purpose: a swim also drowns, starves and loses the bank (issue 71),
+# and the trips' own "afloat ... a tick" notes judge it. Measured on a real server (dev-boat
+# race 47066508991, shore): afloat 0.27 to 0.35 a tick over 18 to 31 blocks; the escape's swims
+# 0.05 to 0.10 a tick.
+min_swim = 24
+# Craft tasks toward a boat in a run: two rounds of the overland's 6 (boat_trip::CRAFTS_MAX).
+crafts_max = 12
+# Failed trips in a run before the gate stops: as many as a trip's own tries (3) and one more.
+fails_max = 4
+# <<< boats (73c)

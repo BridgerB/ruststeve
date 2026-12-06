@@ -46,6 +46,9 @@ pub const BLOW_EVERY: u64 = 6;
 pub const BREAK_TICKS: u64 = 300;
 /// Ticks spent walking onto the boat's item.
 pub const COLLECT_TICKS: u64 = 200;
+/// A sprint on flat ground in blocks a tick: 5.612 blocks a second (the wiki's sprint speed,
+/// `Player` movement speed 0.1 x 1.3 with ground friction), the bar a boat must beat (issue 73).
+pub const SPRINT_PER_TICK: f64 = 0.2806;
 /// Blocks from the feet a boat entity or its item is looked for.
 pub const NEAR: f64 = 6.0;
 
@@ -109,6 +112,9 @@ pub struct Trip {
     /// The boat ridden, once boarded.
     pub boat: Option<i32>,
     pub end: Option<End>,
+    /// Issue 73c: the tick and the feet when boarded, for the speed afloat in the ashore note.
+    #[serde(default)]
+    pub afloat: Option<(u64, [f64; 3])>,
     /// Notes for the planner's ledger, taken each tick.
     pub said: Vec<(String, String)>,
     pub acts: Vec<Act>,
@@ -117,6 +123,54 @@ pub struct Trip {
 fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
 }
+
+/// Issue 73: no solid block where a hull put on `cell` would stand. `BoatItem.use` refuses a
+/// boat whose box collides (`noCollision`): the hull is 1.375 wide (0.19 into each neighbour,
+/// diagonals too) and stands from the surface (0.89 up the cell) 0.5625 high, into the cell over
+/// it. On the dev-boat race 47066508991, 3 of 8 trips ended `NoStart` ("no boat seen after 3
+/// uses") on the first water cell beside a bank.
+pub fn hull_clear(w: &World, (x, y, z): Cell) -> bool {
+    (-1..=1)
+        .all(|dx| (-1..=1).all(|dz| (0..=1).all(|dy| w.solid(x + dx, y + dy, z + dz).is_none())))
+}
+
+/// Where the boat is put: the first water cell with air over it from `water` toward `far` (up to
+/// `PLACE_STEPS` on) whose hull is clear and whose surface is within `PLACE_REACH` of the eye;
+/// none, `water` itself.
+pub fn place_cell(w: &World, water: Cell, far: Cell, eye: [f64; 3]) -> Cell {
+    let (dx, dz) = (f64::from(far.0 - water.0), f64::from(far.2 - water.2));
+    let len = dx.hypot(dz).max(1.0);
+    let mut cells = crate::path::Cells::new(w);
+    (0..=PLACE_STEPS)
+        .map(|k| {
+            let k = f64::from(k);
+            (
+                water.0 + (k * dx / len).round() as i32,
+                water.1,
+                water.2 + (k * dz / len).round() as i32,
+            )
+        })
+        .find(|c| {
+            let point = [
+                f64::from(c.0) + 0.5,
+                f64::from(c.1) + 0.85,
+                f64::from(c.2) + 0.5,
+            ];
+            let reach = (0..3)
+                .map(|i| (eye[i] - point[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            reach <= PLACE_REACH
+                && cells.at(*c) == crate::path::Class::Water
+                && cells.at((c.0, c.1 + 1, c.2)) == crate::path::Class::Clear
+                && hull_clear(w, *c)
+        })
+        .unwrap_or(water)
+}
+
+/// Cells on from the first water cell tried for a clear hull: within `PLACE_REACH` 4 of an eye
+/// at the bank, three on is the most a look can reach.
+pub const PLACE_STEPS: i32 = 3;
 
 fn flat(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).hypot(a[2] - b[2])
@@ -190,6 +244,7 @@ impl Trip {
             best_at: tick,
             boat: None,
             end: None,
+            afloat: None,
             said: Vec::new(),
             acts: Vec::new(),
         }
@@ -238,9 +293,19 @@ impl Trip {
                         (c, TaskStatus::Running)
                     }
                     TaskStatus::Done => {
+                        let first = self.water;
+                        self.water = place_cell(w, first, self.far, eye);
                         self.say(
                             format!("boat: at the shore, water at {:?}", self.water),
-                            format!("far side {:?}", self.far),
+                            format!(
+                                "far side {:?}; {}",
+                                self.far,
+                                if self.water == first {
+                                    "the first water cell".to_owned()
+                                } else {
+                                    format!("hull clear, past the first {first:?}")
+                                }
+                            ),
                         );
                         self.phase = Phase::Place {
                             tries: 0,
@@ -335,6 +400,7 @@ impl Trip {
                     self.boat = Some(boat);
                     self.best = flat(body.pos, centre(self.far));
                     self.best_at = tick;
+                    self.afloat = Some((tick, body.pos));
                     self.say(
                         format!("boat: boarded {boat}"),
                         format!("paddling to {:?}", self.far),
@@ -486,11 +552,14 @@ impl Trip {
             None
         };
         if let Some(why) = leave {
+            let (from, start) = self.afloat.unwrap_or((tick, pos));
+            let ticks = tick.saturating_sub(from);
+            let blocks = flat(start, pos);
             self.say(
                 format!("boat: ashore at {:?}", path_cell(pos)),
                 format!(
-                    "{why}; {:.0} ticks afloat",
-                    tick.saturating_sub(self.best_at)
+                    "{why}; afloat {ticks} ticks over {blocks:.1} blocks, {:.3} a tick (a sprint {SPRINT_PER_TICK})",
+                    blocks / ticks.max(1) as f64
                 ),
             );
             self.phase = Phase::Leave { from: tick };

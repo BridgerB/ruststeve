@@ -186,3 +186,25 @@ fn a_boat_is_made_from_wood_and_refused_with_none() {
     let (r, table) = plan::boat_trip::boat_recipe(&w).expect("the boat from the planks");
     assert_eq!((r.result, table), (ItemKind::OakBoat, true));
 }
+
+#[test]
+fn the_boat_goes_where_its_hull_is_clear_of_the_bank() {
+    // Issue 73: the lake's water is level with the stone bank at y 79, so a hull on the first
+    // water cell (4, 79, 0) would stand 0.19 into the bank's block, and `BoatItem.use` refuses
+    // it. The next cell east is clear; within reach of the eye at the shore, it is taken.
+    let mut w = lake();
+    stand_at(&mut w, [3.5, 80.0, 0.5]);
+    assert!(!plan::boat_trip::hull_clear(&w, (4, 79, 0)));
+    assert!(plan::boat_trip::hull_clear(&w, (5, 79, 0)));
+    let eye = [3.5, 80.0 + physics::EYE_HEIGHT, 0.5];
+    assert_eq!(
+        plan::boat_trip::place_cell(&w, (4, 79, 0), (21, 80, 0), eye),
+        (5, 79, 0)
+    );
+    // Out of reach of every clear cell (the eye far back): the first water cell, as before.
+    let back = [-3.5, 80.0 + physics::EYE_HEIGHT, 0.5];
+    assert_eq!(
+        plan::boat_trip::place_cell(&w, (4, 79, 0), (21, 80, 0), back),
+        (4, 79, 0)
+    );
+}
