@@ -48,7 +48,7 @@ Ten of the 11 drowned bots began their last escape as "its stairs cut into water
 ## Tests
 
 - `plan::escape` unit tests: `a_roof_two_over_the_water_is_the_lifts_lid`, `feet_on_the_floor_of_water_a_cell_deep_are_under_the_lift`.
-- `bot/tests/escape.rs`, in the sim: `water_a_cell_deep_under_a_roof_is_climbed_out_of`, `water_a_cell_deep_under_open_air_is_climbed_out_of`, `shut_over_the_eye_the_air_beside_is_swum_to`.
+- `bot/tests/escape.rs`, in the sim: `water_a_cell_deep_under_a_roof_is_climbed_out_of`, `shut_over_the_eye_the_air_beside_is_swum_to`. The ordinary walker climbs out of still source water a cell deep before any trap fires, so the rise is tested on the escape itself: `plan/tests/water_escape.rs`, `flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank` (water at level 3, as lane 5 bot 2 had).
 
 ## Evidence
 

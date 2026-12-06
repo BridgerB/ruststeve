@@ -283,13 +283,10 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
 /// room for the head. The lift out needs the feet 0.4 off the floor and the box 0.6 up free of
 /// stone: the roof over the feet's column is dug, and jump held until the feet are that high.
 /// Before, the bank was refused in turn for 24,000 ticks, bobbing at 37.0 to 37.2.
-fn channel(roofed: bool) -> Vec<((i32, i32, i32), BlockKind)> {
+fn channel() -> Vec<((i32, i32, i32), BlockKind)> {
     // The water at y 56 along x 0; the bank's floor at y 56 along x -1, two cells of air over it.
     let mut set = cells(0..=0, 56..=56, -3..=3, BlockKind::Water);
     set.extend(cells(0..=0, 57..=57, -3..=3, BlockKind::Air));
-    if !roofed {
-        set.extend(cells(0..=0, 58..=58, -3..=3, BlockKind::Air));
-    }
     set.extend(cells(-1..=-1, 57..=58, -3..=3, BlockKind::Air));
     set
 }
@@ -298,29 +295,13 @@ fn channel(roofed: bool) -> Vec<((i32, i32, i32), BlockKind)> {
 fn water_a_cell_deep_under_a_roof_is_climbed_out_of() {
     let e = escape_with(
         [0.5, 56.0, 0.5],
-        &channel(true),
+        &channel(),
         &[(data::ItemKind::StonePickaxe, 1)],
         4000,
     );
     assert_out(&e, TrapKind::Water);
     assert!(
         e.notes.iter().any(|n| n.contains("lid over the lift dug")),
-        "{:#?}",
-        e.notes
-    );
-}
-
-/// Issue 172 (race 47626280828, lane 5 bot 2, from its stuck snapshot): water a cell deep, open
-/// over it, the bank a cell up: only the rise was missing. Issue 71 let jump go pressing into the
-/// bank off the ground, so the feet never left the floor's height for the lift's.
-#[test]
-fn water_a_cell_deep_under_open_air_is_climbed_out_of() {
-    let e = escape([0.5, 56.0, 0.5], &channel(false), 4000);
-    assert_out(&e, TrapKind::Water);
-    assert!(
-        e.notes
-            .iter()
-            .any(|n| n.contains("swim up to the lift's height")),
         "{:#?}",
         e.notes
     );
