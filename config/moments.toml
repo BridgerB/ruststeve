@@ -3357,3 +3357,39 @@ script = "boat:pick"
 ticks = 160
 summon = [["oak_boat", 0, 0, 2]]
 fill = [["stone", -4, -4, -2, 4, -1, 14], ["air", -4, 0, -2, 4, 4, 14], ["stone", -4, 0, -2, -4, 4, 14], ["stone", 4, 0, -2, 4, 4, 14], ["stone", -4, 0, -2, 4, 4, -2], ["stone", -4, 0, 14, 4, 4, 14], ["air", -3, 0, -1, 3, 4, 13], ["water", -3, -2, 1, 3, -1, 12]]
+
+# Issue 79's bed rows (docs/problems/beds.md, brain/ruststeve/design/beds.md): a white bed laid
+# south of the feet on a stone floor (its foot 1 south, its head 2), the night's clock (14,000;
+# the overworld's bed rule lets sleep from 12,523), and the bed used on its head at script tick
+# 20 with an empty hand (`BedBlock.useWithoutItem`). Each runs alone, after the other rows (the
+# clock is the level's). The row ends 40 ticks after the use: before the night's skip (100
+# ticks asleep, `Player.isSleepingLongEnough`), which the model does not play.
+# - z01-bed-sleep: a flat field, peaceful: asleep.
+# - z02-bed-zombie: the same with a zombie (no AI) 3 east of the head, in the server's monster
+#   box (8, 5, 8 round the head's bottom centre), normal difficulty: refused, `not_safe`.
+
+[[moment]]
+id = "z01-bed-sleep"
+landing = 0
+dx = 20
+dz = 20
+script = "light:20:0:0:2:1"
+ticks = 60
+time = 14000
+fill = [["stone", -2, -1, -2, 5, -1, 4], ["air", -2, 0, -2, 5, 2, 4]]
+set = [["white_bed[facing=south,part=foot]", 0, 0, 1], ["white_bed[facing=south,part=head]", 0, 0, 2]]
+watch = [[0, 0, 1], [0, 0, 2]]
+
+[[moment]]
+id = "z02-bed-zombie"
+landing = 0
+dx = -20
+dz = 20
+script = "light:20:0:0:2:1"
+ticks = 60
+time = 14000
+difficulty = "normal"
+fill = [["stone", -2, -1, -2, 5, -1, 4], ["air", -2, 0, -2, 5, 2, 4]]
+set = [["white_bed[facing=south,part=foot]", 0, 0, 1], ["white_bed[facing=south,part=head]", 0, 0, 2]]
+summon = [["zombie", 3, 0, 2]]
+watch = [[0, 0, 1], [0, 0, 2]]

@@ -29,6 +29,9 @@ pub const BED_TOML: &str = include_str!("../../../config/bed.toml");
 /// `config/bed.toml`: each number's source is beside it there.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
 pub struct BedRules {
+    /// The beds at all (the judge's off arm); on when absent.
+    #[serde(default = "on")]
+    pub enabled: bool,
     pub monster_reach_xz: f64,
     pub monster_reach_y: f64,
     pub reach_xz: f64,
@@ -48,6 +51,16 @@ pub struct BedRules {
     pub leave_unless_skipping: bool,
     pub pick_up: bool,
     pub pickup_ticks: u64,
+}
+
+fn on() -> bool {
+    true
+}
+
+/// The beds are on in `config/bed.toml` (an unreadable file reads as on: the bed's own steps
+/// then give up with their own note).
+pub fn beds_on() -> bool {
+    BedRules::compiled().map_or(true, |r| r.enabled)
 }
 
 impl BedRules {
@@ -205,7 +218,11 @@ pub fn sheep_for_wool(
 /// Wool is kept while a bed is wanted: none held, none placed, the craft not given up, and wool
 /// held.
 pub fn wool_kept(w: &World, beds: &Beds) -> bool {
-    bed_held(w).is_none() && beds.placed.is_none() && !beds.craft_noted && wool_held(w).is_some()
+    beds_on()
+        && bed_held(w).is_none()
+        && beds.placed.is_none()
+        && !beds.craft_noted
+        && wool_held(w).is_some()
 }
 
 /// A junk list less every wool.
@@ -363,6 +380,96 @@ pub fn spot(w: &World, rules: &BedRules) -> Option<(Cell, Cell, f64)> {
     })
 }
 
+/// Blocks a night's bed may dig for its spot: the four cells of a 2x1 and the two over it, and
+/// two spare for a block the dig drops back (a sand fall is refused below).
+pub const CARVE_DIGS: u32 = 6;
+
+/// A block dug for the bed's spot: a full cube that does not fall and is not one the hand cannot
+/// break.
+fn carvable(k: Option<BlockKind>) -> bool {
+    full(k)
+        && !matches!(
+            k,
+            Some(
+                BlockKind::Sand
+                    | BlockKind::RedSand
+                    | BlockKind::Gravel
+                    | BlockKind::SuspiciousSand
+                    | BlockKind::SuspiciousGravel
+                    | BlockKind::Bedrock
+                    | BlockKind::Obsidian
+                    | BlockKind::CryingObsidian
+                    | BlockKind::ReinforcedDeepslate
+                    | BlockKind::Spawner
+                    | BlockKind::Chest
+                    | BlockKind::Furnace
+                    | BlockKind::CraftingTable
+            )
+        )
+}
+
+fn fluid(k: Option<BlockKind>) -> bool {
+    matches!(k, Some(BlockKind::Water | BlockKind::Lava))
+}
+
+/// The bed's spot dug out when `spot` finds none: the foot beside the feet and the head beyond,
+/// on the feet's level, full floor under both; each of the two cells and the cell over each free
+/// or carvable, no fluid in or beside any of them, nothing that falls over them. The facing with
+/// fewest blocks to dig; its next block (the upper first, so nothing is left hanging over the
+/// feet) and the count left. `None` when no facing will do or nothing is left to dig.
+pub fn carve(w: &World) -> Option<(Cell, usize)> {
+    let body = w.body?;
+    let feet = path::feet_cell(body.pos);
+    let mut best: Option<(usize, Cell)> = None;
+    for (d, _) in FACINGS {
+        let foot = (feet.0 + d.0, feet.1, feet.2 + d.1);
+        let head = head_of(foot, d);
+        let cells = [
+            (foot.0, foot.1 + 1, foot.2),
+            (head.0, head.1 + 1, head.2),
+            foot,
+            head,
+        ];
+        let floor_ok = [foot, head]
+            .iter()
+            .all(|c| full(kind(w, (c.0, c.1 - 1, c.2))));
+        let cells_ok = cells.iter().all(|c| {
+            let k = kind(w, *c);
+            (free(k) || carvable(k))
+                && !fluid(k)
+                && !SIDES
+                    .iter()
+                    .any(|(sx, sy, sz)| fluid(kind(w, (c.0 + sx, c.1 + sy, c.2 + sz))))
+        });
+        let roof_ok = [foot, head].iter().all(|c| {
+            let k = kind(w, (c.0, c.1 + 2, c.2));
+            !matches!(
+                k,
+                Some(
+                    BlockKind::Sand
+                        | BlockKind::RedSand
+                        | BlockKind::Gravel
+                        | BlockKind::PointedDripstone
+                )
+            )
+        });
+        if !(floor_ok && cells_ok && roof_ok) {
+            continue;
+        }
+        let digs: Vec<Cell> = cells
+            .iter()
+            .copied()
+            .filter(|c| !free(kind(w, *c)))
+            .collect();
+        if let Some(first) = digs.first()
+            && best.is_none_or(|(n, _)| digs.len() < n)
+        {
+            best = Some((digs.len(), *first));
+        }
+    }
+    best.map(|(n, c)| (c, n))
+}
+
 /// What the server said on the action bar since `since` (a server tick) about a bed: its
 /// translate key (`block.minecraft.bed.not_safe`, `sleep.not_possible`, ...).
 pub fn bed_problem(w: &World, since: u64) -> Option<String> {
@@ -407,6 +514,29 @@ pub enum Stage {
     Asleep { since: u64 },
     /// The morning's pick-up, begun at a tick.
     PickUp { since: u64 },
+}
+
+/// Ticks a bed's settle waits for free hands before the try ends: five times a placing's wait
+/// (`confirm_ticks`; the hut's and the craft's windows close in a few ticks).
+pub(crate) fn settle_cap(rules: &BedRules) -> u64 {
+    rules.settle_ticks + 5 * rules.confirm_ticks
+}
+
+/// A window open with no click and no act in hand, while a bed waits to be put down: closed
+/// (`Act::CloseWindow`), noted "bed: a window left open closed". `true` when the close went out.
+pub(crate) fn close_stale_window(p: &mut crate::Plan, w: &World, tick: u64) -> bool {
+    if w.window.is_none() || w.click.is_some() || !p.acts.is_empty() {
+        return false;
+    }
+    p.acts.push(Act::CloseWindow);
+    p.beds.windows_closed += 1;
+    let n = p.beds.windows_closed;
+    p.note(
+        tick,
+        "bed: a window left open closed".to_owned(),
+        format!("the bed waits for free hands; {n} this run"),
+    );
+    true
 }
 
 /// The run's beds: the plan's own field (`Plan::beds`).
@@ -462,6 +592,23 @@ pub struct Beds {
     /// The day the dark found a bed held away from the wood gather, said once a night.
     #[serde(default)]
     pub anywhere_noted: Option<i64>,
+    /// The beds switched off (`BedRules::enabled`), said once a run.
+    #[serde(default)]
+    pub off_noted: bool,
+    /// Food hunts of sheep that pick up the wool too (`Plan::bed_food_wool`).
+    #[serde(default)]
+    pub food_wool: u32,
+    /// The bed's steps taken at a choice of the goal flow (`Plan::bed_by_day`).
+    #[serde(default)]
+    pub by_day: u32,
+    /// Windows left open that a bed's settle closed (`close_stale_window`).
+    #[serde(default)]
+    pub windows_closed: u32,
+    /// Blocks dug tonight for the bed's spot (`carve`), and in the run.
+    #[serde(default)]
+    pub carve_night: u32,
+    #[serde(default)]
+    pub carved: u32,
 }
 
 fn overworld(w: &World) -> bool {
@@ -477,7 +624,8 @@ impl crate::Plan {
         let Some(day) = w.day_count() else {
             return false;
         };
-        overworld(w)
+        beds_on()
+            && overworld(w)
             && self.beds.given_up != Some(day)
             && (bed_held(w).is_some()
                 || self.beds.placed.is_some()
@@ -509,8 +657,14 @@ impl crate::Plan {
         if self.beds.night != Some(day) {
             self.beds.night = Some(day);
             self.beds.tries = 0;
+            self.beds.carve_night = 0;
         }
-        if self.beds.tries >= rules.tries {
+        // The cap ends the night's tries only between them: a use in flight is its own try's answer
+        // (race 47554360671 typecraft: the third try was the use, the next step gave up as the
+        // server put the bot to sleep, and the hut's walk woke it).
+        if self.beds.tries >= rules.tries
+            && matches!(self.beds.stage, Stage::Idle | Stage::PickUp { .. })
+        {
             let n = self.beds.tries;
             return self.bed_give_up(w, &format!("{n} tries"), tick);
         }
@@ -563,6 +717,24 @@ impl crate::Plan {
                     return self.bed_give_up(w, "no bed held", tick);
                 }
                 let Some((foot, head, yaw)) = spot(w, &rules) else {
+                    // No 2x1 where the dark found the bot (a mine's stairs: races 47574056073
+                    // typecraft and 47574059023 jungle held a bed and slept on neither night): the
+                    // spot is dug out beside the feet, block by block, capped a night.
+                    if self.beds.carve_night < CARVE_DIGS
+                        && let Some((c, n)) = carve(w)
+                    {
+                        self.beds.carve_night += 1;
+                        self.beds.carved += 1;
+                        self.note(
+                            tick,
+                            format!("bed: a spot dug out, {c:?}"),
+                            format!(
+                                "no free 2x1 in reach: {n} blocks to dig beside the feet; {} tonight of {CARVE_DIGS}",
+                                self.beds.carve_night
+                            ),
+                        );
+                        return Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)));
+                    }
                     return self.bed_give_up(w, "no free 2x1 on solid floor in reach", tick);
                 };
                 // The idle look turns to the bed's facing (`Plan::step`'s idle controls).
@@ -578,11 +750,18 @@ impl crate::Plan {
                 let Some(bed) = bed_held(w) else {
                     return self.bed_give_up(w, "no bed held", tick);
                 };
-                if tick < since + rules.settle_ticks
-                    || w.window.is_some()
-                    || w.click.is_some()
-                    || !self.acts.is_empty()
-                {
+                if tick < since + rules.settle_ticks {
+                    return Some(crate::Task::Idle);
+                }
+                if w.window.is_some() || w.click.is_some() || !self.acts.is_empty() {
+                    // A window left open is closed; hands that never come free end the night's
+                    // bed (race 47563644720 shore: idle the whole night behind a stale window).
+                    if close_stale_window(self, w, tick) {
+                        return Some(crate::Task::Idle);
+                    }
+                    if tick > since + settle_cap(&rules) {
+                        return self.bed_give_up(w, "the hands never came free", tick);
+                    }
                     return Some(crate::Task::Idle);
                 }
                 match crate::hold::toward(w, bed) {
@@ -777,6 +956,9 @@ impl crate::Plan {
     /// Asked at every choice of the goal flow (`Plan::decide`).
     pub(crate) fn bed_anywhere(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
         let rules = BedRules::compiled().ok()?;
+        if !rules.enabled {
+            return None;
+        }
         let day_time = w.day_time()?;
         if !overworld(w) {
             return None;
@@ -893,6 +1075,18 @@ impl crate::Plan {
     /// do for a bed now.
     pub(crate) fn bed_day(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
         let rules = BedRules::compiled().ok()?;
+        if !rules.enabled {
+            if !self.beds.off_noted {
+                self.beds.off_noted = true;
+                self.note(
+                    tick,
+                    "bed: beds off".to_owned(),
+                    "config/bed.toml enabled = false: no wool, no bed, the hut or the dig-in"
+                        .to_owned(),
+                );
+            }
+            return None;
+        }
         let day_time = w.day_time()?;
         if !overworld(w)
             || world::time::ticks_to_dusk(day_time) < crate::DUSK_MARGIN
@@ -941,6 +1135,42 @@ impl crate::Plan {
             return Some(crate::Task::Hunt(Box::new(h)));
         }
         None
+    }
+
+    /// By day, at every choice of the goal flow (`Plan::decide`, after `bed_anywhere`): the
+    /// bed's craft once three wool of one colour are held, even inside the dusk margin (a craft is
+    /// a few dozen ticks; race 47536513722 shore held five wool at day time 10,679 and no bed by
+    /// the dark), and otherwise `bed_day`'s hunt for a sheep seen. Before, the bed was asked only
+    /// in the wood gather or once mining (races 47531678868 to 47542456816: 5 beds in 16 bots).
+    /// Noted "bed: the bed's step at the goal's choice".
+    pub(crate) fn bed_by_day(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        let rules = BedRules::compiled().ok()?;
+        let day_time = w.day_time()?;
+        if !rules.enabled
+            || !overworld(w)
+            || sleep_time(day_time, &rules)
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+            || !matches!(self.beds.stage, Stage::Idle)
+        {
+            return None;
+        }
+        let wool = wool_held(w);
+        let task = match wool {
+            Some((k, n)) if n >= WOOL_PER_BED => self.bed_craft(w, &rules, k, tick),
+            _ => self.bed_day(w, tick),
+        }?;
+        self.beds.by_day += 1;
+        self.note(
+            tick,
+            "bed: the bed's step at the goal's choice".to_owned(),
+            format!(
+                "{} wool held, day time {day_time}; {} such steps",
+                wool.map_or(0, |(_, n)| n),
+                self.beds.by_day
+            ),
+        );
+        Some(task)
     }
 
     /// The needs planner's next step to the bed of `wool`'s colour: planks, a table, the bed.
@@ -1128,7 +1358,8 @@ impl crate::Plan {
     /// The bed would keep a table if the pack made it: three wool of one colour held, no bed,
     /// none placed, the craft not given up, in the overworld.
     fn bed_wants_table(&self, w: &World) -> bool {
-        overworld(w)
+        beds_on()
+            && overworld(w)
             && bed_held(w).is_none()
             && self.beds.placed.is_none()
             && !self.beds.craft_noted
@@ -1152,11 +1383,43 @@ impl crate::Plan {
         );
     }
 
+    /// The wool a food hunt of the sheep `id` picks up besides its meat: its fleece's, while
+    /// the beds are on and a bed is wanted (none held or placed, the craft not given up), in the
+    /// overworld. Race 47515635226 (far-stronghold, beds on): four food hunts of sheep took four
+    /// mutton drops and two wool, the hunt's collect looking only for meat, and with the sheep
+    /// near all killed no bed was ever made ("bed: hunt sheep" 0).
+    pub(crate) fn bed_food_wool(&self, w: &World, id: i32) -> Option<ItemKind> {
+        let rules = BedRules::compiled().ok()?;
+        if !rules.enabled
+            || !overworld(w)
+            || bed_held(w).is_some()
+            || self.beds.placed.is_some()
+            || self.beds.craft_noted
+        {
+            return None;
+        }
+        let (wool, sheared) = fleece(w.entities.get(&id)?, &rules)?;
+        (!sheared).then_some(wool)
+    }
+
+    /// A food hunt that picks up the wool too, counted and noted.
+    pub(crate) fn bed_food_wool_noted(&mut self, id: i32, wool: ItemKind, tick: u64) {
+        self.beds.food_wool += 1;
+        self.note(
+            tick,
+            format!("bed: the food hunt of sheep {id} picks up its {wool:?} too"),
+            format!(
+                "a bed is wanted: the wool is the bed's ({} such hunts)",
+                self.beds.food_wool
+            ),
+        );
+    }
+
     /// The run's bed counts, for the run's close note.
     pub fn bed_counts(&self) -> String {
         let b = &self.beds;
         format!(
-            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}",
+            "wool hunts {}, crafts {}, placings {}, uses {}, sleeps {}, skipped {}, refusals {}, left {}, picked {}, respawns at the bed {}, away {}, food hunts with wool {}",
             b.wool_hunts,
             b.crafts,
             b.placings,
@@ -1167,7 +1430,8 @@ impl crate::Plan {
             b.left,
             b.picked,
             b.respawns_at_bed,
-            b.respawns_away
+            b.respawns_away,
+            b.food_wool
         )
     }
 }
