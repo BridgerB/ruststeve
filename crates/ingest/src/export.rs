@@ -31,6 +31,9 @@ pub const LEG_FIELDS: &[&str] = &[
     "on_main",
     "real",
     "scoreboard",
+    // Phase B (ingest 3): the Road's default view is wide and scoreboard races.
+    "wide",
+    "goal",
 ];
 
 /// `run`'s fields steve reads (its `RunRow`), in this order.
@@ -47,6 +50,16 @@ pub const RUN_FIELDS: &[&str] = &[
     "killer",
     "stage_reached",
     "from_rank",
+    // Phase B (ingest 3): the view's flags and each run's stop signature (results::triage).
+    "wide",
+    "goal",
+    "lane",
+    "server_ticks",
+    "task_end",
+    "sig",
+    "sig_title",
+    "pre_wall",
+    "stuck_snap",
 ];
 
 /// The SurrealQL each table is read with: the same rows steve's store reader selected.
@@ -74,13 +87,14 @@ pub fn columns(fields: &[&str], rows: &[Value]) -> Value {
 }
 
 /// The whole export: its version, the store's stamp (whatever names the store it came from),
-/// the legs and the runs.
+/// the legs, the runs, and the auto-issues' entries (issues.rs) hal keeps on GitHub.
 pub fn export(store: &str, legs: &[Value], runs: &[Value]) -> Value {
     let mut m = Map::new();
     m.insert("version".to_owned(), json!(VERSION));
     m.insert("store".to_owned(), json!(store));
     m.insert("legs".to_owned(), columns(LEG_FIELDS, legs));
     m.insert("runs".to_owned(), columns(RUN_FIELDS, runs));
+    m.insert("failures".to_owned(), crate::issues::failures(runs));
     Value::Object(m)
 }
 
@@ -111,11 +125,11 @@ mod tests {
     fn the_selects_read_what_steve_read() {
         assert_eq!(
             select(RUN_FIELDS, "run", RUN_FILTER),
-            "SELECT race_run, bot, commit, seed, at, on_main, real, scoreboard, ending, killer, stage_reached, from_rank FROM run WHERE counted = true AND from_rank != NONE"
+            "SELECT race_run, bot, commit, seed, at, on_main, real, scoreboard, ending, killer, stage_reached, from_rank, wide, goal, lane, server_ticks, task_end, sig, sig_title, pre_wall, stuck_snap FROM run WHERE counted = true AND from_rank != NONE"
         );
         assert_eq!(
             select(LEG_FIELDS, "leg_try", ""),
-            "SELECT race_run, bot, commit, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing, why, at, on_main, real, scoreboard FROM leg_try"
+            "SELECT race_run, bot, commit, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing, why, at, on_main, real, scoreboard, wide, goal FROM leg_try"
         );
     }
 
@@ -125,6 +139,7 @@ mod tests {
         assert_eq!(e["version"], json!(VERSION));
         assert_eq!(e["store"], json!("s1"));
         assert_eq!(e["legs"]["rows"], json!([]));
+        assert_eq!(e["failures"], json!([]));
         assert_eq!(
             e["runs"]["fields"].as_array().map(Vec::len),
             Some(RUN_FIELDS.len())
