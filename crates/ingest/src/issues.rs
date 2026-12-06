@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
+use world::Stage;
 
 /// The repository the issues and releases are in.
 const REPO: &str = "BridgerB/ruststeve";
@@ -33,6 +34,79 @@ fn flag(r: &Value, k: &str) -> bool {
 /// snapshot of one.
 pub fn counts(r: &Value) -> bool {
     (flag(r, "wide") || flag(r, "scoreboard")) && flag(r, "real") && !s(r, "sig").is_empty()
+}
+
+/// The stage a snapshot asset's name says (`[tag/][dev-]snapshot-<stage>-...`).
+fn asset_stage(asset: &str) -> Option<Stage> {
+    let name = asset.rsplit('/').next().unwrap_or(asset);
+    let name = name.strip_prefix("dev-").unwrap_or(name);
+    name.strip_prefix("snapshot-")
+        .and_then(|r| r.split('-').next())
+        .and_then(Stage::from_name)
+}
+
+/// The snapshot a case resumes from, and how it was found. The bot's last stage snapshot, not
+/// the stuck one: the fixers found a snapshot of the stuck moment does not stop again (Dec 6),
+/// while the lane's snapshot of the last stage the bot completed replays the leg into the wall.
+/// The triage's pick first; for a race published before triage (Dec 6), the same pick named
+/// from the lane: race.yml uploads each lane's `snapshot-<stage>-<run>-race-<run>-lane-<n>` when
+/// the lane's first bot reaches the stage, or the lane started from that stage's snapshot.
+pub fn case_snapshot(r: &Value) -> (String, Found) {
+    let pre = s(r, "pre_wall");
+    if pre == "spawn" {
+        return ("spawn".to_owned(), Found::Spawn);
+    }
+    if !pre.is_empty() {
+        return (pre.to_owned(), Found::Triage);
+    }
+    let reached = Stage::from_name(s(r, "stage_reached"));
+    let start = s(r, "snapshot");
+    let spawn_start = r.get("from_rank").and_then(Value::as_i64) == Some(-1);
+    match reached {
+        Some(st) if st > Stage::InWorld => {
+            if asset_stage(start) == Some(st) {
+                return (start.to_owned(), Found::LaneStart);
+            }
+            let run = s(r, "race_run");
+            let lane = r.get("lane").and_then(Value::as_u64).unwrap_or(0);
+            (
+                format!(
+                    "race-{run}/snapshot-{}-{run}-race-{run}-lane-{lane}.tar.zst",
+                    st.name()
+                ),
+                Found::Named,
+            )
+        }
+        _ if spawn_start => ("spawn".to_owned(), Found::Spawn),
+        _ => (String::new(), Found::None),
+    }
+}
+
+/// How a case's snapshot was found, best first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// The race's triage named it.
+    Triage,
+    /// The lane started from a snapshot of the stage the bot stopped at.
+    LaneStart,
+    /// A race from before triage: the lane's stage snapshot, by race.yml's asset name.
+    Named,
+    /// It stopped before its first stage, from spawn.
+    Spawn,
+    /// No snapshot was kept (a lane started from a snapshot past the bot's last stage).
+    None,
+}
+
+impl Found {
+    fn says(self) -> &'static str {
+        match self {
+            Found::Triage => "the race's triage picked it",
+            Found::LaneStart => "the snapshot its lane started from",
+            Found::Named => "named from its lane: a race published before triage",
+            Found::Spawn => "it stopped before its first stage",
+            Found::None => "none kept",
+        }
+    }
 }
 
 /// The reproduce command for one case: its pre-wall snapshot, or spawn on its seed.
@@ -99,12 +173,16 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     let first = by_time.first().map_or("", |r| s(r, "at"));
     let last = by_time.last().map_or("", |r| s(r, "at"));
     let last_commit = by_time.last().map_or("", |r| s(r, "commit"));
-    // The newest cases with a snapshot before the wall first: the ones a fixer races from.
+    // The newest cases with a stage snapshot before the wall first (the triage's pick ahead of
+    // one named from the lane), then spawn: the ones a fixer races from.
+    let found = |r: &Value| match case_snapshot(r).1 {
+        Found::Triage | Found::LaneStart => 0,
+        Found::Named => 1,
+        Found::Spawn => 2,
+        Found::None => 3,
+    };
     let mut top: Vec<&&Value> = by_time.clone();
-    top.sort_by(|a, b| {
-        let snap = |r: &Value| !s(r, "pre_wall").is_empty();
-        snap(b).cmp(&snap(a)).then(s(b, "at").cmp(s(a, "at")))
-    });
+    top.sort_by(|a, b| found(a).cmp(&found(b)).then(s(b, "at").cmp(s(a, "at"))));
     top.truncate(TOP_CASES);
     let mut body = vec![
         format!("<!-- bot-failure {key} -->"),
@@ -126,7 +204,7 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     ];
     for r in &top {
         let race = s(r, "race_run");
-        let snap = s(r, "pre_wall");
+        let (snap, how) = case_snapshot(r);
         let stuck = s(r, "stuck_snap");
         body.push(format!(
             "- [race-{race}](https://github.com/{REPO}/releases/tag/race-{race}) `{}` on {}, reached {}, {} ticks; the case is `{}.case.txt` in `batches-{race}.tar.zst`; snapshot before the wall: {}{}",
@@ -135,20 +213,29 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
             r.get("stage_reached").and_then(Value::as_str).unwrap_or("none"),
             r.get("server_ticks").and_then(Value::as_u64).unwrap_or(0),
             s(r, "bot"),
-            if snap.is_empty() { "none kept (a race before triage)".to_owned() } else { format!("`{snap}`") },
-            if stuck.is_empty() { String::new() } else { format!("; stuck: `{stuck}`") },
+            if snap.is_empty() { how.says().to_owned() } else { format!("`{snap}` ({})", how.says()) },
+            if stuck.is_empty() { String::new() } else { format!("; stuck moment (does not reproduce): `{stuck}`") },
         ));
     }
     let lead = top.first();
+    let (lead_snap, lead_how) = lead.map_or((String::new(), Found::None), |r| case_snapshot(r));
+    let resumes = match lead_how {
+        Found::Triage | Found::LaneStart | Found::Named => format!(
+            "Resumes `{}`'s last stage snapshot before the wall, `{lead_snap}` ({}), on its seed: 2 lanes of 4 bots, 8 an arm.",
+            lead.map_or("", |r| s(r, "bot")),
+            lead_how.says(),
+        ),
+        Found::Spawn => "These bots stopped before their first stage, so it races from spawn on the case's seed: 2 lanes of 4 bots, 8 an arm.".to_owned(),
+        Found::None => "No case kept a snapshot before the wall, so this races from spawn on the case's seed: 2 lanes of 4 bots, 8 an arm.".to_owned(),
+    };
     body.extend([
         String::new(),
         "### Reproduce".to_owned(),
         String::new(),
+        resumes,
+        String::new(),
         "```".to_owned(),
-        command(
-            lead.map_or("", |r| s(r, "seed")),
-            lead.map_or("", |r| s(r, "pre_wall")),
-        ),
+        command(lead.map_or("", |r| s(r, "seed")), &lead_snap),
         "```".to_owned(),
         String::new(),
         "A fix is proven on this signature's own snapshots, before against after, 8 or more bots an arm, and the issue closes when the snapshot no longer stops here (brain/ruststeve/design/triage.md). hal rewrites this body at most hourly; there are no per-occurrence comments.".to_owned(),
@@ -236,6 +323,93 @@ mod tests {
             run("1", "b", "2026-12-06T23:00:00Z", true, ""),
         ];
         assert_eq!(failures(&runs), json!([]));
+    }
+
+    #[test]
+    fn a_race_before_triage_resumes_its_lanes_last_stage_snapshot() {
+        // Issue #172's cases (scoreboard race 47626280828, before triage): no pre_wall, yet the
+        // lane's stone_pickaxe snapshot is in the release.
+        let mut runs = vec![
+            run(
+                "47626280828",
+                "rs-l00-b05",
+                "2026-12-06T09:00:00Z",
+                false,
+                "",
+            ),
+            run(
+                "47626280828",
+                "rs-l02-b07",
+                "2026-12-06T09:10:00Z",
+                false,
+                "",
+            ),
+            run(
+                "47626280828",
+                "rs-l04-b11",
+                "2026-12-06T09:19:00Z",
+                false,
+                "",
+            ),
+        ];
+        for (r, lane) in runs.iter_mut().zip([0, 2, 4]) {
+            r["scoreboard"] = json!(true);
+            r["stage_reached"] = json!("stone_pickaxe");
+            r["lane"] = json!(lane);
+            r["from_rank"] = json!(-1);
+            r["snapshot"] = json!("");
+        }
+        let f = failures(&runs);
+        let body = f[0]["body"].as_str().unwrap();
+        assert!(
+            body.contains("-f start=snapshot -f snapshot=race-47626280828/snapshot-stone_pickaxe-47626280828-race-47626280828-lane-4.tar.zst"),
+            "the newest case leads, from its lane's stage snapshot: {body}"
+        );
+        assert!(
+            body.contains("Resumes `rs-l04-b11`'s last stage snapshot before the wall"),
+            "{body}"
+        );
+        assert!(
+            body.contains("`race-47626280828/snapshot-stone_pickaxe-47626280828-race-47626280828-lane-0.tar.zst` (named from its lane: a race published before triage)"),
+            "each case names its own: {body}"
+        );
+    }
+
+    #[test]
+    fn case_snapshots_by_how_they_were_found() {
+        let r = |pre: &str, reached: &str, from_rank: i64, start: &str| {
+            json!({"race_run": "9", "lane": 1, "pre_wall": pre, "stage_reached": reached,
+                   "from_rank": from_rank, "snapshot": start})
+        };
+        assert_eq!(
+            case_snapshot(&r("race-9/x.tar.zst", "gear", -1, "")),
+            ("race-9/x.tar.zst".to_owned(), Found::Triage)
+        );
+        assert_eq!(
+            case_snapshot(&r("spawn", "", -1, "")),
+            ("spawn".to_owned(), Found::Spawn)
+        );
+        assert_eq!(
+            case_snapshot(&r("", "in_world", -1, "")),
+            ("spawn".to_owned(), Found::Spawn)
+        );
+        let s = "race-5/snapshot-nether-5-race-5-lane-0.tar.zst";
+        assert_eq!(
+            case_snapshot(&r("", "nether", 7, s)),
+            (s.to_owned(), Found::LaneStart)
+        );
+        assert_eq!(
+            case_snapshot(&r("", "fortress", 7, s)),
+            (
+                "race-9/snapshot-fortress-9-race-9-lane-1.tar.zst".to_owned(),
+                Found::Named
+            )
+        );
+        // From a snapshot, stopped before any stage: nothing before its wall was kept.
+        assert_eq!(
+            case_snapshot(&r("", "", 7, s)),
+            (String::new(), Found::None)
+        );
     }
 
     #[test]

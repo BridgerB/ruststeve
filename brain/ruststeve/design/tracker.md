@@ -5,8 +5,8 @@ type: reference
 tags: [insight, tracker, road, trends, ingest, steve, hal, scoreboard, export]
 aliases: [tracker, road, trends, leg_try, leg view, leg_stop, query road, race-inputs, tracker-loop, scoreboard race, nightly race, funnel, leg conversion, wall, dashboard export, dashboard.json]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@b7d1f4b
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@8529400
 sourceRefs:
   - "ruststeve:crates/ingest/src/road.rs#pub fn legs(from: Option<Stage>, reached: Option<Stage>, ticks: &[(Stage, u64)]) -> Vec<Leg> {"
   - "ruststeve:crates/ingest/src/road.rs#pub fn from_stage(start: &str, ticks: &[(Stage, u64)], snapshot: &str) -> Option<Option<Stage>> {"

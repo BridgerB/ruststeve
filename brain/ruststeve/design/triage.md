@@ -5,8 +5,8 @@ type: design
 tags: [triage, phase-b, wide-runs, auto-issues, signatures, fixer, tracker, hal]
 aliases: [triage, results triage, triage file, bot-failure, auto-issues, wide runs, wide race, fixer loop, stop signature, pre-wall snapshot, fresh seed]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@b7d1f4b
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@8529400
 sourceRefs:
   - "ruststeve:crates/results/src/triage.rs#pub fn signature(stage_reached: Option<Stage>, ending: &Ending, task: &str) -> Option<Signature> {"
   - "ruststeve:crates/results/src/triage.rs#pub fn task_at_end(l: &Ledger) -> Option<String> {"
@@ -44,7 +44,7 @@ race.yml's `publish` runs `results triage` over the lanes (no new job) and uploa
 
 ## Auto-issues
 
-`ingest export` adds `failures` to the dashboard export (`issues::failures`): the runs of **wide and scoreboard races** only, real, grouped by signature, kept from `FILE_AT` (3) bots up. Each entry has the bots, races, first and last seen, the last commit, the occurrences (time and commit) and the issue body: counts, seeds, tasks at the end, the top three cases (a snapshot first) with release links, and the exact `gh workflow run race.yml ... -f snapshot=...` to reproduce.
+`ingest export` adds `failures` to the dashboard export (`issues::failures`): the runs of **wide and scoreboard races** only, real, grouped by signature, kept from `FILE_AT` (3) bots up. Each entry has the bots, races, first and last seen, the last commit, the occurrences (time and commit) and the issue body: counts, seeds, tasks at the end, the top three cases (a snapshot first) with release links, and the exact `gh workflow run race.yml ... -f snapshot=...` to reproduce, 2 lanes of 4 bots (8 an arm), with a line saying which snapshot it resumes and how it was found (`issues::case_snapshot`). It resumes the bot's **last stage snapshot**, never the stuck one: a snapshot of the stuck moment does not stop again (the water fixer, Dec 6). For a race published before triage the run has no `pre_wall`, so the same pick is named from the lane (race.yml's `snapshot-<stage>-<run>-race-<run>-lane-<n>`, or the lane's own start snapshot when it is of that stage); spawn only for a bot that stopped before its first stage, and "none kept" said plainly otherwise.
 
 hal's tracker loop (`/storage/Developer/rs-agents/tracker-loop.sh`, no LLM, no runners, no builds) keeps one issue per signature, label `bot-failure`, found by the body's first line `<!-- bot-failure <key> -->`. Once an hour: one listing of the label's issues, then creates and body edits only where the body changed, a dozen calls at most. No comments, ever. A closed issue is reopened when its signature recurs on a main commit made after the close.
 
