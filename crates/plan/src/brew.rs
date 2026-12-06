@@ -95,6 +95,10 @@ pub struct Rules {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_search_reach: i32,
+    /// Issue 85k (wall 27): Nether ticks with no magma cream held and no cube the cream hunt could
+    /// take seen (`cream_cubes`), after which the brewing is over; 0 is never.
+    #[serde(default)]
+    pub cream_grace_ticks: u64,
 }
 
 impl Rules {
@@ -881,6 +885,12 @@ pub struct Leg {
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
+    /// Issue 85k (wall 27): the first Nether tick the potions were asked, and whether a magma
+    /// cube or a magma cream lying was seen in the Nether since.
+    #[serde(default)]
+    pub nether_since: Option<u64>,
+    #[serde(default)]
+    pub cream_seen: bool,
     /// Issue 85c: magma cubes hunted for cream, and those no route reached.
     #[serde(default)]
     pub cream_hunts: u32,
@@ -1232,6 +1242,9 @@ impl crate::Plan {
             return None;
         }
         if in_dimension(w, "minecraft:the_nether") {
+            if let Some(t) = self.cream_grace(w, tick) {
+                return t;
+            }
             if self.potions.awaiting_cream {
                 return self.cream_wait(w, tick);
             }
@@ -1244,6 +1257,56 @@ impl crate::Plan {
             return self.bottles_leg(w, tick);
         }
         None
+    }
+
+    /// Issue 85k (wall 27): fire resistance needs magma cream, and a Nether with none to be had
+    /// held the bots for nothing. Far-fortress rods_7 (race 47537211658, 2x8): no cube in the
+    /// spawner wing, no wood for a table; the wart search, the table wait and the wood legs held
+    /// all 16 bots in the fortress to the cap and none left rods_7 (potions off, 47543007266: 5 of
+    /// 8 reached endermen). With no cream held, no cube or cream lying seen within
+    /// `cream_grace_ticks` of the first Nether ask, the brewing is over. `Some` when it ends here
+    /// (the inner `Option` is what `brew_over` hands on: the carried table).
+    fn cream_grace(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
+        if self.potions.over || self.potions.cream_seen {
+            return None;
+        }
+        // In sight only (no X-ray: `seen::entity_seen`): the server tracks cubes far past any
+        // sight, and race 47549704698 counted those, so the grace never ran out.
+        let held = craft::count(w, ItemKind::MagmaCream) > 0;
+        // A cube the cream hunt could take (`cream_cubes`: in sight, a cream size, within
+        // `cream_reach`), or cream lying in sight within it: race 47554716828 latched 15 of 16
+        // bots on cubes 70 blocks off and 40 over, across the open Nether.
+        let reach = self.potions.rules.cream_reach;
+        let seen = cream_cubes(w, reach, &[])
+            .first()
+            .map(|(d, id, size)| format!("magma cube {id} (size {size}) at {d:.0}"))
+            .or_else(|| {
+                w.entities
+                    .values()
+                    .filter(|e| !e.dead && e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
+                    .filter(|e| crate::seen::entity_seen(w, e))
+                    .find(|e| dist(w, crate::path::feet_cell(e.pos)) <= reach)
+                    .map(|e| format!("magma cream lying at {:?}", crate::path::feet_cell(e.pos)))
+            });
+        if held || seen.is_some() {
+            self.potions.cream_seen = true;
+            self.note(
+                tick,
+                "cream: a source seen, the brewing kept".to_owned(),
+                seen.unwrap_or_else(|| "magma cream held".to_owned()),
+            );
+            return None;
+        }
+        let since = *self.potions.nether_since.get_or_insert(tick);
+        let grace = self.potions.rules.cream_grace_ticks;
+        if grace == 0 || tick.saturating_sub(since) <= grace {
+            return None;
+        }
+        Some(self.brew_over(
+            w,
+            tick,
+            &format!("no magma cream held and no magma cube seen in {grace} Nether ticks"),
+        ))
     }
 
     fn brew_over(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
@@ -3427,6 +3490,47 @@ mod tests {
             .effects
             .insert("fire_resistance".to_owned(), (0, 3600));
         assert_eq!(d.step(&w, 34), (None, DrinkStatus::Done));
+    }
+
+    /// Issue 85k (wall 27): far-fortress rods_7 has no magma cube near and no wood, and the
+    /// brewing held all 16 bots of race 47537211658 in the fortress to the cap. With no cream
+    /// held and no cube or cream lying seen for `cream_grace_ticks` of Nether, the brewing is
+    /// over and noted; cream held keeps it on.
+    #[test]
+    fn no_cream_and_no_cube_seen_ends_the_brewing() {
+        let nether = || {
+            let mut w = World::new();
+            w.step(&world::Event::Packet(protocol::S2c::Login {
+                entity_id: 1,
+                view_distance: 8,
+                simulation_distance: 3,
+                dimension_type: 0,
+                dimension: "minecraft:the_nether".to_owned(),
+                game_type: 0,
+            }));
+            body_at(&mut w, false);
+            w
+        };
+        let w = nether();
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        let grace = p.potions.rules.cream_grace_ticks;
+        assert!(grace > 0, "{grace}");
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 1 + grace).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_some());
+        assert!(p.potions.over);
+        assert!(p.events_since(0).iter().any(|e| {
+            e.what
+                .starts_with("brewing over: no magma cream held and no magma cube seen")
+        }));
+
+        let mut w = nether();
+        give(&mut w, 37, ItemKind::MagmaCream, 1);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_none());
+        assert!(p.potions.cream_seen);
+        assert!(!p.potions.over);
     }
 
     fn give(w: &mut World, s: i16, k: ItemKind, n: i32) {
