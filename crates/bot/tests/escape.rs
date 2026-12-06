@@ -275,7 +275,12 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
     );
     assert_out(&e, TrapKind::Water);
     let body = e.run.world.body.unwrap();
-    assert!(body.pos[0] > -1.0, "went west at {:?}", body.pos);
+    let air: Vec<&String> = e
+        .notes
+        .iter()
+        .filter(|n| n.contains("air:") || n.contains("escape"))
+        .collect();
+    assert!(body.pos[0] > -1.0, "went west at {:?}: {air:#?}", body.pos);
     let escape: Vec<&String> = e.notes.iter().filter(|n| n.contains("water")).collect();
     assert!(
         e.notes

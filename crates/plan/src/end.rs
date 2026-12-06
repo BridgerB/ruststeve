@@ -3165,7 +3165,13 @@ impl Plan {
         // Shut over the eye only: a sealed pool deeper down is the escape's to rise in and dig
         // its lid (`a_shaft_under_a_lid_is_dug_out_of`) until the air runs short.
         let roofed_now = side == "air" && wet && solid(w, (eye.0, eye.1 + 1, eye.2));
-        if cloud || !((wet && (short || roofed_now)) || hit) {
+        // Held while its own work is in hand: a body let sink to the floor or down a route
+        // leaves the shut cell a cell or two over the eye, and dropping the guard there handed
+        // the body back to a swim up under the roof (the guard and the walker in turn, stuck).
+        let in_hand = side == "air"
+            && wet
+            && (self.end.drown_route.is_some() || self.end.drown_dig.is_some());
+        if cloud || !((wet && (short || roofed_now || in_hand)) || hit) {
             self.end.drown_dig = None;
             self.end.drowning = false;
             self.end.drown_side = None;
@@ -3276,6 +3282,7 @@ impl Plan {
                 f64::from(w.player.yaw),
             ));
         }
+        self.end.drown_route = None;
         if roofed {
             self.note(
                 tick,
