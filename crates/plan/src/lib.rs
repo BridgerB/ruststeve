@@ -5596,10 +5596,17 @@ impl Plan {
     /// nearer); under the sky, or with every heading given up, `None` and the choice waits as
     /// before.
     pub fn wood_climb(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if world::stage::open_sky(w) {
+        if !world::stage::open_sky(w) {
+            return self.stairs_to_surface_for(w, WOOD_CLIMB_WHY, tick);
+        }
+        // fx-idle (#174): under the open sky at the floor of a pit (a badlands canyon), once a
+        // relocation has been tried and still nothing has a way, stairs up out of it. Race
+        // 47626280828's rs-l03-b00 spawned at (-6, 58, 9) in a terracotta canyon, walls four and
+        // more over the feet on every side, and waited 24,000 ticks with 0 walks.
+        if self.relocations == 0 {
             return None;
         }
-        self.stairs_to_surface_for(w, WOOD_CLIMB_WHY, tick)
+        self.stairs_to_surface_for(w, WOOD_PIT_WHY, tick)
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -8823,6 +8830,10 @@ pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to 
 /// The wood choice's climb's reason (fx-stall, #174): no log and no explore leg with a way under
 /// rock. Counted in the ledger.
 pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: up to the open sky";
+/// The same climb under the open sky (fx-idle, #174): a relocation tried and still no log and no
+/// explore leg with a way, so the feet are at the floor of a pit. Counted in the ledger.
+pub const WOOD_PIT_WHY: &str =
+    "no log and no explore with a way after a relocation, under the sky: stairs up out of the pit";
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {

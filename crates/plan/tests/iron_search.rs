@@ -1054,6 +1054,17 @@ fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
     place_body(&mut w, [0.5, 64.0, 0.5]);
     let mut p = Plan::new(Aim::Race);
     assert!(p.wood_climb(&w, 20).is_none());
+    // fx-idle (#174): under the sky after a relocation (rs-l03-b00 in a badlands canyon), stairs
+    // up out of the pit, with their own reason.
+    p.relocations = 1;
+    let t = p.wood_climb(&w, 30);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("stairs up toward the surface at")
+                && e.why == plan::WOOD_PIT_WHY)
+    );
 }
 
 /// fx-stall: the leaves that never took the table (the scoop, the climb before the cast, the
