@@ -12,8 +12,12 @@ use crate::path;
 /// Sticks one ladder craft takes (the `ladder` recipe: 7 sticks make 3, crates/data/src/
 /// generated/recipes.rs).
 pub const STICKS_PER_CRAFT: i32 = 7;
-/// Sticks kept back from the ladders: two stone pickaxes' worth (2 each) and a torch's.
-pub const STICKS_KEPT: i32 = 5;
+/// Sticks kept back from the ladders: six stone pickaxes' worth (2 each), a run's pickaxes
+/// (fx-stall, docs/problems/pickaxe-reserve.md): race 47626280828's 112 bots made 555 stone
+/// pickaxes, about five a bot, and 27 of its 31 long spans with no pickaxe held began after 14
+/// to 44 sticks had gone into ladders, with 0 or 1 left. It was 5, and only the row's first
+/// craft asked it.
+pub const STICKS_KEPT: i32 = 12;
 /// Ticks before the row is asked again once it could not be made.
 pub const RETRY_TICKS: u64 = 2400;
 
@@ -39,11 +43,18 @@ pub fn sticks_makeable(w: &World) -> i32 {
     craft::count(w, ItemKind::Stick) + 2 * planks + 8 * logs
 }
 
+/// Whether the pack's wood makes a ladder craft's sticks over the kept ones. Asked before every
+/// craft of the row, not only its first: the row makes six (two crafts, 14 sticks), so a gate
+/// on its start alone let it take the kept sticks too.
+pub fn craft_fits(w: &World) -> bool {
+    sticks_makeable(w) >= STICKS_PER_CRAFT + STICKS_KEPT
+}
+
 /// Whether ladders are due: climbing on, under `path::LADDER_MIN` held, a table at hand, and the
 /// pack's wood makes a craft's sticks over the kept ones.
 pub fn due(w: &World, table_near: bool) -> bool {
     path::CLIMB_ON
         && table_near
         && craft::count(w, ItemKind::Ladder) < path::LADDER_MIN
-        && sticks_makeable(w) >= STICKS_PER_CRAFT + STICKS_KEPT
+        && craft_fits(w)
 }
