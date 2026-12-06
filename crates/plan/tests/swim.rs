@@ -474,8 +474,10 @@ fn a_swim_back_down_a_step_centres_the_body_over_it() {
     // stepping down off a ledge stops just over its edge, the box (0.6 wide) still on the ledge's
     // floor, and only sinks once pressed over the middle of the cell below. A ledge of water at
     // (7, 51 to 53, 9) on stone (7, 50, 9); the well (8, 50 to 53, 9) beside it; the tunnel
-    // (8, 50, 10) water under (8, 51, 10) air. Stone over all at y 54.
-    let mut w = world([7.5, 51.0, 9.5]);
+    // (8, 50, 10) water under (8, 51, 10) air. Stone over all at y 54. The body where bot 6 stood
+    // (read with `why` at tick 24320: x -141.80 in column -142, the box on the stone of column
+    // -143 at feet 10.00): in the well's column, 0.45 off its middle, on the ledge's floor.
+    let mut w = world([8.05, 51.0, 9.5]);
     for y in 51..=53 {
         set(&mut w, (7, y, 9), BlockKind::Water);
     }
