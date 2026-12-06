@@ -45,8 +45,20 @@ Ten of the 11 drowned bots began their last escape as "its stairs cut into water
 - Before any dig, it swims a cell sideways to a side its body fits through with air over it. Noted "air: swim to the air beside at …".
 - The End's rule is unchanged: low air only (race 46103123144).
 
+## Cause 3: after the first fix, the dig up is still afloat and still blind to the way back (issues 170, 176)
+
+With cause 2's fix on (race 47653656184, cold, stone_pickaxe snapshot of lane 4), **bot 2** still drowned at gear. Its strip at (4, 14..15, 14 → 10) broke into an aquifer (x 1..5, y 14..19, z 4..10) with stone over all of it at y 20; read with `why` at ticks 20180, 20380 and 20680 (probe 47679703297). The guard fired early at 300 air as cause 2's fix meant it to. With no air on a side one cell up, it dug up: (4, 16, 9), then (4, 18, 9) from 20380 to 20700, 320 ticks for one stone. Then it began (4, 19, 9) and drowned. Two things were wrong:
+
+1. **The jump held through the dig.** The body stayed afloat, so every break was 25 times slower (5 for the water, 5 off the ground). It had a floor a cell under its feet. On the floor the factor is 5: about 60 ticks for stone with a stone pickaxe.
+2. **Up was the wrong way.** The pool was sealed, so no dig upward could reach air within a breath. Its own tunnel, with water on the floor and air at head height (4, 15, 10), was one cell down and one cell south. The side rule looks only one cell up beside the eye, so it never saw the tunnel.
+
+**Fix** (`end::Plan::drown_guard`):
+- With no air straight up (a shut cell over the eye, or water that ends at rock), the guard fires at any air. Its first move is `end::nearest_air`: a breadth-first search for the feet through water and air cells joined to the body's own, to a cell with air over it. The search reaches at most 15 cells, and no further than the air left at 20 ticks a cell. It swims there, sinking, rising or going forward. Noted "air: swim back to the air at …". Only cells joined to the body are walked, so each one shows a face: no X-ray.
+- A dig up with a floor within two cells lets go of the jump, so the body lands first. Noted "air: dig from the floor, not afloat, at …".
+
 ## Tests
 
+- `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`.
 - `plan::escape` unit tests: `a_roof_two_over_the_water_is_the_lifts_lid`, `feet_on_the_floor_of_water_a_cell_deep_are_under_the_lift`.
 - `bot/tests/escape.rs`, in the sim: `water_a_cell_deep_under_a_roof_is_climbed_out_of`, `shut_over_the_eye_the_air_beside_is_swum_to`. The ordinary walker climbs out of still source water a cell deep before any trap fires, so the rise is tested on the escape itself: `plan/tests/water_escape.rs`, `flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank` (water at level 3, as lane 5 bot 2 had).
 
