@@ -9,7 +9,7 @@
 # from its own furthest snapshot, until every seed wins or stalls or `legs` is reached. The
 # choices are made by the seed-relay binary (crates/xtask/src/bin/seed-relay.rs).
 name: race
-run-name: "race: ${{ inputs.lanes }} lanes x ${{ inputs.bots }} bots, ${{ inputs.start }}, cap ${{ inputs.cap }}, goal ${{ inputs.goal }}, hold ${{ inputs.hold }}${{ inputs.seed != '' && format(', seed {0}', inputs.seed) || '' }}${{ inputs.relay == 'true' && format(', relay leg {0}/{1}', inputs.leg, inputs.legs) || '' }}"
+run-name: "race: ${{ inputs.lanes }} lanes x ${{ inputs.bots }} bots, ${{ inputs.start }}, cap ${{ inputs.cap }}, goal ${{ inputs.goal }}, hold ${{ inputs.hold }}${{ inputs.wide == 'true' && ', wide' || '' }}${{ inputs.seed != '' && format(', seed {0}', inputs.seed) || '' }}${{ inputs.relay == 'true' && format(', relay leg {0}/{1}', inputs.leg, inputs.legs) || '' }}"
 
 on:
   workflow_dispatch:
@@ -61,6 +61,9 @@ on:
         default: "60"
       scoreboard:
         description: The nightly like-for-like race (hal's tracker loop dispatches it; Trends draws it as its own line) - true or false
+        default: "false"
+      wide:
+        description: A Phase B wide run (hal's tracker loop dispatches them; the Road's default view and the auto-issues) - true or false
         default: "false"
 
 permissions:
@@ -639,6 +642,7 @@ jobs:
           IN_RELAY: ${{ inputs.relay }}
           IN_LEG: ${{ inputs.leg }}
           IN_SCOREBOARD: ${{ inputs.scoreboard }}
+          IN_WIDE: ${{ inputs.wide }}
           IN_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -664,6 +668,7 @@ jobs:
             echo "relay = $(q "$IN_RELAY")"
             echo "leg = $(q "$IN_LEG")"
             echo "scoreboard = $(q "$IN_SCOREBOARD")"
+            echo "wide = $(q "$IN_WIDE")"
           } > "race-inputs-${{ github.run_id }}.toml"
           cat "race-inputs-${{ github.run_id }}.toml"
           # Batches, cases, ledgers, senses and moments (all small): recordings stay in the lane artifacts.
@@ -682,6 +687,18 @@ jobs:
             tar --zstd -C "$(dirname "$d")" -cf "$f" "$stage"
             snaps+=("$f")
           done
+          # The triage (Phase B, results triage, brain/ruststeve/design/triage.md): every bot
+          # short of the win by signature, with the snapshot from before its wall, named from
+          # this release's snapshot assets (a stage's and a stuck bot's, named above). A
+          # failure never costs the batches.
+          printf '%s\n' "${snaps[@]}" > snapshot-assets.txt
+          triage=()
+          if cargo run -q --locked --release -p results -- triage --run "${{ github.run_id }}" --lanes lanes.toml \
+            --assets snapshot-assets.txt --out "triage-${{ github.run_id }}.toml" lanes >> summary.md; then
+            triage=("triage-${{ github.run_id }}.toml")
+          else
+            echo "::warning::results triage failed; no triage file for this race"
+          fi
           # The release was opened by the lanes job (issue 16e); an older run without it is made here.
           # `gh release view` once said a release that existed was missing (its error thrown away),
           # and the create after it failed 422 "tag_name already exists" (races 46812595637,
@@ -731,7 +748,7 @@ jobs:
           retry ensure_release
           rows=()
           if [ -f "seed-rows-${{ github.run_id }}.toml" ]; then rows=("seed-rows-${{ github.run_id }}.toml"); fi
-          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${snaps[@]}" --clobber
+          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${triage[@]}" "${snaps[@]}" --clobber
           retry gh release edit "$tag" --title "race ${{ github.run_id }} (${{ inputs.start }}, $(git rev-parse --short HEAD))" \
             --notes-file summary.md
 

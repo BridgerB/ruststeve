@@ -85,7 +85,8 @@ fn names(f: &BTreeMap<String, String>) -> Result<Vec<String>, String> {
 }
 
 /// The seeds a `seed` input names: empty is the race seed (today's race), `all` every seed, else
-/// a name or a comma-separated list of names, each in config/seeds.toml.
+/// a name or a comma-separated list of names, each in config/seeds.toml or a fresh world's
+/// `fresh-<n>` (`results::config::fresh_value`, Phase B's wide runs).
 fn select(names: &[String], input: &str) -> Result<Vec<String>, String> {
     let input = input.trim();
     if input.is_empty() {
@@ -96,7 +97,7 @@ fn select(names: &[String], input: &str) -> Result<Vec<String>, String> {
     }
     let mut out: Vec<String> = Vec::new();
     for name in input.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-        if !names.iter().any(|n| n == name) {
+        if !names.iter().any(|n| n == name) && results::config::fresh_value(name).is_none() {
             return Err(format!(
                 "seed {name:?} is not in config/seeds.toml ({})",
                 names.join(", ")
@@ -599,6 +600,13 @@ mod tests {
         );
         assert!(select(&n, "moon").is_err());
         assert!(select(&n, ",").is_err());
+        // A fresh world (Phase B): its number is its value, never in config/seeds.toml.
+        assert_eq!(
+            select(&n, "desert,fresh-8675309").expect("fresh"),
+            ["desert", "fresh-8675309"]
+        );
+        assert!(select(&n, "fresh-").is_err());
+        assert!(select(&n, "fresh-x1").is_err());
     }
 
     /// Today's race: no seed, no snapshot, one seed's lanes numbered from 0.
