@@ -46,6 +46,13 @@ pub const PROGRESS: f64 = 0.05;
 pub const SEARCH_EVERY_TICKS: u64 = 20;
 /// How far on the plane a wall is notched into when there is no bank (`notch-radius`).
 pub const NOTCH_RADIUS: i32 = 4;
+/// Issue 73: no bank within `BANK_RADIUS` and no notch: the nearest standable dry cell within
+/// this many on the plane, swum to. The wood explore's leg runs `EXPLORE_DISTANCE` 48 ahead (as
+/// far again aside at most) and the soak trap cuts it 600 ticks in (about 30 to 60 blocks at
+/// 0.05 to 0.1 a tick), so the shore a leg left is inside 64. Before it, a bot 32 blocks out
+/// trod water in place for the rest of its run (races 47493236587 and 47493239148, near-wreck:
+/// 12 of 28 bots, about 20,000 ticks each).
+pub const FAR_BANK_RADIUS: i32 = 64;
 /// How far a lava flee looks for footing (`flee-radius`).
 pub const FLEE_RADIUS: i32 = 6;
 /// How far a fire escape looks for footing: a step or two.
@@ -289,7 +296,9 @@ impl Traps {
         // Issue 71: a route may swim; afloat with the eyes out and swimming on is no trap (the
         // eyes under still are, and the air rule watches the air).
         let swim_on = !body.eye_in_water && body.vel[0].hypot(body.vel[2]) >= SWIM_PACE;
-        let floating = afloat(w, body);
+        // Issue 73: seated in a boat the feet are over water but the body is dry; a ride is no
+        // trap, and a ride of 600 ticks would spring the soak trap mid-crossing.
+        let floating = w.riding.is_none() && afloat(w, body);
         self.swimming = if floating && swim_on {
             self.swimming + 1
         } else {
@@ -306,7 +315,7 @@ impl Traps {
         // Cleared only by dry land: a bob out of the water at the surface holds the count.
         self.soaked = if self.dry > 0 {
             0
-        } else if body.in_water || floating {
+        } else if (body.in_water && w.riding.is_none()) || floating {
             self.soaked + 1
         } else {
             self.soaked
@@ -367,6 +376,12 @@ pub struct Escape {
     /// How many long-escape reports the planner has written (one each `ESCAPE_REPORT_TICKS`).
     #[serde(default)]
     pub reports: u64,
+    /// Far banks chosen (issue 73: none within `BANK_RADIUS`, no notch), and searches that found
+    /// none and swam on: counted in the report, so the ledger shows the path firing.
+    #[serde(default)]
+    pub far: u32,
+    #[serde(default)]
+    pub swum_on: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -508,6 +523,8 @@ impl Escape {
             sealed_at: 0,
             trail: Vec::new(),
             reports: 0,
+            far: 0,
+            swum_on: 0,
             door: None,
             health: w.player.health,
         }
@@ -540,6 +557,21 @@ impl Escape {
         self.footing(
             w,
             around(feet, BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE),
+        )
+    }
+
+    /// The nearest standable dry cell past `BANK_RADIUS` and within `FAR_BANK_RADIUS`, at the
+    /// bank's heights. A standable cell has air over its floor, so its top face is seen: no
+    /// X-ray.
+    fn far_bank(&self, w: &World, feet: Cell) -> Option<Cell> {
+        let top = surface(w, feet);
+        let near = BANK_RADIUS * BANK_RADIUS;
+        self.footing(
+            w,
+            around(feet, FAR_BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE)
+                .into_iter()
+                .filter(|(x, _, z)| (x - feet.0).pow(2) + (z - feet.2).pow(2) > near)
+                .collect(),
         )
     }
 
@@ -602,10 +634,12 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
+            self.far,
+            self.swum_on,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -841,17 +875,30 @@ impl Escape {
                 // Popped from the end: the head-height cell first, then the feet's.
                 self.queue = dig;
             }
+            // Issue 73: nothing near: the nearest dry cell within `FAR_BANK_RADIUS`, swum to.
+            let far = (self.target.is_none() && self.kind == TrapKind::Water)
+                .then(|| self.far_bank(w, feet))
+                .flatten();
+            if let Some(c) = far {
+                self.far += 1;
+                self.target = Some(c);
+            } else if self.target.is_none() && self.kind == TrapKind::Water {
+                self.swum_on += 1;
+            }
             let found = match self.target {
+                Some(t) if far.is_some() => format!("far bank {t:?} from {feet:?}"),
                 Some(t) => format!("target {t:?} from {feet:?}, {} queued", self.queue.len()),
                 None => format!("no bank or notch from {feet:?}"),
             };
             self.trail(tick, found);
         }
         let Some(target) = self.target else {
-            // Nowhere yet: rise, and keep going the way the body faces.
+            // Nowhere yet: rise, and keep going the way the body faces. In water too (issue 73):
+            // treading in place 64 blocks from any dry cell seen was the rest of the run; swum
+            // on, new ground comes into view.
             return (
                 Controls {
-                    forward: self.kind != TrapKind::Water,
+                    forward: true,
                     jump: true,
                     sneak: false,
                     yaw: self.yaw,
