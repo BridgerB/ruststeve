@@ -49,6 +49,8 @@ fn table() -> Arc<make::Table> {
     .unwrap_or_default();
     let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
     let mut t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    // goals.toml has the barter off since #82 was parked; its rows are tested switched on.
+    t.barter.enabled = true;
     // The stand's rows are tested with the stand on; goals.toml barters open (wall 16).
     t.barter.stand = true;
     Arc::new(t)
@@ -1806,6 +1808,8 @@ fn goals_toml_barters_open() {
     .unwrap_or_default();
     let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
     let t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+    // #82 parked: the barter is off on main by default (the judge's deaths 12 vs 9).
+    assert!(!t.barter.enabled);
     assert!(!t.barter.stand);
     assert!(t.barter.open_reach <= t.barter.hand_reach);
     assert!(t.barter.open_walks > 0);

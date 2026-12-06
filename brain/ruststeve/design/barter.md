@@ -6,7 +6,7 @@ tags: [plan, pearls, piglins, barter, gold, rules]
 aliases: [barter, barter_step, piglin trade, window stand, golden boots, Task::Give]
 status: draft
 lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@0ecbd7bb
+verifiedAgainst: ruststeve@d05f168a
 sourceRefs:
   - "ruststeve:crates/plan/src/barter.rs#pub fn barter_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
   - "ruststeve:crates/plan/src/barter.rs#pub fn dig_guard(w: &World, c: [i32; 3], feet: [f64; 3], r: &BarterRules) -> Option<(i32, f64)> {"
@@ -53,7 +53,7 @@ A barter craft waits `craft_settle_ticks` after two failed tasks in a row and no
 
 Seen gold with no walk to it, within `gather_cut_reach` on the plane, is cut toward (`gather_cut`, wall 30; `barter gather cut toward`), at most `gather_cuts` cuts a cell, but only once the stage reaches `rods_7` (wall 35; `barter gather cut held: before the rods`): before the rods the fortress comes first, and the sim's real Nether exit spent its 12,000 ticks on 11 cuts and never reached the bricks (probe 47607101495).
 
-**Measured (parked, 2026-12-06).** From typecraft `rods_7`, barter on reached `pearls_12` in 0 of 18 real runs (cap 72,000 x16, 144,000 x2) and off in 0 of 16, so the issue's median comparison has no reachers on either side; the record and the named dependency are in `docs/problems/barter.md`.
+**Measured (parked, 2026-12-06).** From typecraft `rods_7`, barter on reached `pearls_12` in 0 of 18 real runs (cap 72,000 x16, 144,000 x2) and off in 0 of 16, so the issue's median comparison has no reachers on either side; the record and the named dependency are in `docs/problems/barter.md`. So `[barter] enabled` is **off** in `config/goals.toml` by default (the director, 2026-12-06): `barter_step` returns before any row, and `structures` treats no bot as barter-ready; the tests switch it on.
 
 **The race gate: `[barter] dig_gold` is on (2026-12-01).** The gold memory held before gen-xray was recorded under the old neighbour rule (a face next to any air, sealed pockets too: wall 2); a far-fortress bot remembered 3,900 to 7,100 ores by the end of a run, many of them only by sealed-pocket faces (probe 46184708796). gen-xray's seen rule (main b310d7d3, PR #95) admits a new sighting only from a source that saw it, and gen-seeded (PR #101) keeps a snapshot's seeded sightings out of every index (`in_column` included) until a source of this run admits them. With both in main, `seen_gold` offers seen gold only, so the switch is on in goals.toml. Off, `barter_survey` offers nothing: the barter trades only gold in hand, and a barter with no gold ends `barter end: out` with "no gold in hand, dig off" (test `with_dig_gold_off_only_gold_in_hand_is_traded`, on a table with the switch off).
 

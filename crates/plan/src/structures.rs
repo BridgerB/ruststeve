@@ -1003,7 +1003,10 @@ impl Plan {
         {
             return chosen;
         }
-        let want = Want::of(&rules, w);
+        let mut want = Want::of(&rules, w);
+        // With the barter switched off (#82 parked) no bot is barter-ready: the bastion's bar
+        // stays as the detour rows have it.
+        want.barter &= self.barter_rules().enabled;
         // A bot that turns barter-ready (or stops being) weighs the barter's structures again:
         // a bastion refused before the boots were made is a different question after.
         if want.barter != self.structures.barter_ready {
