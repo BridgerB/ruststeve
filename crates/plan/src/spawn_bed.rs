@@ -73,6 +73,8 @@ pub struct SpawnBed {
     pub crafts: u32,
     /// The bed at the work found gone (noted once a bed).
     pub gone: bool,
+    /// The day a lone bed was kept in hand for the night, not put down (noted once a day).
+    pub carried_noted: Option<i64>,
 }
 
 fn centre(c: Cell) -> [f64; 3] {
@@ -240,6 +242,28 @@ impl Plan {
         if (body.pos[1].floor() as i32) < line {
             return None;
         }
+        // A lone bed is carried, the night's bed wherever the dark finds the bot (it sets the
+        // respawn point there, at the work); the work's bed is put down by day only with a second
+        // bed or three wool of one colour for one (issue 79, races 47542456816 and 47524667413:
+        // 4 of 5 beds made went down by day, and at night 3 had no way back to them).
+        let beds: i32 = crate::held(w)
+            .iter()
+            .filter(|(k, _)| crate::bed::is_bed_item(**k))
+            .map(|(_, n)| *n)
+            .sum();
+        let spare = crate::bed::wool_held(w).is_some_and(|(_, n)| n >= crate::bed::WOOL_PER_BED);
+        if beds < 2 && !spare {
+            let day = w.day_count();
+            if self.recover.spawn_bed.carried_noted != day {
+                self.recover.spawn_bed.carried_noted = day;
+                self.note(
+                    tick,
+                    "bed at the work: a lone bed carried for the night".to_owned(),
+                    "no second bed and no three wool for one: the night's bed sets the respawn point where the dark finds the bot".to_owned(),
+                );
+            }
+            return None;
+        }
         let (foot, head, yaw) = spot(w, bed_rules)?;
         self.beds.face = Some(yaw);
         self.recover.spawn_bed.stage = Stage::Settle {
@@ -273,7 +297,20 @@ impl Plan {
             self.spawn_bed_failed(w, tick, "no bed held".to_owned());
             return None;
         };
-        if tick < since + bed_rules.settle_ticks || !self.spawn_bed_hands_free(w) {
+        if tick < since + bed_rules.settle_ticks {
+            return Some(Task::Idle);
+        }
+        if !self.spawn_bed_hands_free(w) {
+            // A window left open (race 47563644720 shore: a craft failed StaleWindow, and the
+            // bed's wait for free hands held the bot idle 24,000 ticks): closed, and the wait capped.
+            if crate::bed::close_stale_window(self, w, tick) {
+                return Some(Task::Idle);
+            }
+            if tick > since + crate::bed::settle_cap(bed_rules) {
+                self.beds.face = None;
+                self.spawn_bed_failed(w, tick, "the hands never came free".to_owned());
+                return None;
+            }
             return Some(Task::Idle);
         }
         match crate::hold::toward(w, bed) {
@@ -411,8 +448,9 @@ impl Plan {
     /// 47284158065 had 4 of 24 bots holding 3 to 6 wool of one colour past it, with no craft
     /// begun (rs-l01-b00: 3 white at 5,640, stone pickaxe at 6,700, no bed in 72,000 ticks).
     fn spawn_bed_craft(&mut self, w: &World, bed_rules: &BedRules, tick: u64) -> Option<Task> {
+        // The work's bed standing, a second is made to carry (issue 79, race 47524667413 shore: the
+        // work's bed had no way to it from the mine on the second night, three wool held).
         if self.recover.spawn_bed.over
-            || self.recover.spawn_bed.at.is_some()
             || !overworld(w)
             || self.stash.legs.contains(&"nether".to_owned())
             || bed_held(w).is_some()
@@ -434,11 +472,20 @@ impl Plan {
         let t = self.bed_day(w, tick)?;
         self.recover.spawn_bed.crafts += 1;
         let n = self.recover.spawn_bed.crafts;
-        self.note(
-            tick,
-            "bed at the work: the bed's craft from wool held".to_owned(),
-            format!("three wool of one colour held past the wood gather; step {n}"),
-        );
+        match self.recover.spawn_bed.at {
+            Some((foot, _)) => self.note(
+                tick,
+                "bed: a second bed to carry, from wool held".to_owned(),
+                format!(
+                    "the work's bed stands at {foot:?}; three wool of one colour held; step {n}"
+                ),
+            ),
+            None => self.note(
+                tick,
+                "bed at the work: the bed's craft from wool held".to_owned(),
+                format!("three wool of one colour held past the wood gather; step {n}"),
+            ),
+        }
         Some(t)
     }
 

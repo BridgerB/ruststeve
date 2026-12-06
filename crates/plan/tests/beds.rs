@@ -162,6 +162,13 @@ impl Server {
                     }));
                 }
             }
+            // Any other block dug is air after (the bed's spot dug out).
+            if !bed::is_bed_block(k) {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: c,
+                    state: state(BlockKind::Air),
+                }));
+            }
             if let Some(item) = k.and_then(|k| ItemKind::from_name(k.name()?)) {
                 give(w, 37, item, 1);
             }
@@ -457,6 +464,40 @@ fn by_day_a_seen_unsheared_sheep_is_hunted_for_wool() {
     assert_eq!(p.beds.wool_hunts, 1);
 }
 
+/// A food hunt of a sheep (nothing edible held) picks up the wool with the meat while a bed is
+/// wanted (race 47515635226: four food kills of sheep, two wool, no bed).
+#[test]
+fn a_food_hunt_of_a_sheep_picks_up_its_wool_too() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(1_000);
+    w.player.food = Some(20);
+    add_mob(&mut w, 60, EntityKind::Sheep, [6.5, 64.0, 0.5]);
+    w.step(&Event::Packet(S2c::SetEntityData {
+        id: 60,
+        entries: vec![(rules.wool_index, MetaValue::Byte(14))],
+    }));
+    for _ in 0..64 {
+        w.look_round();
+    }
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(
+            &all,
+            ": bed: the food hunt of sheep 60 picks up its RedWool too ("
+        ),
+        "{all:#?}"
+    );
+    assert_eq!(p.beds.food_wool, 1);
+}
+
 /// Three white wool and a log held by day: the needs planner's way to the bed begins (planks
 /// first, no table near).
 #[test]
@@ -491,6 +532,17 @@ fn the_rules_read_the_jar() {
     assert_eq!(bed::bed_of(ItemKind::BlackWool), Some(ItemKind::BlackBed));
     assert!(bed::is_bed_block(Some(BlockKind::RedBed)));
     assert!(!bed::is_bed_block(Some(BlockKind::RedWool)));
+}
+
+/// The judge's switch (issue 79): on in the compiled file and when absent, off when said.
+#[test]
+fn the_beds_switch_reads_on_by_default_and_off_when_said() {
+    assert!(BedRules::compiled().unwrap().enabled);
+    assert!(bed::beds_on());
+    let off = bed::BED_TOML.replace("enabled = true", "enabled = false");
+    assert!(!BedRules::parse(&off).unwrap().enabled);
+    let absent = bed::BED_TOML.replace("enabled = true", "");
+    assert!(BedRules::parse(&absent).unwrap().enabled);
 }
 
 /// The server's sleep count, read off the action bar.
@@ -659,4 +711,117 @@ fn the_table_is_kept_for_the_bed_only_when_the_pack_makes_it() {
     w.inventory.slots.remove(&37);
     give(&mut w, 37, ItemKind::WhiteWool, 2);
     assert!(!bed::bed_makeable(&table, &w));
+}
+
+/// Three white wool and logs held at dusk, inside the margin, under the race plan: the bed's
+/// craft begins at the goal's choice (issue 79: race 47536513722 shore held five wool at day
+/// time 10,679 and had no bed by the dark).
+#[test]
+fn at_dusk_held_wool_is_crafted_into_the_bed_at_the_goals_choice() {
+    let mut w = world(12_000);
+    give(&mut w, 37, ItemKind::WhiteWool, 3);
+    give(&mut w, 38, ItemKind::OakLog, 2);
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 3);
+    let all = notes(&p);
+    assert!(
+        has(&all, ": bed: the bed's step at the goal's choice ("),
+        "{all:#?}"
+    );
+    assert!(has(&all, ": bed: craft "), "{all:#?}");
+    assert!(p.beds.by_day >= 1, "{all:#?}");
+}
+
+/// The night's last try is the use: its answer, the sleep, is still read (race 47554360671
+/// typecraft: the cap gave up on the use's own step and the hut's walk woke the bot).
+#[test]
+fn the_last_try_of_the_night_still_sleeps() {
+    let rules = BedRules::compiled().unwrap();
+    let mut w = world(13_000);
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    let mut p = race_plan();
+    p.beds.night = w.day_count();
+    p.beds.tries = rules.tries - 2;
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 40);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: use at "), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert!(!has(&all, ": bed: none tonight ("), "{all:#?}");
+    assert_eq!(p.beds.sleeps, 1);
+}
+
+/// A window left open at night (a craft that failed `StaleWindow`): the bed's settle closes it
+/// and the bed is placed and slept in (race 47563644720 shore: idle the whole night behind it).
+#[test]
+fn a_window_left_open_is_closed_and_the_bed_slept_in() {
+    let mut w = world(13_000);
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    w.window = Some(world::Window {
+        id: 3,
+        menu: 12,
+        size: 46,
+        ..world::Window::default()
+    });
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 60);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: a window left open closed ("), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert_eq!(p.beds.sleeps, 1);
+}
+
+/// At night in a one-cell shaft of stone (a mine's stairs): no 2x1 in reach, so the spot is dug
+/// out beside the feet and the bed placed and slept in (races 47574056073 and 47574059023: two
+/// beds held, no night slept, "no free 2x1 on solid floor in reach").
+#[test]
+fn with_no_spot_in_reach_one_is_dug_out_and_slept_in() {
+    let mut w = world(13_000);
+    for x in -4..=4 {
+        for z in -4..=4 {
+            for y in 64..=67 {
+                if (x, z) == (0, 0) && y <= 65 {
+                    continue;
+                }
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (x, y, z),
+                    state: state(BlockKind::Stone),
+                }));
+            }
+        }
+    }
+    give(&mut w, 36, ItemKind::WhiteBed, 1);
+    give(&mut w, 38, ItemKind::StonePickaxe, 1);
+    let mut p = race_plan();
+    let mut s = Server {
+        players: 1,
+        refuse: None,
+        acts: Vec::new(),
+        yaw: 0.0,
+    };
+    run(&mut w, &mut p, &mut s, 0, 120);
+    let all = notes(&p);
+    assert!(has(&all, ": bed: a spot dug out, "), "{all:#?}");
+    assert!(has(&all, ": bed: asleep at Some("), "{all:#?}");
+    assert!(
+        p.beds.carved >= 1 && p.beds.carved <= bed::CARVE_DIGS,
+        "{all:#?}"
+    );
 }

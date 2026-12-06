@@ -5,8 +5,8 @@ type: reference
 tags: [parity, sim, measurement, capture, moments, real]
 aliases: [barter rows, p01-barter-hand, piglin rows, barter script, b01-bow-still, b02-bow-walk, bowmob script, walk rows, arrowed, p03 rows, strafe rows, keys script, position tolerance, position_tolerance, compare_within, end rows, e03-strike, crystal script, lift, summon_nbt, report rows, eye rows, y01-throw, y02-fetch, stronghold field, eye class, burrow rows, e04-mouth, fill rows, trace, enderman rows, frozen row, stare row, difficulty rows, drown rows, fire rows, lava rows, eat rows, cow rows, breathe, dig rows, craft rows, give, random drops, parity table, parity report, moments, capture, captured world, landings, outcome class, tolerance, moments compare, parity.yml, simrace, simrace.yml]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@8473e0bb
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@e130fe54
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/capture.rs#fn capture(a: &Args) -> Result<(), String> {"
   - "ruststeve:crates/bot/src/bin/moments.rs#/// script saw, so when a peaceful heal lands (every 20 ticks) cannot flip it."
@@ -140,6 +140,9 @@ Issue 13a's 9 smelting rows (`smelt:<take>`, [[smelting]]) found the bot's tick 
 - Unverified until their parity run.
 ## Food rows (issue 78)
 - `f01-fish` and `f02-crop` on landing 3, 40 off its centre (`docs/problems/food.md`). `f01-fish`: a rod given, a basin of water from 2 to 12 east; script `fish:<at>:<yaw>:<pitch>` casts at tick `at` and reels once on the bot's own bobber's bite ([[entities-and-inventory]]); the catch is the class's inventory. `f02-crop`: wheat at age 0 on farmland east of the feet, bone meal used on it by `light:`; the report's cell lines give the age before and after. The model has no fishing and no bonemeal: both rows are read from the real side and run with `only` and `tolerance`.
+
+## Bed rows (issue 79)
+`z01-bed-sleep` (a white bed on a stone floor at day time 14,000, used on its head: asleep) and `z02-bed-zombie` (the same with a zombie, no AI, 3 east of the head at normal difficulty: refused `not_safe`). A row's `time` is `time set` by RCON in real and the model's clock in sim; timed rows run alone after the others (the clock is the level's, and one sleeper among several players skips no night). The class gains `asleep` (the sleeping pose or pos) and `bed_said` (the last bed refusal's key). `TOLERANCE` 206. See [[beds]].
 
 ## See also
 - [[server-model]] - what the model models.
