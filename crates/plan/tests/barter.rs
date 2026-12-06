@@ -2187,6 +2187,34 @@ fn short_of_the_carry_a_seen_hoglin_is_hunted_before_a_leg() {
 }
 
 #[test]
+fn with_no_food_for_a_leg_a_hoglin_is_looked_for_to_the_starving_radius() {
+    // Wall 34 (judge race 47584311812 lane 1): a hoglin 30 off is past the hunt radius (24).
+    // With 18 points (a leg's 12 held) it is only noted; with 6 (no leg) it is hunted.
+    let far = [
+        f64::from(B[0]) + 30.5,
+        f64::from(B[1]),
+        f64::from(B[2]) + 0.5,
+    ];
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    add(&mut w, 80, EntityKind::Hoglin, far);
+    p.barter_step(&w, 200);
+    assert!(!matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter search food: hoglin 80 past the radius"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    let mut w = floor_world(B);
+    let mut p = search_planner(&mut w);
+    w.inventory.slots.insert(19, (ItemKind::CookedMutton, 1));
+    add(&mut w, 80, EntityKind::Hoglin, far);
+    p.barter_step(&w, 200);
+    assert!(matches!(p.task, Task::Hunt(_)), "{:?}", notes(&p));
+}
+
+#[test]
 fn no_search_with_a_bastion_seen_without_rods_or_switched_off() {
     // A bastion seen: the walk to it, not the search.
     let mut w = bastion_world();

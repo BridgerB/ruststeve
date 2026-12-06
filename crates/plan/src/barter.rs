@@ -1657,6 +1657,13 @@ impl Plan {
                 return Some(Controls::default());
             }
         }
+        // Wall 34: with no food for a leg, the starving radius (judge race 47584311812 lane 1
+        // held 0 food points by hoglins 24 to 34 off, past the hunt radius of 24, 11 holds).
+        let radius = if food < r.search_food {
+            survival.starving_radius
+        } else {
+            survival.hunt_radius
+        };
         let mut hogs: Vec<(f64, i32)> = w
             .entities
             .iter()
@@ -1667,10 +1674,22 @@ impl Plan {
                     && !self.refused_prey.contains(id)
             })
             .map(|(id, e)| (dist(e.pos, body.pos), *id))
-            .filter(|(d, _)| *d <= survival.hunt_radius)
             .filter(|(_, id)| crate::seen::entity_id_seen(w, *id))
             .collect();
         hogs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        // A seen hoglin past the radius is noted, so a hold beside one is never silent.
+        if let Some((d, id)) = hogs.first().copied()
+            && d > radius
+        {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "hoglin far",
+                format!("barter search food: hoglin {id} past the radius"),
+                format!("{d:.0} off, radius {radius:.0}; {food} food points held"),
+            );
+        }
+        hogs.retain(|(d, _)| *d <= radius);
         for (d, id) in hogs.into_iter().take(crate::hunt::CANDIDATES) {
             let mut h = crate::hunt::Hunt::new(w, id, EntityKind::Hoglin, tick);
             if h.reachable(w, tick) {
@@ -1684,6 +1703,13 @@ impl Plan {
                 );
                 return Some(Controls::default());
             }
+            self.barter_note(
+                tick,
+                r.note_every,
+                "hoglin no route",
+                format!("barter search food: hoglin {id} has no route"),
+                format!("{d:.0} off; {food} food points held"),
+            );
             self.refused_prey.push(id);
         }
         None
