@@ -2719,12 +2719,16 @@ impl Plan {
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
-                            walk::Failure::NoPath => self
-                                .refused_areas
-                                .push((walk.target, tick + FAILURE_MEMORY_TICKS)),
                             // A way found and not followed is found again: the area, escalating
                             // (a coal vein tried cell by cell held a bot 8,000 ticks: wall 25).
-                            walk::Failure::NoProgress => self.stalled_area(walk.target, tick),
+                            // fx-idle (#179): a route found at the choice and lost on the way
+                            // (NoPath) is the same: race 47626280828 (typecraft) rs-l00-b07 and
+                            // b08 walked to the logs of the same five trees 60 times, each failing
+                            // NoPath 20 to 120 ticks in, the area refused only 600 ticks.
+                            walk::Failure::NoPath | walk::Failure::NoProgress => {
+                                let for_good = self.stalled_area(walk.target, tick);
+                                self.note_area_for_good(for_good, walk.target, f, tick);
+                            }
                             _ => {}
                         }
                         self.note(
@@ -3384,6 +3388,22 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
+                    // fx-idle (#179): an explore leg that ends in a water escape is a leg with no
+                    // way: the heading turns, as for a failed leg. Race 47626280828 (shore)
+                    // rs-l07-b11 walked heading 270 into the sea 15 times, soaked after 600
+                    // ticks each, swam back and took the same leg, until no-progress at 33,280.
+                    if k == escape::TrapKind::Water
+                        && let Task::Explore(walk) = &self.task
+                    {
+                        let target = walk.target;
+                        let was = self.heading;
+                        self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+                        self.note(
+                            tick,
+                            format!("explore leg into water: {target:?}"),
+                            format!("cut by the water escape; heading {was} turned"),
+                        );
+                    }
                     let mut e = escape::Escape::new(k, w, tick);
                     e.door = door_cell;
                     Some(Task::Escape(Box::new(e)))
@@ -3781,8 +3801,8 @@ impl Plan {
 
     /// A walk into the area around `c` stopped getting closer: every target within
     /// `AREA_RADIUS` refused a while, and for good (until a relocation clears it) once walks
-    /// there have stalled `BLOCKED_AFTER` times, as a cell is.
-    fn stalled_area(&mut self, c: Cell, tick: u64) {
+    /// there have stalled `BLOCKED_AFTER` times, as a cell is. True when refused for good.
+    fn stalled_area(&mut self, c: Cell, tick: u64) -> bool {
         let near = |a: Cell| {
             let (dx, dy, dz) = (
                 f64::from(a.0 - c.0),
@@ -3799,6 +3819,21 @@ impl Plan {
             tick + FAILURE_MEMORY_TICKS
         };
         self.refused_areas.push((c, until));
+        until == u64::MAX
+    }
+
+    /// fx-idle (#179): the ledger line of a walk area refused for good, so its firings count.
+    fn note_area_for_good(&mut self, for_good: bool, c: Cell, f: walk::Failure, tick: u64) {
+        if !for_good {
+            return;
+        }
+        self.note(
+            tick,
+            format!("log area refused for good: {c:?}"),
+            format!(
+                "{BLOCKED_AFTER} walks within {AREA_RADIUS} of it failed ({f:?} the last); until a relocation"
+            ),
+        );
     }
 
     fn refused_now(&self, c: Cell, tick: u64) -> bool {
@@ -8929,6 +8964,21 @@ mod bank_tests {
             ..physics::Body::default()
         });
         w
+    }
+
+    /// fx-idle (#179): walks into one area that fail (NoPath now as NoProgress) refuse it a
+    /// while, then for good at the third; an area apart is its own count. rs-l00-b07's walks to
+    /// the logs at (13, 64..67, -111) failed NoPath again and again, each refused 600 ticks.
+    #[test]
+    fn a_log_area_whose_walks_fail_three_times_is_refused_for_good() {
+        let mut p = Plan::new(Aim::Race);
+        assert!(!p.stalled_area((13, 64, -111), 100));
+        assert!(!p.stalled_area((13, 67, -111), 200));
+        assert!(!p.stalled_area((40, 64, -111), 250), "another area");
+        assert!(p.refused_now((13, 65, -111), 300));
+        assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
+        assert!(p.stalled_area((13, 65, -111), 400));
+        assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
     }
 
     /// Blaze wall 6: a log 40 blocks over a cave bot's feet, stone over its head, is climbed to.

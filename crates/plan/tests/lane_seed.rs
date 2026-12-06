@@ -146,6 +146,32 @@ fn with_no_seed_the_old_default_stands() {
     assert_eq!(Draw::default().turn(), DEFAULT_START.turn);
 }
 
+/// fx-idle (#179): a wood explore leg never ends where an explore already ended. Race
+/// 47626280828's rs-l00-b07 (typecraft) "explored to (28, 63, -67)" 9 times from the same feet.
+/// With (8, 64, 56) reached once, the same first leg turns the heading instead, and says so.
+#[test]
+fn a_wood_explore_never_walks_to_an_end_already_reached() {
+    let mut w = flat();
+    let mut p = Plan::new(Aim::ReachLog { min_distance: 0.0 });
+    p.explored.push((8, 64, 56));
+    for t in 100..120 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+        p.take_acts();
+    }
+    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n == "wood explore: (8, 64, 56) explored already"),
+        "{notes:?}"
+    );
+    let leg = explore(&notes);
+    assert!(leg.is_some(), "another quarter is walked: {notes:?}");
+    assert_ne!(leg.as_deref(), Some("explore toward (8, 64, 56)"));
+}
+
 #[test]
 fn the_seed_is_held_from_its_first_tick() {
     let mut d = Draw::default();
