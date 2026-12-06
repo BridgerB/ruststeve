@@ -467,3 +467,45 @@ fn the_dig_over_the_head_is_let_go_once_its_cell_is_open() {
         notes(&p)
     );
 }
+
+#[test]
+fn a_swim_back_down_a_step_centres_the_body_over_it() {
+    // Race 47695087587 lane 0 bot 6: a swim back two cells off at 99 air never got there. A body
+    // stepping down off a ledge stops just over its edge, the box (0.6 wide) still on the ledge's
+    // floor, and only sinks once pressed over the middle of the cell below. A ledge of water at
+    // (7, 51 to 53, 9) on stone (7, 50, 9); the well (8, 50 to 53, 9) beside it; the tunnel
+    // (8, 50, 10) water under (8, 51, 10) air. Stone over all at y 54.
+    let mut w = world([7.5, 51.0, 9.5]);
+    for y in 51..=53 {
+        set(&mut w, (7, y, 9), BlockKind::Water);
+    }
+    for y in 50..=53 {
+        set(&mut w, (8, y, 9), BlockKind::Water);
+    }
+    set(&mut w, (8, 50, 10), BlockKind::Water);
+    set(&mut w, (8, 51, 10), BlockKind::Air);
+    w.player.air = Some(70);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..400 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if !body.eye_in_water && body.pos[2] > 10.0 {
+            out = Some(tick);
+            break;
+        }
+    }
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 10)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        out.is_some(),
+        "still under at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}

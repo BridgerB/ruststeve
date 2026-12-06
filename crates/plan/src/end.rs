@@ -156,6 +156,9 @@ pub const AIR_ROUTE_TICKS_A_CELL: i32 = 20;
 /// The air's end is not the body's: drown hits take 2 health a second, so 100 ticks past it costs
 /// 10 of 20 health. A swim back that long is still the way out.
 pub const AIR_ROUTE_GRACE: i32 = 100;
+/// How far off its column's middle the body may be for a route's step up or down: the box's
+/// half-width 0.3 and this stay inside the cell's 0.5, with 0.05 to spare.
+const ROUTE_CENTRE: f64 = 0.15;
 /// The cells the air search looks at before it gives up (a 15-cell reach in open water).
 const AIR_ROUTE_NODES: usize = 4000;
 
@@ -226,11 +229,14 @@ pub fn nearest_air(w: &World, feet: Cell, budget: i32) -> Option<Vec<Cell>> {
 }
 
 /// The controls for a route's next cell: down is let sink (no jump), up is a jump, across is
-/// forward toward its middle with the jump let go so the body settles under a low roof.
+/// forward toward its middle with the jump let go so the body settles under a low roof. Up or
+/// down, a body off its column's middle presses toward it too: the box is 0.6 wide, so more than
+/// 0.2 off the middle it rests on the next column's floor and never sinks (race 47695087587
+/// lane 0 bot 6 began a swim back two cells off at 99 air and drowned without reaching it).
 fn route_controls(pos: [f64; 3], feet: Cell, next: Cell, yaw_now: f64) -> Controls {
     let dx = f64::from(next.0) + 0.5 - pos[0];
     let dz = f64::from(next.2) + 0.5 - pos[2];
-    let across = next.0 != feet.0 || next.2 != feet.2;
+    let across = next.0 != feet.0 || next.2 != feet.2 || dx.abs().max(dz.abs()) > ROUTE_CENTRE;
     Controls {
         forward: across,
         jump: next.1 > feet.1,
