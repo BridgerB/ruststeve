@@ -79,7 +79,9 @@ fn count_line(m: &BTreeMap<&str, u64>) -> String {
 }
 
 fn entry(key: &str, rs: &[&Value]) -> Value {
-    let title = s(rs[0], "sig_title");
+    // From the key with today's wording, so a better title needs no re-walk of the store.
+    let title = results::triage::Signature::from_key(key)
+        .map_or_else(|| s(rs[0], "sig_title").to_owned(), |g| g.title());
     let mut seeds: BTreeMap<&str, u64> = BTreeMap::new();
     let mut tasks: BTreeMap<&str, u64> = BTreeMap::new();
     let mut races: BTreeMap<&str, u64> = BTreeMap::new();
@@ -208,7 +210,7 @@ mod tests {
         assert_eq!(e["first"], "2026-12-06T23:00:00Z");
         assert_eq!(
             e["title"],
-            "Bot stops at fortress: killed by arrow skeleton"
+            "Bot stops at fortress: killed by skeleton (arrow)"
         );
         let body = e["body"].as_str().unwrap();
         assert!(

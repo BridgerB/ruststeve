@@ -37,21 +37,50 @@ impl Signature {
         format!("{}|{}|{}", self.toward, self.ending, self.reason)
     }
 
+    /// A signature back from its key; `None` when the key has fewer than three parts.
+    pub fn from_key(key: &str) -> Option<Self> {
+        let mut parts = key.splitn(3, '|');
+        Some(Self {
+            toward: parts.next()?.to_owned(),
+            ending: parts.next()?.to_owned(),
+            reason: parts.next()?.to_owned(),
+        })
+    }
+
     /// The issue title: "Bot stops at <stage>: <reason>".
     pub fn title(&self) -> String {
         let what = match self.ending.as_str() {
-            "death" => format!(
-                "killed by {}",
-                self.reason
-                    .strip_prefix("death.attack.")
-                    .or_else(|| self.reason.strip_prefix("death."))
-                    .unwrap_or(&self.reason)
-            ),
+            "death" => death_words(&self.reason),
             "no-progress" => format!("no progress in {}", self.reason),
             "cap" => format!("the cap in {}", self.reason),
             other => format!("{other} in {}", self.reason),
         };
         format!("Bot stops at {}: {what}", self.toward)
+    }
+}
+
+/// A death key and killer in words: "death.attack.arrow skeleton" is "killed by skeleton (arrow)",
+/// "death.attack.mob zombie" is "killed by zombie", "death.attack.drown" is "drowned". The race
+/// of Dec 6 (47626280828) read "killed by drown" and "killed by mob zombie" before this.
+fn death_words(reason: &str) -> String {
+    let rest = reason
+        .strip_prefix("death.attack.")
+        .or_else(|| reason.strip_prefix("death."))
+        .unwrap_or(reason);
+    let (kind, killer) = rest.split_once(' ').unwrap_or((rest, ""));
+    // "explosion.player" is the server's key for an explosion that credits a player kill.
+    let kind = kind.strip_suffix(".player").unwrap_or(kind);
+    if !killer.is_empty() {
+        return match kind {
+            "mob" | "player" | "" => format!("killed by {killer}"),
+            _ => format!("killed by {killer} ({kind})"),
+        };
+    }
+    match kind {
+        "drown" => "drowned".to_owned(),
+        "fall" => "fell".to_owned(),
+        "lava" => "died in lava".to_owned(),
+        _ => format!("died of {kind}"),
     }
 }
 
@@ -484,7 +513,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(d.key(), "fortress|death|death.attack.fireball ghast");
-        assert_eq!(d.title(), "Bot stops at fortress: killed by fireball ghast");
+        assert_eq!(
+            d.title(),
+            "Bot stops at fortress: killed by ghast (fireball)"
+        );
+        assert_eq!(Signature::from_key(&d.key()), Some(d.clone()));
+        assert_eq!(Signature::from_key("a|b"), None);
+        let t = |r: &str| {
+            Signature::from_key(&format!("gear|death|{r}"))
+                .unwrap()
+                .title()
+        };
+        assert_eq!(
+            t("death.attack.mob zombie"),
+            "Bot stops at gear: killed by zombie"
+        );
+        assert_eq!(t("death.attack.drown"), "Bot stops at gear: drowned");
+        assert_eq!(
+            t("death.attack.explosion.player creeper"),
+            "Bot stops at gear: killed by creeper (explosion)"
+        );
+        assert_eq!(
+            t("death.attack.infire"),
+            "Bot stops at gear: died of infire"
+        );
         let c = signature(Some(Stage::End), &Ending::Cap, "explore").unwrap();
         assert_eq!(c.title(), "Bot stops at island: the cap in explore");
         assert_eq!(signature(Some(Stage::Win), &Ending::Cap, "x"), None);

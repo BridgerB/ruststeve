@@ -1134,7 +1134,7 @@ mod tests {
             assert_eq!(a["doing"], "idle", "no ledger: the case's doing");
             let b: Value = db.select(("run", "r1/b")).await.unwrap().unwrap();
             assert_eq!(b["sig"], "log|death|death.attack.mob zombie");
-            assert_eq!(b["sig_title"], "Bot stops at log: killed by mob zombie");
+            assert_eq!(b["sig_title"], "Bot stops at log: killed by zombie");
             assert_eq!(b["pre_wall"], "spawn");
             let legs = select_all(
                 &db,

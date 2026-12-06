@@ -36,7 +36,7 @@ Phase B (from Dec 6, 2026) runs the bot wide and lets the failures file themselv
 - **ending**: `death`, `cap`, `no-progress`, `kicked`, `lost`, `error` (a cut run is not counted);
 - **reason**, from closed sets only: a death's key and killer as the server names them (`death.attack.arrow skeleton`), else the task running at the end (`Task::name`: `explore`, `defend`). `normal` keeps `[a-z0-9_.-]` words, drops any word holding a digit (cells, ids, counts) and keeps three.
 
-The task at the end is the last task the ledger saw begin (`task_at_end`), or a no-progress ending's own task. Not the newest note: that was a count note ("iron search: run total: ore seen …") in every End death of Dec 2 to 4. The key is `<toward>|<ending>|<reason>`; the title is "Bot stops at <toward>: <reason>".
+The task at the end is the last task the ledger saw begin (`task_at_end`), or a no-progress ending's own task. Not the newest note: that was a count note ("iron search: run total: ore seen …") in every End death of Dec 2 to 4. The key is `<toward>|<ending>|<reason>`; the title is "Bot stops at <toward>: <reason>", a death in words ("killed by skeleton (arrow)", "drowned"). The export rebuilds each title from its key (`Signature::from_key`), so rewording a title needs no re-walk, and hal's edits carry the new title.
 
 ## The triage file
 
