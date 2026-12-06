@@ -178,6 +178,8 @@ pub struct Sim {
     pub dragon: Option<end::Dragon>,
     /// Boats by entity id (issue 73, `boat`).
     pub boats: BTreeMap<i32, boat::ModelBoat>,
+    /// The bed slept in and the respawn point (issue 79, `bed`).
+    pub sleep: bed::Sleep,
 }
 
 fn wire(state: State, p: &S2c) -> Result<Wire, EncodeError> {
@@ -229,6 +231,7 @@ impl Sim {
             eyes_shattered: 0,
             dragon: None,
             boats: BTreeMap::new(),
+            sleep: bed::Sleep::default(),
         }
     }
 
@@ -652,6 +655,10 @@ impl Sim {
 
     /// A move from the client, judged as handleMovePlayer judges it.
     fn on_move(&mut self, to: [f64; 3], on_ground: bool) -> Result<Vec<Wire>, EncodeError> {
+        // Asleep, the server holds the player at the bed (issue 79).
+        if self.sleep.asleep.is_some() {
+            return self.on_move_asleep(to);
+        }
         let old = self.pos;
         self.moves_this_tick += 1;
         let packets = if self.moves_this_tick > MOVES_PER_TICK {
@@ -956,6 +963,7 @@ pub fn flat_world(radius: i32, ground_y: i32) -> Result<ModelWorld, EncodeError>
 }
 
 pub mod arrow;
+pub mod bed;
 pub mod boat;
 pub mod chest;
 pub mod end;

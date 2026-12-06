@@ -1803,7 +1803,10 @@ impl Sim {
         };
         let mut out = Vec::new();
         if self.within_reach(pos) {
-            if block_kind(self, pos) == Some(BlockKind::CraftingTable) {
+            if crate::bed::is_bed(block_kind(self, pos)) {
+                // A bed used (issue 79): the sleep or the server's refusal.
+                out.extend(self.on_bed_use(pos)?);
+            } else if block_kind(self, pos) == Some(BlockKind::CraftingTable) {
                 out.extend(self.open_table(pos)?);
             } else if block_kind(self, pos) == Some(BlockKind::Furnace) {
                 out.extend(self.open_furnace(pos)?);
