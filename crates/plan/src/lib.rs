@@ -3685,7 +3685,14 @@ impl Plan {
                 h.extra = vec![data::ItemKind::Feather];
             }
             // <<< 76
+            // >>> beds (79): a sheep's wool picked up with its meat while a bed is wanted.
+            let wool = self.bed_food_wool(w, id);
+            h.extra.extend(wool);
+            // <<< beds
             if h.reachable(w, tick) {
+                if let Some(k) = wool {
+                    self.bed_food_wool_noted(id, k, tick);
+                }
                 return Some(h);
             }
             self.refused_prey.push(id);
@@ -5507,6 +5514,11 @@ impl Plan {
         // <<< food (78)
         // >>> beds (79): the bed wherever the dark finds the bot.
         if let Some(t) = self.bed_anywhere(w, tick) {
+            return t;
+        }
+        // By day, at every choice: wool from a sheep seen, the bed crafted once its makings are
+        // held (at dusk too).
+        if let Some(t) = self.bed_by_day(w, tick) {
             return t;
         }
         // <<< beds (79)

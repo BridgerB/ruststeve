@@ -27,6 +27,8 @@ fn run(id: &str, source: Source, pos: [f64; 3]) -> MomentResult {
             frames: None,
             air: results::parity::Air::Full,
             arrowed: 0,
+            asleep: false,
+            bed_said: None,
         }),
         corrections: 0,
         ending: "done".to_owned(),

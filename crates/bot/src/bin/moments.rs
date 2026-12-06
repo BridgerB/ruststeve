@@ -31,8 +31,8 @@ use world::World;
 const SETTLE: u64 = bot::SETTLE_TICKS;
 /// The table's stated tolerance: all but 2 of the moments match in every field (48 of issue
 /// 08's 50; 78 of 80 with issue 10b's dig and craft rows; 103 of 105 with issue 11a's stone and
-/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md; 196 with issue 72's four climb rows: docs/problems/climb.md; 201 with issue 73's five boat rows: docs/problems/boats.md; 204 with 72b's three scaffolding rows: docs/problems/climb.md).
-const TOLERANCE: usize = 204;
+/// table rows; 117 of 119 with issue 12a's survival rows; 126 of 128 with 12b's escape rows; 135 of 137 with 13a's smelting rows; 150 of 152 with 14a's bucket rows; 156 of 158 with the sneak rows of client parity; 158 of 160 with its soul sand rows; 162 of 164 with issue 17's enderman rows; 168 of 170 with issue 18's burrow rows; 176 of 178 with issue 19's eye rows; 179 of 181 with its portal room rows, y04 differing until silverfish are modelled; 183 with issue 56's four sprint rows, m00-3 a timing row: docs/problems/sprint.md; 188 with issue 70's five strafe and back rows: docs/problems/strafe.md; 192 with issue 71's four swim rows: docs/problems/swim.md; 196 with issue 72's four climb rows: docs/problems/climb.md; 201 with issue 73's five boat rows: docs/problems/boats.md; 204 with 72b's three scaffolding rows: docs/problems/climb.md; 206 with issue 79's two bed rows: docs/problems/beds.md).
+const TOLERANCE: usize = 206;
 /// A placed mob that ends farther than this from where it was put moved (it ticked).
 const MOB_MOVED: f64 = 0.5;
 /// An enderman's creepy flag (`EnderMan.DATA_CREEPY`, entity data 17).
@@ -780,6 +780,14 @@ fn outcome(
                 .count(),
         )
         .unwrap_or(u32::MAX),
+        // >>> beds (79)
+        asleep: w.player.sleeping.is_some()
+            || w.player.pose
+                == plan::bed::BedRules::compiled()
+                    .ok()
+                    .map(|r| r.pose_sleeping),
+        bed_said: plan::bed::bed_problem(w, 0),
+        // <<< beds (79)
     })
 }
 
@@ -1093,11 +1101,15 @@ fn real(a: &Args) -> Result<(), String> {
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
     // The peaceful rows first, then those with a difficulty, the server's set for them by RCON
     // and put back after (issue 17: endermen are removed on peaceful).
-    let (plain, hard): (Vec<Moment>, Vec<Moment>) = moments
+    // Rows with a time of day (issue 79) run last, each alone: the clock is the level's, so a
+    // row at night must not share it, and one sleeper among several players skips no night.
+    let (timed, untimed): (Vec<Moment>, Vec<Moment>) = moments
         .moment
         .iter()
         .cloned()
-        .partition(|m| m.difficulty.is_none());
+        .partition(|m| m.time.is_some());
+    let (plain, hard): (Vec<Moment>, Vec<Moment>) =
+        untimed.into_iter().partition(|m| m.difficulty.is_none());
     let rcon_addr = format!("{}:{}", a.host, a.rcon_port);
     let groups = [(None, plain), (Some("normal"), hard)];
     let mut w = 0;
@@ -1117,6 +1129,28 @@ fn real(a: &Args) -> Result<(), String> {
             let mut r = rcon::Rcon::connect(&rcon_addr, &password)?;
             r.command("difficulty peaceful")?;
         }
+    }
+    for m in &timed {
+        let mut r = rcon::Rcon::connect(&rcon_addr, &password)?;
+        let d = m.difficulty.as_deref().unwrap_or("peaceful");
+        println!(
+            "moments real: {}: difficulty {d}: {}; time {:?}: {}",
+            m.id,
+            r.command(&format!("difficulty {d}"))?,
+            m.time,
+            r.command(&format!("time set {}", m.time.unwrap_or(0)))?
+        );
+        drop(r);
+        real_waves(
+            a,
+            &landings,
+            std::slice::from_ref(m),
+            &password,
+            nonce,
+            &mut w,
+        )?;
+        let mut r = rcon::Rcon::connect(&rcon_addr, &password)?;
+        r.command("difficulty peaceful")?;
     }
     Ok(())
 }
@@ -1434,6 +1468,10 @@ fn sim(a: &Args) -> Result<(), String> {
             ..config
         };
         let mut model = sim::Sim::new(config, world).seeded(i as u64 + 1);
+        // The row's time of day (issue 79): the model's clock from the join.
+        if let Some(t) = m.time {
+            model.day_time = t;
+        }
         if let Some((x, z)) = m.stronghold {
             // A chunk's lower corner, as `locate` names it (issue 19): y 0.
             model = model.with_stronghold([f64::from(x), 0.0, f64::from(z)]);

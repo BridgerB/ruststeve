@@ -112,6 +112,10 @@ pub struct Moment {
     /// inertia cannot hide inside a block. The rows give their own, each with its source.
     #[serde(default)]
     pub position_tolerance: Option<f64>,
+    /// The overworld's day time the row starts at (issue 79: a bed at night), `time set` by
+    /// RCON in real, the model's clock in sim. Rows with one run alone, after the others.
+    #[serde(default)]
+    pub time: Option<i64>,
 }
 
 fn yes() -> bool {
@@ -247,6 +251,13 @@ pub struct Outcome {
     /// bot caused, at the end.
     #[serde(default)]
     pub arrowed: u32,
+    /// The player asleep at the end: the server's sleeping pose or sleeping pos (issue 79).
+    #[serde(default)]
+    pub asleep: bool,
+    /// The last bed refusal the server put on the action bar, by translate key
+    /// (`block.minecraft.bed.not_safe`), from the script's start (issue 79).
+    #[serde(default)]
+    pub bed_said: Option<String>,
 }
 
 /// The end portal frames the bot's memory holds (sightings: an exposed face in chunk data), and
@@ -359,6 +370,8 @@ pub fn compare_within(
                     ("frames", a.frames != b.frames),
                     ("air", a.air != b.air),
                     ("arrowed", a.arrowed != b.arrowed),
+                    ("asleep", a.asleep != b.asleep),
+                    ("bed_said", a.bed_said != b.bed_said),
                 ]
                 .into_iter()
                 .filter_map(|(n, d)| d.then_some(n))
@@ -437,7 +450,12 @@ pub fn render(rows: &[Row], tolerance: usize) -> (String, bool) {
             let frames = o.frames.as_ref().map_or_else(String::new, |f| {
                 format!(" frames {} centre {:?}", f.count, f.centre)
             });
-            let held = held + &life + &mobs + &eye + &frames;
+            let bed = match (o.asleep, &o.bed_said) {
+                (true, _) => " asleep".to_owned(),
+                (false, Some(k)) => format!(" {k}"),
+                (false, None) => String::new(),
+            };
+            let held = held + &life + &mobs + &eye + &frames + &bed;
             format!(
                 "{:?} {} {} {} {:?}{held}",
                 o.cell,
