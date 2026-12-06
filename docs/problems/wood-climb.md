@@ -22,5 +22,9 @@ On badlands from spawn, fewer bots end `no-progress` at `in_world`/`log` than th
 - `Plan::wood_climb`, called by `choose` after the explore: under rock (`world::stage::open_sky` false), `stairs_to_surface_for` with the reason `WOOD_CLIMB_WHY` ("no log and no explore with a way under rock: up to the open sky"); on the surface, `None` and the wait as before.
 - Test: `shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky` (crates/plan/tests/iron_search.rs): in a carved cell under stone the choice cuts stairs up with that reason; under the open sky it does not.
 
+### The judge so far (race 47646224722 on e73d57f9, badlands lane 1)
+- No bot spawned in the cave this time (the server spreads spawns at random: the 14 first cells were all on the surface, y 65 to 77), and none ended `no-progress` at `in_world` (5 before). That is the spawn, not the fix, and is not counted as evidence.
+- The climb fired for one bot, rs-l01-b04: 7 notes "stairs up toward the surface … (no log and no explore with a way under rock: up to the open sky)" from tick 23,320 to 47,320, under rock after its first stone pickaxe (13,620).
+
 ### Unverified
-- The after arm's badlands race, and the counts above on it.
+- The shut-in spawn itself: no snapshot of it was kept (a race before triage). #174 stays open until a race from a snapshot in that cave, or a spawn there, shows the climb out.

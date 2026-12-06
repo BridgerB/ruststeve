@@ -29,5 +29,20 @@ On the issue's seeds from spawn, the after arm's capped bots spend clearly fewer
 - Test: `a_table_in_reach_is_carried_before_a_leave_and_a_held_one_is_not_dug` (crates/plan/tests/iron_search.rs).
 - Test: `the_ladder_row_keeps_the_sticks_of_the_next_pickaxes` (crates/plan/tests/climb.rs): 19 sticks begin the row, after one craft 12 are left and the next craft does not fit; a log in the pack lets it go on.
 
+### The judge (race 47646224722 on e73d57f9 against 47626280828 on main d0f47a39)
+Same seeds from spawn, 14 bots an arm a seed, `goal=race`, cap 72,000 (before: lanes 1, 3 and 6 of the wide race; after: lanes 0, 1, 2).
+
+| seed | stairs cap before → after | ticks with no pickaxe | gear | stone pickaxe |
+|---|---|---|---|---|
+| far-stronghold | 5 → 1 | 109,500 → 80,640 | 7 → 7 | 14 → 14 |
+| badlands | 2 → 1 | 178,260 → 353,420 | 1 → 1 | 7 → 8 |
+| pale-garden | 5 → 5 | 162,860 → 101,280 | 6 → 8 | 13 → 13 |
+
+- **Spans of 2,000 ticks or more with no pickaxe held** (`nopick.ts`, the three seeds): 15 spans, 178,640 ticks, 14 of them (177,000) after ladder crafts, before; 11 spans, 123,140 ticks, 8 of them (60,600) after ladders, after.
+- **The new paths' notes** (the cases' "notes by kind"): "ladders: the pickaxe reserve kept" 6, "table carried before a leave" 22.
+- **Badlands' ticks with no pickaxe rose**: five of its 14 bots ended `no-progress` at `in_world` near 24,000 ticks before (shut in at spawn, `docs/problems/wood-climb.md`); this run's spawns were elsewhere (the server spreads them at random), every bot ran longer on a seed short of wood, and rs-l01-b06 and b08 lost the last pickaxe holding 2 sticks and 3 planks, a table short, with no ladder made. Badlands deaths 4 → 7 (5 at stone_pickaxe, 1 at in_world, 1 at log): read as the longer runs, not traced bot by bot.
+- **Pale-garden's five stairs caps are other sinks**: two at the depth's tunnel at y -54 and -57 ("no exposed None in sight, at its depth"), two climbing "up under the open sky before the cast" (y 64 and 90), one in the lava hunt's own stairs at y 140 on birch leaves.
+
 ### Unverified
-- The after arm's race, and the counts above on it.
+- The ladder reserve keeps sticks only at the craft: rs-l02-b00 and b02-b13 still put 32 and 42 sticks into ladders while logs counted 8 each, then spent the logs elsewhere and ran out. A reserve held against every wood spend (fuel, chests, shields) is the next step.
+- The signatures still occur (7 stairs caps in 42), so neither #167 nor #169 closes on this.
