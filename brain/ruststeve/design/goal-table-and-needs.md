@@ -6,7 +6,7 @@ tags: [plan, goals, needs, make, crafting]
 aliases: [block needs, holds, place-table, mine-stone, stone-tools, goals.toml, goal table, needs planner, plan::make, make, producer rows, craft rows, kit, wood, Aim::Table, --goal table, producer order, craft-now, make differential]
 status: verified
 lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
+verifiedAgainst: ruststeve@e73d57f9 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#pub fn make<'a>("
   - "ruststeve:crates/plan/src/make.rs#fn producer_order(counts: &Counts, row: &Row) -> (i32, i32) {"
@@ -43,7 +43,7 @@ Issue 10c. Goals are data; planning is a function. A goal row says what it provi
 - **Rows**: `pickaxe`, `cobblestone`, `stone-pickaxe` (clojurecraft's) and `stone-tools` (a stone pickaxe, then a sword: issue 11's scope); producers `place-table` (needs a held table, provides `block:crafting_table`) and `mine-stone` (holds a wooden pickaxe, provides cobblestone; act `mine`, [[stairs-down]]).
 - **Block needs** (`resolve-block-need`): `block:<name>` is met when one is remembered near (a table within 24 of the eye, 64 since issue 13b, from memory, refused only by its own failures), else by the first producer that provides it, once. A recipe that does not fit the 2x2 grid needs `block:crafting_table`, after its ingredients.
 - **Holds** (`resolve-holds`): what a row keeps (a tool) is resolved once and handed back unconsumed, so three cobblestone need one pickaxe.
-- The planner turns a 3x3 craft into a craft at the remembered table ([[crafting-window]]), `place` into the place task ([[placing]]), and before a fetching act (mine, gather) digs a table in reach that is not held, to carry it on (`take-table`).
+- The planner turns a 3x3 craft into a craft at the remembered table ([[crafting-window]]), `place` into the place task ([[placing]]), and before a fetching act (mine, gather) digs a table in reach that is not held, to carry it on (`take-table`). So do the leaves that went without it (fx-stall, `Plan::carry_table_out`, noted "table carried before a leave"): the scoop, the race's climb under the open sky before the cast, and the cast once the kit is made; a table left placed by them left five bots of race 47626280828 with sticks and no table when their last pickaxe broke (`docs/problems/pickaxe-reserve.md`).
 
 ## Always-rows (issue 12b)
 `[[always]]` rows (`id`, `priority`, `doc`, `trap`: water, lava or fire) are kept apart from goals and producers in `Table::always`, by priority: they are not planned for, they preempt ([[escapes]]). Issue 12c's rows name an `act` (`eat`, `hunt`) instead of a `trap`, and `[survival]` holds their numbers ([[food-and-hunting]]).
