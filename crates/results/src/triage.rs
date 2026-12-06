@@ -112,6 +112,34 @@ pub fn row_task(row: &Row, dir: &Path) -> String {
         .unwrap_or_else(|| "unknown".to_owned())
 }
 
+/// A ledger reason as a kind: every number (a cell, a count, an id) shown as `…`, as the bot's
+/// case shows its `doing`, so runs group by what they did, not where.
+pub fn kind(text: &str) -> String {
+    let mut out = String::new();
+    let mut in_num = false;
+    for c in text.chars() {
+        let num = c.is_ascii_digit() || (in_num && matches!(c, '.' | ',' | '-'));
+        if num && !in_num {
+            out.push('…');
+        }
+        if !num {
+            out.push(c);
+        }
+        in_num = num;
+    }
+    out
+}
+
+/// Why the task running at the end was chosen: the ledger's reason for it, as a kind; `None`
+/// with no ledger or no reason.
+pub fn row_why(row: &Row, dir: &Path) -> Option<String> {
+    let l = crate::read::<Ledger>(&dir.join(format!("{}.ledger.rsl", row.bot))).ok()?;
+    l.tasks.iter().rev().find_map(|t| match t {
+        TaskRecord::Started { why, .. } => Some(why.as_deref().map(kind)),
+        _ => None,
+    })?
+}
+
 /// A stop's signature; `None` for a win and for a cut run (not counted).
 pub fn signature(stage_reached: Option<Stage>, ending: &Ending, task: &str) -> Option<Signature> {
     if !ending.counted() {
@@ -427,6 +455,15 @@ mod tests {
         );
         assert_eq!(normal("rs-l00-b03 42"), "unknown");
         assert_eq!(normal(""), "unknown");
+    }
+
+    #[test]
+    fn a_reason_reads_as_a_kind() {
+        assert_eq!(
+            kind("ore seen at 12,-40,7 after 300 ticks"),
+            "ore seen at … after … ticks"
+        );
+        assert_eq!(kind("no numbers"), "no numbers");
     }
 
     #[test]

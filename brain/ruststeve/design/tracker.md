@@ -13,7 +13,7 @@ sourceRefs:
   - "ruststeve:crates/ingest/src/road.rs#pub fn road(rows: &[LegRow]) -> Vec<(Stage, StageRow)> {"
   - "ruststeve:crates/ingest/src/road.rs#pub fn wall(road: &[(Stage, StageRow)]) -> Option<(Stage, u64)> {"
   - "ruststeve:crates/ingest/src/main.rs#async fn mark_main(db: &Surreal<Db>, main: &BTreeSet<String>) -> Res<usize> {"
-  - "ruststeve:crates/ingest/src/main.rs#const INGEST: i64 = 4;"
+  - "ruststeve:crates/ingest/src/main.rs#const INGEST: i64 = 5;"
   - "ruststeve:crates/ingest/src/road.rs#pub const SETTLE_TICKS: u64 = 20;"
   - "ruststeve:crates/ingest/src/road.rs#pub same_tick: u64,"
   - "ruststeve:schema/insight-v1.surql#DEFINE TABLE IF NOT EXISTS leg_try SCHEMAFULL;"
@@ -66,7 +66,7 @@ A run's start stage (`from_stage`, `from_rank`): `spawn` (rank -1) for the spawn
 - **release.toml**: ingest.yml writes the release's `created_at`, the time of every race from before race-inputs.
 - **on_main**: `ingest add --main <file>` (ingest.yml passes `git rev-list origin/main` from a full checkout) marks each commit, run and leg whose commit is on main. Marks only grow, since main does.
 
-ingest 2 (`batch.ingest`) re-adds every batch an older ingest wrote; ingest.yml's seen list is versioned with it (`insight-seen-v4.txt` for ingest 4) for that one re-walk of every race (about 1,200 races, 2 GB packed), done 40 races at a time so the runner's disk holds. `add --force` re-adds any batch. Ingest 3 also stores `doing` as the task the run's ledger saw begin last (the newest note was a count note in every End death of Dec 2 to 4: "iron search: run total"), the stop signature and `wide` ([[triage]]).
+ingest 2 (`batch.ingest`) re-adds every batch an older ingest wrote; ingest.yml's seen list is versioned with it (`insight-seen-v5.txt` for ingest 5) for that one re-walk of every race (about 1,200 races, 2 GB packed), done 40 races at a time so the runner's disk holds. `add --force` re-adds any batch. Ingest 3 also stores `doing` as the task the run's ledger saw begin last and `why` its reason there (the newest note was a count note in every End death of Dec 2 to 4: "iron search: run total"), the stop signature and `wide` ([[triage]]).
 
 `ingest query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] [--wide]` prints the road in about 40 lines: the frontier, the wall and a row per stage. Agents read it instead of heavy race summaries. `--race` holds one race against its `results summary`. `--wide` is the Road's default view: wide and scoreboard races only (Phase B), so an agent's iron-kit race does not read as stops at the Nether.
 

@@ -79,7 +79,7 @@ jobs:
       # on every race's insight job: the token sat at 0, and every race's publish failed on it (races
       # 46885866069 to 46885882057, 4 of 4; this job on race 46896620420 left 570 out). Now:
       # one paged listing (100 releases a page, assets included), and only the batches not yet
-      # in insight-seen-v4.txt (`<tag> <batches id> <seed-rows id or none> <race-inputs id or none>`, on
+      # in insight-seen-v5.txt (`<tag> <batches id> <seed-rows id or none> <race-inputs id or none>`, on
       # insight-latest beside the store) are downloaded, from the public release URL
       # (github.com/<repo>/releases/download/<tag>/<name>, the repository is public), which is
       # not an API request. A token at 0 skips the job with a warning: what it did not add is
@@ -126,11 +126,11 @@ jobs:
           echo "restored the published store"
           # No dashboard export beside it yet: the export step makes one even if no race is new.
           if [ -z "$(asset dashboard.json.zst)" ]; then echo "DASHBOARD_MISSING=1" >> "$GITHUB_ENV"; fi
-          seen="$(asset insight-seen-v4.txt)"
+          seen="$(asset insight-seen-v5.txt)"
           if [ -z "$seen" ]; then
             echo "no seen list yet: every race's batches once more (the store skips a batch it holds)"
           else
-            fetch insight-latest insight-seen-v4.txt seen.txt
+            fetch insight-latest insight-seen-v5.txt seen.txt
           fi
           echo "$(wc -l < seen.txt) races already in the store"
 
@@ -139,7 +139,7 @@ jobs:
       # time; races from Dec 2026 on) and release.toml (the release's created_at, written here: the
       # time of every older race). Added 40 races at a time and the files then removed, so the
       # one re-walk of every race (ingest 2 re-adds what an older ingest wrote; the seen list is
-      # v2 for it, v4 for ingest 4: about 1,200 races, 2 GB packed and 3.5 times that unpacked) fits the runner's
+      # v2 for it, v5 for ingest 5: about 1,200 races, 2 GB packed and 3.5 times that unpacked) fits the runner's
       # disk. A race's key holds its batches, seed-rows and race-inputs asset ids.
       - name: Every race's batches not yet added, added
         if: env.INSIGHT_SKIP != '1'
@@ -263,9 +263,9 @@ jobs:
           done
           # The seen list goes only after the store it describes. Lost, it costs one walk of
           # every race's batches on the next job (the store skips the batches it holds).
-          sort -u seen-new.txt > insight-seen-v4.txt
-          if ! gh release upload insight-latest insight-seen-v4.txt --clobber; then
-            echo "::warning::insight: insight-seen-v4.txt did not upload; the next job walks every race once"
+          sort -u seen-new.txt > insight-seen-v5.txt
+          if ! gh release upload insight-latest insight-seen-v5.txt --clobber; then
+            echo "::warning::insight: insight-seen-v5.txt did not upload; the next job walks every race once"
           fi
           gh api rate_limit --jq '.resources.core | "token at the end: \(.used) of \(.limit) used"' || true
 

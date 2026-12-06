@@ -47,9 +47,9 @@ const SCHEMA_VERSION: u32 = 1;
 /// fields and `leg_try` rows (brain/ruststeve/design/tracker.md); 3 the start held at the first
 /// ticks (a `spawn` run on a played world is a snapshot start), the task at the end as `doing`,
 /// the stop signature and `wide` (brain/ruststeve/design/triage.md); 4 the same with a re-added
-/// run's old legs deleted first (3 left them beside the new). A batch written by an older ingest
-/// is added again.
-const INGEST: i64 = 4;
+/// run's old legs deleted first (3 left them beside the new); 5 the end task's own reason as
+/// `why`. A batch written by an older ingest is added again.
+const INGEST: i64 = 5;
 const NS: &str = "ruststeve";
 const DB: &str = "insight";
 
@@ -408,10 +408,13 @@ async fn add_batch(
         // newest note, which was a count note in every End death of Dec 2 to 4.
         let task = results::triage::row_task(row, dir);
         let sig = results::triage::signature(row.stage_reached, &row.ending, &task);
-        let doing = if task == "unknown" {
-            signature[2].clone()
+        let (doing, why) = if task == "unknown" {
+            (signature[2].clone(), signature[3].clone())
         } else {
-            task.clone()
+            (
+                task.clone(),
+                results::triage::row_why(row, dir).unwrap_or_default(),
+            )
         };
         let triaged = files.triage.as_ref().and_then(|t| {
             t.signature
@@ -433,7 +436,7 @@ async fn add_batch(
                 "stage_reached": row.stage_reached.map(Stage::name),
                 "stage_rank": row.stage_reached.map_or(-1, rank),
                 "ending": row.ending.name(), "counted": row.ending.counted(),
-                "killer": signature[1], "doing": doing, "why": signature[3],
+                "killer": signature[1], "doing": doing, "why": why,
                 "task_end": task, "sig": sig.as_ref().map(results::triage::Signature::key),
                 "sig_title": sig.as_ref().map(results::triage::Signature::title),
                 "pre_wall": triaged.map(|c| c.snapshot.clone()),
@@ -515,7 +518,7 @@ async fn add_batch(
                     "reached": i64::from(leg.reached), "stopped": i64::from(!leg.reached),
                     "tick": leg.tick, "leg_ticks": leg.leg_ticks,
                     "ending": row.ending.name(), "killer": signature[1],
-                    "doing": doing, "why": signature[3],
+                    "doing": doing, "why": why,
                 })))
                 .await
                 .map_err(err)?;
