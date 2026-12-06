@@ -52,9 +52,12 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
-    # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests): 35 leaves
-    # room for both. Set in issue 84 PR.
-    timeout-minutes: 35
+    # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
+    # and 6 the suite grew to about 1,870 tests, and a pull_request run and a push run of one head
+    # build at once: PR runs hit 35 minutes at 1,705 to 1,869 of 1,872 tests (CI 47640370360,
+    # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
+    # room for both.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
