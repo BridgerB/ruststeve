@@ -65,3 +65,11 @@ No enderman angered by the bot's look on the stronghold and End legs, and no wat
 - Fix 1 (e7edc8cd, b97e5cfa): columns at the approaches standing over the ground with no record are recorded again as stubs (`stubs_seen`), the spike's own obsidian left out of the sides, noted "spikes: a stub of no record at (x, z)". Test `stubs_of_no_record_at_the_approaches_are_seen_again`.
 - Its race (47569480526, 2 lanes): stubs seen 3 and 3, "on the stub" 1 and 2, pillars up 4 and 3, but no crystal gone. Lane 0 built the side pillar to 71, stood "on the stub at (-37, 71, 24)", climbed to 79 on the West approach, then took the East stub's approach and dug down ("down by the dig, calm").
 - Fix 2 (025b3f36): up a pillar of its own, the approach that pillar is for (its own column, or the stub it is the side pillar of) goes first (`pillar_approach`), noted once a pillar "spikes: the pillar's own approach at (x, z)". Test `up_its_own_side_pillar_the_stub_beside_it_is_the_approach`.
+- Its race (47574276017, 2 lanes from the wearer's `crystals_1`, 025b3f36): both lanes struck the last crystal (#49 at tick 1,940, #59 at 5,020), "the pillar's own approach" 2 and 2, "a stub of no record" 3 and 3. Their `crystals` snapshots are the judge's bed. Wall 7 is fixed.
+
+## The judge from a wearer's `crystals` (director, Dec 5, 1:35 PM)
+- Bed: `race-47574276017/snapshot-crystals-47574276017-race-47574276017-lane-0`, typecraft, 1 bot a lane, cap 40,000. On: 99d852f5. Off: f0cb4514 (99d852f5 with `pumpkin = false` only). 16 lanes an arm, in waves of 1 to 3.
+- On: 1 of 16 won, 5 deaths; angers the bot caused 0, pours 0, covers 0, stares spared 6. Runs 47578734528, 47583830729, 47586587319, 47589325122, 47595491286, 47599033188, 47603687190.
+- Off: 2 of 16 won, 8 deaths; angers caused 0, pours 0, covers 0, switch-off notes 16. Runs 47578737234, 47583815531, 47586589815, 47589327649, 47592470221, 47595493353, 47601517141, 47606259212, 47603797849.
+- Wins 1/16 against 2/16: Fisher's exact two-sided p = 1.0. Deaths 5 against 8: p = 0.47. Damage a dragon melee hit: on 1.81, off 1.65 (the helmet's 2 points, small).
+- Against 9e1cfa0's 6/15 from its own `crystals`: on 1/16, p = 0.037. The off arm on the same bed is 2/16, so the gap is the bed and the dragon stage (breath deaths, the dragon tracked only within about 31 blocks, the bot idling out of sight), not the pumpkin.
