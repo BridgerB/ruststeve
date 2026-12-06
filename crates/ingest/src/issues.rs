@@ -109,9 +109,10 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     let mut body = vec![
         format!("<!-- bot-failure {key} -->"),
         format!(
-            "**{} bots** stopped here in wide and scoreboard races: {} races, first seen {}, last seen {} on `{}`.",
+            "**{} bots** stopped here in wide and scoreboard races: {} race{}, first seen {}, last seen {} on `{}`.",
             rs.len(),
             races.len(),
+            if races.len() == 1 { "" } else { "s" },
             first.get(..10).unwrap_or(first),
             last.get(..16).unwrap_or(last).replace('T', " "),
             last_commit.get(..8).unwrap_or(last_commit),
