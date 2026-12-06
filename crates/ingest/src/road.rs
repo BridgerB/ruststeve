@@ -382,7 +382,9 @@ mod tests {
             ),
             None
         );
-        assert_eq!(from_stage("spawn", &ticks, ""), Some(None));
+        // Named spawn but holding the kit at its first tick: a played world (ingest 3).
+        assert_eq!(from_stage("spawn", &ticks, ""), Some(Some(Stage::IronKit)));
+        assert_eq!(from_stage("spawn", &[(Stage::InWorld, 20)], ""), Some(None));
     }
 
     #[test]
