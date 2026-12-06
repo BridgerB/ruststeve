@@ -21,6 +21,9 @@ struct Ended {
     run: bot::lockstep::Run,
     /// The tick the trap last cleared, if it did.
     out_at: Option<u64>,
+    /// The feet height when the trap last cleared: what the planner does after (fx-stall: a bot
+    /// shut in under rock climbs to the sky) is not the escape's.
+    out_y: Option<f64>,
     /// Every note of the run ("what (why)"): the planner keeps only its last 64 events.
     notes: Vec<String>,
 }
@@ -47,6 +50,7 @@ fn escape_with(
     let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
     let mut p = Plan::with_table(Aim::Table, table);
     let mut out_at = None;
+    let mut out_y = None;
     let mut was = false;
     let mut notes = Vec::new();
     let mut seen = 0;
@@ -59,6 +63,7 @@ fn escape_with(
         let now = p.traps.kind.is_some();
         if was && !now {
             out_at = Some(t);
+            out_y = w.body.map(|b| b.pos[1]);
         }
         was = now;
         notes.extend(
@@ -73,6 +78,7 @@ fn escape_with(
         plan: p,
         run,
         out_at,
+        out_y,
         notes,
     }
 }
@@ -184,8 +190,9 @@ fn a_pit_with_no_bank_is_notched() {
     );
     assert_out(&e, TrapKind::Water);
     assert!(
-        e.run.world.body.unwrap().pos[1] < 61.0,
-        "climbed out instead"
+        e.out_y.is_some_and(|y| y < 61.0),
+        "climbed out instead: out at {:?}",
+        e.out_y
     );
 }
 
