@@ -1065,6 +1065,22 @@ fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
             .any(|e| e.what.starts_with("stairs up toward the surface at")
                 && e.why == plan::WOOD_PIT_WHY)
     );
+    // fx-idle (#174): legs failing where the feet stand (race 47680673808's rs-l00-b06, 306 in
+    // the canyon) give one stairs task up and begin the count again.
+    let mut p = Plan::new(Aim::Race);
+    for _ in 0..4 {
+        p.travel.stuck.failed([0.5, 64.0, 0.5]);
+    }
+    assert!(p.travel.stuck.is_stuck());
+    let t = p.wood_climb_stuck(&w, 40);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(!p.travel.stuck.is_stuck());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "wood explore legs stuck: stairs up")
+    );
+    assert!(p.events.iter().any(|e| e.why == plan::WOOD_STUCK_WHY));
 }
 
 /// fx-stall: the leaves that never took the table (the scoop, the climb before the cast, the

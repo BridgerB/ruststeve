@@ -5302,6 +5302,17 @@ impl Plan {
             return t;
         }
         // <<< canopy
+        // fx-idle (#174): legs that route at the choice and fail at once, the feet not moving
+        // (`explore_stuck`'s invariant, `STUCK_LEGS` in a row within `STUCK_NEAR`), give way to
+        // one stairs task up, then the legs again. Race 47680673808 (badlands) rs-l00-b06 in the
+        // canyon at (-5, 58, 0): 306 legs "explore to (43, 58, 0) failed: NoPath" 0 to 20 ticks
+        // in, so the choice never came to the climb below.
+        if self.travel.stuck.is_stuck()
+            && !world::stage::in_nether(w)
+            && let Some(t) = self.wood_climb_stuck(w, tick)
+        {
+            return t;
+        }
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
         // explore, which finds others, before counting a failed choice. A leg along the held
         // quarter, never back over explored ground (G2: `explore::wood_explore`).
@@ -5607,6 +5618,24 @@ impl Plan {
             return None;
         }
         self.stairs_to_surface_for(w, WOOD_PIT_WHY, tick)
+    }
+
+    /// The wood climb with the explore legs stuck (fx-idle, #174): one stairs task up, under
+    /// rock or the sky, and the legs' count begun again, so the explore is tried from each new
+    /// height.
+    pub fn wood_climb_stuck(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let legs = self.travel.stuck.legs;
+        let t = self.stairs_to_surface_for(w, WOOD_STUCK_WHY, tick)?;
+        self.travel.stuck.walked();
+        self.note(
+            tick,
+            "wood explore legs stuck: stairs up".to_owned(),
+            format!(
+                "{legs} legs failed in a row with the feet within {}",
+                explore_stuck::STUCK_NEAR
+            ),
+        );
+        Some(t)
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -8834,6 +8863,8 @@ pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: u
 /// explore leg with a way, so the feet are at the floor of a pit. Counted in the ledger.
 pub const WOOD_PIT_WHY: &str =
     "no log and no explore with a way after a relocation, under the sky: stairs up out of the pit";
+/// The same climb when the wood explore's legs fail in place (fx-idle, #174). Counted.
+pub const WOOD_STUCK_WHY: &str = "the wood explore's legs fail where the feet stand: stairs up";
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {
