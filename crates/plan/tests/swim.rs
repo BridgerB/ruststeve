@@ -622,3 +622,35 @@ fn on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up() {
     let _ = e.step(&w, 0);
     assert!(e.notes.is_empty(), "{:?}", e.notes);
 }
+
+#[test]
+fn a_shut_cell_holding_a_pool_back_is_not_dug_up_into() {
+    // Race 47701700122 lane 0 bot 2: its escape sealed (-64, 34, 150) under an aquifer; 100
+    // ticks later the guard, roofed at 278 air, dug that seal out and the pool came in over the
+    // head. Here: the shaft (8, 50 to 51, 8) of water, the stone (8, 52, 8) over it, a pool
+    // (8, 53 to 55, 8) over that; the tunnel (8, 50, 9) water under (8, 51, 9) air.
+    let mut w = world([8.5, 50.0, 8.5]);
+    for y in [50, 51, 53, 54, 55] {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    set(&mut w, (8, 50, 9), BlockKind::Water);
+    set(&mut w, (8, 51, 9), BlockKind::Air);
+    w.player.air = Some(278);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(
+        noted(&p, "air: no dig up, water over (8, 52, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 9)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        !noted(&p, "air: dig up out of the water"),
+        "{:?}",
+        notes(&p)
+    );
+}
