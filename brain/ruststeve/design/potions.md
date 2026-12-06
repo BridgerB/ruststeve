@@ -6,7 +6,7 @@ tags: [potions, brewing, plan, window, inventory]
 aliases: [brew, Brew, Drink, drink_why, brewing stand, BrewingStandMenu, water bottle, awkward potion, fire resistance, bottle detour, Slot::Potion]
 status: draft
 lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@eb64323b
+verifiedAgainst: ruststeve@0604ce0d
 sourceRefs:
   - "ruststeve:crates/plan/src/brew.rs#pub struct Brew {"
   - "ruststeve:crates/plan/src/brew.rs#pub fn by_water(w: &World, (x, y, z): Cell) -> bool {"
