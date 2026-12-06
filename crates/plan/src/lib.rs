@@ -5351,6 +5351,11 @@ impl Plan {
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
             if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+                if let Some(t) =
+                    self.carry_table_out(w, "up under the open sky before the cast", tick)
+                {
+                    return Flow::Task(Box::new(t));
+                }
                 if let Some(t) = self.stairs_to_surface(w, tick) {
                     return Flow::Task(Box::new(t));
                 }
@@ -6056,6 +6061,9 @@ impl Plan {
                 return Task::Idle;
             }
             if choice == make::Choice::Done {
+                if let Some(t) = self.carry_table_out(w, "the kit made: to the cast", tick) {
+                    return t;
+                }
                 return self.cast_task(w, tick);
             }
         }
@@ -6179,7 +6187,12 @@ impl Plan {
                         }
                     }
                 }
-                Some(make::Act::Scoop) => self.scoop(w, goal.id.clone(), tick),
+                Some(make::Act::Scoop) => {
+                    if let Some(t) = self.carry_table_out(w, "out for water", tick) {
+                        return t;
+                    }
+                    self.scoop(w, goal.id.clone(), tick)
+                }
                 Some(make::Act::Redig(b)) => match redig::Redig::new(w, b, tick) {
                     Some(r) => {
                         self.note(
@@ -6264,6 +6277,22 @@ impl Plan {
                 Controls::default()
             }
         }
+    }
+
+    /// `carry_table` before a leave that never took it (fx-stall): the scoop's walk or stairs to
+    /// water, the climb before the cast and the cast's own stairs left the table placed for the
+    /// kit's crafts. Race 47626280828: rs-l06-b06 left its table at (-140, 21, 221) for "stairs up
+    /// toward the bank", held 25 sticks and no table or planks when its last pickaxe broke, and
+    /// dug by hand for the last 22,980 ticks; four more of the race's long spans with no pickaxe
+    /// began the same way. The leave is noted with its `why`, so the path's firings are counted.
+    pub fn carry_table_out(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
+        let t = self.carry_table(w, tick)?;
+        self.note(
+            tick,
+            "table carried before a leave".to_owned(),
+            why.to_owned(),
+        );
+        Some(t)
     }
 
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach

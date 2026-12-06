@@ -12,18 +12,21 @@ The signatures are "Bot stops at gear: the cap in stairs" (#169, 7 bots) and "Bo
 - The reserve is counted in sticks makeable from the pack (sticks, 2 a plank, 8 a log), the rule `ladders::sticks_makeable` already used.
 
 ## Done (world terms)
-On the issue's seeds from spawn, the after arm's capped bots spend clearly fewer ticks with no pickaxe held and in stairs, no fewer bots reach each funnel stage, and the new note "ladders: the pickaxe reserve kept" is counted.
+On the issue's seeds from spawn, the after arm's capped bots spend clearly fewer ticks with no pickaxe held and in stairs, no fewer bots reach each funnel stage, and the new notes "ladders: the pickaxe reserve kept" and "table carried before a leave" are counted.
 
 ## The last recorded failure (race 47626280828, main d0f47a39)
 - **Where the capped bots' ticks went**: 35 capped bots (37 rows ended `Cap`, 35 with ledgers): stairs 1,028,020 ticks of their about 2.5 million. By the stairs' reason: iron search's plain stairs down 205,220; the lava hunt's own stairs down 146,120 (11 bots); stairs up toward a log 118,940 (22 bots); the strip 93,160; up toward the surface for the cast 68,260; up toward a bank 47,460.
 - **Most of it was dug by hand**: the case files' onset row "no pickaxe" sums to 598,740 ticks over the 35 (24% of their time); 107 of the race's 112 bots had such a span. rs-l05-b10's lava hunt cut six stairs in 3,280 ticks a leg (`own stairs down, leg 4` to `leg 13`, ticks 40,800 to the cap), with nothing held from 39,640 on, and never asked for a pickaxe again (no pickaxe, reserve or stick note after 39,640).
 - **Where the sticks went** (`item` lines of every ledger, script `nopick.ts` in the fx-stall agent's scripts): 31 spans of the race's bots began with the last pickaxe gone and lasted 2,000 ticks or more, 353,280 ticks in all; **27 of them, 348,140 ticks, came after 14 to 44 sticks had been crafted into ladders**, and 12 of the 14 that ran to the cap began with 0 or 1 sticks held. The race crafted 1,002 ladders (about 2,340 sticks) against 555 stone pickaxes (1,110 sticks).
 - **Cause (structural)**: `ladders::due` kept 5 sticks (two pickaxes and a torch), but it was asked only when the row began (`Plan::ladders_wanted` returns true while `laddering` holds). The row makes six ladders, two crafts of 7 sticks, so a pack of 12 makeable began it and its second craft took the kept sticks too. Each time the ladders were laid, the row began again from what was left. Nothing kept the next pickaxe's wood.
-- **Not this file's (read, left)**: rs-l06-b06, b06-b07 and b06-b11 lost the last pickaxe holding 7 to 25 sticks with no table and no planks (b06-b06 placed its table at 27,640 and never dug it again); the lava hunt's own stairs boxed between water and no floor (rs-l00-b11, 91 `Boxed` in a row, relocations failing `NoPath`).
+- **A second cause, the table left placed**: rs-l06-b06, b06-b07 and b06-b11 lost the last pickaxe holding 7 to 25 sticks with no table and no planks to make one. The last table each bot put down was left where the next task went out: rs-l06-b06 placed it at (-140, 21, 221) at 27,640 for the portal row's bucket, then "stairs up toward the bank" (the scoop) began with it still there; rs-l01-b01 the same (the scoop); rs-l06-b07 "stairs up toward the surface … before the cast"; rs-l05-b00 and rs-l04-b07 the lava hunt's "own stairs down". `carry_table` ("dig the table … going out for something") is called before a mine, a gather and the rows' ends, but not before the scoop, the climb before the cast or the cast.
+- **Not this file's (read, left)**: the lava hunt's own stairs boxed between water and no floor (rs-l00-b11, 91 `Boxed` in a row, relocations failing `NoPath`).
 
 ### The fix (this branch)
 - `ladders::STICKS_KEPT` is 12 (six stone pickaxes: the race made about five a bot).
 - `ladders::craft_fits` (a craft's 7 over the kept 12) is asked at every step of the row, in `Plan::decide`'s ladder end, not only by `due` at its start; the row ends with the note "ladders: the pickaxe reserve kept" and the table is carried as before.
+- `Plan::carry_table_out`: `carry_table` before the scoop (`Act::Scoop`), the climb before the cast (`clean_flow`) and the cast (`cast_task` once the kit is made), noted "table carried before a leave" with which.
+- Test: `a_table_in_reach_is_carried_before_a_leave_and_a_held_one_is_not_dug` (crates/plan/tests/iron_search.rs).
 - Test: `the_ladder_row_keeps_the_sticks_of_the_next_pickaxes` (crates/plan/tests/climb.rs): 19 sticks begin the row, after one craft 12 are left and the next craft does not fit; a log in the pack lets it go on.
 
 ### Unverified

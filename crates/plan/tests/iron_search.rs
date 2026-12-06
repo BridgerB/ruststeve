@@ -1055,3 +1055,35 @@ fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
     let mut p = Plan::new(Aim::Race);
     assert!(p.wood_climb(&w, 20).is_none());
 }
+
+/// fx-stall: the leaves that never took the table (the scoop, the climb before the cast, the
+/// cast) take it first. Race 47626280828's rs-l06-b06 left its table placed for "stairs up toward
+/// the bank" and, with 25 sticks and no table or planks, dug by hand for its last 22,980 ticks.
+#[test]
+fn a_table_in_reach_is_carried_before_a_leave_and_a_held_one_is_not_dug() {
+    let mut w = world();
+    set(&mut w, (1, 20, 0), BlockKind::CraftingTable);
+    let seen = memory::Seen::check(
+        "minecraft:overworld",
+        (1, 20, 0),
+        state(BlockKind::CraftingTable),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+    let mut p = Plan::new(Aim::Race);
+    let t = p.carry_table_out(&w, "out for water", 10);
+    assert!(matches!(t, Some(Task::Dig(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "table carried before a leave" && e.why == "out for water")
+    );
+    // A table held: the placed one is not the bot's only one, and nothing is dug.
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::CraftingTable, 1));
+    let mut p = Plan::new(Aim::Race);
+    assert!(p.carry_table_out(&w, "out for water", 20).is_none());
+}
