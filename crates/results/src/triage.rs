@@ -614,7 +614,7 @@ mod tests {
             "race-9/snapshot-stuck-rs-l00-b01-9-race-9-lane-0.tar.zst"
         );
         let zombie = &t.signature[1];
-        assert_eq!(zombie.title, "Bot stops at log: killed by mob zombie");
+        assert_eq!(zombie.title, "Bot stops at log: killed by zombie");
         assert_eq!(zombie.cases[0].snapshot, "spawn");
         assert!(
             render(&t).contains("| 2 | Bot stops at fortress: no progress in explore | jungle |")
