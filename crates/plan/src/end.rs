@@ -946,6 +946,11 @@ pub struct EndState {
     pub drown_route: Option<Cell>,
     #[serde(default)]
     pub drown_routes: u32,
+    /// Issue 170: air a short swim off, the early guard held back (the target), and holds.
+    #[serde(default)]
+    pub drown_wait: Option<Cell>,
+    #[serde(default)]
+    pub drown_waits: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3176,7 +3181,36 @@ impl Plan {
             self.end.drowning = false;
             self.end.drown_side = None;
             self.end.drown_route = None;
+            self.end.drown_wait = None;
             return None;
+        }
+        // Issue 170: fired early (shut over the eye, air still high), air a short swim off is a
+        // reserve, not an emergency: the tasks keep the body (an escape notching its way out)
+        // while the air holds twice the swim back. Swimming it back at full air undid the
+        // escape's notch (`water_far_from_any_bank_is_notched_beside_the_body`).
+        if !(short || hit || in_hand || self.end.drowning) {
+            let back = nearest_air(w, path::feet_cell(body.pos), AIR_ROUTE_CELLS);
+            if let Some(target) = back.as_ref().and_then(|r| r.last().copied()) {
+                let cells = back.as_ref().map_or(0, Vec::len);
+                let need = i32::try_from(cells)
+                    .unwrap_or(AIR_ROUTE_CELLS)
+                    .saturating_mul(AIR_ROUTE_TICKS_A_CELL * 2);
+                if w.player.air.is_some_and(|a| a > need) {
+                    if self.end.drown_wait != Some(target) {
+                        self.end.drown_wait = Some(target);
+                        self.end.drown_waits += 1;
+                        self.note(
+                            tick,
+                            format!("{side}: air in reach at {target:?}, the guard holds off"),
+                            format!(
+                                "{cells} cells back, air {:?} over {need}; waits {}",
+                                w.player.air, self.end.drown_waits
+                            ),
+                        );
+                    }
+                    return None;
+                }
+            }
         }
         if !self.end.drowning {
             self.end.drowning = true;
