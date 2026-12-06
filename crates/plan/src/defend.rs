@@ -191,6 +191,9 @@ pub struct Defend {
     pub standoff: Option<StallMark>,
     #[serde(default)]
     pub standoff_left: Option<f64>,
+    /// The nearest the foe came since the standoff's mark.
+    #[serde(default)]
+    pub standoff_low: f64,
     // >>> footwork (75)
     /// The side the fight circles its foe to: turned when that way is shut.
     #[serde(default)]
@@ -1256,6 +1259,7 @@ impl Defend {
             // <<< strafe (70)
             standoff: None, // #178
             standoff_left: None,
+            standoff_low: 0.0,
             // >>> footwork (75)
             side: crate::footwork::Side::default(),
             foot: None,
@@ -1411,11 +1415,13 @@ impl Defend {
     }
 
     /// #178 (docs/problems/creeper-standoff.md): a retreat from a never-fought foe (a creeper)
-    /// that gains nothing on it (`retreat_stall_gain` on the distance or the feet, across the
-    /// ground) while the foe does not close by as much either, outside `standoff_min`, for
-    /// `standoff_ticks`, ends: the bot in a dead end with an idle creeper 8 to 10 off "retreated"
-    /// into the wall 7,540 ticks until the creeper came round (race 47626280828 rs-l06-b09).
-    /// The planner then holds that foe while it stays out (`Plan::standoff_holds`). Noted.
+    /// whose distance from it never grows `retreat_stall_gain` past its mark in
+    /// `standoff_ticks`, the foe outside `standoff_min` all the while, ends. Motion is not
+    /// progress: in a dead end with an idle creeper 8 to 10 off, race 47626280828 rs-l06-b09
+    /// "retreated" into the wall 7,540 ticks until the creeper came round; in race 47689762507
+    /// rs-l00-b04 shuttled between two spots 5 apart for 10,000 ticks. The nearest it came in
+    /// the window is kept: the planner then holds the foe while it stays past that, less the
+    /// gain (`Plan::standoff_holds`). Noted.
     fn standoff_ends(
         &mut self,
         rules: &SurvivalRules,
@@ -1432,24 +1438,29 @@ impl Defend {
         };
         let mark = *self.standoff.get_or_insert(now);
         let gain = rules.retreat_stall_gain;
-        let flat = (body.pos[0] - mark.feet[0]).hypot(body.pos[2] - mark.feet[2]);
-        let moved = d > mark.d + gain || d < mark.d - gain || flat > gain;
-        if moved || d < rules.standoff_min {
+        if d > mark.d + gain || d < rules.standoff_min {
             self.standoff = Some(now);
+            self.standoff_low = d;
             return false;
         }
+        self.standoff_low = if mark.tick == tick {
+            d
+        } else {
+            self.standoff_low.min(d)
+        };
         let held = tick.saturating_sub(mark.tick);
         if held < rules.standoff_ticks {
             return false;
         }
-        self.standoff_left = Some(d);
+        let low = self.standoff_low;
+        self.standoff_left = Some(low);
         self.notes.push(format!(
-            "standoff left: {:?} {} held at {d:.1} (from {:.1}) {held} ticks, the bot {flat:.1} \
-             from its mark; the foe held while it stays past {:.1}",
+            "standoff left: {:?} {} at {d:.1}, never past {:.1} in {held} ticks (nearest {low:.1}); \
+             the foe held while it stays past {:.1}",
             self.kind,
             self.foe,
-            mark.d,
-            (d - gain).max(rules.standoff_min)
+            mark.d + gain,
+            (low - gain).max(rules.standoff_min)
         ));
         true
     }

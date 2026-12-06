@@ -217,7 +217,7 @@ fn standoff(run: &Run) -> Option<&(u64, String)> {
 }
 
 #[test]
-fn a_creeper_standoff_with_no_gain_and_no_closing_ends_with_its_note() {
+fn a_creeper_standoff_with_no_gain_ends_with_its_note() {
     let r = rules();
     let mut w = column(EntityKind::Creeper, BELOW);
     let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
@@ -258,27 +258,59 @@ fn a_creeper_inside_the_blast_reach_never_ends_the_retreat() {
     );
 }
 
+/// Moves the foe between `near` and `far` every 200 ticks, the way race 47689762507 rs-l00-b04
+/// shuttled between two spots 5 apart.
+fn shuttle(w: &mut World, t: u64, near: [f64; 3], far: [f64; 3]) {
+    if t.is_multiple_of(200)
+        && let Some(e) = w.entities.get_mut(&FOE)
+    {
+        e.pos = if (t / 200) % 2 == 1 { near } else { far };
+    }
+}
+
 #[test]
-fn a_creeper_that_closes_marks_the_standoff_again() {
+fn a_shuttle_that_gains_no_ground_still_ends_and_keeps_the_nearest() {
+    let r = rules();
+    let mut w = column(EntityKind::Creeper, BELOW);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    // From 7.07 (the mark) the distance swings 6.22 (3.7 west, 5 under) to 7.81 (6 west): a
+    // close of 1.6 and back, never the gain past the mark, never inside the blast reach.
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
+        shuttle(w, t, [-3.2, 64.0, 0.5], [-5.5, 64.0, 0.5]);
+    });
+    let done = run
+        .done_at
+        .expect("a swing in the distance is not progress");
+    assert!(
+        (r.standoff_ticks..=r.standoff_ticks + 40).contains(&done),
+        "done {done}"
+    );
+    let left = d.standoff_left.expect("kept");
+    assert!(
+        (left - 6.22).abs() < 0.3,
+        "the nearest, not the last: {left}"
+    );
+    assert!(standoff(&run).is_some(), "noted");
+}
+
+#[test]
+fn new_ground_on_the_creeper_marks_the_standoff_again() {
     let r = rules();
     let mut w = column(EntityKind::Creeper, BELOW);
     let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
     let half = r.standoff_ticks / 2;
-    // At half the clock it comes nearer across the floor by more than `retreat_stall_gain`, and
-    // stays past the blast reach: 7.07 to 6.05 (3.4 west, 5 under).
+    // At half the clock the distance grows past the gain: 7.07 to 8.60 (7 west, 5 under).
     let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
         if t == half
             && let Some(e) = w.entities.get_mut(&FOE)
         {
-            e.pos = [-2.9, 64.0, 0.5];
+            e.pos = [-6.5, 64.0, 0.5];
         }
     });
-    let done = run
-        .done_at
-        .expect("ends once the closer foe holds still too");
+    let done = run.done_at.expect("ends once no more ground is gained");
     assert!(
         done >= half + r.standoff_ticks,
-        "the closing at {half} marks again: done {done}"
+        "the gain at {half} marks again: done {done}"
     );
     assert!(standoff(&run).is_some(), "noted");
 }

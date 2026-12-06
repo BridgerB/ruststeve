@@ -14,8 +14,8 @@ A retreat from a never-fought kind ends only past `flee_clear` (20: a creeper fo
 
 ## The fix
 
-- `Defend::standoff_ends`: for a never-fought foe, a mark (the tick, the distance, the feet). The bot gaining `retreat_stall_gain` (1 block: the distance, or the feet across the ground), or the foe closing by as much, or the foe inside `standoff_min`, marks again. `standoff_ticks` (1200) from the mark with none ends the retreat, noted "standoff left: …".
-- `Plan::standoff_holds` (`plan::standoff`): the foe is held for `FAILURE_MEMORY_TICKS`. `defend::foe_except_held` does not flee it while it stays past its distance then less the gain, and past `standoff_min` (6, a creeper's blast reach: vanilla `Explosion` hurts within twice its power, 3). Inside that line the hold breaks at once, noted "standoff hold broken: …", and it is fled from again. The creeper's `dangers` entry (work within 20 of its ground waits 600 ticks) stands as before.
+- `Defend::standoff_ends`: for a never-fought foe, a mark (the tick, the distance). Only new ground marks again: the distance grown `retreat_stall_gain` (1 block) past the mark's, or the foe inside `standoff_min`. Motion is not progress (first version: the feet moving a block, or the foe closing a block, marked again; its first arm, race 47689762507 on 217aa447, fired 0 times while rs-l00-b04 shuttled 10,000 ticks between two spots 5 apart, (-9.7, 55, -17.7) and (-5.7, 56, -20.7), from Creeper 4222). `standoff_ticks` (1200) from the mark with none ends the retreat, noted "standoff left: …", and keeps the nearest the foe came in that time.
+- `Plan::standoff_holds` (`plan::standoff`): the foe is held for `FAILURE_MEMORY_TICKS`. `defend::foe_except_held` does not flee it while it stays past that nearest less the gain, and past `standoff_min` (6, a creeper's blast reach: vanilla `Explosion` hurts within twice its power, 3). Inside that line the hold breaks at once, noted "standoff hold broken: …", and it is fled from again. The creeper's `dangers` entry (work within 20 of its ground waits 600 ticks) stands as before.
 - Counted: `standoffs` and `standoff_breaks` in the plan, each with its note.
 
 ## Done (in world terms)
@@ -25,7 +25,7 @@ A bot in a dead end with a creeper that does not come on stops retreating into t
 ## Risks
 
 - The held creeper comes on while the bot walks back to work: the hold breaks inside 6.05 (or its line), and the retreat resumes from inside the fuse's reach plus 3. If the pairs show creeper deaths after a "standoff hold broken", the line moves out.
-- A creeper that follows at the bot's pace on open ground keeps the distance and the feet both moving: the mark resets every block, so the standoff never fires there (as wanted).
+- A creeper that follows at the bot's walking pace on open ground (no sprint) gains the bot no ground: the standoff ends that retreat after 1200 ticks, and the hold breaks as soon as it closes a block, so the retreat begins again. Watch for creeper deaths after "standoff hold broken".
 
 ## Last recorded failure
 
