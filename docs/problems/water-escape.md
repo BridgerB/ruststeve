@@ -67,6 +67,8 @@ With cause 3's fix on (race 47701700122, the #176 gear snapshot, 482d0c70), bots
 - A route's step straight down holds the sneak: in water it takes 0.04 a tick off the fall (`LivingEntity.goDownInWater`). Only once centred: a sneak on a floor stops at its edge.
 - The water escape, with the eyes under water, no air straight up and a route to air in reach, swims that route and does not rise. Noted "escape: water shut overhead, no rise"; the escape's report counts "shut-overhead ticks". With no air in reach the rise is kept: a shaft under a lid has no other way.
 
+**Bot 2** drowned in the same pool by another door. Its stairs cut into water at the pool's floor; its escape sealed (-64, 34, 150) against a pour from above at 3568. At 3780 the guard, roofed at 278 air, dug that seal out from the floor. The pool came in over the head, the escape rose up it, and at 3940, with 121 air, the guard dug the roof afloat. **Fix:** the guard never digs a shut cell with water over it. The escape's digs already keep this rule (`holds_back_water`). The swim back goes first, then the press to a side. Noted "air: no dig up, water over …"; test `a_shut_cell_holding_a_pool_back_is_not_dug_up_into`.
+
 ## Tests
 
 - `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`, `under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave` (the air falling a point a tick under water), `on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up`.
