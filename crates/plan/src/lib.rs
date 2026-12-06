@@ -980,6 +980,19 @@ pub struct Plan {
     /// When the pack was first seen with no main slot free (wall 10).
     #[serde(default)]
     pub full_since: Option<u64>,
+    /// Whether `equip`'s drop rule (keep.toml, the bed's wool kept) had a stack to drop when it
+    /// last looked: the full pack's wait holds only for that (potions.md wall 28).
+    #[serde(default)]
+    pub drop_due: bool,
+    /// The full pack's start and drop state whose wait (or its skip) is noted, once each.
+    #[serde(default)]
+    pub full_noted: Option<(u64, bool)>,
+    /// Heal-eats held back with the rods held on unsafe ground (potions.md wall 28), and when
+    /// that may next be noted.
+    #[serde(default)]
+    pub heal_holds: u32,
+    #[serde(default)]
+    pub heal_hold_noted_at: u64,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
@@ -1318,6 +1331,10 @@ impl Plan {
             hut_blocks: 0,
             hut_done: false,
             full_since: None,
+            drop_due: false,
+            full_noted: None,
+            heal_holds: 0,
+            heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
             press_task: false,
@@ -3178,6 +3195,18 @@ impl Plan {
         // meal past its cap (dev race 46048455555 lane 1: an eat held 2,360 ticks).
         let running = self.meal_cut(w, tick, running);
         // <<< E5
+        // Wall 28 (potions.md): with the rods held, a meal only to heal (not hungry) waits while a
+        // spawner is awake beside the bot or a shooter sees it: the leave walk is the cure. Race
+        // 47511076420's bots ate at food 16 to 17 among three blazes and a second meal cut the
+        // walk away at tick 320 (food 17, health 5); 12 of 16 burned to death by the spawner.
+        let heal_held = running != Some(make::Always::Eat)
+            && !eat::hungry(w, rules)
+            && eat::eat_to_heal(w, rules)
+            // The leave walk's span only: the endermen leg rests out of sight by its own rules.
+            && !self.ender.left
+            && craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
+            && cover::unsafe_to_work(w).is_some();
+        let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
         for (id, row) in &table.always {
@@ -3200,6 +3229,10 @@ impl Plan {
                         && tick >= self.always_retry_at
                         && (eat::hungry(w, rules) || eat::eat_to_heal(w, rules))
                         && eat::best_food(w, rules).is_some()
+                        && {
+                            heal_blocked |= heal_held;
+                            !heal_held
+                        }
                 }
                 // Never into a cast, a scoop or a portal's entry (a lava bucket in hand, a frame
                 // half built): the review of 2026-11-24 found a hunt could cut them.
@@ -3221,6 +3254,24 @@ impl Plan {
             if in_force {
                 chosen = Some((id.clone(), *row));
                 break;
+            }
+        }
+        // Wall 28: each hold counted, noted at most once in `FAILURE_MEMORY_TICKS`.
+        if heal_blocked {
+            self.heal_holds += 1;
+            if tick >= self.heal_hold_noted_at {
+                self.heal_hold_noted_at = tick + FAILURE_MEMORY_TICKS;
+                self.note(
+                    tick,
+                    "heal-eat held: rods held, unsafe ground".to_owned(),
+                    format!(
+                        "health {:?}, food {:?}; {}; {} ticks held in the run",
+                        w.player.health,
+                        w.player.food,
+                        cover::unsafe_to_work(w).unwrap_or_default(),
+                        self.heal_holds
+                    ),
+                );
             }
         }
         let Some((id, row)) = chosen else {
@@ -3834,6 +3885,9 @@ impl Plan {
             junk
         };
         // <<< overland and stronghold
+        // Wall 28 (potions.md): the full pack's wait in `nether_task` asks this, the drop the
+        // rule would make, not the goals.toml list (which holds the bed's wool as junk).
+        self.drop_due = junk_slot_by(&w.inventory.slots, &junk, &rank).is_some();
         // A click no reply came to, with the pack full of junk: window 0 asked for again, so the
         // drop below can go (overworld-leg wall 10: a craft's take into a full pack drew no
         // reply, the click stayed pending, and no junk was dropped for 1,600 ticks until the
@@ -3958,14 +4012,35 @@ impl Plan {
             self.full_since = None;
             tick
         };
+        // Wall 28 (potions.md): the wait is for a drop the keep rule will make (`drop_due`, set by
+        // `equip`), not for the goals.toml list's junk: that list counts the bed's wool, which the
+        // rule keeps, and race 47511076420's 16 bots stood 120 to 200 ticks with a full pack beside
+        // the deltas' spawner, no task and nothing dropped, burning under three blazes.
+        let old_junk = self
+            .table
+            .as_ref()
+            .is_some_and(|t| junk_slot(&w.inventory.slots, &t.survival.junk).is_some());
+        if full && self.full_noted != Some((since, self.drop_due)) && (old_junk || self.drop_due) {
+            self.full_noted = Some((since, self.drop_due));
+            let (what, why) = if self.drop_due {
+                (
+                    "full pack: tasks wait for the junk drop",
+                    format!("the keep rule drops a stack; {FULL_WAIT_TICKS} ticks at most"),
+                )
+            } else {
+                (
+                    "full pack: no wait, nothing the keep rule drops",
+                    "the goals.toml list has junk the keep rule keeps (the bed's wool, a stack under its need)"
+                        .to_owned(),
+                )
+            };
+            self.note(tick, what.to_owned(), why);
+        }
         if full
             && tick.saturating_sub(since) < FULL_WAIT_TICKS
             && w.window.is_none()
             && w.inventory.carried.is_none()
-            && self
-                .table
-                .as_ref()
-                .is_some_and(|t| junk_slot(&w.inventory.slots, &t.survival.junk).is_some())
+            && self.drop_due
         {
             return Task::Idle;
         }
