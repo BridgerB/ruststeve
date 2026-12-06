@@ -387,6 +387,16 @@ pub struct Escape {
     pub door: Option<Cell>,
     #[serde(default)]
     pub health: Option<f32>,
+    /// Issue 172: lids dug over the feet's column because they stood in the lift's way, and ticks
+    /// jump was held to rise to the lift's height where issue 71 let it go. Both counted in the
+    /// report, and each path's first firing noted (`notes`).
+    #[serde(default)]
+    pub lids: u32,
+    #[serde(default)]
+    pub rises: u32,
+    /// Ledger notes ("what", "why") for the planner to write and clear.
+    #[serde(default)]
+    pub notes: Vec<(String, String)>,
 }
 
 /// Seals tried before the escape goes on without one.
@@ -448,6 +458,36 @@ pub fn corner_head(
             let head = (c.0, c.1 + 1, c.2);
             (!full_at(c) && full_at(head) && !holds_back(head, away)).then_some(head)
         })
+}
+
+/// Issue 172: the block over the feet's own column in the way of a climb to `target` above the
+/// feet: the lowest full cell from the head up to the target's head height. The lift out of water
+/// (`physics::OUT_OF_LIQUID_IMPULSE`) asks the box `physics::BANK_PROBE` up free of solids, and a
+/// step onto the bank lifts the head a cell over the target's floor, so the feet's column needs
+/// the room the target has. Race 47626280828: 10 bots afloat under a roof two cells over the
+/// water (lane 0 bot 5: water at y 37, stone at (22, 39, -99), banks at y 38 refused in turn for
+/// 24,000 ticks; lane 4 bot 11: a two-high tunnel, a ledge a cell up). Never one holding water back.
+pub fn lift_lid(
+    feet: Cell,
+    target: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    if target.1 <= y {
+        return None;
+    }
+    (y + 1..=target.1 + 1)
+        .map(|h| (x, h, z))
+        .find(|c| full_at(*c))
+        .filter(|c| !holds_back(*c, (0, 1, 0)))
+}
+
+/// Issue 172: the feet too low for the lift: the box `physics::BANK_PROBE` up still reaches into
+/// the water's cells (vanilla's `containsAnyLiquid` takes whole cells), so the lift cannot fire
+/// however the body presses. `top` is the first cell over the feet that is not water.
+pub fn under_lift(feet_y: f64, top: i32) -> bool {
+    feet_y + physics::BANK_PROBE < f64::from(top)
 }
 
 /// A full block beside `target` to click, and the face of it that looks at `target` (faces as
@@ -527,6 +567,9 @@ impl Escape {
             swum_on: 0,
             door: None,
             health: w.player.health,
+            lids: 0,
+            rises: 0,
+            notes: Vec::new(),
         }
     }
 
@@ -634,12 +677,14 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} swum on; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
             self.far,
             self.swum_on,
+            self.lids,
+            self.rises,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -690,6 +735,18 @@ impl Escape {
                     |c| full(kind_at(w, c)),
                     |c, away| holds_back_water(w, c, away),
                 )
+            })
+            .or_else(|| {
+                (body.in_water || afloat(w, body))
+                    .then(|| {
+                        lift_lid(
+                            (x, y, z),
+                            target,
+                            |c| full(kind_at(w, c)),
+                            |c, away| holds_back_water(w, c, away),
+                        )
+                    })
+                    .flatten()
             })
     }
 
@@ -915,7 +972,20 @@ impl Escape {
             self.best_at = tick;
         } else if tick.saturating_sub(self.best_at) > STUCK_TICKS {
             match self.in_the_way(w, &body, target) {
-                Some(cell) if self.kind == TrapKind::Water => self.start_dig(w, cell, tick),
+                Some(cell) if self.kind == TrapKind::Water => {
+                    // Issue 172: a lid over the feet's own column with the eyes out is the lift's.
+                    if (cell.0, cell.2) == (feet.0, feet.2) && !body.eye_in_water {
+                        self.lids += 1;
+                        self.notes.push((
+                            format!("escape: lid over the lift dug at {cell:?}"),
+                            format!(
+                                "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}; lid {}",
+                                self.lids
+                            ),
+                        ));
+                    }
+                    self.start_dig(w, cell, tick);
+                }
                 Some(_) | None => {
                     self.refused.push(target);
                     self.trail(
@@ -949,6 +1019,29 @@ impl Escape {
         let flat = ((centre[0] - body.pos[0]).powi(2) + (centre[2] - body.pos[2]).powi(2)).sqrt();
         // On footing over the target's centre: stand still and let the trap clear.
         let there = flat < 0.2 && body.on_ground;
+        // Issue 172: pressing into the bank with the feet too low for the lift, jump stays held
+        // to rise to it; issue 71's let-go below is for the feet over that height. In water a
+        // cell deep the feet rest on the floor, 0.4 under the lift's height: let go off the
+        // ground, the body bobbed there for good (race 47626280828: 10 bots, 24,000 ticks each).
+        let rise = body.in_water
+            && !body.eye_in_water
+            && body.horizontal_collision
+            && !body.on_ground
+            && under_lift(body.pos[1], surface(w, feet));
+        if rise {
+            self.rises += 1;
+            if self.rises == 1 {
+                self.notes.push((
+                    "escape: swim up to the lift's height".to_owned(),
+                    format!(
+                        "feet at {:.2} under {:.2}, the water's top {} less the lift's probe",
+                        body.pos[1],
+                        f64::from(surface(w, feet)) - physics::BANK_PROBE,
+                        surface(w, feet)
+                    ),
+                ));
+            }
+        }
         // Out of fire on land the escape asks to sprint (issue 56); the pace gate refuses it in
         // water (no swim model), in lava and toward either, so a swim or a lava escape walks.
         (
@@ -961,7 +1054,7 @@ impl Escape {
                 // tests). On the floor of shallow water jump stays held: it swims the box up out of
                 // the water the lift asks it free of (parity 46835062117, p04-wade-out).
                 jump: (body.in_water
-                    && (body.eye_in_water || !body.horizontal_collision || body.on_ground))
+                    && (body.eye_in_water || !body.horizontal_collision || body.on_ground || rise))
                     || body.in_lava
                     || (!body.in_water && body.horizontal_collision),
                 sneak: false,
@@ -978,6 +1071,46 @@ impl Escape {
 #[cfg(test)]
 mod fill_tests {
     use super::*;
+
+    /// Issue 172 (race 47626280828 lane 0 bot 5, the world read from its stuck snapshot): water
+    /// at (22, 37, -99), air over it, stone at (22, 39, -99); the bank (21, 38, -101) has its
+    /// floor at y 37. The lid is (22, 39, -99). A lid holding water back, or a target no higher
+    /// than the feet: nothing.
+    #[test]
+    fn a_roof_two_over_the_water_is_the_lifts_lid() {
+        let full = |c: Cell| c == (22, 39, -99);
+        let dry = |_: Cell, _: Cell| false;
+        assert_eq!(
+            lift_lid((22, 37, -99), (21, 38, -101), full, dry),
+            Some((22, 39, -99))
+        );
+        // Lane 0 bot 2: water two deep (16, 17), the roof at 19, the bank at the surface (18).
+        let full = |c: Cell| c == (-132, 19, 175);
+        assert_eq!(
+            lift_lid((-132, 16, 175), (-131, 18, 174), full, dry),
+            Some((-132, 19, 175))
+        );
+        assert_eq!(
+            lift_lid((-132, 16, 175), (-131, 18, 174), full, |_, _| true),
+            None
+        );
+        assert_eq!(lift_lid((-132, 16, 175), (-131, 16, 174), full, dry), None);
+        // Open over the feet's column: nothing to dig.
+        assert_eq!(
+            lift_lid((22, 37, -99), (21, 38, -101), |_| false, dry),
+            None
+        );
+    }
+
+    /// Issue 172: the lift asks the box 0.6 up free of the water's cells; feet on the floor of
+    /// water a cell deep (37.0 to 37.2, the senses of lane 0 bot 5) are under it, at 37.4 not.
+    #[test]
+    fn feet_on_the_floor_of_water_a_cell_deep_are_under_the_lift() {
+        assert!(under_lift(37.0, 38));
+        assert!(under_lift(37.2, 38));
+        assert!(!under_lift(37.4, 38));
+        assert!(!under_lift(37.6, 38));
+    }
 
     /// Blaze wall 10: afloat with only an empty bucket, fill it; with water held, or no bucket,
     /// just swim out (a second empty bucket is kept for lava).
