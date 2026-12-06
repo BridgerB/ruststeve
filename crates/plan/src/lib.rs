@@ -5973,19 +5973,28 @@ impl Plan {
                 make::Choice::Act(r)
                     if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
             );
-            if choice == make::Choice::Done || !crafts {
+            // fx-stall: every craft of the row, not only its first, leaves the pickaxes' sticks.
+            let kept = !ladders::craft_fits(w);
+            if choice == make::Choice::Done || !crafts || kept {
                 self.laddering = false;
                 if held < path::LADDER_MIN {
                     self.ladders_retry_at = tick + ladders::RETRY_TICKS;
                 }
                 self.note(
                     tick,
-                    if held >= path::LADDER_MIN {
+                    if choice == make::Choice::Done || (held >= path::LADDER_MIN && !kept) {
                         "ladders held".to_owned()
+                    } else if kept {
+                        "ladders: the pickaxe reserve kept".to_owned()
                     } else {
                         "ladders not makeable".to_owned()
                     },
-                    format!("{held} ladders held"),
+                    format!(
+                        "{held} ladders held; {} sticks makeable from the pack, {} kept for \
+                         pickaxes",
+                        ladders::sticks_makeable(w),
+                        ladders::STICKS_KEPT
+                    ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
             }

@@ -1,0 +1,30 @@
+# The pickaxe reserve: the stairs cap (bot-failure #167, #169)
+
+The signatures are "Bot stops at gear: the cap in stairs" (#169, 7 bots) and "Bot stops at ready: the cap in stairs" (#167, 16 bots), filed from the wide race 47626280828 (main d0f47a39, 8 seeds × 14 bots, from spawn, `goal=race`, cap 72,000). No snapshot before the wall was kept (a race before triage), so the judge is the issue's own reproduce command: the same seeds from spawn, before (this race) against after.
+
+## Needs
+- A bot never digs stone by hand while the wood for the next pickaxe went into something it could do without.
+- Ladders (72b, `docs/problems/climb.md`) are still made, from wood beyond the pickaxes' share.
+- Every time the reserve stops a ladder craft, the ledger says so.
+
+## Risks
+- Fewer ladders held: a route that would climb a wall of five takes a longer way, or digs. Ladders are used (736 laid in the race), so the reserve keeps sticks, it does not end ladders.
+- The reserve is counted in sticks makeable from the pack (sticks, 2 a plank, 8 a log), the rule `ladders::sticks_makeable` already used.
+
+## Done (world terms)
+On the issue's seeds from spawn, the after arm's capped bots spend clearly fewer ticks with no pickaxe held and in stairs, no fewer bots reach each funnel stage, and the new note "ladders: the pickaxe reserve kept" is counted.
+
+## The last recorded failure (race 47626280828, main d0f47a39)
+- **Where the capped bots' ticks went**: 35 capped bots (37 rows ended `Cap`, 35 with ledgers): stairs 1,028,020 ticks of their about 2.5 million. By the stairs' reason: iron search's plain stairs down 205,220; the lava hunt's own stairs down 146,120 (11 bots); stairs up toward a log 118,940 (22 bots); the strip 93,160; up toward the surface for the cast 68,260; up toward a bank 47,460.
+- **Most of it was dug by hand**: the case files' onset row "no pickaxe" sums to 598,740 ticks over the 35 (24% of their time); 107 of the race's 112 bots had such a span. rs-l05-b10's lava hunt cut six stairs in 3,280 ticks a leg (`own stairs down, leg 4` to `leg 13`, ticks 40,800 to the cap), with nothing held from 39,640 on, and never asked for a pickaxe again (no pickaxe, reserve or stick note after 39,640).
+- **Where the sticks went** (`item` lines of every ledger, script `nopick.ts` in the fx-stall agent's scripts): 31 spans of the race's bots began with the last pickaxe gone and lasted 2,000 ticks or more, 353,280 ticks in all; **27 of them, 348,140 ticks, came after 14 to 44 sticks had been crafted into ladders**, and 12 of the 14 that ran to the cap began with 0 or 1 sticks held. The race crafted 1,002 ladders (about 2,340 sticks) against 555 stone pickaxes (1,110 sticks).
+- **Cause (structural)**: `ladders::due` kept 5 sticks (two pickaxes and a torch), but it was asked only when the row began (`Plan::ladders_wanted` returns true while `laddering` holds). The row makes six ladders, two crafts of 7 sticks, so a pack of 12 makeable began it and its second craft took the kept sticks too. Each time the ladders were laid, the row began again from what was left. Nothing kept the next pickaxe's wood.
+- **Not this file's (read, left)**: rs-l06-b06, b06-b07 and b06-b11 lost the last pickaxe holding 7 to 25 sticks with no table and no planks (b06-b06 placed its table at 27,640 and never dug it again); the lava hunt's own stairs boxed between water and no floor (rs-l00-b11, 91 `Boxed` in a row, relocations failing `NoPath`).
+
+### The fix (this branch)
+- `ladders::STICKS_KEPT` is 12 (six stone pickaxes: the race made about five a bot).
+- `ladders::craft_fits` (a craft's 7 over the kept 12) is asked at every step of the row, in `Plan::decide`'s ladder end, not only by `due` at its start; the row ends with the note "ladders: the pickaxe reserve kept" and the table is carried as before.
+- Test: `the_ladder_row_keeps_the_sticks_of_the_next_pickaxes` (crates/plan/tests/climb.rs): 19 sticks begin the row, after one craft 12 are left and the next craft does not fit; a log in the pack lets it go on.
+
+### Unverified
+- The after arm's race, and the counts above on it.
