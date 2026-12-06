@@ -1431,6 +1431,17 @@ fn gold_with_no_walk_to_it_is_cut_toward() {
             }
         }
     }
+    // Wall 35: before the rods, no cut; held, and noted.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.barter_step(&w, 100);
+    assert_eq!(noted(&p, "barter gather cut toward"), 0, "{:?}", notes(&p));
+    assert_eq!(
+        noted(&p, "barter gather cut held: before the rods"),
+        1,
+        "{:?}",
+        notes(&p)
+    );
+    w.stage_reached = Some(world::stage::Stage::Rods7);
     let mut p = Plan::with_table(Aim::Race, table());
     p.barter_step(&w, 100);
     assert_eq!(noted(&p, "barter gather cut toward"), 1, "{:?}", notes(&p));

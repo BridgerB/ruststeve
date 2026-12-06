@@ -221,6 +221,10 @@ Fix: `[barter] search_carry` (48, the survival food_reserve): short of it, a see
 
 Judge race 47584311812 (7a7a7b15, typecraft `rods_7`, 8 lanes, barter on) lane 1: golden boots worn, 8 ingots thrown, then 0 food points from tick 9,220 and the search held 11 times (`barter bastion search held: food`). Four hoglins were in view from 11,540, 24 to 34 blocks off at the holds, health 20, but wall 33's hunt never fired: it looked only within the hunt radius (24). Fix: with no food for a leg (under `search_food`) the hoglin is looked for to the starving radius (48), as the planner's own hunt does when starving. A seen hoglin past the radius is noted (`barter search food: hoglin … past the radius`), and so is one with no route (`… has no route`), so a hold beside one is never silent. Test: `with_no_food_for_a_leg_a_hoglin_is_looked_for_to_the_starving_radius`. The judge's pairs (races 1 to 4) run on 7a7a7b15, without this fix.
 
+### 35. Before the rods, the gold cut took the bot off the fortress (fix in test, 2026-12-05)
+
+After merging main (77d7699a), the sim's real Nether exit (`crates/bot/tests/nether_exit.rs`, `the_kit_bot_reaches_the_bricks_from_the_real_exit`) failed in probe 47607101495: the kit bot began 11 `barter cut toward NetherGoldOre` tasks (wall 30) and nine gold digs, and never reached the bricks in its 12,000 ticks. Before the rods the fortress comes first; the gold is for the pearls after them. Fix: wall 30's cut toward is held until the stage reaches `rods_7`; gold where the bot stands, or a walk to it, still counts. Noted `barter gather cut held: before the rods`. Test: `gold_with_no_walk_to_it_is_cut_toward` (both sides of the gate).
+
 ## The judge at cap 72,000 (the director's 09:40 ruling), 2026-12-05
 
 From typecraft `rods_7` (race-47381924405 lane 0), cap 72,000, revive on, 8 lanes a race, barter on = 7a7a7b15 (walls 1 to 33 and the lava-door fix), barter off = 5936b74b (the same tree with `[barter] enabled = false`), races in turn:

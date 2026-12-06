@@ -2923,6 +2923,22 @@ impl Plan {
         if r.gather_cut_reach <= 0 {
             return None;
         }
+        // Wall 35: before the rods the fortress comes first; gold is taken only where it stands
+        // or by a walk. With the cut on, the sim's real Nether exit (nether_exit.rs, probe
+        // 47607101495) spent its 12,000 ticks on 11 cuts toward ore and never reached the bricks.
+        if w.stage_reached < Some(world::stage::Stage::Rods7) {
+            self.barter_note(
+                tick,
+                r.note_every,
+                "cut before rods",
+                "barter gather cut held: before the rods".to_owned(),
+                format!(
+                    "{:?} at {:?}, {flat} blocks off on the plane",
+                    s.kind, s.cell
+                ),
+            );
+            return None;
+        }
         let why = if flat > r.gather_cut_reach {
             Some(format!(
                 "{flat} blocks off on the plane, over {}",
