@@ -860,6 +860,47 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
     })
 }
 
+// >>> under fire (#168, #175; docs/problems/under-fire.md)
+/// Server ticks an arrow keeps the bot under fire. Wide race 47626280828's skeleton deaths took
+/// their arrows 40 to 120 ticks apart (a skeleton draws for 20 ticks on hard, 40 otherwise, and
+/// misses some), so 200 holds through two misses; it is the iron search's own `hold_clear`.
+pub const UNDER_FIRE_TICKS: u64 = 200;
+
+/// The kinds that shoot arrows from a bow (the jar: `AbstractSkeleton`'s `RangedBowAttackGoal`).
+pub const BOW_SHOOTERS: &[EntityKind] =
+    &[EntityKind::Skeleton, EntityKind::Stray, EntityKind::Bogged];
+
+/// Under fire: an arrow from a bow shooter of a `ranged` kind hit the bot within
+/// `UNDER_FIRE_TICKS`, and a live one of those kinds within `ranged_radius` has a clear line to
+/// the body (`cover::seen_body`). The nearest such shooter, with its distance.
+///
+/// `foe_except` leaves a shooter past `defend_radius` alone under `engage_health` (a blaze's
+/// rule), and an ignored one (no way to it) at any health; neither had any other answer, so in
+/// wide race 47626280828 16 bots were shot dead while they smelted, crafted, cut stairs or ate,
+/// 4 to 14 arrows each (rs-l07-b00: 16 to 0 health in 180 ticks from one skeleton 6 to 9 off).
+/// The answer is the retreat to cover (`Defend::under_fire`), never a walk at it.
+pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {
+    let body = w.body?;
+    let now = w.session.server_ticks;
+    let bow = |k: EntityKind| BOW_SHOOTERS.contains(&k) && rules.ranged.contains(&k);
+    let shot = w
+        .hits
+        .iter()
+        .any(|h| h.cause.is_some_and(bow) && h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now);
+    if !shot {
+        return None;
+    }
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && bow(e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind, e.pos))
+        .filter(|(d, ..)| *d <= rules.ranged_radius)
+        .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(d, id, k, _)| (id, k, d))
+}
+// <<< under fire
+
 // >>> strafe (70): wall L4 (docs/problems/strafe.md). Race 46214395151 rs-l02-b03: a creeper
 // retreat at 7.5 switched to a pressing zombie, with creepers at 7 and 8, fought, and was blown up
 // at 7860. The nearest live never-fought foe within `flee_radius`, and its distance: while one
@@ -1136,6 +1177,26 @@ impl Defend {
         }
         d
     }
+
+    // >>> under fire (#168, #175)
+    /// A defend on a shooter `under_fire` found: a retreat to cover from the start, whatever the
+    /// health, its note the first of the fight's.
+    pub fn under_fire(
+        w: &World,
+        (foe, kind, d): (i32, EntityKind, f64),
+        rules: &SurvivalRules,
+        tick: u64,
+    ) -> Self {
+        let mut f = Self::new(w, foe, kind, rules, tick);
+        f.stance = Stance::Retreat;
+        f.notes.push(format!(
+            "under fire: {kind:?} {foe} at {d:.1} sees the bot, an arrow within {UNDER_FIRE_TICKS} \
+             ticks; health {:?}: to cover",
+            w.player.health
+        ));
+        f
+    }
+    // <<< under fire
 
     fn begun(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let stance = stance_for(w, kind, rules);

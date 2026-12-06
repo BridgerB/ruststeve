@@ -38,7 +38,8 @@ pub mod craft;
 pub mod defend;
 pub mod dig;
 pub mod dig_in; // footwork (75): dug in from a swarm
-pub mod standoff; // #178: a creeper held after a standoff
+pub mod fire_hold;
+pub mod standoff; // #178: a creeper held after a standoff // #168: held in cover after fire
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -888,6 +889,17 @@ pub struct Plan {
     pub standoffs: u64,
     #[serde(default)]
     pub standoff_breaks: u64,
+    /// Defends begun under fire (#168): shot at with no other answer, a retreat to cover.
+    #[serde(default)]
+    pub under_fire: u64,
+    /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
+    /// begun, and the ticks held with no task.
+    #[serde(default)]
+    pub fire_hold: Option<(u64, u64)>,
+    #[serde(default)]
+    pub fire_holds: u64,
+    #[serde(default)]
+    pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1324,6 +1336,10 @@ impl Plan {
             standoff_holds: Vec::new(), // #178
             standoffs: 0,
             standoff_breaks: 0,
+            under_fire: 0, // #168
+            fire_hold: None,
+            fire_holds: 0,
+            fire_held_ticks: 0,
             stocked: false,
             readied: false,
             kit_done: false,
@@ -2390,6 +2406,10 @@ impl Plan {
             if tick < self.retry_at {
                 return Controls::default();
             }
+            // #168: held where the retreat from fire left it (`fire_hold`).
+            if self.fire_hold_step(w, tick) {
+                return Controls::default();
+            }
             let chosen = match self.aim {
                 Aim::ReachLog { .. } => self.choose(w, origin, tick),
                 Aim::Table
@@ -3238,7 +3258,8 @@ impl Plan {
                         || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
                         // >>> 76
                         || shot(&self.volley).is_some()
-                    // <<< 76
+                        // <<< 76
+                        || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -3450,8 +3471,30 @@ impl Plan {
                                 ),
                             );
                             Task::Defend(Box::new(d))
-                        }),
+                        })
                         // <<< 76
+                        // >>> under fire (#168, #175): shot at with no other answer, to cover.
+                        .or_else(|| {
+                            let fire = defend::under_fire(w, rules)?;
+                            self.under_fire += 1;
+                            self.fire_hold_begin(tick);
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (under fire)", fire.1, fire.0),
+                                format!(
+                                    "shot within {} ticks, {:.1} off with a line to the bot; \
+                                     health {:?}; to cover; {} in the run; cut {cut}",
+                                    defend::UNDER_FIRE_TICKS,
+                                    fire.2,
+                                    w.player.health,
+                                    self.under_fire
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(defend::Defend::under_fire(
+                                w, fire, rules, tick,
+                            ))))
+                        }),
+                        // <<< under fire
                     }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {
