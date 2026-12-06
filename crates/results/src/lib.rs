@@ -21,6 +21,7 @@ pub mod seeds;
 pub mod snapshot;
 pub mod story;
 pub mod text;
+pub mod triage;
 pub mod truth;
 
 use std::collections::BTreeMap;

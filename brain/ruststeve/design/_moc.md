@@ -38,6 +38,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[relay]] - race.yml across seeds: the seed input, lanes per seed, the per-seed frontier, and the relay's legs from each seed's furthest snapshot (issue 69).
 - [[insight-store]] - the SurrealDB 4 store built from the race's files, its views, the schema that is steve's contract.
 - [[tracker]] - the road: leg conversion, leg times and stops from the store's leg rows, `ingest query road`, the hal loop, the nightly scoreboard race, steve's Road and Trends pages.
+- [[triage]] - Phase B: a signature for every stop, the race's triage file with the snapshot before the wall, one bot-failure issue per signature kept by hal, the wide runs and the fixer loop.
 - [[snapshot-stream]] - the live view: a bot pushes MessagePack frames to steve's local relay, never in the way of a run.
 - [[server-model]] - the vanilla server as a pure reducer, the bot's body without Java, grown per issue.
 - [[planner]] - the planner: an aim, tasks held, choices routed first, failure memory, giving up, decisions recorded.

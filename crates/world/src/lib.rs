@@ -2437,6 +2437,19 @@ impl World {
             // >>> barter (82)
             Act::DropOne => {
                 self.drops_sent += 1;
+                // The client's own prediction, as the vanilla client's `removeFromSelected`: the
+                // server sends no slot update for a drop (race 47027211959 lane 0: two ingots
+                // thrown, the item entities spawned, no `container_set_slot`; the model held 3
+                // and the give read every throw as not taken).
+                let slot = 36 + i16::from(self.held);
+                if let Some((_, n)) = self.inventory.slots.get_mut(&slot) {
+                    *n -= 1;
+                    if *n <= 0 {
+                        self.inventory.slots.remove(&slot);
+                        self.inventory.wear.remove(&slot);
+                        self.inventory.potions.remove(&slot);
+                    }
+                }
                 vec![Effect::Send(C2s::PlayerAction {
                     status: 4,
                     pos: (0, 0, 0),
@@ -3962,6 +3975,22 @@ mod barter_tests {
             })]
         );
         assert_eq!((w.drops_sent, w.interacts_sent), (1, 1));
+    }
+
+    /// The server sends no slot update for a drop: the held stack is one fewer at once, and
+    /// gone at its last (race 47027211959).
+    #[test]
+    fn a_drop_takes_one_from_the_held_stack() {
+        let mut w = World::new();
+        w.held = 8;
+        w.inventory.slots.insert(44, (ItemKind::GoldIngot, 2));
+        w.step(&Event::Act(Act::DropOne));
+        assert_eq!(w.inventory.slots.get(&44), Some(&(ItemKind::GoldIngot, 1)));
+        w.step(&Event::Act(Act::DropOne));
+        assert_eq!(w.inventory.slots.get(&44), None);
+        // An empty hand drops nothing and keeps nothing.
+        w.step(&Event::Act(Act::DropOne));
+        assert_eq!(w.drops_sent, 3);
     }
 
     /// Issue 82: a pickup by anyone (a piglin taking back its throw) is kept, the collector with

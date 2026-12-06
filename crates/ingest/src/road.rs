@@ -20,21 +20,28 @@ pub struct Leg {
     pub leg_ticks: Option<u64>,
 }
 
+/// A snapshot's kit lands up to this many ticks after its first stage tick: of the snapshot runs
+/// whose held ladder read only in_world at the first tick (Dec 5 export), 44 had the rest a
+/// second later. From spawn a log takes at least 60 ticks (hardness 2, 1.5 s a point by hand).
+pub const SETTLE_TICKS: u64 = 20;
+
 /// The stage a run started from: `Some(None)` from spawn, `Some(Some(s))` from a snapshot that
 /// held `s`, `None` when it cannot be told (a non-spawn start with no stage ticks and no snapshot
-/// name). A snapshot's held ladder is every stage at the run's first stage tick; its top is the
-/// start (results::stage_tick_lines calls these "held at the start").
+/// name). A snapshot's held ladder is every stage reached within `SETTLE_TICKS` of the run's
+/// first stage tick; its top is the start (results::stage_tick_lines calls these "held at the
+/// start"). A run named `spawn` that held in_world and more at its first tick began from a played
+/// world (a snapshot restored into the server's, as 2,698 runs of 318 races before the snapshot
+/// start did), so it counts from that stage, never from spawn.
 pub fn from_stage(start: &str, ticks: &[(Stage, u64)], snapshot: &str) -> Option<Option<Stage>> {
+    let first = ticks.iter().map(|t| t.1).min();
+    let settled = |t: &&(Stage, u64)| first.is_some_and(|f| t.1 <= f + SETTLE_TICKS);
+    let held = ticks.iter().filter(settled).map(|t| t.0).max();
     // `fresh` is spawn with each bot walked to a spot of its own: nothing given (config/starts.toml).
     if start == "spawn" || start == "fresh" {
-        return Some(None);
+        let played = ticks.iter().filter(settled).any(|t| t.0 == Stage::InWorld)
+            && held.is_some_and(|s| s > Stage::InWorld);
+        return Some(if played { held } else { None });
     }
-    let first = ticks.iter().map(|t| t.1).min();
-    let held = ticks
-        .iter()
-        .filter(|t| Some(t.1) == first)
-        .map(|t| t.0)
-        .max();
     if let Some(s) = held {
         return Some(Some(s));
     }
@@ -138,7 +145,11 @@ pub struct StageRow {
     /// Runs that entered the leg, and those that reached the stage.
     pub entered: u64,
     pub reached: u64,
-    /// p25, median, p75 of the leg's ticks, and the fastest.
+    /// Legs reached on the same tick as the stage before (`leg_ticks` 0): the ladder's rungs that
+    /// one item or one step meets together (gear, ready and the iron kit often are). They count in
+    /// conversion, never in the leg's times, which they would pull to 0:00.
+    pub same_tick: u64,
+    /// p25, median, p75 of the leg's ticks that took time, and the fastest.
     pub leg: Option<[u64; 3]>,
     pub leg_fastest: Option<u64>,
     /// Median and fastest tick from spawn (runs from spawn only).
@@ -172,7 +183,10 @@ pub fn road(rows: &[LegRow]) -> Vec<(Stage, StageRow)> {
                 e.0.spawn_k += 1;
                 e.2.extend(r.tick);
             }
-            e.1.extend(r.leg_ticks);
+            match r.leg_ticks {
+                Some(0) => e.0.same_tick += 1,
+                t => e.1.extend(t),
+            }
         } else {
             *e.3.entry(r.stop()).or_default() += 1;
         }
@@ -256,10 +270,10 @@ pub fn road_lines(rows: &[LegRow], title: &str) -> Vec<String> {
         out.push(format!("wall: the leg to {} ({n} stops)", s.name()));
     }
     out.push(
-        "| stage | from spawn | leg | leg median | p25-p75 | leg fastest | from spawn median | fastest | top stop |"
+        "| stage | from spawn | leg | leg median | p25-p75 | leg fastest | from spawn median | fastest | top stop | same tick |"
             .to_owned(),
     );
-    out.push("|---|---|---|---|---|---|---|---|---|".to_owned());
+    out.push("|---|---|---|---|---|---|---|---|---|---|".to_owned());
     for (s, r) in &road {
         let top = r
             .stops
@@ -270,7 +284,7 @@ pub fn road_lines(rows: &[LegRow], title: &str) -> Vec<String> {
             None => ("-".to_owned(), "-".to_owned()),
         };
         out.push(format!(
-            "| {} | {}/{} | {}/{} {} | {median} | {spread} | {} | {} | {} | {top} |",
+            "| {} | {}/{} | {}/{} {} | {median} | {spread} | {} | {} | {} | {top} | {} |",
             s.name(),
             r.spawn_k,
             r.spawn_n,
@@ -280,6 +294,7 @@ pub fn road_lines(rows: &[LegRow], title: &str) -> Vec<String> {
             ticks_cell(r.leg_fastest),
             ticks_cell(r.cum_median),
             ticks_cell(r.cum_fastest),
+            r.same_tick,
         ));
     }
     out
@@ -367,7 +382,57 @@ mod tests {
             ),
             None
         );
-        assert_eq!(from_stage("spawn", &ticks, ""), Some(None));
+        // Named spawn but holding the kit at its first tick: a played world (ingest 3).
+        assert_eq!(from_stage("spawn", &ticks, ""), Some(Some(Stage::IronKit)));
+        assert_eq!(from_stage("spawn", &[(Stage::InWorld, 20)], ""), Some(None));
+    }
+
+    #[test]
+    fn a_run_named_spawn_that_held_a_ladder_at_its_first_tick_is_a_snapshot_start() {
+        // Race 45758211666: start spawn, every stage to the nether at tick 20 (a played world).
+        let ticks = [
+            (Stage::InWorld, 20),
+            (Stage::Log, 20),
+            (Stage::IronKit, 20),
+            (Stage::Nether, 20),
+        ];
+        assert_eq!(from_stage("spawn", &ticks, ""), Some(Some(Stage::Nether)));
+        // A real spawn: in_world alone at the first tick.
+        let real = [(Stage::InWorld, 20), (Stage::Log, 400)];
+        assert_eq!(from_stage("spawn", &real, ""), Some(None));
+        // A spawn row whose ledger lost in_world is never taken for a snapshot.
+        assert_eq!(from_stage("spawn", &[(Stage::Log, 400)], ""), Some(None));
+        // A snapshot's kit a second after its first tick is still held at the start.
+        let late = [
+            (Stage::InWorld, 20),
+            (Stage::Gear, 40),
+            (Stage::Nether, 900),
+        ];
+        assert_eq!(from_stage("snapshot", &late, ""), Some(Some(Stage::Gear)));
+        assert_eq!(
+            from_stage("snapshot", &[(Stage::InWorld, 20), (Stage::Log, 41)], ""),
+            Some(Some(Stage::InWorld))
+        );
+    }
+
+    #[test]
+    fn a_leg_reached_on_the_same_tick_counts_in_conversion_not_in_its_times() {
+        let mut rows = vec![
+            row("a", Stage::IronKit, 4, true, Some(9000)),
+            row("b", Stage::IronKit, 4, true, Some(9500)),
+            row("c", Stage::IronKit, 4, false, None),
+        ];
+        rows[0].leg_ticks = Some(0);
+        rows[1].leg_ticks = Some(600);
+        let r = road(&rows);
+        let kit = &r[0].1;
+        assert_eq!((kit.reached, kit.entered, kit.same_tick), (2, 3, 1));
+        assert_eq!(
+            kit.leg,
+            Some([600, 600, 600]),
+            "the same-tick leg is not a 0:00"
+        );
+        assert_eq!(kit.leg_fastest, Some(600));
     }
 
     #[test]

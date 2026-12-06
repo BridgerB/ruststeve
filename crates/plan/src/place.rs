@@ -61,6 +61,22 @@ pub struct Place {
 /// Wall cells dug to make room before the task fails `NoRoom`.
 pub const MAX_CLEARED: u32 = 2;
 
+/// Blocks put down to be dug and taken back (a table, a furnace): never beside a nether portal.
+/// Issue 82 wall 18: race 47418552798 lane 0 stood in its arrival portal, put its table beside
+/// it, and the table's drop, dug, fell into the portal and was carried to the overworld (the
+/// dig read `Taken`; probe 47426698957): 57 nuggets with no table to the cap.
+pub const TAKEN_BACK: [BlockKind; 2] = [BlockKind::CraftingTable, BlockKind::Furnace];
+
+/// Whether a nether portal block is in any of the 26 cells round `c` (an item that touches one
+/// goes through it).
+pub fn by_portal(w: &World, (x, y, z): Cell) -> bool {
+    (-1..=1).any(|dx| {
+        (-1..=1).any(|dy| {
+            (-1..=1).any(|dz| kind(w, (x + dx, y + dy, z + dz)) == Some(BlockKind::NetherPortal))
+        })
+    })
+}
+
 fn kind(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
 }
@@ -184,6 +200,7 @@ impl Place {
                 && !kind(w, (c.0, c.1 - 1, c.2)).is_some_and(|k| OPENS.contains(&k))
                 && !in_body(*c)
                 && (!self.headroom || !full(kind(w, (c.0, c.1 + 1, c.2))))
+                && !(self.only.is_none() && TAKEN_BACK.contains(&self.block) && by_portal(w, *c))
         })
     }
 
@@ -201,6 +218,9 @@ impl Place {
             .find(|c| {
                 full(kind(w, *c))
                     && full(kind(w, (c.0, c.1 - 1, c.2)))
+                    // Wall 18: never a portal's frame dug for a table's room (race 47428491729
+                    // lane 0 stood in its portal and its place ran 4,700 ticks on the frame).
+                    && !(TAKEN_BACK.contains(&self.block) && by_portal(w, *c))
                     && crate::stairs::refusal(w, &[*c], (c.0, c.1 - 1, c.2)).is_none()
                     // Never into an aquifer: a wall with water on any side floods when dug, and a
                     // bot at y 12 dug flooding walls for 23,000 ticks (docs/problems/iron-kit.md

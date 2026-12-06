@@ -1131,7 +1131,23 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     // words left out show as an ellipsis, so the case's `doing:` line does not read as cut off
     // ("stairs down toward the fortress at" was); the numbers themselves are in the story's
     // last lines, and with them every run would be a signature of its own.
-    if let Some(e) = planner.as_ref().and_then(|p| p.last_task_event()) {
+    // The task is the one running at the end, as the ledger began it (Phase B): the newest
+    // event was as often a count note or a dragon phase as a task, and every End death of
+    // Dec 2 to 4 read "iron search: run total: ore seen …", the run's ore count.
+    let begun = ledger.iter().rev().find_map(|r| match r {
+        plan::TaskRecord::Started {
+            task, what, why, ..
+        } => Some((task, what, why)),
+        _ => None,
+    });
+    if let Some((task, what, why)) = begun {
+        doing = Doing {
+            task: what
+                .as_deref()
+                .map_or_else(|| task.clone(), |w| format!("{task}: {}", kind_shown(w))),
+            why: why.as_deref().map_or_else(String::new, kind_shown),
+        };
+    } else if let Some(e) = planner.as_ref().and_then(|p| p.last_task_event()) {
         doing = Doing {
             task: kind_shown(&e.what),
             why: kind_shown(&e.why),
