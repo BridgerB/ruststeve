@@ -162,3 +162,44 @@ fn shot_under_the_engage_line_the_plan_retreats_to_cover_and_notes_it() {
     assert!(!matches!(p.task, Task::Defend(_)));
     assert_eq!(p.under_fire, 0);
 }
+
+/// Race 47649430534: the retreat reached cover 21 times in two bots and each time the next task
+/// walked back out into the skeleton's line. After an under-fire defend the planner holds where
+/// it is, no task chosen, until healed (or clear, or a minute), and notes the hold's begin and
+/// end.
+#[test]
+fn after_fire_the_plan_holds_until_healed() {
+    use plan::fire_hold::{self, CLEAR_TICKS, MAX_TICKS, Over};
+    let table = goal_table();
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let _ = p.step(&w);
+    assert!(matches!(p.task, Task::Defend(_)));
+    assert_eq!(p.fire_holds, 1);
+    assert!(p.events.iter().any(|e| e.what == "fire hold: begun"));
+    // In cover now (the defend over), the arrow old: no task chosen while it holds.
+    p.task = Task::Idle;
+    w.session.server_ticks = 1_300;
+    let _ = p.step(&w);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
+    assert!(p.fire_held_ticks >= 1);
+    // Healed: over, noted, and work goes on.
+    w.player.health = Some(20.0);
+    w.session.server_ticks = 1_320;
+    let _ = p.step(&w);
+    assert!(p.fire_hold.is_none());
+    assert!(p.events.iter().any(|e| e.what == "fire hold: over, healed"));
+    // The ends, each alone.
+    let r = &table.survival;
+    let mut w = tunnel(10.0);
+    assert_eq!(fire_hold::over(&w, r, 0, 0, CLEAR_TICKS), Some(Over::Clear));
+    assert_eq!(fire_hold::over(&w, r, 0, 100, 150), None);
+    assert_eq!(
+        fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS),
+        Some(Over::Long)
+    );
+    w.player.health = Some(r.engage_health);
+    assert_eq!(fire_hold::over(&w, r, 0, 100, 150), Some(Over::Healed));
+}

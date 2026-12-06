@@ -38,6 +38,7 @@ pub mod craft;
 pub mod defend;
 pub mod dig;
 pub mod dig_in; // footwork (75): dug in from a swarm
+pub mod fire_hold; // #168: held in cover after fire
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -877,6 +878,14 @@ pub struct Plan {
     /// Defends begun under fire (#168): shot at with no other answer, a retreat to cover.
     #[serde(default)]
     pub under_fire: u64,
+    /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
+    /// begun, and the ticks held with no task.
+    #[serde(default)]
+    pub fire_hold: Option<(u64, u64)>,
+    #[serde(default)]
+    pub fire_holds: u64,
+    #[serde(default)]
+    pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1310,6 +1319,9 @@ impl Plan {
             traps: escape::Traps::default(),
             escapes: 0,
             under_fire: 0, // #168
+            fire_hold: None,
+            fire_holds: 0,
+            fire_held_ticks: 0,
             stocked: false,
             readied: false,
             kit_done: false,
@@ -2376,6 +2388,10 @@ impl Plan {
             if tick < self.retry_at {
                 return Controls::default();
             }
+            // #168: held where the retreat from fire left it (`fire_hold`).
+            if self.fire_hold_step(w, tick) {
+                return Controls::default();
+            }
             let chosen = match self.aim {
                 Aim::ReachLog { .. } => self.choose(w, origin, tick),
                 Aim::Table
@@ -3440,6 +3456,7 @@ impl Plan {
                         .or_else(|| {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
+                            self.fire_hold_begin(tick);
                             self.note(
                                 tick,
                                 format!("defend {:?} {} (under fire)", fire.1, fire.0),
