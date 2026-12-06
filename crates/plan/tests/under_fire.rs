@@ -185,10 +185,10 @@ fn after_fire_the_plan_holds_until_healed() {
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
     assert!(p.fire_held_ticks >= 1);
-    // Healed: over, noted, and work goes on.
+    // Healed: over, noted, and work goes on (the step alone: at full health the skeleton is a
+    // foe the plain fight may take first).
     w.player.health = Some(20.0);
-    w.session.server_ticks = 1_320;
-    let _ = p.step(&w);
+    assert!(!p.fire_hold_step(&w, 1_320));
     assert!(p.fire_hold.is_none());
     assert!(p.events.iter().any(|e| e.what == "fire hold: over, healed"));
     // The ends, each alone.
