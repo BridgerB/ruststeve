@@ -1054,6 +1054,40 @@ fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
     place_body(&mut w, [0.5, 64.0, 0.5]);
     let mut p = Plan::new(Aim::Race);
     assert!(p.wood_climb(&w, 20).is_none());
+    // fx-idle (#174): under the sky after a relocation (rs-l03-b00 in a badlands canyon), stairs
+    // up out of the pit, with their own reason.
+    p.relocations = 1;
+    let t = p.wood_climb(&w, 30);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("stairs up toward the surface at")
+                && e.why == plan::WOOD_PIT_WHY)
+    );
+    // fx-idle (#174): wood legs whose reach stays flat (race 47686128070's rs-l00-b03, 90 legs
+    // at a reach of 25) give a climb held over the tasks until the feet are out.
+    let mut p = Plan::new(Aim::Race);
+    p.wood_flat = (plan::WOOD_FLAT_LEGS - 1, 25.0);
+    assert!(p.wood_climb_flat(&w, 40).is_none(), "not yet");
+    p.wood_flat.0 = plan::WOOD_FLAT_LEGS;
+    let t = p.wood_climb_flat(&w, 50);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert_eq!(p.wood_climb_from, Some(64));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "wood explore reach flat: climb out")
+    );
+    assert!(p.events.iter().any(|e| e.why == plan::WOOD_STUCK_WHY));
+    // Held: the next choice climbs on, the count spent or not.
+    p.wood_flat.0 = 0;
+    assert!(matches!(p.wood_climb_flat(&w, 60), Some(Task::Stairs(_))));
+    // Out under the sky WOOD_CLIMB_RISE over the start: done, the legs again.
+    place_body(&mut w, [0.5, f64::from(64 + plan::WOOD_CLIMB_RISE), 0.5]);
+    assert!(p.wood_climb_flat(&w, 70).is_none());
+    assert_eq!(p.wood_climb_from, None);
+    assert!(p.events.iter().any(|e| e.what == "wood climb out: done"));
 }
 
 /// fx-stall: the leaves that never took the table (the scoop, the climb before the cast, the

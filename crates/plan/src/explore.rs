@@ -24,7 +24,7 @@ use world::World;
 
 use crate::path::{self, Cell, Goal};
 use crate::walk::{Arrive, Walk};
-use crate::{CANDIDATES_PER_TICK, EXPLORE_DISTANCE, Plan, Task};
+use crate::{CANDIDATES_PER_TICK, EXPLORE_DISTANCE, EXPLORED_NEAR, Plan, Task};
 
 /// The compass step of a heading in the planner's degrees (0 is +z, 90 is -x, 180 is -z, 270
 /// is +x: `choose`'s `[x - sin d, z + cos d]`). Headings are quarters (`lane_seed::QUARTERS`
@@ -36,6 +36,11 @@ pub fn quarter(heading: f64) -> (i32, i32) {
     } else {
         (if s >= 0.0 { -1 } else { 1 }, 0)
     }
+}
+
+/// An explore end within `EXPLORED_NEAR` of `target` on the plane (`explore_walk`'s test).
+pub fn explored_near(end: Cell, target: Cell) -> bool {
+    f64::from((end.0 - target.0).pow(2) + (end.2 - target.2).pow(2)).sqrt() < EXPLORED_NEAR
 }
 
 /// The cell `d` blocks along `dir` from `from`, at its height.
@@ -61,6 +66,22 @@ impl Plan {
         for _ in 0..CANDIDATES_PER_TICK {
             let dir = quarter(self.heading);
             let target = ahead_of(feet, dir, EXPLORE_DISTANCE);
+            // fx-idle (#179): never a leg to an end already reached. Race 47626280828 (typecraft)
+            // rs-l00-b07 and b08 "explored to (28, 63, -67)" 9 and 8 times, each log walk after
+            // it failing and bringing the feet back to where the same leg began, until
+            // no-progress ended them at about 27,000 ticks; `explore_walk` keeps this rule.
+            if self.explored.iter().any(|e| explored_near(*e, target)) {
+                self.note(
+                    tick,
+                    format!("wood explore: {target:?} explored already"),
+                    format!(
+                        "an explore already ended within {EXPLORED_NEAR} of it; heading {} turned",
+                        self.heading
+                    ),
+                );
+                self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+                continue;
+            }
             let mut walk = Walk::new(
                 target,
                 Goal::Ahead {
@@ -74,6 +95,13 @@ impl Plan {
             if walk.route_now(w, tick) {
                 self.walks += 1;
                 self.explore_legs += 1;
+                // fx-idle (#174): a leg begun with the reach no farther than when the run began
+                // counts toward the climb out (`Plan::wood_climb_flat`).
+                if self.explore_reach > self.wood_flat.1 + 1.0 {
+                    self.wood_flat = (0, self.explore_reach);
+                } else {
+                    self.wood_flat.0 += 1;
+                }
                 self.note(
                     tick,
                     format!("explore toward {target:?}"),
