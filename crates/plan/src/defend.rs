@@ -185,6 +185,12 @@ pub struct Defend {
     #[serde(default)]
     pub stall: Option<StallMark>,
     // <<< strafe (70)
+    /// #178: a never-fought foe's standoff mark (`standoff_ends`), and the foe's distance when
+    /// the standoff ended the retreat (the planner holds the foe while it stays out there).
+    #[serde(default)]
+    pub standoff: Option<StallMark>,
+    #[serde(default)]
+    pub standoff_left: Option<f64>,
     // >>> footwork (75)
     /// The side the fight circles its foe to: turned when that way is shut.
     #[serde(default)]
@@ -698,12 +704,24 @@ pub fn foe_except(
     ignored: &[i32],
     never: &[EntityKind],
 ) -> Option<(i32, EntityKind)> {
+    foe_except_held(w, rules, ignored, never, &[])
+}
+
+/// `foe_except`, with the never-fought foes `held` after a standoff (#178, `Plan::standoff_held`)
+/// not fled from: the planner breaks a hold once its foe closes, so a held id here is out.
+pub fn foe_except_held(
+    w: &World,
+    rules: &SurvivalRules,
+    ignored: &[i32],
+    never: &[EntityKind],
+    held: &[i32],
+) -> Option<(i32, EntityKind)> {
     let body = w.body?;
     // A kind never fought (a creeper) first, from farther out: backed away from before its fuse.
     let flee = w
         .entities
         .iter()
-        .filter(|(_, e)| !e.dead && rules.never_fight.contains(&e.kind))
+        .filter(|(id, e)| !e.dead && rules.never_fight.contains(&e.kind) && !held.contains(id))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= rules.flee_radius)
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
@@ -1175,6 +1193,8 @@ impl Defend {
             held_for: None,
             stall: None,
             // <<< strafe (70)
+            standoff: None, // #178
+            standoff_left: None,
             // >>> footwork (75)
             side: crate::footwork::Side::default(),
             foot: None,
@@ -1327,6 +1347,50 @@ impl Defend {
         }
         // <<< 76
         Some(yaw)
+    }
+
+    /// #178 (docs/problems/creeper-standoff.md): a retreat from a never-fought foe (a creeper)
+    /// that gains nothing on it (`retreat_stall_gain` on the distance or the feet, across the
+    /// ground) while the foe does not close by as much either, outside `standoff_min`, for
+    /// `standoff_ticks`, ends: the bot in a dead end with an idle creeper 8 to 10 off "retreated"
+    /// into the wall 7,540 ticks until the creeper came round (race 47626280828 rs-l06-b09).
+    /// The planner then holds that foe while it stays out (`Plan::standoff_holds`). Noted.
+    fn standoff_ends(
+        &mut self,
+        rules: &SurvivalRules,
+        body: &physics::Body,
+        d: f64,
+        tick: u64,
+    ) -> bool {
+        let now = StallMark {
+            tick,
+            d,
+            feet: body.pos,
+            health: None,
+            landed: 0,
+        };
+        let mark = *self.standoff.get_or_insert(now);
+        let gain = rules.retreat_stall_gain;
+        let flat = (body.pos[0] - mark.feet[0]).hypot(body.pos[2] - mark.feet[2]);
+        let moved = d > mark.d + gain || d < mark.d - gain || flat > gain;
+        if moved || d < rules.standoff_min {
+            self.standoff = Some(now);
+            return false;
+        }
+        let held = tick.saturating_sub(mark.tick);
+        if held < rules.standoff_ticks {
+            return false;
+        }
+        self.standoff_left = Some(d);
+        self.notes.push(format!(
+            "standoff left: {:?} {} held at {d:.1} (from {:.1}) {held} ticks, the bot {flat:.1} \
+             from its mark; the foe held while it stays past {:.1}",
+            self.kind,
+            self.foe,
+            mark.d,
+            (d - gain).max(rules.standoff_min)
+        ));
+        true
     }
 
     /// A swing at a mob of the foe's kind in reach, when the weapon is in hand (or the step that
@@ -1848,6 +1912,10 @@ impl Defend {
             rules.defend_radius
         };
         if d > reach + CLEAR_MARGIN {
+            return (still, None, DefendStatus::Done);
+        }
+        // #178: a standoff with a never-fought foe that neither closes nor is left behind ends.
+        if never && self.standoff_ends(rules, &body, d, tick) {
             return (still, None, DefendStatus::Done);
         }
         // The progress invariants: the danger line, a fight that lands nothing, a long fight.

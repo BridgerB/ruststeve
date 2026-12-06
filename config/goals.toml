@@ -625,6 +625,16 @@ fuse_range = 3.0
 # struck and the bot unhurt, is then left alone FAILURE_MEMORY_TICKS unless its kind hits the bot.
 retreat_stall_ticks = 600
 retreat_stall_gain = 1.0
+# #178 (docs/problems/creeper-standoff.md): a retreat from a never_fight kind ends when for
+# standoff_ticks neither the bot gains retreat_stall_gain on it (distance, or feet across the
+# ground) nor the foe closes by as much, with the foe past standoff_min; the foe is then held
+# (not fled from) while it stays past its distance then less the gain, and past standoff_min.
+# Race 47626280828 rs-l06-b09 stood in a dead end 6,700 ticks "retreating" from an idle creeper
+# 8 to 10 off (flee_clear 20 could not be reached) until it came round and blew. 1200 is two
+# retreat_stall_ticks: a creeper that follows (16 blocks, wall 29) closes well inside that.
+# 6.0 is a creeper's blast reach: vanilla Explosion hurts within twice its power, 2 x 3.
+standoff_ticks = 1200
+standoff_min = 6.0
 # <<< strafe (70)
 # Issue 17 (docs/problems/endermen-leave.md). travel_health: under it, with a ticking blaze or ghast
 # seeing the bot, it rests in cover before the next leg: one fireball and its fire take 6 to 9 in

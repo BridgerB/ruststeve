@@ -38,6 +38,7 @@ pub mod craft;
 pub mod defend;
 pub mod dig;
 pub mod dig_in; // footwork (75): dug in from a swarm
+pub mod standoff; // #178: a creeper held after a standoff
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -879,6 +880,14 @@ pub struct Plan {
     pub traps: escape::Traps,
     #[serde(default)]
     pub escapes: u64,
+    /// #178: never-fought foes held after a standoff (id, until, the distance then), the holds
+    /// begun and the holds broken by the foe closing.
+    #[serde(default)]
+    pub standoff_holds: Vec<(i32, u64, f64)>,
+    #[serde(default)]
+    pub standoffs: u64,
+    #[serde(default)]
+    pub standoff_breaks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1312,6 +1321,9 @@ impl Plan {
             crafts: 0,
             traps: escape::Traps::default(),
             escapes: 0,
+            standoff_holds: Vec::new(), // #178
+            standoffs: 0,
+            standoff_breaks: 0,
             stocked: false,
             readied: false,
             kit_done: false,
@@ -2881,6 +2893,9 @@ impl Plan {
             .filter(|(_, until)| tick < *until)
             .map(|(id, _)| *id)
             .collect();
+        // #178: a never-fought foe held after a standoff is not fled from while it stays out;
+        // closing past its line (or the blast reach) breaks the hold, noted.
+        let held = self.standoff_held(w, rules, tick);
         // gen-g4 wall 16 (docs/problems/fortress-search.md): after a "no way to" give-up, every
         // foe of that kind out of a strike's reach waits too, while the bot is unhurt. A blaze
         // spawner keeps ten blazes under a ledge; each one, left alone only by its own id, began
@@ -3220,7 +3235,7 @@ impl Plan {
                 make::Always::Escape(k) => trap == Some(*k),
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
-                        || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
+                        || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
                         // >>> 76
                         || shot(&self.volley).is_some()
                     // <<< 76
@@ -3394,7 +3409,7 @@ impl Plan {
                         defend::hostile(e.kind)
                     });
                     // <<< sight
-                    match defend::foe_except(w, rules, &ignored, never_kinds) {
+                    match defend::foe_except_held(w, rules, &ignored, never_kinds, &held) {
                         Some((foe, kind)) => {
                             let d = defend::Defend::new(w, foe, kind, rules, tick);
                             self.note(
@@ -3510,7 +3525,7 @@ impl Plan {
                 // After the fight, with no foe near, arrows and bows lying in sight are picked up
                 // on a found route, the defend held until the walk ends.
                 let (mut c, act, status) = if status == defend::DefendStatus::Done {
-                    let quiet = defend::foe_except(w, rules, &ignored, never_kinds).is_none()
+                    let quiet = defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_none()
                         && defend::nearest_foe(w, rules.ranged_radius).is_none();
                     match self.volley.collect(w, rules, quiet, tick) {
                         Some(c) => (c, act, defend::DefendStatus::Running),
@@ -3579,6 +3594,22 @@ impl Plan {
                                 path::feet_cell(d.last_seen),
                                 tick + FAILURE_MEMORY_TICKS,
                                 rules.flee_clear,
+                            ));
+                        }
+                        // #178: a standoff ended the retreat: the foe held while it stays out.
+                        if let Some(left) = d.standoff_left {
+                            self.standoff_holds.retain(|(_, until, _)| tick < *until);
+                            self.standoff_holds
+                                .push((d.foe, tick + FAILURE_MEMORY_TICKS, left));
+                            self.standoffs += 1;
+                            said.push(format!(
+                                "standoff hold: {:?} {} not fled from while past {:.1} for {} \
+                                 ticks; {} in the run",
+                                d.kind,
+                                d.foe,
+                                (left - rules.retreat_stall_gain).max(rules.standoff_min),
+                                FAILURE_MEMORY_TICKS,
+                                self.standoffs
                             ));
                         }
                         Some(Ok(format!(

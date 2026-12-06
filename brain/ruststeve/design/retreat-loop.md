@@ -5,11 +5,13 @@ type: reference
 tags: [plan, survival, retreat, progress-invariants, smelt, defend]
 aliases: [retreat path, retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-06
 verifiedAgainst: ruststeve@be98189
 sourceRefs:
   - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
   - "ruststeve:config/goals.toml#retreat_returns = 1"
+  - "ruststeve:config/goals.toml#standoff_ticks = 1200"
+  - "ruststeve:crates/plan/src/standoff.rs#pub fn standoff_held(&mut self, w: &World, rules: &SurvivalRules, tick: u64) -> Vec<i32> {"
   - "ruststeve:crates/plan/tests/retreat_loop.rs#fn a_second_return_to_the_zombies_furnace_is_held_and_walks_out() {"
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_retreat_notes_its_route_then_its_away_steps() {"
   - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_creeper_about_six_off_never_flips_the_route() {"
@@ -86,6 +88,8 @@ The flee search finds no route from a never-fought foe, or only a partial one th
 
 The defend turns to a pressing foe once its own is farther than `defend_radius`, and a creeper retreat always is. Race 46214395151 rs-l02-b03 switched to a zombie with creepers at 7 and 8 and was blown up. Now `defend::never_fight_near` holds the switch while the defend's foe is a never-fought kind and one stands within `flee_radius` (8): noted once a pressing foe, "defend held on <kind> <id> at <d>: <kind> <id> presses, a never-fought foe (<id>) within 8.0 at <d>". Off the guard the switch is unchanged. Widened (race 46223696211 rs-l00-b13, a fight that switched fighters with a creeper at its fuse): a never-fought foe within `flee_radius` is turned to in Retreat whatever the defend was fighting, "defend turned to …". The zombie is not fled with the creeper: its own wall if the L3 pair shows deaths under the guard.
 
+The standoff (#178, docs/problems/creeper-standoff.md, `plan::standoff`): a retreat from a never-fought foe holds until `flee_clear` (20), which a dead end never reaches. Race 47626280828 rs-l06-b09 "retreated" 6,700 ticks into a nook's wall from an idle creeper 8 to 10 off until it came round and blew. Now `Defend::standoff_ends` ends it when for `standoff_ticks` (1200) neither the bot gains `retreat_stall_gain` (the distance, or the feet across the ground) nor the foe closes by as much, the foe past `standoff_min` (6, its blast reach): "standoff left: <kind> <id> held at <d> (from <d>) <n> ticks, …". The planner then holds that foe (`Plan::standoff_holds`, `FAILURE_MEMORY_TICKS`): `defend::foe_except_held` does not flee it while it stays past its distance less the gain and past 6, "standoff hold: …"; closing inside breaks the hold, "standoff hold broken: <kind> <id> at <d>", and it is fled from again. The creeper's `dangers` entry stands as for any creeper retreat.
+
 ## What it does not do
 - Outside the granted blocks the defend (issue 76's file) is as before: its target, its stance and its away step.
 - Only the batch collects are gated. Other work at a site goes back by `dangers` alone, and only after a creeper's retreat or a hold.
@@ -95,5 +99,7 @@ The defend turns to a pressing foe once its own is farther than `defend_radius`,
 - A zombie 3 from the furnace: the first collect goes ahead. The second is held, and the bot 7 from the zombie walks out (`Goal::AwayOpen` from its cell, range 20, run 3). Out past it the gate stays `Held`, and the base's collect path holds the batch too. With the zombie gone, the hold lifts and the collect goes ahead.
 - A creeper's danger 2 from the furnace holds the collect and walks the bot out, and the hold lifts once the danger's 600 ticks are over.
 - With no foe by the furnace, nothing is counted.
+
+`crates/plan/tests/retreat_stall.rs` (#178): an idle creeper 7.07 under a one-wide column ends the retreat at `standoff_ticks` with its note; one inside 6 never does; one that closes by more than the gain marks the clock again; the planner's hold keeps it out of `foe_except_held` and breaks, noted, when it closes to 5.83.
 
 Unverified until a race: how often each note fires, and whether a held bot finds other work or idles out past `flee_clear`.
