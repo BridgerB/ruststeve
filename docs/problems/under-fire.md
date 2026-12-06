@@ -44,4 +44,9 @@ On the issue's own snapshots (the stone_pickaxe and gear snapshots of race 47626
 
 ## Evidence
 
-(filled in from the paired races)
+Paired races from race 47626280828's snapshots, 14 bots an arm, cap 36,000:
+
+- cold `stone_pickaxe` lane-4 (this signature's lane): main d0f47a39 (47650886100, 47664666760) had **5 of 28** arrow deaths and 9 at gear. Head a5bcfd01 (47658125047, 47663231412) had **1 of 28** and 10 at gear. Under fire fired 24 times in 4 bots, and 16 holds ran (12 ended healed). The remaining death (rs-l00-b06) was shot during an escape from water, which comes before the defend.
+- the first head dbe0a342 on the same cold snapshot (47649430534), with no hold: 2 arrow deaths, after 21 retreats to cover in two bots (the second wall above).
+- far-fortress `gear` lane-2: 0 arrow deaths in both arms. Head 6 of 14 past gear, main 1 of 14.
+- cold `gear` lane-4: 0 arrow deaths in both arms, all 14 at gear.
