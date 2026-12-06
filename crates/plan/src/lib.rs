@@ -874,6 +874,9 @@ pub struct Plan {
     pub traps: escape::Traps,
     #[serde(default)]
     pub escapes: u64,
+    /// Defends begun under fire (#168): shot at with no other answer, a retreat to cover.
+    #[serde(default)]
+    pub under_fire: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1306,6 +1309,7 @@ impl Plan {
             crafts: 0,
             traps: escape::Traps::default(),
             escapes: 0,
+            under_fire: 0, // #168
             stocked: false,
             readied: false,
             kit_done: false,
@@ -3217,7 +3221,8 @@ impl Plan {
                         || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
                         // >>> 76
                         || shot(&self.volley).is_some()
-                    // <<< 76
+                        // <<< 76
+                        || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -3429,8 +3434,29 @@ impl Plan {
                                 ),
                             );
                             Task::Defend(Box::new(d))
-                        }),
+                        })
                         // <<< 76
+                        // >>> under fire (#168, #175): shot at with no other answer, to cover.
+                        .or_else(|| {
+                            let fire = defend::under_fire(w, rules)?;
+                            self.under_fire += 1;
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (under fire)", fire.1, fire.0),
+                                format!(
+                                    "shot within {} ticks, {:.1} off with a line to the bot; \
+                                     health {:?}; to cover; {} in the run; cut {cut}",
+                                    defend::UNDER_FIRE_TICKS,
+                                    fire.2,
+                                    w.player.health,
+                                    self.under_fire
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(defend::Defend::under_fire(
+                                w, fire, rules, tick,
+                            ))))
+                        }),
+                        // <<< under fire
                     }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {

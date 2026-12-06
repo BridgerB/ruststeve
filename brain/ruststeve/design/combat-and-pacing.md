@@ -5,8 +5,8 @@ type: reference
 tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
-lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@964c7e54 clojurecraft@be85a92
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@d0f47a39 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -26,6 +26,7 @@ sourceRefs:
   - "ruststeve:config/goals.toml#bow_shoot = true"
   - "ruststeve:config/goals.toml#shot_only = [\"ghast\"]"
   - "ruststeve:crates/plan/src/volley.rs#pub fn fireball_in_line("
+  - "ruststeve:crates/plan/src/defend.rs#pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {"
   - "clojurecraft:resources/clojurecraft/goals.edn#:goal/doc \"answer a hostile mob within 4 blocks\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -117,6 +118,10 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **Sprint wall L2** (docs/problems/sprint.md, cold v2 race 46157448809: 8 of 13 creeper deaths came during a fight with another mob). A never-fight kind within `flee_radius` (`creeper_within`) now takes any running defend from its foe, as a retreat, noted `creeper ranks first` and counted in `creeper_ranks`; since #70's wall L4 merged the turn itself is strafe's (`never_fight_near`, noted "defend turned to"), and the rank counts and notes it. The pressing-foe switch no longer takes a creeper's retreat while the creeper is inside its radius. Tests: `crates/plan/tests/volley.rs`.
 - **Per run**: the case file's `volley` (`results::VolleyCounts`, filled by `race.rs` from `Plan::volley`) holds shots, hits, misses, unseen, draws let go, pickups, dodges and kills by kind with their arrows, so arrows per blaze or ghast kill pools over races (`arrows_per_kill("blaze")`, `arrows_per_kill("ghast")`). On the way home (issue 19d) no shot is begun and every ghast, blaze and skeleton is ignored: the trip's cover takes them. A draw left under way when the defend is no longer the task is let go (`let_go_outside`), and one foe takes at most three times `volley_misses` shots.
 - **Unverified**: no race or probe has run this. The whole-planner tests (`the_planner_shoots_the_skeleton_on_the_pillar`, `the_planner_never_draws_with_a_creeper_in_its_radius`) are hand-built worlds.
+
+## Bot-failure #168 and #175: under fire (docs/problems/under-fire.md)
+
+- `foe_except` leaves a shooter past `defend_radius` alone under `engage_health` (18) and an ignored one at any health, and nothing else answered it: wide race 47626280828 lost 16 bots to skeleton arrows while they smelted, crafted, cut stairs or ate. Now the defend row is also in force **under fire** (`defend::under_fire`): an arrow from a bow shooter (`BOW_SHOOTERS`: skeleton, stray, bogged, each a `ranged` kind) within `UNDER_FIRE_TICKS` (200), and a live one within `ranged_radius` with a line to the body (`cover::seen_body`). The defend (`Defend::under_fire`) is a Retreat from the start, so a shooter's retreat to cover, never a walk at it. Notes: the planner's "defend <kind> <id> (under fire)" with the run's count (`Plan::under_fire`), and the fight's "under fire: ...". Strays and bogged count as near shooters in `plan::cover` too. Test: `crates/plan/tests/under_fire.rs`.
 
 ## Issue 74: critical hits
 - `plan::strike::when` ([[critical-hits]]) says for a fight's tick whether to jump, strike (a crit, or plain with the reason) or wait: the jump goes so the charged swing lands on the arc's fall, never under the danger line, under a low ceiling, into a blow box, at an edge, sprinting, in water or climbing, and never for the dragon. The Fight stance's strike takes it for every fight (a shooter's only with `shooter_crit`; it replaces the shooter's `CRIT_LEAD` jump of blaze-fight wall 8), and never jumps with two foes in reach or at a creeper; each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`, and the closing note's "swings falling" counts the crits. The hunt's swing does not take it yet.
