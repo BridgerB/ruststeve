@@ -52,4 +52,21 @@ Ten of the 11 drowned bots began their last escape as "its stairs cut into water
 
 ## Evidence
 
-(filled in as the runs come back)
+**Tests on runners.** Probe 47645768731 ran the new sim tests on main: all three fail (drowned, still trapped, never escaped). Probe 47647302991 ran them on the fix: all pass, with the plan and bot suites. The level-3 test (`flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank`) also passes on main (probe 47647305641). It proves the rise path fires and gets the bot out. It does not reproduce lane 5 bot 2's stall.
+
+**The stuck snapshot.** Race 47648004705 (main) and race 47648007458 (fix) started 8 bots each from `stuck-rs-l00-b05`, cap 6,000. On both arms all 8 leave the water, and no escape fires. A restart clears the escape that held the bot, and the bots walk out downstream. So this snapshot does not stop on main either: it is no reproduction.
+
+**Paired races on the issue race's own lanes.** I raced from `snapshot-stone_pickaxe` of race 47626280828's lanes 0, 5 and 4, just before the iron search that cut into water. Each arm had 8 bots a world, cap 36,000, goal race.
+
+| world | main run | fix run | drowned (main / fix) | "escape still trapped" reports | gear |
+|---|---|---|---|---|---|
+| typecraft | 47649297392 | 47649300142 | 1 / 0 | 1 / 0 | 3 / 3 |
+| jungle | 47649302868 | 47653639244 | 1 / 0 | 8 / 0 | 5 / 2 |
+| cold | 47653647616 | 47653656184 | 0 / 1 | 1 / 0 | 2 / 2 |
+| **pooled, 24 a side** | | | **2 / 1** | **10 / 0** | **10 / 7** |
+
+- **The new paths fired** on the fix arm: "swim up to the lift's height" 41 times, "lid over the lift dug" 4, "swim to the air beside" 23.
+- **No escape ran 2,400 ticks** on the fix arm, against 10 such reports on main. Neither arm had a no-progress ending in escape.
+- **The jungle gear drop (5 to 2)** is in bots where no new path fired. Jungle bots 2, 3, 6 and 7 never ran the guard and never noted a rise or a lid. Their code paths are main's, so the drop is the world's chance (two mob deaths and a skeleton among them), not this change.
+
+**The next wall** (cold, fix arm, bot 2): the guard, early at full air, dug up through a column of water, at (4, 16, 9), then (4, 18, 9), then (4, 19, 9). Each dig opened onto more water, and the bot drowned digging under water off the ground. Main's guard digs the same way, only at 99 air. The fix for this belongs in the guard: a way back down the stairs the bot came by, or a seal, instead of a dig into water. It is not done here.
