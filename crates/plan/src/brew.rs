@@ -95,6 +95,10 @@ pub struct Rules {
     pub wart_walks: u32,
     #[serde(default)]
     pub wart_search_reach: i32,
+    /// Issue 85k (wall 27): Nether ticks with no magma cream held and no cube the cream hunt could
+    /// take seen (`cream_cubes`), after which the brewing is over; 0 is never.
+    #[serde(default)]
+    pub cream_grace_ticks: u64,
 }
 
 impl Rules {
@@ -748,6 +752,10 @@ const TABLE_WOOD_WALKS: u32 = 4;
 /// Our own: explore legs the waited table looks for a Nether forest with (a leg is up to the
 /// explore distance; twelve cover a few hundred blocks, a forest biome is wider).
 const TABLE_FOREST_LEGS: u32 = 12;
+/// Issue 85h: ticks between the starts of two wood legs, the walk's own patience
+/// (`walk::PATIENCE_TICKS`). Race 47420246258's b02 took all twelve legs in 360 ticks, each
+/// failing NoPath in 0 to 40 ticks, flipping north and south (potions.md wall 15).
+const TABLE_FOREST_APART: u64 = crate::walk::PATIENCE_TICKS;
 /// Our own: a crafting table seen within this of the eye is taken along before the portal (the
 /// cook's or the cast's, left in the mine: potions.md wall 10), in at most `ENTRY_TABLE_TRIES` walks or
 /// digs.
@@ -796,6 +804,42 @@ pub fn pour_hole(w: &World) -> Option<Cell> {
         })
 }
 
+/// Our own: cream hunts of one cube before it is refused. Race 47393935091 hunted one cube six
+/// times in b06 and in b07 (35 hunts in 6 bots, none a kill; 25 ended NoProgress), spending the
+/// whole hunt budget on one cube (potions.md wall 13).
+const CUBE_HUNTS: usize = 2;
+
+/// Our own (issue 85h, `cream_lure`): a cube in sight this near is waited for rather than walked
+/// to (the three cream of races 47430254946 and 47430260438 came from cubes that closed in);
+/// 400 ticks a cube (20 s, a cube hops about every second), 1,200 ticks in all.
+const CUBE_LURE_RANGE: f64 = 16.0;
+const CUBE_LURE_TICKS: u64 = 400;
+const CREAM_LURE_TICKS: u64 = 1_200;
+
+/// Our own (issue 85i, potions.md wall 21): a cube more than this many blocks over or under the
+/// feet is not hunted or waited for. Race 47437410789 (32 cream hunts, the cubes placed by
+/// `why` at each start): all 27 hunts that ended NoProgress or NoPath chased a cube 6 to 22
+/// blocks over or under the bot (most 8 to 19 over: cubes on the delta tops, the bot in a search
+/// tunnel); the 3 with the cube within 4 never failed on the walk.
+pub const CUBE_RISE: f64 = 4.0;
+
+/// Our own (issue 85i, wall 22): a cream cube this near (a defend's reach plus a hop) is hunted
+/// at once, not waited for; race 47456661333's 11 defends against cubes ended with the cube
+/// alive beside the bot, and the lure then waited on it.
+const CUBE_ENGAGE: f64 = 6.0;
+
+/// Our own (issue 85i, wall 22): a cell off a lava edge is looked for this far from the feet
+/// (a cube's knock-back is about 2; 5 leaves room for the fight), tried at most
+/// `CREAM_EDGE_TRIES` cells a time and walked to at most `CREAM_EDGE_WALKS` times a run.
+/// Race 47456661333: 56 "cream hunt held (at a lava edge)" notes in 8 bots.
+const CREAM_EDGE_REACH: i32 = 5;
+const CREAM_EDGE_TRIES: usize = 6;
+const CREAM_EDGE_WALKS: u32 = 12;
+
+/// Our own (issue 85i): stair runs (`Stairs::up`, six steps each) cut up toward cubes standing
+/// over the bot, at most; four runs climb 24, past the 22 seen in race 47437410789.
+const CREAM_CLIMBS: u32 = 4;
+
 /// Our own: a leg waiting on unsafe ground says so at most this often.
 const WAIT_NOTE_TICKS: u64 = 600;
 
@@ -841,11 +885,20 @@ pub struct Leg {
     /// Issue 85b: rods the brewing has turned into a stand and powder.
     #[serde(default)]
     pub rods_spent: i32,
+    /// Issue 85k (wall 27): the first Nether tick the potions were asked, and whether a magma
+    /// cube or a magma cream lying was seen in the Nether since.
+    #[serde(default)]
+    pub nether_since: Option<u64>,
+    #[serde(default)]
+    pub cream_seen: bool,
     /// Issue 85c: magma cubes hunted for cream, and those no route reached.
     #[serde(default)]
     pub cream_hunts: u32,
     #[serde(default)]
     pub refused_cubes: Vec<i32>,
+    /// Issue 85h: the cube of each cream hunt begun, one entry a hunt (`CUBE_HUNTS` each).
+    #[serde(default)]
+    pub hunted_cubes: Vec<i32>,
     /// Issue 85c: "potions off" noted once.
     #[serde(default)]
     pub off_noted: bool,
@@ -922,6 +975,29 @@ pub struct Leg {
     pub wart_held_noted_at: u64,
     #[serde(default)]
     pub wart_cover_walks: u32,
+    /// Issue 85h: the next tick a Nether-wood leg held for a shooter or a spawner may be noted,
+    /// and the next a bottle craft waiting for a table may.
+    #[serde(default)]
+    pub forest_held_noted_at: u64,
+    #[serde(default)]
+    pub bottles_table_noted_at: u64,
+    /// Issue 85h: no wood leg begins before this tick (`TABLE_FOREST_APART`).
+    #[serde(default)]
+    pub forest_leg_at: u64,
+    /// Issue 85h: the cube waited for (id, since, the last tick), the lure ticks spent, and the
+    /// cubes that did not come.
+    #[serde(default)]
+    pub lure: Option<(i32, u64, u64)>,
+    #[serde(default)]
+    pub lure_spent: u64,
+    #[serde(default)]
+    pub lured_cubes: Vec<i32>,
+    /// Issue 85i: stair runs cut up toward cubes standing over the bot.
+    #[serde(default)]
+    pub cream_climbs: u32,
+    /// Issue 85i: walks off a lava edge for the cream.
+    #[serde(default)]
+    pub cream_edge_walks: u32,
     /// Issue 85g: after a wart tunnel's floor is reached, no search before this tick.
     #[serde(default)]
     pub wart_look_at: u64,
@@ -1166,6 +1242,9 @@ impl crate::Plan {
             return None;
         }
         if in_dimension(w, "minecraft:the_nether") {
+            if let Some(t) = self.cream_grace(w, tick) {
+                return t;
+            }
             if self.potions.awaiting_cream {
                 return self.cream_wait(w, tick);
             }
@@ -1178,6 +1257,56 @@ impl crate::Plan {
             return self.bottles_leg(w, tick);
         }
         None
+    }
+
+    /// Issue 85k (wall 27): fire resistance needs magma cream, and a Nether with none to be had
+    /// held the bots for nothing. Far-fortress rods_7 (race 47537211658, 2x8): no cube in the
+    /// spawner wing, no wood for a table; the wart search, the table wait and the wood legs held
+    /// all 16 bots in the fortress to the cap and none left rods_7 (potions off, 47543007266: 5 of
+    /// 8 reached endermen). With no cream held, no cube or cream lying seen within
+    /// `cream_grace_ticks` of the first Nether ask, the brewing is over. `Some` when it ends here
+    /// (the inner `Option` is what `brew_over` hands on: the carried table).
+    fn cream_grace(&mut self, w: &World, tick: u64) -> Option<Option<Task>> {
+        if self.potions.over || self.potions.cream_seen {
+            return None;
+        }
+        // In sight only (no X-ray: `seen::entity_seen`): the server tracks cubes far past any
+        // sight, and race 47549704698 counted those, so the grace never ran out.
+        let held = craft::count(w, ItemKind::MagmaCream) > 0;
+        // A cube the cream hunt could take (`cream_cubes`: in sight, a cream size, within
+        // `cream_reach`), or cream lying in sight within it: race 47554716828 latched 15 of 16
+        // bots on cubes 70 blocks off and 40 over, across the open Nether.
+        let reach = self.potions.rules.cream_reach;
+        let seen = cream_cubes(w, reach, &[])
+            .first()
+            .map(|(d, id, size)| format!("magma cube {id} (size {size}) at {d:.0}"))
+            .or_else(|| {
+                w.entities
+                    .values()
+                    .filter(|e| !e.dead && e.item().is_some_and(|(k, _)| k == ItemKind::MagmaCream))
+                    .filter(|e| crate::seen::entity_seen(w, e))
+                    .find(|e| dist(w, crate::path::feet_cell(e.pos)) <= reach)
+                    .map(|e| format!("magma cream lying at {:?}", crate::path::feet_cell(e.pos)))
+            });
+        if held || seen.is_some() {
+            self.potions.cream_seen = true;
+            self.note(
+                tick,
+                "cream: a source seen, the brewing kept".to_owned(),
+                seen.unwrap_or_else(|| "magma cream held".to_owned()),
+            );
+            return None;
+        }
+        let since = *self.potions.nether_since.get_or_insert(tick);
+        let grace = self.potions.rules.cream_grace_ticks;
+        if grace == 0 || tick.saturating_sub(since) <= grace {
+            return None;
+        }
+        Some(self.brew_over(
+            w,
+            tick,
+            &format!("no magma cream held and no magma cube seen in {grace} Nether ticks"),
+        ))
     }
 
     fn brew_over(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
@@ -1240,6 +1369,13 @@ impl crate::Plan {
     /// Before the brewing (issue 85b): nether wart seen near and magma cream lying near, with a
     /// found route, on safe ground.
     fn brew_gather(&mut self, w: &World, water: i32, tick: u64) -> Option<Task> {
+        // Issue 85i: a lure in force holds every tick, not once a look (it held one tick and the
+        // search leg took the next: race 47437407167, 4 lures, one cube waited out).
+        if self.potions.lure.is_some()
+            && let Some(t) = self.cream_hunt(w, tick)
+        {
+            return Some(t);
+        }
         if tick < self.potions.bottles_look_at {
             return None;
         }
@@ -1993,6 +2129,7 @@ impl crate::Plan {
     fn table_forest(&mut self, w: &World, near: Option<(Cell, i32)>, tick: u64) -> Option<Task> {
         if self.potions.table_forest_legs >= TABLE_FOREST_LEGS
             || !in_dimension(w, "minecraft:the_nether")
+            || tick < self.potions.forest_leg_at
         {
             return None;
         }
@@ -2000,8 +2137,26 @@ impl crate::Plan {
         if w.player.health? < survival.engage_health.max(survival.danger_health) {
             return None;
         }
+        // Not under a shooter's eye or by an awake spawner: race 47397782430's b06 began its
+        // second leg at full health with a piglin shooting (1 shooter in range), walked on into
+        // three piglins and died to their arrows 1,100 ticks later (potions.md wall 12).
+        if let Some(why) = crate::cover::unsafe_to_work(w) {
+            if tick >= self.potions.forest_held_noted_at {
+                self.potions.forest_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "brewing: wood leg held: not safe".to_owned(),
+                    format!(
+                        "{why}; leg {} of {TABLE_FOREST_LEGS} taken",
+                        self.potions.table_forest_legs
+                    ),
+                );
+            }
+            return None;
+        }
         let t = self.explore_walk(w, tick, "brewing: look for Nether wood")?;
         self.potions.table_forest_legs += 1;
+        self.potions.forest_leg_at = tick + TABLE_FOREST_APART;
         self.note(
             tick,
             format!(
@@ -2054,6 +2209,13 @@ impl crate::Plan {
             );
             return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
         }
+        // Issue 85i: a lure in force holds every tick, not once a look (it held one tick and the
+        // search leg took the next: race 47437407167, 4 lures, one cube waited out).
+        if self.potions.lure.is_some()
+            && let Some(t) = self.cream_hunt(w, tick)
+        {
+            return Some(t);
+        }
         if tick < self.potions.bottles_look_at || crate::cover::unsafe_to_work(w).is_some() {
             return None;
         }
@@ -2062,6 +2224,168 @@ impl crate::Plan {
             return Some(t);
         }
         self.cream_hunt(w, tick)
+    }
+
+    /// Issue 85h: a cube is waited for, not walked to. Every cream real bots held came from a
+    /// cube that came to them (the defend row's fight, then "pick up [MagmaCream] lying near"):
+    /// races 47430254946 and 47430260438, 3 cream in 16 bots, none from the 70 hunts (potions.md
+    /// wall 17). The nearest cube in sight within `CUBE_LURE_RANGE` is waited for, holding still,
+    /// at most `CUBE_LURE_TICKS` a cube and `CREAM_LURE_TICKS` in all; never while
+    /// `cover::unsafe_to_work`. Then the hunt as before.
+    fn cream_lure(&mut self, w: &World, cubes: &[(f64, i32, i32)], tick: u64) -> Option<Task> {
+        if crate::cover::unsafe_to_work(w).is_some() {
+            self.potions.lure = None;
+            return None;
+        }
+        if let Some((_, _, last)) = self.potions.lure {
+            self.potions.lure_spent += tick.saturating_sub(last);
+        }
+        if self.potions.lure_spent >= CREAM_LURE_TICKS {
+            self.potions.lure = None;
+            return None;
+        }
+        let &(d, id, size) = cubes
+            .iter()
+            .find(|(d, id, _)| *d <= CUBE_LURE_RANGE && !self.potions.lured_cubes.contains(id))?;
+        let since = match self.potions.lure {
+            Some((lid, since, _)) if lid == id => since,
+            _ => {
+                self.note(
+                    tick,
+                    format!("cream: wait for magma cube {id} to come"),
+                    format!(
+                        "size {size}, {d:.1} off; {} of {CREAM_LURE_TICKS} lure ticks spent",
+                        self.potions.lure_spent
+                    ),
+                );
+                tick
+            }
+        };
+        if tick.saturating_sub(since) >= CUBE_LURE_TICKS {
+            self.potions.lured_cubes.push(id);
+            self.potions.lure = None;
+            self.note(
+                tick,
+                format!("cream: magma cube {id} did not come"),
+                format!("{d:.1} off after {CUBE_LURE_TICKS} ticks; hunted instead"),
+            );
+            return None;
+        }
+        self.potions.lure = Some((id, since, tick));
+        Some(Task::Idle)
+    }
+
+    /// Issue 85i (wall 22): a cell within `CREAM_EDGE_REACH` of the feet, on the feet's level or
+    /// one off, that stands and has no lava edge at it or beside it (`home::near_lava_edge`'s
+    /// test), walked to on a found route, the nearest first; at most `CREAM_EDGE_WALKS` walks.
+    /// Noted "cream: off the lava edge to <cell>".
+    fn cream_off_edge(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.potions.cream_edge_walks >= CREAM_EDGE_WALKS {
+            return None;
+        }
+        let feet = crate::path::stand_cell(w, w.body?.pos);
+        let mut cells = crate::path::Cells::new(w);
+        let r = CREAM_EDGE_REACH;
+        let mut near: Vec<(i32, Cell)> = (-r..=r)
+            .flat_map(|dx| (-1..=1).flat_map(move |dy| (-r..=r).map(move |dz| (dx, dy, dz))))
+            .map(|(dx, dy, dz)| (feet.0 + dx, feet.1 + dy, feet.2 + dz))
+            .filter(|c| *c != feet && !self.refused_now(*c, tick))
+            .map(|c| {
+                (
+                    (c.0 - feet.0).pow(2) + (c.1 - feet.1).pow(2) + (c.2 - feet.2).pow(2),
+                    c,
+                )
+            })
+            .collect();
+        near.sort();
+        let safe: Vec<Cell> = near
+            .into_iter()
+            .map(|(_, c)| c)
+            .filter(|c| {
+                cells.standable(*c)
+                    && ![(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|(dx, dz)| {
+                            crate::walk::lava_edge(&mut cells, (c.0 + dx, c.1, c.2 + dz))
+                        })
+            })
+            .take(CREAM_EDGE_TRIES)
+            .collect();
+        for c in safe {
+            let goal = crate::path::Goal::Block { pos: c };
+            let mut walk = Walk::new(c, goal, crate::walk::Arrive::Goal, tick);
+            self.refuse(c, tick);
+            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                self.potions.cream_edge_walks += 1;
+                self.potions.tasks += 1;
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("cream: off the lava edge to {c:?}"),
+                    format!(
+                        "from {feet:?}; walk {} of {CREAM_EDGE_WALKS}",
+                        self.potions.cream_edge_walks
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        None
+    }
+
+    /// Issue 85i: every cube in sight more than `CUBE_RISE` over or under the feet. With the
+    /// nearest of them over the bot, a stair run is cut up toward it (along the larger of its
+    /// two flat offsets), at most `CREAM_CLIMBS` runs; noted "cream: stairs up toward magma
+    /// cube N". Cubes only under the bot are passed, noted with the held hunts.
+    fn cream_climb(&mut self, w: &World, off: &[(f64, i32, i32)], tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let over = off.iter().find_map(|(d, id, size)| {
+            let e = w.entities.get(id)?;
+            (e.pos[1] - body.pos[1] > CUBE_RISE).then_some((*d, *id, *size, e.pos))
+        });
+        let Some((d, id, size, pos)) = over else {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!(
+                        "{} cubes in sight, none within {CUBE_RISE} of the feet's level",
+                        off.len()
+                    ),
+                );
+            }
+            return None;
+        };
+        if self.potions.cream_climbs >= CREAM_CLIMBS {
+            if tick >= self.potions.cream_held_noted_at {
+                self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "cream hunt held".to_owned(),
+                    format!("cube {id} over the bot, {CREAM_CLIMBS} stair runs up spent"),
+                );
+            }
+            return None;
+        }
+        let (dx, dz) = (pos[0] - body.pos[0], pos[2] - body.pos[2]);
+        let dir = if dx.abs() >= dz.abs() {
+            (if dx >= 0.0 { 1 } else { -1 }, 0)
+        } else {
+            (0, if dz >= 0.0 { 1 } else { -1 })
+        };
+        self.potions.cream_climbs += 1;
+        self.potions.tasks += 1;
+        self.note(
+            tick,
+            format!("cream: stairs up toward magma cube {id}"),
+            format!(
+                "size {size}, {d:.1} off, {:.1} over the feet; run {} of {CREAM_CLIMBS}",
+                pos[1] - body.pos[1],
+                self.potions.cream_climbs
+            ),
+        );
+        Some(Task::Stairs(Box::new(crate::stairs::Stairs::up(dir, tick))))
     }
 
     /// Issue 85c: magma cream for fire resistance. Magma cubes are a fortress's spawns and the
@@ -2095,6 +2419,12 @@ impl crate::Plan {
         } else {
             None
         };
+        // Issue 85i (wall 22): at a lava edge with health to fight, a cell off the edge near by
+        // is walked to first; the hunt or the lure begins there.
+        let at_edge = held.as_deref() == Some("at a lava edge");
+        if at_edge && let Some(t) = self.cream_off_edge(w, tick) {
+            return Some(t);
+        }
         if let Some(why) = held {
             if tick >= self.potions.cream_held_noted_at {
                 self.potions.cream_held_noted_at = tick + WAIT_NOTE_TICKS;
@@ -2106,8 +2436,41 @@ impl crate::Plan {
             }
             return None;
         }
+        // Issue 85i: only cubes at the feet's level are hunted or waited for; with all of them
+        // over the bot, stairs up toward them.
+        let feet_y = w.body.map_or(0.0, |b| b.pos[1]);
+        let dy = |id: i32| w.entities.get(&id).map_or(0.0, |e| e.pos[1] - feet_y);
+        let (cubes, off): (Vec<_>, Vec<_>) = cubes
+            .into_iter()
+            .partition(|(_, id, _)| dy(*id).abs() <= CUBE_RISE);
+        if cubes.is_empty() {
+            return self.cream_climb(w, &off, tick);
+        }
+        // Issue 85i (wall 22): a cube already this near is fought, not waited for (a defend that
+        // ended with it, or its splits, still beside the bot).
+        let engaged = cubes.first().is_some_and(|(d, _, _)| *d <= CUBE_ENGAGE);
+        if engaged {
+            self.potions.lure = None;
+        } else if let Some(t) = self.cream_lure(w, &cubes, tick) {
+            return Some(t);
+        }
         let n = cubes.len();
         for (d, id, size) in cubes.into_iter().take(crate::hunt::CANDIDATES) {
+            let before = self
+                .potions
+                .hunted_cubes
+                .iter()
+                .filter(|c| **c == id)
+                .count();
+            if before >= CUBE_HUNTS {
+                self.potions.refused_cubes.push(id);
+                self.note(
+                    tick,
+                    format!("cream hunt: cube {id} given up"),
+                    format!("{before} hunts of it ended without a kill; {d:.1} off"),
+                );
+                continue;
+            }
             let mut h = crate::hunt::Hunt::new(w, id, data::EntityKind::MagmaCube, tick);
             h.extra = vec![ItemKind::MagmaCream];
             if !h.reachable(w, tick) {
@@ -2115,6 +2478,7 @@ impl crate::Plan {
                 continue;
             }
             self.potions.cream_hunts += 1;
+            self.potions.hunted_cubes.push(id);
             self.potions.tasks += 1;
             self.note(
                 tick,
@@ -2527,7 +2891,17 @@ impl crate::Plan {
                 );
                 return Some(Task::Scoop(Box::new(crate::scoop::Scoop::bottle(h, tick))));
             }
-            if matches!(k, Some(B::Air | B::CaveAir)) && craft::count(w, ItemKind::WaterBucket) > 0
+            // Issue 85h: the body in the hole (it stepped or slid in) leaves no room for the
+            // water: race 47423559885's typecraft b00 stood in its hole at (-97, 63, -60) and
+            // sent pours that failed NoRoom to the detour's cap (potions.md wall 16).
+            let inside = w.body.is_some_and(|b| {
+                (b.pos[0] - (f64::from(h.0) + 0.5)).abs() < 0.8
+                    && (b.pos[2] - (f64::from(h.2) + 0.5)).abs() < 0.8
+                    && b.pos[1] < f64::from(h.1) + 1.0
+            });
+            if matches!(k, Some(B::Air | B::CaveAir))
+                && craft::count(w, ItemKind::WaterBucket) > 0
+                && !inside
             {
                 self.note(
                     tick,
@@ -2547,7 +2921,11 @@ impl crate::Plan {
             self.note(
                 tick,
                 format!("bottle water: the hole {h:?} given up"),
-                format!("{k:?} there"),
+                if inside {
+                    "the body stands in it".to_owned()
+                } else {
+                    format!("{k:?} there")
+                },
             );
             return None;
         }
@@ -2677,6 +3055,36 @@ impl crate::Plan {
                 return Some(Task::Craft(crate::craft::Craft::at_table(r, table, tick)));
             }
             if craft::count(w, ItemKind::CraftingTable) == 0 {
+                // Issue 85h: no table at hand or held: one from four planks, the planks from a
+                // log held (both in the 2x2 grid). Race 47351418118's typecraft b01 smelted its
+                // three glass at 26,780 holding 6 oak logs and no table, and waited here, unnoted,
+                // to the end of the run (potions.md wall 14).
+                if let Some(r) = recipe_for(ItemKind::CraftingTable)
+                    && planks_held(w) >= 4
+                {
+                    self.note(
+                        tick,
+                        "craft a crafting table for glass bottles".to_owned(),
+                        format!("{} planks held", planks_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                if let Some(r) = planks_recipe(w) {
+                    self.note(
+                        tick,
+                        "glass bottles: planks for a table".to_owned(),
+                        format!("{} logs held", crate::base::logs_held(w)),
+                    );
+                    return Some(Task::Craft(crate::craft::Craft::new(r, tick)));
+                }
+                if tick >= self.potions.bottles_table_noted_at {
+                    self.potions.bottles_table_noted_at = tick + WAIT_NOTE_TICKS;
+                    self.note(
+                        tick,
+                        "glass bottles wait for a table".to_owned(),
+                        format!("{glass} glass, {} planks, no log held", planks_held(w)),
+                    );
+                }
                 return None;
             }
             let p = crate::place::Place::new(B::CraftingTable, tick)?;
@@ -3084,6 +3492,47 @@ mod tests {
         assert_eq!(d.step(&w, 34), (None, DrinkStatus::Done));
     }
 
+    /// Issue 85k (wall 27): far-fortress rods_7 has no magma cube near and no wood, and the
+    /// brewing held all 16 bots of race 47537211658 in the fortress to the cap. With no cream
+    /// held and no cube or cream lying seen for `cream_grace_ticks` of Nether, the brewing is
+    /// over and noted; cream held keeps it on.
+    #[test]
+    fn no_cream_and_no_cube_seen_ends_the_brewing() {
+        let nether = || {
+            let mut w = World::new();
+            w.step(&world::Event::Packet(protocol::S2c::Login {
+                entity_id: 1,
+                view_distance: 8,
+                simulation_distance: 3,
+                dimension_type: 0,
+                dimension: "minecraft:the_nether".to_owned(),
+                game_type: 0,
+            }));
+            body_at(&mut w, false);
+            w
+        };
+        let w = nether();
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        let grace = p.potions.rules.cream_grace_ticks;
+        assert!(grace > 0, "{grace}");
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 1 + grace).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_some());
+        assert!(p.potions.over);
+        assert!(p.events_since(0).iter().any(|e| {
+            e.what
+                .starts_with("brewing over: no magma cream held and no magma cube seen")
+        }));
+
+        let mut w = nether();
+        give(&mut w, 37, ItemKind::MagmaCream, 1);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.cream_grace(&w, 1).is_none());
+        assert!(p.cream_grace(&w, 2 + grace).is_none());
+        assert!(p.potions.cream_seen);
+        assert!(!p.potions.over);
+    }
+
     fn give(w: &mut World, s: i16, k: ItemKind, n: i32) {
         w.inventory.slots.insert(s, (k, n));
     }
@@ -3178,6 +3627,37 @@ mod tests {
         give(&mut w, 38, ItemKind::CraftingTable, 1);
         assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Place(_))));
         assert!(p.potions.bottles_table);
+    }
+
+    /// Issue 85h: glass held and no table: a log held is made planks, four planks a table;
+    /// with neither, the wait is noted (race 47351418118's b01 waited unnoted with 6 logs held).
+    #[test]
+    fn glass_with_no_table_makes_one_of_wood() {
+        let mut w = World::new();
+        body_at(&mut w, false);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        give(&mut w, 37, ItemKind::Glass, 3);
+        let mut p = crate::Plan::new(crate::Aim::Race);
+        assert!(p.bottles_leg(&w, 0).is_none(), "no wood");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass bottles wait for a table"))
+        );
+        give(&mut w, 38, ItemKind::OakLog, 6);
+        assert!(matches!(p.bottles_leg(&w, 200), Some(Task::Craft(_))));
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("glass bottles: planks for a table"))
+        );
+        w.inventory.slots.remove(&38);
+        give(&mut w, 38, ItemKind::OakPlanks, 4);
+        assert!(matches!(p.bottles_leg(&w, 400), Some(Task::Craft(_))));
+        assert!(p.events.iter().any(|e| {
+            e.what
+                .starts_with("craft a crafting table for glass bottles")
+        }));
     }
 
     /// Issue 85b: the tasks' ticks past the cap end the bottles for the run.

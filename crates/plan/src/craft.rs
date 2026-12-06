@@ -96,6 +96,10 @@ pub struct Craft {
     pub walk: Option<Walk>,
     #[serde(default)]
     pub opens: u32,
+    /// Steps a table's window stood open with no content yet (`open_screen` before its
+    /// `container_set_content`), waited out rather than read as empty.
+    #[serde(default)]
+    pub content_waits: u32,
 }
 
 /// The recipe's layout at the top left of a grid `side` cells wide (2: window 0, 3: a table):
@@ -182,6 +186,7 @@ impl Craft {
             table: None,
             walk: None,
             opens: 0,
+            content_waits: 0,
         }
     }
 
@@ -298,8 +303,20 @@ impl Craft {
         match (self.stage, self.table) {
             (Stage::Approach, Some(t)) => return self.approach(w, tick, t),
             (Stage::Open { since }, Some(t)) => {
-                if w.window.is_some() && w.click.is_none() {
+                // The window counts as open once its content has come (`container_set_content`
+                // sets its size): `open_screen` alone is an empty window, every store slot reads
+                // empty and the craft failed Missing with every ingredient held (wall 12's press,
+                // race 47493236587 lane 0: 135 failures in 7 of 14 bots). The plan steps on a
+                // timer between packets, so the two can fall on either side of a step.
+                let content = w.window.as_ref().is_some_and(|win| win.size > 0);
+                if content && w.click.is_none() {
                     self.stage = Stage::Settle;
+                } else if w.window.is_some()
+                    && since > 0
+                    && tick.saturating_sub(since) <= OPEN_TICKS
+                {
+                    self.content_waits += 1;
+                    return (still, None, CraftStatus::Running);
                 } else if since == 0 || tick.saturating_sub(since) > OPEN_TICKS {
                     if self.opens >= MAX_OPENS {
                         return (still, None, CraftStatus::Failed(CraftFailure::Unopened));
@@ -432,5 +449,59 @@ mod tests {
         // A column of two planks: the left cells of both rows.
         assert_eq!(slots("stick"), vec![1, 3]);
         assert_eq!(slots("crafting_table"), vec![1, 2, 3, 4]);
+    }
+
+    /// Wall 12's press (race 47493236587 lane 0, b08 at tick 14,080: "craft furnace missing
+    /// with every ingredient held", 129 cobblestone held, after 0 ticks, again and again): the
+    /// table's `open_screen` came on one side of a plan step and its `container_set_content` on
+    /// the other. The craft waits for the content, then lays the furnace from the cobblestone.
+    #[test]
+    fn a_table_window_without_its_content_is_waited_for() {
+        use protocol::S2c;
+        use protocol::slot::Slot;
+        use world::Event;
+        let mut w = World::new();
+        w.body = Some(physics::Body {
+            pos: [0.5, 64.0, 0.5],
+            on_ground: true,
+            ..physics::Body::default()
+        });
+        let mut c = Craft::at_table(recipe("furnace"), (1, 64, 0), 0);
+        // Within reach: Approach hands over to Open, and Open clicks the table.
+        assert_eq!(c.step(&w, 1).2, CraftStatus::Running);
+        let (_, act, status) = c.step(&w, 2);
+        assert!(matches!(act, Some(Act::UseOn { .. })), "{act:?}");
+        assert_eq!(status, CraftStatus::Running);
+        let menu = data::generated::registries::MENU
+            .iter()
+            .position(|m| *m == "crafting")
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(12);
+        w.step(&Event::Packet(S2c::OpenScreen { window: 1, menu }));
+        // The window, no content yet: before the fix every store slot read empty and the craft
+        // failed Missing here.
+        let (_, act, status) = c.step(&w, 3);
+        assert_eq!((act, status), (None, CraftStatus::Running));
+        assert_eq!(c.content_waits, 1);
+        let mut slots = vec![Slot::Empty; 46];
+        slots[10] = Slot::item(ItemKind::Cobblestone.id(), 64);
+        slots[11] = Slot::item(ItemKind::Cobblestone.id(), 64);
+        w.step(&Event::Packet(S2c::ContainerSetContent {
+            window: 1,
+            state_id: 1,
+            slots,
+            carried: None,
+        }));
+        // The content in: Settle, then Place picks the first stack of cobblestone up.
+        let (_, act, status) = c.step(&w, 4);
+        assert_eq!(status, CraftStatus::Running);
+        assert_eq!(
+            act,
+            Some(Act::Click {
+                slot: 10,
+                button: 0,
+                mode: 0
+            })
+        );
     }
 }
