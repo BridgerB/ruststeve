@@ -17,7 +17,7 @@
 //!
 //! ```text
 //! ingest add [--force] [--main <file>] <store dir> <paths>...
-//! ingest query <store dir> road [--since 1d] [--seed <s>] [--race <run id>] [--main] [--real]
+//! ingest query <store dir> road [--since 1d] [--seed <s>] [--race <run id>] [--main] [--real] [--wide]
 //! ingest export <store dir> <out.json> <stamp>
 //! ```
 //!
@@ -25,6 +25,7 @@
 //! beside the 2.2 GB store, so hal downloads only that.
 
 mod export;
+mod issues;
 mod road;
 
 use std::collections::BTreeSet;
@@ -43,9 +44,12 @@ use world::Stage;
 const SCHEMA: &str = include_str!("../../../schema/insight-v1.surql");
 const SCHEMA_VERSION: u32 = 1;
 /// The accretion this build writes into each batch (`batch.ingest`): 2 added the tracker's
-/// fields and `leg_try` rows (brain/ruststeve/design/tracker.md). A batch written by an older
-/// ingest is added again.
-const INGEST: i64 = 2;
+/// fields and `leg_try` rows (brain/ruststeve/design/tracker.md); 3 the start held at the first
+/// ticks (a `spawn` run on a played world is a snapshot start), the task at the end as `doing`,
+/// the stop signature and `wide` (brain/ruststeve/design/triage.md); 4 the same with a re-added
+/// run's old legs deleted first (3 left them beside the new); 5 the end task's own reason as
+/// `why`. A batch written by an older ingest is added again.
+const INGEST: i64 = 5;
 const NS: &str = "ruststeve";
 const DB: &str = "insight";
 
@@ -201,6 +205,8 @@ struct RaceInputs {
     cap: Option<String>,
     #[serde(default)]
     scoreboard: Option<String>,
+    #[serde(default)]
+    wide: Option<String>,
 }
 
 /// The keys of `lanes.toml` read here: each lane's seed and snapshot.
@@ -233,6 +239,9 @@ struct RaceFiles {
     inputs: RaceInputs,
     lanes: LanesToml,
     release: ReleaseToml,
+    /// The race's triage (Phase B), when published: each stopped bot's snapshot from before
+    /// its wall.
+    triage: Option<results::triage::TriageFile>,
 }
 
 fn read_toml<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
@@ -273,6 +282,9 @@ fn race_files(batch_path: &Path) -> RaceFiles {
         release: read(|n| n == "release.toml")
             .map(|p| read_toml(&p))
             .unwrap_or_default(),
+        triage: read(|n| n.starts_with("triage-") && n.ends_with(".toml"))
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| toml::from_str(&t).ok()),
     }
 }
 
@@ -335,6 +347,9 @@ async fn add_batch(
     let goal = files.inputs.goal.clone();
     let cap: Option<i64> = files.inputs.cap.as_deref().and_then(|c| c.parse().ok());
     let scoreboard = files.inputs.scoreboard.as_deref() == Some("true");
+    // Phase B's wide runs (hal's loop dispatches them): the Road's default view with the
+    // scoreboard.
+    let wide = files.inputs.wide.as_deref() == Some("true");
     let stored_main: Option<Value> = db
         .select(("commit", b.commit.as_str()))
         .await
@@ -389,6 +404,24 @@ async fn add_batch(
         };
         let key = format!("{}/{}", b.run, row.bot);
         let signature = &row.signature;
+        // What it was doing at the end: the task its ledger saw begin last (Phase B), not the
+        // newest note, which was a count note in every End death of Dec 2 to 4.
+        let task = results::triage::row_task(row, dir);
+        let sig = results::triage::signature(row.stage_reached, &row.ending, &task);
+        let (doing, why) = if task == "unknown" {
+            (signature[2].clone(), signature[3].clone())
+        } else {
+            (
+                task.clone(),
+                results::triage::row_why(row, dir).unwrap_or_default(),
+            )
+        };
+        let triaged = files.triage.as_ref().and_then(|t| {
+            t.signature
+                .iter()
+                .flat_map(|s| &s.cases)
+                .find(|c| c.bot == row.bot && c.lane == b.lane)
+        });
         let from = road::from_stage(&b.start, &row.stage_ticks, &snapshot);
         let case_json = case
             .as_ref()
@@ -403,13 +436,17 @@ async fn add_batch(
                 "stage_reached": row.stage_reached.map(Stage::name),
                 "stage_rank": row.stage_reached.map_or(-1, rank),
                 "ending": row.ending.name(), "counted": row.ending.counted(),
-                "killer": signature[1], "doing": signature[2], "why": signature[3],
+                "killer": signature[1], "doing": doing, "why": why,
+                "task_end": task, "sig": sig.as_ref().map(results::triage::Signature::key),
+                "sig_title": sig.as_ref().map(results::triage::Signature::title),
+                "pre_wall": triaged.map(|c| c.snapshot.clone()),
+                "stuck_snap": triaged.map(|c| c.stuck.clone()),
                 "server_ticks": row.server_ticks, "wall_ms": row.wall_ms,
                 "recording": row.recording,
                 "replay": case.as_ref().map_or("-".to_owned(), |c| c.replay.clone()),
                 "case": case_json,
                 "seed": seed, "snapshot": snapshot, "goal": goal, "cap": cap, "at": at,
-                "on_main": on_main, "scoreboard": scoreboard, "real": real,
+                "on_main": on_main, "scoreboard": scoreboard, "real": real, "wide": wide,
                 "from_stage": from.map(|f| f.map_or("spawn", Stage::name)),
                 "from_rank": from.map(|f| f.map_or(-1, rank)),
             })))
@@ -435,6 +472,16 @@ async fn add_batch(
                 )),
         )
         .await?;
+        // Again: the legs are written fresh. An upsert alone kept every leg the run entered
+        // under an older ingest and no longer does (ingest 3's re-walk left 2,698 runs with
+        // their ingest-2 legs from spawn beside their new ones from the snapshot).
+        if existing.is_some() {
+            let ids: Vec<RecordId> = Stage::ALL
+                .iter()
+                .map(|s| RecordId::new("leg_try", format!("{key}/{}", s.name()).as_str()))
+                .collect();
+            run(db, db.query("DELETE $ids").bind(("ids", ids))).await?;
+        }
         if !row.ending.counted() {
             continue;
         }
@@ -463,6 +510,7 @@ async fn add_batch(
                     "race_run": b.run, "bot": row.bot, "commit": b.commit, "lane": b.lane,
                     "seed": seed, "start": b.start, "source": source_name(b.source),
                     "real": real, "on_main": on_main, "scoreboard": scoreboard, "at": at,
+                    "wide": wide, "goal": goal,
                     "from_stage": from.map_or("spawn", Stage::name),
                     "from_rank": from.map_or(-1, rank),
                     "prev": leg.prev.map_or("spawn", Stage::name),
@@ -470,7 +518,7 @@ async fn add_batch(
                     "reached": i64::from(leg.reached), "stopped": i64::from(!leg.reached),
                     "tick": leg.tick, "leg_ticks": leg.leg_ticks,
                     "ending": row.ending.name(), "killer": signature[1],
-                    "doing": signature[2], "why": signature[3],
+                    "doing": doing, "why": why,
                 })))
                 .await
                 .map_err(err)?;
@@ -588,6 +636,8 @@ struct RoadFilter {
     race: Option<String>,
     main: bool,
     real: bool,
+    /// Phase B's view: wide and scoreboard races only (the Road's default).
+    wide: bool,
 }
 
 fn road_filter(args: &[String]) -> Res<RoadFilter> {
@@ -609,6 +659,7 @@ fn road_filter(args: &[String]) -> Res<RoadFilter> {
             "--race" => f.race = Some(it.next().ok_or("--race needs a run id")?.clone()),
             "--main" => f.main = true,
             "--real" => f.real = true,
+            "--wide" => f.wide = true,
             other => return Err(format!("road: unknown option {other}")),
         }
     }
@@ -635,6 +686,9 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
     }
     if f.real {
         wheres.push("real = true".to_owned());
+    }
+    if f.wide {
+        wheres.push("(wide = true OR scoreboard = true)".to_owned());
     }
     let mut q = String::from(
         "SELECT race_run, bot, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing FROM leg_try",
@@ -667,7 +721,11 @@ async fn road_query(db: &Surreal<Db>, f: &RoadFilter) -> Res<Vec<String>> {
             .as_deref()
             .map_or(String::new(), |r| format!(", race {r}")),
         if f.real { ", real only" } else { "" },
-    );
+    ) + if f.wide {
+        ", wide and scoreboard races"
+    } else {
+        ""
+    };
     Ok(road::road_lines(&rows, &title))
 }
 
@@ -809,7 +867,7 @@ async fn main_async(args: &[String]) -> Res<()> {
             print!("{}", case.render());
             Ok(())
         }
-        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] | case <store> <run> <bot> | export <store> <out.json> <stamp>".to_owned()),
+        _ => Err("usage: ingest add [--force] [--main <file>] <store> <paths>... | query <store> <view> | query <store> road [--since 7d] [--seed s] [--race id] [--main] [--real] [--wide] | case <store> <run> <bot> | export <store> <out.json> <stamp>".to_owned()),
     }
 }
 
@@ -992,7 +1050,13 @@ mod tests {
         // lanes, at the race's root above the lane.
         std::fs::write(
             root.join("race-inputs-r1.toml"),
-            "at = \"2026-12-04T08:00:00Z\"\ngoal = \"race\"\ncap = \"72000\"\nscoreboard = \"true\"\n",
+            "at = \"2026-12-04T08:00:00Z\"\ngoal = \"race\"\ncap = \"72000\"\nscoreboard = \"true\"\nwide = \"true\"\n",
+        )
+        .unwrap();
+        // Phase B: the race's triage names b's snapshot from before its wall.
+        std::fs::write(
+            root.join("triage-r1.toml"),
+            "format = 1\nrun = \"r1\"\ncommit = \"c\"\nstart = \"spawn\"\nruns = 2\nwins = 0\n\n[[signature]]\nkey = \"log|death|death.attack.mob zombie\"\ntitle = \"t\"\ntoward = \"log\"\nending = \"death\"\nreason = \"death.attack.mob zombie\"\nbots = 1\nseeds = [\"jungle\"]\n\n[[signature.cases]]\nbot = \"b\"\nlane = 0\nseed = \"jungle\"\nreached = \"in_world\"\nserver_ticks = 100\ntask = \"unknown\"\nsnapshot = \"spawn\"\n",
         )
         .unwrap();
         std::fs::write(
@@ -1008,6 +1072,24 @@ mod tests {
             assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (1, 0));
             // Idempotent: the same batch again adds nothing.
             assert_eq!(add_all(&db, &lane_s, false, &None).await.unwrap(), (0, 1));
+            // A re-add writes a run's legs fresh: a leg an older ingest wrote and this one does
+            // not enter goes (ingest 4).
+            let _: Option<Value> = db
+                .upsert(("leg_try", "r1/a/nether"))
+                .content(json!({
+                    "race_run": "r1", "bot": "a", "commit": "c", "lane": 0, "seed": "jungle",
+                    "start": "spawn", "source": "real", "real": true, "on_main": false,
+                    "scoreboard": false, "from_stage": "spawn", "from_rank": -1, "prev": "iron_kit",
+                    "stage": "nether", "rank": 7, "reached": 1, "stopped": 0, "ending": "cap",
+                    "killer": "", "doing": "", "why": "",
+                }))
+                .await
+                .unwrap();
+            assert_eq!(add_all(&db, &lane_s, true, &None).await.unwrap(), (1, 0));
+            let stale: Option<Value> = db.select(("leg_try", "r1/a/nether")).await.unwrap();
+            assert!(stale.is_none(), "{stale:?}");
+            let kept: Option<Value> = db.select(("leg_try", "r1/a/table")).await.unwrap();
+            assert!(kept.is_some(), "the legs it enters are written again");
             let kn = query(&db, "kn").await.unwrap();
             let get = |stage: &str| {
                 kn.iter()
@@ -1046,6 +1128,14 @@ mod tests {
             assert_eq!(a["scoreboard"], true);
             assert_eq!(a["from_stage"], "spawn");
             assert_eq!(a["on_main"], false);
+            // Phase B: the wide flag, the stop signature, and the triage's snapshot.
+            assert_eq!(a["wide"], true);
+            assert_eq!(a["sig"], "stone_pickaxe|cap|unknown");
+            assert_eq!(a["doing"], "idle", "no ledger: the case's doing");
+            let b: Value = db.select(("run", "r1/b")).await.unwrap().unwrap();
+            assert_eq!(b["sig"], "log|death|death.attack.mob zombie");
+            assert_eq!(b["sig_title"], "Bot stops at log: killed by zombie");
+            assert_eq!(b["pre_wall"], "spawn");
             let legs = select_all(
                 &db,
                 "SELECT bot, stage, reached, stopped, ending, at FROM leg_try ORDER BY bot, rank",

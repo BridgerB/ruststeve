@@ -96,6 +96,7 @@ fn bottles_and_a_bucket_begin_with_the_hole() {
         Arc::new(plan::make::Table::new(&goals).unwrap()),
     );
     p.stocked = true;
+    p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
     for t in 0..3 {
         w.ticks = t;
         w.session.server_ticks = t;
@@ -126,6 +127,7 @@ fn a_hole_the_body_stands_in_is_given_up() {
         Arc::new(plan::make::Table::new(&goals).unwrap()),
     );
     p.stocked = true;
+    p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
     set(&mut w, (1, 63, 0), BlockKind::Air);
     let pos = [1.5, 63.0, 0.5];
     w.body = Some(physics::Body {
