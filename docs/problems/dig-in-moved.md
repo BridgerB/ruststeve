@@ -1,0 +1,29 @@
+# A dig-in that never digs in: killed by zombies at gear (bot-failure #171)
+
+## The signature
+
+`Bot stops at gear: killed by mob zombie` (#171, 7 bots), wide race 47626280828 on main `d0f47a39`, seeds cold, typecraft, far-fortress, far-stronghold and pale-garden. Each died in a defend, among 2 to 4 zombies (several of them with a skeleton shooting too).
+
+## What the cases show
+
+From the race's batches, every bot's ledger:
+
+- 16 dig-ins began (`dig in: N melee foes within 6 ...`), and 14 of them failed with "the feet left the shaft for ..." (9) or "the feet left the pillar for ..." (5). The other two were refused at the start. None got as far as "dug in at", "sealed in" or "on a pillar".
+- 7 of the 14 failed within the second they began, and the rest within 20 to 60 ticks, mostly with zombie blows landing in between.
+- rs-l06-b05: three zombies, a dig-in at 20 health at tick 20,560 under (13, 120, 84). Two blows, then at 20,620 "the feet left the shaft for (12, 120, 84)", and the fight went on in the open. 20 health to 5.4 in 140 ticks, dead at 20,920.
+
+## The cause
+
+`DigIn` takes the feet's cell when it begins as the shaft's mouth, and fails the moment the feet leave that column. The body is rarely still then: the retreat that came before was moving it (a sprint slides about a third of a block after the keys are let go), and each zombie blow knocks it back. So the dig-in ends before its first block breaks, and the defend marks it failed (`dig_in_failed`) and does not try again in that fight.
+
+## The fix
+
+When the feet leave the mouth before anything is dug (or, for a pillar, before anything is placed), the dig-in begins again from the feet's new cell, at most `dig_in::MOVES` (6) times. Each restart is noted: "dig in moved: the feet left the <shaft|pillar> at <c> for <f> before it began; again there (n of 6)". Once a cell is dug or a block placed, a move still ends the dig-in as before. `until` (the dig-in's ticks) still bounds the whole thing.
+
+## Done, in world terms
+
+On the issue's own snapshots (race 47626280828's stone_pickaxe snapshots of the lanes these bots died on), a bot in a zombie swarm gets dug in (a "dug in at" or "on a pillar" note), and the zombie deaths fall from main to this branch over 8 or more bots an arm, with the "dig in moved" notes counted.
+
+## Evidence
+
+(filled in from the paired races)

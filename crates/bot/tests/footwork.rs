@@ -905,3 +905,61 @@ fn a_burning_bot_counts_the_burn_off_its_health() {
         Stance::Fight
     );
 }
+
+/// #171: in wide race 47626280828 all 14 dig-ins failed "the feet left the shaft" (or the
+/// pillar), 7 within the second they began, and none dug in. Moved before anything is dug, the
+/// dig-in begins again where the feet are, noted, at most `MOVES` times; after a cell is dug a
+/// move still ends it.
+#[test]
+fn a_dig_in_moved_before_it_digs_begins_again_where_the_feet_are() {
+    let m = flat_world(3, 63).unwrap();
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    give(&mut w, ItemKind::Cobblestone, 16, 36);
+    let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Dig);
+    let start = plan::path::feet_cell(w.body.unwrap().pos);
+    for n in 1..=plan::dig_in::MOVES {
+        let mut body = w.body.unwrap();
+        body.pos[0] += 1.0;
+        w.body = Some(body);
+        let feet = plan::path::feet_cell(body.pos);
+        let s = di.step(&w, u64::from(n), 3, 40, None);
+        assert!(
+            matches!(s, plan::dig_in::Status::Running(..)),
+            "move {n}: {s:?}"
+        );
+        assert_eq!(di.mouth, feet);
+        assert_eq!(di.moves, n);
+    }
+    assert_ne!(di.mouth, start);
+    assert_eq!(
+        di.notes
+            .iter()
+            .filter(|n| n.starts_with("dig in moved: the feet left the shaft"))
+            .count(),
+        usize::try_from(plan::dig_in::MOVES).unwrap()
+    );
+    // One more: it ends.
+    let mut body = w.body.unwrap();
+    body.pos[0] += 1.0;
+    w.body = Some(body);
+    let s = di.step(&w, 100, 3, 40, None);
+    assert!(
+        matches!(&s, plan::dig_in::Status::Failed(why) if why.starts_with("the feet left the shaft")),
+        "{s:?}"
+    );
+    // A cell dug: a move ends it at once.
+    let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    di.dug = 1;
+    let mut body = w.body.unwrap();
+    body.pos[2] += 1.0;
+    w.body = Some(body);
+    assert!(matches!(
+        di.step(&w, 1, 3, 40, None),
+        plan::dig_in::Status::Failed(_)
+    ));
+    assert_eq!(di.moves, 0);
+}

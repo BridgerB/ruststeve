@@ -44,6 +44,13 @@ const PLACE_TRIES: u32 = 3;
 /// Ticks a click waits for its block to show.
 const PLACE_WAIT: u64 = 10;
 
+/// Times a dig-in with nothing dug or placed yet begins again where the feet were moved to
+/// (#171): in wide race 47626280828 all 14 dig-ins that began failed "the feet left the shaft"
+/// or "the pillar", 7 within the second they began (the retreat's own slide, a zombie's
+/// knock-back), and none was ever dug in. Three melee foes knock the body about a block each
+/// blow; this many follows a few blows, and `until` bounds the whole.
+pub const MOVES: u32 = 6;
+
 /// Where a dig-in stands. A closed set.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Phase {
@@ -84,6 +91,9 @@ pub struct DigIn {
     pub meals: u32,
     /// The notes it owes the ledger, taken by the defend.
     pub notes: Vec<String>,
+    /// Times it began again where the feet were moved to (`MOVES`; #171).
+    #[serde(default)]
+    pub moves: u32,
 }
 
 /// What a tick of the dig-in did.
@@ -262,6 +272,7 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes,
+            moves: 0,
         })
     }
 
@@ -285,6 +296,7 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes: Vec::new(),
+            moves: 0,
         }
     }
 
@@ -305,6 +317,11 @@ impl DigIn {
         match self.phase.clone() {
             Phase::Dig => {
                 if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
+                    if self.dug == 0
+                        && let Some(s) = self.moved(feet, "shaft")
+                    {
+                        return s;
+                    }
                     return Status::Failed(format!("the feet left the shaft for {feet:?}"));
                 }
                 if feet.1 <= self.mouth.1 - depth && body.on_ground {
@@ -367,6 +384,24 @@ impl DigIn {
                 Status::Running(Controls::default(), self.eat_step(w, tick, food))
             }
         }
+    }
+
+    /// The feet moved off the mouth's column before anything was dug or placed (#171): begun
+    /// again from the feet's cell, at most `MOVES` times, noted each. `None`: no more.
+    fn moved(&mut self, feet: Cell, what: &str) -> Option<Status> {
+        if self.moves >= MOVES {
+            return None;
+        }
+        self.moves += 1;
+        self.notes.push(format!(
+            "dig in moved: the feet left the {what} at {:?} for {feet:?} before it began; again there ({} of {MOVES})",
+            self.mouth, self.moves
+        ));
+        self.mouth = feet;
+        self.dig = None;
+        self.clicks = 0;
+        self.clicked_at = None;
+        Some(Status::Running(Controls::default(), None))
     }
 
     /// A dig that stopped short: a pillar from where the feet stand (`mouth` set to them).
@@ -509,6 +544,11 @@ impl DigIn {
             return Status::Running(Controls::default(), None);
         }
         if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
+            if placed == 0
+                && let Some(s) = self.moved(feet, "pillar")
+            {
+                return s;
+            }
             return Status::Failed(format!("the feet left the pillar for {feet:?}"));
         }
         // Up first; the block goes under the feet once they are clear of its cell.
