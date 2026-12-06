@@ -949,6 +949,9 @@ pub struct EndState {
     pub drown_route: Option<Cell>,
     #[serde(default)]
     pub drown_routes: u32,
+    /// Issue 170: digs over the head let go (their cell open, or the air short with a way back).
+    #[serde(default)]
+    pub drown_let_go: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3193,7 +3196,55 @@ impl Plan {
                 ),
             );
         }
+        let over = (eye.0, eye.1 + 1, eye.2);
+        let roofed = solid(w, over);
+        // Issue 170: no air straight up (shut over the eye, or a sealed pool whose water ends at
+        // rock), the nearest air through the water the body is in is swum to before any dig
+        // (race 47653656184 lane 0 bot 2: a strip broke into an aquifer roofed at y 20; the
+        // tunnel it had dug, air at head height, was a cell down and a cell south, and the guard
+        // dug up into the pool and drowned). The search walks only cells joined to the body's
+        // own through water or air, so each has a face open to it: no X-ray.
+        let feet = path::feet_cell(body.pos);
+        let budget = w.player.air.map_or(AIR_ROUTE_CELLS, |a| {
+            ((a + AIR_ROUTE_GRACE) / AIR_ROUTE_TICKS_A_CELL).clamp(1, AIR_ROUTE_CELLS)
+        });
+        // Fired early (shut over the eye, the air still high), the cell over it is dug as before
+        // (an escape notching its way out keeps its notch: swimming back at full air undid it in
+        // `water_far_from_any_bank_is_notched_beside_the_body`); the swim back is for the air
+        // running short, a drown hit, a sealed pool over the eye, or a route already begun.
+        // Afloat with no floor in reach, a dig is the 25-fold one (race 47690306120 bots 3 and 7
+        // drowned in such digs begun at 266 and 222 air): the swim back goes first there too.
+        let floor = floor_under(w, body.pos);
+        let wanted = short || hit || !roofed || !floor || self.end.drown_route.is_some();
+        let route = (wanted && !air_straight_up(w, eye))
+            .then(|| nearest_air(w, feet, budget))
+            .flatten();
         // A dig in hand over the head: on with it, from the floor when there is one in reach.
+        // Let go once its cell is open (the guard came for air, not the drop: race 47690306120
+        // bot 1 broke (-65, 63, 156) and drowned on the floor walking its drop in, the jump let
+        // go), or for the swim back once the air is short or a hit lands.
+        if let Some(d) = self.end.drown_dig.as_ref() {
+            let open = !solid(w, d.target);
+            if open || (route.is_some() && (short || hit)) {
+                let cell = d.target;
+                self.end.drown_dig = None;
+                self.end.drown_let_go += 1;
+                self.note(
+                    tick,
+                    format!("{side}: dig over the head let go at {cell:?}"),
+                    format!(
+                        "{}; air {:?}; let go {}",
+                        if open {
+                            "its cell open"
+                        } else {
+                            "the air short, a way back in reach"
+                        },
+                        w.player.air,
+                        self.end.drown_let_go
+                    ),
+                );
+            }
+        }
         if let Some(mut d) = self.end.drown_dig.take() {
             let (c, act, status) = d.step(w, tick);
             self.acts.extend(act);
@@ -3205,8 +3256,6 @@ impl Plan {
                 ..c
             });
         }
-        let over = (eye.0, eye.1 + 1, eye.2);
-        let roofed = solid(w, over);
         // Issue 170: shut over the eye, a side the body fits into with air over it is a swim of
         // a cell, quicker than any dig (race 47626280828 lane 4 bot 6 dug (117, 49, 28) at 99 air
         // and drowned with air at (117, 49, 29), a cell south of its eye).
@@ -3248,24 +3297,6 @@ impl Plan {
                 ..Controls::default()
             });
         }
-        // Issue 170: no air straight up (shut over the eye, or a sealed pool whose water ends at
-        // rock), the nearest air through the water the body is in is swum to before any dig
-        // (race 47653656184 lane 0 bot 2: a strip broke into an aquifer roofed at y 20; the
-        // tunnel it had dug, air at head height, was a cell down and a cell south, and the guard
-        // dug up into the pool and drowned). The search walks only cells joined to the body's
-        // own through water or air, so each has a face open to it: no X-ray.
-        let feet = path::feet_cell(body.pos);
-        let budget = w.player.air.map_or(AIR_ROUTE_CELLS, |a| {
-            ((a + AIR_ROUTE_GRACE) / AIR_ROUTE_TICKS_A_CELL).clamp(1, AIR_ROUTE_CELLS)
-        });
-        // Fired early (shut over the eye, the air still high), the cell over it is dug as before
-        // (an escape notching its way out keeps its notch: swimming back at full air undid it in
-        // `water_far_from_any_bank_is_notched_beside_the_body`); the swim back is for the air
-        // running short, a drown hit, a sealed pool over the eye, or a route already begun.
-        let wanted = short || hit || !roofed || self.end.drown_route.is_some();
-        let route = (wanted && !air_straight_up(w, eye))
-            .then(|| nearest_air(w, feet, budget))
-            .flatten();
         if let Some(route) = route {
             let target = route.last().copied().unwrap_or(feet);
             let next = route.first().copied().unwrap_or(target);
@@ -3301,7 +3332,6 @@ impl Plan {
             // time (5 for the water, 5 off the ground), one stone in ~300 ticks, the whole air
             // (race 47653656184 lane 0 bot 2: (4, 18, 9) dug from 20380 to 20700, drowned
             // digging the next). Let go of the jump and the body sinks onto the floor: 5 times.
-            let floor = floor_under(w, body.pos);
             if floor {
                 self.end.drown_floor_digs += 1;
                 self.note(

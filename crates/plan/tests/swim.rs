@@ -437,3 +437,33 @@ fn the_air_search_walks_only_water_and_air_joined_to_the_feet() {
     }
     assert!(plan::end::air_straight_up(&w, (8, 63, 8)));
 }
+
+#[test]
+fn the_dig_over_the_head_is_let_go_once_its_cell_is_open() {
+    // Issue 170, race 47690306120 lane 0 bot 1: the guard's dig broke its cell and went on to
+    // walk its drop in, on the floor with the jump let go, until the bot drowned. The shaft of
+    // the floor-dig test; the stone over it broken to water once the dig is begun.
+    let mut w = world([8.5, 60.6, 8.5]);
+    for y in 60..=62 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w.player.air = Some(280);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    let _ = p.take_acts();
+    assert!(
+        noted(&p, "air: dig from the floor, not afloat, at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    set(&mut w, (8, 63, 8), BlockKind::Water);
+    p.step(&w);
+    assert!(
+        noted(&p, "air: dig over the head let go at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+}
