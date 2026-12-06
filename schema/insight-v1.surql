@@ -195,3 +195,17 @@ DEFINE TABLE IF NOT EXISTS leg_stop AS
 DEFINE INDEX IF NOT EXISTS run_commit ON run FIELDS commit;
 DEFINE INDEX IF NOT EXISTS leg_try_commit ON leg_try FIELDS commit;
 DEFINE INDEX IF NOT EXISTS leg_try_at ON leg_try FIELDS at;
+-- Phase B (ingest 3): the wide runs hal dispatches (race-inputs' `wide`), the race's goal on
+-- each leg (the Road's default view: wide and scoreboard races), and each run's stop signature
+-- (results::triage): the task its ledger saw begin last, the key `<toward>|<ending>|<reason>`
+-- and its title, "Bot stops at <stage>: <reason>". `doing` is that task from ingest 3 on.
+DEFINE FIELD IF NOT EXISTS wide ON run TYPE option<bool>;
+DEFINE FIELD IF NOT EXISTS task_end ON run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS sig ON run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS sig_title ON run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS wide ON leg_try TYPE option<bool>;
+DEFINE FIELD IF NOT EXISTS goal ON leg_try TYPE option<string>;
+-- The stopped bot's snapshot from before its wall and its own stuck snapshot, from the race's
+-- triage-<id>.toml: `race-<id>/<asset>`, `spawn`, or "" when none was kept.
+DEFINE FIELD IF NOT EXISTS pre_wall ON run TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS stuck_snap ON run TYPE option<string>;

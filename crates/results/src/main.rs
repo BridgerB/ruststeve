@@ -11,6 +11,7 @@
 //! cargo run -p results -- region-find <region dir> <block|*>... [--box x0,y0,z0,x1,y1,z1]  # a block's cells (19a)
 //! cargo run -p results -- region-strip <region dir> x0,z0 x1,z1 step   # column tops and biomes (19a)
 //! cargo run -p results -- region-loot <region dir> x,z radius    # unrolled loot chests near a place (84)
+//! cargo run -p results -- triage --run <id> --lanes lanes.toml --assets names.txt --out <toml> <dirs>...  # stops by signature (Phase B)
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -242,6 +243,55 @@ fn run(args: &[String]) -> Result<(), String> {
             for k in results::seeds::Lineage::read(Path::new(path))?.links {
                 println!("{} {}", k.tag, k.asset);
             }
+            Ok(())
+        }
+        Some("triage") => {
+            // triage --run <id> --lanes <lanes.toml> --assets <names.txt> --out <triage.toml>
+            // <dirs>... (Phase B, results::triage): every bot short of the win by signature,
+            // with the snapshot from before its wall; the table to stdout for the summary.
+            let (mut run, mut lanes, mut assets, mut out, mut dirs) =
+                (None, None, None, None, Vec::new());
+            let mut it = args.iter().skip(1);
+            while let Some(a) = it.next() {
+                let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
+                match a.as_str() {
+                    "--run" => run = Some(val()?),
+                    "--lanes" => lanes = Some(val()?),
+                    "--assets" => assets = Some(val()?),
+                    "--out" => out = Some(val()?),
+                    _ => dirs.push(a.clone()),
+                }
+            }
+            let run = run.ok_or("triage needs --run")?;
+            let out = out.ok_or("triage needs --out")?;
+            let files = files_under(&dirs, |n| n == "batch.rsb");
+            let batches = files
+                .iter()
+                .map(|f| results::read_batch(f))
+                .collect::<Result<Vec<_>, _>>()?;
+            let with_dirs: Vec<(results::Batch, &Path)> = batches
+                .into_iter()
+                .zip(&files)
+                .map(|(b, f)| (b, f.parent().unwrap_or(Path::new("."))))
+                .collect();
+            let lanes = match lanes {
+                Some(p) => results::triage::read_lanes(Path::new(&p))?,
+                None => Default::default(),
+            };
+            let assets: Vec<String> = match assets {
+                Some(p) => std::fs::read_to_string(&p)
+                    .map_err(|e| format!("{p}: {e}"))?
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                None => Vec::new(),
+            };
+            let t = results::triage::triage(&run, &with_dirs, &lanes, &assets);
+            let text = toml::to_string(&t).map_err(|e| e.to_string())?;
+            std::fs::write(&out, text).map_err(|e| format!("{out}: {e}"))?;
+            print!("{}", results::triage::render(&t));
             Ok(())
         }
         Some("seeds") => {

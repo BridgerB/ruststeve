@@ -406,6 +406,9 @@ fn seeds(args: &[String]) -> ExitCode {
 
 /// The value of the seed named `name`, or why there is none.
 fn seed_value(seeds: &results::config::Seeds, name: &str) -> Result<String, String> {
+    if let Some(v) = results::config::fresh_value(name) {
+        return Ok(v.to_string());
+    }
     seeds
         .find(name)
         .map(|s| s.value.to_string())
