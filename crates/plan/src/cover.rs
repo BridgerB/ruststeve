@@ -24,7 +24,20 @@ pub const NEAR_RANGE: f64 = 16.0;
 pub const COVER_RADIUS: i32 = 8;
 /// Shooters from `COVER_RANGE`, and from `NEAR_RANGE`.
 pub const FAR_SHOOTERS: &[EntityKind] = &[EntityKind::Blaze, EntityKind::Ghast];
-pub const NEAR_SHOOTERS: &[EntityKind] = &[EntityKind::Piglin, EntityKind::Skeleton];
+/// A stray and a bogged are skeletons with the same bow (the jar: both extend
+/// `AbstractSkeleton` and run its `RangedBowAttackGoal`); without them the cover was planned blind
+/// to them on cold and swamp seeds (#168).
+pub const NEAR_SHOOTERS: &[EntityKind] = &[
+    EntityKind::Piglin,
+    EntityKind::Skeleton,
+    EntityKind::Stray,
+    EntityKind::Bogged,
+];
+
+/// The eye a shooter whose feet are at `pos` aims from, as `shooters` places it.
+pub fn shooter_eye(pos: [f64; 3]) -> [f64; 3] {
+    [pos[0], pos[1] + 1.2, pos[2]]
+}
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
@@ -44,7 +57,7 @@ pub fn shooters(w: &World) -> Vec<[f64; 3]> {
             (FAR_SHOOTERS.contains(&e.kind) && d <= COVER_RANGE)
                 || (NEAR_SHOOTERS.contains(&e.kind) && d <= NEAR_RANGE)
         })
-        .map(|e| [e.pos[0], e.pos[1] + 1.2, e.pos[2]])
+        .map(|e| shooter_eye(e.pos))
         .collect()
 }
 
