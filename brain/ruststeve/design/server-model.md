@@ -6,7 +6,7 @@ tags: [sim, model, server, body, closed-loop]
 aliases: [arrow, bow draw, walker, Sim::walk, arrow_hits, air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits, sprint, player_command, sprint exhaustion, checkMovementStatistics]
 status: verified
 lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
+verifiedAgainst: ruststeve@e130fe54 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
   - "ruststeve:crates/sim/src/arrow.rs#pub(crate) fn tick_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {"

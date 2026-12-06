@@ -50,3 +50,19 @@ On the base (3aff4172) with beds on, races 47531678868, 47536513722, 47538962293
 - The work's bed is put down only with a second bed or three spare wool; a lone bed is carried for the night (noted "bed at the work: a lone bed carried for the night"); with wool to spare a second bed is crafted to carry ("bed: a second bed to carry, from wool held").
 ### Wall 3: the night's try cap gave up on the use in flight
 Race 47554360671 (7da025fc, typecraft): two beds by day time 10,719, the night's bed placed on the second try and used on the third; the bot fell asleep (the `sleep_in_bed` advancement) and on the same step `bed_night` read the cap (3 tries) and gave up, and the hut's walk woke it. The cap is now read only between tries (b6e8315c, test `the_last_try_of_the_night_still_sleeps`).
+### Wall 4: a stale window held the bot idle
+Race 47563644720 (b6e8315c, shore): a craft failed `StaleWindow`, the window stayed open and the work bed's settle waited for free hands 24,000 ticks, through the night with the bed in hand (ending `NoProgress`). Both settles now close a window left open ("bed: a window left open closed") and end the try after `settle_ticks` + 5 x `confirm_ticks` (a1640c32).
+### Wall 5: no 2x1 where the dark finds a miner
+Races 47574056073 (typecraft) and 47574059023 (jungle) at a1640c32: each held a bed before the first dusk; the dark found both on a mine's stairs and the night's bed said "no free 2x1 on solid floor in reach" on both nights. `bed::carve` now digs the spot out beside the feet (the facing with fewest blocks, full floor under, no fluid beside, nothing falling over; at most 6 blocks a night), noted "bed: a spot dug out" (e130fe54).
+### Night deaths, path by path
+The judge prints, for every night death, the bed's lines before it. Across on3 (27a54121), on6 (b6e8315c), on7 (a1640c32) and on8 b1/b2 (e130fe54): 14 night deaths; 7 in ledgers with no bed line at all (no sheep seen, no wool); 6 after only "wool kept off the junk list" (one wool from a food hunt, 9,000 or more ticks before); 1 (on8 typecraft) 860 ticks after a food hunt of a sheep, at the surface placing a table for the gear under a spider, zombie and skeleton after a respawn at world spawn. None held or had placed a bed, and none died in a bed's hunt, craft, placing or dig. wreck-treasure's 4 (on3) respawned at world spawn (no bed set), so the respawn loop is not the bed at the work's.
+
+## Result (Dec 5, beds on at e130fe54 against off at 3aff4172)
+Every seed of `config/seeds.toml`, 1 lane x 1 bot, from spawn, cap 48,000, revive on. On: races 47583004053, 47583006516, 47590261619, 47590263904. Off: 47515637924, 47519832312, 47525597092, 47530745597 ("bed: beds off" in 16 of 16).
+
+| arm | bots | nights | beds made by dusk 1 | nights slept (skipped) | dark ticks a night | night deaths | day deaths |
+|---|---|---|---|---|---|---|---|
+| off | 16 | 31 | 0 | 0 (0) | 10,716 | 0 | 6 |
+| on | 16 | 31 | 4 | 5 (5) | 8,948 | 1 | 3 |
+
+Per batch (on): typecraft, far-stronghold, far-fortress, badlands 4 bots, 0 by dusk 1, 0 slept, 10,886 a night; cold, jungle, pale-garden, shore 4, 0, 0, 10,950; near-village, near-portal, near-wreck, mountain-portal 4, 2, 3, 6,050; wreck-treasure, beached-wreck, shore-wreck, near-ruin 4, 2, 2, 8,150. A slept night cost 400 to 1,600 dark ticks (near-portal: 3 nights, 1,600 in all). The on arm's one night death is accounted above (no bed held or placed). Beds stay rare where no sheep is seen (wall 1): 8 of 16 bots saw none on day 1.
