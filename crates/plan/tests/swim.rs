@@ -316,3 +316,41 @@ fn seated_in_a_boat_over_water_is_no_trap() {
     }
     assert_eq!(kind, Some(plan::escape::TrapKind::Water));
 }
+
+#[test]
+fn roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor() {
+    // Issue 170, race 47653656184 lane 0 bot 2: a strip broke into an aquifer and flooded; the
+    // guard dug up out of the water held afloat by its jump, 25 times the dry time, a stone in
+    // ~300 ticks, and drowned on the next. A shaft of water at (8, 60 to 62, 8) under the stone
+    // (8, 63, 8), the floor (8, 59, 8); the body afloat, its eye in water under the roof.
+    let mut w = world([8.5, 60.6, 8.5]);
+    for y in 60..=62 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w.player.air = Some(280);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut landed = false;
+    for _ in 0..60 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if body.on_ground && body.pos[1] < 60.01 {
+            landed = true;
+        }
+    }
+    assert!(
+        noted(&p, "air: dig from the floor, not afloat, at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        landed,
+        "afloat at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}

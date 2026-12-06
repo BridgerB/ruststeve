@@ -141,6 +141,14 @@ fn solid(w: &World, c: Cell) -> bool {
     path::Cells::new(w).at(c) == path::Class::Solid
 }
 
+/// Issue 170: a floor to stand on within two cells under the feet (the feet cell's own floor or
+/// the next), so a body let sink lands while the cell over its old eye stays in reach (3.6 at
+/// most, under the 4.5 a dig reaches).
+pub fn floor_under(w: &World, pos: [f64; 3]) -> bool {
+    let feet = path::feet_cell(pos);
+    (1..=2).any(|d| solid(w, (feet.0, feet.1 - d, feet.2)))
+}
+
 fn flat_to_fountain(pos: [f64; 3]) -> f64 {
     ((pos[0] - FOUNTAIN[0]).powi(2) + (pos[2] - FOUNTAIN[1]).powi(2)).sqrt()
 }
@@ -835,6 +843,10 @@ pub struct EndState {
     pub drown_side: Option<(i32, i32)>,
     #[serde(default)]
     pub drown_swims: u32,
+    /// Issue 170: digs over the head done standing on the floor under the water (5 times the
+    /// dry time, not 25 held afloat).
+    #[serde(default)]
+    pub drown_floor_digs: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3070,14 +3082,17 @@ impl Plan {
                 ),
             );
         }
-        // A dig in hand over the head: on with it.
+        // A dig in hand over the head: on with it, from the floor when there is one in reach.
         if let Some(mut d) = self.end.drown_dig.take() {
             let (c, act, status) = d.step(w, tick);
             self.acts.extend(act);
             if matches!(status, DigStatus::Running) {
                 self.end.drown_dig = Some(d);
             }
-            return Some(Controls { jump: true, ..c });
+            return Some(Controls {
+                jump: !floor_under(w, body.pos),
+                ..c
+            });
         }
         let over = (eye.0, eye.1 + 1, eye.2);
         let roofed = solid(w, over);
@@ -3128,11 +3143,27 @@ impl Plan {
                 format!("{side}: dig up out of the water at {over:?}"),
                 "the cell over the head shut".to_owned(),
             );
+            // Issue 170: a dig under water held afloat by the jump breaks at 25 times the dry
+            // time (5 for the water, 5 off the ground), one stone in ~300 ticks, the whole air
+            // (race 47653656184 lane 0 bot 2: (4, 18, 9) dug from 20380 to 20700, drowned
+            // digging the next). Let go of the jump and the body sinks onto the floor: 5 times.
+            let floor = floor_under(w, body.pos);
+            if floor {
+                self.end.drown_floor_digs += 1;
+                self.note(
+                    tick,
+                    format!("{side}: dig from the floor, not afloat, at {over:?}"),
+                    format!(
+                        "air {:?}; floor digs {}",
+                        w.player.air, self.end.drown_floor_digs
+                    ),
+                );
+            }
             let mut d = Dig::new(w, over, tick);
             let (c, act, _) = d.step(w, tick);
             self.acts.extend(act);
             self.end.drown_dig = Some(d);
-            return Some(Controls { jump: true, ..c });
+            return Some(Controls { jump: !floor, ..c });
         }
         // Up, pressing into a side whose cell over the eye is open (the bank's lift out).
         let bank = SIDES
