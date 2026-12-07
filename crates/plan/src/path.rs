@@ -281,6 +281,8 @@ pub struct Cells<'a> {
     /// Ladders a route may lay up a wall (72b, `MoveKind::Ladder`): the walker's own searches,
     /// with `LADDER_MIN` or more held; 0 lays none.
     ladders: i32,
+    /// Cells the server refused a rung in (#193): no route lays a ladder there again.
+    no_ladder: BTreeSet<Cell>,
 }
 
 impl<'a> Cells<'a> {
@@ -296,6 +298,7 @@ impl<'a> Cells<'a> {
             water: false,
             wade: false,
             ladders: 0,
+            no_ladder: BTreeSet::new(),
         }
     }
 
@@ -342,6 +345,13 @@ impl<'a> Cells<'a> {
 
     /// The same cells, and a route may lay up to `held` ladders up a wall (72b,
     /// `MoveKind::Ladder`), with climbing on (`CLIMB_ON`) and `LADDER_MIN` or more held.
+    /// The same cells, and no ladder laid in `refused` (#193): cells where a rung was clicked
+    /// `walk::MAX_PLACE_TRIES` times and never laid.
+    pub fn unladdering(mut self, refused: BTreeSet<Cell>) -> Self {
+        self.no_ladder = refused;
+        self
+    }
+
     pub fn laddering(mut self, held: i32) -> Self {
         self.ladders = if CLIMB_ON && held >= LADDER_MIN {
             held
@@ -384,7 +394,10 @@ impl<'a> Cells<'a> {
     /// Room for a rung, whatever is held: a route's ladder waypoint stays usable as its
     /// ladders are spent.
     pub fn ladder_room(&mut self, (x, y, z): Cell) -> bool {
-        self.clear((x, y, z)) && self.clear((x, y + 1, z)) && self.ladder_wall((x, y, z)).is_some()
+        !self.no_ladder.contains(&(x, y, z))
+            && self.clear((x, y, z))
+            && self.clear((x, y + 1, z))
+            && self.ladder_wall((x, y, z)).is_some()
     }
 
     /// Water at the feet a route may be in: wading on, water there, no lava beside or under.
