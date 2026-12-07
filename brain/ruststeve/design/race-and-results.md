@@ -5,7 +5,7 @@ type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
 aliases: [food line, FoodCounts, stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-06
 verifiedAgainst: ruststeve@41a237d1 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
