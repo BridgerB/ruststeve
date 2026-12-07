@@ -1576,6 +1576,15 @@ hold_clear = 200
 # calculateFallDamage), so 3 costs nothing. Race 46810170999 rs-l04-b04 stood 20,000 ticks on a
 # spruce's crown.
 canopy_drop = 3
+# The fall under the feet over canopy_drop: the bot walks over the crown to the cell over the
+# trunk (a log seen under the leaves) within 3 on the plane and from the feet's floor up 4, and
+# digs down onto it. Race 47710628785 (fresh-750288815391592359) rs-l00-b02 stood on a birch's
+# crown at (-43, 79, -109), the trunk two off at (-44, -107) with its top under leaves at y 80;
+# a crown reaches two out from its trunk, one more for a wider one. The leaf at 80 is two over
+# the feet's floor at first and three after the first leaf dug (race 47728565842: 4 bots on that
+# crown, a rise of 2 never saw the trunk); one more for a crown that domes.
+canopy_trunk_reach = 3
+canopy_trunk_rise = 4
 # <<< iron search (gen)
 # >>> barter (82, docs/problems/barter.md, brain/ruststeve/design/barter.md): the barter's numbers.
 # The jar facts are probe 46181408588 (82-jar, docs/problems/barter-observe.md); numbers marked
