@@ -906,6 +906,10 @@ pub struct Plan {
     pub fire_hold: Option<(u64, u64)>,
     #[serde(default)]
     pub fire_holds: u64,
+    /// The hold under way has been kept past healed because a shooter was near (noted once a
+    /// hold; the reopened #168).
+    #[serde(default)]
+    pub fire_hold_kept: bool,
     #[serde(default)]
     pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
@@ -1349,6 +1353,7 @@ impl Plan {
             under_fire: 0, // #168
             fire_hold: None,
             fire_holds: 0,
+            fire_hold_kept: false,
             fire_held_ticks: 0,
             stocked: false,
             readied: false,

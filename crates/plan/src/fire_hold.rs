@@ -5,6 +5,13 @@
 //! reached cover 21 times in two bots, and each time the next task walked back out into the same
 //! skeleton's line; both were shot dead, 16 to 0 health and 6 to 0. The always-rows still run
 //! during the hold (a new arrow, a melee foe, a meal to heal).
+//!
+//! Healed ends the hold only on a tick with no bow shooter near. Race 47722087854 (wide, on
+//! 5e97f667, after the hold merged): 168 of 179 holds ended "healed", 100 of them within 20 ticks
+//! (an under-fire defend begun at or near full health is healed at once), and the next task walked
+//! back into the same skeleton's line: rs-l03-b00 went to cover and back to its ore 9 times under
+//! one skeleton, rs-l04-b03 55 times, and both were shot dead. Health says nothing about the line;
+//! a shooter still in range does.
 
 use world::World;
 
@@ -50,8 +57,13 @@ fn shooter_near(w: &World, rules: &crate::make::SurvivalRules) -> bool {
     })
 }
 
-/// Whether the hold begun at `from` ends now: healed, clear for `CLEAR_TICKS` since
-/// `shooter_at`, or `MAX_TICKS` long.
+/// Health back to `engage_health`.
+fn healed(w: &World, rules: &crate::make::SurvivalRules) -> bool {
+    w.player.health.is_some_and(|h| h >= rules.engage_health)
+}
+
+/// Whether the hold begun at `from` ends now: healed with no shooter near this tick (`shooter_at`
+/// before `tick`), clear for `CLEAR_TICKS` since `shooter_at`, or `MAX_TICKS` long.
 pub fn over(
     w: &World,
     rules: &crate::make::SurvivalRules,
@@ -59,7 +71,7 @@ pub fn over(
     shooter_at: u64,
     tick: u64,
 ) -> Option<Over> {
-    if w.player.health.is_some_and(|h| h >= rules.engage_health) {
+    if healed(w, rules) && shooter_at < tick {
         return Some(Over::Healed);
     }
     if tick.saturating_sub(shooter_at) >= CLEAR_TICKS {
@@ -76,6 +88,7 @@ impl crate::Plan {
     pub fn fire_hold_begin(&mut self, tick: u64) {
         if self.fire_hold.is_none() {
             self.fire_holds += 1;
+            self.fire_hold_kept = false;
             self.note(
                 tick,
                 "fire hold: begun".to_owned(),
@@ -104,6 +117,18 @@ impl crate::Plan {
         }
         match over(w, &rules, from, shooter_at, tick) {
             None => {
+                if !self.fire_hold_kept && healed(w, &rules) {
+                    self.fire_hold_kept = true;
+                    self.note(
+                        tick,
+                        "fire hold: healed, kept (a shooter near)".to_owned(),
+                        format!(
+                            "health {:?}, a bow shooter within {} of the feet; held until none \
+                             for {CLEAR_TICKS} ticks or {MAX_TICKS} in all",
+                            w.player.health, rules.ranged_radius
+                        ),
+                    );
+                }
                 self.fire_hold = Some((from, shooter_at));
                 self.fire_held_ticks += 1;
                 true

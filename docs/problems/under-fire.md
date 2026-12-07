@@ -36,6 +36,10 @@ The defend row is also in force **under fire** (`defend::under_fire`): an arrow 
 
 Race 47649430534 (cold stone_pickaxe snapshot, head dbe0a342): the under-fire path fired 21 times in two bots and reached cover each time ("in cover at"). Both bots still died to arrows: once the defend ended in cover, the next task walked straight back into the skeleton's line (rs-l00-b00: 16.1, 12.1, 8.2, 4.3, 1.3 across five retreats). So each under-fire defend now also begins a **hold** (`plan::fire_hold`). While it holds, no task is chosen and only the always-rows run, until health is back to `engage_health`, or no bow shooter has been within `ranged_radius` for 200 ticks, or a minute has passed. Notes: "fire hold: begun" and "fire hold: over, <why>".
 
+### The third wall: healed is not safe (the reopened #168)
+
+Wide race 47722087854 (6 seeds, on 5e97f667, the hold merged) lost 7 bots to skeleton arrows and the pipeline reopened #168 and #175. The hold fired but did not hold: 168 of its 179 holds ended "healed", 100 of them within 20 ticks. An under-fire defend begun at or near full health is healed the tick it starts, so the next task walks straight back into the same skeleton's line. rs-l03-b00 (near-portal, a skeleton 3.6 below the eye it could not reach) went to cover and back to its iron ore 9 times, took two arrows walking out, and died later among three skeletons. rs-l04-b03 did it 55 times in water by its table. Health says nothing about the line; a shooter still within `ranged_radius` does. So healed now ends a hold only on a tick with no bow shooter near; with one near, the hold runs to clear (200 ticks without one) or long (a minute), and notes "fire hold: healed, kept (a shooter near)" once a hold.
+
 Not in this fix: the swarm deaths (several skeletons and melee mobs together, with the defend already running), and the bot in water (the escape row comes before the defend).
 
 ## Done, in world terms

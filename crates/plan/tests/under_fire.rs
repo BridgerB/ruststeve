@@ -185,10 +185,24 @@ fn after_fire_the_plan_holds_until_healed() {
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
     assert!(p.fire_held_ticks >= 1);
-    // Healed: over, noted, and work goes on (the step alone: at full health the skeleton is a
-    // foe the plain fight may take first).
+    // Healed with the skeleton still near (the reopened #168, race 47722087854: healed ended
+    // 168 of 179 holds, 100 within 20 ticks, and the next task walked back into the line): held,
+    // and the keep noted once.
     w.player.health = Some(20.0);
-    assert!(!p.fire_hold_step(&w, 1_320));
+    assert!(p.fire_hold_step(&w, 1_320));
+    assert!(p.fire_hold_step(&w, 1_340));
+    let kept = |p: &Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what == "fire hold: healed, kept (a shooter near)")
+            .count()
+    };
+    assert_eq!(kept(&p), 1);
+    assert!(p.events.iter().all(|e| e.what != "fire hold: over, healed"));
+    // The skeleton gone: healed ends it, noted, and work goes on (the step alone: at full health
+    // the skeleton is a foe the plain fight may take first).
+    w.entities.retain(|_, e| e.kind != EntityKind::Skeleton);
+    assert!(!p.fire_hold_step(&w, 1_360));
     assert!(p.fire_hold.is_none());
     assert!(p.events.iter().any(|e| e.what == "fire hold: over, healed"));
     // The ends, each alone.
@@ -202,4 +216,6 @@ fn after_fire_the_plan_holds_until_healed() {
     );
     w.player.health = Some(r.engage_health);
     assert_eq!(fire_hold::over(&w, r, 0, 100, 150), Some(Over::Healed));
+    // Healed, but a shooter near this very tick: held.
+    assert_eq!(fire_hold::over(&w, r, 0, 150, 150), None);
 }
