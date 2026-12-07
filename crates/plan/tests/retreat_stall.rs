@@ -207,6 +207,218 @@ fn a_blow_on_the_bot_marks_the_stall_again() {
     );
 }
 
+// >>> #178 (docs/problems/creeper-standoff.md): race 47626280828 rs-l06-b09 stood 6,700 ticks
+// in a dead end "retreating" from an idle creeper 8 to 10 off, until it came round and blew.
+
+fn standoff(run: &Run) -> Option<&(u64, String)> {
+    run.notes
+        .iter()
+        .find(|(_, n)| n.starts_with("standoff left:"))
+}
+
+#[test]
+fn a_creeper_standoff_with_no_gain_ends_with_its_note() {
+    let r = rules();
+    let mut w = column(EntityKind::Creeper, BELOW);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    assert_eq!(d.stance, Stance::Retreat, "a creeper is retreated from");
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |_, _| {});
+    let done = run.done_at.unwrap_or_else(|| {
+        panic!(
+            "the standoff never ended; notes {:?}",
+            run.notes.iter().rev().take(5).collect::<Vec<_>>()
+        )
+    });
+    let (at, note) = standoff(&run).expect("the end is noted");
+    assert_eq!(*at, done, "noted the tick it ends: {note}");
+    assert!(note.contains("Creeper 30"), "{note}");
+    assert!(
+        (r.standoff_ticks..=r.standoff_ticks + 40).contains(&done),
+        "ends standoff_ticks from the retreat's start: done {done}"
+    );
+    let left = d
+        .standoff_left
+        .expect("the distance kept for the planner's hold");
+    assert!((left - 7.07).abs() < 0.2, "left at {left}");
+    assert!(run.lowest > 68.9, "never stepped off the column");
+}
+
+#[test]
+fn a_still_creeper_inside_the_blast_reach_ends_the_retreat_held_where_it_stands() {
+    let r = rules();
+    // 3 west and 5 under the feet: 5.83 off, inside standoff_min (6, a creeper's blast reach),
+    // standing still with no way up: race 47706391904 rs-l00-b09 backed off 23,800 ticks from
+    // Creeper 1592 standing still at 5.2.
+    let near = [-2.5, 64.0, 0.5];
+    let mut w = column(EntityKind::Creeper, near);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let run = drive(&mut w, &mut d, &r, r.standoff_ticks * 2, &mut |_, _| {});
+    let (_, note) = standoff(&run).expect("a still foe is left");
+    assert!(note.contains("stays put"), "{note}");
+    assert_eq!(d.standoff_at, Some(near), "where it stood, for the hold");
+}
+
+#[test]
+fn a_moving_creeper_inside_the_blast_reach_never_ends_the_retreat() {
+    let r = rules();
+    // It paces 2 across the floor: 5.83 and 6.16 off, never new ground, but not still.
+    let mut w = column(EntityKind::Creeper, [-2.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let run = drive(&mut w, &mut d, &r, r.standoff_ticks * 3, &mut |w, t| {
+        shuttle(w, t, [-2.5, 64.0, 2.5], [-2.5, 64.0, 0.5]);
+    });
+    assert!(
+        standoff(&run).is_none() && run.done_at.is_none(),
+        "inside the blast reach a foe that moves may find its way: {:?}",
+        run.notes.iter().rev().take(5).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_creeper_inside_its_fuse_reach_and_the_gain_never_ends_the_retreat() {
+    let r = rules();
+    // On a level with the feet, 3 off: inside fuse_range (3) plus the gain.
+    let mut w = column(EntityKind::Creeper, [0.5, 69.0, 3.5]);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let run = drive(&mut w, &mut d, &r, r.standoff_ticks * 2, &mut |_, _| {});
+    assert!(standoff(&run).is_none(), "{:?}", run.notes.last());
+}
+
+/// Moves the foe between `near` and `far` every 200 ticks, the way race 47689762507 rs-l00-b04
+/// shuttled between two spots 5 apart.
+fn shuttle(w: &mut World, t: u64, near: [f64; 3], far: [f64; 3]) {
+    if t.is_multiple_of(200)
+        && let Some(e) = w.entities.get_mut(&FOE)
+    {
+        e.pos = if (t / 200) % 2 == 1 { near } else { far };
+    }
+}
+
+#[test]
+fn a_shuttle_that_gains_no_ground_still_ends_and_keeps_the_nearest() {
+    let r = rules();
+    let mut w = column(EntityKind::Creeper, BELOW);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    // From 7.07 (the mark) the distance swings 6.22 (3.7 west, 5 under) to 7.81 (6 west): a
+    // close of 1.6 and back, never the gain past the mark, never inside the blast reach.
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
+        shuttle(w, t, [-3.2, 64.0, 0.5], [-5.5, 64.0, 0.5]);
+    });
+    let done = run
+        .done_at
+        .expect("a swing in the distance is not progress");
+    assert!(
+        (r.standoff_ticks..=r.standoff_ticks + 40).contains(&done),
+        "done {done}"
+    );
+    let left = d.standoff_left.expect("kept");
+    assert!(
+        (left - 6.22).abs() < 0.3,
+        "the nearest, not the last: {left}"
+    );
+    assert!(standoff(&run).is_some(), "noted");
+}
+
+#[test]
+fn new_ground_on_the_creeper_marks_the_standoff_again() {
+    let r = rules();
+    let mut w = column(EntityKind::Creeper, BELOW);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let half = r.standoff_ticks / 2;
+    // At half the clock the distance grows past the gain: 7.07 to 8.60 (7 west, 5 under).
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
+        if t == half
+            && let Some(e) = w.entities.get_mut(&FOE)
+        {
+            e.pos = [-6.5, 64.0, 0.5];
+        }
+    });
+    let done = run.done_at.expect("ends once no more ground is gained");
+    assert!(
+        done >= half + r.standoff_ticks,
+        "the gain at {half} marks again: done {done}"
+    );
+    assert!(standoff(&run).is_some(), "noted");
+}
+
+#[test]
+fn a_creeper_that_walks_in_marks_the_standoff_again() {
+    let r = rules();
+    // From 11.18 (10 west, 5 under) it steps in every 500 ticks, each step more than the gain:
+    // 9.43, 7.81, 6.73. Race 47695483525 left one that walked in from 16.1 to 7.8.
+    let steps: [(u64, f64); 3] = [(500, -7.5), (1000, -5.5), (1500, -4.0)];
+    let mut w = column(EntityKind::Creeper, [-9.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, FOE, EntityKind::Creeper, &r, 0);
+    let run = drive(&mut w, &mut d, &r, 4000, &mut |w, t| {
+        if let Some((_, x)) = steps.iter().find(|(at, _)| *at == t)
+            && let Some(e) = w.entities.get_mut(&FOE)
+        {
+            e.pos = [*x, 64.0, 0.5];
+        }
+    });
+    let done = run.done_at.expect("ends once it stops coming on");
+    assert!(
+        done >= 1500 + r.standoff_ticks,
+        "each step in marks again: done {done}"
+    );
+}
+
+#[test]
+fn the_planner_holds_a_standoff_creeper_while_it_stays_out_and_breaks_when_it_closes() {
+    let r = rules();
+    let table = std::sync::Arc::new(
+        Table::new(&{
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+            toml::from_str::<Goals>(&std::fs::read_to_string(path).unwrap()).unwrap()
+        })
+        .unwrap(),
+    );
+    let mut p = plan::Plan::with_table(plan::Aim::Race, table);
+    let mut w = column(EntityKind::Creeper, BELOW);
+    p.standoff_holds.push((FOE, 5000, 7.07, None));
+    p.standoffs = 1;
+    assert_eq!(p.standoff_held(&w, &r, 10), vec![FOE], "held at 7.07");
+    assert_eq!(
+        plan::defend::foe_except_held(&w, &r, &[], &[], &[FOE]),
+        None,
+        "a held creeper is not fled from"
+    );
+    assert_eq!(
+        plan::defend::foe_except(&w, &r, &[], &[]),
+        Some((FOE, EntityKind::Creeper)),
+        "unheld it is"
+    );
+    // It closes to 5.83: inside its line (6.07) and the blast reach.
+    if let Some(e) = w.entities.get_mut(&FOE) {
+        e.pos = [-2.5, 64.0, 0.5];
+    }
+    assert!(p.standoff_held(&w, &r, 20).is_empty(), "the hold breaks");
+    assert!(p.standoff_holds.is_empty() && p.standoff_breaks == 1);
+    let broke = p
+        .events_since(0)
+        .iter()
+        .any(|e| e.what.starts_with("standoff hold broken: Creeper 30"));
+    assert!(broke, "the break is noted");
+    // Past its clock a hold is dropped.
+    p.standoff_holds.push((FOE, 30, 9.0, None));
+    assert!(p.standoff_held(&w, &r, 30).is_empty());
+    // A still creeper left at 5.83 is held while it stays put (its line 4.83), and the hold
+    // breaks, noted, when it moves 2 though it comes no nearer.
+    let at = [-2.5, 64.0, 0.5];
+    p.standoff_holds.push((FOE, 5000, 5.83, Some(at)));
+    assert_eq!(p.standoff_held(&w, &r, 40), vec![FOE], "held while put");
+    if let Some(e) = w.entities.get_mut(&FOE) {
+        e.pos = [-2.5, 64.0, -1.5];
+    }
+    assert!(p.standoff_held(&w, &r, 41).is_empty(), "it moved");
+    let moved = p
+        .events_since(0)
+        .iter()
+        .any(|e| e.why.starts_with("moved 2.0 from where it stood still"));
+    assert!(moved, "the move is the noted reason");
+}
+// <<< #178
+
 #[test]
 fn a_creeper_is_never_given_up_held_back() {
     let r = rules();

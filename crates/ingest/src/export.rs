@@ -34,6 +34,8 @@ pub const LEG_FIELDS: &[&str] = &[
     // Phase B (ingest 3): the Road's default view is wide and scoreboard races.
     "wide",
     "goal",
+    // Phase B's frontier relays (hal's loop): told apart from the wide runs from spawn.
+    "frontier",
 ];
 
 /// `run`'s fields steve reads (its `RunRow`), in this order.
@@ -63,6 +65,8 @@ pub const RUN_FIELDS: &[&str] = &[
     // The snapshot the run's lane started from: an issue's reproduce command for a race from
     // before triage (issues::case_snapshot).
     "snapshot",
+    // Phase B's frontier relays (hal's loop): told apart from the wide runs from spawn.
+    "frontier",
 ];
 
 /// The SurrealQL each table is read with: the same rows steve's store reader selected.
@@ -128,11 +132,11 @@ mod tests {
     fn the_selects_read_what_steve_read() {
         assert_eq!(
             select(RUN_FIELDS, "run", RUN_FILTER),
-            "SELECT race_run, bot, commit, seed, at, on_main, real, scoreboard, ending, killer, stage_reached, from_rank, wide, goal, lane, server_ticks, task_end, sig, sig_title, pre_wall, stuck_snap, snapshot FROM run WHERE counted = true AND from_rank != NONE"
+            "SELECT race_run, bot, commit, seed, at, on_main, real, scoreboard, ending, killer, stage_reached, from_rank, wide, goal, lane, server_ticks, task_end, sig, sig_title, pre_wall, stuck_snap, snapshot, frontier FROM run WHERE counted = true AND from_rank != NONE"
         );
         assert_eq!(
             select(LEG_FIELDS, "leg_try", ""),
-            "SELECT race_run, bot, commit, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing, why, at, on_main, real, scoreboard, wide, goal FROM leg_try"
+            "SELECT race_run, bot, commit, seed, stage, from_rank, reached, tick, leg_ticks, ending, killer, doing, why, at, on_main, real, scoreboard, wide, goal, frontier FROM leg_try"
         );
     }
 
