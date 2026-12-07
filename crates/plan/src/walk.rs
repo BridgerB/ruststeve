@@ -62,6 +62,9 @@ pub const BRIDGE_STAND: f64 = 0.45;
 /// either side clears it with its centre no nearer the wall than the cell's centre.
 pub const LADDER_STAND_OFF: f64 = 0.15;
 pub const LADDER_STAND_REACH: f64 = 0.12;
+/// Ticks a body on a rung may spend stepping off the wall for the rung over it before it clicks
+/// anyway (#193): at a sneak's pace on a ladder 0.35 to the stand takes well under a second.
+pub const LADDER_HEAD_STAND_TICKS: u64 = 40;
 
 /// Brick columns within the nine 16-block squares round a brick that make it part of a fortress's
 /// body and not a lone pillar: a corridor five wide crossing three squares is 240; the pillar in
@@ -224,6 +227,16 @@ pub struct More {
     /// Ladders this walk laid up a wall (72b), each said in the ledger.
     #[serde(default)]
     pub ladders_laid: u32,
+    /// The rung over the feet the body last stood off its wall for, and the tick it began
+    /// (#193): said once a rung, given up after `LADDER_HEAD_STAND_TICKS`.
+    #[serde(default)]
+    pub head_stand: Option<(Cell, u64)>,
+    /// Rungs refused on this or an earlier walk (#193, `Plan::unladdered`): its cells lay none
+    /// there; and the rung this walk was refused, for the planner to keep.
+    #[serde(default)]
+    pub no_ladder: std::collections::BTreeSet<Cell>,
+    #[serde(default)]
+    pub refused_rung: Option<Cell>,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -687,7 +700,10 @@ impl Walk {
             } else {
                 0
             };
-            cells.wading().laddering(held)
+            cells
+                .wading()
+                .laddering(held)
+                .unladdering(self.more.no_ladder.clone())
         }
     }
 
@@ -1099,8 +1115,17 @@ impl Walk {
         self.best_tick = tick;
         let feet = path::feet_cell(body.pos);
         let on_rung = rung(feet);
+        // The rung over the feet holds the head (#193): its box meets the body as the feet's
+        // cell's does. Race 47722087854's rs-l00-b04 stood on its first rung 0.35 from the wall,
+        // inside the next rung's 3/16, and clicked the rung over it 8 times on each of 330
+        // walks, 24,000 ticks, every one refused.
+        let head_cell = on_rung
+            && cell == (feet.0, feet.1 + 1, feet.2)
+            && self.more.head_stand.is_none_or(|(c, since)| {
+                c != cell || tick.saturating_sub(since) < LADDER_HEAD_STAND_TICKS
+            });
         // In the cell to be laid: stand off its centre away from the wall first.
-        if cell == feet && !on_rung {
+        if (cell == feet && !on_rung) || head_cell {
             let away = [
                 f64::from(cell.0 - wall.0) * LADDER_STAND_OFF,
                 f64::from(cell.2 - wall.2) * LADDER_STAND_OFF,
@@ -1110,11 +1135,23 @@ impl Walk {
                 body.pos[1],
                 f64::from(cell.2) + 0.5 + away[1],
             ];
-            if horizontal(body.pos, stand) > LADDER_STAND_REACH || !body.on_ground {
+            let off = horizontal(body.pos, stand) > LADDER_STAND_REACH;
+            if head_cell && off && self.more.head_stand.is_none_or(|(c, _)| c != cell) {
+                self.more.head_stand = Some((cell, tick));
+                self.more.said.push((
+                    format!("walk: off the wall for the rung at {cell:?}"),
+                    format!(
+                        "the head is in it, {:.2} from the stand",
+                        horizontal(body.pos, stand)
+                    ),
+                ));
+            }
+            // On a rung the sneak holds the height while the body steps off the wall.
+            if off || (!on_rung && !body.on_ground) {
                 let mut c = toward(body, stand);
                 c.jump = false;
                 c.sneak = true;
-                c.forward = body.on_ground;
+                c.forward = body.on_ground || on_rung;
                 return Some((c, TaskStatus::Running));
             }
         }
@@ -1139,6 +1176,7 @@ impl Walk {
                             format!("walk: ladder at {cell:?} not laid"),
                             format!("{MAX_PLACE_TRIES} clicks on {wall:?} face {face}"),
                         ));
+                        self.more.refused_rung = Some(cell);
                         return lost;
                     }
                     self.more.place_tries += 1;
