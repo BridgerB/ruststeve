@@ -27,3 +27,11 @@ On the issue's own snapshots (race 47626280828's stone_pickaxe snapshots of the 
 ## Evidence
 
 (filled in from the paired races)
+
+## A second cause: the window a cut task left open
+
+Race 47668462141 (main `584c3496`), lane 2, `rs-l02-b06`: at tick 9860 a stash put a cache chest down and sent its open (`UseOn`), and a zombie 4 off cut the stash in the same tick ("end #91 stash after 0 ticks"). The chest's window then opened with no task to close it. Every weapon hold (`hold::toward`) waits while a window is open, and so does the dig-in's, so the defend returned `Hold::Wait` on every tick: the case says "held chest", "swings sent 0, landed 0", and the body stood still through 7 blows, 20 health to dead in 140 ticks. The dig-in at 9940 waited the same way.
+
+The fix: a running defend first closes any window open with no click in flight, and notes it: "a window left open closed (window N, menu M): the weapon cannot be held with it open". The same rule the bed's settle (beds) and the eat (85, wall 19) already keep for their own tasks. Test: `crates/plan/tests/open_window.rs`, a zombie 2 off, a chest window open and the chest in hand: the window is closed once, then the sword is held.
+
+The structural point: the stash's close sits in its own `step`, which never runs once the task is cut, so a cut container task leaves its window for whatever comes next.
