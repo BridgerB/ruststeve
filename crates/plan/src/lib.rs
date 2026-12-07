@@ -1720,7 +1720,13 @@ impl Plan {
             return;
         }
         let since = *self.cursor_since.get_or_insert(tick);
-        if tick.saturating_sub(since) < CURSOR_STUCK_TICKS || !self.acts.is_empty() {
+        let stuck = tick.saturating_sub(since);
+        // fx-late: a task that acts every tick (a dig) left the cursor alone forever: twice the
+        // wait, and the put-down goes ahead of the task's acts (race 47818249291 lane 1: a stone
+        // pickaxe on the cursor from 6,120 with a slot free, a shaft and 14 stairs tasks of
+        // "1 digs begun" to past 24,000).
+        let ahead = stuck >= 2 * CURSOR_STUCK_TICKS && !self.acts.is_empty();
+        if stuck < CURSOR_STUCK_TICKS || (!self.acts.is_empty() && !ahead) {
             return;
         }
         self.cursor_since = None;
@@ -1737,12 +1743,21 @@ impl Plan {
             tick,
             format!("cursor put down ({kind:?} {n})"),
             format!(
-                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run",
-                tick.saturating_sub(since),
-                self.cursor_puts
+                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run{}",
+                stuck,
+                self.cursor_puts,
+                if ahead {
+                    "; ahead of the task's acts"
+                } else {
+                    ""
+                }
             ),
         );
-        self.acts.push(act);
+        if ahead {
+            self.acts.insert(0, act);
+        } else {
+            self.acts.push(act);
+        }
     }
 
     // >>> iron pickaxe (issue 83)
@@ -4125,13 +4140,15 @@ impl Plan {
         // A kind that came back after its drop is held back (`junk_watch`, `junk_now`).
         self.junk_watch(w, tick);
         let walking = matches!(self.task, Task::Explore(_));
+        // fx-late: the junk with no hold, for a kept item on the cursor (below).
+        let junk_all = junk.clone();
         let junk = stronghold::junk_now(&junk, &self.stronghold.junk_held, tick, walking);
         // In a hut nothing is dropped: a drop lands inside and comes back (Q7's race
         // 45741154601); its blocks are the hut's walls instead (`overland_hut_step`).
-        let junk = if self.overland.hut.is_some() {
-            Vec::new()
+        let (junk, junk_all) = if self.overland.hut.is_some() {
+            (Vec::new(), Vec::new())
         } else {
-            junk
+            (junk, junk_all)
         };
         // <<< overland and stronghold
         // Wall 28 (potions.md): the full pack's wait in `nether_task` asks this, the drop the
@@ -4160,10 +4177,26 @@ impl Plan {
         }
         // A stack on the cursor and no slot for it: out it goes if it is junk, else onto a junk
         // stack's slot, which comes back on the cursor for the next look (blaze.md wall 21).
+        // fx-late: the cursor step reads the junk with no hold. The hold is for a slot's stack
+        // dropped and picked up again; a stack on the cursor must go somewhere. Race 47789545520
+        // lane 0: a stone pickaxe crafted into a full pack of held-back junk stayed on the cursor
+        // 19,000 ticks, and no dig of the climb finished; race 47807579593 lane 2: held-back red
+        // mushrooms stayed on it through two nights, and the eye throw stalled.
+        let cursor_junk = &junk_all;
         if w.click.is_none()
             && let Some(slot) =
-                cursor_step_by(&w.inventory.slots, w.inventory.carried, &junk, &rank)
+                cursor_step_by(&w.inventory.slots, w.inventory.carried, cursor_junk, &rank)
         {
+            if let Some((k, _)) = w.inventory.slots.get(&slot).copied()
+                && !junk.iter().any(|(j, _)| *j == k)
+                && let Some((c, _)) = w.inventory.carried
+            {
+                self.note(
+                    tick,
+                    format!("cursor: a held-back {k:?}'s slot taken for {c:?}"),
+                    format!("slot {slot}; a kept item on the cursor outranks the junk's hold"),
+                );
+            }
             self.equip_at = tick + EQUIP_TICKS;
             self.acts.push(world::Act::Click {
                 slot,

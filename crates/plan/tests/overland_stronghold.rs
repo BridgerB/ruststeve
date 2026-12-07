@@ -367,6 +367,54 @@ fn arrival_hands_over_to_the_search() {
     assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
 }
 
+/// At the fix under the sky with a worn pickaxe and a log seen beside it, the search makes its
+/// pickaxes before the stairs down (race 47762261621 lane 2: begun with 17 uses, the rest of the
+/// way by hand); with the uses `search_uses` wants held, the stairs at once.
+#[test]
+fn the_search_makes_its_pickaxes_before_the_stairs() {
+    let mut s = Stage::over((-16, 200), (-32, 32), 63, 127);
+    s.set((14, 64, 0), BlockKind::OakLog);
+    let mut w = load(&s, [10.5, 64.0, 0.5]);
+    noon(&mut w, 6000);
+    let seen = memory::Seen::check(
+        stronghold::OVERWORLD,
+        (14, 64, 0),
+        BlockKind::OakLog.info().map_or(0, |i| i.default_state),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+    w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.stronghold.at_fix = Some([10, 0]);
+    let want = stronghold::search_uses(64, 30);
+    assert_eq!(want, 34 * stronghold::SEARCH_USES_A_BLOCK + 60);
+    let t = p.stronghold_task(&w, 1);
+    assert!(
+        !matches!(t, Some(Task::Stairs(_))),
+        "{t:?} {:#?}",
+        notes(&p)
+    );
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n.starts_with("stronghold search: pickaxes first")),
+        "{:#?}",
+        notes(&p)
+    );
+    assert_eq!(p.stronghold.legs, 0);
+    // With a stack of pickaxes the stairs go at once.
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.stronghold.at_fix = Some([10, 0]);
+    for s in 9..=12 {
+        w.inventory.slots.insert(s, (ItemKind::StonePickaxe, 1));
+    }
+    let t = p.stronghold_task(&w, 1);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {:#?}", notes(&p));
+}
+
 /// Ground to y 63 with a pocket of air for the feet at `feet` (two cells tall), the search's
 /// centre at (0, 0).
 fn deep(feet: Cell, extra: &[(Cell, BlockKind)]) -> (World, Plan) {
