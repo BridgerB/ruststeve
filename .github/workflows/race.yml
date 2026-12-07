@@ -9,7 +9,7 @@
 # from its own furthest snapshot, until every seed wins or stalls or `legs` is reached. The
 # choices are made by the seed-relay binary (crates/xtask/src/bin/seed-relay.rs).
 name: race
-run-name: "race: ${{ inputs.lanes }} lanes x ${{ inputs.bots }} bots, ${{ inputs.start }}, cap ${{ inputs.cap }}, goal ${{ inputs.goal }}, hold ${{ inputs.hold }}${{ inputs.wide == 'true' && ', wide' || '' }}${{ inputs.seed != '' && format(', seed {0}', inputs.seed) || '' }}${{ inputs.relay == 'true' && format(', relay leg {0}/{1}', inputs.leg, inputs.legs) || '' }}"
+run-name: "race: ${{ inputs.lanes }} lanes x ${{ inputs.bots }} bots, ${{ inputs.start }}, cap ${{ inputs.cap }}, goal ${{ inputs.goal }}, hold ${{ inputs.hold }}${{ inputs.wide == 'true' && ', wide' || '' }}${{ inputs.frontier == 'true' && ', frontier' || '' }}${{ inputs.seed != '' && format(', seed {0}', inputs.seed) || '' }}${{ inputs.relay == 'true' && format(', relay leg {0}/{1}', inputs.leg, inputs.legs) || '' }}"
 
 on:
   workflow_dispatch:
@@ -64,6 +64,9 @@ on:
         default: "false"
       wide:
         description: A Phase B wide run (hal's tracker loop dispatches them; the Road's default view and the auto-issues) - true or false
+        default: "false"
+      frontier:
+        description: A Phase B frontier relay (hal's tracker loop dispatches them from each seed's furthest snapshot; the auto-issues) - true or false
         default: "false"
 
 permissions:
@@ -643,6 +646,7 @@ jobs:
           IN_LEG: ${{ inputs.leg }}
           IN_SCOREBOARD: ${{ inputs.scoreboard }}
           IN_WIDE: ${{ inputs.wide }}
+          IN_FRONTIER: ${{ inputs.frontier }}
           IN_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -669,6 +673,7 @@ jobs:
             echo "leg = $(q "$IN_LEG")"
             echo "scoreboard = $(q "$IN_SCOREBOARD")"
             echo "wide = $(q "$IN_WIDE")"
+            echo "frontier = $(q "$IN_FRONTIER")"
           } > "race-inputs-${{ github.run_id }}.toml"
           cat "race-inputs-${{ github.run_id }}.toml"
           # Batches, cases, ledgers, senses and moments (all small): recordings stay in the lane artifacts.
@@ -857,6 +862,8 @@ jobs:
           MINUTES: ${{ inputs.minutes }}
           SEED: ${{ inputs.seed }}
           LEGS: ${{ inputs.legs }}
+          # A frontier relay's legs stay frontier relays (hal counts them by their run name).
+          FRONTIER: ${{ inputs.frontier }}
         run: |
           set -euo pipefail
           NEXT=$(( LEG + 1 ))
@@ -864,7 +871,7 @@ jobs:
             -f lanes="$LANES" -f bots="$BOTS" -f start="$START" -f cap="$CAP" -f goal="$GOAL" \
             -f hold="$HOLD" -f snapshot="$SNAPSHOT" -f revive="$REVIVE" -f snapshot_at="$SNAPSHOT_AT" \
             -f minutes="$MINUTES" -f seed="$SEED" -f relay=true -f legs="$LEGS" \
-            -f leg="$NEXT" -f relay_from="race-${{ github.run_id }}"
+            -f leg="$NEXT" -f relay_from="race-${{ github.run_id }}" -f frontier="$FRONTIER"
           echo "dispatched leg $NEXT on $REF from race-${{ github.run_id }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The insight store: add this race to the published store (ingest.yml).

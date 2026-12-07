@@ -209,3 +209,8 @@ DEFINE FIELD IF NOT EXISTS goal ON leg_try TYPE option<string>;
 -- triage-<id>.toml: `race-<id>/<asset>`, `spawn`, or "" when none was kept.
 DEFINE FIELD IF NOT EXISTS pre_wall ON run TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS stuck_snap ON run TYPE option<string>;
+-- Phase B's frontier relays (ops, Dec 6): hal's loop resumes each seed's furthest real snapshot
+-- and races on (race-inputs' `frontier`). They file the late-game bot-failure issues; the Road
+-- tells them apart from the wide runs from spawn by this flag.
+DEFINE FIELD IF NOT EXISTS frontier ON run TYPE option<bool>;
+DEFINE FIELD IF NOT EXISTS frontier ON leg_try TYPE option<bool>;
