@@ -61,3 +61,16 @@ After: race 47736825643 on 300f6ce0, the same snapshot and inputs; against the s
 
 ### The revision (this branch, 2)
 - `Stairs::step`: a `level_only` staircase that ends six steps with nothing dug fails `Boxed` ("nothing cut: a level tunnel over its own open cells (N gone)"), however far it walked; the planner turns the heading into fresh rock. Test `a_level_tunnel_that_cut_nothing_fails` (crates/bot/tests/stairs.rs).
+
+### Judge 3 (a75a387b: the level tunnel rule too)
+After: race 47748517394 on a75a387b, the same snapshot and inputs, against the same before arm.
+
+| arm | gear, Cap, stairs (the signature) | stopped at gear in stairs | ticks with no pickaxe | past gear |
+|---|---|---|---|---|
+| before (47725505779) | 1 of 8 | 3 of 8 | 83,020 | 3 |
+| after 3 (47748517394) | 1 of 8 | 3 of 8 | 15,800 | 3 |
+
+- The before arm's signature stop, rs-l00-b03, is the traced cause: the hunt's own stairs dug by hand, no pickaxe for 26,200 ticks. After 3's stop, rs-l01-b03, is another shape: "stairs up toward the surface … the kit is made", a pickaxe held all run. No bot of after 3 ended at the lava sea's depth.
+- The new paths fired: 30 wood notes in 3 bots (9 "wood dug at", 3 "wood walk to", 3 "wood held", 15 "no walk to the wood"), 1 "no walk to the table", and the level tunnel rule once (rs-l00-b00, "nothing cut: a level tunnel over its own open cells").
+- Its other gear stops: rs-l01-b02 "stairs up toward the log" with no pickaxe for 14,600 ticks (#169's shape: a log over the feet, the climb dug by hand); rs-l00-b03 idle no-progress after "stairs down"; rs-l01-b00 a walk to a log through water; rs-l01-b01 drowned (its stairs cut into water).
+- On current main the signature reproduces at 1 of 8 from its own snapshot; with the hunt's cause removed it ships as part of #167.

@@ -6,7 +6,7 @@ tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
 lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@fa09d576 clojurecraft@be85a92
+verifiedAgainst: ruststeve@675144b6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
   - "ruststeve:crates/plan/src/hunt_wood.rs#pub fn hunt_dig_budget(w: &World) -> i32 {"
