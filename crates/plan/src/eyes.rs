@@ -548,6 +548,11 @@ pub fn in_overworld(w: &World) -> bool {
 
 /// Why a throw due cannot be made here and now, or `None` when it can.
 pub fn blocked(w: &World, rules: &EyeRules) -> Option<String> {
+    blocked_except(w, rules, &[])
+}
+
+/// `blocked` with the foes in `passed` no reason to wait (`FOE_WAIT_TICKS`).
+pub fn blocked_except(w: &World, rules: &EyeRules, passed: &[i32]) -> Option<String> {
     if !in_overworld(w) {
         return Some("not in the overworld".to_owned());
     }
@@ -557,7 +562,7 @@ pub fn blocked(w: &World, rules: &EyeRules) -> Option<String> {
     if !world::stage::open_sky(w) {
         return Some("no open sky over the feet".to_owned());
     }
-    if let Some((id, kind)) = crate::defend::nearest_foe(w, rules.hostile_clear) {
+    if let Some((id, kind, _)) = crate::defend::nearest_foe_except(w, rules.hostile_clear, passed) {
         return Some(format!("a {kind:?} ({id}) within {}", rules.hostile_clear));
     }
     if !rules.night_throws && w.is_night() == Some(true) {
@@ -1688,7 +1693,22 @@ pub struct EyeState {
     #[serde(default)]
     pub force_throw: bool,
     // <<< overland and stronghold
+    // >>> fx-late: the wait on a foe bounded (`FOE_WAIT_TICKS`). Entity ids are the session's,
+    // so neither survives a resume.
+    /// The foes a due throw waits on: each id, since when, and the nearest it has come.
+    #[serde(skip)]
+    pub foe_waits: Vec<(i32, u64, f64)>,
+    /// Foes that came no nearer in `FOE_WAIT_TICKS`: no longer a reason to wait.
+    #[serde(skip)]
+    pub foes_passed: Vec<i32>,
+    // <<< fx-late
 }
+
+/// A due throw waits on a foe within `hostile_clear` at most this long without it coming a block
+/// nearer; then it is passed over. Race 47779157395 lane 1 waited from tick 23,860 to past 40,000
+/// on one spider (391) and one skeleton (390) within 16 that never came (the defend rule answers
+/// any that does); one minute is three of `note_every`'s notes.
+pub const FOE_WAIT_TICKS: u64 = 1200;
 
 /// What survives a resume: written beside the snapshot and read back (`Plan::eyes_kept`,
 /// `Plan::restore_eyes`).
@@ -1807,6 +1827,56 @@ impl Plan {
         }
     }
 
+    /// The wait on each foe within `hostile_clear` (not passed over): held while it comes a block
+    /// nearer at least once in `FOE_WAIT_TICKS`, else passed over and noted.
+    fn eyes_foe_wait(&mut self, w: &World, rules: &EyeRules, tick: u64) {
+        let Some(body) = w.body else {
+            return;
+        };
+        let near: Vec<(i32, data::EntityKind, f64)> = w
+            .entities
+            .iter()
+            .filter(|(id, e)| {
+                !e.dead && crate::defend::hostile(e.kind) && !self.eyes.foes_passed.contains(id)
+            })
+            .map(|(id, e)| {
+                let d = (0..3)
+                    .map(|i| (body.pos[i] - e.pos[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                (*id, e.kind, d)
+            })
+            .filter(|(_, _, d)| *d <= rules.hostile_clear)
+            .collect();
+        self.eyes
+            .foe_waits
+            .retain(|(f, _, _)| near.iter().any(|(id, _, _)| id == f));
+        for (id, kind, d) in near {
+            let at = self.eyes.foe_waits.iter().position(|(f, _, _)| *f == id);
+            let Some(i) = at else {
+                self.eyes.foe_waits.push((id, tick, d));
+                continue;
+            };
+            let (_, since, best) = self.eyes.foe_waits[i];
+            if d < best - 1.0 {
+                self.eyes.foe_waits[i] = (id, tick, d);
+            } else if tick.saturating_sub(since) >= FOE_WAIT_TICKS {
+                self.eyes.foe_waits.remove(i);
+                self.eyes.foes_passed.push(id);
+                self.note(
+                    tick,
+                    format!("eye throw: a {kind:?} ({id}) passed over"),
+                    format!(
+                        "within {} and no block nearer in {} ticks (nearest {best:.1}, now \
+                         {d:.1}): not coming",
+                        rules.hostile_clear,
+                        tick.saturating_sub(since)
+                    ),
+                );
+            }
+        }
+    }
+
     /// A throw, when the policy has one due here (`due`) and nothing blocks it (`blocked`); a due
     /// throw that is blocked is noted every `note_every`. Its yaw is along the fix or the last
     /// line's bearing.
@@ -1815,7 +1885,8 @@ impl Plan {
         let feet = w.body?.pos;
         let flat = [feet[0], feet[2]];
         let why = due(&rules, &self.eyes_known(w, &rules), flat)?;
-        if let Some(block) = blocked(w, &rules) {
+        self.eyes_foe_wait(w, &rules, tick);
+        if let Some(block) = blocked_except(w, &rules, &self.eyes.foes_passed) {
             if self.eyes_note_due(tick, rules.note_every) {
                 self.eyes.noted_at = Some(tick);
                 self.note(

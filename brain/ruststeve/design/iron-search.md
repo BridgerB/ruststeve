@@ -5,9 +5,11 @@ type: reference
 tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@59cc6905
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@2c1fbb30
 sourceRefs:
+  - "ruststeve:crates/plan/src/warden.rs#pub fn alarm(w: &World, body: [f64; 3], tick: u64) -> Option<Alarm> {"
+  - "ruststeve:crates/plan/tests/warden_leave.rs#fn a_warden_heard_near_under_rock_sends_the_bot_up() {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn cave_cell(w: &World, (x, y, z): Cell) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn cave_seen(w: &World, _eye: [f64; 3], c: Cell) -> bool {"
@@ -19,6 +21,7 @@ sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn canopy_down(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn canopy_over_trunk(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/iron.rs#fn canopy_trunk(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {"
+  - "ruststeve:crates/plan/src/iron.rs#pub fn climb_fall(&mut self, w: &World, tick: u64) -> Option<physics::Controls> {"
   - "ruststeve:crates/plan/src/seen.rs#pub fn source(w: &World, c: Cell) -> Option<sight::Source> {"
   - "ruststeve:crates/bot/tests/no_xray.rs#fn no_target_in_rock_never_seen() {"
   - "ruststeve:crates/plan/tests/iron_search.rs#fn the_search_never_holds_a_target_in_rock_it_has_not_seen() {"
@@ -64,10 +67,13 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 **The shot hold** (G3, `Plan::shot_hold`, `hold_health` 13 and `hold_clear` 200 in `[iron]`): at the head of every mine row, hurt with a skeleton near, the bot holds out of the shooters' sight, never in the open: seen, it walks to cover (`cover::cover_cells`) or digs in away from the nearest; it works on when health is back over the line or no shooter has been near for 200 ticks. Judge race 46810170999 lost 23 bots to arrows before the kit, walking back out to ore between retreats.
 
 **The crown** (G3 and fx-stall, `Plan::canopy_down`, `canopy_drop` 3, `canopy_trunk_reach` 3 and `canopy_trunk_rise` 4 in `[iron]`): on a crown's leaves over its trunk (they end on a log seen) the wood choice digs them before any walk to a log (`Plan::canopy_over_trunk`, "canopy: down onto the trunk at"): walks to the logs below that claim a route and fail at once had walked the bot off the trunk again. On a tree's crown with no walk to a log, the leaves under the feet are dug when the fall after is at most 3 open cells onto a floor seen ("canopy: dig the leaves under the feet"). Over a longer fall the bot walks over the crown to the cell over the trunk, where the leaves under the feet end on a log seen through them, and digs down from there, the trunk a log at a time ("canopy: to the trunk at", `canopy_trunks`). Race 47710628785's rs-l00-b02 and b03 spawned on a tall birch's crown at y 79, ten open cells over the ground, and stood there till no-progress.
+
+**A fall from a log's climb** (fx-stall #196, `Plan::climb_fall`, `CLIMB_FALL_TICKS` 400): a fall hit within 400 ticks of a log walk on a route that climbs, while the task is that walk or a dig of a log, ends the task and refuses the trunk's column for the run (`fall_columns`: every log within `AREA_RADIUS` of it on the plane, at any height, in `Plan::refused_now`; a relocation keeps it) ("climb fell: log area refused for good", `climb_falls`). The log choice also takes no route that climbs at or under `danger_health` ("log climb refused: danger health"). A sphere round the log was not enough: race 47809865200's rs-l00-b01 climbed the same jungle trunk 16 higher after its fall and died. Race 47695350599's rs-l03-b09 and b10 climbed the same jungle trunk's vines after every fall, five and eight times, to their deaths; with the rule (race 47786678501, 8 bots on that snapshot) it fired 3 times, each bot falling once.
 ## The deep dark
 - #78's relay: all 7 warden deaths were on pale-garden at iron depth (y 7 to 13), in the deep dark; one in the old tunnel, one walking to iron ore.
 - **Sculk seen** (`is_sculk`: sculk, both sensors, the shrieker, the catalyst, the vein): a look's ray that stops on one, or passes a vein (it has no shape), records it (`IronSearch::sculk`, two apart, 512 kept); a new deep dark is said once ("iron search: deep dark: sculk seen at …").
 - **The margin** (`dark_margin` 16: a sensor hears within 8, a calibrated one within 16, a shrieker answers a sensor within 8 of it): ore `exposed_near` admitted within it is refused for the mine's walks and digs (`Plan::iron_dark`, "iron search: deep dark: ore refused at …"); ore and caves a look saw within it are never targets ("… cave refused at …"); a strip heading whose next six cells come within it is skipped ("iron search: deep dark: heading … refused"); feet within it relocate ("iron search: deep dark: relocate from …").
+- **A warden called: leave** (#201, docs/problems/warden.md, `crates/plan/src/warden.rs`): the margin above is for sculk seen; a shrieker set off or a warden heard is the alarm itself. At any choice in the overworld under rock, a warden sound (`entity.warden.*`, `block.sculk_shrieker.*`; not a sculk sensor's click alone, which only wakes a shrieker) or a shriek level event within `ALARM_RANGE` (32) heard in the last `ALARM_TICKS` (1,200: a warden with nothing detected digs back down after 60 s) puts the bot on the stairs up toward the open sky (`Plan::warden_leave`, first in `decide`), noted "warden: leave the deep dark" once an alarm. Race 47778094173 rs-l06-b04 heard a shriek at 7 and the warden at 10 and dug ten more stairs tasks before a sonic boom.
 - Sculk no ray reached steers nothing (`sculk_never_seen_steers_nothing`). Never mining sensors or shriekers, and the warden as `never_fight`, are lead-70's, not here.
 
 ## No X-ray

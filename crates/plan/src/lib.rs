@@ -10,6 +10,7 @@
 
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
+pub mod warden; // #201: leave the deep dark when a warden is called
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
@@ -1284,6 +1285,10 @@ pub struct Plan {
     #[serde(default)]
     pub retreat: retreat_loop::RetreatLoop,
     // <<< strafe (70)
+    // >>> #201: the last warden alarm noted (its tick), so each is noted once.
+    #[serde(default)]
+    pub warden_noted: u64,
+    // <<< #201
     // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
     #[serde(default)]
     pub facing: moves::RetreatFacing,
@@ -1533,6 +1538,7 @@ impl Plan {
             food_up: food::Up::default(),
             // <<< food (78)
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            warden_noted: 0,                               // #201
             facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
@@ -1720,7 +1726,13 @@ impl Plan {
             return;
         }
         let since = *self.cursor_since.get_or_insert(tick);
-        if tick.saturating_sub(since) < CURSOR_STUCK_TICKS || !self.acts.is_empty() {
+        let stuck = tick.saturating_sub(since);
+        // fx-late: a task that acts every tick (a dig) left the cursor alone forever: twice the
+        // wait, and the put-down goes ahead of the task's acts (race 47818249291 lane 1: a stone
+        // pickaxe on the cursor from 6,120 with a slot free, a shaft and 14 stairs tasks of
+        // "1 digs begun" to past 24,000).
+        let ahead = stuck >= 2 * CURSOR_STUCK_TICKS && !self.acts.is_empty();
+        if stuck < CURSOR_STUCK_TICKS || (!self.acts.is_empty() && !ahead) {
             return;
         }
         self.cursor_since = None;
@@ -1737,12 +1749,21 @@ impl Plan {
             tick,
             format!("cursor put down ({kind:?} {n})"),
             format!(
-                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run",
-                tick.saturating_sub(since),
-                self.cursor_puts
+                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run{}",
+                stuck,
+                self.cursor_puts,
+                if ahead {
+                    "; ahead of the task's acts"
+                } else {
+                    ""
+                }
             ),
         );
-        self.acts.push(act);
+        if ahead {
+            self.acts.insert(0, act);
+        } else {
+            self.acts.push(act);
+        }
     }
 
     // >>> iron pickaxe (issue 83)
@@ -2515,6 +2536,10 @@ impl Plan {
                 self.begin(chosen); // recovery (issue 81)
             }
         }
+        // fx-stall (#196): a fall on a log's climb ends it, the area refused for good.
+        if let Some(c) = self.climb_fall(w, tick) {
+            return c;
+        }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
         let remake = matches!(self.task, Task::Cast(_))
             && !holds_pickaxe(w)
@@ -2573,6 +2598,20 @@ impl Plan {
                 self.acts.extend(act);
                 self.after_craft(w, status, tick);
                 return c;
+            }
+            // fx-stall (#195): a placing never uses a window, and every hand-swap waits while one is
+            // open (`hold::toward`). Race 47781902570's rs-l01-b00 cut a smelt's collect with the
+            // furnace open (window 36, menu 14, open from 28,800 past 33,000: why probe
+            // 47794622466); its table's place then stalled 1,200 ticks at a time, three times.
+            Task::Place(_) if w.window.is_some() && w.click.is_none() => {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "place: a window left open closed".to_owned(),
+                    format!("window {id}, menu {menu}: the block cannot be held with it open"),
+                );
+                return Controls::default();
             }
             Task::Place(p) => {
                 let (act, status) = p.step(w, tick);
@@ -3513,6 +3552,31 @@ impl Plan {
                             format!("cut by the water escape; heading {was} turned"),
                         );
                     }
+                    // fx-stall (#231, docs/problems/water-dig.md): a dig whose only stand is in
+                    // the water never finishes (25 times slower afloat) before the water escape
+                    // cuts it, and the escape lands the bot back by the same block. Race
+                    // 47744845996's rs-l00-b12 cut the dig of (-644, 62, -12) 433 times, then
+                    // no-progress. The block is refused as stairs cut into water are. A walk to a
+                    // block (log, ore, stone) cut the same way is the same loop one step earlier
+                    // (#223: race 47744845996's rs-l01-b02 swam toward the coal at
+                    // (-100, 63, -19) 169 times).
+                    let cut_at = if let Task::Dig(d) = &self.task {
+                        Some(("dig", d.target))
+                    } else if let Task::ToLog(walk) = &self.task {
+                        Some(("walk to a block", walk.target))
+                    } else {
+                        None
+                    };
+                    if k == escape::TrapKind::Water
+                        && let Some((what, target)) = cut_at
+                    {
+                        self.refuse(target, tick);
+                        self.note(
+                            tick,
+                            format!("{what} cut by water: refused {target:?}"),
+                            "its way or stand is in the water; the escape cut it".to_owned(),
+                        );
+                    }
                     let mut e = escape::Escape::new(k, w, tick);
                     e.door = door_cell;
                     Some(Task::Escape(Box::new(e)))
@@ -4015,7 +4079,8 @@ impl Plan {
         );
     }
 
-    fn refused_now(&self, c: Cell, tick: u64) -> bool {
+    /// Whether a target cell is refused at `tick` (cells, areas, dangers, fallen-from trunks).
+    pub fn refused_now(&self, c: Cell, tick: u64) -> bool {
         let near = |(a, b): (Cell, Cell)| {
             let (dx, dy, dz) = (
                 f64::from(a.0 - b.0),
@@ -4039,6 +4104,11 @@ impl Plan {
                 .refused_areas
                 .iter()
                 .any(|(centre, until)| tick < *until && near((*centre, c)))
+            // fx-stall (#196): a trunk a climb fell from, at any height (`Plan::climb_fall`).
+            || self.iron.fall_columns.iter().any(|(x, z)| {
+                let (dx, dz) = (f64::from(x - c.0), f64::from(z - c.2));
+                (dx * dx + dz * dz).sqrt() <= AREA_RADIUS
+            })
     }
 
     /// Short of the food reserve in the overworld on the way to the Nether (issue 16a): animals in
@@ -4101,13 +4171,15 @@ impl Plan {
         // A kind that came back after its drop is held back (`junk_watch`, `junk_now`).
         self.junk_watch(w, tick);
         let walking = matches!(self.task, Task::Explore(_));
+        // fx-late: the junk with no hold, for a kept item on the cursor (below).
+        let junk_all = junk.clone();
         let junk = stronghold::junk_now(&junk, &self.stronghold.junk_held, tick, walking);
         // In a hut nothing is dropped: a drop lands inside and comes back (Q7's race
         // 45741154601); its blocks are the hut's walls instead (`overland_hut_step`).
-        let junk = if self.overland.hut.is_some() {
-            Vec::new()
+        let (junk, junk_all) = if self.overland.hut.is_some() {
+            (Vec::new(), Vec::new())
         } else {
-            junk
+            (junk, junk_all)
         };
         // <<< overland and stronghold
         // Wall 28 (potions.md): the full pack's wait in `nether_task` asks this, the drop the
@@ -4136,10 +4208,26 @@ impl Plan {
         }
         // A stack on the cursor and no slot for it: out it goes if it is junk, else onto a junk
         // stack's slot, which comes back on the cursor for the next look (blaze.md wall 21).
+        // fx-late: the cursor step reads the junk with no hold. The hold is for a slot's stack
+        // dropped and picked up again; a stack on the cursor must go somewhere. Race 47789545520
+        // lane 0: a stone pickaxe crafted into a full pack of held-back junk stayed on the cursor
+        // 19,000 ticks, and no dig of the climb finished; race 47807579593 lane 2: held-back red
+        // mushrooms stayed on it through two nights, and the eye throw stalled.
+        let cursor_junk = &junk_all;
         if w.click.is_none()
             && let Some(slot) =
-                cursor_step_by(&w.inventory.slots, w.inventory.carried, &junk, &rank)
+                cursor_step_by(&w.inventory.slots, w.inventory.carried, cursor_junk, &rank)
         {
+            if let Some((k, _)) = w.inventory.slots.get(&slot).copied()
+                && !junk.iter().any(|(j, _)| *j == k)
+                && let Some((c, _)) = w.inventory.carried
+            {
+                self.note(
+                    tick,
+                    format!("cursor: a held-back {k:?}'s slot taken for {c:?}"),
+                    format!("slot {slot}; a kept item on the cursor outranks the junk's hold"),
+                );
+            }
             self.equip_at = tick + EQUIP_TICKS;
             self.acts.push(world::Act::Click {
                 slot,
@@ -5450,7 +5538,38 @@ impl Plan {
                 // <<< stash
                 | Aim::Hold => Walk::to_dig(log, tick),
             };
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // fx-stall (#192): a dig walk's route that ran out of ground short of reach is no
+            // way (the mine and iron choices already refuse it). Race 47695350599's rs-l03-b01,
+            // b02 and b04 stood on a jungle crown over bamboo, every route ending on the crown
+            // (`Status::None`, 13 nodes: replan probe 47774992803); each walk was begun and
+            // failed NoPath 0 to 20 ticks in, 240 times, until no-progress.
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("log walk refused: enclosed short of {log:?}"),
+                    "the route ran out of ground with the log out of reach".to_owned(),
+                );
+            }
+            // fx-stall (#196): no climb to a log at danger health: a fall from a vine is the death
+            // (race 47809865200's rs-l00-b01 climbed again at 3.2 and fell to its death).
+            let danger = self
+                .table
+                .as_ref()
+                .map_or(8.0, |t| t.survival.danger_health);
+            let hurt = w.player.health.is_some_and(|h| h <= danger);
+            let climbs = walk.more.kinds.contains(&path::MoveKind::Climb);
+            if routed && !walk.enclosed_short() && hurt && climbs {
+                self.note(
+                    tick,
+                    format!("log climb refused: danger health, {log:?}"),
+                    format!(
+                        "health {:?} at or under {danger}; the route climbs",
+                        w.player.health
+                    ),
+                );
+            }
+            if routed && !walk.enclosed_short() && !(hurt && climbs) {
                 self.walks += 1;
                 self.note(
                     tick,
@@ -5537,7 +5656,6 @@ impl Plan {
         if rules.stock_logs <= 0 || self.readied {
             return Flow::On;
         }
-        let n = |k: data::ItemKind| craft::count(w, k);
         let logs = logs_held(w);
         let food = eat::food_points(w, rules);
         let counts = held(w);
@@ -5546,10 +5664,7 @@ impl Plan {
         // Something left for the cook phase: raw meat, or the kit's ingots still to smelt.
         let to_cook =
             cook_goal_with(&counts, rules, fresh_iron_pickaxes(w, rules.spare_uses)).is_some();
-        let kit = geared(w)
-            && n(data::ItemKind::WaterBucket) >= 1
-            && n(data::ItemKind::Bucket) >= 1
-            && n(data::ItemKind::FlintAndSteel) >= 1;
+        let kit = kit_made(w);
         let first = !self.stocked && !geared(w);
         if !first && !kit {
             return Flow::On;
@@ -5589,7 +5704,11 @@ impl Plan {
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
-            if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+            // fx-ready (#167, docs/problems/ready-night.md wall 1): nor out of the night's own
+            // shelter at the top (its hut has a roof; its shaft is a few blocks down), which the
+            // night keeps till dawn.
+            let sheltered = self.night_shelter_held(w, tick);
+            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
                 if let Some(t) =
                     self.carry_table_out(w, "up under the open sky before the cast", tick)
                 {
@@ -5754,6 +5873,20 @@ impl Plan {
         Flow::On
     }
 
+    /// The clean flow's second stocking holds the bot under the open sky (`clean_flow`): the
+    /// race's kit is made and the bot is not yet readied, so any way under rock is climbed back
+    /// out of at the next choice.
+    pub(crate) fn kit_stocking(&self, w: &World) -> bool {
+        self.aim == Aim::Race
+            && !self.readied
+            && !self.kit_row
+            && self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.survival.stock_logs > 0)
+            && kit_made(w)
+    }
+
     /// Whether dusk is within `DUSK_MARGIN` ticks (or night has fallen), by the server's day
     /// clock; noted once a day when it first stops the surface walks.
     fn dusk_near(&mut self, w: &World, tick: u64) -> bool {
@@ -5916,6 +6049,11 @@ impl Plan {
         // and no animal in view, up for food. A choice reaches here only with no always-row in
         // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
         // range or health at the danger line.
+        // >>> #201: a warden called near, up and out before any other choice.
+        if let Some(t) = self.warden_leave(w, tick) {
+            return t;
+        }
+        // <<< #201
         if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
             return t;
         }
@@ -7953,6 +8091,18 @@ impl Plan {
             PlaceStatus::Done(c) => {
                 self.failed_in_row = 0;
                 self.crafts_failed_in_row = 0;
+                // fx-stall (#197): a room dug under falling blocks, counted.
+                if let Task::Place(p) = &self.task
+                    && p.falling_digs > 0
+                {
+                    let n = p.falling_digs;
+                    self.note(
+                        tick,
+                        format!("place: room dug under falling blocks ({n} digs)"),
+                        "a wall with sand or gravel over it, dug until the column stayed open"
+                            .to_owned(),
+                    );
+                }
                 self.task = Task::Idle;
                 self.note(
                     tick,
@@ -8613,9 +8763,18 @@ fn water_turns(st: &Stairs) -> String {
         n => format!("{water} ({n} turned from a cave ahead)"),
     };
     // fx-gear: the stages run on in their tick (`Stairs::step`), counted.
-    match st.chained {
+    let chained = match st.chained {
         0 => cave,
         n => format!("{cave} ({n} chained)"),
+    };
+    // fx-ready (ready-climb.md wall 1): stairs up whose open floor was laid first.
+    let floors = match st.floors {
+        0 => chained,
+        n => format!("{chained} ({n} floors laid under stairs up)"),
+    };
+    match st.floor_turns {
+        0 => floors,
+        n => format!("{floors} ({n} turned from no floor)"),
     }
 }
 
@@ -9303,6 +9462,18 @@ pub fn junk_slot_by(
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
 /// held.
+/// The race's kit before the cast: the gear, a water bucket, an empty bucket and flint and steel.
+pub fn kit_made(w: &World) -> bool {
+    geared(w)
+        && [
+            data::ItemKind::WaterBucket,
+            data::ItemKind::Bucket,
+            data::ItemKind::FlintAndSteel,
+        ]
+        .iter()
+        .all(|k| craft::count(w, *k) >= 1)
+}
+
 pub fn geared(w: &World) -> bool {
     [
         data::ItemKind::IronHelmet,

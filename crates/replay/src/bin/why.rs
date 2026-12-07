@@ -209,6 +209,12 @@ fn print_world(w: &World, events: u64) {
         w.player.food,
         w.block_under_player()
     );
+    // fx-stall (#195): what holds a hand-swap back (`plan::hold::toward` waits while a window
+    // is open or a click is in flight): a place ran 1,200 ticks a time with no note.
+    println!(
+        "window {:?}; click in flight {:?} ({} sent, {} answered); cursor {:?}; held slot {}",
+        w.window, w.click, w.clicks_sent, w.clicks_answered, w.inventory.carried, w.held
+    );
     let mut near: Vec<(f64, &world::Entity)> = w
         .entities
         .values()
