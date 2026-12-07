@@ -41,3 +41,19 @@ After2 race 47846948085 against the before above, same snapshot and inputs:
 - Open sky 2/8 -> 4/8 (at 7,340, 12,080, 12,100, 13,220; before 12,320 and 23,140); the climb's stairs 112,700 ticks -> 33,060; floor-air step failures 112 -> 3; floors laid 0.
 - All four lane-0 bots spent ~20,000 ticks in one water escape at (-81, -3, -287) ("swim up to the lift's height", 16 escapes a bot): the water band's wall, not this one; none of the before's bots went there.
 - The refusal ("no floor at … and no block in the hotbar") reached the ledger only as a task's last refusal, so the turns were not counted: `Stairs::floor_turns` now counts them, the end note says "(N turned from no floor)". Judge 3 counts it.
+
+### Judge 3 (ee53a92a = a3ba12d8 with main 63224924): cleared on the snapshot
+Before3 race 47857228283 (main 63224924) and after3 race 47857235498 (ee53a92a), same snapshot and inputs. With pair 2 (1030edce, the same laying), 16 bots an arm (script `skyclimb.ts`; floors and turns counted from the stairs' end lines):
+
+| | before (47822578426 + 47857228283) | after (47846948085 + 47857235498) |
+|---|---|---|
+| bots at the open sky by 24,000 | 6/16 | 12/16 (8/8 in after3, at 6,140 to 15,120) |
+| ticks in the climb's stairs | 205,580 | 81,700 |
+| steps failed on an open floor | 197 | 6 |
+| floors laid under stairs up | 0 | 177, in 16/16 bots |
+| "turned from no floor" | - | 0 |
+| a laid block that did not show | 0 | 8 |
+
+- The four after bots that missed the sky are pair 2's lane 0, all in one water escape at (-81, -3, -287) for ~20,000 ticks (the water band's wall; after3's lane 0 climbed clear, 4/4).
+- One after3 bot died to a pillager's arrow at 16,660, under the open sky; none of the before's died.
+- Ready stays 0/16 both: a 24,000-tick cap ends the stocking that follows the climb. One world judged it (seed jungle, lane 5's cave).
