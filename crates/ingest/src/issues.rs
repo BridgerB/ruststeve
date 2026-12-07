@@ -30,10 +30,13 @@ fn flag(r: &Value, k: &str) -> bool {
     r.get(k).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// Whether a run counts for the auto-issues: a wide or scoreboard race, real, from spawn or a
-/// snapshot of one.
+/// Whether a run counts for the auto-issues: a wide, scoreboard or frontier-relay race, real,
+/// from spawn or a snapshot of one. The frontier relays (hal's loop, from each seed's furthest
+/// snapshot) are what reach the late game, so its walls get issues too.
 pub fn counts(r: &Value) -> bool {
-    (flag(r, "wide") || flag(r, "scoreboard")) && flag(r, "real") && !s(r, "sig").is_empty()
+    (flag(r, "wide") || flag(r, "scoreboard") || flag(r, "frontier"))
+        && flag(r, "real")
+        && !s(r, "sig").is_empty()
 }
 
 /// The stage a snapshot asset's name says (`[tag/][dev-]snapshot-<stage>-...`).
@@ -187,7 +190,7 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     let mut body = vec![
         format!("<!-- bot-failure {key} -->"),
         format!(
-            "**{} bots** stopped here in wide and scoreboard races: {} race{}, first seen {}, last seen {} on `{}`.",
+            "**{} bots** stopped here in wide, scoreboard and frontier-relay races: {} race{}, first seen {}, last seen {} on `{}`.",
             rs.len(),
             races.len(),
             if races.len() == 1 { "" } else { "s" },
@@ -323,6 +326,23 @@ mod tests {
             run("1", "b", "2026-12-06T23:00:00Z", true, ""),
         ];
         assert_eq!(failures(&runs), json!([]));
+    }
+
+    /// The frontier relays (hal's loop, from each seed's furthest snapshot) count like the wide
+    /// runs: they are where the late-game walls show.
+    #[test]
+    fn frontier_relay_bots_count() {
+        let relay = |bot: &str| {
+            let mut r = run("4", bot, "2026-12-07T03:00:00Z", false, "");
+            r["frontier"] = json!(true);
+            r
+        };
+        assert!(counts(&relay("a")));
+        let f = failures(&[relay("a"), relay("b"), relay("c")]);
+        assert_eq!(f.as_array().map(Vec::len), Some(1));
+        assert_eq!(f[0]["bots"], 3);
+        let body = f[0]["body"].as_str().unwrap_or("");
+        assert!(body.contains("frontier-relay races"), "{body}");
     }
 
     #[test]
