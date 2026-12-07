@@ -118,8 +118,10 @@ pub struct IronRules {
     /// out from its trunk (race 47710628785's rs-l00-b02 stood two from it, (-43, 79, -109) to
     /// (-44, -107)); one more for a wider crown.
     pub canopy_trunk_reach: i32,
-    /// ... looked for this far over the feet: a crown's top rises a cell or two over its edge
-    /// (that bot's trunk top was under leaves at y 80, a cell over the feet's floor).
+    /// ... looked for this far over the feet's floor. That bot's trunk top was under leaves at
+    /// y 80, two over its floor of leaves at 78; after the first leaf dug (`canopy_drop`'s
+    /// branch) the floor is 77 and that leaf three over it (race 47728565842: four bots on that
+    /// crown, the trunk out of a rise of 2, 0 walks to it). One more for a crown that domes.
     pub canopy_trunk_rise: i32,
 }
 
@@ -157,7 +159,7 @@ impl Default for IronRules {
             hold_clear: 200,
             canopy_drop: 3,
             canopy_trunk_reach: 3,
-            canopy_trunk_rise: 2,
+            canopy_trunk_rise: 4,
         }
     }
 }

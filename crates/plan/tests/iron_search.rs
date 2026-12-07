@@ -1065,6 +1065,23 @@ fn on_a_tall_crown_the_bot_walks_to_the_trunk_and_digs_down_onto_it() {
     place_body(&mut w, [1.5, 73.0, 2.5]);
     assert!(matches!(p.canopy_down(&w, 20), Some(Task::Dig(_))));
     assert_eq!(p.iron.counts.canopy_digs, 1);
+    // A layer lower than the trunk's top (race 47728565842: after the first leaf dug the leaf
+    // over the trunk stood three over the feet's floor): the trunk to y 74 under a leaf at 75,
+    // leaf steps up to it at (0, 73, 1) and (1, 74, 1).
+    for y in 72..=74 {
+        set(&mut w, (1, y, 2), BlockKind::BirchLog);
+    }
+    set(&mut w, (1, 75, 2), BlockKind::BirchLeaves);
+    set(&mut w, (0, 73, 1), BlockKind::BirchLeaves);
+    set(&mut w, (1, 74, 1), BlockKind::BirchLeaves);
+    place_body(&mut w, [0.5, 73.0, 0.5]);
+    let mut p = Plan::new(Aim::IronKit);
+    let t = p.canopy_down(&w, 30);
+    let Some(Task::Explore(walk)) = t else {
+        panic!("a walk up to the trunk's top, got {t:?}");
+    };
+    assert_eq!(walk.target, (1, 76, 2));
+    assert_eq!(p.iron.counts.canopy_trunks, 1);
     // No trunk under the crown: nothing (the climb or the explore after it decides).
     let mut w = world();
     for x in -2..=4 {
