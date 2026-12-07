@@ -26,7 +26,20 @@ On the issue's own snapshots (race 47626280828's stone_pickaxe snapshots of the 
 
 ## Evidence
 
-(filled in from the paired races)
+Paired on the issue's reproduce snapshot (`race-47668462141/snapshot-stone_pickaxe-47668462141-race-47668462141-lane-2.tar.zst`, typecraft), 2 lanes of 4 bots an arm, cap 36,000:
+
+| arm | run | zombie deaths | other endings | "a window left open closed" (defend) | "dig in stepped back" | "dig in moved" | "dug in at" |
+|---|---|---|---|---|---|---|---|
+| main `5e97f667` | 47726410368 | 0/8 | 2 skeleton arrow, 1 drown, 5 cap | (no such path; the eat's own guard closed 2) | - | - | - |
+| this branch `1b2dd135` | 47728557679 | 1/8 | 1 skeleton arrow, 1 drown, 1 lava, 4 cap | 5 (4 bots) | 1 | 0 | 0 |
+
+- #171 does not reproduce on its own snapshot on main (0/8), so it closes by the non-reproduction rule (brain/ruststeve/design/triage.md); these fixes ship as Part of #171.
+- The window path's 5 firings: each defend it began ended "defended" (no death), 2 of them with 5 and 6 blows landed. On main the same defend would have held the open window and swung 0 times, as rs-l02-b06 did. Main left windows open in 2 of 8 bots too (closed later by the eat's guard), so the state is common.
+- The branch's zombie death (`rs-l00-b02`, tick 20,880) is not either path's: a Fight at 20 health with a stone pickaxe against 2 zombies, 20 to 8.2 in 120 ticks, then a dig-in at 6.3 with both within 3; it stepped back in once and died 20 ticks later. The next wall: the dig-in (or the retreat) comes at the danger line, too late against two zombies' blows of 3 each 20 ticks; see "Next" below.
+
+## Next
+
+Two zombies at once with no sword and no armour take 6 health a second. The danger line (8) leaves under 30 ticks: less than a 3-deep shaft takes to dig. A Fight against 2 or more melee foes should begin the dig-in (or the retreat) while health still covers the dig, from the blows due, not from a fixed line.
 
 ## A second cause: the window a cut task left open
 
