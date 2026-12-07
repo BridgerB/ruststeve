@@ -39,6 +39,19 @@ Ledger notes: "fan: place a furnace (n at hand, k wanted)", "fan: smelt N for R 
 
 The same stone_pickaxe snapshots of the wide race, before (main) and after (this branch), 8 or more bots an arm: the fan fires (its notes counted), the iron smelt ticks a gearing bot drop, and the leg's median and its conversion do not get worse.
 
+## The judge (Dec 6, 2026)
+
+Snapshot `race-47722087854/snapshot-stone_pickaxe-...-lane-2` (near-village, wide race 47722087854), 2 lanes x 4 bots an arm, cap 40,000, revive off. Before: race 47754679145 on main b75b1a25. After: race 47755239384 on cec687c8. Script fx-gear-scripts/judge.ts.
+
+| | before | after |
+|---|---|---|
+| bots geared | 4 / 8 | 4 / 8 |
+| iron smelt ticks before gear, gearing bots | 4,860, 5,520, 5,880, 6,300 (median 5,880) | 2,400, 3,320, 3,620, 4,440 (median 3,620) |
+| gear tick from the snapshot, median | 35,860 | 26,720 |
+| fan: smelts / furnaces placed / fans done | 0 | 5 smelts begun, 7 places, 5 done |
+
+Every fan finished in about its largest share's cook: 630 ticks for 9 in 3 furnaces (one furnace: 1,800), 812 to 821 for 7 or 8 in 2 (1,400 to 1,600). One fan loaded only its first part (3 of 6 taken, the second part not loaded; its iron stayed in the pack for the next smelt). The after arm's five deaths (spider, zombie x2, skeleton, cave spider) fell to bots before any iron smelt (four) or after gear (one): none during a fan.
+
 ## Last recorded failure
 
-None yet: the judge follows.
+None: the fan fires and the smelt wait drops on its snapshot. The gear median's 9,140-tick drop is more than the smelt saving (about 2,300) and is within the noise of 4 gearing bots an arm.
