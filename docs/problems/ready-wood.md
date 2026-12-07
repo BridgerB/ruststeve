@@ -44,3 +44,20 @@ Same snapshot, seed typecraft, 2 lanes of 4 bots an arm, cap 72,000. Before: rac
 - With no table held, a table remembered within 48 blocks is taken back before any log ("lava hunt: table walk to", "lava hunt: table dug at", "lava hunt: no walk to the table at").
 - A walk with no route counts against the 16.
 - Test `a_table_left_placed_is_taken_back_first`.
+
+### Judge 2 (300f6ce0: mark 786, the table first)
+After: race 47736825643 on 300f6ce0, the same snapshot and inputs; against the same before arm (47725505779).
+
+| arm | stopped at gear in stairs | ticks with no pickaxe | past gear (ready, nether, fortress) | wood notes (bots) |
+|---|---|---|---|---|
+| before | 3 of 8 | 83,020 | 3 | 0 |
+| after 1 (fa09d576) | 3 of 8 | 71,000 | 3 | 51 (2) |
+| after 2 (300f6ce0) | 3 of 8 | 36,900 | 5 | 67 (5) |
+
+- The pickaxe side holds: the three bots still stopped at gear in stairs held a pickaxe to the end (0, 0 and 220 ticks without one). Three bots dug wood and wrote "wood held"; the rest of the notes are "no walk to the wood" (a tree on the surface remembered from under it, `Partial`), capped at 16 a run.
+- **rs-l01-b00** (no-progress at 51,340): from 27,840 its level tunnels at y -54 ended "cut 6 stairs" every 40 to 60 ticks, the feet between (74, -54, -61) and six cells back: the tunnel's far end refused the step, the level plan turned the heading back into its own open tunnel, and the six steps over open cells counted as done (the senses' 2,400-tick rows land on the same phase of the 100-tick shuttle, so they read as standing still). `brain/ruststeve/design/stairs-down.md` names it ("2,727 of 3,711 tunnels ended this way" in race 46130982111); the iron rows had a guard, the lava hunt's tunnel had none.
+- **rs-l01-b02** (cap): tunnelled north at y -54 from z 200 to 327 with a wooden pickaxe and no lava seen, a slow hunt, not a stall.
+- **rs-l00-b03** (no-progress at 54,500, y 6): its own stairs stood 24,000 ticks around (28, 6, -253) with a stone pickaxe; not read further here.
+
+### The revision (this branch, 2)
+- `Stairs::step`: a `level_only` staircase that ends six steps with nothing dug fails `Boxed` ("nothing cut: a level tunnel over its own open cells (N gone)"), however far it walked; the planner turns the heading into fresh rock. Test `a_level_tunnel_that_cut_nothing_fails` (crates/bot/tests/stairs.rs).

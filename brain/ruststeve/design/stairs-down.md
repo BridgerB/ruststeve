@@ -5,7 +5,7 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-06
 verifiedAgainst: ruststeve@5b0cdba2 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
@@ -58,7 +58,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - `exposed_near` takes a block only when a source sees it (`plan::seen::source`: a ray from the eye, the eye's flood, or the bot's trail; [[strict-no-xray]]); ore facing only a sealed pocket's air, or on a ravine floor no ray reached, is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))") and counts the ore it weighed by source for the run's note. At most 24 blocks' faces are searched a call ([[strict-no-xray]]).
 
 ## A level tunnel walks its own tunnel (generality item B)
-- A level step at a face it may not cut turns a quarter inside the task, and an open cell is never refused, so a `Stairs::level` turns back into its own tunnel and walks it, six steps counted as six stairs and "done" (the "nothing cut and nowhere gone" test fails it only when it ends within a block of its start). In race 46130982111, 2,727 of 3,711 tunnels ended this way in under 100 ticks. The iron rows go round it in [[iron-search]] (a strip only into fresh rock, turned after two tunnels no further along); stairs.rs is unchanged.
+- A level step at a face it may not cut turns a quarter inside the task, and an open cell is never refused, so a `Stairs::level` turns back into its own tunnel and walks it, six steps counted as six stairs and "done" (the "nothing cut and nowhere gone" test fails it only when it ends within a block of its start). In race 46130982111, 2,727 of 3,711 tunnels ended this way in under 100 ticks. The iron rows go round it in [[iron-search]] (a strip only into fresh rock, turned after two tunnels no further along). Since fx-ready (#167) stairs.rs fails such a tunnel too: a `level_only` staircase that ends its six steps with nothing dug fails `Boxed` ("nothing cut: a level tunnel over its own open cells") however far it walked, and the planner turns the heading. The lava hunt's tunnel at the sea's depth has no iron row's guard: race 47736825643's rs-l01-b00 walked six cells each way every 40 to 60 ticks for its last 23,500 ticks (`docs/problems/ready-wood.md`).
 
 ## See also
 - [[mc-water]] - why water and lava are refused.
@@ -75,7 +75,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - **Cutting it**: `Stairs::along(stretch)` takes six steps of the route. A refusal ends the stretch (no heading is turned); the planner (`Plan::travel_tunnel`) reads where the feet are on the route, notes the refusal ("tunnel step to … refused", with the reason: lava beside, magma under, no floor, a falling block), blocks that cell and searches again. A stretch that ended short twice at one cell with nothing refused blocks it too.
 - **Laid stairs**: a stair up with nothing to step onto (a cavern's floor, the air under a roof) lays held netherrack or cobblestone first: the cell under the step, clicked onto the side of the block the feet stand on, then the step on top of it (`stairs::lays`, `StairStage::Lay`).
 - **Progress invariant**: 16 stretches begun with the feet no nearer the target on the plane give the tunnel up and refuse the target a while.
-- **A staircase that did nothing fails**: six steps with nothing dug that end within a block of where they began fail `Boxed` ("nothing cut and nowhere gone"), not "cut 6 stairs".
+- **A staircase that did nothing fails**: six steps with nothing dug that end within a block of where they began fail `Boxed` ("nothing cut and nowhere gone"), not "cut 6 stairs". A level tunnel with nothing dug fails wherever it ended (above). Test: `a_level_tunnel_that_cut_nothing_fails` (crates/bot/tests/stairs.rs).
 - **Looking at a recorded world**: `survey <file.rsr> --at <ticks> --slab|--line …` prints slabs and sections; `--route x,y,z,tx,ty,tz` prints the route the search finds there and the steps today's world would refuse.
 - **Raced** (race 45337739022, 3079a6b): 3 of 3 bots from the Nether snapshot reached `fortress` by the tunnel alone, one went on to `spawner`; 23 to 25 routes, 58 or 59 stretches and 22 refusals a bot.
 - **Suspect rock**: a step into rock within 3 of a blocked cell costs 8 more, so a route leaves a bad face instead of trying it cell by cell.
