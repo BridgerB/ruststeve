@@ -156,3 +156,68 @@ fn a_canopy_12_east_blocks_throw_1_and_the_walk_leaves_it() {
     assert!(ring_blocked(&w, there, &r).is_empty(), "{to:?}");
     assert_eq!(first_blocked(&w, there, &r), None, "{to:?}");
 }
+
+/// A due throw waits on a foe within `hostile_clear` only while it comes nearer: race 47779157395
+/// lane 1 waited from tick 23,860 past 40,000 on a spider and a skeleton within 16 that never came.
+/// One that stays put is passed over after `FOE_WAIT_TICKS`; one that closes in is waited on.
+#[test]
+fn a_foe_that_never_comes_is_passed_over() {
+    let goals: plan::make::Goals = toml::from_str(include_str!("../../../config/goals.toml"))
+        .unwrap_or_else(|e| panic!("goals: {e}"));
+    let table = Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("{e:?}")));
+    let mut w = plain();
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: FEET[0],
+        y: FEET[1],
+        z: FEET[2],
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+    w.day_clock = Some(world::DayClock {
+        total_ticks: 6000,
+        game_time: 0,
+        rate: 1.0,
+    });
+    w.inventory.slots.insert(36, (data::ItemKind::EnderEye, 12));
+    let mob = |w: &mut World, id: i32, x: f64| {
+        w.step(&Event::Packet(S2c::AddEntity {
+            id,
+            uuid: [id as u8; 16],
+            kind: data::EntityKind::Spider.id(),
+            x,
+            y: FEET[1],
+            z: FEET[2],
+            velocity: [0.0; 3],
+        }));
+    };
+    mob(&mut w, 9, FEET[0] + 10.0);
+    let mut p = plan::Plan::with_table(plan::Aim::Race, table);
+    let passed = |p: &plan::Plan| {
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("eye throw: a Spider (9) passed over"))
+            .count()
+    };
+    for t in [0, 400, 800] {
+        assert!(p.eyes_task(&w, t).is_none());
+    }
+    assert_eq!(passed(&p), 0);
+    let _ = p.eyes_task(&w, plan::eyes::FOE_WAIT_TICKS);
+    assert_eq!(
+        passed(&p),
+        1,
+        "{:?}",
+        p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+    );
+    assert!(p.eyes.foes_passed.contains(&9));
+    // One that comes 2 nearer each look is waited on.
+    let mut p =
+        plan::Plan::with_table(plan::Aim::Race, p.table.clone().unwrap_or_else(|| panic!()));
+    for (i, t) in [0u64, 400, 800, 1200, 1600].into_iter().enumerate() {
+        mob(&mut w, 9, FEET[0] + 14.0 - 2.0 * i as f64);
+        assert!(p.eyes_task(&w, t).is_none());
+    }
+    assert_eq!(passed(&p), 0);
+}
