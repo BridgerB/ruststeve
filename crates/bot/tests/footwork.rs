@@ -681,6 +681,132 @@ fn under_the_lava_lake_level_a_pillar_not_a_shaft() {
     assert_eq!(di.phase, plan::dig_in::Phase::Dig);
 }
 
+/// #171 (docs/problems/dig-in.md): a blow knocks the bot a cell over before the first cell is
+/// dug: the shaft begins again where the feet landed, noted; the fourth knock fails it (race
+/// 47819125662: 14 of 18 dig-ins failed on the first knock).
+#[test]
+fn a_knock_before_the_first_dig_begins_the_shaft_again() {
+    let mut w = floor(false);
+    give(&mut w, ItemKind::Cobblestone, 16, 36);
+    let mut di = plan::dig_in::DigIn::new(&w, 0, 200, 40, 3, -54).unwrap();
+    assert_eq!(di.phase, plan::dig_in::Phase::Dig);
+    assert_eq!(di.mouth, (0, 64, 0));
+    for knock in 1..=4_u32 {
+        let mut body = w.body.unwrap();
+        body.pos[0] += 1.0;
+        w.body = Some(body);
+        let s = di.step(&w, u64::from(knock), 3, 40, None);
+        if knock <= 3 {
+            assert!(matches!(s, plan::dig_in::Status::Running(..)), "{s:?}");
+            assert_eq!(di.mouth, (i32::try_from(knock).unwrap(), 64, 0));
+            assert_eq!(di.knocked, knock);
+        } else {
+            assert!(
+                matches!(&s, plan::dig_in::Status::Failed(why) if why.contains("left the shaft")),
+                "{s:?}"
+            );
+        }
+    }
+    assert_eq!(
+        di.notes
+            .iter()
+            .filter(|n| n.starts_with("dig in knocked to"))
+            .count(),
+        3,
+        "{:?}",
+        di.notes
+    );
+}
+
+/// #171: a shaft that falls into a cave (rs-l01-b05: one cell dug, three down, a zombie
+/// dungeon beside it) is walled at its open sides, the feet's level first, before the seal.
+#[test]
+fn a_shaft_into_a_cave_is_walled_before_the_seal() {
+    let mut m = flat_world(2, 63).unwrap();
+    for y in 61..=63 {
+        m.set_block(0, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    for y in 61..=62 {
+        m.set_block(1, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    let mut w = bot::lockstep::run(Sim::new(CONFIG, m), "rs-fw", 1, 30, 20, |_, _| {
+        physics::Controls::default()
+    })
+    .world;
+    assert_eq!(plan::path::feet_cell(w.body.unwrap().pos), (0, 61, 0));
+    give(&mut w, ItemKind::Cobblestone, 16, 36);
+    assert_eq!(
+        plan::dig_in::open_sides(&w, (0, 61, 0)),
+        vec![(1, 61, 0), (1, 62, 0)]
+    );
+    let mut di = plan::dig_in::DigIn::held(&w, 0);
+    di.phase = plan::dig_in::Phase::Dig;
+    di.mouth = (0, 64, 0);
+    let _ = di.step(&w, 1, 3, 40, None);
+    assert_eq!(di.phase, plan::dig_in::Phase::Wall, "{:?}", di.notes);
+    assert!(
+        di.notes
+            .iter()
+            .any(|n| n.starts_with("dug in open: 2 sides")),
+        "{:?}",
+        di.notes
+    );
+    let click = |di: &mut plan::dig_in::DigIn, w: &World, from: u64| {
+        (from..from + 8).find_map(|t| match di.step(w, t, 3, 40, None) {
+            plan::dig_in::Status::Running(_, Some(Act::UseOn { pos, face })) => {
+                Some(((pos.x, pos.y, pos.z), face))
+            }
+            _ => None,
+        })
+    };
+    // The feet's side first: clicked on the top of the floor under it.
+    assert_eq!(click(&mut di, &w, 2), Some(((1, 60, 0), 1)));
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (1, 61, 0),
+        state: state(BlockKind::Cobblestone),
+    }));
+    // Then the head's side, on the top of the block just placed.
+    assert_eq!(click(&mut di, &w, 20), Some(((1, 61, 0), 1)));
+    assert!(
+        di.notes
+            .iter()
+            .any(|n| n.starts_with("walled a side: 1 open left")),
+        "{:?}",
+        di.notes
+    );
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (1, 62, 0),
+        state: state(BlockKind::Cobblestone),
+    }));
+    let _ = di.step(&w, 40, 3, 40, None);
+    assert_eq!(di.phase, plan::dig_in::Phase::Seal, "{:?}", di.notes);
+}
+
+/// #171: a melee blow on a bot held sealed in ends the hold (rs-l04-b10 sat sealed from 4.4
+/// health to death): the defend fights or runs.
+#[test]
+fn a_hold_struck_by_a_melee_blow_ends() {
+    let mut w = shaft(true);
+    let mut di = plan::dig_in::DigIn::held(&w, 0);
+    assert_eq!(di.phase, plan::dig_in::Phase::Sealed);
+    let from = w.session.server_ticks;
+    assert!(matches!(
+        di.step(&w, 1, 3, 40, None),
+        plan::dig_in::Status::Running(..)
+    ));
+    w.hits.push(world::Hit {
+        at_tick: from + 1,
+        damage_type: "mob_attack".to_owned(),
+        cause: Some(EntityKind::Zombie),
+        direct: Some(EntityKind::Zombie),
+    });
+    let s = di.step(&w, 2, 3, 40, None);
+    assert!(
+        matches!(&s, plan::dig_in::Status::Failed(why) if why.starts_with("struck while held")),
+        "{s:?}"
+    );
+}
+
 /// A silverfish fits beside the body in a shaft (docs/problems/end-kit-down.md wall 4: race
 /// 46943275877 sealed in with them, health 19 to 0): three are fought, never dug in from.
 #[test]

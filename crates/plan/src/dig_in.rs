@@ -17,6 +17,15 @@
 //! **pillar** of held blocks, two high: no melee mob but a climbing one reaches a bot two blocks
 //! up (their attack boxes grow sideways only). Bounded by `dig_in_ticks`. Pure: the world in,
 //! controls and an act out; the defend writes the notes.
+//!
+//! #171 (docs/problems/dig-in.md): in wide race 47819125662, 14 of 18 dig-ins failed in their
+//! first ticks with "the feet left the shaft": a zombie's blow knocked the bot one cell over
+//! before a block was dug, and the defend gave the dig-in up for the fight it lost. A knock
+//! before the first cell is dug now begins the shaft where the feet landed (`KNOCKS`). And 3 of
+//! the 5 shafts dug fell into a cave (a cell never seen open is rock until it is not): sealed
+//! over the head, the bot stood open at the sides and was struck to death sitting still. The
+//! open sides are now walled before the seal (`Phase::Wall`), and a hold struck by a melee blow
+//! ends (the hold's progress invariant): the defend fights or runs instead of sitting.
 
 use data::{BlockKind, ItemKind};
 use physics::Controls;
@@ -43,6 +52,10 @@ pub const PILLAR_HIGH: u32 = 2;
 const PLACE_TRIES: u32 = 3;
 /// Ticks a click waits for its block to show.
 const PLACE_WAIT: u64 = 10;
+/// Knocks out of the column, before the first cell is dug, that begin the shaft again where the
+/// feet landed (#171: one knock in each of the 14 failures of race 47819125662; three bounds a
+/// crowd that keeps knocking, `dig_in_ticks` bounds the whole).
+const KNOCKS: u32 = 3;
 
 /// Where a dig-in stands. A closed set.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -60,6 +73,9 @@ pub enum Phase {
     Pillar { placed: u32 },
     /// The pillar stands: holding on it.
     OnPillar,
+    /// Down, with a side of the feet's or the head's cell seen open (the shaft fell into a
+    /// cave): a held block placed into each open side before the seal (#171).
+    Wall,
 }
 
 /// A dig-in under way or done.
@@ -84,6 +100,16 @@ pub struct DigIn {
     pub meals: u32,
     /// The notes it owes the ledger, taken by the defend.
     pub notes: Vec<String>,
+    /// Knocks out of the column that began the shaft again (`KNOCKS`).
+    #[serde(default)]
+    pub knocked: u32,
+    /// Open sides left at the last wall step: a click count is reset as each one closes.
+    #[serde(default)]
+    pub wall_open: u32,
+    /// The server tick the hold began (sealed, open or on the pillar): a melee blow after it
+    /// ends the hold.
+    #[serde(default)]
+    pub held_from: Option<u64>,
 }
 
 /// What a tick of the dig-in did.
@@ -187,6 +213,40 @@ pub fn sealed(w: &World) -> bool {
     })
 }
 
+/// The sides of the feet's cell and of the head's cell seen open (not solid), the feet's level
+/// first: where a melee mob stands to strike a bot dug in. A side never seen counts as rock.
+pub fn open_sides(w: &World, feet: Cell) -> Vec<Cell> {
+    let (x, y, z) = feet;
+    [y, y + 1]
+        .into_iter()
+        .flat_map(|yy| {
+            [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .into_iter()
+                .map(move |(dx, dz)| (x + dx, yy, z + dz))
+        })
+        .filter(|c| crate::cast::seen(w, *c).is_some_and(|k| !solid(k)))
+        .collect()
+}
+
+/// A solid neighbour of `cell` to click and the face clicked: under it (its top), over it (its
+/// bottom), or beside it (`escape::against`'s faces).
+fn wall_face(cell: Cell, full_at: impl Fn(Cell) -> bool) -> Option<(Cell, i8)> {
+    let (x, y, z) = cell;
+    if full_at((x, y - 1, z)) {
+        return Some(((x, y - 1, z), 1));
+    }
+    crate::escape::against(cell, full_at)
+}
+
+/// A melee blow on the bot after server tick `from`: (its maker, the server tick).
+fn struck_since(w: &World, from: u64) -> Option<(Option<data::EntityKind>, u64)> {
+    w.hits
+        .iter()
+        .rev()
+        .find(|h| h.damage_type == "mob_attack" && h.at_tick > from)
+        .map(|h| (h.cause, h.at_tick))
+}
+
 /// Room for a pillar `PILLAR_HIGH` up: the cells over the head never seen solid.
 fn pillar_room(w: &World, feet: Cell) -> bool {
     (2..=2 + i32::try_from(PILLAR_HIGH).unwrap_or(2))
@@ -262,6 +322,9 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes,
+            knocked: 0,
+            wall_open: 0,
+            held_from: None,
         })
     }
 
@@ -285,7 +348,34 @@ impl DigIn {
             eat: None,
             meals: 0,
             notes: Vec::new(),
+            knocked: 0,
+            wall_open: 0,
+            held_from: Some(w.session.server_ticks),
         }
+    }
+
+    /// The hold begins: sealed, open or on the pillar, from this server tick.
+    fn hold(&mut self, w: &World, phase: Phase) {
+        self.phase = phase;
+        self.held_from = Some(w.session.server_ticks);
+    }
+
+    /// Knocked out of the column before the first cell is dug: the shaft (or the pillar) begins
+    /// again where the feet landed, at most `KNOCKS` times. `None`: no such knock, it fails.
+    fn knocked_over(&mut self, feet: Cell, begun: bool) -> Option<Status> {
+        if begun || self.knocked >= KNOCKS {
+            return None;
+        }
+        self.knocked += 1;
+        self.notes.push(format!(
+            "dig in knocked to {feet:?} from {:?}: begun again there (knock {})",
+            self.mouth, self.knocked
+        ));
+        self.mouth = feet;
+        self.dig = None;
+        self.clicks = 0;
+        self.clicked_at = None;
+        Some(Status::Running(Controls::default(), None))
     }
 
     /// One tick. `food`: the best food held (`eat::best_food`), eaten once sealed (or on the
@@ -302,17 +392,48 @@ impl DigIn {
             return Status::Failed("no body".to_owned());
         };
         let feet = feet_cell(body.pos);
+        // The hold's progress invariant (#171): a melee blow lands on a bot that holds where no
+        // melee mob should reach it. It is no shelter; the defend fights or runs.
+        if matches!(self.phase, Phase::Sealed | Phase::Open | Phase::OnPillar)
+            && let Some((by, at)) = self.held_from.and_then(|t| struck_since(w, t))
+        {
+            return Status::Failed(format!(
+                "struck while held ({:?}) by {by:?} at {at}, sides open {:?}, health {:?}",
+                self.phase,
+                open_sides(w, feet),
+                w.player.health
+            ));
+        }
         match self.phase.clone() {
             Phase::Dig => {
                 if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
+                    // Still flying from the blow: where it lands is where the shaft begins.
+                    if self.dug == 0 && !body.on_ground && tick <= self.until {
+                        return Status::Running(Controls::default(), None);
+                    }
+                    if let Some(s) = self.knocked_over(feet, self.dug > 0) {
+                        return s;
+                    }
                     return Status::Failed(format!("the feet left the shaft for {feet:?}"));
                 }
                 if feet.1 <= self.mouth.1 - depth && body.on_ground {
-                    self.phase = Phase::Seal;
+                    let open = open_sides(w, feet);
                     self.notes.push(format!(
                         "dug in at {feet:?}, {} cells dug, health {:?}",
                         self.dug, w.player.health
                     ));
+                    if open.is_empty() {
+                        self.phase = Phase::Seal;
+                    } else {
+                        self.phase = Phase::Wall;
+                        self.wall_open = u32::try_from(open.len()).unwrap_or(u32::MAX);
+                        self.clicks = 0;
+                        self.clicked_at = None;
+                        self.notes.push(format!(
+                            "dug in open: {} sides seen open at {open:?}: walled before the seal",
+                            open.len()
+                        ));
+                    }
                     return Status::Running(Controls::default(), None);
                 }
                 if tick > self.until {
@@ -323,7 +444,7 @@ impl DigIn {
             Phase::Seal => {
                 let over = (feet.0, feet.1 + 2, feet.2);
                 if sealed(w) {
-                    self.phase = Phase::Sealed;
+                    self.hold(w, Phase::Sealed);
                     self.notes.push(format!(
                         "sealed in: {:?} over the head at {over:?}, health {:?}",
                         self.item, w.player.health
@@ -332,7 +453,7 @@ impl DigIn {
                 }
                 let full = |c: Cell| crate::cast::seen(w, c).is_some_and(solid);
                 let Some((on, face)) = crate::escape::against(over, full) else {
-                    return self.unsealed("nothing to seal against");
+                    return self.unsealed(w, "nothing to seal against");
                 };
                 self.place(w, &body, on, face, tick, "seal")
             }
@@ -349,7 +470,7 @@ impl DigIn {
             }
             Phase::Pillar { placed } => {
                 if placed >= PILLAR_HIGH && body.on_ground {
-                    self.phase = Phase::OnPillar;
+                    self.hold(w, Phase::OnPillar);
                     self.notes.push(format!(
                         "on a pillar {placed} high at {feet:?}, health {:?}",
                         w.player.health
@@ -366,7 +487,41 @@ impl DigIn {
             Phase::OnPillar | Phase::Open => {
                 Status::Running(Controls::default(), self.eat_step(w, tick, food))
             }
+            Phase::Wall => self.wall_step(w, &body, feet, tick),
         }
+    }
+
+    /// Down with open sides: a held block into the first open side (the feet's level first),
+    /// clicked against a solid neighbour; none left open, on to the seal. A side the block will
+    /// not go into (a mob stands in it, nothing to click) ends the dig-in.
+    fn wall_step(&mut self, w: &World, body: &physics::Body, feet: Cell, tick: u64) -> Status {
+        if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
+            return Status::Failed(format!("the feet left the shaft for {feet:?}"));
+        }
+        let open = open_sides(w, feet);
+        let left = u32::try_from(open.len()).unwrap_or(u32::MAX);
+        if left < self.wall_open {
+            self.notes.push(format!(
+                "walled a side: {left} open left, health {:?}",
+                w.player.health
+            ));
+            self.clicks = 0;
+            self.clicked_at = None;
+        }
+        self.wall_open = left;
+        let full = |c: Cell| crate::cast::seen(w, c).is_some_and(solid);
+        let Some(&cell) = open.first() else {
+            self.phase = Phase::Seal;
+            self.clicks = 0;
+            self.clicked_at = None;
+            return Status::Running(Controls::default(), None);
+        };
+        let Some((on, face)) = wall_face(cell, full) else {
+            return Status::Failed(format!(
+                "the open side {cell:?} has nothing to wall against"
+            ));
+        };
+        self.place(w, body, on, face, tick, "wall")
     }
 
     /// A dig that stopped short: a pillar from where the feet stand (`mouth` set to them).
@@ -382,10 +537,10 @@ impl DigIn {
     }
 
     /// Down with no seal: held open (no melee mob reaches three down).
-    fn unsealed(&mut self, why: &str) -> Status {
+    fn unsealed(&mut self, w: &World, why: &str) -> Status {
         self.notes
             .push(format!("unsealed: {why}; held down, open over the head"));
-        self.phase = Phase::Open;
+        self.hold(w, Phase::Open);
         Status::Running(Controls::default(), None)
     }
 
@@ -466,7 +621,7 @@ impl DigIn {
         }
         if self.clicks >= PLACE_TRIES {
             return if what == "seal" {
-                self.unsealed("the seal would not place")
+                self.unsealed(w, "the seal would not place")
             } else {
                 Status::Failed(format!("the {what} would not place"))
             };
@@ -509,6 +664,10 @@ impl DigIn {
             return Status::Running(Controls::default(), None);
         }
         if (feet.0, feet.2) != (self.mouth.0, self.mouth.2) {
+            let begun = placed > 0 || !body.on_ground || !pillar_room(w, feet);
+            if let Some(s) = self.knocked_over(feet, begun) {
+                return s;
+            }
             return Status::Failed(format!("the feet left the pillar for {feet:?}"));
         }
         // Up first; the block goes under the feet once they are clear of its cell.
