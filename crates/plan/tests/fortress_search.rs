@@ -723,3 +723,26 @@ fn a_full_pack_drops_netherrack_before_the_shield() {
         "{acts:?}"
     );
 }
+
+/// fx-nether, fortress-search.md wall 21 (race 47726287562 rs-l00-b07): the breaches spent, every
+/// brick seen stood near, and no explore walk out of a pocket in rock: the search tunnel, never
+/// an idle to the cap.
+#[test]
+fn with_nothing_else_left_the_search_tunnel_is_cut() {
+    let mut s = Stage::over((-8, 24), (-8, 8), 200, 100);
+    s.air((-1, 1), (54, 55), (-1, 2));
+    let mut w = load(&s, [0.5, 54.0, 0.5]);
+    see_bricks(&mut w, &[(2, 60, 0), (2, 60, 1)]);
+    give(&mut w, 36, ItemKind::StonePickaxe, 1);
+    let mut p = searcher();
+    p.travel.breaches = plan::fortress_breach::BREACHES;
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    assert!(!matches!(t, Task::Idle), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("fortress search: the search tunnel, nothing else left")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.last_tunnels, 1);
+}

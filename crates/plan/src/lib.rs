@@ -5125,6 +5125,23 @@ impl Plan {
         if let Some(t) = self.explore_walk(w, tick, "no spawner and no unvisited bricks in view") {
             return t;
         }
+        // fx-nether (fortress-search.md wall 21): the breaches spent and no explore walk; the
+        // search tunnel cuts its own way. Race 47726287562 rs-l00-b07 spent its 48 breaches by
+        // 24,380 and then chose nothing, 15,600 ticks to the cap, writing no note.
+        if let Some(t) = self.explore_tunnel(w, tick, "no spawner, no brick to breach, no walk") {
+            self.travel.last_tunnels += 1;
+            self.note(
+                tick,
+                "fortress search: the search tunnel, nothing else left".to_owned(),
+                format!(
+                    "breaches {} of {}; tunnel {} in the run",
+                    self.travel.breaches,
+                    fortress_breach::BREACHES,
+                    self.travel.last_tunnels
+                ),
+            );
+            return t;
+        }
         self.failed_in_row += 1;
         self.retry_at = tick + RETRY_TICKS;
         self.check_stuck(tick);

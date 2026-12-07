@@ -647,6 +647,9 @@ pub struct Travel {
     pub corridor_unsticks: u32,
     #[serde(default)]
     pub breach_stuck: crate::explore_stuck::Stuck,
+    /// The search tunnel taken when the spawner search has nothing else (wall 21).
+    #[serde(default)]
+    pub last_tunnels: u32,
     /// `explore_walk`'s legs begun along a quarter (`Plan::explore_ahead`) and its `Afar`
     /// fallbacks (fortress-search.md wall 9).
     #[serde(default)]
