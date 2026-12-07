@@ -20,3 +20,14 @@ Cause: seagrass, tall seagrass and kelp have no collision, so `path::classify` c
 **Unverified.** With the phantom banks gone, a pocket under a lake may still have no dry bank in reach; the escape then tries a notch, a far bank, or swims on. Whether that frees rs-l07-b05's shape is what the judge says.
 
 **Judge.** #234's snapshot pair above: escape-ended runs, ticks in escapes a bot, the plant-bank count, ready k/n.
+
+**Judged** (2 lanes x 4 bots an arm):
+
+- #234's own snapshot (lane 0, typecraft, cap 36000): before 47818681016 (main 59de0553) 0/8 held in an escape, 4,720 escape ticks; after 47820463674 (28f5deb7) 0/8, 1,120; the path fired 0 times. #234 was closed on that 0/8.
+- the shore gear snapshot (lane 7, cap 40000): before 47808102153 (main 59de0553) 2/8 held, 49,180 escape ticks; after 47831242622 (28f5deb7) 2/8 held, 29,440 escape ticks; "escape: seagrass is no bank" noted 3 times. Deaths 1 vs 3 (a creeper, two arrows), none in a seagrass escape.
+
+The seagrass banks are gone where they fired, but the held escapes of lane 7 are another shape, wall 2.
+
+## Wall 2: a pocket at (-57, 35, 390) with every bank out of reach
+
+Both lane-7 arms hold a bot at (-57, 35, 390) for 13,000 to 22,700 ticks: banks at (-64, 35, 386) and (-65, 35, 386), then far banks 20 blocks off at (-54, 35, 367), (-53, 36, 367), (-52, 38, 367), each "no nearer in 40" and refused, the list cleared and begun again; the body does not move. To be read with `why` (probe 47842992192 on 47808102153 lane 0, rs-l00-b02, ticks 7000 and 28400).
