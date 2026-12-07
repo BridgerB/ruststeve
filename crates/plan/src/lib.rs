@@ -1700,7 +1700,13 @@ impl Plan {
             return;
         }
         let since = *self.cursor_since.get_or_insert(tick);
-        if tick.saturating_sub(since) < CURSOR_STUCK_TICKS || !self.acts.is_empty() {
+        let stuck = tick.saturating_sub(since);
+        // fx-late: a task that acts every tick (a dig) left the cursor alone forever: twice the
+        // wait, and the put-down goes ahead of the task's acts (race 47818249291 lane 1: a stone
+        // pickaxe on the cursor from 6,120 with a slot free, a shaft and 14 stairs tasks of
+        // "1 digs begun" to past 24,000).
+        let ahead = stuck >= 2 * CURSOR_STUCK_TICKS && !self.acts.is_empty();
+        if stuck < CURSOR_STUCK_TICKS || (!self.acts.is_empty() && !ahead) {
             return;
         }
         self.cursor_since = None;
@@ -1717,12 +1723,21 @@ impl Plan {
             tick,
             format!("cursor put down ({kind:?} {n})"),
             format!(
-                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run",
-                tick.saturating_sub(since),
-                self.cursor_puts
+                "on the cursor {} ticks with no window and no click; {act:?}; {} in the run{}",
+                stuck,
+                self.cursor_puts,
+                if ahead {
+                    "; ahead of the task's acts"
+                } else {
+                    ""
+                }
             ),
         );
-        self.acts.push(act);
+        if ahead {
+            self.acts.insert(0, act);
+        } else {
+            self.acts.push(act);
+        }
     }
 
     // >>> iron pickaxe (issue 83)

@@ -898,6 +898,46 @@ mod tests {
         );
     }
 
+    /// A stack on the cursor is put down even while a task acts every tick: twice the wait, the
+    /// put-down goes ahead of the task's acts (race 47818249291 lane 1: a stone pickaxe on the
+    /// cursor from 6,120 under a dig that never finished).
+    #[test]
+    fn the_cursor_is_put_down_ahead_of_a_digs_acts() {
+        let mut p = Plan::new(crate::Aim::Race);
+        let mut w = World::new();
+        w.inventory.carried = Some((data::ItemKind::StonePickaxe, 1));
+        let dig = world::Act::Swing;
+        let mut put = None;
+        for t in (0..=400).step_by(20) {
+            w.session.server_ticks = t;
+            p.acts.push(dig);
+            p.cursor_watch(&w);
+            let acts = p.take_acts();
+            if let Some(world::Act::Click {
+                slot,
+                button: 0,
+                mode: 0,
+            }) = acts.first()
+            {
+                put = Some((t, *slot));
+                break;
+            }
+        }
+        assert!(put.is_some(), "never put down");
+        let Some((t, slot)) = put else {
+            return;
+        };
+        assert!(t >= 2 * crate::CURSOR_STUCK_TICKS, "{t}");
+        assert!((9..=44).contains(&slot), "{slot}");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.why.contains("ahead of the task's acts")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+    }
+
     /// The way home's free slot passes over held-back kinds too (race 47789545520 lane 1: 1,157
     /// netherrack and other drops picked up again): the next biggest Nether stack, or none.
     #[test]
