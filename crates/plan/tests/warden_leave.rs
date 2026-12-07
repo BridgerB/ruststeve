@@ -100,8 +100,8 @@ fn heard(w: &mut World, name: &str, at_tick: u64, pos: [f64; 3]) {
 /// on. Now the next choice leaves: noted, and the task is the stairs up with the warden's reason.
 #[test]
 fn a_warden_heard_near_under_rock_sends_the_bot_up() {
-    // The warden itself, and a sculk sensor clicking at 8 before any shriek.
-    for name in ["entity.warden.nearby_close", "block.sculk_sensor.clicking"] {
+    // The warden itself, and a shrieker set off.
+    for name in ["entity.warden.nearby_close", "block.sculk_shrieker.shriek"] {
         leaves_on(name);
     }
 }
@@ -124,14 +124,16 @@ fn leaves_on(name: &str) {
     );
 }
 
-/// An alarm too old (past `ALARM_TICKS`), too far (past `ALARM_RANGE`), or another mob's sound
-/// leaves the choice alone.
+/// An alarm too old (past `ALARM_TICKS`), too far (past `ALARM_RANGE`), another mob's sound, or
+/// a sculk sensor's click alone (race 47869359016: 125 climbs on clicks, no warden heard) leaves
+/// the choice alone.
 #[test]
 fn an_old_far_or_other_sound_is_no_alarm() {
-    let cases: [(&str, u64, [f64; 3]); 3] = [
+    let cases: [(&str, u64, [f64; 3]); 4] = [
         ("entity.warden.nearby_close", 100, [10.5, 40.0, 0.5]),
         ("entity.warden.nearby_close", 1900, [40.5, 40.0, 0.5]),
         ("entity.zombie.ambient", 1900, [10.5, 40.0, 0.5]),
+        ("block.sculk_sensor.clicking", 1900, [8.5, 40.0, 0.5]),
     ];
     for (name, at, pos) in cases {
         let mut w = pocket();

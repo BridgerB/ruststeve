@@ -28,14 +28,11 @@ pub struct Alarm {
     pub name: String,
 }
 
-/// The warden's own sounds, a shrieker's, and a sculk sensor's: a sensor clicks at a vibration
-/// within its 8 blocks, so the bot hearing one near is digging in the deep dark, before any
-/// shriek (rs-l06-b04 heard sensors click at 8 from tick 50,880, 4,500 ticks before the shriek;
-/// replan probe 47862473311 at 58,720 had only sensor clicks to hear).
+/// The warden's own sounds and a shrieker's. Not a sculk sensor's: a sensor only wakes a shrieker,
+/// and race 47869359016 (#201's snapshot, sensors in the alarm) left 125 times on clicks alone,
+/// with no warden or shriek heard in any of its 8 bots, and two bots spent the cap on the climbs.
 fn warden_sound(name: &str) -> bool {
-    name.starts_with("entity.warden.")
-        || name.starts_with("block.sculk_shrieker.")
-        || name.starts_with("block.sculk_sensor.")
+    name.starts_with("entity.warden.") || name.starts_with("block.sculk_shrieker.")
 }
 
 /// The newest warden sound or shriek heard within `ALARM_RANGE` of `body` and `ALARM_TICKS` of
