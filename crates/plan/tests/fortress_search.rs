@@ -357,6 +357,55 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
     assert!(x.abs() >= 8, "{walk}");
 }
 
+/// Fortress-search.md wall 23: a pillar of bricks 14 off (x 12, z 6, y 57 to 69, its top under
+/// the roof) and a deck floor farther (x 20 to 40 at y 56, open over it), all seen. The corridor
+/// walk goes to the deck's floor, not the nearer pillar (the far-stronghold bots walked the
+/// pillars under the deck 40,000 ticks, the spawners 100 blocks along it).
+#[test]
+fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
+    let mut s = Stage::over((-8, 48), (-8, 12), 57, 70);
+    s.bricks((20, 40), (56, 56), (-1, 1));
+    s.bricks((12, 12), (57, 69), (6, 6));
+    let mut w = load(&s, [0.5, 57.0, 0.5]);
+    let state = data::BlockKind::NetherBricks
+        .info()
+        .map_or(0, |i| i.default_state);
+    let mut see = |c: (i32, i32, i32)| {
+        let seen = memory::Seen::check(
+            NETHER,
+            c,
+            state,
+            [Some(0); 6],
+            Some(memory::sight::Source::Walked),
+        )
+        .unwrap_or_else(|| panic!("seen"));
+        w.memory.record(seen, 1);
+    };
+    for x in 20..=40 {
+        for z in -1..=1 {
+            see((x, 56, z));
+        }
+    }
+    for y in 57..=69 {
+        see((12, y, 6));
+    }
+    assert!(plan::fortress_floor(&w, (20, 56, 0)));
+    assert!(!plan::fortress_floor(&w, (12, 60, 6)));
+    assert!(!plan::fortress_floor(&w, (12, 69, 6)));
+    let mut p = searcher();
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    let walk = n
+        .iter()
+        .find(|n| n.starts_with("walk the fortress to "))
+        .unwrap_or_else(|| panic!("{t:?} {n:#?}"));
+    assert!(
+        walk.ends_with("(no spawner seen; a floor brick not yet stood near)"),
+        "{walk}"
+    );
+    assert!(walk.contains(", 56, "), "{walk}");
+}
+
 /// Fortress-search.md wall 9: `explore_walk`'s leg holds the heading's quarter. In a cavern,
 /// the heading 0 (+z): the leg is `Goal::Ahead` along +z, 44 gained, its target 48 on, never an
 /// `Afar` leg that may end back where the last one began (race 46226837408 lane 1 paced so for

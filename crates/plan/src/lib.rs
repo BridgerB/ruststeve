@@ -5118,15 +5118,23 @@ impl Plan {
             .corridor_tried
             .retain(|(_, until)| tick < *until);
         let tried = |c: Cell, l: &[(Cell, u64)]| l.iter().any(|(t, _)| *t == c);
-        let bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
+        // fx-nether (fortress-search.md wall 23): the fortress's floors before its pillars. A
+        // floor brick (two open cells over it) is a corridor's or a bridge's walk, and the
+        // spawners stand on that level; the pillars under the bridges are bricks at every
+        // height. Nearest first only, the far-stronghold bots stood on the deck at y 72 by
+        // tick 9,000 and went back down to the pillars' bricks (y 33 to 64, nearer): 40,000
+        // ticks within 30 blocks, the spawners 100 blocks west along the deck (probe
+        // 47837217172). Nearest first within each kind (a stable sort).
+        let mut bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
             .into_iter()
             .filter(|c| {
                 !visited(*c)
                     && !self.refused_now(*c, tick)
                     && !tried(*c, &self.travel.corridor_tried)
             })
-            .take(CANDIDATES_PER_TICK)
             .collect();
+        bricks.sort_by_key(|c| !fortress_floor(w, *c));
+        bricks.truncate(CANDIDATES_PER_TICK);
         for c in &bricks {
             let mut walk = Walk::new(
                 *c,
@@ -5142,11 +5150,12 @@ impl Plan {
                 .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
-                self.note(
-                    tick,
-                    format!("walk the fortress to {c:?}"),
-                    "no spawner seen; a brick not yet stood near".to_owned(),
-                );
+                let why = if fortress_floor(w, *c) {
+                    "no spawner seen; a floor brick not yet stood near"
+                } else {
+                    "no spawner seen; a brick not yet stood near"
+                };
+                self.note(tick, format!("walk the fortress to {c:?}"), why.to_owned());
                 return Task::Explore(walk);
             }
         }
@@ -8373,6 +8382,13 @@ fn roofed_below(w: &World, top_y: i32) -> bool {
         .find(|k| !matches!(k, Some(data::BlockKind::Air | data::BlockKind::CaveAir)))
         .flatten();
     climb_to_log(fy, top_y, roof)
+}
+
+/// Whether a nether-brick cell on record is a floor of the fortress: the two cells over it pass
+/// sight (air, no lava), so a body stands on it (fortress-search.md wall 23). A pillar's brick
+/// has a brick over it; its top is the deck it holds up, itself a floor.
+pub fn fortress_floor(w: &World, (x, y, z): Cell) -> bool {
+    (1..=2).all(|d| memory::sight::passes(w.state_at(world::BlockPos::new(x, y + d, z))))
 }
 
 fn climb_to_log(feet_y: i32, log_y: i32, roof: Option<data::BlockKind>) -> bool {
