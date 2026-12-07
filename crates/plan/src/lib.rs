@@ -5387,7 +5387,20 @@ impl Plan {
                 // <<< stash
                 | Aim::Hold => Walk::to_dig(log, tick),
             };
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            // fx-stall (#192): a dig walk's route that ran out of ground short of reach is no
+            // way (the mine and iron choices already refuse it). Race 47695350599's rs-l03-b01,
+            // b02 and b04 stood on a jungle crown over bamboo, every route ending on the crown
+            // (`Status::None`, 13 nodes: replan probe 47774992803); each walk was begun and
+            // failed NoPath 0 to 20 ticks in, 240 times, until no-progress.
+            if routed && walk.enclosed_short() {
+                self.note(
+                    tick,
+                    format!("log walk refused: enclosed short of {log:?}"),
+                    "the route ran out of ground with the log out of reach".to_owned(),
+                );
+            }
+            if routed && !walk.enclosed_short() {
                 self.walks += 1;
                 self.note(
                     tick,
@@ -7806,6 +7819,18 @@ impl Plan {
             PlaceStatus::Done(c) => {
                 self.failed_in_row = 0;
                 self.crafts_failed_in_row = 0;
+                // fx-stall (#197): a room dug under falling blocks, counted.
+                if let Task::Place(p) = &self.task
+                    && p.falling_digs > 0
+                {
+                    let n = p.falling_digs;
+                    self.note(
+                        tick,
+                        format!("place: room dug under falling blocks ({n} digs)"),
+                        "a wall with sand or gravel over it, dug until the column stayed open"
+                            .to_owned(),
+                    );
+                }
                 self.task = Task::Idle;
                 self.note(
                     tick,
