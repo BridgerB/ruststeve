@@ -24,7 +24,7 @@ Cause: seagrass, tall seagrass and kelp have no collision, so `path::classify` c
 **Judged** (2 lanes x 4 bots an arm):
 
 - #234's own snapshot (lane 0, typecraft, cap 36000): before 47818681016 (main 59de0553) 0/8 held in an escape, 4,720 escape ticks; after 47820463674 (28f5deb7) 0/8, 1,120; the path fired 0 times. #234 was closed on that 0/8.
-- the shore gear snapshot (lane 7, cap 40000): before 47808102153 (main 59de0553) 2/8 held, 49,180 escape ticks; after 47831242622 (28f5deb7) 2/8 held, 29,440 escape ticks; "escape: seagrass is no bank" noted 3 times. Deaths 1 vs 3 (a creeper, two arrows), none in a seagrass escape.
+- the shore gear snapshot (lane 7, cap 40000): before 47808102153 (main 59de0553) 2/8 held, 49,180 escape ticks; after 47831242622 (28f5deb7) 2/8 held, 29,440 escape ticks; "escape: seagrass is no bank" noted 3 times. Deaths 1 vs 3, all three in defend (a creeper, two arrows); rs-l01-b01, whose escapes noted the seagrass at 22,760 to 26,440, was shot at 35,600.
 
 The seagrass banks are gone where they fired, but the held escapes of lane 7 are another shape, wall 2.
 
