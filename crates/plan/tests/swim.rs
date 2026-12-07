@@ -665,3 +665,35 @@ fn a_shut_cell_holding_a_pool_back_is_not_dug_up_into() {
         notes(&p)
     );
 }
+
+/// Issue 176 (race 47744845996 lane 1 bot 6, beached-wreck; `why --at 39250`, probe
+/// 47938627409): a frozen sea, ice at y 62 over the water, the body risen to the ice, feet at
+/// 60.2, the eye (61.82) under a source's fill line (61.89) for good. The guard fired at 99 air
+/// and did nothing it noted until the body drowned. Here: water (6 to 10, 55 to 61, 6 to 10)
+/// under ice at y 62, air over it; the guard must dig the ice over the head.
+#[test]
+fn under_sea_ice_the_guard_digs_the_ice_over_the_head() {
+    let mut w = world([8.5, 60.2, 8.5]);
+    for x in 6..=10 {
+        for z in 6..=10 {
+            for y in 55..=61 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+            set(&mut w, (x, 62, z), BlockKind::Ice);
+            set(&mut w, (x, 63, z), BlockKind::Air);
+        }
+    }
+    wet(&mut w);
+    w.player.air = Some(99);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for _ in 0..40 {
+        let c = p.step(&w);
+        let _ = c;
+        let _ = p.take_acts();
+    }
+    assert!(
+        noted(&p, "air: dig up out of the water at (8, 62, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+}
