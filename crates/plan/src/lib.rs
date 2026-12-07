@@ -924,6 +924,14 @@ pub struct Plan {
     pub surface_target: Option<Cell>,
     #[serde(default)]
     pub surface_tries: u8,
+    /// Where the climb's headings were all refused (#193): the tries are per place, so they
+    /// begin again once the bot stands `SURFACE_PLACE_SPAN` from there.
+    #[serde(default)]
+    pub surface_spent_at: Option<Cell>,
+    /// Rungs the server refused, with the tick (#193): no walk lays a ladder there for
+    /// `UNLADDERED_TICKS`, so a heading turned does not plan the same refused rung again.
+    #[serde(default)]
+    pub unladdered: BTreeMap<Cell, u64>,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -1404,6 +1412,8 @@ impl Plan {
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
+            surface_spent_at: None,
+            unladdered: BTreeMap::new(),
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -2515,13 +2525,31 @@ impl Plan {
                 TaskStatus::Running,
             ),
             Task::ToLog(walk) | Task::Explore(walk) => {
+                // #193: the rungs refused lately are no walk's to lay (`Cells::unladdering`).
+                self.unladdered
+                    .retain(|_, at| tick.saturating_sub(*at) < UNLADDERED_TICKS);
+                if !walk.more.no_ladder.iter().eq(self.unladdered.keys()) {
+                    walk.more.no_ladder = self.unladdered.keys().copied().collect();
+                }
                 let out = walk.step(w, tick);
+                let refused = walk.more.refused_rung.take();
                 // A walk's bridge move lays blocks: its acts are sent and each block laid is
                 // written to the ledger (docs/problems/nether-walk.md).
                 let (acts, said) = walk.take_out();
                 self.acts.extend(acts);
                 for (what, why) in said {
                     self.note(tick, what, why);
+                }
+                if let Some(c) = refused {
+                    self.unladdered.insert(c, tick);
+                    self.note(
+                        tick,
+                        format!("rung refused at {c:?}: no ladder laid there"),
+                        format!(
+                            "for {UNLADDERED_TICKS} ticks; {} rungs refused in all",
+                            self.unladdered.len()
+                        ),
+                    );
                 }
                 out
             }
@@ -5806,6 +5834,29 @@ impl Plan {
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
     fn stairs_to_surface_for(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
         let (fx, fy, fz) = path::feet_cell(w.body?.pos);
+        // The tries are per place (#193): spent here, none; spent elsewhere, a fresh round.
+        if self.surface_tries >= SURFACE_TRIES {
+            match self.surface_spent_at {
+                None => {
+                    self.surface_spent_at = Some((fx, fy, fz));
+                    return None;
+                }
+                Some(at) if !surface_place_new(at, (fx, fy, fz)) => return None,
+                Some(at) => {
+                    self.note(
+                        tick,
+                        "surface: tries again from a new place".to_owned(),
+                        format!(
+                            "{SURFACE_TRIES} ways up refused at {at:?}, now at {:?}",
+                            (fx, fy, fz)
+                        ),
+                    );
+                    self.surface_tries = 0;
+                    self.surface_target = None;
+                    self.surface_spent_at = None;
+                }
+            }
+        }
         for _ in 0..2 {
             let live = self
                 .surface_target
@@ -5820,6 +5871,7 @@ impl Plan {
                         self.surface_tries += 1;
                     }
                     if self.surface_tries >= SURFACE_TRIES {
+                        self.surface_spent_at = Some((fx, fy, fz));
                         return None;
                     }
                     let (dx, dz) =
@@ -9052,6 +9104,26 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// Blocks (largest axis) from where every heading up was refused before the tries begin again
+/// (#193): one chunk's width, so the first steps of the new fan are cut in other rock. Race
+/// 47695350599's rs-l00-b01 spent its 8 at (96, 36, 162), then explored at y 10, 40 to 90
+/// blocks off, for 25,000 ticks with no climb tried again.
+pub const SURFACE_PLACE_SPAN: i32 = 16;
+/// Ticks a refused rung's cell is no walk's to lay a ladder in (#193): five minutes, many
+/// times the 80 ticks of a walk refused there, short enough that a mob or an item that
+/// stood in the way has gone. Race 47777181512's rs-l00-b00 was refused (50, 52, 273) on 40
+/// walks in a row.
+pub const UNLADDERED_TICKS: u64 = 6000;
+
+/// A place the climb's tries begin again from (#193): `SURFACE_PLACE_SPAN` or more off where
+/// they were spent, on the largest axis.
+pub fn surface_place_new(spent: Cell, now: Cell) -> bool {
+    (now.0 - spent.0)
+        .abs()
+        .max((now.1 - spent.1).abs())
+        .max((now.2 - spent.2).abs())
+        >= SURFACE_PLACE_SPAN
+}
 /// Places the climb to the surface before the cast is tried from, each after a walk away, before
 /// the bot goes to the cast as it is (fortress-search.md wall 11): three, a walk of up to 48
 /// blocks each, so a pocket, a pool or one bad rock face does not decide the Nether's food.
