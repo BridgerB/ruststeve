@@ -5,8 +5,8 @@ type: reference
 tags: [plan, inventory, keep, junk, drop, ledger]
 aliases: [keep.toml, keep table, plan::keep, Keep::rank, Rank, junk list, junk drop, drop rule, want line, dropped-then-wanted, least needed first, keep::Context]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@cad0bcdf
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@f1f941ae
 sourceRefs:
   - "ruststeve:config/keep.toml#name = \"string\""
   - "ruststeve:crates/plan/src/keep.rs#pub fn rank(&self, kind: ItemKind, held: i32, reached: Option<Stage>, ctx: &[Context]) -> Rank {"
@@ -52,6 +52,7 @@ Issue 77. A nearly full pack (fewer than `JUNK_FREE_SLOTS`, six, main slots free
   - `stronghold_aim`: the [stronghold] list. The race aim in the overworld with an eye held or the room known.
   - `fortress_tunnel`: the [fortress_way] list (Q11). The Nether's home leg once the tunnel has begun.
   - `home_leg`: Q8. The Nether's home leg with the top-up over and the tunnel not begun. Netherrack keeps 192 and basalt 64 (`home::NETHERRACK_KEPT`, `BASALT_KEPT`) as rows.
+  - `nether_out` (fx-nether, docs/problems/fortress-search.md wall 22): the first widening. The Nether with the ender phase not yet Home. Netherrack keeps 128, basalt 64 and nether bricks 64; the Nether's leftovers (soul soil and sand, roots, wart blocks, nylium, fungus, gold nuggets, quartz) are surplus. Before it no row named netherrack on the way out, so the tunnels filled the pack (the far-stronghold fortress snapshot: 1,024 netherrack, 0 free slots) and the tool reserve, which waits for a free slot, left every bot of three races digging 35,000 ticks with no pickaxe. Its drops read `...; always+nether_out` in the ledger.
   - For a kind, the first context in that order that holds and has a row counts: the old lists' find-first order, so survival's gravel 16 shadows the fortress list's 0.
 - **Kept in step**: goals.toml keeps its junk lists. `junk_place` and the stone pressing still read them. The full-pack wait in `nether_task` (up to `FULL_WAIT_TICKS`) holds only while the drop rule itself has a stack to drop (`Plan::drop_due`, set by `equip`; issue 85, docs/problems/potions.md wall 28: the goals.toml list counted the bed's wool, which `bed_keep_wool` keeps, and race 47511076420's bots stood with no task beside a blaze spawner). Each full spell notes "full pack: tasks wait for the junk drop" or "full pack: no wait, nothing the keep rule drops". `the_rows_are_the_old_junk_lists` holds keep.toml's counts equal to those lists, as `Plan::equip` composed them, in every context and at every stage. Change both files together.
 - **Compiled in**: keep.toml is `include_str!`'d (commit-pinned like the code) and parsed into `Plan::keep` at construction. An edit needs a rebuild, unlike goals.toml, which the shell reads. A table that does not parse is never an empty table, because an empty table would drop nothing and fill the pack. The drop rule falls back to the goals.toml lists and notes `keep table unreadable: <error>` once. The parse test makes that path unreachable for the committed file.
