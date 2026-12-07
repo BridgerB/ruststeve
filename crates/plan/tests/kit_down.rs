@@ -363,7 +363,11 @@ fn own_way_records_the_climb_from_the_room_and_its_top() {
         "{:#?}",
         notes(&p)
     );
-    // Out under the sky on the rock's top: the top is where the climb came out.
+    // Out under the sky on the rock's top (the stage's ceiling opened over the column): the top
+    // is where the climb came out.
+    for y in 64..=120 {
+        set(&mut w, (1600, y, -21), BlockKind::Air);
+    }
     teleport(&mut w, [1600.5, 64.0, -20.5]);
     let _ = p.end_portal_task(&w, 200);
     assert_eq!(
