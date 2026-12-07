@@ -511,3 +511,157 @@ fn a_swim_back_down_a_step_centres_the_body_over_it() {
         notes(&p)
     );
 }
+
+/// Issue 176's deep sealed pool: water x 6 to 8, y 40 to 52, z 7 to 9 under the stone (y 53
+/// up), and a cave at its floor, (8, 40, 10 to 13) water under (8, 41, 10 to 13) air (race
+/// 47701700122 lane 0 bot 7: an aquifer y 31 to 45 roofed at 46, its cave's air at y 32 to 33).
+fn deep_sealed_pool(pos: [f64; 3]) -> World {
+    let mut w = world(pos);
+    for x in 6..=8 {
+        for y in 40..=52 {
+            for z in 7..=9 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+    for z in 10..=13 {
+        set(&mut w, (8, 40, z), BlockKind::Water);
+        set(&mut w, (8, 41, z), BlockKind::Air);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w
+}
+
+/// The body in water to over the eyes (what the physics says once it steps).
+fn wet(w: &mut World) {
+    if let Some(b) = w.body.as_mut() {
+        b.in_water = true;
+        b.eye_in_water = true;
+        b.on_ground = false;
+    }
+}
+
+#[test]
+fn under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave() {
+    // Bot 7 began a swim back of 13 cells at 219 air; the budget the air gives fell faster than
+    // it sank, the guard let go and the escape swam it back up, to drown digging the roof. Here
+    // the air falls a point a tick under water and comes back 4 a tick out of it, as on the
+    // server; the body must reach the cave's air without a drown hit.
+    let mut w = deep_sealed_pool([8.5, 51.0, 8.5]);
+    w.player.air = Some(219);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..600 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        let air = w.player.air.unwrap_or(300);
+        w.player.air = Some(if body.eye_in_water {
+            air - 1
+        } else {
+            (air + 4).min(300)
+        });
+        if !body.eye_in_water && body.pos[2] > 10.0 && body.pos[1] < 42.0 {
+            out = Some(tick);
+            break;
+        }
+        assert!(
+            air > -20,
+            "drowned at {:?} on tick {tick}: {:?}",
+            body.pos,
+            notes(&p)
+        );
+    }
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 40, 10)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        !noted(&p, "air: dig up out of the water"),
+        "{:?}",
+        notes(&p)
+    );
+    // Let sink, a body drifts down 0.025 a tick (water's gravity, 0.005, over its drag): read
+    // with `why` on bot 7, 43.53 to 41.55 from 16680 to 16760. Eleven cells that way are 440
+    // ticks, more than the air; the sneak's pull makes it a few dozen.
+    eprintln!("out at {out:?}, air {:?}", w.player.air);
+    assert!(
+        out.is_some_and(|t| t < 200),
+        "still under at {:?} with air {:?} (out at {out:?}): {:?}",
+        w.body.map(|b| b.pos),
+        w.player.air,
+        notes(&p)
+    );
+}
+
+#[test]
+fn on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up() {
+    // Bot 7's escape began on its cave's flooded floor at full air and rose 12 cells to the
+    // roof. Here the escape alone, on the pool's floor beside the cave: no jump, the press is
+    // toward the cave, and the refusal is noted.
+    let mut w = deep_sealed_pool([8.5, 40.0, 8.5]);
+    wet(&mut w);
+    let mut e = plan::escape::Escape::new(plan::escape::TrapKind::Water, &w, 0);
+    let (c, _) = e.step(&w, 0);
+    assert!(!c.jump, "{c:?}");
+    assert!(c.forward, "{c:?}");
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: water shut overhead, no rise"),
+        "{:?}",
+        e.notes
+    );
+    // Open water over the head: the rise is the escape's as before.
+    let mut w = world([8.5, 60.0, 8.5]);
+    for y in 60..=63 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    wet(&mut w);
+    let mut e = plan::escape::Escape::new(plan::escape::TrapKind::Water, &w, 0);
+    let _ = e.step(&w, 0);
+    assert!(e.notes.is_empty(), "{:?}", e.notes);
+}
+
+#[test]
+fn a_shut_cell_holding_a_pool_back_is_not_dug_up_into() {
+    // Race 47701700122 lane 0 bot 2: its escape sealed (-64, 34, 150) under an aquifer; 100
+    // ticks later the guard, roofed at 278 air, dug that seal out and the pool came in over the
+    // head. Here: the shaft (8, 50 to 51, 8) of water, the stone (8, 52, 8) over it, a pool
+    // (8, 53 to 55, 8) over that; the tunnel (8, 50, 9) water under (8, 51, 9) air.
+    let mut w = world([8.5, 50.0, 8.5]);
+    for y in [50, 51, 53, 54, 55] {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    set(&mut w, (8, 50, 9), BlockKind::Water);
+    set(&mut w, (8, 51, 9), BlockKind::Air);
+    // At 278 air the guard does not fire early: the cell it would fire to dig is never dug, and
+    // fired, it only fought the escape (race 47718759350 lane 0 bot 0, 2,260 firings).
+    w.player.air = Some(278);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(!noted(&p, "air: head out of the water"), "{:?}", notes(&p));
+    // The air short: the seal stays, the tunnel is swum back to.
+    w.player.air = Some(90);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(
+        noted(&p, "air: no dig up, water over (8, 52, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 9)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        !noted(&p, "air: dig up out of the water"),
+        "{:?}",
+        notes(&p)
+    );
+}
