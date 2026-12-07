@@ -679,3 +679,47 @@ fn breaches_from_one_place_refuse_the_brick_s_area() {
         "{n:#?}"
     );
 }
+
+/// fx-nether, fortress-search.md wall 21 (race 47726290416): a bot resumed at a fortress with
+/// every main slot full (netherrack) and the iron and wood of one shield. The shield's first
+/// craft would fail StaleWindow with no slot for its result; a stack of the Nether's blocks is
+/// dropped first.
+#[test]
+fn a_full_pack_drops_netherrack_before_the_shield() {
+    let s = Stage::over((-8, 8), (-8, 8), 59, 70);
+    let mut w = load(&s, [0.5, 60.0, 0.5]);
+    for slot in 9..=44 {
+        w.inventory.slots.insert(slot, (ItemKind::Netherrack, 64));
+    }
+    w.inventory.slots.insert(9, (ItemKind::RawIron, 1));
+    w.inventory.slots.insert(10, (ItemKind::OakLog, 3));
+    w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(12, (ItemKind::Furnace, 1));
+    w.inventory.slots.insert(13, (ItemKind::Coal, 4));
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut acts = Vec::new();
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+        acts.extend(p.take_acts());
+    }
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("shield: a main slot freed: drop Netherrack from slot")),
+        "{n:#?}"
+    );
+    assert!(
+        acts.iter().any(|a| matches!(
+            a,
+            world::Act::Click {
+                button: 1,
+                mode: 4,
+                ..
+            }
+        )),
+        "{acts:?}"
+    );
+}
