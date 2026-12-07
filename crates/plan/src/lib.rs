@@ -8436,11 +8436,26 @@ fn roofed_below(w: &World, top_y: i32) -> bool {
     climb_to_log(fy, top_y, roof)
 }
 
-/// Whether a nether-brick cell on record is a floor of the fortress: the two cells over it pass
-/// sight (air, no lava), so a body stands on it (fortress-search.md wall 23). A pillar's brick
-/// has a brick over it; its top is the deck it holds up, itself a floor.
+/// Whether a nether-brick cell on record is a floor of the fortress (fortress-search.md wall 23):
+/// open on top (`open_brick`), and so are at least two of its four neighbours on the level, as on
+/// a bridge's deck or a corridor's floor (three wide). A pillar's brick has a brick over it. A
+/// roof's rail (bricks between fences, one wide) is no floor: a bot sent to one at
+/// (-175, 68, -240) climbed onto it and stood there 38,000 ticks, its every step off refused
+/// (race 47858444506 b03).
 pub fn fortress_floor(w: &World, (x, y, z): Cell) -> bool {
-    (1..=2).all(|d| memory::sight::passes(w.state_at(world::BlockPos::new(x, y + d, z))))
+    open_brick(w, (x, y, z), false)
+        && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .filter(|(dx, dz)| open_brick(w, (x + dx, y, z + dz), true))
+            .count()
+            >= 2
+}
+
+/// The two cells over `c` pass sight (air, no lava); with `brick`, `c` is itself a nether brick.
+fn open_brick(w: &World, (x, y, z): Cell, brick: bool) -> bool {
+    let at = |y| w.state_at(world::BlockPos::new(x, y, z));
+    (!brick || at(y).and_then(data::block_of_state) == Some(data::BlockKind::NetherBricks))
+        && (1..=2).all(|d| memory::sight::passes(at(y + d)))
 }
 
 fn climb_to_log(feet_y: i32, log_y: i32, roof: Option<data::BlockKind>) -> bool {

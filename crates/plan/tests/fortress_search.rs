@@ -358,14 +358,22 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
 }
 
 /// Fortress-search.md wall 23: a pillar of bricks 14 off (x 12, z 6, y 57 to 69, its top under
-/// the roof) and a deck floor farther (x 20 to 40 at y 56, open over it), all seen. The corridor
-/// walk goes to the deck's floor, not the nearer pillar (the far-stronghold bots walked the
-/// pillars under the deck 40,000 ticks, the spawners 100 blocks along it).
+/// the roof), a roof's rail 12 off (x 12, y 57, bricks at z -6, -4, -2 between fences), and a deck
+/// floor farther (x 20 to 40 at y 56, three wide, open over it), all seen. The corridor walk goes
+/// to the deck's floor, not the nearer pillar or rail (the far-stronghold bots walked the pillars
+/// under the deck 40,000 ticks, the spawners 100 blocks along it; sent to a rail's brick, a bot
+/// stood on it to the cap).
 #[test]
 fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
     let mut s = Stage::over((-8, 48), (-8, 12), 56, 70);
     s.bricks((20, 40), (56, 56), (-1, 1));
     s.bricks((12, 12), (57, 69), (6, 6));
+    for z in [-6, -4, -2] {
+        s.set((12, 57, z), data::BlockKind::NetherBricks);
+    }
+    for z in [-5, -3] {
+        s.set((12, 57, z), data::BlockKind::NetherBrickFence);
+    }
     let mut w = load(&s, [0.5, 57.0, 0.5]);
     let state = data::BlockKind::NetherBricks
         .info()
@@ -389,9 +397,13 @@ fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
     for y in 57..=69 {
         see((12, y, 6));
     }
+    for z in [-6, -4, -2] {
+        see((12, 57, z));
+    }
     assert!(plan::fortress_floor(&w, (20, 56, 0)));
     assert!(!plan::fortress_floor(&w, (12, 60, 6)));
     assert!(!plan::fortress_floor(&w, (12, 69, 6)));
+    assert!(!plan::fortress_floor(&w, (12, 57, -4)));
     let mut p = searcher();
     let t = p.spawner_task(&w, 0);
     let n = notes(&p);
