@@ -64,7 +64,7 @@ fn cave(blocks: i32) -> World {
     }
     if blocks > 0 {
         w.step(&Event::Packet(S2c::SetPlayerInventory {
-            slot: 36,
+            slot: 0,
             item: Slot::Item {
                 item: ItemKind::Cobblestone.id(),
                 count: blocks,
