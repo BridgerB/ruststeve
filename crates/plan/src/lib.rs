@@ -6127,11 +6127,18 @@ impl Plan {
         {
             self.pressed += 1;
             self.press_task = true;
+            // fx-gear (#207): a press past the first stack of furnaces, noted apart to be counted.
+            let furnaces = craft::count(w, data::ItemKind::Furnace);
+            let what = if furnaces >= 64 {
+                format!("press stone past a stack of furnaces at the table {t:?}")
+            } else {
+                format!("press stone into a furnace at the table {t:?}")
+            };
             self.note(
                 tick,
-                format!("press stone into a furnace at the table {t:?}"),
+                what,
                 format!(
-                    "{} stone held over the junk keep, {} pressed so far",
+                    "{} stone held over the junk keep, {} pressed so far, {furnaces} furnaces held",
                     stone_over_keep(w, &table.survival),
                     self.pressed
                 ),
@@ -8759,10 +8766,20 @@ fn content_waited(c: &Craft) -> String {
     )
 }
 
-/// The furnace recipe, when eight stone over the keep are held and fewer than 64 furnaces
-/// (one slot): junk pressed eight to one (overworld-leg wall 12).
+/// Stacks of furnaces the press fills at most. One was the old bound: race 47819125662 had three
+/// bots at the gear stage with 64 furnaces and ~400 stone loose in seven slots, a full pack
+/// whose drops came back, every craft failing to "stuck" (docs/problems/full-pack.md wall 2).
+/// A stack of furnaces holds 512 stone; four keep the pack's slots for the kit.
+const PRESS_STACKS: i32 = 4;
+
+/// The furnace recipe, when eight stone over the keep are held: junk pressed eight to one
+/// (overworld-leg wall 12). Into a stack of furnaces begun at any count; a new stack (a slot)
+/// only for `PRESS_AT` stone over the keep, which it empties a slot of; `PRESS_STACKS` at most.
 fn press_recipe(w: &World, rules: &make::SurvivalRules) -> Option<&'static data::types::Recipe> {
-    if stone_over_keep(w, rules) < 8 || craft::count(w, data::ItemKind::Furnace) >= 64 {
+    let over = stone_over_keep(w, rules);
+    let furnaces = craft::count(w, data::ItemKind::Furnace);
+    let room = furnaces < 64 || furnaces % 64 != 0 || over >= PRESS_AT;
+    if over < 8 || furnaces >= PRESS_STACKS * 64 || !room {
         return None;
     }
     data::generated::recipes::RECIPES

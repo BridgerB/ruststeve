@@ -317,4 +317,42 @@ mod tests {
         }));
         assert!(!is_drop(&Act::DropOne));
     }
+
+    /// The press goes on past one stack of furnaces (docs/problems/full-pack.md wall 2): a stack
+    /// begun takes any eight stone; a new stack wants a full stack of stone over the keep; four
+    /// stacks at most.
+    #[test]
+    fn the_press_goes_past_one_stack_of_furnaces() {
+        let goals: crate::make::Goals =
+            toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+        let t = crate::make::Table::new(&goals).unwrap();
+        let keep = crate::stone_over_keep(&World::new(), &t.survival);
+        let mut w = World::new();
+        let held = |w: &mut World, furnaces: i32, stone: i32| {
+            w.inventory.slots.clear();
+            let mut slot = 9;
+            for (k, mut n) in [
+                (ItemKind::Furnace, furnaces),
+                (ItemKind::CobbledDeepslate, stone),
+            ] {
+                while n > 0 {
+                    w.inventory.slots.insert(slot, (k, n.min(64)));
+                    n -= 64;
+                    slot += 1;
+                }
+            }
+        };
+        // The old bound: 64 furnaces and 400 stone loose, no press. Now: a second stack.
+        held(&mut w, 64, 400);
+        assert!(crate::press_recipe(&w, &t.survival).is_some());
+        // A stack begun takes eight over the keep.
+        held(&mut w, 65, -keep + 8);
+        assert!(crate::press_recipe(&w, &t.survival).is_some());
+        // A full stack of furnaces and fewer than PRESS_AT over: no new slot spent.
+        held(&mut w, 128, -keep + 40);
+        assert!(crate::press_recipe(&w, &t.survival).is_none());
+        // Four stacks: done.
+        held(&mut w, 256, 400);
+        assert!(crate::press_recipe(&w, &t.survival).is_none());
+    }
 }
