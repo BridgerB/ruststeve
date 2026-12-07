@@ -13,7 +13,9 @@ use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, World};
 
 fn table() -> Arc<plan::make::Table> {
-    let goals: plan::make::Goals = toml::from_str(bow_kit::GOALS_TOML).unwrap();
+    let mut goals: plan::make::Goals = toml::from_str(bow_kit::GOALS_TOML).unwrap();
+    // These tests walk typecraft's look points (`[end_kit] bow_points`): the off arm (fx-late).
+    goals.end_kit.own_way = false;
     Arc::new(plan::make::Table::new(&goals).unwrap())
 }
 

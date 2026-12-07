@@ -5,7 +5,7 @@ type: reference
 tags: [plan, overworld, stronghold, travel, stairs, tunnel]
 aliases: [overland, overland_task, stronghold_task, Room, room_of, stand_target, portal room, infested]
 status: draft
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-06
 verifiedAgainst: ruststeve@5b0cdba2
 sourceRefs:
   - "ruststeve:crates/plan/src/overland.rs#pub fn overland_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
@@ -37,7 +37,7 @@ Issue 19 (#24), parts e and f: from the overworld surface with the eyes' fix in 
 - **Huts**: under `DUSK_MARGIN` to dusk, or under the danger line with a way to heal, a hut (`cover::hut_block`) and a wait; a held furnace is put down first when raw meat is held, and the meat is cooked inside (`cook_held`); the wall on the fix's side is dug to leave. In a hut nothing is dropped (the junk list is empty), and the hut is built of `HUT_JUNK` (dirt, andesite, basalts, soul soil and the like) first.
 - **Stuck legs**: after `TUNNEL_AFTER` 2 refused leg walks in a row the leg goes by `tunnel_toward` (race 45747459284 lane 0, in a hollow 17,000 ticks); a far walk that dies within 8 expansions digs a wall toward the leg, else any side (race 45725479883: a hut wider than its exit).
 - **A throw's walk point** is reached within `leg_reach`; after `WAY_WAIT` 600 at the spot with no fix the spot moves 20 east, south, west, north in turn, 4 times at most.
-- **The End kit's wood** (issue 20c, [[end-portal]]): with frames seen and no log in reach, the overland's legs go to the nearest log on record or `[end_kit] wood_points`.
+- **The End kit's wood** (issue 20c, [[end-portal]]): with frames seen and no log in reach, the overland's legs go to the nearest log on record or the look points (`LOOK_RING` round the run's own stairs top with `[end_kit] own_way`, else `wood_points`).
 - Ledger: "overland leg N: X blocks to the fix (err E), health H, food F, eyes K", "overland turned", "overland ocean ahead", "overland hut N (night|hurt)", "overland arrived at the fix", "overland over: frames seen".
 
 ## The stronghold (`crates/plan/src/stronghold.rs`)

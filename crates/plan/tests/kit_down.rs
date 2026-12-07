@@ -14,8 +14,10 @@ use world::{Event, World};
 fn table() -> std::sync::Arc<plan::make::Table> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("goals.toml: {e}"));
-    let goals: plan::make::Goals =
+    let mut goals: plan::make::Goals =
         toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    // These tests walk typecraft's way (`[end_kit] way`): the off arm's path (fx-late).
+    goals.end_kit.own_way = false;
     std::sync::Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
 }
 
@@ -325,3 +327,77 @@ fn with_the_shears_iron_held_under_the_surface_the_search_shafts_up() {
     assert_eq!(count(&p, "end kit: the shears' iron held at"), 1, "{n:#?}");
     assert_eq!(count(&p, "end kit: legs toward"), 0, "{n:#?}");
 }
+
+// >>> fx-late (docs/problems/seeds.md wall 5): the run's own way, recorded as it is climbed and
+// walked back down; no `typecraft` point read.
+
+/// The config's table as it is: `[end_kit] own_way = true`.
+fn table_own() -> std::sync::Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let goals: plan::make::Goals =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    assert!(goals.end_kit.own_way, "the config reads the run's own way");
+    std::sync::Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+}
+
+fn own(phase: KitPhase) -> Plan {
+    let mut p = Plan::with_table(Aim::Race, table_own());
+    p.end_portal.begun = true;
+    p.end_portal.phase = phase;
+    p
+}
+
+#[test]
+fn own_way_records_the_climb_from_the_room_and_its_top() {
+    // In the corridor by the room: the climb's first point is the feet's cell.
+    let mut w = world([1621.5, 18.0, -35.5]);
+    let mut p = own(KitPhase::Up);
+    let _ = p.end_portal_task(&w, 100);
+    assert_eq!(count(&p, "end kit: own way point 0"), 1, "{:#?}", notes(&p));
+    assert_eq!(p.end_portal.own_way.len(), 1, "{:?}", p.end_portal.own_way);
+    // Nothing of typecraft's way read: no way point 1 to 8 walked to.
+    assert_eq!(
+        count(&p, "end kit: up its own way to point"),
+        0,
+        "{:#?}",
+        notes(&p)
+    );
+    // Out under the sky on the rock's top: the top is where the climb came out.
+    teleport(&mut w, [1600.5, 64.0, -20.5]);
+    let _ = p.end_portal_task(&w, 200);
+    assert_eq!(
+        count(&p, "end kit: own way's top at"),
+        1,
+        "{:#?}",
+        notes(&p)
+    );
+    assert_eq!(p.end_portal.own_top, Some((1600, 64, -21)));
+}
+
+#[test]
+fn own_way_down_walks_the_recorded_points_to_the_room() {
+    let mut w = world([1621.5, 18.0, -35.5]);
+    let mut p = own(KitPhase::Down);
+    p.end_portal.own_way = vec![(1621, 18, -36), (1600, 30, -36)];
+    p.end_portal.own_top = Some((1600, 64, -21));
+    let _ = p.end_portal_task(&w, 100);
+    assert_eq!(count(&p, "end kit: down at point 0"), 1, "{:#?}", notes(&p));
+    assert_eq!(count(&p, SPENT), 1, "{:#?}", notes(&p));
+    let _ = &mut w;
+}
+
+#[test]
+fn own_way_with_nothing_recorded_is_spent_at_once() {
+    // A bot resumed on the way down with no climb of its own on record: the stronghold's way.
+    let w = world([1600.5, 40.0, -20.5]);
+    let mut p = own(KitPhase::Down);
+    let _ = p.end_portal_task(&w, 100);
+    assert_eq!(
+        count(&p, "end kit: down its own way from point"),
+        0,
+        "{:#?}",
+        notes(&p)
+    );
+}
+// <<< fx-late

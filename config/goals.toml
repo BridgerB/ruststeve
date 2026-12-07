@@ -1322,6 +1322,11 @@ way_up = [1608, 63, -32]
 # down legs 7 to 2 at ticks 46,180 to 44,120, and the tunnel's start at (1609, 23, -38), tick 49,480)
 # and the tunnel's end at the room's wall, (1620, 17, -36) at tick 53,460.
 way = [[1620, 17, -36], [1609, 23, -38], [1602, 27, -38], [1596, 33, -38], [1590, 39, -38], [1596, 45, -38], [1602, 51, -38], [1608, 57, -38]]
+# The run's own way (fx-late, docs/problems/seeds.md wall 5): the way up is the one this run climbs
+# (recorded a point each 6 blocks risen, and its top where it comes out under the sky), the way down
+# walks it back, and the look points ring its top. way_up, way, wood_points and bow_points are
+# typecraft's own (race 45800967549 lane 4) and are read only with own_way = false (the off arm).
+own_way = true
 # Walks to one way point before it is skipped (a walk ends at its timeout, a partial route, or a
 # fight with the spawner's silverfish cutting it; the frontier bot fought 10 in its first 800 ticks).
 up_walks = 3

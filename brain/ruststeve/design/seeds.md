@@ -5,7 +5,7 @@ type: reference
 tags: [seeds, worlds, race, relay, measurement, generalising]
 aliases: [seeds.toml, xtask seeds, xtask seed, server --seed, level-seed, race seed, typecraft, seed coupling, known geography]
 status: verified
-lastUpdated: 2026-12-03
+lastUpdated: 2026-12-06
 verifiedAgainst: ruststeve@46b17553
 sourceRefs:
   - "ruststeve:crates/results/src/config.rs#pub struct Seeds {"
@@ -61,7 +61,7 @@ The win's lineage put the world's own geography into the bot, under Bridger's 20
 - `plan::arrival::FOOD_POINT`, the `typecraft` stronghold;
 - `[pearls] travel_way` and `hunt_point`, that world's warped forest (gen-g4, 2026-12-03: `travel_way` is empty and `hunt_point_seen` picks the point from the forests seen; judge pending);
 - `[home] way`, `portal` and `bridges`, that lineage's Nether route;
-- `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room;
+- `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room (fx-late, 2026-12-06: read only with `own_way = false`; the run records its own way, and the look points ring its top);
 - `config/end.toml`'s `[[spike]]` rows, read as geography by `bot::end_spikes`.
 
 - `plan::end::BRIDGE_FLOOR`, the height of typecraft's island lip.

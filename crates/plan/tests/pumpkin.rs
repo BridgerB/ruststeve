@@ -16,7 +16,10 @@ use world::{Act, Event, World};
 
 fn table() -> std::sync::Arc<plan::make::Table> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
-    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut goals: plan::make::Goals =
+        toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    // These tests stand at typecraft's stairs (`[end_kit] way_up`): the off arm's path (fx-late).
+    goals.end_kit.own_way = false;
     std::sync::Arc::new(plan::make::Table::new(&goals).unwrap())
 }
 
