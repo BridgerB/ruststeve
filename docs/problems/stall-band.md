@@ -21,3 +21,13 @@ Owner: fx-stall. The two signatures below, each with its cause read from the rec
 **Cause.** `Place::wall` digs a wall beside the feet for room, but only one `stairs::refusal` admits, and that refuses any cell with a falling block over it (the tunnel rule against sand burying the head). In a sand pocket every wall has sand over it. A wall beside the body is never walked into, so the sand that falls in harms nothing: it only needs digging again.
 
 **Fix.** `Place::wall` uses `stairs::refusal_unfalling` (the refusal without the falling-block rule) and digs a wall under falling blocks again as the sand falls in, up to `MAX_FALLING_DIGS` (6) counted apart from `MAX_CLEARED`. Ledger note `place: room dug under falling blocks (<n> digs)` when the place is done. Tests: `place_room.rs`.
+
+## #195 `gear|no-progress|place`: a furnace left open
+
+**Needs.** A place with its block in the pack puts it down.
+
+**Last recorded failure.** Not reproduced as no-progress from its snapshot on main 2bebb32c (race 47781902570, 0/8 under cap 36,000), but `rs-l01-b00` there ran the same stall: "smelt collect dropped: stalled" at 28,840, then three places of its table, each "place stalled (no progress for 1200 ticks)", with no other ledger line, until the cap. The original cases (race 47722087854 `rs-l04-b04`) ran it to no-progress the same way after a stalled smelt collect.
+
+**Cause.** The why probe 47794622466 (`why` now prints the window, the click in flight and the cursor) shows the furnace window open (id 36, menu 14, at (-565, -2, -424)) from 28,800 to past 33,000, no click in flight. Every hand-swap waits while a window is open (`hold::toward`), so the place's hold of its table waited every tick. Eat (issue 85 wall 19) and defend (171) each close a window left open; the place did not.
+
+**Fix.** The place's dispatch closes a window left open (no click in flight) before stepping, noted `place: a window left open closed`. Test: `place_room::a_place_closes_a_window_left_open_before_it_holds_the_block`. The smelt collect that leaves the window open is not changed here.

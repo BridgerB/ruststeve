@@ -131,3 +131,38 @@ fn the_opened_wall_takes_the_table() {
         "{act:?}"
     );
 }
+
+/// fx-stall (#195): race 47781902570's rs-l01-b00 left a furnace open when a smelt's collect was
+/// cut (window 36, menu 14), and its table's place waited on the hand 1,200 ticks at a time. A
+/// place with a window open and no click in flight closes it first, noted.
+#[test]
+fn a_place_closes_a_window_left_open_before_it_holds_the_block() {
+    let mut w = sand_pocket();
+    w.window = Some(world::Window {
+        id: 36,
+        menu: 14,
+        size: 39,
+        ..world::Window::default()
+    });
+    let mut p = plan::Plan::new(plan::Aim::Table);
+    p.task = plan::Task::Place(plan::place::Place::new(BlockKind::CraftingTable, 100).unwrap());
+    w.ticks = 100;
+    let _ = p.step(&w);
+    let acts = p.take_acts();
+    assert!(acts.contains(&world::Act::CloseWindow), "{acts:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "place: a window left open closed"),
+        "{:#?}",
+        p.events
+    );
+    // The window gone: the place goes on (a wall under sand dug for room).
+    w.window = None;
+    w.ticks = 101;
+    let _ = p.step(&w);
+    assert!(
+        !p.take_acts().contains(&world::Act::CloseWindow),
+        "closed only while one is open"
+    );
+}

@@ -2515,6 +2515,20 @@ impl Plan {
                 self.after_craft(w, status, tick);
                 return c;
             }
+            // fx-stall (#195): a placing never uses a window, and every hand-swap waits while one is
+            // open (`hold::toward`). Race 47781902570's rs-l01-b00 cut a smelt's collect with the
+            // furnace open (window 36, menu 14, open from 28,800 past 33,000: why probe
+            // 47794622466); its table's place then stalled 1,200 ticks at a time, three times.
+            Task::Place(_) if w.window.is_some() && w.click.is_none() => {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "place: a window left open closed".to_owned(),
+                    format!("window {id}, menu {menu}: the block cannot be held with it open"),
+                );
+                return Controls::default();
+            }
             Task::Place(p) => {
                 let (act, status) = p.step(w, tick);
                 let look = p.bucket_look(w);
