@@ -31,3 +31,21 @@ A bot in a dead end with a creeper that does not come on stops retreating into t
 ## Last recorded failure
 
 rs-l06-b09, race 47626280828, d0f47a39: 7,540 ticks of retreat, then the explosion.
+
+## Evidence (b34b7fa4, Dec 6)
+
+Each race lane is one server world shared by its 14 bots, so one creeper decides an arm; arms on the same snapshot are separate world draws.
+
+Far-fortress gear snapshot (race-47626280828 lane 2, the world where the cause bites), 14 bots, cap 72000:
+
+| arm | creeper-retreat ticks | retreats of 1200+ ticks | ended NoProgress in a defend | creeper deaths | standoff left / hold broken |
+|---|---|---|---|---|---|
+| main 688c29b7, race 47685903856 | 210,720 | 26 in 8 bots | 8 (7 on a creeper) | 2 | - |
+| main + #168, race 47685907144 | 138,060 | 16 in 10 bots | 6 (5 on Creeper 1388) | 0 | - |
+| fix b34b7fa4, race 47713144360 | 15,400 | 8 in 2 bots | 0 | 0 | 8 / 5 |
+
+Stage funnel, fix arm: 1 nether, 3 ready, 1 iron_kit, 9 gear (main + #168: 5 nether, 1 iron_kit, 8 gear); 3 fix bots ended NoProgress on stairs, a separate wall.
+
+#178's own stone_pickaxe snapshots, 14 bots each, cap 36000, creeper deaths main ddd805f4 / fix: pale-garden 0 / 1 (fix ddbdd720, b05: a fuse at 3 in a silverfish swarm, no standoff), far-stronghold 0 / 1 (fix b34b7fa4, b04: arrows to 3.8 while swimming, then a fuse; no standoff), shore 0 / 0 (fix ddbdd720). #178 does not reproduce on current main (0/42) and was closed by the non-reproduction rule; this ships as Part of #178.
+
+Unverified: whether a held still creeper ever blows a bot that walks past it inside the blast reach (the hold breaks at its line; 5 breaks, 0 deaths so far).

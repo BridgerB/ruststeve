@@ -6,7 +6,7 @@ tags: [plan, survival, retreat, progress-invariants, smelt, defend]
 aliases: [retreat path, retreat loop, wall L1, collect gate, collect_gate, collect held, retreat_returns, RetreatLoop]
 status: verified
 lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@be98189
+verifiedAgainst: ruststeve@b34b7fa
 sourceRefs:
   - "ruststeve:crates/plan/src/retreat_loop.rs#pub fn collect_gate(&mut self, w: &World, furnace: Cell, tick: u64) -> Gate {"
   - "ruststeve:config/goals.toml#retreat_returns = 1"
