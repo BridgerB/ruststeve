@@ -10,6 +10,7 @@
 
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
+pub mod warden; // #201: leave the deep dark when a warden is called
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
@@ -1284,6 +1285,10 @@ pub struct Plan {
     #[serde(default)]
     pub retreat: retreat_loop::RetreatLoop,
     // <<< strafe (70)
+    // >>> #201: the last warden alarm noted (its tick), so each is noted once.
+    #[serde(default)]
+    pub warden_noted: u64,
+    // <<< #201
     // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
     #[serde(default)]
     pub facing: moves::RetreatFacing,
@@ -1533,6 +1538,7 @@ impl Plan {
             food_up: food::Up::default(),
             // <<< food (78)
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            warden_noted: 0,                               // #201
             facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
@@ -6029,6 +6035,11 @@ impl Plan {
         // and no animal in view, up for food. A choice reaches here only with no always-row in
         // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
         // range or health at the danger line.
+        // >>> #201: a warden called near, up and out before any other choice.
+        if let Some(t) = self.warden_leave(w, tick) {
+            return t;
+        }
+        // <<< #201
         if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
             return t;
         }
