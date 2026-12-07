@@ -1,0 +1,84 @@
+//! Close in on a lone archer (#168; docs/problems/under-fire.md wall 6).
+//!
+//! Wide race 47819125662 lost 9 bots to skeleton arrows, every one in a retreat-to-cover loop
+//! with its shooter 2 to 10.4 blocks off: the cover broke as the skeleton walked, the bot
+//! stood "in cover" and took the next arrow there (rs-l05-b01 three times in one cell), 4 or 5
+//! arrows from 20 or 16 health. A skeleton has 20 health and a sword kills it in 4 to 5 blows;
+//! a player at that range walks in and kills it. Two pieces:
+//!
+//! - `lone`: under fire from a single bow shooter within `CLOSE_IN_RANGE` with health over
+//!   `shooter_retreat_health`, the defend is a fight, not a retreat to cover. The fight then
+//!   holds to the danger line (`closing_line`), not the shooter's retreat line, so the first
+//!   arrow on the way in does not turn it back into the loop.
+//! - `route`: a bow shooter's close-in whose straight step is unsafe (a ledge, a step up, a
+//!   hole) walks a route to it instead of counting "no way" and giving up after a second
+//!   (rs-l04-b09: given up at 8.2 off, 1.5 over the eye, at 20 health; then cover, then dead).
+
+use data::EntityKind;
+use world::World;
+
+use crate::make::SurvivalRules;
+use crate::path::{Cell, Goal};
+
+/// The farthest a lone archer is closed in on: wide race 47819125662's bow deaths were shot
+/// from 2 to 10.4 off; past 10 the walk in takes two or three arrows (a skeleton draws 20 to 40
+/// ticks a shot, a walk covers 4.3 blocks a second) before a blow can land.
+pub const CLOSE_IN_RANGE: f64 = 10.0;
+
+/// How near the route's end is to the archer: a sword reaches 3, and the fight's own straight
+/// close-in takes the last block.
+pub const ROUTE_NEAR: f64 = 2.0;
+
+/// The bow shooters that see the body within `ranged_radius`.
+fn seeing(w: &World, rules: &SurvivalRules) -> usize {
+    let Some(body) = w.body else {
+        return 0;
+    };
+    w.entities
+        .values()
+        .filter(|e| {
+            !e.dead
+                && crate::defend::BOW_SHOOTERS.contains(&e.kind)
+                && rules.ranged.contains(&e.kind)
+        })
+        .filter(|e| crate::defend::distance(body.pos, e.pos) <= rules.ranged_radius)
+        .filter(|e| crate::cover::seen_body(w, &[crate::cover::shooter_eye(e.pos)], body.pos))
+        .count()
+}
+
+/// Under fire from one bow shooter alone, within `CLOSE_IN_RANGE`, with health over the
+/// shooter's retreat line: the shooter, its kind and distance, to be fought.
+pub fn lone(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {
+    let fire = crate::defend::under_fire(w, rules)?;
+    let healthy = w
+        .player
+        .health
+        .is_some_and(|h| h > rules.shooter_retreat_health);
+    (healthy && fire.2 <= CLOSE_IN_RANGE && seeing(w, rules) == 1).then_some(fire)
+}
+
+/// The health a closing fight on a bow shooter holds to: the danger line. Over it the fight
+/// goes on with the archer near (an arrow is 3 to 4 health; the retreat line at 13 turned
+/// every fight back after one).
+pub fn closing_line(rules: &SurvivalRules) -> f32 {
+    rules.danger_health
+}
+
+/// Whether a fight on `kind` at `d` may walk a route in: a bow shooter within `CLOSE_IN_RANGE`.
+pub fn routes(kind: EntityKind, d: f64) -> bool {
+    crate::defend::BOW_SHOOTERS.contains(&kind) && d <= CLOSE_IN_RANGE
+}
+
+/// A route to within `ROUTE_NEAR` of the archer's cell, when there is one.
+pub fn route(w: &World, foe: Cell, tick: u64) -> Option<crate::walk::Walk> {
+    let mut walk = crate::walk::Walk::new(
+        foe,
+        Goal::Near {
+            pos: foe,
+            range: ROUTE_NEAR,
+        },
+        crate::walk::Arrive::Goal,
+        tick,
+    );
+    (walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found)).then_some(walk)
+}

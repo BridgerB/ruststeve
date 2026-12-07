@@ -1,0 +1,183 @@
+//! Close in (#168; docs/problems/under-fire.md wall 6): wide race 47819125662 lost 9 bots to
+//! skeleton arrows in retreat-to-cover loops with the archer 2 to 10.4 off. Under fire from one
+//! archer within `CLOSE_IN_RANGE` with health over the shooter retreat line, the plan fights it,
+//! held to the danger line, noted; two archers, low health or a far one keep the retreat to
+//! cover. An archer up a step the straight close-in cannot take is walked to by a route.
+
+use std::sync::Arc;
+
+use data::{BlockKind, EntityKind};
+use plan::close_in;
+use plan::defend::Stance;
+use plan::{Aim, Plan, Task};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, Hit, World};
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+fn goal_table() -> Arc<plan::make::Table> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    Arc::new(plan::make::Table::new(&goals).unwrap())
+}
+
+fn carve(w: &mut World, c: (i32, i32, i32)) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(BlockKind::Air),
+    }));
+}
+
+/// Stone to y 63; a two-high tunnel along x from 0 to 14 at z 0, feet at y 20, with a side
+/// pocket at x 1, z 1 out of the tunnel's line; the feet at (0.5, 20, 0.5), health `health`.
+fn tunnel(health: f32) -> World {
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for x in 0..=14 {
+        carve(&mut w, (x, 20, 0));
+        carve(&mut w, (x, 21, 0));
+    }
+    carve(&mut w, (0, 20, 1));
+    carve(&mut w, (0, 21, 1));
+    let pos = [0.5, 20.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(health);
+    w.player.food = Some(20);
+    w.session.server_ticks = 1_000;
+    w
+}
+
+fn skeleton(w: &mut World, id: i32, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: EntityKind::Skeleton.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+fn arrow(w: &mut World, at_tick: u64) {
+    w.hits.push(Hit {
+        at_tick,
+        damage_type: "arrow".to_owned(),
+        cause: Some(EntityKind::Skeleton),
+        direct: None,
+    });
+}
+
+fn plan_on(w: &World) -> Plan {
+    let mut p = Plan::with_table(Aim::IronKit, goal_table());
+    let _ = p.step(w);
+    p
+}
+
+#[test]
+fn one_archer_near_with_health_is_closed_in_on() {
+    let mut w = tunnel(16.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let p = plan_on(&w);
+    let Task::Defend(d) = &p.task else {
+        panic!("no defend: {:?}", p.task.name());
+    };
+    assert_eq!((d.foe, d.stance, d.closing), (40, Stance::Fight, true));
+    assert_eq!((p.close_ins, p.under_fire), (1, 0));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "defend Skeleton 40 (close in)")
+    );
+    let table = goal_table();
+    assert!(close_in::closing_line(&table.survival) < table.survival.shooter_retreat_health);
+}
+
+#[test]
+fn low_health_two_archers_or_a_far_one_keep_the_cover() {
+    // At the retreat line: to cover, as before.
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let p = plan_on(&w);
+    let Task::Defend(d) = &p.task else {
+        panic!("no defend: {:?}", p.task.name());
+    };
+    assert_eq!(
+        (d.stance, d.closing, p.close_ins, p.under_fire),
+        (Stance::Retreat, false, 0, 1)
+    );
+    // Two archers in line.
+    let mut w = tunnel(16.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    skeleton(&mut w, 41, [6.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let p = plan_on(&w);
+    assert_eq!((p.close_ins, p.under_fire), (0, 1));
+    // One past the range.
+    let mut w = tunnel(16.0);
+    skeleton(&mut w, 40, [12.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    const { assert!(close_in::CLOSE_IN_RANGE < 12.0) };
+    let p = plan_on(&w);
+    assert_eq!((p.close_ins, p.under_fire), (0, 1));
+}
+
+/// rs-l04-b09: the fight gave its archer up after a second, "no way" to it 1.5 over the eye.
+/// An archer on a ledge a step up the tunnel is reached by a route.
+#[test]
+fn an_archer_up_a_step_has_a_route_in() {
+    let mut w = tunnel(20.0);
+    for x in 5..=14 {
+        carve(&mut w, (x, 22, 0));
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, 20, 0),
+            state: state(BlockKind::Stone),
+        }));
+    }
+    assert!(close_in::routes(EntityKind::Skeleton, 8.0));
+    assert!(
+        !close_in::routes(EntityKind::Blaze, 8.0),
+        "blazes keep their own fight"
+    );
+    assert!(!close_in::routes(EntityKind::Skeleton, 12.0));
+    let walk = close_in::route(&w, (9, 21, 0), 1_000).expect("a route up the step");
+    assert_eq!(walk.target, (9, 21, 0));
+}
