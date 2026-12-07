@@ -1048,6 +1048,8 @@ fn on_a_tall_crown_the_bot_walks_to_the_trunk_and_digs_down_onto_it() {
     }
     place_body(&mut w, [0.5, 73.0, 0.5]);
     let mut p = Plan::new(Aim::IronKit);
+    // Not over the trunk: the choice's first look (`canopy_over_trunk`) passes.
+    assert!(p.canopy_over_trunk(&w, 5).is_none());
     // Eight open cells under the leaves at the feet: over to the trunk, not a dig.
     let t = p.canopy_down(&w, 10);
     let Some(Task::Explore(walk)) = t else {
@@ -1065,6 +1067,14 @@ fn on_a_tall_crown_the_bot_walks_to_the_trunk_and_digs_down_onto_it() {
     place_body(&mut w, [1.5, 73.0, 2.5]);
     assert!(matches!(p.canopy_down(&w, 20), Some(Task::Dig(_))));
     assert_eq!(p.iron.counts.canopy_digs, 1);
+    // ... and the choice's first look digs it too, before any walk to a log (race 47737669748).
+    assert!(matches!(p.canopy_over_trunk(&w, 25), Some(Task::Dig(_))));
+    assert_eq!(p.iron.counts.canopy_digs, 2);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "canopy: down onto the trunk at (1, 71, 2)")
+    );
     // A layer lower than the trunk's top (race 47728565842: after the first leaf dug the leaf
     // over the trunk stood three over the feet's floor): the trunk to y 74 under a leaf at 75,
     // leaf steps up to it at (0, 73, 1) and (1, 74, 1).

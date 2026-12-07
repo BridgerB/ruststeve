@@ -5290,6 +5290,10 @@ impl Plan {
             return t;
         }
         // <<< beds (79)
+        // fx-stall (#179's crown): over a crown's trunk, down onto it before any walk to a log.
+        if let Some(t) = self.canopy_over_trunk(w, tick) {
+            return t;
+        }
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;

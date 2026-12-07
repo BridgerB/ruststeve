@@ -1412,6 +1412,37 @@ impl Plan {
         Some(Task::Dig(crate::dig::Dig::new(w, under, tick)))
     }
 
+    /// On a crown's leaves over its trunk (the leaves under the feet end, within `CANOPY_DEPTH`, on
+    /// a log seen): the leaves under the feet are dug before any walk to a log is tried. Race
+    /// 47737669748's rs-l01-b03 reached the cell over the trunk (`canopy_trunk`) at tick 640, and
+    /// the next choice walked to a log below that claimed a route and failed `NoPath` 20 ticks on,
+    /// one after another; it never came back to the trunk (28 walks to it, no log by the cap).
+    pub fn canopy_over_trunk(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let under = (feet.0, feet.1 - 1, feet.2);
+        let tagged = |c: Cell, tag: &str| {
+            kind(w, c).is_some_and(|k| {
+                data::generated::tags::block_tag(tag).is_some_and(|t| t.contains(&k))
+            })
+        };
+        if !tagged(under, "leaves") {
+            return None;
+        }
+        let log = (1..=CANOPY_DEPTH)
+            .map(|d| (under.0, under.1 - d, under.2))
+            .find(|c| !tagged(*c, "leaves"))
+            .filter(|c| tagged(*c, "logs"))?;
+        crate::seen::source(w, log)?;
+        self.iron.counts.canopy_digs += 1;
+        self.note(
+            tick,
+            format!("canopy: down onto the trunk at {log:?}"),
+            format!("on the crown at {feet:?}, the leaves under the feet over the trunk's log"),
+        );
+        Some(Task::Dig(crate::dig::Dig::new(w, under, tick)))
+    }
+
     /// The fall under the feet too long (`canopy_down`): a walk over the crown to a cell over the
     /// tree's trunk, where the leaves under the feet end on a log seen (leaves are seen through),
     /// so the leaves are dug and then the trunk, a log at a time, each a fall of one. Race
