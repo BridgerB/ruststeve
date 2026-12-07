@@ -171,10 +171,22 @@ fn kind_at(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
 }
 
+/// Water, or a block that only stands in water (fx-gear, docs/problems/ready-escape.md wall 1):
+/// seagrass and kelp have no collision, so the routes class them clear, and the escape took a
+/// lake's floor of seagrass for dry banks and its surface for the water's top. Race 47778094173's
+/// rs-l07-b05, shut in a pocket under a lake at (-489, 56, 419), swam at seagrass "banks" 2 to 3
+/// over its water, each refused and the next taken, for 22,500 ticks.
 fn is_water(w: &World, c: Cell) -> bool {
     matches!(
         kind_at(w, c),
-        Some(BlockKind::Water | BlockKind::BubbleColumn)
+        Some(
+            BlockKind::Water
+                | BlockKind::BubbleColumn
+                | BlockKind::Seagrass
+                | BlockKind::TallSeagrass
+                | BlockKind::Kelp
+                | BlockKind::KelpPlant
+        )
     )
 }
 
@@ -382,6 +394,10 @@ pub struct Escape {
     pub far: u32,
     #[serde(default)]
     pub swum_on: u32,
+    /// Searches whose nearest standable cell by the routes' classes was a water plant's, passed
+    /// over (ready-escape.md wall 1): counted in the report, the first noted.
+    #[serde(default)]
+    pub plant_banks: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -575,6 +591,7 @@ impl Escape {
             rises: 0,
             sealed: 0,
             notes: Vec::new(),
+            plant_banks: 0,
         }
     }
 
@@ -592,12 +609,41 @@ impl Escape {
         Some(e)
     }
 
-    /// The nearest standable cell from `cells` not refused.
+    /// The nearest standable cell from `cells` not refused, with no water plant at the feet or
+    /// the head (ready-escape.md wall 1: a seagrass cell is a lake's floor, not a bank).
     fn footing(&self, w: &World, cells: Vec<Cell>) -> Option<Cell> {
         let mut c = Cells::new(w);
-        cells
+        cells.into_iter().find(|cell| {
+            !self.refused.contains(cell)
+                && !is_water(w, *cell)
+                && !is_water(w, (cell.0, cell.1 + 1, cell.2))
+                && c.standable(*cell)
+        })
+    }
+
+    /// Ready-escape wall 1: the cell the bank search took before water plants were water, when it
+    /// is nearer than the bank now chosen (or there is none), counted and the first noted.
+    fn count_plant_bank(&mut self, w: &World, feet: Cell, bank: Option<Cell>) {
+        let top = surface(w, feet);
+        let mut c = Cells::new(w);
+        let plant = around(feet, BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE)
             .into_iter()
-            .find(|cell| !self.refused.contains(cell) && c.standable(*cell))
+            .take_while(|cell| Some(*cell) != bank)
+            .find(|cell| {
+                !self.refused.contains(cell)
+                    && (is_water(w, *cell) || is_water(w, (cell.0, cell.1 + 1, cell.2)))
+                    && c.standable(*cell)
+            });
+        let Some(p) = plant else {
+            return;
+        };
+        self.plant_banks += 1;
+        if self.plant_banks == 1 {
+            self.notes.push((
+                "escape: seagrass is no bank".to_owned(),
+                format!("a water plant at {p:?} passed over from {feet:?}; bank {bank:?}"),
+            ));
+        }
     }
 
     fn bank(&self, w: &World, feet: Cell) -> Option<Cell> {
@@ -682,7 +728,7 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks, {} seagrass banks passed over; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
@@ -691,6 +737,7 @@ impl Escape {
             self.lids,
             self.rises,
             self.sealed,
+            self.plant_banks,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -919,7 +966,11 @@ impl Escape {
             }
             self.target = match self.kind {
                 TrapKind::Water if notch_first.is_some() => None,
-                TrapKind::Water => self.bank(w, feet),
+                TrapKind::Water => {
+                    let bank = self.bank(w, feet);
+                    self.count_plant_bank(w, feet, bank);
+                    bank
+                }
                 TrapKind::Lava => {
                     self.footing(w, around(feet, FLEE_RADIUS, feet.1 - 1..=feet.1 + 2))
                 }
