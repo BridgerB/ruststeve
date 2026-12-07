@@ -44,6 +44,21 @@ Wide race 47722087854 (6 seeds, on 5e97f667, the hold merged) lost 7 bots to ske
 
 #168's own snapshot on main (race 47756993593, near-village stone_pickaxe lane-2, 8 bots) lost **3 of 8** to skeleton arrows, with one healed exit among them: a different shape. rs-l01-b01 took nine arrows in 900 ticks, all inside defends. Each retreat ended the first tick the body was unseen, at the edge of the skeleton's sight and short of the cover cell it had chosen; the next tick a small move showed the body again and the planner began another defend (five defends of 0 ticks in 40). Also, 65 of 451 cover retreats in the two races (47722087854, 47756993593) chose the cell the body stood in ("retreat to cover at X from X"): it was unseen at the cell's middle but the body, off-centre, was seen, and a walk to its own cell goes nowhere. Now a cover walk in hand goes on to its cell even once the body is unseen (note "cover walk kept past the edge", once a walk), and the feet's own cell is never chosen as cover.
 
+#### Judged: no gain on the target (held back)
+
+On #168's own snapshot (race 47722087854's near-village `stone_pickaxe` lane-2), 2 lanes of 4 bots an arm, cap 36,000:
+
+| arm | runs | arrow deaths | arrows taken | own-cell retreats | other deaths |
+|---|---|---|---|---|---|
+| main b75b1a25, 853d1d15 | 47756993593, 47773791637 | **3 of 16** | 29 | 9 | 1 creeper |
+| both fixes 32687da8, eb51c971 | 47767104105, 47776909556 | **3 of 16** | 20 | 0 | 2 zombie, 1 witch, 1 spider |
+
+(The healed fix alone, 8014724b, 47761512164: 2 of 8.) The new paths fire ("cover walk kept past the edge" 9 times, "fire hold: healed, kept" once) and the own-cell retreats are gone, but the arrow deaths did not fall, and the other deaths rose. So neither ships yet.
+
+### The fifth wall: a shooter that moves finds a new line
+
+The deaths left (47767104105 rs-l01-b00, rs-l01-b03; 47776909556 rs-l00-b01) begin under 8 health, shot while digging or on stairs. Each retreat reaches a real cover cell; then the skeleton, 4 to 5 below, walks and finds a new line, and the bot walks to the next cell: (11, 8, 16), (15, 9, 16), (15, 9, 15), (16, 9, 15), (16, 9, 16), an arrow each time or two, to death. A cover cell is cover only from where the shooter stands now. What holds against a moving shooter is a closed line: a block into the cell the line comes in through (`cover::shelter_block`, which `take_cover` already places in the Nether when no cover cell has a route), or a nook walled shut.
+
 Not in this fix: the swarm deaths (several skeletons and melee mobs together, with the defend already running), and the bot in water (the escape row comes before the defend).
 
 ## Done, in world terms
