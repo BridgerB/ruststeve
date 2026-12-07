@@ -146,6 +146,9 @@ pub struct Stairs {
     /// for the ledger.
     #[serde(default)]
     pub floors: u32,
+    /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
+    #[serde(default)]
+    pub floor_turns: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -477,6 +480,7 @@ impl Stairs {
             stood: None,
             chained: 0,
             floors: 0,
+            floor_turns: 0,
         }
     }
 
@@ -633,7 +637,10 @@ impl Stairs {
                             item: floor_item(w),
                         });
                     }
-                    Err(why) => why,
+                    Err(why) => {
+                        self.floor_turns += 1;
+                        why
+                    }
                 },
                 None => {
                     return Ok(StairStage::Cut {

@@ -35,3 +35,9 @@ Same snapshot, 2 lanes x 4 bots, cap 24,000, before main 7dc5f343 (race 47822578
 - Open sky 2/8 -> 0/8; four after bots never rose above y -30 (-31, -30, -12, -10); two died to a zombie at ~2,300.
 - Why: every stalled stair began its Lay and then stood `STAND_TICKS` 1,200 with no dig: the cobblestone was in the main inventory, `hold::toward` picked it up onto the cursor for the swap into slot 44, and the swap never finished (ledger "on cursor: cobblestone 64" at the stall's start, "cursor empty" when it failed; `why` at 4,300 of rs-l00-b03: no cobblestone in any slot, the pack near full, junk drops running beside it). Ten stalls a bot.
 - Revision: a plain stair's floor is laid only from a block already in the hotbar (`FLOOR_ITEMS`: cobblestone, cobbled deepslate, netherrack, dirt; `floor_item`), held by `Act::Hold` alone, with no cursor; otherwise the heading is refused at once ("no floor at … and no block in the hotbar"). The Lay stage carries the item (`StairStage::Lay::item`; a tunnel's stays `lay_item` from anywhere). Test `a_block_only_in_the_pack_lays_no_floor`.
+
+### Judge 2 (1030edce, hotbar only): better, the path uncounted
+After2 race 47846948085 against the before above, same snapshot and inputs:
+- Open sky 2/8 -> 4/8 (at 7,340, 12,080, 12,100, 13,220; before 12,320 and 23,140); the climb's stairs 112,700 ticks -> 33,060; floor-air step failures 112 -> 3; floors laid 0.
+- All four lane-0 bots spent ~20,000 ticks in one water escape at (-81, -3, -287) ("swim up to the lift's height", 16 escapes a bot): the water band's wall, not this one; none of the before's bots went there.
+- The refusal ("no floor at … and no block in the hotbar") reached the ledger only as a task's last refusal, so the turns were not counted: `Stairs::floor_turns` now counts them, the end note says "(N turned from no floor)". Judge 3 counts it.

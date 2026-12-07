@@ -151,6 +151,7 @@ fn a_block_only_in_the_pack_lays_no_floor() {
     let (_, act, status) = s.step(&w, 0);
     assert_eq!(status, StairsStatus::Running);
     assert_eq!(s.floors, 0);
+    assert_eq!(s.floor_turns, 4, "each heading up turned, counted");
     assert!(act.is_none(), "no click: {act:?}");
     assert!(
         s.refusals
