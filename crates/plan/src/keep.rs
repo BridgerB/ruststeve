@@ -34,15 +34,19 @@ pub enum Context {
     FortressTunnel,
     /// The Q8 list: the Nether's home leg, the top-up over and the tunnel not begun.
     HomeLeg,
+    /// fx-nether (fortress-search.md wall 22): the Nether before the home leg, where no row named
+    /// netherrack and the far-stronghold bots' packs filled with 1,024 of it.
+    NetherOut,
 }
 
 impl Context {
     /// Every context, in the find-first order.
-    pub const ALL: [Context; 4] = [
+    pub const ALL: [Context; 5] = [
         Context::Always,
         Context::StrongholdAim,
         Context::FortressTunnel,
         Context::HomeLeg,
+        Context::NetherOut,
     ];
 
     /// The name keep.toml and the ledger use.
@@ -52,6 +56,7 @@ impl Context {
             Context::StrongholdAim => "stronghold_aim",
             Context::FortressTunnel => "fortress_tunnel",
             Context::HomeLeg => "home_leg",
+            Context::NetherOut => "nether_out",
         }
     }
 }
@@ -431,12 +436,20 @@ impl Plan {
         // tunnel), basalt kept to 64 for the guard and the bridges (the deltas' restock digs it).
         let home_leg =
             nether_home && self.ender.home.top_up_over && !self.ender.home.fortress.begun;
+        // fx-nether (fortress-search.md wall 22): the way out in the Nether had no gate, so the
+        // tunnels' netherrack filled the pack and the tool reserve waited for a slot (races
+        // 47725301764, 47739532034, 47739319311: every bot 35,000 ticks with no pickaxe).
+        let nether_out = self.ender.phase != crate::endermen::EnderPhase::Home
+            && w.dimension
+                .as_ref()
+                .is_some_and(|d| d.name == crate::home::NETHER);
         [
             // The [survival] list came with the goal table: a planner without one dropped none.
             (Context::Always, self.table.is_some()),
             (Context::StrongholdAim, stronghold_aim),
             (Context::FortressTunnel, fortress_tunnel),
             (Context::HomeLeg, home_leg),
+            (Context::NetherOut, nether_out),
         ]
         .into_iter()
         .filter_map(|(c, on)| on.then_some(c))
@@ -468,7 +481,7 @@ impl Plan {
         if ctx.contains(&Context::StrongholdAim) {
             junk.extend(self.stronghold_rules().junk_kinds());
         }
-        if ctx.contains(&Context::FortressTunnel) {
+        if ctx.contains(&Context::FortressTunnel) || ctx.contains(&Context::NetherOut) {
             junk.extend(self.fortress_rules().junk_kinds());
         }
         if ctx.contains(&Context::HomeLeg) {
@@ -714,6 +727,32 @@ mod tests {
                 stage: Stage::Win,
                 by: 8
             }
+        );
+    }
+
+    /// fx-nether (fortress-search.md wall 22): on the way out in the Nether netherrack keeps 128,
+    /// basalt 64, and the leftovers are surplus; the home leg's counts still win there.
+    #[test]
+    fn the_nether_out_keeps_128_netherrack() {
+        let k = table();
+        let count = |ctx: &[Context], kind| {
+            k.junk(None, ctx)
+                .iter()
+                .find(|(j, _)| *j == kind)
+                .map(|(_, n)| *n)
+        };
+        let out = [Context::Always, Context::NetherOut];
+        assert_eq!(count(&out, Netherrack), Some(128));
+        assert_eq!(count(&out, Basalt), Some(64));
+        assert_eq!(count(&out, SoulSoil), Some(0));
+        assert_eq!(count(&out, Cobblestone), Some(64), "survival's row first");
+        assert_eq!(k.rank(Netherrack, 1024, None, &out), Rank::Surplus);
+        assert_eq!(
+            count(
+                &[Context::Always, Context::HomeLeg, Context::NetherOut],
+                Netherrack
+            ),
+            Some(192)
         );
     }
 
