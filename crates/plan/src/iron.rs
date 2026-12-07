@@ -113,6 +113,14 @@ pub struct IronRules {
     /// On a tree's crown with no way down, the leaves under the feet are dug only when the fall
     /// after is at most this many open cells onto a floor seen.
     pub canopy_drop: i32,
+    /// The fall under the feet too long: a crown cell over the tree's trunk within this many on
+    /// the plane is walked to, and the trunk dug down log by log. A birch's crown reaches two
+    /// out from its trunk (race 47710628785's rs-l00-b02 stood two from it, (-43, 79, -109) to
+    /// (-44, -107)); one more for a wider crown.
+    pub canopy_trunk_reach: i32,
+    /// ... looked for this far over the feet: a crown's top rises a cell or two over its edge
+    /// (that bot's trunk top was under leaves at y 80, a cell over the feet's floor).
+    pub canopy_trunk_rise: i32,
 }
 
 impl Default for IronRules {
@@ -148,6 +156,8 @@ impl Default for IronRules {
             hold_health: 13.0,
             hold_clear: 200,
             canopy_drop: 3,
+            canopy_trunk_reach: 3,
+            canopy_trunk_rise: 2,
         }
     }
 }
@@ -229,6 +239,9 @@ pub struct IronCounts {
     pub tunnel_spent: u32,
     /// Leaves dug under the feet on a tree's crown with no way down.
     pub canopy_digs: u32,
+    /// Walks over the crown to the cell over a trunk, the fall under the feet too long.
+    #[serde(default)]
+    pub canopy_trunks: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -318,6 +331,10 @@ impl Dark {
 
 /// Cover cells a shot hold tries a route to before it digs in.
 pub const HOLD_COVER_TRIES: usize = 4;
+
+/// Cells of leaves under a crown's top looked through for the trunk's log: a crown is four or
+/// five deep at most (vanilla's birch, oak and spruce foliage), so six bounds the look.
+pub const CANOPY_DEPTH: i32 = 6;
 
 /// Recent "no fresh rock" places kept: a place is judged on the last few.
 pub const BOXED_KEPT: usize = 16;
@@ -1359,21 +1376,27 @@ impl Plan {
         if !leaves(under) {
             return None;
         }
-        let mut drop = 0;
-        let mut y = under.1 - 1;
-        let floor = loop {
-            let c = (feet.0, y, feet.2);
-            match kind(w, c) {
-                Some(BlockKind::Air | BlockKind::CaveAir) => {
-                    drop += 1;
-                    if drop > rules.canopy_drop {
-                        return None;
+        // The open cells under `c` and the floor they end on, if at most `canopy_drop`.
+        let fall = |c: Cell| -> Option<(i32, Cell)> {
+            let mut drop = 0;
+            let mut y = c.1 - 1;
+            loop {
+                let below = (c.0, y, c.2);
+                match kind(w, below) {
+                    Some(BlockKind::Air | BlockKind::CaveAir) => {
+                        drop += 1;
+                        if drop > rules.canopy_drop {
+                            return None;
+                        }
+                        y -= 1;
                     }
-                    y -= 1;
+                    Some(_) => return Some((drop, below)),
+                    None => return None,
                 }
-                Some(_) => break c,
-                None => return None,
             }
+        };
+        let Some((drop, floor)) = fall(under) else {
+            return self.canopy_trunk(w, feet, tick);
         };
         crate::seen::source(w, floor)?;
         self.iron.counts.canopy_digs += 1;
@@ -1385,6 +1408,65 @@ impl Plan {
             ),
         );
         Some(Task::Dig(crate::dig::Dig::new(w, under, tick)))
+    }
+
+    /// The fall under the feet too long (`canopy_down`): a walk over the crown to a cell over the
+    /// tree's trunk, where the leaves under the feet end on a log seen (leaves are seen through),
+    /// so the leaves are dug and then the trunk, a log at a time, each a fall of one. Race
+    /// 47710628785 (fresh-750288815391592359): rs-l00-b02 and b03 spawned on a tall birch's crown
+    /// at (-43, 79, -109), the ground at y 66; the leaves under the feet had 10 open cells under
+    /// them, every walk to the logs below failed `NoPath`, and both stood there till no-progress
+    /// (24,000 ticks), the trunk two cells off at (-44, 68..79, -107).
+    fn canopy_trunk(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        let rules = IronRules::default();
+        let tagged = |c: Cell, tag: &str| {
+            kind(w, c).is_some_and(|k| {
+                data::generated::tags::block_tag(tag).is_some_and(|t| t.contains(&k))
+            })
+        };
+        let open = |c: Cell| matches!(kind(w, c), Some(BlockKind::Air | BlockKind::CaveAir));
+        let r = rules.canopy_trunk_reach;
+        let mut cols: Vec<(i32, i32)> = (-r..=r)
+            .flat_map(|dx| (-r..=r).map(move |dz| (dx, dz)))
+            .filter(|(dx, dz)| (*dx, *dz) != (0, 0) && dx * dx + dz * dz <= r * r)
+            .collect();
+        cols.sort_by_key(|(dx, dz)| (dx * dx + dz * dz, *dx, *dz));
+        for (dx, dz) in cols {
+            let (x, z) = (feet.0 + dx, feet.2 + dz);
+            for top in (feet.1 - 1..=feet.1 - 1 + rules.canopy_trunk_rise).rev() {
+                let crown = (x, top, z);
+                if !tagged(crown, "leaves") || !open((x, top + 1, z)) || !open((x, top + 2, z)) {
+                    continue;
+                }
+                // Under the crown's top: leaves, then the trunk's log, no open cell between.
+                let log = (1..=CANOPY_DEPTH)
+                    .map(|d| (x, top - d, z))
+                    .find(|c| !tagged(*c, "leaves"))
+                    .filter(|c| tagged(*c, "logs"));
+                let Some(log) = log else {
+                    continue;
+                };
+                if crate::seen::source(w, log).is_none() {
+                    continue;
+                }
+                let stand = (x, top + 1, z);
+                let mut walk = Walk::new(stand, Goal::Block { pos: stand }, Arrive::Goal, tick);
+                if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
+                    continue;
+                }
+                self.iron.counts.canopy_trunks += 1;
+                self.note(
+                    tick,
+                    format!("canopy: to the trunk at {log:?}"),
+                    format!(
+                        "on the crown at {feet:?}, the fall under the feet over {}; over the trunk from {stand:?}",
+                        rules.canopy_drop
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        None
     }
 
     /// The iron-kit aim's stock (G3): logs held before the first descent, as the race aim's clean

@@ -1029,6 +1029,54 @@ fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
     assert!(p.canopy_down(&w, 30).is_none());
 }
 
+/// Race 47710628785 (fresh-750288815391592359): rs-l00-b02 and b03 spawned on a tall birch's crown
+/// at (-43, 79, -109), the ground 13 under it, the trunk two cells off; every walk to the logs
+/// below failed `NoPath`. With the fall under the feet too long the bot walks over the crown to
+/// the cell over the trunk, then digs the leaves there onto the trunk's top log.
+#[test]
+fn on_a_tall_crown_the_bot_walks_to_the_trunk_and_digs_down_onto_it() {
+    let mut w = world();
+    // The trunk at (1, 64..=71, 2) on the stone; the crown one layer of leaves at y 72 round it,
+    // over the trunk too; the ground's top at 63.
+    for y in 64..=71 {
+        set(&mut w, (1, y, 2), BlockKind::BirchLog);
+    }
+    for x in -2..=4 {
+        for z in -1..=5 {
+            set(&mut w, (x, 72, z), BlockKind::BirchLeaves);
+        }
+    }
+    place_body(&mut w, [0.5, 73.0, 0.5]);
+    let mut p = Plan::new(Aim::IronKit);
+    // Eight open cells under the leaves at the feet: over to the trunk, not a dig.
+    let t = p.canopy_down(&w, 10);
+    let Some(Task::Explore(walk)) = t else {
+        panic!("a walk to the trunk, got {t:?}");
+    };
+    assert_eq!(walk.target, (1, 73, 2));
+    assert_eq!(p.iron.counts.canopy_trunks, 1);
+    assert_eq!(p.iron.counts.canopy_digs, 0);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "canopy: to the trunk at (1, 71, 2)")
+    );
+    // Over the trunk: the leaves under the feet are dug, a fall of none onto the log.
+    place_body(&mut w, [1.5, 73.0, 2.5]);
+    assert!(matches!(p.canopy_down(&w, 20), Some(Task::Dig(_))));
+    assert_eq!(p.iron.counts.canopy_digs, 1);
+    // No trunk under the crown: nothing (the climb or the explore after it decides).
+    let mut w = world();
+    for x in -2..=4 {
+        for z in -1..=5 {
+            set(&mut w, (x, 72, z), BlockKind::BirchLeaves);
+        }
+    }
+    place_body(&mut w, [0.5, 73.0, 0.5]);
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(p.canopy_down(&w, 10).is_none());
+}
+
 /// fx-stall (#174): race 47626280828's five badlands bots spawned in a closed cave at
 /// (-19, 37, 22) with nothing held, saw no log and had no explore leg with a way, and waited until
 /// no-progress ended them. Under rock the wood choice now climbs toward the open sky; on the
