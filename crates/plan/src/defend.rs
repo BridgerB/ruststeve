@@ -88,6 +88,9 @@ pub struct Defend {
     /// Cover cells walked to this retreat.
     #[serde(default)]
     pub cover_tried: Vec<crate::path::Cell>,
+    /// The cover walk last kept past the edge of a shooter's sight (#168): noted once a walk.
+    #[serde(default)]
+    pub cover_past_edge: Option<crate::path::Cell>,
     /// Ticks stepped away from a shooter in touch, and ticks a swing was held for a neutral mob
     /// in the sweep (blaze-fight walls 4 and 5): in the fight's note.
     #[serde(default)]
@@ -1247,6 +1250,7 @@ impl Defend {
             cover: None,
             covered_at: None,
             cover_tried: Vec::new(),
+            cover_past_edge: None,
             kept_off: 0,
             dodging: None,
             dodged: Vec::new(),
@@ -1325,7 +1329,24 @@ impl Defend {
         let still = Controls::default();
         let eyes = crate::cover::shooters(w);
         let feet = crate::path::feet_cell(body.pos);
-        if !crate::cover::seen_body(w, &eyes, body.pos) {
+        let seen = crate::cover::seen_body(w, &eyes, body.pos);
+        // #168 (race 47756993593, rs-l01-b01): unseen at the edge of a skeleton's sight, the
+        // retreat ended short of the cell it chose, the next tick's jiggle showed the body again,
+        // and the planner began another: five defends of 0 ticks in 40, nine arrows in 900 ticks.
+        // A cover walk in hand goes on to its cell, judged unseen at its middle.
+        if !seen
+            && !near
+            && let Some(target) = self.cover.as_ref().map(|walk| walk.target)
+        {
+            if self.cover_past_edge != Some(target) {
+                self.cover_past_edge = Some(target);
+                self.notes.push(format!(
+                    "cover walk kept past the edge: unseen at {feet:?}, on to {target:?}"
+                ));
+            }
+            return self.cover_walk(w, tick);
+        }
+        if !seen {
             if near {
                 return None;
             }
@@ -1344,9 +1365,11 @@ impl Defend {
             // A cell walked to and still seen from (a wall's top the body slides off, a blaze
             // that moved) is not walked to again: one bot walked to (127, 62, 165) eleven times
             // in 220 ticks and burned there (race 45338756013 lane 2).
+            // Not the feet's own cell: the body is seen where it stands, and a walk to the cell
+            // it is in goes nowhere (65 of 451 retreats in races 47722087854 and 47756993593).
             for c in crate::cover::cover_cells(w, &eyes)
                 .into_iter()
-                .filter(|c| !self.cover_tried.contains(c) && !edge(w, *c))
+                .filter(|c| *c != feet && !self.cover_tried.contains(c) && !edge(w, *c))
                 .take(COVER_TRIES)
             {
                 let mut walk = crate::walk::Walk::new(
@@ -1365,6 +1388,15 @@ impl Defend {
                 }
             }
         }
+        self.cover_walk(w, tick)
+    }
+
+    /// A step of the cover walk in hand.
+    fn cover_walk(
+        &mut self,
+        w: &World,
+        tick: u64,
+    ) -> Option<(Controls, Option<Act>, DefendStatus)> {
         let walk = self.cover.as_mut()?;
         let (c, status) = walk.step(w, tick);
         if status != crate::walk::TaskStatus::Running {

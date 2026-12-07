@@ -221,3 +221,51 @@ fn after_fire_the_plan_holds_until_healed() {
     // Healed, but a shooter near this very tick: held.
     assert_eq!(fire_hold::over(&w, r, 0, 150, 150), None);
 }
+
+/// Race 47756993593 rs-l01-b01: unseen at the edge of a skeleton's sight, the retreat ended short
+/// of the cell it chose, the next tick showed the body again, and the planner began another
+/// defend: five of 0 ticks in 40, nine arrows in 900 ticks. A cover walk in hand goes on to its
+/// cell, noted once; and the feet's own cell is never the cover chosen (65 of 451 retreats in two
+/// races walked to the cell they stood in).
+#[test]
+fn a_cover_walk_goes_on_past_the_edge_of_sight() {
+    let table = goal_table();
+    let r = &table.survival;
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let fire = defend::under_fire(&w, r).expect("shot, in line");
+    let tick = w.ticks;
+    let mut d = plan::defend::Defend::under_fire(&w, fire, r, tick);
+    let (_, _, status) = d.step(&w, r, tick);
+    assert_eq!(status, plan::defend::DefendStatus::Running);
+    let target = d
+        .cover
+        .as_ref()
+        .map(|walk| walk.target)
+        .expect("a cover walk");
+    assert_ne!(target, (0, 20, 0), "not the feet's own cell");
+    // The line shut before the body is there (the body unmoved, short of its cell).
+    for y in [20, 21] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (4, y, 0),
+            state: state(BlockKind::Stone),
+        }));
+    }
+    let (_, _, status) = d.step(&w, r, tick + 1);
+    assert_eq!(status, plan::defend::DefendStatus::Running, "{:?}", d.notes);
+    assert!(
+        d.notes.iter().all(|n| !n.starts_with("in cover at")),
+        "{:?}",
+        d.notes
+    );
+    let kept = |d: &plan::defend::Defend| {
+        d.notes
+            .iter()
+            .filter(|n| n.starts_with("cover walk kept past the edge"))
+            .count()
+    };
+    assert_eq!(kept(&d), 1);
+    let _ = d.step(&w, r, tick + 2);
+    assert!(kept(&d) <= 1, "noted once a walk: {:?}", d.notes);
+}
