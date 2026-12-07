@@ -363,7 +363,7 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
 /// pillars under the deck 40,000 ticks, the spawners 100 blocks along it).
 #[test]
 fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
-    let mut s = Stage::over((-8, 48), (-8, 12), 57, 70);
+    let mut s = Stage::over((-8, 48), (-8, 12), 56, 70);
     s.bricks((20, 40), (56, 56), (-1, 1));
     s.bricks((12, 12), (57, 69), (6, 6));
     let mut w = load(&s, [0.5, 57.0, 0.5]);
