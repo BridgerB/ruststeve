@@ -201,7 +201,21 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
   - The spawner search reads the legs' invariant before another corridor walk. When the legs are stuck, it cuts the search tunnel. The note is "corridor walks stuck: the search tunnel instead", counted in `Travel::corridor_unsticks`.
   - The breach counts the breaches it begins with the feet within `STUCK_NEAR` of where the run began and no brick dug (`Travel::breach_stuck`). Past `BREACH_STALLS` (8), the area round the brick is refused (`stalled_area`). The note is "fortress breach: stalled at the brick at".
   - Tests: `stuck_corridor_walks_take_the_search_tunnel_first` and `breaches_from_one_place_refuse_the_brick_s_area`.
-- **Judge** (each arm 1 lane of 8 bots, cap 40,000, from the two fortress snapshots of race 47668462141, lane 1 and lane 3): before is main 5e97f667, races 47725298443 and 47725301764.
+- **Two more walls found in the first after-arms.**
+  - **The Nether shield with a full pack.** On a snapshot resume the planner is new, so `nether_shield` begins beside the bot's furnace and table. The far-stronghold bots resumed with 0 main slots free (1,024 netherrack), and every plank craft failed `StaleWindow` with no slot for its result. After 12 failures in a row, "stuck" ended all 8 runs at tick 1,960 (race 47726290416). Main's arm lost 2 of 8 the same way (47725301764).
+  - Dropping a stack first (Q8's way-home rule) was tried and failed: the bot picked the stack up again where it stood and dropped it again every choice, 100 to 2,000 ticks (race 47732269469). Now, with no main slot free, the shield is given up and the leg goes on. The note is "shield given up: no main slot free", counted in `Travel::shield_full`. Test: `a_full_pack_gives_up_the_shield`.
+  - **Nothing left after the breaches.** Race 47726287562 rs-l00-b07 spent its 48 breaches by 24,380. It then chose nothing at all for 15,600 ticks, and wrote no note. The last resort is now the search tunnel (`Plan::last_resort_tunnel`). The note is "fortress search: the search tunnel, nothing else left", counted in `Travel::last_tunnels`. Test: `with_nothing_else_left_the_search_tunnel_is_cut`.
+  - Still open: why rs-l03-b01's walk never took a one-block drop on a route it had found. `replan --steps` starts a new planner, which crafted a shield instead of walking, so it cannot show this.
+- **Judge.** Each arm is 1 lane of 8 bots, cap 40,000, run from the two fortress snapshots of race 47668462141.
+  - Lane 1 (fresh-185437364685278726, where the shield never fires): main 5e97f667 (47725298443) against the head.
+  - Lane 3 (far-stronghold): main plus the shield give-up alone (race-fxn-ctl2) against the head, because main's arm loses bots to the shield.
+  - Earlier arms on the way: 1eaa97c7 on lane 1 (47726287562) reached spawner 5/8, rods_7 2/8 and forest 2/8, against main's 4/8, 1/8 and 1/8. The corridor switch fired 3 times in 2 bots and the breach stall 9 times in 2 bots.
+- **Judged** (head 7b8618f4).
+  - Lane 1, fresh seed: main 47725298443 reached spawner 4/8, rods_7 1/8 and forest 1/8, with 5 deaths. The head (47739315745) reached spawner 2/8 and rods_7 0/8, with 4 deaths, all to mobs between ticks 1,680 and 4,220, before any new path had fired. Pooled with 1eaa97c7, the fix reached spawner 7/16 and rods_7 2/16, against main’s 4/8 and 1/8: the same within noise.
+  - Lane 1 firings: the corridor switch 3 + 2 times and the breach stall 9 + 4 times. The most breaches begun at one target stayed about the same: 6 on main (b00, 19 breach stairs by the cap) and 6 or 7 with the fix. The stall bounds a run of breaches from one place, not the count at a single target.
+  - Lane 3, far-stronghold: main 47725301764 reached spawner 0/8. It had 89 plank crafts fail StaleWindow, 2 runs ended by “stuck” at 1,940 and 1,980, and 1 death. The control (main plus the shield give-up, 47739532034) and the head (47739319311) both reached spawner 0/8, with 0 deaths, all 8 capped. The shield give-up fired 8 times in each arm, with 0 StaleWindow failures.
+  - rs-l03-b01’s loop (one target taken over and over) did not come back in any arm: no corridor brick was walked to twice. The far-stronghold wall is the search itself. The bots walked 4 to 38 corridor legs and never saw the spawner.
+  - The last-resort tunnel fired 0 times, so it is not proven.
 
 
 ## What is left
