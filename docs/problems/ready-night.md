@@ -29,3 +29,14 @@ Two rules each own the bot's height and neither knows the other. `clean_flow` re
 - `Plan::kit_stocking` (lib.rs): aim `Race`, not readied, not the Nether kit's row, `stock_logs` set, `kit_made`. While it holds, `night_mine` returns `None` (noted once a night with the count of choices held back) and the night goes to its shelter at the top (`night_log`, then `night_step`: the hut from held cobblestone, else the hand dig-in, else bare).
 - `Plan::night_shelter_held` (night.rs): while the night's phase is a shelter, `clean_flow` does not climb out of it (the hut's roof makes `open_sky` false; wall 11 of overworld-leg.md had the same shape for the cook's hut, `hut_blocks`).
 - Tests (`crates/plan/tests/night.rs`): `the_kit_stocking_is_not_mined_at_night`, `the_kit_climb_waits_in_the_night_shelter` (with its control: the same roof climbed out of with no shelter begun).
+
+### Judged (#167's snapshot, typecraft, 2 lanes x 4 bots, cap 36,000)
+| arm | ref | turns (night mine <-> kit climb) | bots in turns | held back fired | climb waits fired | stairs at the cap | ready |
+|---|---|---|---|---|---|---|---|
+| before | main c152ddb2, race 47885744408 | 40 | 2/8 | - | - | 3/8 | 0/8 |
+| before | 24efa5c9, race 47885750881 | 44 | 3/8 | - | - | 3/8 | 0/8 |
+| after | 4df3f5ff, race 47902307114 | 0 | 0/8 | 2 (l01-b02, l01-b03) | 1 (l01-b02) | 2/8 | 0/8 |
+
+- l01-b03: held back at 23,860, dug a near log for the cook's fuel, cooked through (30 pieces, 2 shields, an iron pickaxe), stocked at 24,640 and began the lava hunt's stairs at 24,800; at y -27 by 29,760.
+- l01-b02: held back at 18,100; its hut's blocks ran out and it waited; the cook's 61 tasks were spent and it began the lava hunt at 18,180, at y -33 at the cap.
+- The two stops in stairs at the cap left are the lava hunt's own stairs and its tunnel at depth (l01-b01, l01-b02), not this wall: #167 stays open for them. No bot reached ready in any arm.
