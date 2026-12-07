@@ -361,7 +361,8 @@ fn hungry_in_the_huts_walls_by_day_the_bot_digs_out_first() {
         set(&mut w, c, BlockKind::Cobblestone);
         set(&mut w, (c.0, 97, c.2), BlockKind::Cobblestone);
     }
-    set(&mut w, (8, 98, 8), BlockKind::Cobblestone);
+    // Walls at the feet and the head and no roof: on the surface (open sky), walled in (a roof
+    // would read as under the surface, and the climb would run first).
     w.player.food = Some(3);
     w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
     w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
