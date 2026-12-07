@@ -16,6 +16,8 @@
 #                    (an eye held or the room known)
 #   fortress_tunnel  the [fortress_way] junk list (Q11): the Nether's home leg, tunnel begun
 #   home_leg         the Q8 list: the Nether's home leg, top-up over, tunnel not begun
+#   nether_out       the Nether before the home leg (fx-nether, fortress-search.md wall 22):
+#                    the first widening, judged on the far-stronghold fortress snapshot
 # For an item, the first context in that order with a row is the one that counts: the old
 # lists' find-first order.
 #
@@ -196,6 +198,28 @@ needs = [["win", 64]]
 name = "basalt"
 when = ["stronghold_aim", "fortress_tunnel"]
 
+# nether_out (fx-nether, fortress-search.md wall 22): the Nether on the way out, before the
+# home leg. No row named it, so nothing of the Nether was ever dropped there: the far-stronghold
+# fortress snapshot (race 47668462141 lane 3) holds 1,024 netherrack and 0 free slots, and every
+# bot of races 47725301764, 47739532034 and 47739319311 dug 35,000 ticks with no pickaxe, the
+# tool reserve waiting for a free slot (reserve.rs) with 62 cobblestone held. 128 netherrack as
+# the fortress tunnel's (bridges, pillars, seals); 64 basalt as the home leg's; 64 nether bricks
+# for the same, the rest of the bricks the search digs surplus.
+[[item]]
+name = "netherrack"
+when = ["nether_out"]
+needs = [["win", 128]]
+
+[[item]]
+name = "basalt"
+when = ["nether_out"]
+needs = [["win", 64]]
+
+[[item]]
+name = "nether_bricks"
+when = ["nether_out"]
+needs = [["win", 64]]
+
 # The [fortress_way] and Q8 lists' gravel 0: the always row's 16 comes first, as in the old
 # find-first order, so this row never counts while that one stands.
 [[item]]
@@ -206,51 +230,51 @@ when = ["fortress_tunnel", "home_leg"]
 # in the pack (race 45695074789 lane 0: 50 soul soil, warped blocks and roots).
 [[item]]
 name = "soul_soil"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "soul_sand"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "warped_roots"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "crimson_roots"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "warped_wart_block"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "nether_wart_block"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "warped_nylium"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "crimson_nylium"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "warped_fungus"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "crimson_fungus"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "gold_nugget"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "quartz"
-when = ["stronghold_aim", "fortress_tunnel", "home_leg"]
+when = ["stronghold_aim", "fortress_tunnel", "home_leg", "nether_out"]
 
 [[item]]
 name = "magma_cream"
