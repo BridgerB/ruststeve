@@ -21,6 +21,13 @@ pub const CLEAR_TICKS: u64 = 200;
 /// (vanilla `FoodData`), so a minute heals 15 health, from the danger line to full.
 pub const MAX_TICKS: u64 = 1_200;
 
+/// Under-fire defends in one hold before the line is sealed instead: the first goes to cover;
+/// under fire again there, the shooter has a line into the cover.
+pub const SEAL_AFTER: u32 = 2;
+/// Seal blocks in one hold at most: a line comes in through one cell, a body has two aims, and a
+/// shooter that walks round opens a few more (`take_cover`'s own cap is for a whole Nether rest).
+pub const SEAL_MAX: u32 = 6;
+
 /// Why a hold ends, or `None` while it holds. A closed set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Over {
@@ -89,6 +96,8 @@ impl crate::Plan {
         if self.fire_hold.is_none() {
             self.fire_holds += 1;
             self.fire_hold_kept = false;
+            self.fire_hold_defends = 0;
+            self.fire_seals = 0;
             self.note(
                 tick,
                 "fire hold: begun".to_owned(),
@@ -100,6 +109,67 @@ impl crate::Plan {
             );
         }
         self.fire_hold = Some((tick, tick));
+        self.fire_hold_defends += 1;
+    }
+
+    /// Under fire again in a hold that has already gone to cover (`SEAL_AFTER` under-fire
+    /// defends): a held block into the cell the shooter's line comes in through
+    /// (`cover::shelter_block`, as `take_cover` does in the Nether), not another retreat.
+    /// Race 47767104105 rs-l01-b00: each cover cell reached was seen again once the skeleton,
+    /// 4 to 5 below, walked; five cells in 400 ticks and an arrow or two at each, to death. A
+    /// cell is cover only from where the shooter stands; a block in the line holds wherever it
+    /// walks to on that side. `None` when not due, nothing to place, no cell to place it in, or
+    /// `SEAL_MAX` placed this hold: the retreat goes on as before.
+    pub fn fire_seal(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        if self.fire_hold.is_none()
+            || self.fire_hold_defends < SEAL_AFTER
+            || self.fire_seals >= SEAL_MAX
+        {
+            return None;
+        }
+        let body = w.body?;
+        if !body.on_ground || crate::escape::touching_fire(w, body.pos) {
+            return None;
+        }
+        // A block just placed: its update is a tick or two away; the line is read again then.
+        if tick < self.shelter_at {
+            return Some(crate::Task::Idle);
+        }
+        let item = crate::SHELTER_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| crate::craft::count(w, *k) > 0)?;
+        let eyes = crate::cover::shooters(w);
+        let (cell, click, face) = crate::cover::shelter_block(w, &eyes, body.pos)?;
+        if w.window.is_some() || w.click.is_some() || !self.acts.is_empty() {
+            return Some(crate::Task::Idle);
+        }
+        match crate::hold::toward(w, item) {
+            crate::hold::Hold::Held => {
+                self.shelter_at = tick + crate::SHELTER_EVERY_TICKS;
+                self.fire_seals += 1;
+                self.acts.push(world::Act::UseOn {
+                    pos: world::BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("fire seal {} at {cell:?}", self.fire_seals),
+                    format!(
+                        "under fire again in a hold ({} under-fire defends); health {:?}; a block \
+                         into the line, on {click:?} face {face}",
+                        self.fire_hold_defends, w.player.health
+                    ),
+                );
+                Some(crate::Task::Idle)
+            }
+            crate::hold::Hold::Act(a) => {
+                self.acts.push(a);
+                Some(crate::Task::Idle)
+            }
+            crate::hold::Hold::Wait => Some(crate::Task::Idle),
+            crate::hold::Hold::Missing => None,
+        }
     }
 
     /// While a hold runs and no task is in hand: `true` to choose nothing this tick. Its end

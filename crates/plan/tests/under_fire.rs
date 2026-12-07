@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use data::{BlockKind, EntityKind};
+use data::{BlockKind, EntityKind, ItemKind};
 use plan::defend::{self, Stance, UNDER_FIRE_TICKS};
 use plan::{Aim, Plan, Task};
 use protocol::S2c;
@@ -268,4 +268,38 @@ fn a_cover_walk_goes_on_past_the_edge_of_sight() {
     assert_eq!(kept(&d), 1);
     let _ = d.step(&w, r, tick + 2);
     assert!(kept(&d) <= 1, "noted once a walk: {:?}", d.notes);
+}
+
+/// #168's fifth wall (race 47767104105 rs-l01-b00): each cover cell reached was seen again once
+/// the skeleton walked, five cells in 400 ticks, to death. Under fire again in a hold that already
+/// went to cover, a held block goes into the cell the line comes in through, noted.
+#[test]
+fn under_fire_again_in_a_hold_the_line_is_sealed() {
+    let table = goal_table();
+    let mut w = tunnel(12.0);
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 32));
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    // The first: to cover.
+    let _ = p.step(&w);
+    assert!(matches!(p.task, Task::Defend(_)), "{:?}", p.task.name());
+    assert_eq!(p.fire_hold_defends, 1);
+    assert!(p.events.iter().all(|e| !e.what.starts_with("fire seal")));
+    // Seen again with the arrow fresh (the defend over, the body where it was): sealed.
+    let sealed = (0..6).any(|_| {
+        p.task = Task::Idle;
+        let _ = p.step(&w);
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("fire seal 1 at"))
+    });
+    assert!(
+        sealed,
+        "{:?}",
+        p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+    );
+    assert!(p.fire_hold_defends >= 2);
+    assert_eq!(p.fire_seals, 1);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
 }

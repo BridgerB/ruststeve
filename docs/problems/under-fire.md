@@ -59,6 +59,8 @@ On #168's own snapshot (race 47722087854's near-village `stone_pickaxe` lane-2),
 
 The deaths left (47767104105 rs-l01-b00, rs-l01-b03; 47776909556 rs-l00-b01) begin under 8 health, shot while digging or on stairs. Each retreat reaches a real cover cell; then the skeleton, 4 to 5 below, walks and finds a new line, and the bot walks to the next cell: (11, 8, 16), (15, 9, 16), (15, 9, 15), (16, 9, 15), (16, 9, 16), an arrow each time or two, to death. A cover cell is cover only from where the shooter stands now. What holds against a moving shooter is a closed line: a block into the cell the line comes in through (`cover::shelter_block`, which `take_cover` already places in the Nether when no cover cell has a route), or a nook walled shut.
 
+The fix: under fire again in a hold that has already gone to cover (`fire_hold::SEAL_AFTER`, 2 under-fire defends in the hold), the planner puts a held block into the cell the line comes in through (`Plan::fire_seal`, through `cover::shelter_block`) instead of another retreat, up to `SEAL_MAX` (6) a hold. Note "fire seal <n> at <cell>". Test: `under_fire_again_in_a_hold_the_line_is_sealed`.
+
 Not in this fix: the swarm deaths (several skeletons and melee mobs together, with the defend already running), and the bot in water (the escape row comes before the defend).
 
 ## Done, in world terms

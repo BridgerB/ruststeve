@@ -910,6 +910,12 @@ pub struct Plan {
     /// hold; the reopened #168).
     #[serde(default)]
     pub fire_hold_kept: bool,
+    /// Under-fire defends begun in the hold under way, and the seal blocks placed in it
+    /// (`fire_hold::fire_seal`, #168's fifth wall).
+    #[serde(default)]
+    pub fire_hold_defends: u32,
+    #[serde(default)]
+    pub fire_seals: u32,
     #[serde(default)]
     pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
@@ -1354,6 +1360,8 @@ impl Plan {
             fire_hold: None,
             fire_holds: 0,
             fire_hold_kept: false,
+            fire_hold_defends: 0,
+            fire_seals: 0,
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
@@ -3513,6 +3521,9 @@ impl Plan {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
                             self.fire_hold_begin(tick);
+                            if let Some(t) = self.fire_seal(w, tick) {
+                                return Some(t);
+                            }
                             self.note(
                                 tick,
                                 format!("defend {:?} {} (under fire)", fire.1, fire.0),
