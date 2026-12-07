@@ -73,6 +73,7 @@ pub mod home;
 pub mod fortress_way;
 // <<< Q11
 // >>> G4 (docs/problems/fortress-search.md): the fortress search and the tool reserve.
+pub mod blaze_ear;
 pub mod fortress_search;
 // >>> gen-g4
 pub mod explore_stuck;
@@ -5072,6 +5073,60 @@ impl Plan {
             .iter()
             .map(|e| [f64::from(e.0) + 0.5, f64::from(e.1), f64::from(e.2) + 0.5]);
         let stood: Vec<[f64; 3]> = feet.into_iter().chain(ends).collect();
+        // fx-nether (fortress-search.md wall 23): a blaze heard is where to look before the next
+        // brick (race 47739319311: 4 of 8 far-stronghold bots heard blazes 9 to 16 blocks off
+        // and walked on to other bricks, none ever seeing the spawner).
+        self.travel.blaze_tried.retain(|(_, until)| tick < *until);
+        let lead = {
+            let visited = |c: Cell| {
+                self.trail.iter().chain(stood.iter()).any(|t| {
+                    let d = [
+                        f64::from(c.0) + 0.5 - t[0],
+                        f64::from(c.1) + 0.5 - t[1],
+                        f64::from(c.2) + 0.5 - t[2],
+                    ];
+                    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= VISITED_NEAR
+                })
+            };
+            let tried = |c: Cell| self.travel.blaze_tried.iter().any(|(t, _)| *t == c);
+            blaze_ear::heard_blaze(w, tick, &|c| {
+                visited(c) || self.refused_now(c, tick) || tried(c)
+            })
+        };
+        if let Some(c) = lead {
+            self.travel
+                .blaze_tried
+                .push((c, tick + FAILURE_MEMORY_TICKS));
+            let mut walk = Walk::new(c, Goal::Near { pos: c, range: 4.0 }, Arrive::Goal, tick);
+            let why = "no spawner seen; a blaze heard there".to_owned();
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.travel.blaze_leads += 1;
+                let n = self.travel.blaze_leads;
+                self.note(
+                    tick,
+                    format!("toward the blaze heard at {c:?}"),
+                    format!("{why}; lead {n}"),
+                );
+                return Task::Explore(walk);
+            }
+            if let Some(t) = self.dig_toward(
+                w,
+                c,
+                true,
+                ("the blaze heard", "no spawner seen, no walk to it"),
+                tick,
+            ) {
+                self.travel.blaze_leads += 1;
+                let n = self.travel.blaze_leads;
+                self.note(
+                    tick,
+                    format!("dig toward the blaze heard at {c:?}"),
+                    format!("{why}; lead {n}"),
+                );
+                return t;
+            }
+        }
         let visited = |c: Cell| {
             self.trail.iter().chain(stood.iter()).any(|t| {
                 let d = [

@@ -641,6 +641,12 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// fx-nether (fortress-search.md wall 23): blazes heard and gone toward in the spawner
+    /// search, and the cells tried, each with the tick it may be tried again.
+    #[serde(default)]
+    pub blaze_leads: u32,
+    #[serde(default)]
+    pub blaze_tried: Vec<(Cell, u64)>,
     /// Nether shields given up for a full pack (fortress-search.md wall 21).
     #[serde(default)]
     pub shield_full: u32,

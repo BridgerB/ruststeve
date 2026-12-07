@@ -634,3 +634,57 @@ fn on_the_way_out_a_pack_full_of_netherrack_drops_it() {
         "{n:#?}"
     );
 }
+
+/// fx-nether, fortress-search.md wall 23: on wall 7's deck, a blaze heard 20 blocks along it is
+/// gone toward before any brick; once its place is tried, the corridor walk again. A sound past
+/// `HEARD_TICKS` is no lead (race 47739319311: 4 of 8 far-stronghold bots heard blazes and
+/// walked on to other bricks).
+#[test]
+fn a_blaze_heard_is_gone_toward_before_the_next_brick() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.bricks((-8, 40), (56, 56), (-1, 1));
+    let mut w = load(&s, [0.5, 57.0, 0.5]);
+    for x in -8..=40 {
+        for z in -1..=1 {
+            let seen = memory::Seen::check(
+                NETHER,
+                (x, 56, z),
+                data::BlockKind::NetherBricks
+                    .info()
+                    .map_or(0, |i| i.default_state),
+                [Some(0); 6],
+                Some(memory::sight::Source::Walked),
+            )
+            .unwrap_or_else(|| panic!("seen"));
+            w.memory.record(seen, 1);
+        }
+    }
+    w.sounds.push(world::Heard {
+        at_tick: 0,
+        name: "entity.blaze.ambient".to_owned(),
+        pos: Some([20.5, 58.3, 0.5]),
+        entity: None,
+        volume: 1.0,
+    });
+    let mut p = searcher();
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("toward the blaze heard at (20, 58, 0)")),
+        "{t:?} {n:#?}"
+    );
+    assert_eq!(p.travel.blaze_leads, 1);
+    // Tried: the next choice is a brick.
+    let t = p.spawner_task(&w, 20);
+    let n = notes(&p);
+    assert!(
+        n.iter().any(|n| n.starts_with("walk the fortress to ")),
+        "{t:?} {n:#?}"
+    );
+    assert_eq!(p.travel.blaze_leads, 1);
+    // Too old to lead.
+    let mut q = searcher();
+    let _ = q.spawner_task(&w, plan::blaze_ear::HEARD_TICKS + 1);
+    assert_eq!(q.travel.blaze_leads, 0);
+}
