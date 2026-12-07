@@ -5,8 +5,8 @@ type: reference
 tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
-lastUpdated: 2026-12-01
-verifiedAgainst: ruststeve@1d977b5b
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@c62a6a2f
 sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn fresh(w: &World, feet: Cell, dir: (i32, i32), ahead: i32) -> bool {"
   - "ruststeve:crates/plan/src/iron.rs#pub fn cave_cell(w: &World, (x, y, z): Cell) -> bool {"
@@ -16,6 +16,8 @@ sourceRefs:
   - "ruststeve:crates/plan/src/iron.rs#pub fn next_strip("
   - "ruststeve:crates/plan/src/iron.rs#pub fn iron_search("
   - "ruststeve:crates/plan/src/iron.rs#fn iron_ore("
+  - "ruststeve:crates/plan/src/iron.rs#pub fn canopy_down(&mut self, w: &World, tick: u64) -> Option<Task> {"
+  - "ruststeve:crates/plan/src/iron.rs#fn canopy_trunk(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/seen.rs#pub fn source(w: &World, c: Cell) -> Option<sight::Source> {"
   - "ruststeve:crates/bot/tests/no_xray.rs#fn no_target_in_rock_never_seen() {"
   - "ruststeve:crates/plan/tests/iron_search.rs#fn the_search_never_holds_a_target_in_rock_it_has_not_seen() {"
@@ -59,6 +61,8 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 **The iron-kit aim's stock** (G3, `Plan::kit_stock`, `stock_logs` 8 and `stock_ticks` 6,000 in `[iron]`): a bare bot at the surface holds eight logs before its first descent, as the race aim's clean flow holds twelve; one that starts under rock or with a pickaxe is never sent for them. Without it the judge's kit bots climbed back up for planks (51,000 ticks) and bots with every pickaxe worn out cut stairs up by hand.
 
 **The shot hold** (G3, `Plan::shot_hold`, `hold_health` 13 and `hold_clear` 200 in `[iron]`): at the head of every mine row, hurt with a skeleton near, the bot holds out of the shooters' sight, never in the open: seen, it walks to cover (`cover::cover_cells`) or digs in away from the nearest; it works on when health is back over the line or no shooter has been near for 200 ticks. Judge race 46810170999 lost 23 bots to arrows before the kit, walking back out to ore between retreats.
+
+**The crown** (G3 and fx-stall, `Plan::canopy_down`, `canopy_drop` 3, `canopy_trunk_reach` 3 and `canopy_trunk_rise` 2 in `[iron]`): on a tree's crown with no walk to a log, the leaves under the feet are dug when the fall after is at most 3 open cells onto a floor seen ("canopy: dig the leaves under the feet"). Over a longer fall the bot walks over the crown to the cell over the trunk, where the leaves under the feet end on a log seen through them, and digs down from there, the trunk a log at a time ("canopy: to the trunk at", `canopy_trunks`). Race 47710628785's rs-l00-b02 and b03 spawned on a tall birch's crown at y 79, ten open cells over the ground, and stood there till no-progress.
 ## The deep dark
 - #78's relay: all 7 warden deaths were on pale-garden at iron depth (y 7 to 13), in the deep dark; one in the old tunnel, one walking to iron ore.
 - **Sculk seen** (`is_sculk`: sculk, both sensors, the shrieker, the catalyst, the vein): a look's ray that stops on one, or passes a vein (it has no shape), records it (`IronSearch::sculk`, two apart, 512 kept); a new deep dark is said once ("iron search: deep dark: sculk seen at …").
