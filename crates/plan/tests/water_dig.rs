@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use data::{BlockKind, ItemKind};
 use plan::dig::Dig;
+use plan::walk::Walk;
 use plan::{Aim, Plan, Task, make};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
@@ -82,6 +83,26 @@ fn table() -> Arc<make::Table> {
     Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
 }
 
+/// Steps the planner with the body held still afloat until the water escape takes over; the
+/// notes then.
+fn until_escape(w: &mut World, p: &mut Plan) -> Vec<String> {
+    let mut cut = false;
+    for _ in 0..(u64::from(plan::escape::AFLOAT_AFTER_TICKS) + 200) {
+        let _ = p.step(w);
+        if matches!(p.task, Task::Escape(_)) {
+            cut = true;
+            break;
+        }
+        // The dig never lands, the walk never gets out: the body stays afloat, still.
+        if let Some(b) = w.body.as_mut() {
+            b.vel = [0.0; 3];
+        }
+    }
+    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
+    assert!(cut, "no water escape cut the task: {notes:?}");
+    notes
+}
+
 #[test]
 fn a_dig_cut_by_the_water_escape_refuses_its_block() {
     // The pond's wall at x 11: the stone (11, 62, 8) under the water's top, dug from the water.
@@ -89,24 +110,28 @@ fn a_dig_cut_by_the_water_escape_refuses_its_block() {
     let target = (11, 62, 8);
     let mut p = Plan::with_table(Aim::Race, table());
     p.task = Task::Dig(Dig::new(&w, target, 0));
-    let mut cut = None;
-    for tick in 0..(u64::from(plan::escape::AFLOAT_AFTER_TICKS) + 200) {
-        let _ = p.step(&w);
-        if matches!(p.task, Task::Escape(_)) {
-            cut = Some(tick);
-            break;
-        }
-        // The dig never lands: the block stays, the body stays afloat.
-        if let Some(b) = w.body.as_mut() {
-            b.vel = [0.0; 3];
-        }
-    }
-    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
-    assert!(cut.is_some(), "no water escape cut the dig: {notes:?}");
+    let notes = until_escape(&mut w, &mut p);
     assert!(
         notes
             .iter()
             .any(|n| n == &format!("dig cut by water: refused {target:?}")),
+        "{notes:?}"
+    );
+    assert!(p.refused.contains_key(&target), "{:?}", p.refused);
+}
+
+#[test]
+fn a_walk_to_a_block_cut_by_the_water_escape_refuses_the_block() {
+    // #223: the opportunity walk to an ore over the water, cut by the escape each time.
+    let mut w = world([8.5, 61.4, 8.5]);
+    let target = (4, 63, 8);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.task = Task::ToLog(Walk::to_dig(target, 0));
+    let notes = until_escape(&mut w, &mut p);
+    assert!(
+        notes
+            .iter()
+            .any(|n| n == &format!("walk to a block cut by water: refused {target:?}")),
         "{notes:?}"
     );
     assert!(p.refused.contains_key(&target), "{:?}", p.refused);
