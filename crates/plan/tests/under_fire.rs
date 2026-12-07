@@ -188,9 +188,11 @@ fn after_fire_the_plan_holds_until_healed() {
     // Healed with the skeleton still near (the reopened #168, race 47722087854: healed ended
     // 168 of 179 holds, 100 within 20 ticks, and the next task walked back into the line): held,
     // and the keep noted once.
+    // The plan's clock is the client's tick count (`World::ticks`), not the server's.
+    let t = w.ticks;
     w.player.health = Some(20.0);
-    assert!(p.fire_hold_step(&w, 1_320));
-    assert!(p.fire_hold_step(&w, 1_340));
+    assert!(p.fire_hold_step(&w, t + 20));
+    assert!(p.fire_hold_step(&w, t + 40));
     let kept = |p: &Plan| {
         p.events
             .iter()
@@ -202,7 +204,7 @@ fn after_fire_the_plan_holds_until_healed() {
     // The skeleton gone: healed ends it, noted, and work goes on (the step alone: at full health
     // the skeleton is a foe the plain fight may take first).
     w.entities.retain(|_, e| e.kind != EntityKind::Skeleton);
-    assert!(!p.fire_hold_step(&w, 1_360));
+    assert!(!p.fire_hold_step(&w, t + 60));
     assert!(p.fire_hold.is_none());
     assert!(p.events.iter().any(|e| e.what == "fire hold: over, healed"));
     // The ends, each alone.
