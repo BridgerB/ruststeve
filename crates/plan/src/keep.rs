@@ -883,6 +883,19 @@ mod tests {
             "{:?}",
             p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
         );
+        // Held-back granite on the cursor itself goes out (race 47807579593 lane 2: held-back
+        // red mushrooms on the cursor through two nights).
+        let mut p = Plan::with_table(crate::Aim::Race, Arc::new(goals_table()));
+        w.inventory.carried = Some((Granite, 8));
+        p.stronghold.junk_held = vec![(Granite, 10_000)];
+        p.equip(&w, 100);
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("drop Granite from the cursor")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
     }
 
     /// The way home's free slot passes over held-back kinds too (race 47789545520 lane 1: 1,157

@@ -4100,15 +4100,12 @@ impl Plan {
         }
         // A stack on the cursor and no slot for it: out it goes if it is junk, else onto a junk
         // stack's slot, which comes back on the cursor for the next look (blaze.md wall 21).
-        // fx-late: a kept item on the cursor (one not junk at all) may take a held-back junk
-        // stack's slot; the hold is for junk churn, never for a pickaxe left on the cursor (race
-        // 47789545520 lane 0: a stone pickaxe crafted into a full pack of held-back junk stayed
-        // on the cursor for 19,000 ticks, and no dig of the climb finished).
-        let kept_on_cursor = w
-            .inventory
-            .carried
-            .is_some_and(|(k, _)| !junk_all.iter().any(|(j, _)| *j == k));
-        let cursor_junk = if kept_on_cursor { &junk_all } else { &junk };
+        // fx-late: the cursor step reads the junk with no hold. The hold is for a slot's stack
+        // dropped and picked up again; a stack on the cursor must go somewhere. Race 47789545520
+        // lane 0: a stone pickaxe crafted into a full pack of held-back junk stayed on the cursor
+        // 19,000 ticks, and no dig of the climb finished; race 47807579593 lane 2: held-back red
+        // mushrooms stayed on it through two nights, and the eye throw stalled.
+        let cursor_junk = &junk_all;
         if w.click.is_none()
             && let Some(slot) =
                 cursor_step_by(&w.inventory.slots, w.inventory.carried, cursor_junk, &rank)

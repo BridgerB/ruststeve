@@ -74,3 +74,5 @@ Open, the root of all three: a stack dropped by a bot standing still lands at it
 ## fx-late, 2026-12-07: a pickaxe left on the cursor over held-back junk
 
 Race 47789545520 lane 0 (dfb5dadb, one bot): the shaft rose 81 to (123, 28, -107), stopped for the pickaxes, crafted a stone pickaxe into a full pack at 4,100, and the pickaxe stayed on the cursor ("on the cursor Some((StonePickaxe, 1))"): the shaft "no rise for 900 ticks", then 16 stairs tasks "StepFailed after 0 stairs, 1 digs begun" to past 24,000. The cursor step puts a kept item onto a junk stack's slot, but every junk kind there was held back (the re-pickup hold), so it had none. Fix: a kept item on the cursor may take a held-back stack's slot. Test `keep::tests::a_pickaxe_on_the_cursor_takes_a_held_back_junk_slot`.
+
+The same for held-back junk on the cursor itself (race 47807579593 lane 2, 7cf6b9ff: held-back red mushrooms on the cursor through two nights, and the eye throw stalled): the cursor step reads the junk before the hold, so it is dropped off the cursor.
