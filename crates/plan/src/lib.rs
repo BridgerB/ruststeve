@@ -1538,6 +1538,20 @@ impl Plan {
             format!("died ({killer}) and respawned"),
             format!("death {deaths}; the aim carries on, the drops judged for recovery (issue 81)"),
         );
+        // >>> fx-late (seeds wall 5): the End kit's own way led from where the body was; the
+        // respawn is off it (race 47774788181 lanes 1 and 2 took the world's spawn for its top).
+        if !self.end_portal.own_way.is_empty() || self.end_portal.own_top.is_some() {
+            let points = self.end_portal.own_way.len();
+            self.end_portal.own_broken = true;
+            self.end_portal.own_way.clear();
+            self.end_portal.own_top = None;
+            self.note(
+                tick,
+                "end kit: own way broken by the respawn".to_owned(),
+                format!("{points} points dropped; no way of its own from here"),
+            );
+        }
+        // <<< fx-late
     }
 
     /// The aim is met, or the planner has stopped.

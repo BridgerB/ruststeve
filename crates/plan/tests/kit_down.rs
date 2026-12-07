@@ -404,4 +404,39 @@ fn own_way_with_nothing_recorded_is_spent_at_once() {
         notes(&p)
     );
 }
+
+#[test]
+fn own_way_is_broken_by_a_respawn_and_a_jump() {
+    // Race 47774788181 lanes 1 and 2: a death in the room, the respawn at the world's spawn 1,600
+    // off taken for the way's next point and its top. A respawn drops the record; so does a jump
+    // off the climb with no respawn told.
+    let mut p = own(KitPhase::Down);
+    p.end_portal.own_way = vec![(1624, 17, -36), (1626, 23, -34)];
+    p.end_portal.own_top = Some((1628, 66, -33));
+    p.revived(100, "silverfish", 1);
+    assert!(p.end_portal.own_broken);
+    assert!(p.end_portal.own_way.is_empty() && p.end_portal.own_top.is_none());
+    assert_eq!(count(&p, "end kit: own way broken by the respawn"), 1);
+    // Down with the record broken: no walk down its own way, as with none on record.
+    let w = world([1600.5, 40.0, -20.5]);
+    let _ = p.end_portal_task(&w, 200);
+    assert_eq!(count(&p, "end kit: down its own way from point"), 0);
+    // The jump: within `OWN_JUMP` on the plane is the climb, farther is not.
+    let last = (1624, 17, -36);
+    assert!(!plan::end_portal::own_way_jump(last, (1630, 23, -30)));
+    assert!(plan::end_portal::own_way_jump(last, (6, 93, -7)));
+    let mut p = own(KitPhase::Up);
+    p.end_portal.own_way = vec![(1624, 17, -36)];
+    // 26 off on the plane, in the stage.
+    let w = world([1650.5, 64.0, -9.5]);
+    let _ = p.end_portal_task(&w, 300);
+    assert!(p.end_portal.own_broken, "{:#?}", notes(&p));
+    assert_eq!(
+        count(&p, "end kit: own way broken at"),
+        1,
+        "{:#?}",
+        notes(&p)
+    );
+    assert!(p.end_portal.own_top.is_none(), "{:#?}", notes(&p));
+}
 // <<< fx-late

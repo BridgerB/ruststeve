@@ -5,8 +5,8 @@ type: reference
 tags: [plan, overworld, stronghold, end, portal, kit]
 aliases: [end_portal_task, end kit, end-kit row, frame_has_eye, empty_frames, eye_stands, KitPhase, armed, carved pumpkin, pumpkin phase, helmet_off]
 status: draft
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@3f53340
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@21edd714
 sourceRefs:
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn end_portal_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn frame_has_eye(state: u32) -> Option<bool> {"
@@ -15,6 +15,7 @@ sourceRefs:
   - "ruststeve:config/goals.toml#way_up = [1608, 63, -32]"
   - "ruststeve:config/goals.toml#own_way = true"
   - "ruststeve:crates/plan/tests/kit_down.rs#fn own_way_records_the_climb_from_the_room_and_its_top() {"
+  - "ruststeve:crates/plan/src/end_portal.rs#pub fn own_way_jump(last: Cell, feet: Cell) -> bool {"
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn entries(w: &World, room: &Room) -> Vec<Entry> {"
   - "ruststeve:crates/plan/src/end_portal.rs#pub fn climb_route(from: Cell, to: Cell) -> Vec<Cell> {"
   - "ruststeve:crates/plan/src/end_portal.rs#fn end_kit_pumpkin("
@@ -38,7 +39,7 @@ Issue 20 (#25), parts c and d: from the frontier bot on the portal room's floor 
 
 ## The kit (`KitPhase`)
 Each phase is noted as it ends ("end kit: <phase> over, <next> next" with the kit held) and ends within `phase_ticks` or `phase_fails` failed tasks.
-1. **Up**: the bot's own way, a point at a time. With `[end_kit] own_way` (fx-late, 2026-12-06, docs/problems/seeds.md wall 5; the default) it is this run's: the dry stairs from the room, recorded as climbed (`EndPortalState::own_way`, the feet's cell where the climb begins and one each `OWN_RISE` 6 blocks risen; `own_top` where it comes out under the sky; notes "end kit: own way point N at …", "end kit: own way's top at …"); the way down walks it back, the surface's y tests read `own_top`, and the look points (wood, bow, pumpkin) are `LOOK_RING` round it. With `own_way = false` (the off arm) it is `typecraft`'s (`[end_kit] way`, its legs' ends from the room up, then `way_up`, the stairs' top), from the point after the nearest, each noted reached or skipped. With no walk to a point: the route's reach under it walked to (only when nearer the point); right under it a pillar to its height on held blocks (`arrival_rise_to`, Q7's shaft with a stop, never ended for the pickaxes); from a way point, the old leg back up cell by cell (`climb_route` with `Stairs::along`: level first, then a step up a block, the reverse of a downward leg, which leaves no head room to walk up); else a shaft by hand to the sky. With the points spent, the dry stairs up.
+1. **Up**: the bot's own way, a point at a time. With `[end_kit] own_way` (fx-late, 2026-12-06, docs/problems/seeds.md wall 5; the default) it is this run's: the dry stairs from the room, recorded as climbed (`EndPortalState::own_way`, the feet's cell where the climb begins and one each `OWN_RISE` 6 blocks risen; `own_top` where it comes out under the sky; notes "end kit: own way point N at …", "end kit: own way's top at …"); the way down walks it back, the surface's y tests read `own_top`, and the look points (wood, bow, pumpkin) are `LOOK_RING` round it. The record is broken for the run by a respawn (`Plan::revived`, "end kit: own way broken by the respawn") or by a jump of more than `OWN_JUMP` (20) on the plane from its last point while climbing (`own_way_jump`, "end kit: own way broken at …"): race 47774788181 lanes 1 and 2 died to silverfish in the room and took the world's spawn, 1,600 off, for the way's next point and its top. A broken record is none (`own_broken`): no top, the way down spent at once. Test: `own_way_is_broken_by_a_respawn_and_a_jump`. With `own_way = false` (the off arm) it is `typecraft`'s (`[end_kit] way`, its legs' ends from the room up, then `way_up`, the stairs' top), from the point after the nearest, each noted reached or skipped. With no walk to a point: the route's reach under it walked to (only when nearer the point); right under it a pillar to its height on held blocks (`arrival_rise_to`, Q7's shaft with a stop, never ended for the pickaxes); from a way point, the old leg back up cell by cell (`climb_route` with `Stairs::along`: level first, then a step up a block, the reverse of a downward leg, which leaves no head room to walk up); else a shaft by hand to the sky. With the points spent, the dry stairs up.
 2. **Wood**: a log seen within `log_reach` walked to and dug by hand (`Task::ToLog`, the hand emptied of a wearing tool first) to `logs`; with none in reach, the overland's legs (`overland_task`, run with the frames on record while `wood_legs` is set) toward the nearest log on record, else to each of `wood_points` in turn.
 3. **Row**: the needs planner on `end-kit` where the bot stands: crafts, a table and the carried furnace placed, the whole smelt's fuel crafted into planks first, the raw iron smelted; boots are put on by `equip`.
 4. **Cook**: the row's table dug first (at hand, the cook's planner presses cobblestone into furnaces), then the way home's cook (`home_cook`: a hut by night, its fuel fetched by day).

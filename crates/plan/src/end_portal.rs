@@ -40,6 +40,17 @@ pub const STAND_MARGIN: f64 = 0.4;
 /// of 4 to 6 blocks of height (`[end_kit] way`, race 45800967549 lane 4: y 23, 27, 33, 39, 45,
 /// 51, 57, 63), and the way down walks one point at a time.
 pub const OWN_RISE: i32 = 6;
+/// The farthest on the plane the feet may be from the way's last point and still be on the climb
+/// from it: a leg of `OWN_RISE` by stairs moves `OWN_RISE` across, a shaft none; twice that and a
+/// step aside (8) to spare. Farther is a respawn or a teleport: race 47774788181 lanes 1 and 2 died
+/// to silverfish in the room, came back at the world's spawn 1,600 off, and took it for the way's
+/// next point and its top.
+pub const OWN_JUMP: i32 = 2 * OWN_RISE + 8;
+
+/// Whether `feet` is off the climb from `last` (`OWN_JUMP` on the plane).
+pub fn own_way_jump(last: Cell, feet: Cell) -> bool {
+    (last.0 - feet.0).abs().max((last.2 - feet.2).abs()) > OWN_JUMP
+}
 /// The look points round the way's top (dx, dz), in turn: `[end_kit] bow_points`' own shape round
 /// `typecraft`'s stairs top (1608, -32), 60 out on each axis, then 100.
 pub const LOOK_RING: [[i32; 2]; 8] = [
@@ -332,6 +343,9 @@ pub struct EndPortalState {
     pub own_top: Option<Cell>,
     /// The climb's shaft taken where the dry stairs gave no step, noted once.
     pub own_shaft_noted: bool,
+    /// The record broken by a jump no climb makes (a respawn or a teleport): no way of its own
+    /// from then on (`own_way_jump`).
+    pub own_broken: bool,
     // <<< fx-late
     // >>> kit down (fix-kit-down, docs/problems/end-kit-down.md)
     /// The bot's own way down is spent (its last point reached or skipped, or no nearer the room
@@ -1189,10 +1203,34 @@ impl Plan {
 
     /// Up the bot's own stairs to their top (a walk through cells it dug), else the dry stairs.
     fn end_kit_up(&mut self, w: &World, r: &EndKitRules, tick: u64) -> Option<Task> {
+        // >>> fx-late (seeds wall 5): a jump off the climb breaks the record for the run.
+        if r.own_way
+            && !self.end_portal.own_broken
+            && let Some(b) = w.body
+            && let Some(last) = self.end_portal.own_way.last().copied()
+        {
+            let feet = path::stand_cell(w, b.pos);
+            if own_way_jump(last, feet) {
+                self.end_portal.own_broken = true;
+                self.end_portal.own_way.clear();
+                self.end_portal.own_top = None;
+                self.note(
+                    tick,
+                    format!("end kit: own way broken at {feet:?}"),
+                    format!(
+                        "{} off its last point {last:?} on the plane, over {OWN_JUMP}: a respawn \
+                         or a teleport; no way of its own from here",
+                        (last.0 - feet.0).abs().max((last.2 - feet.2).abs())
+                    ),
+                );
+            }
+        }
+        // <<< fx-late
         if world::stage::open_sky(w) {
             let feet = w.body.map(|b| path::feet_cell(b.pos));
             // >>> fx-late (seeds wall 5): the top of the run's own way.
             if r.own_way
+                && !self.end_portal.own_broken
                 && let Some(f) = feet
             {
                 self.end_portal.own_top = Some(f);
@@ -1212,6 +1250,7 @@ impl Plan {
         }
         // >>> fx-late (seeds wall 5): the way up recorded as it is climbed.
         if r.own_way
+            && !self.end_portal.own_broken
             && let Some(b) = w.body
         {
             let feet = path::stand_cell(w, b.pos);
