@@ -493,6 +493,21 @@ impl Trail {
         holds(&self.rayed, dimension, c)
     }
 
+    /// The chunk columns with a walked cell in `dimension`, in key order (fx-late, seeds wall 1:
+    /// the walk out for animals heads for ground not yet walked).
+    pub fn walked_columns(&self, dimension: &str) -> Vec<(i32, i32)> {
+        self.walked
+            .get(dimension)
+            .map(|columns| {
+                columns
+                    .iter()
+                    .filter(|(_, s)| !s.is_empty())
+                    .map(|(k, _)| *k)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Whether `c` is on the trail, either record.
     pub fn holds(&self, dimension: &str, c: Cell) -> bool {
         self.walked(dimension, c) || self.rayed(dimension, c)

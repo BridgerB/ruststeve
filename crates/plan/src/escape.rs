@@ -40,6 +40,11 @@ pub const BANK_RISE: i32 = 1;
 pub const BANK_DROP: i32 = 3;
 /// Ticks without progress toward the bank before digging what is in the way (`stuck-ticks`).
 pub const STUCK_TICKS: u64 = 40;
+/// Ready-escape wall 3: a bank whose floor is under the feet' cell and at most this far on the
+/// plane is sunk to (jump let go, sneak held) instead of swum at. Race 47856978684 lane 0 bot 2
+/// floated 2.2 blocks from a nook a cell down whose top cell had dirt over it, jump held, and
+/// refused it in turn for 5,440 ticks to the cap.
+pub const LOW_BANK_REACH: f64 = 2.5;
 /// Blocks nearer the bank that count as progress (`progress`).
 pub const PROGRESS: f64 = 0.05;
 /// With no bank, look again this often (`search-every-ticks`).
@@ -171,10 +176,22 @@ fn kind_at(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
 }
 
+/// Water, or a block that only stands in water (fx-gear, docs/problems/ready-escape.md wall 1):
+/// seagrass and kelp have no collision, so the routes class them clear, and the escape took a
+/// lake's floor of seagrass for dry banks and its surface for the water's top. Race 47778094173's
+/// rs-l07-b05, shut in a pocket under a lake at (-489, 56, 419), swam at seagrass "banks" 2 to 3
+/// over its water, each refused and the next taken, for 22,500 ticks.
 fn is_water(w: &World, c: Cell) -> bool {
     matches!(
         kind_at(w, c),
-        Some(BlockKind::Water | BlockKind::BubbleColumn)
+        Some(
+            BlockKind::Water
+                | BlockKind::BubbleColumn
+                | BlockKind::Seagrass
+                | BlockKind::TallSeagrass
+                | BlockKind::Kelp
+                | BlockKind::KelpPlant
+        )
     )
 }
 
@@ -382,6 +399,18 @@ pub struct Escape {
     pub far: u32,
     #[serde(default)]
     pub swum_on: u32,
+    /// Searches whose nearest standable cell by the routes' classes was a water plant's, passed
+    /// over (ready-escape.md wall 1): counted in the report, the first noted.
+    #[serde(default)]
+    pub plant_banks: u32,
+    /// Wall cells dug toward a refused bank with open space behind them (ready-escape.md wall 2):
+    /// counted in the report, each noted.
+    #[serde(default)]
+    pub doors: u32,
+    /// Ticks sunk toward a near bank under the feet (ready-escape.md wall 3): counted in the
+    /// report, the first noted.
+    #[serde(default)]
+    pub sinks: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -462,6 +491,52 @@ pub fn corner_head(
             let head = (c.0, c.1 + 1, c.2);
             (!full_at(c) && full_at(head) && !holds_back(head, away)).then_some(head)
         })
+}
+
+/// Ready-escape wall 2: a cardinal wall beside the feet toward `target`, one cell thick with open
+/// space behind it at the feet's height, the larger step first: its head-height cell, then its
+/// feet's, whichever is full first. The shore gear snapshot held bots 13,000 to 22,700 ticks in a
+/// pocket at (-57, 35, 390) whose diagonal wall cell had the lake on top, so `in_the_way` refused
+/// it and every bank with it, while the dry cave was one stone block west. Never a cell holding
+/// water back, never with water or lava past it (`open_past` says the far cell is neither).
+pub fn wall_door(
+    feet: Cell,
+    target: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    open_past: impl Fn(Cell) -> bool,
+    holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    let (dx, dz) = (target.0 - x, target.2 - z);
+    let (sx, sz) = (dx.signum(), dz.signum());
+    let steps = if dx.abs() >= dz.abs() {
+        [(sx, 0), (0, sz)]
+    } else {
+        [(0, sz), (sx, 0)]
+    };
+    steps
+        .into_iter()
+        .filter(|s| *s != (0, 0))
+        .find_map(|(ax, az)| {
+            let foot = (x + ax, y, z + az);
+            let head = (x + ax, y + 1, z + az);
+            let past = (x + 2 * ax, y, z + 2 * az);
+            let past_head = (x + 2 * ax, y + 1, z + 2 * az);
+            let away = (ax, 0, az);
+            let ok = (full_at(foot) || full_at(head))
+                && !full_at(past)
+                && open_past(past)
+                && open_past(past_head)
+                && !holds_back(foot, away)
+                && !holds_back(head, away);
+            ok.then(|| if full_at(head) { head } else { foot })
+        })
+}
+
+/// Ready-escape wall 3: a bank to sink to, not swim at: its floor's cell under the feet's and
+/// within `LOW_BANK_REACH` on the plane (`flat`).
+pub fn sinks_to(feet: Cell, target: Cell, flat: f64) -> bool {
+    target.1 < feet.1 && flat <= LOW_BANK_REACH
 }
 
 /// Issue 172: the block over the feet's own column in the way of a climb to `target` above the
@@ -575,6 +650,9 @@ impl Escape {
             rises: 0,
             sealed: 0,
             notes: Vec::new(),
+            plant_banks: 0,
+            doors: 0,
+            sinks: 0,
         }
     }
 
@@ -592,12 +670,41 @@ impl Escape {
         Some(e)
     }
 
-    /// The nearest standable cell from `cells` not refused.
+    /// The nearest standable cell from `cells` not refused, with no water plant at the feet or
+    /// the head (ready-escape.md wall 1: a seagrass cell is a lake's floor, not a bank).
     fn footing(&self, w: &World, cells: Vec<Cell>) -> Option<Cell> {
         let mut c = Cells::new(w);
-        cells
+        cells.into_iter().find(|cell| {
+            !self.refused.contains(cell)
+                && !is_water(w, *cell)
+                && !is_water(w, (cell.0, cell.1 + 1, cell.2))
+                && c.standable(*cell)
+        })
+    }
+
+    /// Ready-escape wall 1: the cell the bank search took before water plants were water, when it
+    /// is nearer than the bank now chosen (or there is none), counted and the first noted.
+    fn count_plant_bank(&mut self, w: &World, feet: Cell, bank: Option<Cell>) {
+        let top = surface(w, feet);
+        let mut c = Cells::new(w);
+        let plant = around(feet, BANK_RADIUS, top - BANK_DROP..=top + BANK_RISE)
             .into_iter()
-            .find(|cell| !self.refused.contains(cell) && c.standable(*cell))
+            .take_while(|cell| Some(*cell) != bank)
+            .find(|cell| {
+                !self.refused.contains(cell)
+                    && (is_water(w, *cell) || is_water(w, (cell.0, cell.1 + 1, cell.2)))
+                    && c.standable(*cell)
+            });
+        let Some(p) = plant else {
+            return;
+        };
+        self.plant_banks += 1;
+        if self.plant_banks == 1 {
+            self.notes.push((
+                "escape: seagrass is no bank".to_owned(),
+                format!("a water plant at {p:?} passed over from {feet:?}; bank {bank:?}"),
+            ));
+        }
     }
 
     fn bank(&self, w: &World, feet: Cell) -> Option<Cell> {
@@ -682,7 +789,7 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks, {} seagrass banks passed over, {} wall doors, {} sink ticks; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
@@ -691,6 +798,9 @@ impl Escape {
             self.lids,
             self.rises,
             self.sealed,
+            self.plant_banks,
+            self.doors,
+            self.sinks,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -919,7 +1029,11 @@ impl Escape {
             }
             self.target = match self.kind {
                 TrapKind::Water if notch_first.is_some() => None,
-                TrapKind::Water => self.bank(w, feet),
+                TrapKind::Water => {
+                    let bank = self.bank(w, feet);
+                    self.count_plant_bank(w, feet, bank);
+                    bank
+                }
                 TrapKind::Lava => {
                     self.footing(w, around(feet, FLEE_RADIUS, feet.1 - 1..=feet.1 + 2))
                 }
@@ -1006,7 +1120,33 @@ impl Escape {
                 None,
             );
         };
-        let d = distance(body.pos, target);
+        // Wall 3: a near bank under the feet's cell is sunk to; the drop left counts toward the
+        // progress, so the sinking is not read as no nearer.
+        let flat_to = ((f64::from(target.0) + 0.5 - body.pos[0]).powi(2)
+            + (f64::from(target.2) + 0.5 - body.pos[2]).powi(2))
+        .sqrt();
+        let sink = self.kind == TrapKind::Water
+            && body.in_water
+            && !body.on_ground
+            && sinks_to(feet, target, flat_to);
+        if sink {
+            self.sinks += 1;
+            if self.sinks == 1 {
+                self.notes.push((
+                    "escape: sink to the bank under the feet".to_owned(),
+                    format!(
+                        "bank {target:?} {flat_to:.2} off on the plane, feet at {:.2}: jump let go",
+                        body.pos[1]
+                    ),
+                ));
+            }
+        }
+        let d = distance(body.pos, target)
+            + if sink {
+                (body.pos[1] - f64::from(target.1)).max(0.0)
+            } else {
+                0.0
+            };
         if d < self.best - PROGRESS {
             self.best = d;
             self.best_at = tick;
@@ -1024,6 +1164,25 @@ impl Escape {
                             ),
                         ));
                     }
+                    self.start_dig(w, cell, tick);
+                }
+                None if self.kind == TrapKind::Water
+                    && let Some(cell) = wall_door(
+                        feet,
+                        target,
+                        |c| full(kind_at(w, c)),
+                        |c| !is_water(w, c) && !is_lava(w, c),
+                        |c, away| holds_back_water(w, c, away),
+                    ) =>
+                {
+                    self.doors += 1;
+                    self.notes.push((
+                        format!("escape: wall door dug at {cell:?}"),
+                        format!(
+                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}, nothing else in the way; door {}",
+                            self.doors
+                        ),
+                    ));
                     self.start_dig(w, cell, tick);
                 }
                 Some(_) | None => {
@@ -1093,14 +1252,19 @@ impl Escape {
                 // under its floor; a held jump kept them bobbing at the surface (bot::escape's pit
                 // tests). On the floor of shallow water jump stays held: it swims the box up out of
                 // the water the lift asks it free of (parity 46835062117, p04-wade-out).
-                jump: (body.in_water
-                    && (body.eye_in_water || !body.horizontal_collision || body.on_ground || rise))
-                    || body.in_lava
-                    || (!body.in_water && body.horizontal_collision),
-                sneak: false,
+                jump: !sink
+                    && ((body.in_water
+                        && (body.eye_in_water
+                            || !body.horizontal_collision
+                            || body.on_ground
+                            || rise))
+                        || body.in_lava
+                        || (!body.in_water && body.horizontal_collision)),
+                // Wall 3: sneak in water sinks the body (`goDownInWater`).
+                sneak: sink,
                 yaw: self.yaw,
                 pitch: None,
-                sprint: !there,
+                sprint: !there && !sink,
                 ..Controls::default()
             },
             None,
@@ -1212,6 +1376,53 @@ mod fill_tests {
             None
         );
         assert_eq!(corner_head((13, 31, 2), (16, 31, 2), full, dry), None);
+    }
+
+    /// Ready-escape wall 2 (race 47808102153 lane 0 bot 2, `why` at 28400, probe 47842992192): feet
+    /// in water at (-57, 35, 390), the bank (-64, 35, 386) north-west. West, (-58, 35, 390) and
+    /// (-58, 36, 390) are stone with the dry cave's air at (-59, 35, 390): the head's cell is dug
+    /// first, then the feet's, then nothing (the way is open). North, (-57, 35, 389) has stone
+    /// behind it: no door. Water past the wall, or over it: nothing.
+    #[test]
+    fn a_wall_one_block_thick_with_air_behind_is_dug_through() {
+        let stone = [
+            (-58, 35, 390),
+            (-58, 36, 390),
+            (-59, 36, 390),
+            (-57, 35, 389),
+            (-57, 35, 388),
+            (-57, 36, 389),
+        ];
+        let open = |_: Cell| true;
+        let dry = |_: Cell, _: Cell| false;
+        let feet = (-57, 35, 390);
+        let bank = (-64, 35, 386);
+        let full = |c: Cell| stone.contains(&c);
+        assert_eq!(wall_door(feet, bank, full, open, dry), Some((-58, 36, 390)));
+        let head_dug = |c: Cell| full(c) && c != (-58, 36, 390);
+        assert_eq!(
+            wall_door(feet, bank, head_dug, open, dry),
+            Some((-58, 35, 390))
+        );
+        let both_dug = |c: Cell| head_dug(c) && c != (-58, 35, 390);
+        assert_eq!(wall_door(feet, bank, both_dug, open, dry), None);
+        // Water past the wall: never let in.
+        let wet_past = |c: Cell| c != (-59, 35, 390);
+        assert_eq!(wall_door(feet, bank, full, wet_past, dry), None);
+        assert_eq!(wall_door(feet, bank, full, open, |_, _| true), None);
+        // A wall two thick (stone past it too): no door.
+        let thick = |c: Cell| full(c) || c == (-59, 35, 390);
+        assert_eq!(wall_door(feet, bank, thick, open, dry), None);
+    }
+
+    /// Ready-escape wall 3 (race 47856978684 lane 0 bot 2, `why` at 35300, probe 47869725910):
+    /// afloat at (134.30, 55.20, 247.70), the bank (134, 54, 245) a cell down, 2.2 off, dirt over
+    /// its top cell: sunk to. A bank level with the feet, or a far one under them: swum at.
+    #[test]
+    fn a_near_bank_a_cell_down_is_sunk_to() {
+        assert!(sinks_to((134, 55, 247), (134, 54, 245), 2.2));
+        assert!(!sinks_to((134, 55, 247), (134, 55, 245), 2.2));
+        assert!(!sinks_to((134, 55, 247), (134, 54, 241), 6.2));
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;

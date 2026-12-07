@@ -639,7 +639,8 @@ impl Plan {
 mod tests {
     use super::*;
     use data::ItemKind::{
-        Andesite, Basalt, Bucket, Cobblestone, Feather, Gravel, Netherrack, SoulSoil, String as Str,
+        Andesite, Basalt, Bucket, Cobblestone, Dirt, Feather, Granite, Gravel, Netherrack,
+        SoulSoil, String as Str,
     };
     use std::collections::BTreeMap;
 
@@ -845,6 +846,153 @@ mod tests {
         assert_eq!(
             crate::base::drop_slot_by(&w, &only, &rank).map(|(s, k, _)| (s, k)),
             Some((9, Str))
+        );
+    }
+
+    /// The base's drop passes over a held-back kind (race 47752643988 lane 0: granite and tuff
+    /// dropped by the base and the junk drop in turn, each picked up again): cobblestone held
+    /// back, string goes; both held back, nothing goes.
+    #[test]
+    fn the_base_drop_passes_over_held_back_junk() {
+        let k = table();
+        let ctx = [Context::Always];
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        w.inventory.slots.insert(9, (Str, 8));
+        w.inventory.slots.insert(10, (Cobblestone, 64));
+        let base = crate::base::Base {
+            drop: vec!["string".to_owned(), "cobblestone".to_owned()],
+            ..crate::base::Base::default()
+        };
+        let rank = |kind: ItemKind, held: i32| k.rank(kind, held, Some(Stage::Nether), &ctx);
+        let drop = |held: &[ItemKind]| {
+            crate::base::drop_slot_held(&w, &base, &rank, held).map(|(s, k, _)| (s, k))
+        };
+        assert_eq!(drop(&[]), Some((10, Cobblestone)));
+        assert_eq!(drop(&[Cobblestone]), Some((9, Str)));
+        assert_eq!(drop(&[Cobblestone, Str]), None);
+    }
+
+    /// A kind dropped a second time within `REPICKUP_TICKS`, by either drop, is held back
+    /// (race 47752643988 lane 0: granite dropped every 20 ticks for 24,000 ticks); a drop after
+    /// the window is not.
+    #[test]
+    fn a_kind_dropped_again_soon_is_held_back() {
+        let mut p = Plan::new(crate::Aim::Race);
+        p.junk_dropped(Granite, 0, 1000);
+        assert!(p.junk_back(1000).is_empty());
+        p.junk_dropped(Granite, 0, 1020);
+        assert_eq!(p.junk_back(1020), vec![Granite]);
+        p.junk_dropped(Dirt, 0, 1000);
+        p.junk_dropped(Dirt, 0, 1000 + crate::REPICKUP_TICKS + 1);
+        assert_eq!(p.junk_back(1300), vec![Granite]);
+        assert!(
+            p.junk_back(1020 + crate::stronghold::JUNK_BACK_TICKS)
+                .is_empty()
+        );
+    }
+
+    /// A kept item on the cursor takes a held-back junk stack's slot (race 47789545520 lane 0:
+    /// a stone pickaxe on the cursor over a full pack of held-back junk for 19,000 ticks); held
+    /// junk on the cursor is not swapped in for it.
+    #[test]
+    fn a_pickaxe_on_the_cursor_takes_a_held_back_junk_slot() {
+        let mut p = Plan::with_table(crate::Aim::Race, Arc::new(goals_table()));
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        for s in 9..=12 {
+            w.inventory.slots.insert(s, (Granite, 64));
+        }
+        w.inventory.carried = Some((data::ItemKind::StonePickaxe, 1));
+        p.stronghold.junk_held = vec![(Granite, 10_000)];
+        p.equip(&w, 100);
+        let acts = p.take_acts();
+        assert!(
+            acts.iter().any(|a| matches!(
+                a,
+                world::Act::Click { slot, button: 0, mode: 0 } if (9..=12).contains(slot)
+            )),
+            "{acts:?} {:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+        assert!(
+            p.events.iter().any(|e| e
+                .what
+                .starts_with("cursor: a held-back Granite's slot taken")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+        // Held-back granite on the cursor itself goes out (race 47807579593 lane 2: held-back
+        // red mushrooms on the cursor through two nights).
+        let mut p = Plan::with_table(crate::Aim::Race, Arc::new(goals_table()));
+        w.inventory.carried = Some((Granite, 8));
+        p.stronghold.junk_held = vec![(Granite, 10_000)];
+        p.equip(&w, 100);
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what.starts_with("drop Granite from the cursor")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+    }
+
+    /// A stack on the cursor is put down even while a task acts every tick: twice the wait, the
+    /// put-down goes ahead of the task's acts (race 47818249291 lane 1: a stone pickaxe on the
+    /// cursor from 6,120 under a dig that never finished).
+    #[test]
+    fn the_cursor_is_put_down_ahead_of_a_digs_acts() {
+        let mut p = Plan::new(crate::Aim::Race);
+        let mut w = World::new();
+        w.inventory.carried = Some((data::ItemKind::StonePickaxe, 1));
+        let dig = world::Act::Swing;
+        let mut put = None;
+        for t in (0..=400).step_by(20) {
+            w.session.server_ticks = t;
+            p.acts.push(dig);
+            p.cursor_watch(&w);
+            let acts = p.take_acts();
+            if let Some(world::Act::Click {
+                slot,
+                button: 0,
+                mode: 0,
+            }) = acts.first()
+            {
+                put = Some((t, *slot));
+                break;
+            }
+        }
+        assert!(put.is_some(), "never put down");
+        let Some((t, slot)) = put else {
+            return;
+        };
+        assert!(t >= 2 * crate::CURSOR_STUCK_TICKS, "{t}");
+        assert!((9..=44).contains(&slot), "{slot}");
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.why.contains("ahead of the task's acts")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+    }
+
+    /// The way home's free slot passes over held-back kinds too (race 47789545520 lane 1: 1,157
+    /// netherrack and other drops picked up again): the next biggest Nether stack, or none.
+    #[test]
+    fn the_way_homes_free_slot_passes_over_held_back_junk() {
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        w.inventory.slots.insert(9, (Netherrack, 64));
+        w.inventory.slots.insert(10, (Basalt, 32));
+        assert_eq!(crate::base::home_free_slot(&w), Some((9, Netherrack)));
+        assert_eq!(
+            crate::base::home_free_slot_except(&w, &[Netherrack]),
+            Some((10, Basalt))
+        );
+        assert_eq!(
+            crate::base::home_free_slot_except(&w, &[Netherrack, Basalt]),
+            None
         );
     }
 

@@ -73,6 +73,10 @@ pub enum StairStage {
         cells: Vec<Cell>,
         to: Cell,
         sent: Option<u64>,
+        /// fx-ready (ready-climb.md wall 1): the block a plain stair up lays, already in the
+        /// hotbar; none, a travel tunnel's `lay_item` from anywhere in the pack.
+        #[serde(default)]
+        item: Option<data::ItemKind>,
     },
 }
 
@@ -138,6 +142,13 @@ pub struct Stairs {
     /// confirmed, the next begun; a stair stepped onto, the next planned), counted for the ledger.
     #[serde(default)]
     pub chained: u32,
+    /// fx-ready (ready-climb.md wall 1): stairs up whose open floor was laid first, counted
+    /// for the ledger.
+    #[serde(default)]
+    pub floors: u32,
+    /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
+    #[serde(default)]
+    pub floor_turns: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -208,6 +219,59 @@ pub fn lays(w: &World, from: Cell, to: Cell) -> Vec<(Cell, Cell, i8)> {
     out
 }
 
+/// fx-ready (ready-climb.md wall 1): a plain stair up's floor to lay, as `lays`, or why it
+/// cannot be: no ground within `LAY_OVER` under it, fluid where a block would go, or no block
+/// held.
+pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8)>, String> {
+    let floor = (to.0, to.1 - 1, to.2);
+    let lays = lays(w, from, to);
+    if lays.is_empty() {
+        return Err(format!(
+            "{NO_FLOOR} {floor:?}: no ground within {LAY_OVER} under it"
+        ));
+    }
+    let wet = lays.iter().any(|(c, _, _)| {
+        !open(kind(w, *c))
+            || SIDES
+                .iter()
+                .any(|(dx, dy, dz)| fluid(kind(w, (c.0 + dx, c.1 + dy, c.2 + dz))).is_some())
+    });
+    if wet {
+        return Err(format!(
+            "{NO_FLOOR} {floor:?} and fluid where one would be laid"
+        ));
+    }
+    if floor_item(w).is_none() {
+        return Err(format!("{NO_FLOOR} {floor:?} and no block in the hotbar"));
+    }
+    Ok(lays)
+}
+
+/// What a plain stair up lays its floor with (fx-ready, ready-climb.md wall 1): the tunnel's
+/// blocks and dirt, from the hotbar only. A block in the main inventory is a swap through the
+/// cursor, and with the pack near full (the junk drops clicking beside it) the swap stalled:
+/// race 47831720043's bots stood 1,200 ticks at a stair with the cobblestone on the cursor,
+/// ten times a bot.
+pub const FLOOR_ITEMS: [data::ItemKind; 4] = [
+    data::ItemKind::Cobblestone,
+    data::ItemKind::CobbledDeepslate,
+    data::ItemKind::Netherrack,
+    data::ItemKind::Dirt,
+];
+
+/// The first of `FLOOR_ITEMS` in the hotbar (window 0's slots 36 to 44).
+pub fn floor_item(w: &World) -> Option<data::ItemKind> {
+    FLOOR_ITEMS.into_iter().find(|i| {
+        w.inventory
+            .slots
+            .range(36i16..=44)
+            .any(|(_, (k, n))| k == i && *n > 0)
+    })
+}
+
+/// The refusal of a stair up with its floor open and none laid (`floor_lays`).
+pub const NO_FLOOR: &str = "no floor at";
+
 fn kind(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
 }
@@ -257,6 +321,23 @@ const SIDES: [(i32, i32, i32); 6] = [
 
 /// Why a stair (or level step) opening `cells` onto a floor at `floor` is refused, if it is.
 pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
+    if let Some(why) = refusal_unfalling(w, cells, floor) {
+        return Some(why);
+    }
+    // Nothing that falls over what is opened: gravel or sand over a dug cell drops into it and
+    // buries the head (five bots suffocated tunnelling: docs/problems/iron-kit.md wall 10).
+    if let Some(top) = cells.iter().max_by_key(|c| c.1) {
+        let over = (top.0, top.1 + 1, top.2);
+        if falls(kind(w, over)) {
+            return Some(format!("falling block over {top:?}"));
+        }
+    }
+    None
+}
+
+/// `refusal` but for a falling block over the cells: for a cell dug that the body never goes into
+/// (a wall dug for a placing's room, fx-stall #197), where what falls in is dug again.
+pub fn refusal_unfalling(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
     for c in cells.iter().chain(std::iter::once(&floor)) {
         if !w
             .columns
@@ -310,14 +391,6 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
         path::classify(w.state_at(BlockPos::new(floor.0, floor.1, floor.2))) == path::Class::Solid;
     if !full(kind(w, floor)) && !stood_on && !short_drop(w, floor) {
         return Some(format!("no floor at {floor:?}"));
-    }
-    // Nothing that falls over what is opened: gravel or sand over a dug cell drops into it and
-    // buries the head (five bots suffocated tunnelling: docs/problems/iron-kit.md wall 10).
-    if let Some(top) = cells.iter().max_by_key(|c| c.1) {
-        let over = (top.0, top.1 + 1, top.2);
-        if falls(kind(w, over)) {
-            return Some(format!("falling block over {top:?}"));
-        }
     }
     None
 }
@@ -415,6 +488,8 @@ impl Stairs {
             cut_tries: 0,
             stood: None,
             chained: 0,
+            floors: 0,
+            floor_turns: 0,
         }
     }
 
@@ -512,6 +587,7 @@ impl Stairs {
                 cells,
                 to,
                 sent: None,
+                item: None,
             }));
         }
         if let Some(why) = refusal(w, &cells, floor) {
@@ -553,7 +629,28 @@ impl Stairs {
                 let to = (x + dx, y - 1, z + dz);
                 (to, vec![(x + dx, y + 1, z + dz), (x + dx, y, z + dz), to])
             };
-            match self.refused(w, feet, &cells, (to.0, to.1 - 1, to.2)) {
+            let floor = (to.0, to.1 - 1, to.2);
+            // fx-ready (docs/problems/ready-climb.md wall 1): a stair up whose floor is open (a
+            // cave's air at the feet's height) has nothing to stand on; the walk onto it failed
+            // NoPath, task after task. The floor is laid first, as a travel tunnel's is; with
+            // nothing to lay, the heading turns here rather than a task later.
+            let why = match self.refused(w, feet, &cells, floor) {
+                None if self.up && open(kind(w, floor)) => match floor_lays(w, feet, to) {
+                    Ok(lays) => {
+                        self.floors += 1;
+                        return Ok(StairStage::Lay {
+                            lays,
+                            cells,
+                            to,
+                            sent: None,
+                            item: floor_item(w),
+                        });
+                    }
+                    Err(why) => {
+                        self.floor_turns += 1;
+                        why
+                    }
+                },
                 None => {
                     return Ok(StairStage::Cut {
                         cells,
@@ -561,12 +658,11 @@ impl Stairs {
                         level: false,
                     });
                 }
-                Some(why) => {
-                    self.refusals.push(why);
-                    self.dir = turn(self.dir);
-                    self.turns += 1;
-                }
-            }
+                Some(why) => why,
+            };
+            self.refusals.push(why);
+            self.dir = turn(self.dir);
+            self.turns += 1;
         }
         if self.level_steps >= MAX_LEVEL_STEPS && !self.level_only {
             return Err(StairsFailure::Boxed);
@@ -657,7 +753,9 @@ impl Stairs {
                 cells,
                 to,
                 sent,
+                item,
             } => {
+                let item = *item;
                 // A block that has shown is done, and the next gets its own click: with two to
                 // lay, the wait for the first was held against the second, which was never
                 // clicked ("a block laid at … did not show", with the first block spent: races
@@ -719,7 +817,7 @@ impl Stairs {
                     };
                     return (c, None, StairsStatus::Running);
                 }
-                let Some(item) = lay_item(w) else {
+                let Some(item) = item.or_else(|| lay_item(w)) else {
                     self.refusals.push(format!("no block to lay at {c:?}"));
                     return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
                 };

@@ -6,13 +6,15 @@ tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
 lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@bde3b6ba clojurecraft@be85a92
+verifiedAgainst: ruststeve@151ae324 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
   - "ruststeve:crates/plan/src/stairs.rs#fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {"
   - "ruststeve:crates/plan/src/lib.rs#pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {"
   - "ruststeve:crates/plan/src/explore_stuck.rs#pub fn unstick_explore(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {"
   - "ruststeve:crates/bot/tests/stairs.rs#fn water_lava_and_drops_refuse_a_stair() {"
+  - "ruststeve:crates/plan/src/lib.rs#pub fn stairs_to_bank(&mut self, w: &World, source: Cell, tick: u64) -> Option<Task> {"
+  - "ruststeve:crates/plan/tests/bank_same.rs#fn two_sources_of_one_lake_by_turns_are_given_up_after_three_stalls() {"
   - "clojurecraft:src/clojurecraft/stairs.clj#Going down safely: the :stairs-down intent, which cuts a staircase one stair at a time in the"
   - "clojurecraft:src/clojurecraft/stone.clj#(def search-radius 24)"
 related:
@@ -69,7 +71,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - [[digging]] - the dig each cell is.
 
 ## Issue 16: stairs up toward what was seen
-- `Plan::dig_toward` cuts `Stairs::up` toward a target more than a block over the feet, three digs without coming nearer refusing it. Two callers send a bot underground up to what it saw: the scoop's bank over the feet (`stairs_to_bank`, blaze wall 5) and a log more than 3 blocks over the feet with no walk, under a rock roof (`stairs_to_log`, blaze wall 6: a cave bot with the trees 40 blocks up explored level for three hours). A third: a far pool (24 to 96 blocks) more than 3 over the feet, from under rock, gets stairs up to its bank before any walk (`roofed_below`, blaze wall 9: cave bots walked at the same three pools over a hundred times each, every walk NoPath).
+- `Plan::dig_toward` cuts `Stairs::up` toward a target more than a block over the feet, three digs without coming nearer refusing it. Two callers send a bot underground up to what it saw: the scoop's bank over the feet (`stairs_to_bank`, blaze wall 5) and a log more than 3 blocks over the feet with no walk, under a rock roof (`stairs_to_log`, blaze wall 6: a cave bot with the trees 40 blocks up explored level for three hours). A third: a far pool (24 to 96 blocks) more than 3 over the feet, from under rock, gets stairs up to its bank before any walk (`roofed_below`, blaze wall 9: cave bots walked at the same three pools over a hundred times each, every walk NoPath). The bank's stall count is kept by the cell aimed at, so a bank within `BANK_SAME` (4) of the one held is taken as that one (fx-gear, docs/problems/ready-leg.md wall 1: scoreboard race 47778094173's rs-l07-b08 aimed at two sources of one lake 3 apart by turns from 34 blocks under them, the count began again each task, and it cut 487 stair tasks in 24,240 ticks); a bank given up refuses the pool round it (`stalled_area`, `AREA_RADIUS`) and writes "bank given up".
 
 ## Issue 16: the travel tunnel (`plan::tunnel`)
 - **When**: `fortress_task`, nether bricks seen and no found walk to them. It replaces the stairs `dig_toward` cut there (down six from the lava sea's level, beside lava: `docs/problems/nether-tunnel.md`).
@@ -90,6 +92,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - **`Stairs::dry`**: water beside a cell a stair or level step opens refuses it too ("water beside", the heading turns), as lava beside does for every staircase. Set by the lava hunt's own stairs (`Plan::own_stairs`) only: a leg at y 55 cut beside an aquifer, the water ran in and the bot was held in it 20,000 ticks (race 45343519424 lane 2). The ending note counts the turns ("cut 6 stairs (N turned from water beside)"). Test `a_dry_staircase_turns_from_water_beside` (bot).
 - **`Stairs::rock`** (issue 19d, the way home's climb): with a start cell set, once the feet are more than `ROCK_FROM` 4 from it on the plane, a cell a stair or level step would cut that is already open is a cave ("cave at", the heading turns). The home climb sets it, with `dry`, to where the climb began (the overworld portal's room is open). The ending note counts the turns ("turned from a cave ahead"). Test `the_climbs_stairs_turn_from_a_cave_ahead` (plan home).
 - **Back from a ledge** (overworld-leg wall 9): two own-stairs legs from one cell that left the feet there walk the bot back up the leg that led to it, once (`Plan::own_into`, "own stairs back to …"); the next leg from there turns from that heading (`own_back`, "own stairs turned from … to …").
+- **Plain stairs up lay their floor too** (fx-ready, `docs/problems/ready-climb.md` wall 1): a `Stairs::up` stair whose floor is open (a cave's air at the feet's height) is laid first (`stairs::floor_lays`, `StairStage::Lay`), as a travel tunnel's is, from a block already in the hotbar only (`FLOOR_ITEMS`, `floor_item`: a swap from the pack through the cursor stalled 1,200 ticks a stair in race 47831720043); with no ground within `LAY_OVER`, fluid beside or no such block in the hotbar, the heading is refused in the same plan ("no floor at …") instead of a walk failing NoPath a task later. Scoreboard race 47778094173: 444 of the climbs' ends before the cast were that walk failing, one heading a task, the climb's eight tries spent in a cave. The end note counts both ("N floors laid under stairs up", "N turned from no floor"). Tests `crates/plan/tests/stairs_floor.rs`.
 - **Laid stairs need ground**: only with ground within 6 under the step (`LAY_OVER`), never out over a drop; a block that has shown leaves the list and the next gets its own click.
 - **A staircase is bounded**: one stair's cells take at most 8 digs (`MAX_CUT_TRIES`) and the feet stay in one cell at most 1,200 ticks (`STAND_TICKS`); a travel tunnel's step whose walk fails is steered straight (the end note counts blocks laid and steps steered).
 - **An empty cursor** (`Plan::cursor_watch`, issue 19): a stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` 100 is put down in a free main slot, noted (race 45715674818 lane 0: netherrack on the cursor, a tunnel's stairs stood 1,200 ticks twice with no dig begun).
