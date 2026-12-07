@@ -7562,6 +7562,10 @@ impl Plan {
     /// A cast at the site in hand, or one chosen now; with none, go down for lava (clojurecraft's
     /// `lava-hunt`: stairs toward the lava sea, the lava they expose kept in memory).
     fn cast_task(&mut self, w: &World, tick: u64) -> Task {
+        // fx-ready (#167): no pickaxe and none makeable, wood before any dig (`hunt_dry`).
+        if let Some(t) = self.hunt_dry(w, tick) {
+            return t;
+        }
         if self.fetch_lava
             && let Some(site) = self.site
         {
@@ -7718,6 +7722,11 @@ impl Plan {
                         .filter(|_| self.own_back.is_none_or(|(b, _)| b != feet));
                 }
                 if legs_here < OWN_LEGS_STUCK {
+                    // fx-ready (#167): where the descent began under the sky, the dry hunt's
+                    // walk back (`hunt_dry`).
+                    if world::stage::open_sky(w) || self.reserve.own_top.is_none() {
+                        self.reserve.own_top = Some(feet);
+                    }
                     return self.own_stairs(feet, pool, tick);
                 }
                 // Boxed on a ledge (wall 9: every heading's floor air over a cave, the old hunt's

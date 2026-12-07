@@ -50,6 +50,13 @@ pub struct ReserveState {
     /// made in the run.
     pub hunt_wood: bool,
     pub hunt_wood_walks: u32,
+    /// fx-ready (#167): the lava hunt gone dry (`Plan::hunt_dry`): no pickaxe and none makeable,
+    /// the times it began in the run, where the hunt's own stairs began (the walk back's end),
+    /// and the walk back's nearest distance and the hops that came no nearer.
+    pub hunt_dry: bool,
+    pub hunt_dry_count: u32,
+    pub own_top: Option<crate::path::Cell>,
+    pub dry_best: Option<(f64, u32)>,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).

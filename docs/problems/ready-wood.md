@@ -74,3 +74,21 @@ After: race 47748517394 on a75a387b, the same snapshot and inputs, against the s
 - The new paths fired: 30 wood notes in 3 bots (9 "wood dug at", 3 "wood walk to", 3 "wood held", 15 "no walk to the wood"), 1 "no walk to the table", and the level tunnel rule once (rs-l00-b00, "nothing cut: a level tunnel over its own open cells").
 - Its other gear stops: rs-l01-b02 "stairs up toward the log" with no pickaxe for 14,600 ticks (#169's shape: a log over the feet, the climb dug by hand); rs-l00-b03 idle no-progress after "stairs down"; rs-l01-b00 a walk to a log through water; rs-l01-b01 drowned (its stairs cut into water).
 - On current main the signature reproduces at 1 of 8 from its own snapshot; with the hunt's cause removed it ships as part of #167.
+
+## Wall 2: the hunt dug on dry (race 47819125662, main 7dc5f343, far-fortress)
+
+#167's reproduce case, rs-l02-b09 (lane 2, 288,000 ticks, gear at 22,740, never ready). Its sixteen wood walks were all spent on trees with no route ("no walk to the wood ... Some(None)"), so the hunt went down its own stairs with about 255 digs held and makeable, not 786. It reached the lava sea (y -54) at 58,440 and tunnelled there. It broke its last stone pickaxe at 83,860, holding one stick and no log or plank, so no pickaxe was makeable and the cast's pause (`remake`, which needs the makings) never fired. It found lava at 86,300 and filled its lava bucket ("lava first: filled"). The why probe (run 47924611865, at 86,700 and 87,500) shows the inventory with no pickaxe. The cast stood still and was cut ("cast stalled (no progress for 1200 ticks)") at 87,860, and again at 108,040: the room's deepslate by hand gives no drop. Between and after the stalls, "tunnel (no exposed None in sight, at its depth)" was dug by hand, 54 cells in about 3,660 ticks a task, until the cap at 288,000.
+
+Across the race's 84 bots, 5,903 of 28,619 senses rows (20.6%, about 1.18 million bot-ticks) were stairs, digs or casts with `picks 0`. The hunt's tunnel at its depth was 2,680 of them, the hunt's own stairs down 286, and "stairs up toward the log" 786. A second bot, rs-l01-b02, had the same cast stall right after "lava first: filled" (224,220).
+
+Structural cause: nothing in the hunt checks for a pickaxe. `cast_task` runs once the portal kit's needs are met, and a pickaxe is not one of them. With no makings, every row below it (the cast at a site, the own stairs, the tunnel) digs by hand.
+
+### The fix (fx-ready-dry)
+
+`Plan::hunt_dry` (hunt_wood.rs), first in `cast_task`, overworld only. With no pickaxe held and none makeable, the hunt goes dry ("lava hunt: dry", counted in `reserve.hunt_dry_count`) and stays dry until the digs held and makeable are `HUNT_DIGS` again ("lava hunt: dry ended").
+
+While dry:
+- Under rock, it walks back up the hunt's own stairs to where they began (`reserve.own_top`, set where a leg of the own stairs begins under the sky): "lava hunt: dry: back up the own stairs to ...". The walk goes a partial route's hop at a time, and is refused a while after `DRY_HOPS` hops come no nearer ("no walk back").
+- Then, or with no way back, the wood choice (`Plan::choose`: a log walked to, an explore, a climb).
+
+Tests: `crates/plan/tests/hunt_wood.rs` (`a_dry_hunt_goes_for_wood_not_down`, `a_dry_hunt_under_rock_walks_back_up_its_own_stairs`, `with_a_pickaxe_the_hunt_is_not_dry`).
