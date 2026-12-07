@@ -10,6 +10,7 @@
 
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
+pub mod warden; // #201: leave the deep dark when a warden is called
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
@@ -1285,6 +1286,10 @@ pub struct Plan {
     #[serde(default)]
     pub retreat: retreat_loop::RetreatLoop,
     // <<< strafe (70)
+    // >>> #201: the last warden alarm noted (its tick), so each is noted once.
+    #[serde(default)]
+    pub warden_noted: u64,
+    // <<< #201
     // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
     #[serde(default)]
     pub facing: moves::RetreatFacing,
@@ -1537,6 +1542,7 @@ impl Plan {
             food_up: food::Up::default(),
             // <<< food (78)
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            warden_noted: 0,                               // #201
             facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
@@ -3551,6 +3557,31 @@ impl Plan {
                             tick,
                             format!("explore leg into water: {target:?}"),
                             format!("cut by the water escape; heading {was} turned"),
+                        );
+                    }
+                    // fx-stall (#231, docs/problems/water-dig.md): a dig whose only stand is in
+                    // the water never finishes (25 times slower afloat) before the water escape
+                    // cuts it, and the escape lands the bot back by the same block. Race
+                    // 47744845996's rs-l00-b12 cut the dig of (-644, 62, -12) 433 times, then
+                    // no-progress. The block is refused as stairs cut into water are. A walk to a
+                    // block (log, ore, stone) cut the same way is the same loop one step earlier
+                    // (#223: race 47744845996's rs-l01-b02 swam toward the coal at
+                    // (-100, 63, -19) 169 times).
+                    let cut_at = if let Task::Dig(d) = &self.task {
+                        Some(("dig", d.target))
+                    } else if let Task::ToLog(walk) = &self.task {
+                        Some(("walk to a block", walk.target))
+                    } else {
+                        None
+                    };
+                    if k == escape::TrapKind::Water
+                        && let Some((what, target)) = cut_at
+                    {
+                        self.refuse(target, tick);
+                        self.note(
+                            tick,
+                            format!("{what} cut by water: refused {target:?}"),
+                            "its way or stand is in the water; the escape cut it".to_owned(),
                         );
                     }
                     let mut e = escape::Escape::new(k, w, tick);
@@ -5632,7 +5663,6 @@ impl Plan {
         if rules.stock_logs <= 0 || self.readied {
             return Flow::On;
         }
-        let n = |k: data::ItemKind| craft::count(w, k);
         let logs = logs_held(w);
         let food = eat::food_points(w, rules);
         let counts = held(w);
@@ -5641,10 +5671,7 @@ impl Plan {
         // Something left for the cook phase: raw meat, or the kit's ingots still to smelt.
         let to_cook =
             cook_goal_with(&counts, rules, fresh_iron_pickaxes(w, rules.spare_uses)).is_some();
-        let kit = geared(w)
-            && n(data::ItemKind::WaterBucket) >= 1
-            && n(data::ItemKind::Bucket) >= 1
-            && n(data::ItemKind::FlintAndSteel) >= 1;
+        let kit = kit_made(w);
         let first = !self.stocked && !geared(w);
         if !first && !kit {
             return Flow::On;
@@ -5684,7 +5711,11 @@ impl Plan {
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
-            if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+            // fx-ready (#167, docs/problems/ready-night.md wall 1): nor out of the night's own
+            // shelter at the top (its hut has a roof; its shaft is a few blocks down), which the
+            // night keeps till dawn.
+            let sheltered = self.night_shelter_held(w, tick);
+            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
                 if let Some(t) =
                     self.carry_table_out(w, "up under the open sky before the cast", tick)
                 {
@@ -5849,6 +5880,20 @@ impl Plan {
         Flow::On
     }
 
+    /// The clean flow's second stocking holds the bot under the open sky (`clean_flow`): the
+    /// race's kit is made and the bot is not yet readied, so any way under rock is climbed back
+    /// out of at the next choice.
+    pub(crate) fn kit_stocking(&self, w: &World) -> bool {
+        self.aim == Aim::Race
+            && !self.readied
+            && !self.kit_row
+            && self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.survival.stock_logs > 0)
+            && kit_made(w)
+    }
+
     /// Whether dusk is within `DUSK_MARGIN` ticks (or night has fallen), by the server's day
     /// clock; noted once a day when it first stops the surface walks.
     fn dusk_near(&mut self, w: &World, tick: u64) -> bool {
@@ -6011,6 +6056,11 @@ impl Plan {
         // and no animal in view, up for food. A choice reaches here only with no always-row in
         // force (an escape, defend, eat, hunt), and `food_leg` also stands down with a foe in
         // range or health at the danger line.
+        // >>> #201: a warden called near, up and out before any other choice.
+        if let Some(t) = self.warden_leave(w, tick) {
+            return t;
+        }
+        // <<< #201
         if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
             return t;
         }
@@ -9436,6 +9486,18 @@ pub fn junk_slot_by(
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
 /// held.
+/// The race's kit before the cast: the gear, a water bucket, an empty bucket and flint and steel.
+pub fn kit_made(w: &World) -> bool {
+    geared(w)
+        && [
+            data::ItemKind::WaterBucket,
+            data::ItemKind::Bucket,
+            data::ItemKind::FlintAndSteel,
+        ]
+        .iter()
+        .all(|k| craft::count(w, *k) >= 1)
+}
+
 pub fn geared(w: &World) -> bool {
     [
         data::ItemKind::IronHelmet,
