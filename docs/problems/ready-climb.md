@@ -28,3 +28,10 @@ From the pre-wall snapshot `race-47778094173/snapshot-armed-rs-l05-b08-477780941
 ### The fix (fx-ready-stairs)
 - `crates/plan/src/stairs.rs`: in `Stairs::plan`, a stair up whose floor is open is laid first (`floor_lays`: `lays`, with no fluid beside and a block held), as the tunnel's is; with nothing it may lay, the heading is refused in the same plan ("no floor at …") and the next heading tried, a level step along the cave's floor where all four refuse. `Stairs::floors` counts the floors laid; the end note says "(N floors laid under stairs up)".
 - Tests `crates/plan/tests/stairs_floor.rs`: from a cave floor with cobblestone held, the stair's floor is laid first and clicked; with none held, all four headings are refused for their floor and a level step is taken.
+
+### Judge 1 (1d159b78, lay from anywhere in the pack): worse, revised
+Same snapshot, 2 lanes x 4 bots, cap 24,000, before main 7dc5f343 (race 47822578426) vs after 1d159b78 (race 47831720043):
+- Floor-air step failures 112 -> 1; floors laid 1 in 5 bots.
+- Open sky 2/8 -> 0/8; four after bots never rose above y -30 (-31, -30, -12, -10); two died to a zombie at ~2,300.
+- Why: every stalled stair began its Lay and then stood `STAND_TICKS` 1,200 with no dig: the cobblestone was in the main inventory, `hold::toward` picked it up onto the cursor for the swap into slot 44, and the swap never finished (ledger "on cursor: cobblestone 64" at the stall's start, "cursor empty" when it failed; `why` at 4,300 of rs-l00-b03: no cobblestone in any slot, the pack near full, junk drops running beside it). Ten stalls a bot.
+- Revision: a plain stair's floor is laid only from a block already in the hotbar (`FLOOR_ITEMS`: cobblestone, cobbled deepslate, netherrack, dirt; `floor_item`), held by `Act::Hold` alone, with no cursor; otherwise the heading is refused at once ("no floor at … and no block in the hotbar"). The Lay stage carries the item (`StairStage::Lay::item`; a tunnel's stays `lay_item` from anywhere). Test `a_block_only_in_the_pack_lays_no_floor`.

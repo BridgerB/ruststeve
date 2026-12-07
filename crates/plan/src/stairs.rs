@@ -73,6 +73,10 @@ pub enum StairStage {
         cells: Vec<Cell>,
         to: Cell,
         sent: Option<u64>,
+        /// fx-ready (ready-climb.md wall 1): the block a plain stair up lays, already in the
+        /// hotbar; none, a travel tunnel's `lay_item` from anywhere in the pack.
+        #[serde(default)]
+        item: Option<data::ItemKind>,
     },
 }
 
@@ -234,10 +238,32 @@ pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8
             "{NO_FLOOR} {floor:?} and fluid where one would be laid"
         ));
     }
-    if lay_item(w).is_none() {
-        return Err(format!("{NO_FLOOR} {floor:?} and no block to lay"));
+    if floor_item(w).is_none() {
+        return Err(format!("{NO_FLOOR} {floor:?} and no block in the hotbar"));
     }
     Ok(lays)
+}
+
+/// What a plain stair up lays its floor with (fx-ready, ready-climb.md wall 1): the tunnel's
+/// blocks and dirt, from the hotbar only. A block in the main inventory is a swap through the
+/// cursor, and with the pack near full (the junk drops clicking beside it) the swap stalled:
+/// race 47831720043's bots stood 1,200 ticks at a stair with the cobblestone on the cursor,
+/// ten times a bot.
+pub const FLOOR_ITEMS: [data::ItemKind; 4] = [
+    data::ItemKind::Cobblestone,
+    data::ItemKind::CobbledDeepslate,
+    data::ItemKind::Netherrack,
+    data::ItemKind::Dirt,
+];
+
+/// The first of `FLOOR_ITEMS` in the hotbar (window 0's slots 36 to 44).
+pub fn floor_item(w: &World) -> Option<data::ItemKind> {
+    FLOOR_ITEMS.into_iter().find(|i| {
+        w.inventory
+            .slots
+            .range(36i16..=44)
+            .any(|(_, (k, n))| k == i && *n > 0)
+    })
 }
 
 /// The refusal of a stair up with its floor open and none laid (`floor_lays`).
@@ -548,6 +574,7 @@ impl Stairs {
                 cells,
                 to,
                 sent: None,
+                item: None,
             }));
         }
         if let Some(why) = refusal(w, &cells, floor) {
@@ -603,6 +630,7 @@ impl Stairs {
                             cells,
                             to,
                             sent: None,
+                            item: floor_item(w),
                         });
                     }
                     Err(why) => why,
@@ -709,7 +737,9 @@ impl Stairs {
                 cells,
                 to,
                 sent,
+                item,
             } => {
+                let item = *item;
                 // A block that has shown is done, and the next gets its own click: with two to
                 // lay, the wait for the first was held against the second, which was never
                 // clicked ("a block laid at … did not show", with the first block spent: races
@@ -771,7 +801,7 @@ impl Stairs {
                     };
                     return (c, None, StairsStatus::Running);
                 }
-                let Some(item) = lay_item(w) else {
+                let Some(item) = item.or_else(|| lay_item(w)) else {
                     self.refusals.push(format!("no block to lay at {c:?}"));
                     return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
                 };

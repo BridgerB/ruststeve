@@ -28,6 +28,11 @@ fn section(k: BlockKind) -> Section {
 /// Stone to y 63; a cave room y 56..=59 over x 4..=12, z 4..=12; the feet on its floor at
 /// (8, 56, 8); `blocks` cobblestone in the hand.
 fn cave(blocks: i32) -> World {
+    cave_at(blocks, 0)
+}
+
+/// `cave`, the cobblestone in player inventory slot `slot` (0-8 the hotbar, 9-35 the pack).
+fn cave_at(blocks: i32, slot: i32) -> World {
     let col = Arc::new(Column {
         min_y: 0,
         sections: std::iter::repeat_n(section(BlockKind::Stone), 4)
@@ -64,7 +69,7 @@ fn cave(blocks: i32) -> World {
     }
     if blocks > 0 {
         w.step(&Event::Packet(S2c::SetPlayerInventory {
-            slot: 0,
+            slot,
             item: Slot::Item {
                 item: ItemKind::Cobblestone.id(),
                 count: blocks,
@@ -133,5 +138,25 @@ fn with_no_block_held_the_heading_turns_at_once() {
         ),
         "a level step: {:?}",
         s.stage
+    );
+}
+
+/// Race 47831720043: a block only in the pack was swapped through the cursor, and the swap
+/// stalled 1,200 ticks a stair. The floor is laid from the hotbar only; with the cobblestone in
+/// the pack, the heading is refused at once.
+#[test]
+fn a_block_only_in_the_pack_lays_no_floor() {
+    let w = cave_at(32, 20);
+    let mut s = Stairs::up((1, 0), 0);
+    let (_, act, status) = s.step(&w, 0);
+    assert_eq!(status, StairsStatus::Running);
+    assert_eq!(s.floors, 0);
+    assert!(act.is_none(), "no click: {act:?}");
+    assert!(
+        s.refusals
+            .iter()
+            .any(|r| r.starts_with(NO_FLOOR) && r.ends_with("no block in the hotbar")),
+        "refused for the hotbar: {:?}",
+        s.refusals
     );
 }
