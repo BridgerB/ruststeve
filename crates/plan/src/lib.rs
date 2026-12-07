@@ -1107,6 +1107,10 @@ pub struct Plan {
     /// nearer (a progress invariant, issue 13b).
     #[serde(default)]
     pub toward: Option<(Cell, f64, u32)>,
+    /// The bank `stairs_to_bank` last aimed at: `toward` is shared with every dig-toward (ore,
+    /// logs, the lava hunt), and only a held bank takes a nearby bank as itself.
+    #[serde(default)]
+    pub bank_aim: Option<Cell>,
     /// The travel tunnel in hand: its target, route and the cells found bad
     /// (docs/problems/nether-tunnel.md).
     #[serde(default)]
@@ -1431,6 +1435,7 @@ impl Plan {
             recover: recover::RecoverState::default(), // recovery (issue 81)
             relocations: 0,
             toward: None,
+            bank_aim: None,
             travel: tunnel::Travel::default(),
             landings: Vec::new(),
             far_search_at: 0,
@@ -6900,6 +6905,7 @@ impl Plan {
         // and (-103, 63, 382) by turns, 34 blocks under them, for 24,240 ticks. A bank within
         // `BANK_SAME` of the one held is that one; when it is given up, so is the pool round it.
         if let Some((held, _, _)) = self.toward
+            && self.bank_aim == Some(held)
             && held != bank
             && held.1 == bank.1
             && (held.0 - bank.0).abs().max((held.2 - bank.2).abs()) <= BANK_SAME
@@ -6909,6 +6915,7 @@ impl Plan {
         let was_held = self.toward.is_some_and(|(c, _, _)| c == bank);
         // Water above the feet takes stairs up (blaze.md wall 5: 11 of 13 geared bots held a
         // bucket under a pool 20 blocks up and walked at it for three hours, refused here).
+        self.bank_aim = Some(bank);
         let task = self.dig_toward(
             w,
             bank,

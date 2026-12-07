@@ -76,3 +76,14 @@ fn a_source_farther_than_bank_same_is_its_own_bank() {
         Some(((far.0, 63, far.2), 0))
     );
 }
+
+#[test]
+fn a_held_ore_aim_near_the_bank_is_not_the_bank() {
+    let w = under_the_lake();
+    let mut p = Plan::new(Aim::Race);
+    // Another dig-toward (an ore seen with no walk to it) holds `toward` 2 blocks from the bank.
+    let ore = (-104, 63, 382);
+    p.toward = Some((ore, 34.0, 2));
+    assert!(p.stairs_to_bank(&w, A, 100).is_some());
+    assert_eq!(p.toward.map(|(c, _, n)| (c, n)), Some(((A.0, 63, A.2), 0)));
+}
