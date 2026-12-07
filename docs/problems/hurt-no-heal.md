@@ -28,3 +28,6 @@ Race 47778094173 `rs-l03-b04`, tick 38,040, 1.7 health, food 15, killed by a ske
 - Fix f7a83c8f, race 47814214442: 0/8 deaths, the state never arose. Race 47823925652: 3/8 deaths (skeleton 1, zombie 2). The skeleton death is the one bot whose trip fired (rs-l00-b01, twice: 23,260 and 30,440): at 6.1 health the look walked toward a rabbit 91 to 113 blocks off, made no progress, walked on with a shooter in range, and a creeper retreat at 31,480 ended in two arrows.
 - Pooled: fix 3/16 deaths against main 0/8. The trip turns a stall (cap at 5 health) into a walk at the danger line through mobs: no gain, so not shipped.
 - Next lead: a hurt-only trip that only takes food in reach (an animal within `hunt_radius`, a crop seen), never a long look; or the look at danger health stands down while a shooter is in range (`cover::unsafe_to_work`). Needs its own pair.
+
+### The narrower trip (Dec 7)
+A trip for the health alone (`hurt_only` in `food_leg`) takes only food in reach: a hunt cover within `starving_radius` (48) or crops seen, never `explore_walk`; and it makes no walk while a shooter sees the bot (`cover::unsafe_to_work`), noted once a hold ("food: hurt, held (shooter)"). Test `a_trip_for_the_health_takes_only_food_in_reach`. A hungry trip is unchanged.

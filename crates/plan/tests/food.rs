@@ -770,3 +770,35 @@ fn a_sealed_animal_is_never_a_cover() {
     );
 }
 // <<< sight
+
+/// #175, judged (race 47823925652 rs-l00-b01 died on a 91-block look at 6.1 health): a trip for
+/// the health alone walks to food in reach (a cow 30 off, inside `starving_radius`), never to a
+/// far one (60 off) and never out exploring.
+#[test]
+fn a_trip_for_the_health_takes_only_food_in_reach() {
+    for (off, walks) in [(30.0, true), (60.0, false)] {
+        let mut w = world();
+        w.player.food = Some(16);
+        w.player.health = Some(5.0);
+        cow(&mut w, 300, [0.5 + off, 64.0, 0.5]);
+        let mut p = stocked_plan();
+        p.origin = Some([0.5, 64.0, 0.5]);
+        for _ in 0..3 {
+            let _ = p.step(&w);
+        }
+        let all = notes(&p);
+        assert!(
+            all.iter().any(|n| n.contains(": food: hurt, no healing (")),
+            "{off}: {all:#?}"
+        );
+        assert_eq!(
+            all.iter().any(|n| n.contains(": food: walk toward")),
+            walks,
+            "{off}: {all:#?}"
+        );
+        assert!(
+            !all.iter().any(|n| n.contains("explore toward")),
+            "{off}: never an explore: {all:#?}"
+        );
+    }
+}

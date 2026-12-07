@@ -727,6 +727,9 @@ pub struct Up {
     /// Waiting at food 0 (wall 5 row c): noted once a wait.
     #[serde(default)]
     pub waiting: bool,
+    /// #175: a trip for the health alone held while a shooter sees the bot, noted once a hold.
+    #[serde(default)]
+    pub shot_held: bool,
 }
 
 /// Under rock, judged from what the bot has walked and seen, never from unseen chunk data: the
@@ -939,6 +942,33 @@ impl crate::Plan {
         let gap = f64::from(20 - w.player.food.unwrap_or(0));
         self.note_unseen_covers(w, rules, &food, tick);
         let found = covers(w, rules, &food, gap, &self.refused_prey);
+        // #175, judged (race 47823925652 rs-l00-b01): a trip for the health alone walked at 6.1
+        // health toward a rabbit 91 to 113 off and on past a shooter, and died to its arrows. Such
+        // a trip takes only food in reach (an animal within `starving_radius`, crops seen), never
+        // an explore, and no walk at all while a shooter sees the bot.
+        let found: Vec<Cover> = if hurt_only {
+            found
+                .into_iter()
+                .filter(|c| match c {
+                    Cover::Hunt { distance, .. } => *distance <= rules.starving_radius,
+                    Cover::Crops { .. } => true,
+                })
+                .collect()
+        } else {
+            found
+        };
+        if hurt_only && let Some(why) = crate::cover::unsafe_to_work(w) {
+            if !self.food_up.shot_held {
+                self.food_up.shot_held = true;
+                self.note(
+                    tick,
+                    "food: hurt, held (shooter)".to_owned(),
+                    format!("health {:?}: no walk for food while {why}", w.player.health),
+                );
+            }
+            return None;
+        }
+        self.food_up.shot_held = false;
         let mut look = std::mem::take(&mut self.food_up.look);
         self.note_fights_back(w, &food, &mut look, tick);
         if let Some(t) = self.crop_in_reach(w, &found, tick) {
@@ -947,9 +977,12 @@ impl crate::Plan {
         }
         let have = held(w, rules);
         if look.walk(have, 0, &food.plan) == LookStep::Walk {
-            let t = self
-                .cover_walk(w, &found, radius, &mut look, "up for food", tick)
-                .or_else(|| self.explore_walk(w, tick, "up for food: look for food"));
+            let t = self.cover_walk(w, &found, radius, &mut look, "up for food", tick);
+            let t = if hurt_only {
+                t
+            } else {
+                t.or_else(|| self.explore_walk(w, tick, "up for food: look for food"))
+            };
             self.food_up.look = look;
             // Wall 5: at danger health a fall of four, a lava edge or powder snow kills; such a
             // walk is refused, with the reason.
