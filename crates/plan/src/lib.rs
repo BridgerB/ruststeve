@@ -54,7 +54,8 @@ pub mod end_portal;
 pub mod escape;
 // >>> eyes (Q3, issue 19c)
 pub mod explore;
-pub mod eyes; // wood explore (G2)
+pub mod eyes;
+pub mod fan; // fx-gear: one batch over several furnaces // wood explore (G2)
 // <<< eyes
 // >>> barter (82): `Task::Give`'s step.
 pub mod give;
@@ -1063,6 +1064,9 @@ pub struct Plan {
     /// back for it before anything else, and never mines for what is already in it.
     #[serde(default)]
     pub batch: Option<(Cell, data::ItemKind, i32)>,
+    /// fx-gear: the fan's places, its batches left after a cut, and its counts (`fan`).
+    #[serde(default)]
+    pub fan: fan::FanState,
     #[serde(default)]
     pub smelts: u64,
     // >>> stash (issue 77): the home chest, the legs stashed for, a fetch due (`stash`).
@@ -1403,6 +1407,7 @@ impl Plan {
             kills: 0,
             always_retry_at: 0,
             batch: None,
+            fan: fan::FanState::default(),
             smelts: 0,
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
@@ -2299,6 +2304,7 @@ impl Plan {
                             "smelt collect dropped: stalled".to_owned(),
                             format!("{count} {result:?} at {furnace:?} never came"),
                         );
+                        self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                     }
                     // <<< 85
                     self.task = Task::Idle;
@@ -6367,6 +6373,10 @@ impl Plan {
                     let count =
                         shield::smelt_count(&goal.id, &counts).map_or(count, |n| count.min(n));
                     // <<< shield
+                    // fx-gear: the batch over the furnaces at hand (`fan`).
+                    if !cook_row && let Some(t) = self.fan_smelt(w, f, r, count, &goal.id, tick) {
+                        return t;
+                    }
                     match smelt::Smelt::new(w, f, r, count, tick) {
                         Some(sm) => {
                             self.note(
@@ -6706,10 +6716,13 @@ impl Plan {
 
     /// A smelt cut with its batch loaded leaves it to be collected (issue 13b).
     fn keep_batch(&mut self) {
-        if let Task::Smelt(sm) = &self.task
-            && sm.loaded()
-        {
-            self.batch = Some((sm.furnace, sm.result, sm.count));
+        // fx-gear: a fan's loaded parts each, the first now, the rest after it (`fan`).
+        if let Task::Smelt(sm) = &self.task {
+            let mut left = sm.left_batches();
+            if !left.is_empty() {
+                self.batch = Some(left.remove(0));
+                self.fan.left = left;
+            }
         }
     }
 
@@ -6720,12 +6733,33 @@ impl Plan {
         status: smelt::SmeltStatus,
         tick: u64,
     ) -> Controls {
+        // fx-gear: a fan's end, what came of each furnace (`fan`).
+        if !matches!(status, smelt::SmeltStatus::Running)
+            && let Task::Smelt(sm) = &self.task
+            && !sm.fan.is_empty()
+        {
+            let got = craft::count(w, sm.result) - sm.fan_before;
+            let what = format!(
+                "fan: {got} {:?} taken from {} furnaces",
+                sm.result,
+                sm.fan.len()
+            );
+            let why = format!(
+                "{status:?} after {} ticks; parts {:?}",
+                tick.saturating_sub(sm.started),
+                sm.fan
+                    .iter()
+                    .map(|p| (p.count, p.loaded_at.is_some()))
+                    .collect::<Vec<_>>()
+            );
+            self.note(tick, what, why);
+        }
         match status {
             smelt::SmeltStatus::Running => return c,
             smelt::SmeltStatus::Done => {
                 self.smelts += 1;
                 self.failed_in_row = 0;
-                self.batch = None;
+                self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                 let done = std::mem::replace(&mut self.task, Task::Idle);
                 self.note(
                     tick,
@@ -6759,7 +6793,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
-                self.batch = None;
+                self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                 if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle) {
                     self.furnace_failed(f, sm.furnace, tick);
                 }
