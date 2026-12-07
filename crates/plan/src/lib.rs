@@ -922,6 +922,10 @@ pub struct Plan {
     pub surface_target: Option<Cell>,
     #[serde(default)]
     pub surface_tries: u8,
+    /// Where the climb's headings were all refused (#193): the tries are per place, so they
+    /// begin again once the bot stands `SURFACE_PLACE_SPAN` from there.
+    #[serde(default)]
+    pub surface_spent_at: Option<Cell>,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -1399,6 +1403,7 @@ impl Plan {
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
+            surface_spent_at: None,
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -5777,6 +5782,29 @@ impl Plan {
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
     fn stairs_to_surface_for(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
         let (fx, fy, fz) = path::feet_cell(w.body?.pos);
+        // The tries are per place (#193): spent here, none; spent elsewhere, a fresh round.
+        if self.surface_tries >= SURFACE_TRIES {
+            match self.surface_spent_at {
+                None => {
+                    self.surface_spent_at = Some((fx, fy, fz));
+                    return None;
+                }
+                Some(at) if !surface_place_new(at, (fx, fy, fz)) => return None,
+                Some(at) => {
+                    self.note(
+                        tick,
+                        "surface: tries again from a new place".to_owned(),
+                        format!(
+                            "{SURFACE_TRIES} ways up refused at {at:?}, now at {:?}",
+                            (fx, fy, fz)
+                        ),
+                    );
+                    self.surface_tries = 0;
+                    self.surface_target = None;
+                    self.surface_spent_at = None;
+                }
+            }
+        }
         for _ in 0..2 {
             let live = self
                 .surface_target
@@ -5791,6 +5819,7 @@ impl Plan {
                         self.surface_tries += 1;
                     }
                     if self.surface_tries >= SURFACE_TRIES {
+                        self.surface_spent_at = Some((fx, fy, fz));
                         return None;
                     }
                     let (dx, dz) =
@@ -8986,6 +9015,21 @@ enum Flow {
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
 const SURFACE_RISE: i32 = 24;
 const SURFACE_TRIES: u8 = 8;
+/// Blocks (largest axis) from where every heading up was refused before the tries begin again
+/// (#193): one chunk's width, so the first steps of the new fan are cut in other rock. Race
+/// 47695350599's rs-l00-b01 spent its 8 at (96, 36, 162), then explored at y 10, 40 to 90
+/// blocks off, for 25,000 ticks with no climb tried again.
+pub const SURFACE_PLACE_SPAN: i32 = 16;
+
+/// A place the climb's tries begin again from (#193): `SURFACE_PLACE_SPAN` or more off where
+/// they were spent, on the largest axis.
+pub fn surface_place_new(spent: Cell, now: Cell) -> bool {
+    (now.0 - spent.0)
+        .abs()
+        .max((now.1 - spent.1).abs())
+        .max((now.2 - spent.2).abs())
+        >= SURFACE_PLACE_SPAN
+}
 /// Places the climb to the surface before the cast is tried from, each after a walk away, before
 /// the bot goes to the cast as it is (fortress-search.md wall 11): three, a walk of up to 48
 /// blocks each, so a pocket, a pool or one bad rock face does not decide the Nether's food.
