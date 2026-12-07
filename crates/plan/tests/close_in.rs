@@ -165,6 +165,7 @@ fn low_health_two_archers_or_a_far_one_keep_the_cover() {
 #[test]
 fn an_archer_up_a_step_has_a_route_in() {
     let mut w = tunnel(20.0);
+    carve(&mut w, (4, 22, 0));
     for x in 5..=14 {
         carve(&mut w, (x, 22, 0));
         w.step(&Event::Packet(S2c::BlockUpdate {
@@ -178,6 +179,18 @@ fn an_archer_up_a_step_has_a_route_in() {
         "blazes keep their own fight"
     );
     assert!(!close_in::routes(EntityKind::Skeleton, 12.0));
-    let walk = close_in::route(&w, (9, 21, 0), 1_000).expect("a route up the step");
+    let Some(walk) = close_in::route(&w, (9, 21, 0), 1_000) else {
+        let mut walk = plan::walk::Walk::new(
+            (9, 21, 0),
+            plan::path::Goal::Near {
+                pos: (9, 21, 0),
+                range: close_in::ROUTE_NEAR,
+            },
+            plan::walk::Arrive::Goal,
+            1_000,
+        );
+        let routed = walk.route_now(&w, 1_000);
+        panic!("no route up the step: {routed} {:?}", walk.route);
+    };
     assert_eq!(walk.target, (9, 21, 0));
 }
