@@ -559,7 +559,7 @@ fn beside_the_face_the_breach_cuts_stairs_up_into_it() {
 /// fx-nether, fortress-search.md wall 21 (races 47726290416 and 47732269469): a bot resumed at a
 /// fortress with every main slot full (netherrack) and the iron and wood of one shield. The
 /// shield's crafts would fail StaleWindow with no slot for a result, and a stack dropped is picked
-/// up again where the bot stands: the shield is given up, no craft begun, nothing dropped.
+/// up again where the bot stands: the shield is given up, no craft begun, none of its makings dropped.
 #[test]
 fn a_full_pack_gives_up_the_shield() {
     let s = Stage::over((-8, 8), (-8, 8), 59, 70);
@@ -592,10 +592,13 @@ fn a_full_pack_gives_up_the_shield() {
         !n.iter().any(|n| n.starts_with("make a shield here")),
         "{n:#?}"
     );
+    // Since wall 22 the keep rule drops netherrack on the way out (slot 14 on); the shield's
+    // makings (slots 9 to 13) are never dropped.
     assert!(
-        !acts
-            .iter()
-            .any(|a| matches!(a, world::Act::Click { mode: 4, .. })),
+        !acts.iter().any(|a| matches!(
+            a,
+            world::Act::Click { mode: 4, slot, .. } if (9..=13).contains(slot)
+        )),
         "{acts:?}"
     );
 }
