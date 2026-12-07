@@ -5,7 +5,7 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-12-06
+lastUpdated: 2026-12-07
 verifiedAgainst: ruststeve@675144b6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
@@ -13,6 +13,8 @@ sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn exposed_near(w: &World, kinds: &[data::BlockKind]) -> Vec<Cell> {"
   - "ruststeve:crates/plan/src/explore_stuck.rs#pub fn unstick_explore(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {"
   - "ruststeve:crates/bot/tests/stairs.rs#fn water_lava_and_drops_refuse_a_stair() {"
+  - "ruststeve:crates/plan/src/lib.rs#pub fn stairs_to_bank(&mut self, w: &World, source: Cell, tick: u64) -> Option<Task> {"
+  - "ruststeve:crates/plan/tests/bank_same.rs#fn two_sources_of_one_lake_by_turns_are_given_up_after_three_stalls() {"
   - "clojurecraft:src/clojurecraft/stairs.clj#Going down safely: the :stairs-down intent, which cuts a staircase one stair at a time in the"
   - "clojurecraft:src/clojurecraft/stone.clj#(def search-radius 24)"
 related:
@@ -65,7 +67,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - [[digging]] - the dig each cell is.
 
 ## Issue 16: stairs up toward what was seen
-- `Plan::dig_toward` cuts `Stairs::up` toward a target more than a block over the feet, three digs without coming nearer refusing it. Two callers send a bot underground up to what it saw: the scoop's bank over the feet (`stairs_to_bank`, blaze wall 5) and a log more than 3 blocks over the feet with no walk, under a rock roof (`stairs_to_log`, blaze wall 6: a cave bot with the trees 40 blocks up explored level for three hours). A third: a far pool (24 to 96 blocks) more than 3 over the feet, from under rock, gets stairs up to its bank before any walk (`roofed_below`, blaze wall 9: cave bots walked at the same three pools over a hundred times each, every walk NoPath).
+- `Plan::dig_toward` cuts `Stairs::up` toward a target more than a block over the feet, three digs without coming nearer refusing it. Two callers send a bot underground up to what it saw: the scoop's bank over the feet (`stairs_to_bank`, blaze wall 5) and a log more than 3 blocks over the feet with no walk, under a rock roof (`stairs_to_log`, blaze wall 6: a cave bot with the trees 40 blocks up explored level for three hours). A third: a far pool (24 to 96 blocks) more than 3 over the feet, from under rock, gets stairs up to its bank before any walk (`roofed_below`, blaze wall 9: cave bots walked at the same three pools over a hundred times each, every walk NoPath). The bank's stall count is kept by the cell aimed at, so a bank within `BANK_SAME` (4) of the one held is taken as that one (fx-gear, docs/problems/ready-leg.md wall 1: scoreboard race 47778094173's rs-l07-b08 aimed at two sources of one lake 3 apart by turns from 34 blocks under them, the count began again each task, and it cut 487 stair tasks in 24,240 ticks); a bank given up refuses the pool round it (`stalled_area`, `AREA_RADIUS`) and writes "bank given up".
 
 ## Issue 16: the travel tunnel (`plan::tunnel`)
 - **When**: `fortress_task`, nether bricks seen and no found walk to them. It replaces the stairs `dig_toward` cut there (down six from the lava sea's level, beside lava: `docs/problems/nether-tunnel.md`).

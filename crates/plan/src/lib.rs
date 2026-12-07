@@ -421,6 +421,11 @@ pub const SWIM_TICKS: u64 = 1200;
 /// A target that failed `NoPath` refuses every target within this of it: one unreachable tree
 /// is not tried log by log (clojurecraft's `area-radius`).
 pub const AREA_RADIUS: f64 = 6.0;
+/// Banks this near the one held (blocks, on x or z, at one height) are the same bank to the
+/// stall count of `stairs_to_bank` (fx-gear, ready-leg.md wall 1): rs-l07-b08 of race 47778094173
+/// swapped between two sources 3 apart, rs-l00-b06 between two 2 apart. Under `AREA_RADIUS`, so
+/// the pool given up covers the cells it stands for.
+pub const BANK_SAME: i32 = 4;
 /// Targets the planner routes to in one tick before it waits: a choice is checked for a way
 /// before it is made, and the check is bounded (brain/ruststeve/design/progress-invariants.md).
 pub const CANDIDATES_PER_TICK: usize = 2;
@@ -6886,17 +6891,43 @@ impl Plan {
     /// (clojurecraft's `to-bank`): the water-bucket race 44263024772 left 28 of 112 bots 6 to 12
     /// blocks over a pool they could see, a lake roofed with stone at sea level with no way down
     /// (docs/problems/portal.md wall 40). Three stairs without coming nearer refuse the bank.
-    fn stairs_to_bank(&mut self, w: &World, source: Cell, tick: u64) -> Option<Task> {
-        let bank = (source.0, source.1 + 1, source.2);
+    pub fn stairs_to_bank(&mut self, w: &World, source: Cell, tick: u64) -> Option<Task> {
+        let mut bank = (source.0, source.1 + 1, source.2);
+        // fx-gear (docs/problems/ready-leg.md wall 1): one pool's sources are one bank. The stall
+        // count is kept by the cell aimed at, and the nearest source swapped between two cells
+        // of one lake as the bot cut back and forth under it, so the count began again at every
+        // task: scoreboard race 47778094173's rs-l07-b08 cut 487 stair tasks at (-106, 63, 382)
+        // and (-103, 63, 382) by turns, 34 blocks under them, for 24,240 ticks. A bank within
+        // `BANK_SAME` of the one held is that one; when it is given up, so is the pool round it.
+        if let Some((held, _, _)) = self.toward
+            && held != bank
+            && held.1 == bank.1
+            && (held.0 - bank.0).abs().max((held.2 - bank.2).abs()) <= BANK_SAME
+        {
+            bank = held;
+        }
+        let was_held = self.toward.is_some_and(|(c, _, _)| c == bank);
         // Water above the feet takes stairs up (blaze.md wall 5: 11 of 13 geared bots held a
         // bucket under a pool 20 blocks up and walked at it for three hours, refused here).
-        self.dig_toward(
+        let task = self.dig_toward(
             w,
             bank,
             true,
             ("the bank", "water seen with no walk to a bank"),
             tick,
-        )
+        );
+        if task.is_none() && was_held && self.toward.is_none() {
+            let for_good = self.stalled_area(bank, tick);
+            self.note(
+                tick,
+                format!("bank given up: {bank:?}"),
+                format!(
+                    "three cuts came no nearer; every bank within {AREA_RADIUS} refused{}",
+                    if for_good { " for good" } else { " a while" }
+                ),
+            );
+        }
+        task
     }
 
     /// Stairs up toward a log seen well over the feet with no walk to it, from under a rock
