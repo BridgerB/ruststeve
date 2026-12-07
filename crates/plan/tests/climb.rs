@@ -390,3 +390,57 @@ fn the_ladder_row_keeps_the_sticks_of_the_next_pickaxes() {
     w.inventory.slots.insert(39, (data::ItemKind::OakLog, 1));
     assert!(plan::ladders::craft_fits(&w));
 }
+
+#[test]
+fn on_a_rung_hugging_the_wall_the_body_steps_off_for_the_rung_over_it() {
+    // #193: race 47722087854's rs-l00-b04 stood on its first rung 0.35 from the wall, inside the
+    // next rung's 3/16; the server refused that rung 8 clicks on each of 330 walks. Here the
+    // first rung is laid, the body put back against its wall, and the walk must still get out.
+    let target = (8, 64, 5);
+    let goal = Goal::Block { pos: target };
+    let mut w = pit();
+    let mut walk = Walk::new(target, goal, Arrive::Goal, 0);
+    let mut said = Vec::new();
+    let mut wall = None;
+    let mut hugged = false;
+    let mut done = None;
+    for tick in 1..=1500 {
+        let (c, status) = walk.step(&w, tick);
+        let (acts, notes) = walk.take_out();
+        said.extend(notes.into_iter().map(|(what, _)| what));
+        for a in &acts {
+            if let world::Act::UseOn { pos, .. } = a {
+                wall = wall.or(Some((pos.x, pos.z)));
+            }
+            lay(&mut w, a);
+        }
+        if status == plan::walk::TaskStatus::Done {
+            done = Some(tick);
+            break;
+        }
+        assert!(
+            !matches!(status, plan::walk::TaskStatus::Failed(_)),
+            "{status:?} at {tick}: {said:?}"
+        );
+        move_body(&mut w, &c);
+        // Once the first rung is laid, the body against its wall: 0.35 from the wall's face.
+        if !hugged
+            && said.iter().any(|s| s.starts_with("walk: ladder laid at"))
+            && let (Some((wx, wz)), Some(mut body)) = (wall, w.body)
+        {
+            hugged = true;
+            body.pos[0] = 8.5 + f64::from(wx - 8) * 0.15;
+            body.pos[2] = 8.5 + f64::from(wz - 8) * 0.15;
+            w.body = Some(body);
+            w.player.pos = Some(body.pos);
+        }
+    }
+    let body = w.body.unwrap_or_default();
+    assert!(hugged, "no rung laid: {said:?}");
+    assert!(done.is_some(), "not out at {:?}: {said:?}", body.pos);
+    assert!(
+        said.iter()
+            .any(|s| s.starts_with("walk: off the wall for the rung at")),
+        "{said:?}"
+    );
+}
