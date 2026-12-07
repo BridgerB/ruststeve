@@ -149,6 +149,8 @@ pub struct StrongholdState {
     /// the kinds held back after one came back (until the tick).
     pub junk_drops: Vec<(data::ItemKind, u64, i32)>,
     pub junk_held: Vec<(data::ItemKind, u64)>,
+    /// Held-back kinds the base's drop has passed over and noted, once a hold.
+    pub junk_base_skips: Vec<data::ItemKind>,
     /// Held-back blocks placed since the last release (`JUNK_PLACE_MAX` at most).
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
@@ -1318,6 +1320,33 @@ impl Plan {
             }
         }
         self.stronghold.junk_held.retain(|(_, until)| *until > tick);
+        let held = &self.stronghold.junk_held;
+        self.stronghold
+            .junk_base_skips
+            .retain(|k| held.iter().any(|(h, _)| h == k));
+    }
+
+    /// The kinds held back from every drop now.
+    pub(crate) fn junk_back(&self, tick: u64) -> Vec<data::ItemKind> {
+        self.stronghold
+            .junk_held
+            .iter()
+            .filter(|(_, until)| *until > tick)
+            .map(|(k, _)| *k)
+            .collect()
+    }
+
+    /// The base's drop would have thrown out `k`, held back: noted once a hold.
+    pub(crate) fn junk_base_skip(&mut self, k: data::ItemKind, tick: u64) {
+        if self.stronghold.junk_base_skips.contains(&k) {
+            return;
+        }
+        self.stronghold.junk_base_skips.push(k);
+        self.note(
+            tick,
+            format!("base: drop passes over held-back {k:?}"),
+            "it came back right after a drop: the base drops another kind or none".to_owned(),
+        );
     }
 
     /// A junk stack dropped: its kind and the count left, for `junk_watch`.

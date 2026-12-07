@@ -809,6 +809,30 @@ mod tests {
         );
     }
 
+    /// The base's drop passes over a held-back kind (race 47752643988 lane 0: granite and tuff
+    /// dropped by the base and the junk drop in turn, each picked up again): cobblestone held
+    /// back, string goes; both held back, nothing goes.
+    #[test]
+    fn the_base_drop_passes_over_held_back_junk() {
+        let k = table();
+        let ctx = [Context::Always];
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        w.inventory.slots.insert(9, (Str, 8));
+        w.inventory.slots.insert(10, (Cobblestone, 64));
+        let base = crate::base::Base {
+            drop: vec!["string".to_owned(), "cobblestone".to_owned()],
+            ..crate::base::Base::default()
+        };
+        let rank = |kind: ItemKind, held: i32| k.rank(kind, held, Some(Stage::Nether), &ctx);
+        let drop = |held: &[ItemKind]| {
+            crate::base::drop_slot_held(&w, &base, &rank, held).map(|(s, k, _)| (s, k))
+        };
+        assert_eq!(drop(&[]), Some((10, Cobblestone)));
+        assert_eq!(drop(&[Cobblestone]), Some((9, Str)));
+        assert_eq!(drop(&[Cobblestone, Str]), None);
+    }
+
     fn goals_table() -> crate::make::Table {
         let goals: crate::make::Goals =
             toml::from_str(include_str!("../../../config/goals.toml")).unwrap();

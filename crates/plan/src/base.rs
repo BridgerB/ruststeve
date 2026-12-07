@@ -409,6 +409,19 @@ pub fn drop_slot_by(
     base: &Base,
     rank: &dyn Fn(ItemKind, i32) -> crate::keep::Rank,
 ) -> Option<(i16, ItemKind, crate::keep::Rank)> {
+    drop_slot_held(w, base, rank, &[])
+}
+
+/// `drop_slot_by` without the kinds in `held`: the junk drop's held-back kinds (picked up again
+/// right after a drop, `Plan::junk_watch`). Race 47752643988 lane 0 bot 0: from tick 13,120 the
+/// keep rule's junk drop and this drop threw out granite and tuff in turn, each walked over and
+/// picked up again, to no progress at the cap.
+pub fn drop_slot_held(
+    w: &World,
+    base: &Base,
+    rank: &dyn Fn(ItemKind, i32) -> crate::keep::Rank,
+    held: &[ItemKind],
+) -> Option<(i16, ItemKind, crate::keep::Rank)> {
     if free_slots(w) >= base.free_slots {
         return None;
     }
@@ -416,7 +429,7 @@ pub fn drop_slot_by(
     base.drop
         .iter()
         .filter_map(|n| item(n))
-        .filter(|k| !NEVER_DROP.contains(k))
+        .filter(|k| !NEVER_DROP.contains(k) && !held.contains(k))
         .enumerate()
         .filter_map(|(i, k)| {
             let (s, n) = w
@@ -898,10 +911,16 @@ impl Plan {
             return Some(Task::Idle);
         }
         // <<< Q8
+        let held = self.junk_back(tick);
+        if let Some((_, k, _)) = drop_slot_by(w, &base, &self.keep_rank(w))
+            && held.contains(&k)
+        {
+            self.junk_base_skip(k, tick);
+        }
         if w.click.is_none()
             && w.window.is_none()
             && w.inventory.carried.is_none()
-            && let Some((slot, kind, r)) = drop_slot_by(w, &base, &self.keep_rank(w))
+            && let Some((slot, kind, r)) = drop_slot_held(w, &base, &self.keep_rank(w), &held)
         {
             self.acts.push(Act::Click {
                 slot,
@@ -909,6 +928,9 @@ impl Plan {
                 mode: 4,
             });
             self.retry_at = tick + crate::RETRY_TICKS;
+            // Watched like the junk drop's, so a stack picked up again is held back from both.
+            let stack = w.inventory.slots.get(&slot).map_or(0, |(_, n)| *n);
+            self.junk_dropped(kind, (crate::craft::count(w, kind) - stack).max(0), tick);
             self.note(
                 tick,
                 format!("base: drop {kind:?} from slot {slot}"),
