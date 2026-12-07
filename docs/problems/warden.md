@@ -15,7 +15,10 @@ The issue's primary case and snapshot, race 47778094173 `rs-l06-b04` (pale-garde
 On the issue's snapshot (`race-47778094173/snapshot-gear-47778094173-race-47778094173-lane-6.tar.zst`, pale-garden), 8 bots an arm, warden deaths fall against main on the same snapshot, and each bot that hears a warden leaves, counted in the ledger.
 
 ### The fix
-`warden::alarm`: the newest warden sound (`entity.warden.*`, `block.sculk_shrieker.*`) or shriek level event heard within `ALARM_RANGE` (32) in the last `ALARM_TICKS` (1,200). `Plan::warden_leave`, first in `decide`: under rock in the overworld with an alarm, the stairs up toward the open sky (`stairs_to_surface_for`, reason "a warden called: up and out of the deep dark"); notes "warden: leave the deep dark" once an alarm, "warden: no way up" when the stairs have no way. A sound's place is what a player hears, not X-ray. Tests `crates/plan/tests/warden_leave.rs`.
+`warden::alarm`: the newest warden sound (`entity.warden.*`, `block.sculk_shrieker.*`, `block.sculk_sensor.*`: a sensor clicking near means the bot digs in the deep dark) or shriek level event heard within `ALARM_RANGE` (32) in the last `ALARM_TICKS` (1,200). `Plan::warden_leave`, first in `decide`: under rock in the overworld with an alarm, the stairs up toward the open sky (`stairs_to_surface_for`, reason "a warden called: up and out of the deep dark"); notes "warden: leave the deep dark" once an alarm, "warden: no way up" when the stairs have no way. A sound's place is what a player hears, not X-ray. Tests `crates/plan/tests/warden_leave.rs`.
 
 ### Last recorded failure
 Race 47778094173 `rs-l06-b04`, tick 60,380, sonic boom during "stairs: tunnel".
+
+### Evidence so far
+- Replan probe 47862473311 on rs-l06-b04's recording: at 55,540 the fix's planner notes "warden: leave the deep dark (entity.warden.nearby_close heard at 10 (50 ticks ago))" and starts the stairs up; main's explores on. At 58,720 neither fires on 7ab5f52a (the warden's last sound was 3,230 ticks old; only sensors clicked), so sensor clicks were added to the alarm.

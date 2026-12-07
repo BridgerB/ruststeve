@@ -100,14 +100,16 @@ fn heard(w: &mut World, name: &str, at_tick: u64, pos: [f64; 3]) {
 /// on. Now the next choice leaves: noted, and the task is the stairs up with the warden's reason.
 #[test]
 fn a_warden_heard_near_under_rock_sends_the_bot_up() {
+    // The warden itself, and a sculk sensor clicking at 8 before any shriek.
+    for name in ["entity.warden.nearby_close", "block.sculk_sensor.clicking"] {
+        leaves_on(name);
+    }
+}
+
+fn leaves_on(name: &str) {
     let mut w = pocket();
     w.ticks = 2000;
-    heard(
-        &mut w,
-        "entity.warden.nearby_close",
-        1900,
-        [10.5, 40.0, 0.5],
-    );
+    heard(&mut w, name, 1900, [8.5, 40.0, 0.5]);
     let mut p = plan();
     let _ = p.step(&w);
     let all = notes(&p);
