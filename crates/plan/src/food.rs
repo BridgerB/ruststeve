@@ -889,7 +889,13 @@ impl crate::Plan {
                 .to_owned(),
                 format!(
                     "food {:?} under {} with nothing safe held and no animal in view",
-                    w.player.food, rules.hungry_below
+                    w.player.food,
+                    // #175: a trip for the health is under the healing line, not the hunger one.
+                    if hurt_only {
+                        crate::eat::HEALS_FROM
+                    } else {
+                        rules.hungry_below
+                    }
                 ),
             );
         }
