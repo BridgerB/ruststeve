@@ -773,6 +773,12 @@ impl Plan {
         {
             return None;
         }
+        // >>> fx-late: out of the night's hut first; from inside it no leg has a route (race
+        // 47726295942 lane 0 bot 0: 24 legs spent walled in by day, "no leg on any bearing").
+        if let Some(t) = self.hut_exit(w, None, tick, "arrival") {
+            return Some(t);
+        }
+        // <<< fx-late
         let body = w.body?;
         let feet = path::feet_cell(body.pos);
         self.ender.home.arrival.food_legs += 1;

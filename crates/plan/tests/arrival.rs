@@ -342,3 +342,51 @@ fn hungry_on_the_surface_by_day_the_walk_heads_by_what_was_seen() {
     );
 }
 // <<< fx-late
+
+// >>> fx-late: walled in the night's hut by day, the walk for animals digs out first (race
+// 47726295942 lane 0 bot 0 spent all 24 legs inside it).
+#[test]
+fn hungry_in_the_huts_walls_by_day_the_bot_digs_out_first() {
+    let mut w = world([8.5, 96.0, 8.5]);
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: 1000,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: 1000,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+    for c in [(9, 96, 8), (7, 96, 8), (8, 96, 9), (8, 96, 7)] {
+        set(&mut w, c, BlockKind::Cobblestone);
+        set(&mut w, (c.0, 97, c.2), BlockKind::Cobblestone);
+    }
+    set(&mut w, (8, 98, 8), BlockKind::Cobblestone);
+    w.player.food = Some(3);
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(9, (ItemKind::EnderEye, 14));
+    w.held = 0;
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.hut_blocks = 9;
+    for t in 100..110 {
+        w.ticks = t;
+        p.step(&w);
+        p.take_acts();
+    }
+    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("arrival: out of the hut, dig")),
+        "{notes:?}"
+    );
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.starts_with("arrival: no walk for animals")),
+        "{notes:?}"
+    );
+}
+// <<< fx-late
