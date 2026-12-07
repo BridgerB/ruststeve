@@ -387,7 +387,15 @@ fn pinned_under_a_seal_the_step_is_dug_and_the_column_swum_up() {
         &[(data::ItemKind::StonePickaxe, 1)],
         4000,
     );
-    assert_out(&e, TrapKind::Water);
+    // Where the escape left the feet, not where the planner walked after it: up the column,
+    // at the bank's level or over it.
+    assert!(!e.run.died, "died: {:#?}", e.notes);
+    let out = e.out_pos.unwrap_or([f64::NAN; 3]);
+    assert!(
+        e.out_at.is_some() && out[1] >= 58.0,
+        "still trapped, out at {out:?}: {:#?}",
+        e.notes
+    );
     assert!(
         e.notes.iter().any(|n| n.contains("step under a lid dug")),
         "{:#?}",

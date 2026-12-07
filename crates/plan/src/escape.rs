@@ -882,6 +882,9 @@ impl Escape {
         let pool = self.kind == TrapKind::Water
             && body.eye_in_water
             && is_water(w, over)
+            && SEAL_BLOCKS
+                .iter()
+                .any(|k| crate::held(w).get(k).copied().unwrap_or(0) > 0)
             && still_pool_over(w, over);
         if pool {
             self.pools += 1;
