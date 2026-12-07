@@ -480,6 +480,34 @@ pub fn corner_head(
         })
 }
 
+/// Water band (race 47846948085 lane 0, jungle, all four bots for 20,000 ticks): afloat under a
+/// lid over the head (the escape's own seal, water over it so `lift_lid` keeps it), the body can
+/// neither rise nor step: the way out is a water column one cardinal step over, its floor a block
+/// higher than the feet's (deepslate at (-81, -3, -286) beside the feet (-81, -3, -287), the lid at
+/// (-81, -1, -287), water from y -2 up). The step needs the feet a cell up, the lid holds the head
+/// down, so every bank was refused in turn. The block at the feet's level one step toward
+/// `target` is dug when the two cells over it are open: the water over it is the pool the body is
+/// already in. Larger step first, as `waypoint` turns.
+pub fn pinned_step(feet: Cell, target: Cell, full_at: impl Fn(Cell) -> bool) -> Option<Cell> {
+    let (x, y, z) = feet;
+    if !full_at((x, y + 2, z)) {
+        return None;
+    }
+    let (dx, dz) = (target.0 - x, target.2 - z);
+    let along_x = (dx.signum(), 0);
+    let along_z = (0, dz.signum());
+    let order = if dx.abs() >= dz.abs() {
+        [along_x, along_z]
+    } else {
+        [along_z, along_x]
+    };
+    order
+        .into_iter()
+        .filter(|s| *s != (0, 0))
+        .map(|(sx, sz)| (x + sx, y, z + sz))
+        .find(|c| full_at(*c) && !full_at((c.0, c.1 + 1, c.2)) && !full_at((c.0, c.1 + 2, c.2)))
+}
+
 /// Issue 172: the block over the feet's own column in the way of a climb to `target` above the
 /// feet: the lowest full cell from the head up to the target's head height. The lift out of water
 /// (`physics::OUT_OF_LIQUID_IMPULSE`) asks the box `physics::BANK_PROBE` up free of solids, and a
@@ -801,6 +829,11 @@ impl Escape {
                     })
                     .flatten()
             })
+            .or_else(|| {
+                body.in_water
+                    .then(|| pinned_step((x, y, z), target, |c| full(kind_at(w, c))))
+                    .flatten()
+            })
     }
 
     /// One tick: the controls and the act to send.
@@ -1075,6 +1108,15 @@ impl Escape {
                             ),
                         ));
                     }
+                    // Water band (race 47846948085): the step out from under a lid, each noted.
+                    if pinned_step(feet, target, |c| full(kind_at(w, c))) == Some(cell) {
+                        self.notes.push((
+                            format!("escape: step under a lid dug at {cell:?}"),
+                            format!(
+                                "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}; the head held down"
+                            ),
+                        ));
+                    }
                     self.start_dig(w, cell, tick);
                 }
                 Some(_) | None => {
@@ -1191,6 +1233,36 @@ mod fill_tests {
             lift_lid((22, 37, -99), (21, 38, -101), |_| false, dry),
             None
         );
+    }
+
+    /// Water band (race 47846948085 lane 0 bot 0, `why --at 5000 --blocks -81,-3,-287`): feet in
+    /// water at (-81, -3, -287), water over them at y -2, the seal (cobblestone) at y -1 with
+    /// water over it; south a water column from y -2 up over deepslate at (-81, -3, -286); west
+    /// deepslate at y -3 and y -2. The bank (-82, -2, -282): the step south is dug, never the west
+    /// one (no room over it); with no lid, nothing.
+    #[test]
+    fn a_step_under_a_lid_is_dug_toward_the_bank() {
+        let open = [
+            (-81, -3, -287),
+            (-81, -2, -287),
+            (-81, -2, -286),
+            (-81, -1, -286),
+            (-81, 0, -286),
+        ];
+        let full = |c: Cell| !open.contains(&c);
+        assert_eq!(
+            pinned_step((-81, -3, -287), (-82, -2, -282), full),
+            Some((-81, -3, -286))
+        );
+        // The lid gone: the body rises, nothing to dig.
+        let unlidded = |c: Cell| c != (-81, -1, -287) && full(c);
+        assert_eq!(
+            pinned_step((-81, -3, -287), (-82, -2, -282), unlidded),
+            None
+        );
+        // The column over the step shut: digging it opens no way.
+        let shut = |c: Cell| c == (-81, -1, -286) || full(c);
+        assert_eq!(pinned_step((-81, -3, -287), (-82, -2, -282), shut), None);
     }
 
     /// Issue 172: the lift asks the box 0.6 up free of the water's cells; feet on the floor of
