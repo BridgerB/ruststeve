@@ -853,6 +853,25 @@ mod tests {
         );
     }
 
+    /// The way home's free slot passes over held-back kinds too (race 47789545520 lane 1: 1,157
+    /// netherrack and other drops picked up again): the next biggest Nether stack, or none.
+    #[test]
+    fn the_way_homes_free_slot_passes_over_held_back_junk() {
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        w.inventory.slots.insert(9, (Netherrack, 64));
+        w.inventory.slots.insert(10, (Basalt, 32));
+        assert_eq!(crate::base::home_free_slot(&w), Some((9, Netherrack)));
+        assert_eq!(
+            crate::base::home_free_slot_except(&w, &[Netherrack]),
+            Some((10, Basalt))
+        );
+        assert_eq!(
+            crate::base::home_free_slot_except(&w, &[Netherrack, Basalt]),
+            None
+        );
+    }
+
     fn goals_table() -> crate::make::Table {
         let goals: crate::make::Goals =
             toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
