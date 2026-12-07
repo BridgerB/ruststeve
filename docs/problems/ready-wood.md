@@ -92,3 +92,18 @@ While dry:
 - Then, or with no way back, the wood choice (`Plan::choose`: a log walked to, an explore, a climb).
 
 Tests: `crates/plan/tests/hunt_wood.rs` (`a_dry_hunt_goes_for_wood_not_down`, `a_dry_hunt_under_rock_walks_back_up_its_own_stairs`, `with_a_pickaxe_the_hunt_is_not_dry`).
+
+## Wall 3: the climb out begun with no pickaxe left (#167's snapshot, race 47924060462, main a435bcbb)
+
+#167's reproduce snapshot (far-fortress, gear, lane 2 of race 47819125662) resumed on main. rs-l00-b02 began at (130, 23, 30) under a dark forest with two stone pickaxes, a wooden one (203 uses) and one stick. It spent them on the coal and iron needs' tunnels, then cut "stairs up toward the log at (115, 75, 41)" from y 28. Its last stone pickaxe broke at 7,780 and its wooden one at 9,520, at about y 57, so the rest of the climb was by hand (stone, 150 ticks a cell, no drop). In the typecraft judge runs (24 bots), "stairs up toward the log" was the largest sink, at 145,880 ticks in 21 bots. In race 47819125662 it was 786 of the 5,903 pickaxe-less digging rows.
+
+Structural cause: a pickaxe's last uses go to whatever digs first. Nothing keeps back the uses the climb to the wood will need, so the climb is begun after they are gone.
+
+### The fix (fx-ready-dry)
+
+The climb reserve, `Plan::climb_reserve` (reserve.rs), first in `reserve_gate`. It holds back a digging task when all of these are true:
+- the bot is in the overworld, under rock;
+- no pickaxe is makeable;
+- the uses left on the held pickaxes are fewer than `climb_digs` (3) a rise up to `climb_to` (y 64), both in `[tool_reserve]` of `config/goals.toml`.
+
+It takes the wood choice (`Plan::choose`) instead, until the feet are under the open sky or the makings are held. Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`) and "tool reserve: climb out ended". Tests: `short_of_the_climb_the_bot_climbs_out_for_wood`, `with_the_uses_for_the_climb_nothing_is_held` (crates/plan/tests/hunt_wood.rs).

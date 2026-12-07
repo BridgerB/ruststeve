@@ -1199,6 +1199,13 @@ tasks = 8
 # Ticks before another round after one ended with no pickaxe: the spares' retry
 # (plan::SPARES_RETRY_TICKS).
 retry_ticks = 2400
+# fx-ready (#167, docs/problems/ready-wood.md wall 3): the climb reserve. Under rock in the
+# overworld with no pickaxe makeable, a digging task waits for the wood choice once the pickaxes'
+# uses left are fewer than climb_digs a rise up to climb_to. climb_to is the sea's surface, y 63,
+# plus one: the lowest feet height under the open sky over most land. climb_digs: a stair cuts
+# three cells (the hunt's HUNT_DIGS counts its stairs so).
+climb_to = 64
+climb_digs = 3
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

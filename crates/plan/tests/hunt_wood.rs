@@ -273,3 +273,63 @@ fn with_a_pickaxe_the_hunt_is_not_dry() {
         "{all:#?}"
     );
 }
+
+/// The world with the feet in a pocket under rock at (0, 40, 0), no sticks or planks: the worn
+/// stone pickaxe's 40 uses are all the digs held.
+fn pocket() -> World {
+    let mut w = world(false);
+    w.inventory.slots.remove(&9);
+    w.inventory.slots.remove(&10);
+    for y in 40..=41 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, y, 0),
+            state: state(BlockKind::Air),
+        }));
+    }
+    let pos = [0.5, 40.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.look_round();
+    w
+}
+
+/// The climb reserve (ready-wood.md wall 3): 40 uses at y 40 are fewer than the 72 a climb to
+/// y 64 costs, and no pickaxe is makeable: the hunt's dig is held and the wood choice taken,
+/// noted, while the pickaxe still cuts the way up.
+#[test]
+fn short_of_the_climb_the_bot_climbs_out_for_wood() {
+    let w = pocket();
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("tool reserve: climb out for wood (40 pickaxe uses left")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("own stairs down")),
+        "{all:#?}"
+    );
+    assert_eq!(p.reserve.climbs, 1);
+}
+
+/// With the uses for the climb (an iron pickaxe's 250 more) the reserve holds nothing back.
+#[test]
+fn with_the_uses_for_the_climb_nothing_is_held() {
+    let mut w = pocket();
+    w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("tool reserve: climb")),
+        "{all:#?}"
+    );
+}

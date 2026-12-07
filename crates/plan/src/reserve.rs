@@ -20,6 +20,10 @@ pub struct ReserveRules {
     pub tasks: u32,
     /// Ticks after a round that ended with no pickaxe before the next may begin.
     pub retry_ticks: u64,
+    /// The climb reserve (fx-ready, #167): the feet height a climb out is counted up to, and
+    /// the digs a rise costs.
+    pub climb_to: i32,
+    pub climb_digs: i32,
 }
 
 impl Default for ReserveRules {
@@ -27,6 +31,8 @@ impl Default for ReserveRules {
         Self {
             tasks: 8,
             retry_ticks: 2400,
+            climb_to: 64,
+            climb_digs: 3,
         }
     }
 }
@@ -57,6 +63,9 @@ pub struct ReserveState {
     pub hunt_dry_count: u32,
     pub own_top: Option<crate::path::Cell>,
     pub dry_best: Option<(f64, u32)>,
+    /// fx-ready (#167): the climb reserve holds (`Plan::climb_reserve`), and the times it began.
+    pub climbing: bool,
+    pub climbs: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -96,6 +105,9 @@ impl Plan {
             .as_ref()
             .map(|t| t.tool_reserve.clone())
             .unwrap_or_default();
+        if let Some(t) = self.climb_reserve(w, &chosen, &rules, tick) {
+            return t;
+        }
         if crate::holds_pickaxe(w) {
             if self.reserve.picking {
                 self.reserve.picking = false;
@@ -216,5 +228,87 @@ impl Plan {
             "tool reserve: no pickaxe made".to_owned(),
             format!("{why}; again in {retry} ticks"),
         );
+    }
+}
+
+/// The uses left on every pickaxe held.
+pub fn pick_uses(w: &World) -> i32 {
+    let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
+    w.inventory
+        .slots
+        .iter()
+        .filter(|(slot, (k, _))| **slot >= 1 && picks.contains(k))
+        .filter_map(|(slot, _)| w.inventory.uses_left(*slot))
+        .sum()
+}
+
+impl Plan {
+    /// The climb reserve (fx-ready, #167; docs/problems/ready-wood.md wall 3). In the overworld
+    /// under rock with no pickaxe makeable, a digging task is held once the pickaxes' uses left
+    /// are fewer than the climb up to `climb_to` costs (`climb_digs` a rise): the wood choice
+    /// (`Plan::choose`: a log walked to, an explore, stairs up toward the sky or a log) is taken
+    /// instead while a pickaxe still cuts it, until the feet are under the open sky or the
+    /// makings of a pickaxe are held. Race 47924060462's rs-l00-b02 spent its 203 uses on coal
+    /// tunnels at y 23, then cut "stairs up toward the log" to y 75 with its last wooden pickaxe
+    /// gone at y 57; race 47819125662's 84 bots spent 20% of their rows digging with none.
+    /// Every start and end is noted; `reserve.climbs` counts the starts.
+    pub(crate) fn climb_reserve(
+        &mut self,
+        w: &World,
+        chosen: &Task,
+        rules: &ReserveRules,
+        tick: u64,
+    ) -> Option<Task> {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let body = w.body?;
+        let feet = crate::path::feet_cell(body.pos);
+        let sky = world::stage::open_sky(w);
+        let uses = pick_uses(w);
+        if self.reserve.climbing {
+            let makeable = self.pickaxe_at_hand(w, tick);
+            if !overworld || sky || makeable {
+                self.reserve.climbing = false;
+                self.note(
+                    tick,
+                    "tool reserve: climb out ended".to_owned(),
+                    format!(
+                        "at {feet:?}: {}; {uses} uses left",
+                        if sky {
+                            "under the open sky"
+                        } else if makeable {
+                            "a pickaxe's makings held"
+                        } else {
+                            "out of the overworld"
+                        }
+                    ),
+                );
+                return None;
+            }
+        } else {
+            let need = rules.climb_digs * (rules.climb_to - feet.1).max(0);
+            if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_at_hand(w, tick) {
+                return None;
+            }
+            self.reserve.climbing = true;
+            self.reserve.climbs += 1;
+            self.note(
+                tick,
+                "tool reserve: climb out for wood".to_owned(),
+                format!(
+                    "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}; no pickaxe \
+                     makeable; {} held back; {} in the run",
+                    rules.climb_to,
+                    chosen.name(),
+                    self.reserve.climbs
+                ),
+            );
+        }
+        if !digs(chosen) {
+            return None;
+        }
+        Some(self.choose(w, body.pos, tick))
     }
 }
