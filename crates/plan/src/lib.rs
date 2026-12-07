@@ -2470,6 +2470,10 @@ impl Plan {
                 self.begin(chosen); // recovery (issue 81)
             }
         }
+        // fx-stall (#196): a fall on a log's climb ends it, the area refused for good.
+        if let Some(c) = self.climb_fall(w, tick) {
+            return c;
+        }
         // Read before the task is borrowed: a cast with no pickaxe and the makings of one pauses.
         let remake = matches!(self.task, Task::Cast(_))
             && !holds_pickaxe(w)

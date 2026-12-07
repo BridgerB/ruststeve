@@ -1121,3 +1121,54 @@ fn a_table_in_reach_is_carried_before_a_leave_and_a_held_one_is_not_dug() {
     let mut p = Plan::new(Aim::Race);
     assert!(p.carry_table_out(&w, "out for water", 20).is_none());
 }
+
+fn fall(w: &mut World, at_tick: u64) {
+    w.hits.push(world::Hit {
+        at_tick,
+        damage_type: "fall".to_owned(),
+        cause: None,
+        direct: None,
+    });
+}
+
+/// fx-stall (#196): race 47695350599's rs-l03-b09 climbed the vines up a jungle trunk, fell in
+/// the dig from the climb's end, and climbed the same trunk again five times, to its death. A
+/// fall within `CLIMB_FALL_TICKS` of a log walk's climb ends the task and refuses the log's area
+/// for the run (a danger, which a relocation keeps); a fall with no climb before it is left to
+/// the task, and a fall already answered is not answered twice.
+#[test]
+fn a_fall_from_a_logs_climb_refuses_its_area_for_the_run() {
+    let mut w = world();
+    place_body(&mut w, [0.5, 64.0, 0.5]);
+    let log = (2, 72, 0);
+    set(&mut w, log, BlockKind::JungleLog);
+    let mut p = Plan::new(Aim::Table);
+    // No climb before it: the fall is the task's own.
+    p.task = Task::Dig(plan::dig::Dig::new(&w, log, 100));
+    fall(&mut w, 120);
+    assert!(p.climb_fall(&w, 120).is_none(), "{:#?}", p.events);
+    assert!(matches!(p.task, Task::Dig(_)));
+    assert!(p.dangers.is_empty());
+    // A climb toward it 200 ticks before the fall: ended, the area refused.
+    p.iron.climbed_at = Some(300);
+    fall(&mut w, 500);
+    assert!(p.climb_fall(&w, 500).is_some());
+    assert!(matches!(p.task, Task::Idle));
+    assert_eq!(p.iron.counts.climb_falls, 1);
+    assert_eq!(p.dangers, vec![(log, u64::MAX, plan::AREA_RADIUS)]);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| format!("{e:?}").contains("climb fell: log area refused for good")),
+        "{:#?}",
+        p.events
+    );
+    // The same fall seen again on the next dig is not answered twice.
+    p.task = Task::Dig(plan::dig::Dig::new(&w, log, 520));
+    assert!(p.climb_fall(&w, 520).is_none());
+    assert_eq!(p.iron.counts.climb_falls, 1);
+    // A fall past `CLIMB_FALL_TICKS` after the climb is not the climb's.
+    fall(&mut w, 300 + iron::CLIMB_FALL_TICKS + 1);
+    assert!(p.climb_fall(&w, 300 + iron::CLIMB_FALL_TICKS + 1).is_none());
+    assert_eq!(p.iron.counts.climb_falls, 1);
+}

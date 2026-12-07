@@ -229,6 +229,9 @@ pub struct IronCounts {
     pub tunnel_spent: u32,
     /// Leaves dug under the feet on a tree's crown with no way down.
     pub canopy_digs: u32,
+    /// Falls hit on a log's climb or the dig after it: that log's area refused for good.
+    #[serde(default)]
+    pub climb_falls: u32,
 }
 
 /// The search's state, kept on the planner.
@@ -264,6 +267,10 @@ pub struct IronSearch {
     pub holds_cover: u32,
     pub holds_dug: u32,
     pub counts: IronCounts,
+    /// fx-stall (#196): the last tick a walk to a log was on a route that climbs, and the
+    /// latest fall hit already answered (`Plan::climb_fall`).
+    pub climbed_at: Option<u64>,
+    pub fall_seen: u64,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
     /// The tick the next look round may run.
@@ -318,6 +325,11 @@ impl Dark {
 
 /// Cover cells a shot hold tries a route to before it digs in.
 pub const HOLD_COVER_TRIES: usize = 4;
+
+/// fx-stall (#196): how long after a log walk's climb a fall hit is still that climb's (a climb
+/// walk ends, its dig from the vine runs 100 ticks; race 47695350599's rs-l03-b09 fell 40 and 20
+/// ticks into the digs after its climbs, rs-l03-b10 100 ticks into its climb walk).
+pub const CLIMB_FALL_TICKS: u64 = 400;
 
 /// Recent "no fresh rock" places kept: a place is judged on the last few.
 pub const BOXED_KEPT: usize = 16;
@@ -1385,6 +1397,59 @@ impl Plan {
             ),
         );
         Some(Task::Dig(crate::dig::Dig::new(w, under, tick)))
+    }
+
+    /// A fall hit on a log's climb, or in the dig from the climb's end (`CLIMB_FALL_TICKS`), ends
+    /// the task and refuses the log's area for the run (`AREA_RADIUS`): a fall is never tried
+    /// twice. Race 47695350599 (jungle): rs-l03-b09 climbed the vines to (60, 80, -132) and
+    /// fell in the dig from there five times, from 15.8 health to dead; rs-l03-b10 the same at
+    /// (39, 70, -45). Each fall was the walk-short dig or the dig after a climb walk done, and
+    /// the next choice took the same trunk.
+    pub fn climb_fall(&mut self, w: &World, tick: u64) -> Option<physics::Controls> {
+        let target = match &self.task {
+            Task::ToLog(walk) => {
+                if walk.more.kinds.contains(&path::MoveKind::Climb) {
+                    self.iron.climbed_at = Some(tick);
+                }
+                walk.target
+            }
+            Task::Dig(d) => d.target,
+            _ => return None,
+        };
+        let fell = w
+            .hits
+            .iter()
+            .filter(|h| h.damage_type == "fall" && h.at_tick > self.iron.fall_seen)
+            .map(|h| h.at_tick)
+            .max()?;
+        self.iron.fall_seen = fell;
+        let climbed = self
+            .iron
+            .climbed_at
+            .is_some_and(|t| fell.saturating_sub(t) <= CLIMB_FALL_TICKS);
+        let log = kind(w, target).is_some_and(|k| {
+            data::generated::tags::block_tag("logs").is_some_and(|t| t.contains(&k))
+        });
+        if !(climbed && log) {
+            return None;
+        }
+        self.iron.counts.climb_falls += 1;
+        // A danger, not a refused area: a relocation clears those, and the bot walks back to the
+        // same trunk after one.
+        self.dangers.push((target, u64::MAX, crate::AREA_RADIUS));
+        self.note(
+            tick,
+            format!("climb fell: log area refused for good: {target:?}"),
+            format!(
+                "a fall hit at {fell}, {} ticks after a climb toward it; health {:?}",
+                fell.saturating_sub(self.iron.climbed_at.unwrap_or(fell)),
+                w.player.health
+            ),
+        );
+        self.finish_walk();
+        self.task = Task::Idle;
+        self.retry_at = tick + crate::RETRY_TICKS;
+        Some(physics::Controls::default())
     }
 
     /// The iron-kit aim's stock (G3): logs held before the first descent, as the race aim's clean
