@@ -123,10 +123,14 @@ fn a_dig_cut_by_the_water_escape_refuses_its_block() {
 #[test]
 fn a_walk_to_a_block_cut_by_the_water_escape_refuses_the_block() {
     // #223: the opportunity walk to an ore over the water, cut by the escape each time.
-    let mut w = world([8.5, 61.4, 8.5]);
+    // Afloat at the top, the walk swum for some ticks already: the trap one tick from springing
+    // (a still body walks nowhere, and a walk with no progress fails before 60 ticks).
+    let mut w = world([8.5, 63.4, 8.5]);
     let target = (4, 63, 8);
     let mut p = Plan::with_table(Aim::Race, table());
     p.task = Task::ToLog(Walk::to_dig(target, 0));
+    p.traps.wet = plan::escape::AFLOAT_AFTER_TICKS - 1;
+    p.traps.afloat = plan::escape::AFLOAT_AFTER_TICKS - 1;
     let notes = until_escape(&mut w, &mut p);
     assert!(
         notes
