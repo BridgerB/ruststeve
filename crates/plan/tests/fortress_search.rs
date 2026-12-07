@@ -359,12 +359,13 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
 
 /// Fortress-search.md wall 23: a pillar of bricks 14 off (x 12, z 6, y 57 to 69, its top under
 /// the roof), a roof's rail 12 off (x 12, y 57, bricks at z -6, -4, -2 between fences), and a deck
-/// floor farther (x 20 to 40 at y 56, three wide, open over it), all seen. The corridor walk goes
-/// to the deck's floor, not the nearer pillar or rail (the far-stronghold bots walked the pillars
+/// floor farther (x 20 to 40 at y 56, three wide, open over it), all seen. While the search
+/// spreads the walk takes the nearest brick; once `CORRIDOR_STALE_WALKS` walks brought the feet
+/// no farther, it goes to the deck's floor, not the nearer pillar or rail (the far-stronghold bots walked the pillars
 /// under the deck 40,000 ticks, the spawners 100 blocks along it; sent to a rail's brick, a bot
 /// stood on it to the cap).
 #[test]
-fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
+fn a_search_that_stops_spreading_takes_a_floor_before_a_nearer_pillar() {
     let mut s = Stage::over((-8, 48), (-8, 12), 56, 70);
     s.bricks((20, 40), (56, 56), (-1, 1));
     s.bricks((12, 12), (57, 69), (6, 6));
@@ -404,13 +405,35 @@ fn the_corridor_walk_takes_a_floor_before_a_nearer_pillar() {
     assert!(!plan::fortress_floor(&w, (12, 60, 6)));
     assert!(!plan::fortress_floor(&w, (12, 69, 6)));
     assert!(!plan::fortress_floor(&w, (12, 57, -4)));
+    let walk_of = |p: &Plan, t: &Task| {
+        notes(p)
+            .into_iter()
+            .find(|n| n.starts_with("walk the fortress to "))
+            .unwrap_or_else(|| panic!("{t:?} {:#?}", notes(p)))
+    };
+    // Spreading (a fresh search): the nearest brick, the old way.
+    let mut fresh = searcher();
+    let t = fresh.spawner_task(&w, 0);
+    let walk = walk_of(&fresh, &t);
+    assert!(
+        walk.ends_with("(no spawner seen; a brick not yet stood near)"),
+        "{walk}"
+    );
+    assert!(!walk.contains(", 56, "), "{walk}");
+    assert!(!fresh.travel.floors_first);
+    // Stale: the floors first, noted once.
     let mut p = searcher();
+    p.travel.corridor_anchor = Some((0, 0));
+    p.travel.corridor_stale = plan::CORRIDOR_STALE_WALKS;
     let t = p.spawner_task(&w, 0);
-    let n = notes(&p);
-    let walk = n
-        .iter()
-        .find(|n| n.starts_with("walk the fortress to "))
-        .unwrap_or_else(|| panic!("{t:?} {n:#?}"));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n.starts_with("fortress search: the floors first")),
+        "{:#?}",
+        notes(&p)
+    );
+    let walk = walk_of(&p, &t);
     assert!(
         walk.ends_with("(no spawner seen; a floor brick not yet stood near)"),
         "{walk}"

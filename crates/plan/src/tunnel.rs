@@ -641,6 +641,18 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// The corridor walk's spread (fortress-search.md wall 23): where its first walk began (x,
+    /// z), the farthest the feet have been from there on the plane, and the walks begun since
+    /// that last grew by `CORRIDOR_SPREAD`.
+    #[serde(default)]
+    pub corridor_anchor: Option<(i32, i32)>,
+    #[serde(default)]
+    pub corridor_reach: i32,
+    #[serde(default)]
+    pub corridor_stale: u32,
+    /// The search stopped spreading: the fortress's floors first from now on.
+    #[serde(default)]
+    pub floors_first: bool,
     /// Nether shields given up for a full pack (fortress-search.md wall 21).
     #[serde(default)]
     pub shield_full: u32,
