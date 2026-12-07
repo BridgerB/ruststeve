@@ -207,6 +207,8 @@ struct RaceInputs {
     scoreboard: Option<String>,
     #[serde(default)]
     wide: Option<String>,
+    #[serde(default)]
+    frontier: Option<String>,
 }
 
 /// The keys of `lanes.toml` read here: each lane's seed and snapshot.
@@ -350,6 +352,9 @@ async fn add_batch(
     // Phase B's wide runs (hal's loop dispatches them): the Road's default view with the
     // scoreboard.
     let wide = files.inputs.wide.as_deref() == Some("true");
+    // Phase B's frontier relays (hal's loop dispatches them from each seed's furthest snapshot):
+    // they file the late-game issues, apart from the wide runs from spawn.
+    let frontier = files.inputs.frontier.as_deref() == Some("true");
     let stored_main: Option<Value> = db
         .select(("commit", b.commit.as_str()))
         .await
@@ -447,6 +452,7 @@ async fn add_batch(
                 "case": case_json,
                 "seed": seed, "snapshot": snapshot, "goal": goal, "cap": cap, "at": at,
                 "on_main": on_main, "scoreboard": scoreboard, "real": real, "wide": wide,
+                "frontier": frontier,
                 "from_stage": from.map(|f| f.map_or("spawn", Stage::name)),
                 "from_rank": from.map(|f| f.map_or(-1, rank)),
             })))
@@ -510,7 +516,7 @@ async fn add_batch(
                     "race_run": b.run, "bot": row.bot, "commit": b.commit, "lane": b.lane,
                     "seed": seed, "start": b.start, "source": source_name(b.source),
                     "real": real, "on_main": on_main, "scoreboard": scoreboard, "at": at,
-                    "wide": wide, "goal": goal,
+                    "wide": wide, "frontier": frontier, "goal": goal,
                     "from_stage": from.map_or("spawn", Stage::name),
                     "from_rank": from.map_or(-1, rank),
                     "prev": leg.prev.map_or("spawn", Stage::name),
@@ -1050,7 +1056,7 @@ mod tests {
         // lanes, at the race's root above the lane.
         std::fs::write(
             root.join("race-inputs-r1.toml"),
-            "at = \"2026-12-04T08:00:00Z\"\ngoal = \"race\"\ncap = \"72000\"\nscoreboard = \"true\"\nwide = \"true\"\n",
+            "at = \"2026-12-04T08:00:00Z\"\ngoal = \"race\"\ncap = \"72000\"\nscoreboard = \"true\"\nwide = \"true\"\nfrontier = \"true\"\n",
         )
         .unwrap();
         // Phase B: the race's triage names b's snapshot from before its wall.
@@ -1130,6 +1136,7 @@ mod tests {
             assert_eq!(a["on_main"], false);
             // Phase B: the wide flag, the stop signature, and the triage's snapshot.
             assert_eq!(a["wide"], true);
+            assert_eq!(a["frontier"], true);
             assert_eq!(a["sig"], "stone_pickaxe|cap|unknown");
             assert_eq!(a["doing"], "idle", "no ledger: the case's doing");
             let b: Value = db.select(("run", "r1/b")).await.unwrap().unwrap();

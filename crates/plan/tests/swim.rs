@@ -316,3 +316,198 @@ fn seated_in_a_boat_over_water_is_no_trap() {
     }
     assert_eq!(kind, Some(plan::escape::TrapKind::Water));
 }
+
+#[test]
+fn roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor() {
+    // Issue 170, race 47653656184 lane 0 bot 2: a strip broke into an aquifer and flooded; the
+    // guard dug up out of the water held afloat by its jump, 25 times the dry time, a stone in
+    // ~300 ticks, and drowned on the next. A shaft of water at (8, 60 to 62, 8) under the stone
+    // (8, 63, 8), the floor (8, 59, 8); the body afloat, its eye in water under the roof.
+    let mut w = world([8.5, 60.6, 8.5]);
+    for y in 60..=62 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w.player.air = Some(280);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut landed = false;
+    for _ in 0..60 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if body.on_ground && body.pos[1] < 60.01 {
+            landed = true;
+        }
+    }
+    assert!(
+        noted(&p, "air: dig from the floor, not afloat, at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        landed,
+        "afloat at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}
+
+#[test]
+fn in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to() {
+    // Issue 170, race 47653656184 lane 0 bot 2: a strip at y 14 broke into an aquifer roofed at
+    // y 20; the guard dug up into the pool and drowned, with its own tunnel (water on the floor,
+    // air at head height) a cell down and a cell south. Here: a pool x 6 to 8, y 50 to 53, z 7
+    // to 9 under stone; the tunnel (8, 50, 10 to 13) water under (8, 51, 10 to 13) air.
+    let mut w = world([8.5, 51.49, 9.5]);
+    for x in 6..=8 {
+        for y in 50..=53 {
+            for z in 7..=9 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
+    }
+    for z in 10..=13 {
+        set(&mut w, (8, 50, z), BlockKind::Water);
+        set(&mut w, (8, 51, z), BlockKind::Air);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    // At high air the cell over the eye is dug as before, from the floor (an escape's notch is
+    // kept); the way back waits for the air to run short.
+    w.player.air = Some(290);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(
+        noted(&p, "air: dig from the floor, not afloat, at (8, 54, 9)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(!noted(&p, "air: swim back"), "{:?}", notes(&p));
+    // The air short: swum back to.
+    w.player.air = Some(70);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..300 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if !body.eye_in_water && body.pos[2] > 10.0 {
+            out = Some(tick);
+            break;
+        }
+    }
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 10)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        !noted(&p, "air: dig up out of the water"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        out.is_some(),
+        "still under at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}
+
+#[test]
+fn the_air_search_walks_only_water_and_air_joined_to_the_feet() {
+    // A shut cell of air two cells off in the rock is never a target (no X-ray), and a pool
+    // with no air in reach gives no route.
+    let mut w = world([8.5, 50.0, 8.5]);
+    for y in 50..=52 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    set(&mut w, (10, 51, 8), BlockKind::Air);
+    assert_eq!(plan::end::nearest_air(&w, (8, 50, 8), 15), None);
+    assert!(!plan::end::air_straight_up(&w, (8, 51, 8)));
+    // Open water to the sky: up is the way.
+    let mut w = world([8.5, 62.0, 8.5]);
+    for y in 62..=63 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    assert!(plan::end::air_straight_up(&w, (8, 63, 8)));
+}
+
+#[test]
+fn the_dig_over_the_head_is_let_go_once_its_cell_is_open() {
+    // Issue 170, race 47690306120 lane 0 bot 1: the guard's dig broke its cell and went on to
+    // walk its drop in, on the floor with the jump let go, until the bot drowned. The shaft of
+    // the floor-dig test; the stone over it broken to water once the dig is begun.
+    let mut w = world([8.5, 60.6, 8.5]);
+    for y in 60..=62 {
+        set(&mut w, (8, y, 8), BlockKind::Water);
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.on_ground = false;
+    }
+    w.player.air = Some(280);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    let _ = p.take_acts();
+    assert!(
+        noted(&p, "air: dig from the floor, not afloat, at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    set(&mut w, (8, 63, 8), BlockKind::Water);
+    p.step(&w);
+    assert!(
+        noted(&p, "air: dig over the head let go at (8, 63, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn a_swim_back_down_a_step_centres_the_body_over_it() {
+    // Race 47695087587 lane 0 bot 6: a swim back two cells off at 99 air never got there. A body
+    // stepping down off a ledge stops just over its edge, the box (0.6 wide) still on the ledge's
+    // floor, and only sinks once pressed over the middle of the cell below. A ledge of water at
+    // (7, 51 to 53, 9) on stone (7, 50, 9); the well (8, 50 to 53, 9) beside it; the tunnel
+    // (8, 50, 10) water under (8, 51, 10) air. Stone over all at y 54. The body where bot 6 stood
+    // (read with `why` at tick 24320: x -141.80 in column -142, the box on the stone of column
+    // -143 at feet 10.00): in the well's column, 0.45 off its middle, on the ledge's floor.
+    let mut w = world([8.05, 51.0, 9.5]);
+    for y in 51..=53 {
+        set(&mut w, (7, y, 9), BlockKind::Water);
+    }
+    for y in 50..=53 {
+        set(&mut w, (8, y, 9), BlockKind::Water);
+    }
+    set(&mut w, (8, 50, 10), BlockKind::Water);
+    set(&mut w, (8, 51, 10), BlockKind::Air);
+    w.player.air = Some(70);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut out = None;
+    for tick in 0..400 {
+        let c = p.step(&w);
+        move_body(&mut w, &c);
+        let _ = p.take_acts();
+        let body = w.body.unwrap_or_default();
+        if !body.eye_in_water && body.pos[2] > 10.0 {
+            out = Some(tick);
+            break;
+        }
+    }
+    assert!(
+        noted(&p, "air: swim back to the air at (8, 50, 10)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        out.is_some(),
+        "still under at {:?}: {:?}",
+        w.body.map(|b| b.pos),
+        notes(&p)
+    );
+}
