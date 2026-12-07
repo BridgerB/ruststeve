@@ -5,8 +5,8 @@ type: reference
 tags: [plan, inventory, keep, junk, drop, ledger]
 aliases: [keep.toml, keep table, plan::keep, Keep::rank, Rank, junk list, junk drop, drop rule, want line, dropped-then-wanted, least needed first, keep::Context]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@cad0bcdf
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@f1f941ae
 sourceRefs:
   - "ruststeve:config/keep.toml#name = \"string\""
   - "ruststeve:crates/plan/src/keep.rs#pub fn rank(&self, kind: ItemKind, held: i32, reached: Option<Stage>, ctx: &[Context]) -> Rank {"
