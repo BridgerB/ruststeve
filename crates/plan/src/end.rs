@@ -3256,6 +3256,18 @@ impl Plan {
         let holds_water = roofed && kind(w, (over.0, over.1 + 1, over.2)) == Some(BlockKind::Water);
         let wanted =
             short || hit || !roofed || !floor || holds_water || self.end.drown_route.is_some();
+        if holds_water && self.end.drown_held_back != Some(over) {
+            self.end.drown_held_back = Some(over);
+            self.end.drown_held_backs += 1;
+            self.note(
+                tick,
+                format!("{side}: no dig up, water over {over:?}"),
+                format!(
+                    "it holds water back; air {:?}; refused {}",
+                    w.player.air, self.end.drown_held_backs
+                ),
+            );
+        }
         let route = (wanted && !air_straight_up(w, eye))
             .then(|| nearest_air(w, feet, budget))
             .flatten();
@@ -3384,18 +3396,6 @@ impl Plan {
             ));
         }
         self.end.drown_route = None;
-        if holds_water && self.end.drown_held_back != Some(over) {
-            self.end.drown_held_back = Some(over);
-            self.end.drown_held_backs += 1;
-            self.note(
-                tick,
-                format!("{side}: no dig up, water over {over:?}"),
-                format!(
-                    "it holds water back; air {:?}; refused {}",
-                    w.player.air, self.end.drown_held_backs
-                ),
-            );
-        }
         if roofed && !holds_water {
             self.note(
                 tick,
