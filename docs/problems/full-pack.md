@@ -27,3 +27,15 @@
 **Cause.** `press_recipe` refused at 64 furnaces, so that the furnaces would fill one slot only. Past it every block a stair dug filled the pack again.
 
 **Fix.** The press goes on into a stack of furnaces already begun, and opens a new stack only with `PRESS_AT` (64) stone over the keep (a slot of stone for a slot of furnaces), up to `PRESS_STACKS` (4) stacks. A press past the first stack notes `press stone past a stack of furnaces at the table <cell>`. Test: `the_press_goes_past_one_stack_of_furnaces`.
+
+## Judged
+
+#207's own snapshot (race 47819125662 lane 0 gear, seed fresh-148479403761008845), 2 lanes x 4 bots an arm, cap 48000: before 47898888762 (main 448cd109) vs after 47920970401 (2cedb8da).
+
+- Full pack (0 or 1 main slot free at the end): 3/8 before (l00-b00, l00-b02, l01-b02, each with 63 or 64 furnaces, the press stopped), 0/8 after (fewest free 6).
+- Junk picked up again: 17 before, 9 after.
+- Stage: before 8/8 at gear; after 1/8 reached the nether (l00-b00), 7/8 at gear.
+- Firings after: `press stone past a stack of furnaces` 36 (l01-b01: 99 furnaces, 9 slots free at the cap), `junk thrown clear` 10, `junk dropped at the feet` 68 (no heading open, mostly 1x1 shafts and stairs), `junk throw let go` 0.
+- Ended stuck in a craft: 0/8 in both arms. The original stop came at tick 60,840, past this cap, so the pair judges the full pack that leads to it, not the stop itself.
+
+**Still open.** Most drops are made in a 1x1 shaft or a stair, where no heading is open (68 of 78), so they land at the feet. Wall 2's press keeps the pack from filling with stone, but other junk (granite, andesite, diorite, tuff, clay) is still dropped there.
