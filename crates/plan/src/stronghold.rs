@@ -149,6 +149,11 @@ pub struct StrongholdState {
     /// the kinds held back after one came back (until the tick).
     pub junk_drops: Vec<(data::ItemKind, u64, i32)>,
     pub junk_held: Vec<(data::ItemKind, u64)>,
+    /// Pickaxe uses the search wants held before its first stairs leg (`search_uses`; 0 before
+    /// the search and once its stairs begin), read by `Plan::wood_wanted_uses`.
+    pub tools_want: i32,
+    /// The search's pickaxes-first note written (once).
+    pub tools_noted: bool,
     /// Held-back kinds the base's drop has passed over and noted, once a hold.
     pub junk_base_skips: Vec<data::ItemKind>,
     /// Held-back blocks placed since the last release (`JUNK_PLACE_MAX` at most).
@@ -407,6 +412,46 @@ impl Plan {
             }
         }
         self.stronghold.room.clone()
+    }
+
+    /// Before the search's first stairs leg, under the open sky: pickaxes for the way down made
+    /// first (`Plan::home_surface_tools`, wood by hand and wooden pickaxes at the carried table),
+    /// up to `search_uses` held. Race 47762261621 lane 2 began the spiral at the fix with 17
+    /// uses beside the trees it had walked through; the pickaxe broke on the second leg, and each
+    /// leg after it dug 6 stairs by hand in 3,280 ticks, to the cap at y 41. Noted once; `None`
+    /// with the uses held, nothing to make them from, or the stairs begun.
+    fn search_tools(
+        &mut self,
+        w: &World,
+        rules: &StrongholdRules,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        if self.stronghold.legs > 0 || !world::stage::open_sky(w) {
+            self.stronghold.tools_want = 0;
+            return None;
+        }
+        let want = search_uses(feet.1, rules.search_y);
+        self.stronghold.tools_want = want;
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        let t = self.home_surface_tools(w, tick);
+        if t.is_some() && !self.stronghold.tools_noted {
+            self.stronghold.tools_noted = true;
+            self.note(
+                tick,
+                format!("stronghold search: pickaxes first ({uses} uses, {want} wanted)"),
+                format!(
+                    "the stairs down from y {} to {} on the surface by the fix; {}",
+                    feet.1,
+                    rules.search_y,
+                    self.stronghold_state(w)
+                ),
+            );
+        }
+        if t.is_none() {
+            self.stronghold.tools_want = 0;
+        }
+        t
     }
 
     fn stronghold_state(&self, w: &World) -> String {
@@ -870,6 +915,9 @@ impl Plan {
             );
         }
         if !self.stronghold.descended {
+            if let Some(t) = self.search_tools(w, rules, feet, tick) {
+                return Some(t);
+            }
             // A spiral down near the fix: each leg turns a quarter.
             let again = match self.stronghold.leg_from {
                 Some((c, n)) if c == feet => n + 1,
@@ -1260,6 +1308,17 @@ impl Plan {
         }
         None
     }
+}
+
+/// Pickaxe uses a block of the search's stairs down costs: race 47762261621 lane 2's first leg
+/// cut 6 stairs (6 down) for 10 uses (17 to 7), 1.7 a block, rounded up.
+pub const SEARCH_USES_A_BLOCK: i32 = 2;
+
+/// Pickaxe uses the search wants held before its stairs from `surface_y` down to `search_y`: the
+/// stairs at `SEARCH_USES_A_BLOCK` and, for the spiral's tunnels and the way into the bricks
+/// after them, the trip's own floor (`home::WOOD_SHORT_USES`).
+pub fn search_uses(surface_y: i32, search_y: i32) -> i32 {
+    (surface_y - search_y).max(0) * SEARCH_USES_A_BLOCK + crate::home::WOOD_SHORT_USES
 }
 
 /// A junk kind that came back is held back this long (the coordinator's rule, 2026-11-25): the

@@ -5,9 +5,11 @@ type: reference
 tags: [plan, overworld, stronghold, travel, stairs, tunnel]
 aliases: [overland, overland_task, stronghold_task, Room, room_of, stand_target, portal room, infested]
 status: draft
-lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@5b0cdba2
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@6bcbd61f
 sourceRefs:
+  - "ruststeve:crates/plan/src/stronghold.rs#pub fn search_uses(surface_y: i32, search_y: i32) -> i32 {"
+  - "ruststeve:crates/plan/tests/overland_stronghold.rs#fn the_search_makes_its_pickaxes_before_the_stairs() {"
   - "ruststeve:crates/plan/src/overland.rs#pub fn overland_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/overland.rs#pub fn top(w: &World, x: i32, z: i32, near_y: i32) -> Option<Top> {"
   - "ruststeve:crates/plan/src/stronghold.rs#pub fn stronghold_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
@@ -48,6 +50,7 @@ Issue 19 (#24), parts e and f: from the overworld surface with the eyes' fix in 
 - **Inside**: the spawner broken, the standing cell walked to, a nook sealed; then the wait (issue 20 starts there).
 - **No frame at the fix**: dry stairs down to `search_y` once (`descended` latches: a spiral leg that climbs never starts the stairs again), then a square spiral of tunnel legs, toward stone bricks seen exposed first. Where the tunnel ends short of a brick (its reach is 5 to the cell, a dig's 4 from the eye) a wall step digs the head and feet cells toward it and walks in; in reach the brick is broken, `wall_breaks` at most (race 45689919380 lane 0 stood at the wall and turned away).
 - **Pickaxes** (`stronghold_pickaxes`): between tasks, outside the room, fewer than `spare_pickaxes` stone pickaxes with `spare_uses` left are made from the stairs' cobblestone, the pack's sticks and its table (placed beside the feet, dug again after), `pick_tasks` a round. Ledger: "stronghold pickaxes", "stronghold pickaxes held", "stronghold pickaxes not made", "stronghold wall step", "stronghold wall broken", "stronghold search at depth".
+- **Pickaxes before the search's stairs** (`Plan::search_tools`, fx-late 2026-12-06): at the fix under the open sky, before the first stairs leg, with fewer than `stronghold::search_uses(feet y, search_y)` pickaxe uses (`SEARCH_USES_A_BLOCK` 2 a block down, plus `home::WOOD_SHORT_USES` for the spiral), the home stage's surface tools run (`Plan::home_surface_tools`: wood by hand within `WOOD_REACH`, wooden pickaxes at the carried table; `wood_wanted_uses` reads `StrongholdState.tools_want`). `stronghold_pickaxes` needs sticks and a table, and race 47762261621 lane 2 had cobblestone and neither: it began the spiral with 17 uses and dug by hand from the second leg, 6 stairs a 3,280 ticks. Ledger: "stronghold search: pickaxes first (n uses, m wanted)", once. Test: `the_search_makes_its_pickaxes_before_the_stairs`.
 - **Junk churn** (`junk_watch`, `junk_now`, `junk_place`): a junk kind back by 4 or more within 200 ticks of its drop is held back for `JUNK_BACK_TICKS` (2,400). It is not dropped again; a kind with no block form may still go while a walk is the task. With no main slot free, a held-back block is put down beside the feet, never dropped, only from a stack of `JUNK_PLACE_MAX` 8 or under and at most 8 placings a hold; then the kind is released and the drop takes the stack whole (races 45719263137, 45732530352). Ledger: "junk held back", "junk placed".
 - **The capped tunnel** (`Plan::tunnel_toward_capped`, `tunnel::Limits::max_y`): the room's route is kept within `STAIR_LEG` over the floor. `SAFE_Y`'s cost under y 40 is the Nether's lava sea, and in the overworld it took routes to y 40 under a river and into its water. With no capped way, the approach turns to the room's north or south side (`SIDE_OFF`), twice (`CAP_TRIES`); then the uncapped route, noted "stronghold tunnel uncapped".
 - **Want lines** (issue 77): the stone pickaxes' `make` call writes `want <kinds> <n> for goal stone-pickaxe (stronghold)` once an episode ([[keep-rule]]).

@@ -2352,7 +2352,8 @@ impl Plan {
     /// the last leg's own budget (`WOOD_USES_A_BLOCK` a block to go on the plane).
     fn wood_wanted_uses(&self, w: &World) -> i32 {
         if dimension(w) != Some(NETHER) {
-            return WOOD_SHORT_USES;
+            // The stronghold search's stairs down, when it waits on the surface for them.
+            return WOOD_SHORT_USES.max(self.stronghold.tools_want);
         }
         let Some(body) = w.body else {
             return WOOD_SHORT_USES;
@@ -3018,10 +3019,11 @@ impl Plan {
     /// On the overworld's surface with fewer than `WOOD_SHORT_USES` pickaxe uses: logs by hand
     /// (`home_wood`), then wooden pickaxes from them at the carried table (`TRIP_WOOD_STEPS`, a
     /// far table refused). Noted; `None` with the uses held or nothing to make them from.
-    fn home_surface_tools(&mut self, w: &World, tick: u64) -> Option<Task> {
+    pub(crate) fn home_surface_tools(&mut self, w: &World, tick: u64) -> Option<Task> {
         let uses = endermen::pickaxe_uses_left(w);
         let picking = picking_now(self);
-        if uses >= WOOD_SHORT_USES && !picking {
+        let want = self.wood_wanted_uses(w);
+        if uses >= want && !picking {
             return None;
         }
         if !picking {
@@ -3044,7 +3046,7 @@ impl Plan {
                     self.ender.home.surface_pick_runs
                 ),
                 format!(
-                    "pickaxe uses {uses} under {WOOD_SHORT_USES}; {} logs, {} planks, {} sticks, {} tables",
+                    "pickaxe uses {uses} under {want}; {} logs, {} planks, {} sticks, {} tables",
                     base::logs_held(w),
                     base::planks_held(w),
                     craft::count(w, ItemKind::Stick),
