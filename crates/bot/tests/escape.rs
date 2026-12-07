@@ -44,9 +44,23 @@ fn escape_with(
     give: &[(data::ItemKind, i32)],
     ticks: u64,
 ) -> Ended {
+    escape_states(spawn, set, &[], give, ticks)
+}
+
+/// As `escape_with`, with `raw` block states laid after `set` (a flowing water's level).
+fn escape_states(
+    spawn: [f64; 3],
+    set: &[((i32, i32, i32), BlockKind)],
+    raw: &[((i32, i32, i32), u32)],
+    give: &[(data::ItemKind, i32)],
+    ticks: u64,
+) -> Ended {
     let mut m = flat_world(2, 63).unwrap();
     for ((x, y, z), k) in set {
         m.set_block(*x, *y, *z, state(*k)).unwrap();
+    }
+    for ((x, y, z), s) in raw {
+        m.set_block(*x, *y, *z, *s).unwrap();
     }
     m.spawn = spawn;
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -339,6 +353,42 @@ fn shut_over_the_eye_the_air_beside_is_swum_to() {
     assert!(!e.run.died, "drowned: {:#?}", e.notes);
     assert!(
         e.notes.iter().any(|n| n.contains("swim to the air beside")),
+        "{:#?}",
+        e.notes
+    );
+}
+
+/// Water band (race 47846948085 lane 0, jungle; `why --at 5000` in probe 47900984465), moved to
+/// y 55: the feet in water at (0, 55, 0), low flowing water over them (the eyes just out), the
+/// escape's cobblestone seal over the head with water over it, so no lift lid; one step south a
+/// water column over a stone step, the bank beside its top. Three bots there refused every bank
+/// in turn for 21,700 ticks; the step under the seal is dug and the column swum up.
+#[test]
+fn pinned_under_a_seal_the_step_is_dug_and_the_column_swum_up() {
+    let mut set = cells(-3..=3, 50..=62, -3..=4, BlockKind::Stone);
+    set.extend([
+        ((0, 55, 0), BlockKind::Water),
+        ((0, 57, 0), BlockKind::Cobblestone),
+        ((0, 58, 0), BlockKind::Water),
+        ((0, 56, 1), BlockKind::Water),
+        ((0, 57, 1), BlockKind::Water),
+        ((0, 58, 1), BlockKind::Water),
+        ((0, 59, 1), BlockKind::Air),
+        ((0, 58, 2), BlockKind::Air),
+        ((0, 59, 2), BlockKind::Air),
+    ]);
+    // Level 1: filled to 7/9, the eyes of a body afloat on it just out, as the race's were.
+    let flowing = BlockKind::Water.info().unwrap().first_state + 1;
+    let e = escape_states(
+        [0.5, 55.0, 0.5],
+        &set,
+        &[((0, 56, 0), flowing)],
+        &[(data::ItemKind::StonePickaxe, 1)],
+        4000,
+    );
+    assert_out(&e, TrapKind::Water);
+    assert!(
+        e.notes.iter().any(|n| n.contains("step under a lid dug")),
         "{:#?}",
         e.notes
     );
