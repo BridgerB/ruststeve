@@ -330,6 +330,8 @@ pub struct EndPortalState {
     /// `OWN_RISE` blocks risen (the legs' ends), and where it came out under the open sky.
     pub own_way: Vec<Cell>,
     pub own_top: Option<Cell>,
+    /// The climb's shaft taken where the dry stairs gave no step, noted once.
+    pub own_shaft_noted: bool,
     // <<< fx-late
     // >>> kit down (fix-kit-down, docs/problems/end-kit-down.md)
     /// The bot's own way down is spent (its last point reached or skipped, or no nearer the room
@@ -1433,7 +1435,26 @@ impl Plan {
                 format!("{} walks up spent", self.end_portal.up_walks),
             );
         }
-        Some(self.stairs_to_surface(w, tick).unwrap_or(Task::Idle))
+        if let Some(t) = self.stairs_to_surface(w, tick) {
+            return Some(t);
+        }
+        // >>> fx-late (wall 5): no stairs up from here: a shaft straight up to the sky (Q7's).
+        // With the run's own way there is no old way to fall back on (race 47748277994: the dry
+        // stairs failed once at (1615, 20, -36), "NoPath", and the bot stood idle 20,760 ticks).
+        if let Some(t) = self.arrival_rise_to(w, tick, i32::MAX) {
+            if !self.end_portal.own_shaft_noted {
+                self.end_portal.own_shaft_noted = true;
+                let feet = w.body.map(|b| path::feet_cell(b.pos));
+                self.note(
+                    tick,
+                    format!("end kit: no stairs up, a shaft up from {feet:?}"),
+                    "out under the sky".to_owned(),
+                );
+            }
+            return Some(t);
+        }
+        // <<< fx-late
+        Some(Task::Idle)
     }
 
     /// The surface's phases: the night first (a hut, the cook in it), then the phase in hand.
