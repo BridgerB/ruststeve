@@ -1838,7 +1838,25 @@ impl Plan {
             } else {
                 shield::kit_row(&held(w))
             };
-            if row.is_some() && self.shield_tasks < SHIELD_TASKS {
+            // fx-nether (fortress-search.md wall 21): the crafts need a main slot free. Race
+            // 47726290416 resumed 8 bots at a fortress with 0 free slots (1,024 netherrack); each
+            // failed 12 plank crafts StaleWindow, and "stuck" ended all 8 runs at tick 1,960. A
+            // stack dropped to free one (Q8's way home) was picked up again where the bot stood
+            // and dropped again every choice (race 47732269469 b00, 2,000 ticks), so with no slot
+            // free the shield is given up and the leg goes on.
+            let full = row.is_some() && base::free_slots(w) == 0;
+            if full {
+                self.travel.shield_full += 1;
+                self.note(
+                    tick,
+                    "shield given up: no main slot free".to_owned(),
+                    format!(
+                        "after {} shield tasks; the crafts would fail StaleWindow",
+                        self.shield_tasks
+                    ),
+                );
+            }
+            if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
                 if self.shield_tasks == 1 {
                     self.note(
