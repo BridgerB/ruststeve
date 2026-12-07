@@ -639,7 +639,14 @@ fn a_shut_cell_holding_a_pool_back_is_not_dug_up_into() {
     }
     set(&mut w, (8, 50, 9), BlockKind::Water);
     set(&mut w, (8, 51, 9), BlockKind::Air);
+    // At 278 air the guard does not fire early: the cell it would fire to dig is never dug, and
+    // fired, it only fought the escape (race 47718759350 lane 0 bot 0, 2,260 firings).
     w.player.air = Some(278);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.step(&w);
+    assert!(!noted(&p, "air: head out of the water"), "{:?}", notes(&p));
+    // The air short: the seal stays, the tunnel is swum back to.
+    w.player.air = Some(90);
     let mut p = Plan::with_table(Aim::Race, table());
     p.step(&w);
     assert!(

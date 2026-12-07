@@ -3192,7 +3192,14 @@ impl Plan {
         // drowned in their own stairs cut into water, the guard firing at 99 air each time).
         // Shut over the eye only: a sealed pool deeper down is the escape's to rise in and dig
         // its lid (`a_shaft_under_a_lid_is_dug_out_of`) until the air runs short.
-        let roofed_now = side == "air" && wet && solid(w, (eye.0, eye.1 + 1, eye.2));
+        // Issue 176: not a shut cell with water over it. That cell is never dug (below), so
+        // fired early at full air the guard only swam a cell to air, let go, and the escape
+        // went back under it: race 47718759350 lane 0 bot 0, stairs cut under a swamp, fired
+        // 2,260 times in 24,000 ticks of escape. There the guard waits for the air to run short.
+        let roofed_now = side == "air"
+            && wet
+            && solid(w, (eye.0, eye.1 + 1, eye.2))
+            && kind(w, (eye.0, eye.1 + 2, eye.2)) != Some(BlockKind::Water);
         // Held while its own work is in hand: a body let sink to the floor or down a route
         // leaves the shut cell a cell or two over the eye, and dropping the guard there handed
         // the body back to a swim up under the roof (the guard and the walker in turn, stuck).
