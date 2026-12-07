@@ -134,7 +134,23 @@ pub struct Stairs {
     pub cut_tries: u32,
     #[serde(default)]
     pub stood: Option<(Cell, u64)>,
+    /// fx-gear: stages run on in the tick the one before them ended with nothing sent (a dig
+    /// confirmed, the next begun; a stair stepped onto, the next planned), counted for the ledger.
+    #[serde(default)]
+    pub chained: u32,
 }
+
+/// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
+/// stair, the next stair's plan, its first dig made and started is four.
+pub const CHAIN_MAX: u32 = 4;
+
+/// A staircase's stage, its dig's cell, tries and stage, cells dug and stairs cut.
+type Mark = (
+    std::mem::Discriminant<StairStage>,
+    Option<(Cell, u32, std::mem::Discriminant<crate::dig::DigStage>)>,
+    u32,
+    u32,
+);
 
 /// Digs one stair's cells may take before the staircase fails: three cells, each dug once, with
 /// room for a block that falls in.
@@ -407,6 +423,7 @@ impl Stairs {
             laid: 0,
             cut_tries: 0,
             stood: None,
+            chained: 0,
         }
     }
 
@@ -585,8 +602,46 @@ impl Stairs {
         Err(StairsFailure::Boxed)
     }
 
-    /// One tick: the controls, the act, how the staircase stands.
+    /// One tick: the controls, the act, how the staircase stands. fx-gear: a stage that ends
+    /// with nothing pressed or sent hands the tick on to the next (at most `CHAIN_MAX` more): a
+    /// dig confirmed begins the next cell's in the same tick, a stair stepped onto plans and
+    /// begins the next. One tick lost at each of a stair's five or six hand-overs was some 8 of
+    /// its 75 ticks.
     pub fn step(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, StairsStatus) {
+        let mut before = self.mark();
+        let mut out = self.step_once(w, tick);
+        for _ in 0..CHAIN_MAX {
+            let quiet = out.1.is_none()
+                && out.0 == physics::Controls::default()
+                && out.2 == StairsStatus::Running;
+            let after = self.mark();
+            if !quiet || after == before {
+                break;
+            }
+            before = after;
+            out = self.step_once(w, tick);
+            self.chained += 1;
+        }
+        out
+    }
+
+    /// Where the staircase stands, to tell whether a pass moved it on.
+    fn mark(&self) -> Mark {
+        (
+            std::mem::discriminant(&self.stage),
+            self.dig
+                .as_ref()
+                .map(|d| (d.target, d.tries, std::mem::discriminant(&d.stage))),
+            self.dug,
+            self.stairs,
+        )
+    }
+
+    fn step_once(
+        &mut self,
+        w: &World,
+        tick: u64,
+    ) -> (physics::Controls, Option<Act>, StairsStatus) {
         let still = physics::Controls::default();
         let Some(body) = w.body else {
             return (still, None, StairsStatus::Failed(StairsFailure::Lost));
@@ -703,6 +758,17 @@ impl Stairs {
                     if self.dug == 0 && gone <= 1 {
                         self.refusals
                             .push("nothing cut and nowhere gone".to_owned());
+                        return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
+                    }
+                    // fx-ready (#167, docs/problems/ready-wood.md): a level tunnel that cut
+                    // nothing walked its own open cells. Its far end turned it back, and the
+                    // next tunnel on the same heading walked them again: race 47736825643's
+                    // rs-l01-b00 went to and fro at the lava sea's depth, six cells each way
+                    // in 40 to 60 ticks, for its last 23,500 ticks. Failed, the heading turns.
+                    if self.dug == 0 && self.level_only {
+                        self.refusals.push(format!(
+                            "nothing cut: a level tunnel over its own open cells ({gone} gone)"
+                        ));
                         return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
                     }
                     return (still, None, StairsStatus::Done);

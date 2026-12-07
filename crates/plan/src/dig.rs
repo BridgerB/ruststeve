@@ -18,10 +18,16 @@ use world::{Act, BlockPos, DigStep, World};
 use crate::path::{self, Cell, Goal};
 use crate::walk::{Arrive, TaskStatus, Walk};
 
-/// clojurecraft's `finish-margin`: FINISH this much later than the break time.
-pub const FINISH_MARGIN: f64 = 1.15;
-/// And this many ticks more (clojurecraft's 100 ms).
-pub const FINISH_EXTRA_TICKS: u64 = 2;
+/// FINISH this much later than the break time: none, as the vanilla client sends it (its
+/// `destroyProgress` reaches 1.0 on the break time's tick). The server takes a FINISH at 70% of
+/// its own ticks, and an earlier one is a delayed destroy it finishes itself, never an abort
+/// (brain/game/mc-dig-timing.md, read from the 26.1.2 jar); the measured `slowdown` still scales
+/// it. clojurecraft's 1.15 and 100 ms (it believed an early FINISH aborted) cost a stone
+/// pickaxe's stone 16 ticks for 12: digging is most of a stair's 75 ticks, and stairs were 37%
+/// of the gear leg in wide race 47722087854 (docs/problems/gear-smelt.md, fx-gear).
+pub const FINISH_MARGIN: f64 = 1.0;
+/// And this many ticks more: the START's own trip to the server.
+pub const FINISH_EXTRA_TICKS: u64 = 1;
 /// Ticks after FINISH (beyond the break time) to wait for the block update (`confirm-ticks`).
 pub const CONFIRM_TICKS: u64 = 60;
 /// Tries before a dig fails `Refused`.

@@ -555,3 +555,47 @@ fn beside_the_face_the_breach_cuts_stairs_up_into_it() {
         "{n:#?}"
     );
 }
+
+/// fx-nether, fortress-search.md wall 21 (races 47726290416 and 47732269469): a bot resumed at a
+/// fortress with every main slot full (netherrack) and the iron and wood of one shield. The
+/// shield's crafts would fail StaleWindow with no slot for a result, and a stack dropped is picked
+/// up again where the bot stands: the shield is given up, no craft begun, nothing dropped.
+#[test]
+fn a_full_pack_gives_up_the_shield() {
+    let s = Stage::over((-8, 8), (-8, 8), 59, 70);
+    let mut w = load(&s, [0.5, 60.0, 0.5]);
+    for slot in 9..=44 {
+        w.inventory.slots.insert(slot, (ItemKind::Netherrack, 64));
+    }
+    w.inventory.slots.insert(9, (ItemKind::RawIron, 1));
+    w.inventory.slots.insert(10, (ItemKind::OakLog, 3));
+    w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(12, (ItemKind::Furnace, 1));
+    w.inventory.slots.insert(13, (ItemKind::Coal, 4));
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut acts = Vec::new();
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+        acts.extend(p.take_acts());
+    }
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("shield given up: no main slot free")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.shield_full, 1, "{n:#?}");
+    assert!(
+        !n.iter().any(|n| n.starts_with("make a shield here")),
+        "{n:#?}"
+    );
+    assert!(
+        !acts
+            .iter()
+            .any(|a| matches!(a, world::Act::Click { mode: 4, .. })),
+        "{acts:?}"
+    );
+}

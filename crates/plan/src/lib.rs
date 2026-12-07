@@ -54,7 +54,8 @@ pub mod end_portal;
 pub mod escape;
 // >>> eyes (Q3, issue 19c)
 pub mod explore;
-pub mod eyes; // wood explore (G2)
+pub mod eyes;
+pub mod fan; // fx-gear: one batch over several furnaces // wood explore (G2)
 // <<< eyes
 // >>> barter (82): `Task::Give`'s step.
 pub mod give;
@@ -82,6 +83,7 @@ pub mod reserve;
 // <<< G4
 pub mod hold;
 pub mod hunt;
+pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
 // >>> lane seed (gen)
 pub mod lane_seed;
 // <<< lane seed
@@ -1063,6 +1065,9 @@ pub struct Plan {
     /// back for it before anything else, and never mines for what is already in it.
     #[serde(default)]
     pub batch: Option<(Cell, data::ItemKind, i32)>,
+    /// fx-gear: the fan's places, its batches left after a cut, and its counts (`fan`).
+    #[serde(default)]
+    pub fan: fan::FanState,
     #[serde(default)]
     pub smelts: u64,
     // >>> stash (issue 77): the home chest, the legs stashed for, a fetch due (`stash`).
@@ -1403,6 +1408,7 @@ impl Plan {
             kills: 0,
             always_retry_at: 0,
             batch: None,
+            fan: fan::FanState::default(),
             smelts: 0,
             // >>> stash (issue 77)
             stash: stash::StashState::default(),
@@ -1832,7 +1838,25 @@ impl Plan {
             } else {
                 shield::kit_row(&held(w))
             };
-            if row.is_some() && self.shield_tasks < SHIELD_TASKS {
+            // fx-nether (fortress-search.md wall 21): the crafts need a main slot free. Race
+            // 47726290416 resumed 8 bots at a fortress with 0 free slots (1,024 netherrack); each
+            // failed 12 plank crafts StaleWindow, and "stuck" ended all 8 runs at tick 1,960. A
+            // stack dropped to free one (Q8's way home) was picked up again where the bot stood
+            // and dropped again every choice (race 47732269469 b00, 2,000 ticks), so with no slot
+            // free the shield is given up and the leg goes on.
+            let full = row.is_some() && base::free_slots(w) == 0;
+            if full {
+                self.travel.shield_full += 1;
+                self.note(
+                    tick,
+                    "shield given up: no main slot free".to_owned(),
+                    format!(
+                        "after {} shield tasks; the crafts would fail StaleWindow",
+                        self.shield_tasks
+                    ),
+                );
+            }
+            if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
                 if self.shield_tasks == 1 {
                     self.note(
@@ -2299,6 +2323,7 @@ impl Plan {
                             "smelt collect dropped: stalled".to_owned(),
                             format!("{count} {result:?} at {furnace:?} never came"),
                         );
+                        self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                     }
                     // <<< 85
                     self.task = Task::Idle;
@@ -5371,6 +5396,10 @@ impl Plan {
             return t;
         }
         // <<< beds (79)
+        // fx-stall (#179's crown): over a crown's trunk, down onto it before any walk to a log.
+        if let Some(t) = self.canopy_over_trunk(w, tick) {
+            return t;
+        }
         for _ in 0..CANDIDATES_PER_TICK {
             let Some(log) = self.nearest_log(w, origin, min_distance, tick) else {
                 break;
@@ -6421,6 +6450,10 @@ impl Plan {
                     let count =
                         shield::smelt_count(&goal.id, &counts).map_or(count, |n| count.min(n));
                     // <<< shield
+                    // fx-gear: the batch over the furnaces at hand (`fan`).
+                    if !cook_row && let Some(t) = self.fan_smelt(w, f, r, count, &goal.id, tick) {
+                        return t;
+                    }
                     match smelt::Smelt::new(w, f, r, count, tick) {
                         Some(sm) => {
                             self.note(
@@ -6760,10 +6793,13 @@ impl Plan {
 
     /// A smelt cut with its batch loaded leaves it to be collected (issue 13b).
     fn keep_batch(&mut self) {
-        if let Task::Smelt(sm) = &self.task
-            && sm.loaded()
-        {
-            self.batch = Some((sm.furnace, sm.result, sm.count));
+        // fx-gear: a fan's loaded parts each, the first now, the rest after it (`fan`).
+        if let Task::Smelt(sm) = &self.task {
+            let mut left = sm.left_batches();
+            if !left.is_empty() {
+                self.batch = Some(left.remove(0));
+                self.fan.left = left;
+            }
         }
     }
 
@@ -6774,12 +6810,33 @@ impl Plan {
         status: smelt::SmeltStatus,
         tick: u64,
     ) -> Controls {
+        // fx-gear: a fan's end, what came of each furnace (`fan`).
+        if !matches!(status, smelt::SmeltStatus::Running)
+            && let Task::Smelt(sm) = &self.task
+            && !sm.fan.is_empty()
+        {
+            let got = craft::count(w, sm.result) - sm.fan_before;
+            let what = format!(
+                "fan: {got} {:?} taken from {} furnaces",
+                sm.result,
+                sm.fan.len()
+            );
+            let why = format!(
+                "{status:?} after {} ticks; parts {:?}",
+                tick.saturating_sub(sm.started),
+                sm.fan
+                    .iter()
+                    .map(|p| (p.count, p.loaded_at.is_some()))
+                    .collect::<Vec<_>>()
+            );
+            self.note(tick, what, why);
+        }
         match status {
             smelt::SmeltStatus::Running => return c,
             smelt::SmeltStatus::Done => {
                 self.smelts += 1;
                 self.failed_in_row = 0;
-                self.batch = None;
+                self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                 let done = std::mem::replace(&mut self.task, Task::Idle);
                 self.note(
                     tick,
@@ -6813,7 +6870,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
-                self.batch = None;
+                self.batch = self.fan.left.pop(); // fx-gear: a cut fan's next furnace
                 if let Task::Smelt(sm) = std::mem::replace(&mut self.task, Task::Idle) {
                     self.furnace_failed(f, sm.furnace, tick);
                 }
@@ -7432,6 +7489,10 @@ impl Plan {
         // are counted on the target the hunt heads for (lava-portal wall 5: race 46144128199
         // lane 0 flipped between two targets 308 times while the stalls counted far pools it
         // never headed for, about 50 of them given up unvisited).
+        // fx-ready (#167): no site, so the hunt goes on down; first the wood for its pickaxes.
+        if let Some(t) = self.hunt_wood(w, tick) {
+            return t;
+        }
         let mut hunted = self.hunt_target(w, tick);
         if let Some(body) = w.body
             && let Some(aim) = hunted
@@ -8500,9 +8561,14 @@ fn water_turns(st: &Stairs) -> String {
         0 => String::new(),
         n => format!(" ({n} turned from water beside)"),
     };
-    match st.cave_refusals() {
+    let cave = match st.cave_refusals() {
         0 => water,
         n => format!("{water} ({n} turned from a cave ahead)"),
+    };
+    // fx-gear: the stages run on in their tick (`Stairs::step`), counted.
+    match st.chained {
+        0 => cave,
+        n => format!("{cave} ({n} chained)"),
     }
 }
 
