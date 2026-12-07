@@ -1028,3 +1028,96 @@ fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
     let w = world();
     assert!(p.canopy_down(&w, 30).is_none());
 }
+
+/// fx-stall (#174): race 47626280828's five badlands bots spawned in a closed cave at
+/// (-19, 37, 22) with nothing held, saw no log and had no explore leg with a way, and waited until
+/// no-progress ended them. Under rock the wood choice now climbs toward the open sky; on the
+/// surface it does not.
+#[test]
+fn shut_in_under_rock_with_no_log_the_wood_choice_climbs_to_the_sky() {
+    let mut w = world();
+    let mut p = Plan::new(Aim::Race);
+    let t = p.wood_climb(&w, 10);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("stairs up toward the surface at")
+                && e.why == plan::WOOD_CLIMB_WHY),
+        "{:?}",
+        p.events
+            .iter()
+            .map(|e| (&e.what, &e.why))
+            .collect::<Vec<_>>()
+    );
+    // Under the open sky: nothing to climb.
+    place_body(&mut w, [0.5, 64.0, 0.5]);
+    let mut p = Plan::new(Aim::Race);
+    assert!(p.wood_climb(&w, 20).is_none());
+    // fx-idle (#174): under the sky after a relocation (rs-l03-b00 in a badlands canyon), stairs
+    // up out of the pit, with their own reason.
+    p.relocations = 1;
+    let t = p.wood_climb(&w, 30);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("stairs up toward the surface at")
+                && e.why == plan::WOOD_PIT_WHY)
+    );
+    // fx-idle (#174): wood legs whose reach stays flat (race 47686128070's rs-l00-b03, 90 legs
+    // at a reach of 25) give a climb held over the tasks until the feet are out.
+    let mut p = Plan::new(Aim::Race);
+    p.wood_flat = (plan::WOOD_FLAT_LEGS - 1, 25.0);
+    assert!(p.wood_climb_flat(&w, 40).is_none(), "not yet");
+    p.wood_flat.0 = plan::WOOD_FLAT_LEGS;
+    let t = p.wood_climb_flat(&w, 50);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?}");
+    assert_eq!(p.wood_climb_from, Some(64));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "wood explore reach flat: climb out")
+    );
+    assert!(p.events.iter().any(|e| e.why == plan::WOOD_STUCK_WHY));
+    // Held: the next choice climbs on, the count spent or not.
+    p.wood_flat.0 = 0;
+    assert!(matches!(p.wood_climb_flat(&w, 60), Some(Task::Stairs(_))));
+    // Out under the sky WOOD_CLIMB_RISE over the start: done, the legs again.
+    place_body(&mut w, [0.5, f64::from(64 + plan::WOOD_CLIMB_RISE), 0.5]);
+    assert!(p.wood_climb_flat(&w, 70).is_none());
+    assert_eq!(p.wood_climb_from, None);
+    assert!(p.events.iter().any(|e| e.what == "wood climb out: done"));
+}
+
+/// fx-stall: the leaves that never took the table (the scoop, the climb before the cast, the
+/// cast) take it first. Race 47626280828's rs-l06-b06 left its table placed for "stairs up toward
+/// the bank" and, with 25 sticks and no table or planks, dug by hand for its last 22,980 ticks.
+#[test]
+fn a_table_in_reach_is_carried_before_a_leave_and_a_held_one_is_not_dug() {
+    let mut w = world();
+    set(&mut w, (1, 20, 0), BlockKind::CraftingTable);
+    let seen = memory::Seen::check(
+        "minecraft:overworld",
+        (1, 20, 0),
+        state(BlockKind::CraftingTable),
+        [Some(0); 6],
+        Some(memory::sight::Source::Walked),
+    )
+    .unwrap_or_else(|| panic!("seen"));
+    w.memory.record(seen, 1);
+    let mut p = Plan::new(Aim::Race);
+    let t = p.carry_table_out(&w, "out for water", 10);
+    assert!(matches!(t, Some(Task::Dig(_))), "{t:?}");
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "table carried before a leave" && e.why == "out for water")
+    );
+    // A table held: the placed one is not the bot's only one, and nothing is dug.
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::CraftingTable, 1));
+    let mut p = Plan::new(Aim::Race);
+    assert!(p.carry_table_out(&w, "out for water", 20).is_none());
+}

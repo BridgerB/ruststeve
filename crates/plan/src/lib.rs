@@ -38,6 +38,7 @@ pub mod craft;
 pub mod defend;
 pub mod dig;
 pub mod dig_in; // footwork (75): dug in from a swarm
+pub mod fire_hold; // #168: held in cover after fire
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
 // <<< E5
@@ -755,6 +756,11 @@ pub struct Plan {
     pub retry_at: u64,
     /// Failed walks since the last one done, and whether the planner has stopped.
     pub failed_in_row: u32,
+    /// Failed crafts and places since the last one done: the barter's craft guard counts these,
+    /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
+    /// `craft_fails_max` and 83 nuggets were never made into ingots).
+    #[serde(default)]
+    pub crafts_failed_in_row: u32,
     pub stuck: bool,
     /// Areas refused after a `NoPath`: their centre and until when.
     pub refused_areas: Vec<(Cell, u64)>,
@@ -820,6 +826,14 @@ pub struct Plan {
     #[serde(default)]
     pub explore_reach: f64,
     // <<< wood explore (G2)
+    /// fx-idle (#174): wood legs begun in a row without the farthest reach growing, and the reach
+    /// when the run began (`explore::wood_explore`).
+    #[serde(default)]
+    pub wood_flat: (u32, f64),
+    /// fx-idle (#174): the climb out begun by `wood_flat`, from this feet height; held till the
+    /// feet stand under the open sky `WOOD_CLIMB_RISE` over it.
+    #[serde(default)]
+    pub wood_climb_from: Option<i32>,
     /// The lit portal's inside cell, once seen (issue 14c; issue 15 walks back to it).
     #[serde(default)]
     pub portal: Option<Cell>,
@@ -874,6 +888,17 @@ pub struct Plan {
     pub traps: escape::Traps,
     #[serde(default)]
     pub escapes: u64,
+    /// Defends begun under fire (#168): shot at with no other answer, a retreat to cover.
+    #[serde(default)]
+    pub under_fire: u64,
+    /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
+    /// begun, and the ticks held with no task.
+    #[serde(default)]
+    pub fire_hold: Option<(u64, u64)>,
+    #[serde(default)]
+    pub fire_holds: u64,
+    #[serde(default)]
+    pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1263,6 +1288,7 @@ impl Plan {
             expanded: 0,
             retry_at: 0,
             failed_in_row: 0,
+            crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
             stalled: Vec::new(),
@@ -1285,6 +1311,8 @@ impl Plan {
             explored: Vec::new(),
             explore_legs: 0,    // wood explore (G2)
             explore_reach: 0.0, // wood explore (G2)
+            wood_flat: (0, 0.0),
+            wood_climb_from: None,
             portal: None,
             ignored_foes: Vec::new(),
             no_way_hold: None,
@@ -1306,6 +1334,10 @@ impl Plan {
             crafts: 0,
             traps: escape::Traps::default(),
             escapes: 0,
+            under_fire: 0, // #168
+            fire_hold: None,
+            fire_holds: 0,
+            fire_held_ticks: 0,
             stocked: false,
             readied: false,
             kit_done: false,
@@ -2372,6 +2404,10 @@ impl Plan {
             if tick < self.retry_at {
                 return Controls::default();
             }
+            // #168: held where the retreat from fire left it (`fire_hold`).
+            if self.fire_hold_step(w, tick) {
+                return Controls::default();
+            }
             let chosen = match self.aim {
                 Aim::ReachLog { .. } => self.choose(w, origin, tick),
                 Aim::Table
@@ -2713,12 +2749,16 @@ impl Plan {
                     Task::ToLog(walk) => {
                         self.refuse(walk.target, tick);
                         match f {
-                            walk::Failure::NoPath => self
-                                .refused_areas
-                                .push((walk.target, tick + FAILURE_MEMORY_TICKS)),
                             // A way found and not followed is found again: the area, escalating
                             // (a coal vein tried cell by cell held a bot 8,000 ticks: wall 25).
-                            walk::Failure::NoProgress => self.stalled_area(walk.target, tick),
+                            // fx-idle (#179): a route found at the choice and lost on the way
+                            // (NoPath) is the same: race 47626280828 (typecraft) rs-l00-b07 and
+                            // b08 walked to the logs of the same five trees 60 times, each failing
+                            // NoPath 20 to 120 ticks in, the area refused only 600 ticks.
+                            walk::Failure::NoPath | walk::Failure::NoProgress => {
+                                let for_good = self.stalled_area(walk.target, tick);
+                                self.note_area_for_good(for_good, walk.target, f, tick);
+                            }
                             _ => {}
                         }
                         self.note(
@@ -3217,7 +3257,8 @@ impl Plan {
                         || defend::foe_except(w, rules, &ignored, never_kinds).is_some()
                         // >>> 76
                         || shot(&self.volley).is_some()
-                    // <<< 76
+                        // <<< 76
+                        || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
@@ -3378,6 +3419,22 @@ impl Plan {
                             "its stairs cut into water".to_owned(),
                         );
                     }
+                    // fx-idle (#179): an explore leg that ends in a water escape is a leg with no
+                    // way: the heading turns, as for a failed leg. Race 47626280828 (shore)
+                    // rs-l07-b11 walked heading 270 into the sea 15 times, soaked after 600
+                    // ticks each, swam back and took the same leg, until no-progress at 33,280.
+                    if k == escape::TrapKind::Water
+                        && let Task::Explore(walk) = &self.task
+                    {
+                        let target = walk.target;
+                        let was = self.heading;
+                        self.heading = self.turned(); // >>> lane seed (gen): the seed's side
+                        self.note(
+                            tick,
+                            format!("explore leg into water: {target:?}"),
+                            format!("cut by the water escape; heading {was} turned"),
+                        );
+                    }
                     let mut e = escape::Escape::new(k, w, tick);
                     e.door = door_cell;
                     Some(Task::Escape(Box::new(e)))
@@ -3429,8 +3486,30 @@ impl Plan {
                                 ),
                             );
                             Task::Defend(Box::new(d))
-                        }),
+                        })
                         // <<< 76
+                        // >>> under fire (#168, #175): shot at with no other answer, to cover.
+                        .or_else(|| {
+                            let fire = defend::under_fire(w, rules)?;
+                            self.under_fire += 1;
+                            self.fire_hold_begin(tick);
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (under fire)", fire.1, fire.0),
+                                format!(
+                                    "shot within {} ticks, {:.1} off with a line to the bot; \
+                                     health {:?}; to cover; {} in the run; cut {cut}",
+                                    defend::UNDER_FIRE_TICKS,
+                                    fire.2,
+                                    w.player.health,
+                                    self.under_fire
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(defend::Defend::under_fire(
+                                w, fire, rules, tick,
+                            ))))
+                        }),
+                        // <<< under fire
                     }
                 }
                 make::Always::Eat => eat::best_food(w, rules).map(|f| {
@@ -3472,6 +3551,8 @@ impl Plan {
         let (c, act, ended) = match &mut self.task {
             Task::Escape(e) => {
                 let (c, act) = e.step(w, tick);
+                // Issue 172: the escape's own notes (a lift lid dug, a rise to the lift).
+                let own = std::mem::take(&mut e.notes);
                 // A long escape says what it tries, though it never stalls (16e: two ran 23,000
                 // ticks, moving, with nothing in the ledger).
                 let ran = tick.saturating_sub(e.started);
@@ -3480,6 +3561,9 @@ impl Plan {
                     e.reports += 1;
                 }
                 let say = due.then(|| format!("{} ticks; trail: {}", ran, e.trail.join(" / ")));
+                for (what, why) in own {
+                    self.note(tick, what, why);
+                }
                 if let Some(why) = say {
                     self.note(tick, "escape still trapped".to_owned(), why);
                 }
@@ -3770,8 +3854,8 @@ impl Plan {
 
     /// A walk into the area around `c` stopped getting closer: every target within
     /// `AREA_RADIUS` refused a while, and for good (until a relocation clears it) once walks
-    /// there have stalled `BLOCKED_AFTER` times, as a cell is.
-    fn stalled_area(&mut self, c: Cell, tick: u64) {
+    /// there have stalled `BLOCKED_AFTER` times, as a cell is. True when refused for good.
+    fn stalled_area(&mut self, c: Cell, tick: u64) -> bool {
         let near = |a: Cell| {
             let (dx, dy, dz) = (
                 f64::from(a.0 - c.0),
@@ -3788,6 +3872,21 @@ impl Plan {
             tick + FAILURE_MEMORY_TICKS
         };
         self.refused_areas.push((c, until));
+        until == u64::MAX
+    }
+
+    /// fx-idle (#179): the ledger line of a walk area refused for good, so its firings count.
+    fn note_area_for_good(&mut self, for_good: bool, c: Cell, f: walk::Failure, tick: u64) {
+        if !for_good {
+            return;
+        }
+        self.note(
+            tick,
+            format!("log area refused for good: {c:?}"),
+            format!(
+                "{BLOCKED_AFTER} walks within {AREA_RADIUS} of it failed ({f:?} the last); until a relocation"
+            ),
+        );
     }
 
     fn refused_now(&self, c: Cell, tick: u64) -> bool {
@@ -5256,12 +5355,30 @@ impl Plan {
             return t;
         }
         // <<< canopy
+        // fx-idle (#174): wood legs that stop reaching farther (`WOOD_FLAT_LEGS` in a row) give
+        // way to a climb held till the feet are out under the sky. Race 47680673808 (badlands)
+        // rs-l00-b06 in a canyon at (-5, 58, 0) began 306 legs that failed NoPath 0 to 20 ticks
+        // in, so the choice never came to the climb below; race 47686128070's rs-l00-b03, in the
+        // cave under it, climbed 6 stairs once and its next legs walked it back down.
+        if !world::stage::in_nether(w)
+            && let Some(t) = self.wood_climb_flat(w, tick)
+        {
+            return t;
+        }
         // No log in view with a way (none seen, or each down a cave, up a cliff, across water):
         // explore, which finds others, before counting a failed choice. A leg along the held
         // quarter, never back over explored ground (G2: `explore::wood_explore`).
         if let Some(t) = self.wood_explore(w, body.pos, min_distance, tick) {
             return t;
         }
+        // >>> fx-stall (#174): under rock with no log and no explore leg with a way, up to the open
+        // sky by stairs (by hand if need be), never a wait: five badlands bots of race 47626280828
+        // spawned in a closed cave at (-19, 37, 22) with nothing held and waited (424 waits, 33
+        // relocations) until no-progress ended them at about 24,000 ticks.
+        if let Some(t) = self.wood_climb(w, tick) {
+            return t;
+        }
+        // <<< fx-stall (#174)
         // Nothing with a way this tick: wait, and count it toward giving up.
         self.retry_at = tick + RETRY_TICKS;
         self.failed_in_row += 1;
@@ -5343,6 +5460,11 @@ impl Plan {
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
             if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+                if let Some(t) =
+                    self.carry_table_out(w, "up under the open sky before the cast", tick)
+                {
+                    return Flow::Task(Box::new(t));
+                }
                 if let Some(t) = self.stairs_to_surface(w, tick) {
                     return Flow::Task(Box::new(t));
                 }
@@ -5530,6 +5652,63 @@ impl Plan {
             "the kit is made: up under the open sky before the cast",
             tick,
         )
+    }
+
+    /// The wood choice with nothing to walk to (fx-stall, #174): under rock, stairs up toward the
+    /// open sky (`stairs_to_surface_for`, whose targets are given up after three cuts that come no
+    /// nearer); under the sky, or with every heading given up, `None` and the choice waits as
+    /// before.
+    pub fn wood_climb(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if !world::stage::open_sky(w) {
+            return self.stairs_to_surface_for(w, WOOD_CLIMB_WHY, tick);
+        }
+        // fx-idle (#174): under the open sky at the floor of a pit (a badlands canyon), once a
+        // relocation has been tried and still nothing has a way, stairs up out of it. Race
+        // 47626280828's rs-l03-b00 spawned at (-6, 58, 9) in a terracotta canyon, walls four and
+        // more over the feet on every side, and waited 24,000 ticks with 0 walks.
+        if self.relocations == 0 {
+            return None;
+        }
+        self.stairs_to_surface_for(w, WOOD_PIT_WHY, tick)
+    }
+
+    /// The wood climb with the explore's reach flat (fx-idle, #174): after `WOOD_FLAT_LEGS` legs
+    /// with no farther reach, stairs up, task after task, until the feet stand under the open
+    /// sky `WOOD_CLIMB_RISE` over where the climb began; then the legs again, counted afresh.
+    /// `None` when not climbing, or when the stairs have no way (`SURFACE_TRIES` spent).
+    pub fn wood_climb_flat(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let fy = path::feet_cell(w.body?.pos).1;
+        if self.wood_climb_from.is_none() {
+            if self.wood_flat.0 < WOOD_FLAT_LEGS {
+                return None;
+            }
+            self.wood_climb_from = Some(fy);
+            self.note(
+                tick,
+                "wood explore reach flat: climb out".to_owned(),
+                format!(
+                    "{} legs begun with the farthest reach {:.0} no farther; from y {fy}",
+                    self.wood_flat.0, self.wood_flat.1
+                ),
+            );
+        }
+        let from = self.wood_climb_from?;
+        if world::stage::open_sky(w) && fy >= from + WOOD_CLIMB_RISE {
+            self.wood_climb_from = None;
+            self.wood_flat = (0, self.explore_reach);
+            self.note(
+                tick,
+                "wood climb out: done".to_owned(),
+                format!("under the sky at y {fy}, {} over the start", fy - from),
+            );
+            return None;
+        }
+        let t = self.stairs_to_surface_for(w, WOOD_STUCK_WHY, tick);
+        if t.is_none() {
+            self.wood_climb_from = None;
+            self.wood_flat = (0, self.explore_reach);
+        }
+        t
     }
 
     /// `stairs_to_surface` for a reason of the caller's own (the scoop's, fix-scoop).
@@ -5973,19 +6152,28 @@ impl Plan {
                 make::Choice::Act(r)
                     if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
             );
-            if choice == make::Choice::Done || !crafts {
+            // fx-stall: every craft of the row, not only its first, leaves the pickaxes' sticks.
+            let kept = !ladders::craft_fits(w);
+            if choice == make::Choice::Done || !crafts || kept {
                 self.laddering = false;
                 if held < path::LADDER_MIN {
                     self.ladders_retry_at = tick + ladders::RETRY_TICKS;
                 }
                 self.note(
                     tick,
-                    if held >= path::LADDER_MIN {
+                    if choice == make::Choice::Done || (held >= path::LADDER_MIN && !kept) {
                         "ladders held".to_owned()
+                    } else if kept {
+                        "ladders: the pickaxe reserve kept".to_owned()
                     } else {
                         "ladders not makeable".to_owned()
                     },
-                    format!("{held} ladders held"),
+                    format!(
+                        "{held} ladders held; {} sticks makeable from the pack, {} kept for \
+                         pickaxes",
+                        ladders::sticks_makeable(w),
+                        ladders::STICKS_KEPT
+                    ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
             }
@@ -6028,6 +6216,9 @@ impl Plan {
                 return Task::Idle;
             }
             if choice == make::Choice::Done {
+                if let Some(t) = self.carry_table_out(w, "the kit made: to the cast", tick) {
+                    return t;
+                }
                 return self.cast_task(w, tick);
             }
         }
@@ -6151,7 +6342,12 @@ impl Plan {
                         }
                     }
                 }
-                Some(make::Act::Scoop) => self.scoop(w, goal.id.clone(), tick),
+                Some(make::Act::Scoop) => {
+                    if let Some(t) = self.carry_table_out(w, "out for water", tick) {
+                        return t;
+                    }
+                    self.scoop(w, goal.id.clone(), tick)
+                }
                 Some(make::Act::Redig(b)) => match redig::Redig::new(w, b, tick) {
                     Some(r) => {
                         self.note(
@@ -6236,6 +6432,22 @@ impl Plan {
                 Controls::default()
             }
         }
+    }
+
+    /// `carry_table` before a leave that never took it (fx-stall): the scoop's walk or stairs to
+    /// water, the climb before the cast and the cast's own stairs left the table placed for the
+    /// kit's crafts. Race 47626280828: rs-l06-b06 left its table at (-140, 21, 221) for "stairs up
+    /// toward the bank", held 25 sticks and no table or planks when its last pickaxe broke, and
+    /// dug by hand for the last 22,980 ticks; four more of the race's long spans with no pickaxe
+    /// began the same way. The leave is noted with its `why`, so the path's firings are counted.
+    pub fn carry_table_out(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {
+        let t = self.carry_table(w, tick)?;
+        self.note(
+            tick,
+            "table carried before a leave".to_owned(),
+            why.to_owned(),
+        );
+        Some(t)
     }
 
     /// clojurecraft's `take-table`: before going out for something, a remembered table in reach
@@ -7526,6 +7738,7 @@ impl Plan {
             PlaceStatus::Running => {}
             PlaceStatus::Done(c) => {
                 self.failed_in_row = 0;
+                self.crafts_failed_in_row = 0;
                 self.task = Task::Idle;
                 self.note(
                     tick,
@@ -7537,6 +7750,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
+                self.crafts_failed_in_row += 1;
                 self.task = Task::Idle;
                 self.note(
                     tick,
@@ -7834,6 +8048,7 @@ impl Plan {
             CraftStatus::Done => {
                 self.crafts += 1;
                 self.failed_in_row = 0;
+                self.crafts_failed_in_row = 0;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
                     if std::mem::take(&mut self.press_task) && c.recipe == "furnace" {
                         self.press_fails = 0;
@@ -7850,6 +8065,7 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
+                self.crafts_failed_in_row += 1;
                 if let Task::Craft(c) = std::mem::replace(&mut self.task, Task::Idle) {
                     // The same press failing again and again stops the row for a while instead
                     // of running the bot to "stuck" (wall 12).
@@ -8713,6 +8929,22 @@ const SURFACE_TRIES: u8 = 8;
 pub const SURFACE_MOVES: u32 = 3;
 /// The scoop's climb's reason, on each of its stairs' notes (fix-scoop): counted in the ledger.
 pub const SCOOP_CLIMB_WHY: &str = "no surface water on record under rock: up to the open sky";
+/// The wood choice's climb's reason (fx-stall, #174): no log and no explore leg with a way under
+/// rock. Counted in the ledger.
+pub const WOOD_CLIMB_WHY: &str = "no log and no explore with a way under rock: up to the open sky";
+/// The same climb under the open sky (fx-idle, #174): a relocation tried and still no log and no
+/// explore leg with a way, so the feet are at the floor of a pit. Counted in the ledger.
+pub const WOOD_PIT_WHY: &str =
+    "no log and no explore with a way after a relocation, under the sky: stairs up out of the pit";
+/// The same climb when the wood explore's reach stays flat (fx-idle, #174). Counted.
+pub const WOOD_STUCK_WHY: &str = "the wood explore's legs reach no farther: stairs up and out";
+/// Wood legs begun in a row with no farther reach before the climb out: two full turns of the
+/// four quarters (race 47686128070's rs-l00-b03 began 90 legs at a reach of 25).
+pub const WOOD_FLAT_LEGS: u32 = 8;
+/// Blocks over the climb's start the feet stand, under the open sky, before the climb ends: a
+/// badlands canyon's walls stood four to six over its floor (why at tick 400, probe
+/// 47679719450).
+pub const WOOD_CLIMB_RISE: i32 = 6;
 
 /// Logs held, of every kind.
 pub fn logs_held(w: &World) -> i32 {
@@ -8854,6 +9086,21 @@ mod bank_tests {
             ..physics::Body::default()
         });
         w
+    }
+
+    /// fx-idle (#179): walks into one area that fail (NoPath now as NoProgress) refuse it a
+    /// while, then for good at the third; an area apart is its own count. rs-l00-b07's walks to
+    /// the logs at (13, 64..67, -111) failed NoPath again and again, each refused 600 ticks.
+    #[test]
+    fn a_log_area_whose_walks_fail_three_times_is_refused_for_good() {
+        let mut p = Plan::new(Aim::Race);
+        assert!(!p.stalled_area((13, 64, -111), 100));
+        assert!(!p.stalled_area((13, 67, -111), 200));
+        assert!(!p.stalled_area((40, 64, -111), 250), "another area");
+        assert!(p.refused_now((13, 65, -111), 300));
+        assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
+        assert!(p.stalled_area((13, 65, -111), 400));
+        assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
     }
 
     /// Blaze wall 6: a log 40 blocks over a cave bot's feet, stone over its head, is climbed to.

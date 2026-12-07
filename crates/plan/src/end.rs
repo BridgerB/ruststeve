@@ -830,6 +830,11 @@ pub struct EndState {
     pub drown_dig: Option<Dig>,
     #[serde(default)]
     pub drown_guards: u32,
+    /// Issue 170: the side swum to for air beside a shut cell over the eye, and swims begun.
+    #[serde(default)]
+    pub drown_side: Option<(i32, i32)>,
+    #[serde(default)]
+    pub drown_swims: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3042,9 +3047,15 @@ impl Plan {
         // goes first (it presses out and up anyway).
         let short = w.player.air.is_some_and(|a| a < LOW_AIR);
         let cloud = cloud_on(w, &[path::stand_cell(w, body.pos)]).is_some();
-        if cloud || !((wet && short) || hit) {
+        // Issue 170: outside the End, the eyes in water under a shut cell is no breath to wait
+        // for: no rise reaches air, so the guard goes at once. Waiting for `LOW_AIR` left 100
+        // ticks for a dig that takes 300 under water off the ground (race 47626280828: 11 bots
+        // drowned in their own stairs cut into water, the guard firing at 99 air each time).
+        let roofed_now = side == "air" && wet && solid(w, (eye.0, eye.1 + 1, eye.2));
+        if cloud || !((wet && (short || roofed_now)) || hit) {
             self.end.drown_dig = None;
             self.end.drowning = false;
+            self.end.drown_side = None;
             return None;
         }
         if !self.end.drowning {
@@ -3070,6 +3081,47 @@ impl Plan {
         }
         let over = (eye.0, eye.1 + 1, eye.2);
         let roofed = solid(w, over);
+        // Issue 170: shut over the eye, a side the body fits into with air over it is a swim of
+        // a cell, quicker than any dig (race 47626280828 lane 4 bot 6 dug (117, 49, 28) at 99 air
+        // and drowned with air at (117, 49, 29), a cell south of its eye).
+        let breath = roofed
+            .then(|| {
+                SIDES.iter().copied().find(|(dx, dz)| {
+                    let feet = path::feet_cell(body.pos);
+                    (feet.1..=eye.1).all(|y| !solid(w, (eye.0 + dx, y, eye.2 + dz)))
+                        && matches!(
+                            kind(w, (eye.0 + dx, eye.1 + 1, eye.2 + dz)),
+                            Some(BlockKind::Air | BlockKind::CaveAir)
+                        )
+                })
+            })
+            .flatten();
+        if let Some((dx, dz)) = breath {
+            if self.end.drown_side != Some((dx, dz)) {
+                self.end.drown_side = Some((dx, dz));
+                self.end.drown_swims += 1;
+                self.note(
+                    tick,
+                    format!(
+                        "{side}: swim to the air beside at {:?}",
+                        (eye.0 + dx, eye.1 + 1, eye.2 + dz)
+                    ),
+                    format!(
+                        "the cell over the eye {over:?} shut; air {:?}; swim {}",
+                        w.player.air, self.end.drown_swims
+                    ),
+                );
+            }
+            return Some(Controls {
+                forward: true,
+                jump: true,
+                sneak: false,
+                yaw: f64::from(-dx).atan2(f64::from(dz)).to_degrees(),
+                pitch: Some(crate::endermen::EYES_DOWN),
+                sprint: false,
+                ..Controls::default()
+            });
+        }
         if roofed {
             self.note(
                 tick,

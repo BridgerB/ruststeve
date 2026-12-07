@@ -21,6 +21,12 @@ struct Ended {
     run: bot::lockstep::Run,
     /// The tick the trap last cleared, if it did.
     out_at: Option<u64>,
+    /// The feet height when the trap last cleared: what the planner does after (fx-stall: a bot
+    /// shut in under rock climbs to the sky) is not the escape's.
+    out_y: Option<f64>,
+    /// The feet when the trap last cleared (fx-idle: after it the wood climb and explore may walk
+    /// the bot anywhere on the flat world).
+    out_pos: Option<[f64; 3]>,
     /// Every note of the run ("what (why)"): the planner keeps only its last 64 events.
     notes: Vec<String>,
 }
@@ -47,6 +53,8 @@ fn escape_with(
     let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
     let mut p = Plan::with_table(Aim::Table, table);
     let mut out_at = None;
+    let mut out_y = None;
+    let mut out_pos = None;
     let mut was = false;
     let mut notes = Vec::new();
     let mut seen = 0;
@@ -59,6 +67,8 @@ fn escape_with(
         let now = p.traps.kind.is_some();
         if was && !now {
             out_at = Some(t);
+            out_y = w.body.map(|b| b.pos[1]);
+            out_pos = w.body.map(|b| b.pos);
         }
         was = now;
         notes.extend(
@@ -73,6 +83,8 @@ fn escape_with(
         plan: p,
         run,
         out_at,
+        out_y,
+        out_pos,
         notes,
     }
 }
@@ -184,8 +196,9 @@ fn a_pit_with_no_bank_is_notched() {
     );
     assert_out(&e, TrapKind::Water);
     assert!(
-        e.run.world.body.unwrap().pos[1] < 61.0,
-        "climbed out instead"
+        e.out_y.is_some_and(|y| y < 61.0),
+        "climbed out instead: out at {:?}",
+        e.out_y
     );
 }
 
@@ -267,13 +280,61 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
         3000,
     );
     assert_out(&e, TrapKind::Water);
-    let body = e.run.world.body.unwrap();
-    assert!(body.pos[0] > -1.0, "went west at {:?}", body.pos);
+    // Where the escape left the feet, not where the planner walked after it.
+    let out = e.out_pos.unwrap_or([f64::NAN; 3]);
+    assert!(out[0] > -1.0, "went west at {out:?}");
     let escape: Vec<&String> = e.notes.iter().filter(|n| n.contains("water")).collect();
     assert!(
         e.notes
             .iter()
             .any(|n| n.contains("notch before another bank")),
         "{escape:#?}"
+    );
+}
+
+/// Issue 172 (race 47626280828, lane 0 bot 5, the world read from its stuck snapshot): water a
+/// cell deep in a channel under a roof two cells over its floor, the bank a cell up beside it with
+/// room for the head. The lift out needs the feet 0.4 off the floor and the box 0.6 up free of
+/// stone: the roof over the feet's column is dug, and jump held until the feet are that high.
+/// Before, the bank was refused in turn for 24,000 ticks, bobbing at 37.0 to 37.2.
+fn channel() -> Vec<((i32, i32, i32), BlockKind)> {
+    // The water at y 56 along x 0; the bank's floor at y 56 along x -1, two cells of air over it.
+    let mut set = cells(0..=0, 56..=56, -3..=3, BlockKind::Water);
+    set.extend(cells(0..=0, 57..=57, -3..=3, BlockKind::Air));
+    set.extend(cells(-1..=-1, 57..=58, -3..=3, BlockKind::Air));
+    set
+}
+
+#[test]
+fn water_a_cell_deep_under_a_roof_is_climbed_out_of() {
+    let e = escape_with(
+        [0.5, 56.0, 0.5],
+        &channel(),
+        &[(data::ItemKind::StonePickaxe, 1)],
+        4000,
+    );
+    assert_out(&e, TrapKind::Water);
+    assert!(
+        e.notes.iter().any(|n| n.contains("lid over the lift dug")),
+        "{:#?}",
+        e.notes
+    );
+}
+
+/// Issue 170 (race 47626280828, lane 4 bot 6, from lane 4's stuck snapshot): the stairs cut into
+/// a sealed aquifer, the eyes in water under stone, air one cell beside. The guard goes at once
+/// and swims there; before, it waited for 99 air and dug the stone over the eye, off the ground
+/// under water (25 times slower), and drowned.
+#[test]
+fn shut_over_the_eye_the_air_beside_is_swum_to() {
+    let mut set = cells(-3..=3, 53..=60, -3..=3, BlockKind::Stone);
+    set.extend(cells(0..=0, 55..=56, -1..=1, BlockKind::Water));
+    set.push(((0, 57, 1), BlockKind::Air));
+    let e = escape([0.5, 55.0, 0.5], &set, 1500);
+    assert!(!e.run.died, "drowned: {:#?}", e.notes);
+    assert!(
+        e.notes.iter().any(|n| n.contains("swim to the air beside")),
+        "{:#?}",
+        e.notes
     );
 }

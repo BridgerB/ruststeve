@@ -204,6 +204,15 @@ pub struct Seeds {
     pub seed: Vec<Seed>,
 }
 
+/// A fresh world's seed name, `fresh-<n>` (Phase B's wide runs, two new worlds a day): its value
+/// is `n`, a non-negative 64-bit number taken as it is (`level-seed`). It is never in
+/// config/seeds.toml, and nothing is known of it before its race.
+pub fn fresh_value(name: &str) -> Option<i64> {
+    name.strip_prefix("fresh-")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|n| n.parse::<i64>().ok())
+}
+
 impl Seeds {
     pub fn parse(text: &str) -> Result<Self, String> {
         let s: Seeds = toml::from_str(text).map_err(|e| format!("seeds: {e}"))?;
@@ -358,5 +367,19 @@ mod seeds {
             )
             .is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod fresh_tests {
+    use super::fresh_value;
+
+    #[test]
+    fn a_fresh_name_carries_its_value() {
+        assert_eq!(fresh_value("fresh-8675309"), Some(8_675_309));
+        assert_eq!(fresh_value("fresh-"), None);
+        assert_eq!(fresh_value("fresh--1"), None);
+        assert_eq!(fresh_value("typecraft"), None);
+        assert_eq!(fresh_value("fresh-99999999999999999999"), None, "past i64");
     }
 }

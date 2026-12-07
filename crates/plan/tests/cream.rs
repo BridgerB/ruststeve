@@ -94,6 +94,7 @@ fn race_plan() -> plan::Plan {
         Arc::new(plan::make::Table::new(&goals).unwrap()),
     );
     p.stocked = true;
+    p.potions.rules.off = false; // brewing is parked off on main (issue 85o); these test it on
     p
 }
 

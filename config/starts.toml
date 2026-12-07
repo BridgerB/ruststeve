@@ -461,3 +461,19 @@ setup = [
   "give {bot} minecraft:magma_cream 1",
 ]
 # <<< potions
+
+# >>> barter (issue 82)
+# A DEVELOPMENT start for the bastion search and its chests (issue 82 walls 20 and 21, 2026-12-05;
+# never evidence, never the frontier: a made-up kit). Race it only with
+# `snapshot=race-47381924405/snapshot-rods_7-47381924405-race-47381924405-lane-0.tar.zst` (a real
+# typecraft bot after the blaze fight, at its own place in the snapshot's snap.toml). The kit adds
+# the golden boots the gold supply has not yet made in a run from there (race 47496051765: 28
+# nuggets by tick 13,740), so the search and the bastion's chests can be watched before it does.
+[[start]]
+name = "dev-boots"
+stage = "rods_7"
+place = { dimension = "minecraft:the_nether", x = -240.5, y = 63, z = 220.0 }
+setup = [
+  "item replace entity {bot} armor.feet with minecraft:golden_boots",
+]
+# <<< barter
