@@ -96,7 +96,73 @@ pub struct Smelt {
     /// Times the fuel was loaded again mid-batch, the kind before burned.
     #[serde(default)]
     pub refuels: u32,
+    // >>> fan (fx-gear, docs/problems/gear-smelt.md): one batch over several furnaces.
+    /// The fan's furnaces and their shares; empty for a smelt in one furnace. The fields above
+    /// (`furnace`, `count`, `before`, `stage`) are the part in hand's.
+    #[serde(default)]
+    pub fan: Vec<Part>,
+    /// The part in hand.
+    #[serde(default)]
+    pub part: usize,
+    /// The result held when the fan began, and its first failure.
+    #[serde(default)]
+    pub fan_before: i32,
+    #[serde(default)]
+    pub fan_failure: Option<SmeltFailure>,
+    // <<< fan
 }
+
+// >>> fan (fx-gear)
+/// The fan's numbers, config/smelt.toml `[fan]`'s (mirrored: the core reads no files;
+/// `the_fan_is_config_smelt_toml` holds them equal).
+pub const FAN_MAX: i32 = 3;
+pub const FAN_MIN_SHARE: i32 = 3;
+
+/// One furnace of a fanned batch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Part {
+    pub furnace: Cell,
+    pub count: i32,
+    /// The tick its load went in; `None` until then.
+    pub loaded_at: Option<u64>,
+    /// Collected, or given up.
+    pub done: bool,
+}
+
+/// How many furnaces a batch of `count` is worth: shares of `FAN_MIN_SHARE` or more, at most
+/// `FAN_MAX`.
+pub fn fan_width(count: i32) -> i32 {
+    (count / FAN_MIN_SHARE.max(1)).clamp(1, FAN_MAX.max(1))
+}
+
+/// `count` in `k` shares as even as they go, the larger first.
+pub fn shares(count: i32, k: i32) -> Vec<i32> {
+    let k = k.max(1);
+    (0..k)
+        .map(|i| count / k + i32::from(i < count % k))
+        .collect()
+}
+
+/// Whether the fuels held (hottest first, as `fuels_held` orders them, with their counts) load
+/// every share without a refuel: each part takes the first kind still held, as `fuel_plan` does,
+/// and a part the kind in hand cannot cover would need a second kind mid-cook.
+pub fn fuel_covers(fuels: &[(ItemKind, u32, i32)], shares: &[i32], cook_ticks: u32) -> bool {
+    let mut left: Vec<i32> = fuels.iter().map(|(_, _, n)| *n).collect();
+    shares.iter().all(|share| {
+        let need = i64::from(cook_ticks) * i64::from(*share);
+        let Some(i) = left.iter().position(|n| *n > 0) else {
+            return false;
+        };
+        let ticks = i64::from(fuels[i].1).max(1);
+        let n = i32::try_from((need + ticks - 1) / ticks).unwrap_or(i32::MAX);
+        if left[i] < n {
+            return false;
+        }
+        left[i] -= n;
+        true
+    })
+}
+// <<< fan
 
 /// The fuel the bot burns, hottest first: coal before wood. Logs, sticks and tools are kept for
 /// making things (clojurecraft's burn order).
@@ -146,8 +212,124 @@ impl Smelt {
             started: tick,
             collect: false,
             refuels: 0,
+            fan: Vec::new(),
+            part: 0,
+            fan_before: 0,
+            fan_failure: None,
         })
     }
+
+    // >>> fan (fx-gear)
+    /// One batch over several furnaces (`furnaces` and `shares` in step): every part loaded in
+    /// turn, then every part's results taken in turn. The cook runs in all of them at once, so
+    /// the wait is the largest share's, not the batch's.
+    pub fn fanned(
+        w: &World,
+        furnaces: &[Cell],
+        recipe: &data::types::Smelt,
+        shares: &[i32],
+        tick: u64,
+    ) -> Option<Self> {
+        let first = *furnaces.first()?;
+        let mut sm = Self::new(w, first, recipe, *shares.first()?, tick)?;
+        sm.fan = furnaces
+            .iter()
+            .zip(shares)
+            .map(|(f, n)| Part {
+                furnace: *f,
+                count: *n,
+                loaded_at: None,
+                done: false,
+            })
+            .collect();
+        sm.fan_before = sm.before;
+        Some(sm)
+    }
+
+    /// The batches left in furnaces if the task is cut now: (furnace, result, count).
+    pub fn left_batches(&self) -> Vec<(Cell, ItemKind, i32)> {
+        if self.fan.is_empty() {
+            return if self.loaded() {
+                vec![(self.furnace, self.result, self.count)]
+            } else {
+                Vec::new()
+            };
+        }
+        self.fan
+            .iter()
+            .filter(|p| p.loaded_at.is_some() && !p.done)
+            .map(|p| (p.furnace, self.result, p.count))
+            .collect()
+    }
+
+    /// The fan's next part: the next to load, else the first loaded and not yet collected.
+    /// `false` when every part is done.
+    fn next_part(&mut self, w: &World) -> bool {
+        let load = self
+            .fan
+            .iter()
+            .position(|p| p.loaded_at.is_none() && !p.done);
+        let take = self
+            .fan
+            .iter()
+            .position(|p| p.loaded_at.is_some() && !p.done);
+        let Some(i) = load.or(take) else {
+            return false;
+        };
+        let p = self.fan[i];
+        self.part = i;
+        self.furnace = p.furnace;
+        self.count = p.count;
+        self.before = crate::craft::count(w, self.result);
+        self.stage = SmeltStage::Approach;
+        self.walk = None;
+        self.opens = 0;
+        self.clicks = 0;
+        self.misses = 0;
+        self.refuels = 0;
+        self.collect = p.loaded_at.is_some();
+        true
+    }
+
+    fn fan_step(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, SmeltStatus) {
+        let still = physics::Controls::default();
+        let close = w.window.is_some().then_some(Act::CloseWindow);
+        let (c, act, status) = self.step_inner(w, tick);
+        let loading = self
+            .fan
+            .get(self.part)
+            .is_some_and(|p| p.loaded_at.is_none());
+        match status {
+            SmeltStatus::Running if loading && self.loaded() => {
+                if let Some(p) = self.fan.get_mut(self.part) {
+                    p.loaded_at = Some(tick);
+                }
+            }
+            SmeltStatus::Running => return (c, act, status),
+            SmeltStatus::Done => {
+                if let Some(p) = self.fan.get_mut(self.part) {
+                    p.done = true;
+                }
+            }
+            SmeltStatus::Failed(f) => {
+                self.fan_failure.get_or_insert(f);
+                if let Some(p) = self.fan.get_mut(self.part) {
+                    p.done = true;
+                }
+            }
+        }
+        if self.next_part(w) {
+            return (still, close, SmeltStatus::Running);
+        }
+        let gained = crate::craft::count(w, self.result) - self.fan_before;
+        let end = if gained > 0 {
+            SmeltStatus::Done
+        } else {
+            SmeltStatus::Failed(self.fan_failure.unwrap_or(SmeltFailure::Missing))
+        };
+        (still, close, end)
+    }
+    // <<< fan
 
     /// Go back to a furnace loaded with `count` of a batch whose result is `result`, and take it.
     pub fn collect(w: &World, furnace: Cell, result: ItemKind, count: i32, tick: u64) -> Self {
@@ -166,6 +348,10 @@ impl Smelt {
             started: tick,
             collect: true,
             refuels: 0,
+            fan: Vec::new(),
+            part: 0,
+            fan_before: 0,
+            fan_failure: None,
         }
     }
 
@@ -326,6 +512,9 @@ impl Smelt {
 
     /// One tick: the walk's controls, the act, how it stands. The window is closed as it ends.
     pub fn step(&mut self, w: &World, tick: u64) -> (physics::Controls, Option<Act>, SmeltStatus) {
+        if !self.fan.is_empty() {
+            return self.fan_step(w, tick); // fan (fx-gear)
+        }
         let (c, act, status) = self.step_inner(w, tick);
         match (status, act, w.window.is_some()) {
             (SmeltStatus::Done | SmeltStatus::Failed(_), None, true) => {

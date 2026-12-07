@@ -5,12 +5,15 @@ type: reference
 tags: [smelting, furnace, window, sim, plan, parity]
 aliases: [furnace, Furnace, smelt, Smelt, SmeltStage, container_set_data, furnace window, cook, fuel, burn order, lit, smelt rows, half rows]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@19b2b0f clojurecraft@be85a92
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@cec687c8 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/furnace.rs#pub fn tick(&mut self) -> bool {"
   - "ruststeve:crates/sim/src/survival.rs#fn furnace_quick_move(&mut self, i: usize, l: Loc, stack: Stack) {"
   - "ruststeve:crates/plan/src/smelt.rs#pub fn fuels_held(w: &World) -> Vec<(ItemKind, u32)> {"
+  - "ruststeve:crates/plan/src/smelt.rs#pub fn fuel_covers(fuels: &[(ItemKind, u32, i32)], shares: &[i32], cook_ticks: u32) -> bool {"
+  - "ruststeve:crates/plan/src/fan.rs#pub(crate) fn fan_smelt("
+  - "ruststeve:config/smelt.toml#min_share = 3"
   - "ruststeve:crates/plan/src/lib.rs#pub fn furnace_failed(&mut self, f: smelt::SmeltFailure, furnace: Cell, tick: u64) {"
   - "ruststeve:crates/bot/tests/smelt.rs#fn planks_burn_only_what_the_batch_needs() {"
   - "ruststeve:config/moments.toml#id = \"f00-half\""
@@ -41,6 +44,7 @@ Issue 13a. The furnace is the first window whose slots change on their own: the 
 - **The smelt task**: approach and open as a table craft; settle the cursor; **fuel** first: the batch's cook time less what burns now and what sits in the fuel slot, from the hottest held fuel (coal, charcoal, a coal block, then planks, then last the sticks over `make::STICK_RESERVE` 2; logs and tools are never burned), the fewest items that cover it, one per right-click; then the **input**; then **cook**: results are shift-clicked out as they show; done when the batch's results are held; past the batch's cook time by the slowdown and 5 s, `Slow`. One click per round trip; loads are judged by the window's slots, never its state id (the furnace's own changes move it).
 - **A furnace refused** (`Plan::furnace_failed`): one that would not open (`Unopened`) and, since gen-g4's wall 13 (docs/problems/fortress-search.md), one whose batch failed `Slow`, are refused a while (for good after three), so the next smelt finds another furnace or places its own. A furnace another bot or player works loses the batch's results to them: over 36 races, furnaces worked by 6 or more bots of a lane failed `Slow` 811 of 1,311 smelts, a bot's own 5 of 202. Note "furnace refused: slow", `Travel::slow_furnaces`. `Occupied` is not refused: the bot's own leftovers are collected there.
 - **A leftover in the fuel slot** of a fuel no longer held, with the batch needing more: it is taken out first so the fuel held can go in (a plank left and only sticks held, iron-kit wall 12).
+- **The fan** (fx-gear, `plan::fan`, `Smelt::fanned`, config/smelt.toml `[fan]`, docs/problems/gear-smelt.md): the needs planner's smelt (not a cook of food) splits its batch over up to 3 furnaces at hand, shares of 3 or more, when the held fuel loads every share with no refuel (`smelt::fuel_covers`); a missing furnace is placed from the pack first. Each part is loaded in turn, then each one's results taken in turn, so the wait is the largest share's. Before it every gearing bot of wide race 47722087854 stood 4,400 to 5,500 ticks at one furnace for 22 ingots; on that race's near-village stone_pickaxe snapshot the gearing bots' iron smelt ticks went from a median 5,880 to 3,620 (races 47754679145 / 47755239384, 8 bots an arm). A cut keeps every loaded part to collect (`Smelt::left_batches`, `FanState::left`). Notes "fan: ...".
 - **Collect** (`Smelt::collect`, issue 13b): a task that only goes back to a loaded furnace and takes the results, skipping fuel and input; `loaded()` is true once a task is at its cook ([[fuel-and-smelt-needs]]).
 
 ## What the parity table found

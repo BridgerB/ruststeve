@@ -5,10 +5,11 @@ type: reference
 tags: [portal, cast, build, obsidian, lava, plan, site]
 aliases: [plan::build, plan::cast, portal_plan, frame_plan, cast_one_plan, Op, Done, Frame, Facing, Cast, Site, choose_site, blocks_needed, spent, foundation, Aim::Portal, portal row, kit start, lava hunt, LAVA_DEPTH]
 status: verified
-lastUpdated: 2026-12-02
-verifiedAgainst: ruststeve@871b2dfa clojurecraft@be85a92
+lastUpdated: 2026-12-06
+verifiedAgainst: ruststeve@675144b6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/cast.rs#pub fn choose_site(w: &World, given_up: &[Cell]) -> Option<Site> {"
+  - "ruststeve:crates/plan/src/hunt_wood.rs#pub fn hunt_dig_budget(w: &World) -> i32 {"
   - "ruststeve:crates/plan/src/station.rs#pub fn station_among("
   - "ruststeve:crates/plan/src/station.rs#pub fn serving_station("
   - "ruststeve:crates/plan/tests/refill_station.rs#fn the_read_s_refill_digs_the_wall_and_fills() {"
@@ -71,6 +72,7 @@ Issue 14c. No bot mines obsidian; the frame is cast ([[mc-portal-cast]]). The ro
 - **Not clojurecraft's site yet**: its `choose-site` builds the site from a stand beside the cell over a source, the frame seven behind and 1, 3 or 6 under it, so every site has a station. Ported alone it lit 7 of 112 against 18 and 20 (wall 21, reverted): the room sits in rock, and it needs the executor to dig its way to every stand.
 - **Strict no X-ray** ([[strict-no-xray]]): the site reads only cells with a see-through neighbour; a cell inside rock counts as rock.
 - **The lava hunt**: with no site, the mine task's stairs go down toward `LAVA_DEPTH` (feet at y -50, a block over the lava sea); the lava they expose enters memory's pools ([[memory-sightings]]). With lava seen beyond `LAVA_RADIUS`, the hunt **holds one target** (`Plan.lava_hold`, `cast::hunt_look`; issue 83, `docs/problems/lava-portal.md` wall 5): the far pool of ten first, else the nearest far lava, kept until the site choice looks at it with no site taken (reached, then given up), a site given up beside it (refused), memory losing it (gone), or `LAVA_AIM_STALLS` looks no nearer; the stalls are counted on the target the hunt heads for. A target more than `HUNT_RISE` (3) over the feet with no walk to it is given up at once: the hunt's stairs never rise. Race 46144128199 lane 0 flipped 308 times between (23, -7, 35) and (66, -55, 13), the feet six blocks apart and each target just inside 48 of the other's cell, while the stalls counted far pools it never headed for (about 50 of its 55 given up unvisited). Notes: "lava target <cell>" when chosen, "lava target held: <cell>" over a nearer one, "lava target let go: <cell>", "lava at <cell> given up" with the reason. Unit tests: `crates/plan/tests/lava_hunt.rs` (a hand-built world of the flip). Not raced.
+- **The hunt's wood reserve** (fx-ready, bot-failure #167, `docs/problems/ready-wood.md`): with no site, before the hunt's target and stairs, `Plan::hunt_wood` (`crates/plan/src/hunt_wood.rs`) asks `hunt_dig_budget`: the pickaxes' uses and 131 for each stone pickaxe the held wood and stone make, a table's 8 sticks' worth kept back when no table is held (a table left on the surface makes nothing at the sea). Under `HUNT_DIGS` (786, six stone pickaxes: 118 own stairs of three cells from y 64 to the sea are 354 digs; a log is four pickaxes' sticks), first a table remembered within 48 blocks taken back when none is held, then, a log seen within `HUNT_WOOD_REACH` (48) on the plane walked to and dug, more while one is near, up to a pickaxe over the mark, at most `HUNT_WOOD_WALKS` (16) a run. Race 47668462141 lane 2's bots went down with no table or one stick, broke the last pickaxe and dug deepslate by hand (355 ticks a cell) to the cap. Notes: "lava hunt: wood walk to", "lava hunt: wood dug at", "lava hunt: wood held", "lava hunt: no more wood near", "lava hunt: no walk to the wood at", "lava hunt: wood walks spent". Unit tests: `crates/plan/tests/hunt_wood.rs`.
 - **The aim**: `portal` holds the kit the cast spends (a water bucket, a bucket for the lava, flint and steel, a pickaxe); once held, the cast; met when a portal block shows in the frame. The lit frame is kept (`Plan.portal`) for issue 15 to walk back to.
 - **The `kit` start** (Bridger, 2026-11-15): an iron pickaxe, two buckets, flint and steel, a stone pickaxe and sword, a table, 8 sticks, 16 cobblestone, spread 128.
 
