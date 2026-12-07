@@ -626,7 +626,8 @@ impl Plan {
 mod tests {
     use super::*;
     use data::ItemKind::{
-        Andesite, Basalt, Bucket, Cobblestone, Feather, Gravel, Netherrack, SoulSoil, String as Str,
+        Andesite, Basalt, Bucket, Cobblestone, Dirt, Feather, Granite, Gravel, Netherrack,
+        SoulSoil, String as Str,
     };
     use std::collections::BTreeMap;
 
@@ -831,6 +832,25 @@ mod tests {
         assert_eq!(drop(&[]), Some((10, Cobblestone)));
         assert_eq!(drop(&[Cobblestone]), Some((9, Str)));
         assert_eq!(drop(&[Cobblestone, Str]), None);
+    }
+
+    /// A kind dropped a second time within `REPICKUP_TICKS`, by either drop, is held back
+    /// (race 47752643988 lane 0: granite dropped every 20 ticks for 24,000 ticks); a drop after
+    /// the window is not.
+    #[test]
+    fn a_kind_dropped_again_soon_is_held_back() {
+        let mut p = Plan::new(crate::Aim::Race);
+        p.junk_dropped(Granite, 0, 1000);
+        assert!(p.junk_back(1000).is_empty());
+        p.junk_dropped(Granite, 0, 1020);
+        assert_eq!(p.junk_back(1020), vec![Granite]);
+        p.junk_dropped(Dirt, 0, 1000);
+        p.junk_dropped(Dirt, 0, 1000 + crate::REPICKUP_TICKS + 1);
+        assert_eq!(p.junk_back(1300), vec![Granite]);
+        assert!(
+            p.junk_back(1020 + crate::stronghold::JUNK_BACK_TICKS)
+                .is_empty()
+        );
     }
 
     fn goals_table() -> crate::make::Table {

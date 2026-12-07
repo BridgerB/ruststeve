@@ -1350,7 +1350,30 @@ impl Plan {
     }
 
     /// A junk stack dropped: its kind and the count left, for `junk_watch`.
+    /// A kind dropped again within `REPICKUP_TICKS` of its last drop came back (or was found
+    /// again) in between: held back like a counted re-pickup. Race 47752643988 lane 0 dropped
+    /// granite 1,209 times from two drops, every 20 ticks, and the count check (made between two
+    /// drops that each reset the kind's record) never held it back.
     pub(crate) fn junk_dropped(&mut self, k: data::ItemKind, left: i32, tick: u64) {
+        let again = self
+            .stronghold
+            .junk_drops
+            .iter()
+            .find(|(d, at, _)| *d == k && tick.saturating_sub(*at) <= crate::REPICKUP_TICKS)
+            .map(|(_, at, _)| tick.saturating_sub(*at));
+        if let Some(since) = again
+            && !self.stronghold.junk_held.iter().any(|(h, _)| *h == k)
+        {
+            self.stronghold.junk_held.push((k, tick + JUNK_BACK_TICKS));
+            self.note(
+                tick,
+                format!("junk held back: {k:?}"),
+                format!(
+                    "dropped again {since} ticks after its last drop: not dropped for \
+                     {JUNK_BACK_TICKS} ticks"
+                ),
+            );
+        }
         self.stronghold.junk_drops.retain(|(d, _, _)| *d != k);
         self.stronghold.junk_drops.push((k, tick, left));
     }
