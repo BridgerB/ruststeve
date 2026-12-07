@@ -28,3 +28,16 @@ A stair is three digs and a step (`plan::stairs`). Every "cut 6 stairs" of the r
 **Fix (fx-gear-dig).** FINISH at `ticks × slowdown + 1` (`dig::FINISH_MARGIN` 1.0, `FINISH_EXTRA_TICKS` 1), for every dig; `Stairs::step` runs a quiet stage's tick on into the next (at most `CHAIN_MAX` 4 more), counted as `chained` in the stairs' end note "(N chained)". Test: `crates/bot/tests/stairs.rs` `six_stone_stairs_chain_their_digs`.
 
 **Judge.** Before vs after on a stone_pickaxe snapshot of wide race 47722087854: ticks a stair, the leg median, gear k/n, the chained count.
+
+**Judged** (Dec 7, near-village, the stone_pickaxe snapshot of 47722087854 lane 2, 2 lanes x 4 bots, cap 40,000, revive off): before 47776505459 (main 853d1d15) vs after 47781158066 (8cdebd9f).
+
+| | before | after |
+|---|---|---|
+| ticks a stair ("cut 6 stairs" ends) | 59.2 (1,044 stairs) | 41.2 (1,104 stairs) |
+| chained hand-overs counted | 0 | 17,439 over 837 stairs ends |
+| gear | 3/8, median tick 21,040 | 3/8, median tick 22,120 |
+| raw iron gained by tick 10,000 (all bots) | 19 | 27 |
+| raw iron gained by tick 20,000 (bots alive) | 104 (8) | 81 (6) |
+| endings | 1 death, 3 no-progress, 4 cap | 5 deaths, 1 no-progress, 2 cap |
+
+The stairs are 30% faster. The leg's outcome is level within the noise of 8 bots: gear 3/8 both, its median from 3 bots each. The after arm's deaths were all in defend tasks (zombie swarms, a creeper, a skeleton), none during stairs; this snapshot's earlier arms had 3 and 5 deaths of 8 (47754679145, 47755239384). Unverified: the leg median at a scale that can show a 5% change.

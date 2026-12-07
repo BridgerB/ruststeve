@@ -1,0 +1,76 @@
+# The lava hunt goes down with no pickaxe makings (bot-failure #167)
+
+The signature is "Bot stops at ready: the cap in stairs" (#167, 18 bots in the wide races 47626280828 and 47668462141). Its top reason, "no exposed None in sight, at its depth", is the lava hunt's last line in `Plan::cast_task`: with no site and no lava target, `mine(w, &[], Some(LAVA_DEPTH))` tunnels level at the lava sea's feet height (y -54). The `None` is the empty block list of that call, not a lost target kind. `docs/problems/pickaxe-reserve.md` (fx-stall, PR #184) is the same signature's ladder and table-carry side; this file is the hunt's.
+
+## Needs
+- The hunt never begins or goes on down its own stairs without the makings of further pickaxes, when wood is in sight.
+- The makings count only what the bot can use at the sea: a table placed on the surface makes nothing 118 stairs down.
+- Every wood step the hunt takes writes a ledger line, and the lines are counted.
+
+## Risks
+- A walk to a far log or table (up to 48 blocks on the plane) costs time on a bot that had enough. The gate opens only under six stone pickaxes' digs (786); a log is four pickaxes' sticks.
+- A treeless place: no log in sight, the gate writes nothing and the hunt goes on as before.
+- A log routed but not reachable to dig: the walk ends, the log is refused a while; at most 16 walks a run, those with no route counted.
+
+## Done (world terms)
+From the issue's own snapshot (`race-47668462141/snapshot-gear-47668462141-race-47668462141-lane-2.tar.zst`, seed typecraft), the after arm's bots do not end in the stairs at the lava sea with no pickaxe, against the before arm on the same snapshot, 8 or more bots an arm, and "lava hunt: wood walk to" / "lava hunt: wood dug at" are counted in their ledgers.
+
+## The last recorded failure (race 47668462141, main 584c3496, lane 2, seed typecraft)
+- **rs-l02-b00** (cap at 288,000): its last stone pickaxe broke at 119,060 on the hunt's own stairs at y 23; from there to the cap (169,000 ticks) it held no pickaxe (`picks 0` in every senses row) and tunnelled deepslate at y -54 by hand, six cells in 4,260 ticks (355 ticks a cell), 70 legs west in a straight line. At 114,540 the spares row had said "spare pickaxes not makeable (1 of 4)": 9 sticks, 1 plank, no table. Its table was left on the surface at (-216, 64, -704) at 106,660, where the bed's "a lone bed carried for the night" dig was begun in place of the owed "dig the table" (noted twice, never begun).
+- **rs-l02-b12** (no-progress at 267,800): no pickaxe from 140,540, 11 sticks held; its table was placed at (-150, 16, 93) for the portal row's bucket craft at 130,440 and never dug again.
+- **rs-l02-b03** (cap at 288,000): no pickaxe from 87,240, a table held but its sticks spent to 1; it held a lava bucket and dug at the depth by hand to the cap.
+- In the two wide races, 15 of the 57 bots stopped at gear held no pickaxe for their last 10,000 ticks or more (script `cases.ts` over the batches: `picks 0` to the end of the senses).
+- **Cause (structural)**: the hunt's descent counts no pickaxe reserve. `spares_wanted` makes spares only from the pack ("a trip for wood is never made for a spare"), the tool reserve (`reserve.rs`) only when the makings are held, and the travel reserve (`travel_reserve_digs`) is read only by the needs planner's gather, which the race's cast path never asks. Nothing between them sends the bot for wood before 118 stairs down.
+- **Not this file's (read, left)**: rs-l02-b07 held a pickaxe (76 uses) and ended no-progress shuttling in its own level tunnel at y -54 between x -313 and -290 for 24,000 ticks, each "cut 6 stairs" in 40 to 60 ticks over open cells.
+
+### The fix (this branch)
+- `crates/plan/src/hunt_wood.rs`: `hunt_dig_budget` (pickaxes' uses, and 131 a stone pickaxe the held wood and stone make, a table's 8 sticks' worth kept back when none is held) and `Plan::hunt_wood`: in the overworld with no site, under `HUNT_DIGS` (393 at first, 786 since the revision below), a log seen within 48 blocks on the plane is walked to and dug, more while one is near, up to a pickaxe over the mark; at most 16 walks a run. Called in `cast_task` before the hunt's target and stairs. Notes: "lava hunt: wood walk to", "lava hunt: wood dug at", "lava hunt: wood held", "lava hunt: no more wood near", "lava hunt: no walk to the wood at", "lava hunt: wood walks spent".
+- Tests (`crates/plan/tests/hunt_wood.rs`): the budget keeps a table back; short of digs with a log in sight the planner walks to it before any stairs; with the digs held, or no log in sight, nothing changes.
+
+### Judge 1 (fa09d576, mark 393, logs only): not cleared
+Same snapshot, seed typecraft, 2 lanes of 4 bots an arm, cap 72,000. Before: race 47725505779 on main 5e97f667 (lane 1 marked failed: rs-l01-b01 ended by the harness, "the writer thread stopped", at 56,760 while digging toward a cast's landing; its other bots and lane 0 are whole). After: race 47726293155 on fa09d576. Script `judge.ts`.
+
+| arm | stairs cap or no-progress | ticks with no pickaxe | past gear | wood notes (bots) |
+|---|---|---|---|---|
+| before | 5 of 8 | 83,020 | 3 | 0 |
+| after | 6 of 8 | 71,000 | 3 | 51 (2) |
+
+- **rs-l00-b01** went down from y 66 with four stone pickaxes (over the mark) and wrote its first wood note at y 11, 4,440 ticks later, the mark crossed on the way down: the tree it remembered on the surface had only a `Partial` route from under it, 33 times "no walk to the wood" to the cap. The mark was too low to stop it at the surface, where wood is a walk away.
+- **rs-l01-b02** went down from y 64 with 8 sticks and no table: its table was left at (-66, 64, -51) by the bow kit's craft (`bow kit: bow on the way`, then a hut and a relocation), 25 blocks off; no log was in sight, so the gate wrote nothing.
+- **rs-l01-b03** fired as meant: "wood dug at (-125, 65, -155)" with 241 digs held, then "wood held" with 765.
+
+### The revision (this branch)
+- `HUNT_DIGS` is six stone pickaxes (786): a log is four pickaxes' sticks, so the mark costs a tree at the surface, not a pickaxe at y 11.
+- With no table held, a table remembered within 48 blocks is taken back before any log ("lava hunt: table walk to", "lava hunt: table dug at", "lava hunt: no walk to the table at").
+- A walk with no route counts against the 16.
+- Test `a_table_left_placed_is_taken_back_first`.
+
+### Judge 2 (300f6ce0: mark 786, the table first)
+After: race 47736825643 on 300f6ce0, the same snapshot and inputs; against the same before arm (47725505779).
+
+| arm | stopped at gear in stairs | ticks with no pickaxe | past gear (ready, nether, fortress) | wood notes (bots) |
+|---|---|---|---|---|
+| before | 3 of 8 | 83,020 | 3 | 0 |
+| after 1 (fa09d576) | 3 of 8 | 71,000 | 3 | 51 (2) |
+| after 2 (300f6ce0) | 3 of 8 | 36,900 | 5 | 67 (5) |
+
+- The pickaxe side holds: the three bots still stopped at gear in stairs held a pickaxe to the end (0, 0 and 220 ticks without one). Three bots dug wood and wrote "wood held"; the rest of the notes are "no walk to the wood" (a tree on the surface remembered from under it, `Partial`), capped at 16 a run.
+- **rs-l01-b00** (no-progress at 51,340): from 27,840 its level tunnels at y -54 ended "cut 6 stairs" every 40 to 60 ticks, the feet between (74, -54, -61) and six cells back: the tunnel's far end refused the step, the level plan turned the heading back into its own open tunnel, and the six steps over open cells counted as done (the senses' 2,400-tick rows land on the same phase of the 100-tick shuttle, so they read as standing still). `brain/ruststeve/design/stairs-down.md` names it ("2,727 of 3,711 tunnels ended this way" in race 46130982111); the iron rows had a guard, the lava hunt's tunnel had none.
+- **rs-l01-b02** (cap): tunnelled north at y -54 from z 200 to 327 with a wooden pickaxe and no lava seen, a slow hunt, not a stall.
+- **rs-l00-b03** (no-progress at 54,500, y 6): its own stairs stood 24,000 ticks around (28, 6, -253) with a stone pickaxe; not read further here.
+
+### The revision (this branch, 2)
+- `Stairs::step`: a `level_only` staircase that ends six steps with nothing dug fails `Boxed` ("nothing cut: a level tunnel over its own open cells (N gone)"), however far it walked; the planner turns the heading into fresh rock. Test `a_level_tunnel_that_cut_nothing_fails` (crates/bot/tests/stairs.rs).
+
+### Judge 3 (a75a387b: the level tunnel rule too)
+After: race 47748517394 on a75a387b, the same snapshot and inputs, against the same before arm.
+
+| arm | gear, Cap, stairs (the signature) | stopped at gear in stairs | ticks with no pickaxe | past gear |
+|---|---|---|---|---|
+| before (47725505779) | 1 of 8 | 3 of 8 | 83,020 | 3 |
+| after 3 (47748517394) | 1 of 8 | 3 of 8 | 15,800 | 3 |
+
+- The before arm's signature stop, rs-l00-b03, is the traced cause: the hunt's own stairs dug by hand, no pickaxe for 26,200 ticks. After 3's stop, rs-l01-b03, is another shape: "stairs up toward the surface … the kit is made", a pickaxe held all run. No bot of after 3 ended at the lava sea's depth.
+- The new paths fired: 30 wood notes in 3 bots (9 "wood dug at", 3 "wood walk to", 3 "wood held", 15 "no walk to the wood"), 1 "no walk to the table", and the level tunnel rule once (rs-l00-b00, "nothing cut: a level tunnel over its own open cells").
+- Its other gear stops: rs-l01-b02 "stairs up toward the log" with no pickaxe for 14,600 ticks (#169's shape: a log over the feet, the climb dug by hand); rs-l00-b03 idle no-progress after "stairs down"; rs-l01-b00 a walk to a log through water; rs-l01-b01 drowned (its stairs cut into water).
+- On current main the signature reproduces at 1 of 8 from its own snapshot; with the hunt's cause removed it ships as part of #167.

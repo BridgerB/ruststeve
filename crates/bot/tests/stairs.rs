@@ -182,3 +182,35 @@ fn six_stone_stairs_chain_their_digs() {
     assert!(ticks < 6 * 60, "{ticks} ticks for six stairs");
     assert!(run.sim.violations.is_empty(), "{:?}", run.sim.violations);
 }
+
+/// fx-ready (#167, race 47736825643 rs-l01-b00): a level tunnel that ends its six steps having cut
+/// nothing walked its own open cells, and fails so the heading turns; a staircase down that went
+/// as far over open cells is still done.
+#[test]
+fn a_level_tunnel_that_cut_nothing_fails() {
+    use plan::stairs::{STAIR_DEPTH, Stairs, StairsFailure, StairsStatus};
+    let w = world_with(&[]);
+    let mut level = Stairs::level((1, 0), 0);
+    level.stairs = STAIR_DEPTH;
+    level.from = Some((-6, 64, 0));
+    let (_, _, status) = level.step(&w, 1);
+    assert_eq!(
+        status,
+        StairsStatus::Failed(StairsFailure::Boxed),
+        "{:?}",
+        level.refusals
+    );
+    assert!(
+        level
+            .refusals
+            .last()
+            .is_some_and(|r| r.starts_with("nothing cut: a level tunnel")),
+        "{:?}",
+        level.refusals
+    );
+    let mut down = Stairs::new((1, 0), 0);
+    down.stairs = STAIR_DEPTH;
+    down.from = Some((-6, 70, 0));
+    let (_, _, status) = down.step(&w, 1);
+    assert_eq!(status, StairsStatus::Done, "{:?}", down.refusals);
+}

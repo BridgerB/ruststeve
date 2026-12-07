@@ -46,6 +46,10 @@ pub struct ReserveState {
     /// walks made in the run.
     pub wood_gathering: bool,
     pub wood_walks: u32,
+    /// fx-ready (#167): the lava hunt's wood (`Plan::hunt_wood`): gathering now, and the walks
+    /// made in the run.
+    pub hunt_wood: bool,
+    pub hunt_wood_walks: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).

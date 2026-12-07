@@ -751,6 +751,17 @@ impl Stairs {
                             .push("nothing cut and nowhere gone".to_owned());
                         return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
                     }
+                    // fx-ready (#167, docs/problems/ready-wood.md): a level tunnel that cut
+                    // nothing walked its own open cells. Its far end turned it back, and the
+                    // next tunnel on the same heading walked them again: race 47736825643's
+                    // rs-l01-b00 went to and fro at the lava sea's depth, six cells each way
+                    // in 40 to 60 ticks, for its last 23,500 ticks. Failed, the heading turns.
+                    if self.dug == 0 && self.level_only {
+                        self.refusals.push(format!(
+                            "nothing cut: a level tunnel over its own open cells ({gone} gone)"
+                        ));
+                        return (still, None, StairsStatus::Failed(StairsFailure::Boxed));
+                    }
                     return (still, None, StairsStatus::Done);
                 }
                 if !self.route.is_empty() {
