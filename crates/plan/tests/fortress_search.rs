@@ -666,9 +666,10 @@ fn breaches_from_one_place_refuse_the_brick_s_area() {
         "{:#?}",
         notes(&p)
     );
-    // The area is refused: the next choice from the same place breaches neither brick.
+    // The area is refused (600 ticks, for good at the third stall there): the next choice from
+    // the same place breaches neither brick.
     let before = p.events.len();
-    let _ = p.spawner_task(&worlds[0], 20 * 120);
+    let _ = p.spawner_task(&worlds[0], (i + 1) * 120);
     let n: Vec<String> = p.events[before..]
         .iter()
         .map(|e| format!("{} ({})", e.what, e.why))
