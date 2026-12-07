@@ -49,3 +49,14 @@ Stage funnel, fix arm: 1 nether, 3 ready, 1 iron_kit, 9 gear (main + #168: 5 net
 #178's own stone_pickaxe snapshots, 14 bots each, cap 36000, creeper deaths main ddd805f4 / fix: pale-garden 0 / 1 (fix ddbdd720, b05: a fuse at 3 in a silverfish swarm, no standoff), far-stronghold 0 / 1 (fix b34b7fa4, b04: arrows to 3.8 while swimming, then a fuse; no standoff), shore 0 / 0 (fix ddbdd720). #178 does not reproduce on current main (0/42) and was closed by the non-reproduction rule; this ships as Part of #178.
 
 Unverified: whether a held still creeper ever blows a bot that walks past it inside the blast reach (the hold breaks at its line; 5 breaks, 0 deaths so far).
+
+## Wall 2: a retreat from one creeper backs into another (#200)
+
+### Needs
+Issue #200 (`ready|death|death.attack.explosion.player creeper`, 7 bots). Case race 47744845996 `rs-l04-b00` (typecraft, d07c5463, health 16.9, food 20): defend retreated from creeper 32242 at 4.6 to 5.4 (way out spent, "straight") while creeper 32245 came from 9 (98040) to 8 (98060) to 2 (98100, primed); dead at 98120. Every retreat branch (route, `away_step_open`, straight) runs from `Defend::foe` alone, and the L4 turn to a never-fought foe fires only when the defend's own foe is not one. Of #200's three listed cases, `rs-l02-b02` (47722087854) ran on 5e97f667, before #191's standoff fix; `rs-l01-b04` (47744845996) is one creeper with a zombie pressing and the way out spent (4 tries), a separate shape.
+
+### Done (world terms)
+With two creepers near, the retreat runs from the nearer; on #200's snapshot (beached-wreck gear, race 47744845996 lane 1) creeper deaths do not rise against main, and the turn's note is counted.
+
+### The fix
+A retreat whose foe is never-fought turns to another seen never-fought foe within `flee_radius` that is `NEARER_BY` (1 block) nearer (defend.rs, after L4's turn). Note "defend turned to the nearer <kind> <id> at <d> from <kind> <id> at <d>". Test `a_retreat_turns_to_a_nearer_creeper` (crates/plan/tests/retreat_path.rs).

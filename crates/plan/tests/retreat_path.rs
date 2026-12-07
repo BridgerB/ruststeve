@@ -844,3 +844,31 @@ fn a_fight_turns_to_a_creeper_that_walks_into_flee_radius() {
         d.notes
     );
 }
+
+/// #200 (race 47744845996 rs-l04-b00): a retreat from one creeper backed into a second, which
+/// primed at 2. A never-fought foe a block or more nearer than the retreat's own takes the
+/// retreat, noted; one about as near does not flip it.
+#[test]
+fn a_retreat_turns_to_a_nearer_creeper() {
+    let r = rules();
+    for (west, turns) in [(2.5, true), (4.5, false)] {
+        let mut w = flat_with_creeper(5.0);
+        w.step(&Event::Packet(S2c::AddEntity {
+            id: 146,
+            uuid: [0; 16],
+            kind: EntityKind::Creeper.id(),
+            x: 8.5 - west,
+            y: 64.0,
+            z: 8.5,
+            velocity: [0.0; 3],
+        }));
+        let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
+        d.step(&w, &r, 1);
+        let turned = d
+            .notes
+            .iter()
+            .any(|n| n.starts_with("defend turned to the nearer Creeper 146 at "));
+        assert_eq!(turned, turns, "west {west}: {:?}", d.notes);
+        assert_eq!(d.foe, if turns { 146 } else { 145 }, "west {west}");
+    }
+}

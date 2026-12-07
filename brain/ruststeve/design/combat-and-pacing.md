@@ -6,8 +6,10 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@6fc850d0 clojurecraft@be85a92
+verifiedAgainst: ruststeve@59de0553 clojurecraft@be85a92
 sourceRefs:
+  - "ruststeve:crates/plan/src/defend.rs#pub const NEARER_BY: f64 = 1.0;"
+  - "ruststeve:crates/plan/tests/retreat_path.rs#fn a_retreat_turns_to_a_nearer_creeper() {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
   - "ruststeve:crates/plan/src/hunt.rs#pub fn swing_ticks(w: &World) -> f64 {"
@@ -116,6 +118,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **Arrows**: an arrow that appears by the eye within 3 ticks of a release is ours, and is stuck once it lies still 20 ticks. After the fight, with no foe near, our stuck arrows and dropped arrows and bows in sight within `volley_pick_radius` (12) are walked to on a found route, and the defend is held until the walk ends.
 - **Ledger**: `volley: aim at`, `shot at`, `hit`, `shot at … missed`, `out of sight after the shot`, `kill`, `left alone`, `no shot at`, `draw on … let go`, `dodge fireball`, `no step out of fireball … line`, `the bow is worn`, `pick up`, `pickup of … over` or `cut`. The `defended:` line ends with the creeper ranks and the run's volley totals.
 - **Sprint wall L2** (docs/problems/sprint.md, cold v2 race 46157448809: 8 of 13 creeper deaths came during a fight with another mob). A never-fight kind within `flee_radius` (`creeper_within`) now takes any running defend from its foe, as a retreat, noted `creeper ranks first` and counted in `creeper_ranks`; since #70's wall L4 merged the turn itself is strafe's (`never_fight_near`, noted "defend turned to"), and the rank counts and notes it. The pressing-foe switch no longer takes a creeper's retreat while the creeper is inside its radius. Tests: `crates/plan/tests/volley.rs`.
+- **The nearer creeper** (#200, docs/problems/creeper-standoff.md wall 2): a retreat from one never-fought foe turns to another seen within `flee_radius` that is `NEARER_BY` (1 block) nearer, since every retreat branch (route, away step, straight) runs from the defend's own foe alone. Race 47744845996 rs-l04-b00 backed away from creeper 32242 into creeper 32245 (9 to 2 in 40 ticks), primed, dead at 16.9 health. Ledger "defend turned to the nearer Creeper ...".
 - **Per run**: the case file's `volley` (`results::VolleyCounts`, filled by `race.rs` from `Plan::volley`) holds shots, hits, misses, unseen, draws let go, pickups, dodges and kills by kind with their arrows, so arrows per blaze or ghast kill pools over races (`arrows_per_kill("blaze")`, `arrows_per_kill("ghast")`). On the way home (issue 19d) no shot is begun and every ghast, blaze and skeleton is ignored: the trip's cover takes them. A draw left under way when the defend is no longer the task is let go (`let_go_outside`), and one foe takes at most three times `volley_misses` shots.
 - **Unverified**: no race or probe has run this. The whole-planner tests (`the_planner_shoots_the_skeleton_on_the_pillar`, `the_planner_never_draws_with_a_creeper_in_its_radius`) are hand-built worlds.
 

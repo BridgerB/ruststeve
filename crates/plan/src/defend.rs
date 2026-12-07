@@ -924,6 +924,10 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
 }
 // <<< under fire
 
+/// How much nearer another never-fought foe must be before a retreat turns to it (#200): a
+/// block, so two creepers at about one distance do not flip the retreat's way each tick.
+pub const NEARER_BY: f64 = 1.0;
+
 // >>> strafe (70): wall L4 (docs/problems/strafe.md). Race 46214395151 rs-l02-b03: a creeper
 // retreat at 7.5 switched to a pressing zombie, with creepers at 7 and 8, fought, and was blown up
 // at 7860. The nearest live never-fought foe within `flee_radius`, and its distance: while one
@@ -1908,6 +1912,40 @@ impl Defend {
             self.no_way = 0;
         }
         // <<< strafe (70)
+        // >>> #200: a retreat from one never-fought foe turns to another that is nearer by
+        // `NEARER_BY`: every retreat branch (route, away step, straight) runs from `self.foe`
+        // alone, and race 47744845996 rs-l04-b00 backed away from creeper 32242 (4.6) into
+        // creeper 32245 (9 to 2 in 40 ticks), primed at 2, dead at 16.9 health.
+        if rules.never_fight.contains(&self.kind)
+            && let Some((nid, nd)) = never_fight_near(w, rules)
+            && nid != self.foe
+            // Seen, never through rock (no X-ray for entities).
+            && crate::seen::entity_id_seen(w, nid)
+            && let Some(nkind) = w.entities.get(&nid).map(|e| e.kind)
+        {
+            let own = w
+                .entities
+                .get(&self.foe)
+                .filter(|e| !e.dead)
+                .map_or(f64::INFINITY, |e| distance(body.pos, e.pos));
+            if nd + NEARER_BY < own {
+                self.notes.push(format!(
+                    "defend turned to the nearer {nkind:?} {nid} at {nd:.1} from {:?} {} at \
+                     {own:.1}",
+                    self.kind, self.foe
+                ));
+                self.foe = nid;
+                self.kind = nkind;
+                self.stance = Stance::Retreat;
+                self.last_health = mob_health(w, nid);
+                self.last_hit_at = tick;
+                self.faced_at = None;
+                self.flee = None;
+                self.cover = None;
+                self.no_way = 0;
+            }
+        }
+        // <<< #200
         // >>> 76 (L2): the turn to a never-fought foe counted and noted as the creeper rank.
         if self.foe != before.0 && rules.never_fight.contains(&self.kind) {
             self.creeper_ranks += 1;
