@@ -396,6 +396,12 @@ pub struct Survival {
     #[serde(default = "retreat_stall_gain")]
     pub retreat_stall_gain: f64,
     // <<< strafe (70)
+    /// #178: a retreat from a never-fought kind with no gain and no closing for this many ticks,
+    /// the foe past `standoff_min`, ends; the foe is then held while it stays out.
+    #[serde(default = "standoff_ticks")]
+    pub standoff_ticks: u64,
+    #[serde(default = "standoff_min")]
+    pub standoff_min: f64,
     /// Issue 17 (docs/problems/endermen-leave.md): under this health, with a ticking blaze or
     /// ghast seeing the bot, it rests in cover before the next leg of travel (0: never).
     #[serde(default)]
@@ -519,6 +525,15 @@ fn retreat_stall_ticks() -> u64 {
 fn retreat_stall_gain() -> f64 {
     1.0
 }
+
+/// config/goals.toml `standoff_ticks` and `standoff_min` say why (#178).
+fn standoff_ticks() -> u64 {
+    1200
+}
+
+fn standoff_min() -> f64 {
+    6.0
+}
 // <<< strafe (70)
 
 fn yes() -> bool {
@@ -593,6 +608,8 @@ impl Default for Survival {
             fuse_range: fuse_range(),               // strafe (70)
             retreat_stall_ticks: retreat_stall_ticks(), // strafe (70): wall L6
             retreat_stall_gain: retreat_stall_gain(), // strafe (70): wall L6
+            standoff_ticks: standoff_ticks(),       // #178
+            standoff_min: standoff_min(),           // #178
             travel_health: 0.0,
             pickaxe_reserve: 0,
             forest_wait_ticks: 0,
@@ -660,6 +677,8 @@ pub struct SurvivalRules {
     pub fuse_range: f64,          // strafe (70)
     pub retreat_stall_ticks: u64, // strafe (70): wall L6
     pub retreat_stall_gain: f64,  // strafe (70): wall L6
+    pub standoff_ticks: u64,      // #178: a never-fought foe's standoff
+    pub standoff_min: f64,        // #178
     /// Issue 17: the travel health, the pickaxe reserve and the forest wait (config/goals.toml).
     pub travel_health: f32,
     pub pickaxe_reserve: i32,
@@ -1019,6 +1038,8 @@ impl Table {
                 fuse_range: g.survival.fuse_range,           // strafe (70)
                 retreat_stall_ticks: g.survival.retreat_stall_ticks, // strafe (70): wall L6
                 retreat_stall_gain: g.survival.retreat_stall_gain, // strafe (70): wall L6
+                standoff_ticks: g.survival.standoff_ticks,   // #178
+                standoff_min: g.survival.standoff_min,       // #178
                 travel_health: g.survival.travel_health,
                 pickaxe_reserve: g.survival.pickaxe_reserve,
                 forest_wait_ticks: g.survival.forest_wait_ticks,
