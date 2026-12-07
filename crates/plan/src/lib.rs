@@ -8713,9 +8713,18 @@ fn water_turns(st: &Stairs) -> String {
         n => format!("{water} ({n} turned from a cave ahead)"),
     };
     // fx-gear: the stages run on in their tick (`Stairs::step`), counted.
-    match st.chained {
+    let chained = match st.chained {
         0 => cave,
         n => format!("{cave} ({n} chained)"),
+    };
+    // fx-ready (ready-climb.md wall 1): stairs up whose open floor was laid first.
+    let floors = match st.floors {
+        0 => chained,
+        n => format!("{chained} ({n} floors laid under stairs up)"),
+    };
+    match st.floor_turns {
+        0 => floors,
+        n => format!("{floors} ({n} turned from no floor)"),
     }
 }
 
