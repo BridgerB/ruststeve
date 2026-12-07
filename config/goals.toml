@@ -486,6 +486,8 @@ junk = [
   ["light_gray_wool", 0], ["gray_wool", 0], ["black_wool", 0], ["brown_wool", 0],
   ["magma_block", 0], ["oak_sapling", 0], ["red_mushroom", 0], ["chicken", 0],
   # <<< E8
+  # fx-late (#239): a lush cave's leftovers, used by no stage (keep.toml's rows say why).
+  ["clay_ball", 0], ["moss_block", 0], ["moss_carpet", 0], ["azalea", 0],
 ]
 # Never fought, only backed away from: a creeper's blast does far more than any fight wins.
 # Wither skeletons were here from 2026-11-20 (8 a hit and the wither effect killed 5 of 7 bare bots,

@@ -700,6 +700,41 @@ mod tests {
         assert_eq!((slot, kind, r), (44, Andesite, Rank::Surplus));
     }
 
+    /// #239: the pearls_6 relay pack (296 clay balls and a lush cave's moss, 0 free slots) drops
+    /// all of them as surplus, and the cobblestone's keep stays.
+    #[test]
+    fn a_lush_cave_pack_drops_clay_and_moss() {
+        let k = table();
+        let ctx = [Context::Always];
+        let reached = Some(Stage::Nether);
+        let junk = k.junk(reached, &ctx);
+        let mut slots = full_of_buckets();
+        slots.insert(9, (Cobblestone, 64));
+        slots.insert(10, (ItemKind::MossBlock, 20));
+        slots.insert(11, (ItemKind::ClayBall, 16));
+        slots.insert(12, (ItemKind::ClayBall, 16));
+        slots.insert(13, (ItemKind::Azalea, 2));
+        slots.insert(14, (ItemKind::MossCarpet, 1));
+        let rank = |kind: ItemKind, held: i32| k.rank(kind, held, reached, &ctx);
+        let mut dropped = Vec::new();
+        while let Some((slot, kind, r)) = least_needed(&slots, &junk, &rank) {
+            assert_eq!(r, Rank::Surplus, "{kind:?} in slot {slot}");
+            slots.remove(&slot);
+            dropped.push(kind);
+        }
+        assert_eq!(
+            dropped,
+            [
+                ItemKind::MossBlock,
+                ItemKind::ClayBall,
+                ItemKind::ClayBall,
+                ItemKind::Azalea,
+                ItemKind::MossCarpet,
+            ]
+        );
+        assert_eq!(slots.get(&9), Some(&(Cobblestone, 64)));
+    }
+
     /// Ranks are ordered least needed first.
     #[test]
     fn ranks_order_least_needed_first() {
