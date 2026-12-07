@@ -61,6 +61,10 @@ The deaths left (47767104105 rs-l01-b00, rs-l01-b03; 47776909556 rs-l00-b01) beg
 
 The fix: under fire again in a hold that has already gone to cover (`fire_hold::SEAL_AFTER`, 2 under-fire defends in the hold), the planner puts a held block into the cell the line comes in through (`Plan::fire_seal`, through `cover::shelter_block`) instead of another retreat, up to `SEAL_MAX` (6) a hold. Note "fire seal <n> at <cell>". Test: `under_fire_again_in_a_hold_the_line_is_sealed`.
 
+Judged on the same snapshot, 2 lanes of 4 an arm: the seal head cd002848 (47795491495, 47801501773) had **2 of 16** arrow deaths against main's 3 of 16; 4 of 16 deaths of any kind in both (seal: 2 zombie, 1 creeper with the 2 arrow; main: 1 creeper with the 3 arrow). "fire seal" fired 10 times in 4 bots; "cover walk kept past the edge" 10, "fire hold: healed, kept" 4; no own-cell retreats. The seal placed fewer blocks than it noted: rs-l01-b03 (47795491495) noted 6 seals and spent 2 cobblestone, three at one cell (87, 5, 23) and two at (86, 4, 24), a cell the bot then walked into; it came into the streak at 11 health and died. A placement that did not land is not yet told from one that did.
+
+Where it stands: the skeleton-arrow rate on this snapshot is low on main (3 of 16; 0 of 8 on 853d1d15 alone), and the three fixes take it to 2 of 16, too few to say the snapshot no longer stops here.
+
 Not in this fix: the swarm deaths (several skeletons and melee mobs together, with the defend already running), and the bot in water (the escape row comes before the defend).
 
 ## Done, in world terms
