@@ -233,3 +233,112 @@ fn on_the_surface_by_day_with_food_six_the_eyes_take_over() {
     );
     assert!(p.home_done());
 }
+
+// >>> fx-late (docs/problems/seeds.md wall 1): the walk for animals reads its bearing from what
+// was seen, never from the `typecraft` stronghold's point.
+
+fn signs(logs: &[(i32, i32)], walked: &[(i32, i32)]) -> arrival::FoodSigns {
+    arrival::FoodSigns {
+        animals: Vec::new(),
+        logs: logs.to_vec(),
+        walked: walked.to_vec(),
+    }
+}
+
+#[test]
+fn an_animal_in_sight_draws_the_bearing_whatever_was_tried() {
+    let mut s = signs(&[(200, 0)], &[]);
+    s.animals = vec![[0.0, 90.0], [0.0, -150.0]];
+    let (deg, sector, why) = arrival::food_bearing([0.0, 0.0], &s, 0xff);
+    assert!((deg - 90.0).abs() < 1e-9, "{deg}");
+    assert_eq!(sector, None);
+    assert_eq!(why, arrival::FoodWhy::Animal(90.0));
+}
+
+#[test]
+fn logs_on_unwalked_ground_pick_the_sector() {
+    // Three logs west (sector 4), one north (sector 6), one too near to count.
+    let s = signs(&[(-100, 2), (-120, -3), (-90, 0), (0, -100), (10, 0)], &[]);
+    let (deg, sector, why) = arrival::food_bearing([0.0, 0.0], &s, 0);
+    assert_eq!(sector, Some(4));
+    assert!((deg - 180.0).abs() < 1e-9, "{deg}");
+    assert_eq!(why, arrival::FoodWhy::Logs(3, 0));
+    // Walked west: those logs' columns are walked ground, so north wins.
+    let s = signs(
+        &[(-100, 2), (-120, -3), (-90, 0), (0, -100)],
+        &[(-7, 0), (-8, -1), (-6, 0)],
+    );
+    let (_, sector, why) = arrival::food_bearing([0.0, 0.0], &s, 0);
+    assert_eq!(sector, Some(6));
+    assert_eq!(why, arrival::FoodWhy::Logs(1, 0));
+    // North tried: back to the most logs left, then the least walked.
+    let (_, sector, _) = arrival::food_bearing([0.0, 0.0], &s, 1 << 6);
+    assert_ne!(sector, Some(6));
+}
+
+#[test]
+fn with_no_sign_the_least_walked_sector_is_new_ground() {
+    // The trail went east (sector 0) and south-east (sector 1): the next untried is sector 2.
+    let s = signs(&[], &[(3, 0), (5, 0), (3, 3), (5, 5)]);
+    let (_, sector, why) = arrival::food_bearing([8.0, 8.0], &s, 0);
+    assert_eq!(sector, Some(2));
+    assert_eq!(why, arrival::FoodWhy::NewGround(0));
+    // Every sector tried: the mask starts over.
+    let (_, sector, _) = arrival::food_bearing([8.0, 8.0], &s, 0xff);
+    assert_eq!(sector, Some(2));
+}
+
+#[test]
+fn the_sectors_cover_the_circle() {
+    assert_eq!(arrival::food_sector(0.0), 0);
+    assert_eq!(arrival::food_sector(22.0), 0);
+    assert_eq!(arrival::food_sector(23.0), 1);
+    assert_eq!(arrival::food_sector(-90.0), 6);
+    assert_eq!(arrival::food_sector(180.0), 4);
+    assert_eq!(arrival::food_sector(-170.0), 4);
+    assert_eq!(arrival::food_sector(350.0), 0);
+}
+
+#[test]
+fn hungry_on_the_surface_by_day_the_walk_heads_by_what_was_seen() {
+    let mut w = world([8.5, 96.0, 8.5]);
+    w.step(&Event::Packet(S2c::SetTime {
+        game_time: 1000,
+        clocks: vec![protocol::ClockUpdate {
+            clock: protocol::OVERWORLD_CLOCK,
+            total_ticks: 1000,
+            partial_tick: 0.0,
+            rate: 1.0,
+        }],
+    }));
+    w.player.food = Some(3);
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory.slots.insert(37, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(9, (ItemKind::EnderEye, 14));
+    w.held = 0;
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for t in 100..110 {
+        w.ticks = t;
+        p.step(&w);
+        p.take_acts();
+    }
+    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("arrival: a bearing for animals chosen")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("arrival: a walk for animals to")),
+        "{notes:?}"
+    );
+    assert!(
+        p.events.iter().all(|e| !e.why.contains("1648")),
+        "the old point is gone"
+    );
+}
+// <<< fx-late

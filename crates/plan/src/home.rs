@@ -3273,7 +3273,8 @@ impl Plan {
                 self.retry_at = tick + crate::RETRY_TICKS * 10;
                 return Some(Task::Idle);
             }
-            // >>> Q7: by day, far legs east for animals (fresh land), before the look round.
+            // >>> Q7: by day, far legs for animals (fresh land, the bearing from what was seen), before
+            // the look round.
             if let Some(t) = self.arrival_food_walk(w, tick) {
                 return Some(t);
             }
