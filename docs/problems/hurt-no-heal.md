@@ -21,3 +21,10 @@ On the issue's snapshot (`race-47778094173/snapshot-gear-47778094173-race-477780
 
 ### Last recorded failure
 Race 47778094173 `rs-l03-b04`, tick 38,040, 1.7 health, food 15, killed by a skeleton's arrow during defend's retreat to cover.
+
+### Judged (Dec 7): held back
+- Main 59de0553 on the snapshot, race 47811076321: 0/8 deaths (6 cap, 2 no-progress); 2 bots sat in the hurt-only state 96 and 66 senses rows (5.9 and 5.2 health, through a whole day), boxed in under rock, and lived to the cap.
+- Replan probe 47826703730 (those two recordings at tick 25,000, day): the fix's planner leaves for food in both; main's makes no food choice.
+- Fix f7a83c8f, race 47814214442: 0/8 deaths, the state never arose. Race 47823925652: 3/8 deaths (skeleton 1, zombie 2). The skeleton death is the one bot whose trip fired (rs-l00-b01, twice: 23,260 and 30,440): at 6.1 health the look walked toward a rabbit 91 to 113 blocks off, made no progress, walked on with a shooter in range, and a creeper retreat at 31,480 ended in two arrows.
+- Pooled: fix 3/16 deaths against main 0/8. The trip turns a stall (cap at 5 health) into a walk at the danger line through mobs: no gain, so not shipped.
+- Next lead: a hurt-only trip that only takes food in reach (an animal within `hunt_radius`, a crop seen), never a long look; or the look at danger health stands down while a shooter is in range (`cover::unsafe_to_work`). Needs its own pair.
