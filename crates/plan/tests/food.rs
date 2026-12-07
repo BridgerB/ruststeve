@@ -797,8 +797,10 @@ fn a_trip_for_the_health_takes_only_food_in_reach() {
             "{off}: {all:#?}"
         );
         assert!(
-            !all.iter().any(|n| n.contains("explore toward")),
-            "{off}: never an explore: {all:#?}"
+            // The needs planner's own explore for logs may follow the look; the food's never.
+            !all.iter()
+                .any(|n| n.contains("explore toward") && n.contains("up for food")),
+            "{off}: never an explore for food: {all:#?}"
         );
     }
 }
