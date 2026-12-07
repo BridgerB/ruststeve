@@ -3591,10 +3591,33 @@ impl Plan {
                 if self.volley.hit_now.contains(&d.foe) {
                     d.last_hit_at = tick;
                 }
-                let (c, act, status) = match self.volley.step(w, rules, d, tick) {
-                    Some(r) => r,
-                    None => d.step(w, rules, tick),
+                // >>> 171 (open-window): a window the cut task left open is closed first. A
+                // stash's chest opened in the tick a defend cut it (race 47668462141's
+                // rs-l02-b06): every weapon hold waits while a window is open, so the bot held
+                // the chest, swung 0 times and stood through 7 zombie blows to its death.
+                let stray = w.window.as_ref().filter(|_| w.click.is_none());
+                let (c, act, status) = match stray {
+                    Some(win) => {
+                        said.push(format!(
+                            "a window left open closed (window {}, menu {}): the weapon cannot \
+                             be held with it open",
+                            win.id, win.menu
+                        ));
+                        (
+                            physics::Controls {
+                                yaw: f64::from(w.player.yaw),
+                                ..physics::Controls::default()
+                            },
+                            Some(world::Act::CloseWindow),
+                            defend::DefendStatus::Running,
+                        )
+                    }
+                    None => match self.volley.step(w, rules, d, tick) {
+                        Some(r) => r,
+                        None => d.step(w, rules, tick),
+                    },
                 };
+                // <<< 171
                 // After the fight, with no foe near, arrows and bows lying in sight are picked up
                 // on a found route, the defend held until the walk ends.
                 let (mut c, act, status) = if status == defend::DefendStatus::Done {
