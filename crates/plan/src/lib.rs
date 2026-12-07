@@ -8536,9 +8536,14 @@ fn water_turns(st: &Stairs) -> String {
         0 => String::new(),
         n => format!(" ({n} turned from water beside)"),
     };
-    match st.cave_refusals() {
+    let cave = match st.cave_refusals() {
         0 => water,
         n => format!("{water} ({n} turned from a cave ahead)"),
+    };
+    // fx-gear: the stages run on in their tick (`Stairs::step`), counted.
+    match st.chained {
+        0 => cave,
+        n => format!("{cave} ({n} chained)"),
     }
 }
 

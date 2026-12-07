@@ -142,6 +142,47 @@ fn a_hut_never_clicks_a_furnace() {
     assert_ne!(click, (1, 64, 0), "clicked the furnace");
 }
 
+/// fx-gear: six stairs cut down through the model's stone with a stone pickaxe. FINISH goes at
+/// the break time (12 ticks a stone, `dig::FINISH_MARGIN`), and a stage that ends with nothing
+/// sent hands its tick to the next (`Stairs::step`): a stair is its three digs and a step, with
+/// no tick lost between them. Before (1.15 and 2 ticks, a tick a hand-over) the same six took
+/// some 75 ticks a stair in the races.
+#[test]
+fn six_stone_stairs_chain_their_digs() {
+    use data::ItemKind;
+    use plan::stairs::{Stairs, StairsStatus};
+    let mut m = flat_world(2, 63).unwrap();
+    m.spawn = [0.5, 64.0, 0.5];
+    let mut sim = Sim::new(CONFIG, m);
+    sim.survival.give((ItemKind::StonePickaxe, 1));
+    let mut task: Option<Stairs> = None;
+    let mut ended: Option<(StairsStatus, u64, u32, u32)> = None;
+    let mut first = 0;
+    let run = bot::lockstep::run_acting(sim, "rs-st6", 1, 1200, 20, |w, t| {
+        if ended.is_some() {
+            return (physics::Controls::default(), Vec::new());
+        }
+        let s = task.get_or_insert_with(|| {
+            first = t;
+            Stairs::new((1, 0), t)
+        });
+        let (c, act, status) = s.step(w, t);
+        if status != StairsStatus::Running {
+            ended = Some((status, t - first, s.stairs, s.chained));
+        }
+        (c, act.into_iter().collect())
+    });
+    let (status, ticks, stairs, chained) = ended.expect("the staircase ended");
+    println!("six stairs: {status:?} in {ticks} ticks, {stairs} stairs, {chained} chained");
+    assert_eq!(status, StairsStatus::Done);
+    assert_eq!(stairs, 6);
+    // Every stair hands over at least its three digs' ends and its step's.
+    assert!(chained >= 6 * 3, "{chained} chained");
+    // 17 stone and a grass block at 13 ticks, six steps: under 60 ticks a stair.
+    assert!(ticks < 6 * 60, "{ticks} ticks for six stairs");
+    assert!(run.sim.violations.is_empty(), "{:?}", run.sim.violations);
+}
+
 /// fx-ready (#167, race 47736825643 rs-l01-b00): a level tunnel that ends its six steps having cut
 /// nothing walked its own open cells, and fails so the heading turns; a staircase down that went
 /// as far over open cells is still done.
