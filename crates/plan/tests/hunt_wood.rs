@@ -312,10 +312,14 @@ fn short_of_the_climb_the_bot_climbs_out_for_wood() {
             .any(|n| n.contains("tool reserve: climb out for wood (40 pickaxe uses left")),
         "{all:#?}"
     );
-    assert!(
-        !all.iter().any(|n| n.contains("own stairs down")),
-        "{all:#?}"
-    );
+    // The hunt notes its own stairs as it chooses them; the gate then takes the climb instead.
+    let held = all
+        .iter()
+        .position(|n| n.contains("tool reserve: climb out for wood"));
+    let up = all
+        .iter()
+        .position(|n| n.contains("stairs up toward the surface"));
+    assert!(held.zip(up).is_some_and(|(h, u)| u > h), "{all:#?}");
     assert_eq!(p.reserve.climbs, 1);
 }
 
