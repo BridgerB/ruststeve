@@ -1,0 +1,163 @@
+//! fx-ready (#167, docs/problems/ready-wood.md): the lava hunt goes down with the makings of its
+//! pickaxes. Race 47668462141 lane 2's bots began the hunt's own stairs with one worn stone
+//! pickaxe, sticks and no table (or a table and one stick), broke it on the way down and dug
+//! deepslate by hand to the cap.
+//!
+//! On a hand-built world: stone to y 63, air from y 64, chunks -4 to 4; an oak log stands on the
+//! stone at L (6, 64, 0), seen from the feet at (0.5, 64, 0.5). No lava anywhere, so no site.
+
+use std::sync::Arc;
+
+use data::{BlockKind, ItemKind};
+use protocol::S2c;
+use protocol::chunk::{Column, Paletted, Section};
+use world::{Event, World};
+
+const L: (i32, i32, i32) = (6, 64, 0);
+
+fn state(k: BlockKind) -> u32 {
+    k.info().map(|i| i.default_state).unwrap_or(0)
+}
+
+fn section(k: BlockKind) -> Section {
+    Section {
+        block_count: if k == BlockKind::Air { 0 } else { 4096 },
+        fluid_count: 0,
+        blocks: Paletted::Single(state(k)),
+        biomes: Paletted::Single(0),
+    }
+}
+
+fn world(log: bool) -> World {
+    let mut sections = vec![section(BlockKind::Stone); 4];
+    sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
+    let col = Arc::new(Column { min_y: 0, sections });
+    let mut w = World::new();
+    w.step(&Event::Packet(S2c::Login {
+        entity_id: 1,
+        view_distance: 8,
+        simulation_distance: 3,
+        dimension_type: 0,
+        dimension: "minecraft:overworld".to_owned(),
+        game_type: 0,
+    }));
+    for x in -4..=4 {
+        for z in -4..=4 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    if log {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: L,
+            state: state(BlockKind::OakLog),
+        }));
+    }
+    let pos = [0.5, 64.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.player.health = Some(20.0);
+    w.player.food = Some(20);
+    w.look_round();
+    // The portal kit, a stone pickaxe with 40 uses left, nine sticks, a plank, stone: b00 of race
+    // 47668462141 lane 2 as its hunt began (no table).
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(91),
+            max_damage: Some(131),
+        },
+    );
+    w.inventory.slots.insert(37, (ItemKind::WaterBucket, 1));
+    w.inventory.slots.insert(38, (ItemKind::Bucket, 1));
+    w.inventory.slots.insert(39, (ItemKind::FlintAndSteel, 1));
+    w.inventory.slots.insert(40, (ItemKind::Cobblestone, 32));
+    w.inventory.slots.insert(9, (ItemKind::Stick, 9));
+    w.inventory.slots.insert(10, (ItemKind::OakPlanks, 1));
+    w.held = 0;
+    w
+}
+
+fn planner() -> plan::Plan {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let table = Arc::new(plan::make::Table::new(&goals).unwrap());
+    plan::Plan::with_table(plan::Aim::Portal, table)
+}
+
+fn notes(p: &plan::Plan) -> Vec<String> {
+    p.events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+/// The budget the hunt counts: the worn pickaxe's 40 uses, and one stone pickaxe's 131 from the
+/// nine sticks and a plank once a table's eight sticks' worth is kept back; with a table held,
+/// five pickaxes' worth.
+#[test]
+fn the_budget_keeps_a_table_back() {
+    let mut w = world(false);
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 131);
+    w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 5 * 131);
+}
+
+/// The fix: short of the hunt's digs with a log in sight, the planner walks to it before any
+/// stairs down, and says so.
+#[test]
+fn short_of_digs_the_hunt_walks_to_wood_first() {
+    let w = world(true);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(&format!("lava hunt: wood walk to {L:?}"))),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("own stairs down")),
+        "{all:#?}"
+    );
+}
+
+/// With the digs held (an iron pickaxe, a table and sticks), the hunt goes down as before, the
+/// log left standing.
+#[test]
+fn with_the_digs_held_the_hunt_goes_down() {
+    let mut w = world(true);
+    w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
+    w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("lava hunt: wood")),
+        "{all:#?}"
+    );
+}
+
+/// With no log in sight, nothing changes: the hunt goes down and no wood note is written.
+#[test]
+fn with_no_wood_in_sight_the_hunt_goes_down() {
+    let w = world(false);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("lava hunt: wood")),
+        "{all:#?}"
+    );
+}

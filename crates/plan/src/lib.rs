@@ -81,6 +81,7 @@ pub mod reserve;
 // <<< G4
 pub mod hold;
 pub mod hunt;
+pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
 // >>> lane seed (gen)
 pub mod lane_seed;
 // <<< lane seed
@@ -7338,6 +7339,10 @@ impl Plan {
         // are counted on the target the hunt heads for (lava-portal wall 5: race 46144128199
         // lane 0 flipped between two targets 308 times while the stalls counted far pools it
         // never headed for, about 50 of them given up unvisited).
+        // fx-ready (#167): no site, so the hunt goes on down; first the wood for its pickaxes.
+        if let Some(t) = self.hunt_wood(w, tick) {
+            return t;
+        }
         let mut hunted = self.hunt_target(w, tick);
         if let Some(body) = w.body
             && let Some(aim) = hunted
