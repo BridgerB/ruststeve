@@ -391,3 +391,48 @@ fn hungry_in_the_huts_walls_by_day_the_bot_digs_out_first() {
     );
 }
 // <<< fx-late
+
+// >>> fx-late: the climb's pickaxes wanted where none can be made (no table held or in reach, no
+// wood): the shaft digs on with what is held (race 47744784468 stood in its shaft 24,000 ticks).
+#[test]
+fn with_no_table_or_wood_the_climb_digs_on_without_a_pickaxe_run() {
+    let mut w = in_rock();
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory
+        .slots
+        .insert(38, (ItemKind::CobbledDeepslate, 64));
+    w.inventory.slots.insert(39, (ItemKind::Stick, 7));
+    w.inventory.slots.insert(9, (ItemKind::EnderEye, 14));
+    w.held = 0;
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = Plan::with_table(Aim::Race, table());
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+        p.take_acts();
+    }
+    let notes: Vec<String> = p.events.iter().map(|e| e.what.clone()).collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("arrival: no pickaxes to make here")),
+        "{notes:?}"
+    );
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.starts_with("home: pickaxes for the climb")),
+        "{notes:?}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("arrival: shaft up from (8, 40, 8)")),
+        "{notes:?}"
+    );
+    assert!(
+        !notes.iter().any(|n| n.contains("the pickaxes first")),
+        "{notes:?}"
+    );
+}
+// <<< fx-late

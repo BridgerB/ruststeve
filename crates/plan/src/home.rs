@@ -3451,7 +3451,13 @@ impl Plan {
         let low = base::reserve_pick_uses(w) < r.climb_pick_uses
             && craft::count(w, ItemKind::Cobblestone) + craft::count(w, ItemKind::CobbledDeepslate)
                 >= 3;
-        if !climbing && low && self.ender.home.pick_runs < r.pick_runs {
+        if !climbing
+            && low
+            && self.ender.home.pick_runs < r.pick_runs
+            // >>> fx-late: a run with no table or wood only waits (race 47744784468).
+            && self.climb_picks_makeable(w, tick, "the climb goes on with what it holds")
+        // <<< fx-late
+        {
             self.ender.home.pick_runs += 1;
             self.base = base::BaseState {
                 steps: base::CLIMB_STEPS.to_vec(),

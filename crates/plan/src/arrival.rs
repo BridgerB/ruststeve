@@ -315,6 +315,9 @@ pub struct Arrival {
     pub food_tried: u8,
     /// Digs of the block over the head before the hand-over.
     pub roof_digs: u32,
+    /// The climb's pickaxes wanted where none can be made (no table held or in reach, no wood
+    /// for one): times found, the first noted (fx-late).
+    pub picks_unmakeable: u32,
 }
 
 /// A shaft straight up.
@@ -764,6 +767,45 @@ impl Plan {
         Some(Task::Dig(Dig::new(w, c, tick)))
     }
 
+    /// Whether the climb's pickaxes can be made where the bot is: a crafting table held or one
+    /// within `TABLE_REACH` of the eye, or wood for one (4 planks). Otherwise the climb's pickaxe
+    /// run only waits (race 47744784468: at (130, 35, -110), 65 stone pickaxe uses left, the shaft
+    /// ended for "the pickaxes first", the run wanted a table, planks and logs, and the bot stood
+    /// in its shaft 24,000 ticks to `no-progress`). The first `false` is noted as `then`'s.
+    pub(crate) fn climb_picks_makeable(&mut self, w: &World, tick: u64, then: &str) -> bool {
+        let Some(body) = w.body else {
+            return false;
+        };
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        let near = self
+            .near_block(w, BlockKind::CraftingTable, tick)
+            .is_some_and(|c| {
+                let p = [
+                    f64::from(c.0) + 0.5,
+                    f64::from(c.1) + 0.5,
+                    f64::from(c.2) + 0.5,
+                ];
+                (0..3).map(|i| (eye[i] - p[i]).powi(2)).sum::<f64>().sqrt() <= TABLE_REACH
+            });
+        let wood = crate::base::planks_held(w) + 4 * crate::base::logs_held(w);
+        if craft::count(w, ItemKind::CraftingTable) > 0 || near || wood >= 4 {
+            return true;
+        }
+        let a = &mut self.ender.home.arrival;
+        a.picks_unmakeable += 1;
+        if a.picks_unmakeable == 1 {
+            self.note(
+                tick,
+                format!("arrival: no pickaxes to make here, {then}"),
+                format!(
+                    "{} stone pickaxe uses; no table held or within {TABLE_REACH}, {wood} planks' worth of wood",
+                    crate::base::reserve_pick_uses(w)
+                ),
+            );
+        }
+        false
+    }
+
     /// On the surface by day, hungry, no prey in view: a far walk of `FOOD_LEG` on the bearing
     /// `food_bearing` reads from what was seen (a turn off it when that has no leg), noted;
     /// `None` after `FOOD_LEGS`.
@@ -1175,6 +1217,9 @@ impl Plan {
                     // ended both pillars at once).
                     && s.stop_at.is_none();
                 // <<< E2
+                // >>> fx-late: only when they can be made here (`climb_picks_makeable`).
+                let low = low && self.climb_picks_makeable(w, tick, "the shaft digs on");
+                // <<< fx-late
                 if low {
                     self.shaft_end(tick, s, feet, "the pickaxes first", false);
                     return None;
