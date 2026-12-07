@@ -3546,6 +3546,31 @@ impl Plan {
                             format!("cut by the water escape; heading {was} turned"),
                         );
                     }
+                    // fx-stall (#231, docs/problems/water-dig.md): a dig whose only stand is in
+                    // the water never finishes (25 times slower afloat) before the water escape
+                    // cuts it, and the escape lands the bot back by the same block. Race
+                    // 47744845996's rs-l00-b12 cut the dig of (-644, 62, -12) 433 times, then
+                    // no-progress. The block is refused as stairs cut into water are. A walk to a
+                    // block (log, ore, stone) cut the same way is the same loop one step earlier
+                    // (#223: race 47744845996's rs-l01-b02 swam toward the coal at
+                    // (-100, 63, -19) 169 times).
+                    let cut_at = if let Task::Dig(d) = &self.task {
+                        Some(("dig", d.target))
+                    } else if let Task::ToLog(walk) = &self.task {
+                        Some(("walk to a block", walk.target))
+                    } else {
+                        None
+                    };
+                    if k == escape::TrapKind::Water
+                        && let Some((what, target)) = cut_at
+                    {
+                        self.refuse(target, tick);
+                        self.note(
+                            tick,
+                            format!("{what} cut by water: refused {target:?}"),
+                            "its way or stand is in the water; the escape cut it".to_owned(),
+                        );
+                    }
                     let mut e = escape::Escape::new(k, w, tick);
                     e.door = door_cell;
                     Some(Task::Escape(Box::new(e)))
