@@ -1820,32 +1820,25 @@ impl Plan {
             } else {
                 shield::kit_row(&held(w))
             };
-            // fx-nether (fortress-search.md wall 21): the crafts need a main slot free, as on the
-            // way home (Q8). Race 47726290416 resumed 8 bots at a fortress with 0 free slots
-            // (1,024 netherrack); each failed 12 plank crafts StaleWindow, and "stuck" ended all 8
-            // runs at tick 1,960.
-            if row.is_some()
-                && self.shield_tasks < SHIELD_TASKS
-                && base::free_slots(w) == 0
-                && w.click.is_none()
-                && w.window.is_none()
-                && w.inventory.carried.is_none()
-                && let Some((slot, kind)) = base::home_free_slot(w)
-            {
-                self.acts.push(world::Act::Click {
-                    slot,
-                    button: 1,
-                    mode: 4,
-                });
-                self.retry_at = tick + RETRY_TICKS;
+            // fx-nether (fortress-search.md wall 21): the crafts need a main slot free. Race
+            // 47726290416 resumed 8 bots at a fortress with 0 free slots (1,024 netherrack); each
+            // failed 12 plank crafts StaleWindow, and "stuck" ended all 8 runs at tick 1,960. A
+            // stack dropped to free one (Q8's way home) was picked up again where the bot stood
+            // and dropped again every choice (race 47732269469 b00, 2,000 ticks), so with no slot
+            // free the shield is given up and the leg goes on.
+            let full = row.is_some() && base::free_slots(w) == 0;
+            if full {
+                self.travel.shield_full += 1;
                 self.note(
                     tick,
-                    format!("shield: a main slot freed: drop {kind:?} from slot {slot}"),
-                    "no main slot free before the shield's crafts".to_owned(),
+                    "shield given up: no main slot free".to_owned(),
+                    format!(
+                        "after {} shield tasks; the crafts would fail StaleWindow",
+                        self.shield_tasks
+                    ),
                 );
-                return Some(Task::Idle);
             }
-            if row.is_some() && self.shield_tasks < SHIELD_TASKS {
+            if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
                 if self.shield_tasks == 1 {
                     self.note(
@@ -5125,21 +5118,8 @@ impl Plan {
         if let Some(t) = self.explore_walk(w, tick, "no spawner and no unvisited bricks in view") {
             return t;
         }
-        // fx-nether (fortress-search.md wall 21): the breaches spent and no explore walk; the
-        // search tunnel cuts its own way. Race 47726287562 rs-l00-b07 spent its 48 breaches by
-        // 24,380 and then chose nothing, 15,600 ticks to the cap, writing no note.
-        if let Some(t) = self.explore_tunnel(w, tick, "no spawner, no brick to breach, no walk") {
-            self.travel.last_tunnels += 1;
-            self.note(
-                tick,
-                "fortress search: the search tunnel, nothing else left".to_owned(),
-                format!(
-                    "breaches {} of {}; tunnel {} in the run",
-                    self.travel.breaches,
-                    fortress_breach::BREACHES,
-                    self.travel.last_tunnels
-                ),
-            );
+        // fx-nether (fortress-search.md wall 21): nothing else left, the search tunnel.
+        if let Some(t) = self.last_resort_tunnel(w, tick) {
             return t;
         }
         self.failed_in_row += 1;

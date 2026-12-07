@@ -88,4 +88,24 @@ impl Plan {
         );
         Some(task)
     }
+
+    /// fx-nether (fortress-search.md wall 21): the spawner search's last resort, after the
+    /// breaches are spent, every brick seen stood near and no explore walk: the search tunnel.
+    /// Race 47726287562 rs-l00-b07 spent its 48 breaches by 24,380 and then chose nothing,
+    /// 15,600 ticks to the cap, writing no note. `None` when the tunnel has no way either.
+    pub fn last_resort_tunnel(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let t = self.explore_tunnel(w, tick, "no spawner, no brick to breach, no walk")?;
+        self.travel.last_tunnels += 1;
+        self.note(
+            tick,
+            "fortress search: the search tunnel, nothing else left".to_owned(),
+            format!(
+                "breaches {} of {}; tunnel {} in the run",
+                self.travel.breaches,
+                crate::fortress_breach::BREACHES,
+                self.travel.last_tunnels
+            ),
+        );
+        Some(t)
+    }
 }

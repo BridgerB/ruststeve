@@ -680,12 +680,12 @@ fn breaches_from_one_place_refuse_the_brick_s_area() {
     );
 }
 
-/// fx-nether, fortress-search.md wall 21 (race 47726290416): a bot resumed at a fortress with
-/// every main slot full (netherrack) and the iron and wood of one shield. The shield's first
-/// craft would fail StaleWindow with no slot for its result; a stack of the Nether's blocks is
-/// dropped first.
+/// fx-nether, fortress-search.md wall 21 (races 47726290416 and 47732269469): a bot resumed at a
+/// fortress with every main slot full (netherrack) and the iron and wood of one shield. The
+/// shield's crafts would fail StaleWindow with no slot for a result, and a stack dropped is picked
+/// up again where the bot stands: the shield is given up, no craft begun, nothing dropped.
 #[test]
-fn a_full_pack_drops_netherrack_before_the_shield() {
+fn a_full_pack_gives_up_the_shield() {
     let s = Stage::over((-8, 8), (-8, 8), 59, 70);
     let mut w = load(&s, [0.5, 60.0, 0.5]);
     for slot in 9..=44 {
@@ -708,25 +708,25 @@ fn a_full_pack_drops_netherrack_before_the_shield() {
     let n = notes(&p);
     assert!(
         n.iter()
-            .any(|n| n.starts_with("shield: a main slot freed: drop Netherrack from slot")),
+            .any(|n| n.starts_with("shield given up: no main slot free")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.shield_full, 1, "{n:#?}");
+    assert!(
+        !n.iter().any(|n| n.starts_with("make a shield here")),
         "{n:#?}"
     );
     assert!(
-        acts.iter().any(|a| matches!(
-            a,
-            world::Act::Click {
-                button: 1,
-                mode: 4,
-                ..
-            }
-        )),
+        !acts
+            .iter()
+            .any(|a| matches!(a, world::Act::Click { mode: 4, .. })),
         "{acts:?}"
     );
 }
 
 /// fx-nether, fortress-search.md wall 21 (race 47726287562 rs-l00-b07): the breaches spent, every
-/// brick seen stood near, and no explore walk out of a pocket in rock: the search tunnel, never
-/// an idle to the cap.
+/// brick seen stood near, and (in the race) no explore walk: the last resort cuts the search
+/// tunnel from a pocket in rock, never an idle to the cap.
 #[test]
 fn with_nothing_else_left_the_search_tunnel_is_cut() {
     let mut s = Stage::over((-8, 24), (-8, 8), 200, 100);
@@ -736,9 +736,9 @@ fn with_nothing_else_left_the_search_tunnel_is_cut() {
     give(&mut w, 36, ItemKind::StonePickaxe, 1);
     let mut p = searcher();
     p.travel.breaches = plan::fortress_breach::BREACHES;
-    let t = p.spawner_task(&w, 0);
+    let t = p.last_resort_tunnel(&w, 0);
     let n = notes(&p);
-    assert!(!matches!(t, Task::Idle), "{t:?} {n:#?}");
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
     assert!(
         n.iter()
             .any(|n| n.starts_with("fortress search: the search tunnel, nothing else left")),

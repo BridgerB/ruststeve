@@ -647,6 +647,9 @@ pub struct Travel {
     pub corridor_unsticks: u32,
     #[serde(default)]
     pub breach_stuck: crate::explore_stuck::Stuck,
+    /// Nether shields given up for a full pack (wall 21).
+    #[serde(default)]
+    pub shield_full: u32,
     /// The search tunnel taken when the spawner search has nothing else (wall 21).
     #[serde(default)]
     pub last_tunnels: u32,
