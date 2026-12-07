@@ -373,10 +373,11 @@ fn pinned_under_a_seal_the_step_is_dug_and_the_column_swum_up() {
         ((0, 56, 1), BlockKind::Water),
         ((0, 57, 1), BlockKind::Water),
         ((0, 58, 1), BlockKind::Water),
-        ((0, 59, 1), BlockKind::Air),
-        ((0, 58, 2), BlockKind::Air),
-        ((0, 59, 2), BlockKind::Air),
     ]);
+    // Over the column and the bank the cave is open (the race's grid: air from y 1 up, grass
+    // beside), here up through the grass to the sky.
+    set.extend(cells(0..=0, 59..=63, 1..=1, BlockKind::Air));
+    set.extend(cells(0..=0, 58..=63, 2..=2, BlockKind::Air));
     // Level 1: filled to 7/9, the eyes of a body afloat on it just out, as the race's were.
     let flowing = BlockKind::Water.info().unwrap().first_state + 1;
     let e = escape_states(
