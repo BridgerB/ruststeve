@@ -6,7 +6,7 @@ tags: [replay, why, recording, debugging]
 aliases: [seen binary, replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
 lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@e95729f7
+verifiedAgainst: ruststeve@2c1fbb30
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"

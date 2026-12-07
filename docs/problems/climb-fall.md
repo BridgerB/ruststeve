@@ -27,7 +27,7 @@ Nothing linked a fall to the target that caused it. A climb walk ended Done or N
 
 ## Fix
 
-`Plan::climb_fall` (crates/plan/src/iron.rs), run every tick before the task: a fall hit within `CLIMB_FALL_TICKS` (400) of a log walk on a route that climbs, while the task is that walk or a dig of a log, ends the task and puts the log's area (`AREA_RADIUS`) in `dangers` for the run (a relocation clears refused areas, not dangers). Ledger note `climb fell: log area refused for good`; counted in `IronCounts::climb_falls`. Test: `iron_search::a_fall_from_a_logs_climb_refuses_its_area_for_the_run`.
+`Plan::climb_fall` (crates/plan/src/iron.rs), run every tick before the task: a fall hit within `CLIMB_FALL_TICKS` (400) of a log walk on a route that climbs, while the task is that walk or a dig of a log, ends the task and refused the log area for the run (first a sphere in `dangers`; since 5016fd32 the trunk column, see below). Ledger note `climb fell: log area refused for good`; counted in `IronCounts::climb_falls`. Test: `iron_search::a_fall_from_a_logs_climb_refuses_its_area_for_the_run`.
 
 Not changed: the dig still holds no sneak on a vine. That would keep the body on the vine, but whether the falls were the body sliding off or the vine breaking with the log it hung on is not read yet.
 
