@@ -60,3 +60,10 @@ With two creepers near, the retreat runs from the nearer; on #200's snapshot (be
 
 ### The fix
 A retreat whose foe is never-fought turns to another seen never-fought foe within `flee_radius` that is `NEARER_BY` (1 block) nearer (defend.rs, after L4's turn). Note "defend turned to the nearer <kind> <id> at <d> from <kind> <id> at <d>". Test `a_retreat_turns_to_a_nearer_creeper` (crates/plan/tests/retreat_path.rs).
+
+### Judged (Dec 7): held back
+- Main 59de0553 on the snapshot, race 47819355316: 0/8 creeper deaths (6 cap, zombie 1, skeleton 1); #200 closed by the non-reproduction rule.
+- Fix e476c5e7, race 47837185590: 8/8 cap, no deaths; the turn fired 0 times (two creepers inside a block of each other's reach is rare).
+- Replan probe 47849174774 on rs-l04-b00's recording at 98,040 (open loop, the mobs still): the turn fires (step 25: to 32245 at 7.9 from 32242 at 11.0), then turns back 16 steps later (to 32242 at 8.0 from 32245 at 11.0). Between two creepers on opposite sides a retreat from the nearer alternates its way; main's planner ran straight from 32242 to 17.8.
+- No count in a race and a flip in the probe: not shipped.
+- Next lead: the away step and the straight way judged against every seen never-fought foe within `flee_radius` (the gain from the nearest of them), so one retreat way serves both, with no turn.
