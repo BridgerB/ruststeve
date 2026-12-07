@@ -145,6 +145,7 @@ pub mod strike;
 // >>> stronghold (Q4, issue 19f)
 pub mod stronghold;
 // <<< stronghold
+pub mod toss; // fx-gear (#207): a junk drop thrown clear of the feet
 pub mod tunnel;
 // >>> 76 (volley)
 pub mod volley;
@@ -1299,6 +1300,9 @@ pub struct Plan {
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
+    /// fx-gear (#207): a junk drop's click held one tick for its look (`toss`).
+    #[serde(default)]
+    pub toss: Option<toss::Held>,
 }
 
 impl Plan {
@@ -1539,6 +1543,7 @@ impl Plan {
             // <<< seeded (gen)
             beds: bed::Beds::default(), // beds (79)
             acts: Vec::new(),
+            toss: None,
         }
     }
 
@@ -1642,6 +1647,8 @@ impl Plan {
         self.pick_watch(w);
         // <<< iron pickaxe
         self.count_repickup(w);
+        // fx-gear (#207): a drop's click waits a tick for a look along an open heading.
+        let c = self.toss_gate(w, c);
         // >>> pumpkin (issue 80c): the switch off on every tick; `equip` rarely runs in the End.
         self.pumpkin_switch_off(w, w.session.server_ticks);
         // <<< pumpkin
