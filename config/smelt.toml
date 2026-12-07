@@ -1,0 +1,16 @@
+# The fan (fx-gear, plan::fan, docs/problems/gear-smelt.md): one batch over several furnaces at
+# hand. A furnace cooks one item at a time, 200 ticks each (the smelting recipes' cookingtime,
+# data::generated::recipes::SMELTING); a bot gearing up smelts 22 raw iron (config/goals.toml
+# gear's wants) and before the fan stood at one furnace for all of them: 4,400 to 5,500 ticks of
+# every gearing bot in wide race 47722087854 (5e97f667), the leg's median 27,420.
+#
+# Mirrored as plan::smelt::FAN_MAX and FAN_MIN_SHARE (the core reads no files);
+# `the_fan_is_config_smelt_toml` holds them equal.
+[fan]
+# Furnaces a batch is split over. Three stand round a bot within reach of one spot (the place
+# task puts each beside the feet), and the fuel's waste is at most a coal a furnace more than one
+# furnace burns: race 47722087854's bots held 4 to 7 coal at most iron smelts.
+max = 3
+# The least share a furnace takes. A share of 3 saves 600 ticks of the wait for a place of about
+# 40 ticks and a part-burned coal (8 items a coal); a smaller one is not worth its furnace.
+min_share = 3
