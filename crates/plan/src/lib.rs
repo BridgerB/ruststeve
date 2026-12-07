@@ -4063,13 +4063,15 @@ impl Plan {
         // A kind that came back after its drop is held back (`junk_watch`, `junk_now`).
         self.junk_watch(w, tick);
         let walking = matches!(self.task, Task::Explore(_));
+        // fx-late: the junk with no hold, for a kept item on the cursor (below).
+        let junk_all = junk.clone();
         let junk = stronghold::junk_now(&junk, &self.stronghold.junk_held, tick, walking);
         // In a hut nothing is dropped: a drop lands inside and comes back (Q7's race
         // 45741154601); its blocks are the hut's walls instead (`overland_hut_step`).
-        let junk = if self.overland.hut.is_some() {
-            Vec::new()
+        let (junk, junk_all) = if self.overland.hut.is_some() {
+            (Vec::new(), Vec::new())
         } else {
-            junk
+            (junk, junk_all)
         };
         // <<< overland and stronghold
         // Wall 28 (potions.md): the full pack's wait in `nether_task` asks this, the drop the
@@ -4098,10 +4100,29 @@ impl Plan {
         }
         // A stack on the cursor and no slot for it: out it goes if it is junk, else onto a junk
         // stack's slot, which comes back on the cursor for the next look (blaze.md wall 21).
+        // fx-late: a kept item on the cursor (one not junk at all) may take a held-back junk
+        // stack's slot; the hold is for junk churn, never for a pickaxe left on the cursor (race
+        // 47789545520 lane 0: a stone pickaxe crafted into a full pack of held-back junk stayed
+        // on the cursor for 19,000 ticks, and no dig of the climb finished).
+        let kept_on_cursor = w
+            .inventory
+            .carried
+            .is_some_and(|(k, _)| !junk_all.iter().any(|(j, _)| *j == k));
+        let cursor_junk = if kept_on_cursor { &junk_all } else { &junk };
         if w.click.is_none()
             && let Some(slot) =
-                cursor_step_by(&w.inventory.slots, w.inventory.carried, &junk, &rank)
+                cursor_step_by(&w.inventory.slots, w.inventory.carried, cursor_junk, &rank)
         {
+            if let Some((k, _)) = w.inventory.slots.get(&slot).copied()
+                && !junk.iter().any(|(j, _)| *j == k)
+                && let Some((c, _)) = w.inventory.carried
+            {
+                self.note(
+                    tick,
+                    format!("cursor: a held-back {k:?}'s slot taken for {c:?}"),
+                    format!("slot {slot}; a kept item on the cursor outranks the junk's hold"),
+                );
+            }
             self.equip_at = tick + EQUIP_TICKS;
             self.acts.push(world::Act::Click {
                 slot,

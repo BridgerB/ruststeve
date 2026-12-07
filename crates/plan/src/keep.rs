@@ -853,6 +853,38 @@ mod tests {
         );
     }
 
+    /// A kept item on the cursor takes a held-back junk stack's slot (race 47789545520 lane 0:
+    /// a stone pickaxe on the cursor over a full pack of held-back junk for 19,000 ticks); held
+    /// junk on the cursor is not swapped in for it.
+    #[test]
+    fn a_pickaxe_on_the_cursor_takes_a_held_back_junk_slot() {
+        let mut p = Plan::with_table(crate::Aim::Race, Arc::new(goals_table()));
+        let mut w = World::new();
+        w.inventory.slots = full_of_buckets();
+        for s in 9..=12 {
+            w.inventory.slots.insert(s, (Granite, 64));
+        }
+        w.inventory.carried = Some((data::ItemKind::StonePickaxe, 1));
+        p.stronghold.junk_held = vec![(Granite, 10_000)];
+        p.equip(&w, 100);
+        let acts = p.take_acts();
+        assert!(
+            acts.iter().any(|a| matches!(
+                a,
+                world::Act::Click { slot, button: 0, mode: 0 } if (9..=12).contains(slot)
+            )),
+            "{acts:?} {:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+        assert!(
+            p.events.iter().any(|e| e
+                .what
+                .starts_with("cursor: a held-back Granite's slot taken")),
+            "{:?}",
+            p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+        );
+    }
+
     /// The way home's free slot passes over held-back kinds too (race 47789545520 lane 1: 1,157
     /// netherrack and other drops picked up again): the next biggest Nether stack, or none.
     #[test]
