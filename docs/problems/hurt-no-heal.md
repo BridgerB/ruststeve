@@ -31,3 +31,5 @@ Race 47778094173 `rs-l03-b04`, tick 38,040, 1.7 health, food 15, killed by a ske
 
 ### The narrower trip (Dec 7)
 A trip for the health alone (`hurt_only` in `food_leg`) takes only food in reach: a hunt cover within `starving_radius` (48) or crops seen, never `explore_walk`; and it makes no walk while a shooter sees the bot (`cover::unsafe_to_work`), noted once a hold ("food: hurt, held (shooter)"). Test `a_trip_for_the_health_takes_only_food_in_reach`. A hungry trip is unchanged.
+- Narrow trip ea384c65, race 47846066873: 1/8 deaths (a skeleton arrow, rs-l00-b00, no firing). The one hurt-only bot (rs-l01-b01, 85 rows at 4.9 health) fired twice, was held by a spawner within 18 ("food: hurt, held"), found no food in reach in four looks, and ended no-progress idle at 4.9. Safe, but no food is in reach on this badlands world, so no gain: not shipped.
+- What would move it: food never running out before the mining leg (a reserve kept from the surface: `food_reserve`, `provisioning`), not a trip once hurt. The food plan's owner's, not combat's.
