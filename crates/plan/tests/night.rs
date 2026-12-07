@@ -496,7 +496,9 @@ fn kit_world(day_time: i64) -> World {
 /// the night is not mined: held back, noted once a night.
 #[test]
 fn the_kit_stocking_is_not_mined_at_night() {
-    let w = kit_world(11_800);
+    // Raw meat held: the stocking is at its cook, whose fuel is the wood gather the night meets.
+    let mut w = kit_world(11_800);
+    w.inventory.slots.insert(12, (ItemKind::Mutton, 4));
     let mut p = race_plan();
     for t in 0..20 {
         let mut w = w.clone();
