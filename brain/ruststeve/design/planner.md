@@ -5,8 +5,8 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@c5ec767e clojurecraft@be85a92
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@e95729f7 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -113,3 +113,7 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 - **The exit outranks the End's rows** (issue 80, `docs/problems/end-clutch.md`): with the dragon seen dead (`DragonState::dead` or `World::dragon_dead`) and the run not won, `end_task` begins the fight first ("exit: the dragon dead, the exit first"), so its `Want::Exit` walks into the portal ahead of E3's and E4's rows; and the fight never hands back on its `FIGHT_TICKS` clock then ("dragon fight kept past its clock: the dragon dead", once each `FIGHT_TICKS`). Race 46221357439 lane 0 killed the dragon at 38,940, the clock handed back at 39,140 inside the wait for the portal, and "end: up a pillar" held it to NoProgress.
 - **No press off a ledge** (issue 80, `docs/problems/end-clutch.md`): `dragon::press_out`, the press straight out of a breath cloud, takes a way open and floored (`dragon::floored`: a solid block within `PRESS_DROP` 3 under the feet's level at each block out to `PRESS_AHEAD`); with none it presses crouched, which stops at the edge, and recovery notes "recover: press held at the edge at …" (race 46194819983 lane 3 was pressed off a ledge under the island into the void).
 - **The bow line** (issue 20, E8, [[end-bow]]): `Plan::bow_step` drives a shot in hand from `step_inner` while no task runs, ahead of the pillar's driver `spikes_step`; `Plan::bow_task` is asked first at E3's crystal hand-offs ([[end-island]]).
+
+## fx-stall (Dec 7): a crown's routes and a window left open
+
+The log choice refuses a dig walk whose route ran out of ground short of reach (`Walk::enclosed_short`), as the mine and iron choices already did: "log walk refused: enclosed short of". `Walk::route_now` admits any route with waypoints for an `Arrive::Goal` walk, so three jungle bots on a crown over bamboo (race 47695350599, #192) began 240 log walks each that failed NoPath within 20 ticks, and the canopy choice after the loop was never reached. A place closes a window left open before it steps ("place: a window left open closed"): every hand-swap waits while a window is open (`hold::toward`), and a furnace left open by a cut smelt collect stalled a table's place 1,200 ticks at a time (#195). Both in `docs/problems/stall-band.md`.

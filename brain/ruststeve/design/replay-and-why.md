@@ -5,8 +5,8 @@ type: how-to
 tags: [replay, why, recording, debugging]
 aliases: [seen binary, replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@201dfcf
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@e95729f7
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
@@ -31,6 +31,8 @@ related:
 - A run resumed from a snapshot starts with the snapshot's memory, which no event carries: the bot writes that world as a checkpoint before the first event and `Folder::take_start` begins the fold from it. An older resumed recording, whose first checkpoint differs from the fold in the memory alone, is taken as the truth and said so, not counted a mismatch.
 - A checkpoint that differs is counted once: the fold goes on from the recorded world.
 - The binary reads a record at a time (`replay::verify_stream`): it holds the records from one checkpoint to the next and one world, and folds again from the last checkpoint only, so a five-hour recording (250 worlds) needs the memory of one. `replay::verify` over a whole slice (two refolds) is kept for tests.
+
+`why` prints, under the player line, the window open, the click in flight (clicks sent and answered), the cursor and the held slot (fx-stall #195): every hand-swap waits while a window is open, and a place that stalls with no note is read from that line.
 
 ## Asking the planner again: replan (issue 16, wall 6)
 - `cargo run -q --release -p replay --bin replan -- <file.rsr> --at <ticks> --route x,y,z [--range 2] [--nodes 6000] [--force]`: `plan::path::plan` from the bot's feet to within `--range` of the cell (0 is the cell itself): how it ended, waypoints, cost, nodes; whether the feet's cell is a start and why not; when it did not arrive, the moves the route's end has and each cell beside it nearer the goal that no move enters, with the reason (no floor and what is under, the block and class in the feet or head cell, lava beside and where).
