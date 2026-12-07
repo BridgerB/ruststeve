@@ -22,5 +22,5 @@ Tests: `crates/bot/tests/footwork.rs` `a_knock_before_the_first_dig_begins_the_s
 ## Done
 On #171's snapshot (race-47819125662 lane-0, stone_pickaxe), 8+ bots an arm, main vs the fix: fewer zombie deaths, the new notes counted, no stage lost.
 
-## Judged
-(pending)
+## Judged (Dec 7, not shipped yet)
+Before (main c152ddb2, and main with #178's creeper turn, which never fired): 24 bots on #171's snapshots, 47893158044 (lane-0) 1 zombie death; 47898035428 (lane-1) 1 creeper; 47898044740 (lane-1) 1 zombie, 1 cave spider, and 5 dig-ins in two bots, every one failed on the knock ("the feet left the shaft", rs-l00-b00 24340/24520, rs-l00-b01 6140/6500/10080). After (7d23248f): 32 bots, 47898028861 (lane-0) 1 zombie death; 47900831432, 47914544184, 47914528675 (lane-1) 1 skeleton, 0 zombie. No dig-in began in any fix bot, so the new paths fired 0 times: the arms cannot attribute anything to the fix. Replan probes (47910387846) cannot judge it either: replan is open loop, no mob strikes the body, so no knock happens. The mechanism is proven only by the unit tests.
