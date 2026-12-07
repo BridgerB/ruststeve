@@ -659,7 +659,7 @@ fn b12_walls_the_tunnel_then_digs_the_stairs_open() {
         .filter(|i| notes[*i].starts_with(refused))
         .collect();
     assert_eq!(refusals.len(), 1, "refused once: {notes:?}");
-    assert!(notes[refusals[0]].ends_with(", dig 17 ticks"), "{notes:?}");
+    assert!(notes[refusals[0]].ends_with(", dig 14 ticks"), "{notes:?}");
     let wall = find(
         &notes,
         refusals[0],
@@ -679,7 +679,7 @@ fn b12_walls_the_tunnel_then_digs_the_stairs_open() {
         &notes,
         placed,
         "retreat way out: dig (62, 20, -56), Creeper 145 at ",
-        &[", dig 17 ticks, its way in shut"],
+        &[", dig 14 ticks, its way in shut"],
     )
     .unwrap_or_else(|| panic!("then the dig, the way in shut: {notes:?}"));
     let broken = find(

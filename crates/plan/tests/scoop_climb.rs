@@ -151,3 +151,54 @@ fn under_the_open_sky_the_scoop_does_not_climb() {
     assert_eq!(climbed(&p), 0, "{:#?}", notes(&p));
     assert!(!matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
 }
+
+/// The wall's bot under rock with its 8 ways up spent `spent_at` (#193).
+fn spent(spent_at: (i32, i32, i32)) -> (Plan, World) {
+    let mut w = world([8.5, 13.0, 8.5]);
+    for y in 13..=14 {
+        set(&mut w, (8, y, 8), BlockKind::Air);
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.surface_tries = 8;
+    p.surface_spent_at = Some(spent_at);
+    (p, w)
+}
+
+#[test]
+fn ways_up_spent_elsewhere_are_tried_again_here() {
+    // Race 47695350599's rs-l00-b01 spent its 8 at (96, 36, 162) and explored at y 10, 40 to
+    // 90 blocks off, for 25,000 ticks with no climb tried again.
+    let (mut p, mut w) = spent((8, 13, 8 + plan::SURFACE_PLACE_SPAN));
+    run(&mut p, &mut w, 100, 3);
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "surface: tries again from a new place"),
+        "{:#?}",
+        notes(&p)
+    );
+    assert!(climbed(&p) >= 1, "{:#?}", notes(&p));
+    assert!(matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
+}
+
+#[test]
+fn ways_up_spent_here_are_not_tried_again() {
+    let (mut p, mut w) = spent((8, 13, 10));
+    run(&mut p, &mut w, 100, 3);
+    assert_eq!(climbed(&p), 0, "{:#?}", notes(&p));
+    assert!(
+        !p.events
+            .iter()
+            .any(|e| e.what == "surface: tries again from a new place"),
+        "{:#?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn a_place_is_new_at_the_span_on_any_axis() {
+    let at = (96, 36, 162);
+    assert!(!plan::surface_place_new(at, (100, 30, 170)));
+    assert!(plan::surface_place_new(at, (96, 10, 162)));
+    assert!(plan::surface_place_new(at, (55, 10, 247)));
+}
