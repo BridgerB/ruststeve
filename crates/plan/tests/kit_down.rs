@@ -364,11 +364,11 @@ fn own_way_records_the_climb_from_the_room_and_its_top() {
         notes(&p)
     );
     // Out under the sky on the rock's top (the stage's ceiling opened over the column): the top
-    // is where the climb came out.
+    // is where the climb came out (within `OWN_JUMP` of the last point, as a climb is).
     for y in 64..=120 {
-        set(&mut w, (1600, y, -21), BlockKind::Air);
+        set(&mut w, (1606, y, -21), BlockKind::Air);
     }
-    teleport(&mut w, [1600.5, 64.0, -20.5]);
+    teleport(&mut w, [1606.5, 64.0, -20.5]);
     let _ = p.end_portal_task(&w, 200);
     assert_eq!(
         count(&p, "end kit: own way's top at"),
@@ -376,7 +376,7 @@ fn own_way_records_the_climb_from_the_room_and_its_top() {
         "{:#?}",
         notes(&p)
     );
-    assert_eq!(p.end_portal.own_top, Some((1600, 64, -21)));
+    assert_eq!(p.end_portal.own_top, Some((1606, 64, -21)));
 }
 
 #[test]
