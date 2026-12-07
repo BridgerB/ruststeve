@@ -398,6 +398,10 @@ pub struct Escape {
     /// over (ready-escape.md wall 1): counted in the report, the first noted.
     #[serde(default)]
     pub plant_banks: u32,
+    /// Wall cells dug toward a refused bank with open space behind them (ready-escape.md wall 2):
+    /// counted in the report, each noted.
+    #[serde(default)]
+    pub doors: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -477,6 +481,46 @@ pub fn corner_head(
         .find_map(|(c, away)| {
             let head = (c.0, c.1 + 1, c.2);
             (!full_at(c) && full_at(head) && !holds_back(head, away)).then_some(head)
+        })
+}
+
+/// Ready-escape wall 2: a cardinal wall beside the feet toward `target`, one cell thick with open
+/// space behind it at the feet's height, the larger step first: its head-height cell, then its
+/// feet's, whichever is full first. The shore gear snapshot held bots 13,000 to 22,700 ticks in a
+/// pocket at (-57, 35, 390) whose diagonal wall cell had the lake on top, so `in_the_way` refused
+/// it and every bank with it, while the dry cave was one stone block west. Never a cell holding
+/// water back, never with water or lava past it (`open_past` says the far cell is neither).
+pub fn wall_door(
+    feet: Cell,
+    target: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    open_past: impl Fn(Cell) -> bool,
+    holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    let (dx, dz) = (target.0 - x, target.2 - z);
+    let (sx, sz) = (dx.signum(), dz.signum());
+    let steps = if dx.abs() >= dz.abs() {
+        [(sx, 0), (0, sz)]
+    } else {
+        [(0, sz), (sx, 0)]
+    };
+    steps
+        .into_iter()
+        .filter(|s| *s != (0, 0))
+        .find_map(|(ax, az)| {
+            let foot = (x + ax, y, z + az);
+            let head = (x + ax, y + 1, z + az);
+            let past = (x + 2 * ax, y, z + 2 * az);
+            let past_head = (x + 2 * ax, y + 1, z + 2 * az);
+            let away = (ax, 0, az);
+            let ok = (full_at(foot) || full_at(head))
+                && !full_at(past)
+                && open_past(past)
+                && open_past(past_head)
+                && !holds_back(foot, away)
+                && !holds_back(head, away);
+            ok.then(|| if full_at(head) { head } else { foot })
         })
 }
 
@@ -592,6 +636,7 @@ impl Escape {
             sealed: 0,
             notes: Vec::new(),
             plant_banks: 0,
+            doors: 0,
         }
     }
 
@@ -728,7 +773,7 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks, {} seagrass banks passed over; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks, {} seagrass banks passed over, {} wall doors; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
@@ -738,6 +783,7 @@ impl Escape {
             self.rises,
             self.sealed,
             self.plant_banks,
+            self.doors,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -1077,6 +1123,25 @@ impl Escape {
                     }
                     self.start_dig(w, cell, tick);
                 }
+                None if self.kind == TrapKind::Water
+                    && let Some(cell) = wall_door(
+                        feet,
+                        target,
+                        |c| full(kind_at(w, c)),
+                        |c| !is_water(w, c) && !is_lava(w, c),
+                        |c, away| holds_back_water(w, c, away),
+                    ) =>
+                {
+                    self.doors += 1;
+                    self.notes.push((
+                        format!("escape: wall door dug at {cell:?}"),
+                        format!(
+                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}, nothing else in the way; door {}",
+                            self.doors
+                        ),
+                    ));
+                    self.start_dig(w, cell, tick);
+                }
                 Some(_) | None => {
                     self.refused.push(target);
                     self.trail(
@@ -1263,6 +1328,43 @@ mod fill_tests {
             None
         );
         assert_eq!(corner_head((13, 31, 2), (16, 31, 2), full, dry), None);
+    }
+
+    /// Ready-escape wall 2 (race 47808102153 lane 0 bot 2, `why` at 28400, probe 47842992192): feet
+    /// in water at (-57, 35, 390), the bank (-64, 35, 386) north-west. West, (-58, 35, 390) and
+    /// (-58, 36, 390) are stone with the dry cave's air at (-59, 35, 390): the head's cell is dug
+    /// first, then the feet's, then nothing (the way is open). North, (-57, 35, 389) has stone
+    /// behind it: no door. Water past the wall, or over it: nothing.
+    #[test]
+    fn a_wall_one_block_thick_with_air_behind_is_dug_through() {
+        let stone = [
+            (-58, 35, 390),
+            (-58, 36, 390),
+            (-59, 36, 390),
+            (-57, 35, 389),
+            (-57, 35, 388),
+            (-57, 36, 389),
+        ];
+        let open = |_: Cell| true;
+        let dry = |_: Cell, _: Cell| false;
+        let feet = (-57, 35, 390);
+        let bank = (-64, 35, 386);
+        let full = |c: Cell| stone.contains(&c);
+        assert_eq!(wall_door(feet, bank, full, open, dry), Some((-58, 36, 390)));
+        let head_dug = |c: Cell| full(c) && c != (-58, 36, 390);
+        assert_eq!(
+            wall_door(feet, bank, head_dug, open, dry),
+            Some((-58, 35, 390))
+        );
+        let both_dug = |c: Cell| head_dug(c) && c != (-58, 35, 390);
+        assert_eq!(wall_door(feet, bank, both_dug, open, dry), None);
+        // Water past the wall: never let in.
+        let wet_past = |c: Cell| c != (-59, 35, 390);
+        assert_eq!(wall_door(feet, bank, full, wet_past, dry), None);
+        assert_eq!(wall_door(feet, bank, full, open, |_, _| true), None);
+        // A wall two thick (stone past it too): no door.
+        let thick = |c: Cell| full(c) || c == (-59, 35, 390);
+        assert_eq!(wall_door(feet, bank, thick, open, dry), None);
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;
