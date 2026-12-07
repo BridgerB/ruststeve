@@ -414,6 +414,10 @@ pub struct Escape {
     /// refused (the first noted; the count in the report).
     #[serde(default)]
     pub sealed: u32,
+    /// Water band (race 47846948085): ticks a seal was passed over, the water over the head a
+    /// still pool's source with air straight up (the first noted).
+    #[serde(default)]
+    pub pools: u32,
     /// Ledger notes ("what", "why") for the planner to write and clear.
     #[serde(default)]
     pub notes: Vec<(String, String)>,
@@ -478,6 +482,14 @@ pub fn corner_head(
             let head = (c.0, c.1 + 1, c.2);
             (!full_at(c) && full_at(head) && !holds_back(head, away)).then_some(head)
         })
+}
+
+/// Water band (race 47846948085): `over` is a water source (level 0, so no pour) with air
+/// straight up through the water from the cell under it: a still pool's column, the way out.
+fn still_pool_over(w: &World, over: Cell) -> bool {
+    w.fluid(over.0, over.1, over.2)
+        .is_some_and(|f| f.level == 0)
+        && crate::end::air_straight_up(w, (over.0, over.1 - 1, over.2))
 }
 
 /// Water band (race 47846948085 lane 0, jungle, all four bots for 20,000 ticks): afloat under a
@@ -618,6 +630,7 @@ impl Escape {
             lids: 0,
             rises: 0,
             sealed: 0,
+            pools: 0,
             notes: Vec::new(),
             plant_banks: 0,
         }
@@ -863,9 +876,26 @@ impl Escape {
         // Water pouring down onto the head (a stair cut into an aquifer): put a held block into
         // the cell over the head, so the shaft drains instead of filling (blaze.md wall 11).
         let over = (feet.0, feet.1 + 2, feet.2);
+        // Water band (race 47846948085, jungle): a still pool's source over the head with air
+        // straight up is the way out, not a pour; sealed, it roofed three bots into the pool for
+        // 21,700 ticks. A flowing cell (a pour) or a source under rock (an aquifer) is sealed.
+        let pool = self.kind == TrapKind::Water
+            && body.eye_in_water
+            && is_water(w, over)
+            && still_pool_over(w, over);
+        if pool {
+            self.pools += 1;
+            if self.pools == 1 {
+                self.notes.push((
+                    format!("escape: no seal under a pool's source at {over:?}"),
+                    format!("air straight up from {feet:?}; the column is the way out"),
+                ));
+            }
+        }
         if self.kind == TrapKind::Water
             && body.eye_in_water
             && is_water(w, over)
+            && !pool
             && self.seals < MAX_SEALS
             && tick.saturating_sub(self.sealed_at) >= SEAL_EVERY_TICKS
             && let Some(item) = SEAL_BLOCKS
