@@ -555,3 +555,126 @@ fn beside_the_face_the_breach_cuts_stairs_up_into_it() {
         "{n:#?}"
     );
 }
+
+/// Bricks recorded as seen with every face open (the corridor test's way of putting them on record).
+fn see_bricks(w: &mut World, cells: &[(i32, i32, i32)]) {
+    for c in cells {
+        let seen = memory::Seen::check(
+            NETHER,
+            *c,
+            data::BlockKind::NetherBricks
+                .info()
+                .map_or(0, |i| i.default_state),
+            [Some(0); 6],
+            Some(memory::sight::Source::Walked),
+        )
+        .unwrap_or_else(|| panic!("seen"));
+        w.memory.record(seen, 1);
+    }
+}
+
+/// fx-nether, fortress-search.md wall 21 (race 47668462141 rs-l03-b01): corridor walks whose
+/// routes are found and never walked. With the explore legs' invariant already stuck, the
+/// spawner search takes the search tunnel before another corridor walk.
+#[test]
+fn stuck_corridor_walks_take_the_search_tunnel_first() {
+    let mut s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    s.bricks((-8, 40), (56, 56), (-1, 1));
+    let mut w = load(&s, [0.5, 57.0, 0.5]);
+    let deck: Vec<_> = (-8..=40)
+        .flat_map(|x| (-1..=1).map(move |z| (x, 56, z)))
+        .collect();
+    see_bricks(&mut w, &deck);
+    let mut p = searcher();
+    for _ in 0..plan::explore_stuck::STUCK_LEGS {
+        p.explore_leg_failed(&w);
+    }
+    let t = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    assert!(!matches!(t, Task::Idle), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("corridor walks stuck: the search tunnel instead")),
+        "{n:#?}"
+    );
+    assert!(
+        !n.iter().any(|n| n.starts_with("walk the fortress to ")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.corridor_unsticks, 1);
+    // Not stuck: the corridor walk as before.
+    let mut p = searcher();
+    let _ = p.spawner_task(&w, 0);
+    let n = notes(&p);
+    assert!(
+        n.iter().any(|n| n.starts_with("walk the fortress to ")),
+        "{n:#?}"
+    );
+    assert_eq!(p.travel.corridor_unsticks, 0);
+}
+
+/// fx-nether, fortress-search.md wall 21 (race 47668462141 rs-l01-b07): a rock pocket under two
+/// bricks side by side at the top of what is seen, the feet stepping between two cells as each
+/// stairs task fails. Each takes its turn as the nearest highest, so `dig_toward`'s one-target
+/// stall count never ends it; the breach's own run does, and the bricks' area is refused.
+#[test]
+fn breaches_from_one_place_refuse_the_brick_s_area() {
+    let mut s = Stage::over((-8, 24), (-8, 8), 200, 100);
+    s.air((-1, 1), (54, 55), (-1, 2));
+    let bricks = [(2, 60, 0), (2, 60, 1)];
+    let worlds: Vec<World> = [[0.5, 54.0, 0.5], [0.5, 54.0, 1.5]]
+        .into_iter()
+        .map(|at| {
+            let mut w = load(&s, at);
+            see_bricks(&mut w, &bricks);
+            give(&mut w, 36, ItemKind::StonePickaxe, 1);
+            w
+        })
+        .collect();
+    let mut p = searcher();
+    let mut targets = std::collections::BTreeSet::new();
+    let mut stalled_at = None;
+    for i in 0..20u64 {
+        let w = &worlds[(i % 2) as usize];
+        let before = p.events.len();
+        let t = p.spawner_task(w, i * 120);
+        let n: Vec<String> = p.events[before..]
+            .iter()
+            .map(|e| format!("{} ({})", e.what, e.why))
+            .collect();
+        if n.iter()
+            .any(|n| n.starts_with("fortress breach: stalled at the brick at"))
+        {
+            stalled_at = Some(i);
+            break;
+        }
+        assert!(matches!(t, Task::Stairs(_)), "call {i}: {t:?} {n:#?}");
+        for b in bricks {
+            if n.iter()
+                .any(|n| n.contains(&format!("fortress breach at {b:?}")))
+            {
+                targets.insert(b);
+            }
+        }
+    }
+    // Both bricks were taken in turn: the alternation the one-target stall count missed.
+    assert_eq!(targets.len(), 2, "{:#?}", notes(&p));
+    let i = stalled_at.unwrap_or_else(|| panic!("never stalled: {:#?}", notes(&p)));
+    assert_eq!(
+        i,
+        u64::from(plan::fortress_breach::BREACH_STALLS),
+        "{:#?}",
+        notes(&p)
+    );
+    // The area is refused: the next choice from the same place breaches neither brick.
+    let before = p.events.len();
+    let _ = p.spawner_task(&worlds[0], 20 * 120);
+    let n: Vec<String> = p.events[before..]
+        .iter()
+        .map(|e| format!("{} ({})", e.what, e.why))
+        .collect();
+    assert!(
+        !n.iter().any(|n| n.contains("toward the fortress breach")),
+        "{n:#?}"
+    );
+}

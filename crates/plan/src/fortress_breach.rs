@@ -22,6 +22,12 @@ pub const BREACH_CHUNKS: i32 = 3;
 /// 31), and each breach opens at least one brick; past this the search explores as before.
 pub const BREACHES: u32 = 48;
 
+/// Breaches begun from about one place (`STUCK_NEAR`) with no brick dug before the brick's area
+/// is refused (wall 21). Twice `STUCK_LEGS`: a climb getting somewhere takes the feet past
+/// `STUCK_NEAR` or digs a brick (which ends the run) well before; rs-l01-b07 began 229 from one
+/// place. A guess, judged by the pair, not measured.
+pub const BREACH_STALLS: u32 = 8;
+
 /// The brick to breach from `bricks` (nearest first, as `world::stage::bricks_near` gives them):
 /// the highest, the nearest of those on a tie.
 pub fn breach_brick(bricks: &[Cell]) -> Option<Cell> {
@@ -57,6 +63,7 @@ impl Plan {
             .sqrt();
         let feet = path::feet_cell(body.pos);
         if d <= crate::walk::REACH {
+            self.travel.breach_stuck.walked();
             self.travel.breaches += 1;
             self.note(
                 tick,
@@ -81,6 +88,27 @@ impl Plan {
             && let Some(t) = self.breach_face(w, &bricks, tick)
         {
             return Some(t);
+        }
+        // Wall 21: breaches begun with the feet staying near where the run of them began and no
+        // brick dug. Two bricks side by side at the top took turns as the nearest highest, so
+        // `dig_toward`'s stall count (one target) began again at each, and race 47668462141
+        // rs-l01-b07 cut "stairs up toward the fortress breach" 229 times at (211, 60, -45) and
+        // (211, 60, -46) from one cell, 30,000 ticks. The area round the brick is refused.
+        self.travel.breach_stuck.failed(body.pos);
+        if self.travel.breach_stuck.legs > BREACH_STALLS {
+            let legs = self.travel.breach_stuck.legs;
+            let for_good = self.stalled_area(brick, tick);
+            self.travel.breach_stuck.walked();
+            self.note(
+                tick,
+                format!("fortress breach: stalled at the brick at {brick:?}, its area refused"),
+                format!(
+                    "{legs} breaches begun with the feet within {} of {feet:?} and no brick dug; \
+                     for good: {for_good}",
+                    crate::explore_stuck::STUCK_NEAR
+                ),
+            );
+            return None;
         }
         let task = self.dig_toward(w, brick, true, ("the fortress breach", &why), tick);
         if task.is_none() {

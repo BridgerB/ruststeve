@@ -641,6 +641,12 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// fx-nether (fortress-search.md wall 21): stuck corridor walks handed to the search tunnel,
+    /// and breaches begun with the feet staying where a run of them began.
+    #[serde(default)]
+    pub corridor_unsticks: u32,
+    #[serde(default)]
+    pub breach_stuck: crate::explore_stuck::Stuck,
     /// `explore_walk`'s legs begun along a quarter (`Plan::explore_ahead`) and its `Afar`
     /// fallbacks (fortress-search.md wall 9).
     #[serde(default)]

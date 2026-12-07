@@ -5004,6 +5004,21 @@ impl Plan {
                 return Task::Idle;
             }
         }
+        // fx-nether (fortress-search.md wall 21): corridor walks whose routes are found and never
+        // walked fail NoProgress with the feet where they were; their tries expire in 600 ticks
+        // and the same three bricks came round for 40,000 ticks (race 47668462141 rs-l03-b01).
+        // The legs' invariant is read before another corridor walk, not only after them.
+        if self.travel.stuck.is_stuck()
+            && let Some(t) = self.unstick_explore(w, tick, "corridor walks stuck, no spawner seen")
+        {
+            self.travel.corridor_unsticks += 1;
+            self.note(
+                tick,
+                "corridor walks stuck: the search tunnel instead".to_owned(),
+                format!("switch {} in the run", self.travel.corridor_unsticks),
+            );
+            return t;
+        }
         // No spawner seen: the fortress's corridors, the nearest brick not yet stood near first.
         // gen-g4 (fortress-search.md wall 7): the feet and the walks' ends count as stood near
         // too; trail marks come every 200 ticks, so corridor walks of 0 to 40 ticks left none
