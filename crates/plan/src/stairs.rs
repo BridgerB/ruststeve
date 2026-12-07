@@ -321,6 +321,23 @@ const SIDES: [(i32, i32, i32); 6] = [
 
 /// Why a stair (or level step) opening `cells` onto a floor at `floor` is refused, if it is.
 pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
+    if let Some(why) = refusal_unfalling(w, cells, floor) {
+        return Some(why);
+    }
+    // Nothing that falls over what is opened: gravel or sand over a dug cell drops into it and
+    // buries the head (five bots suffocated tunnelling: docs/problems/iron-kit.md wall 10).
+    if let Some(top) = cells.iter().max_by_key(|c| c.1) {
+        let over = (top.0, top.1 + 1, top.2);
+        if falls(kind(w, over)) {
+            return Some(format!("falling block over {top:?}"));
+        }
+    }
+    None
+}
+
+/// `refusal` but for a falling block over the cells: for a cell dug that the body never goes into
+/// (a wall dug for a placing's room, fx-stall #197), where what falls in is dug again.
+pub fn refusal_unfalling(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
     for c in cells.iter().chain(std::iter::once(&floor)) {
         if !w
             .columns
@@ -374,14 +391,6 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
         path::classify(w.state_at(BlockPos::new(floor.0, floor.1, floor.2))) == path::Class::Solid;
     if !full(kind(w, floor)) && !stood_on && !short_drop(w, floor) {
         return Some(format!("no floor at {floor:?}"));
-    }
-    // Nothing that falls over what is opened: gravel or sand over a dug cell drops into it and
-    // buries the head (five bots suffocated tunnelling: docs/problems/iron-kit.md wall 10).
-    if let Some(top) = cells.iter().max_by_key(|c| c.1) {
-        let over = (top.0, top.1 + 1, top.2);
-        if falls(kind(w, over)) {
-            return Some(format!("falling block over {top:?}"));
-        }
     }
     None
 }
