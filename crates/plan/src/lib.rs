@@ -1820,6 +1820,31 @@ impl Plan {
             } else {
                 shield::kit_row(&held(w))
             };
+            // fx-nether (fortress-search.md wall 21): the crafts need a main slot free, as on the
+            // way home (Q8). Race 47726290416 resumed 8 bots at a fortress with 0 free slots
+            // (1,024 netherrack); each failed 12 plank crafts StaleWindow, and "stuck" ended all 8
+            // runs at tick 1,960.
+            if row.is_some()
+                && self.shield_tasks < SHIELD_TASKS
+                && base::free_slots(w) == 0
+                && w.click.is_none()
+                && w.window.is_none()
+                && w.inventory.carried.is_none()
+                && let Some((slot, kind)) = base::home_free_slot(w)
+            {
+                self.acts.push(world::Act::Click {
+                    slot,
+                    button: 1,
+                    mode: 4,
+                });
+                self.retry_at = tick + RETRY_TICKS;
+                self.note(
+                    tick,
+                    format!("shield: a main slot freed: drop {kind:?} from slot {slot}"),
+                    "no main slot free before the shield's crafts".to_owned(),
+                );
+                return Some(Task::Idle);
+            }
             if row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
                 if self.shield_tasks == 1 {
