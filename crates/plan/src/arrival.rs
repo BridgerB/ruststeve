@@ -121,22 +121,157 @@ pub const SIDE_REACH: i32 = 3;
 /// 45737410143: "the cursor's SoulSoil put away" 14 times a shaft, nine shafts that never rose).
 /// The planner's own cursor rule waits 100 (`lib.rs`, "cursor put down").
 pub const CURSOR_WAIT: u64 = 100;
-/// Where the walk out for animals heads: the stronghold's `locate` point (1648, -16), known
-/// geography (Bridger's ruling of 2026-11-24; docs/problems/eyes-observe.md), 1,537 east of the
-/// portal over plains (y 65 to 81 for the first 320, then a river, forest). Round the portal and
-/// the old stairs, where issue 16's bots hunted, no animal was in view in 12 looks (race
-/// 45737410143, both lanes, from (112, 65, -73)); fresh land east has them, and the eyes' way is
-/// east too.
-pub const FOOD_POINT: [f64; 2] = [1648.0, -16.0];
+/// Where the walk out for animals heads (fx-late, docs/problems/seeds.md wall 1): no longer the
+/// `typecraft` stronghold's `locate` point (1648, -16), which sent every bot on every seed east.
+/// Round the portal and the old stairs, where issue 16's bots hunted, no animal was in view in 12
+/// looks (race 45737410143, both lanes); fresh land has them. The bearing comes from what the bot
+/// has seen (`food_bearing`): an animal in sight past the hunt's radius, else the compass sector
+/// (`FOOD_SECTORS`) with the most logs on record on ground not yet walked (trees stand on land,
+/// and grass with them), else the sector least walked. It is held while the legs gain ground
+/// from where it was chosen, and turned to the next untried sector when they do not.
+pub const FOOD_SECTORS: u8 = 8;
+/// How far a sign counts for a sector: the overworld's view of 8 to 10 chunks (`view_distance`
+/// at login) is about 160; twice that covers the logs seen on the way out from spawn.
+pub const FOOD_SIGN_REACH: f64 = 320.0;
+/// Legs on a held bearing with no gain of `FOOD_LEG_MIN` in distance from where it was chosen
+/// before it is dropped as tried (the progress invariant, brain/ruststeve/design/progress-
+/// invariants.md): two legs of 48 that gain under 24 are circling a shore or a wall.
+pub const FOOD_STALL_LEGS: u32 = 2;
 /// A leg's length out for animals (the hunt sees prey within `hunt_radius` 24: a leg of 48 looks
 /// over new ground at each end), the shortest leg taken, and the step the target is sought in.
 pub const FOOD_LEG: i32 = 48;
 pub const FOOD_LEG_MIN: i32 = 24;
 pub const FOOD_STEP: i32 = 8;
-/// Legs out for animals at most: 24 of 48 is about 1,150 blocks, most of the way east.
+/// Legs out for animals at most: 24 of 48 is about 1,150 blocks.
 pub const FOOD_LEGS: u32 = 24;
-/// The bearings tried for a leg, off the one to `FOOD_POINT` (degrees).
+/// The bearings tried for a leg, off the held one (degrees).
 const FOOD_TURNS: [f64; 5] = [0.0, 30.0, -30.0, 60.0, -60.0];
+
+/// What the walk for animals reads to choose a bearing, all from what the bot has seen: game
+/// animals in sight (x, z), log cells on record in the overworld (x, z), and the chunk columns
+/// its own trail has walked there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FoodSigns {
+    pub animals: Vec<[f64; 2]>,
+    pub logs: Vec<(i32, i32)>,
+    pub walked: Vec<(i32, i32)>,
+}
+
+/// Why a bearing was chosen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FoodWhy {
+    /// An animal in sight at this distance.
+    Animal(f64),
+    /// The sector with this many logs on record on unwalked ground (and this many walked columns).
+    Logs(u32, u32),
+    /// No log on record: the sector with the fewest walked columns.
+    NewGround(u32),
+}
+
+/// The sector (0 east, counting toward +z in 45-degree steps, as `overland::bearing`) a bearing
+/// falls in.
+pub fn food_sector(deg: f64) -> u8 {
+    let n = f64::from(FOOD_SECTORS);
+    let s = (deg / (360.0 / n)).round().rem_euclid(n);
+    // In 0..8 by the rem_euclid; the cast cannot truncate.
+    s as u8
+}
+
+/// The bearing to walk for animals from `from` (x, z), from what was seen (`FoodSigns`), with
+/// the sectors in the `tried` mask left out while any is untried. The sector and why with it.
+/// Pure: the same signs give the same bearing; ties go to the lowest sector.
+pub fn food_bearing(from: [f64; 2], signs: &FoodSigns, tried: u8) -> (f64, Option<u8>, FoodWhy) {
+    let dist = |p: [f64; 2]| ((p[0] - from[0]).powi(2) + (p[1] - from[1]).powi(2)).sqrt();
+    if let Some((d, p)) = signs
+        .animals
+        .iter()
+        .map(|p| (dist(*p), *p))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+    {
+        return (crate::overland::bearing(from, p), None, FoodWhy::Animal(d));
+    }
+    let walked: std::collections::BTreeSet<(i32, i32)> = signs.walked.iter().copied().collect();
+    let mut logs = [0u32; FOOD_SECTORS as usize];
+    for (x, z) in &signs.logs {
+        let p = [f64::from(*x) + 0.5, f64::from(*z) + 0.5];
+        let d = dist(p);
+        if d < f64::from(FOOD_LEG_MIN) || d > FOOD_SIGN_REACH || walked.contains(&(x >> 4, z >> 4))
+        {
+            continue;
+        }
+        logs[usize::from(food_sector(crate::overland::bearing(from, p)))] += 1;
+    }
+    let mut trod = [0u32; FOOD_SECTORS as usize];
+    for (cx, cz) in &walked {
+        let p = [f64::from(cx * 16 + 8), f64::from(cz * 16 + 8)];
+        if dist(p) < 24.0 || dist(p) > FOOD_SIGN_REACH {
+            continue;
+        }
+        trod[usize::from(food_sector(crate::overland::bearing(from, p)))] += 1;
+    }
+    let all = (1u16 << FOOD_SECTORS) - 1;
+    let tried = if u16::from(tried) & all == all {
+        0
+    } else {
+        tried
+    };
+    let best = (0..FOOD_SECTORS)
+        .filter(|s| tried & (1 << s) == 0)
+        .max_by(|a, b| {
+            let (a, b) = (usize::from(*a), usize::from(*b));
+            logs[a]
+                .cmp(&logs[b])
+                .then(trod[b].cmp(&trod[a]))
+                // The lower sector wins a tie: max_by keeps the last of equals, so reverse.
+                .then(b.cmp(&a))
+        })
+        .unwrap_or(0);
+    let i = usize::from(best);
+    let why = if logs[i] > 0 {
+        FoodWhy::Logs(logs[i], trod[i])
+    } else {
+        FoodWhy::NewGround(trod[i])
+    };
+    (
+        f64::from(best) * 360.0 / f64::from(FOOD_SECTORS),
+        Some(best),
+        why,
+    )
+}
+
+/// The signs for `food_bearing`, read from the world: game animals in sight (any distance; the
+/// hunt takes those within its radius first), the latest log cells on record in the overworld,
+/// and the trail's walked columns there.
+pub fn food_signs(w: &World, rules: &crate::make::SurvivalRules, refused: &[i32]) -> FoodSigns {
+    let dim = crate::home::OVERWORLD;
+    let animals = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && !refused.contains(id) && crate::hunt::game(e.kind, rules))
+        .filter(|(id, _)| crate::seen::entity_id_seen(w, **id))
+        .map(|(_, e)| [e.pos[0], e.pos[2]])
+        .collect();
+    let logs = data::generated::tags::block_tag("logs")
+        .map(|tag| {
+            w.memory
+                .latest_index()
+                .iter()
+                .filter(|((d, _), _)| d == dim)
+                .filter(|(_, i)| {
+                    w.memory.log().get(**i).is_some_and(|s| {
+                        data::block_of_state(s.state).is_some_and(|k| tag.contains(&k))
+                    })
+                })
+                .map(|((_, c), _)| (c.0, c.2))
+                .collect()
+        })
+        .unwrap_or_default();
+    FoodSigns {
+        animals,
+        logs,
+        walked: w.memory.trail().walked_columns(dim),
+    }
+}
 /// Bridges a leg may lay (a stream), and the blocks kept: the overland's `bridge_max` and
 /// `bridge_keep` ([overland], config/goals.toml).
 const FOOD_BRIDGES: usize = 40;
@@ -168,8 +303,16 @@ pub struct Arrival {
     pub table_out: bool,
     /// Tables taken along after a run.
     pub tables_taken: u32,
-    /// Legs walked (or refused) out for animals toward `FOOD_POINT`.
+    /// Legs walked (or refused) out for animals.
     pub food_legs: u32,
+    /// The held sector of the walk for animals (`food_bearing`), where it was chosen (x, z), the
+    /// farthest the legs got from there, and legs since that grew.
+    pub food_sector: Option<u8>,
+    pub food_from: Option<[f64; 2]>,
+    pub food_best: f64,
+    pub food_stall: u32,
+    /// Sectors dropped as tried (a bit each): no leg on any turn, or no gain.
+    pub food_tried: u8,
     /// Digs of the block over the head before the hand-over.
     pub roof_digs: u32,
 }
@@ -621,8 +764,9 @@ impl Plan {
         Some(Task::Dig(Dig::new(w, c, tick)))
     }
 
-    /// On the surface by day, hungry, no prey in view: a far walk of `FOOD_LEG` toward
-    /// `FOOD_POINT` (a bearing off it when that has no leg), noted; `None` after `FOOD_LEGS`.
+    /// On the surface by day, hungry, no prey in view: a far walk of `FOOD_LEG` on the bearing
+    /// `food_bearing` reads from what was seen (a turn off it when that has no leg), noted;
+    /// `None` after `FOOD_LEGS`.
     pub(crate) fn arrival_food_walk(&mut self, w: &World, tick: u64) -> Option<Task> {
         if self.ender.home.arrival.food_legs >= FOOD_LEGS
             || w.player.food.unwrap_or(0) >= HAND_OVER_FOOD
@@ -634,7 +778,60 @@ impl Plan {
         self.ender.home.arrival.food_legs += 1;
         let n = self.ender.home.arrival.food_legs;
         let from = [body.pos[0], body.pos[2]];
-        let deg = crate::overland::bearing(from, FOOD_POINT);
+        // >>> fx-late (seeds wall 1): the held sector's progress invariant, then the bearing from
+        // what was seen.
+        let a = &mut self.ender.home.arrival;
+        if let (Some(s), Some(o)) = (a.food_sector, a.food_from) {
+            let d = ((from[0] - o[0]).powi(2) + (from[1] - o[1]).powi(2)).sqrt();
+            if d >= a.food_best + f64::from(FOOD_LEG_MIN) {
+                a.food_best = d;
+                a.food_stall = 0;
+            } else {
+                a.food_stall += 1;
+            }
+            if a.food_stall >= FOOD_STALL_LEGS {
+                a.food_tried |= 1 << s;
+                a.food_sector = None;
+                let (best, stall) = (a.food_best, a.food_stall);
+                self.note(
+                    tick,
+                    format!("arrival: the walk for animals turns from sector {s}"),
+                    format!(
+                        "{stall} legs with no gain of {FOOD_LEG_MIN}: {d:.0} from where it was chosen, best {best:.0}"
+                    ),
+                );
+            }
+        }
+        let signs = self
+            .table
+            .as_ref()
+            .map(|t| food_signs(w, &t.survival, &self.refused_prey))
+            .unwrap_or_default();
+        let a = &self.ender.home.arrival;
+        let (chosen, sector, why) = food_bearing(from, &signs, a.food_tried);
+        let deg = match (why, a.food_sector) {
+            (FoodWhy::Animal(_), _) => chosen,
+            (_, Some(s)) => f64::from(s) * 360.0 / f64::from(FOOD_SECTORS),
+            (_, None) => {
+                let a = &mut self.ender.home.arrival;
+                a.food_sector = sector;
+                a.food_from = Some(from);
+                a.food_best = 0.0;
+                a.food_stall = 0;
+                let tried = a.food_tried;
+                self.note(
+                    tick,
+                    format!("arrival: a bearing for animals chosen: {chosen:.0}"),
+                    format!(
+                        "{why:?} (sector {sector:?}; tried mask {tried:08b}; {} logs, {} walked columns on record)",
+                        signs.logs.len(),
+                        signs.walked.len()
+                    ),
+                );
+                chosen
+            }
+        };
+        // <<< fx-late
         for turn in FOOD_TURNS {
             let Some(target) =
                 crate::overland::leg_target(w, feet, deg + turn, FOOD_LEG, FOOD_LEG_MIN, FOOD_STEP)
@@ -658,13 +855,18 @@ impl Plan {
                 tick,
                 format!("arrival: a walk for animals to {target:?}"),
                 format!(
-                    "leg {n} of {FOOD_LEGS}, bearing {:.0} (turned {turn:.0}) toward {FOOD_POINT:?}; food {:?}, health {:?}",
+                    "leg {n} of {FOOD_LEGS}, bearing {:.0} (turned {turn:.0}), {why:?}; food {:?}, health {:?}",
                     deg + turn,
                     w.player.food,
                     w.player.health
                 ),
             );
             return Some(Task::Explore(walk));
+        }
+        // No leg on any turn: the held sector is tried (fx-late, seeds wall 1).
+        let a = &mut self.ender.home.arrival;
+        if let Some(s) = a.food_sector.take() {
+            a.food_tried |= 1 << s;
         }
         self.note(
             tick,
