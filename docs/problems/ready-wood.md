@@ -8,9 +8,9 @@ The signature is "Bot stops at ready: the cap in stairs" (#167, 18 bots in the w
 - Every wood step the hunt takes writes a ledger line, and the lines are counted.
 
 ## Risks
-- A walk to a far log (up to 48 blocks on the plane) costs time on a bot that had enough. The gate opens only under three stone pickaxes' digs (393).
+- A walk to a far log or table (up to 48 blocks on the plane) costs time on a bot that had enough. The gate opens only under six stone pickaxes' digs (786); a log is four pickaxes' sticks.
 - A treeless place: no log in sight, the gate writes nothing and the hunt goes on as before.
-- A log routed but not reachable to dig: the walk ends, the log is refused a while, at most 16 walks a run.
+- A log routed but not reachable to dig: the walk ends, the log is refused a while; at most 16 walks a run, those with no route counted.
 
 ## Done (world terms)
 From the issue's own snapshot (`race-47668462141/snapshot-gear-47668462141-race-47668462141-lane-2.tar.zst`, seed typecraft), the after arm's bots do not end in the stairs at the lava sea with no pickaxe, against the before arm on the same snapshot, 8 or more bots an arm, and "lava hunt: wood walk to" / "lava hunt: wood dug at" are counted in their ledgers.
@@ -24,5 +24,23 @@ From the issue's own snapshot (`race-47668462141/snapshot-gear-47668462141-race-
 - **Not this file's (read, left)**: rs-l02-b07 held a pickaxe (76 uses) and ended no-progress shuttling in its own level tunnel at y -54 between x -313 and -290 for 24,000 ticks, each "cut 6 stairs" in 40 to 60 ticks over open cells.
 
 ### The fix (this branch)
-- `crates/plan/src/hunt_wood.rs`: `hunt_dig_budget` (pickaxes' uses, and 131 a stone pickaxe the held wood and stone make, a table's 8 sticks' worth kept back when none is held) and `Plan::hunt_wood`: in the overworld with no site, under `HUNT_DIGS` (393), a log seen within 48 blocks on the plane is walked to and dug, more while one is near, up to a pickaxe over the mark; at most 16 walks a run. Called in `cast_task` before the hunt's target and stairs. Notes: "lava hunt: wood walk to", "lava hunt: wood dug at", "lava hunt: wood held", "lava hunt: no more wood near", "lava hunt: no walk to the wood at", "lava hunt: wood walks spent".
+- `crates/plan/src/hunt_wood.rs`: `hunt_dig_budget` (pickaxes' uses, and 131 a stone pickaxe the held wood and stone make, a table's 8 sticks' worth kept back when none is held) and `Plan::hunt_wood`: in the overworld with no site, under `HUNT_DIGS` (393 at first, 786 since the revision below), a log seen within 48 blocks on the plane is walked to and dug, more while one is near, up to a pickaxe over the mark; at most 16 walks a run. Called in `cast_task` before the hunt's target and stairs. Notes: "lava hunt: wood walk to", "lava hunt: wood dug at", "lava hunt: wood held", "lava hunt: no more wood near", "lava hunt: no walk to the wood at", "lava hunt: wood walks spent".
 - Tests (`crates/plan/tests/hunt_wood.rs`): the budget keeps a table back; short of digs with a log in sight the planner walks to it before any stairs; with the digs held, or no log in sight, nothing changes.
+
+### Judge 1 (fa09d576, mark 393, logs only): not cleared
+Same snapshot, seed typecraft, 2 lanes of 4 bots an arm, cap 72,000. Before: race 47725505779 on main 5e97f667 (lane 1 marked failed: rs-l01-b01 ended by the harness, "the writer thread stopped", at 56,760 while digging toward a cast's landing; its other bots and lane 0 are whole). After: race 47726293155 on fa09d576. Script `judge.ts`.
+
+| arm | stairs cap or no-progress | ticks with no pickaxe | past gear | wood notes (bots) |
+|---|---|---|---|---|
+| before | 5 of 8 | 83,020 | 3 | 0 |
+| after | 6 of 8 | 71,000 | 3 | 51 (2) |
+
+- **rs-l00-b01** went down from y 66 with four stone pickaxes (over the mark) and wrote its first wood note at y 11, 4,440 ticks later, the mark crossed on the way down: the tree it remembered on the surface had only a `Partial` route from under it, 33 times "no walk to the wood" to the cap. The mark was too low to stop it at the surface, where wood is a walk away.
+- **rs-l01-b02** went down from y 64 with 8 sticks and no table: its table was left at (-66, 64, -51) by the bow kit's craft (`bow kit: bow on the way`, then a hut and a relocation), 25 blocks off; no log was in sight, so the gate wrote nothing.
+- **rs-l01-b03** fired as meant: "wood dug at (-125, 65, -155)" with 241 digs held, then "wood held" with 765.
+
+### The revision (this branch)
+- `HUNT_DIGS` is six stone pickaxes (786): a log is four pickaxes' sticks, so the mark costs a tree at the surface, not a pickaxe at y 11.
+- With no table held, a table remembered within 48 blocks is taken back before any log ("lava hunt: table walk to", "lava hunt: table dug at", "lava hunt: no walk to the table at").
+- A walk with no route counts against the 16.
+- Test `a_table_left_placed_is_taken_back_first`.

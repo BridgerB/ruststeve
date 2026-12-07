@@ -161,3 +161,29 @@ fn with_no_wood_in_sight_the_hunt_goes_down() {
         "{all:#?}"
     );
 }
+
+/// A table left placed (the bow kit's, race 47726293155's rs-l01-b02) is taken back before any
+/// log: with none held, the planner walks to the remembered table at T first.
+#[test]
+fn a_table_left_placed_is_taken_back_first() {
+    const T: (i32, i32, i32) = (-5, 64, 0);
+    let mut w = world(true);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: T,
+        state: state(BlockKind::CraftingTable),
+    }));
+    w.look_round();
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains(&format!("lava hunt: table walk to {T:?}"))),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("lava hunt: wood walk")),
+        "{all:#?}"
+    );
+}

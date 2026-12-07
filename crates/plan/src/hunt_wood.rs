@@ -2,33 +2,40 @@
 //! down for lava by its own stairs, 118 of them from the surface to the lava sea's feet height,
 //! three cells cut a stair, and it went down with the makings of no further pickaxe: its table
 //! left on the surface (a bed's dig taken in place of the table's, a table placed for the
-//! bucket's craft and never dug) or its sticks spent on the pickaxes before. Race 47668462141
-//! lane 2: three of its bots broke their last pickaxe on the way down and dug deepslate by hand,
-//! 355 ticks a cell, for 128,000 to 169,000 ticks, to the cap or `no-progress`; the ledger said
-//! "spare pickaxes not makeable" each time the row was asked. Here, in the overworld with no
-//! site, while the digs held and makeable (a table's wood kept back when none is held) are under
-//! `HUNT_DIGS`, a log or stem seen within `HUNT_WOOD_REACH` on the plane is walked to and dug,
-//! and more after it while one is near, up to a pickaxe's uses over the mark. Every step notes.
+//! bucket's craft or the bow's and never dug) or its sticks spent on the pickaxes before. Race
+//! 47668462141 lane 2: three of its bots broke their last pickaxe on the way down and dug
+//! deepslate by hand, 355 ticks a cell, for 128,000 to 169,000 ticks, to the cap or
+//! `no-progress`; the ledger said "spare pickaxes not makeable" each time the row was asked.
+//!
+//! Here, in the overworld with no site, while the digs held and makeable (a table's wood kept
+//! back when none is held) are under `HUNT_DIGS`: first a table remembered within
+//! `HUNT_WOOD_REACH` is taken back when none is held, then a log or stem seen within it is walked
+//! to and dug, and more after it while one is near, up to a pickaxe's uses over the mark. A walk
+//! with no route counts against `HUNT_WOOD_WALKS` too. Every step notes.
 
 use world::World;
 
+use crate::path::Cell;
 use crate::walk::Walk;
 use crate::{Plan, Task, path};
 
-/// Digs the hunt wants held before it goes on: three stone pickaxes' uses (131 each). The own
+/// Digs the hunt wants held before it goes on: six stone pickaxes' uses (131 each). The own
 /// stairs from the surface (feet y 64) to the sea's feet height (y -54) are 118 stairs of three
-/// cells, 354 digs, before a tunnel at the depth or a cast's room.
-pub const HUNT_DIGS: i32 = 3 * STONE_PICKAXE_USES;
+/// cells, 354 digs, before a tunnel at the depth or a cast's room; race 47726293155's rs-l00-b01
+/// went down with four stone pickaxes and had none left at y 11 (its first wood note there, with
+/// the trees out of any walk's reach). A log is four pickaxes' sticks, so the mark costs a tree.
+pub const HUNT_DIGS: i32 = 6 * STONE_PICKAXE_USES;
 /// A stone pickaxe's uses (`lib.rs` `STONE_PICKAXE_USES`, the item's max damage).
 const STONE_PICKAXE_USES: i32 = 131;
 /// Sticks' worth of wood a table takes: four planks, two sticks' worth each.
 const TABLE_WOOD: i32 = 8;
-/// Blocks on the plane a log is gathered within: the fortress search's `wood_reach` (24) was
-/// too near for a hunt begun from the surface, its trees around a clearing; two chunks' radius.
+/// Blocks on the plane a log or a left table is gone back for: the fortress search's
+/// `wood_reach` (24) was too near for a hunt begun from the surface, its trees around a clearing
+/// (race 47726293155's rs-l01-b02 began 25 blocks from the table the bow kit left); two chunks.
 pub const HUNT_WOOD_REACH: i32 = 48;
-/// Walks to wood a run makes: the fortress search's 48 was for a forest a log at a time; the
-/// hunt needs two or three logs, and a walk that ends where no log is in reach is not taken
-/// again (the log is refused a while).
+/// Walks for wood or a table a run makes, those with no route counted too: the hunt needs a table
+/// and two or three logs, and race 47726293155's rs-l00-b01 tried one tree 33 times from under
+/// it (each "no walk", the route `Partial`).
 pub const HUNT_WOOD_WALKS: u32 = 16;
 
 /// The digs the hunt can count on: every pickaxe's uses left, and a stone pickaxe's for each one
@@ -53,6 +60,15 @@ pub fn hunt_dig_budget(w: &World) -> i32 {
         .sum();
     let makeable = (wood.max(0) / 2).min(stone / 3);
     held_uses + makeable * STONE_PICKAXE_USES
+}
+
+/// The eye's distance to a cell's centre.
+fn eye_to(body: &physics::Body, c: Cell) -> f64 {
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    ((eye[0] - (f64::from(c.0) + 0.5)).powi(2)
+        + (eye[1] - (f64::from(c.1) + 0.5)).powi(2)
+        + (eye[2] - (f64::from(c.2) + 0.5)).powi(2))
+    .sqrt()
 }
 
 impl Plan {
@@ -89,9 +105,29 @@ impl Plan {
         }
         let body = w.body?;
         let feet = path::feet_cell(body.pos);
+        let plane = |c: Cell| (c.0 - feet.0).abs() + (c.2 - feet.2).abs();
+        let wood = crate::fortress_search::wood_sticks(w);
+        let why =
+            format!("{digs} digs held and makeable, {HUNT_DIGS} wanted; {wood} sticks' worth held");
+        // A table left placed is eight sticks' worth of wood a walk away: taken back first.
+        let table_held = crate::craft::count(w, data::ItemKind::CraftingTable) > 0;
+        let table = (!table_held)
+            .then(|| {
+                self.near_block_within(
+                    w,
+                    data::BlockKind::CraftingTable,
+                    f64::from(HUNT_WOOD_REACH),
+                    tick,
+                )
+            })
+            .flatten()
+            .filter(|c| plane(*c) <= HUNT_WOOD_REACH);
+        if let Some(t) = table {
+            return self.hunt_wood_go(w, &body, t, "table", &why, tick);
+        }
         let log = self
             .nearest_log(w, body.pos, 0.0, tick)
-            .filter(|c| (c.0 - feet.0).abs() + (c.2 - feet.2).abs() <= HUNT_WOOD_REACH);
+            .filter(|c| plane(*c) <= HUNT_WOOD_REACH);
         let Some(log) = log else {
             if gathering {
                 self.reserve.hunt_wood = false;
@@ -103,42 +139,52 @@ impl Plan {
             }
             return None;
         };
-        let wood = crate::fortress_search::wood_sticks(w);
-        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
-        let d = (eye[0] - (f64::from(log.0) + 0.5)).powi(2)
-            + (eye[1] - (f64::from(log.1) + 0.5)).powi(2)
-            + (eye[2] - (f64::from(log.2) + 0.5)).powi(2);
-        if d.sqrt() <= crate::walk::REACH {
+        self.hunt_wood_go(w, &body, log, "wood", &why, tick)
+    }
+
+    /// Dig `c` (a log, or a table taken back) when in reach, else walk to it; with no route it is
+    /// refused a while and the walk counted.
+    fn hunt_wood_go(
+        &mut self,
+        w: &World,
+        body: &physics::Body,
+        c: Cell,
+        what: &str,
+        why: &str,
+        tick: u64,
+    ) -> Option<Task> {
+        if eye_to(body, c) <= crate::walk::REACH {
             self.reserve.hunt_wood = true;
             self.note(
                 tick,
-                format!("lava hunt: wood dug at {log:?}"),
-                format!(
-                    "{digs} digs held and makeable, {HUNT_DIGS} wanted; {wood} sticks' worth held"
-                ),
+                format!("lava hunt: {what} dug at {c:?}"),
+                why.to_owned(),
             );
-            return Some(Task::Dig(crate::dig::Dig::new(w, log, tick)));
+            return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
         }
-        let mut walk = Walk::to_dig(log, tick);
+        let mut walk = Walk::to_dig(c, tick);
         let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
         self.expanded += walk.expanded;
+        self.reserve.hunt_wood_walks += 1;
         if !found {
-            self.refuse(log, tick);
+            self.refuse(c, tick);
             self.note(
                 tick,
-                format!("lava hunt: no walk to the wood at {log:?}"),
-                format!("{:?}; refused a while", walk.route),
+                format!("lava hunt: no walk to the {what} at {c:?}"),
+                format!(
+                    "{:?}; refused a while; walk {} of {HUNT_WOOD_WALKS}",
+                    walk.route, self.reserve.hunt_wood_walks
+                ),
             );
             return None;
         }
         self.reserve.hunt_wood = true;
-        self.reserve.hunt_wood_walks += 1;
         self.walks += 1;
         self.note(
             tick,
-            format!("lava hunt: wood walk to {log:?}"),
+            format!("lava hunt: {what} walk to {c:?}"),
             format!(
-                "{digs} digs held and makeable, {HUNT_DIGS} wanted; {wood} sticks' worth held; walk {} of {HUNT_WOOD_WALKS}",
+                "{why}; walk {} of {HUNT_WOOD_WALKS}",
                 self.reserve.hunt_wood_walks
             ),
         );
