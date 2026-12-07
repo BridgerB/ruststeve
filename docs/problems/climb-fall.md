@@ -30,3 +30,9 @@ Nothing linked a fall to the target that caused it. A climb walk ended Done or N
 `Plan::climb_fall` (crates/plan/src/iron.rs), run every tick before the task: a fall hit within `CLIMB_FALL_TICKS` (400) of a log walk on a route that climbs, while the task is that walk or a dig of a log, ends the task and puts the log's area (`AREA_RADIUS`) in `dangers` for the run (a relocation clears refused areas, not dangers). Ledger note `climb fell: log area refused for good`; counted in `IronCounts::climb_falls`. Test: `iron_search::a_fall_from_a_logs_climb_refuses_its_area_for_the_run`.
 
 Not changed: the dig still holds no sneak on a vine. That would keep the body on the vine, but whether the falls were the body sliding off or the vine breaking with the log it hung on is not read yet.
+
+## Second wall: the same trunk higher up, and climbs at danger health
+
+Race 47809865200 (this branch at 0d19f750, jungle from spawn, 8 bots): two vine deaths. `rs-l00-b01` fell at (25, 59, -40), the rule refused a sphere of `AREA_RADIUS` round that log, and the bot then walked and climbed to the same trunk's logs at (25, 66..75, -40), over the sphere: two more falls, to 3.2 health, and a last climb at 3.2 that killed it. `rs-l00-b02` fell once from an explore's climb up a tall jungle tree (a partial route of 20 climbed cells toward a log at y 86) and died of the one fall.
+
+Fixes: the refusal is the trunk's column (`IronSearch::fall_columns`, `AREA_RADIUS` on the plane at any height, checked in `Plan::refused_now`), and the log choice takes no walk whose route climbs at or under `danger_health` (note `log climb refused: danger health`). An explore's climb is not covered yet: b02's one fall killed it from full climb height.

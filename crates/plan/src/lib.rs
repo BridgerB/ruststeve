@@ -3995,7 +3995,8 @@ impl Plan {
         );
     }
 
-    fn refused_now(&self, c: Cell, tick: u64) -> bool {
+    /// Whether a target cell is refused at `tick` (cells, areas, dangers, fallen-from trunks).
+    pub fn refused_now(&self, c: Cell, tick: u64) -> bool {
         let near = |(a, b): (Cell, Cell)| {
             let (dx, dy, dz) = (
                 f64::from(a.0 - b.0),
@@ -4019,6 +4020,11 @@ impl Plan {
                 .refused_areas
                 .iter()
                 .any(|(centre, until)| tick < *until && near((*centre, c)))
+            // fx-stall (#196): a trunk a climb fell from, at any height (`Plan::climb_fall`).
+            || self.iron.fall_columns.iter().any(|(x, z)| {
+                let (dx, dz) = (f64::from(x - c.0), f64::from(z - c.2));
+                (dx * dx + dz * dz).sqrt() <= AREA_RADIUS
+            })
     }
 
     /// Short of the food reserve in the overworld on the way to the Nether (issue 16a): animals in
@@ -5443,7 +5449,25 @@ impl Plan {
                     "the route ran out of ground with the log out of reach".to_owned(),
                 );
             }
-            if routed && !walk.enclosed_short() {
+            // fx-stall (#196): no climb to a log at danger health: a fall from a vine is the death
+            // (race 47809865200's rs-l00-b01 climbed again at 3.2 and fell to its death).
+            let danger = self
+                .table
+                .as_ref()
+                .map_or(8.0, |t| t.survival.danger_health);
+            let hurt = w.player.health.is_some_and(|h| h <= danger);
+            let climbs = walk.more.kinds.contains(&path::MoveKind::Climb);
+            if routed && !walk.enclosed_short() && hurt && climbs {
+                self.note(
+                    tick,
+                    format!("log climb refused: danger health, {log:?}"),
+                    format!(
+                        "health {:?} at or under {danger}; the route climbs",
+                        w.player.health
+                    ),
+                );
+            }
+            if routed && !walk.enclosed_short() && !(hurt && climbs) {
                 self.walks += 1;
                 self.note(
                     tick,

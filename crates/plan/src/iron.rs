@@ -286,6 +286,11 @@ pub struct IronSearch {
     /// latest fall hit already answered (`Plan::climb_fall`).
     pub climbed_at: Option<u64>,
     pub fall_seen: u64,
+    /// The trunks (columns on the plane) a climb fell from: every log within `AREA_RADIUS` of one
+    /// on the plane, at any height, is refused for the run. A sphere was not enough: race
+    /// 47809865200's rs-l00-b01 fell at (25, 59, -40), then climbed the same jungle trunk to
+    /// (25, 66..75, -40), over the sphere, and fell twice more to 3.2 health.
+    pub fall_columns: Vec<(i32, i32)>,
     /// The mode in hand and its progress.
     pub run: Option<Run>,
     /// The tick the next look round may run.
@@ -1424,7 +1429,8 @@ impl Plan {
     }
 
     /// A fall hit on a log's climb, or in the dig from the climb's end (`CLIMB_FALL_TICKS`), ends
-    /// the task and refuses the log's area for the run (`AREA_RADIUS`): a fall is never tried
+    /// the task and refuses the trunk's column for the run (`AREA_RADIUS` on the plane, any height,
+    /// `fall_columns`): a fall is never tried
     /// twice. Race 47695350599 (jungle): rs-l03-b09 climbed the vines to (60, 80, -132) and
     /// fell in the dig from there five times, from 15.8 health to dead; rs-l03-b10 the same at
     /// (39, 70, -45). Each fall was the walk-short dig or the dig after a climb walk done, and
@@ -1458,9 +1464,9 @@ impl Plan {
             return None;
         }
         self.iron.counts.climb_falls += 1;
-        // A danger, not a refused area: a relocation clears those, and the bot walks back to the
-        // same trunk after one.
-        self.dangers.push((target, u64::MAX, crate::AREA_RADIUS));
+        // Kept apart from the refused areas: a relocation clears those, and the bot walks back to
+        // the same trunk after one.
+        self.iron.fall_columns.push((target.0, target.2));
         self.note(
             tick,
             format!("climb fell: log area refused for good: {target:?}"),

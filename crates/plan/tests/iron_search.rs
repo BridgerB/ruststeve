@@ -1223,14 +1223,19 @@ fn a_fall_from_a_logs_climb_refuses_its_area_for_the_run() {
     fall(&mut w, 120);
     assert!(p.climb_fall(&w, 120).is_none(), "{:#?}", p.events);
     assert!(matches!(p.task, Task::Dig(_)));
-    assert!(p.dangers.is_empty());
+    assert!(p.iron.fall_columns.is_empty());
     // A climb toward it 200 ticks before the fall: ended, the area refused.
     p.iron.climbed_at = Some(300);
     fall(&mut w, 500);
     assert!(p.climb_fall(&w, 500).is_some());
     assert!(matches!(p.task, Task::Idle));
     assert_eq!(p.iron.counts.climb_falls, 1);
-    assert_eq!(p.dangers, vec![(log, u64::MAX, plan::AREA_RADIUS)]);
+    assert_eq!(p.iron.fall_columns, vec![(log.0, log.2)]);
+    // The trunk's column at any height (race 47809865200's rs-l00-b01 climbed the same jungle
+    // trunk 16 over where it fell), and its neighbours on the plane; not a tree farther off.
+    assert!(p.refused_now((2, 88, 0), 600));
+    assert!(p.refused_now((3, 60, 1), 600));
+    assert!(!p.refused_now((12, 72, 0), 600));
     assert!(
         p.events
             .iter()
