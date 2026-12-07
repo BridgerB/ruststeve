@@ -677,14 +677,23 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// The nearest live hostile within `radius` of the feet.
 pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {
+    nearest_foe_except(w, radius, &[]).map(|(id, k, _)| (id, k))
+}
+
+/// `nearest_foe` without the ids in `except`, with its distance.
+pub fn nearest_foe_except(
+    w: &World,
+    radius: f64,
+    except: &[i32],
+) -> Option<(i32, EntityKind, f64)> {
     let body = w.body?;
     w.entities
         .iter()
-        .filter(|(_, e)| !e.dead && hostile(e.kind))
+        .filter(|(id, e)| !e.dead && hostile(e.kind) && !except.contains(id))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= radius)
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-        .map(|(_, id, k)| (id, k))
+        .map(|(d, id, k)| (id, k, d))
 }
 
 /// The foe to answer: the nearest hostile within `defend_radius`, else the nearest mob that

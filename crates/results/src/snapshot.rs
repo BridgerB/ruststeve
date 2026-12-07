@@ -226,6 +226,7 @@ mod tests {
                 noted_at: Some(4_400),
                 open_walks: 1,
                 force_throw: false,
+                ..EyeState::default()
             },
         };
         let mut from = plan::Plan::new(plan::Aim::Hold);

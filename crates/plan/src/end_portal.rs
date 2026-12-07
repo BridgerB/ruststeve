@@ -2467,6 +2467,24 @@ impl Plan {
         if feet.1 < self.end_rules().way_up[1] - 8 {
             return None;
         }
+        self.hut_exit(w, toward, tick, "end kit")
+    }
+
+    /// Out of the hut the bot stands in (`hut_blocks` placed): a wall cell beside the feet dug,
+    /// noted as `who`'s; `None` once a side is open at the feet and the head. The End kit's and
+    /// the overworld arrival's (fx-late: race 47726295942 lane 0 bot 0 stayed walled in its night
+    /// hut all day, every walk for animals "no leg on any bearing").
+    pub(crate) fn hut_exit(
+        &mut self,
+        w: &World,
+        toward: Option<Cell>,
+        tick: u64,
+        who: &str,
+    ) -> Option<Task> {
+        if self.hut_blocks == 0 {
+            return None;
+        }
+        let feet = path::feet_cell(w.body?.pos);
         let mut cells = path::Cells::new(w);
         let sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         let open = |cells: &mut path::Cells, (dx, dz): (i32, i32)| {
@@ -2499,7 +2517,7 @@ impl Plan {
                     self.end_portal.hut_digs += 1;
                     self.note(
                         tick,
-                        format!("end kit: out of the hut, dig {c:?}"),
+                        format!("{who}: out of the hut, dig {c:?}"),
                         format!("from {feet:?}; dig {}", self.end_portal.hut_digs),
                     );
                     return Some(Task::Dig(crate::dig::Dig::new(w, c, tick)));
