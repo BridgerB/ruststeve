@@ -18,6 +18,6 @@
 - rs-l00-b06: 542 tasks at (-124, 63, 97) and (-122, 63, 97), 19,660 ticks. rs-l00-b01: 108 tasks at four cells within 3 blocks, 14,820 ticks.
 - Stairs up toward the bank: 174,420 ticks over 33 bots, 1,078 tasks ending "cut 6 stairs".
 
-**Fix (fx-gear-bank).** A bank within `BANK_SAME` (4 blocks on x or z, at one height) of the one held is that one, so the count runs on; when it is given up, `stalled_area` refuses every bank within `AREA_RADIUS` (6) for `FAILURE_MEMORY_TICKS`, for good after `BLOCKED_AFTER` give-ups there, and the ledger says "bank given up: <cell>". Test: `crates/plan/tests/bank_same.rs`.
+**Fix (fx-gear-bank).** A bank within `BANK_SAME` (4 blocks on x or z, at one height) of the one held is that one, so the count runs on; when it is given up, `stalled_area` refuses every bank within `AREA_RADIUS` (6) for `FAILURE_MEMORY_TICKS`, for good after `BLOCKED_AFTER` give-ups there, and the ledger says "bank given up: <cell>". Only a bank `stairs_to_bank` itself aimed at (`Plan::bank_aim`) is held so: `toward` is shared with every dig-toward (ore, logs, the lava hunt). Test: `crates/plan/tests/bank_same.rs`.
 
-**Judge.** Before vs after on gear snapshots of race 47778094173: bank tasks and ticks a bot, the "bank given up" firings, water buckets held, ready k/n.
+**Judged** (2 lanes x 4 bots an arm, 39afb195 against main 59de0553): the shore gear snapshot (lane 7, cap 40000), 47808102153 vs 47810795428: kit 5/8 vs 5/8, ready 0/8 vs 0/8, "bank given up" 2 firings; the typecraft gear snapshot (lane 0, cap 36000), 47818681016 vs 47825617133: kit 4/8 vs 5/8, ready 0/8 vs 0/8, 0 firings. The two-cell swap did not happen on main from either snapshot (0 of 16 bots): no pair shows the loop cut, and none shows a loss.
