@@ -82,6 +82,16 @@ pub struct Night {
     /// The day a near log was held for a hostile seen (noted once a night).
     #[serde(default)]
     pub guard_day: Option<i64>,
+    /// The day the night's mining was held back for the kit's stocking under the open sky
+    /// (noted once a night; fx-ready, #167).
+    #[serde(default)]
+    pub sky_day: Option<i64>,
+    /// Night choices held back from mining for the kit's stocking, counted in the note.
+    #[serde(default)]
+    pub sky_held: u32,
+    /// The day the kit's climb waited for the night's shelter (noted once a night).
+    #[serde(default)]
+    pub climb_day: Option<i64>,
 }
 
 /// `config/food.toml [night]`.
@@ -204,6 +214,34 @@ fn nearest_diggable(w: &World, max: u64) -> Option<Cell> {
 }
 
 impl crate::Plan {
+    /// fx-ready (#167, docs/problems/ready-night.md wall 1): the night's shelter is begun or held
+    /// (a hut, a shaft and its pocket, a bed), so the kit's climb to the open sky waits for dawn
+    /// rather than cut up through it. Noted once a night ("night: climb waits").
+    pub(crate) fn night_shelter_held(&mut self, w: &World, tick: u64) -> bool {
+        let held = matches!(
+            self.food_up.night.phase,
+            Phase::Hut
+                | Phase::Shaft
+                | Phase::Pocket
+                | Phase::Step
+                | Phase::Seal
+                | Phase::Cover
+                | Phase::Sheltered
+                | Phase::Bed
+        );
+        let day = w.day_time().map(|t| t.div_euclid(24_000));
+        if held && day.is_some() && self.food_up.night.climb_day != day {
+            self.food_up.night.climb_day = day;
+            let phase = self.food_up.night.phase;
+            self.note(
+                tick,
+                "night: climb waits".to_owned(),
+                format!("the night's shelter ({phase:?}) is kept till dawn; the kit's climb after"),
+            );
+        }
+        held
+    }
+
     /// Wall 6: the wood gather after dusk. `None` by day (and out of a shelter); otherwise the
     /// night's next step: refuse the log walk once a night, then shelter or wait.
     pub(crate) fn night_wood(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
@@ -569,6 +607,27 @@ impl crate::Plan {
             return None;
         };
         let day = day_time.div_euclid(24_000);
+        // fx-ready (#167, docs/problems/ready-night.md wall 1): with the kit made and the second
+        // stocking under way, the clean flow climbs back to the open sky from any stair under
+        // rock, so a night mine there cut one stair down and the climb one back up, 60 ticks a
+        // task, until dawn: race 47885744408's rs-l00-b03 flipped 38 times over 7,000 ticks and
+        // went to the lava hunt late enough to meet the cap. The night is sheltered at the top.
+        if self.kit_stocking(w) {
+            night.sky_held += 1;
+            if night.sky_day != Some(day) {
+                night.sky_day = Some(day);
+                self.note(
+                    tick,
+                    format!("night: mining held back, kit stocking ({})", row.id),
+                    format!(
+                        "day time {day_time}: the kit is made and the stocking is under the open \
+                         sky; sheltered at the top ({} choices held back)",
+                        night.sky_held
+                    ),
+                );
+            }
+            return None;
+        }
         // The digs to get back out are kept (race 47372149200 rs-l00-b04 mined coal at y 18 all
         // night, its pickaxes down from 83 uses to none, and spent the next day's 10,000 ticks
         // cutting stairs at a log it could not reach): under the travel reserve the night is
