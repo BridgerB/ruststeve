@@ -432,3 +432,67 @@ fn a_creeper_is_never_given_up_held_back() {
         run.notes
     );
 }
+
+// >>> fx-stall (#206, docs/problems/retreat-unmoved.md): a retreat that never moves, though never
+// "held back" (no drop ahead), ends too. Race 47861298367 rs-l01-b00 stood at one cell 23,960
+// ticks "retreating" from Spider 1165 at 4.0, its legs straight and routed into stone.
+
+/// The column's world with the feet shut in on its floor: stone round the feet's cell at (0, 64,
+/// 0) and the head's, a roof over; the foe outside at `foe`.
+fn boxed(kind: EntityKind, foe: [f64; 3]) -> World {
+    let mut w = column(kind, foe);
+    for y in 64..=68 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, y, 0),
+            state: state(BlockKind::Air),
+        }));
+    }
+    let walls = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    for (x, z) in walls {
+        for y in 64..=65 {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (x, y, z),
+                state: state(BlockKind::Stone),
+            }));
+        }
+    }
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (0, 66, 0),
+        state: state(BlockKind::Stone),
+    }));
+    let feet = [0.5, 64.0, 0.5];
+    w.body = Some(physics::Body {
+        pos: feet,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(feet);
+    w
+}
+
+#[test]
+fn an_unmoved_retreat_that_is_never_held_back_ends_with_its_note() {
+    let r = rules();
+    let mut w = boxed(EntityKind::Spider, [4.5, 64.0, 0.5]);
+    let mut d = Defend::new(&w, FOE, EntityKind::Spider, &r, 0);
+    let run = drive(&mut w, &mut d, &r, 6000, &mut |_, _| {});
+    let retreat = run.retreat_at.expect("the stale fight turns to Retreat");
+    let done = run.done_at.unwrap_or_else(|| {
+        panic!(
+            "the unmoved retreat never ended; retreat from {retreat}, last notes {:?}",
+            run.notes.iter().rev().take(6).collect::<Vec<_>>()
+        )
+    });
+    let (at, note) = run
+        .notes
+        .iter()
+        .find(|(_, n)| n.starts_with("retreat given up:"))
+        .expect("the end is noted");
+    assert_eq!(*at, done, "noted the tick it ends: {note}");
+    assert!(note.contains("Spider 30"), "{note}");
+    assert!(
+        done <= retreat + 2 * r.retreat_stall_ticks + 40,
+        "retreat {retreat}, done {done}: {note}"
+    );
+}
+// <<< fx-stall (#206)

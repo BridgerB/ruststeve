@@ -184,6 +184,9 @@ pub struct Defend {
     /// Where a held-back retreat's stall was last marked (wall L6): reset by a gain or a blow.
     #[serde(default)]
     pub stall: Option<StallMark>,
+    /// fx-stall (#206): where a retreat's stall was last marked on any tick, held back or not.
+    #[serde(default)]
+    pub unmoved: Option<StallMark>,
     // <<< strafe (70)
     /// #178: a never-fought foe's standoff mark (`standoff_ends`), and the foe's distance when
     /// the standoff ended the retreat (the planner holds the foe while it stays out there).
@@ -291,6 +294,20 @@ pub struct StallMark {
     pub feet: [f64; 3],
     pub health: Option<f32>,
     pub landed: u32,
+}
+
+impl StallMark {
+    /// A gain of `gain` on the distance or the feet since `self`, or a blow either way.
+    #[must_use]
+    pub fn moved_on(&self, now: &Self, gain: f64) -> bool {
+        now.d > self.d + gain
+            || distance(now.feet, self.feet) > gain
+            || now.landed > self.landed
+            || now
+                .health
+                .zip(self.health)
+                .is_some_and(|(hp, then)| hp < then)
+    }
 }
 // <<< strafe (70)
 
@@ -1276,6 +1293,7 @@ impl Defend {
             way_out: Default::default(),
             held_for: None,
             stall: None,
+            unmoved: None,
             // <<< strafe (70)
             standoff: None, // #178
             standoff_left: None,
@@ -2134,6 +2152,37 @@ impl Defend {
                     return run;
                 }
                 // <<< footwork (75)
+                // fx-stall (#206, docs/problems/retreat-unmoved.md): wall L6 asked only while
+                // "held back" (a drop ahead). A retreat whose straight and routed legs run into
+                // stone never is, and its notes reset the planner's watchdog: race 47744845996's
+                // rs-l05-b05 stood at one cell 22,280 ticks "retreating" from zombies at 4 to 5,
+                // race 47861298367's rs-l01-b00 23,960 ticks from Spider 1165 at 4.0, unhurt.
+                // Every tick of a retreat from a fought kind: no gain, no step and no blow for
+                // twice `retreat_stall_ticks` (held back ends first, at once) ends it.
+                if !never {
+                    let now = StallMark {
+                        tick,
+                        d,
+                        feet: body.pos,
+                        health: w.player.health,
+                        landed: self.landed,
+                    };
+                    let mark = *self.unmoved.get_or_insert(now);
+                    if mark.moved_on(&now, rules.retreat_stall_gain) {
+                        self.unmoved = Some(now);
+                    } else if tick.saturating_sub(mark.tick) >= 2 * rules.retreat_stall_ticks {
+                        self.notes.push(format!(
+                            "retreat given up: unmoved {} ticks, {:?} {} at {d:.1} (from {:.1}), \
+                             no gain, no step and no blow either way",
+                            tick.saturating_sub(mark.tick),
+                            self.kind,
+                            self.foe,
+                            mark.d
+                        ));
+                        self.unmoved = None;
+                        return (still, None, DefendStatus::Done);
+                    }
+                }
                 // A melee foe in the bot's face is struck as it backs away from a fight that
                 // went nowhere (overworld-leg wall 1). Never under the danger line: there the
                 // retreat is only a retreat.
@@ -2489,14 +2538,7 @@ impl Defend {
                             landed: self.landed,
                         };
                         let mark = *self.stall.get_or_insert(now);
-                        let gain = rules.retreat_stall_gain;
-                        let gained = d > mark.d + gain || distance(body.pos, mark.feet) > gain;
-                        let blow = self.landed > mark.landed
-                            || now
-                                .health
-                                .zip(mark.health)
-                                .is_some_and(|(hp, then)| hp < then);
-                        if gained || blow {
+                        if mark.moved_on(&now, rules.retreat_stall_gain) {
                             self.stall = Some(now);
                         } else if tick.saturating_sub(mark.tick) >= rules.retreat_stall_ticks {
                             self.notes.push(format!(
