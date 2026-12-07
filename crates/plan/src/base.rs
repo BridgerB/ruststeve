@@ -409,6 +409,19 @@ pub fn drop_slot_by(
     base: &Base,
     rank: &dyn Fn(ItemKind, i32) -> crate::keep::Rank,
 ) -> Option<(i16, ItemKind, crate::keep::Rank)> {
+    drop_slot_held(w, base, rank, &[])
+}
+
+/// `drop_slot_by` without the kinds in `held`: the junk drop's held-back kinds (picked up again
+/// right after a drop, `Plan::junk_watch`). Race 47752643988 lane 0 bot 0: from tick 13,120 the
+/// keep rule's junk drop and this drop threw out granite and tuff in turn, each walked over and
+/// picked up again, to no progress at the cap.
+pub fn drop_slot_held(
+    w: &World,
+    base: &Base,
+    rank: &dyn Fn(ItemKind, i32) -> crate::keep::Rank,
+    held: &[ItemKind],
+) -> Option<(i16, ItemKind, crate::keep::Rank)> {
     if free_slots(w) >= base.free_slots {
         return None;
     }
@@ -416,7 +429,7 @@ pub fn drop_slot_by(
     base.drop
         .iter()
         .filter_map(|n| item(n))
-        .filter(|k| !NEVER_DROP.contains(k))
+        .filter(|k| !NEVER_DROP.contains(k) && !held.contains(k))
         .enumerate()
         .filter_map(|(i, k)| {
             let (s, n) = w
@@ -441,6 +454,11 @@ pub fn drop_slot_by(
 /// On the way home with no main slot free: the main stack of the Nether's blocks whose kind is
 /// held most (netherrack, basalt, soul soil or sand, blackstone, nylium, wart blocks, roots).
 pub fn home_free_slot(w: &World) -> Option<(i16, ItemKind)> {
+    home_free_slot_except(w, &[])
+}
+
+/// `home_free_slot` without the kinds in `held` (the junk drop's held-back kinds).
+pub fn home_free_slot_except(w: &World, held: &[ItemKind]) -> Option<(i16, ItemKind)> {
     const KINDS: [ItemKind; 9] = [
         ItemKind::Netherrack,
         ItemKind::Basalt,
@@ -455,7 +473,7 @@ pub fn home_free_slot(w: &World) -> Option<(i16, ItemKind)> {
     let kind = KINDS
         .iter()
         .copied()
-        .filter(|k| craft::count(w, *k) > 0)
+        .filter(|k| craft::count(w, *k) > 0 && !held.contains(k))
         .max_by_key(|k| craft::count(w, *k))?;
     w.inventory
         .slots
@@ -877,19 +895,24 @@ impl Plan {
         // >>> Q8 (issue 19): on the way home a craft never begins with no main slot free: the
         // biggest stack of the Nether's blocks is dropped first (Q11's race 45766983995: every
         // wooden pickaxe craft failed StaleWindow on a full pack, all 8 trip runs spent).
-        if free_slots(w) == 0
+        let held = self.junk_back(tick);
+        let home_full = free_slots(w) == 0
             && self.ender.phase == crate::endermen::EnderPhase::Home
             && w.click.is_none()
             && w.window.is_none()
-            && w.inventory.carried.is_none()
-            && let Some((slot, kind)) = home_free_slot(w)
-        {
+            && w.inventory.carried.is_none();
+        // fx-late: the junk drop's held-back kinds are passed over here too, and the drop is
+        // watched like the others (race 47789545520 lane 1: 1,157 of these drops from tick 12,860
+        // to the cap, each stack picked up again by a bot standing still).
+        if home_full && let Some((slot, kind)) = home_free_slot_except(w, &held) {
             self.acts.push(Act::Click {
                 slot,
                 button: 1,
                 mode: 4,
             });
             self.retry_at = tick + crate::RETRY_TICKS;
+            let stack = w.inventory.slots.get(&slot).map_or(0, |(_, n)| *n);
+            self.junk_dropped(kind, (crate::craft::count(w, kind) - stack).max(0), tick);
             self.note(
                 tick,
                 format!("base: a main slot freed: drop {kind:?} from slot {slot}"),
@@ -897,11 +920,24 @@ impl Plan {
             );
             return Some(Task::Idle);
         }
+        // With only held-back kinds to free a slot with: one of them put down, or released
+        // (`Plan::junk_place`).
+        if home_full
+            && home_free_slot(w).is_some()
+            && let Some(t) = self.junk_place(w, tick)
+        {
+            return Some(t);
+        }
         // <<< Q8
+        if let Some((_, k, _)) = drop_slot_by(w, &base, &self.keep_rank(w))
+            && held.contains(&k)
+        {
+            self.junk_base_skip(k, tick);
+        }
         if w.click.is_none()
             && w.window.is_none()
             && w.inventory.carried.is_none()
-            && let Some((slot, kind, r)) = drop_slot_by(w, &base, &self.keep_rank(w))
+            && let Some((slot, kind, r)) = drop_slot_held(w, &base, &self.keep_rank(w), &held)
         {
             self.acts.push(Act::Click {
                 slot,
@@ -909,6 +945,9 @@ impl Plan {
                 mode: 4,
             });
             self.retry_at = tick + crate::RETRY_TICKS;
+            // Watched like the junk drop's, so a stack picked up again is held back from both.
+            let stack = w.inventory.slots.get(&slot).map_or(0, |(_, n)| *n);
+            self.junk_dropped(kind, (crate::craft::count(w, kind) - stack).max(0), tick);
             self.note(
                 tick,
                 format!("base: drop {kind:?} from slot {slot}"),

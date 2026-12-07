@@ -5,9 +5,11 @@ type: reference
 tags: [plan, eyes, stronghold, triangulation, crafting]
 aliases: [eyes, eye of ender, throw, Task::Throw, fix, triangulation, eyes_task, eyes_craft_task, eyes_way, EyeRules]
 status: draft
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@a5a7aa4
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@f6199cbd
 sourceRefs:
+  - "ruststeve:crates/plan/src/eyes.rs#pub const FOE_WAIT_TICKS: u64 = 1200;"
+  - "ruststeve:crates/plan/tests/eyes_drop.rs#fn a_foe_that_never_comes_is_passed_over() {"
   - "ruststeve:crates/plan/src/eyes.rs#pub fn fix_why(lines: &[Line]) -> Result<Fix, Refusal> {"
   - "ruststeve:crates/plan/src/eyes.rs#pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {"
   - "ruststeve:crates/plan/src/eyes.rs#pub fn eyes_row(table: &make::Table, counts: &make::Counts) -> Option<make::Row> {"
@@ -36,7 +38,7 @@ It spawns at the thrower's (x, y + 0.9, z) and flies straight along the exact be
 Each line weighs `1 / (range * spread)^2`, its range the distance to the last crossing (four passes). Refused when no two lines differ by 3 degrees or the crossing lies behind a throw. The errors are the covariance along the mean bearing and across it: for two lines `b` apart at `d`, about `d * spread / sqrt 2` across and `sqrt 2 * d^2 * spread / b` along. A point line (the near rule) is the fix itself.
 
 ## The policy
-Throw 1 on the surface (open sky, no hostile within 16, by day); throw 2 once 200 out and 140 across the first line; a refine only at the fix with no frame seen; at most 4. `Plan.fix`, `Plan.throws` and `Plan.eyes` are serde-defaulted; `eyes_kept`/`restore_eyes` carry them across a snapshot.
+Throw 1 on the surface (open sky, no hostile within 16, by day); throw 2 once 200 out and 140 across the first line; a refine only at the fix with no frame seen; at most 4. `Plan.fix`, `Plan.throws` and `Plan.eyes` are serde-defaulted; `eyes_kept`/`restore_eyes` carry them across a snapshot. The wait on a hostile within 16 is bounded (fx-late, 2026-12-07): `Plan::eyes_foe_wait` keeps each foe in range with when it was first or last a block nearer, and one that comes no block nearer in `FOE_WAIT_TICKS` (1,200) is passed over (`EyeState::foes_passed`, `blocked_except`; neither survives a resume, as entity ids are the session's). Race 47779157395 lane 1 waited from 23,860 past 40,000 on a spider and a skeleton within 16 that never came; the defend rule answers one that does. Ledger: "eye throw: a <Kind> (<id>) passed over". Test: `eyes_drop::a_foe_that_never_comes_is_passed_over`.
 
 ## Where the eye comes down (Q5's parity 45688030470)
 On the server the line is exact (8 throws within 0.0006 degrees), so the fix's error is only where the bot stood. The eye reaches 12.15 out and 8.18 up in 34 to 38 ticks and drops from there. A throw with a bearing waits until that column (`apex_blocked`: 12 out, from the feet's level up 9.1) has no solid block seen, and a drop that comes to rest more than 2 over the feet is given up at once (`rests_high`) instead of walked to for 600 ticks, unless it rests 2 to 12 up with filler held: then it is fetched (`Climb`: walk to the drop's own column, or cut a level way there (feet and head dug, a floor laid from filler) when no walk reaches within 4; the pillar begins only within `climb_beside` 1.2 of the column; pillar up, dig through leaves over the head, wait for the pickup, dig the pillar back down; 600 ticks at most). The first throw has no bearing, so its eye may come down on any side: with any of the eight sides blocked 10 to 14 out (`ring_blocked`, the same column test, up 10) or a log or leaf within 6 over the feet (`trees_near`), it first walks 16 to the point whose ring is clearest (`open_side`), at most 4 times.

@@ -116,3 +116,29 @@ fn flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank() {
         e.notes
     );
 }
+
+/// Ready-escape wall 1 (docs/problems/ready-escape.md): race 47778094173's rs-l07-b05 was shut in a
+/// pocket under a lake at (-489, 56, 419), and the bank search took the lake's floor of seagrass
+/// (no collision, so classed clear) for dry banks 2 to 3 over its water: each refused, the next
+/// taken, for 22,500 ticks. Here the pocket is (8, 60, 8) and a kelp column (no collision in
+/// either cell, as tall seagrass) stands at (10, 61, 8) on stone, the only "standable" cell in
+/// the bank's reach.
+#[test]
+fn seagrass_under_water_is_no_bank() {
+    let mut w = world([8.5, 60.0, 8.5]);
+    set(&mut w, (8, 60, 8), water(0));
+    set(&mut w, (8, 61, 8), state(BlockKind::Air));
+    set(&mut w, (10, 61, 8), state(BlockKind::KelpPlant));
+    set(&mut w, (10, 62, 8), state(BlockKind::Kelp));
+    let mut e = Escape::new(TrapKind::Water, &w, 0);
+    let _ = e.step(&w, 0);
+    assert_ne!(e.target, Some((10, 61, 8)), "{}", e.report());
+    assert_eq!(e.plant_banks, 1, "{}", e.report());
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: seagrass is no bank"),
+        "{:?}",
+        e.notes
+    );
+}

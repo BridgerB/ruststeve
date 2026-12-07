@@ -48,6 +48,10 @@ pub struct Place {
     pub clearing: Option<Dig>,
     #[serde(default)]
     pub cleared: u32,
+    /// fx-stall (#197): digs of a wall with a falling block over it (sand, gravel), which falls
+    /// in and is dug again; counted apart from `cleared`, at most `MAX_FALLING_DIGS`.
+    #[serde(default)]
+    pub falling_digs: u32,
     /// Issue 85c: the one cell it may go in (a bucket's water poured into a hole dug for it);
     /// no other is chosen and no wall is dug for room.
     #[serde(default)]
@@ -60,6 +64,13 @@ pub struct Place {
 
 /// Wall cells dug to make room before the task fails `NoRoom`.
 pub const MAX_CLEARED: u32 = 2;
+
+/// fx-stall (#197): digs of a wall under falling blocks before the place fails `NoRoom`: a
+/// wall cell and the sand over it, dug until the column is open. Race 47695350599's rs-l01-b03
+/// dug in for the night at (-109, 62, 56) in badlands sand three deep (sand at y 62 to 64 over
+/// sandstone, why probe 47774992803), every wall refused for the sand over it, and failed its
+/// table's place `NoRoom` 819 times until no-progress.
+pub const MAX_FALLING_DIGS: u32 = 6;
 
 /// Blocks put down to be dug and taken back (a table, a furnace): never beside a nether portal.
 /// Issue 82 wall 18: race 47418552798 lane 0 stood in its arrival portal, put its table beside
@@ -75,6 +86,10 @@ pub fn by_portal(w: &World, (x, y, z): Cell) -> bool {
             (-1..=1).any(|dz| kind(w, (x + dx, y + dy, z + dz)) == Some(BlockKind::NetherPortal))
         })
     })
+}
+
+fn above((x, y, z): Cell) -> Cell {
+    (x, y + 1, z)
 }
 
 fn kind(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
@@ -126,6 +141,7 @@ impl Place {
             started: tick,
             clearing: None,
             cleared: 0,
+            falling_digs: 0,
             only: None,
             headroom: false,
         })
@@ -142,6 +158,7 @@ impl Place {
             started: tick,
             clearing: None,
             cleared: 0,
+            falling_digs: 0,
             only: Some(cell),
             headroom: false,
         }
@@ -221,7 +238,10 @@ impl Place {
                     // Wall 18: never a portal's frame dug for a table's room (race 47428491729
                     // lane 0 stood in its portal and its place ran 4,700 ticks on the frame).
                     && !(TAKEN_BACK.contains(&self.block) && by_portal(w, *c))
-                    && crate::stairs::refusal(w, &[*c], (c.0, c.1 - 1, c.2)).is_none()
+                    && crate::stairs::refusal_unfalling(w, &[*c], (c.0, c.1 - 1, c.2)).is_none()
+                    // fx-stall (#197): a wall under sand only while its digs last.
+                    && (self.falling_digs < MAX_FALLING_DIGS
+                        || !crate::stairs::falls(kind(w, (c.0, c.1 + 1, c.2))))
                     // Never into an aquifer: a wall with water on any side floods when dug, and a
                     // bot at y 12 dug flooding walls for 23,000 ticks (docs/problems/iron-kit.md
                     // wall 23).
@@ -271,11 +291,14 @@ impl Place {
             Hold::Missing => return (None, PlaceStatus::Failed(PlaceFailure::Missing)),
         }
         let Some(c) = self.choose(w) else {
-            if self.cleared < MAX_CLEARED
-                && self.only.is_none()
-                && let Some(wall) = self.wall(w)
+            if let Some(wall) = self.wall(w).filter(|_| self.only.is_none())
+                && (self.cleared < MAX_CLEARED || crate::stairs::falls(kind(w, above(wall))))
             {
-                self.cleared += 1;
+                if crate::stairs::falls(kind(w, above(wall))) {
+                    self.falling_digs += 1;
+                } else {
+                    self.cleared += 1;
+                }
                 self.clearing = Some(Dig::new(w, wall, tick));
                 return (None, PlaceStatus::Running);
             }
