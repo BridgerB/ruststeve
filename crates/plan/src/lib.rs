@@ -1832,7 +1832,16 @@ impl Plan {
             } else {
                 shield::kit_row(&held(w))
             };
-            if row.is_some() && self.shield_tasks < SHIELD_TASKS {
+            // fx-nether control arm: the shield given up with a full pack (wall 21).
+            let full = row.is_some() && base::free_slots(w) == 0;
+            if full {
+                self.note(
+                    tick,
+                    "shield given up: no main slot free".to_owned(),
+                    format!("after {} shield tasks", self.shield_tasks),
+                );
+            }
+            if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
                 if self.shield_tasks == 1 {
                     self.note(
