@@ -5,8 +5,8 @@ type: reference
 tags: [plan, stairs, mine, safety, underground]
 aliases: [Stairs, StairStage, refusal, Boxed, level step, STAIR_DEPTH, never dig under the feet, stairs-down, mine stone, exposed_near]
 status: verified
-lastUpdated: 2026-12-04
-verifiedAgainst: ruststeve@5b0cdba2 clojurecraft@be85a92
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@853d1d15 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/stairs.rs#pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {"
   - "ruststeve:crates/plan/src/stairs.rs#fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {"
@@ -53,6 +53,10 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - **Short drops** (wall 17): a stair may land up to 3 below where it was cut (a cave under it); the step is done where the feet land, deeper refused.
 - **Falling blocks**: a cell with gravel or sand over it is refused (it falls on the bot).
 - Stair digs collect nothing: the stairs never stop for a drop.
+
+## A stair's hand-overs run on in their tick (fx-gear, Dec 7)
+- `Stairs::step` runs `step_once` again, up to `CHAIN_MAX` (4) more times, while a pass ends with nothing pressed or sent and moved the staircase on (its stage, its dig's cell, tries or stage, cells dug, stairs cut): a dig confirmed begins the next cell's dig in the same tick, a stair stepped onto plans and begins the next. A tick was lost at each of a stair's five or six hand-overs, some 8 of the 75 ticks a stair took in wide race 47722087854, where stairs were 37% of the gear leg (`docs/problems/gear-smelt.md`). The count is `Stairs::chained`, in the end note as "(N chained)".
+- Evidence: `crates/bot/tests/stairs.rs` `six_stone_stairs_chain_their_digs` (six stone stairs with a stone pickaxe on the model, every hand-over chained, under 60 ticks a stair).
 
 ## gen-xray: exposed means seen
 - `exposed_near` takes a block only when a source sees it (`plan::seen::source`: a ray from the eye, the eye's flood, or the bot's trail; [[strict-no-xray]]); ore facing only a sealed pocket's air, or on a ravine floor no ray reached, is refused, and `Plan::mine` notes each refused block once ("… refused (its open face is unseen air (no ray reaches it, not joined to the eye, not on the trail))") and counts the ore it weighed by source for the run's note. At most 24 blocks' faces are searched a call ([[strict-no-xray]]).

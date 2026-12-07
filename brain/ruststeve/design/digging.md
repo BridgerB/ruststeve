@@ -1,12 +1,12 @@
 ---
 title: The dig task
-description: How the bot digs a block and collects its drop (plan::dig) - START, FINISH at the break time times 1.15 times the measured slowdown plus 2 ticks, confirmation by the block update, retries, the collect walk - and why logs are dug from beside them (the pickup goal).
+description: How the bot digs a block and collects its drop (plan::dig) - START, FINISH at the break time times the measured slowdown plus 1 tick (the vanilla client's timing), confirmation by the block update, retries, the collect walk - and why logs are dug from beside them (the pickup goal).
 type: reference
 tags: [plan, dig, gather, collect, pickup]
 aliases: [Dig, DigStage, DigFailure, Taken, Gone, crowded, CROWD_RADIUS, break_ticks, slowdown, FINISH margin, collect, pickup goal, Goal::Pickup, to_dig, DropUnreachable, DropWalkFailed, Uncollected, Refused]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@853d1d15 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/dig.rs#pub fn held_item(w: &World) -> Option<ItemKind> {"
   - "ruststeve:crates/plan/src/dig.rs#pub fn slowdown(w: &World) -> f64 {"
@@ -35,7 +35,7 @@ Issue 10c. `plan::dig::Dig` breaks one block from where the bot stands and colle
 ## How it works
 - **Where to stand**: a log is walked to with clojurecraft's `:pickup` goal: a neighbouring column (diagonals too) with the log at the feet's height or up to 2 above, so the drop falls inside the player's touch box (grown 1 sideways, 0.5 up). Walking only "within reach" (eye to centre 4.0) left drops 2-3 blocks off, and a trunk's lowest log drops under the trunk, where no one can stand.
 - **Start**: `Act::Dig { Start }`; the break time comes from `data::dig` with the held item ([[tools-and-held-slot]]), the rule the server model uses too: a log by hand 60 ticks, 300 with the eyes in water; stone with a wooden pickaxe 23.
-- **Finish**: at `ticks × 1.15 × slowdown + 2` (clojurecraft's margin and its 100 ms); `slowdown` is our ticks over the server's once 200 server ticks are heard (20 per `set_time`), between 1 and 8. An early FINISH would still break the block later (a delayed destroy), but the task does not count on it. The server judges a FINISH by the player's state at that moment times the ticks since the start (`handleBlockBreakAction`: progress × (ticks + 1) ≥ 0.7), so the wait is re-judged each tick with the body's state now: a dig started in the air (a stair's top cell) finishes at the on-ground time once the bot lands (issue 13b; it cost about 55 ticks a stair).
+- **Finish**: at `ticks × slowdown + 1` (fx-gear, Dec 7: the vanilla client's own timing, its progress at 1.0; clojurecraft's `ticks × 1.15 + 100 ms` cost a stone pickaxe's stone 16 ticks for 12, and the server takes a FINISH at 70% of its ticks, [[mc-dig-timing]]); `slowdown` is our ticks over the server's once 200 server ticks are heard (20 per `set_time`), between 1 and 8. An early FINISH would still break the block later (a delayed destroy), but the task does not count on it. The server judges a FINISH by the player's state at that moment times the ticks since the start (`handleBlockBreakAction`: progress × (ticks + 1) ≥ 0.7), so the wait is re-judged each tick with the body's state now: a dig started in the air (a stair's top cell) finishes at the on-ground time once the bot lands (issue 13b; it cost about 55 ticks a stair).
 - **Confirm**: the block update to air; past `waited + 60` ticks without it the dig is tried again, and the third try fails `Refused`.
 - **Collect**: done when the inventory holds more of what the block drops (its first sure loot). The drop is waited for 20 ticks where it fell; then the bot walks to beside it (`Near`, range 1); no route fails `DropUnreachable`, a failed walk `DropWalkFailed`, 300 ticks `Uncollected`. A failure notes where the drop and the feet were. The drop is the nearest item of its kind within `DROP_RANGE` (3) of the block until the collect has its entity; then it follows that entity wherever it goes (issue 72: a canopy log with air under it dropped 7 blocks, out of range, and the collect stood its 300 ticks; 8 of 14 jungle bots lost a dig so before their first log in race 46945164524, why probe 47051607451), noted "dig: drop followed out of range".
 - **Other players** (docs/problems/wood.md): a log with another player within 2 blocks of its column is not chosen (`crowded`); a drop that vanishes without this bot's own `take_item_entity` and with no rise in its count fails at once `Taken` (after 10 ticks for the bot's own pickup to show); a block already gone when the dig begins fails `Gone`, never "dug".
