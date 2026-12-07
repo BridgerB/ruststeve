@@ -359,13 +359,12 @@ fn the_corridor_walk_strides_past_the_bricks_at_the_feet() {
 
 /// Fortress-search.md wall 23: a pillar of bricks 14 off (x 12, z 6, y 57 to 69, its top under
 /// the roof), a roof's rail 12 off (x 12, y 57, bricks at z -6, -4, -2 between fences), and a deck
-/// floor farther (x 20 to 40 at y 56, three wide, open over it), all seen. While the search
-/// spreads the walk takes the nearest brick; once `CORRIDOR_STALE_WALKS` walks brought the feet
-/// no farther, it goes to the deck's floor, not the nearer pillar or rail (the far-stronghold bots walked the pillars
+/// floor farther (x 20 to 40 at y 56, three wide, open over it), all seen. For its first
+/// `CORRIDOR_FLOOR_WALKS` walks the search takes the nearest brick; past them, it goes to the deck's floor, not the nearer pillar or rail (the far-stronghold bots walked the pillars
 /// under the deck 40,000 ticks, the spawners 100 blocks along it; sent to a rail's brick, a bot
 /// stood on it to the cap).
 #[test]
-fn a_search_that_stops_spreading_takes_a_floor_before_a_nearer_pillar() {
+fn a_long_search_takes_a_floor_before_a_nearer_pillar() {
     let mut s = Stage::over((-8, 48), (-8, 12), 56, 70);
     s.bricks((20, 40), (56, 56), (-1, 1));
     s.bricks((12, 12), (57, 69), (6, 6));
@@ -411,7 +410,7 @@ fn a_search_that_stops_spreading_takes_a_floor_before_a_nearer_pillar() {
             .find(|n| n.starts_with("walk the fortress to "))
             .unwrap_or_else(|| panic!("{t:?} {:#?}", notes(p)))
     };
-    // Spreading (a fresh search): the nearest brick, the old way.
+    // A fresh search: the nearest brick, the old way.
     let mut fresh = searcher();
     let t = fresh.spawner_task(&w, 0);
     let walk = walk_of(&fresh, &t);
@@ -421,10 +420,9 @@ fn a_search_that_stops_spreading_takes_a_floor_before_a_nearer_pillar() {
     );
     assert!(!walk.contains(", 56, "), "{walk}");
     assert!(!fresh.travel.floors_first);
-    // Stale: the floors first, noted once.
+    // A long one: the floors first, noted once.
     let mut p = searcher();
-    p.travel.corridor_anchor = Some((0, 0));
-    p.travel.corridor_stale = plan::CORRIDOR_STALE_WALKS;
+    p.travel.corridor_walks = plan::CORRIDOR_FLOOR_WALKS;
     let t = p.spawner_task(&w, 0);
     assert!(
         notes(&p)

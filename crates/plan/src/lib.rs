@@ -381,14 +381,11 @@ pub fn trail_toward(trail: &[[f64; 3]], feet: [f64; 3], target: Cell) -> Vec<[f6
 /// Chunk columns a spawner search looks for bricks in: 48 blocks, farther is another fortress
 /// (clojurecraft's `corridor-reach`).
 const CORRIDOR_CHUNKS: i32 = 3;
-/// Blocks the feet must get farther from the corridor search's start for it to count as spread:
-/// `VISITED_NEAR`, the reach a brick counts as stood near (fortress-search.md wall 23).
-pub const CORRIDOR_SPREAD: i32 = 8;
-/// Corridor walks and digs with no spread before the floors go first (wall 23): the fresh-seed
-/// fortress's bots that found the spawner took 9 to 37 walks, spreading all the while; the
-/// far-stronghold bots made 31 to 142 within 30 blocks (races 47805150428, 47815232152,
-/// 47797433517). Twelve with no spread is a pick between, judged on both snapshots.
-pub const CORRIDOR_STALE_WALKS: u32 = 12;
+/// Corridor walks and digs before the floors go first (wall 23): the fresh-seed fortress's
+/// bots that found the spawner nearest first took 4, 14, 15 and 40 (races 47805150428,
+/// 47815232152); the far-stronghold bots made 113 to 181 with none found, their 40th at ticks
+/// 6,920 to 18,680 (races 47766201536, 47775230740, 47797433517). 48 is past the longest find.
+pub const CORRIDOR_FLOOR_WALKS: u32 = 48;
 /// Times a cast out of lava keeps its site to fetch lava from further off (wall 44).
 pub const LAVA_TRIPS: u32 = 2;
 /// Lava sources a fetch asks a scoop route of, nearest first.
@@ -5128,33 +5125,23 @@ impl Plan {
                 return Task::Idle;
             }
         }
-        // fx-nether (fortress-search.md wall 23): a progress invariant on the search's spread.
+        // fx-nether (fortress-search.md wall 23): a progress invariant on the search's length.
         // Nearest first, the far-stronghold bots stood on the deck at y 72 by tick 9,000 and
         // went back down to the pillars' bricks under it (y 33 to 64, always nearer): 40,000
         // ticks within 30 blocks, the spawners 100 blocks west along the deck (probe
-        // 47837217172). Floors first from the start, a fresh-seed fortress's bots left the
-        // nearest brick (toward the spawner) for floors the other way, 0 of 3 against 4 of 6
-        // (race 47890598322). So nearest first while the search spreads; once
-        // `CORRIDOR_STALE_WALKS` walks bring the feet no `CORRIDOR_SPREAD` farther from where it
-        // began, floors first for the rest of the run (a stable sort: nearest within each).
-        if let Some(b) = w.body {
-            let f = path::feet_cell(b.pos);
-            let a = *self.travel.corridor_anchor.get_or_insert((f.0, f.2));
-            let d = f64::from((f.0 - a.0).pow(2) + (f.2 - a.1).pow(2)).sqrt() as i32;
-            if d >= self.travel.corridor_reach + CORRIDOR_SPREAD {
-                self.travel.corridor_reach = d;
-                self.travel.corridor_stale = 0;
-            }
-        }
-        if !self.travel.floors_first && self.travel.corridor_stale >= CORRIDOR_STALE_WALKS {
+        // 47837217172). Floors first early, a fresh-seed fortress's bots left the nearest brick
+        // (toward the spawner) for floors the other way (race 47890598322: 0 of 3 against 4 of
+        // 6). So nearest first for the walks a nearest-first search that finds its spawner
+        // takes; past `CORRIDOR_FLOOR_WALKS`, floors first for the rest of the run (a stable
+        // sort: nearest within each).
+        if !self.travel.floors_first && self.travel.corridor_walks >= CORRIDOR_FLOOR_WALKS {
             self.travel.floors_first = true;
             self.note(
                 tick,
                 "fortress search: the floors first".to_owned(),
                 format!(
-                    "{} corridor walks and the feet no {CORRIDOR_SPREAD} past {} blocks from the \
-                     search's start",
-                    self.travel.corridor_stale, self.travel.corridor_reach
+                    "{} corridor walks and digs, no spawner seen",
+                    self.travel.corridor_walks
                 ),
             );
         }
@@ -5211,7 +5198,7 @@ impl Plan {
                 .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
-                self.travel.corridor_stale += 1;
+                self.travel.corridor_walks += 1;
                 let why = if self.travel.floors_first && fortress_floor(w, *c) {
                     "no spawner seen; a floor brick not yet stood near"
                 } else {
@@ -5230,7 +5217,7 @@ impl Plan {
                 tick,
             )
         {
-            self.travel.corridor_stale += 1;
+            self.travel.corridor_walks += 1;
             return t;
         }
         // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
