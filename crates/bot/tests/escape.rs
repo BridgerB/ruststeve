@@ -282,7 +282,12 @@ fn water_far_from_any_bank_is_notched_beside_the_body() {
     assert_out(&e, TrapKind::Water);
     // Where the escape left the feet, not where the planner walked after it.
     let out = e.out_pos.unwrap_or([f64::NAN; 3]);
-    assert!(out[0] > -1.0, "went west at {out:?}");
+    let air: Vec<&String> = e
+        .notes
+        .iter()
+        .filter(|n| n.contains("air:") || n.contains("escape"))
+        .collect();
+    assert!(out[0] > -1.0, "went west at {out:?}: {air:#?}");
     let escape: Vec<&String> = e.notes.iter().filter(|n| n.contains("water")).collect();
     assert!(
         e.notes
