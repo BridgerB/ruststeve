@@ -802,7 +802,10 @@ impl crate::Plan {
             .dimension
             .as_ref()
             .is_some_and(|d| d.name == "minecraft:overworld");
-        let starved = crate::eat::hungry(w, rules) && crate::eat::best_food(w, rules).is_none();
+        // #175: hurt under the danger line with the bar under 18 and nothing held is starving
+        // too: the health never comes back while the bot works on.
+        let starved = crate::eat::needs_food(w, rules);
+        let hurt_only = starved && !crate::eat::hungry(w, rules);
         // Wall 5 row (c) (race 46214363674, rs-l02-b11: a dry trip at 24,960, then stairs down
         // for iron at food 0 and health 1): at food 0 with nothing held the rest after a dry
         // trip, and dusk, hold the bot where it stands instead of handing it back to a dig.
@@ -862,6 +865,20 @@ impl crate::Plan {
         self.food_up.waiting = false;
         if self.food_up.since.is_none() {
             self.food_up.since = Some(tick);
+            // #175: the trip begun for the health, not the hunger, counted on its own.
+            if hurt_only {
+                self.note(
+                    tick,
+                    "food: hurt, no healing".to_owned(),
+                    format!(
+                        "health {:?} at or under {}, food {:?} under {}: no healing without food",
+                        w.player.health,
+                        rules.danger_health,
+                        w.player.food,
+                        crate::eat::HEALS_FROM
+                    ),
+                );
+            }
             self.note(
                 tick,
                 if rock {

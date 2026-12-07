@@ -352,6 +352,49 @@ fn hungry_under_rock_with_nothing_held_goes_up_for_food() {
     );
 }
 
+/// #175 (race 47778094173 rs-l03-b04: 4.9 health at food 15 to 16 for 16,000 ticks under rock,
+/// nothing to eat): hurt at the danger line with the bar under 18 is no healing, so the bot goes
+/// up for food though it is not hungry by `hungry_below`; the trip notes why.
+#[test]
+fn hurt_with_no_healing_under_rock_goes_up_for_food() {
+    let mut w = under_rock_world();
+    w.player.food = Some(16);
+    w.player.health = Some(4.9);
+    let mut p = stocked_plan();
+    for _ in 0..3 {
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(": food: hurt, no healing (")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains(": food: up for food (")),
+        "{all:#?}"
+    );
+}
+
+/// #175's line holds both ways: at food 16 with full health, or hurt at food 18 (healing by
+/// itself), no trip up.
+#[test]
+fn not_hungry_and_healing_stays_down() {
+    for (food, health) in [(16, 20.0), (18, 4.9)] {
+        let mut w = under_rock_world();
+        w.player.food = Some(food);
+        w.player.health = Some(health);
+        let mut p = stocked_plan();
+        for _ in 0..3 {
+            let _ = p.step(&w);
+        }
+        let all = notes(&p);
+        assert!(
+            !all.iter().any(|n| n.contains(": food:")),
+            "food {food}, health {health}: {all:#?}"
+        );
+    }
+}
+
 /// Wall 2 never preempts a fight: with a zombie in range, defend is chosen and no food note
 /// fires.
 #[test]

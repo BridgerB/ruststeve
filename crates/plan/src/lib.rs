@@ -3320,8 +3320,8 @@ impl Plan {
                 make::Always::Hunt => {
                     hunt_may_cut(&self.task)
                         && tick >= self.always_retry_at
-                        && ((eat::hungry(w, rules) && eat::best_food(w, rules).is_none())
-                            || self.provisioning(w, rules))
+                        // #175: hurt with no healing counts as hungry.
+                        && (eat::needs_food(w, rules) || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
                             .is_empty()
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
@@ -3336,6 +3336,25 @@ impl Plan {
                 chosen = Some((id.clone(), *row));
                 break;
             }
+        }
+        // #175: a hunt begun only because the bot is hurt with no healing, counted.
+        if running != Some(make::Always::Hunt)
+            && matches!(chosen, Some((_, make::Always::Hunt)))
+            && eat::unhealed(w, rules)
+            && !eat::hungry(w, rules)
+            && eat::best_food(w, rules).is_none()
+        {
+            self.note(
+                tick,
+                "hunt: hurt, no healing".to_owned(),
+                format!(
+                    "health {:?} at or under {}, food {:?} under {}, nothing safe held",
+                    w.player.health,
+                    rules.danger_health,
+                    w.player.food,
+                    eat::HEALS_FROM
+                ),
+            );
         }
         // Wall 28: each hold counted, noted at most once in `FAILURE_MEMORY_TICKS`.
         if heal_blocked {

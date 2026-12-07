@@ -63,6 +63,20 @@ pub fn eat_to_heal(w: &World, rules: &SurvivalRules) -> bool {
         && w.player.food.is_some_and(|f| f < under)
 }
 
+/// Hurt at or under the danger line with the bar under `HEALS_FROM`: health never comes back by
+/// itself, however long the bot works on (issue #175: race 47778094173 rs-l03-b04 held 4.9
+/// health at food 15 to 16 for 16,000 ticks underground with nothing to eat, then a skeleton's
+/// two arrows killed it). Not hungry by `hungry_below`, so neither the food leg nor the hunt
+/// answered it.
+pub fn unhealed(w: &World, rules: &SurvivalRules) -> bool {
+    crate::defend::in_danger(w, rules) && w.player.food.is_some_and(|f| f < HEALS_FROM)
+}
+
+/// Food to find: hungry, or hurt with no healing (`unhealed`), and nothing safe held.
+pub fn needs_food(w: &World, rules: &SurvivalRules) -> bool {
+    (hungry(w, rules) || unhealed(w, rules)) && best_food(w, rules).is_none()
+}
+
 /// Hunger points of safe food held: what a reserve is counted in (issue 16a).
 pub fn food_points(w: &World, rules: &SurvivalRules) -> i32 {
     crate::held(w)
