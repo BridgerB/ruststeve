@@ -138,6 +138,10 @@ pub struct Stairs {
     /// confirmed, the next begun; a stair stepped onto, the next planned), counted for the ledger.
     #[serde(default)]
     pub chained: u32,
+    /// fx-ready (ready-climb.md wall 1): stairs up whose open floor was laid first, counted
+    /// for the ledger.
+    #[serde(default)]
+    pub floors: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -207,6 +211,37 @@ pub fn lays(w: &World, from: Cell, to: Cell) -> Vec<(Cell, Cell, i8)> {
     out.push((floor, under, 1));
     out
 }
+
+/// fx-ready (ready-climb.md wall 1): a plain stair up's floor to lay, as `lays`, or why it
+/// cannot be: no ground within `LAY_OVER` under it, fluid where a block would go, or no block
+/// held.
+pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8)>, String> {
+    let floor = (to.0, to.1 - 1, to.2);
+    let lays = lays(w, from, to);
+    if lays.is_empty() {
+        return Err(format!(
+            "{NO_FLOOR} {floor:?}: no ground within {LAY_OVER} under it"
+        ));
+    }
+    let wet = lays.iter().any(|(c, _, _)| {
+        !open(kind(w, *c))
+            || SIDES
+                .iter()
+                .any(|(dx, dy, dz)| fluid(kind(w, (c.0 + dx, c.1 + dy, c.2 + dz))).is_some())
+    });
+    if wet {
+        return Err(format!(
+            "{NO_FLOOR} {floor:?} and fluid where one would be laid"
+        ));
+    }
+    if lay_item(w).is_none() {
+        return Err(format!("{NO_FLOOR} {floor:?} and no block to lay"));
+    }
+    Ok(lays)
+}
+
+/// The refusal of a stair up with its floor open and none laid (`floor_lays`).
+pub const NO_FLOOR: &str = "no floor at";
 
 fn kind(w: &World, (x, y, z): Cell) -> Option<BlockKind> {
     w.block_at(BlockPos::new(x, y, z))
@@ -415,6 +450,7 @@ impl Stairs {
             cut_tries: 0,
             stood: None,
             chained: 0,
+            floors: 0,
         }
     }
 
@@ -553,7 +589,24 @@ impl Stairs {
                 let to = (x + dx, y - 1, z + dz);
                 (to, vec![(x + dx, y + 1, z + dz), (x + dx, y, z + dz), to])
             };
-            match self.refused(w, feet, &cells, (to.0, to.1 - 1, to.2)) {
+            let floor = (to.0, to.1 - 1, to.2);
+            // fx-ready (docs/problems/ready-climb.md wall 1): a stair up whose floor is open (a
+            // cave's air at the feet's height) has nothing to stand on; the walk onto it failed
+            // NoPath, task after task. The floor is laid first, as a travel tunnel's is; with
+            // nothing to lay, the heading turns here rather than a task later.
+            let why = match self.refused(w, feet, &cells, floor) {
+                None if self.up && open(kind(w, floor)) => match floor_lays(w, feet, to) {
+                    Ok(lays) => {
+                        self.floors += 1;
+                        return Ok(StairStage::Lay {
+                            lays,
+                            cells,
+                            to,
+                            sent: None,
+                        });
+                    }
+                    Err(why) => why,
+                },
                 None => {
                     return Ok(StairStage::Cut {
                         cells,
@@ -561,12 +614,11 @@ impl Stairs {
                         level: false,
                     });
                 }
-                Some(why) => {
-                    self.refusals.push(why);
-                    self.dir = turn(self.dir);
-                    self.turns += 1;
-                }
-            }
+                Some(why) => why,
+            };
+            self.refusals.push(why);
+            self.dir = turn(self.dir);
+            self.turns += 1;
         }
         if self.level_steps >= MAX_LEVEL_STEPS && !self.level_only {
             return Err(StairsFailure::Boxed);

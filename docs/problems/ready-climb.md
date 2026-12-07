@@ -1,0 +1,30 @@
+# The climb to the open sky before the cast (gear -> ready leg, fx-ready)
+
+After the kit is made under rock, `Plan::clean_flow` sends the bot up to the open sky for the second stocking (`stairs_to_surface`, "the kit is made: up under the open sky before the cast"): stairs up 24 at a time, `SURFACE_TRIES` 8 headings refused before a walk elsewhere (`SURFACE_MOVES` 3), then "not ready: on to the cast as it is". The nightly scoreboard race 47778094173 (main 2bebb32c, 112 bots, 8 seeds) had 63 bots at gear and 4 at ready; 35 of the 63 began this climb and one of them was ever ready (script `fx-ready-scripts/skyclimb.ts`). The 35 spent 212,100 ticks in the climb's stairs and 695,900 in all from its first stair to the end (`skysink.ts`).
+
+## Needs
+- A bot under rock with the kit made reaches the open sky in ticks proportional to the rock over it, and keeps its climb's tries for headings that are really closed.
+- Every new path of the climb writes a ledger line, counted.
+
+## Risks
+- A block laid where the server refuses it (the body's own box, a mob in the cell): the Lay stage's own guards (walk to the cell's middle first; a block not shown in 40 ticks fails the staircase).
+- Blocks spent: one cobblestone a stair at most where the floor is open; the bots hold hundreds.
+- Laying out over a drop: never; `lays` wants ground within `LAY_OVER` 6 under the floor.
+
+## Done (world terms)
+From the pre-wall snapshot `race-47778094173/snapshot-armed-rs-l05-b08-47778094173-race-47778094173-lane-5.tar.zst` (seed jungle, tick 37,240, the bot at (-90.5, -31, -292.7) with the kit made, in the cave where its stairs failed), the after arm's bots reach the open sky (or ready) more often and sooner than the before arm on the same snapshot, the stairs' "floor Some(Air|CaveAir)" step failures fall, and "floors laid under stairs up" is counted in their ledgers.
+
+## Wall 1: a stair up over a cave's air (the walk onto it fails NoPath)
+
+### The last recorded failure (race 47778094173, main 2bebb32c)
+- Of the climbs' 1,180 task ends after the kit, 444 were "stairs failed: StepFailed … the walk from A onto B failed NoPath (its floor Some(Air))" (or CaveAir), against 498 "cut 6 stairs" (`fx-gear-scripts/upends.ts`).
+- **rs-l05-b08** (lane 5, jungle): 77 climb tasks, 42 of them that failure; from y 0 it never rose over y 19 in 36,000 ticks. At 36,080-36,620 it stood at (-67, 0, -275) and failed onto (-68, 1, -275) and (-67, 1, -274), "its floor Some(Air)", 12 times in 540 ticks; at 37,360-37,440 at (-89, -31, -293) onto (-88, -30, -293), floor CaveAir, four tasks of 0-20 ticks; a relocation followed each run of them.
+- **rs-l00-b08** (lane 0): from (212, 6, -191) onto (211, 7, -191) and (212, 7, -192), floor Air, 15 tasks in 500 ticks (49,040-49,520), then "surface: up from elsewhere (8 ways up refused from (212, 6, -191))".
+- Ten bots had 20 or more of them (l00-b01, l00-b08, l00-b10, l02-b05, l05-b03, l05-b07, l05-b08, l06-b00, l06-b01, l06-b04, l07-b05).
+
+### Cause (structural)
+`Stairs::plan` for a plain stair up checked the cells to cut and the floor's hazards (`refusal`), never that the floor was there. In a cave the block ahead at the feet's height is air: the stair was "planned", its cells were already open, and the walk onto it failed NoPath. Each failure ended the task (one heading a task), and each target refused in `stairs_to_surface_for` spent one of the climb's 8 tries: a cave spent them all in a few hundred ticks. The travel tunnel's stairs (`plan_route`) already laid such a floor (`stairs::lays`, `StairStage::Lay`); plain stairs never did.
+
+### The fix (fx-ready-stairs)
+- `crates/plan/src/stairs.rs`: in `Stairs::plan`, a stair up whose floor is open is laid first (`floor_lays`: `lays`, with no fluid beside and a block held), as the tunnel's is; with nothing it may lay, the heading is refused in the same plan ("no floor at …") and the next heading tried, a level step along the cave's floor where all four refuse. `Stairs::floors` counts the floors laid; the end note says "(N floors laid under stairs up)".
+- Tests `crates/plan/tests/stairs_floor.rs`: from a cave floor with cobblestone held, the stair's floor is laid first and clicked; with none held, all four headings are refused for their floor and a level step is taken.
