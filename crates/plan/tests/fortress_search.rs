@@ -599,3 +599,35 @@ fn a_full_pack_gives_up_the_shield() {
         "{acts:?}"
     );
 }
+
+/// fx-nether, fortress-search.md wall 22 (the far-stronghold fortress snapshot, race 47668462141
+/// lane 3): in the Nether on the way out, a pack full of netherrack drops it to its keep of 128,
+/// so the tool reserve has a slot for a stone pickaxe. Before the `nether_out` context no row
+/// named netherrack there, and every bot dug 35,000 ticks with no pickaxe at 0 free slots.
+#[test]
+fn on_the_way_out_a_pack_full_of_netherrack_drops_it() {
+    let s = Stage::over((-8, 8), (-8, 8), 59, 70);
+    let mut w = load(&s, [0.5, 60.0, 0.5]);
+    for slot in 9..=44 {
+        w.inventory.slots.insert(slot, (ItemKind::Netherrack, 64));
+    }
+    w.inventory.slots.insert(9, (ItemKind::Cobblestone, 62));
+    w.inventory.slots.insert(10, (ItemKind::Stick, 2));
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    for t in 100..200 {
+        w.ticks = t;
+        p.step(&w);
+        let _ = p.take_acts();
+    }
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("drop Netherrack from slot") && n.contains("nether_out")),
+        "{n:#?}"
+    );
+    assert!(
+        !n.iter().any(|n| n.starts_with("drop Cobblestone")),
+        "{n:#?}"
+    );
+}
