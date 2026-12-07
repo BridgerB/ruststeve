@@ -394,6 +394,10 @@ pub struct Escape {
     pub lids: u32,
     #[serde(default)]
     pub rises: u32,
+    /// Issue 176: ticks with no bank or notch, the eyes under water shut overhead, the rise
+    /// refused (the first noted; the count in the report).
+    #[serde(default)]
+    pub sealed: u32,
     /// Ledger notes ("what", "why") for the planner to write and clear.
     #[serde(default)]
     pub notes: Vec<(String, String)>,
@@ -569,6 +573,7 @@ impl Escape {
             health: w.player.health,
             lids: 0,
             rises: 0,
+            sealed: 0,
             notes: Vec::new(),
         }
     }
@@ -677,7 +682,7 @@ impl Escape {
     /// What the escape did, for the note at its end: how long, its seals and digs, its trail.
     pub fn report(&self) -> String {
         format!(
-            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks; trail: {}",
+            "{} seals, {} digs, {} refused, {} far banks, {} swum on, {} lift lids, {} rise ticks, {} shut-overhead ticks; trail: {}",
             self.seals,
             self.digs,
             self.refused.len(),
@@ -685,6 +690,7 @@ impl Escape {
             self.swum_on,
             self.lids,
             self.rises,
+            self.sealed,
             if self.trail.is_empty() {
                 "nothing chosen".to_owned()
             } else {
@@ -948,6 +954,40 @@ impl Escape {
                 None => format!("no bank or notch from {feet:?}"),
             };
             self.trail(tick, found);
+        }
+        // Issue 176: no rise into water shut overhead while air is in reach through the water.
+        // The escape rose from a cave's flooded floor up a sealed pool 12 cells deep, to a roof
+        // dug at 25 times the dry time (race 47701700122 lane 0 bot 7, from (-64, 33, 149) at
+        // 16600 to (-65, 45, 149), drowned there with its cave's air 13 cells back down). The
+        // nearest air joined to the body through the water is swum to instead. A shaft with no
+        // air in reach still rises to its lid (`a_shaft_under_a_lid_is_dug_out_of`).
+        #[allow(clippy::cast_possible_truncation)]
+        let eye = (
+            feet.0,
+            (body.pos[1] + physics::EYE_HEIGHT).floor() as i32,
+            feet.2,
+        );
+        if self.kind == TrapKind::Water
+            && body.eye_in_water
+            && !crate::end::air_straight_up(w, eye)
+            && let Some(route) = crate::end::nearest_air(w, feet, crate::end::AIR_ROUTE_CELLS)
+            && let Some(next) = route.first().copied()
+        {
+            self.sealed += 1;
+            if self.sealed == 1 {
+                self.notes.push((
+                    "escape: water shut overhead, no rise".to_owned(),
+                    format!(
+                        "air {:?}; swum to {:?}, {} cells from {feet:?}; target {:?}",
+                        w.player.air,
+                        route.last(),
+                        route.len(),
+                        self.target
+                    ),
+                ));
+            }
+            let c = crate::end::route_controls(body.pos, feet, next, self.yaw);
+            return (Controls { pitch: None, ..c }, None);
         }
         let Some(target) = self.target else {
             // Nowhere yet: rise, and keep going the way the body faces. In water too (issue 73):
