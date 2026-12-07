@@ -1897,14 +1897,35 @@ impl Defend {
         // a spider, it switched to the spider with creeper#455 at its fuse and died at 3700). A
         // never-fought foe within `flee_radius` is the defend's foe, whatever it was fighting:
         // turned to in Retreat, noted.
-        if !rules.never_fight.contains(&self.kind)
+        // #178 (docs/problems/creeper-standoff.md "Wall: the far creeper"): a retreat from a
+        // creeper already out of `flee_radius` turns to another within it. Race 47819125662
+        // rs-l04-b06 backed away from creeper 25557 at 17 while creeper 25559 walked up behind
+        // and blew at 2. Out of the radius against inside it cannot flip back and forth (the
+        // nearer-by-a-margin turn did, wip-200-creepers): the old foe must come back inside the
+        // radius and the new one leave it.
+        let own_out = || {
+            w.entities
+                .get(&self.foe)
+                .filter(|e| !e.dead)
+                .is_none_or(|e| distance(body.pos, e.pos) > rules.flee_radius)
+        };
+        let far_creeper = rules.never_fight.contains(&self.kind) && own_out();
+        if (!rules.never_fight.contains(&self.kind) || far_creeper)
             && let Some((nid, nd)) = never_fight_near(w, rules)
+            && nid != self.foe
             && let Some(nkind) = w.entities.get(&nid).map(|e| e.kind)
         {
             self.notes.push(format!(
-                "defend turned to {nkind:?} {nid} at {nd:.1} from {:?} {}: a never-fought foe \
+                "defend turned to {nkind:?} {nid} at {nd:.1} from {:?} {}{}: a never-fought foe \
                  within {:.1}",
-                self.kind, self.foe, rules.flee_radius
+                self.kind,
+                self.foe,
+                if far_creeper {
+                    " (out of the radius)"
+                } else {
+                    ""
+                },
+                rules.flee_radius
             ));
             self.foe = nid;
             self.kind = nkind;

@@ -844,3 +844,62 @@ fn a_fight_turns_to_a_creeper_that_walks_into_flee_radius() {
         d.notes
     );
 }
+
+/// `flat_with_creeper(at)` with a second creeper (146) `back` west of the bot.
+fn two_creepers(at: f64, back: f64) -> World {
+    let mut w = flat_with_creeper(at);
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 146,
+        uuid: [0; 16],
+        kind: EntityKind::Creeper.id(),
+        x: 8.5 - back,
+        y: 64.0,
+        z: 8.5,
+        velocity: [0.0; 3],
+    }));
+    w
+}
+
+/// #178 (race 47819125662 rs-l04-b06): a retreat from a creeper out at 12, past `flee_radius`,
+/// turns to a second creeper walking in at 5, noted once; and it stays turned (the first must
+/// come back inside the radius to take the defend again).
+#[test]
+fn a_far_creeper_retreat_turns_to_a_creeper_inside_the_radius() {
+    let r = rules();
+    assert!(12.0 > r.flee_radius && 5.0 <= r.flee_radius);
+    let w = two_creepers(12.0, 5.0);
+    let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
+    for tick in 1..=10 {
+        d.step(&w, &r, tick);
+        assert_eq!(d.foe, 146, "tick {tick}: {:?}", d.notes);
+        assert_eq!(d.stance, Stance::Retreat, "tick {tick}");
+    }
+    let turned = d
+        .notes
+        .iter()
+        .filter(|n| {
+            n.starts_with(
+                "defend turned to Creeper 146 at 5.0 from Creeper 145 (out of the radius)",
+            )
+        })
+        .count();
+    assert_eq!(turned, 1, "{:?}", d.notes);
+}
+
+/// #178: with both creepers inside `flee_radius` the defend keeps its own (no flip between two
+/// near creepers, the nearer-by-a-margin turn's fault).
+#[test]
+fn two_creepers_inside_the_radius_never_flip_the_foe() {
+    let r = rules();
+    let w = two_creepers(6.0, 5.0);
+    let mut d = Defend::new(&w, 145, EntityKind::Creeper, &r, 0);
+    for tick in 1..=10 {
+        d.step(&w, &r, tick);
+        assert_eq!(d.foe, 145, "tick {tick}: {:?}", d.notes);
+    }
+    assert!(
+        !d.notes.iter().any(|n| n.starts_with("defend turned to")),
+        "{:?}",
+        d.notes
+    );
+}
