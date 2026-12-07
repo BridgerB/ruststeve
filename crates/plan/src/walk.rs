@@ -231,6 +231,12 @@ pub struct More {
     /// (#193): said once a rung, given up after `LADDER_HEAD_STAND_TICKS`.
     #[serde(default)]
     pub head_stand: Option<(Cell, u64)>,
+    /// Rungs refused on this or an earlier walk (#193, `Plan::unladdered`): its cells lay none
+    /// there; and the rung this walk was refused, for the planner to keep.
+    #[serde(default)]
+    pub no_ladder: std::collections::BTreeSet<Cell>,
+    #[serde(default)]
+    pub refused_rung: Option<Cell>,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -694,7 +700,10 @@ impl Walk {
             } else {
                 0
             };
-            cells.wading().laddering(held)
+            cells
+                .wading()
+                .laddering(held)
+                .unladdering(self.more.no_ladder.clone())
         }
     }
 
@@ -1167,6 +1176,7 @@ impl Walk {
                             format!("walk: ladder at {cell:?} not laid"),
                             format!("{MAX_PLACE_TRIES} clicks on {wall:?} face {face}"),
                         ));
+                        self.more.refused_rung = Some(cell);
                         return lost;
                     }
                     self.more.place_tries += 1;

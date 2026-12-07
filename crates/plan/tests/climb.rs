@@ -444,3 +444,40 @@ fn on_a_rung_hugging_the_wall_the_body_steps_off_for_the_rung_over_it() {
         "{said:?}"
     );
 }
+
+#[test]
+fn a_refused_rung_is_planned_by_no_route() {
+    // #193: rs-l00-b04 of race 47722087854 had (247, 158, -252) refused on 330 walks, each
+    // heading's route laying the same rung. With the pit's (8, 60, 8) refused, its only way up
+    // is gone: no route, and a walk fails at once instead of clicking 8 times.
+    let target = (8, 64, 5);
+    let goal = Goal::Block { pos: target };
+    let w = pit();
+    let refused: std::collections::BTreeSet<_> = [(8, 60, 8)].into_iter().collect();
+    let r = plan::path::plan_over(
+        Cells::new(&w)
+            .wading()
+            .laddering(9)
+            .unladdering(refused.clone()),
+        (8, 58, 8),
+        &goal,
+        4000,
+        1.0,
+    );
+    assert_ne!(r.status, Status::Found, "{r:?}");
+    let mut walk = Walk::new(target, goal, Arrive::Goal, 0);
+    walk.more.no_ladder = refused;
+    let mut failed = None;
+    for tick in 1..=20 {
+        let (_, status) = walk.step(&w, tick);
+        let _ = walk.take_out();
+        if let plan::walk::TaskStatus::Failed(f) = status {
+            failed = Some((tick, f));
+            break;
+        }
+    }
+    assert!(
+        matches!(failed, Some((_, plan::walk::Failure::NoPath))),
+        "{failed:?}"
+    );
+}
