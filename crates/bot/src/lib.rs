@@ -132,10 +132,15 @@ pub struct Resume {
 
 /// Carry the run-long part of a snapshot bot's world into a fresh one (exact resume). The rest
 /// (the connection, chunks, entities, inventory, body) is the server's to send again. The
-/// server tick count goes on from the snapshot's, so the plan's timers, the memory's sighting
-/// ticks and the progress clock all keep their meaning.
+/// server tick count and the world's own step count (`World::ticks`, the planner's clock) go
+/// on from the snapshot's, so the plan's timers, the memory's sighting ticks and the progress
+/// clock all keep their meaning: with `ticks` reset, a hunt the snapshot caught collecting its
+/// drops waited 5,860 ticks for its 20 (race 48154008750). `kills` goes on too: a hunt counts
+/// its kill against the count it began with.
 pub fn carry_world(into: &mut World, saved: &World) {
     into.session.server_ticks = saved.session.server_ticks;
+    into.ticks = saved.ticks;
+    into.kills = saved.kills;
     into.stage_reached = saved.stage_reached;
     into.died_at.clone_from(&saved.died_at);
     into.spawner_mobs.clone_from(&saved.spawner_mobs);
@@ -1463,12 +1468,17 @@ mod batch_tests {
 
         let mut saved = crate::World::new();
         saved.session.server_ticks = 31_200;
+        saved.ticks = 30_950;
+        saved.kills = 3;
         saved.stage_reached = Some(world::Stage::InWorld);
         saved.dragon_dead = Some(7);
         saved.session.entity_id = Some(42);
         let mut fresh = crate::World::new();
         crate::carry_world(&mut fresh, &saved);
         assert_eq!(fresh.session.server_ticks, 31_200);
+        // The planner's clock and the kill count go on: a saved task's timers keep their meaning.
+        assert_eq!(fresh.ticks, 30_950);
+        assert_eq!(fresh.kills, 3);
         assert_eq!(fresh.stage_reached, Some(world::Stage::InWorld));
         assert_eq!(fresh.dragon_dead, Some(7));
         // The new connection's entity id is the server's to give.
