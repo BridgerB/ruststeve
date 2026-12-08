@@ -497,12 +497,18 @@ pub fn corner_head(
         })
 }
 
-/// Water band (race 47846948085): `over` is a water source (level 0, so no pour) with air
-/// straight up through the water from the cell under it: a still pool's column, the way out.
+/// Water band (race 47846948085): `over` is a water source (level 0, so no pour) and the first
+/// cell up its column that is not water is air the bot knows, within `SURFACE_SEARCH`: a still
+/// pool's column, the way out. Known air only: `end::air_straight_up` takes an unknown cell or a
+/// column past its reach for open, and under a sealed aquifer that let the pool in over a bot
+/// that drowned at its stone roof (race 47946011097 lane 1 bot 3, (-143, 28 to 32, -234)).
 fn still_pool_over(w: &World, over: Cell) -> bool {
     w.fluid(over.0, over.1, over.2)
         .is_some_and(|f| f.level == 0)
-        && crate::end::air_straight_up(w, (over.0, over.1 - 1, over.2))
+        && (1..SURFACE_SEARCH)
+            .map(|d| (over.0, over.1 + d, over.2))
+            .find(|c| !is_water(w, *c))
+            .is_some_and(|c| matches!(kind_at(w, c), Some(BlockKind::Air | BlockKind::CaveAir)))
 }
 
 /// Water band (race 47846948085 lane 0, jungle, all four bots for 20,000 ticks): afloat under a

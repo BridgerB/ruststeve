@@ -697,3 +697,39 @@ fn under_sea_ice_the_guard_digs_the_ice_over_the_head() {
         notes(&p)
     );
 }
+
+/// Race 47946011097 lane 1 bot 3: stairs cut under a sealed aquifer, water (-143, 28 to 32,
+/// -234) under stone at y 33; the escape passed over its seal as if the column were a pool's
+/// and the bot drowned at the roof. A source over the head seals unless the column's top is
+/// known air: here a shaft of water (8, 60 to 64, 8) under stone at y 65 is sealed, and the same
+/// shaft open to air at y 65 is not (noted).
+#[test]
+fn a_source_over_the_head_is_sealed_unless_its_column_ends_in_air() {
+    let shaft = |top: BlockKind| {
+        let mut w = world([8.5, 60.0, 8.5]);
+        for y in 60..=64 {
+            set(&mut w, (8, y, 8), BlockKind::Water);
+        }
+        set(&mut w, (8, 65, 8), top);
+        wet(&mut w);
+        w.inventory.slots.insert(37, (ItemKind::Cobblestone, 16));
+        let mut e = plan::escape::Escape::new(plan::escape::TrapKind::Water, &w, 0);
+        let mut acts = Vec::new();
+        for tick in 0..30 {
+            let (_, act) = e.step(&w, tick);
+            acts.extend(act);
+        }
+        (e, acts)
+    };
+    let (e, _) = shaft(BlockKind::Stone);
+    assert!(e.seals >= 1, "sealed shaft not sealed: {:?}", e.notes);
+    let (e, _) = shaft(BlockKind::Air);
+    assert_eq!(e.seals, 0, "{:?}", e.notes);
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what.starts_with("escape: no seal under a pool's source")),
+        "{:?}",
+        e.notes
+    );
+}
