@@ -1,6 +1,6 @@
 # Issue 18: from a ticking enderman to 12 ender pearls (one bot first)
 
-**Status: the stage is passed (2026-11-25, 6:30 AM): a real bot holds 12 pearls.** The index for issue 18 (#23). Each part has its own wall file: [`pearls-observe.md`](pearls-observe.md) (measures, stages, facts), [`pearls-travel.md`](pearls-travel.md) (to the warped forest), [`pearls-hunt.md`](pearls-hunt.md) (the forest base, the burrow, provoke, fight, collect), [`pearls-model.md`](pearls-model.md) (the sim and the parity rows).
+**Status: the stage is passed (2026-11-25, 6:30 AM): a real bot holds 12 pearls.** The index for issue 18 (#23). Each part has its own wall file: [`pearls-observe.md`](pearls-observe.md) (measures, stages, facts), [`pearls-travel.md`](pearls-travel.md) (to the warped forest), [`pearls-hunt.md`](pearls-hunt.md) (the forest base, the burrow, provoke, fight, collect), [`pearls-model.md`](pearls-model.md) (the sim and the parity rows), [`pearls-standoff.md`](pearls-standoff.md) (#213: standoffs with an angry enderman at the mouth).
 
 ## Needs
 From the frontier `endermen` snapshot, one real bot holds 12 ender pearls and its 7 blaze rods; the race snapshots it as stage `pearls_12`, the snapshot is published and becomes the frontier (`brain/ruststeve/decisions/one-bot-first.md`). Races run `revive=false`. Checkpoints on the way (Bridger, 2026-11-24): `forest` (7 rods, the feet in a warped forest) and `pearls_6`; the frontier moves at each.

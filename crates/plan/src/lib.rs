@@ -284,6 +284,10 @@ const SHELTER_EVERY_TICKS: u64 = 10;
 /// Ticks a stack may sit on the cursor with no window and no click before it is put down: a swap
 /// through the cursor is a few ticks (a click and its answer), five seconds is stuck.
 const CURSOR_STUCK_TICKS: u64 = 100;
+/// Ticks a click may go unanswered before window 0 is asked for again (#213): an answer is a
+/// tick or two; a click that changes nothing (a number-key swap of two like tools) draws none,
+/// and every gate on `w.click` (a hold, a strike, a seal block) waited on it for good.
+const CLICK_STALE_TICKS: u64 = 200;
 /// Shelter blocks in one run before the bot stops building: a closed box round one cell is 10
 /// (eight wall cells, one more for the roof to hang on, the roof); eight boxes.
 const SHELTER_MAX: u32 = 80;
@@ -1000,6 +1004,9 @@ pub struct Plan {
     pub cursor_since: Option<u64>,
     #[serde(default)]
     pub cursor_puts: u32,
+    /// Stale clicks resynced by `click_watch` (#213).
+    #[serde(default)]
+    pub click_resyncs: u32,
     // >>> iron pickaxe (issue 83)
     /// The pickaxe kind last seen in the hand, noted at each change (lava-portal wall 2).
     #[serde(default)]
@@ -1426,6 +1433,7 @@ impl Plan {
             home_cook: false,
             cursor_since: None,
             cursor_puts: 0,
+            click_resyncs: 0,
             // >>> iron pickaxe (issue 83)
             pick_held: None,
             pick_fuel_noted: false,
@@ -1677,6 +1685,7 @@ impl Plan {
         let swings_before = self.swing_count();
         let c = self.step_inner(w);
         self.cursor_watch(w);
+        self.click_watch(w);
         // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
         self.pick_watch(w);
         // <<< iron pickaxe
@@ -1746,6 +1755,30 @@ impl Plan {
         (self.heading + self.lane.turn()) % 360.0
     }
     // <<< lane seed
+
+    /// A click unanswered for `CLICK_STALE_TICKS`: window 0 asked for again (a full resend moves
+    /// the state id, which answers it), noted. Race 47953082320 lane 0: a number-key swap of two
+    /// stone pickaxes of 131 uses drew no reply; no strike, hold or seal block went out for
+    /// 23,000 ticks with an angry enderman at the mouth.
+    fn click_watch(&mut self, w: &World) {
+        let Some(c) = w.click else {
+            return;
+        };
+        let waited = w.ticks.saturating_sub(c.at_tick);
+        if waited < CLICK_STALE_TICKS || self.acts.contains(&world::Act::Resync) {
+            return;
+        }
+        self.click_resyncs += 1;
+        self.acts.insert(0, world::Act::Resync);
+        self.note(
+            w.session.server_ticks,
+            "resync an unanswered click".to_owned(),
+            format!(
+                "slot {} of window {} unanswered {waited} ticks; {} in the run",
+                c.slot, c.window, self.click_resyncs
+            ),
+        );
+    }
 
     /// A stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` is
     /// put down in a free main slot (else the window is asked for again), noted: every task
