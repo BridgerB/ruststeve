@@ -5,8 +5,8 @@ type: reference
 tags: [plan, inventory, keep, junk, drop, ledger]
 aliases: [keep.toml, keep table, plan::keep, Keep::rank, Rank, junk list, junk drop, drop rule, want line, dropped-then-wanted, least needed first, keep::Context]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@2cedb8da
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@6b7f9491
 sourceRefs:
   - "ruststeve:config/keep.toml#name = \"string\""
   - "ruststeve:crates/plan/src/keep.rs#pub fn rank(&self, kind: ItemKind, held: i32, reached: Option<Stage>, ctx: &[Context]) -> Rank {"
@@ -72,6 +72,7 @@ Issue 77. A nearly full pack (fewer than `JUNK_FREE_SLOTS`, six, main slots free
 - **The count**: `results::keep::keep_counts` reads a ledger's notes, the base's drop lines included. `dropped_then_wanted` counts the wants that name a kind dropped at an earlier tick of the run. Notes and facts are read on one timeline. A death (the `Death` fact or the `died (...) and respawned` note) clears the drop memory, so a want after it counts against a drop only if the kind was dropped again after the death. Its kinds, and any the death took within `DEATH_LOSS_TICKS`, count as `wanted_after_death` instead (race 46140744043: all six dropped-then-wanted there had a death between). `under_keep` lists each drop (not the base's) whose next item fact left less than the keep at the drop line's stage and contexts. It should be empty. `wants_by_source` counts the wants by `want_source`: craft, smelt, goal (the main planner), or a sub's tag. The issue's bar is 0. The race summary prints its one-line total (`keep::summary_line`, issue 56: runs, drops, wants, dropped-then-wanted and drops under keep, `!!` over 0), and `results keep <dirs>` prints the detail: a row a run (seed from the nearest `lanes.toml`, bot, drops, wants, every want by source and kinds with its lines and count, dropped-then-wanted with each kind's drop and want ticks, and the stash paths: stash and fetch done or failed, the stash gate's outcomes, home chests placed, the fetch after a respawn, and the early craft of wall 5: crafted, skipped, and its tasks with the ticks they ran, which is its cost; then `+logs n/ticks`, the stocking's extra logs for the chest and the ticks from their note to the craft), a total a seed, then the total, flagged `!!` over 0.
 
 ## Gotchas
+- **An item with no row is never dropped** (Unlisted). A biome's by-products the table has not met fill the pack for good: race 48044024988's rs-l03-b02 held 248 clay balls and seven terracotta kinds on a badlands shore, nothing to drop, and its crafts failed to "stuck" (docs/problems/full-pack.md wall 3, #207). They have rows at 0 now (clay, terracotta, moss, rooted and coarse dirt, dripleaf, azalea, dripstone); and on every full spell `keep::unlisted` names each kind with no row in `UNLISTED_SLOTS` (2) main slots or more: `full pack: no keep row for <Kind>`. That line is the cue to add a row (both files).
 - A drop line's reason ending in `the old junk lists`: the keep table failed to parse, and the fallback is running. Look for the `keep table unreadable` note.
 - `Needed` ranks are about what the drop leaves. A kind whose drop would go under its count is never a candidate at all.
 
