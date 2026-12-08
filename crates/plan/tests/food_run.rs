@@ -254,3 +254,61 @@ fn out_of_a_portal_facing_a_pit_the_run_steps_down_into_it() {
     );
     assert_eq!(p.food_run.arrived, 1);
 }
+
+/// Race 48151366480 (wall 25): five stairs up from the overworld portal the bot stood in a cave
+/// pocket, air over the head and round it on every side, more than `stairs::ROCK_FROM` from where
+/// the climb began; every heading refused as a cave and the bot idled 24,000 ticks. The climb
+/// begins again at the feet, its refused ways up forgotten, and the stairs go up from there.
+#[test]
+fn boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet() {
+    let col = Arc::new(Column {
+        min_y: 0,
+        sections: vec![section(BlockKind::Stone); 16],
+    });
+    let mut w = world_in(home::OVERWORLD, [0.5, 64.0, 0.5]);
+    for x in -3..=3 {
+        for z in -3..=3 {
+            w.step(&Event::Packet(S2c::LevelChunkWithLight {
+                x,
+                z,
+                column: Arc::clone(&col),
+            }));
+        }
+    }
+    for c in [
+        (0, 64, 0),
+        (0, 65, 0),
+        (0, 66, 0),
+        (1, 65, 0),
+        (-1, 65, 0),
+        (0, 65, 1),
+        (0, 65, -1),
+    ] {
+        set(&mut w, c, BlockKind::Air);
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.food_run.since = Some(10);
+    p.ender.home.arrived_at = Some(10);
+    p.ender.home.climb_begun = true;
+    p.ender.home.climb_from = Some((-6, 64, 0));
+    // Every way up spent here, the first of them refused for good.
+    p.surface_tries = 8;
+    p.refused.insert((24, 88, 0), (u64::MAX, 3));
+    let t = p.food_run_task(&w, 100);
+    let n = notes(&p);
+    let Some(Task::Stairs(s)) = t else {
+        panic!("{t:?} {n:#?}");
+    };
+    assert_eq!(s.rock, Some((0, 64, 0)), "{n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("home: the climb begun again at (0, 64, 0)")),
+        "{n:#?}"
+    );
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stairs up toward the surface at (24, 88, 0)")),
+        "{n:#?}"
+    );
+    assert_eq!(p.ender.home.climb_restarts, 1);
+}
