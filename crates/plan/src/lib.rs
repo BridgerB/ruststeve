@@ -146,6 +146,7 @@ pub mod strike;
 // >>> stronghold (Q4, issue 19f)
 pub mod stronghold;
 // <<< stronghold
+pub mod toss; // fx-gear (#207): a junk drop thrown clear of the feet
 pub mod tunnel;
 // >>> 76 (volley)
 pub mod volley;
@@ -382,6 +383,11 @@ pub fn trail_toward(trail: &[[f64; 3]], feet: [f64; 3], target: Cell) -> Vec<[f6
 /// Chunk columns a spawner search looks for bricks in: 48 blocks, farther is another fortress
 /// (clojurecraft's `corridor-reach`).
 const CORRIDOR_CHUNKS: i32 = 3;
+/// Corridor walks and digs before the floors go first (wall 23): the fresh-seed fortress's
+/// bots that found the spawner nearest first took 4, 14, 15 and 40 (races 47805150428,
+/// 47815232152); the far-stronghold bots made 113 to 181 with none found, their 40th at ticks
+/// 6,920 to 18,680 (races 47766201536, 47775230740, 47797433517). 48 is past the longest find.
+pub const CORRIDOR_FLOOR_WALKS: u32 = 48;
 /// Times a cast out of lava keeps its site to fetch lava from further off (wall 44).
 pub const LAVA_TRIPS: u32 = 2;
 /// Lava sources a fetch asks a scoop route of, nearest first.
@@ -1304,6 +1310,9 @@ pub struct Plan {
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
     acts: Vec<world::Act>,
+    /// fx-gear (#207): a junk drop's click held one tick for its look (`toss`).
+    #[serde(default)]
+    pub toss: Option<toss::Held>,
 }
 
 impl Plan {
@@ -1545,6 +1554,7 @@ impl Plan {
             // <<< seeded (gen)
             beds: bed::Beds::default(), // beds (79)
             acts: Vec::new(),
+            toss: None,
         }
     }
 
@@ -1648,6 +1658,8 @@ impl Plan {
         self.pick_watch(w);
         // <<< iron pickaxe
         self.count_repickup(w);
+        // fx-gear (#207): a drop's click waits a tick for a look along an open heading.
+        let c = self.toss_gate(w, c);
         // >>> pumpkin (issue 80c): the switch off on every tick; `equip` rarely runs in the End.
         self.pumpkin_switch_off(w, w.session.server_ticks);
         // <<< pumpkin
@@ -5218,6 +5230,26 @@ impl Plan {
                 return Task::Idle;
             }
         }
+        // fx-nether (fortress-search.md wall 23): a progress invariant on the search's length.
+        // Nearest first, the far-stronghold bots stood on the deck at y 72 by tick 9,000 and
+        // went back down to the pillars' bricks under it (y 33 to 64, always nearer): 40,000
+        // ticks within 30 blocks, the spawners 100 blocks west along the deck (probe
+        // 47837217172). Floors first early, a fresh-seed fortress's bots left the nearest brick
+        // (toward the spawner) for floors the other way (race 47890598322: 0 of 3 against 4 of
+        // 6). So nearest first for the walks a nearest-first search that finds its spawner
+        // takes; past `CORRIDOR_FLOOR_WALKS`, floors first for the rest of the run (a stable
+        // sort: nearest within each).
+        if !self.travel.floors_first && self.travel.corridor_walks >= CORRIDOR_FLOOR_WALKS {
+            self.travel.floors_first = true;
+            self.note(
+                tick,
+                "fortress search: the floors first".to_owned(),
+                format!(
+                    "{} corridor walks and digs, no spawner seen",
+                    self.travel.corridor_walks
+                ),
+            );
+        }
         // No spawner seen: the fortress's corridors, the nearest brick not yet stood near first.
         // gen-g4 (fortress-search.md wall 7): the feet and the walks' ends count as stood near
         // too; trail marks come every 200 ticks, so corridor walks of 0 to 40 ticks left none
@@ -5244,15 +5276,18 @@ impl Plan {
             .corridor_tried
             .retain(|(_, until)| tick < *until);
         let tried = |c: Cell, l: &[(Cell, u64)]| l.iter().any(|(t, _)| *t == c);
-        let bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
+        let mut bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
             .into_iter()
             .filter(|c| {
                 !visited(*c)
                     && !self.refused_now(*c, tick)
                     && !tried(*c, &self.travel.corridor_tried)
             })
-            .take(CANDIDATES_PER_TICK)
             .collect();
+        if self.travel.floors_first {
+            bricks.sort_by_key(|c| !fortress_floor(w, *c));
+        }
+        bricks.truncate(CANDIDATES_PER_TICK);
         for c in &bricks {
             let mut walk = Walk::new(
                 *c,
@@ -5268,11 +5303,13 @@ impl Plan {
                 .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
-                self.note(
-                    tick,
-                    format!("walk the fortress to {c:?}"),
-                    "no spawner seen; a brick not yet stood near".to_owned(),
-                );
+                self.travel.corridor_walks += 1;
+                let why = if self.travel.floors_first && fortress_floor(w, *c) {
+                    "no spawner seen; a floor brick not yet stood near"
+                } else {
+                    "no spawner seen; a brick not yet stood near"
+                };
+                self.note(tick, format!("walk the fortress to {c:?}"), why.to_owned());
                 return Task::Explore(walk);
             }
         }
@@ -5285,6 +5322,7 @@ impl Plan {
                 tick,
             )
         {
+            self.travel.corridor_walks += 1;
             return t;
         }
         // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
@@ -5656,7 +5694,6 @@ impl Plan {
         if rules.stock_logs <= 0 || self.readied {
             return Flow::On;
         }
-        let n = |k: data::ItemKind| craft::count(w, k);
         let logs = logs_held(w);
         let food = eat::food_points(w, rules);
         let counts = held(w);
@@ -5665,10 +5702,7 @@ impl Plan {
         // Something left for the cook phase: raw meat, or the kit's ingots still to smelt.
         let to_cook =
             cook_goal_with(&counts, rules, fresh_iron_pickaxes(w, rules.spare_uses)).is_some();
-        let kit = geared(w)
-            && n(data::ItemKind::WaterBucket) >= 1
-            && n(data::ItemKind::Bucket) >= 1
-            && n(data::ItemKind::FlintAndSteel) >= 1;
+        let kit = kit_made(w);
         let first = !self.stocked && !geared(w);
         if !first && !kit {
             return Flow::On;
@@ -5708,7 +5742,11 @@ impl Plan {
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
-            if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+            // fx-ready (#167, docs/problems/ready-night.md wall 1): nor out of the night's own
+            // shelter at the top (its hut has a roof; its shaft is a few blocks down), which the
+            // night keeps till dawn.
+            let sheltered = self.night_shelter_held(w, tick);
+            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
                 if let Some(t) =
                     self.carry_table_out(w, "up under the open sky before the cast", tick)
                 {
@@ -5871,6 +5909,20 @@ impl Plan {
             format!("{logs} logs and {food} food points held after {spent} ticks"),
         );
         Flow::On
+    }
+
+    /// The clean flow's second stocking holds the bot under the open sky (`clean_flow`): the
+    /// race's kit is made and the bot is not yet readied, so any way under rock is climbed back
+    /// out of at the next choice.
+    pub(crate) fn kit_stocking(&self, w: &World) -> bool {
+        self.aim == Aim::Race
+            && !self.readied
+            && !self.kit_row
+            && self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.survival.stock_logs > 0)
+            && kit_made(w)
     }
 
     /// Whether dusk is within `DUSK_MARGIN` ticks (or night has fallen), by the server's day
@@ -6156,11 +6208,18 @@ impl Plan {
         {
             self.pressed += 1;
             self.press_task = true;
+            // fx-gear (#207): a press past the first stack of furnaces, noted apart to be counted.
+            let furnaces = craft::count(w, data::ItemKind::Furnace);
+            let what = if furnaces >= 64 {
+                format!("press stone past a stack of furnaces at the table {t:?}")
+            } else {
+                format!("press stone into a furnace at the table {t:?}")
+            };
             self.note(
                 tick,
-                format!("press stone into a furnace at the table {t:?}"),
+                what,
                 format!(
-                    "{} stone held over the junk keep, {} pressed so far",
+                    "{} stone held over the junk keep, {} pressed so far, {furnaces} furnaces held",
                     stone_over_keep(w, &table.survival),
                     self.pressed
                 ),
@@ -7562,6 +7621,10 @@ impl Plan {
     /// A cast at the site in hand, or one chosen now; with none, go down for lava (clojurecraft's
     /// `lava-hunt`: stairs toward the lava sea, the lava they expose kept in memory).
     fn cast_task(&mut self, w: &World, tick: u64) -> Task {
+        // fx-ready (#167): no pickaxe and none makeable, wood before any dig (`hunt_dry`).
+        if let Some(t) = self.hunt_dry(w, tick) {
+            return t;
+        }
         if self.fetch_lava
             && let Some(site) = self.site
         {
@@ -7718,6 +7781,11 @@ impl Plan {
                         .filter(|_| self.own_back.is_none_or(|(b, _)| b != feet));
                 }
                 if legs_here < OWN_LEGS_STUCK {
+                    // fx-ready (#167): where the descent began under the sky, the dry hunt's
+                    // walk back (`hunt_dry`).
+                    if world::stage::open_sky(w) || self.reserve.own_top.is_none() {
+                        self.reserve.own_top = Some(feet);
+                    }
                     return self.own_stairs(feet, pool, tick);
                 }
                 // Boxed on a ledge (wall 9: every heading's floor air over a cave, the old hunt's
@@ -8601,6 +8669,28 @@ fn roofed_below(w: &World, top_y: i32) -> bool {
     climb_to_log(fy, top_y, roof)
 }
 
+/// Whether a nether-brick cell on record is a floor of the fortress (fortress-search.md wall 23):
+/// open on top (`open_brick`), and so are at least two of its four neighbours on the level, as on
+/// a bridge's deck or a corridor's floor (three wide). A pillar's brick has a brick over it. A
+/// roof's rail (bricks between fences, one wide) is no floor: a bot sent to one at
+/// (-175, 68, -240) climbed onto it and stood there 38,000 ticks, its every step off refused
+/// (race 47858444506 b03).
+pub fn fortress_floor(w: &World, (x, y, z): Cell) -> bool {
+    open_brick(w, (x, y, z), false)
+        && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .filter(|(dx, dz)| open_brick(w, (x + dx, y, z + dz), true))
+            .count()
+            >= 2
+}
+
+/// The two cells over `c` pass sight (air, no lava); with `brick`, `c` is itself a nether brick.
+fn open_brick(w: &World, (x, y, z): Cell, brick: bool) -> bool {
+    let at = |y| w.state_at(world::BlockPos::new(x, y, z));
+    (!brick || at(y).and_then(data::block_of_state) == Some(data::BlockKind::NetherBricks))
+        && (1..=2).all(|d| memory::sight::passes(at(y + d)))
+}
+
 fn climb_to_log(feet_y: i32, log_y: i32, roof: Option<data::BlockKind>) -> bool {
     let tree = |k: data::BlockKind| {
         ["leaves", "logs"]
@@ -8788,10 +8878,20 @@ fn content_waited(c: &Craft) -> String {
     )
 }
 
-/// The furnace recipe, when eight stone over the keep are held and fewer than 64 furnaces
-/// (one slot): junk pressed eight to one (overworld-leg wall 12).
+/// Stacks of furnaces the press fills at most. One was the old bound: race 47819125662 had three
+/// bots at the gear stage with 64 furnaces and ~400 stone loose in seven slots, a full pack
+/// whose drops came back, every craft failing to "stuck" (docs/problems/full-pack.md wall 2).
+/// A stack of furnaces holds 512 stone; four keep the pack's slots for the kit.
+const PRESS_STACKS: i32 = 4;
+
+/// The furnace recipe, when eight stone over the keep are held: junk pressed eight to one
+/// (overworld-leg wall 12). Into a stack of furnaces begun at any count; a new stack (a slot)
+/// only for `PRESS_AT` stone over the keep, which it empties a slot of; `PRESS_STACKS` at most.
 fn press_recipe(w: &World, rules: &make::SurvivalRules) -> Option<&'static data::types::Recipe> {
-    if stone_over_keep(w, rules) < 8 || craft::count(w, data::ItemKind::Furnace) >= 64 {
+    let over = stone_over_keep(w, rules);
+    let furnaces = craft::count(w, data::ItemKind::Furnace);
+    let room = furnaces < 64 || furnaces % 64 != 0 || over >= PRESS_AT;
+    if over < 8 || furnaces >= PRESS_STACKS * 64 || !room {
         return None;
     }
     data::generated::recipes::RECIPES
@@ -9448,6 +9548,18 @@ pub fn junk_slot_by(
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
 /// held.
+/// The race's kit before the cast: the gear, a water bucket, an empty bucket and flint and steel.
+pub fn kit_made(w: &World) -> bool {
+    geared(w)
+        && [
+            data::ItemKind::WaterBucket,
+            data::ItemKind::Bucket,
+            data::ItemKind::FlintAndSteel,
+        ]
+        .iter()
+        .all(|k| craft::count(w, *k) >= 1)
+}
+
 pub fn geared(w: &World) -> bool {
     [
         data::ItemKind::IronHelmet,

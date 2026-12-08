@@ -486,6 +486,8 @@ junk = [
   ["light_gray_wool", 0], ["gray_wool", 0], ["black_wool", 0], ["brown_wool", 0],
   ["magma_block", 0], ["oak_sapling", 0], ["red_mushroom", 0], ["chicken", 0],
   # <<< E8
+  # fx-late (#239): a lush cave's leftovers, used by no stage (keep.toml's rows say why).
+  ["clay_ball", 0], ["moss_block", 0], ["moss_carpet", 0], ["azalea", 0],
 ]
 # Never fought, only backed away from: a creeper's blast does far more than any fight wins.
 # Wither skeletons were here from 2026-11-20 (8 a hit and the wither effect killed 5 of 7 bare bots,
@@ -1199,6 +1201,13 @@ tasks = 8
 # Ticks before another round after one ended with no pickaxe: the spares' retry
 # (plan::SPARES_RETRY_TICKS).
 retry_ticks = 2400
+# fx-ready (#167, docs/problems/ready-wood.md wall 3): the climb reserve. Under rock in the
+# overworld with no pickaxe makeable, a digging task waits for the wood choice once the pickaxes'
+# uses left are fewer than climb_digs a rise up to climb_to. climb_to is the sea's surface, y 63,
+# plus one: the lowest feet height under the open sky over most land. climb_digs: a stair cuts
+# three cells (the hunt's HUNT_DIGS counts its stairs so).
+climb_to = 64
+climb_digs = 3
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

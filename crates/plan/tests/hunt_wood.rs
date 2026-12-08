@@ -187,3 +187,153 @@ fn a_table_left_placed_is_taken_back_first() {
         "{all:#?}"
     );
 }
+
+/// The kit with no pickaxe and the makings of none: one stick, stone, no plank or log (race
+/// 47819125662's rs-l02-b09 at the lava sea, its last stone pickaxe broken in the hunt's tunnel).
+fn dry(w: &mut World) {
+    w.inventory.slots.remove(&36);
+    w.inventory.wear.remove(&36);
+    w.inventory.slots.insert(9, (ItemKind::Stick, 1));
+    w.inventory.slots.remove(&10);
+}
+
+/// The fix (docs/problems/ready-wood.md wall 2): dry under the sky with a log in sight, the hunt
+/// says so and goes for the wood, never down its own stairs by hand.
+#[test]
+fn a_dry_hunt_goes_for_wood_not_down() {
+    let mut w = world(true);
+    dry(&mut w);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("lava hunt: dry (")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("own stairs down") || n.contains("tunnel")),
+        "{all:#?}"
+    );
+    assert_eq!(p.reserve.hunt_dry_count, 1);
+}
+
+/// Dry under rock at the end of a corridor the hunt cut (feet (0, 40, 0), air to (0, 40, 12)),
+/// with its own stairs begun at the corridor's far end: a walk back there, noted, no dig.
+#[test]
+fn a_dry_hunt_under_rock_walks_back_up_its_own_stairs() {
+    const TOP: (i32, i32, i32) = (0, 40, 12);
+    let mut w = world(false);
+    dry(&mut w);
+    for z in 0..=12 {
+        for y in 40..=41 {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (0, y, z),
+                state: state(BlockKind::Air),
+            }));
+        }
+    }
+    let pos = [0.5, 40.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.look_round();
+    let mut p = planner();
+    p.reserve.own_top = Some(TOP);
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(&format!(
+            "lava hunt: dry: back up the own stairs to {TOP:?}"
+        ))),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("own stairs down") || n.contains("tunnel")),
+        "{all:#?}"
+    );
+}
+
+/// With a pickaxe held the hunt is never dry.
+#[test]
+fn with_a_pickaxe_the_hunt_is_not_dry() {
+    let w = world(false);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("lava hunt: dry")),
+        "{all:#?}"
+    );
+}
+
+/// The world with the feet in a pocket under rock at (0, 40, 0), no sticks or planks: the worn
+/// stone pickaxe's 40 uses are all the digs held.
+fn pocket() -> World {
+    let mut w = world(false);
+    w.inventory.slots.remove(&9);
+    w.inventory.slots.remove(&10);
+    for y in 40..=41 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, y, 0),
+            state: state(BlockKind::Air),
+        }));
+    }
+    let pos = [0.5, 40.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+    w.look_round();
+    w
+}
+
+/// The climb reserve (ready-wood.md wall 3): 40 uses at y 40 are fewer than the 72 a climb to
+/// y 64 costs, and no pickaxe is makeable: the hunt's dig is held and the wood choice taken,
+/// noted, while the pickaxe still cuts the way up.
+#[test]
+fn short_of_the_climb_the_bot_climbs_out_for_wood() {
+    let w = pocket();
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("tool reserve: climb out for wood (40 pickaxe uses left")),
+        "{all:#?}"
+    );
+    // The hunt notes its own stairs as it chooses them; the gate then takes the climb instead.
+    let held = all
+        .iter()
+        .position(|n| n.contains("tool reserve: climb out for wood"));
+    let up = all
+        .iter()
+        .position(|n| n.contains("stairs up toward the surface"));
+    assert!(held.zip(up).is_some_and(|(h, u)| u > h), "{all:#?}");
+    assert_eq!(p.reserve.climbs, 1);
+}
+
+/// With the uses for the climb (an iron pickaxe's 250 more) the reserve holds nothing back.
+#[test]
+fn with_the_uses_for_the_climb_nothing_is_held() {
+    let mut w = pocket();
+    w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        !all.iter().any(|n| n.contains("tool reserve: climb")),
+        "{all:#?}"
+    );
+}

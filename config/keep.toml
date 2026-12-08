@@ -142,6 +142,23 @@ name = "red_mushroom"
 [[item]]
 name = "chicken"
 
+# fx-late (#239): a lush cave's leftovers, used by no stage. The pearls_6 relay snapshot
+# (race-47773009954 lane 0) holds 296 clay balls (19 slots), 20 moss blocks, 2 azalea and 1 moss
+# carpet: no row named them, so none was ever dropped, the pack sat at 0 free slots, and every
+# plank craft of the wood picks failed StaleWindow to the cap (3 bots, races 47773009954 and
+# 47794666975).
+[[item]]
+name = "clay_ball"
+
+[[item]]
+name = "moss_block"
+
+[[item]]
+name = "moss_carpet"
+
+[[item]]
+name = "azalea"
+
 # --- the stash planner (77-stash, brain/ruststeve/design/chests.md) ---
 
 # The home chest (wall 5: race 46147028872 reached the portal 11 to 15 planks short): crafted

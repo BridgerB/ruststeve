@@ -469,3 +469,95 @@ fn a_near_log_is_held_while_hurt() {
         "{all:#?}"
     );
 }
+
+/// fx-ready (#167, docs/problems/ready-night.md wall 1): the race's kit held (the gear, a water
+/// bucket, a bucket, flint and steel) and a pickaxe, not yet readied: the clean flow's second
+/// stocking under the open sky.
+fn kit_world(day_time: i64) -> World {
+    let mut w = world(&[BlockKind::Stone; 4], day_time);
+    for (slot, item) in [
+        (36, ItemKind::StonePickaxe),
+        (37, ItemKind::IronSword),
+        (38, ItemKind::WaterBucket),
+        (39, ItemKind::Bucket),
+        (40, ItemKind::FlintAndSteel),
+        (9, ItemKind::IronHelmet),
+        (10, ItemKind::IronChestplate),
+        (11, ItemKind::IronLeggings),
+    ] {
+        w.inventory.slots.insert(slot, (item, 1));
+    }
+    w.held = 0;
+    w
+}
+
+/// Race 47885744408's rs-l00-b03: at dusk the night's mine cut a stair down under rock, the kit's
+/// climb cut one back up to the sky, 38 times over 7,000 ticks. With the kit's stocking under way
+/// the night is not mined: held back, noted once a night.
+#[test]
+fn the_kit_stocking_is_not_mined_at_night() {
+    // Raw meat held: the stocking is at its cook, whose fuel is the wood gather the night meets.
+    let mut w = kit_world(11_800);
+    w.inventory.slots.insert(12, (ItemKind::Mutton, 4));
+    let mut p = race_plan();
+    for t in 0..20 {
+        let mut w = w.clone();
+        w.ticks = t;
+        let _ = p.step(&w);
+    }
+    let all = notes(&p);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": night: mining held back, kit stocking (mine-iron) ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains(": night: mining (mine-iron) (") || n.contains(": stairs down (")),
+        "{all:#?}"
+    );
+}
+
+/// The night's hut has a roof, so the feet are under rock: the kit's climb waits for dawn rather
+/// than cut up through it. With no shelter begun the same roof is climbed out of, as before.
+#[test]
+fn the_kit_climb_waits_in_the_night_shelter() {
+    let mut w = kit_world(13_000);
+    let top = 64;
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (0, top + 2, 0),
+        state: state(BlockKind::Stone),
+    }));
+    let run = |p: &mut plan::Plan| {
+        for t in 0..20 {
+            let mut w = w.clone();
+            w.ticks = t;
+            let _ = p.step(&w);
+        }
+        notes(p)
+    };
+    let mut held = race_plan();
+    held.food_up.night.phase = plan::food::night::Phase::Sheltered;
+    let all = run(&mut held);
+    assert_eq!(
+        all.iter()
+            .filter(|n| n.contains(": night: climb waits ("))
+            .count(),
+        1,
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("the kit is made: up under the open sky before the cast")),
+        "{all:#?}"
+    );
+    let mut open = race_plan();
+    let all = run(&mut open);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("the kit is made: up under the open sky before the cast")),
+        "{all:#?}"
+    );
+}
