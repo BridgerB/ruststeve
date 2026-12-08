@@ -15,8 +15,8 @@
 
 use world::World;
 
-use crate::path::Cell;
-use crate::walk::Walk;
+use crate::path::{Cell, Goal};
+use crate::walk::{Arrive, Walk};
 use crate::{Plan, Task, path};
 
 /// Digs the hunt wants held before it goes on: six stone pickaxes' uses (131 each). The own
@@ -190,4 +190,84 @@ impl Plan {
         );
         Some(Task::Explore(walk))
     }
+
+    /// The hunt gone dry (docs/problems/ready-wood.md wall 2): no pickaxe held and none makeable,
+    /// in the overworld, the hunt digs nothing by hand. Race 47819125662's rs-l02-b09 broke its
+    /// last stone pickaxe in the hunt's tunnel at the lava sea (y -54) with one stick and no log,
+    /// stalled its cast beside lava twice (the room's deepslate by hand gives no drop) and dug a
+    /// tunnel by hand, 600 ticks a stair, for 200,000 ticks to the cap; that race's 84 bots spent
+    /// 20% of their rows in stairs, digs and casts with no pickaxe. Instead, until the digs held
+    /// and makeable are `HUNT_DIGS` again: under rock, a walk back up the hunt's own stairs to
+    /// where they began (no digs; a hop at a time, given up after `DRY_HOPS` that come no
+    /// nearer), then the wood choice (`Plan::choose`: a log walked to, an explore, a climb).
+    pub(crate) fn hunt_dry(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let digs = hunt_dig_budget(w);
+        if !self.reserve.hunt_dry {
+            if !overworld || crate::holds_pickaxe(w) || self.pickaxe_at_hand(w, tick) {
+                return None;
+            }
+            self.reserve.hunt_dry = true;
+            self.reserve.hunt_dry_count += 1;
+            self.reserve.dry_best = None;
+            self.note(
+                tick,
+                "lava hunt: dry".to_owned(),
+                format!(
+                    "no pickaxe and none makeable at {feet:?} ({digs} digs); wood before any dig, \
+                     back up the own stairs from {:?}; {} in the run",
+                    self.reserve.own_top, self.reserve.hunt_dry_count
+                ),
+            );
+        } else if !overworld || digs >= HUNT_DIGS {
+            self.reserve.hunt_dry = false;
+            self.note(
+                tick,
+                "lava hunt: dry ended".to_owned(),
+                format!("{digs} digs held and makeable at {feet:?}, {HUNT_DIGS} wanted"),
+            );
+            return None;
+        }
+        if !world::stage::open_sky(w)
+            && let Some(top) = self.reserve.own_top.filter(|t| !self.refused_now(*t, tick))
+        {
+            let d = f64::from(
+                (top.0 - feet.0).pow(2) + (top.1 - feet.1).pow(2) + (top.2 - feet.2).pow(2),
+            )
+            .sqrt();
+            let (best, hops) = match self.reserve.dry_best {
+                Some((b, n)) if d > b - 1.0 => (b, n + 1),
+                Some(_) | None => (d, 0),
+            };
+            self.reserve.dry_best = Some((best, hops));
+            let mut walk = Walk::new(top, Goal::Block { pos: top }, Arrive::Goal, tick);
+            if hops < DRY_HOPS && walk.route_now(w, tick) {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("lava hunt: dry: back up the own stairs to {top:?}"),
+                    format!("{d:.0} from {feet:?}, nearest {best:.0}, hop {hops}"),
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.refuse(top, tick);
+            self.note(
+                tick,
+                format!("lava hunt: dry: no walk back to {top:?}"),
+                format!(
+                    "{d:.0} from {feet:?}, {hops} hops no nearer than {best:.0}; refused a while"
+                ),
+            );
+        }
+        Some(self.choose(w, body.pos, tick))
+    }
 }
+
+/// Hops of the dry hunt's walk back that may come no nearer than the nearest before it is given
+/// up: a partial route's end is a hop; three is the hunt's own `LAVA_AIM_STALLS`-like patience.
+const DRY_HOPS: u32 = 3;
