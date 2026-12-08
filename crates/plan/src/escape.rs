@@ -538,13 +538,44 @@ pub fn pinned_step(feet: Cell, target: Cell, full_at: impl Fn(Cell) -> bool) -> 
 /// feet's, whichever is full first. The shore gear snapshot held bots 13,000 to 22,700 ticks in a
 /// pocket at (-57, 35, 390) whose diagonal wall cell had the lake on top, so `in_the_way` refused
 /// it and every bank with it, while the dry cave was one stone block west. Never a cell holding
-/// water back, never with water or lava past it (`open_past` says the far cell is neither).
+/// water back, never with water or lava past it (`open_past` says the far cell is neither), and
+/// never onto a drop: a full block within `DOOR_DROP_MAX` cells under the far cell (#279: race
+/// 48017291753's rs-l00-b00 dug a door at (141, 51, -87) onto a cave, air from y 50 down, and
+/// fell to its death).
 pub fn wall_door(
     feet: Cell,
     target: Cell,
     full_at: impl Fn(Cell) -> bool,
     open_past: impl Fn(Cell) -> bool,
     holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    door(feet, target, &full_at, &open_past, &holds_back, true)
+}
+
+/// The cells a fall from the far side of a wall door may drop before it lands: 3, the fall a
+/// body takes with no damage (vanilla `LivingEntity.calculateFallDamage`: the safe fall distance
+/// is 3 blocks).
+pub const DOOR_DROP_MAX: i32 = 3;
+
+/// A wall door `wall_door` refuses only for the drop past it: noted where the door would go.
+pub fn door_over_a_drop(
+    feet: Cell,
+    target: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    open_past: impl Fn(Cell) -> bool,
+    holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    door(feet, target, &full_at, &open_past, &holds_back, false)
+        .filter(|_| door(feet, target, &full_at, &open_past, &holds_back, true).is_none())
+}
+
+fn door(
+    feet: Cell,
+    target: Cell,
+    full_at: &impl Fn(Cell) -> bool,
+    open_past: &impl Fn(Cell) -> bool,
+    holds_back: &impl Fn(Cell, Cell) -> bool,
+    floor: bool,
 ) -> Option<Cell> {
     let (x, y, z) = feet;
     let (dx, dz) = (target.0 - x, target.2 - z);
@@ -568,7 +599,8 @@ pub fn wall_door(
                 && open_past(past)
                 && open_past(past_head)
                 && !holds_back(foot, away)
-                && !holds_back(head, away);
+                && !holds_back(head, away)
+                && (!floor || (1..=DOOR_DROP_MAX).any(|d| full_at((past.0, past.1 - d, past.2))));
             ok.then(|| if full_at(head) { head } else { foot })
         })
 }
@@ -1261,6 +1293,23 @@ impl Escape {
                     self.start_dig(w, cell, tick);
                 }
                 Some(_) | None => {
+                    // #279: a door refused only for the drop past it, each noted.
+                    if self.kind == TrapKind::Water
+                        && let Some(cell) = door_over_a_drop(
+                            feet,
+                            target,
+                            |c| full(kind_at(w, c)),
+                            |c| !is_water(w, c) && !is_lava(w, c),
+                            |c, away| holds_back_water(w, c, away),
+                        )
+                    {
+                        self.notes.push((
+                            format!("escape: wall door refused at {cell:?}"),
+                            format!(
+                                "a drop past it, no floor within {DOOR_DROP_MAX} (toward {target:?})"
+                            ),
+                        ));
+                    }
                     self.refused.push(target);
                     self.trail(
                         tick,
@@ -1497,6 +1546,8 @@ mod fill_tests {
             (-57, 35, 389),
             (-57, 35, 388),
             (-57, 36, 389),
+            // The dry cave's floor past the wall.
+            (-59, 34, 390),
         ];
         let open = |_: Cell| true;
         let dry = |_: Cell, _: Cell| false;
@@ -1518,6 +1569,17 @@ mod fill_tests {
         // A wall two thick (stone past it too): no door.
         let thick = |c: Cell| full(c) || c == (-59, 35, 390);
         assert_eq!(wall_door(feet, bank, thick, open, dry), None);
+        // #279: past the wall a cave with no floor within 3: no door, and the refusal is
+        // told apart (rs-l00-b00 fell 17 through such a door). A floor 3 down is a safe fall.
+        let drop = |c: Cell| full(c) && c != (-59, 34, 390);
+        assert_eq!(wall_door(feet, bank, drop, open, dry), None);
+        assert_eq!(
+            door_over_a_drop(feet, bank, drop, open, dry),
+            Some((-58, 36, 390))
+        );
+        assert_eq!(door_over_a_drop(feet, bank, full, open, dry), None);
+        let low = |c: Cell| drop(c) || c == (-59, 32, 390);
+        assert_eq!(wall_door(feet, bank, low, open, dry), Some((-58, 36, 390)));
     }
 
     /// Ready-escape wall 3 (race 47856978684 lane 0 bot 2, `why` at 35300, probe 47869725910):
