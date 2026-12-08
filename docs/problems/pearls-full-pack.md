@@ -21,5 +21,13 @@ From that snapshot, one bot a lane, no craft fails StaleWindow for want of a slo
 - **Fix**: d890ad28 runs `equip` in `pearls_step` before the hunt's task, and stands still on a tick it acted. Ledger: `hunt: equip acted (<n> in the run)` (the first and every tenth). Test: `a_full_pack_in_the_hunt_drops_its_clay_first` (crates/plan/tests/pearls.rs), and `a_lush_cave_pack_drops_clay_and_moss` (keep.rs).
 - **Result so far**: race 47883503950 (d890ad28, 2 x 1, cap 36,000): 0 StaleWindow crafts (main's bots: 12 to 14 each), 52 drops (12 of them clay), `hunt: equip acted` 6 times, 6 slots free from tick 2,000, and one bot won a pearl. Both ended at the cap inside the hunt (a burrow walk, a filler dig), the hunt's own walls.
 
+## Result: the pair, 8 bots an arm, one bot a lane (cap 36,000, the issue's snapshot)
+| arm | runs | free main slots at the end | clay held at the end | StaleWindow crafts | "no slot for a pearl" | pearls won |
+|---|---|---|---|---|---|---|
+| main c152ddb2 (race-fxl-239a) | 47886571274, 47910808913, 47914777758, 47924562126, 47935800617 | 0 or 1 in 8/8 | 296 in 8/8 | 12 in 2/8 | in 5/8 | 1/8 |
+| fix d890ad28 (race-fxl-239b) | 47883503950, 47894604290, 47902443427, 47920624301, 47935806172 | 5 to 7 in 8/8 | 0 to 192 (dropped) | 0 | in 1/8 | 4/8 |
+
+The fix's path fired in 8/8 (`hunt: equip acted` 27 times, the first and every tenth of each run's count). No bot of either arm ended in `craft`: #239's own signature, the cap in craft, reproduced 0/8 on main, so the issue closes by the rule of Dec 6 (3:35 PM) and the fix ships as Part of. All 16 ended at the cap inside the hunt (idle 10, dig 5, explore 1): the hunt's own walls, next.
+
 ## Open
 - 57 furnaces in one stack: an earlier stage of that relay crafted or picked them up, and one stack under a keep of 1 is never a drop candidate. Not this wall (one slot).
