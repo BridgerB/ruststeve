@@ -969,6 +969,12 @@ pub struct Plan {
     pub laddering: bool,
     #[serde(default)]
     pub ladders_retry_at: u64,
+    /// #171: a stone sword is being made ahead of the iron leg (the `stone-sword` row), not
+    /// asked again before `sword_retry_at` once it could not be.
+    #[serde(default)]
+    pub swording: bool,
+    #[serde(default)]
+    pub sword_retry_at: u64,
     /// Legs of the lava hunt's own stairs cut so far: the spiral's next heading (wall 1).
     #[serde(default)]
     pub descent_legs: u32,
@@ -1395,6 +1401,8 @@ impl Plan {
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
+            swording: false,
+            sword_retry_at: 0,
             ladders_retry_at: 0,
             descent_legs: 0,
             portal_food_since: None,
@@ -6135,12 +6143,16 @@ impl Plan {
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
         // 72b: ladders ahead of need, at a table at hand, from the pack.
         let ladder_row = !stock_row && !cook_row && !spare_row && self.ladders_wanted(w, tick);
+        // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
+        let sword_row =
+            !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
             _ if ladder_row => "ladders".to_owned(),
+            _ if sword_row => "stone-sword".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
@@ -6510,6 +6522,36 @@ impl Plan {
                          pickaxes",
                         ladders::sticks_makeable(w),
                         ladders::STICKS_KEPT
+                    ),
+                );
+                return self.carry_table(w, tick).unwrap_or(Task::Idle);
+            }
+        }
+        // #171: the stone sword ends as the ladders do: held, or the next step no craft (never
+        // a trip for wood or stone).
+        if sword_row {
+            let crafts = matches!(
+                &choice,
+                make::Choice::Act(r)
+                    if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
+            );
+            if choice == make::Choice::Done || !crafts {
+                self.swording = false;
+                let made = holds_sword(w);
+                if !made {
+                    self.sword_retry_at = tick + ladders::RETRY_TICKS;
+                }
+                self.note(
+                    tick,
+                    if made {
+                        "stone sword held".to_owned()
+                    } else {
+                        "stone sword not makeable".to_owned()
+                    },
+                    format!(
+                        "{} sticks makeable from the pack, {} stone",
+                        wood_sticks(w),
+                        stone_held(w)
                     ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
@@ -7527,6 +7569,61 @@ impl Plan {
                 craft::count(w, data::ItemKind::Ladder),
                 path::LADDER_MIN,
                 ladders::sticks_makeable(w)
+            ),
+        );
+        true
+    }
+
+    /// #171 (docs/problems/defend-switch.md wall 2): a race bot with a pickaxe and no sword
+    /// crafts a stone sword before the iron leg, when the pack and a table at hand make one.
+    /// Race 48044024988 lane 4 and its fix arm 48125760539: the race's rows make no sword
+    /// before the gear's iron one (only the end kit's cobweb row made a stone one, by chance),
+    /// and every swordless bot of the two (7) died, 6 to zombies, against 1 zombie death among
+    /// the 15 that made a sword. A stone sword deals 5 to a stone pickaxe's 3.
+    fn sword_wanted(&mut self, w: &World, tick: u64) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if self.swording && holds_sword(w) {
+            self.swording = false;
+            self.note(
+                tick,
+                "stone sword held".to_owned(),
+                "made ahead of the iron leg (#171)".to_owned(),
+            );
+            return false;
+        }
+        if self.aim != Aim::Race
+            || self.kit_row
+            || self.portal.is_some()
+            || !overworld
+            || geared(w)
+            || holds_sword(w)
+            || !holds_pickaxe(w)
+            || tick < self.sword_retry_at
+        {
+            self.swording = false;
+            return false;
+        }
+        if self.swording {
+            return true;
+        }
+        let table_near = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        if !sword_makeable(w, table_near) {
+            return false;
+        }
+        self.swording = true;
+        self.note(
+            tick,
+            "stone sword: made ahead".to_owned(),
+            format!(
+                "no sword held; {} sticks makeable from the pack, {} stone, the table {}",
+                wood_sticks(w),
+                stone_held(w),
+                if table_near { "at hand" } else { "held" }
             ),
         );
         true
@@ -9260,6 +9357,34 @@ pub fn pickaxe_makeable(w: &World, table_near: bool) -> bool {
         .map(|(_, n)| *n)
         .sum();
     table && wood_sticks(w) >= 2 && stone >= 3
+}
+
+/// The stone tool materials held (cobblestone and its kin).
+fn stone_held(w: &World) -> i32 {
+    let kinds = data::generated::tags::item_tag("stone_tool_materials").unwrap_or(&[]);
+    held(w)
+        .iter()
+        .filter(|(k, _)| kinds.contains(k))
+        .map(|(_, n)| *n)
+        .sum()
+}
+
+/// #171: a stone sword makes from the pack: a table at hand or held, a stick (with two more
+/// left for a pickaxe) and two stone.
+pub fn sword_makeable(w: &World, table_near: bool) -> bool {
+    let table = table_near || craft::count(w, data::ItemKind::CraftingTable) > 0;
+    table && wood_sticks(w) >= 3 && stone_held(w) >= 2
+}
+
+/// Whether a sword with uses left is held (#171).
+pub fn holds_sword(w: &World) -> bool {
+    let swords = data::generated::tags::item_tag("swords").unwrap_or(&[]);
+    w.inventory
+        .carried
+        .is_some_and(|(k, _)| swords.contains(&k))
+        || w.inventory.slots.iter().any(|(slot, (k, _))| {
+            *slot >= 1 && swords.contains(k) && w.inventory.uses_left(*slot).is_none_or(|u| u > 0)
+        })
 }
 
 /// Whether a pickaxe with uses left is held (blaze wall 8).

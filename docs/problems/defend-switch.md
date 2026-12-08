@@ -21,6 +21,12 @@ A pressing foe is turned to only when it stands nearer than the defend's own liv
 
 On #171's snapshot (race-48044024988 lane-4 stone_pickaxe, near-village), a bot set on by two zombies keeps one foe and retreats or fights it; zombie deaths drop against main on the same snapshot, 8 or more bots an arm, and the "defend kept on" note is counted.
 
+## Wall 2: no sword before the iron leg
+
+The dig-in fix's arm on this snapshot (race 48125760539, issue-171-dig-in 1401c7a9) re-anchored 5 knocked dig-ins and failed none on "the feet left the shaft", yet 3 of 8 bots still died to zombies: every dig-in began at 2.6 to 11 health with zombies in contact, and the bot died within 60 ticks while it dug. What split the bots was the sword. The race's rows make no sword before the gear row's iron one; a stone sword was made only by the end kit's cobweb row (`web-sword`), by chance. In the arm, lane 0's four bots made one at tick 7560 and none died to a zombie; lane 1's four never did and all four died (3 zombies, 1 skeleton). In race 48044024988 lane 4, all three swordless bots (b04, b11, b13) died to zombies. Pooled: 6 of 7 swordless bots died to zombies, against 1 zombie death among the 15 that made a sword. A stone pickaxe deals 3, a stone sword 5: a zombie's 20 health takes 7 blows against 4.
+
+The fix: a `stone-sword` row (`Plan::sword_wanted`, `plan::sword_makeable`). A race bot in the overworld, not yet geared, holding a pickaxe and no sword, crafts a stone sword when the pack holds three sticks' wood and two stone and a table is at hand or held. Like the ladders row, it ends when its next step is no craft or place (never a trip), and is asked again after `ladders::RETRY_TICKS`. Notes: `stone sword: made ahead`, `stone sword held`, `stone sword not makeable`. Tests: `crates/plan/tests/wear.rs`.
+
 ## Evidence
 
-Pending: BASE (main) vs FIX arms on the snapshot above.
+Pending: BASE (main) 48128675744, SWITCH (8f1b9eaa) 48132367904, SWORD (switch + sword) arms on the snapshot above.

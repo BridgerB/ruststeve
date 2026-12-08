@@ -58,6 +58,17 @@ until = "stone-tools"
 doc = "a stone pickaxe, then a stone sword"
 provides = [["item:stone_pickaxe", 1], ["item:stone_sword", 1]]
 
+# #171 (docs/problems/defend-switch.md wall 2): the race's own stone sword, made ahead of the
+# iron leg from the pack at a table at hand (`Plan::sword_wanted`). Every swordless bot of race
+# 48044024988 lane 4 and arm 48125760539 (7) died, 6 to zombies, against 1 zombie death among
+# the 15 that made a sword.
+[[goal]]
+id = "stone-sword"
+priority = 6
+until = "stone-sword"
+doc = "a stone sword, before the iron leg"
+provides = [["item:stone_sword", 1]]
+
 [[goal]]
 id = "place-table"
 priority = 10

@@ -5,8 +5,8 @@ type: reference
 tags: [plan, goals, needs, make, crafting]
 aliases: [block needs, holds, place-table, mine-stone, stone-tools, goals.toml, goal table, needs planner, plan::make, make, producer rows, craft rows, kit, wood, Aim::Table, --goal table, producer order, craft-now, make differential]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@e73d57f9 clojurecraft@be85a92
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@3c13a297 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#pub fn make<'a>("
   - "ruststeve:crates/plan/src/make.rs#fn producer_order(counts: &Counts, row: &Row) -> (i32, i32) {"
@@ -69,6 +69,7 @@ The `eyes` row provides `item:ender_eye`; `plan::eyes::eyes_row` sets its count 
 
 ## 72b: ladders
 - The `ladders` row (six ladders) is worked like the spare pickaxes (`Plan::ladders_wanted`, `plan::ladders::due`): the iron-kit or race aim in the overworld, a stone or iron pickaxe held, a table at hand, under `path::LADDER_MIN` ladders held and a craft's 7 sticks over `ladders::STICKS_KEPT` (12, six stone pickaxes) makeable from the pack; it ends held, at the first step that is not a craft (never a trip for wood), or (fx-stall) before any craft of the row that would leave fewer than the kept sticks (`ladders::craft_fits`, asked at every step, not only the first: the row's two crafts took 14 sticks past a gate on its start, and race 47626280828's bots ran out of pickaxes after it, `docs/problems/pickaxe-reserve.md`), and is not asked again for 2,400 ticks when under `LADDER_MIN` held. Notes: "ladders: made ahead", "ladders held", "ladders not makeable", "ladders: the pickaxe reserve kept".
+- The `stone-sword` row (#171, docs/problems/defend-switch.md wall 2) is worked the same way (`Plan::sword_wanted`, `plan::sword_makeable`): the race aim in the overworld, not yet geared, a pickaxe held and no sword with uses left, a table at hand or held, three sticks' wood and two stone in the pack. It is noted `stone sword: made ahead` when it begins and `stone sword held` (or `stone sword not makeable`, asked again after `ladders::RETRY_TICKS`) when it ends; its next step must be a craft or a place, never a trip. The race's rows made no sword before the gear's iron one: 6 of the 7 swordless bots of race 48044024988 lane 4 and arm 48125760539 died to zombies, against 1 of the 15 that made a sword.
 
 ## Issues 19 and 20: the way home and the End kit
 - Rows `home-eyes`, `home-sticks` and `home-table` are the way home's steps ([[forest-base]], [[way-home]]); `end-kit` (priority 17) provides three stone pickaxes, an iron sword and iron boots, made where the bot stands over the portal room ([[end-portal]]).
