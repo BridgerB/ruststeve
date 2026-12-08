@@ -787,3 +787,66 @@ fn provokes_from_o_and_the_look_out_keep_their_distance() {
     assert!(r.look_out_near_min >= 30.0);
     assert!(r.provoke_out_max <= 36.0);
 }
+
+/// Scratch (probe only): the breach seal from lane 0's pack, acts printed a tick at a time.
+#[test]
+fn scratch_breach_seal_from_lane0_pack() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 53, [o[0] - 0.2, o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    w.inventory.slots.clear();
+    for (s, k, n) in [
+        (12i16, ItemKind::Netherrack, 35),
+        (20, ItemKind::Netherrack, 8),
+        (34, ItemKind::StonePickaxe, 1),
+        (35, ItemKind::StonePickaxe, 1),
+        (44, ItemKind::StonePickaxe, 1),
+        (37, ItemKind::Shield, 1),
+        (39, ItemKind::ClayBall, 64),
+        (29, ItemKind::Dirt, 22),
+    ] {
+        w.inventory.slots.insert(s, (k, n));
+    }
+    w.held = 8;
+    p.pearls.sealed = Some("fight with enderman 53 over 2400 ticks".to_owned());
+    for t in 0..12u64 {
+        w.ticks = 100 + t;
+        w.session.server_ticks = 100 + t;
+        let c = p.step(&w);
+        let acts = p.take_acts();
+        eprintln!(
+            "tick {t}: acts {acts:?} pitch {:?} held {} carried {:?}",
+            c.pitch, w.held, w.inventory.carried
+        );
+        for a in &acts {
+            match *a {
+                Act::Hold { slot } => w.held = slot,
+                Act::Click { slot, mode: 0, .. } => {
+                    let here = w.inventory.slots.remove(&slot);
+                    if let Some(c) = w.inventory.carried.take() {
+                        w.inventory.slots.insert(slot, c);
+                    }
+                    w.inventory.carried = here;
+                }
+                Act::Click {
+                    slot,
+                    button,
+                    mode: 2,
+                } => {
+                    let hb = 36 + i16::from(button);
+                    let a1 = w.inventory.slots.remove(&slot);
+                    let a2 = w.inventory.slots.remove(&hb);
+                    if let Some(x) = a2 {
+                        w.inventory.slots.insert(slot, x);
+                    }
+                    if let Some(x) = a1 {
+                        w.inventory.slots.insert(hb, x);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    eprintln!("notes {:?}", notes(&p));
+}
