@@ -142,6 +142,96 @@ name = "red_mushroom"
 [[item]]
 name = "chicken"
 
+# Never used by any stage (fx-gear, #207's recurrence: race 48044024988 rs-l03-b02 held 248
+# clay balls, seven terracotta kinds, moss and rooted dirt, none with a row, so never dropped; the
+# pack stayed full at a badlands shore and every stone pickaxe craft failed to "stuck").
+[[item]]
+name = "clay_ball"
+
+[[item]]
+name = "terracotta"
+
+[[item]]
+name = "white_terracotta"
+
+[[item]]
+name = "orange_terracotta"
+
+[[item]]
+name = "magenta_terracotta"
+
+[[item]]
+name = "light_blue_terracotta"
+
+[[item]]
+name = "yellow_terracotta"
+
+[[item]]
+name = "lime_terracotta"
+
+[[item]]
+name = "pink_terracotta"
+
+[[item]]
+name = "gray_terracotta"
+
+[[item]]
+name = "light_gray_terracotta"
+
+[[item]]
+name = "cyan_terracotta"
+
+[[item]]
+name = "purple_terracotta"
+
+[[item]]
+name = "blue_terracotta"
+
+[[item]]
+name = "brown_terracotta"
+
+[[item]]
+name = "green_terracotta"
+
+[[item]]
+name = "red_terracotta"
+
+[[item]]
+name = "black_terracotta"
+
+[[item]]
+name = "moss_block"
+
+[[item]]
+name = "moss_carpet"
+
+[[item]]
+name = "rooted_dirt"
+
+[[item]]
+name = "coarse_dirt"
+
+[[item]]
+name = "big_dripleaf"
+
+[[item]]
+name = "small_dripleaf"
+
+[[item]]
+name = "azalea"
+
+[[item]]
+name = "flowering_azalea"
+
+[[item]]
+name = "hanging_roots"
+
+[[item]]
+name = "pointed_dripstone"
+
+[[item]]
+name = "dripstone_block"
+
 # --- the stash planner (77-stash, brain/ruststeve/design/chests.md) ---
 
 # The home chest (wall 5: race 46147028872 reached the portal 11 to 15 planks short): crafted

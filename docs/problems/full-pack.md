@@ -28,6 +28,22 @@
 
 **Fix.** The press goes on into a stack of furnaces already begun, and opens a new stack only with `PRESS_AT` (64) stone over the keep (a slot of stone for a slot of furnaces), up to `PRESS_STACKS` (4) stacks. A press past the first stack notes `press stone past a stack of furnaces at the table <cell>`. Test: `the_press_goes_past_one_stack_of_furnaces`.
 
+## Wall 3: by-products with no keep row are never dropped
+
+**Last recorded failure.** Race 48044024988 (main 634ffdcd, walls 1 and 2 merged), `rs-l03-b02` on shore, a badlands shore at (424, -11, -239): gear at 51600, then the pack full from 56940 to the cap (17 "full pack: tasks wait for the junk drop"), 0 free slots, and `craft stone_pickaxe failed: Missing` with every ingredient held, twelve in a row, to "stuck" at 93860. The pack (from the ledger's item counts): 248 clay balls (four slots), seven terracotta kinds (red 32, plain 25, light gray 19, white 16, brown 15, orange 13, yellow 11), moss block 12, rooted dirt 12, coarse dirt, big dripleaf, azalea; none of them ever dropped. The only drops in the run were the stone kinds, which have rows.
+
+**Cause.** `config/keep.toml`: "An item with no row is never dropped." The table lists the by-products met so far (stone kinds, the hunt's leftovers); a badlands shore or a lush cave fills the pack with kinds it has never met, and the rule ranks them Unlisted, kept for good. Nothing in the ledger named them: the run read as a craft that failed.
+
+**Fix.** Rows with no need (dropped to 0) in `keep.toml` and the `[survival]` junk list in `goals.toml`, kept equal: clay ball, terracotta and its sixteen colours, moss block and carpet, rooted and coarse dirt, big and small dripleaf, azalea and flowering azalea, hanging roots, pointed dripstone and dripstone block. And a structural check so the next unknown kind names itself: on a full pack, every kind with no row in two main slots or more is noted once a full episode, `full pack: no keep row for <Kind>` (`keep::unlisted`, `UNLISTED_SLOTS`). Test: `the_badlands_by_products_have_rows_and_unlisted_kinds_are_named`.
+
+## Wall 4: a 2x2 craft clicks into another task's window
+
+**Last recorded failure.** Race 48044024988 (main 634ffdcd), `rs-l05-b13` on near-portal at (214, 92, 372): `craft birch_planks failed: StaleWindow` twelve times in a row (the bed's planks, then the stone pickaxe's) to "stuck" at 127860, with 1 main slot free and a pack of listed stone (cobblestone 200, diorite 70, granite 63, dirt 55, andesite 42) that was never dropped. `why` at 127590 to 127700 (probe 48115143314): a furnace window open (window 23, menu 14, size 39, its block at (214, 89, 374)), and a click in flight to slot 44 of that window, unanswered since it was sent.
+
+**Cause.** A 2x2 craft (`Craft::new`, no table) clicks window 0's slot numbers, but a click goes to the window open. A smelt's furnace was left up; the craft's click to slot 44 (the log, in window 0) went to the furnace's window, which has 39 slots, so the server never answered. Each craft waited out its misses and failed `StaleWindow`; with a window open the junk drop never ran either. The place and the meal already close a window left open (fx-stall #195, issue 85 wall 19); the craft did not.
+
+**Fix.** `Plan::step`: a 2x2 craft (`Craft::in_window0`) with any window open closes it first, even with a click in flight (the close drops it), noted `craft: a window left open closed`. Test: `crates/plan/tests/craft_window.rs`.
+
 ## Judged
 
 #207's own snapshot (race 47819125662 lane 0 gear, seed fresh-148479403761008845), 2 lanes x 4 bots an arm, cap 48000: before 47898888762 (main 448cd109) vs after 47920970401 (2cedb8da).

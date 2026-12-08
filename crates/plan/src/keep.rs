@@ -281,6 +281,36 @@ impl Default for Loaded {
     }
 }
 
+/// Main slots taken by a kind with no row at all (never dropped): `(kind, slots)` for kinds in
+/// `UNLISTED_SLOTS` slots or more, most first, then by kind. A full pack names them in the
+/// ledger, so a by-product the table has never met is seen (race 48044024988 rs-l03-b02: 248
+/// clay balls and seven terracotta kinds held a pack full to "stuck" with nothing to drop).
+pub fn unlisted(
+    keep: &Keep,
+    slots: &std::collections::BTreeMap<i16, (ItemKind, i32)>,
+) -> Vec<(ItemKind, i32)> {
+    let mut out: Vec<(ItemKind, i32)> = Vec::new();
+    for (k, _) in slots
+        .iter()
+        .filter(|(s, _)| (9..=44).contains(*s))
+        .map(|(_, v)| v)
+    {
+        if keep.rows.iter().any(|r| r.kind == *k) {
+            continue;
+        }
+        match out.iter_mut().find(|(o, _)| o == k) {
+            Some((_, n)) => *n += 1,
+            None => out.push((*k, 1)),
+        }
+    }
+    out.retain(|(_, n)| *n >= UNLISTED_SLOTS);
+    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    out
+}
+
+/// Two slots of one kind: more than a tool or a single stack's leftovers.
+pub const UNLISTED_SLOTS: i32 = 2;
+
 /// The main slot (9 to 44) to drop with its kind and rank, from the stacks whose drop still
 /// leaves their kind's keep held (`junk`): the least needed by `rank` of what the drop leaves,
 /// then the lowest slot. None with no such stack.
@@ -658,6 +688,38 @@ mod tests {
         let k = Keep::parse(KEEP_TOML);
         assert!(k.is_ok(), "{k:?}");
         assert!(table().rows.len() > 40);
+    }
+
+    /// Race 48044024988 rs-l03-b02's pack: the badlands' clay and terracotta have rows now (so
+    /// the rule drops them), and a kind with none in two slots or more is named.
+    #[test]
+    fn the_badlands_by_products_have_rows_and_unlisted_kinds_are_named() {
+        let t = table();
+        for n in [
+            "clay_ball",
+            "terracotta",
+            "red_terracotta",
+            "moss_block",
+            "rooted_dirt",
+        ] {
+            let k = ItemKind::from_name(n).unwrap();
+            assert!(t.rows.iter().any(|r| r.kind == k), "{n} has no row");
+            assert_eq!(
+                t.junk(None, &[Context::Always])
+                    .iter()
+                    .find(|(j, _)| *j == k),
+                Some(&(k, 0))
+            );
+        }
+        let lodestone = ItemKind::from_name("lodestone").unwrap();
+        let mut slots: BTreeMap<i16, (ItemKind, i32)> = BTreeMap::new();
+        slots.insert(9, (lodestone, 64));
+        slots.insert(10, (lodestone, 64));
+        slots.insert(11, (Bucket, 1));
+        slots.insert(12, (ItemKind::from_name("clay_ball").unwrap(), 64));
+        slots.insert(13, (ItemKind::from_name("clay_ball").unwrap(), 64));
+        slots.insert(1, (lodestone, 64)); // the craft grid is not the pack
+        assert_eq!(unlisted(&t, &slots), vec![(lodestone, 2)]);
     }
 
     /// An unknown stage is an error, never a row skipped.
