@@ -34,7 +34,7 @@
 
 **Cause.** `config/keep.toml`: "An item with no row is never dropped." The table lists the by-products met so far (stone kinds, the hunt's leftovers); a badlands shore or a lush cave fills the pack with kinds it has never met, and the rule ranks them Unlisted, kept for good. Nothing in the ledger named them: the run read as a craft that failed.
 
-**Fix.** Rows with no need (dropped to 0) in `keep.toml` and the `[survival]` junk list in `goals.toml`, kept equal: clay ball, terracotta and its sixteen colours, moss block and carpet, rooted and coarse dirt, big and small dripleaf, azalea and flowering azalea, hanging roots, pointed dripstone and dripstone block. And a structural check so the next unknown kind names itself: on a full pack, every kind with no row in two main slots or more is noted once a full episode, `full pack: no keep row for <Kind>` (`keep::unlisted`, `UNLISTED_SLOTS`). Test: `the_badlands_by_products_have_rows_and_unlisted_kinds_are_named`.
+**Fix.** Rows with no need (dropped to 0) in `keep.toml` and the `[survival]` junk list in `goals.toml`, kept equal: clay ball, terracotta and its sixteen colours, moss block and carpet, rooted and coarse dirt, big and small dripleaf, azalea and flowering azalea, hanging roots, pointed dripstone and dripstone block. And a structural check so the next unknown kind names itself: on a full pack, every kind with no row in two main slots or more is noted once a full episode, `full pack: no keep row for <Kind>` (`keep::unlisted`, `UNLISTED_SLOTS`). Kinds that stack to 1 (spare tools) and furnaces (the press's store) are held on purpose and not named: the first after arm named only those, 40 times. Test: `the_badlands_by_products_have_rows_and_unlisted_kinds_are_named`.
 
 ## Wall 4: a 2x2 craft clicks into another task's window
 
@@ -42,9 +42,22 @@
 
 **Cause.** A 2x2 craft (`Craft::new`, no table) clicks window 0's slot numbers, but a click goes to the window open. A smelt's furnace was left up; the craft's click to slot 44 (the log, in window 0) went to the furnace's window, which has 39 slots, so the server never answered. Each craft waited out its misses and failed `StaleWindow`; with a window open the junk drop never ran either. The place and the meal already close a window left open (fx-stall #195, issue 85 wall 19); the craft did not.
 
-**Fix.** `Plan::step`: a 2x2 craft (`Craft::in_window0`) with any window open closes it first, even with a click in flight (the close drops it), noted `craft: a window left open closed`. Test: `crates/plan/tests/craft_window.rs`.
+**Fix, held back.** On branch `fx-gear-window` (6b7f9491): in `Plan::step`, a 2x2 craft (`Craft::in_window0`) with any window open closes it first, even with a click in flight (the close drops it), noted `craft: a window left open closed`; unit test `crates/plan/tests/craft_window.rs` (probe 48121189359 green). Not shipped: on #207's lane-5 gear snapshot (near-portal) neither arm met the wall (before 48120319618 on main 634ffdcd: 0 StaleWindow, 0/8 stuck in a craft; after 48121183471: 0 firings), so the path has no count yet. It ships when a race shows it firing.
 
-## Judged
+## Judged (walls 3 and 4)
+
+#207's reproduce snapshot (race 48044024988 lane-3 gear, seed shore, `rs-l03-b02`'s wall), 2 lanes x 4 bots an arm, cap 48000: before 48115552764 (main 634ffdcd) vs after 48121177454 (6b7f9491).
+
+- Ended stuck in a craft: 1/8 before (l00-b00 at 42,600, 0 free slots), 0/8 after.
+- 0 main slots free at the end: 2/8 before (l00-b00, l01-b02), 0/8 after (fewest free 4).
+- `craft * failed`: 15 before, 1 after. Junk picked up again: 73 before, 42 after.
+- The before packs were wall 3's: l00-b00 held 121 terracotta, 120 clay balls and six more terracotta kinds; l01-b02 256 clay balls.
+- Firings after: clay balls dropped 51 times, orange terracotta 37, light gray 32, white 31 (and the other kinds); `full pack: no keep row` 40, all for furnaces and spare stone pickaxes (since left out of the note).
+- Not this wall: 2/8 after died to zombies in defend at 7,480 and 9,100 ticks, with 7 slots free (combat band); 1/8 before died in stairs.
+
+#207's lane-5 gear snapshot (near-portal, `rs-l05-b13`'s wall 4), cap 40000: before 48120319618 (main 634ffdcd) 0/8 stuck in a craft, 0 StaleWindow; after 48121183471 0/8, 0 StaleWindow, 1 bot to the Nether. Wall 4 did not reproduce, so it is not judged.
+
+## Judged (walls 1 and 2)
 
 #207's own snapshot (race 47819125662 lane 0 gear, seed fresh-148479403761008845), 2 lanes x 4 bots an arm, cap 48000: before 47898888762 (main 448cd109) vs after 47920970401 (2cedb8da).
 

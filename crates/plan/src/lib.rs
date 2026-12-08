@@ -2609,29 +2609,6 @@ impl Plan {
                 self.acts.extend(act);
                 return self.after_dig(c, status, tick);
             }
-            // fx-gear (#207, full-pack.md wall 4): a 2x2 craft clicks window 0's slots, so any
-            // window open is another task's. Race 48044024988's rs-l05-b13 had a furnace up
-            // (window 23, menu 14, size 39) and clicked slot 44 into it: no answer, the click
-            // in flight for good, twelve plank crafts StaleWindow to "stuck" (why probe
-            // 48115143314). Closed even with that click in flight: the close drops it.
-            Task::Craft(cr) if cr.in_window0() && w.window.is_some() => {
-                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
-                let stuck = w.click.is_some();
-                self.acts.push(world::Act::CloseWindow);
-                self.note(
-                    tick,
-                    "craft: a window left open closed".to_owned(),
-                    format!(
-                        "window {id}, menu {menu}{}: the 2x2 grid is window 0's",
-                        if stuck {
-                            ", a click in flight dropped"
-                        } else {
-                            ""
-                        }
-                    ),
-                );
-                return Controls::default();
-            }
             Task::Craft(cr) => {
                 let (c, act, status) = cr.step(w, tick);
                 self.acts.extend(act);

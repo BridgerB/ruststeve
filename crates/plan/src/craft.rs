@@ -199,11 +199,6 @@ impl Craft {
         }
     }
 
-    /// A 2x2 craft in the player's own window 0 (no table): any other window open is not its.
-    pub fn in_window0(&self) -> bool {
-        self.table.is_none()
-    }
-
     /// A slot of the window the craft works in.
     fn held(&self, w: &World, slot: i16) -> Option<(ItemKind, i32)> {
         match (&self.table, &w.window) {

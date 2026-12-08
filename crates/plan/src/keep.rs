@@ -285,6 +285,9 @@ impl Default for Loaded {
 /// `UNLISTED_SLOTS` slots or more, most first, then by kind. A full pack names them in the
 /// ledger, so a by-product the table has never met is seen (race 48044024988 rs-l03-b02: 248
 /// clay balls and seven terracotta kinds held a pack full to "stuck" with nothing to drop).
+/// Not named: kinds that stack to 1 (spare tools and armour are held on purpose) and furnaces
+/// (the stone press's store, up to `PRESS_STACKS` slots): race 48121177454 named only those, 40
+/// times, once the by-products had rows.
 pub fn unlisted(
     keep: &Keep,
     slots: &std::collections::BTreeMap<i16, (ItemKind, i32)>,
@@ -295,7 +298,10 @@ pub fn unlisted(
         .filter(|(s, _)| (9..=44).contains(*s))
         .map(|(_, v)| v)
     {
-        if keep.rows.iter().any(|r| r.kind == *k) {
+        if keep.rows.iter().any(|r| r.kind == *k)
+            || *k == ItemKind::Furnace
+            || data::generated::item_props::max_stack(*k) <= 1
+        {
             continue;
         }
         match out.iter_mut().find(|(o, _)| o == k) {
@@ -719,6 +725,11 @@ mod tests {
         slots.insert(12, (ItemKind::from_name("clay_ball").unwrap(), 64));
         slots.insert(13, (ItemKind::from_name("clay_ball").unwrap(), 64));
         slots.insert(1, (lodestone, 64)); // the craft grid is not the pack
+        // Held on purpose, never named: spare pickaxes and the press's furnaces.
+        slots.insert(14, (ItemKind::StonePickaxe, 1));
+        slots.insert(15, (ItemKind::StonePickaxe, 1));
+        slots.insert(16, (ItemKind::Furnace, 64));
+        slots.insert(17, (ItemKind::Furnace, 30));
         assert_eq!(unlisted(&t, &slots), vec![(lodestone, 2)]);
     }
 

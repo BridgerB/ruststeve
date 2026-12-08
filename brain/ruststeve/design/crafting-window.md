@@ -5,8 +5,8 @@ type: reference
 tags: [plan, craft, window, clicks]
 aliases: [Craft, Stage, CraftFailure, StaleWindow, WrongResult, TooManyClicks, Missing, layout, Act::Resync, resync click, put_down]
 status: verified
-lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@6b7f9491 clojurecraft@be85a92
+lastUpdated: 2026-12-05
+verifiedAgainst: ruststeve@a72fe40 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/craft.rs#fn stages(&mut self, w: &World, tick: u64) -> (Option<Act>, CraftStatus) {"
   - "ruststeve:crates/plan/src/craft.rs#pub fn layout(r: &Recipe, side: usize) -> Vec<(i16, &'static [ItemKind])> {"
@@ -35,7 +35,6 @@ Issue 10c. `plan::craft::Craft` makes one run of a recipe, a 2x2 one in window 0
 - **Verify**: slot 0 must hold exactly the recipe's result and count; 20 ticks without it fail `WrongResult` (the planner settles and chooses again).
 - **Take**: shift-click slot 0; done when the inventory outside the grid holds more of the result.
 - **A missed click**: unanswered for 60 ticks (3 s) → `Act::Resync` (a click on slot -1 with a state id the server never has, which draws the whole window) and back to Settle; the third miss fails `StaleWindow`.
-- **Another task's window open** (docs/problems/full-pack.md wall 4, #207): a 2x2 craft clicks window 0's slot numbers, but a click goes to the window open. Race 48044024988's rs-l05-b13 had a smelt's furnace up (menu 14, 39 slots) and its plank craft's click to slot 44 went there, never answered: twelve `StaleWindow` to "stuck". `Plan::step` now closes any window open before a 2x2 craft (`Craft::in_window0`) steps, even with a click in flight (the close drops it), noted `craft: a window left open closed`. Test: `crates/plan/tests/craft_window.rs`.
 - **The progress invariant**: 40 clicks at most for one run (`TooManyClicks`); a planks craft takes 3, sticks 5, a table 7.
 
 ## At a crafting table (issue 11b)
