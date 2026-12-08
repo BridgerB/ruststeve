@@ -137,8 +137,17 @@ fn open(w: &World, c: Cell) -> bool {
     path::Cells::new(w).at(c) == path::Class::Clear
 }
 
+/// A full block. Ice counts: a route calls it awkward (slippery) unless stood on, but it shuts
+/// a pool as stone does (issue 176, race 47744845996 lane 1 bot 6: risen under the sea ice at
+/// y 62, the drowning guard took the ice for open water, swam up into it and drowned there).
 fn solid(w: &World, c: Cell) -> bool {
     path::Cells::new(w).at(c) == path::Class::Solid
+        || matches!(
+            kind(w, c),
+            Some(
+                BlockKind::Ice | BlockKind::PackedIce | BlockKind::BlueIce | BlockKind::FrostedIce
+            )
+        )
 }
 
 /// Issue 170: a floor to stand on within two cells under the feet (the feet cell's own floor or
@@ -3407,7 +3416,8 @@ impl Plan {
             self.note(
                 tick,
                 format!("{side}: dig up out of the water at {over:?}"),
-                "the cell over the head shut".to_owned(),
+                // The block named, so a dig of sea ice (issue 176) is counted in the ledger.
+                format!("the cell over the head shut: {:?}", kind(w, over)),
             );
             // Issue 170: a dig under water held afloat by the jump breaks at 25 times the dry
             // time (5 for the water, 5 off the ground), one stone in ~300 ticks, the whole air
