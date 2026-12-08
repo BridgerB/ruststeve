@@ -725,6 +725,14 @@ fn a_source_over_the_head_is_sealed_unless_its_column_ends_in_air() {
     };
     let (e, _) = shaft(BlockKind::Stone);
     assert!(e.seals >= 1, "sealed shaft not sealed: {:?}", e.notes);
+    // The race's own column (`why --at 14420`, probe 47957342244): glow lichen at its top under
+    // the stone, no solid block, so `end::air_straight_up` took it for open.
+    let (e, _) = shaft(BlockKind::GlowLichen);
+    assert!(
+        e.seals >= 1,
+        "lichen-topped shaft not sealed: {:?}",
+        e.notes
+    );
     let (e, _) = shaft(BlockKind::Air);
     assert_eq!(e.seals, 0, "{:?}", e.notes);
     assert!(
