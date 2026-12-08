@@ -107,3 +107,13 @@ The climb reserve, `Plan::climb_reserve` (reserve.rs), first in `reserve_gate`. 
 - the uses left on the held pickaxes are fewer than `climb_digs` (3) a rise up to `climb_to` (y 64), both in `[tool_reserve]` of `config/goals.toml`.
 
 It takes the wood choice (`Plan::choose`) instead, until the feet are under the open sky or the makings are held. Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`) and "tool reserve: climb out ended". Tests: `short_of_the_climb_the_bot_climbs_out_for_wood`, `with_the_uses_for_the_climb_nothing_is_held` (crates/plan/tests/hunt_wood.rs).
+
+## Wall 4: own stairs boxed on a ledge, the feet drifting a cell a leg (race 47959658911, near-village, rs-l01-b03)
+
+From #167's near-village gear snapshot (cap 54000), rs-l01-b03's cast at a surface pool failed at 19,920 and the target was let go; the hunt began its own stairs down from y 61 toward the lava sea (feet y -54). At (36, 15, 76) every heading's next floor (y 13) was air over a cave, so each leg made its three level steps and failed `Boxed after 0 stairs`. It began 150 such legs from 24,560 to 31,200, from (35, 15, 76), (36, 15, 76) and (37, 15, 76) in turn. The ledge's way out (wall 9 of the old lava hunt: after `OWN_LEGS_STUCK` legs from one cell, walk back up the leg in, else the old hunt) never fired, because the level steps moved the feet a cell each leg and the count was kept per exact cell. It got off the ledge by a relocation at 31,400, reached y -54 at 41,000, and tunnelled there to the cap. rs-l00-b00 of the same race had 67 boxed legs.
+
+Structural cause: the progress invariant counted legs per cell, while a boxed leg moves the feet up to `MAX_LEVEL_STEPS` cells, so a ledge never counted as stuck.
+
+### The fix (fx-ready-ledge)
+
+A leg begun at the same height within `OWN_LEDGE_REACH` (= `MAX_LEVEL_STEPS`) of the ledge's first cell counts with it (lib.rs, the hunt's own stairs). The count is kept on that first cell. The second such leg takes the ledge's way out, and the note "own stairs: legs drift on one ledge" is written when the feet are not on the first cell. Tests: `legs_drifting_on_one_ledge_count_as_one_cell`, `a_leg_begun_off_the_ledge_is_a_new_cell` (crates/plan/tests/hunt_wood.rs).

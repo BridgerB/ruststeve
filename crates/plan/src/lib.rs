@@ -8822,7 +8822,7 @@ const HUNT_WALK_FAILS: u32 = 6;
 /// Legs of own stairs begun from one cell before the old hunt takes over there: a leg turns
 /// through all four headings itself, so the second failure is no accident.
 const OWN_LEGS_STUCK: u32 = 2;
-/// fx-ready (#167, ready-wood.md wall 5): legs begun at the same height this near the first count
+/// fx-ready (#167, ready-wood.md wall 4): legs begun at the same height this near the first count
 /// as begun from one cell. A boxed leg takes up to `MAX_LEVEL_STEPS` level steps before it fails,
 /// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
 /// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.

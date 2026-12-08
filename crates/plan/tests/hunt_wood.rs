@@ -338,7 +338,7 @@ fn with_the_uses_for_the_climb_nothing_is_held() {
     );
 }
 
-/// fx-ready (#167, ready-wood.md wall 5): a world where the hunt goes down at once, the digs held.
+/// fx-ready (#167, ready-wood.md wall 4): a world where the hunt goes down at once, the digs held.
 fn held() -> World {
     let mut w = world(false);
     w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
