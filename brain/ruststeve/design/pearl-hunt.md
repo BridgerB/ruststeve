@@ -52,6 +52,7 @@ In the way home (issue 19d, [[way-home]]) the hunt runs on as the top-up: `pearl
 - **Provoke distances and the run home**: from O no target nearer than 20, from the near look-out none nearer than 30, none past 36 anywhere; the run home from off the line goes to O at a run (no sneak) and turns for B within 0.8 of O (race 45615781100 lane 3 sneaked to within 0.2 of O and M, over 40 ticks, and was hit at M).
 
 - **The weapon on a tie and the stale click** (#213, race 47953082320 lane 0): `weapon_slot` keeps the one in hand when another slot holds a weapon of like damage and uses (noted "weapon tie: the one in hand kept"); a number-key swap of two stone pickaxes of 131 uses drew no reply, `w.click` stayed pending, and no strike, hold or seal block went out for 23,000 ticks with an angry enderman at the mouth. `Plan::click_watch` resyncs window 0 after a click is unanswered `CLICK_STALE_TICKS` (200), noted "resync an unanswered click".
+- **The mouth reopened before the fight** (#213, race 48115458398 lane 3; [docs/problems/pearls-standoff.md](../../../docs/problems/pearls-standoff.md)): in B with the mouth shut after a seal is over, the fight row and the angry hold wait and `pearls_task`'s reopen digs first (`mouth_shut`, noted "fight: the mouth reopened first"); the fight had cut the reopen every tick, and park, seal and "calm" went round ten times with an enderman at O behind the seal.
 
 ## Limits
 - Real kills from B with no damage (races 45537373222, 45548022681); 12 pearls in P4's model closed loop on one seed; not yet on a real server.
