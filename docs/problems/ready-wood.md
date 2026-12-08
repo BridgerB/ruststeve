@@ -117,3 +117,13 @@ Structural cause: the progress invariant counted legs per cell, while a boxed le
 ### The fix (fx-ready-ledge)
 
 A leg begun at the same height within `OWN_LEDGE_REACH` (= `MAX_LEVEL_STEPS`) of the ledge's first cell counts with it (lib.rs, the hunt's own stairs). The count is kept on that first cell. The second such leg takes the ledge's way out, and the note "own stairs: legs drift on one ledge" is written when the feet are not on the first cell. Tests: `legs_drifting_on_one_ledge_count_as_one_cell`, `a_leg_begun_off_the_ledge_is_a_new_cell` (crates/plan/tests/hunt_wood.rs).
+
+## Wall 5: the ledge's walk back taken over and over (race 48115460963, main 634ffdcd, #167's fresh-seed gear snapshot, rs-l00-b02)
+
+Judging wall 4's fix on #167's current snapshot (fresh-681612851503269136, cap 36000, 2x4), the before arm's rs-l00-b02 began legs from (-7, 24, -139) that were each `Boxed after 0 stairs` (423 times). From 19,520 to the cap it took the ledge's way out 209 times: "own stairs back to (-7, 25, -140)", a leg down from there onto the same ledge, two boxed legs, and the walk back again. The walk back is meant to happen once, but `own_into` was set again on each new arrival at the ledge cell, so every arrival armed it anew.
+
+### The fix (fx-ready-ledge)
+
+`Plan::own_backed` keeps the cells walked back to. A walk back to a cell taken before is not taken again; the old hunt takes over, with the note "own stairs: back to <cell> spent". Test: `a_walk_back_up_from_a_ledge_is_once_a_cell` (crates/plan/tests/hunt_wood.rs).
+
+Wall 4's fix on the same snapshot (after arm 48115455138, f666ea4c): 0/8 ready in both arms; boxed-after-0 legs 463 before, 27 after; "legs drift" fired 0 (no bot drifted on a ledge in that world).
