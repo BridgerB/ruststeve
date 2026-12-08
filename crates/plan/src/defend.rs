@@ -181,6 +181,10 @@ pub struct Defend {
     /// `flee_radius` (wall L4): its note is written once a foe.
     #[serde(default)]
     pub held_for: Option<i32>,
+    /// The pressing foe a switch was last refused to because it stood no nearer than the
+    /// defend's own (#171): its note is written once a foe.
+    #[serde(default)]
+    pub kept_for: Option<i32>,
     /// Where a held-back retreat's stall was last marked (wall L6): reset by a gain or a blow.
     #[serde(default)]
     pub stall: Option<StallMark>,
@@ -1284,6 +1288,7 @@ impl Defend {
             route_held: 0,
             way_out: Default::default(),
             held_for: None,
+            kept_for: None,
             stall: None,
             // <<< strafe (70)
             standoff: None, // #178
@@ -1875,6 +1880,31 @@ impl Defend {
         (c, act, status)
     }
 
+    /// #171 (docs/problems/dig-in.md): a pressing foe no nearer than the defend's own live foe is
+    /// not turned to. Race 48044024988 rs-l04-b04 had two zombies at 4 to 7, both past
+    /// `defend_radius` and both of the kind that had just hit: the defend switched between them
+    /// 35 times in 30 s, each switch clearing its retreat path, cover and no-way count, so the
+    /// retreat began again every tick and the bot was struck down. Noted once a foe.
+    fn kept_from(&mut self, w: &World, pos: [f64; 3], own: Option<f64>, id: i32) -> bool {
+        let Some(own) = own else {
+            return false;
+        };
+        let Some(d) = w.entities.get(&id).map(|e| distance(pos, e.pos)) else {
+            return false;
+        };
+        if d < own {
+            return false;
+        }
+        if self.kept_for != Some(id) {
+            self.kept_for = Some(id);
+            self.notes.push(format!(
+                "defend kept on {:?} {} at {own:.1}: {id} presses at {d:.1}, no nearer",
+                self.kind, self.foe
+            ));
+        }
+        true
+    }
+
     fn step_inner(
         &mut self,
         w: &World,
@@ -1968,6 +1998,7 @@ impl Defend {
             // <<< 76
             && !never_held // strafe (70): wall L4
             && let Some((id, kind)) = pressing(w, rules, self.foe)
+            && !self.kept_from(w, body.pos, own, id)
         {
             self.notes.push(format!(
                 "defend switched to {kind:?} {id} from {:?} {} at {:.1}: it presses the bot",
