@@ -5,8 +5,8 @@ type: design
 tags: [triage, phase-b, wide-runs, auto-issues, signatures, fixer, tracker, hal]
 aliases: [triage, results triage, triage file, bot-failure, auto-issues, wide runs, wide race, fixer loop, stop signature, pre-wall snapshot, fresh seed]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@5e97f66
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@249909d6
 sourceRefs:
   - "ruststeve:crates/results/src/triage.rs#pub fn signature(stage_reached: Option<Stage>, ending: &Ending, task: &str) -> Option<Signature> {"
   - "ruststeve:crates/results/src/triage.rs#pub fn task_at_end(l: &Ledger) -> Option<String> {"
@@ -40,7 +40,9 @@ The task at the end is the last task the ledger saw begin (`task_at_end`), or a 
 
 ## The triage file
 
-race.yml's `publish` runs `results triage` over the lanes (no new job) and uploads `triage-<id>.toml`: the race's counted runs and wins, and per signature (most bots first) its bots, seeds and cases. Each case names its **snapshot from before the wall**: the lane's snapshot of the stage the bot reached (taken by the lane's first bot to reach it, the same world), else the snapshot the lane started from when the bot got no further, else `spawn` for a spawn bot that got nowhere; and the bot's own `stuck` snapshot when no-progress ended it. The table goes into the race summary too. ingest reads the file beside the batches and stores `pre_wall` and `stuck_snap` on the run.
+race.yml's `publish` runs `results triage` over the lanes (no new job) and uploads `triage-<id>.toml`: the race's counted runs and wins, and per signature (most bots first) its bots, seeds and cases. Each case names its **snapshot from before the wall**: the bot's own **prewall** snapshot (repro-snap, Dec 8: `snapshot-prewall-<bot>-...`, below), else the lane's snapshot of the stage the bot reached (taken by the lane's first bot to reach it, the same world), else the snapshot the lane started from when the bot got no further, else `spawn` for a spawn bot that got nowhere; and the bot's own `stuck` snapshot when no-progress ended it. The table goes into the race summary too.
+
+**Prewall snapshots** (repro-snap, `bot::SnapKind::Rolling` and `Ended`): every `bot::ROLL_EVERY_TICKS` (2,400) played ticks, the lane's first bot past the mark raises a capture number its bots share, and every bot sends its whole state on its next turn; the race keeps one world copy and each bot's parts (memory, eyes, `plan.rsw`, `progress.rsw`, `world.rsw`, `snap.toml`) in `rolling/<n>/`, the newest three. A bot ending `NoProgress` or in a death leaves `snapshots/prewall-<bot>/`: the newest capture holding it `bot::PREWALL_LEAD_TICKS` (1,200) or more before its stop, so 1,200 to 3,600 ticks back, the world hard-linked, `snap.toml` marked `kind = "prewall"` with `stop_ticks`. A cap leaves none (no wall; most bots of a wide race end at it), nor does a death the marathon revives. Resume it with `-f start=snapshot -f snapshot=race-<id>/<asset> -f exact=true -f bots=1` ([[one-bot-first]]'s exact resume). ingest reads the file beside the batches and stores `pre_wall` and `stuck_snap` on the run.
 
 ## Auto-issues
 
