@@ -379,6 +379,34 @@ fn like_weapons_keep_the_one_in_hand_and_strike() {
     );
 }
 
+/// #213: a click the server never answers (a like-for-like swap draws no reply) is resynced
+/// after `CLICK_STALE_TICKS`, so the seal and the strike are not held behind it for good.
+#[test]
+fn an_unanswered_click_is_resynced_in_the_breach() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 53, [o[0] - 0.2, o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    p.pearls.sealed = Some("fight with enderman 53 over 2400 ticks".to_owned());
+    w.click = Some(world::PendingClick {
+        window: 0,
+        slot: 35,
+        state_id: 7,
+        at_tick: 100,
+    });
+    w.ticks = 150;
+    p.step(&w);
+    assert!(!p.take_acts().contains(&Act::Resync), "{:?}", notes(&p));
+    w.ticks = 400;
+    p.step(&w);
+    assert_eq!(p.take_acts().first(), Some(&Act::Resync), "{:?}", notes(&p));
+    assert!(
+        notes(&p).iter().any(|n| n == "resync an unanswered click"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
 #[test]
 fn a_hit_by_an_enderman_seals_the_mouth_from_b() {
     let (mut w, b) = built();
