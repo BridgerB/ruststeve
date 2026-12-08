@@ -2600,6 +2600,27 @@ impl Plan {
                 }
                 out
             }
+            // fx-stall (#195): a placing never uses a window, and every hand-swap waits while one is
+            // open (`hold::toward`). Race 47781902570's rs-l01-b00 cut a smelt's collect with the
+            // furnace open (window 36, menu 14, open from 28,800 past 33,000: why probe
+            // 47794622466); its table's place then stalled 1,200 ticks at a time, three times.
+            // fx-stall (#247): a dig, a stair cut and a redig never use a window either, and their
+            // pickaxe swap waited on one for good. Race 48044024988's rs-l02-b07 clicked a ladder
+            // onto its crafting table 8 times (the table opened) and dug nothing for 24,000
+            // ticks; race 48017291753's rs-l06-b05 left a stalled smelt's furnace open, the same.
+            Task::Place(_) | Task::Dig(_) | Task::Stairs(_) | Task::Redig(_)
+                if w.window.is_some() && w.click.is_none() =>
+            {
+                let name = self.task.name();
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    format!("{name}: a window left open closed"),
+                    format!("window {id}, menu {menu}: nothing can be held with it open"),
+                );
+                return Controls::default();
+            }
             Task::Dig(d) => {
                 let (c, act, status) = d.step(w, tick);
                 self.acts.extend(act);
@@ -2610,20 +2631,6 @@ impl Plan {
                 self.acts.extend(act);
                 self.after_craft(w, status, tick);
                 return c;
-            }
-            // fx-stall (#195): a placing never uses a window, and every hand-swap waits while one is
-            // open (`hold::toward`). Race 47781902570's rs-l01-b00 cut a smelt's collect with the
-            // furnace open (window 36, menu 14, open from 28,800 past 33,000: why probe
-            // 47794622466); its table's place then stalled 1,200 ticks at a time, three times.
-            Task::Place(_) if w.window.is_some() && w.click.is_none() => {
-                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
-                self.acts.push(world::Act::CloseWindow);
-                self.note(
-                    tick,
-                    "place: a window left open closed".to_owned(),
-                    format!("window {id}, menu {menu}: the block cannot be held with it open"),
-                );
-                return Controls::default();
             }
             Task::Place(p) => {
                 let (act, status) = p.step(w, tick);

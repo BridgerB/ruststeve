@@ -5,7 +5,7 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-12-07
+lastUpdated: 2026-12-08
 verifiedAgainst: ruststeve@4f4e4a8a clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
@@ -116,4 +116,4 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 
 ## fx-stall (Dec 7): a crown's routes and a window left open
 
-The log choice refuses a dig walk whose route ran out of ground short of reach (`Walk::enclosed_short`), as the mine and iron choices already did: "log walk refused: enclosed short of". `Walk::route_now` admits any route with waypoints for an `Arrive::Goal` walk, so three jungle bots on a crown over bamboo (race 47695350599, #192) began 240 log walks each that failed NoPath within 20 ticks, and the canopy choice after the loop was never reached. A place closes a window left open before it steps ("place: a window left open closed"): every hand-swap waits while a window is open (`hold::toward`), and a furnace left open by a cut smelt collect stalled a table's place 1,200 ticks at a time (#195). Both in `docs/problems/stall-band.md`.
+The log choice refuses a dig walk whose route ran out of ground short of reach (`Walk::enclosed_short`), as the mine and iron choices already did: "log walk refused: enclosed short of". `Walk::route_now` admits any route with waypoints for an `Arrive::Goal` walk, so three jungle bots on a crown over bamboo (race 47695350599, #192) began 240 log walks each that failed NoPath within 20 ticks, and the canopy choice after the loop was never reached. A place closes a window left open before it steps ("place: a window left open closed"): every hand-swap waits while a window is open (`hold::toward`), and a furnace left open by a cut smelt collect stalled a table's place 1,200 ticks at a time (#195). A dig, a stair cut and a redig close one the same way ("dig: a window left open closed", and so on by the task's name): race 48044024988's rs-l02-b07 dug nothing for 24,000 ticks with its crafting table's window open, its pickaxe swap waiting (#247, `docs/problems/dig-window.md`). Both in `docs/problems/stall-band.md`.

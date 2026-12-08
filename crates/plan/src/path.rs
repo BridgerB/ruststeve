@@ -369,12 +369,23 @@ impl<'a> Cells<'a> {
     /// The wall a ladder in `c` hangs on (72b): the first side, in `LADDER_SIDES`' order, whose
     /// block is a full solid one (`LadderBlock.canSurvive` asks a sturdy face), with the face
     /// of that block a click lays the ladder by (`Act::UseOn`'s face: 2 north, 3 south, 4 west,
-    /// 5 east). The ladder then faces away from the wall, as `LadderBlock` places it.
+    /// 5 east). The ladder then faces away from the wall, as `LadderBlock` places it. Never a
+    /// block a click opens (`place::OPENS`): race 48044024988's rs-l02-b07 clicked a ladder
+    /// onto its crafting table 8 times a walk, opening the table, for 24,000 ticks (#247).
     pub fn ladder_wall(&mut self, (x, y, z): Cell) -> Option<(Cell, i8)> {
         LADDER_SIDES
             .iter()
             .map(|&(dx, dz, face)| ((x + dx, y, z + dz), face))
-            .find(|(wall, _)| self.at(*wall) == Class::Solid && self.full(*wall))
+            .find(|(wall, _)| {
+                self.at(*wall) == Class::Solid && self.full(*wall) && !self.opens(*wall)
+            })
+    }
+
+    /// A block a right-click opens rather than places against (`place::OPENS`).
+    fn opens(&self, (x, y, z): Cell) -> bool {
+        self.world
+            .block_at(BlockPos::new(x, y, z))
+            .is_some_and(|k| crate::place::OPENS.contains(&k))
     }
 
     /// A full cube by the collision table (a ladder's wall: no slab, fence or leaves' gap).
