@@ -6,7 +6,7 @@ tags: [plan, make, smelting, fuel, needs, spares]
 aliases: [fuel:ticks, smelt rows, burn order, wood covers, log reserve, spares, make_with, gather_now, batch, collect, iron-kit, ingots, furnace row, make-expected-iron]
 status: verified
 lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+verifiedAgainst: ruststeve@7c51b3d0 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#fn resolve_fuel("
   - "ruststeve:crates/plan/src/make.rs#pub fn burn_order() -> Vec<ItemKind> {"
