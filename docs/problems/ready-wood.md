@@ -107,3 +107,13 @@ The climb reserve, `Plan::climb_reserve` (reserve.rs), first in `reserve_gate`. 
 - the uses left on the held pickaxes are fewer than `climb_digs` (3) a rise up to `climb_to` (y 64), both in `[tool_reserve]` of `config/goals.toml`.
 
 It takes the wood choice (`Plan::choose`) instead, until the feet are under the open sky or the makings are held. Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`) and "tool reserve: climb out ended". Tests: `short_of_the_climb_the_bot_climbs_out_for_wood`, `with_the_uses_for_the_climb_nothing_is_held` (crates/plan/tests/hunt_wood.rs).
+
+## Wall 4: the climb out ended under the sky, short (#167's snapshot, race 47932816346, fbece62a)
+
+The climb reserve fired 6 times in 3 bots, and every climb ended under the open sky, still short of uses with no pickaxe makeable. rs-l01-b02 ended its second climb at (172, 64, 34) with 71 uses. In the same tick the lava hunt took its own stairs down again (its 16 wood walks were spent), and by 30,940 the bot was at (182, 44, 35) with 27 uses, with the reserve engaged a third time. Each climb spent most of the uses it kept back, and the next dig took the bot down again.
+
+Structural cause: the climb's end was a place (the open sky), not the thing the climb was for (the makings of a pickaxe).
+
+### The fix (fx-ready-skyhold)
+
+Under the open sky the climb is held on: digging tasks stay held for the wood choice. The climb ends when the makings are held, when a pickaxe comes to hand (the uses rise above the fewest seen in the climb, `reserve.climb_low`), or when the bot leaves the overworld. Note: "tool reserve: climb out held under the sky", written once a climb and counted in `reserve.climb_sky_holds`. Tests: `out_under_the_sky_short_the_climb_is_held_on`, `a_pickaxe_come_to_hand_ends_the_climb` (crates/plan/tests/hunt_wood.rs).

@@ -6,7 +6,7 @@ tags: [data, tools, dig, items, components]
 aliases: [item_props, MAX_STACK, MAX_DAMAGE, TOOLS, Tool, tool_of, max_stack, data::dig, progress, harvests, best_tool, break_ticks, tool component, default components]
 status: verified
 lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@fbece62a clojurecraft@be85a92
+verifiedAgainst: ruststeve@c703805b clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/datagen/src/model.rs#fn read_item_props("
   - "ruststeve:crates/data/src/dig.rs#pub fn progress("
@@ -43,7 +43,7 @@ Issue 11a. A tool's speed and drops, and every item's stack size, come from the 
 `plan::reserve` (`Plan::reserve_gate`, `[tool_reserve]` in config/goals.toml): in any dimension, a digging task (stairs, a dig, a redig) chosen with no pickaxe left waits while a stone pickaxe is made, when the makings are held (three `#stone_tool_materials`, two sticks' worth of wood, a table held or at hand; `pickaxe_makeable`). The table goes down beside the feet, the `stone-pickaxe` row's crafts are made, and the table is dug at the next task that may wait. A round begins at most 8 tasks; one that ends with no pickaxe waits 2,400 ticks. A defence, a meal or an escape never waits. Notes: "tool reserve: no pickaxe, one made from the pack", "tool reserve step N", "tool reserve: stone pickaxe made", "tool reserve: no pickaxe made". Race 46818615337's Nether bots dug netherrack by hand (40 ticks a block) for 62,820 to 67,100 of about 70,000 ticks with a table, 54 cobblestone and 5 sticks held (docs/problems/fortress-search.md).
 
 
-**The climb reserve** (fx-ready, #167, `docs/problems/ready-wood.md` wall 3): first in `reserve_gate`, `Plan::climb_reserve` holds a digging task in the overworld under rock when no pickaxe is makeable and the pickaxes' uses left (`reserve::pick_uses`) are fewer than `climb_digs` a rise up to `climb_to` (`[tool_reserve]`, 3 and y 64). It takes the wood choice (`Plan::choose`) instead, until the feet are under the open sky or the makings are held. Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`) and "climb out ended". On #167's snapshot (races 47924060462 before, 47932816346 after), the rows dug with no pickaxe fell from 200 of 1,356 to 18 of 1,257.
+**The climb reserve** (fx-ready, #167, `docs/problems/ready-wood.md` wall 3): first in `reserve_gate`, `Plan::climb_reserve` holds a digging task in the overworld under rock when no pickaxe is makeable and the pickaxes' uses left (`reserve::pick_uses`) are fewer than `climb_digs` a rise up to `climb_to` (`[tool_reserve]`, 3 and y 64). It takes the wood choice (`Plan::choose`) instead, until the makings are held, a pickaxe comes to hand (the uses rise above `reserve.climb_low`) or the bot leaves the overworld. Under the open sky the climb is held on, not ended (`ready-wood.md` wall 4: race 47932816346 ended all 6 climbs there short, and the next dig took the bot back down). Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`), "climb out held under the sky" (`reserve.climb_sky_holds`) and "climb out ended". On #167's snapshot (races 47924060462 before, 47932816346 after), the rows dug with no pickaxe fell from 200 of 1,356 to 18 of 1,257.
 
 ## Limits
 - Enchantments, haste, mining fatigue and the `mining_efficiency` attribute are not modelled.
