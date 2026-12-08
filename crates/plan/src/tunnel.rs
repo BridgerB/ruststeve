@@ -641,6 +641,12 @@ pub struct Travel {
     /// its own list, so the dig toward a brick and the breach are not refused by a walk's miss.
     #[serde(default)]
     pub corridor_tried: Vec<(Cell, u64)>,
+    /// The spawner search's corridor walks and digs begun (fortress-search.md wall 23).
+    #[serde(default)]
+    pub corridor_walks: u32,
+    /// Past `CORRIDOR_FLOOR_WALKS` of them: the fortress's floors first from now on.
+    #[serde(default)]
+    pub floors_first: bool,
     /// Nether shields given up for a full pack (fortress-search.md wall 21).
     #[serde(default)]
     pub shield_full: u32,

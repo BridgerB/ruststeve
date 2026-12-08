@@ -784,14 +784,19 @@ fn a_full_pack_in_the_hunt_drops_its_clay_first() {
     w.ticks = 100;
     p.step(&w);
     let acts = p.take_acts();
-    let dropped = acts.iter().find_map(|a| match a {
-        Act::Click {
-            slot,
-            button: 1,
-            mode: 4,
-        } => Some(*slot),
-        _ => None,
-    });
+    // Since #260 a drop's click is held a tick for a look along an open heading (toss.rs);
+    // it is the tick's drop whether sent now or held.
+    let dropped = acts
+        .iter()
+        .chain(p.toss.iter().map(|h| &h.act))
+        .find_map(|a| match a {
+            Act::Click {
+                slot,
+                button: 1,
+                mode: 4,
+            } => Some(*slot),
+            _ => None,
+        });
     let slot = dropped.unwrap_or_else(|| panic!("a drop: {acts:?} {:?}", notes(&p)));
     assert_eq!(
         w.inventory.slots.get(&slot).map(|(k, _)| *k),
