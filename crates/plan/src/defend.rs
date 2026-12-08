@@ -92,6 +92,18 @@ pub struct Defend {
     /// in the sweep (blaze-fight walls 4 and 5): in the fight's note.
     #[serde(default)]
     pub kept_off: u32,
+    // >>> close in (#168): a fight on a lone archer under fire, held to the danger line, and its
+    // route in when the straight step is unsafe (`close_in`).
+    #[serde(default)]
+    pub closing: bool,
+    #[serde(default)]
+    pub close_walk: Option<crate::walk::Walk>,
+    /// Routes in walked, and the tick the last was searched.
+    #[serde(default)]
+    pub close_routes: u32,
+    #[serde(default)]
+    pub close_routed_at: Option<u64>,
+    // <<< close in
     /// A dodge under way (until this tick, along this yaw), the fireballs already answered, and
     /// how many dodges the fight made (blaze-fight wall 7).
     #[serde(default)]
@@ -675,7 +687,7 @@ fn middle(p: [f64; 3]) -> [f64; 3] {
     [p[0], p[1] + 0.9, p[2]]
 }
 
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
@@ -1261,6 +1273,10 @@ impl Defend {
             covered_at: None,
             cover_tried: Vec::new(),
             kept_off: 0,
+            closing: false,
+            close_walk: None,
+            close_routes: 0,
+            close_routed_at: None,
             dodging: None,
             dodged: Vec::new(),
             post: None,
@@ -1388,6 +1404,57 @@ impl Defend {
         }
         Some((c, None, DefendStatus::Running))
     }
+
+    // >>> close in (#168)
+    /// A route in to an archer the straight close-in cannot step toward (`close_in::route`),
+    /// searched at most every `FLEE_RETRY_TICKS`, dropped when the archer has moved 3 blocks
+    /// from its end. `None` with no route: the fight counts no way as before.
+    fn close_route(
+        &mut self,
+        w: &World,
+        pos: [f64; 3],
+        over_eye: f64,
+        d: f64,
+        tick: u64,
+    ) -> Option<(Controls, Option<Act>, DefendStatus)> {
+        let foe = crate::path::feet_cell(pos);
+        let moved = |walk: &crate::walk::Walk| {
+            let (x, y, z) = walk.target;
+            distance(
+                [f64::from(x), f64::from(y), f64::from(z)],
+                [f64::from(foe.0), f64::from(foe.1), f64::from(foe.2)],
+            ) > 3.0
+        };
+        if self.close_walk.as_ref().is_some_and(moved) {
+            self.close_walk = None;
+        }
+        if self.close_walk.is_none()
+            && self
+                .close_routed_at
+                .is_none_or(|t| tick.saturating_sub(t) >= FLEE_RETRY_TICKS)
+        {
+            self.close_routed_at = Some(tick);
+            if let Some(walk) = crate::close_in::route(w, foe, tick) {
+                self.close_routes += 1;
+                self.notes.push(format!(
+                    "close in on {:?} {} by a route: {} steps, {d:.1} off, {over_eye:.1} over the eye; health {:?}",
+                    self.kind,
+                    self.foe,
+                    walk.waypoints.as_ref().map_or(0, Vec::len),
+                    w.player.health
+                ));
+                self.close_walk = Some(walk);
+            }
+        }
+        let walk = self.close_walk.as_mut()?;
+        let (c, status) = walk.step(w, tick);
+        if status != crate::walk::TaskStatus::Running {
+            self.close_walk = None;
+        }
+        self.no_way = 0;
+        Some((c, None, DefendStatus::Running))
+    }
+    // <<< close in
 
     /// The nearest live mob of the foe's kind within `KEEP_OFF` of the feet: one in touch.
     fn in_touch(&self, w: &World, feet: [f64; 3]) -> Option<[f64; 3]> {
@@ -2089,12 +2156,18 @@ impl Defend {
             self.last_health = health.or(self.last_health);
             // A shooter costs health while nothing lands, and its fire burns on after the hit:
             // less patience and an earlier line (blaze-fight walls 2 and 3).
-            let patience = if shooter {
+            let patience = if shooter && !self.closing {
                 rules.shooter_patience.min(NO_HIT_TICKS)
             } else {
                 NO_HIT_TICKS
             };
-            let hurt = shooter && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
+            // close in (#168): a fight on a lone archer holds to the danger line.
+            let line = if self.closing {
+                crate::close_in::closing_line(rules)
+            } else {
+                retreat_line(w, rules)
+            };
+            let hurt = shooter && w.player.health.is_some_and(|h| h <= line);
             let stale = tick.saturating_sub(self.last_hit_at) > patience;
             if shooter && stale && !hurt && !in_danger(w, rules) {
                 self.notes.push(format!(
@@ -2808,6 +2881,15 @@ impl Defend {
                         // 20 to 2.3 health with no swing (the fire arena, probe 45343436986).
                         safe_ahead(w, &body, toward) && !fire_ahead(w, body.pos, toward)
                     };
+                    // close in (#168): an archer near with no straight step is walked to by a
+                    // route before it counts as no way.
+                    if shooter
+                        && (!safe || pos[1] - eye_y > STRIKE_REACH)
+                        && crate::close_in::routes(self.kind, d)
+                        && let Some(r) = self.close_route(w, pos, pos[1] - eye_y, d, tick)
+                    {
+                        return r;
+                    }
                     // A shooter with no step toward it, or over the reach, is answered from
                     // cover after a second, not stood under (blaze-fight wall 6).
                     if shooter && (!safe || pos[1] - eye_y > STRIKE_REACH) {
