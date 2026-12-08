@@ -66,6 +66,9 @@ pub struct FoodRun {
     pub arrived: u32,
     pub returned: u32,
     pub given_up: u32,
+    /// Straight steps into the portal from its front (`food_run_step_in`).
+    #[serde(default)]
+    pub step_ins: u32,
 }
 
 /// Whether a run is wanted: at or under the danger line with no rest that heals.
@@ -209,6 +212,9 @@ impl Plan {
             return None;
         }
         let r = self.home_rules();
+        if let Some(t) = self.food_run_step_in(w, tick, portal) {
+            return Some(t);
+        }
         if d <= r.approach {
             return self.home_approach(w, tick, portal);
         }
@@ -245,6 +251,54 @@ impl Plan {
         }
         self.retry_at = tick + crate::RETRY_TICKS;
         Some(Task::Idle)
+    }
+
+    /// On the portal's front (its standing cell or the cell behind it): a straight step into the
+    /// portal block in line, the route not asked. No route enters a cell with lava beside it, and
+    /// lava behind a portal cannot be sealed from its front: race 48116257575's four bots stood
+    /// at (-48, 44, 3) two blocks from the portal at (-48, 44, 1), lava at (-48, 44, 0) behind
+    /// it (why probe 48128526863), "approach found no way" every 100 ticks until the piglins came
+    /// (2 of 4 killed) or the run was given up. The body in a portal cell touches no neighbour.
+    fn food_run_step_in(&mut self, w: &World, tick: u64, portal: Cell) -> Option<Task> {
+        let body = w.body?;
+        let feet = path::stand_cell(w, body.pos);
+        let lit: Vec<Cell> = home::portal_cells(w, NETHER, portal)
+            .into_iter()
+            .filter(|c| {
+                w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                    == Some(data::BlockKind::NetherPortal)
+            })
+            .collect();
+        let f = home::portal_front(w, &lit, body.pos)?;
+        let c = (f.stand.0 - f.normal.0, f.stand.1, f.stand.2 - f.normal.1);
+        if !lit.contains(&c) || (feet != f.stand && feet != f.tunnel) || self.refused_now(c, tick) {
+            return None;
+        }
+        let points = if feet == f.tunnel {
+            vec![f.stand, c]
+        } else {
+            vec![c]
+        };
+        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+        walk.more.kinds = vec![path::MoveKind::Walk; points.len()];
+        walk.waypoints = Some(points);
+        walk.route = Some(path::Status::Found);
+        self.walks += 1;
+        self.food_run.step_ins += 1;
+        self.note(
+            tick,
+            format!("food run: step into the portal at {c:?}"),
+            format!(
+                "from {feet:?} on its front, the route not asked; step-in {}",
+                self.food_run.step_ins
+            ),
+        );
+        Some(Task::Enter(Box::new(crate::Enter {
+            walk,
+            cell: c,
+            inside_since: None,
+            from: Some(NETHER.to_owned()),
+        })))
     }
 
     fn food_run_overworld(&mut self, w: &World, tick: u64) -> Option<Task> {

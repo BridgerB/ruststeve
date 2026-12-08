@@ -183,3 +183,35 @@ fn a_run_that_comes_no_nearer_is_given_up() {
     let _ = p.food_run_task(&w, 100 + food_run::LEG_STALL_TICKS + 40);
     assert_eq!(p.food_run.begun, 1);
 }
+
+/// Race 48116257575 (why probe 48128526863): lava behind the portal, so no route enters it; from
+/// the front's tunnel cell the run steps in straight, the route not asked.
+#[test]
+fn lava_behind_the_portal_the_front_steps_in_straight() {
+    let mut w = nether([40.5, 64.0, 2.5]);
+    portal(&mut w);
+    for x in 39..=42 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, 64, -1),
+            state: state(BlockKind::Lava),
+        }));
+    }
+    for y in 64..=66 {
+        for x in [39, 42] {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (x, y, 0),
+                state: state(BlockKind::Obsidian),
+            }));
+        }
+    }
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.food_run_task(&w, 100);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Enter(_))), "{n:#?}");
+    assert_eq!(p.food_run.step_ins, 1);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("food run: step into the portal at (40, 64, 0)")),
+        "{n:#?}"
+    );
+}
