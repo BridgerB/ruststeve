@@ -64,6 +64,7 @@ pub mod give;
 pub mod footwork; // footwork (75)
 // >>> food (78): the food plan per leg (docs/problems/food.md).
 pub mod food;
+pub mod food_run; // fx-nether wall 24: home for food when no rest heals
 // <<< food (78)
 // >>> heading (E2, issue 17d)
 pub mod heading;
@@ -1130,6 +1131,9 @@ pub struct Plan {
     /// (docs/problems/nether-tunnel.md).
     #[serde(default)]
     pub travel: tunnel::Travel,
+    /// Wall 24 (`food_run`): the run home through the portal for food when no rest heals.
+    #[serde(default)]
+    pub food_run: food_run::FoodRun,
     /// The same count for each cast landing looked at, the newest last (blaze.md wall 19: the
     /// site choice flipped between two landings and each flip forgot the other).
     #[serde(default)]
@@ -1461,6 +1465,7 @@ impl Plan {
             toward: None,
             bank_aim: None,
             travel: tunnel::Travel::default(),
+            food_run: food_run::FoodRun::default(),
             landings: Vec::new(),
             far_search_at: 0,
             far_fails: 0,
@@ -4381,6 +4386,12 @@ impl Plan {
             return t;
         }
         // <<< home
+        // >>> food run (wall 24, `food_run`): at or under the danger line with no rest that heals,
+        // home through the portal for food, in either dimension; `None` when no run is on.
+        if let Some(t) = self.food_run_task(w, tick) {
+            return t;
+        }
+        // <<< food run
         // >>> overland and stronghold (Q4, issue 19e/f)
         if let Some(t) = self.eyes_stronghold_task(w, tick) {
             return t;

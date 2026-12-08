@@ -5,7 +5,7 @@ type: reference
 tags: [plan, home, portal, nether, overworld, eyes]
 aliases: [EnderPhase::Home, home_task, home_race_task, home_done, portal_far, HomeRules, HomeState, HOME_STEPS, CLIMB_STEPS, way home, the way home, "[home]"]
 status: draft
-lastUpdated: 2026-12-03
+lastUpdated: 2026-12-08
 verifiedAgainst: ruststeve@46b17553
 sourceRefs:
   - "ruststeve:crates/plan/src/home.rs#pub fn portal_far(w: &World, dim: &str, at: [f64; 3], chunks: i32) -> Option<Cell> {"
@@ -52,6 +52,7 @@ Issue 19d (`docs/problems/eyes-home.md`). Eyes do not fly in the Nether and no p
 - **The fortress stretch** (agent Q11, `docs/problems/eyes-fortress.md`): the guard never lays a block in a cell the body's box overhangs (`fortress_way::body_in_cell`, in `guard_wanted`; the rail under it still): race 45760537530's three lanes clicked one refused guard 300 times while blazes burned one to 2.4 ("fortress way: no guard in the body's own cell"). No fortress turn in Home while a point steers (`home_way_steers`, also in the tick between a point reached and the next aimed at): the same lanes turned 48 south at their first point ("fortress way: no fortress turn on the way home"). Within `[fortress_way] reach` 250 of the portal and out of `[portal_way] reach` 120, the trip goes by the covered tunnel toward the portal itself, Q6's target, so the last leg runs on unbroken (race 45763915181's heading legs over the fortress and the valley wandered 4,000 ticks): "fortress way: the covered tunnel toward", "fortress way: tunnel toward" every tenth stretch; with no route, the heading's legs ("fortress way: no covered tunnel, the heading's legs"). Once that tunnel has begun, `[fortress_way] junk` is dropped like `[survival] junk` (netherrack kept to 128): race 45766983995's packs filled with what the tunnel cut and every wooden pickaxe craft failed.
 
 - **The End** (issue 20e, [[end-island]]): `rail_wanted` counts a drop to the void as it does lava, and `at_lava_edge` (the idle sneak) a void edge, both only in the End; the End's bridge reuses `guard_next` for its rails.
+- **Shared with the food run** (`plan::food_run`, wall 24 of docs/problems/fortress-search.md): `home_approach`, `home_out_of_portal`, `home_climb`, `home_rules`, `portal_far` and `portal_way` also take a bot home for food from the fortress or spawner when no rest heals; the run resets `HomeState` at its start and is never on in `EnderPhase::Home` (the way home is asked first).
 
 ## Gotchas
 - Warped planks do not burn: overworld cooking needs overworld wood or coal.
