@@ -6,7 +6,7 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@6fc850d0 clojurecraft@be85a92
+verifiedAgainst: ruststeve@da6c0681 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -27,6 +27,7 @@ sourceRefs:
   - "ruststeve:config/goals.toml#shot_only = [\"ghast\"]"
   - "ruststeve:crates/plan/src/volley.rs#pub fn fireball_in_line("
   - "ruststeve:crates/plan/src/defend.rs#pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {"
+  - "ruststeve:crates/plan/src/close_in.rs#pub fn lone(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {"
   - "clojurecraft:resources/clojurecraft/goals.edn#:goal/doc \"answer a hostile mob within 4 blocks\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -122,6 +123,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 ## Bot-failure #168 and #175: under fire (docs/problems/under-fire.md)
 
 - `foe_except` leaves a shooter past `defend_radius` alone under `engage_health` (18) and an ignored one at any health, and nothing else answered it: wide race 47626280828 lost 16 bots to skeleton arrows while they smelted, crafted, cut stairs or ate. Now the defend row is also in force **under fire** (`defend::under_fire`): an arrow from a bow shooter (`BOW_SHOOTERS`: skeleton, stray, bogged, each a `ranged` kind) within `UNDER_FIRE_TICKS` (200), and a live one within `ranged_radius` with a line to the body (`cover::seen_body`). The defend (`Defend::under_fire`) is a Retreat from the start, so a shooter's retreat to cover, never a walk at it. Notes: the planner's "defend <kind> <id> (under fire)" with the run's count (`Plan::under_fire`), and the fight's "under fire: ...". Strays and bogged count as near shooters in `plan::cover` too. **The hold after fire** (`plan::fire_hold`): each under-fire defend begins a hold, and while it holds no task is chosen (the always-rows still run) until health is back to `engage_health`, no bow shooter has been within `ranged_radius` for `CLEAR_TICKS` (200), or `MAX_TICKS` (1,200: a minute heals 15 at food 18) have passed; notes "fire hold: begun" and "fire hold: over, <healed|no shooter near|held its longest>", counts `fire_holds` and `fire_held_ticks`. Without it, race 47649430534's cover was reached 21 times in two bots and each next task walked back into the skeleton's line. Test: `crates/plan/tests/under_fire.rs`.
+- **Close in on a lone archer** (`plan::close_in`, wall 6): the cover loop killed 7 of 9 arrow deaths in wide race 47819125662 (cover broke as the skeleton walked; fights gave the archer up on "no way" after a second). Under fire from one bow shooter that sees the body, within `CLOSE_IN_RANGE` (10), health over `shooter_retreat_health`, the defend is a fight (`Defend::closing`) held to the danger line (`closing_line`), noted "defend <kind> <id> (close in)", counted `Plan::close_ins`. A bow shooter within the range the straight close-in cannot step toward is walked to by a route (`close_in::route`, note "close in on ... by a route"); a close-in with no way leaves that archer to cover for `FAILURE_MEMORY_TICKS` (`Plan::close_in_refused`). Test: `crates/plan/tests/close_in.rs`.
 
 ## Issue 74: critical hits
 - `plan::strike::when` ([[critical-hits]]) says for a fight's tick whether to jump, strike (a crit, or plain with the reason) or wait: the jump goes so the charged swing lands on the arc's fall, never under the danger line, under a low ceiling, into a blow box, at an edge, sprinting, in water or climbing, and never for the dragon. The Fight stance's strike takes it for every fight (a shooter's only with `shooter_crit`; it replaces the shooter's `CRIT_LEAD` jump of blaze-fight wall 8), and never jumps with two foes in reach or at a creeper; each blow notes `strike crit on <kind> <id>` or `strike plain: <reason> on <kind> <id>`, and the closing note's "swings falling" counts the crits. The hunt's swing does not take it yet.
