@@ -6,7 +6,7 @@ tags: [plan, combat, defend, survival, always-rows, pacing]
 aliases: [footwork, circle, back out, guard, melee reach, attack box, defend, Defend, Stance, danger line, danger_health, defend_radius, never_fight, creeper, swing pacing, cooldown, retreat, back away]
 status: verified
 lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@3c13a297 clojurecraft@be85a92
+verifiedAgainst: ruststeve@e3c2f798 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/defend.rs#pub fn nearest_foe(w: &World, radius: f64) -> Option<(i32, EntityKind)> {"
   - "ruststeve:crates/plan/src/defend.rs#pub fn in_danger(w: &World, rules: &SurvivalRules) -> bool {"
@@ -66,6 +66,7 @@ Issue 12d. A bot idle at night was killed by a zombie 0.4 blocks off: the `defen
 - **Unreachable ranged foes**: one that a fight landed nothing on is left alone 600 ticks unless it comes within `defend_radius` (one bot fought one skeleton 51 times with no swing, wall 30). After a shooter fight given up for "no way to" with no blow landed and no hurt, its whole kind out of a strike's reach waits (`Plan::no_way_hold`, `defend::out_of_reach_of_kind`, measured to the box) for `FAILURE_MEMORY_TICKS`, ended early by any hurt; one in reach is still fought. Note "no way to <kind>: its kind out of reach waits", counted in `Travel::no_way_holds`. In race 47292172752, ten blazes under a ledge each began a 20-tick defend in turn and cut the dig to the deck every 20 to 120 ticks (gen-g4 wall 16 in `docs/problems/fortress-search.md`). Test: `crates/plan/tests/foe.rs`.
 - **Ranged** kinds (`ranged`: skeleton, stray, bogged) are answered within `ranged_radius` (16), not only `defend_radius` (wall 16).
 - **`never_fight`** kinds (creeper, warden) are answered first and from `flee_radius` (8), backed away from until past it and the margin: from 4 the fuse was already lit (wall 21). Within `NEVER_CLOSE` (6) the retreat steps by `away_step` each tick (issue 20, end-portal wall 12): of sixteen steps 1.2 ahead onto an open, safe floor, the one that most opens the distance from where the mob is now; a route away from where it was led a bot back past a creeper in the portal room.
+- **Trial chambers** (#168, docs/problems/trial-chamber.md). A trial spawner shown by its own particles, at a block with a face to the air (`plan::trial::alarm`), makes a shooter defend a retreat away from the spawner. It takes no fight and no cover, and runs past `trial::CLEAR`. At a choice under rock the planner takes the stairs up (`Plan::trial_leave`). Notes: "trial: away from the spawner" and "trial: leave the chamber". Test: `crates/plan/tests/trial.rs`.
 - **Wardens** are never fought (the fleet safety fix): 500 health and 30 a hit (vanilla `Warden.createAttributes`); main 3cc8fc5b fought one twice in race 46214366003 (pale garden, lane 2, rs-l02-b10 at 44,180, rs-l02-b11 at 44,320) and both died. Test: `crates/plan/tests/warden.rs`.
 
 ## Issue 15: neutral mobs

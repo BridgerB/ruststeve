@@ -177,6 +177,13 @@ pub struct Defend {
     /// Times a creeper within `flee_radius` took the defend from another foe (sprint wall L2).
     #[serde(default)]
     pub creeper_ranks: u32,
+    /// #168: the trial spawner a shooter retreat runs from (its centre), while its alarm holds
+    /// (`trial::alarm`): no fight, no cover, away from the spawner past `trial::CLEAR`.
+    #[serde(default)]
+    pub trial_from: Option<[f64; 3]>,
+    /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
+    #[serde(default)]
+    pub trial_turns: u32,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
     #[serde(default)]
     pub large_dodges: u32,
@@ -1145,6 +1152,14 @@ pub fn burn_danger(w: &World, rules: &SurvivalRules, shooter: bool) -> bool {
 }
 // <<< 75i
 
+// >>> #168 (docs/problems/trial-chamber.md): an active trial spawner near, by its own sign.
+/// The trial alarm at the body now (`trial::alarm`), if any.
+fn in_trial(w: &World) -> Option<crate::trial::Alarm> {
+    let body = w.body?;
+    crate::trial::alarm(w, body.pos, w.session.server_ticks)
+}
+// <<< #168
+
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
@@ -1158,6 +1173,8 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         || hurt
         || swarmed
         || burn_danger(w, rules, rules.ranged.contains(&kind))
+        || (rules.ranged.contains(&kind) && in_trial(w).is_some())
+    // #168
     {
         Stance::Retreat
     } else {
@@ -1336,6 +1353,8 @@ impl Defend {
             // >>> 76
             by_bow: false,
             creeper_ranks: 0,
+            trial_from: None, // #168
+            trial_turns: 0,   // #168
             large_dodges: 0,
             // <<< 76
         }
@@ -1900,6 +1919,32 @@ impl Defend {
         tick: u64,
     ) -> (Controls, Option<Act>, DefendStatus) {
         self.guard_yaw = None; // footwork (75): asked again each tick
+        // >>> #168 (docs/problems/trial-chamber.md): a shooter defend inside an active trial
+        // chamber's alarm is a retreat away from the spawner: its skeletons come in a wave and
+        // keep coming, and a fight on one (or cover from three) was shot down in 300 ticks
+        // (race 48173091290 rs-l00-b03, rs-l01-b02). Noted once a defend.
+        self.trial_from = None;
+        if rules.ranged.contains(&self.kind)
+            && let Some(body) = w.body
+            && let Some(a) = crate::trial::alarm(w, body.pos, w.session.server_ticks)
+        {
+            self.trial_from = Some(a.pos);
+            if self.stance == Stance::Fight {
+                self.stance = Stance::Retreat;
+            }
+            if self.trial_turns == 0 {
+                self.trial_turns = 1;
+                self.notes.push(format!(
+                    "trial: away from the spawner at {:?} {:.1} off, {:?} {} not fought (sign {} ticks ago)",
+                    a.cell,
+                    a.distance,
+                    self.kind,
+                    self.foe,
+                    w.session.server_ticks.saturating_sub(a.at_tick)
+                ));
+            }
+        }
+        // <<< #168
         let (c, act, status) = self.step_inner(w, rules, tick);
         // No step of a defend goes into fire, whatever chose it (a route to cover, a flee, the
         // close-in): the fire escape moves the body out and the defend walked it back in every
@@ -2427,6 +2472,7 @@ impl Defend {
                 // <<< E2
                 // From a shooter: out of every shooter's sight, not out of this one's reach.
                 if shooter
+                    && self.trial_from.is_none() // #168: out of the chamber, not into its cover
                     && let Some(r) = self.cover_step(w, &body, d <= rules.defend_radius, tick)
                 {
                     return r;
@@ -2463,21 +2509,24 @@ impl Defend {
                     // none found, the plain way away as before. Race 46157448809 rs-l00-b12: a
                     // smelt cut by a creeper never reached the retreat loop's walk-out.
                     let range = reach + CLEAR_MARGIN + 1.0;
+                    // >>> #168: from an active trial chamber, away from its spawner past its reach.
+                    let (from, range) = match self.trial_from {
+                        Some(sp) => (crate::path::feet_cell(sp), range.max(crate::trial::CLEAR)),
+                        None => (foe_cell, range),
+                    };
+                    // <<< #168
                     let flee_walk = |goal| {
                         crate::walk::Walk::new(foe_cell, goal, crate::walk::Arrive::Goal, tick)
                     };
                     let mut walk = flee_walk(crate::path::Goal::AwayOpen {
-                        pos: foe_cell,
+                        pos: from,
                         range,
                         run: rules.away_run,
                     });
                     let open =
                         walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found);
                     if !open {
-                        walk = flee_walk(crate::path::Goal::Away {
-                            pos: foe_cell,
-                            range,
-                        });
+                        walk = flee_walk(crate::path::Goal::Away { pos: from, range });
                     }
                     // <<< strafe (70)
                     // >>> strafe (70)
