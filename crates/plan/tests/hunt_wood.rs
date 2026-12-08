@@ -391,3 +391,32 @@ fn a_leg_begun_off_the_ledge_is_a_new_cell() {
         );
     }
 }
+
+/// fx-ready (#167, ready-wood.md wall 5): the ledge's walk back is once a cell. Race
+/// 48115460963's rs-l00-b02 walked back to (-7, 25, -140) and cut down onto the same ledge 209
+/// times. Here the feet have begun a leg from their cell, the leg in came from B, and B has been
+/// walked back to before: the old hunt takes over and says so; with B not walked back to, the walk
+/// back is taken.
+#[test]
+fn a_walk_back_up_from_a_ledge_is_once_a_cell() {
+    const B: (i32, i32, i32) = (3, 64, 0);
+    for spent in [true, false] {
+        let w = held();
+        let mut p = planner();
+        p.own_from = Some(((0, 64, 0), 1));
+        p.own_into = Some((B, (-1, 0)));
+        if spent {
+            p.own_backed.push(B);
+        }
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let back = all
+            .iter()
+            .any(|n| n.contains(&format!("own stairs back to {B:?}")));
+        let note = all
+            .iter()
+            .any(|n| n.contains(&format!("own stairs: back to {B:?} spent")));
+        assert_eq!((back, note), (!spent, spent), "spent {spent}: {all:#?}");
+    }
+}

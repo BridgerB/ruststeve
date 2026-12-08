@@ -1066,6 +1066,11 @@ pub struct Plan {
     pub own_into: Option<(Cell, (i32, i32))>,
     #[serde(default)]
     pub own_back: Option<(Cell, (i32, i32))>,
+    /// fx-ready (#167, ready-wood.md wall 5): cells already walked back to from a ledge. The walk
+    /// back is once a cell: race 48115460963's rs-l00-b02 walked back to (-7, 25, -140) and
+    /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
+    #[serde(default)]
+    pub own_backed: Vec<Cell>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1432,6 +1437,7 @@ impl Plan {
             own_leg: None,
             own_into: None,
             own_back: None,
+            own_backed: Vec::new(),
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
@@ -7807,12 +7813,24 @@ impl Plan {
                 // Boxed on a ledge (wall 9: every heading's floor air over a cave, the old hunt's
                 // stairs boxed too, relocations spent on walks with no path): back up the leg's
                 // own stairs to where it began, once, and from there another heading.
-                if let Some((start, dir)) = self.own_into.take()
+                let into = self.own_into.take();
+                if let Some((start, _)) = into
+                    && self.own_backed.contains(&start)
+                    && legs_here == OWN_LEGS_STUCK
+                {
+                    self.note(
+                        tick,
+                        format!("own stairs: back to {start:?} spent"),
+                        format!("{legs_here} legs begun from {feet:?} left the feet there, and the walk back to {start:?} was taken before: the old hunt from here"),
+                    );
+                }
+                if let Some((start, dir)) = into.filter(|(c, _)| !self.own_backed.contains(c))
                     && !self.refused_now(start, tick)
                 {
                     let mut walk = Walk::new(start, Goal::Block { pos: start }, Arrive::Goal, tick);
                     if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                         self.own_back = Some((start, dir));
+                        self.own_backed.push(start);
                         self.own_from = None;
                         self.walks += 1;
                         self.note(
