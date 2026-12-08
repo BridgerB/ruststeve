@@ -5706,7 +5706,6 @@ impl Plan {
         if rules.stock_logs <= 0 || self.readied {
             return Flow::On;
         }
-        let n = |k: data::ItemKind| craft::count(w, k);
         let logs = logs_held(w);
         let food = eat::food_points(w, rules);
         let counts = held(w);
@@ -5715,10 +5714,7 @@ impl Plan {
         // Something left for the cook phase: raw meat, or the kit's ingots still to smelt.
         let to_cook =
             cook_goal_with(&counts, rules, fresh_iron_pickaxes(w, rules.spare_uses)).is_some();
-        let kit = geared(w)
-            && n(data::ItemKind::WaterBucket) >= 1
-            && n(data::ItemKind::Bucket) >= 1
-            && n(data::ItemKind::FlintAndSteel) >= 1;
+        let kit = kit_made(w);
         let first = !self.stocked && !geared(w);
         if !first && !kit {
             return Flow::On;
@@ -5758,7 +5754,11 @@ impl Plan {
             }
             // Under its own hut's roof the bot is at the surface: no stairs up through it (wall
             // 11: a bot roofed itself in and cut stairs up onto its hut, race 45357148484).
-            if !world::stage::open_sky(w) && self.hut_blocks == 0 {
+            // fx-ready (#167, docs/problems/ready-night.md wall 1): nor out of the night's own
+            // shelter at the top (its hut has a roof; its shaft is a few blocks down), which the
+            // night keeps till dawn.
+            let sheltered = self.night_shelter_held(w, tick);
+            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
                 if let Some(t) =
                     self.carry_table_out(w, "up under the open sky before the cast", tick)
                 {
@@ -5921,6 +5921,20 @@ impl Plan {
             format!("{logs} logs and {food} food points held after {spent} ticks"),
         );
         Flow::On
+    }
+
+    /// The clean flow's second stocking holds the bot under the open sky (`clean_flow`): the
+    /// race's kit is made and the bot is not yet readied, so any way under rock is climbed back
+    /// out of at the next choice.
+    pub(crate) fn kit_stocking(&self, w: &World) -> bool {
+        self.aim == Aim::Race
+            && !self.readied
+            && !self.kit_row
+            && self
+                .table
+                .as_ref()
+                .is_some_and(|t| t.survival.stock_logs > 0)
+            && kit_made(w)
     }
 
     /// Whether dusk is within `DUSK_MARGIN` ticks (or night has fallen), by the server's day
@@ -9498,6 +9512,18 @@ pub fn junk_slot_by(
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
 /// held.
+/// The race's kit before the cast: the gear, a water bucket, an empty bucket and flint and steel.
+pub fn kit_made(w: &World) -> bool {
+    geared(w)
+        && [
+            data::ItemKind::WaterBucket,
+            data::ItemKind::Bucket,
+            data::ItemKind::FlintAndSteel,
+        ]
+        .iter()
+        .all(|k| craft::count(w, *k) >= 1)
+}
+
 pub fn geared(w: &World) -> bool {
     [
         data::ItemKind::IronHelmet,
