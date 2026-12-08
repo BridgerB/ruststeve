@@ -2774,6 +2774,7 @@ impl Plan {
                     cell: c,
                     inside_since: None,
                     from: Some(NETHER.to_owned()),
+                    straight: false,
                 })));
             }
             self.expanded += walk.expanded;
@@ -3547,6 +3548,7 @@ mod tests {
             cell: c,
             inside_since: None,
             from: from.map(str::to_owned),
+            straight: false,
         }
     }
 

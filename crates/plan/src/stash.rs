@@ -1868,6 +1868,7 @@ mod tests {
             cell: PORTAL,
             inside_since: None,
             from: w.dimension.as_ref().map(|d| d.name.clone()),
+            straight: false,
         }))
     }
 

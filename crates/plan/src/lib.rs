@@ -207,6 +207,12 @@ pub struct Enter {
     #[serde(default)]
     from: Option<String>,
     // <<< home
+    // >>> food run (wall 24, `food_run::Plan::food_run_step_in`): steer straight at the portal
+    // cell, the walk's waypoints never checked (lava behind the portal makes its cells unusable to
+    // the router and the walker alike); failed after `food_run::STEP_IN_TICKS`.
+    #[serde(default)]
+    straight: bool,
+    // <<< food run
 }
 
 impl Enter {
@@ -238,6 +244,21 @@ impl Enter {
             }
             return (Controls::default(), TaskStatus::Running);
         }
+        // >>> food run (wall 24)
+        if self.straight {
+            if tick.saturating_sub(self.walk.started) > food_run::STEP_IN_TICKS {
+                return (
+                    Controls::default(),
+                    TaskStatus::Failed(walk::Failure::Deadline),
+                );
+            }
+            let c = self.cell;
+            let centre = [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5];
+            let mut ctl = walk::toward(body, centre);
+            ctl.sprint = false;
+            return (ctl, TaskStatus::Running);
+        }
+        // <<< food run
         let (c, status) = self.walk.step(w, tick);
         match status {
             // At the cell but not in a portal block (the frame went out): the portal is gone.
@@ -4537,6 +4558,7 @@ impl Plan {
                     cell: c,
                     inside_since: None,
                     from: w.dimension.as_ref().map(|d| d.name.clone()),
+                    straight: false,
                 }));
             }
             self.refuse(c, tick);

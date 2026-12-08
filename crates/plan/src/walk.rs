@@ -1196,7 +1196,7 @@ impl Walk {
 /// Toward a point, jumping when blocked (clojurecraft's `toward`). The sprint key is the wish
 /// of a plain move (issue 56): the pace gate (`sprint`) keeps it only where the policy allows,
 /// and a bridge or a sneak clears it.
-fn toward(body: physics::Body, point: [f64; 3]) -> Controls {
+pub(crate) fn toward(body: physics::Body, point: [f64; 3]) -> Controls {
     Controls {
         forward: true,
         jump: body.horizontal_collision,

@@ -37,6 +37,9 @@ pub const RETRY_AFTER: u64 = 6_000;
 /// Ticks on the overworld side, once the bar is fed, the hunt may go on for `portal_food` points
 /// to carry back: half a game day.
 pub const HUNT_TICKS: u64 = 12_000;
+/// Ticks a straight step into the portal may take before it fails: two blocks at walking pace
+/// are about 10 ticks; 100 leaves room for a knock-back.
+pub const STEP_IN_TICKS: u64 = 100;
 /// Ticks between two notes of the same leg.
 pub const NOTE_EVERY: u64 = 1_200;
 
@@ -298,6 +301,7 @@ impl Plan {
             cell: c,
             inside_since: None,
             from: Some(NETHER.to_owned()),
+            straight: true,
         })))
     }
 
@@ -439,6 +443,7 @@ impl Plan {
                     cell: c,
                     inside_since: None,
                     from: Some(OVERWORLD.to_owned()),
+                    straight: false,
                 })));
             }
             self.expanded += walk.expanded;

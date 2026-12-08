@@ -3312,6 +3312,7 @@ impl Plan {
                 cell: c,
                 inside_since: None,
                 from: Some(OVERWORLD.to_owned()),
+                straight: false,
             })));
         }
         let e = match self.end_portal.entry.clone() {
@@ -3480,6 +3481,7 @@ impl Plan {
             cell: deeper,
             inside_since: None,
             from: Some(OVERWORLD.to_owned()),
+            straight: false,
         })))
     }
 
