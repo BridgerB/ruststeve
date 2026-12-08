@@ -127,3 +127,12 @@ Judging wall 4's fix on #167's current snapshot (fresh-681612851503269136, cap 3
 `Plan::own_backed` keeps the cells walked back to. A walk back to a cell taken before is not taken again; the old hunt takes over, with the note "own stairs: back to <cell> spent". Test: `a_walk_back_up_from_a_ledge_is_once_a_cell` (crates/plan/tests/hunt_wood.rs).
 
 Wall 4's fix on the same snapshot (after arm 48115455138, f666ea4c): 0/8 ready in both arms; boxed-after-0 legs 463 before, 27 after; "legs drift" fired 0 (no bot drifted on a ledge in that world).
+
+### Judge (8931814f: walls 4 and 5)
+
+- #167's fresh-seed snapshot (cap 36000, 2x4): before 48115460963 (main 634ffdcd) ready 0/8, 463 legs `Boxed after 0 stairs`, rs-l00-b02 walked back 209 times. After 48129819081: ready 0/8, 7 boxed legs; rs-l00-b02's "legs drift" fired twice (27,880 and 28,200), it walked back once, then the old hunt took over, and it ran to the cap in "stairs up toward the log".
+- Near-village snapshot (cap 54000, 2x4): after 48129825984 ready 2/8, fortress 1/8 (race 47959658911, the sky-hold arm, whose new path fired 0 times: 3/8, 2/8; this arm lost 3 bots to mobs). rs-l01-b03, wall 4's bot there, reached the nether. "own stairs: back to … spent" fired 22 times in rs-l01-b00.
+
+## Wall 6 (open): the old hunt boxed in a pocket over a deep cave (race 48129825984, rs-l01-b00)
+
+After the walk back was spent at (66, 8, 48), the old hunt's "stairs down" were boxed at (64, 7, 47) and (64, 7, 48) 529 times from 27,900. Every heading's floor at y 5 was air, deeper than `MAX_DROP` (3) to the cave floor. Relocations' walks found no way out, and the bot ended NoProgress (idle) near 51,860. Wall 5 swapped one loop for this one: the bot is no worse off, but it is still held. The cause is structural: a ledge over a cave deeper than a safe drop has no way down that the stairs take (no floor laid going down, never a dig under the feet). The way out has to go up or across: stairs up toward the surface, or a bridge laid level to the cave's wall. Not fixed on this branch.
