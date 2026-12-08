@@ -873,6 +873,15 @@ pub const THROUGH_O: f64 = 0.8;
 /// e04, parity 45531046147).
 pub const HOLD_BACK: f64 = 0.1;
 
+/// Whether a cell of the mouth (M, two high) holds anything with collision: a seal not yet dug.
+pub fn mouth_shut(w: &World, b: &Burrow) -> bool {
+    b.mouth().iter().any(|c| {
+        w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+            .and_then(data::generated::shapes::collision)
+            .is_some_and(|k| k != data::types::Collision::Empty)
+    })
+}
+
 /// Between strikes, the body pressed back against B's back wall (facing it, sneaking: no stare
 /// at a wall), unless it is already `HOLD_BACK` behind B's middle or the wall is missing; else
 /// `c`.
@@ -1206,18 +1215,37 @@ impl Plan {
                 self.cut_task(tick, "breach");
                 return Some(self.row_breach(w, tick, &r, b, feet, &angry));
             }
-            // 3 and 4. strike and hold.
-            if !angry.is_empty() {
+            // 3 and 4. strike and hold. Not through a shut mouth: a seal that is over is dug open
+            // first from B (`pearls_task`'s reopen), so one at O comes into reach; B stays shut to
+            // it (two high). #213, race 48115458398 lane 3: enderman 14 stood at O behind the
+            // seal, the fight cut the reopen every tick, the line to its torso stayed shut, and
+            // park, seal and "calm" went round ten times over 16,000 ticks with no dig begun.
+            let reopen = feet == b.b && mouth_shut(w, &b);
+            if reopen && let Some(s) = angry.first() {
+                self.pearl_note(
+                    tick,
+                    "reopen first",
+                    "fight: the mouth reopened first".to_owned(),
+                    format!(
+                        "enderman {} angry {:.1} off with the seal over: dug open from B",
+                        s.id, s.dist
+                    ),
+                );
+            }
+            if !angry.is_empty() && !reopen {
                 self.cut_task(tick, "hold");
                 return Some(self.row_fight(w, tick, &r, b, feet, &angry));
             }
-            self.pearls.fight = None;
+            if !reopen {
+                self.pearls.fight = None;
+            }
             // An angry one beyond the fight's 64, ticking or frozen, is present too: in B,
             // never in M (P4's closed loop stood in M with an angry frozen one 80 off; the real
             // server hit M 4 times in 6).
-            if let Some(s) = endermen::endermen(w)
-                .into_iter()
-                .find(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
+            if !reopen
+                && let Some(s) = endermen::endermen(w)
+                    .into_iter()
+                    .find(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
             {
                 self.cut_task(tick, "hold");
                 self.row(tick, "hold", || {
