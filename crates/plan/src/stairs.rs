@@ -149,6 +149,11 @@ pub struct Stairs {
     /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
     #[serde(default)]
     pub floor_turns: u32,
+    /// fx-ready (#167, ready-wood.md wall 6): a plain staircase down boxed where it began, every
+    /// heading down refused for the open air under its floor (a ledge over a cave deeper than
+    /// `MAX_DROP`): the feet there. The planner climbs out of such a pocket (`Plan::mine`).
+    #[serde(default)]
+    pub over_drop: Option<Cell>,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -267,6 +272,19 @@ pub fn floor_item(w: &World) -> Option<data::ItemKind> {
             .range(36i16..=44)
             .any(|(_, (k, n))| k == i && *n > 0)
     })
+}
+
+/// fx-ready (#167, ready-wood.md wall 6): a plain staircase down, no stair cut, whose last plan
+/// refused all four headings down for no floor (the first four refusals of that plan; a level
+/// step's refusals follow them): boxed on a ledge over a drop, not by water, lava or rock.
+pub fn drop_boxed(st: &Stairs, refused: &[String]) -> bool {
+    !st.up
+        && !st.level_only
+        && st.route.is_empty()
+        && st.rock.is_none()
+        && st.stairs == 0
+        && refused.len() >= 4
+        && refused[..4].iter().all(|r| r.starts_with(NO_FLOOR))
 }
 
 /// The refusal of a stair up with its floor open and none laid (`floor_lays`).
@@ -490,6 +508,7 @@ impl Stairs {
             chained: 0,
             floors: 0,
             floor_turns: 0,
+            over_drop: None,
         }
     }
 
@@ -883,7 +902,11 @@ impl Stairs {
                     }
                     Err(f) => {
                         // Boxed: every heading's refusal in one line, the last the ledger prints.
-                        let all = self.refusals.get(before..).unwrap_or_default().join("; ");
+                        let mine = self.refusals.get(before..).unwrap_or_default();
+                        if drop_boxed(self, mine) {
+                            self.over_drop = Some(feet);
+                        }
+                        let all = mine.join("; ");
                         self.refusals.push(format!(
                             "boxed at {feet:?} after {} level steps: {all}",
                             self.level_steps

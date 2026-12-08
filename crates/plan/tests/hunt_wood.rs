@@ -420,3 +420,75 @@ fn a_walk_back_up_from_a_ledge_is_once_a_cell() {
         assert_eq!((back, note), (!spent, spent), "spent {spent}: {all:#?}");
     }
 }
+
+/// fx-ready (#167, ready-wood.md wall 6): the feet's four neighbours open from y 62 down to
+/// `deep` (stone under that), so every stair down from (0, 64, 0) has no floor; the level steps
+/// spent.
+fn over_cave(deep: i32) -> (World, plan::stairs::Stairs) {
+    let mut w = held();
+    for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        for y in deep..=62 {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (dx, y, dz),
+                state: state(BlockKind::Air),
+            }));
+        }
+    }
+    let mut st = plan::stairs::Stairs::new((1, 0), 0);
+    st.level_steps = plan::stairs::MAX_LEVEL_STEPS;
+    (w, st)
+}
+
+/// Race 48129825984's rs-l01-b00: stairs down boxed at (64, 7, 47/48), no floor at y 5 under any
+/// heading, a cave deeper than a safe fall. The staircase says where it was boxed over a drop;
+/// over a fall of one block it cuts its stair and says nothing.
+#[test]
+fn a_staircase_boxed_over_a_drop_says_where() {
+    let (w, mut st) = over_cave(50);
+    let (_, _, status) = st.step(&w, 1);
+    assert_eq!(
+        status,
+        plan::stairs::StairsStatus::Failed(plan::stairs::StairsFailure::Boxed),
+        "{:#?}",
+        st.refusals
+    );
+    assert_eq!(st.over_drop, Some((0, 64, 0)), "{:#?}", st.refusals);
+    let (w, mut st) = over_cave(62);
+    let (_, _, status) = st.step(&w, 1);
+    assert_eq!(
+        status,
+        plan::stairs::StairsStatus::Running,
+        "{:#?}",
+        st.refusals
+    );
+    assert_eq!(st.over_drop, None);
+}
+
+/// The planner climbs out of a pocket its stairs down were boxed in over a drop: stairs up along
+/// the heading, said once; a cell climbed out of before (or one within the ledge's reach at its
+/// height) is not climbed again, and the old stairs down are taken.
+#[test]
+fn stairs_boxed_over_a_drop_climb_out_once_a_cell() {
+    for climbed in [None, Some((0, 64, 0)), Some((2, 64, 1))] {
+        let w = held();
+        let mut p = planner();
+        p.own_from = Some(((1, 64, 0), 1));
+        p.drop_boxed = Some((1, 64, 0));
+        p.drop_climbed.extend(climbed);
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let up = all
+            .iter()
+            .any(|n| n.contains("stairs down boxed over a drop: stairs up from (0, 64, 0)"));
+        assert_eq!(up, climbed.is_none(), "{climbed:?}: {all:#?}");
+        if climbed.is_none() {
+            assert!(
+                matches!(&p.task, plan::Task::Stairs(s) if s.up),
+                "{:?}",
+                p.task
+            );
+            assert_eq!(p.drop_climbed, vec![(0, 64, 0)]);
+        }
+    }
+}

@@ -1078,6 +1078,14 @@ pub struct Plan {
     /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
     #[serde(default)]
     pub own_backed: Vec<Cell>,
+    /// fx-ready (#167, ready-wood.md wall 6): where the last stairs down were boxed over a drop
+    /// (`Stairs::over_drop`), and the cells already climbed out of, once a cell. Race
+    /// 48129825984's rs-l01-b00 was boxed 529 times at (64, 7, 47/48), a cave under y 5, from
+    /// 27,900 to its idle end.
+    #[serde(default)]
+    pub drop_boxed: Option<Cell>,
+    #[serde(default)]
+    pub drop_climbed: Vec<Cell>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1447,6 +1455,8 @@ impl Plan {
             own_into: None,
             own_back: None,
             own_backed: Vec::new(),
+            drop_boxed: None,
+            drop_climbed: Vec::new(),
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
@@ -7053,6 +7063,32 @@ impl Plan {
             );
             return Task::Stairs(Box::new(Stairs::level(dir, tick)));
         }
+        // fx-ready (#167, ready-wood.md wall 6): the last stairs down boxed here over a drop (no
+        // floor under any heading down, a cave deeper than a safe fall): no stairs down leave the
+        // pocket, so stairs up along the heading, once a cell; the stairs down from their top
+        // begin over other ground.
+        if let (Some(at), Some(body)) = (self.drop_boxed.take(), w.body) {
+            let feet = path::feet_cell(body.pos);
+            let near = |c: &Cell| {
+                c.1 == feet.1
+                    && (c.0 - feet.0).abs() <= OWN_LEDGE_REACH
+                    && (c.2 - feet.2).abs() <= OWN_LEDGE_REACH
+            };
+            if near(&at) && !self.drop_climbed.iter().any(near) {
+                self.drop_climbed.push(feet);
+                if self.drop_climbed.len() > UNSEEN_KEPT {
+                    self.drop_climbed.remove(0);
+                }
+                self.note(
+                    tick,
+                    format!("stairs down boxed over a drop: stairs up from {feet:?}"),
+                    format!(
+                        "the last stairs down were boxed at {at:?}, no floor under any heading down: up along {dir:?}, then down from there"
+                    ),
+                );
+                return Task::Stairs(Box::new(Stairs::up(dir, tick)));
+            }
+        }
         self.note(
             tick,
             "stairs down".to_owned(),
@@ -8294,6 +8330,7 @@ impl Plan {
                 self.failed_in_row += 1;
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
+                    self.drop_boxed = st.over_drop;
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
                         tick,
