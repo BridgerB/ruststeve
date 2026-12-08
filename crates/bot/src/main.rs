@@ -45,6 +45,7 @@ fn opts() -> Result<bot::Opts, String> {
         eyes: None,
         seed: None,   // >>> lane seed (gen): the clock, as before
         resume: None, // exact resume (repro-snap): a fresh run
+        roll: None,   // prewall (repro-snap): no rolling captures
         progress: None,
     };
     let mut seconds = 600u64;
