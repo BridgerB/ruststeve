@@ -509,6 +509,9 @@ pub struct PearlState {
     pub base_wait_since: Option<u64>,
     #[serde(default)]
     pub base_skip_until: Option<u64>,
+    /// fx-late (#239): the hunt's junk drops (`Plan::equip` before `pearls_task`), counted.
+    #[serde(default)]
+    pub equip_drops: u32,
     /// When an angry enderman with no burrow built was first seen (the pocket's hold).
     #[serde(default)]
     pub threat_since: Option<u64>,
@@ -1366,6 +1369,24 @@ impl Plan {
             return Some(c);
         }
         if tick < self.retry_at {
+            return Some(Controls::default());
+        }
+        // fx-late (#239): the junk drop, the cursor and the armour first, as `nether_task` has
+        // them. This held step calls the hunt's task itself, so `equip` never ran in the hunt:
+        // the pearls_6 relay snapshot's 296 clay balls and moss stayed in a full pack and every
+        // plank craft of the wood picks failed StaleWindow to the cap (race 47868711615: one
+        // drop a bot, at tick 80, then none).
+        let acts = self.acts.len();
+        self.equip(w, tick);
+        if self.acts.len() > acts {
+            self.pearls.equip_drops += 1;
+            if self.pearls.equip_drops == 1 || self.pearls.equip_drops.is_multiple_of(10) {
+                self.note(
+                    tick,
+                    format!("hunt: equip acted ({} in the run)", self.pearls.equip_drops),
+                    format!("{} main slots free", crate::base::free_slots(w)),
+                );
+            }
             return Some(Controls::default());
         }
         match self.pearls_task(w, tick) {

@@ -5,8 +5,8 @@ type: reference
 tags: [seeds, worlds, race, relay, measurement, generalising]
 aliases: [seeds.toml, xtask seeds, xtask seed, server --seed, level-seed, race seed, typecraft, seed coupling, known geography]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@46b17553
+lastUpdated: 2026-12-07
+verifiedAgainst: ruststeve@9f7f7507
 sourceRefs:
   - "ruststeve:crates/results/src/config.rs#pub struct Seeds {"
   - "ruststeve:crates/results/src/config.rs#pub enum SeedValue {"

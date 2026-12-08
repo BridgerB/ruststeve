@@ -10,7 +10,8 @@
 
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
-pub mod warden; // #201: leave the deep dark when a warden is called
+pub mod close_in;
+pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
 // <<< Q7
 // >>> base (P5, issue 18d)
 pub mod base;
@@ -918,6 +919,12 @@ pub struct Plan {
     /// Defends begun under fire (#168): shot at with no other answer, a retreat to cover.
     #[serde(default)]
     pub under_fire: u64,
+    /// Close-ins on a lone archer under fire (#168, `close_in`), and archers a close-in found
+    /// no way to, until when (none is closed in on twice in that span).
+    #[serde(default)]
+    pub close_ins: u64,
+    #[serde(default)]
+    pub close_in_refused: Vec<(i32, u64)>,
     /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
     /// begun, and the ticks held with no task.
     #[serde(default)]
@@ -1390,6 +1397,8 @@ impl Plan {
             standoffs: 0,
             standoff_breaks: 0,
             under_fire: 0, // #168
+            close_ins: 0,
+            close_in_refused: Vec::new(),
             fire_hold: None,
             fire_holds: 0,
             fire_held_ticks: 0,
@@ -3676,6 +3685,36 @@ impl Plan {
                         })
                         // <<< 76
                         // >>> under fire (#168, #175): shot at with no other answer, to cover.
+                        // >>> close in (#168): one archer near and health over its line: fought.
+                        .or_else(|| {
+                            let fire = close_in::lone(w, rules).filter(|(foe, ..)| {
+                                !self
+                                    .close_in_refused
+                                    .iter()
+                                    .any(|(f, until)| f == foe && tick < *until)
+                            })?;
+                            let mut d = defend::Defend::new(w, fire.0, fire.1, rules, tick);
+                            if d.stance != defend::Stance::Fight {
+                                return None;
+                            }
+                            d.closing = true;
+                            self.close_ins += 1;
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (close in)", fire.1, fire.0),
+                                format!(
+                                    "under fire from one archer {:.1} off; health {:?} over {}: \
+                                     closed in on, held to {}; {} in the run; cut {cut}",
+                                    fire.2,
+                                    w.player.health,
+                                    rules.shooter_retreat_health,
+                                    close_in::closing_line(rules),
+                                    self.close_ins
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(d)))
+                        })
+                        // <<< close in
                         .or_else(|| {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
@@ -3835,6 +3874,17 @@ impl Plan {
                             .is_some_and(|(was, now)| now >= was);
                         // gen-g4 wall 16: no way to a shooter and no hurt: its whole kind out
                         // of reach waits (the hold is read where `ignored` is built).
+                        // close in (#168): an archer a close-in found no way to is not closed
+                        // in on again a while.
+                        if d.closing && d.given_up {
+                            self.close_in_refused.retain(|(_, until)| tick < *until);
+                            self.close_in_refused
+                                .push((d.foe, tick + FAILURE_MEMORY_TICKS));
+                            said.push(format!(
+                                "close in on {:?} {}: no way, left {FAILURE_MEMORY_TICKS} ticks",
+                                d.kind, d.foe
+                            ));
+                        }
                         if d.given_up
                             && d.landed == 0
                             && unhurt
