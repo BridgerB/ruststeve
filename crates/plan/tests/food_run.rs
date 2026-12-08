@@ -275,10 +275,14 @@ fn boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet() {
             }));
         }
     }
+    // A tall cave over the head (no ceiling within 8, so no shaft pillars through it: the
+    // race's "arrival: no shaft from (-361, -49, -31)").
+    for y in 66..=73 {
+        set(&mut w, (0, y, 0), BlockKind::Air);
+    }
     for c in [
         (0, 64, 0),
         (0, 65, 0),
-        (0, 66, 0),
         (1, 65, 0),
         (-1, 65, 0),
         (0, 65, 1),
