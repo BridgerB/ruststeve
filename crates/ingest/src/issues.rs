@@ -152,10 +152,11 @@ pub fn verify_cap(snapshot: &str, stop_ticks: u64) -> u64 {
     lead + PAST_STOP
 }
 
-/// The job's minutes for a cap: 20 ticks a second (one bot a lane runs at full rate) plus 15
-/// minutes for the server's start and the uploads.
+/// The job's minutes for a cap: 20 ticks a second (one bot a lane runs at full rate) plus the
+/// 20 minutes race.yml's pre-flight keeps (5 to build and start the server, 15 for the end); a
+/// race asked for fewer fails before any lane runs (verify race 48154314469: cap 62660, 67).
 fn minutes(cap: u64) -> u64 {
-    cap / 1_200 + 15
+    cap.div_ceil(1_200) + 20
 }
 
 /// The reproduce command for one case: 8 lanes of one bot from its snapshot (`exact=true` on a
@@ -405,7 +406,7 @@ mod tests {
         assert!(body.contains("- task at the end: defend 3"), "{body}");
         assert!(
             body.contains(
-                "-f lanes=8 -f bots=1 -f start=snapshot -f snapshot=race-2/snapshot-nether-2-race-2-lane-0.tar.zst -f goal=race -f cap=21000 -f minutes=32"
+                "-f lanes=8 -f bots=1 -f start=snapshot -f snapshot=race-2/snapshot-nether-2-race-2-lane-0.tar.zst -f goal=race -f cap=21000 -f minutes=38"
             ),
             "the case with a snapshot leads, 8 lanes of one bot to the stop plus 12,000: {body}"
         );
@@ -542,7 +543,7 @@ mod tests {
     fn a_spawn_case_reproduces_from_spawn() {
         assert!(
             command("cold", "spawn", 30_000)
-                .contains("-f seed=cold -f lanes=8 -f bots=1 -f start=spawn -f goal=race -f cap=42000 -f minutes=50")
+                .contains("-f seed=cold -f lanes=8 -f bots=1 -f start=spawn -f goal=race -f cap=42000 -f minutes=55")
         );
         assert!(command("", "", 0).contains("-f seed=typecraft"));
     }
