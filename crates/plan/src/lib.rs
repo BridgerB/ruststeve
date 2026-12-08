@@ -1080,6 +1080,11 @@ pub struct Plan {
     pub own_into: Option<(Cell, (i32, i32))>,
     #[serde(default)]
     pub own_back: Option<(Cell, (i32, i32))>,
+    /// fx-ready (#167, ready-wood.md wall 5): cells already walked back to from a ledge. The walk
+    /// back is once a cell: race 48115460963's rs-l00-b02 walked back to (-7, 25, -140) and
+    /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
+    #[serde(default)]
+    pub own_backed: Vec<Cell>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1449,6 +1454,7 @@ impl Plan {
             own_leg: None,
             own_into: None,
             own_back: None,
+            own_backed: Vec::new(),
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
@@ -7849,12 +7855,28 @@ impl Plan {
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
-            let legs_here = match self.own_from {
-                Some((c, n)) if c == feet => n + 1,
-                Some(_) | None => 0,
+            // The count is kept on the first cell of the ledge, the feet anywhere on it.
+            let (anchor, legs_here) = match self.own_from {
+                Some((c, n))
+                    if c.1 == feet.1
+                        && (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= OWN_LEDGE_REACH =>
+                {
+                    (c, n + 1)
+                }
+                Some(_) | None => (feet, 0),
             };
             if overworld && feet.1 > SEA_FEET && pool.is_none_or(|p| feet.1 - p.1 > DESCENT_WALK) {
-                self.own_from = Some((feet, legs_here));
+                self.own_from = Some((anchor, legs_here));
+                if legs_here == OWN_LEGS_STUCK && anchor != feet {
+                    self.note(
+                        tick,
+                        "own stairs: legs drift on one ledge".to_owned(),
+                        format!(
+                            "{legs_here} legs begun at y {} within {OWN_LEDGE_REACH} of {anchor:?}, the feet now {feet:?}: counted as one cell",
+                            feet.1
+                        ),
+                    );
+                }
                 if legs_here == 0 {
                     // A new cell: the leg that led here, kept for a walk back from it.
                     // Not at a cell walked back to: the leg into it is the ledge's.
@@ -7874,12 +7896,24 @@ impl Plan {
                 // Boxed on a ledge (wall 9: every heading's floor air over a cave, the old hunt's
                 // stairs boxed too, relocations spent on walks with no path): back up the leg's
                 // own stairs to where it began, once, and from there another heading.
-                if let Some((start, dir)) = self.own_into.take()
+                let into = self.own_into.take();
+                if let Some((start, _)) = into
+                    && self.own_backed.contains(&start)
+                    && legs_here == OWN_LEGS_STUCK
+                {
+                    self.note(
+                        tick,
+                        format!("own stairs: back to {start:?} spent"),
+                        format!("{legs_here} legs begun from {feet:?} left the feet there, and the walk back to {start:?} was taken before: the old hunt from here"),
+                    );
+                }
+                if let Some((start, dir)) = into.filter(|(c, _)| !self.own_backed.contains(c))
                     && !self.refused_now(start, tick)
                 {
                     let mut walk = Walk::new(start, Goal::Block { pos: start }, Arrive::Goal, tick);
                     if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                         self.own_back = Some((start, dir));
+                        self.own_backed.push(start);
                         self.own_from = None;
                         self.walks += 1;
                         self.note(
@@ -8889,6 +8923,11 @@ const HUNT_WALK_FAILS: u32 = 6;
 /// Legs of own stairs begun from one cell before the old hunt takes over there: a leg turns
 /// through all four headings itself, so the second failure is no accident.
 const OWN_LEGS_STUCK: u32 = 2;
+/// fx-ready (#167, ready-wood.md wall 4): legs begun at the same height this near the first count
+/// as begun from one cell. A boxed leg takes up to `MAX_LEVEL_STEPS` level steps before it fails,
+/// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
+/// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
+const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
