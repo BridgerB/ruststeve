@@ -1574,6 +1574,22 @@ impl Plan {
         p
     }
 
+    // >>> exact resume (repro-snap)
+    /// A planner resumed from a snapshot's `plan.rsw` (`race --exact`): the saved state whole,
+    /// task, refusals, retry timers and counters, so the bot continues the task it had instead
+    /// of choosing afresh. The parts never saved (the goal and keep tables, this tick's acts and
+    /// unwritten records) come from `fresh`, a planner made for the same run.
+    pub fn resumed(saved: Plan, fresh: Plan) -> Self {
+        Self {
+            table: fresh.table,
+            keep: fresh.keep,
+            records: Vec::new(),
+            acts: Vec::new(),
+            ..saved
+        }
+    }
+    // <<< exact resume
+
     /// After a death and a respawn (the marathon's revive): drop the task in hand, whose targets
     /// were where the body was, and say so; the aim and what memory holds carry on.
     pub fn revived(&mut self, tick: u64, killer: &str, deaths: u32) {

@@ -110,7 +110,41 @@ pub struct Opts {
     /// and a rerun breaks them alike; `None` starts from the clock, as before.
     pub seed: Option<u64>,
     // <<< lane seed
+    // >>> exact resume (repro-snap)
+    /// The snapshot bot's own state, to continue it rather than start afresh (`race --exact`):
+    /// a failure's case must stop again where the bot stopped.
+    pub resume: Option<Resume>,
+    // <<< exact resume
 }
+
+// >>> exact resume (repro-snap)
+/// What an exact resume restores beside the snapshot's memory: the planner, the progress
+/// watcher, the bot's world and the tick seeds' state, all as they were at the snapshot.
+#[derive(Clone, Debug)]
+pub struct Resume {
+    pub plan: Option<plan::Plan>,
+    pub progress: progress::Progress,
+    pub world: Box<World>,
+    /// The tick seeds' state then (`World::seed`, the last seed drawn: xorshift's output is its
+    /// state), so the resumed run draws the seeds the snapshot run would have drawn next.
+    pub tick_seed: u64,
+}
+
+/// Carry the run-long part of a snapshot bot's world into a fresh one (exact resume). The rest
+/// (the connection, chunks, entities, inventory, body) is the server's to send again. The
+/// server tick count goes on from the snapshot's, so the plan's timers, the memory's sighting
+/// ticks and the progress clock all keep their meaning.
+pub fn carry_world(into: &mut World, saved: &World) {
+    into.session.server_ticks = saved.session.server_ticks;
+    into.stage_reached = saved.stage_reached;
+    into.died_at.clone_from(&saved.died_at);
+    into.spawner_mobs.clone_from(&saved.spawner_mobs);
+    into.crystals_absent.clone_from(&saved.crystals_absent);
+    into.crystals_removed.clone_from(&saved.crystals_removed);
+    into.dragon_dead = saved.dragon_dead;
+    into.cooldowns.clone_from(&saved.cooldowns);
+}
+// <<< exact resume
 
 /// A run reaching a new stage, for the race's snapshot.
 pub struct StageUp {
@@ -124,6 +158,34 @@ pub struct StageUp {
     /// The plan's eyes state then, written beside the snapshot as `eyes.rsw` (issue 19c).
     pub eyes: Option<plan::eyes::Kept>,
     // <<< eyes
+    // >>> exact resume (repro-snap)
+    /// The planner and the progress watcher then, written as `plan.rsw` and `progress.rsw`
+    /// (the world is `world.rsw`): cloned on the bot's thread in the same tick as the world.
+    pub plan: Option<Box<plan::Plan>>,
+    pub progress: Box<progress::Progress>,
+    // <<< exact resume
+}
+
+impl StageUp {
+    /// The bot's state at this tick, for a snapshot of `kind`.
+    fn now(
+        bot: &str,
+        stage: world::stage::Stage,
+        w: &World,
+        kind: SnapKind,
+        planner: Option<&plan::Plan>,
+        progress: &progress::Progress,
+    ) -> Self {
+        Self {
+            bot: bot.to_owned(),
+            stage,
+            world: Box::new(w.clone()),
+            kind,
+            eyes: planner.map(plan::Plan::eyes_kept),
+            plan: planner.map(|p| Box::new(p.clone())),
+            progress: Box::new(progress.clone()),
+        }
+    }
 }
 
 /// Why a snapshot is asked for. Only `Stage` is a stage snapshot; the others are places to
@@ -513,6 +575,7 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         snapshot_at,
         eyes,
         seed: lane_seed,
+        resume,
     } = opts;
     let (addr, conn) = match model {
         Some(sim) => ("model".to_owned(), model::connect(*sim)),
@@ -533,6 +596,13 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     // >>> lane seed (gen): the race's seed, else the clock's; never 0 (xorshift stays at 0).
     let seed = lane_seed.map_or_else(|| now_ms() | 1, |s| s | 1);
     // <<< lane seed
+    // >>> exact resume (repro-snap): the seeds go on from the snapshot run's state (never 0).
+    let seed = resume
+        .as_ref()
+        .map(|r| r.tick_seed)
+        .filter(|s| *s != 0)
+        .unwrap_or(seed);
+    // <<< exact resume
     let mut seeds = Seeds(seed);
     // The live stream: an observer on its own thread, fed after each step.
     let sink = relay.as_deref().map(|r| {
@@ -565,12 +635,20 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         events: 0,
         next_checkpoint: CHECKPOINT_TICKS,
     };
+    // >>> exact resume (repro-snap): the run-long world goes on from the snapshot bot's.
+    if let Some(r) = &resume {
+        carry_world(&mut run.world, &r.world);
+    }
+    // <<< exact resume
     if let Some(m) = memory {
         run.world.memory = m;
         // >>> seeded (gen): a snapshot's sightings are untrusted until a source of this run sees
         // them (a pre-gen-xray snapshot held spawners deep in rock as known; the planner notes
-        // the counts on its first tick).
-        run.world.memory.distrust_seeded();
+        // the counts on its first tick). An exact resume keeps them: it is the bot's own memory
+        // of that moment, and a case that distrusts it is not the moment the bot stopped in.
+        if resume.is_none() {
+            run.world.memory.distrust_seeded();
+        }
         // <<< seeded (gen)
         // A snapshot's memory from before the kind index: built here, or every spawner and
         // fortress look scans the sightings (about 130 ms in a fortress, race 45350933958 lane 1).
@@ -615,17 +693,48 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         p.restore_eyes(k);
     }
     // <<< eyes
+    // >>> exact resume (repro-snap): the saved planner whole (its eyes state included), with
+    // the tables of the planner just made.
+    let resumed_plan = resume.as_ref().and_then(|r| r.plan.clone());
+    let resumed_task = resumed_plan.as_ref().map(|p| p.task.name().to_owned());
+    if let Some(saved) = resumed_plan {
+        planner = planner.map(|fresh| plan::Plan::resumed(saved, fresh));
+    }
+    // <<< exact resume
     // >>> E4 (issue 20f): the spikes' geography, E1's measured `[[spike]]` rows.
     if let Some(p) = planner.as_mut() {
         p.spikes.geography = end_spikes("config/end.toml");
     }
     // <<< E4
-    let mut plan_seen: u64 = 0;
+    // A resumed planner's events were the snapshot run's: only those after it are this run's.
+    let mut plan_seen: u64 = planner.as_ref().map_or(0, |p| p.event_count);
     let mut aim_met_at: Option<u64> = None;
     let mut plan_tick_us: Vec<u64> = Vec::new();
     let mut plan_notes = Notes::default();
     // The task ledger, every record of the run, unsampled (issue 16e).
     let mut ledger: Vec<plan::TaskRecord> = Vec::new();
+    // >>> exact resume (repro-snap): said in the ledger and the recording, so a case's resume is
+    // counted and its first lines read as a continuation.
+    if let Some(r) = &resume {
+        let what = format!(
+            "exact resume: plan {}, progress and world restored at server tick {}",
+            resumed_task
+                .as_deref()
+                .map_or_else(|| "none saved".to_owned(), |t| format!("task {t}")),
+            r.world.session.server_ticks
+        );
+        let why = format!(
+            "a failure's case continues the snapshot bot (tick seed {}, seeded memory trusted)",
+            r.tick_seed
+        );
+        let at = run.world.session.server_ticks;
+        plan_notes.push(at, &what, &why);
+        if let Some(rec) = &mut run.recorder {
+            rec.write(&Record::Note(format!("{what} ({why})")))?;
+        }
+        ledger.push(plan::TaskRecord::Note { at, what, why });
+    }
+    // <<< exact resume
     // What the bot sensed (issue 16e): world facts every tick, a senses row a second, and a
     // moment (the plan, its senses) a minute for the last few minutes.
     let mut facts: Vec<observe::Stamped> = Vec::new();
@@ -633,11 +742,16 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     let mut moments: std::collections::VecDeque<Moment> = std::collections::VecDeque::new();
     let mut last_snap = observe::snapshot(&run.world);
     // Progress (issue 16e): the last stage, new item kind, more of a goal item or new place.
-    let mut progressed = progress::Progress::new(if no_progress_ticks.is_some() {
-        progress::items_from_repo()
-    } else {
-        BTreeMap::new()
-    });
+    let mut progressed = match &resume {
+        // >>> exact resume (repro-snap): the snapshot bot's clock, kept places and items.
+        Some(r) => r.progress.clone(),
+        // <<< exact resume
+        None => progress::Progress::new(if no_progress_ticks.is_some() {
+            progress::items_from_repo()
+        } else {
+            BTreeMap::new()
+        }),
+    };
     let mut last_controls: Option<physics::Controls> = None;
     // The evidence writer of the last progress interval, on its own thread.
     let mut evidence_writer: Option<JoinHandle<()>> = None;
@@ -665,13 +779,14 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         if run.world.stage_reached > stage_told {
             stage_told = run.world.stage_reached;
             if let (Some(tx), Some(stage)) = (on_stage.as_ref(), stage_told) {
-                let _ = tx.send(StageUp {
-                    bot: name.clone(),
+                let _ = tx.send(StageUp::now(
+                    &name,
                     stage,
-                    world: Box::new(run.world.clone()),
-                    kind: SnapKind::Stage,
-                    eyes: planner.as_ref().map(plan::Plan::eyes_kept),
-                });
+                    &run.world,
+                    SnapKind::Stage,
+                    planner.as_ref(),
+                    &progressed,
+                ));
             }
         }
         if let Some(d) = &run.world.death {
@@ -705,13 +820,14 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
             && armed(&run.world)
         {
             armed_sent = true;
-            let _ = tx.send(StageUp {
-                bot: name.clone(),
-                stage: run.world.stage_reached.unwrap_or(world::Stage::InWorld),
-                world: Box::new(run.world.clone()),
-                kind: SnapKind::Armed,
-                eyes: planner.as_ref().map(plan::Plan::eyes_kept),
-            });
+            let _ = tx.send(StageUp::now(
+                &name,
+                run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+                &run.world,
+                SnapKind::Armed,
+                planner.as_ref(),
+                &progressed,
+            ));
         }
         // <<< 76
         // A snapshot on request: once, when the run has played the ticks asked for.
@@ -725,13 +841,14 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
                 >= at
         {
             snapshot_at_sent = true;
-            let _ = tx.send(StageUp {
-                bot: name.clone(),
-                stage: run.world.stage_reached.unwrap_or(world::Stage::InWorld),
-                world: Box::new(run.world.clone()),
-                kind: SnapKind::At(at),
-                eyes: planner.as_ref().map(plan::Plan::eyes_kept),
-            });
+            let _ = tx.send(StageUp::now(
+                &name,
+                run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+                &run.world,
+                SnapKind::At(at),
+                planner.as_ref(),
+                &progressed,
+            ));
         }
         if let (Some(cap), Some(_)) = (cap_ticks, play_since)
             && run
@@ -916,13 +1033,14 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
                     .to_owned();
                 // The stuck spot is kept: a snapshot to resume and study it from, never a stage's.
                 if let Some(tx) = on_stage.as_ref() {
-                    let _ = tx.send(StageUp {
-                        bot: name.clone(),
-                        stage: run.world.stage_reached.unwrap_or(world::Stage::InWorld),
-                        world: Box::new(run.world.clone()),
-                        kind: SnapKind::Stuck,
-                        eyes: planner.as_ref().map(plan::Plan::eyes_kept),
-                    });
+                    let _ = tx.send(StageUp::now(
+                        &name,
+                        run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+                        &run.world,
+                        SnapKind::Stuck,
+                        planner.as_ref(),
+                        &progressed,
+                    ));
                 }
                 break Ending::NoProgress {
                     for_ticks: progressed.idle(now_tick),
@@ -1325,5 +1443,35 @@ mod batch_tests {
         let (got, gone) = batch(&rx, first, 4096);
         assert_eq!(got, vec![5, 6, 7, 8, 9, 10]);
         assert!(gone);
+    }
+
+    /// Exact resume (repro-snap): the progress watcher comes back through `progress.rsw` with
+    /// its clock, so a resumed bot is as idle as the snapshot bot was; the run-long world
+    /// carries into a fresh one, and the connection's own state does not.
+    #[test]
+    fn an_exact_resume_carries_the_progress_clock_and_the_run_long_world() {
+        let dir = std::env::temp_dir().join(format!("rs-resume-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut p = crate::progress::Progress::new(std::collections::BTreeMap::new());
+        p.see(30_000, &[], Some([10.5, 64.0, -3.5]));
+        results::snapshot::write_rsw(&dir.join("progress.rsw"), &p).unwrap();
+        let back: crate::progress::Progress =
+            results::snapshot::read_rsw(&dir.join("progress.rsw")).unwrap();
+        assert_eq!(back, p);
+        assert_eq!(back.idle(31_200), 1_200);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        let mut saved = crate::World::new();
+        saved.session.server_ticks = 31_200;
+        saved.stage_reached = Some(world::Stage::InWorld);
+        saved.dragon_dead = Some(7);
+        saved.session.entity_id = Some(42);
+        let mut fresh = crate::World::new();
+        crate::carry_world(&mut fresh, &saved);
+        assert_eq!(fresh.session.server_ticks, 31_200);
+        assert_eq!(fresh.stage_reached, Some(world::Stage::InWorld));
+        assert_eq!(fresh.dragon_dead, Some(7));
+        // The new connection's entity id is the server's to give.
+        assert_eq!(fresh.session.entity_id, None);
     }
 }
