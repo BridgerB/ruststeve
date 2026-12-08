@@ -1,12 +1,12 @@
 ---
 title: Triage, auto-issues and the fixer loop
-description: Phase B's general loop - wide runs from spawn on every seed, a signature for every bot that stops short of the win (results triage, triage-<id>.toml with the snapshot from before the wall), one bot-failure GitHub issue per signature kept by hal with no per-occurrence comments, and how a fixer takes the top leak and proves its fix on the issue's own snapshots.
+description: Phase B's general loop - wide runs from spawn on every seed, a signature for every bot that stops short of the win (results triage, triage-<id>.toml with the snapshot from before the wall), one bot-failure GitHub issue per signature kept by hal with no per-occurrence comments, a verify race that writes "Reproduces k/8" into each issue, and the lifecycle by which an issue closes only on a merged fix proven on its own case, never on non-reproduction.
 type: design
 tags: [triage, phase-b, wide-runs, auto-issues, signatures, fixer, tracker, hal]
-aliases: [triage, results triage, triage file, bot-failure, auto-issues, wide runs, wide race, fixer loop, stop signature, pre-wall snapshot, fresh seed]
+aliases: [triage, results triage, triage file, bot-failure, auto-issues, wide runs, wide race, fixer loop, stop signature, pre-wall snapshot, fresh seed, verify race, repro:pending, Reproduces]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@5e97f66
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@249909d
 sourceRefs:
   - "ruststeve:crates/results/src/triage.rs#pub fn signature(stage_reached: Option<Stage>, ending: &Ending, task: &str) -> Option<Signature> {"
   - "ruststeve:crates/results/src/triage.rs#pub fn task_at_end(l: &Ledger) -> Option<String> {"
@@ -14,6 +14,8 @@ sourceRefs:
   - "ruststeve:crates/results/src/triage.rs#pub fn triage("
   - "ruststeve:crates/ingest/src/issues.rs#pub const FILE_AT: u64 = 3;"
   - "ruststeve:crates/ingest/src/issues.rs#pub fn failures(runs: &[Value]) -> Value {"
+  - "ruststeve:crates/ingest/src/issues.rs#pub fn command(seed: &str, snapshot: &str, stop_ticks: u64) -> String {"
+  - "ruststeve:crates/ingest/src/issues.rs#pub const REPRO_LINE: &str = \"**Reproduces:**\";"
   - "ruststeve:crates/results/src/config.rs#pub fn fresh_value(name: &str) -> Option<i64> {"
   - "ruststeve:.github/workflows/race.yml#triage=(\"triage-${{ github.run_id }}.toml\")"
 related:
@@ -44,9 +46,22 @@ race.yml's `publish` runs `results triage` over the lanes (no new job) and uploa
 
 ## Auto-issues
 
-`ingest export` adds `failures` to the dashboard export (`issues::failures`): the runs of **wide, scoreboard and frontier-relay races** only, real, grouped by signature, kept from `FILE_AT` (3) bots up. Each entry has the bots, races, first and last seen, the last commit, the occurrences (time and commit) and the issue body: counts, seeds, tasks at the end, the top three cases (a snapshot first) with release links, and the exact `gh workflow run race.yml ... -f snapshot=...` to reproduce, 2 lanes of 4 bots (8 an arm), with a line saying which snapshot it resumes and how it was found (`issues::case_snapshot`). It resumes the bot's **last stage snapshot**, never the stuck one: a snapshot of the stuck moment does not stop again (the water fixer, Dec 6). For a race published before triage the run has no `pre_wall`, so the same pick is named from the lane (race.yml's `snapshot-<stage>-<run>-race-<run>-lane-<n>`, or the lane's own start snapshot when it is of that stage); spawn only for a bot that stopped before its first stage, and "none kept" said plainly otherwise.
+`ingest export` adds `failures` to the dashboard export (`issues::failures`): the runs of **wide, scoreboard and frontier-relay races** only, real, grouped by signature, kept from `FILE_AT` (3) bots up. Each entry has the bots, races, first and last seen, the last commit, the occurrences (time and commit) and the issue body: counts, seeds, tasks at the end, the top three cases (a snapshot first) with release links, a `**Reproduces:**` line hal fills from the verify race (below), and the exact `gh workflow run race.yml ... -f snapshot=...` to reproduce: **8 lanes of 1 bot** (one bot a lane, FLEET-RULES Dec 8: bots resumed at one cell crowd it and fake or hide the wall), capped at the bot's ticks to the stop plus 12,000, with a line saying which snapshot it resumes and how it was found (`issues::case_snapshot`). The `verify` list carries the top cases' seed, snapshot, cap and minutes for hal. It resumes the bot's own **prewall** snapshot when the race kept one (`snapshot-prewall-<bot>-...`, its full state 1,200 to 3,600 ticks before the stop, resumed with `exact=true`), else its **last stage snapshot**, never the stuck one: a snapshot of the stuck moment drops the planner and does not stop again (the water fixer, Dec 6); the body no longer names it. For a race published before triage the run has no `pre_wall`, so the same pick is named from the lane (race.yml's `snapshot-<stage>-<run>-race-<run>-lane-<n>`, or the lane's own start snapshot when it is of that stage); spawn only for a bot that stopped before its first stage, and "none kept" said plainly otherwise.
 
-hal's tracker loop (`/storage/Developer/rs-agents/tracker-loop.sh`, no LLM, no runners, no builds) keeps one issue per signature, label `bot-failure`, found by the body's first line `<!-- bot-failure <key> -->`. Once an hour: one listing of the label's issues, then creates and body edits only where the body changed, a dozen calls at most. No comments, ever. A closed issue is reopened when its signature recurs on a main commit made after the close.
+hal's tracker loop (`/storage/Developer/rs-agents/tracker-loop.sh`, no LLM, no runners, no builds) keeps one issue per signature, label `bot-failure`, found by the body's first line `<!-- bot-failure <key> -->`. Once an hour: one listing of the label's issues, then creates and body edits only where the body changed, a dozen calls at most. No comments, ever. A closed issue is reopened when its signature recurs on a main commit made after the close. hal never closes an issue.
+
+## Verify races
+
+hal's loop (`tracker-verify.sh`, sourced by the loop after the fixers' proofs and before the relays, past the same fleet gate) keeps **one verify race in flight**: an open issue's lead case, 8 lanes of 1 bot on main, the issue's reproduce command. Water and stall issues first (Dec 8), then the rest, newest first. When it ends, its `triage-<run>.toml` (public URL) gives k, the bots that stopped with the issue's signature, of n. k ≥ 1: the body reads `Reproduces: k/8 on <commit> (race <id>)`. k = 0: the next case, up to 3; then `pending` and the `repro:pending` label, and the issue **stays open**: non-reproduction is a capture problem, and the next occurrence brings a new lead case, verified again. While one runs the line says `verifying`. State in `$T/verify/<n>.tsv`, one line a try.
+
+## The lifecycle
+
+An issue never closes because a case did not reproduce, and never expires (Dec 8; the Dec 6 rule "no repro at 8 bots, close" closed #172 and #178 with no fix, and is void):
+
+1. **Reproduce**: a case from just before the stop that stops there again on current main, k/8 with k ≥ 1 (the verify race, or the fixer's own).
+2. **Exact case**: the bot's recording cut at the prewall tick into `cases/<issue>/` with a sim test that fails on main as the bot did ([[incident-to-regression]]), once that tool lands.
+3. **Fix and prove on the same case**: before (main) k/8 stops, after (the fix) 0/8 and the bots past the stop (the next stage, or 6,000 ticks beyond it alive and moving); the new path's ledger firings counted.
+4. **Close** only with that evidence, by the merged PR ("Closes #N"). Without 1 and 3 the PR is "Part of" and the issue stays open.
 
 ## Wide runs
 
@@ -67,11 +82,12 @@ A fixer takes the top leak on the Road (the most bots lost, wide and scoreboard 
 1. Read the issue's cases: each case text in the release's batches, the ledger and senses ([[race-and-results]]).
 2. Replay the recording with `why` at the tick that matters; name the structural cause in `docs/problems/`.
 3. Fix it, with a unit test on a hand-built world and a ledger note on the new path.
-4. Race the issue's own snapshots before against after (the reproduce command, the same snapshots both arms), 8 or more bots an arm; count the new path's firings.
-5. Close the issue with that evidence when the snapshot no longer stops there. The loop reopens it if the signature comes back on a later commit.
+4. Race the issue's own case before against after (the reproduce command, the same snapshot both arms, 8 lanes of 1 bot), from a case that reproduces (k ≥ 1); count the new path's firings.
+5. Close the issue only by the lifecycle above. The loop reopens it if the signature comes back on a later commit.
 
 ## Gotchas
 
 - A signature splits by killer, never by task, for deaths: the tasks at the end are in the body instead.
 - A race before triage has no `pre_wall`: its cases say "none kept".
+- A verify race with the short cap ends a slow bot with `cap`, a different signature: k counts only the issue's own key, so a cap issue verifies as "still in that task toward that stage at the cap".
 - An agent's race on an older branch runs that branch's ingest, whose export has no `failures`; hal skips a pass with none.
