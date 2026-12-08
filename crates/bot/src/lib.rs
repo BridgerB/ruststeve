@@ -1263,11 +1263,15 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         }
     };
     // >>> prewall (repro-snap): a stop that is a failure's tells the race, which keeps the
-    // rolling capture from before it as this bot's prewall snapshot. Not a cap: the race's limit
-    // is no wall, and in a wide race most bots end at it (a world upload each, on a token of
-    // 1,000 requests an hour for the repository).
+    // rolling capture from before it as this bot's prewall snapshot. A cap only when the bot was
+    // stalled at it (`PREWALL_LEAD_TICKS` or more without progress): the bot-failure signatures
+    // end at the cap too (race 48149478266: 8 of 8), but a bot still progressing at the race's
+    // limit is no wall, and in a wide race most bots end at it (a world upload each, on a token
+    // of 1,000 requests an hour for the repository).
+    let stalled = progressed.idle(run.world.session.server_ticks) >= PREWALL_LEAD_TICKS;
     if let Some(tx) = on_stage.as_ref()
-        && matches!(ending, Ending::NoProgress { .. } | Ending::Death { .. })
+        && (matches!(ending, Ending::NoProgress { .. } | Ending::Death { .. })
+            || (matches!(ending, Ending::Cap) && stalled))
     {
         let _ = tx.send(StageUp::now(
             &name,

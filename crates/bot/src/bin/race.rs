@@ -280,11 +280,14 @@ fn rolling(
     if !dir.join("world").exists() {
         save_all(rcon_addr, password, &format!("rolling {n}"))?;
         results::snapshot::copy_dir(server_world, &dir.join("world"))?;
+        // Each bot's anchor stays too: a stall's prewall is from before the stall began, which
+        // can be older than the newest three.
+        let keep = anchors(&root);
         let old = std::fs::read_dir(&root)
             .map_err(|e| e.to_string())?
             .filter_map(Result::ok)
             .filter_map(|e| e.file_name().to_str()?.parse::<u64>().ok())
-            .filter(|m| m + ROLLING_KEPT <= n)
+            .filter(|m| m + ROLLING_KEPT <= n && !keep.contains(m))
             .collect::<Vec<_>>();
         for m in old {
             std::fs::remove_dir_all(root.join(m.to_string())).map_err(|e| e.to_string())?;
@@ -292,6 +295,60 @@ fn rolling(
     }
     write_parts(&dir.join(&up.bot), up, from, Some("prewall"), None)?;
     Ok(())
+}
+
+/// Each bot's anchor capture: the one its prewall would be if it stalled now, the newest that
+/// holds it `bot::PREWALL_LEAD_TICKS` or more before its last progress (read from its newest
+/// capture's `progress.rsw`). An unreadable capture names no anchor; it only costs a keep.
+fn anchors(root: &Path) -> std::collections::BTreeSet<u64> {
+    let mut held: std::collections::BTreeMap<String, Vec<(u64, u64)>> = Default::default();
+    let mut last: std::collections::BTreeMap<String, (u64, u64)> = Default::default();
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Default::default();
+    };
+    for n in entries
+        .filter_map(Result::ok)
+        .filter_map(|e| e.file_name().to_str()?.parse::<u64>().ok())
+    {
+        let Ok(bots) = std::fs::read_dir(root.join(n.to_string())) else {
+            continue;
+        };
+        for e in bots.filter_map(Result::ok) {
+            let Some(bot) = e.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(e.path().join("snap.toml")) else {
+                continue;
+            };
+            let Ok(snap) = toml::from_str::<results::snapshot::Snap>(&text) else {
+                continue;
+            };
+            held.entry(bot.clone())
+                .or_default()
+                .push((n, snap.server_ticks));
+            if last.get(&bot).is_none_or(|(m, _)| *m < n)
+                && let Ok(p) = results::snapshot::read_rsw::<bot::progress::Progress>(
+                    &e.path().join("progress.rsw"),
+                )
+                && let Some(l) = p.last()
+            {
+                last.insert(bot, (n, l));
+            }
+        }
+    }
+    last.iter()
+        .filter_map(|(bot, (_, l))| prewall_pick(held.get(bot)?, *l))
+        .collect()
+}
+
+/// A prewall's stop: where the bot's stall began when it ended stalled (`PREWALL_LEAD_TICKS` or
+/// more without progress: a cap or a no-progress ending), else the end itself (a death).
+fn prewall_stop(end: u64, idle: u64) -> u64 {
+    if idle >= bot::PREWALL_LEAD_TICKS {
+        end.saturating_sub(idle)
+    } else {
+        end
+    }
 }
 
 /// The capture a bot's prewall snapshot is: the newest that holds the bot at
@@ -308,7 +365,8 @@ fn prewall_pick(captures: &[(u64, u64)], stop: u64) -> Option<u64> {
 /// prewall-<bot>/`, from the capture `prewall_pick` names (the world linked, the bot's parts
 /// copied, `snap.toml` last with the stop tick), for the lane's uploader to send.
 fn prewall(up: &bot::StageUp, out: &Path) -> Result<(), String> {
-    let stop = up.world.session.server_ticks;
+    let end = up.world.session.server_ticks;
+    let stop = prewall_stop(end, up.progress.idle(end));
     let root = out.join("rolling");
     let captures = std::fs::read_dir(&root)
         .map_err(|e| format!("{}: {e}", root.display()))?
@@ -355,7 +413,7 @@ fn prewall(up: &bot::StageUp, out: &Path) -> Result<(), String> {
     let text = format!("stop_ticks = {stop}\n{text}");
     std::fs::write(dir.join("snap.toml"), text).map_err(|e| e.to_string())?;
     println!(
-        "prewall {}: capture {n} at server tick {at}, {} before the stop at {stop}, {files} files",
+        "prewall {}: capture {n} at server tick {at}, {} before the stop at {stop} (the run ended at {end}), {files} files",
         up.bot,
         stop.saturating_sub(at)
     );
@@ -1040,6 +1098,44 @@ mod tests {
         assert_eq!(prewall_pick(&captures, 8_405), Some(3));
         assert_eq!(prewall_pick(&captures, 3_000), None);
         assert_eq!(prewall_pick(&[], 50_000), None);
+    }
+
+    /// A bot that ends stalled (a cap or no progress, 1,200 ticks or more idle) stops where its
+    /// stall began; a death, or a cap while still progressing, stops at the end.
+    #[test]
+    fn a_stalled_bot_stops_where_its_stall_began() {
+        assert_eq!(prewall_stop(36_000, 9_000), 27_000);
+        assert_eq!(prewall_stop(36_000, 1_200), 34_800);
+        assert_eq!(prewall_stop(36_000, 1_199), 36_000);
+        assert_eq!(prewall_stop(500, 9_000), 0);
+    }
+
+    /// A bot's anchor, the capture from before its last progress, is kept past the newest three:
+    /// a stall's prewall must still be on disk when the stall ends the run.
+    #[test]
+    fn the_capture_before_a_bots_last_progress_is_kept() {
+        let root = std::env::temp_dir().join(format!("rs-anchors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let snap = |ticks: u64| {
+            format!(
+                "seed = \"typecraft\"\nkind = \"prewall\"\nstage = \"table\"\nbot = \"b0\"\n\
+                 uuid = \"u\"\nserver_ticks = {ticks}\ncommit = \"c\"\nrun = \"1\"\nlane = 0\n\
+                 pos = [0.0, 64.0, 0.0]\ndimension = \"minecraft:overworld\"\n\n[items]\n"
+            )
+        };
+        // Captures 1..=6 every 2,400 ticks; the bot's last progress at 5,000 (seen in capture 6).
+        let mut p = bot::progress::Progress::new(std::collections::BTreeMap::new());
+        p.see(5_000, &[], Some([0.5, 64.0, 0.5]));
+        for n in 1..=6_u64 {
+            let dir = root.join(n.to_string()).join("b0");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("snap.toml"), snap(n * 2_400)).unwrap();
+            results::snapshot::write_rsw(&dir.join("progress.rsw"), &p).unwrap();
+        }
+        // 2,400 + 1,200 <= 5,000 < 4,800 + 1,200: capture 1 is the anchor.
+        assert_eq!(p.last(), Some(5_000));
+        assert_eq!(anchors(&root), std::collections::BTreeSet::from([1]));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// A prewall's snapshot is linked from its capture and outlives the capture's removal.
