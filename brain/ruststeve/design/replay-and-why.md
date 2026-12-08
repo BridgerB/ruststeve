@@ -5,13 +5,14 @@ type: how-to
 tags: [replay, why, recording, debugging]
 aliases: [seen binary, replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@2c1fbb30
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@c5829f02
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
   - "ruststeve:crates/record/src/lib.rs#pub fn check_commit(header: &Header, own: &str, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/memkinds.rs#fn kinds(w: &World) -> BTreeMap<(String, String), u64> {"
+  - "ruststeve:crates/replay/src/plan_check.rs#pub fn verify_plan("
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[recordings]]"
@@ -33,6 +34,12 @@ related:
 - The binary reads a record at a time (`replay::verify_stream`): it holds the records from one checkpoint to the next and one world, and folds again from the last checkpoint only, so a five-hour recording (250 worlds) needs the memory of one. `replay::verify` over a whole slice (two refolds) is kept for tests.
 
 `why` prints, under the player line, the window open, the click in flight (clicks sent and answered), the cursor and the held slot (fx-stall #195): every hand-swap waits while a window is open, and a place that stalls with no note is read from that line.
+
+## The bot's own decisions again: verify --plan (repro-case, Dec 2026)
+- Since Dec 2026 a recording holds the planner whole: a `PlanCheckpoint` record (the plan before its step, and the controls last sent) on the first planner step at or past each 1,200 ticks. Older recordings have none.
+- `replay verify <file> --plan [--at <ticks>] [--steps <n>] [--goals config/goals.toml]` begins at the first plan checkpoint at or past `--at`, steps that plan on the folded world where the bot stepped it (after the tick's packets, before its own notes, controls and acts), and compares what it makes with what was recorded; the fold goes on with the recorded events. Each later plan checkpoint is compared with the plan stepped here, then taken as the truth. It prints the steps, the differing ones, the first difference's tick and up to 12 differences in full.
+- On an unmodified recording of its own commit it finds 0 (`replay/tests/plan_and_case.rs`); on an older one with `--force`, the first difference is where today's planner decides otherwise: the wrong decision found again, or where a fix changes it.
+- `replay case <file> --at <ticks> --out cases/<name> --stop <ticks> ...` cuts an exact case ([[incident-to-regression]]).
 
 ## Asking the planner again: replan (issue 16, wall 6)
 - `cargo run -q --release -p replay --bin replan -- <file.rsr> --at <ticks> --route x,y,z [--range 2] [--nodes 6000] [--force]`: `plan::path::plan` from the bot's feet to within `--range` of the cell (0 is the cell itself): how it ended, waypoints, cost, nodes; whether the feet's cell is a start and why not; when it did not arrive, the moves the route's end has and each cell beside it nearer the goal that no move enters, with the reason (no floor and what is under, the block and class in the feet or head cell, lava beside and where).
