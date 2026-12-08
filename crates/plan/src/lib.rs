@@ -7766,12 +7766,28 @@ impl Plan {
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
-            let legs_here = match self.own_from {
-                Some((c, n)) if c == feet => n + 1,
-                Some(_) | None => 0,
+            // The count is kept on the first cell of the ledge, the feet anywhere on it.
+            let (anchor, legs_here) = match self.own_from {
+                Some((c, n))
+                    if c.1 == feet.1
+                        && (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= OWN_LEDGE_REACH =>
+                {
+                    (c, n + 1)
+                }
+                Some(_) | None => (feet, 0),
             };
             if overworld && feet.1 > SEA_FEET && pool.is_none_or(|p| feet.1 - p.1 > DESCENT_WALK) {
-                self.own_from = Some((feet, legs_here));
+                self.own_from = Some((anchor, legs_here));
+                if legs_here == OWN_LEGS_STUCK && anchor != feet {
+                    self.note(
+                        tick,
+                        "own stairs: legs drift on one ledge".to_owned(),
+                        format!(
+                            "{legs_here} legs begun at y {} within {OWN_LEDGE_REACH} of {anchor:?}, the feet now {feet:?}: counted as one cell",
+                            feet.1
+                        ),
+                    );
+                }
                 if legs_here == 0 {
                     // A new cell: the leg that led here, kept for a walk back from it.
                     // Not at a cell walked back to: the leg into it is the ledge's.
@@ -8806,6 +8822,11 @@ const HUNT_WALK_FAILS: u32 = 6;
 /// Legs of own stairs begun from one cell before the old hunt takes over there: a leg turns
 /// through all four headings itself, so the second failure is no accident.
 const OWN_LEGS_STUCK: u32 = 2;
+/// fx-ready (#167, ready-wood.md wall 5): legs begun at the same height this near the first count
+/// as begun from one cell. A boxed leg takes up to `MAX_LEVEL_STEPS` level steps before it fails,
+/// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
+/// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
+const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 

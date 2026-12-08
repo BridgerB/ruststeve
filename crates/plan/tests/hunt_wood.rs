@@ -337,3 +337,57 @@ fn with_the_uses_for_the_climb_nothing_is_held() {
         "{all:#?}"
     );
 }
+
+/// fx-ready (#167, ready-wood.md wall 5): a world where the hunt goes down at once, the digs held.
+fn held() -> World {
+    let mut w = world(false);
+    w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
+    w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+    w
+}
+
+/// Race 47959658911's rs-l01-b03 began 150 legs of own stairs from three cells side by side on a
+/// ledge at y 15, each boxed after its level steps, and the count of legs from one cell never
+/// passed one. A leg begun a cell from the last, at its height, counts with it: the second takes
+/// the ledge's way out (here, with no leg in to walk back up, the old hunt) and says so.
+#[test]
+fn legs_drifting_on_one_ledge_count_as_one_cell() {
+    let w = held();
+    let mut p = planner();
+    p.own_from = Some(((1, 64, 0), 1));
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("own stairs: legs drift on one ledge")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .any(|n| n.contains("own stairs make no way here")),
+        "{all:#?}"
+    );
+}
+
+/// The control: the last leg begun farther than the ledge's reach (or at another height) is a new
+/// cell, and the hunt goes down its own stairs with no ledge note.
+#[test]
+fn a_leg_begun_off_the_ledge_is_a_new_cell() {
+    for from in [(5, 64, 0), (1, 65, 0)] {
+        let w = held();
+        let mut p = planner();
+        p.own_from = Some((from, 1));
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        assert!(
+            all.iter().any(|n| n.contains("own stairs down")),
+            "{from:?} {all:#?}"
+        );
+        assert!(
+            !all.iter().any(|n| n.contains("legs drift")),
+            "{from:?} {all:#?}"
+        );
+    }
+}
