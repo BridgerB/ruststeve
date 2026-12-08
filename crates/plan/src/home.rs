@@ -3082,14 +3082,26 @@ impl Plan {
                     && cells.at((c.0, c.1 - 1, c.2)) == path::Class::Solid
             })
             // Else the south face (Q1's region read: the overworld portal's way out, z -107), open
-            // at the feet and the head and no lava under it.
+            // at the feet and the head and no lava under it; then any other face so (wall 24 of
+            // docs/problems/fortress-search.md: the food run's portal at (-366, -53, -30) faces a
+            // pit north, z -31, open to y -55, and its south is deepslate; race 48140663006's two
+            // bots stood in it to the cap), with a landing within `stairs::MAX_DROP`.
             .or_else(|| {
-                let c = (feet.0, feet.1, feet.2 + 1);
-                (!portal(c)
-                    && cells.at(c) == path::Class::Clear
-                    && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
-                    && cells.at((c.0, c.1 - 1, c.2)) != path::Class::Lava)
-                    .then_some(c)
+                [(0, 1), (0, -1), (1, 0), (-1, 0)]
+                    .into_iter()
+                    .map(|(dx, dz)| (feet.0 + dx, feet.1, feet.2 + dz))
+                    .enumerate()
+                    .find(|(i, c)| {
+                        !portal(*c)
+                            && cells.at(*c) == path::Class::Clear
+                            && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
+                            && cells.at((c.0, c.1 - 1, c.2)) != path::Class::Lava
+                            && (*i == 0
+                                || (0..crate::stairs::MAX_DROP).any(|d| {
+                                    cells.at((c.0, c.1 - d - 1, c.2)) == path::Class::Solid
+                                }))
+                    })
+                    .map(|(_, c)| c)
             })
             // Over a drop (F2, race 45796865676: the room south of the portal floors at y -54,
             // so (125, -52, -107) stands on nothing and the walk to it was refused 162 times):

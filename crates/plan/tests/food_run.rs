@@ -36,6 +36,10 @@ fn table() -> Arc<make::Table> {
 
 /// Netherrack to y 63, open air over it; the feet at y 64; hurt, food 17, nothing to eat.
 fn nether(pos: [f64; 3]) -> World {
+    world_in(home::NETHER, pos)
+}
+
+fn world_in(dim: &str, pos: [f64; 3]) -> World {
     let mut sections = vec![section(BlockKind::Netherrack); 4];
     sections.extend(std::iter::repeat_n(section(BlockKind::Air), 12));
     let col = Arc::new(Column { min_y: 0, sections });
@@ -45,7 +49,7 @@ fn nether(pos: [f64; 3]) -> World {
         view_distance: 8,
         simulation_distance: 3,
         dimension_type: 3,
-        dimension: home::NETHER.to_owned(),
+        dimension: dim.to_owned(),
         game_type: 0,
     }));
     for x in -3..=3 {
@@ -214,4 +218,39 @@ fn lava_behind_the_portal_the_front_steps_in_straight() {
             .any(|n| n.starts_with("food run: step into the portal at (40, 64, 0)")),
         "{n:#?}"
     );
+}
+
+fn set(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(k),
+    }));
+}
+
+/// Race 48140663006 (why probe 48148097858): the overworld portal at (-366, -53, -30) has
+/// deepslate south and a pit north whose floor is a block down; out of the portal over the drop.
+#[test]
+fn out_of_a_portal_facing_a_pit_the_run_steps_down_into_it() {
+    let mut w = world_in(home::OVERWORLD, [0.5, 64.0, 0.5]);
+    for y in 64..=66 {
+        set(&mut w, (0, y, 0), BlockKind::NetherPortal);
+        set(&mut w, (1, y, 0), BlockKind::NetherPortal);
+        set(&mut w, (-1, y, 0), BlockKind::Obsidian);
+        set(&mut w, (2, y, 0), BlockKind::Obsidian);
+        set(&mut w, (0, y, 1), BlockKind::Netherrack);
+        set(&mut w, (1, y, 1), BlockKind::Netherrack);
+    }
+    set(&mut w, (0, 63, 0), BlockKind::Obsidian);
+    set(&mut w, (0, 63, -1), BlockKind::Air);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.food_run.since = Some(10);
+    let t = p.food_run_task(&w, 100);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("home: out of the portal to (0, 63, -1)")),
+        "{n:#?}"
+    );
+    assert_eq!(p.food_run.arrived, 1);
 }
