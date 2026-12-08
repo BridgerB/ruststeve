@@ -761,3 +761,52 @@ fn provokes_from_o_and_the_look_out_keep_their_distance() {
     assert!(r.look_out_near_min >= 30.0);
     assert!(r.provoke_out_max <= 36.0);
 }
+
+/// #239: the hunt's held step drops junk before its task. The pearls_6 relay pack (clay balls,
+/// every main slot full) went to the cap with no drop: the step called the hunt's task without
+/// `equip`, and every plank craft failed StaleWindow.
+#[test]
+fn a_full_pack_in_the_hunt_drops_its_clay_first() {
+    let mut w = floor_world(B);
+    for s in 9i16..=44 {
+        w.inventory.slots.insert(s, (ItemKind::Bucket, 1));
+    }
+    for s in 9i16..=12 {
+        w.inventory.slots.insert(s, (ItemKind::ClayBall, 64));
+    }
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.ender.left = true;
+    p.ender.phase = plan::endermen::EnderPhase::Hunt;
+    p.base.over = true;
+    p.pearls.at_hunt_point = true;
+    w.ticks = 100;
+    p.step(&w);
+    let acts = p.take_acts();
+    // Since #260 a drop's click is held a tick for a look along an open heading (toss.rs);
+    // it is the tick's drop whether sent now or held.
+    let dropped = acts
+        .iter()
+        .chain(p.toss.iter().map(|h| &h.act))
+        .find_map(|a| match a {
+            Act::Click {
+                slot,
+                button: 1,
+                mode: 4,
+            } => Some(*slot),
+            _ => None,
+        });
+    let slot = dropped.unwrap_or_else(|| panic!("a drop: {acts:?} {:?}", notes(&p)));
+    assert_eq!(
+        w.inventory.slots.get(&slot).map(|(k, _)| *k),
+        Some(ItemKind::ClayBall)
+    );
+    assert!(
+        notes(&p).iter().any(|n| n.starts_with("hunt: equip acted")),
+        "{:?}",
+        notes(&p)
+    );
+    // No site chosen on the drop's tick: the hunt's task waits for the next.
+    assert!(p.pearls.burrow.is_none());
+}

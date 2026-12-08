@@ -142,12 +142,26 @@ name = "red_mushroom"
 [[item]]
 name = "chicken"
 
-# Never used by any stage (fx-gear, #207's recurrence: race 48044024988 rs-l03-b02 held 248
-# clay balls, seven terracotta kinds, moss and rooted dirt, none with a row, so never dropped; the
-# pack stayed full at a badlands shore and every stone pickaxe craft failed to "stuck").
+# fx-late (#239): a lush cave's leftovers, used by no stage. The pearls_6 relay snapshot
+# (race-47773009954 lane 0) holds 296 clay balls (19 slots), 20 moss blocks, 2 azalea and 1 moss
+# carpet: no row named them, so none was ever dropped, the pack sat at 0 free slots, and every
+# plank craft of the wood picks failed StaleWindow to the cap (3 bots, races 47773009954 and
+# 47794666975).
 [[item]]
 name = "clay_ball"
 
+[[item]]
+name = "moss_block"
+
+[[item]]
+name = "moss_carpet"
+
+[[item]]
+name = "azalea"
+
+# Never used by any stage (fx-gear, #207's recurrence: race 48044024988 rs-l03-b02 held 248
+# clay balls (rows above, fx-late), seven terracotta kinds and rooted dirt, none with a row, so never dropped; the
+# pack stayed full at a badlands shore and every stone pickaxe craft failed to "stuck").
 [[item]]
 name = "terracotta"
 
@@ -200,12 +214,6 @@ name = "red_terracotta"
 name = "black_terracotta"
 
 [[item]]
-name = "moss_block"
-
-[[item]]
-name = "moss_carpet"
-
-[[item]]
 name = "rooted_dirt"
 
 [[item]]
@@ -216,9 +224,6 @@ name = "big_dripleaf"
 
 [[item]]
 name = "small_dripleaf"
-
-[[item]]
-name = "azalea"
 
 [[item]]
 name = "flowering_azalea"

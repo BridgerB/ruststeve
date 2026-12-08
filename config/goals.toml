@@ -486,17 +486,18 @@ junk = [
   ["light_gray_wool", 0], ["gray_wool", 0], ["black_wool", 0], ["brown_wool", 0],
   ["magma_block", 0], ["oak_sapling", 0], ["red_mushroom", 0], ["chicken", 0],
   # <<< E8
+  # fx-late (#239): a lush cave's leftovers, used by no stage (keep.toml's rows say why).
+  ["clay_ball", 0], ["moss_block", 0], ["moss_carpet", 0], ["azalea", 0],
   # fx-gear (#207's recurrence, race 48044024988 rs-l03-b02): the badlands' and lush caves'
   # by-products, never used; with no row they filled the pack for good.
-  ["clay_ball", 0], ["terracotta", 0], ["white_terracotta", 0], ["orange_terracotta", 0],
+  ["terracotta", 0], ["white_terracotta", 0], ["orange_terracotta", 0],
   ["magenta_terracotta", 0], ["light_blue_terracotta", 0], ["yellow_terracotta", 0],
   ["lime_terracotta", 0], ["pink_terracotta", 0], ["gray_terracotta", 0],
   ["light_gray_terracotta", 0], ["cyan_terracotta", 0], ["purple_terracotta", 0],
   ["blue_terracotta", 0], ["brown_terracotta", 0], ["green_terracotta", 0],
-  ["red_terracotta", 0], ["black_terracotta", 0], ["moss_block", 0], ["moss_carpet", 0],
-  ["rooted_dirt", 0], ["coarse_dirt", 0], ["big_dripleaf", 0], ["small_dripleaf", 0],
-  ["azalea", 0], ["flowering_azalea", 0], ["hanging_roots", 0], ["pointed_dripstone", 0],
-  ["dripstone_block", 0],
+  ["red_terracotta", 0], ["black_terracotta", 0], ["rooted_dirt", 0], ["coarse_dirt", 0],
+  ["big_dripleaf", 0], ["small_dripleaf", 0], ["flowering_azalea", 0], ["hanging_roots", 0],
+  ["pointed_dripstone", 0], ["dripstone_block", 0],
 ]
 # Never fought, only backed away from: a creeper's blast does far more than any fight wins.
 # Wither skeletons were here from 2026-11-20 (8 a hit and the wither effect killed 5 of 7 bare bots,
