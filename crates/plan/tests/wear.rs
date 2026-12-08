@@ -157,3 +157,65 @@ fn a_landing_keeps_its_stalls_across_a_flip() {
     assert_eq!(plan::landing_stalls(&mut kept, b, 5.0), (5.0, 0));
     assert_eq!(kept.len(), 2);
 }
+
+/// #171 (docs/problems/defend-switch.md wall 2): the race's stone sword is makeable from the
+/// pack (a table at hand or held, three sticks' wood, two stone), and a sword held is one with
+/// uses left.
+#[test]
+fn a_stone_sword_is_makeable_from_the_pack_and_held_once_made() {
+    use protocol::S2c;
+    use protocol::slot::Slot;
+    let give = |w: &mut world::World, slot: i32, item: ItemKind, n: i32| {
+        w.step(&world::Event::Packet(S2c::SetPlayerInventory {
+            slot,
+            item: Slot::item(item.id(), n),
+        }));
+    };
+    let mut w = world::World::new();
+    give(&mut w, 0, ItemKind::StonePickaxe, 1);
+    give(&mut w, 1, ItemKind::Stick, 3);
+    give(&mut w, 2, ItemKind::Cobblestone, 2);
+    assert!(!plan::sword_makeable(&w, false), "no table held or near");
+    assert!(plan::sword_makeable(&w, true));
+    give(&mut w, 3, ItemKind::CraftingTable, 1);
+    assert!(plan::sword_makeable(&w, false), "a table held");
+    give(&mut w, 2, ItemKind::Cobblestone, 1);
+    assert!(!plan::sword_makeable(&w, true), "one stone is not two");
+    give(&mut w, 2, ItemKind::Cobblestone, 2);
+    give(&mut w, 1, ItemKind::Stick, 2);
+    assert!(
+        !plan::sword_makeable(&w, true),
+        "two sticks leave none for a pickaxe"
+    );
+    assert!(!plan::holds_sword(&w));
+    give(&mut w, 4, ItemKind::StoneSword, 1);
+    assert!(plan::holds_sword(&w));
+}
+
+/// #171: the `stone-sword` row's next step from a pack with a pickaxe, sticks and stone at a
+/// table is the craft itself, never a gather.
+#[test]
+fn the_stone_sword_row_crafts_from_the_pack() {
+    let t = real_table();
+    let goal = t
+        .goals
+        .iter()
+        .map(|g| &g.2)
+        .chain(&t.producers)
+        .find(|g| g.id == "stone-sword")
+        .unwrap();
+    let counts: Counts = [
+        (ItemKind::StonePickaxe, 1),
+        (ItemKind::Cobblestone, 64),
+        (ItemKind::Stick, 8),
+    ]
+    .into_iter()
+    .collect();
+    let table_near = |k: data::BlockKind| k == data::BlockKind::CraftingTable;
+    let next = match make_with_wear(&t, &counts, &table_near, false, &Wear::default(), goal) {
+        Choice::Act(r) => r.id.clone(),
+        Choice::Done => "done".to_owned(),
+        Choice::Stuck => "stuck".to_owned(),
+    };
+    assert_eq!(next, "craft:stone_sword");
+}

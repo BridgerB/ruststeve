@@ -2,7 +2,9 @@
 //! scoreboard races folded into one entry per signature, each with the GitHub issue body hal's
 //! tracker loop keeps. Pure: the export calls it on the runs it read; hal only creates, edits,
 //! closes nothing and reopens, at most a few calls an hour, and never comments (clojurecraft's
-//! auto-issue #537 grew 2,500 comments).
+//! auto-issue #537 grew 2,500 comments). An issue never closes because its case did not
+//! reproduce (Dec 8): hal's verify race writes the body's `Reproduces` line, and only a merged
+//! fix with its before and after on the case closes it.
 
 use std::collections::BTreeMap;
 
@@ -48,16 +50,19 @@ fn asset_stage(asset: &str) -> Option<Stage> {
         .and_then(Stage::from_name)
 }
 
-/// The snapshot a case resumes from, and how it was found. The bot's last stage snapshot, not
-/// the stuck one: the fixers found a snapshot of the stuck moment does not stop again (Dec 6),
-/// while the lane's snapshot of the last stage the bot completed replays the leg into the wall.
-/// The triage's pick first; for a race published before triage (Dec 6), the same pick named
+/// The snapshot a case resumes from, and how it was found. The bot's own prewall snapshot when
+/// the race kept one (a full-state snapshot 1,200 to 3,600 ticks before its stop, resumed exact),
+/// else its last stage snapshot. Never the stuck one: a snapshot of the stuck moment drops the
+/// planner and does not stop again (Dec 6). The triage's pick first; for a race published before triage (Dec 6), the same pick named
 /// from the lane: race.yml uploads each lane's `snapshot-<stage>-<run>-race-<run>-lane-<n>` when
 /// the lane's first bot reaches the stage, or the lane started from that stage's snapshot.
 pub fn case_snapshot(r: &Value) -> (String, Found) {
     let pre = s(r, "pre_wall");
     if pre == "spawn" {
         return ("spawn".to_owned(), Found::Spawn);
+    }
+    if is_prewall(pre) {
+        return (pre.to_owned(), Found::Prewall);
     }
     if !pre.is_empty() {
         return (pre.to_owned(), Found::Triage);
@@ -85,9 +90,20 @@ pub fn case_snapshot(r: &Value) -> (String, Found) {
     }
 }
 
+/// Whether a snapshot asset is a bot's prewall snapshot (`[tag/]snapshot-prewall-<bot>-...`):
+/// the full state of the bot's run, which race.yml resumes with `exact=true`.
+pub fn is_prewall(asset: &str) -> bool {
+    asset
+        .rsplit('/')
+        .next()
+        .is_some_and(|n| n.starts_with("snapshot-prewall-"))
+}
+
 /// How a case's snapshot was found, best first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
+    /// The bot's own prewall snapshot: its full state shortly before the stop.
+    Prewall,
     /// The race's triage named it.
     Triage,
     /// The lane started from a snapshot of the stage the bot stopped at.
@@ -103,6 +119,7 @@ pub enum Found {
 impl Found {
     fn says(self) -> &'static str {
         match self {
+            Found::Prewall => "the bot's own state shortly before the stop",
             Found::Triage => "the race's triage picked it",
             Found::LaneStart => "the snapshot its lane started from",
             Found::Named => "named from its lane: a race published before triage",
@@ -112,19 +129,59 @@ impl Found {
     }
 }
 
-/// The reproduce command for one case: its pre-wall snapshot, or spawn on its seed.
-pub fn command(seed: &str, snapshot: &str) -> String {
-    let seed = if seed.is_empty() { "typecraft" } else { seed };
-    if snapshot.is_empty() || snapshot == "spawn" {
-        format!(
-            "gh workflow run race.yml -R {REPO} --ref main -f seed={seed} -f lanes=2 -f bots=4 -f start=spawn -f goal=race -f cap=72000 -f minutes=100"
-        )
+/// Lanes of a verify race, one bot each (FLEET-RULES, Dec 8): one bot a lane, so no crowd of
+/// bots resumed at one cell fakes or hides the wall; 8 so k/8 reads as a rate.
+pub const VERIFY_LANES: u64 = 8;
+
+/// Ticks a verify race runs past the original stop (the plan of Dec 8: the stop tick + 12,000,
+/// ten game minutes, the "6,000 ticks beyond the stop alive and moving" bar with room).
+const PAST_STOP: u64 = 12_000;
+
+/// A prewall snapshot is taken at most this many ticks before the stop (2,400 a roll plus the
+/// 1,200 kept clear of it), so its verify needs only that much before `PAST_STOP`.
+const PREWALL_LEAD: u64 = 3_600;
+
+/// The cap of a case's verify race in server ticks: the ticks the bot played to its stop (an
+/// upper bound on the ticks from its snapshot to the stop) plus `PAST_STOP`.
+pub fn verify_cap(snapshot: &str, stop_ticks: u64) -> u64 {
+    let lead = if is_prewall(snapshot) {
+        stop_ticks.min(PREWALL_LEAD)
     } else {
-        format!(
-            "gh workflow run race.yml -R {REPO} --ref main -f seed={seed} -f lanes=2 -f bots=4 -f start=snapshot -f snapshot={snapshot} -f goal=race -f cap=36000 -f minutes=60"
-        )
-    }
+        stop_ticks
+    };
+    lead + PAST_STOP
 }
+
+/// The job's minutes for a cap: 20 ticks a second (one bot a lane runs at full rate) plus the
+/// 20 minutes race.yml's pre-flight keeps (5 to build and start the server, 15 for the end); a
+/// race asked for fewer fails before any lane runs (verify race 48154314469: cap 62660, 67).
+fn minutes(cap: u64) -> u64 {
+    cap.div_ceil(1_200) + 20
+}
+
+/// The reproduce command for one case: 8 lanes of one bot from its snapshot (`exact=true` on a
+/// prewall snapshot: its plan, world, progress and seeds restored), or from spawn on its seed,
+/// to the stop plus 12,000 ticks.
+pub fn command(seed: &str, snapshot: &str, stop_ticks: u64) -> String {
+    let seed = if seed.is_empty() { "typecraft" } else { seed };
+    let cap = verify_cap(snapshot, stop_ticks);
+    let min = minutes(cap);
+    let start = if snapshot.is_empty() || snapshot == "spawn" {
+        "-f start=spawn".to_owned()
+    } else if is_prewall(snapshot) {
+        format!("-f start=snapshot -f snapshot={snapshot} -f exact=true")
+    } else {
+        format!("-f start=snapshot -f snapshot={snapshot}")
+    };
+    format!(
+        "gh workflow run race.yml -R {REPO} --ref main -f seed={seed} -f lanes={VERIFY_LANES} -f bots=1 {start} -f goal=race -f cap={cap} -f minutes={min}"
+    )
+}
+
+/// The body's line hal's verify race fills (tracker-issues.sh replaces the line that starts with
+/// it): `Reproduces: k/8 on <commit> (race <id>)`, `verifying (race <id>)` or
+/// `pending: <why>` with the `repro:pending` label.
+pub const REPRO_LINE: &str = "**Reproduces:**";
 
 /// One signature's entry: key, title, counts, and the body.
 pub fn failures(runs: &[Value]) -> Value {
@@ -179,10 +236,11 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     // The newest cases with a stage snapshot before the wall first (the triage's pick ahead of
     // one named from the lane), then spawn: the ones a fixer races from.
     let found = |r: &Value| match case_snapshot(r).1 {
-        Found::Triage | Found::LaneStart => 0,
-        Found::Named => 1,
-        Found::Spawn => 2,
-        Found::None => 3,
+        Found::Prewall => 0,
+        Found::Triage | Found::LaneStart => 1,
+        Found::Named => 2,
+        Found::Spawn => 3,
+        Found::None => 4,
     };
     let mut top: Vec<&&Value> = by_time.clone();
     top.sort_by(|a, b| found(a).cmp(&found(b)).then(s(b, "at").cmp(s(a, "at"))));
@@ -208,40 +266,75 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
     for r in &top {
         let race = s(r, "race_run");
         let (snap, how) = case_snapshot(r);
-        let stuck = s(r, "stuck_snap");
         body.push(format!(
-            "- [race-{race}](https://github.com/{REPO}/releases/tag/race-{race}) `{}` on {}, reached {}, {} ticks; the case is `{}.case.txt` in `batches-{race}.tar.zst`; snapshot before the wall: {}{}",
+            "- [race-{race}](https://github.com/{REPO}/releases/tag/race-{race}) `{}` on {}, reached {}, {} ticks; the case is `{}.case.txt` in `batches-{race}.tar.zst`; snapshot before the wall: {}",
             s(r, "bot"),
             s(r, "seed"),
             r.get("stage_reached").and_then(Value::as_str).unwrap_or("none"),
             r.get("server_ticks").and_then(Value::as_u64).unwrap_or(0),
             s(r, "bot"),
             if snap.is_empty() { how.says().to_owned() } else { format!("`{snap}` ({})", how.says()) },
-            if stuck.is_empty() { String::new() } else { format!("; stuck moment (does not reproduce): `{stuck}`") },
         ));
     }
     let lead = top.first();
     let (lead_snap, lead_how) = lead.map_or((String::new(), Found::None), |r| case_snapshot(r));
     let resumes = match lead_how {
+        Found::Prewall => format!(
+            "Resumes `{}`'s own state shortly before its stop, `{lead_snap}`, exact (its plan, world and seeds), on its seed: {VERIFY_LANES} lanes of 1 bot, to the stop plus {PAST_STOP} ticks.",
+            lead.map_or("", |r| s(r, "bot")),
+        ),
         Found::Triage | Found::LaneStart | Found::Named => format!(
-            "Resumes `{}`'s last stage snapshot before the wall, `{lead_snap}` ({}), on its seed: 2 lanes of 4 bots, 8 an arm.",
+            "Resumes `{}`'s last stage snapshot before the wall, `{lead_snap}` ({}), on its seed: {VERIFY_LANES} lanes of 1 bot, to the stop plus {PAST_STOP} ticks.",
             lead.map_or("", |r| s(r, "bot")),
             lead_how.says(),
         ),
-        Found::Spawn => "These bots stopped before their first stage, so it races from spawn on the case's seed: 2 lanes of 4 bots, 8 an arm.".to_owned(),
-        Found::None => "No case kept a snapshot before the wall, so this races from spawn on the case's seed: 2 lanes of 4 bots, 8 an arm.".to_owned(),
+        Found::Spawn => format!(
+            "These bots stopped before their first stage, so it races from spawn on the case's seed: {VERIFY_LANES} lanes of 1 bot, to the stop plus {PAST_STOP} ticks."
+        ),
+        Found::None => format!(
+            "No case kept a snapshot before the wall, so this races from spawn on the case's seed: {VERIFY_LANES} lanes of 1 bot, to the stop plus {PAST_STOP} ticks."
+        ),
     };
+    let ticks = |r: &Value| r.get("server_ticks").and_then(Value::as_u64).unwrap_or(0);
+    // The cases hal's verify race tries in turn (a case that stops 0 of 8 gives way to the next).
+    let verify: Vec<Value> = top
+        .iter()
+        .map(|r| {
+            let (snap, how) = case_snapshot(r);
+            let snap = if how == Found::None {
+                "spawn".to_owned()
+            } else {
+                snap
+            };
+            let cap = verify_cap(&snap, ticks(r));
+            json!({
+                "race": s(r, "race_run"),
+                "bot": s(r, "bot"),
+                "seed": if s(r, "seed").is_empty() { "typecraft" } else { s(r, "seed") },
+                "snapshot": snap,
+                "exact": is_prewall(&snap),
+                "cap": cap,
+                "minutes": minutes(cap),
+            })
+        })
+        .collect();
     body.extend([
         String::new(),
         "### Reproduce".to_owned(),
         String::new(),
+        format!("{REPRO_LINE} not verified yet (hal's verify race resumes the lead case)."),
+        String::new(),
         resumes,
         String::new(),
         "```".to_owned(),
-        command(lead.map_or("", |r| s(r, "seed")), &lead_snap),
+        command(
+            lead.map_or("", |r| s(r, "seed")),
+            &lead_snap,
+            lead.map_or(0, |r| ticks(r)),
+        ),
         "```".to_owned(),
         String::new(),
-        "A fix is proven on this signature's own snapshots, before against after, 8 or more bots an arm, and the issue closes when the snapshot no longer stops here (brain/ruststeve/design/triage.md). hal rewrites this body at most hourly; there are no per-occurrence comments.".to_owned(),
+        "This issue never closes because a case did not reproduce. It closes only by a merged fix with, on the case that reproduces: before (main) k/8 stops, after (the fix) 0/8 and the bots past the stop, and the new path's ledger firings counted (brain/ruststeve/design/triage.md). hal rewrites this body at most hourly; there are no per-occurrence comments.".to_owned(),
     ]);
     let occurrences: Vec<Value> = by_time
         .iter()
@@ -258,6 +351,7 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
         "last": last,
         "last_commit": last_commit,
         "occurrences": occurrences,
+        "verify": verify,
         "body": body.join("\n"),
     })
 }
@@ -312,10 +406,23 @@ mod tests {
         assert!(body.contains("- task at the end: defend 3"), "{body}");
         assert!(
             body.contains(
-                "-f start=snapshot -f snapshot=race-2/snapshot-nether-2-race-2-lane-0.tar.zst"
+                "-f lanes=8 -f bots=1 -f start=snapshot -f snapshot=race-2/snapshot-nether-2-race-2-lane-0.tar.zst -f goal=race -f cap=21000 -f minutes=38"
             ),
-            "the case with a snapshot leads: {body}"
+            "the case with a snapshot leads, 8 lanes of one bot to the stop plus 12,000: {body}"
         );
+        assert!(body.contains("**Reproduces:** not verified yet"), "{body}");
+        assert!(!body.contains("stuck moment"), "{body}");
+        assert!(
+            body.contains("never closes because a case did not reproduce"),
+            "{body}"
+        );
+        assert_eq!(
+            e["verify"][0]["snapshot"],
+            "race-2/snapshot-nether-2-race-2-lane-0.tar.zst"
+        );
+        assert_eq!(e["verify"][0]["cap"], 21000);
+        assert_eq!(e["verify"][0]["exact"], false);
+        assert_eq!(e["verify"].as_array().map(Vec::len), Some(3));
         assert_eq!(e["occurrences"].as_array().map(Vec::len), Some(3));
     }
 
@@ -435,8 +542,43 @@ mod tests {
     #[test]
     fn a_spawn_case_reproduces_from_spawn() {
         assert!(
-            command("cold", "spawn").contains("-f seed=cold -f lanes=2 -f bots=4 -f start=spawn")
+            command("cold", "spawn", 30_000)
+                .contains("-f seed=cold -f lanes=8 -f bots=1 -f start=spawn -f goal=race -f cap=42000 -f minutes=55")
         );
-        assert!(command("", "").contains("-f seed=typecraft"));
+        assert!(command("", "", 0).contains("-f seed=typecraft"));
+    }
+
+    /// A bot's prewall snapshot (repro-snap's B) leads, resumed exact, its cap the prewall lead
+    /// (at most 3,600 ticks) plus 12,000 whatever the bot's ticks.
+    #[test]
+    fn a_prewall_snapshot_leads_and_resumes_exact() {
+        let pw = "race-2/snapshot-prewall-rs-l00-b01-2-race-2-lane-0.tar.zst";
+        let mut runs = vec![
+            run(
+                "1",
+                "rs-l00-b00",
+                "2026-12-06T23:00:00Z",
+                true,
+                "race-1/snapshot-nether-1-race-1-lane-0.tar.zst",
+            ),
+            run("2", "rs-l00-b01", "2026-12-07T01:00:00Z", true, pw),
+            run("2", "rs-l00-b02", "2026-12-07T02:00:00Z", true, ""),
+        ];
+        runs[1]["server_ticks"] = json!(80_000);
+        assert_eq!(case_snapshot(&runs[1]), (pw.to_owned(), Found::Prewall));
+        let f = failures(&runs);
+        let body = f[0]["body"].as_str().unwrap_or("");
+        assert!(
+            body.contains(&format!(
+                "-f start=snapshot -f snapshot={pw} -f exact=true -f goal=race -f cap=15600"
+            )),
+            "{body}"
+        );
+        assert!(
+            body.contains("Resumes `rs-l00-b01`'s own state shortly before its stop"),
+            "{body}"
+        );
+        assert_eq!(f[0]["verify"][0]["exact"], true);
+        assert!(!is_prewall("race-2/snapshot-gear-2-race-2-lane-0.tar.zst"));
     }
 }

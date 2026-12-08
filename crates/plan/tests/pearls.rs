@@ -353,6 +353,107 @@ fn a_stare_at_another_enderman_while_provoking_is_kept_off() {
     );
 }
 
+/// #213: two like weapons, one in hand and one in the main inventory, are a tie the hand wins.
+/// Race 47953082320 lane 0: stone pickaxes of 131 uses in slots 35 and 44 (44 held); the lower
+/// slot won, the number-key swap traded like for like every tick, and no strike went out at an
+/// angry enderman at the mouth for 23,000 ticks.
+#[test]
+fn like_weapons_keep_the_one_in_hand_and_strike() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 50, [o[0] - 0.2, o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    w.inventory.slots.remove(&36);
+    w.inventory.slots.insert(35, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(44, (ItemKind::StonePickaxe, 1));
+    w.held = 8;
+    assert_eq!(pearls::weapon_slot(&w, 0), Some(44));
+    w.ticks = 100;
+    p.step(&w);
+    let acts = p.take_acts();
+    assert_eq!(
+        acts,
+        vec![Act::Attack { entity: 50 }, Act::Swing],
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// #213: an angry enderman at O behind a seal that is over: the mouth is dug open from B before
+/// any fight (race 48115458398 lane 3: the fight cut the reopen every tick and park, seal and
+/// "calm" went round ten times with no dig begun).
+#[test]
+fn a_shut_mouth_is_dug_open_before_the_fight() {
+    let (mut w, b) = built();
+    for c in b.mouth() {
+        set(&mut w, c, BlockKind::Netherrack);
+    }
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 14, [o[0], o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    w.inventory.slots.insert(38, (ItemKind::StonePickaxe, 1));
+    w.ticks = 100;
+    w.session.server_ticks = 100;
+    p.step(&w);
+    p.take_acts();
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "fight: the mouth reopened first"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n.starts_with("burrow reopened: dig")),
+        "{:?} {:?}",
+        notes(&p),
+        p.task
+    );
+    // The open mouth: the fight from B again.
+    for c in b.mouth() {
+        set(&mut w, c, BlockKind::Air);
+    }
+    p.task = plan::Task::Idle;
+    w.ticks = 101;
+    w.session.server_ticks = 101;
+    p.step(&w);
+    assert!(
+        notes(&p).iter().any(|n| n == "fight enderman 14 from B"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// #213: a click the server never answers (a like-for-like swap draws no reply) is resynced
+/// after `CLICK_STALE_TICKS`, so the seal and the strike are not held behind it for good.
+#[test]
+fn an_unanswered_click_is_resynced_in_the_breach() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 53, [o[0] - 0.2, o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    p.pearls.sealed = Some("fight with enderman 53 over 2400 ticks".to_owned());
+    w.click = Some(world::PendingClick {
+        window: 0,
+        slot: 35,
+        state_id: 7,
+        at_tick: 100,
+    });
+    w.ticks = 150;
+    p.step(&w);
+    assert!(!p.take_acts().contains(&Act::Resync), "{:?}", notes(&p));
+    w.ticks = 400;
+    p.step(&w);
+    assert_eq!(p.take_acts().first(), Some(&Act::Resync), "{:?}", notes(&p));
+    assert!(
+        notes(&p).iter().any(|n| n == "resync an unanswered click"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
 #[test]
 fn a_hit_by_an_enderman_seals_the_mouth_from_b() {
     let (mut w, b) = built();
