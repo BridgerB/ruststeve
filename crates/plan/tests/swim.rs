@@ -712,7 +712,9 @@ fn a_source_over_the_head_is_sealed_unless_its_column_ends_in_air() {
         }
         set(&mut w, (8, 65, 8), top);
         wet(&mut w);
-        w.inventory.slots.insert(37, (ItemKind::Cobblestone, 16));
+        // In the held slot: no server here to take a slot change.
+        w.inventory.slots.insert(36, (ItemKind::Cobblestone, 16));
+        w.held = 0;
         let mut e = plan::escape::Escape::new(plan::escape::TrapKind::Water, &w, 0);
         let mut acts = Vec::new();
         for tick in 0..30 {
