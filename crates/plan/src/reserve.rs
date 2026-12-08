@@ -66,6 +66,11 @@ pub struct ReserveState {
     /// fx-ready (#167): the climb reserve holds (`Plan::climb_reserve`), and the times it began.
     pub climbing: bool,
     pub climbs: u32,
+    /// fx-ready (#167): the fewest pickaxe uses seen in the climb (a rise above it is a new
+    /// pickaxe), whether this climb was held on under the open sky, and the climbs that were.
+    pub climb_low: i32,
+    pub climb_sky: bool,
+    pub climb_sky_holds: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -247,8 +252,9 @@ impl Plan {
     /// under rock with no pickaxe makeable, a digging task is held once the pickaxes' uses left
     /// are fewer than the climb up to `climb_to` costs (`climb_digs` a rise): the wood choice
     /// (`Plan::choose`: a log walked to, an explore, stairs up toward the sky or a log) is taken
-    /// instead while a pickaxe still cuts it, until the feet are under the open sky or the
-    /// makings of a pickaxe are held. Race 47924060462's rs-l00-b02 spent its 203 uses on coal
+    /// instead while a pickaxe still cuts it, until the makings of a pickaxe are held, a pickaxe
+    /// comes to hand, or the bot leaves the overworld; out under the open sky it is held on
+    /// (noted once a climb), never ended there short of uses. Race 47924060462's rs-l00-b02 spent its 203 uses on coal
     /// tunnels at y 23, then cut "stairs up toward the log" to y 75 with its last wooden pickaxe
     /// gone at y 57; race 47819125662's 84 bots spent 20% of their rows digging with none.
     /// Every start and end is noted; `reserve.climbs` counts the starts.
@@ -269,23 +275,43 @@ impl Plan {
         let uses = pick_uses(w);
         if self.reserve.climbing {
             let makeable = self.pickaxe_at_hand(w, tick);
-            if !overworld || sky || makeable {
+            let found = uses > self.reserve.climb_low;
+            self.reserve.climb_low = self.reserve.climb_low.min(uses);
+            if !overworld || makeable || found {
                 self.reserve.climbing = false;
                 self.note(
                     tick,
                     "tool reserve: climb out ended".to_owned(),
                     format!(
-                        "at {feet:?}: {}; {uses} uses left",
-                        if sky {
-                            "under the open sky"
-                        } else if makeable {
+                        "at {feet:?}: {}; {uses} uses left{}",
+                        if makeable {
                             "a pickaxe's makings held"
+                        } else if found {
+                            "a pickaxe come to hand"
                         } else {
                             "out of the overworld"
-                        }
+                        },
+                        if sky { ", under the open sky" } else { "" }
                     ),
                 );
                 return None;
+            }
+            // Out under the sky still short: the climb is held on, so the bot is not taken down
+            // again by the next dig with the same few uses (race 47932816346's rs-l01-b02 left
+            // the climb at y 64 with 71 uses and was at y 44 with 27 a thousand ticks later).
+            if sky && !self.reserve.climb_sky && digs(chosen) {
+                self.reserve.climb_sky = true;
+                self.reserve.climb_sky_holds += 1;
+                self.note(
+                    tick,
+                    "tool reserve: climb out held under the sky".to_owned(),
+                    format!(
+                        "at {feet:?}: {uses} uses left, no pickaxe makeable; {} held back until \
+                         the makings are; {} in the run",
+                        chosen.name(),
+                        self.reserve.climb_sky_holds
+                    ),
+                );
             }
         } else {
             let need = rules.climb_digs * (rules.climb_to - feet.1).max(0);
@@ -294,6 +320,8 @@ impl Plan {
             }
             self.reserve.climbing = true;
             self.reserve.climbs += 1;
+            self.reserve.climb_low = uses;
+            self.reserve.climb_sky = false;
             self.note(
                 tick,
                 "tool reserve: climb out for wood".to_owned(),

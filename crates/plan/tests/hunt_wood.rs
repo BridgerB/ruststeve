@@ -323,6 +323,54 @@ fn short_of_the_climb_the_bot_climbs_out_for_wood() {
     assert_eq!(p.reserve.climbs, 1);
 }
 
+/// Out under the sky mid-climb, still short with no makings (race 47932816346's rs-l01-b02 at
+/// y 64 with 71 uses): the hunt's stairs down stay held, the hold noted once, the climb kept.
+#[test]
+fn out_under_the_sky_short_the_climb_is_held_on() {
+    let mut w = world(false);
+    w.inventory.slots.remove(&9);
+    w.inventory.slots.remove(&10);
+    let mut p = planner();
+    p.reserve.climbing = true;
+    p.reserve.climbs = 1;
+    p.reserve.climb_low = 40;
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("tool reserve: climb out held under the sky")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("climb out ended")),
+        "{all:#?}"
+    );
+    assert!(p.reserve.climbing);
+    assert_eq!(p.reserve.climb_sky_holds, 1);
+}
+
+/// A pickaxe come to hand (an iron one picked up) ends the climb, noted.
+#[test]
+fn a_pickaxe_come_to_hand_ends_the_climb() {
+    let mut w = world(false);
+    w.inventory.slots.remove(&9);
+    w.inventory.slots.remove(&10);
+    w.inventory.slots.insert(41, (ItemKind::IronPickaxe, 1));
+    let mut p = planner();
+    p.reserve.climbing = true;
+    p.reserve.climbs = 1;
+    p.reserve.climb_low = 40;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("climb out ended (at (0, 64, 0): a pickaxe come to hand")),
+        "{all:#?}"
+    );
+    assert!(!p.reserve.climbing);
+}
+
 /// With the uses for the climb (an iron pickaxe's 250 more) the reserve holds nothing back.
 #[test]
 fn with_the_uses_for_the_climb_nothing_is_held() {
