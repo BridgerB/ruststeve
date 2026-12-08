@@ -84,11 +84,26 @@ pub fn run(
 /// `run`, with the controller also acting on the world (digs, clicks) each tick: issue 10b's
 /// dig and craft moments, issue 10c's tasks.
 pub fn run_acting(
+    sim: Sim,
+    name: &str,
+    seed: u64,
+    ticks: u64,
+    settle: u64,
+    controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
+) -> Run {
+    run_prepared(sim, name, seed, ticks, settle, |_| {}, controls)
+}
+
+/// `run_acting`, with `prepare` given the bot's world once the opening packets are in and
+/// before the first tick: a case (`bot::case`) puts back what the bot carried into the cut
+/// (its memory, its server-tick count, its stage).
+pub fn run_prepared(
     mut sim: Sim,
     name: &str,
     seed: u64,
     ticks: u64,
     settle: u64,
+    prepare: impl FnOnce(&mut World),
     mut controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
 ) -> Run {
     let mut world = World::new();
@@ -102,6 +117,7 @@ pub fn run_acting(
         }
     }
     deliver(&mut world, &mut sim, first, &mut counts);
+    prepare(&mut world);
     let mut pressed: Option<physics::Controls> = None;
     let mut walk_tick = 0;
     // The settle, as bot::run counts it: physics ticks with the ground loaded and no teleport

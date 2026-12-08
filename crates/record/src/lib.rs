@@ -126,6 +126,19 @@ pub enum Record {
         world: Box<World>,
     },
     Note(String),
+    /// The planner whole, as it stood before its step after `event_index` events (repro-case,
+    /// brain/ruststeve/design/incident-to-regression.md), written on the first planner step at
+    /// or past each `CHECKPOINT_TICKS`: the world folded to `event_index` and this plan make the
+    /// bot's next decisions again exactly (`replay verify --plan`, `replay case`). Added in
+    /// Dec 2026; older files have none. The plan's `#[serde(skip)]` fields (its goals table) are
+    /// put back by the reader.
+    PlanCheckpoint {
+        event_index: u64,
+        server_ticks: u64,
+        plan: Box<plan::Plan>,
+        /// The controls last sent: the shell sends the plan's only when they change.
+        last_controls: Option<physics::Controls>,
+    },
 }
 
 /// Writes a recording. Every record is length-prefixed MessagePack inside one zstd stream; a

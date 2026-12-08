@@ -9,6 +9,8 @@
 
 use record::{EffectRecord, Folder, Record};
 
+pub mod plan_check;
+
 /// What one fold found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
@@ -153,7 +155,8 @@ fn fold(
             Record::Effects(_) => {
                 return Err(format!("record {i}: effects with no event before them"));
             }
-            Record::Header(_) | Record::Note(_) => {}
+            // The planner's checkpoint is `verify --plan`'s (plan_check), not the world's.
+            Record::Header(_) | Record::Note(_) | Record::PlanCheckpoint { .. } => {}
         }
         i += 1;
     }

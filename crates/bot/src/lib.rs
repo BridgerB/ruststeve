@@ -4,6 +4,7 @@
 //! every 50 ms, records every run when asked, and ends with an `Ending`.
 
 pub mod captured;
+pub mod case;
 pub mod devstart;
 pub mod evidence;
 pub mod landings;
@@ -620,6 +621,9 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         p.spikes.geography = end_spikes("config/end.toml");
     }
     // <<< E4
+    // The first plan checkpoint at the first planner step (repro-case): a resumed run's plan is
+    // on record from its start.
+    let mut next_plan_checkpoint: u64 = 0;
     let mut plan_seen: u64 = 0;
     let mut aim_met_at: Option<u64> = None;
     let mut plan_tick_us: Vec<u64> = Vec::new();
@@ -855,6 +859,22 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
                     if let Some(h) = run.world.player.health {
                         min_health_in_script =
                             Some(min_health_in_script.map_or(h, |m: f32| m.min(h)));
+                    }
+                }
+                // The planner whole before this step, once a checkpoint's ticks (repro-case): a
+                // fold to here and this plan make the same decisions again (`replay case`).
+                let ticks_now = run.world.session.server_ticks;
+                if ticks_now >= next_plan_checkpoint
+                    && let Some(r) = &mut run.recorder
+                {
+                    next_plan_checkpoint = (ticks_now / CHECKPOINT_TICKS + 1) * CHECKPOINT_TICKS;
+                    if let Err(err) = r.write(&Record::PlanCheckpoint {
+                        event_index: run.events,
+                        server_ticks: ticks_now,
+                        plan: Box::new(p.clone()),
+                        last_controls,
+                    }) {
+                        eprintln!("bot {name}: plan checkpoint: {err}");
                     }
                 }
                 let t0 = Instant::now();
