@@ -5,12 +5,12 @@ type: reference
 tags: [plan, make, smelting, fuel, needs, spares]
 aliases: [fuel:ticks, smelt rows, burn order, wood covers, log reserve, spares, make_with, gather_now, batch, collect, iron-kit, ingots, furnace row, make-expected-iron]
 status: verified
-lastUpdated: 2026-11-28
+lastUpdated: 2026-12-08
 verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/make.rs#fn resolve_fuel("
   - "ruststeve:crates/plan/src/make.rs#pub fn burn_order() -> Vec<ItemKind> {"
-  - "ruststeve:crates/plan/src/lib.rs#fn keep_batch(&mut self) {"
+  - "ruststeve:crates/plan/src/lib.rs#fn keep_batch(&mut self, w: &World, tick: u64) {"
   - "ruststeve:config/goals.toml#id = \"iron-kit\""
   - "ruststeve:crates/plan/tests/make_differential.rs#fn fuel_smelting_and_spares_choose_what_clojurecraft_chooses() {"
   - "ruststeve:crates/bot/tests/iron.rs#fn from_the_stone_kit_to_the_iron_kit() {"
@@ -29,7 +29,7 @@ Issue 13b. Iron is the first item the planner gets from a furnace: its needs rea
 ## Key files
 - `crates/plan/src/make.rs`: `Need::fuel`, `Act::Smelt`, the generated smelt rows, `burn`, `wood_covers`, `resolve_fuel`, spares (`Planner::keep`), `make_with`, `make_with_wear`.
 - `config/goals.toml`: `furnace`, `ingots`, `iron-pickaxe`, `bucket`, `flint-and-steel`, `iron-kit`; `place-furnace`, `mine-coal`, `mine-iron`, `dig-gravel`, `flint-from-gravel`.
-- `crates/plan/src/lib.rs`: `decide`'s smelt, the batch (`Plan::batch`, `keep_batch`).
+- `crates/plan/src/lib.rs`: `decide`'s smelt, the batch (`Plan::batch`, `keep_batch`). A cut collect keeps only what is still to come (`Smelt::left_batches` takes off the results held since it began, and keeps nothing once all are held), noted "smelt collect kept: N of M": race 48017291753's rs-l00-b09 kept 13 at every cut by the water and waited 23,000 ticks at an empty furnace (#276, `docs/problems/smelt-collect.md`).
 - Tests: `make_differential.rs` (`make-expected-iron.txt`), `crates/bot/tests/iron.rs`.
 
 ## How it works

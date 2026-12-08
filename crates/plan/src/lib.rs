@@ -3525,7 +3525,7 @@ impl Plan {
                 self.acts.push(world::Act::ReleaseUse);
             }
             self.finish_walk();
-            self.keep_batch();
+            self.keep_batch(w, tick);
             let cut = self.task.name();
             self.recover_cut(cut, tick); // recovery (issue 81): a cut walk is not a strike
             let task = match row {
@@ -7056,14 +7056,37 @@ impl Plan {
     }
 
     /// A smelt cut with its batch loaded leaves it to be collected (issue 13b).
-    fn keep_batch(&mut self) {
+    fn keep_batch(&mut self, w: &World, tick: u64) {
         // fx-gear: a fan's loaded parts each, the first now, the rest after it (`fan`).
-        if let Task::Smelt(sm) = &self.task {
-            let mut left = sm.left_batches();
-            if !left.is_empty() {
-                self.batch = Some(left.remove(0));
-                self.fan.left = left;
+        let Task::Smelt(sm) = &self.task else {
+            return;
+        };
+        let mut left = sm.left_batches(w);
+        // fx-stall (#276): a cut collect keeps what is still to come, or nothing once all of it
+        // is held; noted when that is less than the batch it set out for.
+        let shrunk = (sm.collect && sm.fan.is_empty())
+            .then(|| {
+                (
+                    sm.furnace,
+                    sm.result,
+                    sm.count,
+                    left.first().map_or(0, |b| b.2),
+                )
+            })
+            .filter(|(_, _, was, now)| now < was);
+        if let Some((furnace, result, was, now)) = shrunk {
+            self.note(
+                tick,
+                format!("smelt collect kept: {now} of {was} {result:?}"),
+                format!("cut at {furnace:?}; the rest is held"),
+            );
+            if now == 0 {
+                self.batch = None;
             }
+        }
+        if !left.is_empty() {
+            self.batch = Some(left.remove(0));
+            self.fan.left = left;
         }
     }
 

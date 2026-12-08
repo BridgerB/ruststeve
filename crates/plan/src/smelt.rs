@@ -246,11 +246,17 @@ impl Smelt {
         Some(sm)
     }
 
-    /// The batches left in furnaces if the task is cut now: (furnace, result, count).
-    pub fn left_batches(&self) -> Vec<(Cell, ItemKind, i32)> {
+    /// The batches left in furnaces if the task is cut now: (furnace, result, count). A single
+    /// batch leaves only what is still to come: the results taken since the task began are off
+    /// its count (#276: race 48017291753's rs-l00-b09 had its collect of 13 cut by the water
+    /// every 600 ticks and kept as 13 each time though the ingots came out, then waited 23,000
+    /// ticks at an empty furnace for 13 more).
+    pub fn left_batches(&self, w: &World) -> Vec<(Cell, ItemKind, i32)> {
         if self.fan.is_empty() {
-            return if self.loaded() {
-                vec![(self.furnace, self.result, self.count)]
+            let taken = (crate::craft::count(w, self.result) - self.before).max(0);
+            let left = self.count - taken;
+            return if self.loaded() && left > 0 {
+                vec![(self.furnace, self.result, left)]
             } else {
                 Vec::new()
             };

@@ -218,7 +218,7 @@ fn a_fan_loads_each_furnace_then_takes_each_batch() {
     assert_eq!(end, Some(plan::smelt::SmeltStatus::Done));
     // The whole wait was one share's (3 x 200), not the batch's (6 x 200): the test's clock never
     // waited at all, and nothing was left behind.
-    assert!(sm.left_batches().is_empty());
+    assert!(sm.left_batches(&w).is_empty());
 }
 
 /// A fan cut after its first part is loaded leaves that part to be collected.
@@ -235,7 +235,7 @@ fn a_cut_fan_leaves_its_loaded_parts() {
             break;
         }
     }
-    assert_eq!(sm.left_batches(), vec![(A, ItemKind::IronIngot, 3)]);
+    assert_eq!(sm.left_batches(&w), vec![(A, ItemKind::IronIngot, 3)]);
 }
 
 /// config/smelt.toml's `[fan]` is the core's constants.
@@ -252,4 +252,26 @@ fn the_fan_is_config_smelt_toml() {
         fan["min_share"].as_integer(),
         Some(i64::from(plan::smelt::FAN_MIN_SHARE))
     );
+}
+
+/// fx-stall (#276): a collect of 13 cut after 5 came out leaves 8 to come, and none once all 13
+/// are held (race 48017291753's rs-l00-b09 kept 13 at every cut and waited 23,000 ticks at an
+/// empty furnace).
+#[test]
+fn a_cut_collect_leaves_only_what_is_still_to_come() {
+    let mut w = world();
+    let mut sm = plan::smelt::Smelt::collect(&w, A, ItemKind::IronIngot, 13, 0);
+    let mut t = 0;
+    until_open(&mut sm, &w, &mut t, 10).unwrap();
+    w.window = Some(window(8, 1, 0));
+    for _ in 0..5 {
+        t += 1;
+        let _ = sm.step(&w, t);
+    }
+    assert!(sm.loaded(), "the collect waits on the cook");
+    assert_eq!(sm.left_batches(&w), vec![(A, ItemKind::IronIngot, 13)]);
+    w.inventory.slots.insert(20, (ItemKind::IronIngot, 5));
+    assert_eq!(sm.left_batches(&w), vec![(A, ItemKind::IronIngot, 8)]);
+    w.inventory.slots.insert(20, (ItemKind::IronIngot, 13));
+    assert!(sm.left_batches(&w).is_empty());
 }
