@@ -383,6 +383,11 @@ pub fn trail_toward(trail: &[[f64; 3]], feet: [f64; 3], target: Cell) -> Vec<[f6
 /// Chunk columns a spawner search looks for bricks in: 48 blocks, farther is another fortress
 /// (clojurecraft's `corridor-reach`).
 const CORRIDOR_CHUNKS: i32 = 3;
+/// Corridor walks and digs before the floors go first (wall 23): the fresh-seed fortress's
+/// bots that found the spawner nearest first took 4, 14, 15 and 40 (races 47805150428,
+/// 47815232152); the far-stronghold bots made 113 to 181 with none found, their 40th at ticks
+/// 6,920 to 18,680 (races 47766201536, 47775230740, 47797433517). 48 is past the longest find.
+pub const CORRIDOR_FLOOR_WALKS: u32 = 48;
 /// Times a cast out of lava keeps its site to fetch lava from further off (wall 44).
 pub const LAVA_TRIPS: u32 = 2;
 /// Lava sources a fetch asks a scoop route of, nearest first.
@@ -5225,6 +5230,26 @@ impl Plan {
                 return Task::Idle;
             }
         }
+        // fx-nether (fortress-search.md wall 23): a progress invariant on the search's length.
+        // Nearest first, the far-stronghold bots stood on the deck at y 72 by tick 9,000 and
+        // went back down to the pillars' bricks under it (y 33 to 64, always nearer): 40,000
+        // ticks within 30 blocks, the spawners 100 blocks west along the deck (probe
+        // 47837217172). Floors first early, a fresh-seed fortress's bots left the nearest brick
+        // (toward the spawner) for floors the other way (race 47890598322: 0 of 3 against 4 of
+        // 6). So nearest first for the walks a nearest-first search that finds its spawner
+        // takes; past `CORRIDOR_FLOOR_WALKS`, floors first for the rest of the run (a stable
+        // sort: nearest within each).
+        if !self.travel.floors_first && self.travel.corridor_walks >= CORRIDOR_FLOOR_WALKS {
+            self.travel.floors_first = true;
+            self.note(
+                tick,
+                "fortress search: the floors first".to_owned(),
+                format!(
+                    "{} corridor walks and digs, no spawner seen",
+                    self.travel.corridor_walks
+                ),
+            );
+        }
         // No spawner seen: the fortress's corridors, the nearest brick not yet stood near first.
         // gen-g4 (fortress-search.md wall 7): the feet and the walks' ends count as stood near
         // too; trail marks come every 200 ticks, so corridor walks of 0 to 40 ticks left none
@@ -5251,15 +5276,18 @@ impl Plan {
             .corridor_tried
             .retain(|(_, until)| tick < *until);
         let tried = |c: Cell, l: &[(Cell, u64)]| l.iter().any(|(t, _)| *t == c);
-        let bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
+        let mut bricks: Vec<Cell> = world::stage::bricks_near(w, CORRIDOR_CHUNKS)
             .into_iter()
             .filter(|c| {
                 !visited(*c)
                     && !self.refused_now(*c, tick)
                     && !tried(*c, &self.travel.corridor_tried)
             })
-            .take(CANDIDATES_PER_TICK)
             .collect();
+        if self.travel.floors_first {
+            bricks.sort_by_key(|c| !fortress_floor(w, *c));
+        }
+        bricks.truncate(CANDIDATES_PER_TICK);
         for c in &bricks {
             let mut walk = Walk::new(
                 *c,
@@ -5275,11 +5303,13 @@ impl Plan {
                 .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
-                self.note(
-                    tick,
-                    format!("walk the fortress to {c:?}"),
-                    "no spawner seen; a brick not yet stood near".to_owned(),
-                );
+                self.travel.corridor_walks += 1;
+                let why = if self.travel.floors_first && fortress_floor(w, *c) {
+                    "no spawner seen; a floor brick not yet stood near"
+                } else {
+                    "no spawner seen; a brick not yet stood near"
+                };
+                self.note(tick, format!("walk the fortress to {c:?}"), why.to_owned());
                 return Task::Explore(walk);
             }
         }
@@ -5292,6 +5322,7 @@ impl Plan {
                 tick,
             )
         {
+            self.travel.corridor_walks += 1;
             return t;
         }
         // >>> gen-g4: the bricks seen breached, highest first (fortress-search.md wall 5).
@@ -8636,6 +8667,28 @@ fn roofed_below(w: &World, top_y: i32) -> bool {
         .find(|k| !matches!(k, Some(data::BlockKind::Air | data::BlockKind::CaveAir)))
         .flatten();
     climb_to_log(fy, top_y, roof)
+}
+
+/// Whether a nether-brick cell on record is a floor of the fortress (fortress-search.md wall 23):
+/// open on top (`open_brick`), and so are at least two of its four neighbours on the level, as on
+/// a bridge's deck or a corridor's floor (three wide). A pillar's brick has a brick over it. A
+/// roof's rail (bricks between fences, one wide) is no floor: a bot sent to one at
+/// (-175, 68, -240) climbed onto it and stood there 38,000 ticks, its every step off refused
+/// (race 47858444506 b03).
+pub fn fortress_floor(w: &World, (x, y, z): Cell) -> bool {
+    open_brick(w, (x, y, z), false)
+        && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .filter(|(dx, dz)| open_brick(w, (x + dx, y, z + dz), true))
+            .count()
+            >= 2
+}
+
+/// The two cells over `c` pass sight (air, no lava); with `brick`, `c` is itself a nether brick.
+fn open_brick(w: &World, (x, y, z): Cell, brick: bool) -> bool {
+    let at = |y| w.state_at(world::BlockPos::new(x, y, z));
+    (!brick || at(y).and_then(data::block_of_state) == Some(data::BlockKind::NetherBricks))
+        && (1..=2).all(|d| memory::sight::passes(at(y + d)))
 }
 
 fn climb_to_log(feet_y: i32, log_y: i32, roof: Option<data::BlockKind>) -> bool {
