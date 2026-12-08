@@ -772,13 +772,39 @@ fn weapons(w: &World) -> Vec<(i16, ItemKind, f64, i32)> {
 }
 
 /// The weapon to strike with: the hardest-hitting with more than `min` uses left, the most
-/// worn of those first (a sword under `min` is switched at once). `None` with none.
+/// worn of those first (a sword under `min` is switched at once), the one in hand on a tie.
+/// `None` with none.
+///
+/// The hand on a tie: with two stone pickaxes of 131 uses (slots 35 and 44, 44 held) the lower
+/// slot won, its number-key swap traded the two like for like, and the next tick chose 35
+/// again; a swap every tick held the strike and the seal for 23,000 ticks (race 47953082320
+/// lane 0, enderman 53 at 2 off with 34 health, "breach: sealed ... Building" x39).
 pub fn weapon_slot(w: &World, min: i32) -> Option<i16> {
+    let held = 36 + i16::from(w.held);
     weapons(w)
         .into_iter()
         .filter(|(_, _, _, u)| *u > min)
-        .max_by(|a, b| a.2.total_cmp(&b.2).then(b.3.cmp(&a.3)).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| {
+            a.2.total_cmp(&b.2)
+                .then(b.3.cmp(&a.3))
+                .then((a.0 == held).cmp(&(b.0 == held)))
+                .then(b.0.cmp(&a.0))
+        })
         .map(|(s, _, _, _)| s)
+}
+
+/// Whether the weapon in hand is `weapon_slot`'s pick only by the tie to the hand: another slot
+/// holds one of like damage and uses (the swap-loop case of race 47953082320).
+pub fn weapon_tie_kept(w: &World, min: i32) -> bool {
+    let held = 36 + i16::from(w.held);
+    let all = weapons(w);
+    let Some(h) = all.iter().find(|x| x.0 == held && x.3 > min) else {
+        return false;
+    };
+    weapon_slot(w, min) == Some(held)
+        && all
+            .iter()
+            .any(|x| x.0 != held && x.2.total_cmp(&h.2).is_eq() && x.3 == h.3)
 }
 
 /// Uses left on every weapon held, summed.
@@ -1796,6 +1822,14 @@ impl Plan {
             }
             return look(yaw, pitch);
         };
+        if weapon_tie_kept(w, r.weapon_min_uses) {
+            self.pearl_note_once(
+                tick,
+                &format!("tie {id}"),
+                "weapon tie: the one in hand kept".to_owned(),
+                format!("a like weapon in another slot; no swap (fight with enderman {id})"),
+            );
+        }
         if let Some(a) = hold_slot(w, slot) {
             if self.acts.is_empty() {
                 self.acts.push(a);

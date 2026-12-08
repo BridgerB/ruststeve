@@ -353,6 +353,32 @@ fn a_stare_at_another_enderman_while_provoking_is_kept_off() {
     );
 }
 
+/// #213: two like weapons, one in hand and one in the main inventory, are a tie the hand wins.
+/// Race 47953082320 lane 0: stone pickaxes of 131 uses in slots 35 and 44 (44 held); the lower
+/// slot won, the number-key swap traded like for like every tick, and no strike went out at an
+/// angry enderman at the mouth for 23,000 ticks.
+#[test]
+fn like_weapons_keep_the_one_in_hand_and_strike() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    enderman(&mut w, 50, [o[0] - 0.2, o[1], o[2]], true);
+    let mut p = hunter(&mut w, b);
+    w.inventory.slots.remove(&36);
+    w.inventory.slots.insert(35, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(44, (ItemKind::StonePickaxe, 1));
+    w.held = 8;
+    assert_eq!(pearls::weapon_slot(&w, 0), Some(44));
+    w.ticks = 100;
+    p.step(&w);
+    let acts = p.take_acts();
+    assert_eq!(
+        acts,
+        vec![Act::Attack { entity: 50 }, Act::Swing],
+        "{:?}",
+        notes(&p)
+    );
+}
+
 #[test]
 fn a_hit_by_an_enderman_seals_the_mouth_from_b() {
     let (mut w, b) = built();
