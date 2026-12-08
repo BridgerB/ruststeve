@@ -427,6 +427,10 @@ pub struct Escape {
     /// refused (the first noted; the count in the report).
     #[serde(default)]
     pub sealed: u32,
+    /// Water band (race 47846948085): ticks a seal was passed over, the water over the head a
+    /// still pool's source with air straight up (the first noted).
+    #[serde(default)]
+    pub pools: u32,
     /// Ledger notes ("what", "why") for the planner to write and clear.
     #[serde(default)]
     pub notes: Vec<(String, String)>,
@@ -491,6 +495,42 @@ pub fn corner_head(
             let head = (c.0, c.1 + 1, c.2);
             (!full_at(c) && full_at(head) && !holds_back(head, away)).then_some(head)
         })
+}
+
+/// Water band (race 47846948085): `over` is a water source (level 0, so no pour) with air
+/// straight up through the water from the cell under it: a still pool's column, the way out.
+fn still_pool_over(w: &World, over: Cell) -> bool {
+    w.fluid(over.0, over.1, over.2)
+        .is_some_and(|f| f.level == 0)
+        && crate::end::air_straight_up(w, (over.0, over.1 - 1, over.2))
+}
+
+/// Water band (race 47846948085 lane 0, jungle, all four bots for 20,000 ticks): afloat under a
+/// lid over the head (the escape's own seal, water over it so `lift_lid` keeps it), the body can
+/// neither rise nor step: the way out is a water column one cardinal step over, its floor a block
+/// higher than the feet's (deepslate at (-81, -3, -286) beside the feet (-81, -3, -287), the lid at
+/// (-81, -1, -287), water from y -2 up). The step needs the feet a cell up, the lid holds the head
+/// down, so every bank was refused in turn. The block at the feet's level one step toward
+/// `target` is dug when the two cells over it are open: the water over it is the pool the body is
+/// already in. Larger step first, as `waypoint` turns.
+pub fn pinned_step(feet: Cell, target: Cell, full_at: impl Fn(Cell) -> bool) -> Option<Cell> {
+    let (x, y, z) = feet;
+    if !full_at((x, y + 2, z)) {
+        return None;
+    }
+    let (dx, dz) = (target.0 - x, target.2 - z);
+    let along_x = (dx.signum(), 0);
+    let along_z = (0, dz.signum());
+    let order = if dx.abs() >= dz.abs() {
+        [along_x, along_z]
+    } else {
+        [along_z, along_x]
+    };
+    order
+        .into_iter()
+        .filter(|s| *s != (0, 0))
+        .map(|(sx, sz)| (x + sx, y, z + sz))
+        .find(|c| full_at(*c) && !full_at((c.0, c.1 + 1, c.2)) && !full_at((c.0, c.1 + 2, c.2)))
 }
 
 /// Ready-escape wall 2: a cardinal wall beside the feet toward `target`, one cell thick with open
@@ -649,6 +689,7 @@ impl Escape {
             lids: 0,
             rises: 0,
             sealed: 0,
+            pools: 0,
             notes: Vec::new(),
             plant_banks: 0,
             doors: 0,
@@ -864,6 +905,11 @@ impl Escape {
                     })
                     .flatten()
             })
+            .or_else(|| {
+                body.in_water
+                    .then(|| pinned_step((x, y, z), target, |c| full(kind_at(w, c))))
+                    .flatten()
+            })
     }
 
     /// One tick: the controls and the act to send.
@@ -893,9 +939,29 @@ impl Escape {
         // Water pouring down onto the head (a stair cut into an aquifer): put a held block into
         // the cell over the head, so the shaft drains instead of filling (blaze.md wall 11).
         let over = (feet.0, feet.1 + 2, feet.2);
+        // Water band (race 47846948085, jungle): a still pool's source over the head with air
+        // straight up is the way out, not a pour; sealed, it roofed three bots into the pool for
+        // 21,700 ticks. A flowing cell (a pour) or a source under rock (an aquifer) is sealed.
+        let pool = self.kind == TrapKind::Water
+            && body.eye_in_water
+            && is_water(w, over)
+            && SEAL_BLOCKS
+                .iter()
+                .any(|k| crate::held(w).get(k).copied().unwrap_or(0) > 0)
+            && still_pool_over(w, over);
+        if pool {
+            self.pools += 1;
+            if self.pools == 1 {
+                self.notes.push((
+                    format!("escape: no seal under a pool's source at {over:?}"),
+                    format!("air straight up from {feet:?}; the column is the way out"),
+                ));
+            }
+        }
         if self.kind == TrapKind::Water
             && body.eye_in_water
             && is_water(w, over)
+            && !pool
             && self.seals < MAX_SEALS
             && tick.saturating_sub(self.sealed_at) >= SEAL_EVERY_TICKS
             && let Some(item) = SEAL_BLOCKS
@@ -1164,6 +1230,15 @@ impl Escape {
                             ),
                         ));
                     }
+                    // Water band (race 47846948085): the step out from under a lid, each noted.
+                    if pinned_step(feet, target, |c| full(kind_at(w, c))) == Some(cell) {
+                        self.notes.push((
+                            format!("escape: step under a lid dug at {cell:?}"),
+                            format!(
+                                "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}; the head held down"
+                            ),
+                        ));
+                    }
                     self.start_dig(w, cell, tick);
                 }
                 None if self.kind == TrapKind::Water
@@ -1304,6 +1379,36 @@ mod fill_tests {
             lift_lid((22, 37, -99), (21, 38, -101), |_| false, dry),
             None
         );
+    }
+
+    /// Water band (race 47846948085 lane 0 bot 0, `why --at 5000 --blocks -81,-3,-287`): feet in
+    /// water at (-81, -3, -287), water over them at y -2, the seal (cobblestone) at y -1 with
+    /// water over it; south a water column from y -2 up over deepslate at (-81, -3, -286); west
+    /// deepslate at y -3 and y -2. The bank (-82, -2, -282): the step south is dug, never the west
+    /// one (no room over it); with no lid, nothing.
+    #[test]
+    fn a_step_under_a_lid_is_dug_toward_the_bank() {
+        let open = [
+            (-81, -3, -287),
+            (-81, -2, -287),
+            (-81, -2, -286),
+            (-81, -1, -286),
+            (-81, 0, -286),
+        ];
+        let full = |c: Cell| !open.contains(&c);
+        assert_eq!(
+            pinned_step((-81, -3, -287), (-82, -2, -282), full),
+            Some((-81, -3, -286))
+        );
+        // The lid gone: the body rises, nothing to dig.
+        let unlidded = |c: Cell| c != (-81, -1, -287) && full(c);
+        assert_eq!(
+            pinned_step((-81, -3, -287), (-82, -2, -282), unlidded),
+            None
+        );
+        // The column over the step shut: digging it opens no way.
+        let shut = |c: Cell| c == (-81, -1, -286) || full(c);
+        assert_eq!(pinned_step((-81, -3, -287), (-82, -2, -282), shut), None);
     }
 
     /// Issue 172: the lift asks the box 0.6 up free of the water's cells; feet on the floor of
