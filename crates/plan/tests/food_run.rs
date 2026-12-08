@@ -295,10 +295,14 @@ fn boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet() {
     p.ender.home.arrived_at = Some(10);
     p.ender.home.climb_begun = true;
     p.ender.home.climb_from = Some((-6, 64, 0));
-    // Every way up spent here, the first of them refused for good.
+    // The arrival first (its counters start fresh), then every way up spent here, the first of
+    // them refused for good.
+    let _ = p.food_run_task(&w, 100);
     p.surface_tries = 8;
+    p.surface_target = None;
     p.refused.insert((24, 88, 0), (u64::MAX, 3));
-    let t = p.food_run_task(&w, 100);
+    p.events.clear();
+    let t = p.food_run_task(&w, 120);
     let n = notes(&p);
     let Some(Task::Stairs(s)) = t else {
         panic!("{t:?} {n:#?}");
