@@ -111,10 +111,13 @@ fn with_no_rest_that_heals_the_bot_walls_itself_in_first() {
         w.session.server_ticks = t;
         p.step(&w);
         tasks.push(
-            format!("{t}: {:?}", p.task)
-                .chars()
-                .take(160)
-                .collect::<String>(),
+            format!(
+                "{t}: {:?} rows {:?} retry_at {}",
+                p.task, p.dragon.rows, p.retry_at
+            )
+            .chars()
+            .take(160)
+            .collect::<String>(),
         );
     }
     let all = notes(&p);
