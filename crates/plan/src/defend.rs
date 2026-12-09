@@ -184,6 +184,9 @@ pub struct Defend {
     /// (`trial::alarm`): no fight, no cover, away from the spawner past `trial::CLEAR`.
     #[serde(default)]
     pub trial_from: Option<[f64; 3]>,
+    /// #168: dig-ins begun from archers under the danger line, noted "dig in from archers".
+    #[serde(default)]
+    pub archer_dig_ins: u32,
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
@@ -1385,8 +1388,9 @@ impl Defend {
             // >>> 76
             by_bow: false,
             creeper_ranks: 0,
-            trial_from: None, // #168
-            trial_turns: 0,   // #168
+            trial_from: None,  // #168
+            archer_dig_ins: 0, // #168
+            trial_turns: 0,    // #168
             large_dodges: 0,
             // <<< 76
         }
@@ -1656,6 +1660,7 @@ impl Defend {
         rules: &SurvivalRules,
         tick: u64,
         toward: f64,
+        shot_low: bool,
     ) -> Option<(Controls, Option<Act>, DefendStatus)> {
         let fr = crate::footwork::FootRules::compiled().ok()?;
         let s = &fr.swarm;
@@ -1666,7 +1671,9 @@ impl Defend {
             let swarm = crate::footwork::swarm(w, &fr);
             let danger = in_danger(w, rules);
             let near = crate::footwork::melee_near(w, &fr, s.dig_in_within);
-            if !(danger || swarm.is_some()) || near.is_empty() {
+            // #168: `shot_low` (a shooter's line on the body under the danger line) stands for
+            // the melee press.
+            if !(danger || swarm.is_some()) || (near.is_empty() && !shot_low) {
                 return None;
             }
             // A small foe comes down the shaft too: sealed in with it, the bot only lost health
@@ -1704,6 +1711,28 @@ impl Defend {
                     s.depth,
                     s.lava_level,
                 ) {
+                    // #168: a pillar puts the bot higher in an archer's line: refused.
+                    Ok(di)
+                        if shot_low
+                            && near.is_empty()
+                            && matches!(di.phase, crate::dig_in::Phase::Pillar { .. }) =>
+                    {
+                        self.dig_in_failed = true;
+                        self.notes
+                            .push("dig in refused: no shaft here, and a pillar stands in an archer's line".to_owned());
+                        return None;
+                    }
+                    Ok(di) if shot_low && near.is_empty() => {
+                        self.archer_dig_ins += 1;
+                        self.notes.push(format!(
+                            "dig in from archers: {} shooters see the bot, health {:?}: a shaft {} deep, then sealed under {:?}",
+                            crate::cover::shooters(w).len(),
+                            w.player.health,
+                            s.depth,
+                            crate::path::feet_cell(body.pos)
+                        ));
+                        self.dig_in = Some(di);
+                    }
                     Ok(di) => {
                         self.notes.push(format!(
                             "dig in: {} melee foes within {:.0} ({} within {:.0}), health {:?}{}: {} under {:?}",
@@ -2313,9 +2342,15 @@ impl Defend {
         match self.stance {
             Stance::Retreat => {
                 // >>> footwork (75)
+                // #168: under the danger line with a shooter's line on the body, the dig-in
+                // too (a sealed pocket stops arrows); not while leaving a trial chamber.
+                let shot_low = shooter
+                    && self.trial_from.is_none()
+                    && in_danger(w, rules)
+                    && crate::cover::seen_body(w, &crate::cover::shooters(w), body.pos);
                 if !never
-                    && !shooter
-                    && let Some(run) = self.dig_in_step(w, rules, tick, toward)
+                    && (!shooter || shot_low)
+                    && let Some(run) = self.dig_in_step(w, rules, tick, toward, shot_low)
                 {
                     return run;
                 }

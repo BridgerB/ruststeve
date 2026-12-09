@@ -203,3 +203,58 @@ fn after_fire_the_plan_holds_until_healed() {
     w.player.health = Some(r.engage_health);
     assert_eq!(fire_hold::over(&w, r, 0, 100, 150), Some(Over::Healed));
 }
+
+/// #168: shot under the danger line with no melee foe, the retreat digs in (a shaft sealed over
+/// the head stops arrows) instead of stepping between cover cells two archers keep finding. Race
+/// 48334006171 (`414d5da8`, rs-l02-b02's prewall case): rs-l01-b00 and rs-l04-b00 died at 4 to
+/// 9 health, each "retreat to cover" 1 block off with "2 shooters see the bot".
+#[test]
+fn shot_under_the_danger_line_the_retreat_digs_in() {
+    let table = goal_table();
+    let mut w = tunnel(4.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 32));
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let mut seen = Vec::new();
+    for t in 0..4 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        if let Task::Defend(d) = &p.task {
+            seen.extend(d.notes.iter().cloned());
+        }
+    }
+    seen.extend(p.events.iter().map(|e| e.what.clone()));
+    assert!(
+        seen.iter()
+            .any(|n| n.starts_with("dig in from archers: 1 shooters see the bot")),
+        "{seen:#?}"
+    );
+
+    // Over the danger line the retreat is to cover, as before: no dig-in.
+    let mut w = tunnel(12.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 32));
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let mut seen = Vec::new();
+    for t in 0..4 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        if let Task::Defend(d) = &p.task {
+            seen.extend(d.notes.iter().cloned());
+        }
+    }
+    seen.extend(p.events.iter().map(|e| e.what.clone()));
+    assert!(!seen.iter().any(|n| n.contains("dig in")), "{seen:#?}");
+}

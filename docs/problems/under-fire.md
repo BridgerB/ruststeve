@@ -56,3 +56,16 @@ Paired races from race 47626280828's snapshots, 14 bots an arm, cap 36,000:
 - the first head dbe0a342 on the same cold snapshot (47649430534), with no hold: 2 arrow deaths, after 21 retreats to cover in two bots (the second wall above).
 - far-fortress `gear` lane-2: 0 arrow deaths in both arms. Head 6 of 14 past gear, main 1 of 14.
 - cold `gear` lane-4: 0 arrow deaths in both arms, all 14 at gear.
+
+## #168: two archers and low health: dig in
+
+Race 48334006171 (`414d5da8`) resumed rs-l02-b02's prewall case (near-wreck, 8 lanes of 1 bot) and lost 2 of 8 bots to skeleton arrows:
+- rs-l01-b00 was at 4.9 to 8.9 health.
+- rs-l04-b00 was at 4.0 health.
+- Each under-fire retreat walked to a cover cell 1 block off, noted "retreat to cover … 2 shooters see the bot". The two skeletons moved, saw it again and closed in to 3.3, and the next arrow killed it.
+
+**Fix.** A shooter retreat under the danger line, with a shooter's line on the body, takes the swarm's dig-in (`dig_in`: a shaft 3 deep, sealed over the head), because arrows do not reach a sealed pocket. It holds there for the dig-in's bound, eating when hungry.
+- A pillar (where no shaft is safe) is refused, since it raises the bot into the archers' line.
+- A retreat out of a trial chamber is left alone.
+
+The dig-in is noted "dig in from archers" and counted in `Defend::archer_dig_ins`. Test: `crates/plan/tests/under_fire.rs`.
