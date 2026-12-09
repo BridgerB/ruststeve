@@ -125,6 +125,44 @@ fn a_route_climbs_a_ladder_shaft_and_the_walk_gets_out() {
     assert!(said.iter().any(|s| s == "walk: route climbs"), "{said:?}");
 }
 
+/// Fortress-search wall 28 (#264): a vine hanging over a long drop is no node (a body that lets
+/// go slides off its foot); one whose foot is within `HANG_DROP` of the ground is.
+#[test]
+fn a_vine_over_a_long_drop_is_never_hung_on() {
+    let mut w = shaft();
+    // A ceiling at y 80 and weeping vines down from it to y 75: the ground (y 63) 11 under the
+    // foot, as the lava sea under race 48308691157's vine.
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (12, 80, 12),
+        state: state(BlockKind::Netherrack),
+    }));
+    for y in 75..=79 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (12, y, 12),
+            state: state(BlockKind::WeepingVinesPlant),
+        }));
+    }
+    let mut cells = Cells::new(&w).wading();
+    assert!(cells.climbable((12, 77, 12)));
+    assert!(
+        !cells.hangable((12, 77, 12)),
+        "the ground 11 under the foot"
+    );
+    // The refusal is counted, for the walk's note.
+    assert_eq!(cells.hang_refused(), 1);
+    // Down to y 66: the ground 2 under the foot (cells 65 and 64 open, 63 stone): a node.
+    for y in 66..=74 {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (12, y, 12),
+            state: state(BlockKind::WeepingVinesPlant),
+        }));
+    }
+    let mut cells = Cells::new(&w).wading();
+    assert!(cells.hangable((12, 77, 12)), "the ground within HANG_DROP");
+    // The shaft's ladder stands on the stone: still a node.
+    assert!(cells.hangable((8, 60, 8)));
+}
+
 #[test]
 fn a_partial_route_never_stops_hung_on_a_climb() {
     // The shaft's ladder runs on up into the open air to y 70, toward a goal out of reach: the
