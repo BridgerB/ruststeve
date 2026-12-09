@@ -290,7 +290,7 @@ fn snapshot_stage(asset: &str) -> Option<Stage> {
 }
 
 /// The snapshot from before the wall for `bot`, which reached `reached` on `lane`: its own
-/// prewall snapshot (repro-snap: the lane's rolling capture from 1,200 to 3,600 ticks before its
+/// prewall snapshot (repro-snap: the lane's rolling capture from 1,200 to 2,400 ticks before its
 /// stop, with its plan, progress and seeds, resumed with `exact=true`), else the lane's
 /// snapshot of that stage (taken by the lane's first bot to reach it, the same world), else the
 /// snapshot the lane started from when the bot got no further than it, else `spawn` for a spawn
