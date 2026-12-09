@@ -412,3 +412,6 @@ Take #176 (drowned at ready) from fx-stall's queue: it reproduces 3/8 on main (r
 **Open asks in ASK.txt:** the 4:15 PM "next item?" is answered by #176. The #203 2:30 AM options are moot (no repro).
 
 READY TO MOVE
+
+## HANDOFF (fx-combat, Dec 9, 3:34 PM, on cc-cloud)
+Setup done on cloud. BASE race 48415979376 (main bbb945e5, #176 case) still in progress; wake-after armed. Next: read drowned-at-ready k/8 from its release (`gh release download race-48415979376 -p 'batches-*'` into /workspace/scratch). 0/8: comment non-repro on #176, keep open. Else fix per the earlier handoff above (air swim-back budget, escape into water) in a worktree under /workspace/wt. Other refs unchanged.
