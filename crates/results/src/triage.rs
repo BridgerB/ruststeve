@@ -284,18 +284,27 @@ fn snapshot_stage(asset: &str) -> Option<Stage> {
         .and_then(Stage::from_name)
 }
 
-/// The snapshot from before the wall for a bot that reached `reached` on `lane`: the lane's
+/// The snapshot from before the wall for `bot`, which reached `reached` on `lane`: its own
+/// prewall snapshot (repro-snap: the lane's rolling capture from 1,200 to 3,600 ticks before its
+/// stop, with its plan, progress and seeds, resumed with `exact=true`), else the lane's
 /// snapshot of that stage (taken by the lane's first bot to reach it, the same world), else the
 /// snapshot the lane started from when the bot got no further than it, else `spawn` for a spawn
 /// start that got no stage past in_world; empty when none was kept.
 fn pre_wall(
     run: &str,
+    bot: &str,
     lane: u32,
     start: &str,
     reached: Option<Stage>,
     from: &LaneStart,
     assets: &[String],
 ) -> String {
+    // >>> prewall (repro-snap)
+    let prewall = format!("snapshot-prewall-{bot}-");
+    if let Some(a) = assets.iter().find(|a| a.starts_with(&prewall)) {
+        return format!("race-{run}/{a}");
+    }
+    // <<< prewall
     let suffix = format!("-lane-{lane}.tar.zst");
     if let Some(s) = reached {
         let prefix = format!("snapshot-{}-{run}-", s.name());
@@ -355,7 +364,15 @@ pub fn triage(
                 reached: row.stage_reached.map_or("none", Stage::name).to_owned(),
                 server_ticks: row.server_ticks,
                 task,
-                snapshot: pre_wall(run, b.lane, &b.start, row.stage_reached, &from, assets),
+                snapshot: pre_wall(
+                    run,
+                    &row.bot,
+                    b.lane,
+                    &b.start,
+                    row.stage_reached,
+                    &from,
+                    assets,
+                ),
                 stuck,
                 case,
             });
@@ -597,6 +614,7 @@ mod tests {
             "snapshot-nether-9-race-9-lane-0.tar.zst".to_owned(),
             "snapshot-nether-9-race-9-lane-10.tar.zst".to_owned(),
             "snapshot-stuck-rs-l00-b01-9-race-9-lane-0.tar.zst".to_owned(),
+            "snapshot-prewall-rs-l00-b01-9-race-9-lane-0.tar.zst".to_owned(),
         ];
         let t = triage("9", &batches, &lanes, &assets);
         assert_eq!((t.runs, t.wins), (4, 1), "the cut run is not counted");
@@ -608,6 +626,11 @@ mod tests {
         assert_eq!(
             top.cases[0].snapshot,
             "race-9/snapshot-nether-9-race-9-lane-0.tar.zst"
+        );
+        // A bot with its own prewall snapshot is named by it, before the lane's stage snapshot.
+        assert_eq!(
+            top.cases[1].snapshot,
+            "race-9/snapshot-prewall-rs-l00-b01-9-race-9-lane-0.tar.zst"
         );
         assert_eq!(
             top.cases[1].stuck,
@@ -630,11 +653,27 @@ mod tests {
             snapshot: "race-1/snapshot-fortress-1-race-1-lane-2.tar.zst".to_owned(),
         };
         assert_eq!(
-            pre_wall("9", 0, "snapshot", Some(Stage::Fortress), &from, &[]),
+            pre_wall(
+                "9",
+                "rs-l00-b00",
+                0,
+                "snapshot",
+                Some(Stage::Fortress),
+                &from,
+                &[]
+            ),
             from.snapshot
         );
         assert_eq!(
-            pre_wall("9", 0, "snapshot", Some(Stage::Spawner), &from, &[]),
+            pre_wall(
+                "9",
+                "rs-l00-b00",
+                0,
+                "snapshot",
+                Some(Stage::Spawner),
+                &from,
+                &[]
+            ),
             ""
         );
     }

@@ -48,6 +48,7 @@ fn the_bot_joins_the_model_and_walks() {
         eyes: None,
         seed: Some(1), // >>> lane seed (gen): a fixed seed, so the run is reproducible
         resume: None,  // exact resume (repro-snap): a fresh run
+        roll: None,    // prewall (repro-snap): no rolling captures
         progress: None,
     })
     .unwrap();

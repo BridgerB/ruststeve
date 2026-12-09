@@ -40,6 +40,10 @@ pub struct Snap {
     /// snapshot can be resumed exactly.
     #[serde(default)]
     pub exact: bool,
+    /// A prewall snapshot's bot's stop tick (`kind = "prewall"`): a verify race's cap is the
+    /// stop less this snapshot's ticks, and some more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_ticks: Option<u64>,
     // <<< exact resume
     /// What the bot held, by item name (issue 16a: a snapshot's food is read without unpacking).
     #[serde(default)]
@@ -191,6 +195,33 @@ pub fn read_eyes(path: &Path) -> Result<plan::eyes::Kept, String> {
     }))
 }
 
+// >>> prewall (repro-snap)
+/// A directory tree hard-linked (copied where a link cannot be made), leaving out the server's
+/// `session.lock`: a prewall snapshot shares its rolling capture's world files on the runner's
+/// disk, and the capture's later removal leaves them whole.
+pub fn link_dir(from: &Path, to: &Path) -> Result<u64, String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let mut n = 0;
+    for entry in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name();
+        if name == "session.lock" {
+            continue;
+        }
+        let (src, dst) = (entry.path(), to.join(&name));
+        if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            n += link_dir(&src, &dst)?;
+        } else {
+            if std::fs::hard_link(&src, &dst).is_err() {
+                std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", src.display()))?;
+            }
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+// <<< prewall
+
 /// Copy a directory tree, leaving out the server's `session.lock` (held while it runs).
 pub fn copy_dir(from: &Path, to: &Path) -> Result<u64, String> {
     std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
@@ -298,6 +329,7 @@ mod tests {
             lane_seed: Some("12345".to_owned()),
             loot_seed: Some(4_712_300),
             exact: true,
+            stop_ticks: Some(52_000),
             items: [("cooked_beef".to_owned(), 6)].into_iter().collect(),
         };
         let text = toml::to_string(&s).expect("toml");
