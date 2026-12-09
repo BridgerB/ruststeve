@@ -1833,9 +1833,16 @@ impl Plan {
                         tick,
                         format!("enderman {id} parked: the mouth sealed"),
                         format!(
-                            "out of reach {} ticks, {:.1} off; {} angry; sealed {} ticks",
+                            "out of reach {} ticks, {:.1} off; it at ({:.2}, {:.2}, {:.2}), the bot at ({:.2}, {:.2}, {:.2}), O {:?}; eye to box {reach:.2}, line to the torso clear {clear}; {} angry; sealed {} ticks",
                             r.parked_ticks,
                             s.dist,
+                            s.pos[0],
+                            s.pos[1],
+                            s.pos[2],
+                            pos[0],
+                            pos[1],
+                            pos[2],
+                            b.o,
                             angry.len(),
                             r.parked_seal_ticks
                         ),
