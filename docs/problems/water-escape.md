@@ -71,11 +71,27 @@ With cause 3's fix on (race 47701700122, the #176 gear snapshot, 482d0c70), bots
 
 **After those fixes** (race 47718759350, 214ce38a, the same snapshot): no bot drowned (main 3 of 8). But bot 0 ran escape for 24,000 ticks to `no-progress`. It was under a roof that held a swamp back, and the guard fired early at full air. It swam one cell to air ("air: swim back to the air at …" 1,493 times, "head out of the water" 2,260 times) and let go. Then the escape took the body back under the roof. **Fix (79bed9e8):** the early trigger skips a roof holding water back. Short air or a drown hit still fire the guard, with the swim back first. The seal test checks both. Bot 2 lived but stayed on the flooded floor of bot 7's cave, with banks refused, to `no-progress`. That is a cause-1 wall (no bank in reach), not a drowning.
 
+## Cause 5: boxed under a river bed, no bank, notch or swim to air (issue 172, prewall case)
+
+The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fresh-127632163573961027), resumed exactly, 1 bot a lane, cap 6,000. It stops 8 of 8 (races 48183115369 and 48188180475, every lane the same). Stairs up from y 12 met the sand bed of a river at y 50 to 53 and were boxed by falling sand (33700 to 33840). The escape dug the sand out of the wall four times (33920 to 34000) and cut (191, 53, 36), and the river's water came down the cut. The escape sealed the cell over the head, (191, 54, 36), with cobblestone, and fallen sand filled the feet's own cell. From 34120 the bot stood in that sand at (191.3, 52.0, 36.5), the head in water. The sunk-to bank (190, 50, 36) is under a sand floor. It was refused, then the trail reads "no bank or notch from (191, 52, 36)" every 20 ticks to the cap, and the body never moved. The `why` grid (probe 48208203176, tick 34400): dirt west, north and south of the feet; sand west, north and south of the head; cobblestone at (192, 52, 36) beside the feet; water from (192, 53, 36) up to the river. Every way out holds water back, so the escape's rule against digging such a cell refused them all. No bank is in reach. A notch needs a dry cell, and the air search walks only water and air, so it found nothing.
+
+**Fix:** with no target after the search, and no swim to air from the feet, the water escape digs a full cell beside the feet if the cell over it is water open straight up to the air (`escape::water_door`), turns to it, and swims up that column (the shut-overhead route or the rise). Holding water back is no bar here: the body is in the water already. At most `MAX_WATER_DOORS` (4) per escape. Each firing is noted "escape: water door dug at …" (the escape's `water_doors` counts them).
+
+## Cause 6: the swim back pressed into a side too low for the box, on a ladder (issue 172, the exact case)
+
+`cases/172-water-ladder`: in a flooded ladder shaft at (96, 10..11, 69), the air guard's route to air was one cell across, to (96, 10, 70) (air over it at (96, 11, 70)), with stone at (96, 12, 70). The body's box is 1.8 high. From feet at 10.97 its top met that stone, and `route_controls` pressed forward into the side. On a ladder a press climbs, so the feet rose to 11.19 into the ladder's cell (96, 11, 69). The route search walks only water and air, so from there it found no route, and the guard dug up at (96, 13, 69) (cobblestone). The body sank, found the route again, and the dig was let go. This flipped every 20 ticks from 31,360, air about 100, to the cap: "no progress for 4800 ticks" in escape (main, probe 48241532007).
+
+**Fix:** a route step across into a cell whose cell two over is shut, with the feet more than `LOW_SIDE_SLACK` (0.15) over its floor (`end::low_side`), is taken from the floor. The jump and the press are let go and the body sinks, then steps across. Noted once a route, "air: sink to the floor before the step to …" (`drown_sinks` counts them). Unit test `low_side_tests::a_side_shut_over_its_head_is_stepped_into_from_the_floor`.
+
+**On the exact case** (probe 48247250702; the case's ledger now carries the planner's notes): it passes ("alive and moving 6000 ticks past the stop", at 41,980), and its status is now `passes`. The sink fired 6 times at (96, 10, 70) from 31,637 to 31,753. After the sixth, the body stepped across at 18 air, swam the tunnel to (96, 10, 75), and the escape ended "out of the water" at 31,860. The air ran low (18) before the step took; no drown hit landed.
+
 ## Tests
 
 - `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`, `under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave` (the air falling a point a tick under water), `on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up`.
 - `plan::escape` unit tests: `a_roof_two_over_the_water_is_the_lifts_lid`, `feet_on_the_floor_of_water_a_cell_deep_are_under_the_lift`.
 - `bot/tests/escape.rs`, in the sim: `water_a_cell_deep_under_a_roof_is_climbed_out_of`, `shut_over_the_eye_the_air_beside_is_swum_to`. The ordinary walker climbs out of still source water a cell deep before any trap fires, so the rise is tested on the escape itself: `plan/tests/water_escape.rs`, `flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank` (water at level 3, as lane 5 bot 2 had).
+
+- `plan/tests/water_escape.rs`: `boxed_under_a_river_digs_a_door_into_its_column_and_swims_up` (cause 5, the case's shape), `a_water_door_needs_water_open_to_the_air_over_it`.
 
 ## Evidence
 
@@ -97,3 +113,16 @@ With cause 3's fix on (race 47701700122, the #176 gear snapshot, 482d0c70), bots
 - **The jungle gear drop (5 to 2)** is in bots where no new path fired. Jungle bots 2, 3, 6 and 7 never ran the guard and never noted a rise or a lid. Their code paths are main's, so the drop is the world's chance (two mob deaths and a skeleton among them), not this change.
 
 **The next wall** (cold, fix arm, bot 2): the guard, early at full air, dug up through a column of water, at (4, 16, 9), then (4, 18, 9), then (4, 19, 9). Each dig opened onto more water, and the bot drowned digging under water off the ground. Main's guard digs the same way, only at 99 air. The fix for this belongs in the guard: a way back down the stairs the bot came by, or a seal, instead of a dig into water. It is not done here.
+
+**Cause 5, the #172 prewall case** (race 48169953347's `snapshot-prewall-rs-l00-b00`, seed fresh-127632163573961027, exact resume, 1 bot a lane). Before: `race-fx172-before` (f79a88af, main with the repro-snap race tools). After: `wip-fx172-a` (ac775096, the same tree plus this fix).
+
+| arm | runs | cap | stopped in escape at (191, 52, 36) | escape stalls | water doors dug | at the cap |
+|---|---|---|---|---|---|---|
+| before | 48214740192, 48222594921 | 6,000 | **8 / 8** | 13 | 0 | all 8 still in the hole |
+| after | 48212643631 | 6,000 | 0 / 4 | 0 | 4 | 4 alive: surface y 60 to 69, stairs y 32 |
+| after | 48219999988, 48225833935 | 9,000 | **0 / 8** | 0 | 7 | 7 alive and moving at 40,160 to 40,180 (6,000 past the stop at 34,120); 1 dead |
+
+- The new path fired in 11 of the 12 after lanes ("escape: water door dug at (192, 52, 36)", once a lane). The twelfth (48219999988 lane 2) turned its stairs at z 31, never met the box, and swam out on main's paths.
+- The dead bot (48225833935 lane 1) dug the door at 34,600, swam up the column to the river at y 63 at night, and was killed there by two zombies at 35,620. That is past this wall: a fight in water at night, not an escape stall. It falls short of "6,000 ticks past the stop alive", so this change is Part of #172.
+- Tests: probe 48212639735 on wip-fx172-a, plan suite 1306 of 1306, both new tests pass.
+- The issue's exact case `cases/172-water-ladder` (race 48148969598 rs-l01-b01) did not flip with the water door alone (probe 48238904587: stopped at 36,160 in escape). It is cause 6, below.

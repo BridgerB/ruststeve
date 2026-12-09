@@ -929,6 +929,8 @@ pub fn run_observed(
     let mut progress = crate::progress::Progress::new(goal_items);
     let mut last_snap: Option<observe::Snapshot> = None;
     let mut ledger: Vec<String> = Vec::new();
+    // The planner's notes too: a fix's firings are counted in the case's ledger (issue 172).
+    let mut notes_seen = 0u64;
     let mut outcome: Option<Outcome> = None;
     let mut ticks = 0u64;
     let run = crate::lockstep::run_prepared(
@@ -1003,6 +1005,12 @@ pub fn run_observed(
             observe(w.session.server_ticks, w, &plan);
             let c = plan.step(w);
             ledger.extend(plan.take_records().into_iter().map(line));
+            ledger.extend(
+                plan.events_since(notes_seen)
+                    .iter()
+                    .map(|e| format!("{:>6} note  {} ({})", e.tick, e.what, e.why)),
+            );
+            notes_seen = plan.event_count;
             let now = w.session.server_ticks;
             // Where the bot is, every minute, for the reader of a case that stops.
             if t % 1_200 == 0 {
