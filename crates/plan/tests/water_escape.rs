@@ -204,3 +204,40 @@ fn a_water_door_needs_water_open_to_the_air_over_it() {
     // No water over any side: none.
     assert_eq!(water_door((8, 52, 8), full, |_| false, |_| true), None);
 }
+
+/// Issue 173 (race 48259709703 lane 1, a prewall case): a stone cell at the surface of a cave
+/// pool, water on every side, the pool's shores all within `SWIM_FROM`. The island swim looked
+/// only 10 to 32 out, found nothing, and the bot stood on its island 24,000 ticks. Here the
+/// island is (8, 63, 8) in a pool of radius 4 at y 63, the shore a ring of stone round it with
+/// air over, and rock from y 64 to 66 past 5 blocks: no footing farther out.
+#[test]
+fn an_island_in_a_small_pool_swims_to_the_near_shore() {
+    let mut w = world([8.5, 64.0, 8.5]);
+    for dx in -33..=33 {
+        for dz in -33..=33 {
+            let d = dx * dx + dz * dz;
+            let (x, z) = (8 + dx, 8 + dz);
+            if d <= 16 && (dx, dz) != (0, 0) {
+                set(&mut w, (x, 63, z), water(0));
+            } else if d > 25 && d <= 33 * 33 {
+                for y in 64..=66 {
+                    set(&mut w, (x, y, z), state(BlockKind::Stone));
+                }
+            }
+        }
+    }
+    let joined = plan::escape::dry_joined(&w, (8, 64, 8), plan::escape::SWIM_FROM);
+    assert_eq!(joined.len(), 1, "{joined:?}");
+    let e = Escape::swim(&w, 0).expect("a near shore to swim to");
+    let t = e.target.expect("a target");
+    let d = (t.0 - 8).pow(2) + (t.2 - 8).pow(2);
+    assert!(d > 16 && d <= 25 && t.1 == 64, "{t:?}");
+    assert!(e.near_shore);
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what.starts_with("escape: swim to a near shore at")),
+        "{:?}",
+        e.notes
+    );
+}

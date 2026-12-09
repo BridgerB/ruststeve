@@ -8628,8 +8628,12 @@ impl Plan {
         // Marooned (every walk failed, water beside the feet): swim to a far shore
         // (docs/problems/iron-kit.md wall 24).
         if std::mem::take(&mut self.maroon)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(mut e) = escape::Escape::swim(w, tick)
         {
+            // Issue 173: the swim's own notes (a near shore taken).
+            for (what, because) in std::mem::take(&mut e.notes) {
+                self.note(tick, what, because);
+            }
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
@@ -8712,8 +8716,12 @@ impl Plan {
         // No walk off at all with water beside the feet: swim (a relocation after boxed stairs
         // on a lake shore never armed `maroon`, which walk failures set: wall 26).
         if wet(w, &body)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(mut e) = escape::Escape::swim(w, tick)
         {
+            // Issue 173: the swim's own notes (a near shore taken).
+            for (what, because) in std::mem::take(&mut e.notes) {
+                self.note(tick, what, because);
+            }
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }

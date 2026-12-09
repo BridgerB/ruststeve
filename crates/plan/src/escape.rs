@@ -415,6 +415,9 @@ pub struct Escape {
     /// with no bank, notch or swim to air (each noted).
     #[serde(default)]
     pub water_doors: u32,
+    /// Issue 173: a swim off an island to a near shore, no shore past `SWIM_FROM` in reach.
+    #[serde(default)]
+    pub near_shore: bool,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -683,6 +686,32 @@ fn surface(w: &World, (x, y, z): Cell) -> i32 {
         .unwrap_or(y)
 }
 
+/// Issue 173: the standable dry cells a walk reaches from `feet` without water, a step at a time
+/// (cardinal, a cell up or down), within `r` on the plane: the feet's own island.
+pub fn dry_joined(w: &World, feet: Cell, r: i32) -> std::collections::BTreeSet<Cell> {
+    let mut c = Cells::new(w);
+    let dry = |c: &mut Cells, cell: Cell| {
+        !is_water(w, cell) && !is_water(w, (cell.0, cell.1 + 1, cell.2)) && c.standable(cell)
+    };
+    let mut seen = std::collections::BTreeSet::from([feet]);
+    let mut queue = vec![feet];
+    while let Some((x, y, z)) = queue.pop() {
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            for dy in -1..=1 {
+                let n = (x + dx, y + dy, z + dz);
+                if (n.0 - feet.0).pow(2) + (n.2 - feet.2).pow(2) > r * r || seen.contains(&n) {
+                    continue;
+                }
+                if dry(&mut c, n) {
+                    seen.insert(n);
+                    queue.push(n);
+                }
+            }
+        }
+    }
+    seen
+}
+
 /// Cells within `r` on the plane, nearest first, at heights `ys`.
 fn around((x, _, z): Cell, r: i32, ys: std::ops::RangeInclusive<i32>) -> Vec<Cell> {
     let mut v: Vec<Cell> = (-r..=r)
@@ -727,6 +756,7 @@ impl Escape {
             doors: 0,
             sinks: 0,
             water_doors: 0,
+            near_shore: false,
         }
     }
 
@@ -740,7 +770,32 @@ impl Escape {
             .into_iter()
             .filter(|(x, _, z)| (x - feet.0).pow(2) + (z - feet.2).pow(2) >= SWIM_FROM * SWIM_FROM)
             .collect();
-        e.target = Some(e.footing(w, cells)?);
+        let far = e.footing(w, cells);
+        // Issue 173: a cave pool's shores are all within `SWIM_FROM`. Its island cell had no
+        // swim at all, and the bot stood on it 24,000 ticks (race 48259709703 lane 1: a stone
+        // cell at (125, 44, 403) in a pool, every walk and stair refused for the water). The
+        // nearest dry footing not joined to the feet by a dry walk is swum to instead.
+        let target = match far {
+            Some(t) => t,
+            None => {
+                let joined = dry_joined(w, feet, SWIM_FROM);
+                let near: Vec<Cell> = around(feet, SWIM_FROM, feet.1 - 3..=feet.1 + 2)
+                    .into_iter()
+                    .filter(|c| !joined.contains(c))
+                    .collect();
+                let t = e.footing(w, near)?;
+                e.near_shore = true;
+                e.notes.push((
+                    format!("escape: swim to a near shore at {t:?}"),
+                    format!(
+                        "no shore {SWIM_FROM} to {SWIM_TO} out from {feet:?}; {} dry cells joined to the feet",
+                        joined.len()
+                    ),
+                ));
+                t
+            }
+        };
+        e.target = Some(target);
         Some(e)
     }
 
