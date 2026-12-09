@@ -259,7 +259,10 @@ fn a_case_cut_at_a_plan_checkpoint_reads_back_and_runs() {
     c.write(&dir).unwrap();
     let back = Case::read(&dir).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
-    assert!(back.meta == c.meta && back.world == c.world && back.plan == c.plan);
+    assert!(back.meta == c.meta, "meta");
+    assert!(back.world == c.world, "world");
+    assert!(back.known == c.known, "known");
+    assert!(back.plan == record::as_recorded(&c.plan).unwrap(), "plan");
     let ran = case::run(&back, &table(), std::collections::BTreeMap::new());
     assert!(!ran.ledger.is_empty() || ran.ticks > 0, "{ran:?}");
     println!("{:?} after {} ticks", ran.outcome, ran.ticks);

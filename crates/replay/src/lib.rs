@@ -292,6 +292,9 @@ pub enum At {
     Ticks(u64),
     /// After this many events.
     Event(u64),
+    /// Just after the tick that brings the world's own tick count (`World::ticks`) to this: the
+    /// world the planner stepped on at that tick.
+    WorldTicks(u64),
 }
 
 /// Fold a recording to a moment, from the last checkpoint at or before it: the folder there and
@@ -300,6 +303,7 @@ pub fn fold_to(records: &[Record], at: At) -> Result<(Folder, Vec<String>), Stri
     let reached = |f: &Folder| match at {
         At::Ticks(t) => f.world.session.server_ticks >= t,
         At::Event(n) => f.events >= n,
+        At::WorldTicks(t) => f.world.ticks >= t,
     };
     let mut folder = Folder::new();
     let mut start = 0;
@@ -313,6 +317,7 @@ pub fn fold_to(records: &[Record], at: At) -> Result<(Folder, Vec<String>), Stri
             let before = match at {
                 At::Ticks(t) => *server_ticks <= t,
                 At::Event(n) => *event_index <= n,
+                At::WorldTicks(t) => world.ticks <= t,
             };
             if before {
                 folder = Folder::from_checkpoint((**world).clone(), *event_index);

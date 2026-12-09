@@ -108,10 +108,23 @@ fn is_respawn(e: &EventRecord) -> bool {
 /// checkpoint at or past `from` server ticks. `table` is put back into each recorded plan of a
 /// goal aim (its `#[serde(skip)]`). Stops after `max_steps` steps when given.
 pub fn verify_plan(
+    next: impl FnMut() -> Result<Option<Record>, String>,
+    table: Option<Arc<plan::make::Table>>,
+    from: u64,
+    max_steps: Option<u64>,
+) -> Result<PlanReport, String> {
+    verify_plan_observed(next, table, from, max_steps, &mut |_, _| false)
+}
+
+/// `verify_plan`, with the world and the stepped plan shown to `observe` before each step; it
+/// stops there when `observe` says so (`replay parity --decide` takes the recording's own plan
+/// and world at a step this way).
+pub fn verify_plan_observed(
     mut next: impl FnMut() -> Result<Option<Record>, String>,
     table: Option<Arc<plan::make::Table>>,
     from: u64,
     max_steps: Option<u64>,
+    observe: &mut dyn FnMut(&world::World, &Plan) -> bool,
 ) -> Result<PlanReport, String> {
     let rearm = |p: &mut Plan| {
         if p.aim.is_goal() {
@@ -177,6 +190,9 @@ pub fn verify_plan(
                     s.plan
                         .revived(folder.world.session.server_ticks, &killer, s.deaths);
                 } else if due && !packet {
+                    if observe(&folder.world, &s.plan) {
+                        break;
+                    }
                     made = s.step(&folder.world);
                     due = false;
                     report.steps += 1;
@@ -208,20 +224,39 @@ pub fn verify_plan(
             }
             Record::Note(n) => got.notes.push(n),
             Record::PlanCheckpoint {
-                mut plan,
-                server_ticks,
-                ..
+                plan, server_ticks, ..
             } => {
                 report.checkpoints += 1;
+                // Both as a recording on disk carries them: skipped caches and per-tick fields
+                // reset (a checkpoint read from a file has them reset; one still in memory not).
+                let mut plan = match record::as_recorded(&*plan) {
+                    Ok(p) => Box::new(p),
+                    Err(e) => return Err(format!("the plan checkpoint does not encode: {e}")),
+                };
                 rearm(&mut plan);
-                let mut ours = s.plan.clone();
-                ours.records.clear();
+                let mut ours = match record::as_recorded(&s.plan) {
+                    Ok(p) => p,
+                    Err(e) => return Err(format!("the stepped plan does not encode: {e}")),
+                };
+                rearm(&mut ours);
                 if ours != *plan {
                     report.checkpoint_mismatches += 1;
                     report.first_at.get_or_insert(server_ticks);
+                    let diffs = differing_fields(&ours, &plan);
+                    let names: Vec<&str> = diffs.iter().map(|d| d.0.as_str()).collect();
                     report.say(format!(
-                        "the plan stepped here differs from the plan checkpoint at {server_ticks} ticks"
+                        "the plan stepped here differs from the plan checkpoint at {server_ticks} ticks in {}",
+                        names.join(", ")
                     ));
+                    if report.checkpoint_mismatches == 1 {
+                        for (name, stepped, recorded) in &diffs {
+                            report.say(format!(
+                                "  {name}: stepped {}\n  {name}: recorded {}",
+                                clip(stepped),
+                                clip(recorded)
+                            ));
+                        }
+                    }
                     s.plan = *plan;
                 }
             }
@@ -240,6 +275,52 @@ pub fn verify_plan(
 }
 
 /// The killer as the bot's shell words it (`bot::killer`): the key and the killer's name.
+/// The top-level fields whose values differ between two plans, with each side's pretty `Debug`
+/// of that field (a field starts on a line indented four spaces), so a checkpoint mismatch says
+/// where and how.
+pub fn differing_fields<T: std::fmt::Debug>(a: &T, b: &T) -> Vec<(String, String, String)> {
+    fn fields<T: std::fmt::Debug>(p: &T) -> Vec<(String, String)> {
+        let text = format!("{p:#?}");
+        let mut out: Vec<(String, String)> = Vec::new();
+        for line in text.lines() {
+            let top = line.strip_prefix("    ").filter(|r| !r.starts_with(' '));
+            match top.and_then(|r| r.split_once(':')) {
+                Some((name, _)) => out.push((name.to_owned(), line.trim().to_owned())),
+                None => {
+                    if let Some(last) = out.last_mut() {
+                        last.1.push(' ');
+                        last.1.push_str(line.trim());
+                    }
+                }
+            }
+        }
+        out
+    }
+    let (fa, fb) = (fields(a), fields(b));
+    let mut diffs: Vec<(String, String, String)> = fa
+        .iter()
+        .zip(fb.iter())
+        .filter(|(x, y)| x != y)
+        .map(|(x, y)| (x.0.clone(), x.1.clone(), y.1.clone()))
+        .collect();
+    if fa.len() != fb.len() {
+        diffs.push((
+            format!("({} fields against {})", fa.len(), fb.len()),
+            String::new(),
+            String::new(),
+        ));
+    }
+    diffs
+}
+
+/// At most 1,500 characters of a field's `Debug`, for the report.
+pub fn clip(s: &str) -> String {
+    match s.char_indices().nth(1500) {
+        Some((i, _)) => format!("{} ...", &s[..i]),
+        None => s.to_owned(),
+    }
+}
+
 fn killer(d: &protocol::nbt::Death) -> String {
     match (&d.key, &d.by) {
         (Some(k), Some(by)) => format!("{k} {by}"),

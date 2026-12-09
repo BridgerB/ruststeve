@@ -242,6 +242,16 @@ impl Recording {
     }
 }
 
+/// A value as a recording carries it: written and read back in the recording's own encoding, so
+/// its `serde(skip)` fields fall to their defaults (`replay verify --plan` compares a stepped plan
+/// with a plan checkpoint this way, and no skipped cache or per-tick field counts as a difference).
+pub fn as_recorded<T: serde::Serialize + serde::de::DeserializeOwned>(
+    value: &T,
+) -> Result<T, String> {
+    let bytes = rmp_serde::to_vec_named(value).map_err(|e| e.to_string())?;
+    rmp_serde::from_slice(&bytes).map_err(|e| e.to_string())
+}
+
 /// Refuse a recording from another commit unless forced: a recording folded with newer code
 /// drifts, because the bot's own choices move it (the handoff's lesson 4.5).
 pub fn check_commit(header: &Header, own: &str, force: bool) -> Result<(), String> {

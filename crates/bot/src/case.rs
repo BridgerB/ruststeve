@@ -12,6 +12,10 @@
 //!   bot's memory of that moment).
 //! - `plan.rsw`: the planner whole, from the recording's `PlanCheckpoint` (none in recordings
 //!   before Dec 2026: a fresh plan is cut instead, and the case says so).
+//! - `bot.rsw` (`Known`): what else the bot knew at the cut and the planner reads: the entities
+//!   it had seen, its tools' wear, its player state (attributes, saturation, air). Put back as the
+//!   run begins; the sim does not move the entities or wear the tools, so these are the cut's
+//!   (`replay parity` names what the run's world still lacks). Absent in older cases.
 //!
 //! A case passes when the bot gets past the stop: a stage above the case's, or alive at the stop
 //! tick plus `pass_ticks` without dying or idling `idle_limit` ticks. A case not yet fixed is
@@ -20,7 +24,8 @@
 //!
 //! The sim counts only where the parity table covers the mechanic
 //! (brain/ruststeve/decisions/measurement-rules.md): mobs are listed, never summoned unless the
-//! case asks, and items carry no damage. The live case (a snapshot raced 8 times) stays the
+//! case asks; the entities the bot knew are put back but stand still; tools carry the cut's wear,
+//! which the model does not add to; other players are not played, only the blocks they changed. The live case (a snapshot raced 8 times) stays the
 //! judge where the sim does not reach.
 
 use std::collections::BTreeMap;
@@ -92,6 +97,12 @@ pub struct Start {
     /// The overworld's time of day, when the bot knew it.
     #[serde(default)]
     pub day_time: Option<i64>,
+    /// Saturation and air as the bot knew them (the planner reads both: the sprint budget, the
+    /// water escape); `None` in a case cut before they were kept, or when the server never said.
+    #[serde(default)]
+    pub saturation: Option<f32>,
+    #[serde(default)]
+    pub air: Option<i32>,
     pub inventory: Vec<Slot>,
     #[serde(default)]
     pub entities: Vec<Seen>,
@@ -135,6 +146,15 @@ pub struct Meta {
     /// The cut: the server tick and event the plan was checkpointed at.
     pub at: u64,
     pub event_index: u64,
+    /// The world's own tick count at the cut (`World::ticks`, since the join): the planner times
+    /// its tasks by it, so a plan put back on a world counting from 0 waits out its tasks' clocks
+    /// for ever (the first case's scoop never timed out). 0 in a case cut before it was kept.
+    #[serde(default)]
+    pub world_ticks: u64,
+    /// The tick seed at the cut (`World::seed`): the run's seeds go on from it as the recording's
+    /// did, so the planner's draws match. `None` in a case cut before it was kept.
+    #[serde(default)]
+    pub tick_seed: Option<u64>,
     /// The plan is the recording's own (`PlanCheckpoint`); false: a fresh one of `aim`.
     pub plan_recorded: bool,
     pub aim: String,
@@ -145,6 +165,9 @@ pub struct Meta {
     pub expect: Expect,
 }
 
+/// A block another changed after the cut: (the bot's world tick, x, y, z, state).
+pub type Later = (u64, i32, i32, i32, u32);
+
 /// `world.rsw`: the server's side.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CaseWorld {
@@ -152,6 +175,18 @@ pub struct CaseWorld {
     pub columns: Vec<Column>,
     /// Block changes the server sent over those columns since each was sent: (x, y, z, state).
     pub changes: Vec<(i32, i32, i32, u32)>,
+    /// Blocks others changed after the cut (`later_changes`), set in the sim as the bot's world
+    /// tick reaches each: (world tick, x, y, z, state). Empty in older cases.
+    #[serde(default)]
+    pub later: Vec<Later>,
+}
+
+/// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Known {
+    pub entities: BTreeMap<i32, world::Entity>,
+    pub wear: BTreeMap<i16, protocol::slot::Wear>,
+    pub player: world::Player,
 }
 
 /// A case in memory.
@@ -161,6 +196,7 @@ pub struct Case {
     pub world: CaseWorld,
     pub memory: memory::Memory,
     pub plan: Plan,
+    pub known: Option<Known>,
 }
 
 /// What `cut` is asked.
@@ -204,7 +240,12 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             (f.events, Plan::new(c.aim), false)
         }
     };
-    let (folder, _) = replay_fold(records, event_index)?;
+    let (folder, next) = replay_fold(records, event_index)?;
+    let later = later_changes(
+        &records[next..],
+        Folder::from_checkpoint(folder.world.clone(), folder.events),
+        c.expect.stop_tick,
+    )?;
     let w = &folder.world;
     let body = w.body.ok_or("no body at the cut")?;
     let dimension = w
@@ -272,6 +313,8 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         held: w.held,
         stage: w.stage_reached.map(|s| s.name().to_owned()),
         day_time: w.day_time(),
+        saturation: w.player.saturation,
+        air: w.player.air,
         inventory,
         entities,
     };
@@ -288,6 +331,8 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             },
             at: w.session.server_ticks,
             event_index,
+            world_ticks: w.ticks,
+            tick_seed: Some(w.seed),
             plan_recorded,
             aim: plan.aim.name().to_owned(),
             summon: false,
@@ -298,14 +343,20 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             format_version: FORMAT_VERSION,
             columns,
             changes,
+            later,
         },
         memory: w.memory.clone(),
         plan,
+        known: Some(Known {
+            entities: w.entities.clone(),
+            wear: w.inventory.wear.clone(),
+            player: w.player.clone(),
+        }),
     })
 }
 
 /// The world folded to `event_index` events, from the last world checkpoint at or before it.
-fn replay_fold(records: &[Record], event_index: u64) -> Result<(Folder, ()), String> {
+fn replay_fold(records: &[Record], event_index: u64) -> Result<(Folder, usize), String> {
     fold_by(
         records,
         |f| f.events >= event_index,
@@ -314,7 +365,7 @@ fn replay_fold(records: &[Record], event_index: u64) -> Result<(Folder, ()), Str
 }
 
 /// The world folded to the first event at or past `ticks`.
-fn fold_ticks(records: &[Record], ticks: u64) -> Result<(Folder, ()), String> {
+fn fold_ticks(records: &[Record], ticks: u64) -> Result<(Folder, usize), String> {
     fold_by(
         records,
         |f| f.world.session.server_ticks >= ticks,
@@ -326,7 +377,7 @@ fn fold_by(
     records: &[Record],
     reached: impl Fn(&Folder) -> bool,
     before: impl Fn(u64, u64) -> bool,
-) -> Result<(Folder, ()), String> {
+) -> Result<(Folder, usize), String> {
     let mut folder = Folder::new();
     let mut start = 0;
     for (i, rec) in records.iter().enumerate() {
@@ -345,6 +396,7 @@ fn fold_by(
             }
         }
     }
+    let mut at = start;
     for rec in &records[start..] {
         if reached(&folder) {
             break;
@@ -352,8 +404,67 @@ fn fold_by(
         if let Record::Event(e) = rec {
             folder.step(e)?;
         }
+        at += 1;
     }
-    Ok((folder, ()))
+    Ok((folder, at))
+}
+
+/// The blocks others changed after the cut, up to the stop: each block update the server sent
+/// that the bot's own acts did not make (not a cell it dug, nor one beside a cell it used an
+/// item on) and that is no fluid running (the sim runs the fluids), with the bot's world tick it
+/// came at. In a lane of several bots, another bot's dig is part of the world the bot met (the
+/// first case's choice turned on an ore another bot dug 90 ticks after the cut).
+fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Vec<Later>, String> {
+    use std::collections::BTreeSet;
+    let fluid = |s: Option<u32>| {
+        s.and_then(data::block_of_state)
+            .is_some_and(|k| matches!(k, data::BlockKind::Water | data::BlockKind::Lava))
+    };
+    let mut own: BTreeSet<(i32, i32, i32)> = BTreeSet::new();
+    let mut out = Vec::new();
+    for rec in records {
+        if folder.world.session.server_ticks > stop {
+            break;
+        }
+        let Record::Event(e) = rec else {
+            continue;
+        };
+        match e {
+            record::EventRecord::Act(world::Act::Dig { pos, .. }) => {
+                own.insert((pos.x, pos.y, pos.z));
+            }
+            record::EventRecord::Act(world::Act::UseOn { pos, .. }) => {
+                for (dx, dy, dz) in [
+                    (0, 0, 0),
+                    (1, 0, 0),
+                    (-1, 0, 0),
+                    (0, 1, 0),
+                    (0, -1, 0),
+                    (0, 0, 1),
+                    (0, 0, -1),
+                ] {
+                    own.insert((pos.x + dx, pos.y + dy, pos.z + dz));
+                }
+            }
+            record::EventRecord::Packet { state, id, body } => {
+                let changes = match protocol::decode(*state, *id, body) {
+                    Ok(protocol::S2c::BlockUpdate { pos, state }) => vec![(pos, state)],
+                    Ok(protocol::S2c::SectionBlocksUpdate { changes }) => changes,
+                    _ => Vec::new(),
+                };
+                for ((x, y, z), s) in changes {
+                    let old = folder.world.state_at(world::BlockPos::new(x, y, z));
+                    if own.contains(&(x, y, z)) || old == Some(s) || fluid(old) || fluid(Some(s)) {
+                        continue;
+                    }
+                    out.push((folder.world.ticks, x, y, z, s));
+                }
+            }
+            _ => {}
+        }
+        folder.step(e)?;
+    }
+    Ok(out)
 }
 
 impl Case {
@@ -364,7 +475,11 @@ impl Case {
         std::fs::write(dir.join("case.toml"), text).map_err(|e| e.to_string())?;
         results::write(&dir.join("world.rsw"), &self.world)?;
         results::write(&dir.join("memory.rsw"), &self.memory)?;
-        results::write(&dir.join("plan.rsw"), &self.plan)
+        results::write(&dir.join("plan.rsw"), &self.plan)?;
+        match &self.known {
+            Some(k) => results::write(&dir.join("bot.rsw"), k),
+            None => Ok(()),
+        }
     }
 
     pub fn read(dir: &Path) -> Result<Self, String> {
@@ -383,11 +498,18 @@ impl Case {
         let mut memory: memory::Memory = results::read(&dir.join("memory.rsw"))?;
         memory.reindex();
         let plan = results::read(&dir.join("plan.rsw"))?;
+        let bot = dir.join("bot.rsw");
+        let known = if bot.exists() {
+            Some(results::read(&bot)?)
+        } else {
+            None
+        };
         Ok(Self {
             meta,
             world,
             memory,
             plan,
+            known,
         })
     }
 
@@ -481,9 +603,37 @@ fn line(r: plan::TaskRecord) -> String {
 /// Run a case in the lockstep sim: the model world, the kit by slot, the bot's memory and plan
 /// put back after the join, the planner stepped every tick, judged by `[expect]`.
 pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<String, i32>) -> Ran {
+    run_observed(case, table, goal_items, &mut |_, _, _| {})
+}
+
+/// `run`, with the bot's world shown to `observe` each planner tick before the plan steps (by
+/// server tick): `replay parity` sets it beside the recording's own world at the same tick.
+pub fn run_observed(
+    case: &Case,
+    table: &Arc<plan::make::Table>,
+    goal_items: BTreeMap<String, i32>,
+    observe: &mut dyn FnMut(u64, &World, &Plan),
+) -> Ran {
     let m = &case.meta;
+    // The view reaches every column the case holds: the bot held them all at the cut, and a
+    // column it never gets is a cell it knows nothing of (the first case's choice turned on it).
+    let (bx, bz) = (
+        (m.start.pos[0].floor() as i32) >> 4,
+        (m.start.pos[2].floor() as i32) >> 4,
+    );
+    let reach = case
+        .world
+        .columns
+        .iter()
+        .map(|c| (c.x - bx).abs().max((c.z - bz).abs()))
+        .max()
+        .unwrap_or(0);
+    let config = Config {
+        view_distance: CONFIG.view_distance.max(reach),
+        ..CONFIG
+    };
     let mut sim = Sim::new(
-        CONFIG,
+        config,
         match case.model() {
             Ok(w) => w,
             Err(e) => {
@@ -512,6 +662,12 @@ pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<Str
     sim.survival.held = m.start.held;
     sim.health = m.start.health;
     sim.survival.life.food = m.start.food;
+    if let Some(s) = m.start.saturation {
+        sim.survival.life.saturation = s;
+    }
+    if let Some(a) = m.start.air {
+        sim.survival.life.air = a;
+    }
     if let Some(t) = m.start.day_time {
         sim.day_time = t;
     }
@@ -522,12 +678,21 @@ pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<Str
             }
         }
     }
-    sim.wake_fluids();
+    // No `wake_fluids`: the columns are the server's settled state, and a server ticks a fluid
+    // only once a neighbour changes. Waking every fluid ran flows the server never ran (the
+    // first case saw lava spread into a cell the recording held as air, 52 blocks off, and the
+    // planner's choice turn on it); the sim still ticks the fluids the run's own changes wake.
     let mut plan = case.plan.clone();
     rearm(&mut plan, table);
     let stage = m.start.stage.clone();
     let memory = case.memory.clone();
     let at = m.at;
+    let world_ticks = m.world_ticks;
+    let tick_seed = m.tick_seed;
+    let known = case.known.clone();
+    let mut later = case.world.later.iter().peekable();
+    let (saturation, air, yaw, pitch) =
+        (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
     let window = m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks;
     let mut progress = crate::progress::Progress::new(goal_items);
     let mut last_snap: Option<observe::Snapshot> = None;
@@ -540,16 +705,63 @@ pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<Str
         m.source.seed,
         window,
         20,
-        |w| {
-            w.memory = memory;
-            w.session.server_ticks = at;
-            w.stage_reached = stage.as_deref().and_then(world::Stage::from_name);
+        crate::lockstep::Hooks {
+            prepare: |w: &mut World| {
+                w.memory = memory;
+                // Sightings in the settle are stamped near the cut, not at the sim's tick 0.
+                w.session.server_ticks = at;
+                w.stage_reached = stage.as_deref().and_then(world::Stage::from_name);
+            },
+            begin: |w: &mut World| {
+                // The clocks as the recording's next planner step saw them (the server tick moves
+                // only with the server's time packets, each 20 ticks).
+                w.session.server_ticks = at;
+                w.ticks = w.ticks.max(world_ticks + 1);
+                if saturation.is_some() {
+                    w.player.saturation = saturation;
+                }
+                if air.is_some() {
+                    w.player.air = air;
+                }
+                w.player.yaw = yaw;
+                w.player.pitch = pitch;
+                if let Some(k) = known {
+                    // The sim's own ids and place stand; the rest is what the bot knew.
+                    let (id, pos) = (w.player.entity_id, w.player.pos);
+                    w.player = k.player;
+                    w.player.entity_id = id;
+                    w.player.pos = pos;
+                    w.inventory.wear = k.wear;
+                    for (eid, e) in k.entities {
+                        w.entities.entry(eid).or_insert(e);
+                    }
+                }
+                tick_seed
+            },
+            between: |sim: &mut Sim, w: &World| {
+                let mut out = Vec::new();
+                while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
+                    out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
+                }
+                out
+            },
         },
         |w, t| {
             ticks = t;
+            observe(w.session.server_ticks, w, &plan);
             let c = plan.step(w);
             ledger.extend(plan.take_records().into_iter().map(line));
             let now = w.session.server_ticks;
+            // Where the bot is, every minute, for the reader of a case that stops.
+            if t % 1_200 == 0 {
+                ledger.push(format!(
+                    "{now:>6} at    {:?} task {} health {:?} air {:?}",
+                    w.body.map(|b| b.pos),
+                    plan.task.name(),
+                    w.player.health,
+                    w.player.air
+                ));
+            }
             let mut snap = observe::snapshot(w);
             let facts = last_snap
                 .as_ref()
