@@ -493,11 +493,11 @@ fn a_far_table_does_not_end_the_climb_out() {
         }));
         w.look_round();
         let mut p = planner();
+        // The hunt's wood walks spent (as rs-l02-b03's were): no walk tries the table and
+        // refuses it, so it stays remembered near.
+        p.reserve.hunt_wood_walks = 1_000;
         let _ = p.step(&w);
         let _ = p.step(&w);
-        // The hunt refuses the table it cannot walk to, for a while; once the refusal is over
-        // (and the next choice made), the table is remembered near again: the climb holds.
-        p.refused.clear();
         p.task = plan::Task::Idle;
         let _ = p.step(&w);
         let _ = p.step(&w);
