@@ -131,11 +131,13 @@ fn the_nether_kit_makes_pickaxes_and_a_table() {
 }
 
 /// Blaze wall 19: a bot that left its table still makes a pickaxe from a log and sticks, or from
-/// two logs; sticks alone, or three planks, make no table.
+/// two logs; sticks alone, or three planks, make no table. A plank over the table's four makes no
+/// sticks alone, a pair does (ready-wood.md wall 8).
 #[test]
 fn held_wood_makes_the_table_and_the_sticks() {
     assert!(plan::wood_makes(23, 0, 1));
-    assert!(plan::wood_makes(0, 1, 1));
+    assert!(!plan::wood_makes(0, 1, 1), "a table and a lone plank");
+    assert!(plan::wood_makes(0, 2, 1));
     assert!(plan::wood_makes(0, 0, 2));
     assert!(!plan::wood_makes(0, 0, 1), "a table and no sticks");
     assert!(!plan::wood_makes(24, 0, 0), "sticks make no table");

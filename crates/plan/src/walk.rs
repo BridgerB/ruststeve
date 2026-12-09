@@ -204,6 +204,9 @@ pub struct More {
     pub sneak_ticks: u64,
     #[serde(default)]
     pub sneak_said: bool,
+    /// Whether this walk noted climbable cells refused over a long drop (fortress-search wall 28).
+    #[serde(default)]
+    pub hang_said: bool,
     /// This tick's move was step by step (a bridge laid, a sneak at an edge): it keeps walking,
     /// and the pace gate says why (`sprint::Step`, issue 56). Cleared each tick.
     #[serde(default)]
@@ -522,6 +525,18 @@ impl Walk {
         }
         let mut r = path::plan_over(cells, path::feet_cell(pos), &self.goal, nodes, weight);
         self.expanded += u64::from(r.expanded);
+        // Fortress-search wall 28 (#264): a climb over a long drop is no node; said once a walk.
+        if r.hang_refused > 0 && !self.more.hang_said {
+            self.more.hang_said = true;
+            self.more.said.push((
+                "walk: no hold on a climb over a drop".to_owned(),
+                format!(
+                    "{} climbable cells with no floor within {} under their foot; the route goes round",
+                    r.hang_refused,
+                    path::HANG_DROP
+                ),
+            ));
+        }
         // 72b: a route lays no more ladders than are held (the search does not count them):
         // one that would is searched again with none.
         let ladders = r.kinds.iter().filter(|k| **k == MoveKind::Ladder).count();
