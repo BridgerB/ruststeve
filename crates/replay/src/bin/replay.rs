@@ -722,6 +722,13 @@ fn case(
         radius,
     };
     let mut case = bot::case::cut(&header, &records, &c)?;
+    // The bot's progress watcher from its prewall snapshot (the capture's: its places and items).
+    if let Some(d) = flags.get("--prewall") {
+        let p = Path::new(d).join("progress.rsw");
+        if p.exists() {
+            case.progress = Some(results::snapshot::read_rsw(&p)?);
+        }
+    }
     // The race's no-progress cap (config/race.toml), or the stretch from the checkpoint cut to the
     // stop when that is shorter (the cut is inside the bot's idle stretch); never 0.
     case.meta.expect.idle_limit = idle.unwrap_or_else(|| default_idle(stop, case.meta.at));
