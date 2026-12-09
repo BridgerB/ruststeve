@@ -149,6 +149,10 @@ pub struct Stairs {
     /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
     #[serde(default)]
     pub floor_turns: u32,
+    /// fx-ready (#167, ready-wood.md wall 9): floor blocks swapped from the pack into the
+    /// hotbar for stairs up (`hotbar_floor`), counted.
+    #[serde(default)]
+    pub hotbar_swaps: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -245,6 +249,40 @@ pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8
         return Err(format!("{NO_FLOOR} {floor:?} and no block in the hotbar"));
     }
     Ok(lays)
+}
+
+/// Floor blocks a staircase up swaps into the hotbar at most (`hotbar_floor`).
+pub const HOTBAR_SWAPS: u32 = 3;
+
+/// fx-ready (#167, ready-wood.md wall 9): with no floor block in the hotbar, one of
+/// `FLOOR_ITEMS` in the main inventory is swapped into the hotbar's last slot in one click
+/// (mode 2, button 8: the number key over the slot), never through the cursor, which stalled
+/// (ready-climb.md wall 1; race 48301308775: 64 cobbled deepslate on the cursor 1,600 ticks).
+/// Race 48222665856's rs-l02-b03 laid stairs up from y -5 to a ledge at y 23 with its hotbar
+/// cobblestone, then stood boxed there to the cap with 64 cobbled deepslate and 64 dirt in the
+/// pack, 8 of 8 on main. `None` with one in the hotbar, none in the pack, a window open, a
+/// click in flight or something on the cursor.
+pub fn hotbar_floor(w: &World) -> Option<Act> {
+    if floor_item(w).is_some()
+        || w.window.is_some()
+        || w.click.is_some()
+        || w.inventory.carried.is_some()
+    {
+        return None;
+    }
+    let slot = FLOOR_ITEMS.iter().find_map(|i| {
+        (9i16..=35).find(|s| {
+            w.inventory
+                .slots
+                .get(s)
+                .is_some_and(|(k, n)| k == i && *n > 0)
+        })
+    })?;
+    Some(Act::Click {
+        slot,
+        button: 8,
+        mode: 2,
+    })
 }
 
 /// What a plain stair up lays its floor with (fx-ready, ready-climb.md wall 1): the tunnel's
@@ -490,6 +528,7 @@ impl Stairs {
             chained: 0,
             floors: 0,
             floor_turns: 0,
+            hotbar_swaps: 0,
         }
     }
 
@@ -874,6 +913,17 @@ impl Stairs {
                         Err(_) if self.stairs > 0 => (still, None, StairsStatus::Done),
                         Err(f) => (still, None, StairsStatus::Failed(f)),
                     };
+                }
+                // fx-ready (wall 9): a floor block from the pack into the hotbar first.
+                if self.up && self.hotbar_swaps > 0 && w.click.is_some() {
+                    return (still, None, StairsStatus::Running);
+                }
+                if self.up
+                    && self.hotbar_swaps < HOTBAR_SWAPS
+                    && let Some(act) = hotbar_floor(w)
+                {
+                    self.hotbar_swaps += 1;
+                    return (still, Some(act), StairsStatus::Running);
                 }
                 let before = self.refusals.len();
                 match self.plan(feet, w) {

@@ -515,3 +515,37 @@ fn a_far_table_does_not_end_the_climb_out() {
         );
     }
 }
+
+/// fx-ready (#167, ready-wood.md wall 9): a stair up from (0, 64, 0) on flat stone needs its
+/// floor laid. With the cobblestone in the pack only, it is first swapped into the hotbar's last
+/// slot in one click (mode 2, button 8), never through the cursor, counted; with it in the
+/// hotbar already, no swap. Race 48222665856's rs-l02-b03 stood boxed on a ledge at y 23 with 64
+/// cobbled deepslate in the pack, its hotbar cobblestone spent on the climb, 8 of 8 on main.
+#[test]
+fn a_stair_up_swaps_a_floor_block_into_the_hotbar() {
+    for in_pack in [true, false] {
+        let mut w = world(false);
+        if in_pack {
+            w.inventory.slots.remove(&40);
+            w.inventory.slots.insert(20, (ItemKind::Cobblestone, 32));
+        }
+        let mut st = plan::stairs::Stairs::up((1, 0), 0);
+        let (_, act, status) = st.step(&w, 1);
+        assert_eq!(
+            status,
+            plan::stairs::StairsStatus::Running,
+            "{:#?}",
+            st.refusals
+        );
+        let swap = matches!(
+            act,
+            Some(world::Act::Click {
+                slot: 20,
+                button: 8,
+                mode: 2
+            })
+        );
+        assert_eq!(swap, in_pack, "{act:?}");
+        assert_eq!(st.hotbar_swaps, u32::from(in_pack));
+    }
+}
