@@ -9093,14 +9093,9 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
-    let turned = match st.floor_turns {
+    match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
-    };
-    // fx-ready (#167, ready-wood.md wall 9): floors taken from the pack, none in the hotbar.
-    match st.pack_floors {
-        0 => turned,
-        n => format!("{turned} ({n} floors from the pack)"),
     }
 }
 

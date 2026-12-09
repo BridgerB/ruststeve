@@ -149,10 +149,6 @@ pub struct Stairs {
     /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
     #[serde(default)]
     pub floor_turns: u32,
-    /// fx-ready (#167, ready-wood.md wall 9): stairs up whose floor came from the pack
-    /// (`pack_floor`), counted for the ledger.
-    #[serde(default)]
-    pub pack_floors: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -245,26 +241,10 @@ pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8
             "{NO_FLOOR} {floor:?} and fluid where one would be laid"
         ));
     }
-    if floor_item(w).is_none() && !pack_floor(w) {
+    if floor_item(w).is_none() {
         return Err(format!("{NO_FLOOR} {floor:?} and no block in the hotbar"));
     }
     Ok(lays)
-}
-
-/// Main-inventory slots a plain stair up's floor may be taken from the pack with: the swap
-/// through the cursor stalled only with the pack near full (`FLOOR_ITEMS`).
-pub const PACK_FLOOR_FREE: usize = 3;
-
-/// fx-ready (#167, ready-wood.md wall 9): with no floor block in the hotbar, one of `LAY_ITEMS`
-/// in the pack lays a plain stair up's floor when `PACK_FLOOR_FREE` main slots are free. Race
-/// 48222665856's rs-l02-b03 held 64 cobbled deepslate, 54 cobblestone and 64 dirt in the pack
-/// with 6 slots free, and its one way up off a ledge at y 23 was refused "no block in the
-/// hotbar" in every one of 264 boxed stairs, 8 of 8 on main.
-pub fn pack_floor(w: &World) -> bool {
-    let free = (9i16..=44)
-        .filter(|s| !w.inventory.slots.contains_key(s))
-        .count();
-    lay_item(w).is_some() && free >= PACK_FLOOR_FREE
 }
 
 /// What a plain stair up lays its floor with (fx-ready, ready-climb.md wall 1): the tunnel's
@@ -510,7 +490,6 @@ impl Stairs {
             chained: 0,
             floors: 0,
             floor_turns: 0,
-            pack_floors: 0,
         }
     }
 
@@ -659,9 +638,6 @@ impl Stairs {
                 None if self.up && open(kind(w, floor)) => match floor_lays(w, feet, to) {
                     Ok(lays) => {
                         self.floors += 1;
-                        if floor_item(w).is_none() {
-                            self.pack_floors += 1;
-                        }
                         return Ok(StairStage::Lay {
                             lays,
                             cells,
