@@ -1932,3 +1932,85 @@ fn no_nether_portal_known_the_overworld_one_scaled_by_eight() {
     );
     assert_eq!(home::portal_scaled(&w, (8, 64, 8)), Some((22, 64, -21)));
 }
+
+/// Wall 24 (docs/problems/fortress-search.md; #215, race 48140663006): the overworld portal faces
+/// rock south and a pit north whose floor is a block down; out of the portal over the drop, not
+/// stood in it to the cap.
+#[test]
+fn out_of_a_portal_facing_a_pit_the_way_home_steps_down_into_it() {
+    let mut w = world(
+        home::OVERWORLD,
+        0,
+        column(BlockKind::Stone, 6),
+        [8.5, 40.0, 8.5],
+    );
+    kit(&mut w);
+    for y in 40..=42 {
+        set(&mut w, (8, y, 8), BlockKind::NetherPortal);
+        set(&mut w, (9, y, 8), BlockKind::NetherPortal);
+        set(&mut w, (7, y, 8), BlockKind::Obsidian);
+        set(&mut w, (10, y, 8), BlockKind::Obsidian);
+    }
+    set(&mut w, (8, 39, 8), BlockKind::Obsidian);
+    for y in 39..=41 {
+        set(&mut w, (8, y, 7), BlockKind::Air);
+    }
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = racer();
+    run(&mut p, &mut w, 100, 3);
+    assert!(
+        noted(&p, "home: out of the portal to (8, 39, 7)"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// Wall 25 (#215, race 48151366480): five stairs up from the portal the bot stood in a cave
+/// pocket, air over the head (no ceiling within 8) and round it on every side, more than
+/// `stairs::ROCK_FROM` from where the climb began; every heading refused as a cave and the bot
+/// idled 24,000 ticks. The climb begins again at the feet, its refused ways up forgotten.
+#[test]
+fn boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet() {
+    let mut w = world(
+        home::OVERWORLD,
+        0,
+        column(BlockKind::Stone, 16),
+        [8.5, 40.0, 8.5],
+    );
+    kit(&mut w);
+    for c in [
+        (8, 40, 8),
+        (8, 41, 8),
+        (9, 41, 8),
+        (7, 41, 8),
+        (8, 41, 9),
+        (8, 41, 7),
+    ] {
+        set(&mut w, c, BlockKind::Air);
+    }
+    for y in 42..=49 {
+        set(&mut w, (8, y, 8), BlockKind::Air);
+    }
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = racer();
+    run(&mut p, &mut w, 100, 2);
+    assert!(noted(&p, "home: the climb begun"), "{:?}", notes(&p));
+    // The climb began elsewhere, and every way up from here is spent, the first refused for good.
+    p.ender.home.climb_from = Some((2, 40, 8));
+    p.surface_tries = 8;
+    p.surface_target = None;
+    p.refused.insert((32, 64, 8), (u64::MAX, 3));
+    p.task = Task::Idle;
+    p.retry_at = 0;
+    run(&mut p, &mut w, 200, 2);
+    assert!(
+        noted(&p, "home: the climb begun again at (8, 40, 8)"),
+        "{:?}",
+        notes(&p)
+    );
+    assert_eq!(p.ender.home.climb_restarts, 1);
+    let Task::Stairs(s) = &p.task else {
+        panic!("{:?} {:?}", p.task, notes(&p));
+    };
+    assert_eq!(s.rock, Some((8, 40, 8)));
+}
