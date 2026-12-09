@@ -24,8 +24,9 @@
 //! and the case is flipped to `"passes"` in the PR that fixes it.
 //!
 //! The sim counts only where the parity table covers the mechanic
-//! (brain/ruststeve/decisions/measurement-rules.md): mobs are listed, never summoned unless the
-//! case asks; the entities the bot knew are put back but stand still; tools carry the cut's wear,
+//! (brain/ruststeve/decisions/measurement-rules.md): a cut with mobs near asks for them
+//! (`summon`), and they are placed under the ids and health the bot knew, but stand still (no
+//! wander, chase or bow yet); tools carry the cut's wear,
 //! which the model does not add to; other players are not played, only the blocks they changed. The live case (a snapshot raced 8 times) stays the
 //! judge where the sim does not reach.
 
@@ -196,7 +197,19 @@ pub struct CaseWorld {
     /// tick reaches each: (world tick, x, y, z, state). Empty in older cases.
     #[serde(default)]
     pub later: Vec<Later>,
+    /// Each mob the bot knew at the cut, where the recording saw it after, up to the stop:
+    /// (world tick, position) at each move. The sim steers it along this until the bot hurts it
+    /// (a mob's wander is the server's random draws: only its track is exact). Empty in older
+    /// cases.
+    #[serde(default)]
+    pub tracks: BTreeMap<i32, Vec<Mark>>,
 }
+
+/// A mob's place at a world tick.
+pub type Mark = (u64, [f64; 3]);
+
+/// What a cut keeps from after it: others' block changes, the stage at the stop, mob tracks.
+type After = (Vec<Later>, Option<world::Stage>, BTreeMap<i32, Vec<Mark>>);
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -204,6 +217,9 @@ pub struct Known {
     pub entities: BTreeMap<i32, world::Entity>,
     pub wear: BTreeMap<i16, protocol::slot::Wear>,
     pub player: world::Player,
+    /// The bot's kill count: a hunt begun before the cut counts its kill against it.
+    #[serde(default)]
+    pub kills: u64,
 }
 
 /// A case in memory.
@@ -258,7 +274,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage) = later_changes(
+    let (later, stop_stage, tracks) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -353,7 +369,13 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             tick_seed: Some(w.seed),
             plan_recorded,
             aim: plan.aim.name().to_owned(),
-            summon: false,
+            // The mobs the bot knew are placed under their ids (mob parity); none, nothing.
+            summon: w.entities.values().any(|e| {
+                !e.dead
+                    && data::generated::mobs::MOBS
+                        .iter()
+                        .any(|m| m.entity == e.kind)
+            }),
             start,
             expect: Expect {
                 stop_stage: stop_stage
@@ -367,6 +389,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             columns,
             changes,
             later,
+            tracks,
         },
         memory: w.memory.clone(),
         plan,
@@ -374,6 +397,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             entities: w.entities.clone(),
             wear: w.inventory.wear.clone(),
             player: w.player.clone(),
+            kills: w.kills,
         }),
     })
 }
@@ -460,12 +484,24 @@ fn fold_by(
 /// item on) and that is no fluid running (the sim runs the fluids), with the bot's world tick it
 /// came at. In a lane of several bots, another bot's dig is part of the world the bot met (the
 /// first case's choice turned on an ore another bot dug 90 ticks after the cut).
-/// Also the stage the bot had reached at the stop.
-fn later_changes(
-    records: &[Record],
-    mut folder: Folder,
-    stop: u64,
-) -> Result<(Vec<Later>, Option<world::Stage>), String> {
+/// Also the stage the bot had reached at the stop, and the tracks of the mobs it knew at the cut.
+fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<After, String> {
+    let mut tracks: BTreeMap<i32, Vec<Mark>> = folder
+        .world
+        .entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead
+                && data::generated::mobs::MOBS
+                    .iter()
+                    .any(|m| m.entity == e.kind)
+        })
+        .map(|(id, _)| (*id, Vec::new()))
+        .collect();
+    let mut last: BTreeMap<i32, [f64; 3]> = tracks
+        .keys()
+        .filter_map(|id| Some((*id, folder.world.entities.get(id)?.pos)))
+        .collect();
     use std::collections::BTreeSet;
     let fluid = |s: Option<u32>| {
         s.and_then(data::block_of_state)
@@ -514,8 +550,29 @@ fn later_changes(
             _ => {}
         }
         folder.step(e)?;
+        if matches!(e, record::EventRecord::Tick { .. }) {
+            for (id, track) in &mut tracks {
+                let Some(p) = folder
+                    .world
+                    .entities
+                    .get(id)
+                    .filter(|e| !e.dead)
+                    .map(|e| e.pos)
+                else {
+                    continue;
+                };
+                let moved = last
+                    .get(id)
+                    .is_none_or(|q| (0..3).any(|a| (p[a] - q[a]).abs() > 1e-3));
+                if moved {
+                    track.push((folder.world.ticks, p));
+                    last.insert(*id, p);
+                }
+            }
+        }
     }
-    Ok((out, folder.world.stage_reached))
+    tracks.retain(|_, t| !t.is_empty());
+    Ok((out, folder.world.stage_reached, tracks))
 }
 
 impl Case {
@@ -723,9 +780,25 @@ pub fn run_observed(
         sim.day_time = t;
     }
     if m.summon {
-        for e in &m.start.entities {
-            if let Some(k) = data::EntityKind::from_name(&e.kind) {
-                sim.summon(k, e.pos);
+        // The mobs the bot knew at the cut, under their recorded ids and health (its plan names
+        // its target by id); a case cut before the bot's entities were kept places the listed ones.
+        match &case.known {
+            Some(k) => {
+                for (id, e) in &k.entities {
+                    let mob = data::generated::mobs::MOBS
+                        .iter()
+                        .any(|m| m.entity == e.kind);
+                    if mob && !e.dead {
+                        sim.summon_as(*id, e.kind, e.pos, e.health());
+                    }
+                }
+            }
+            None => {
+                for e in &m.start.entities {
+                    if let Some(k) = data::EntityKind::from_name(&e.kind) {
+                        sim.summon(k, e.pos);
+                    }
+                }
             }
         }
     }
@@ -745,6 +818,8 @@ pub fn run_observed(
     let (saturation, air, yaw, pitch) =
         (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
     let mut dig = m.start.dig;
+    let tracks = &case.world.tracks;
+    let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
     // room to stall again, or the window ending would pass it.
@@ -788,6 +863,7 @@ pub fn run_observed(
                     w.player.entity_id = id;
                     w.player.pos = pos;
                     w.inventory.wear = k.wear;
+                    w.kills = k.kills;
                     for (eid, e) in k.entities {
                         w.entities.entry(eid).or_insert(e);
                     }
@@ -804,6 +880,17 @@ pub fn run_observed(
                     });
                 }
                 let mut out = Vec::new();
+                // Each mob to its recorded place of this tick, until the bot hurts it.
+                for (id, track) in tracks {
+                    let i = along.entry(*id).or_insert(0);
+                    let from = *i;
+                    while track.get(*i).is_some_and(|m| m.0 <= w.ticks) {
+                        *i += 1;
+                    }
+                    if *i > from {
+                        out.extend(sim.steer_mob(*id, track[*i - 1].1));
+                    }
+                }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
                 }

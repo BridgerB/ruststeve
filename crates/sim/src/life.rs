@@ -661,6 +661,51 @@ impl Sim {
         id
     }
 
+    /// Place a mob under the id a recording knew it by, at the health it had (a case's cut: the
+    /// bot's plan names its target by that id). `None` when the id is taken (the player's, or a
+    /// mob already placed); later ids are counted past it.
+    pub fn summon_as(
+        &mut self,
+        id: i32,
+        kind: EntityKind,
+        pos: [f64; 3],
+        health: Option<f32>,
+    ) -> Option<i32> {
+        if id == crate::PLAYER_ID || self.survival.life.mobs.contains_key(&id) {
+            return None;
+        }
+        let placed = self.summon(kind, pos);
+        let mut mob = self.survival.life.mobs.remove(&placed)?;
+        if let Some(h) = health.filter(|h| *h > 0.0) {
+            mob.health = h;
+        }
+        self.survival.life.mobs.insert(id, mob);
+        self.survival.bump_ids_past(id);
+        Some(id)
+    }
+
+    /// Move a placed mob to where a recording saw it (a case's mob track), told to the client.
+    /// Nothing once the player has hurt it or it died: from then on the sim plays it.
+    pub fn steer_mob(&mut self, id: i32, pos: [f64; 3]) -> Vec<Wire> {
+        let Some(m) = self.survival.life.mobs.get_mut(&id) else {
+            return Vec::new();
+        };
+        if m.dead_at.is_some() || m.last_hurt > 0.0 {
+            return Vec::new();
+        }
+        m.pos = pos;
+        wire(
+            State::Play,
+            &S2c::EntityPositionSync {
+                id,
+                x: pos[0],
+                y: pos[1],
+                z: pos[2],
+            },
+        )
+        .map_or_else(|_| Vec::new(), |w| vec![w])
+    }
+
     /// Place a mob that acts (`Brain`).
     pub fn summon_with(&mut self, kind: EntityKind, pos: [f64; 3], brain: Brain) -> i32 {
         let id = self.summon(kind, pos);

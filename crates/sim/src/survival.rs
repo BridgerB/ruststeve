@@ -211,6 +211,11 @@ impl Survival {
     }
 
     /// The next entity id the model gives.
+    /// Ids handed out after this are above `id`.
+    pub(crate) fn bump_ids_past(&mut self, id: i32) {
+        self.next_entity = self.next_entity.max(id.saturating_add(1));
+    }
+
     pub(crate) fn next_id(&mut self) -> i32 {
         let id = self.next_entity;
         self.next_entity += 1;
