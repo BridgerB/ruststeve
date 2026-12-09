@@ -64,8 +64,14 @@ Race 48334006171 (`414d5da8`) resumed rs-l02-b02's prewall case (near-wreck, 8 l
 - rs-l04-b00 was at 4.0 health.
 - Each under-fire retreat walked to a cover cell 1 block off, noted "retreat to cover … 2 shooters see the bot". The two skeletons moved, saw it again and closed in to 3.3, and the next arrow killed it.
 
-**Fix.** A shooter retreat under the danger line, with a shooter's line on the body, takes the swarm's dig-in (`dig_in`: a shaft 3 deep, sealed over the head), because arrows do not reach a sealed pocket. It holds there for the dig-in's bound, eating when hungry.
+**Fix.** A shooter retreat with two or more shooters in line on the body (any health), or one under the danger line, takes the swarm's dig-in (`dig_in`: a shaft 3 deep, sealed over the head), because arrows do not reach a sealed pocket. It holds there for the dig-in's bound, eating when hungry.
 - A pillar (where no shaft is safe) is refused, since it raises the bot into the archers' line.
 - A retreat out of a trial chamber is left alone.
 
 The dig-in is noted "dig in from archers" and counted in `Defend::archer_dig_ins`. Test: `crates/plan/tests/under_fire.rs`.
+
+The first arm of the fix (48361204358) had 3/8 deaths against the base's 2/8, with 1 firing:
+- rs-l04-b00's dig-in failed 20 ticks in, because an arrow's knock-back moved its feet off the shaft ("the feet left the shaft").
+- rs-l00-b00 met 4 archers. They took it from 16 to 1 health between cover cells a block apart, and it was under the danger line only for its last arrow.
+
+So two shooters in line start the dig-in at any health, and a dig-in from archers that fails is begun again where the feet are, up to `ARCHER_DIG_TRIES` (3).

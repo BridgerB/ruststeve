@@ -187,6 +187,11 @@ pub struct Defend {
     /// #168: dig-ins begun from archers under the danger line, noted "dig in from archers".
     #[serde(default)]
     pub archer_dig_ins: u32,
+    /// #168: the dig-in running was begun from archers; its failures (`ARCHER_DIG_TRIES`).
+    #[serde(default)]
+    pub archer_dig: bool,
+    #[serde(default)]
+    pub archer_dig_fails: u32,
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
@@ -934,6 +939,11 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
 /// misses some), so 200 holds through two misses; it is the iron search's own `hold_clear`.
 pub const UNDER_FIRE_TICKS: u64 = 200;
 
+/// #168: shooters with a line on the body at which a retreat digs in at any health.
+pub const ARCHERS_DIG_IN: usize = 2;
+/// #168: dig-ins from archers begun again after a failure (an arrow's knock-back).
+pub const ARCHER_DIG_TRIES: u32 = 3;
+
 /// The kinds that shoot arrows from a bow (the jar: `AbstractSkeleton`'s `RangedBowAttackGoal`).
 pub const BOW_SHOOTERS: &[EntityKind] =
     &[EntityKind::Skeleton, EntityKind::Stray, EntityKind::Bogged];
@@ -1390,7 +1400,9 @@ impl Defend {
             creeper_ranks: 0,
             trial_from: None,  // #168
             archer_dig_ins: 0, // #168
-            trial_turns: 0,    // #168
+            archer_dig: false,
+            archer_dig_fails: 0,
+            trial_turns: 0, // #168
             large_dodges: 0,
             // <<< 76
         }
@@ -1724,6 +1736,7 @@ impl Defend {
                     }
                     Ok(di) if shot_low && near.is_empty() => {
                         self.archer_dig_ins += 1;
+                        self.archer_dig = true;
                         self.notes.push(format!(
                             "dig in from archers: {} shooters see the bot, health {:?}: a shaft {} deep, then sealed under {:?}",
                             crate::cover::shooters(w).len(),
@@ -1795,6 +1808,16 @@ impl Defend {
             crate::dig_in::Status::Failed(why) => {
                 self.notes.push(format!("dig in failed: {why}"));
                 self.dig_in = None;
+                // #168: an arrow's knock-back moves the feet off a dig begun under fire (race
+                // 48361204358 rs-l04-b00: "the feet left the shaft" 20 ticks in); begun again
+                // where they are, up to `ARCHER_DIG_TRIES`.
+                if self.archer_dig {
+                    self.archer_dig_fails += 1;
+                    self.archer_dig = false;
+                    if self.archer_dig_fails < ARCHER_DIG_TRIES {
+                        return None;
+                    }
+                }
                 self.dig_in_failed = true;
                 None
             }
@@ -2344,10 +2367,16 @@ impl Defend {
                 // >>> footwork (75)
                 // #168: under the danger line with a shooter's line on the body, the dig-in
                 // too (a sealed pocket stops arrows); not while leaving a trial chamber.
+                // Or, at any health, two or more shooters with a line (race 48361204358
+                // rs-l00-b00: 4 archers took it from 16 to 1 health in 360 ticks between cover
+                // cells a block apart, under the line only for its last arrow).
+                let seeing = crate::cover::shooters(w)
+                    .into_iter()
+                    .filter(|e| crate::cover::seen_body(w, &[*e], body.pos))
+                    .count();
                 let shot_low = shooter
                     && self.trial_from.is_none()
-                    && in_danger(w, rules)
-                    && crate::cover::seen_body(w, &crate::cover::shooters(w), body.pos);
+                    && (seeing >= ARCHERS_DIG_IN || (seeing > 0 && in_danger(w, rules)));
                 if !never
                     && (!shooter || shot_low)
                     && let Some(run) = self.dig_in_step(w, rules, tick, toward, shot_low)

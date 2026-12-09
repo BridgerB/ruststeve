@@ -258,3 +258,35 @@ fn shot_under_the_danger_line_the_retreat_digs_in() {
     seen.extend(p.events.iter().map(|e| e.what.clone()));
     assert!(!seen.iter().any(|n| n.contains("dig in")), "{seen:#?}");
 }
+
+/// #168: two shooters with a line on the body dig in at any health (race 48361204358
+/// rs-l00-b00: 4 archers took it from 16 to 1 between cover cells a block apart).
+#[test]
+fn two_archers_in_line_dig_in_at_any_health() {
+    let table = goal_table();
+    let mut w = tunnel(16.0);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::Cobblestone, 32));
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    skeleton(&mut w, 41, [10.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let mut seen = Vec::new();
+    for t in 0..4 {
+        w.ticks = t;
+        let _ = p.step(&w);
+        if let Task::Defend(d) = &p.task {
+            seen.extend(d.notes.iter().cloned());
+        }
+    }
+    seen.extend(p.events.iter().map(|e| e.what.clone()));
+    assert!(
+        seen.iter()
+            .any(|n| n.starts_with("dig in from archers: 2 shooters see the bot")),
+        "{seen:#?}"
+    );
+}
