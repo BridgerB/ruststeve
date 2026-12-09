@@ -705,6 +705,10 @@ impl Plan {
         if let Some(t) = self.search_wood(w, tick) {
             return Some(t);
         }
+        // fx-ready (#218): the last pickaxe is kept for the way home; the search walks.
+        if self.last_pickaxe_kept(w, tick) {
+            return None;
+        }
         // A walk ends at the ground's height, so a leg is done on the plane too.
         let search = crate::fortress_search::rules(self);
         // <<< G4

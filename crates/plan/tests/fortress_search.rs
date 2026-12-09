@@ -716,3 +716,43 @@ fn on_the_way_out_a_pack_full_of_netherrack_drops_it() {
         "{n:#?}"
     );
 }
+
+/// fx-ready (#218): in rock with no open way, the one pickaxe held and no makings of another is
+/// kept: no search tunnel (the search walks instead), said once. Race 48222665856's rs-l00-b03
+/// broke its last pickaxes on search tunnels with no stick or plank held and had none to tunnel
+/// home from the spawner. A spare pickaxe, or the makings of one (a table, sticks, stone), lets
+/// the tunnel go.
+#[test]
+fn the_last_pickaxe_is_kept_from_a_search_tunnel() {
+    for kit in ["last", "spare", "makings"] {
+        let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
+        s.air((-1, 1), (80, 81), (-1, 1));
+        let mut w = load(&s, [0.5, 80.0, 0.5]);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        match kit {
+            "spare" => give(&mut w, 37, ItemKind::StonePickaxe, 1),
+            "makings" => {
+                give(&mut w, 37, ItemKind::Stick, 2);
+                give(&mut w, 38, ItemKind::CraftingTable, 1);
+                give(&mut w, 39, ItemKind::Cobblestone, 3);
+            }
+            _ => {}
+        }
+        let mut p = searcher();
+        let t = p.explore_tunnel(&w, 0, "no fortress in view");
+        let _ = p.explore_tunnel(&w, 20, "no fortress in view");
+        let n = notes(&p);
+        let kept = n
+            .iter()
+            .filter(|n| n.starts_with("tool reserve: the last pickaxe kept"))
+            .count();
+        if kit == "last" {
+            assert!(t.is_none(), "{kit}: {t:?} {n:#?}");
+            assert_eq!(kept, 1, "{kit}: {n:#?}");
+            assert_eq!(p.reserve.last_kept, 2);
+        } else {
+            assert!(matches!(t, Some(Task::Stairs(_))), "{kit}: {t:?} {n:#?}");
+            assert_eq!(kept, 0, "{kit}: {n:#?}");
+        }
+    }
+}

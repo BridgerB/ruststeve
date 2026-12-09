@@ -9284,9 +9284,14 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
-    match st.floor_turns {
+    let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
+    };
+    // fx-ready (#167, ready-wood.md wall 9): floor blocks swapped from the pack to the hotbar.
+    match st.hotbar_swaps {
+        0 => turned,
+        n => format!("{turned} ({n} floor blocks swapped to the hotbar)"),
     }
 }
 
@@ -9664,10 +9669,10 @@ pub fn landing_stalls(kept: &mut Vec<(Cell, f64, u32)>, aim: Cell, d: f64) -> (f
 const LANDINGS_KEPT: usize = 8;
 
 /// Whether sticks, planks and logs make a crafting table (four planks' worth) and two sticks
-/// beyond it: a log is four planks, a plank two sticks' worth.
+/// beyond it: a log is four planks, two planks four sticks (a plank alone none: wall 8).
 pub fn wood_makes(sticks: i32, planks: i32, logs: i32) -> bool {
     let planks = planks + 4 * logs;
-    planks >= 4 && sticks + 2 * (planks - 4) >= 2
+    planks >= 4 && sticks + 4 * ((planks - 4) / 2) >= 2
 }
 
 /// Whether held wood (two sticks' worth) and stone (three) make a stone pickaxe, with a table
@@ -9745,20 +9750,16 @@ const STONE_PICKAXE_USES: i32 = 131;
 fn wood_sticks(w: &World) -> i32 {
     let tag = |t: &str| data::generated::tags::item_tag(t).unwrap_or(&[]);
     let (planks, logs) = (tag("planks"), tag("logs"));
-    held(w)
-        .iter()
-        .map(|(k, n)| {
-            if *k == data::ItemKind::Stick {
-                *n
-            } else if planks.contains(k) {
-                2 * n
-            } else if logs.contains(k) {
-                8 * n
-            } else {
-                0
-            }
-        })
-        .sum()
+    let count = |kinds: &[data::ItemKind]| -> i32 {
+        held(w)
+            .iter()
+            .filter(|(k, _)| kinds.contains(k))
+            .map(|(_, n)| *n)
+            .sum()
+    };
+    // fx-ready (ready-wood.md wall 8): planks four sticks a pair, a lone plank none.
+    let planks = count(planks) + 4 * count(logs);
+    count(&[data::ItemKind::Stick]) + 4 * (planks / 2)
 }
 
 /// The digs held: every pickaxe's uses left, and a stone pickaxe's for each one the held wood
