@@ -715,6 +715,33 @@ jobs:
           # this release's snapshot assets (a stage's and a stuck bot's, named above). A
           # failure never costs the batches.
           printf '%s\n' "${snaps[@]}" > snapshot-assets.txt
+          # Exact cases (repro-case, brain/ruststeve/design/incident-to-regression.md): each bot
+          # with a prewall snapshot cut from its own recording at the prewall's tick, stopping
+          # where it stopped, as case-<bot>-<run>.tar.zst; a fixer copies it into cases/<issue>/.
+          # Bounded, and a failure costs only that case.
+          cases=()
+          mkdir -p cases-out
+          if cargo build -q --locked --release -p replay --bin replay; then
+            for d in lanes/*/snapshots/prewall-*; do
+              [ -f "$d/snap.toml" ] || continue
+              bot="${d##*/prewall-}"
+              rsr="$(find "$(dirname "$(dirname "$d")")" -name "$bot.rsr" | head -n 1)"
+              if [ -z "$rsr" ]; then echo "::warning::case $bot: no recording"; continue; fi
+              name="case-$bot-${{ github.run_id }}"
+              if timeout --kill-after=10 600 ./target/release/replay case "$rsr" --prewall "$d" \
+                --run "${{ github.run_id }}" --out "cases-out/$name" --name "$name" > "cases-out/$name.log" 2>&1; then
+                tar --zstd -C cases-out -cf "$name.tar.zst" "$name"
+                cases+=("$name.tar.zst")
+                tail -n 2 "cases-out/$name.log"
+              else
+                echo "::warning::case $bot: $(tail -n 1 "cases-out/$name.log")"
+              fi
+            done
+          else
+            echo "::warning::replay did not build; no exact cases for this race"
+          fi
+          echo "exact cases: ${#cases[@]}"
+          if [ "${#cases[@]}" -gt 0 ]; then printf '%s\n' "${cases[@]}" >> snapshot-assets.txt; fi
           triage=()
           if cargo run -q --locked --release -p results -- triage --run "${{ github.run_id }}" --lanes lanes.toml \
             --assets snapshot-assets.txt --out "triage-${{ github.run_id }}.toml" lanes >> summary.md; then
@@ -771,7 +798,7 @@ jobs:
           retry ensure_release
           rows=()
           if [ -f "seed-rows-${{ github.run_id }}.toml" ]; then rows=("seed-rows-${{ github.run_id }}.toml"); fi
-          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${triage[@]}" "${snaps[@]}" --clobber
+          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${triage[@]}" "${snaps[@]}" "${cases[@]}" --clobber
           retry gh release edit "$tag" --title "race ${{ github.run_id }} (${{ inputs.start }}, $(git rev-parse --short HEAD))" \
             --notes-file summary.md
 
