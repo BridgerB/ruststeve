@@ -277,3 +277,5 @@ Agent fx-nether: ruststeve Nether issues, worked under FLEET-RULES.md. Judge = n
 ### Parked refs (all pushed, none needed now): origin/issue-nether-fortress (82c5716f), race-fxn-b (aec2b350 blaze), race-fxn-r (9a0cb68b rest), race-fxn-g (4485f974 #218 hoglin hunt, parked repro:pending), race-fxn-x (c91c51e0 ration), race-fxn-f (2cb4d454 food climb).
 ### Next after these: next nether issue by bots lost without repro:pending (#230 14, #241 11 — verify their cases first).
 READY TO MOVE
+
+- 3:35 PM (cloud): CI 48413433175 on 53f8c94c: all 7 jobs success, ci-ok stuck queued since 3:20 PM. pr-nether-piglin.md written. wake-after set; when done READY with 53f8c94c (wall 29 Judged unfilled).
