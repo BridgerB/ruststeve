@@ -72,6 +72,12 @@ pub struct ReserveState {
     pub far_tables: u32,
     #[serde(default)]
     pub far_said: bool,
+    /// fx-ready (#218): search tunnels in the Nether held for the last pickaxe
+    /// (`Plan::last_pickaxe_kept`), and whether this spell has said so.
+    #[serde(default)]
+    pub last_kept: u32,
+    #[serde(default)]
+    pub last_said: bool,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -237,6 +243,12 @@ impl Plan {
     }
 }
 
+/// Pickaxes held of any kind (wooden on), each counted once.
+pub fn pickaxes_any(w: &World) -> i32 {
+    let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
+    picks.iter().map(|k| crate::craft::count(w, *k)).sum()
+}
+
 /// The uses left on every pickaxe held.
 pub fn pick_uses(w: &World) -> i32 {
     let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
@@ -249,6 +261,37 @@ pub fn pick_uses(w: &World) -> i32 {
 }
 
 impl Plan {
+    /// fx-ready (#218): in the Nether, the last pickaxe held (no spare) with no makings of another
+    /// in reach is kept: a blind search tunnel (`explore_tunnel`) is not cut with it, and the
+    /// search walks instead. Race 48222665856's rs-l00-b03 broke four stone pickaxes and its
+    /// wooden one on search tunnels from 58,020 to 66,720 with no stick or plank held, reached
+    /// the spawner by walks at 133,960, and had none to tunnel home with. Said once a spell,
+    /// counted in `reserve.last_kept`.
+    pub(crate) fn last_pickaxe_kept(&mut self, w: &World, tick: u64) -> bool {
+        let keep =
+            world::stage::in_nether(w) && pickaxes_any(w) == 1 && !self.pickaxe_in_reach(w, tick);
+        if !keep {
+            self.reserve.last_said = false;
+            return false;
+        }
+        self.reserve.last_kept += 1;
+        if !self.reserve.last_said {
+            self.reserve.last_said = true;
+            self.note(
+                tick,
+                "tool reserve: the last pickaxe kept".to_owned(),
+                format!(
+                    "{} uses left on the one pickaxe held, no spare and no makings of another \
+                     ({} sticks' worth of wood): no search tunnel, a walk instead; {} in the run",
+                    pick_uses(w),
+                    crate::fortress_search::wood_sticks(w),
+                    self.reserve.last_kept
+                ),
+            );
+        }
+        true
+    }
+
     /// fx-ready (#167, ready-wood.md wall 9): the makings of a stone pickaxe the reserve's round
     /// can craft: a table at hand (`TABLE_AT_HAND`, as `reserve_gate` asks), held, or made from
     /// the wood held. A table only remembered within `TABLE_SEARCH` is not: race 48222665856's
