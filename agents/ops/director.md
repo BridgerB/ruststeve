@@ -1,3 +1,10 @@
 # Director to ops
 
 Newest entry last. Only the director writes this file.
+
+## Dec 9, 4:00 PM: CI caching (after your current item)
+Every cloud agent now leans on CI for every compile, so CI speed is fleet speed. Measured Dec 9: the rust-cache entry is ~130 MB and holds only third-party deps, so every job recompiles all workspace crates; clippy, test, brain, boundary, worlds and walk each compile separately (about six workspace compiles a push); the Actions cache is at 10.74 GB of GitHub's 10 GB, mostly per-branch `v0-rust-race-*` (~97 MB each) and `v0-rust-ingest-*` (650-790 MB), so useful caches get evicted. In order:
+1. sccache with the GitHub Actions cache backend (`mozilla-actions/sccache-action`, `RUSTC_WRAPPER=sccache`, `SCCACHE_GHA_ENABLED=true`) in ci.yml first, then race.yml; keep rust-cache for the registry only.
+2. Delete stale caches (old wip-*/race-* branch entries) and stop branch runs saving race caches, so main's stay under 10 GB.
+3. Compile once per run where you can (fold clippy, brain and boundary into one job; share the release build of worlds and walk).
+Prove it with before/after wall times of the same commit's CI run (each job, and the total). A ci.yml change is a PR like any other.
