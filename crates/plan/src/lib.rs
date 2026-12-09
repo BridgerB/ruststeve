@@ -9093,9 +9093,14 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
-    match st.floor_turns {
+    let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
+    };
+    // fx-ready (#167, ready-wood.md wall 9): floors laid out over a drop, the ledge's way up.
+    match st.drop_floors {
+        0 => turned,
+        n => format!("{turned} ({n} floors laid out over a drop)"),
     }
 }
 

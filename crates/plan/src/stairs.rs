@@ -149,6 +149,10 @@ pub struct Stairs {
     /// fx-ready: headings up refused for an open floor with none laid (`floor_lays`), counted.
     #[serde(default)]
     pub floor_turns: u32,
+    /// fx-ready (#167, ready-wood.md wall 9): stairs up whose floor was laid out over a drop,
+    /// every heading refused for no ground under its floor (`drop_lays`), counted.
+    #[serde(default)]
+    pub drop_floors: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -245,6 +249,44 @@ pub fn floor_lays(w: &World, from: Cell, to: Cell) -> Result<Vec<(Cell, Cell, i8
         return Err(format!("{NO_FLOOR} {floor:?} and no block in the hotbar"));
     }
     Ok(lays)
+}
+
+/// fx-ready (#167, ready-wood.md wall 9): a heading up whose floor would be laid out over a
+/// drop: the heading, the stair's feet cell, its cells to cut and the blocks to lay.
+type DropStair = ((i32, i32), Cell, Vec<Cell>, Vec<(Cell, Cell, i8)>);
+
+/// fx-ready (#167, ready-wood.md wall 9): a stair up's floor laid out over a drop, the last way
+/// up from a ledge: the cell under the floor clicked onto the side of the block the feet stand
+/// on, then the floor onto it, as `lays` has them but with no ground asked for under. Only when
+/// the feet stand on a full block, nothing is laid into or beside a fluid, and a floor block is
+/// in the hotbar. Race 48222665856's rs-l02-b03 stood on a two-cell ledge at y 23 over a cave,
+/// every stair up refused "no ground within 6", 264 boxed stairs in 15,600 ticks, 8 of 8.
+pub fn drop_lays(w: &World, from: Cell, to: Cell) -> Option<Vec<(Cell, Cell, i8)>> {
+    let (dx, dz) = (to.0 - from.0, to.2 - from.2);
+    let floor = (to.0, to.1 - 1, to.2);
+    let under = (floor.0, floor.1 - 1, floor.2);
+    let stand = (from.0, from.1 - 1, from.2);
+    if to.1 != from.1 + 1 || !open(kind(w, floor)) || !full(kind(w, stand)) {
+        return None;
+    }
+    let mut out = Vec::new();
+    if !full(kind(w, under)) {
+        let face = match (dx, dz) {
+            (1, _) => 5,
+            (-1, _) => 4,
+            (_, 1) => 3,
+            _ => 2,
+        };
+        out.push((under, stand, face));
+    }
+    out.push((floor, under, 1));
+    let wet = out.iter().any(|(c, _, _)| {
+        !open(kind(w, *c))
+            || SIDES
+                .iter()
+                .any(|(dx, dy, dz)| fluid(kind(w, (c.0 + dx, c.1 + dy, c.2 + dz))).is_some())
+    });
+    (!wet && floor_item(w).is_some()).then_some(out)
 }
 
 /// What a plain stair up lays its floor with (fx-ready, ready-climb.md wall 1): the tunnel's
@@ -490,6 +532,7 @@ impl Stairs {
             chained: 0,
             floors: 0,
             floor_turns: 0,
+            drop_floors: 0,
         }
     }
 
@@ -621,6 +664,8 @@ impl Stairs {
     /// The next stair from the feet, turning on refusals; a level step when all four refuse.
     fn plan(&mut self, feet: Cell, w: &World) -> Result<StairStage, StairsFailure> {
         let (x, y, z) = feet;
+        // fx-ready (wall 9): the first heading up refused only for no ground under its floor.
+        let mut drop: Option<DropStair> = None;
         for _ in 0..if self.level_only { 0 } else { 4 } {
             let (dx, dz) = self.dir;
             let (to, cells) = if self.up {
@@ -648,6 +693,11 @@ impl Stairs {
                     }
                     Err(why) => {
                         self.floor_turns += 1;
+                        if drop.is_none()
+                            && let Some(l) = drop_lays(w, feet, to)
+                        {
+                            drop = Some((self.dir, to, cells.clone(), l));
+                        }
                         why
                     }
                 },
@@ -665,7 +715,7 @@ impl Stairs {
             self.turns += 1;
         }
         if self.level_steps >= MAX_LEVEL_STEPS && !self.level_only {
-            return Err(StairsFailure::Boxed);
+            return self.drop_floor(w, drop);
         }
         for _ in 0..4 {
             let (dx, dz) = self.dir;
@@ -686,7 +736,29 @@ impl Stairs {
                 }
             }
         }
-        Err(StairsFailure::Boxed)
+        self.drop_floor(w, drop)
+    }
+
+    /// fx-ready (#167, ready-wood.md wall 9): boxed, every way up refused for no ground under
+    /// its floor: that heading's floor laid out over the drop (`drop_lays`), else `Boxed`.
+    fn drop_floor(
+        &mut self,
+        w: &World,
+        drop: Option<DropStair>,
+    ) -> Result<StairStage, StairsFailure> {
+        let Some((dir, to, cells, lays)) = drop else {
+            return Err(StairsFailure::Boxed);
+        };
+        self.dir = dir;
+        self.drop_floors += 1;
+        self.floors += 1;
+        Ok(StairStage::Lay {
+            lays,
+            cells,
+            to,
+            sent: None,
+            item: floor_item(w),
+        })
     }
 
     /// One tick: the controls, the act, how the staircase stands. fx-gear: a stage that ends
