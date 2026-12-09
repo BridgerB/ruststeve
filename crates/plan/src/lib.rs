@@ -3471,6 +3471,9 @@ impl Plan {
                         || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
+                // fx-late (#277): no meal while a heal pocket goes up (its swap through the
+                // cursor dropped the pocket's cobblestone, lane 1 of race 48223310586).
+                make::Always::Eat if self.heal_pocket.holds() && !self.heal_pocket.sealed => false,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
                 make::Always::Eat => {
                     running != Some(make::Always::Hunt)
