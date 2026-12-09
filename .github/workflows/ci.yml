@@ -31,68 +31,38 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
   CARGO_TERM_COLOR: always
   # -D warnings goes on the clippy command line only: RUSTFLAGS would change every cache key.
+  # sccache caches every compiled crate, workspace crates included, across jobs and runs
+  # (Dec 9: the rust-cache entry held only third-party deps, so each job recompiled the workspace).
+  # Only main (and the cache-work branch) writes it; other refs read main's entries.
+  RUSTC_WRAPPER: sccache
+  SCCACHE_GHA_ENABLED: "true"
+  SCCACHE_GHA_RW_MODE: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/issue-ops-cache') && 'READ_WRITE' || 'READ_ONLY' }}
 
 jobs:
-  fmt:
+  # fmt, clippy, the brain checker and the dependency boundary share one runner and one
+  # checkout; each step runs even if an earlier one failed, so one run reports all four.
+  lint:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup show
-      - run: cargo fmt --all --check
-
-  clippy:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: ci
-          # Only main writes the cache; branches and PRs restore it.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-  test:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
-    runs-on: ubuntu-24.04
-    # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
-    # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
-    # and 6 the suite grew to about 1,870 tests, and a pull_request run and a push run of one head
-    # build at once: PR runs hit 35 minutes at 1,705 to 1,869 of 1,872 tests (CI 47640370360,
-    # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
-    # room for both.
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: ci
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-nextest
-      - run: cargo nextest run --workspace --locked --no-tests=pass
-
-  brain:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       # Full history: the ruststeve-v1 source is read from this repository at its pinned commit.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - run: rustup show
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci
-          save-if: false
-      - name: Fetch the sibling sources at their pins (brain/sources)
+          cache-targets: false
+          # Only main writes the cache; branches and PRs restore it.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all --check
+      - if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - if: ${{ !cancelled() }}
+        name: Fetch the sibling sources at their pins (brain/sources)
         run: |
           set -euo pipefail
           fetch_source() {
@@ -109,19 +79,33 @@ jobs:
           echo "CLOJURECRAFT_DIR=$RUNNER_TEMP/clojurecraft" >> "$GITHUB_ENV"
           echo "STEVE_DIR=$RUNNER_TEMP/steve" >> "$GITHUB_ENV"
       - run: cargo run -q --locked -p brain-check -- --strict
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        run: cargo run -q --locked -p xtask -- deps-boundary
 
-  boundary:
+  test:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
+    # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
+    # and 6 the suite grew to about 1,870 tests, and a pull_request run and a push run of one head
+    # build at once: PR runs hit 35 minutes at 1,705 to 1,869 of 1,872 tests (CI 47640370360,
+    # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
+    # room for both.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci
-          save-if: false
-      - run: cargo run -q --locked -p xtask -- deps-boundary
+          cache-targets: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --locked --no-tests=pass
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
@@ -132,9 +116,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: worlds
+          cache-targets: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --release --locked -p bot --test worlds -- --nocapture
         env:
@@ -154,9 +140,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: worlds
+          cache-targets: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - id: worlds
         uses: actions/cache@v4
@@ -214,7 +202,7 @@ jobs:
   ci-ok:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    needs: [fmt, clippy, test, brain, boundary, worlds, walk]
+    needs: [lint, test, worlds, walk]
     if: always() && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-'))
     steps:
       - run: |

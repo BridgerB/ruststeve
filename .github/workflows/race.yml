@@ -217,7 +217,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: race
-          save-if: ${{ matrix.lane == 0 }}
+          # Only main saves (Dec 9: 83 per-branch race caches filled 8 GB of the 10 GB quota).
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.lane == 0 }}
       - id: work
         uses: actions/cache/restore@v4
         with:
