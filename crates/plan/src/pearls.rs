@@ -571,6 +571,9 @@ pub struct PearlState {
     pub look_out: Option<([i32; 3], u64)>,
     #[serde(default)]
     pub look_outs: u32,
+    /// fx-late (#225): look-outs whose spot sees a calm ticking enderman in the band.
+    #[serde(default)]
+    pub seen_look_outs: u32,
     #[serde(default)]
     pub look_out_provokes: u32,
     /// Provokes and angers by distance band (6-16, 16-36, 36-64), and the band of the one in
@@ -2434,10 +2437,30 @@ impl Plan {
             .map(|(_, p)| *p)
             .filter(|p| (25.0..=60.0).contains(&flat(*p, o)))
             .collect();
-        let c = centroid(&far)?;
+        let c_seen = centroid(&far);
+        // fx-late (#225, hunt rate): a spot within the reach that sees a calm ticking enderman in
+        // the band first, the way out to it any of 16 straight ways (race 48345046634: 94 of 128
+        // waits with a calm one in range had no line from M or O, most above or below O).
+        if self.pearls.look_out.is_none()
+            && let Some((l, id, d, k)) = self.seen_look_out(w, tick, r, b)
+        {
+            self.pearls.look_out = Some((l, tick));
+            self.pearls.provoke_from = Some(l);
+            self.pearls.look_outs += 1;
+            self.pearls.seen_look_outs += 1;
+            self.note(
+                tick,
+                format!("look-out at {l:?} sees enderman {id}"),
+                format!(
+                    "{d:.1} off, {k} out from O, none in line from M or O; {} seen look-outs in the run",
+                    self.pearls.seen_look_outs
+                ),
+            );
+        }
         let spot = match self.pearls.look_out {
             Some((l, _)) => l,
             None => {
+                let c = c_seen?;
                 let (dx, dz) = (f64::from(c.0) + 0.5 - o[0], f64::from(c.2) + 0.5 - o[2]);
                 let len = (dx * dx + dz * dz).sqrt().max(1e-6);
                 let mut cells = path::Cells::new(w);
@@ -2523,10 +2546,11 @@ impl Plan {
             }
             #[allow(clippy::cast_precision_loss)]
             let phase = (tick % SWEEP_TICKS) as f64 / SWEEP_TICKS as f64 * std::f64::consts::TAU;
-            return Some(look(
-                yaw_to(o, [f64::from(c.0), o[1], f64::from(c.2)]) + 60.0 * phase.sin(),
-                0.0,
-            ));
+            let toward = c_seen.map_or_else(
+                || f64::from(w.player.yaw),
+                |c| yaw_to(o, [f64::from(c.0), o[1], f64::from(c.2)]),
+            );
+            return Some(look(toward + 60.0 * phase.sin(), 0.0));
         };
         let server = w.session.server_ticks;
         self.pearls.provoke = Some((cand.id, server));
@@ -2588,6 +2612,75 @@ impl Plan {
             s.id,
             calm.len()
         )
+    }
+
+    /// fx-late (#225, hunt rate): the nearest cell out from O, along any of 16 straight ways
+    /// every cell of which stands (as the look-out's own line), whose eye sees a calm ticking
+    /// enderman in the look-out's band and not skipped: the cell, its id, its distance, the cells
+    /// out.
+    fn seen_look_out(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        b: Burrow,
+    ) -> Option<([i32; 3], i32, f64, i32)> {
+        let mut cells = path::Cells::new(w);
+        let shell = b.shell();
+        let mut best: Option<([i32; 3], i32, f64, i32)> = None;
+        for i in 0..16 {
+            let a = f64::from(i) * std::f64::consts::TAU / 16.0;
+            let (dx, dz) = (a.cos(), a.sin());
+            #[allow(clippy::cast_possible_truncation)]
+            let at_k = |k: i32| {
+                [
+                    b.o[0] + (dx * f64::from(k)).round() as i32,
+                    b.o[1],
+                    b.o[2] + (dz * f64::from(k)).round() as i32,
+                ]
+            };
+            for k in 1..=r.look_out_reach.max(1) {
+                if best.is_some_and(|x| x.3 <= k) {
+                    break;
+                }
+                let l = at_k(k);
+                if !(cells.standable((l[0], l[1], l[2]))
+                    && !shell.contains(&l)
+                    && !b.inside(l)
+                    && !ledge(w, (l[0], l[1], l[2]), 1))
+                {
+                    break;
+                }
+                let far_spot = k > LOOK_OUT;
+                let out = PearlRules {
+                    provoke_max: if far_spot {
+                        r.look_out_far_max
+                    } else {
+                        r.provoke_max
+                    },
+                    ..r.clone()
+                };
+                let min = if far_spot {
+                    r.look_out_far_min
+                } else {
+                    r.look_out_near_min
+                };
+                if let Some(s) = provoke_candidates_from(w, eye_in(l), min, &out)
+                    .into_iter()
+                    .find(|s| {
+                        !self
+                            .pearls
+                            .tries
+                            .iter()
+                            .any(|(i, _, until)| *i == s.id && tick < *until)
+                    })
+                {
+                    best = Some((l, s.id, s.dist, k));
+                    break;
+                }
+            }
+        }
+        best
     }
 
     /// The look-out given up: back to O, the wait's clock restarted.

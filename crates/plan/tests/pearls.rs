@@ -853,6 +853,38 @@ fn the_run_home_from_the_look_out_does_not_sneak_and_turns_at_o() {
     assert!((c.yaw - plan::walk::yaw_to(near, bc)).abs() < 1.0, "{c:?}");
 }
 
+/// fx-late (#225, hunt rate): a calm ticking enderman 33 south of O, a wall 2 south of O cuts the
+/// line from M and from O; 2 east of O (the nearest cell out) the line is open. The look-out goes to the cell that sees
+/// it, not toward the far sightings' middle (race 48345046634: 94 of 128 waits with a calm one in
+/// range had no line from M or O).
+#[test]
+fn the_look_out_goes_where_a_calm_one_is_in_line() {
+    let (mut w, b) = built();
+    let mut p = hunter(&mut w, b);
+    let o = Burrow::centre(b.o);
+    w.body = Some(physics::Body {
+        pos: o,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(o);
+    for x in b.o[0] - 3..=b.o[0] + 1 {
+        for y in 64..=68 {
+            set(&mut w, [x, y, b.o[2] + 2], BlockKind::Stone);
+        }
+    }
+    enderman(&mut w, 70, [o[0], o[1], o[2] + 33.0], false);
+    w.ticks = 700;
+    w.session.server_ticks = 700;
+    p.step(&w);
+    let n = notes(&p);
+    let want = format!(
+        "look-out at {:?} sees enderman 70",
+        [b.o[0] + 2, b.o[1], b.o[2]]
+    );
+    assert!(n.iter().any(|x| x.starts_with(&want)), "{want}: {n:#?}");
+}
+
 /// The orchestrator's guard: from O no provoke nearer than 20, from the near look-out none
 /// nearer than 30 (`look_out_near_min`).
 #[test]
