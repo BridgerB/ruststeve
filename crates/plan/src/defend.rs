@@ -1685,7 +1685,7 @@ impl Defend {
             let near = crate::footwork::melee_near(w, &fr, s.dig_in_within);
             // #168: `shot_low` (a shooter's line on the body under the danger line) stands for
             // the melee press.
-            if !(danger || swarm.is_some()) || (near.is_empty() && !shot_low) {
+            if !(danger || swarm.is_some() || shot_low) || (near.is_empty() && !shot_low) {
                 return None;
             }
             // A small foe comes down the shaft too: sealed in with it, the bot only lost health
