@@ -171,6 +171,13 @@ fn holds_any(state: u32) -> bool {
     if blocks_motion(state) {
         return false;
     }
+    // A waterloggable block (`LiquidBlockContainer`: glow lichen, ladders, signs, slabs..) is
+    // never replaced by a flow: vanilla asks its `canPlaceLiquid`, which takes only a water
+    // source into one not yet waterlogged. The model washed such blocks away: a cut of race
+    // 48148969598 saw five glow lichen turned to water, scoop sources the real world never had.
+    if property(state, "waterlogged").is_some() {
+        return false;
+    }
     let name = kind_of(state).and_then(BlockKind::name).unwrap_or("");
     !(name.ends_with("_door")
         || name.ends_with("_sign")
@@ -178,6 +185,10 @@ fn holds_any(state: u32) -> bool {
             kind_of(state),
             Some(
                 BlockKind::Ladder
+                    | BlockKind::Seagrass
+                    | BlockKind::TallSeagrass
+                    | BlockKind::Kelp
+                    | BlockKind::KelpPlant
                     | BlockKind::SugarCane
                     | BlockKind::BubbleColumn
                     | BlockKind::NetherPortal
