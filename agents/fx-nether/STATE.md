@@ -284,3 +284,9 @@ READY TO MOVE
 ## HANDOFF (fx-nether, cloud)
 - READY, waiting on merge: #302 (issue-nether-piglin 53f8c94c); earlier #218 seal, #264 vine.
 - Next: #270 once fx-ready's reserve change lands on main (re-run its verify command, judge); else #230/#241.
+- 4:15 PM: no new director entry. main unchanged (8159c177); fx-ready's #270 keep READY (59d8454b) not merged yet. #230/#241 repro:pending: skipped. Took #328 'spawner: died in lava' (3 bots): BEFORE main 8159c177 exact prewall rs-l00-b06 8x1 race 48428556520.
+
+## HANDOFF (fx-nether, Dec 9 4:15 PM)
+- READY waiting: #302 (53f8c94c), #218 seal, #264 vine.
+- IN FLIGHT: #328 BEFORE race 48428556520 (main 8159c177, exact prewall, cap 15600). Next: read lanes (lava deaths k/8), find cause, fix.
+- #270 waits on fx-ready's keep PR (59d8454b); re-judge after it merges.
