@@ -105,3 +105,15 @@ The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fre
 - **The jungle gear drop (5 to 2)** is in bots where no new path fired. Jungle bots 2, 3, 6 and 7 never ran the guard and never noted a rise or a lid. Their code paths are main's, so the drop is the world's chance (two mob deaths and a skeleton among them), not this change.
 
 **The next wall** (cold, fix arm, bot 2): the guard, early at full air, dug up through a column of water, at (4, 16, 9), then (4, 18, 9), then (4, 19, 9). Each dig opened onto more water, and the bot drowned digging under water off the ground. Main's guard digs the same way, only at 99 air. The fix for this belongs in the guard: a way back down the stairs the bot came by, or a seal, instead of a dig into water. It is not done here.
+
+**Cause 5, the #172 prewall case** (race 48169953347's `snapshot-prewall-rs-l00-b00`, seed fresh-127632163573961027, exact resume, 1 bot a lane). Before: `race-fx172-before` (f79a88af, main with the repro-snap race tools). After: `wip-fx172-a` (ac775096, the same tree plus this fix).
+
+| arm | runs | cap | stopped in escape at (191, 52, 36) | escape stalls | water doors dug | at the cap |
+|---|---|---|---|---|---|---|
+| before | 48214740192, 48222594921 | 6,000 | **8 / 8** | 13 | 0 | all 8 still in the hole |
+| after | 48212643631 | 6,000 | 0 / 4 | 0 | 4 | 4 alive: surface y 60 to 69, stairs y 32 |
+| after | 48219999988, 48225833935 | 9,000 | **0 / 8** | 0 | 7 | 7 alive and moving at 40,160 to 40,180 (6,000 past the stop at 34,120); 1 dead |
+
+- The new path fired in 11 of the 12 after lanes ("escape: water door dug at (192, 52, 36)", once a lane). The twelfth (48219999988 lane 2) turned its stairs at z 31, never met the box, and swam out on main's paths.
+- The dead bot (48225833935 lane 1) dug the door at 34,600, swam up the column to the river at y 63 at night, and was killed there by two zombies at 35,620. That is past this wall: a fight in water at night, not an escape stall. It falls short of "6,000 ticks past the stop alive", so this change is Part of #172.
+- Tests: probe 48212639735 on wip-fx172-a, plan suite 1306 of 1306, both new tests pass.
