@@ -96,6 +96,13 @@ pub struct Defend {
     // route in when the straight step is unsafe (`close_in`).
     #[serde(default)]
     pub closing: bool,
+    /// Fortress-search wall 29 (#302): begun under fire (`Defend::under_fire`), so the foe is
+    /// a shooter to this defend whatever `ranged` says: its reach is `ranged_radius` and its
+    /// retreat goes to cover. A piglin is not in `ranged` (its sword is melee), and a defend on
+    /// one 7.6 off ended the tick it began, past `defend_radius`, 34 times in 180 ticks (race
+    /// 48391575498 lane 1), backing off straight until a sprint ran it into lava.
+    #[serde(default)]
+    pub fired_on: bool,
     #[serde(default)]
     pub close_walk: Option<crate::walk::Walk>,
     /// Routes in walked, and the tick the last was searched.
@@ -1299,6 +1306,7 @@ impl Defend {
     ) -> Self {
         let mut f = Self::new(w, foe, kind, rules, tick);
         f.stance = Stance::Retreat;
+        f.fired_on = true;
         f.notes.push(format!(
             "under fire: {kind:?} {foe} at {d:.1} sees the bot, an arrow within {UNDER_FIRE_TICKS} \
              ticks; health {:?}: to cover",
@@ -1336,6 +1344,7 @@ impl Defend {
             cover_tried: Vec::new(),
             kept_off: 0,
             closing: false,
+            fired_on: false,
             close_walk: None,
             close_routes: 0,
             close_routed_at: None,
@@ -2215,10 +2224,10 @@ impl Defend {
         }
         let d = distance(body.pos, pos);
         let never = rules.never_fight.contains(&self.kind);
-        let shooter = rules.ranged.contains(&self.kind);
+        let shooter = rules.ranged.contains(&self.kind) || self.fired_on;
         let reach = if never {
             rules.flee_clear - CLEAR_MARGIN
-        } else if rules.ranged.contains(&self.kind) {
+        } else if shooter {
             rules.ranged_radius
         } else {
             rules.defend_radius
