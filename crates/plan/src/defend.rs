@@ -2517,9 +2517,12 @@ impl Defend {
                 // From a shooter: out of every shooter's sight, not out of this one's reach.
                 if shooter
                     && self.trial_from.is_none() // #168: out of the chamber, not into its cover
-                    && let Some(r) = self.cover_step(w, &body, d <= rules.defend_radius, tick)
+                    && let Some((c, act, status)) =
+                        self.cover_step(w, &body, d <= rules.defend_radius, tick)
                 {
-                    return r;
+                    // fx-late (blaze defend): a strike at a blaze in touch goes with the walk to
+                    // cover when the cover has no act of its own (it was dropped: 0 swings).
+                    return (c, act.or(strike), status);
                 }
                 // Along a route to beyond the reach, the way the tunnels go: straight away ran
                 // bots into a tunnel's end with the creeper behind (wall 28).
