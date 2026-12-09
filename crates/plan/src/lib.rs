@@ -297,6 +297,10 @@ const SHELTER_MAX: u32 = 80;
 /// table and furnace among the walls), more where the body spans two columns or a floor is
 /// missing (overworld-leg wall 11).
 const HUT_MAX: u32 = 24;
+/// Blocks the sealed rest places at most in a run (fortress-search wall 26): a pocket is ten (the
+/// feet's and the head's four sides and the roof, less those already solid); six more for blocks
+/// a mob stood in or a click that missed.
+pub const SEALED_MAX: u32 = 16;
 /// Ticks before dusk at which the surface walks stop: a walk back of up to 48 blocks and a hut
 /// of ten blocks, with room (overworld-leg wall 16).
 const DUSK_MARGIN: i64 = 1200;
@@ -814,6 +818,12 @@ pub struct Plan {
     pub shelter_at: u64,
     #[serde(default)]
     pub shelter_blocks: u32,
+    /// Fortress-search wall 26 (#218): blocks placed for the sealed rest, and whether its close
+    /// (or its giving up) was noted (`sealed_rest_step`).
+    #[serde(default)]
+    pub sealed_blocks: u32,
+    #[serde(default)]
+    pub sealed_noted: bool,
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
@@ -1386,6 +1396,8 @@ impl Plan {
             equip_at: 0,
             shelter_at: 0,
             shelter_blocks: 0,
+            sealed_blocks: 0,
+            sealed_noted: false,
             unhealed_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
@@ -4870,6 +4882,13 @@ impl Plan {
         // A spawner within 16 blocks of a player is awake: resting there, the shooters multiply.
         let awake = cover::spawners_awake(w, body.pos);
         if !burning && awake.is_empty() && !cover::seen_body(w, &eyes, body.pos) {
+            // >>> fortress-search wall 26 (#218): a rest that cannot heal is walled in first.
+            if !can_heal(w.player.food, eat::best_food(w, &rules).is_some())
+                && let Some(t) = self.sealed_rest_step(w, tick)
+            {
+                return Some(t);
+            }
+            // <<< wall 26
             self.retry_at = tick + RETRY_TICKS;
             self.note(
                 tick,
@@ -5065,6 +5084,89 @@ impl Plan {
                 self.hut_done = true;
                 None
             }
+        }
+    }
+
+    /// Fortress-search wall 26 (#218): the sealed rest. At or under the danger line with no rest
+    /// that heals (food under 18, no safe food held) and no way home for food, the bot rests where
+    /// it stands for good; race 48264784559 (#218's prewall case, main, 8 lanes of 1 bot) rested so
+    /// in the open at 4.6 health, and 7 of 8 were killed there by what walked up: a small magma
+    /// cube four times, a wither skeleton, two arrows. So before the rest the bot walls itself in
+    /// with held blocks, the walls on the nearest hostile's side first and the roof last
+    /// (`cover::pocket_block`), a block a look, `SEALED_MAX` at most. `None` once closed, given
+    /// up or with nothing to place (noted once): the rest goes on as before.
+    fn sealed_rest_step(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let dist2 = |a: [f64; 3], b: [f64; 3]| {
+            (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
+        };
+        let item = SHELTER_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| craft::count(w, *k) > 0);
+        let threat = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && crate::defend::hostile(e.kind))
+            .map(|e| e.pos)
+            .min_by(|a, b| dist2(*a, body.pos).total_cmp(&dist2(*b, body.pos)));
+        let next = cover::pocket_block(w, body.pos, threat);
+        let end = match (item, next) {
+            (_, None) => Some("sealed rest: walled in"),
+            (None, Some(_)) => Some("sealed rest: no block held"),
+            _ if self.sealed_blocks >= SEALED_MAX => Some("sealed rest: given up"),
+            _ if !body.on_ground => return None,
+            _ => None,
+        };
+        if let Some(what) = end {
+            if !self.sealed_noted {
+                self.sealed_noted = true;
+                self.note(
+                    tick,
+                    what.to_owned(),
+                    format!(
+                        "{} blocks placed; health {:?}, food {:?}, no safe food held: no rest heals",
+                        self.sealed_blocks, w.player.health, w.player.food
+                    ),
+                );
+            }
+            return None;
+        }
+        // Moved out of a closed pocket (a defend's retreat): it is walled in again, noted again.
+        self.sealed_noted = false;
+        let (item, (cell, click, face)) = item.zip(next)?;
+        self.retry_at = tick + 1;
+        if w.window.is_some()
+            || w.click.is_some()
+            || !self.acts.is_empty()
+            || tick < self.shelter_at
+        {
+            return Some(Task::Idle);
+        }
+        match hold::toward(w, item) {
+            hold::Hold::Held => {
+                self.shelter_at = tick + SHELTER_EVERY_TICKS;
+                self.sealed_blocks += 1;
+                self.acts.push(world::Act::UseOn {
+                    pos: world::BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("sealed rest: block {} at {cell:?}", self.sealed_blocks),
+                    format!(
+                        "health {:?}, food {:?}, no rest heals; on {click:?} face {face}",
+                        w.player.health, w.player.food
+                    ),
+                );
+                Some(Task::Idle)
+            }
+            hold::Hold::Act(a) => {
+                self.acts.push(a);
+                Some(Task::Idle)
+            }
+            hold::Hold::Wait => Some(Task::Idle),
+            hold::Hold::Missing => None,
         }
     }
 
