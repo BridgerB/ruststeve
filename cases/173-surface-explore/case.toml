@@ -258,4 +258,4 @@ signature = "gear|no-progress|idle"
 stop_tick = 5940
 idle_limit = 4800
 pass_ticks = 6000
-status = "fails"
+status = "passes"
