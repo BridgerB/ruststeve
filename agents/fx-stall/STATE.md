@@ -352,3 +352,6 @@ READY TO MOVE
 ## HANDOFF (Dec 9, cloud, fx-stall)
 Probe 48416109604: plan green; case 173-surface-explore Passed at 11920 on the fix, "stuck under rock" fired 6x. Case flipped to passes, wall 2 added to docs/problems/rock-pocket.md. Pushed `issue-173-explore-rock` head a308ac07 (worktree /workspace/wt/d). **In flight:** CI run 48421654761 (cargo fmt may not have run on the box: if fmt fails, fix and push).
 **Next:** when CI is green, write agents/fx-stall/pr-173b.md (Part of #173; evidence: exact case before/after probes 48398372354 / 48416109604, live prewall of lane 6 0/4 on main race 48362801800, 6 firings), append the ready.txt line, push. If red, fix. Then #186 (needs a capture or an exact case from a recording).
+
+## HANDOFF (Dec 9, cloud, fx-stall, later)
+CI 48421654761 green on a308ac07. pr-173b.md written and READY line appended. Nothing in flight. **Next:** #186 (didn't reproduce from its gear snapshot; needs a capture or an exact case from a recording). Read the issue and the newest race recordings for its signature.
