@@ -294,15 +294,26 @@ fn the_portal_food_look_is_bounded() {
 #[test]
 fn short_of_meat_at_dusk_the_stocking_waits_the_night_out() {
     use plan::stock_waits_night;
-    assert!(stock_waits_night(true, 0, 30, None, 1), "the first night");
-    assert!(stock_waits_night(true, 0, 30, Some(1), 1), "the same night");
     assert!(
-        !stock_waits_night(true, 0, 30, Some(1), 2),
+        stock_waits_night(true, 0, 30, false, None, 1),
+        "the first night"
+    );
+    assert!(
+        stock_waits_night(true, 0, 30, false, Some(1), 1),
+        "the same night"
+    );
+    assert!(
+        !stock_waits_night(true, 0, 30, false, Some(1), 2),
         "one night a run"
     );
-    assert!(!stock_waits_night(false, 0, 30, None, 1), "by day");
+    assert!(!stock_waits_night(false, 0, 30, false, None, 1), "by day");
+    // Raw meat to cook: the cook works by night (night.rs, the kit stocking at its cook).
     assert!(
-        !stock_waits_night(true, 15, 30, None, 1),
+        !stock_waits_night(true, 4, 30, true, None, 1),
+        "the cook's work"
+    );
+    assert!(
+        !stock_waits_night(true, 15, 30, false, None, 1),
         "half the stock held"
     );
 }

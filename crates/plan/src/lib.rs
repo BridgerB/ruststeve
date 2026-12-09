@@ -5948,7 +5948,14 @@ impl Plan {
             // went down to the lava and into the Nether with "provisions 0 of 36", and rested at the
             // fortress to the cap.
             let day = w.day_time().unwrap_or(0) / 24_000;
-            if stock_waits_night(dusk, pieces, rules.meat_stock, self.stock_night, day) {
+            if stock_waits_night(
+                dusk,
+                pieces,
+                rules.meat_stock,
+                to_cook,
+                self.stock_night,
+                day,
+            ) {
                 if self.stock_night.is_none() {
                     self.stock_night = Some(day);
                     self.note(
@@ -9688,16 +9695,17 @@ enum Flow {
 }
 
 /// Wall 27 of fortress-search (#215): whether the second stocking waits the night out. At dusk
-/// or after, short of half the meat stock, for the night of `day` only (one night a run: a
-/// `waited` day that is not this one is over).
+/// or after, short of half the meat stock and nothing to cook (the cook works by night), for the
+/// night of `day` only (one night a run: a `waited` day that is not this one is over).
 pub fn stock_waits_night(
     dusk: bool,
     pieces: i32,
     stock: i32,
+    to_cook: bool,
     waited: Option<i64>,
     day: i64,
 ) -> bool {
-    dusk && pieces < stock / 2 && waited.is_none_or(|d| d == day)
+    dusk && pieces < stock / 2 && !to_cook && waited.is_none_or(|d| d == day)
 }
 
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.
