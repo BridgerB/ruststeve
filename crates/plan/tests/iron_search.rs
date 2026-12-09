@@ -1252,3 +1252,53 @@ fn a_fall_from_a_logs_climb_refuses_its_area_for_the_run() {
     assert!(p.climb_fall(&w, 300 + iron::CLIMB_FALL_TICKS + 1).is_none());
     assert_eq!(p.iron.counts.climb_falls, 1);
 }
+
+/// fx-ready: a hold waits for health to come back, which it cannot with the food bar under
+/// `eat::HEALS_FROM` and nothing edible held. Race 48173330919's rs-l00-b01 and rs-l00-b03 held
+/// 24,000 ticks idle at health 4.9, food 15, a skeleton heard 11 off. No hold then (a hold in
+/// hand ends), said once a low spell; with food held, or the bar at 18, the hold is kept.
+#[test]
+fn a_hold_that_cannot_heal_is_not_kept() {
+    let hidden = || {
+        let mut w = world();
+        carve(&mut w, (6, 20, 3));
+        carve(&mut w, (6, 21, 3));
+        skeleton(&mut w, 50, [6.5, 20.0, 3.5]);
+        w.player.health = Some(4.9);
+        w
+    };
+    // Begun at food 18, then the bar falls to 15: the hold ends, said once.
+    let mut w = hidden();
+    w.player.food = Some(18);
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(
+        matches!(p.shot_hold(&w, 20), Some(Task::Idle)),
+        "heals: holds"
+    );
+    w.player.food = Some(15);
+    assert!(p.shot_hold(&w, 40).is_none(), "cannot heal: no hold");
+    assert!(p.shot_hold(&w, 60).is_none());
+    assert_eq!(p.iron.hold_from, None);
+    let said: Vec<_> = p
+        .events
+        .iter()
+        .filter(|e| e.what == "shot hold: none, health cannot come back")
+        .collect();
+    assert_eq!(said.len(), 1, "{:#?}", p.events);
+    assert!(
+        said[0].why.contains("the hold ended after 20 ticks"),
+        "{:#?}",
+        said
+    );
+    assert_eq!(p.iron.holds_unhealed, 1);
+    // Food held at 15: the hold is kept (the bot eats to heal).
+    let mut w = hidden();
+    w.player.food = Some(15);
+    w.inventory.slots.insert(36, (data::ItemKind::Bread, 3));
+    let mut p = Plan::new(Aim::IronKit);
+    assert!(
+        matches!(p.shot_hold(&w, 20), Some(Task::Idle)),
+        "food held: holds"
+    );
+    assert_eq!(p.iron.holds_unhealed, 0);
+}
