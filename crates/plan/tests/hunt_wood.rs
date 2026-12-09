@@ -470,24 +470,22 @@ fn planks_make_sticks_in_pairs() {
     assert!(plan::wood_makes(2, 4, 0), "a table, two sticks held");
 }
 
-/// fx-ready (#167, ready-wood.md wall 9): a table seen 12 off down a tunnel, none at hand, is no
+/// fx-ready (#167, ready-wood.md wall 9): a table seen 12 off through a slot no walk takes, none at hand, is no
 /// pickaxe's makings for the climb reserve: race 48222665856's rs-l02-b03 had its climb out
 /// ended 41 times by a table 58 off it could not reach, and spent its last pickaxe back down.
 /// Here (the pocket, 40 uses, two sticks and stone): the climb out is taken and the far table
 /// said; with the table at hand (3 off) the makings are held and nothing is held back.
 #[test]
 fn a_far_table_does_not_end_the_climb_out() {
-    for (table, climbs) in [((12, 40, 0), true), ((3, 40, 0), false)] {
+    for (table, climbs) in [((12, 41, 0), true), ((3, 41, 0), false)] {
         let mut w = pocket();
         w.inventory.slots.insert(9, (ItemKind::Stick, 2));
-        // A tunnel along x to the table, so it is seen from the feet.
+        // A slot one block high at the eyes along x to the table: seen from the feet, no walk.
         for x in 1..table.0 {
-            for y in 40..=41 {
-                w.step(&Event::Packet(S2c::BlockUpdate {
-                    pos: (x, y, 0),
-                    state: state(BlockKind::Air),
-                }));
-            }
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (x, 41, 0),
+                state: state(BlockKind::Air),
+            }));
         }
         w.step(&Event::Packet(S2c::BlockUpdate {
             pos: table,
