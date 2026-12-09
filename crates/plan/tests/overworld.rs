@@ -287,3 +287,22 @@ fn the_portal_food_look_is_bounded() {
     assert!(!portal_food_look(false, 0, 6000, false), "under rock");
     assert!(!portal_food_look(true, 0, 6000, true), "readied");
 }
+
+/// Wall 27 of fortress-search (#215: race 47924750683's rs-l04-b08 "stocked again" with 0 pieces
+/// at night, then went down and into the Nether with nothing): short of half the stock at dusk,
+/// the night is waited out, that night only; with the stock half held, or by day, not.
+#[test]
+fn short_of_meat_at_dusk_the_stocking_waits_the_night_out() {
+    use plan::stock_waits_night;
+    assert!(stock_waits_night(true, 0, 30, None, 1), "the first night");
+    assert!(stock_waits_night(true, 0, 30, Some(1), 1), "the same night");
+    assert!(
+        !stock_waits_night(true, 0, 30, Some(1), 2),
+        "one night a run"
+    );
+    assert!(!stock_waits_night(false, 0, 30, None, 1), "by day");
+    assert!(
+        !stock_waits_night(true, 15, 30, None, 1),
+        "half the stock held"
+    );
+}

@@ -228,6 +228,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Firings** (race 48165649457, 2 bots in the overworld): 2 restarts each (ticks 1,420 to 4,480); from the pocket the bots rose 56 blocks, y -49 to y 7, by stairs and two arrival shafts, where water at y 9 (an aquifer under the cold ocean) refused every way up.
 - **Test**: `boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet` (crates/plan/tests/home.rs).
 
+### 27. Stocked again with nothing at night, then the cast and the Nether with no food (#215)
+- **Read** (race 47924750683, rs-l04-b08's ledger in evidence-lane-4): out of the sea onto a beach at tick 44,660, day time about 20,900, the second stocking noted "stocked again (0 logs, 0 pieces of meat and 0 food points held after 0 ticks)". Dusk stops the look for animals (wall 16), and the stocking then ends with what is held, so the bot was "ready" with nothing. It went down for lava, lit its portal at (-364, -54, -30) at tick 65,360, noted "into the Nether short of food (provisions 0 of 36; no animal lives under rock)", and rested at the fortress to the cap (wall 24; 3 of 4 again from the lane's Nether snapshot, race 48203251525).
+- **Tried first** (branch issue-nether-food, not shipped): short under rock at the portal, up to the surface for food. On the gear snapshot (race 48212297637) the one bot that fired climbed from y -53 into the sea floor of this ocean seed and drowned.
+- **Fix** (`stock_waits_night`, in the second stocking): at dusk or after, with fewer than half `meat_stock` pieces, the stocking waits that night out (an idle, the always-rows in force) and its clock begins again, so the look for animals runs by day before the bot goes down. One night a run. Ledger: "stocking: the night waited, short of food".
+- **Test**: `short_of_meat_at_dusk_the_stocking_waits_the_night_out` (crates/plan/tests/overworld.rs).
+- **Judged**: JUDGE
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
