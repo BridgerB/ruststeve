@@ -441,8 +441,27 @@ impl<'a> Cells<'a> {
     }
 
     /// A climbable cell the body can hold, with its head's cell clear: a node with no floor.
+    /// Only over ground (`climb_lands`): a climb let go of slides down its column, and off its foot.
     pub fn hangable(&mut self, (x, y, z): Cell) -> bool {
-        self.climbable((x, y, z)) && self.clear((x, y, z)) && self.clear((x, y + 1, z))
+        self.climbable((x, y, z))
+            && self.clear((x, y, z))
+            && self.clear((x, y + 1, z))
+            && self.climb_lands((x, y, z))
+    }
+
+    /// Whether a body that lets go of the climbable column at `c` lands within `HANG_DROP`
+    /// under the column's foot (fortress-search wall 28, #264): a body on a climbable with no
+    /// controls slides down it, and past its last cell it falls. Race 48308691157 (#264's prewall
+    /// case on main): a far walk's route hung on a weeping vine beside its bridge at
+    /// (345, 56, 31), the walk failed there (NoPath), the bot slid off the vine's foot and fell 25
+    /// blocks into the lava sea; 3 of 8 died so. A weeping vine hangs from the Nether's ceilings
+    /// over the lava; a ladder or a vine down a wall has the ground at its foot.
+    pub fn climb_lands(&mut self, (x, y, z): Cell) -> bool {
+        let mut foot = y;
+        while y - foot < CLIMB_COLUMN && self.climbable((x, foot - 1, z)) {
+            foot -= 1;
+        }
+        (1..=HANG_DROP).any(|d| self.floor((x, foot - d, z)))
     }
 
     /// The cells for a far search (`plan_far`): it may bridge, and it keeps clear of the mobs
@@ -568,6 +587,12 @@ impl<'a> Cells<'a> {
         self.floor((x, y - 1, z)) && self.clear((x, y, z)) && self.clear((x, y + 1, z))
     }
 }
+
+/// The farthest under a climbable column's foot a body that lets go may land (`climb_lands`):
+/// `sprint::safe_drop`'s 3, a fall that hurts nothing (`ceil(fallDistance - 3)`).
+pub const HANG_DROP: i32 = 3;
+/// A climbable column read down this far at most (`climb_lands`).
+pub const CLIMB_COLUMN: i32 = 64;
 
 /// Blocks a bridge is laid with, the commonest first: full cubes that do not fall or burn, what a
 /// digging bot carries by the hundred.
