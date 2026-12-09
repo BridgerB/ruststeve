@@ -411,6 +411,10 @@ pub struct Escape {
     /// report, the first noted.
     #[serde(default)]
     pub sinks: u32,
+    /// Issue 172: cells dug beside the feet into a water column open to the air, the body boxed
+    /// with no bank, notch or swim to air (each noted).
+    #[serde(default)]
+    pub water_doors: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -579,6 +583,28 @@ pub fn wall_door(
         })
 }
 
+/// Issue 172: water doors an escape digs at most.
+pub const MAX_WATER_DOORS: u32 = 4;
+
+/// Issue 172: a full cell beside `feet` (cardinal, at the feet's height) whose cell over it is
+/// water open straight up to the air (`open_up`, from that water cell): dug, the body steps into
+/// a column it swims up. The first such side, east, west, south, north.
+pub fn water_door(
+    feet: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    water_at: impl Fn(Cell) -> bool,
+    open_up: impl Fn(Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .map(|(dx, dz)| (x + dx, y, z + dz))
+        .find(|c| {
+            let over = (c.0, c.1 + 1, c.2);
+            full_at(*c) && water_at(over) && open_up(over)
+        })
+}
+
 /// Ready-escape wall 3: a bank to sink to, not swim at: its floor's cell under the feet's and
 /// within `LOW_BANK_REACH` on the plane (`flat`).
 pub fn sinks_to(feet: Cell, target: Cell, flat: f64) -> bool {
@@ -700,6 +726,7 @@ impl Escape {
             plant_banks: 0,
             doors: 0,
             sinks: 0,
+            water_doors: 0,
         }
     }
 
@@ -1140,6 +1167,42 @@ impl Escape {
                 None => format!("no bank or notch from {feet:?}"),
             };
             self.trail(tick, found);
+            // Issue 172: boxed in water with nowhere to go and no swim to air: a full cell beside
+            // the feet with water over it open to the sky is dug, and the body swims up that
+            // column. Race 48188180475 (8 of 8 lanes): feet in fallen sand at (191, 52, 36), its
+            // own seal over the head, cobblestone beside the feet under a river's water column;
+            // no bank or notch for 3,000 ticks to the cap. Holding the water back is no bar here:
+            // the body is in the water already.
+            if self.target.is_none()
+                && self.kind == TrapKind::Water
+                && self.water_doors < MAX_WATER_DOORS
+                && crate::end::nearest_air(w, feet, crate::end::AIR_ROUTE_CELLS).is_none()
+                && let Some(cell) = water_door(
+                    feet,
+                    |c| full(kind_at(w, c)) && !self.refused.contains(&c),
+                    |c| is_water(w, c),
+                    |c| crate::end::air_straight_up(w, c),
+                )
+            {
+                self.water_doors += 1;
+                self.notes.push((
+                    format!("escape: water door dug at {cell:?}"),
+                    format!(
+                        "boxed at {feet:?}: no bank, notch or swim to air; water over it open to the air; door {}",
+                        self.water_doors
+                    ),
+                ));
+                self.yaw = yaw_to(
+                    body.pos,
+                    [
+                        f64::from(cell.0) + 0.5,
+                        body.pos[1],
+                        f64::from(cell.2) + 0.5,
+                    ],
+                );
+                self.start_dig(w, cell, tick);
+                return self.step(w, tick);
+            }
         }
         // Issue 176: no rise into water shut overhead while air is in reach through the water.
         // The escape rose from a cave's flooded floor up a sealed pool 12 cells deep, to a roof

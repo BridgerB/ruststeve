@@ -71,11 +71,19 @@ With cause 3's fix on (race 47701700122, the #176 gear snapshot, 482d0c70), bots
 
 **After those fixes** (race 47718759350, 214ce38a, the same snapshot): no bot drowned (main 3 of 8). But bot 0 ran escape for 24,000 ticks to `no-progress`. It was under a roof that held a swamp back, and the guard fired early at full air. It swam one cell to air ("air: swim back to the air at …" 1,493 times, "head out of the water" 2,260 times) and let go. Then the escape took the body back under the roof. **Fix (79bed9e8):** the early trigger skips a roof holding water back. Short air or a drown hit still fire the guard, with the swim back first. The seal test checks both. Bot 2 lived but stayed on the flooded floor of bot 7's cave, with banks refused, to `no-progress`. That is a cause-1 wall (no bank in reach), not a drowning.
 
+## Cause 5: boxed under a river bed, no bank, notch or swim to air (issue 172, prewall case)
+
+The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fresh-127632163573961027), resumed exactly, 1 bot a lane, cap 6,000. It stops 8 of 8 (races 48183115369 and 48188180475, every lane the same). Stairs up from y 12 met the sand bed of a river at y 50 to 53 and were boxed by falling sand (33700 to 33840). The escape dug the sand out of the wall four times (33920 to 34000) and cut (191, 53, 36), and the river's water came down the cut. The escape sealed the cell over the head, (191, 54, 36), with cobblestone, and fallen sand filled the feet's own cell. From 34120 the bot stood in that sand at (191.3, 52.0, 36.5), the head in water. The sunk-to bank (190, 50, 36) is under a sand floor. It was refused, then the trail reads "no bank or notch from (191, 52, 36)" every 20 ticks to the cap, and the body never moved. The `why` grid (probe 48208203176, tick 34400): dirt west, north and south of the feet; sand west, north and south of the head; cobblestone at (192, 52, 36) beside the feet; water from (192, 53, 36) up to the river. Every way out holds water back, so the escape's rule against digging such a cell refused them all. No bank is in reach. A notch needs a dry cell, and the air search walks only water and air, so it found nothing.
+
+**Fix:** with no target after the search, and no swim to air from the feet, the water escape digs a full cell beside the feet if the cell over it is water open straight up to the air (`escape::water_door`), turns to it, and swims up that column (the shut-overhead route or the rise). Holding water back is no bar here: the body is in the water already. At most `MAX_WATER_DOORS` (4) per escape. Each firing is noted "escape: water door dug at …" (the escape's `water_doors` counts them).
+
 ## Tests
 
 - `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`, `under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave` (the air falling a point a tick under water), `on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up`.
 - `plan::escape` unit tests: `a_roof_two_over_the_water_is_the_lifts_lid`, `feet_on_the_floor_of_water_a_cell_deep_are_under_the_lift`.
 - `bot/tests/escape.rs`, in the sim: `water_a_cell_deep_under_a_roof_is_climbed_out_of`, `shut_over_the_eye_the_air_beside_is_swum_to`. The ordinary walker climbs out of still source water a cell deep before any trap fires, so the rise is tested on the escape itself: `plan/tests/water_escape.rs`, `flowing_water_a_cell_deep_is_risen_out_of_onto_the_bank` (water at level 3, as lane 5 bot 2 had).
+
+- `plan/tests/water_escape.rs`: `boxed_under_a_river_digs_a_door_into_its_column_and_swims_up` (cause 5, the case's shape), `a_water_door_needs_water_open_to_the_air_over_it`.
 
 ## Evidence
 
