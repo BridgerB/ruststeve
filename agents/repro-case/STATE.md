@@ -145,3 +145,7 @@ issue-case-mobhurt 193f8b0d: CI 48421831138 green. Probe 48429284351 (on that br
 
 ## HANDOFF (Dec 9, ~4:30 PM Denver, cloud)
 Probe 48429284351 produced no outcome lines (my grep filter dropped the test output; cases cut fine). Re-dispatched as probe 48431535273 with full test output per case in probe-out/kofn-<bot>-48258574611.txt (look for the line "case <name>: Stopped|Passed ..."). Rest as in the previous HANDOFF (issue-case-mobhurt 193f8b0d, CI green). Before: all 4 Passed.
+
+## HANDOFF (Dec 9, ~4:50 PM Denver, cloud)
+issue-case-mobhurt 193f8b0d is READY (ready.txt, pr-mobhurt.md): CI 48421831138 green; probe 48431535273: 3 of 4 death cases now replay their stop (#203 died at 59520, #171 at 19580, #168 stall within 600; #175 stalls elsewhere). Table: death cases passed 4/4 before, 3/4 replay now.
+Next: memory parity (#187 rs-l00-b00 48286727295: the cut keeps sightings the bot's memory had, not only the columns; sightings of 9,880 near (232,68,-230) missing). New branch from main after the director merges mobhurt. Then re-measure with a probe over pick.json.
