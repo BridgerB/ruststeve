@@ -184,7 +184,7 @@ fn with_a_blaze(w: &mut World) {
 }
 
 /// fx-late (#277, the forest snapshot of race 47726287562: 2.9 health among 13 blazes, dead by
-/// tick 320): hurt, the rods held, a blaze's sight on the body and cobblestone held, the bot walls
+/// tick 320): hurt, the rods held, a blaze in range and cobblestone held, the bot walls
 /// itself in where it stands, no retreat and no leave walk while the pocket goes up.
 #[test]
 fn a_hurt_bot_in_a_blazes_sight_walls_in_before_the_leave_walk() {

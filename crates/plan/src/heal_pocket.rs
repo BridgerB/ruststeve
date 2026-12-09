@@ -4,7 +4,7 @@
 //! the leave walk finds no way out under the shooters, the defend row's retreat runs it along
 //! the bridge, and a fireball and its fire end it by tick 320 (main 2/2 of the first lanes).
 //!
-//! With the rods held, low health and a shooter's sight on the body, the bot walls itself in
+//! With the rods held, low health and a shooter in range, the bot walls itself in
 //! where it stands (the endermen leg's pocket: the cells beside the feet and the head, the side
 //! of the nearest blaze first, then the roof), eats inside it, and when healed (or after
 //! `HEAL_POCKET_MAX_TICKS`) digs its side away from the spawner open and takes the leave walk.
@@ -64,12 +64,16 @@ impl Plan {
         let body = w.body?;
         let health = w.player.health.unwrap_or(20.0);
         let Some(begun) = self.heal_pocket.begun else {
-            let seen = cover::seen_body(w, &cover::shooters(w), body.pos);
+            // Any shooter in range, seeing the body now or not: lane 3 of race 48219975869 was
+            // out of the 13 blazes' sight at tick 100, took the leave walk among them and was
+            // dead at 220.
+            let eyes = cover::shooters(w);
+            let seen = cover::seen_body(w, &eyes, body.pos);
             let block = crate::SHELTER_BLOCKS
                 .iter()
                 .any(|k| craft::count(w, *k) > 0);
             if health > HEAL_POCKET_BELOW
-                || !seen
+                || eyes.is_empty()
                 || !block
                 || self.heal_pocket.count >= HEAL_POCKETS_MAX
                 || tick < self.heal_pocket.retry_at
@@ -86,9 +90,9 @@ impl Plan {
                 tick,
                 format!("heal pocket: begun ({} in the run)", self.heal_pocket.count),
                 format!(
-                    "health {health:.1}, food {:?}; {} shooters in range see the body; rods held",
+                    "health {health:.1}, food {:?}; {} shooters in range, seen {seen}; rods held",
                     w.player.food,
-                    cover::shooters(w).len()
+                    eyes.len()
                 ),
             );
             return Some(Task::Idle);
