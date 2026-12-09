@@ -418,3 +418,6 @@ Setup done on cloud. BASE race 48415979376 (main bbb945e5, #176 case) still in p
 
 ## HANDOFF (fx-combat, Dec 9, ~3:45 PM, cloud)
 #176: BASE race 48415979376 (main bbb945e5, has #311) = 0/8 drowned (4 cap, deaths: arrow piglin, witch, lava piglin; 1 no-progress). Non-repro commented on #176, issue stays open. rs-l00-b01 still caps on "escape refused: its stairs cut into water" (survived). Nothing in flight. Next item needs the director: ask.txt line pushed.
+
+## HANDOFF (fx-combat, Dec 9, ~4:50 PM, cloud)
+Director 4:43 PM: next #327 (killed by zombie at log; seed mountain-portal, spawn start), then #326 (zombie_villager at gear). Step 1 reproduce: race 48433218691 on main c8f3590a, 4 lanes x 2 bots, start spawn, cap 12960, minutes 31. Read zombie deaths at log k/8. If 0/8: comment non-repro, keep open, move to #326. If >0: read cases, fix with unit test + ledger note, prove before/after on the same case.
