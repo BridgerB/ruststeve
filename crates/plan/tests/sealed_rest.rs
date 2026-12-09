@@ -58,10 +58,13 @@ fn resting(health: f32, food: i32) -> World {
     w.player.food = Some(food);
     w.player.saturation = Some(0.0);
     w.stage_reached = Some(world::stage::Stage::Fortress);
-    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    // The block in hand: in this world no click is answered, so a hold that moves a stack to
+    // the hotbar would wait for ever.
     w.inventory
         .slots
-        .insert(9, (ItemKind::CobbledDeepslate, 61));
+        .insert(36, (ItemKind::CobbledDeepslate, 61));
+    w.held = 0;
+    w.inventory.slots.insert(37, (ItemKind::IronSword, 1));
     w.inventory.slots.insert(10, (ItemKind::BlazeRod, 1));
     for _ in 0..64 {
         w.look_round();
