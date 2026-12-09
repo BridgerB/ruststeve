@@ -1,0 +1,261 @@
+format_version = 1
+name = "173-surface-explore"
+at = 4800
+event_index = 53533
+world_ticks = 4810
+tick_seed = 5987013657196213433
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l06-b00.rsr"
+run = "48259709703"
+bot = "rs-l06-b00"
+commit = "5518048fbf61a0d7424f74faa1d53422f586771d"
+seed = 16022913412825544669
+
+[start]
+dimension = "minecraft:overworld"
+pos = [179.74244189590212, 63.0, 285.5000000000001]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 5
+stage = "gear"
+day_time = 28
+saturation = 9.8
+exhaustion = 12.392035
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "oak_log"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "oak_planks"
+count = 3
+
+[[start.inventory]]
+slot = 11
+item = "stick"
+count = 22
+
+[[start.inventory]]
+slot = 12
+item = "andesite"
+count = 15
+
+[[start.inventory]]
+slot = 13
+item = "cobblestone"
+count = 3
+
+[[start.inventory]]
+slot = 14
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "gravel"
+count = 8
+
+[[start.inventory]]
+slot = 16
+item = "furnace"
+count = 30
+
+[[start.inventory]]
+slot = 17
+item = "granite"
+count = 53
+
+[[start.inventory]]
+slot = 18
+item = "raw_copper"
+count = 4
+
+[[start.inventory]]
+slot = 20
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "diorite"
+count = 9
+
+[[start.inventory]]
+slot = 37
+item = "cooked_porkchop"
+count = 2
+
+[[start.inventory]]
+slot = 38
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 40
+item = "ladder"
+count = 2
+
+[[start.inventory]]
+slot = 41
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "cow"
+pos = [147.0, 71.0, 317.0]
+
+[[start.entities]]
+kind = "cow"
+pos = [152.1304842804353, 72.0, 317.1945320533681]
+
+[[start.entities]]
+kind = "cow"
+pos = [176.17443275251242, 108.0, 285.68485719242403]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [172.5, 70.0, 347.5]
+
+[[start.entities]]
+kind = "item"
+pos = [205.41397377640126, 71.0, 298.875]
+
+[[start.entities]]
+kind = "item"
+pos = [199.0176314649912, 77.0, 298.86358172101]
+
+[[start.entities]]
+kind = "item"
+pos = [207.0576055255924, 69.0, 289.405152795902]
+
+[[start.entities]]
+kind = "item"
+pos = [214.78420004247081, 68.0, 289.7490452542134]
+
+[[start.entities]]
+kind = "item"
+pos = [213.32713761949424, 62.399536536509146, 275.01806805073034]
+
+[[start.entities]]
+kind = "sheep"
+pos = [201.2300346108703, 72.0, 321.81549742030984]
+
+[[start.entities]]
+kind = "cow"
+pos = [195.78227632335972, 75.0, 239.4840997776612]
+
+[[start.entities]]
+kind = "horse"
+pos = [216.0, 70.0, 325.0]
+
+[[start.entities]]
+kind = "horse"
+pos = [220.0, 70.0, 323.514618995312]
+
+[[start.entities]]
+kind = "horse"
+pos = [218.06124510145034, 72.0, 314.1481337521984]
+
+[[start.entities]]
+kind = "cow"
+pos = [214.0, 68.0, 335.0]
+
+[[start.entities]]
+kind = "cow"
+pos = [215.0, 69.0, 332.0]
+
+[[start.entities]]
+kind = "cow"
+pos = [210.5195548345638, 71.0, 320.7940551253803]
+
+[[start.entities]]
+kind = "cow"
+pos = [218.0, 69.0, 329.0]
+
+[[start.entities]]
+kind = "horse"
+pos = [206.152732499997, 78.0, 230.1399363488884]
+
+[[start.entities]]
+kind = "item"
+pos = [213.69301621864616, 69.0, 300.875]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [198.59999999403954, 14.350124894065992, 267.23765422462907]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [192.99454123193942, 12.874086610460758, 258.34571858673445]
+
+[[start.entities]]
+kind = "zombie"
+pos = [162.5, 71.0, 343.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [140.79888948799916, 67.0, 287.49977246906144]
+
+[[start.entities]]
+kind = "creeper"
+pos = [152.5, 38.0, 252.5]
+
+[[start.entities]]
+kind = "item"
+pos = [179.875, 62.0, 285.50991552400296]
+
+[expect]
+issue = 173
+signature = "gear|no-progress|idle"
+stop_tick = 5940
+idle_limit = 4800
+pass_ticks = 6000
+status = "fails"
