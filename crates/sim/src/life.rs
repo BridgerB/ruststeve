@@ -123,10 +123,10 @@ const DEATH_TICKS: u64 = 20;
 pub(crate) const MELEE_REACH: f64 = 3.0 + 1.0;
 /// Exhaustion costs (`FoodConstants`).
 pub const EXHAUSTION_JUMP: f32 = 0.05;
-pub(crate) const EXHAUSTION_ATTACK: f32 = 0.1;
-const EXHAUSTION_HURT: f32 = 0.1;
-const EXHAUSTION_MINE: f32 = 0.005;
-const EXHAUSTION_HEAL: f32 = 6.0;
+pub const EXHAUSTION_ATTACK: f32 = 0.1;
+pub const EXHAUSTION_HURT: f32 = 0.1;
+pub const EXHAUSTION_MINE: f32 = 0.005;
+pub const EXHAUSTION_HEAL: f32 = 6.0;
 // The sprint's and the move's exhaustion (issue 56), config/sprint.toml `[exhaustion]` (S1's
 // javap of the 26.1.2 server jar), mirrored as constants because the core reads no files; the
 // test `the_constants_are_config_sprint_toml` (tests/sprint.rs) holds them equal.
@@ -685,12 +685,13 @@ impl Sim {
     }
 
     /// Move a placed mob to where a recording saw it (a case's mob track), told to the client.
-    /// Nothing once the player has hurt it or it died: from then on the sim plays it.
+    /// Hurt too: the recorded track holds its knockback and its panic run (a pig flees its
+    /// hunter, `PanicGoal`), which the sim does not play. Nothing once it died.
     pub fn steer_mob(&mut self, id: i32, pos: [f64; 3]) -> Vec<Wire> {
         let Some(m) = self.survival.life.mobs.get_mut(&id) else {
             return Vec::new();
         };
-        if m.dead_at.is_some() || m.last_hurt > 0.0 {
+        if m.dead_at.is_some() {
             return Vec::new();
         }
         m.pos = pos;

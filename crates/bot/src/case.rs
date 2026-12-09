@@ -105,6 +105,10 @@ pub struct Start {
     pub saturation: Option<f32>,
     #[serde(default)]
     pub air: Option<i32>,
+    /// The server's food exhaustion at the cut, which it never sends: estimated from the
+    /// recording (`exhaustion_at`). `None` in older cases (the sim starts it at 0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exhaustion: Option<f32>,
     /// The dig the server was timing at the cut (a cut inside a dig): the sim starts it as many
     /// ticks back, or the bot's FINISH would meet no START and the block would stay.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -349,6 +353,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         saturation: w.player.saturation,
         air: w.player.air,
         dig: open_dig(&records[..next]),
+        exhaustion: Some(exhaustion_at(records, c.at, next)?),
         inventory,
         entities,
     };
@@ -400,6 +405,67 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             kills: w.kills,
         }),
     })
+}
+
+/// The server's food exhaustion at record `cut` (`FoodData.exhaustionLevel`), which no packet
+/// carries: the recording folded from up to 6,000 ticks before, adding what the sim adds
+/// (`sim::life`: a ground sprint 0.1 a metre, a swim 0.01, a jump 0.05 or 0.2 sprinting, a hit
+/// 0.1, a block 0.005, a hurt 0.1, a healed point 6), back to 0 at each food or saturation
+/// point the server took (it takes one past 4 and keeps the small rest, read as 0).
+fn exhaustion_at(records: &[Record], at: u64, cut: usize) -> Result<f32, String> {
+    use sim::life as l;
+    let (mut f, from) = fold_ticks(records, at.saturating_sub(6000))?;
+    let mut e = 0.0f32;
+    let mut body = f.world.body;
+    let p = &f.world.player;
+    let mut was = (p.health, p.food, p.saturation);
+    for rec in records.get(from..cut).unwrap_or_default() {
+        let Record::Event(ev) = rec else {
+            continue;
+        };
+        match ev {
+            record::EventRecord::Act(world::Act::Attack { .. }) => e += l::EXHAUSTION_ATTACK,
+            record::EventRecord::Act(world::Act::Dig {
+                step: world::DigStep::Finish,
+                ..
+            }) => e += l::EXHAUSTION_MINE,
+            _ => {}
+        }
+        f.step(ev)?;
+        let p = &f.world.player;
+        let now = (p.health, p.food, p.saturation);
+        if now.1 < was.1 || now.2 < was.2 {
+            e = 0.0;
+        }
+        if let (Some(h), Some(g)) = (now.0, was.0) {
+            if h < g {
+                e += l::EXHAUSTION_HURT;
+            } else if h > g && now.1 >= was.1 {
+                e += l::EXHAUSTION_HEAL * (h - g);
+            }
+        }
+        was = now;
+        if let (record::EventRecord::Tick { .. }, Some(b), Some(a)) = (ev, f.world.body, body) {
+            let sprint = f.world.sent_sprinting;
+            let flat = (b.pos[0] - a.pos[0]).hypot(b.pos[2] - a.pos[2]);
+            if b.eye_in_water {
+                let d = (flat * flat + (b.pos[1] - a.pos[1]).powi(2)).sqrt();
+                e += l::EXHAUSTION_SWIM_PER_METRE * ((d * 100.0).round() as f32) * 0.01;
+            } else if b.on_ground && sprint {
+                e += l::EXHAUSTION_SPRINT_PER_METRE * ((flat * 100.0).round() as f32) * 0.01;
+            }
+            if a.on_ground && !b.on_ground && b.pos[1] > a.pos[1] {
+                e += if sprint {
+                    l::EXHAUSTION_SPRINT_JUMP
+                } else {
+                    l::EXHAUSTION_JUMP
+                };
+            }
+        }
+        body = f.world.body;
+        e = e.min(l::EXHAUSTION_CAP);
+    }
+    Ok(e)
 }
 
 /// The bot's dig open at the end of `records`: its last dig action a START, within a minute.
@@ -776,6 +842,9 @@ pub fn run_observed(
     if let Some(a) = m.start.air {
         sim.survival.life.air = a;
     }
+    if let Some(e) = m.start.exhaustion {
+        sim.survival.life.exhaustion = e;
+    }
     if let Some(t) = m.start.day_time {
         sim.day_time = t;
     }
@@ -880,7 +949,7 @@ pub fn run_observed(
                     });
                 }
                 let mut out = Vec::new();
-                // Each mob to its recorded place of this tick, until the bot hurts it.
+                // Each mob to its recorded place of this tick, until it dies.
                 for (id, track) in tracks {
                     let i = along.entry(*id).or_insert(0);
                     let from = *i;
