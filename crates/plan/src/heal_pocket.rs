@@ -58,6 +58,20 @@ impl HealPocket {
 }
 
 impl Plan {
+    /// The heal pocket from the Nether task, before the armour, the junk drop and the full
+    /// pack's wait: the rods held, the leave walk not over, a spawner on record. The judging arm
+    /// (race 48228757066) began its pockets at tick 160, after four junk drops of 20 ticks each
+    /// at 2.9 to 4.9 health, and five of 8 bots were alight before the third block.
+    pub(crate) fn heal_pocket_early(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.ender.left || craft::count(w, data::ItemKind::BlazeRod) < self.rods_wanted(w) {
+            return None;
+        }
+        let sp = world::stage::kind_near(w, data::BlockKind::Spawner, crate::FORTRESS_CHUNKS)
+            .first()
+            .copied()?;
+        self.heal_pocket_step(w, tick, sp)
+    }
+
     /// The heal pocket's step, from the spawner task with the rods held and the leave walk not
     /// over: `Some` while it is begun, built, rested in or opened; `None` when there is none.
     pub(crate) fn heal_pocket_step(&mut self, w: &World, tick: u64, spawner: Cell) -> Option<Task> {

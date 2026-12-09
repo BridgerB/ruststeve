@@ -4450,6 +4450,10 @@ impl Plan {
     /// Issue 15c's aim: met in the Nether. A portal seen (or the one this bot lit) is walked into
     /// and stood in until the dimension changes; with none, the portal row casts one.
     fn nether_task(&mut self, w: &World, origin: [f64; 3], tick: u64) -> Task {
+        // fx-late (#277): hurt among the blazes with the rods held, walled in before the junk.
+        if let Some(t) = self.heal_pocket_early(w, tick) {
+            return t;
+        }
         self.equip(w, tick);
         // No main slot free and junk to drop: nothing begun until a stack is out (wall 10: a
         // craft into a full pack failed twelve times running and the run ended stuck), for
