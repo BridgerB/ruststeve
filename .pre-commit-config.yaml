@@ -1,0 +1,7 @@
+repos:
+  - repo: local
+    hooks:
+      - id: check-secrets
+        name: no tokens or keys (this branch is public)
+        entry: ./check-secrets.sh
+        language: system

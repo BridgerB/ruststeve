@@ -1,0 +1,143 @@
+2026-12-02 issue-g2-shore 1e7a3480 46928545465 pr-g2.md Part of #G2
+2026-12-02 fix-scoop 993d5626 46953626835 pr-scoop.md Part of #85 (no issue of its own; found by #85)
+2026-12-02 fix-kit-down 95c07ff1 46956772601 pr-kit-down.md Part of #80
+2026-12-02 issue-72-climb e0b1da66 46961972508 pr-72.md Part of #72
+2026-12-02 fix-flood-lava ab1a9e58 46963909328 pr-flood.md Part of #G4 (no issue of its own; found by G4; merge before issue-g4-fortress)
+2026-12-02 issue-g4-fortress a9cdf8c6 46970700776 pr-g4.md Part of #G4 (no issue of its own; merge after fix-flood-lava)
+2026-12-02 issue-81-recovery 07b20ec9 46975100508 pr-81.md Part of #81
+2026-12-02 issue-70-dragon c118b664 46979023676 pr-70c.md Part of #70
+2026-12-02 issue-81-recovery 4b0a8ff1 46989311582 pr-81.md Part of #81
+2026-12-02 issue-73-boats 335931d4 46994936913 pr-73a.md Part of #73
+2026-12-02 issue-73-boats 8b033d12 47005223469 pr-73a.md Part of #73
+2026-12-02 issue-80-finish d91ab758 47004992156 pr-80b.md Part of #80 (not met: written)
+2026-12-02 issue-76-string 43441c9a 47005030555 pr-76b.md Part of #76
+2026-12-02 issue-73b-boats 54ef3290 47014570463 pr-73b.md Part of #73
+2026-12-02 issue-79-bed-explore 19f4fe2f 47034051998 pr-79b.md Part of #79
+2026-12-02 issue-76-bowdrop fabc1738 47034433641 pr-76c.md Part of #76 (docs only: wall 5 judged, wall 6 reverted, wall 7 written; not met)
+2026-12-02 issue-85b-bottles bf21068f 47034827952 /storage/Developer/rs-agents/pr-85b.md Part of #85
+2026-12-02 issue-85b-bottles bf21068f 47034827952 pr-85b.md Part of #85
+2026-12-02 issue-70-end-bar 08f7e756 47044681900 pr-70d.md Part of #70
+2026-12-02 issue-76-arrows 5ac2c8f0 47046149796 pr-76d.md Part of #76 (docs only: arrow step reverted, 0 firings; not met, next = feathers before the descent)
+2026-12-02 23:28 issue-84b-structures 18a97385 47045187552 /storage/Developer/rs-agents/pr-84b.md Part of #84
+2026-12-03 05:10 issue-84-slots dd267ebc 47084088006 /storage/Developer/rs-agents/pr-84-slots.md Part of #84
+2026-12-03 05:08 issue-72b-climb 303853bd 47099340789 /storage/Developer/rs-agents/pr-72b.md Closes #72
+2026-12-03 issue-76-feathers f8f3cc80 47110772626 /storage/Developer/rs-agents/pr-76e.md Part of #76
+2026-12-03 07:46 issue-g4b-nether abaed3d7 47124308092 /storage/Developer/rs-agents/pr-g4b.md Part of #85
+2026-12-03 issue-g4c-search 3440e327 47167760378 /storage/Developer/rs-agents/pr-g4c.md Part of #85
+Dec 3 12:12 PM issue-75c-footwork 6e6334ad 47177749637 /storage/Developer/rs-agents/pr-75c.md Closes #75 (pending the director's call on the fortress clause: issuecomment-7388682669) [director: NOT verified, 12:40 PM]
+Dec 3 3:20 PM issue-g4d-food a466ecb7 47212617336 /storage/Developer/rs-agents/pr-g4d.md Part of #85 [director: NOT verified, 3:35 PM]
+2026-12-03 4:32 PM issue-84c-structures c64ab9fb 47223697837 /storage/Developer/rs-agents/pr-84c.md Part of #84
+Dec 3 5:05 PM issue-g4d-food 4afa88f7 47228680028 /storage/Developer/rs-agents/pr-g4d.md Part of #85 (resubmit: funnel table + deaths read + fix J, per the 3:35 PM director entry)
+2026-12-03 issue-76-sounds 8608f3a7 47249616734 /storage/Developer/rs-agents/pr-76-sounds.md Part of #76
+Dec 3 7:42 PM issue-g3-iron 4d37e275 47249864897 /storage/Developer/rs-agents/pr-g3b.md Part of #85
+2026-12-03 issue-75c-footwork d6c9500c 47257694942 /storage/Developer/rs-agents/pr-75c.md Closes #75 [director: held 9:40 PM, one iron-kit pair on d6c9500c]
+Dec 4 12:15 AM issue-76-spiders ce3b7d7b 47281589733 /storage/Developer/rs-agents/pr-76f.md Part of #76
+Dec 3 11:58 PM issue-g4e-rods 1f1d06b4 47274916946 /storage/Developer/rs-agents/pr-g4e.md Part of #85 (K shared-furnace wall + L shore pits; rods_7 7/16 with food at the far-fortress spawner; frontier -> rods_7; M/N tried and reverted)
+Dec 4 12:06 AM issue-81-trips 57e06b06 47282620162 /storage/Developer/rs-agents/pr-81e.md Part of #81 (approach 8 pickaxe cache + guarded trips; director call Dec 3 11:40 PM)
+Dec 4 1:32 AM issue-75c-footwork d6c9500c 47257694942 /storage/Developer/rs-agents/pr-75c.md Closes #75 (director 1:40 AM: met; K pair 2.00 vs 3.70/kill, mob deaths 9 vs 15, melee 3 vs 3)
+Dec 4 3:53 AM issue-g4f-deck 9e189ee1 47315851051 /storage/Developer/rs-agents/pr-g4f.md Part of #85 (wall 16: the deck dug to when no walk reaches it + blazes out of reach held after no way; stuck snapshot deck 0/8 -> 8/8, rods 0 -> 41, rods_7 0 -> 3/8, 0 deaths; typecraft no gain, food wall next)
+2026-12-04 issue-75c-footwork cc23eafe 47317053326 pr-75c.md Closes #75 (merge of main into d6c9500c; no other change)
+Dec 4 6:06 AM issue-g4g-leave 503f7ac9 47336444916 /storage/Developer/rs-agents/pr-g4g.md Part of #85 (wall 17: blazes fought to the brewing's 9 rods, a blaze in touch struck after them; rods_7 snapshots x2, left the spawner 14/16 vs 4/16, deaths 0/16 vs 9/16)
+2026-12-04T08:22 issue-85c-fireres 13b95bb4 47358729002 pr-85e.md Part of #85 [director: held 8:35 AM, no-regression pair]
+2026-12-04 8:45 AM issue-84d-dive 9f031eec 47359297787 /storage/Developer/rs-agents/pr-84d.md Closes #84 (wreck met 8/8 vs 7/8; pooled iron_kit 21/24 vs off 22/24, one short, misses traced: director to judge) [director: held 9:40 AM, pale-garden ruin judge]
+Dec 4 9:25 AM issue-85c-fireres 13b95bb4 47358729002 /storage/Developer/rs-agents/pr-85e.md Part of #85 (director 8:35 no-regression pair, rods_7 race-47292262325 L0 1x8 cap 40000: ON 47365956794 vs OFF 47365961840 (off=true, ae22480a): rods kept 7/7 vs 5/5 alive, left spawner 8/8 vs 5/5 read, deaths 1 (blaze fire) vs 3 (lava x2, blaze fire), endermen 1/8 vs 0/8; nothing drops)
+Dec 4 9:55 AM issue-76-volley 42313940 47376380218 /storage/Developer/rs-agents/pr-76v.md Part of #76 (armed snapshots, wall 23 no shots through players, wall 21 approach 4 unverified; approaches 1-3 failed, recorded) [director: held 10:40 AM, ship with bow_answer off]
+Dec 4 11:05 AM issue-76-volley 6c01118c 47389004376 /storage/Developer/rs-agents/pr-76v.md Part of #76 (director 10:40 AM ask done: bow_answer = false by default, test switches it on; merged main 568e9256)
+2026-12-04 11:57 AM issue-84d-dive aa66c661 47398736382 pr-84d.md Closes #84
+Dec 4 12:31 PM issue-85g-blazehold cd154501 47404269916 /storage/Developer/rs-agents/pr-85g.md Part of #85 (director 9:40 item: wart tunnels held off unsafe ground + cover walk + leg restart; rods_7 47292262325 L0 1x8 cap 40000: deaths main 7/16 vs hold 2/16, v3 2/8; wart main 3/16, v3 2/8)
+Dec 4 1:12 PM issue-g4h-picks 2f5f3fc0 47411756921 /storage/Developer/rs-agents/pr-g4h.md Part of #85 (wall 18: table carried, not kept for an unmakeable bed -> typecraft Nether lineage holds tables 8/8, hand-dig ~0; wall 20: off rock, bridge to a fortress foundation's face and climb -> typecraft fortress snapshot spawner 10/24 vs 0/8, rods_7 3/24, 0 deaths; typecraft spawner+rods_7 snapshots with food: race-47381924405)
+Dec 4 5:09 PM issue-85i-eatloop 8ed6d4bf 47448602976 /storage/Developer/rs-agents/pr-85i.md Part of #85 (director 3:40 PM item: eat loop fixed; a meal closes a window left open by the task it cut; typecraft gear 2x8 pair: loopers fix 0/16 vs main 3/16, meal-cap cuts 0 vs 85; close fired live once (47447184552 b06) and on main b00's recording (probe 47447162375))
+Dec 4 9:08 PM issue-70-strafe-end a3b0f739 47474335271 /storage/Developer/rs-agents/pr-70e.md Closes #70 (bar 3 literal: crystals lane-1 snapshot, main b3dba176 strafe 16 lanes knock/charge deaths 3/16 vs 9e1cfa0 6/22 (46108868213+46110034183); bars 1-2 from #103; docs+brain only, no code change; small n stated)
+Dec 4 9:28 PM issue-85h-woodhold b4dd9a05 47476330873 /storage/Developer/rs-agents/pr-85h.md Part of #85 (cream: cubes at the feet's level climbed to, lure held every tick, off the lava edge, near cubes fought; nether snapshot of 47381125967 1x8: cream 2/8 vs base 1/16 pooled, cube fights 35 vs 4, deaths 0 vs 0; why-probe 47453366420 placed all 27 failed hunts' cubes 6-22 off the feet's level; plus 85h wood hold/spacing, typecraft glass table, pour hole, cube cap. Conflicts with issue-85i-eatloop on potions.md only: I resolve whichever merges second)
+Dec 5 2:27 AM issue-85i-collect 10ded8d1 47501163457 /storage/Developer/rs-agents/pr-85j.md Part of #85 (director 11:55 PM item: a stalled smelt collect drops its batch, note 'smelt collect dropped: stalled', test a_stalled_collect_drops_its_batch; fired live once 47496842724 b07 at the furnace where main looped; main's recorded 16x loop 47472584550 b02)
+Dec 5 3:25 AM issue-81-bed 30897d28 47505469481 /storage/Developer/rs-agents/pr-81g.md Closes #81 (literal bar, all 12 seeds of config/seeds.toml, 168 bots an arm, 3808f343: revive=true recovered 3/77 deaths, past the first death's stage 10/54 vs revive=false 0/61; gear 61 vs 69, near-portal 3 vs 12 from the stone-press bug on main (ASK Dec 5); approaches 10+12, unit tests lava/zombie pass)
+Dec 5 4:28 AM issue-tracker-insight dd352a7b 47511624709 /storage/Developer/rs-agents/pr-tracker.md Part of the Road/Trends request (no issue; tracker: race-inputs, leg_try/leg/leg_stop, query road, backfill 47506713045 1230/1230 races; verification 1 probe 47508601964 iron_kit 21/42 log 540 table 2060; pages live at http://100.72.221.53:4558/road and /trends; scoreboard input lands with this merge)
+Dec 5 5:44 AM issue-81-furnace d77c3eb3 47516145142 /storage/Developer/rs-agents/pr-81-furnace.md Part of #81 (director 2:45 AM item: stone-press bug; a table craft waits for its window's content, 3 failed presses stop pressing 1,200 ticks; near-portal 14 bots 47511525807 to 30k ticks: 'furnace missing with every ingredient held' 0 vs 103 in 47493236587 l0, stuck 0 vs 2, 41 waits counted live, 226 furnaces pressed; test a_table_window_without_its_content_is_waited_for)
+2026-12-05 issue-76-park 9f066934 47526931712 pr-76-park.md Part of #76
+Dec 5 8:20 AM issue-85k-cream 70f676f7 47531822607 /storage/Developer/rs-agents/pr-85h.md Part of #85 (director 11:55 PM: the woodhold cream line b4dd9a05 re-CI'd after the eat loop: c85ff564 + main 3aff4172, no new code; supersedes the issue-85h-woodhold b4dd9a05 line; evidence as before: cream 2/8 vs base 1/16 pooled, cube fights 35 vs 4, deaths 0 vs 0)
+Dec 5 8:32 AM issue-tracker-export 314c3b7f 47533353451 /storage/Developer/rs-agents/pr-tracker-export.md Part of the Road/Trends request (no issue; director 7:40 AM item: slim dashboard export; hal download 621 KB/swap vs 335 MB, /road cold 0.81 s warm 0.04-0.31 s, 7 page captures store vs export 0 differ, race 47089310021 iron_kit 21/42 log 540 table 2060; publish 47531663171, probe 47531659992)
+Dec 5 12:14 PM issue-82-lava-door 5b5c89f3 47554840368 /storage/Developer/rs-agents/pr-82-lava-door.md Part of #82 [director: held 12:35 PM until "held still" is counted live]
+Dec 5 12:51 PM issue-80-pumpkin-judge 36e331c8 47558254553 /storage/Developer/rs-agents/pr-80c.md Part of #80
+Dec 5 2:30 PM issue-85l-bar 45639221 47567245477 /storage/Developer/rs-agents/pr-85l.md Part of #85 (director 11:35 AM: ship cream_grace + parity rows + fortress-search.md merge marker; parity rows met: dev-brew 47547788434 3 FR, dev-drink-shaft 47541681174 hp 20 in lava ~1,060 ticks 0 hits; FF rods_7 2x8 47562746699: grace fired 15/16, fire/lava 2/16, endermen 7/16 vs off 2/16, 5/16 and old on 3/16, 0/16)
+Dec 5 2:58 PM issue-82-lava-door 5b5c89f3 47554840368 /storage/Developer/rs-agents/pr-82-lava-door.md Part of #82 (counted live: race 47562316780, held still 10x in 3/8 bots, door escapes <=12 a bot vs 225)
+Dec 05 05:53 PM issue-73d-boats c15278e0 47585198974 /storage/Developer/rs-agents/pr-73d.md Closes #73
+Dec 5 5:57 PM issue-85m-burn c5e8a7da 47584993241 /storage/Developer/rs-agents/pr-85m.md Part of #85 (wall 28, deltas rods_7 spawner burn: full-pack wait only on a real drop + no heal-eat by the spawner; cap 3000 on 47581124329 fire 1/16, endermen 16/16, leave@60-120 vs off 47581127290+47583565227 5/16, 12/16, leave@260-300; firings full-skip 16/16, heal-held 9/16; probe 47574465467)
+Dec 5 7:24 PM issue-79-beds-judge 15c2bdfe 47594903031 /storage/Developer/rs-agents/pr-79c.md Closes #79 (parity 47516271726 2/2; 16 seeds on e130fe54 vs off 3aff4172: 8,948 vs 10,716 dark ticks a night, beds by dusk 1 4 vs 0, slept+skipped 5 vs 0, night deaths 1 vs 0 not bed-caused)
+Dec 5 10:30 PM issue-80-stubs 9ec09957 47611100296 /storage/Developer/rs-agents/pr-80-stubs.md Part of #80 (wall 7 fixed: 47574276017 struck the last crystal 2/2, notes counted 3+3 and 2+2; judge from the wearer's crystals 16/arm: ON 1/16, OFF 2/16, p=1.0, angers caused 0 and pours 0 both arms; Closes vs park asked in ASK.txt; merges clean on main as of 10:28 PM)
+Dec 6 12:08 AM issue-85m-burn 31230f2d 47618935741 /storage/Developer/rs-agents/pr-85m.md Part of #85 (PR #163 conflict resolved: origin/main merged, food-and-hunting.md kept both sides; evidence unchanged)
+Dec 6 12:23 AM issue-85n-wart f52e055a 47620113998 /storage/Developer/rs-agents/pr-85n.md Part of #85 (wall 29: ON 5/16 fire/lava vs before 7/16, OFF 4/16; 35 firings in 13/16 bots; holds issue-85m-burn 31230f2d, merge #163 first; bar 2 not met, Closes-vs-park asked in ASK.txt) [director: NOT verified 12:35 AM; worse on its target]
+Dec 6 12:42 AM issue-82-gold d05f168a 47622087851 pr-82-gold.md Part of #82 (parked at the Phase A deadline: pearls_12 on 0/16+0/2, off 0/16; dependency named in barter.md; issue comment 7453569088) [director: held 1:40 AM, ship switched off]
+2026-12-06 issue-85o-park 52039a06 47627957174 pr-85o.md Part of #85
+Dec 6 2:56 AM issue-82-gold 0849b365 47633052848 /storage/Developer/rs-agents/pr-82-gold.md Part of #82 (parked, shipped switched off per director 1:40 AM: [barter] enabled=false, tests on; switch race 47629033531 barter ledger lines 0/0 with piglins seen, endermen 2/2, deaths 0; tests probe 47629031067 green; supersedes the d05f168a line)
+2026-12-06 issue-ci-timeout 6968c25a 47649945253 pr-ci-timeout.md Part of the CI timeout merges (no issue; director)
+2026-12-06 issue-phaseb-triage f1f11f24 47640370360 /storage/Developer/rs-agents/pr-phaseb.md Part of Phase B (no issue; director's handoff Dec 5; first bot-failure issues #167-#176, #178, #179 filed by hal; steve tracker-pages da56245 needs Bridger's look, no PR)
+2026-12-06 issue-167-stall e0ab256e 47659088515 /storage/Developer/rs-agents/pr-167.md Part of #167 #169 #174 [director: held 8:35 AM]
+2026-12-06 issue-170-water 20ddcb2e 47659312894 /storage/Developer/rs-agents/pr-172.md Closes #172 (part of #170, #176) [director: held 8:35 AM]
+2026-12-06 issue-phaseb-repro 3a172224 47662978221 /storage/Developer/rs-agents/pr-phaseb-repro.md Part of Phase B (stacked on #181: merge #181 first)
+2026-12-06 issue-170-water 20ddcb2e 47659312894 /storage/Developer/rs-agents/pr-172.md Closes #172 (part of #170, #176) [same head; jungle gear drop explained bot by bot from ledgers in pr-172.md]
+2026-12-06 issue-167-stall 8c069459 47667702014 pr-167.md Part of #167 #169 #174
+2026-12-06 issue-168-skel 33479998 47670120888 /storage/Developer/rs-agents/pr-168.md Closes #168
+2026-12-06 issue-168-skel 642f1117 47676289862 /storage/Developer/rs-agents/pr-168.md Closes #168 (supersedes the 33479998 line: adds the evidence to docs/problems/under-fire.md, main 815d1661 merged)
+2026-12-06 issue-174-idle c8fa3eda 47702724826 pr-174.md Closes #174 (Part of #179 #173)
+2026-12-06 15:39 issue-170-drown 8ab541c3 47707161850 /storage/Developer/rs-agents/pr-170.md Closes #170 (Part of #176)
+2026-12-06 issue-178-standoff 23136623 47721701929 /storage/Developer/rs-agents/pr-178.md Part of #178 (#178 closed by the non-reproduction rule, 0/42 on main; the traced cause's fix)
+2026-12-06 19:38 issue-170-drown e77400bb 47728035115 /storage/Developer/rs-agents/pr-170.md Closes #170 (Part of #176; main 5e97f667 merged, conflict in bot/tests/escape.rs resolved keeping both)
+2026-12-07T03:36:49Z issue-ops-frontier 80537000 47733647143 /storage/Developer/rs-agents/pr-ops-frontier.md Part of Phase B
+2026-12-06 21:42 issue-194-window 3dd347f3 47745304790 /storage/Developer/rs-agents/pr-194.md Part of #171 #194 (both closed by the non-reproduction rule, main 0/8 each; the traced 0-swing open-window cause's fix)
+2026-12-06 22:06 issue-176-deep 7be2703d 47747416238 /storage/Developer/rs-agents/pr-176.md Part of #176 (#176 closed by non-repro on its own snapshot, main 0/8; typecraft gear pair: drowned 3/8 -> 0/8)
+2026-12-06 22:35 issue-nether-fortress 82c5716f 47752371075 /storage/Developer/rs-agents/pr-fx-nether.md Part of band:nether (no bot-failure issue open; cases from wide race 47668462141; shield full-pack bug on main fixed) [director: NOT verified 11:05 PM]
+2026-12-06 23:52 issue-167-hunt dec10599 47761103308 /storage/Developer/rs-agents/pr-167-hunt.md Part of #167
+2026-12-06 issue-179-crown 901e3225 47760406154 pr-179-crown.md Part of #179
+2026-12-07 issue-fx-gear-fan 5848b476 47763472575 /storage/Developer/rs-agents/pr-fx-gear.md Part of gear leg (no issue: smelt-wait sink, fx-gear)
+2026-12-07 issue-nether-shield 73dbf1e8 47776224518 /storage/Developer/rs-agents/pr-nether-shield.md Part of band:nether (fortress-search wall 21; no bot-failure issue)
+2026-12-07 issue-fx-gear-dig c9c46f15 47795584735 /storage/Developer/rs-agents/pr-fx-gear-dig.md Part of gear leg (no issue: stairs tick cost, fx-gear; stairs 59.2->41.2 ticks/stair, gear 3/8 both)
+2026-12-07 05:16 issue-193-explore e96b75ad 47811315694 /storage/Developer/rs-agents/pr-193.md Part of #193 (#193 closed by non-repro, main 0/8; ladder rung over the head + refused-rung memory: rungs refused 7 in 4/8 -> 0 in 8/8; climb tries per place: unit tests only, 0 race firings)
+2026-12-07 issue-nether-pack 77826c78 47824110550 /storage/Developer/rs-agents/pr-nether-pack.md Part of band:nether (fortress-search wall 22; no bot-failure issue)
+2026-12-07 issue-fx-gear-escape b330dde6 47843494701 /storage/Developer/rs-agents/pr-fx-gear-escape.md Part of #234 (water band, ready leg: seagrass taken for banks; fires 3x on the shore snapshot, escape ticks 49,180->29,440, held 2/8 both = wall 2, next)
+2026-12-07 issue-fx-gear-bank dfb17a7d 47847962380 /storage/Developer/rs-agents/pr-fx-gear-bank.md Part of gear->ready leg (no issue: bank-climb stall count reset by two sources of one lake, fx-gear; 2 firings, kit/ready held on 2 snapshots, swap not reproduced on main)
+2026-12-07 issue-stall-band 36b018ab 47848915374 pr-stall-band.md Part of #192 #195 #196 #197
+2026-12-07 issue-fx-late-arrival 28079ce4 47850546232 pr-fxl-arrival.md Part of #69
+2026-12-07 issue-fx-late-arrival e2108dc6 47867716561 pr-fxl-arrival.md Part of #69
+2026-12-07 10:33 issue-ready-climb 24efa5c9 47872948222 /storage/Developer/rs-agents/pr-ready-climb.md Part of gear->ready leg (band:ready, no issue: stairs-up floors; pre-wall snapshot armed-rs-l05-b08 x16 bots/arm: open sky 6/16 -> 12/16, climb stairs 205,580 -> 81,700 ticks, open-floor step failures 197 -> 6, floors laid 177 in 16/16)
+2026-12-07 issue-201-warden 68e40aaf 47883905773 /storage/Developer/rs-agents/pr-201.md Part of #201
+2026-12-07 issue-fx-gear-pocket 3f94f562 47885022135 /storage/Developer/rs-agents/pr-fx-gear-pocket.md Part of #234 (water band, ready leg: wall 2 door (0 race firings, unit test on the why map) + wall 3 sink (2 firings, both out in <=60 ticks); held 2/8 -> 0/8 lane-7, 0/8 lane-2; contains issue-fx-gear-escape b330dde6; #186 closed non-repro main 0/8)
+2026-12-07 12:01PM issue-water-dig fb4a6c15 47888525108 pr-water-dig.md Part of #231 #223
+2026-12-07 14:09 issue-167-night 9d66745d 47913777161 /storage/Developer/rs-agents/pr-167-night.md Part of #167 (band:ready: night mine vs kit climb turns at dusk in the 2nd stocking; #167 snapshot 8 bots/arm: turns 5/16 -> 0/8, held-back fired 2, climb-waits 1, stairs at cap 3/8,3/8 -> 2/8, ready 0/8 all)
+2026-12-07 3:51PM issue-water-trap cf15a225 47931225226 pr-water-trap.md Part of #172 (band:water: pinned afloat under its own seal; sim test before trapped / after out; #172 repro 0/8 both arms, 0 drowned, pool fired 1, step 0 in races)
+2026-12-07 16:35 issue-fx-gear-pack 3868dca5 47934068565 /storage/Developer/rs-agents/pr-fx-gear-pack.md Part of #207 (band:ready, full pack: drops thrown clear + stone press past one stack; #207's own snapshot 2x4 cap 48000: full pack 3/8 -> 0/8, picked up again 17 -> 9, nether 0/8 -> 1/8, press-past 36 + thrown-clear 10 firings; stuck stop itself past the cap, not judged)
+2026-12-07 17:08 issue-167-dry 259c1f57 47945333672 /storage/Developer/rs-agents/pr-167-dry.md Part of #167 (band:ready: no digging by hand: dry hunt + climb reserve; #167 snapshot 8 bots/arm: rows dug with no pickaxe 200/1356 -> 18/1257, stairs-up-toward-log 54,940 -> 18,460 ticks, climb reserve fired 6 (all to open sky), dry 1; ready 1/8 -> 0/8 with 4/8 lost to a combat standoff at the start cell that never touched the new paths)
+2026-12-07 issue-fx-late-239 3c0c840e 47952991958 pr-fxl-239.md Part of #239
+2026-12-07 18:27 issue-nether-deck 2716b6c2 47956873344 /storage/Developer/rs-agents/pr-nether-deck.md Part of band:nether (fortress-search wall 23; far-stronghold spawner 0/8 -> 2/8, switch fired 8/8, deaths 0/8 -> 2/8 fire; lane-1 3/6 vs 4/6 with the path firing in 1 of 6)
+Dec 8 10:44 AM issue-168-close 14c38898 48113583754 /storage/Developer/rs-agents/pr-168c.md Part of #168 (close in on a lone bow shooter <=10 at health >13; lanes 4+5 pooled: main 3/16 arrow deaths, 21 arrows; fix 0/16, 6 arrows; all 7 real CI jobs green, only the ci-ok aggregate was still queued for a runner at 10:44)
+Dec 8 10:52 AM issue-fx-late-239 f6761d79 48115303645 /storage/Developer/rs-agents/pr-fxl-239.md Part of #239 (PR #262 updated: merged main 634ffdcd; hunt-drop test reads the drop held a tick by #260's toss gate)
+2026-12-08 issue-fx-ice 186b705d 48120085051 /storage/Developer/rs-agents/pr-fx-ice.md Part of #176 (band:water: sea-ice roof for the drowning guard + #256 pool-seal fix needing known air; #176 repro 0/8 drowned vs main 1/8; ice dig 0 firings in races, unit test on recorded grid)
+Dec 8 1:28 PM issue-167-ledge 77381d8c 48147355318 /storage/Developer/rs-agents/pr-167-ledge.md Part of #167 (own stairs: ledge legs count as one cell + walk back once a cell; fresh snapshot boxed legs 463 -> 7, ready 0/8 both arms; near-village 2/8 vs 3/8)
+Dec 8 1:29 PM issue-ops-verify 4c0e3920 48148617826 /storage/Developer/rs-agents/pr-ops-verify.md Part of #172 (C: verify case + Reproduces k/8 line in bodies, never-close; hal verify dispatcher live, #279 verify in flight)
+Dec 8 2:43 PM issue-171-switch 1b89298d 48158568811 /storage/Developer/rs-agents/pr-171s.md Part of #171 (defend kept on a foe no nearer than its own + stone sword ahead of iron; #171 lane-4 snapshot combat deaths base 3/8 -> switch 0/8, switch+sword 0/8; kept fired 5, sword 8/8)
+Dec 8 3:02 PM issue-fx-late-213 cb26d136 48164951719 /storage/Developer/rs-agents/pr-fxl-213.md Closes #213 (weapon tie kept in hand + unanswered click resynced + mouth reopened before the fight; issue's jungle snapshot 1 bot a lane cap 36k: main 2/8 signature + 2 dead, fix 0/8, 8/8 alive at cap; reopen-first fired 4 in 3/8)
+Dec 8 3:16 PM issue-ops-verify 4c28421c 48165629511 /storage/Developer/rs-agents/pr-ops-verify.md Part of #172 (C, replaces 4c0e3920: verify case + Reproduces k/8 line, never-close, minutes=cap/1200+20 fix; first verify #279 0/8)
+2026-12-08 4:35 PM issue-repro-snap 922a4252 48180411853 /storage/Developer/rs-agents/pr-repro-snap-a.md Part of #172
+2026-12-08 5:28 PM issue-nether-home 35a391f6 48187841841 /storage/Developer/rs-agents/pr-nether-home.md Part of #215
+2026-12-08 6:28 PM issue-repro-snap-b 59c680a6 48195321728 /storage/Developer/rs-agents/pr-repro-snap-b.md Part of #172 (after issue-repro-snap)
+2026-12-08 7:25 PM issue-repro-case 39fecd83 48207292159 /storage/Developer/rs-agents/pr-repro-case.md Part of #172
+2026-12-08 7:36 PM issue-repro-snap-b f79a88af 48208193242 /storage/Developer/rs-agents/pr-repro-snap-b.md Part of #172 (PR #298, main de54e729 merged)
+Dec 8 7:42 PM issue-168-trial 8bfa7e2e 48209615976 /storage/Developer/rs-agents/pr-168t.md Closes #168 (trial chamber: shooter defend under a trial spawner's alarm retreats from the spawner, no cover; stairs out at a choice; beached-wreck lane-5 snap trial arrow deaths main 4/16 -> fix 0/16; away 2, leave 3)
+2026-12-08 8:26 PM issue-sim-waterlogged 39e1cc58 48215601433 /storage/Developer/rs-agents/pr-sim-waterlogged.md Part of #172 (sim fix found by repro-case parity; independent of issue-repro-case)
+Dec 8 10:17 PM issue-ops-prewall 97a283ec 48226026196 /storage/Developer/rs-agents/pr-ops-prewall.md Part of #172 (triage.md: verify races take only prewall cases, exact; hal side live)
+Dec 8 10:35 PM issue-hold f41b5052 48231310648 /storage/Developer/rs-agents/pr-hold.md Part of #167 (main bug, G3 shot_hold: no hold when health cannot come back; exact case (race 48173330919 stuck snapshots l00-b01/b03, 1 bot a lane): main 4/4 idle in the hold to NoProgress, fix 0/4, 'shot hold: none' fired 4; all 7 real CI jobs green, only ci-ok still queued)
+2026-12-09 12:41 AM issue-exact-cases 9b675851 48246737876 /storage/Developer/rs-agents/pr-exact-cases.md Part of #172
+Dec 9 12:55 AM issue-fx-late-277 54b13e5f 48250189377 /storage/Developer/rs-agents/pr-fxl-277.md Part of #277 (heal pocket: rods held + low health + shooter in range -> wall in, eat, dig out; issue snapshot 1 bot a lane: main 8/8 blaze deaths by t380, fix 0/8 by t400, 6/8 alive at 7k cap, 2/8 later blaze deaths = separate walls; pockets 8/8 sealed+out)
+Dec 9 12:59 AM issue-172-water-door 90ce0603 48250122079 pr-172.md Closes #172
+Dec 9 4:01 AM issue-ops-exact-case 7a8f6084 48275113574 /storage/Developer/rs-agents/pr-ops-exact-case.md Part of #172 (issue bodies gain an Exact case line from triage exact_case; DIRECTOR 9:20 PM)
+2026-12-09 4:50 AM issue-sim-throw 243f5fb0 48282194578 /storage/Developer/rs-agents/pr-sim-throw.md Part of #172
+2026-12-09 4:50 AM issue-mob-parity deb41bfa 48286678784 /storage/Developer/rs-agents/pr-mob-parity.md Part of #172 (includes the sim-throw commit; merge issue-sim-throw first or either order, same change)
+Dec 9 5:30 AM issue-fx-late-blaze 55f22dbe 48288277400 /storage/Developer/rs-agents/pr-fxl-blaze.md Part of #277 (bug on main, DIRECTOR 1:20 AM: rods-held blaze touch hysteresis + retreat strikes a blaze in touch + full-pack number-key swap; main 1/8 blaze melee deaths vs 0/16, 8/8 alive at 11k; owners combat/fx-gear in ASK)
+2026-12-09 5:35 AM issue-nether-stock 574fe8ae 48297121627 /storage/Developer/rs-agents/pr-nether-stock.md Part of #215
+Dec 9 5:55 AM issue-fx-late-277b 3463a8c3 48288501330 /storage/Developer/rs-agents/pr-fxl-277b.md Closes #277 (second heal pocket by the spawner + hunt asks the pocket; main 2/8 blaze deaths vs 0/16, 8/8 alive at 11k; independent of issue-fx-late-blaze, either merge order)
+Dec 9 7:33 AM issue-ops-ci 8ffd7482 48315939415 /storage/Developer/rs-agents/pr-ops-ci.md Part of #6 (ci.yml: skip a PR's run from issue-* branches; 64/67 PR runs duplicated push runs; DIRECTOR 6:20 item 1)
+2026-12-09 9:00 AM issue-nether-seal 4cb0eec7 48327213674 /storage/Developer/rs-agents/pr-nether-seal.md Part of #218
+2026-12-09 issue-167-hotbar f3ab11b5 48338740834 /storage/Developer/rs-agents/pr-167-hotbar.md Part of #167
+2026-12-09 10:00 AM issue-175-jockey 178b19a6 48345212282 /storage/Developer/rs-agents/pr-175j.md Part of #175 (world: a spider jockey's rider moves with its mount; under_fire finds it)
+2026-12-09 11:17 AM issue-nether-vine da7b76bb 48360543077 /storage/Developer/rs-agents/pr-nether-vine.md Closes #264
+2026-12-09 12:49 PM issue-case-kofn 08a5c0c7 48376219877 /storage/Developer/rs-agents/pr-case-kofn.md Part of #172 (cases carry the prewall's progress watcher; rolling captures every 1,200 ticks)
+Dec 9 1:30 PM issue-173-pocket-up 24563a12 48382475277 pr-173.md Part of #173
