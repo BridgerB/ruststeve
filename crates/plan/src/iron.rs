@@ -281,6 +281,12 @@ pub struct IronSearch {
     pub holds: u32,
     pub holds_cover: u32,
     pub holds_dug: u32,
+    /// fx-ready: holds not begun or ended because health cannot come back (food under
+    /// `eat::HEALS_FROM`, nothing edible held), and whether this low spell has said so.
+    #[serde(default)]
+    pub holds_unhealed: u32,
+    #[serde(default)]
+    pub unhealed_said: bool,
     pub counts: IronCounts,
     /// fx-stall (#196): the last tick a walk to a log was on a route that climbs, and the
     /// latest fall hit already answered (`Plan::climb_fall`).
@@ -1297,6 +1303,39 @@ impl Plan {
             .iron
             .shooter_at
             .is_none_or(|t| tick.saturating_sub(t) >= rules.hold_clear);
+        // fx-ready: a hold waits for health to come back, which it never does with the food bar
+        // under `eat::HEALS_FROM` and nothing edible held. Race 48173330919's rs-l00-b01 and
+        // rs-l00-b03 resumed at health 4.9, food 15, no food, a skeleton heard 11 off the whole
+        // run: each held 24,000 ticks idle to the end. No hold then, said once a low spell.
+        let fed = match &self.table {
+            Some(t) => crate::eat::best_food(w, &t.survival).is_some(),
+            None => crate::held(w)
+                .into_iter()
+                .any(|(k, n)| n > 0 && data::generated::item_props::food_of(k).is_some()),
+        };
+        let unhealed = hurt && !fed && w.player.food.is_some_and(|f| f < crate::eat::HEALS_FROM);
+        if !unhealed {
+            self.iron.unhealed_said = false;
+        } else {
+            let held = self.iron.hold_from.take().map(|f| tick.saturating_sub(f));
+            // Said where a hold would have begun or was in hand.
+            if !self.iron.unhealed_said && (held.is_some() || !eyes.is_empty()) {
+                self.iron.unhealed_said = true;
+                self.iron.holds_unhealed += 1;
+                self.note(
+                    tick,
+                    "shot hold: none, health cannot come back".to_owned(),
+                    format!(
+                        "health {:?}, food {:?} under {}, nothing edible held{}: a hold would wait for ever",
+                        w.player.health,
+                        w.player.food,
+                        crate::eat::HEALS_FROM,
+                        held.map_or(String::new(), |t| format!(", the hold ended after {t} ticks"))
+                    ),
+                );
+            }
+            return None;
+        }
         match self.iron.hold_from {
             Some(f) if !hurt || clear => {
                 self.iron.hold_from = None;

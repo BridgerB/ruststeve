@@ -84,6 +84,7 @@ pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
 pub mod reserve;
 // <<< G4
+pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hurt, in sight
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
@@ -1070,6 +1071,9 @@ pub struct Plan {
     pub heal_holds: u32,
     #[serde(default)]
     pub heal_hold_noted_at: u64,
+    /// fx-late (#277): the heal pocket's state.
+    #[serde(default)]
+    pub heal_pocket: heal_pocket::HealPocket,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
@@ -1448,6 +1452,7 @@ impl Plan {
             drop_due: false,
             full_noted: None,
             heal_holds: 0,
+            heal_pocket: heal_pocket::HealPocket::default(),
             heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
@@ -3451,6 +3456,8 @@ impl Plan {
             // The leave walk's span only: the endermen leg rests out of sight by its own rules.
             && !self.ender.left
             && craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
+            // fx-late (#277): sealed in a heal pocket, the meal goes.
+            && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
@@ -3458,6 +3465,8 @@ impl Plan {
         for (id, row) in &table.always {
             let in_force = match row {
                 make::Always::Escape(k) => trap == Some(*k),
+                // fx-late (#277): no retreat out of a heal pocket going up or rested in.
+                make::Always::Defend if self.heal_pocket.holds() => false,
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
@@ -3467,6 +3476,9 @@ impl Plan {
                         || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
+                // fx-late (#277): no meal while a heal pocket goes up (its swap through the
+                // cursor dropped the pocket's cobblestone, lane 1 of race 48223310586).
+                make::Always::Eat if self.heal_pocket.holds() && !self.heal_pocket.sealed => false,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
                 make::Always::Eat => {
                     running != Some(make::Always::Hunt)
@@ -4443,6 +4455,10 @@ impl Plan {
     /// Issue 15c's aim: met in the Nether. A portal seen (or the one this bot lit) is walked into
     /// and stood in until the dimension changes; with none, the portal row casts one.
     fn nether_task(&mut self, w: &World, origin: [f64; 3], tick: u64) -> Task {
+        // fx-late (#277): hurt among the blazes with the rods held, walled in before the junk.
+        if let Some(t) = self.heal_pocket_early(w, tick) {
+            return t;
+        }
         self.equip(w, tick);
         // No main slot free and junk to drop: nothing begun until a stack is out (wall 10: a
         // craft into a full pack failed twelve times running and the run ended stuck), for
@@ -5036,6 +5052,10 @@ impl Plan {
                         .copied()
                 && self.leave_tries < LEAVE_TRIES
             {
+                // fx-late (#277): hurt and in a shooter's sight, walled in to eat first.
+                if let Some(t) = self.heal_pocket_step(w, tick, sp) {
+                    return t;
+                }
                 let feet = path::feet_cell(body.pos);
                 let range = LEAVE_RANGE;
                 let goal = Goal::Away { pos: sp, range };
