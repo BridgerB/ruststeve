@@ -8749,6 +8749,21 @@ impl Plan {
             self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
             return Some(Task::Swim(Box::new(e), tick));
         }
+        // Issue 173: a relocation shut in rock, no walk off, no swim, no sky over the feet: stairs
+        // up along the turned heading. Race 48259709703 lane 1 stood in a pocket of air in the
+        // roof of a flooded cave at (125, 45, 403), the water under it shut by stone, and cut
+        // "stairs down" into the water 893 times, refused each time, for 24,000 ticks: every
+        // relocation found no walk and planned the same stairs again.
+        let feet = path::feet_cell(body.pos);
+        if why.starts_with("relocate") && !arrival::sky_over(w, feet) {
+            let dir = heading_dir(self.heading);
+            self.note(
+                tick,
+                format!("relocate: stairs up from {feet:?}, no walk off"),
+                format!("no walk, no swim, no sky over the feet; heading {dir:?}"),
+            );
+            return Some(Task::Stairs(Box::new(Stairs::up(dir, tick))));
+        }
         None
     }
 
@@ -9685,6 +9700,17 @@ pub fn log_in_view(w: &World, origin: [f64; 3], min: f64) -> bool {
 }
 
 /// Water beside the feet or under a cell beside them: a shore, or an island.
+/// The nearest cardinal step to a heading in degrees (0 south, 90 west, 180 north, 270 east).
+fn heading_dir(heading: f64) -> (i32, i32) {
+    #[allow(clippy::cast_possible_truncation)]
+    match ((heading / 90.0).round() as i32).rem_euclid(4) {
+        1 => (-1, 0),
+        2 => (0, -1),
+        3 => (1, 0),
+        _ => (0, 1),
+    }
+}
+
 fn wet(w: &World, body: &physics::Body) -> bool {
     let (x, y, z) = path::feet_cell(body.pos);
     [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dz)| {
