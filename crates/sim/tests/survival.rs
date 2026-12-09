@@ -336,3 +336,39 @@ fn leaf_litter_on_a_broken_block_pops_off_with_its_segments() {
     });
     assert!(litter_drop, "{out:?}");
 }
+
+#[test]
+fn a_throw_click_drops_one_or_the_stack_along_the_look() {
+    let (mut sim, _) = joined();
+    sim.survival.slots[36] = Some((ItemKind::Cobblestone, 5));
+    // Q over the slot (mode 4, button 0): one item, thrown along the look (yaw 0: +z).
+    let out = click(&mut sim, 36, 0, 4);
+    assert_eq!(stack(&sim, 36), Some((ItemKind::Cobblestone, 4)));
+    assert!(out.iter().any(|p| matches!(p, S2c::AddEntity { .. })));
+    let thrown: Vec<_> = sim.survival.items.values().copied().collect();
+    assert_eq!(thrown.len(), 1);
+    let it = thrown[0];
+    assert_eq!(it.stack, (ItemKind::Cobblestone, 1));
+    assert_eq!(
+        it.pickup_delay, 40,
+        "Player.drop: 40 ticks before anyone picks it up"
+    );
+    assert!(
+        (it.velocity[2] - 0.3).abs() <= 0.02 + 1e-9,
+        "{:?}",
+        it.velocity
+    );
+    assert!(it.velocity[0].abs() <= 0.02 + 1e-9, "{:?}", it.velocity);
+    assert!(
+        (it.velocity[1] - 0.1).abs() <= 0.1 + 1e-9,
+        "{:?}",
+        it.velocity
+    );
+    assert!((it.pos[1] - (64.0 + physics::EYE_HEIGHT - 0.3)).abs() < 1e-9);
+    // Ctrl+Q (button 1): the rest of the stack.
+    click(&mut sim, 36, 1, 4);
+    assert_eq!(stack(&sim, 36), None);
+    let mut counts: Vec<i32> = sim.survival.items.values().map(|i| i.stack.1).collect();
+    counts.sort_unstable();
+    assert_eq!(counts, [1, 4]);
+}
