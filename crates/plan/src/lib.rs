@@ -83,6 +83,7 @@ pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
 pub mod reserve;
 // <<< G4
+pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hurt, in sight
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
@@ -1069,6 +1070,9 @@ pub struct Plan {
     pub heal_holds: u32,
     #[serde(default)]
     pub heal_hold_noted_at: u64,
+    /// fx-late (#277): the heal pocket's state.
+    #[serde(default)]
+    pub heal_pocket: heal_pocket::HealPocket,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
@@ -1444,6 +1448,7 @@ impl Plan {
             drop_due: false,
             full_noted: None,
             heal_holds: 0,
+            heal_pocket: heal_pocket::HealPocket::default(),
             heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
@@ -3446,6 +3451,8 @@ impl Plan {
             // The leave walk's span only: the endermen leg rests out of sight by its own rules.
             && !self.ender.left
             && craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
+            // fx-late (#277): sealed in a heal pocket, the meal goes.
+            && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
@@ -3453,6 +3460,8 @@ impl Plan {
         for (id, row) in &table.always {
             let in_force = match row {
                 make::Always::Escape(k) => trap == Some(*k),
+                // fx-late (#277): no retreat out of a heal pocket going up or rested in.
+                make::Always::Defend if self.heal_pocket.holds() => false,
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
@@ -5031,6 +5040,10 @@ impl Plan {
                         .copied()
                 && self.leave_tries < LEAVE_TRIES
             {
+                // fx-late (#277): hurt and in a shooter's sight, walled in to eat first.
+                if let Some(t) = self.heal_pocket_step(w, tick, sp) {
+                    return t;
+                }
                 let feet = path::feet_cell(body.pos);
                 let range = LEAVE_RANGE;
                 let goal = Goal::Away { pos: sp, range };

@@ -159,3 +159,112 @@ fn a_heal_eat_waits_for_the_leave_walk_beside_the_spawner() {
     assert!(all.iter().any(|n| n.contains(": eat ")), "{all:#?}");
     assert_eq!(p.heal_holds, 0, "{all:#?}");
 }
+
+/// `run` over `ticks`, the plan's acts taken each tick (no server answers them).
+fn run_acting(w: &mut World, p: &mut plan::Plan, ticks: std::ops::Range<u64>) {
+    for t in ticks {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(w);
+        p.take_acts();
+    }
+}
+
+/// fx-late (#277): a blaze at (-5.5, 65, 0.5), in sight of the bot.
+fn with_a_blaze(w: &mut World) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 40,
+        uuid: [0; 16],
+        kind: data::EntityKind::Blaze.id(),
+        x: -5.5,
+        y: 65.0,
+        z: 0.5,
+        velocity: [0.0; 3],
+    }));
+}
+
+/// fx-late (#277, the forest snapshot of race 47726287562: 2.9 health among 13 blazes, dead by
+/// tick 320): hurt, the rods held, a blaze's sight on the body and cobblestone held, the bot walls
+/// itself in where it stands, no retreat and no leave walk while the pocket goes up.
+#[test]
+fn a_hurt_bot_in_a_blazes_sight_walls_in_before_the_leave_walk() {
+    let mut w = by_the_spawner();
+    w.player.health = Some(4.0);
+    w.player.food = Some(17);
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 40));
+    w.held = 0;
+    with_a_blaze(&mut w);
+    assert!(plan::cover::seen_body(
+        &w,
+        &plan::cover::shooters(&w),
+        w.body.unwrap().pos
+    ));
+    let mut p = race_plan();
+    run_acting(&mut w, &mut p, 0..40);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("heal pocket: begun (1 in the run)")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter().any(|n| n.contains("pocket block 1 at")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter()
+            .any(|n| n.contains("rods held: away from the spawner")),
+        "{all:#?}"
+    );
+    assert!(!all.iter().any(|n| n.contains("(Retreat)")), "{all:#?}");
+}
+
+/// Walled in (bricks beside the feet and the head, a roof), the pocket is sealed and the heal
+/// meal goes; healed, the side away from the spawner is dug open.
+#[test]
+fn a_sealed_heal_pocket_eats_then_opens_away_from_the_spawner() {
+    let mut w = by_the_spawner();
+    w.player.health = Some(4.0);
+    w.player.food = Some(17);
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 40));
+    w.held = 0;
+    with_a_blaze(&mut w);
+    let mut p = race_plan();
+    run_acting(&mut w, &mut p, 0..2);
+    for (x, y, z) in [
+        (1, 64, 0),
+        (-1, 64, 0),
+        (0, 64, 1),
+        (0, 64, -1),
+        (1, 65, 0),
+        (-1, 65, 0),
+        (0, 65, 1),
+        (0, 65, -1),
+        (0, 66, 0),
+    ] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (x, y, z),
+            state: state(BlockKind::NetherBricks),
+        }));
+    }
+    run_acting(&mut w, &mut p, 2..60);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("heal pocket: sealed")),
+        "{all:#?}"
+    );
+    assert!(all.iter().any(|n| n.contains(": eat ")), "{all:#?}");
+    w.player.health = Some(20.0);
+    run_acting(&mut w, &mut p, 60..120);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("heal pocket: rest over")),
+        "{all:#?}"
+    );
+    // The spawner is at (6, 64, 0): the way out is west, (-1, 64, 0).
+    assert!(
+        all.iter()
+            .any(|n| n.contains("heal pocket: opened at (-1, 64, 0)")),
+        "{all:#?}"
+    );
+}

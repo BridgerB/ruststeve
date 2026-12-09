@@ -1,0 +1,173 @@
+//! fx-late (#277, docs/problems/rods-low-health.md): the forest snapshot of race 47726287562 lane
+//! 0 resumes a bot at 2.9 health beside the blaze spawner with its seven rods, 13 blazes in
+//! range. The heal meal is held while a shooter sees it (wall 28: the leave walk is the cure),
+//! the leave walk finds no way out under the shooters, the defend row's retreat runs it along
+//! the bridge, and a fireball and its fire end it by tick 320 (main 2/2 of the first lanes).
+//!
+//! With the rods held, low health and a shooter's sight on the body, the bot walls itself in
+//! where it stands (the endermen leg's pocket: the cells beside the feet and the head, the side
+//! of the nearest blaze first, then the roof), eats inside it, and when healed (or after
+//! `HEAL_POCKET_MAX_TICKS`) digs its side away from the spawner open and takes the leave walk.
+//! Each step writes a "heal pocket: …" note.
+
+use serde::{Deserialize, Serialize};
+use world::World;
+
+use crate::endermen::Pocket;
+use crate::path::{self, Cell};
+use crate::{Plan, Task, cover, craft};
+
+/// Health at or under which the pocket goes up (four hearts: two small fireballs and their fire).
+pub const HEAL_POCKET_BELOW: f32 = 8.0;
+/// Health at which the pocket's rest is over.
+pub const HEAL_POCKET_UNTIL: f32 = 16.0;
+/// Ticks a pocket is held at most from its start, healed or not.
+pub const HEAL_POCKET_MAX_TICKS: u64 = 2400;
+/// Pockets a run: a bot hurt again on the walk away may wall in once more.
+pub const HEAL_POCKETS_MAX: u32 = 3;
+/// Digs of the way out at most.
+const EXIT_DIGS: u32 = 4;
+
+/// The heal pocket's state.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct HealPocket {
+    /// When the pocket in hand began; `None` when none is.
+    pub begun: Option<u64>,
+    /// It is sealed: the meal may go.
+    pub sealed: bool,
+    /// Its rest is over: the side away from the spawner is being dug open.
+    pub opening: bool,
+    /// Digs of the way out so far.
+    pub exit_digs: u32,
+    /// Pockets begun in the run.
+    pub count: u32,
+}
+
+impl HealPocket {
+    /// A pocket is up or going up: the defend row's retreat waits.
+    pub fn holds(&self) -> bool {
+        self.begun.is_some() && !self.opening
+    }
+}
+
+impl Plan {
+    /// The heal pocket's step, from the spawner task with the rods held and the leave walk not
+    /// over: `Some` while it is begun, built, rested in or opened; `None` when there is none.
+    pub(crate) fn heal_pocket_step(&mut self, w: &World, tick: u64, spawner: Cell) -> Option<Task> {
+        let body = w.body?;
+        let health = w.player.health.unwrap_or(20.0);
+        let Some(begun) = self.heal_pocket.begun else {
+            let seen = cover::seen_body(w, &cover::shooters(w), body.pos);
+            let block = crate::SHELTER_BLOCKS
+                .iter()
+                .any(|k| craft::count(w, *k) > 0);
+            if health > HEAL_POCKET_BELOW
+                || !seen
+                || !block
+                || self.heal_pocket.count >= HEAL_POCKETS_MAX
+            {
+                return None;
+            }
+            self.heal_pocket = HealPocket {
+                begun: Some(tick),
+                count: self.heal_pocket.count + 1,
+                ..HealPocket::default()
+            };
+            self.note(
+                tick,
+                format!("heal pocket: begun ({} in the run)", self.heal_pocket.count),
+                format!(
+                    "health {health:.1}, food {:?}; {} shooters in range see the body; rods held",
+                    w.player.food,
+                    cover::shooters(w).len()
+                ),
+            );
+            return Some(Task::Idle);
+        };
+        let held = tick.saturating_sub(begun);
+        if !self.heal_pocket.opening {
+            if !self.heal_pocket.sealed {
+                match self.pocket_step(w, tick) {
+                    Pocket::Building => return Some(Task::Idle),
+                    Pocket::Closed => {
+                        self.heal_pocket.sealed = true;
+                        self.note(
+                            tick,
+                            "heal pocket: sealed".to_owned(),
+                            format!(
+                                "{} blocks in {held} ticks; health {health:.1}, food {:?}",
+                                self.ender.pocket_blocks, w.player.food
+                            ),
+                        );
+                    }
+                    Pocket::Cannot(why) => {
+                        self.heal_pocket.begun = None;
+                        self.note(
+                            tick,
+                            "heal pocket: given up".to_owned(),
+                            format!("{why}; health {health:.1}; the leave walk"),
+                        );
+                        return None;
+                    }
+                }
+            }
+            if health < HEAL_POCKET_UNTIL && held < HEAL_POCKET_MAX_TICKS {
+                return Some(Task::Idle);
+            }
+            self.heal_pocket.opening = true;
+            self.note(
+                tick,
+                "heal pocket: rest over".to_owned(),
+                format!(
+                    "health {health:.1}, food {:?} after {held} ticks; out on the side away \
+                     from the spawner at {spawner:?}",
+                    w.player.food
+                ),
+            );
+        }
+        let feet = path::stand_cell(w, body.pos);
+        let side = away_side(feet, spawner);
+        let shut: Option<Cell> = [0, 1]
+            .into_iter()
+            .map(|dy| (feet.0 + side.0, feet.1 + dy, feet.2 + side.1))
+            .find(|c| {
+                path::classify(w.state_at(world::BlockPos::new(c.0, c.1, c.2)))
+                    != path::Class::Clear
+            });
+        match shut {
+            Some(c) if self.heal_pocket.exit_digs < EXIT_DIGS => {
+                self.heal_pocket.exit_digs += 1;
+                self.note(
+                    tick,
+                    format!("heal pocket: opened at {c:?}"),
+                    format!("dig {} of the way out", self.heal_pocket.exit_digs),
+                );
+                Some(Task::Dig(crate::dig::Dig::new(w, c, tick)))
+            }
+            _ => {
+                self.heal_pocket.begun = None;
+                self.heal_pocket.sealed = false;
+                self.heal_pocket.opening = false;
+                self.note(
+                    tick,
+                    "heal pocket: out".to_owned(),
+                    format!(
+                        "{} digs; health {health:.1}; the leave walk",
+                        self.heal_pocket.exit_digs
+                    ),
+                );
+                None
+            }
+        }
+    }
+}
+
+/// The side of the four (a step on the plane) that points most away from `spawner`.
+pub fn away_side(feet: Cell, spawner: Cell) -> (i32, i32) {
+    let (dx, dz) = (feet.0 - spawner.0, feet.2 - spawner.2);
+    if dx.abs() >= dz.abs() {
+        (if dx >= 0 { 1 } else { -1 }, 0)
+    } else {
+        (0, if dz >= 0 { 1 } else { -1 })
+    }
+}
