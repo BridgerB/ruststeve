@@ -203,3 +203,46 @@ fn after_fire_the_plan_holds_until_healed() {
     w.player.health = Some(r.engage_health);
     assert_eq!(fire_hold::over(&w, r, 0, 100, 150), Some(Over::Healed));
 }
+
+/// #175: a spider jockey's skeleton is under fire's shooter where its spider walks. The server
+/// sends no position for a passenger; race 48301435000 (main 52170ebc) lost rs-l00-b00 and
+/// rs-l00-b01 to Skeleton 1960 riding Spider 1959, and the world held the skeleton at its spawn
+/// spot. Here both spawn sealed in rock beside the tunnel and the spider walks into its line;
+/// the rider comes with it (`world::World::ride_along`), so the arrow has its shooter.
+#[test]
+fn a_jockey_s_rider_is_the_shooter_where_its_spider_walks() {
+    let table = goal_table();
+    let r = &table.survival;
+    let mut w = tunnel(12.0);
+    // Head room for the rider over the spider.
+    for x in 0..=10 {
+        carve(&mut w, (x, 22, 0));
+    }
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 50,
+        uuid: [0; 16],
+        kind: EntityKind::Spider.id(),
+        x: 5.5,
+        y: 20.0,
+        z: 3.5,
+        velocity: [0.0; 3],
+    }));
+    skeleton(&mut w, 51, [5.5, 20.0, 3.5]);
+    w.step(&Event::Packet(S2c::SetPassengers {
+        vehicle: 50,
+        passengers: vec![51],
+    }));
+    arrow(&mut w, 990);
+    assert_eq!(defend::under_fire(&w, r), None, "sealed in rock: no line");
+    w.step(&Event::Packet(S2c::MoveEntity {
+        id: 50,
+        dx: -1.0,
+        dy: 0.0,
+        dz: -3.0,
+        yaw: None,
+    }));
+    let (id, kind, d) =
+        defend::under_fire(&w, r).expect("the rider came into line with its spider");
+    assert_eq!((id, kind), (51, EntityKind::Skeleton));
+    assert!(d < 4.5, "{d}");
+}
