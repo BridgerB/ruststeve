@@ -231,3 +231,5 @@ Next: when main arm finishes, add to main pool; decide by the 3:05 PM rule. Look
 NEXT: second item, parked-angry wall (see "Second item" above). Need the enderman's position while parked: add a note with its position/offset in pearls.rs row_fight parked branch, push to a scratch branch, probe/race on lane-6 case (case: 48389611030 lane 6 snapshot), no ci.yml.
 
 ### Parked wall, step 1 (Dec 9, cloud): branch race-fxl-parked @ cf8cb744 (origin/main + the seal note carries its pos, the bot's pos, O, eye-to-box, line clear). Race 48431208774 dispatched (same case, 8x1, cap 40000, seed fresh-750288815391592359). Worktree /workspace/wt/225 (branch race-fxl-parked). Next: read "parked: the mouth sealed" notes in lanes' ledger.txt (positions), find a lane showing >=2 parked cycles; name where it parks, fix in row_fight (fight it where it stands / don't move with it angry), unit test, ledger note, prove before/after on same case.
+
+### Director 4:43 PM ack: #225 fix 6ea0539d DROPPED (not shipped; branch issue-fx-late-225 kept, no PR). Now on the parked-angry wall; race 48431208774 in flight (wake-after set).
