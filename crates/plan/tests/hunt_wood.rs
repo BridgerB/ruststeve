@@ -100,15 +100,15 @@ fn notes(p: &plan::Plan) -> Vec<String> {
         .collect()
 }
 
-/// The budget the hunt counts: the worn pickaxe's 40 uses, and one stone pickaxe's 131 from the
-/// nine sticks and a plank once a table's eight sticks' worth is kept back; with a table held,
-/// five pickaxes' worth.
+/// The budget the hunt counts: the worn pickaxe's 40 uses alone, since nine sticks and a plank
+/// make no table (four planks) to keep back; with a table held, the nine sticks' four pickaxes
+/// (a lone plank makes no sticks: ready-wood.md wall 8).
 #[test]
 fn the_budget_keeps_a_table_back() {
     let mut w = world(false);
-    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 131);
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40);
     w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
-    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 5 * 131);
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 4 * 131);
 }
 
 /// The fix: short of the hunt's digs with a log in sight, the planner walks to it before any
@@ -418,5 +418,134 @@ fn a_walk_back_up_from_a_ledge_is_once_a_cell() {
             .iter()
             .any(|n| n.contains(&format!("own stairs: back to {B:?} spent")));
         assert_eq!((back, note), (!spent, spent), "spent {spent}: {all:#?}");
+    }
+}
+
+/// fx-ready (#167, ready-wood.md wall 8): a plank alone makes no sticks. Race 48185698354's
+/// rs-l05-b07 held one stick and one jungle plank with a table and stone: counted a pickaxe's
+/// makings, its climb out for wood was never taken and it cut stairs by hand at y 5 to the cap.
+/// Here, in the pocket with 40 uses: one plank is no pickaxe and the climb out is taken, its note
+/// saying the wood; two planks (four sticks) make one and nothing is held back.
+#[test]
+fn a_lone_plank_is_no_pickaxe_and_the_bot_climbs_for_wood() {
+    for planks in [1, 2] {
+        let mut w = pocket();
+        w.inventory.slots.insert(9, (ItemKind::Stick, 1));
+        w.inventory
+            .slots
+            .insert(10, (ItemKind::JunglePlanks, planks));
+        w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+        assert_eq!(
+            plan::pickaxe_makeable(&w, false),
+            planks == 2,
+            "{planks} planks"
+        );
+        let mut p = planner();
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let climb = all
+            .iter()
+            .find(|n| n.contains("tool reserve: climb out for wood"));
+        assert_eq!(climb.is_some(), planks == 1, "{planks} planks: {all:#?}");
+        if let Some(n) = climb {
+            assert!(
+                n.contains("wood 1 sticks' worth (1 sticks, 1 planks)"),
+                "{n}"
+            );
+        }
+    }
+}
+
+/// The counts: a plank alone nothing, a pair four sticks, a log eight; a table's four planks
+/// first, then the pair.
+#[test]
+fn planks_make_sticks_in_pairs() {
+    assert!(
+        !plan::wood_makes(1, 5, 0),
+        "a table and a lone plank: one stick"
+    );
+    assert!(plan::wood_makes(0, 6, 0), "a table and a pair: four sticks");
+    assert!(plan::wood_makes(0, 0, 2), "two logs");
+    assert!(plan::wood_makes(2, 4, 0), "a table, two sticks held");
+}
+
+/// fx-ready (#167, ready-wood.md wall 9): a table seen 12 off through a slot no walk takes, none at hand, is no
+/// pickaxe's makings for the climb reserve: race 48222665856's rs-l02-b03 had its climb out
+/// ended 41 times by a table 58 off it could not reach, and spent its last pickaxe back down.
+/// Here (the pocket, 40 uses, two sticks and stone): the climb out is taken and the far table
+/// said; with the table at hand (3 off) the makings are held and nothing is held back.
+#[test]
+fn a_far_table_does_not_end_the_climb_out() {
+    for (table, climbs) in [((12, 41, 0), true), ((3, 41, 0), false)] {
+        let mut w = pocket();
+        w.inventory.slots.insert(9, (ItemKind::Stick, 2));
+        // A slot one block high at the eyes along x to the table: seen from the feet, no walk.
+        for x in 1..table.0 {
+            w.step(&Event::Packet(S2c::BlockUpdate {
+                pos: (x, 41, 0),
+                state: state(BlockKind::Air),
+            }));
+        }
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: table,
+            state: state(BlockKind::CraftingTable),
+        }));
+        w.look_round();
+        let mut p = planner();
+        // The hunt's wood walks spent (as rs-l02-b03's were): no walk tries the table and
+        // refuses it, so it stays remembered near.
+        p.reserve.hunt_wood_walks = 1_000;
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        p.task = plan::Task::Idle;
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let climb = all
+            .iter()
+            .any(|n| n.contains("tool reserve: climb out for wood"));
+        let far = all
+            .iter()
+            .any(|n| n.contains("tool reserve: the table is out of reach"));
+        assert_eq!((climb, far), (climbs, climbs), "{table:?}: {all:#?}");
+        assert!(
+            !all.iter().any(|n| n.contains("climb out ended")),
+            "{table:?}: {all:#?}"
+        );
+    }
+}
+
+/// fx-ready (#167, ready-wood.md wall 9): a stair up from (0, 64, 0) on flat stone needs its
+/// floor laid. With the cobblestone in the pack only, it is first swapped into the hotbar's last
+/// slot in one click (mode 2, button 8), never through the cursor, counted; with it in the
+/// hotbar already, no swap. Race 48222665856's rs-l02-b03 stood boxed on a ledge at y 23 with 64
+/// cobbled deepslate in the pack, its hotbar cobblestone spent on the climb, 8 of 8 on main.
+#[test]
+fn a_stair_up_swaps_a_floor_block_into_the_hotbar() {
+    for in_pack in [true, false] {
+        let mut w = world(false);
+        if in_pack {
+            w.inventory.slots.remove(&40);
+            w.inventory.slots.insert(20, (ItemKind::Cobblestone, 32));
+        }
+        let mut st = plan::stairs::Stairs::up((1, 0), 0);
+        let (_, act, status) = st.step(&w, 1);
+        assert_eq!(
+            status,
+            plan::stairs::StairsStatus::Running,
+            "{:#?}",
+            st.refusals
+        );
+        let swap = matches!(
+            act,
+            Some(world::Act::Click {
+                slot: 20,
+                button: 8,
+                mode: 2
+            })
+        );
+        assert_eq!(swap, in_pack, "{act:?}");
+        assert_eq!(st.hotbar_swaps, u32::from(in_pack));
     }
 }

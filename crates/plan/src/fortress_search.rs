@@ -99,11 +99,14 @@ pub fn leg_reached(feet: Cell, target: Cell, reach: i32) -> bool {
     (feet.0 - target.0).abs() + (feet.2 - target.2).abs() <= reach
 }
 
-/// Wood held in sticks' worth: a stick 1, a plank 2 (two make four sticks), a log or stem 8.
+/// Wood held in sticks' worth: a stick 1, a log or stem four planks, planks four sticks a pair.
+/// fx-ready (#167, ready-wood.md wall 8): a plank alone makes nothing (sticks are two planks),
+/// though it was counted two sticks: race 48185698354's rs-l05-b07 held one stick and one jungle
+/// plank, "a pickaxe makeable" held its climb out for wood back, and its pickaxe rounds found no
+/// craft, 24 times, while it cut stairs by hand at y 5 to the cap.
 pub fn wood_sticks(w: &World) -> i32 {
-    crate::craft::count(w, data::ItemKind::Stick)
-        + 2 * crate::base::planks_held(w)
-        + 8 * crate::base::logs_held(w)
+    let planks = crate::base::planks_held(w) + 4 * crate::base::logs_held(w);
+    crate::craft::count(w, data::ItemKind::Stick) + 4 * (planks / 2)
 }
 
 // >>> gen-g4
