@@ -77,6 +77,14 @@ The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fre
 
 **Fix:** with no target after the search, and no swim to air from the feet, the water escape digs a full cell beside the feet if the cell over it is water open straight up to the air (`escape::water_door`), turns to it, and swims up that column (the shut-overhead route or the rise). Holding water back is no bar here: the body is in the water already. At most `MAX_WATER_DOORS` (4) per escape. Each firing is noted "escape: water door dug at …" (the escape's `water_doors` counts them).
 
+## Cause 6: the swim back pressed into a side too low for the box, on a ladder (issue 172, the exact case)
+
+`cases/172-water-ladder`: in a flooded ladder shaft at (96, 10..11, 69), the air guard's route to air was one cell across, to (96, 10, 70) (air over it at (96, 11, 70)), with stone at (96, 12, 70). The body's box is 1.8 high. From feet at 10.97 its top met that stone, and `route_controls` pressed forward into the side. On a ladder a press climbs, so the feet rose to 11.19 into the ladder's cell (96, 11, 69). The route search walks only water and air, so from there it found no route, and the guard dug up at (96, 13, 69) (cobblestone). The body sank, found the route again, and the dig was let go. This flipped every 20 ticks from 31,360, air about 100, to the cap: "no progress for 4800 ticks" in escape (main, probe 48241532007).
+
+**Fix:** a route step across into a cell whose cell two over is shut, with the feet more than `LOW_SIDE_SLACK` (0.15) over its floor (`end::low_side`), is taken from the floor. The jump and the press are let go and the body sinks, then steps across. Noted once a route, "air: sink to the floor before the step to …" (`drown_sinks` counts them). Unit test `low_side_tests::a_side_shut_over_its_head_is_stepped_into_from_the_floor`.
+
+**On the exact case** (probe 48247250702; the case's ledger now carries the planner's notes): it passes ("alive and moving 6000 ticks past the stop", at 41,980), and its status is now `passes`. The sink fired 6 times at (96, 10, 70) from 31,637 to 31,753. After the sixth, the body stepped across at 18 air, swam the tunnel to (96, 10, 75), and the escape ended "out of the water" at 31,860. The air ran low (18) before the step took; no drown hit landed.
+
 ## Tests
 
 - `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`, `under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave` (the air falling a point a tick under water), `on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up`.
@@ -117,4 +125,4 @@ The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fre
 - The new path fired in 11 of the 12 after lanes ("escape: water door dug at (192, 52, 36)", once a lane). The twelfth (48219999988 lane 2) turned its stairs at z 31, never met the box, and swam out on main's paths.
 - The dead bot (48225833935 lane 1) dug the door at 34,600, swam up the column to the river at y 63 at night, and was killed there by two zombies at 35,620. That is past this wall: a fight in water at night, not an escape stall. It falls short of "6,000 ticks past the stop alive", so this change is Part of #172.
 - Tests: probe 48212639735 on wip-fx172-a, plan suite 1306 of 1306, both new tests pass.
-- The issue's exact case `cases/172-water-ladder` (race 48148969598 rs-l01-b01) does not flip with this fix (probe 48238904587: stopped at 36,160 in escape). It is another wall: in a flooded ladder shaft at (96, 11, 69), the air guard flips every 20 ticks between a dig up at (96, 13, 69) and a swim back to air at (96, 10, 70). A swim to air is in reach, so the water door never fires. That case stays `status = "fails"`.
+- The issue's exact case `cases/172-water-ladder` (race 48148969598 rs-l01-b01) did not flip with the water door alone (probe 48238904587: stopped at 36,160 in escape). It is cause 6, below.
