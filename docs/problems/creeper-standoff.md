@@ -49,3 +49,14 @@ Stage funnel, fix arm: 1 nether, 3 ready, 1 iron_kit, 9 gear (main + #168: 5 net
 #178's own stone_pickaxe snapshots, 14 bots each, cap 36000, creeper deaths main ddd805f4 / fix: pale-garden 0 / 1 (fix ddbdd720, b05: a fuse at 3 in a silverfish swarm, no standoff), far-stronghold 0 / 1 (fix b34b7fa4, b04: arrows to 3.8 while swimming, then a fuse; no standoff), shore 0 / 0 (fix ddbdd720). #178 does not reproduce on current main (0/42) and was closed by the non-reproduction rule; this ships as Part of #178.
 
 Unverified: whether a held still creeper ever blows a bot that walks past it inside the blast reach (the hold breaks at its line; 5 breaks, 0 deaths so far).
+
+## Wall 2: cornered, never struck (Dec 8)
+
+Race 48090188041 (main 634ffdcd), #178's lead cases:
+
+- rs-l00-b01 (fresh-179134877057806172, a cave at y 6 to 11, 14.3 health, a stone pickaxe). At 14640 Creeper 6194 was 7.7 off and the only route closed on it. A dig was broken, the next dig was refused, a pillar went up and a wall was placed. Then the way out said "none (no block to dig away; no cell of the way in to wall within reach; no floor to pillar on)". The sprint was refused for the wall at its back ("sprint refused, wall"), so the retreat backed off facing the creeper for 160 ticks. The creeper walked in from 6.1 to 2.9 and lit at 3 (14780). The bot was dead at 14820, struck 0 times.
+- rs-l05-b02 (beached-wreck, 19 health). Creeper 13677 came in from 7.0 at 34160. The route closed, away steps ran out, 4 walls were placed, and the way out said "none (4 tries spent)". It lit at 3 at 34200 and the bot was dead at 34240, struck 0 times.
+
+**Cause.** A never-fought foe is never struck (`strike` is `None` for `never`). In a dead end the back key presses the bot into the wall. The creeper's fuse starts inside 3 blocks, and its blast there does about 17 at 3 and 24 at 2 (power 3, damage `(i² + i) / 2 × 7 × 6 + 1`, with `i = 1 - d / 6`). Either one kills a bot at 14 or 19.
+
+**Fix.** Once the way out has said none this retreat and no way has opened since, a creeper in reach is struck at the weapon's swing pace, at any health. The knock-back puts the blast 4 or more blocks off, about 8 at 4.5 and 5 at 5. Noted "cornered: strike Creeper N at d, no way out (why); strike k" and counted in `Defend::cornered_strikes`. With a way to run the creeper is still never struck, because a strike ends the sprint. Tests: `crates/plan/tests/retreat_out.rs` (`a_cornered_bot_strikes_the_creeper_once_the_way_out_says_none`, and no strike in the far-creeper dig case).

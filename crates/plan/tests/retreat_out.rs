@@ -494,6 +494,14 @@ fn a_far_creeper_and_no_route_digs_the_stairs_open_and_walks_them() {
         "no wall when the dig can end in time: {:?}",
         run.acts
     );
+    // #178: a way to run is run, the creeper never struck (a strike ends the sprint).
+    assert!(
+        !run.acts
+            .iter()
+            .any(|(_, a)| matches!(a, Act::Attack { .. })),
+        "no strike with a way out: {:?}",
+        run.acts
+    );
     let end = feet(&w);
     assert!(end[1] < 19.0, "down the stairs: {end:?}, {:?}", run.notes);
     assert!(
@@ -766,5 +774,52 @@ fn the_closing_check_comes_back_the_tick_the_wall_goes() {
         closest > r.fuse_range,
         "inside the fuse range, {closest:.3}: {:?}",
         run.notes
+    );
+}
+
+/// #178 (docs/problems/creeper-standoff.md wall 2): cornered. The creeper in the tunnel's neck,
+/// no block to wall or pillar with and nothing to dig in time: the way out says none, and from
+/// then the creeper in reach is struck (its knock-back keeps the blast off), each blow noted.
+/// Before the none it is never struck. Race 48090188041 rs-l00-b01 and rs-l05-b02 backed into
+/// their dead ends, never struck, and were blown up at 14.3 and 19 health.
+#[test]
+fn a_cornered_bot_strikes_the_creeper_once_the_way_out_says_none() {
+    let r = rules();
+    let mut w = pocket(NECK, 0, false);
+    let mut d = retreat(&w, &r);
+    let run = drive(&mut w, &mut d, &r, 80, true);
+    let none = run
+        .notes
+        .iter()
+        .position(|n| n.starts_with("retreat way out: none ("))
+        .unwrap_or_else(|| panic!("cornered, the way out says none: {:?}", run.notes));
+    let none_at = run.noted_at[none];
+    let strikes: Vec<u64> = run
+        .acts
+        .iter()
+        .filter(|(_, a)| matches!(a, Act::Attack { entity } if *entity == CREEPER))
+        .map(|(t, _)| *t)
+        .collect();
+    assert!(
+        !strikes.is_empty(),
+        "the creeper is struck: {:?}; {:?}",
+        run.acts,
+        run.notes
+    );
+    assert!(
+        strikes.iter().all(|t| *t >= none_at),
+        "never struck before the none (tick {none_at}): {strikes:?}"
+    );
+    let noted = run
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("cornered: strike Creeper 145 at ") && n.contains("no way out ("))
+        .count();
+    assert_eq!(noted, strikes.len(), "each blow noted: {:?}", run.notes);
+    assert_eq!(d.cornered_strikes as usize, strikes.len());
+    // Blows are a swing apart, not one a tick.
+    assert!(
+        strikes.windows(2).all(|p| p[1] - p[0] >= 10),
+        "paced: {strikes:?}"
     );
 }

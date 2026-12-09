@@ -184,6 +184,10 @@ pub struct Defend {
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
+    /// #178: blows struck at a never-fought foe (a creeper) in reach once the way out said
+    /// none: cornered, the knock-back is the only thing that keeps the blast off.
+    #[serde(default)]
+    pub cornered_strikes: u32,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
     #[serde(default)]
     pub large_dodges: u32,
@@ -1353,8 +1357,9 @@ impl Defend {
             // >>> 76
             by_bow: false,
             creeper_ranks: 0,
-            trial_from: None, // #168
-            trial_turns: 0,   // #168
+            trial_from: None,    // #168
+            trial_turns: 0,      // #168
+            cornered_strikes: 0, // #178
             large_dodges: 0,
             // <<< 76
         }
@@ -2300,6 +2305,42 @@ impl Defend {
                 } else {
                     self.retreat_strike(w, &body, target, tick)
                 };
+                // >>> #178 (docs/problems/creeper-standoff.md wall 2): cornered by a creeper. Once
+                // the way out said none (no dig, no wall, no pillar), the back key only presses
+                // the bot into its dead end while the creeper walks in and blows at 3 (race
+                // 48090188041 rs-l00-b01 at 14.3 health, rs-l05-b02 at 19, neither struck). A
+                // strike in reach knocks it back, so its blast goes off 4 or more away, at any
+                // health: under the danger line too, since there is nothing else to do. With a
+                // way to run the creeper is never struck: a strike ends the sprint.
+                let strike = if strike.is_none()
+                    && never
+                    && self.kind == EntityKind::Creeper
+                    && self.way_out.said.is_some()
+                    && !self.way_out.opened
+                {
+                    let act = self.retreat_strike(w, &body, target, tick);
+                    if act
+                        .as_ref()
+                        .is_some_and(|a| matches!(a, Act::Attack { .. }))
+                    {
+                        self.cornered_strikes += 1;
+                        self.notes.push(format!(
+                            "cornered: strike {:?} {} at {:.1}, no way out ({}); strike {}",
+                            self.kind,
+                            self.foe,
+                            distance(
+                                [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]],
+                                target
+                            ),
+                            self.way_out.said.as_deref().unwrap_or_default(),
+                            self.cornered_strikes
+                        ));
+                    }
+                    act
+                } else {
+                    strike
+                };
+                // <<< #178
                 // >>> strafe (70): wall L3's coverage (docs/problems/sprint.md). Which path moves
                 // the retreat, noted when it changes: before, only the first away step was, and a
                 // routed flee or a straight one wrote nothing (race 46157448809).
