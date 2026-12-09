@@ -290,3 +290,8 @@ READY TO MOVE
 - READY waiting: #302 (53f8c94c), #218 seal, #264 vine.
 - IN FLIGHT: #328 BEFORE race 48428556520 (main 8159c177, exact prewall, cap 15600). Next: read lanes (lava deaths k/8), find cause, fix.
 - #270 waits on fx-ready's keep PR (59d8454b); re-judge after it merges.
+- 4:50 PM: #328 BEFORE 48428556520 (main 8159c177, exact prewall rs-l00-b06 8x1): REPRODUCES 3/8 lava deaths (lanes 0,4,7), 5 cap in stairs. Lane 4 (picks 0): at (507,70,-105) basalt deltas, stairs 'tunnel level' step 0 of 7, defend Skeleton 8 (19 steps held back, foe 7.9 over the eye) 246700-246740; then 'no tunnel route from (506,54,-106)': body fell y70->54 within 40 ticks, then to lava y29 by 246860, escape-lava can't help. Hypothesis: defend back-off/steps walk off the basalt edge (like #264, drop far past LAVA_DROP 8). why probe 48434156414 (lane 4 at 246700/246720/246740) -> probe-out/why-*.txt.
+
+## HANDOFF (fx-nether, Dec 9 4:50 PM)
+- READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
+- IN FLIGHT: #328 why probe 48434156414. Next: read why-*.txt, name cause (docs/problems), fix w/ test + ledger note in worktree under /workspace/wt (branch issue-nether-lava from main), AFTER race exact same command.
