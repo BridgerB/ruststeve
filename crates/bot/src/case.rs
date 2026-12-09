@@ -848,6 +848,17 @@ pub fn run_observed(
     if let Some(t) = m.start.day_time {
         sim.day_time = t;
     }
+    // The items on the ground the bot knew, under their ids: it walks into them and picks them
+    // up. A block's drop waits 10 ticks (`ItemEntity.setDefaultPickUpDelay`), less its age.
+    if let Some(k) = &case.known {
+        for (id, e) in &k.entities {
+            if let (data::EntityKind::Item, false, Some(stack)) = (e.kind, e.dead, e.item()) {
+                let age = u32::try_from(m.at.saturating_sub(e.first_seen)).unwrap_or(u32::MAX);
+                let v = e.velocity.unwrap_or([0.0; 3]);
+                sim.place_item_as(*id, stack, e.pos, v, 10u32.saturating_sub(age));
+            }
+        }
+    }
     if m.summon {
         // The mobs the bot knew at the cut, under their recorded ids and health (its plan names
         // its target by id); a case cut before the bot's entities were kept places the listed ones.

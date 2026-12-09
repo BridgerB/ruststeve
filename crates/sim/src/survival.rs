@@ -789,6 +789,37 @@ impl Sim {
         Ok(out)
     }
 
+    /// An item on the ground a recording knew, under its id (a case's cut): the client has it
+    /// already, so nothing is sent. `false` when the id is taken.
+    pub fn place_item_as(
+        &mut self,
+        id: i32,
+        stack: Stack,
+        pos: [f64; 3],
+        velocity: [f64; 3],
+        pickup_delay: u32,
+    ) -> bool {
+        if id == crate::PLAYER_ID
+            || self.survival.items.contains_key(&id)
+            || self.survival.life.mobs.contains_key(&id)
+        {
+            return false;
+        }
+        self.survival.items.insert(
+            id,
+            ItemEntity {
+                stack,
+                pos,
+                velocity,
+                on_ground: velocity[1].abs() < 1e-6,
+                pickup_delay,
+                age: 0,
+            },
+        );
+        self.survival.bump_ids_past(id);
+        true
+    }
+
     pub(crate) fn spawn_item(
         &mut self,
         stack: Stack,
