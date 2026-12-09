@@ -279,3 +279,8 @@ Agent fx-nether: ruststeve Nether issues, worked under FLEET-RULES.md. Judge = n
 READY TO MOVE
 
 - 3:35 PM (cloud): CI 48413433175 on 53f8c94c: all 7 jobs success, ci-ok stuck queued since 3:20 PM. pr-nether-piglin.md written. wake-after set; when done READY with 53f8c94c (wall 29 Judged unfilled).
+- CI 48413433175 GREEN on 53f8c94c. READY appended (Closes #302). Wall 29 Judged line unfilled. #270 still waits on fx-ready's reserve fix; next: re-check main for it, else #230/#241 (verify cases first).
+
+## HANDOFF (fx-nether, cloud)
+- READY, waiting on merge: #302 (issue-nether-piglin 53f8c94c); earlier #218 seal, #264 vine.
+- Next: #270 once fx-ready's reserve change lands on main (re-run its verify command, judge); else #230/#241.
