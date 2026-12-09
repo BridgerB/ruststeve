@@ -236,6 +236,7 @@ fn a_case_cut_at_a_plan_checkpoint_reads_back_and_runs() {
             idle_limit: 2400,
             pass_ticks: 600,
             status: Status::Passes,
+            stop_stage: None,
         },
         radius: 2,
     };

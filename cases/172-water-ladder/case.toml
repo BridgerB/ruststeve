@@ -246,4 +246,4 @@ signature = "ready|cap|escape"
 stop_tick = 36000
 idle_limit = 4800
 pass_ticks = 6000
-status = "fails"
+status = "passes"
