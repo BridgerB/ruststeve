@@ -171,7 +171,7 @@ fn run() -> Result<(), String> {
                     last = observe::snapshot(&folder.world);
                 }
             }
-            Record::Header(_) | Record::Effects(_) => {}
+            Record::Header(_) | Record::Effects(_) | Record::PlanCheckpoint { .. } => {}
         }
         if folder.world.session.server_ticks > to {
             break;

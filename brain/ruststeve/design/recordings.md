@@ -3,10 +3,10 @@ title: Recordings
 description: What a ruststeve recording holds (header with commit, raw packets and ticks in, encoded effects out, checkpoints of the whole World), how a killed run still reads, and how verify proves a run replays exactly.
 type: reference
 tags: [recording, replay, determinism, format]
-aliases: [Record, Header, Checkpoint, EventRecord, EffectRecord, Recorder, replay verify, .rsr]
+aliases: [Record, Header, Checkpoint, PlanCheckpoint, EventRecord, EffectRecord, Recorder, replay verify, .rsr]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4 clojurecraft@be85a92
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@c5829f02 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/record/src/lib.rs#    Controls(physics::Controls),"
   - "ruststeve:crates/record/src/lib.rs#pub enum Record {"
@@ -38,6 +38,7 @@ A zstd stream of length-prefixed MessagePack records with named fields ([[record
 3. **`Effects`**: what that step produced, each packet as its encoded bytes.
 4. **`Checkpoint`**: the whole `World` (serde on every world type; kinds as protocol ids) every 1,200 server ticks (`CHECKPOINT_TICKS`), a minute of game time. A run resumed from a snapshot writes one before its first event (event index 0): the snapshot's memory, which no event carries; `Folder::take_start` begins the fold from it.
 5. `Note`.
+6. **`PlanCheckpoint`** (Dec 2026, repro-case): the planner whole (`plan::Plan`, its serde fields; the goals table is put back by the reader) and the controls last sent, written before the first planner step at or past each 1,200 ticks, with the event index it stands at. A fold to that event and this plan make the bot's next decisions again: `replay verify --plan` and `replay case` ([[incident-to-regression]]).
 
 ## How verify works
 `Folder` steps a fresh `World`, decoding each recorded packet in a decode state that moves exactly as the net reader's does (`State::after_receive`); `replay verify` compares each step's effects byte for byte with the recorded ones and the folded world with every checkpoint, then folds again from **each** checkpoint to the end. Measured: a 75 s local run, 7,227 events in 0.8 s, 0 mismatches from the start and from its checkpoint.

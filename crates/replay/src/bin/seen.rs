@@ -181,7 +181,10 @@ fn run() -> Result<(), String> {
             } => {
                 folder.take_start(event_index, &world);
             }
-            Record::Header(_) | Record::Effects(_) | Record::Note(_) => {}
+            Record::Header(_)
+            | Record::Effects(_)
+            | Record::Note(_)
+            | Record::PlanCheckpoint { .. } => {}
         }
     }
     let nearest = first

@@ -1,0 +1,851 @@
+//! Exact cases (brain/ruststeve/design/incident-to-regression.md): a bot's failure cut from its
+//! own recording into `cases/<name>/`, a value that runs in the lockstep sim and fails or passes
+//! the same way every time. A case holds what the bot had at the cut and nothing it had not:
+//!
+//! - `case.toml`: where it came from (recording, bot, commit, seed), the cut's server tick, the
+//!   body's place and look, health and food, the inventory by slot, the entities in view, and
+//!   the stop it must get past (`[expect]`), with the issue it belongs to.
+//! - `world.rsw`: the chunk columns round the body as the server sent them, and every block
+//!   change the server sent over them since: the server's side of the test. The bot still sees
+//!   only what the model sends it, by exposed faces (no X-ray).
+//! - `memory.rsw`: the bot's memory at the cut (its own sightings, never distrusted: it is the
+//!   bot's memory of that moment).
+//! - `plan.rsw`: the planner whole, from the recording's `PlanCheckpoint` (none in recordings
+//!   before Dec 2026: a fresh plan is cut instead, and the case says so).
+//! - `bot.rsw` (`Known`): what else the bot knew at the cut and the planner reads: the entities
+//!   it had seen, its tools' wear, its player state (attributes, saturation, air). Put back as the
+//!   run begins; the sim does not move the entities or wear the tools, so these are the cut's
+//!   (`replay parity` names what the run's world still lacks). Absent in older cases.
+//!
+//! A case passes when the bot gets past the stop: a stage above the case's, or alive at the stop
+//! tick plus `pass_ticks` without dying or idling `idle_limit` ticks. A case not yet fixed is
+//! `status = "fails"` with its issue: the runner then asserts it still fails, so CI stays green
+//! and the case is flipped to `"passes"` in the PR that fixes it.
+//!
+//! The sim counts only where the parity table covers the mechanic
+//! (brain/ruststeve/decisions/measurement-rules.md): mobs are listed, never summoned unless the
+//! case asks; the entities the bot knew are put back but stand still; tools carry the cut's wear,
+//! which the model does not add to; other players are not played, only the blocks they changed. The live case (a snapshot raced 8 times) stays the
+//! judge where the sim does not reach.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use plan::{Aim, Plan};
+use record::{Folder, Record};
+use serde::{Deserialize, Serialize};
+use sim::{Config, ModelWorld, Sim};
+use world::World;
+
+use crate::captured::Column;
+
+/// The case format's version; a reader refuses one it does not know.
+pub const FORMAT_VERSION: u32 = 1;
+
+/// Ticks past the stop a case must live to pass: the lifecycle's "6,000 ticks beyond the stop
+/// point alive and moving" (FLEET-RULES, Dec 8).
+pub const PASS_TICKS: u64 = 6000;
+
+/// Chunk columns kept each way round the body's column: 9 by 9, 144 blocks across, past the
+/// bot's walks of a few minutes (nether_capture kept 7 by 11 for a 121-block walk).
+pub const RADIUS: i32 = 4;
+
+/// Where a case came from.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Source {
+    /// The recording's file name, and the race and lane it came from when known.
+    pub recording: String,
+    #[serde(default)]
+    pub run: Option<String>,
+    pub bot: String,
+    pub commit: String,
+    /// The recording's shell seed (its tick seeds); the sim's run seed.
+    pub seed: u64,
+}
+
+/// One inventory slot (window 0's numbering: 0 the craft result, 9 to 35 the main, 36 to 44 the
+/// hotbar, 45 the offhand).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Slot {
+    pub slot: i16,
+    pub item: String,
+    pub count: i32,
+}
+
+/// An entity in view at the cut.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    pub kind: String,
+    pub pos: [f64; 3],
+}
+
+/// The bot's body and state at the cut.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Start {
+    pub dimension: String,
+    pub pos: [f64; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+    pub health: f32,
+    pub food: i32,
+    /// The selected hotbar slot, 0 to 8.
+    pub held: u8,
+    /// The highest stage reached (`world::Stage`'s name), kept: it only rises.
+    #[serde(default)]
+    pub stage: Option<String>,
+    /// The overworld's time of day, when the bot knew it.
+    #[serde(default)]
+    pub day_time: Option<i64>,
+    /// Saturation and air as the bot knew them (the planner reads both: the sprint budget, the
+    /// water escape); `None` in a case cut before they were kept, or when the server never said.
+    #[serde(default)]
+    pub saturation: Option<f32>,
+    #[serde(default)]
+    pub air: Option<i32>,
+    pub inventory: Vec<Slot>,
+    #[serde(default)]
+    pub entities: Vec<Seen>,
+}
+
+/// Whether a case is fixed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Not yet fixed: the runner asserts the bot still stops (the bug is still there).
+    Fails,
+    /// Fixed: the runner asserts the bot gets past (a regression fails CI).
+    Passes,
+}
+
+/// The stop the case is about, as the race saw it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Expect {
+    /// The bot-failure issue, if one.
+    #[serde(default)]
+    pub issue: Option<u32>,
+    /// The issue's signature (`gear|no-progress|escape`), for the reader.
+    #[serde(default)]
+    pub signature: String,
+    /// The bot's server tick at the stop.
+    pub stop_tick: u64,
+    /// Ticks with no progress that end the case a failure: the race's `no_progress_ticks`, or
+    /// fewer when the cut is inside the bot's idle stretch (it idled from the cut to the stop).
+    pub idle_limit: u64,
+    /// Ticks past the stop to live.
+    pub pass_ticks: u64,
+    pub status: Status,
+}
+
+/// `case.toml`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Meta {
+    pub format_version: u32,
+    pub name: String,
+    pub source: Source,
+    /// The cut: the server tick and event the plan was checkpointed at.
+    pub at: u64,
+    pub event_index: u64,
+    /// The world's own tick count at the cut (`World::ticks`, since the join): the planner times
+    /// its tasks by it, so a plan put back on a world counting from 0 waits out its tasks' clocks
+    /// for ever (the first case's scoop never timed out). 0 in a case cut before it was kept.
+    #[serde(default)]
+    pub world_ticks: u64,
+    /// The tick seed at the cut (`World::seed`): the run's seeds go on from it as the recording's
+    /// did, so the planner's draws match. `None` in a case cut before it was kept.
+    #[serde(default)]
+    pub tick_seed: Option<u64>,
+    /// The plan is the recording's own (`PlanCheckpoint`); false: a fresh one of `aim`.
+    pub plan_recorded: bool,
+    pub aim: String,
+    /// Summon the entities listed (no AI: off the parity table, so off by default).
+    #[serde(default)]
+    pub summon: bool,
+    pub start: Start,
+    pub expect: Expect,
+}
+
+/// A block another changed after the cut: (the bot's world tick, x, y, z, state).
+pub type Later = (u64, i32, i32, i32, u32);
+
+/// `world.rsw`: the server's side.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CaseWorld {
+    pub format_version: u32,
+    pub columns: Vec<Column>,
+    /// Block changes the server sent over those columns since each was sent: (x, y, z, state).
+    pub changes: Vec<(i32, i32, i32, u32)>,
+    /// Blocks others changed after the cut (`later_changes`), set in the sim as the bot's world
+    /// tick reaches each: (world tick, x, y, z, state). Empty in older cases.
+    #[serde(default)]
+    pub later: Vec<Later>,
+}
+
+/// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Known {
+    pub entities: BTreeMap<i32, world::Entity>,
+    pub wear: BTreeMap<i16, protocol::slot::Wear>,
+    pub player: world::Player,
+}
+
+/// A case in memory.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Case {
+    pub meta: Meta,
+    pub world: CaseWorld,
+    pub memory: memory::Memory,
+    pub plan: Plan,
+    pub known: Option<Known>,
+}
+
+/// What `cut` is asked.
+#[derive(Clone, Debug)]
+pub struct Cut {
+    pub name: String,
+    /// The latest plan checkpoint at or before this server tick is the cut.
+    pub at: u64,
+    pub run: Option<String>,
+    pub recording: String,
+    /// The aim of a fresh plan when the recording has no plan checkpoint.
+    pub aim: Aim,
+    pub expect: Expect,
+    pub radius: i32,
+}
+
+/// The plan's table put back after a read (`#[serde(skip)]`): the goals table for a goal aim.
+pub fn rearm(plan: &mut Plan, table: &Arc<plan::make::Table>) {
+    if plan.aim.is_goal() {
+        plan.table = Some(Arc::clone(table));
+    }
+}
+
+/// Cut a case from a recording's records (the header's commit, bot and seed given).
+pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case, String> {
+    // The cut: the last plan checkpoint at or before `at`.
+    let checkpoint = records.iter().rev().find_map(|r| match r {
+        Record::PlanCheckpoint {
+            event_index,
+            server_ticks,
+            plan,
+            ..
+        } if *server_ticks <= c.at => Some((*event_index, *server_ticks, (**plan).clone())),
+        _ => None,
+    });
+    let (event_index, plan, plan_recorded) = match checkpoint {
+        Some((e, _, p)) => (e, p, true),
+        None => {
+            // An older recording: the world at the tick, a fresh plan (the case says so).
+            let (f, _) = fold_ticks(records, c.at)?;
+            (f.events, Plan::new(c.aim), false)
+        }
+    };
+    let (folder, next) = replay_fold(records, event_index)?;
+    let later = later_changes(
+        &records[next..],
+        Folder::from_checkpoint(folder.world.clone(), folder.events),
+        c.expect.stop_tick,
+    )?;
+    let w = &folder.world;
+    let body = w.body.ok_or("no body at the cut")?;
+    let dimension = w
+        .dimension
+        .as_ref()
+        .map_or_else(|| "minecraft:overworld".to_owned(), |d| d.name.clone());
+    let (cx, cz) = (
+        (body.pos[0].floor() as i32) >> 4,
+        (body.pos[2].floor() as i32) >> 4,
+    );
+    let near = |x: i32, z: i32| (x - cx).abs() <= c.radius && (z - cz).abs() <= c.radius;
+    let columns = w
+        .columns
+        .iter()
+        .filter(|(p, _)| near(p.x, p.z))
+        .map(|(p, column)| {
+            column.packet_body(p.x, p.z).map(|body| Column {
+                x: p.x,
+                z: p.z,
+                body,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    let changes = w
+        .overlay
+        .iter()
+        .filter(|(p, _)| near(p.x, p.z))
+        .flat_map(|(_, o)| o.iter().map(|(b, s)| (b.x, b.y, b.z, *s)))
+        .collect();
+    let inventory = w
+        .inventory
+        .slots
+        .iter()
+        .map(|(slot, (item, count))| Slot {
+            slot: *slot,
+            item: item
+                .name()
+                .map_or_else(|| format!("unknown:{}", item.id()), str::to_owned),
+            count: *count,
+        })
+        .collect();
+    let entities = w
+        .entities
+        .values()
+        .filter(|e| !e.dead)
+        .filter(|e| {
+            let d = (0..3)
+                .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                .sum::<f64>();
+            d <= f64::from(c.radius * 16).powi(2)
+        })
+        .map(|e| Seen {
+            kind: e.kind.name().unwrap_or("unknown").to_owned(),
+            pos: e.pos,
+        })
+        .collect();
+    let start = Start {
+        dimension,
+        pos: body.pos,
+        yaw: w.player.yaw,
+        pitch: w.player.pitch,
+        health: w.player.health.unwrap_or(20.0),
+        food: w.player.food.unwrap_or(20),
+        held: w.held,
+        stage: w.stage_reached.map(|s| s.name().to_owned()),
+        day_time: w.day_time(),
+        saturation: w.player.saturation,
+        air: w.player.air,
+        inventory,
+        entities,
+    };
+    Ok(Case {
+        meta: Meta {
+            format_version: FORMAT_VERSION,
+            name: c.name.clone(),
+            source: Source {
+                recording: c.recording.clone(),
+                run: c.run.clone(),
+                bot: header.bot_name.clone(),
+                commit: header.commit.clone(),
+                seed: header.seed,
+            },
+            at: w.session.server_ticks,
+            event_index,
+            world_ticks: w.ticks,
+            tick_seed: Some(w.seed),
+            plan_recorded,
+            aim: plan.aim.name().to_owned(),
+            summon: false,
+            start,
+            expect: c.expect.clone(),
+        },
+        world: CaseWorld {
+            format_version: FORMAT_VERSION,
+            columns,
+            changes,
+            later,
+        },
+        memory: w.memory.clone(),
+        plan,
+        known: Some(Known {
+            entities: w.entities.clone(),
+            wear: w.inventory.wear.clone(),
+            player: w.player.clone(),
+        }),
+    })
+}
+
+/// The world folded to `event_index` events, from the last world checkpoint at or before it.
+fn replay_fold(records: &[Record], event_index: u64) -> Result<(Folder, usize), String> {
+    fold_by(
+        records,
+        |f| f.events >= event_index,
+        |e, _| e <= event_index,
+    )
+}
+
+/// The world folded to the first event at or past `ticks`.
+fn fold_ticks(records: &[Record], ticks: u64) -> Result<(Folder, usize), String> {
+    fold_by(
+        records,
+        |f| f.world.session.server_ticks >= ticks,
+        |_, t| t <= ticks,
+    )
+}
+
+fn fold_by(
+    records: &[Record],
+    reached: impl Fn(&Folder) -> bool,
+    before: impl Fn(u64, u64) -> bool,
+) -> Result<(Folder, usize), String> {
+    let mut folder = Folder::new();
+    let mut start = 0;
+    for (i, rec) in records.iter().enumerate() {
+        if let Record::Checkpoint {
+            event_index,
+            server_ticks,
+            world,
+        } = rec
+        {
+            if *event_index == 0 {
+                folder.take_start(0, world);
+                start = i + 1;
+            } else if before(*event_index, *server_ticks) {
+                folder = Folder::from_checkpoint((**world).clone(), *event_index);
+                start = i + 1;
+            }
+        }
+    }
+    let mut at = start;
+    for rec in &records[start..] {
+        if reached(&folder) {
+            break;
+        }
+        if let Record::Event(e) = rec {
+            folder.step(e)?;
+        }
+        at += 1;
+    }
+    Ok((folder, at))
+}
+
+/// The blocks others changed after the cut, up to the stop: each block update the server sent
+/// that the bot's own acts did not make (not a cell it dug, nor one beside a cell it used an
+/// item on) and that is no fluid running (the sim runs the fluids), with the bot's world tick it
+/// came at. In a lane of several bots, another bot's dig is part of the world the bot met (the
+/// first case's choice turned on an ore another bot dug 90 ticks after the cut).
+fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Vec<Later>, String> {
+    use std::collections::BTreeSet;
+    let fluid = |s: Option<u32>| {
+        s.and_then(data::block_of_state)
+            .is_some_and(|k| matches!(k, data::BlockKind::Water | data::BlockKind::Lava))
+    };
+    let mut own: BTreeSet<(i32, i32, i32)> = BTreeSet::new();
+    let mut out = Vec::new();
+    for rec in records {
+        if folder.world.session.server_ticks > stop {
+            break;
+        }
+        let Record::Event(e) = rec else {
+            continue;
+        };
+        match e {
+            record::EventRecord::Act(world::Act::Dig { pos, .. }) => {
+                own.insert((pos.x, pos.y, pos.z));
+            }
+            record::EventRecord::Act(world::Act::UseOn { pos, .. }) => {
+                for (dx, dy, dz) in [
+                    (0, 0, 0),
+                    (1, 0, 0),
+                    (-1, 0, 0),
+                    (0, 1, 0),
+                    (0, -1, 0),
+                    (0, 0, 1),
+                    (0, 0, -1),
+                ] {
+                    own.insert((pos.x + dx, pos.y + dy, pos.z + dz));
+                }
+            }
+            record::EventRecord::Packet { state, id, body } => {
+                let changes = match protocol::decode(*state, *id, body) {
+                    Ok(protocol::S2c::BlockUpdate { pos, state }) => vec![(pos, state)],
+                    Ok(protocol::S2c::SectionBlocksUpdate { changes }) => changes,
+                    _ => Vec::new(),
+                };
+                for ((x, y, z), s) in changes {
+                    let old = folder.world.state_at(world::BlockPos::new(x, y, z));
+                    if own.contains(&(x, y, z)) || old == Some(s) || fluid(old) || fluid(Some(s)) {
+                        continue;
+                    }
+                    out.push((folder.world.ticks, x, y, z, s));
+                }
+            }
+            _ => {}
+        }
+        folder.step(e)?;
+    }
+    Ok(out)
+}
+
+impl Case {
+    /// Write `case.toml`, `world.rsw`, `memory.rsw` and `plan.rsw` into `dir`.
+    pub fn write(&self, dir: &Path) -> Result<(), String> {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let text = toml::to_string(&self.meta).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("case.toml"), text).map_err(|e| e.to_string())?;
+        results::write(&dir.join("world.rsw"), &self.world)?;
+        results::write(&dir.join("memory.rsw"), &self.memory)?;
+        results::write(&dir.join("plan.rsw"), &self.plan)?;
+        match &self.known {
+            Some(k) => results::write(&dir.join("bot.rsw"), k),
+            None => Ok(()),
+        }
+    }
+
+    pub fn read(dir: &Path) -> Result<Self, String> {
+        let path = dir.join("case.toml");
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let meta: Meta = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        if meta.format_version != FORMAT_VERSION {
+            return Err(format!(
+                "{}: case format {}",
+                path.display(),
+                meta.format_version
+            ));
+        }
+        let world: CaseWorld = results::read(&dir.join("world.rsw"))?;
+        let mut memory: memory::Memory = results::read(&dir.join("memory.rsw"))?;
+        memory.reindex();
+        let plan = results::read(&dir.join("plan.rsw"))?;
+        let bot = dir.join("bot.rsw");
+        let known = if bot.exists() {
+            Some(results::read(&bot)?)
+        } else {
+            None
+        };
+        Ok(Self {
+            meta,
+            world,
+            memory,
+            plan,
+            known,
+        })
+    }
+
+    /// The model world: the columns, the changes over them, the dimension.
+    pub fn model(&self) -> Result<ModelWorld, String> {
+        let mut m = ModelWorld::captured(
+            self.world
+                .columns
+                .iter()
+                .map(|c| ((c.x, c.z), c.body.clone())),
+            self.meta.start.pos,
+        )
+        .map_err(|e| e.to_string())?;
+        for &(x, y, z, s) in &self.world.changes {
+            m.set_block(x, y, z, s).map_err(|e| e.to_string())?;
+        }
+        match self.meta.start.dimension.as_str() {
+            sim::nether::NETHER => {
+                m.dimension = sim::nether::NETHER.to_owned();
+                m.dimension_type = sim::nether::nether_type();
+            }
+            sim::end::THE_END => {
+                m.dimension = sim::end::THE_END.to_owned();
+                m.dimension_type = sim::end::end_type();
+            }
+            _ => {}
+        }
+        Ok(m)
+    }
+}
+
+/// How a case run ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// Past the stop: a stage above the case's at this tick, or alive and moving to the end.
+    Passed { at: u64, why: String },
+    /// Stopped again: idle `idle_limit` ticks in this task, or dead.
+    Stopped { at: u64, why: String, task: String },
+}
+
+impl Outcome {
+    pub fn passed(&self) -> bool {
+        matches!(self, Outcome::Passed { .. })
+    }
+}
+
+/// A case run: its outcome and the ledger lines, for the reader of a failing test.
+#[derive(Clone, Debug)]
+pub struct Ran {
+    pub outcome: Outcome,
+    pub ledger: Vec<String>,
+    /// Ticks the planner was stepped.
+    pub ticks: u64,
+}
+
+const CONFIG: Config = Config {
+    view_distance: 8,
+    simulation_distance: 3,
+    peaceful: false,
+};
+
+fn line(r: plan::TaskRecord) -> String {
+    match r {
+        plan::TaskRecord::Started {
+            at,
+            task,
+            what,
+            why,
+            ..
+        } => format!(
+            "{at:>6} start {task}: {} ({})",
+            what.unwrap_or_default(),
+            why.unwrap_or_default()
+        ),
+        plan::TaskRecord::Ended {
+            at,
+            task,
+            ticks,
+            outcome,
+            why,
+            ..
+        } => format!(
+            "{at:>6} end   {task} after {ticks}: {} ({})",
+            outcome.unwrap_or_default(),
+            why.unwrap_or_default()
+        ),
+        plan::TaskRecord::Note { at, what, why } => format!("{at:>6} note  {what} ({why})"),
+    }
+}
+
+/// Run a case in the lockstep sim: the model world, the kit by slot, the bot's memory and plan
+/// put back after the join, the planner stepped every tick, judged by `[expect]`.
+pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<String, i32>) -> Ran {
+    run_observed(case, table, goal_items, &mut |_, _, _| {})
+}
+
+/// `run`, with the bot's world shown to `observe` each planner tick before the plan steps (by
+/// server tick): `replay parity` sets it beside the recording's own world at the same tick.
+pub fn run_observed(
+    case: &Case,
+    table: &Arc<plan::make::Table>,
+    goal_items: BTreeMap<String, i32>,
+    observe: &mut dyn FnMut(u64, &World, &Plan),
+) -> Ran {
+    let m = &case.meta;
+    // The view reaches every column the case holds: the bot held them all at the cut, and a
+    // column it never gets is a cell it knows nothing of (the first case's choice turned on it).
+    let (bx, bz) = (
+        (m.start.pos[0].floor() as i32) >> 4,
+        (m.start.pos[2].floor() as i32) >> 4,
+    );
+    let reach = case
+        .world
+        .columns
+        .iter()
+        .map(|c| (c.x - bx).abs().max((c.z - bz).abs()))
+        .max()
+        .unwrap_or(0);
+    let config = Config {
+        view_distance: CONFIG.view_distance.max(reach),
+        ..CONFIG
+    };
+    let mut sim = Sim::new(
+        config,
+        match case.model() {
+            Ok(w) => w,
+            Err(e) => {
+                return Ran {
+                    outcome: Outcome::Stopped {
+                        at: m.at,
+                        why: format!("the case's world will not load: {e}"),
+                        task: String::new(),
+                    },
+                    ledger: Vec::new(),
+                    ticks: 0,
+                };
+            }
+        },
+    )
+    .seeded(m.source.seed);
+    for s in &m.start.inventory {
+        let (Some(item), Ok(i)) = (data::ItemKind::from_name(&s.item), usize::try_from(s.slot))
+        else {
+            continue;
+        };
+        if let Some(slot) = sim.survival.slots.get_mut(i) {
+            *slot = Some((item, s.count));
+        }
+    }
+    sim.survival.held = m.start.held;
+    sim.health = m.start.health;
+    sim.survival.life.food = m.start.food;
+    if let Some(s) = m.start.saturation {
+        sim.survival.life.saturation = s;
+    }
+    if let Some(a) = m.start.air {
+        sim.survival.life.air = a;
+    }
+    if let Some(t) = m.start.day_time {
+        sim.day_time = t;
+    }
+    if m.summon {
+        for e in &m.start.entities {
+            if let Some(k) = data::EntityKind::from_name(&e.kind) {
+                sim.summon(k, e.pos);
+            }
+        }
+    }
+    // No `wake_fluids`: the columns are the server's settled state, and a server ticks a fluid
+    // only once a neighbour changes. Waking every fluid ran flows the server never ran (the
+    // first case saw lava spread into a cell the recording held as air, 52 blocks off, and the
+    // planner's choice turn on it); the sim still ticks the fluids the run's own changes wake.
+    let mut plan = case.plan.clone();
+    rearm(&mut plan, table);
+    let stage = m.start.stage.clone();
+    let memory = case.memory.clone();
+    let at = m.at;
+    let world_ticks = m.world_ticks;
+    let tick_seed = m.tick_seed;
+    let known = case.known.clone();
+    let mut later = case.world.later.iter().peekable();
+    let (saturation, air, yaw, pitch) =
+        (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
+    let window = m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks;
+    let mut progress = crate::progress::Progress::new(goal_items);
+    let mut last_snap: Option<observe::Snapshot> = None;
+    let mut ledger: Vec<String> = Vec::new();
+    let mut outcome: Option<Outcome> = None;
+    let mut ticks = 0u64;
+    let run = crate::lockstep::run_prepared(
+        sim,
+        &m.source.bot,
+        m.source.seed,
+        window,
+        20,
+        crate::lockstep::Hooks {
+            prepare: |w: &mut World| {
+                w.memory = memory;
+                // Sightings in the settle are stamped near the cut, not at the sim's tick 0.
+                w.session.server_ticks = at;
+                w.stage_reached = stage.as_deref().and_then(world::Stage::from_name);
+            },
+            begin: |w: &mut World| {
+                // The clocks as the recording's next planner step saw them (the server tick moves
+                // only with the server's time packets, each 20 ticks).
+                w.session.server_ticks = at;
+                w.ticks = w.ticks.max(world_ticks + 1);
+                if saturation.is_some() {
+                    w.player.saturation = saturation;
+                }
+                if air.is_some() {
+                    w.player.air = air;
+                }
+                w.player.yaw = yaw;
+                w.player.pitch = pitch;
+                if let Some(k) = known {
+                    // The sim's own ids and place stand; the rest is what the bot knew.
+                    let (id, pos) = (w.player.entity_id, w.player.pos);
+                    w.player = k.player;
+                    w.player.entity_id = id;
+                    w.player.pos = pos;
+                    w.inventory.wear = k.wear;
+                    for (eid, e) in k.entities {
+                        w.entities.entry(eid).or_insert(e);
+                    }
+                }
+                tick_seed
+            },
+            between: |sim: &mut Sim, w: &World| {
+                let mut out = Vec::new();
+                while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
+                    out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
+                }
+                out
+            },
+        },
+        |w, t| {
+            ticks = t;
+            observe(w.session.server_ticks, w, &plan);
+            let c = plan.step(w);
+            ledger.extend(plan.take_records().into_iter().map(line));
+            let now = w.session.server_ticks;
+            // Where the bot is, every minute, for the reader of a case that stops.
+            if t % 1_200 == 0 {
+                ledger.push(format!(
+                    "{now:>6} at    {:?} task {} health {:?} air {:?}",
+                    w.body.map(|b| b.pos),
+                    plan.task.name(),
+                    w.player.health,
+                    w.player.air
+                ));
+            }
+            let mut snap = observe::snapshot(w);
+            let facts = last_snap
+                .as_ref()
+                .map(|prev| observe::diff(prev, &mut snap, w))
+                .unwrap_or_default();
+            last_snap = Some(snap);
+            progress.see(now, &facts, w.body.map(|b| b.pos));
+            if outcome.is_none() {
+                outcome = judge(m, w, &progress, now, plan.task.name());
+            }
+            (c, plan.take_acts())
+        },
+    );
+    let end = run.world.session.server_ticks;
+    let outcome = outcome.unwrap_or_else(|| {
+        if run.died {
+            Outcome::Stopped {
+                at: end,
+                why: "died".to_owned(),
+                task: plan.task.name().to_owned(),
+            }
+        } else {
+            Outcome::Passed {
+                at: end,
+                why: format!(
+                    "alive and moving {} ticks past the stop",
+                    m.expect.pass_ticks
+                ),
+            }
+        }
+    });
+    Ran {
+        outcome,
+        ledger,
+        ticks,
+    }
+}
+
+/// The judge, a tick: past the case's stage passes; dead or idle `idle_limit` stops.
+fn judge(
+    m: &Meta,
+    w: &World,
+    progress: &crate::progress::Progress,
+    now: u64,
+    task: &str,
+) -> Option<Outcome> {
+    let above = |s: world::Stage| {
+        m.start
+            .stage
+            .as_deref()
+            .and_then(world::Stage::from_name)
+            .is_none_or(|c| s > c)
+    };
+    if let Some(s) = w.stage_reached.filter(|s| above(*s)) {
+        return Some(Outcome::Passed {
+            at: now,
+            why: format!("reached {}", s.name()),
+        });
+    }
+    if w.death.is_some() {
+        return Some(Outcome::Stopped {
+            at: now,
+            why: "died".to_owned(),
+            task: task.to_owned(),
+        });
+    }
+    let idle = progress.idle(now);
+    (idle >= m.expect.idle_limit).then(|| Outcome::Stopped {
+        at: now,
+        why: format!("no progress for {idle} ticks"),
+        task: task.to_owned(),
+    })
+}
+
+/// Every case directory under `root` (`cases/`), sorted.
+pub fn dirs(root: &Path) -> Vec<std::path::PathBuf> {
+    let mut out: Vec<std::path::PathBuf> = std::fs::read_dir(root)
+        .map(|d| {
+            d.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.join("case.toml").is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}

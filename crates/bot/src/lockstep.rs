@@ -84,13 +84,62 @@ pub fn run(
 /// `run`, with the controller also acting on the world (digs, clicks) each tick: issue 10b's
 /// dig and craft moments, issue 10c's tasks.
 pub fn run_acting(
+    sim: Sim,
+    name: &str,
+    seed: u64,
+    ticks: u64,
+    settle: u64,
+    controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
+) -> Run {
+    run_prepared(
+        sim,
+        name,
+        seed,
+        ticks,
+        settle,
+        Hooks {
+            prepare: |_: &mut World| {},
+            begin: |_: &mut World| None,
+            between: |_: &mut Sim, _: &World| Vec::new(),
+        },
+        controls,
+    )
+}
+
+/// What a case does to a run beyond the planner's step (`run_prepared`).
+pub struct Hooks<P, B, W> {
+    pub prepare: P,
+    pub begin: B,
+    pub between: W,
+}
+
+/// `run_acting`, with `prepare` given the bot's world once the opening packets are in and
+/// before the first tick: a case (`bot::case`) puts back what the bot carried into the cut
+/// (its memory, its stage). `begin` is given it once more as the script begins, after the
+/// settle (whose length the ground's loading decides): a case sets its clocks there, so the
+/// planner's first step sees the tick after the cut, and returns the recorded tick seed at the
+/// cut, from which the seeds run on as the recording's did (the planner draws on `World::seed`).
+/// `between` is given the model and the bot's world each tick before the model's tick: a case
+/// sets there the blocks others changed in the recording, and its packets go to the bot.
+pub fn run_prepared<P, B, W>(
     mut sim: Sim,
     name: &str,
     seed: u64,
     ticks: u64,
     settle: u64,
+    hooks: Hooks<P, B, W>,
     mut controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
-) -> Run {
+) -> Run
+where
+    P: FnOnce(&mut World),
+    B: FnOnce(&mut World) -> Option<u64>,
+    W: FnMut(&mut Sim, &World) -> Vec<sim::Wire>,
+{
+    let Hooks {
+        prepare,
+        begin,
+        mut between,
+    } = hooks;
     let mut world = World::new();
     let mut counts = Counts::default();
     let mut s = seed | 1;
@@ -102,6 +151,8 @@ pub fn run_acting(
         }
     }
     deliver(&mut world, &mut sim, first, &mut counts);
+    prepare(&mut world);
+    let mut begin = Some(begin);
     let mut pressed: Option<physics::Controls> = None;
     let mut walk_tick = 0;
     // The settle, as bot::run counts it: physics ticks with the ground loaded and no teleport
@@ -114,6 +165,9 @@ pub fn run_acting(
         if !sim.open() || world.death.is_some() {
             break;
         }
+        // Before the planner's step, as the recording's packets came before the bot's.
+        let now = between(&mut sim, &world);
+        deliver(&mut world, &mut sim, now, &mut counts);
         let mut to_bot = sim.step(&In::Tick).unwrap_or_default();
         if teleports_at_script.is_none()
             && (teleports_seen != world.session.teleports || !world.columns_loaded_under_body())
@@ -124,6 +178,12 @@ pub fn run_acting(
         if world.body.is_some() && (teleports_at_script.is_some() || world.ticks - since >= settle)
         {
             teleports_at_script.get_or_insert(world.session.teleports);
+            if let Some(b) = begin.take()
+                && let Some(state) = b(&mut world)
+            {
+                s = state;
+                world.seed = next(&mut s);
+            }
             if let Some(h) = world.player.health {
                 min_health_in_script = Some(min_health_in_script.map_or(h, |m: f32| m.min(h)));
             }

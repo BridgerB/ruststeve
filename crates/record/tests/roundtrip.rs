@@ -210,6 +210,13 @@ fn a_file_reads_back_as_written() {
             world: Box::new(w),
         },
         Record::Note("a note".to_owned()),
+        // repro-case: the planner whole, read back equal (its table is put back by the reader).
+        Record::PlanCheckpoint {
+            event_index: 1,
+            server_ticks: 0,
+            plan: Box::new(plan::Plan::new(plan::Aim::Race)),
+            last_controls: Some(physics::Controls::default()),
+        },
     ];
     let mut r = Recorder::create(&path, &header).unwrap();
     for rec in &records {
