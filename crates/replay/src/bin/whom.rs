@@ -154,7 +154,10 @@ fn one(file: &str, force: bool, rules: &WhomRules, t: &mut Totals) -> Result<(),
             } => {
                 folder.take_start(event_index, &world);
             }
-            Record::Header(_) | Record::Note(_) | Record::Effects(_) => {}
+            Record::Header(_)
+            | Record::Note(_)
+            | Record::Effects(_)
+            | Record::PlanCheckpoint { .. } => {}
         }
     }
     for (id, s) in &stories {
