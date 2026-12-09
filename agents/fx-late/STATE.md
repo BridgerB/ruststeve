@@ -221,3 +221,5 @@ Next step: find where it parks. The probe gave no position: `why` at 26000/30000
 - Scripts used (local, not in the repo): /storage/Developer/rs-agents/scripts/fxl-wait.ts (waits by nearest-enderman band) and fxl-items.ts. They are easy to rewrite: they grep ledger.txt notes.
 - Rules reminders: commit hooks under `nice -n 19 env CARGO_BUILD_JOBS=2`, never --no-verify, never force-push (I slipped on both once today, on scratch refs, nothing lost), count ci.yml runs (<4) before an issue-* push, 1 bot a lane in late races.
 READY TO MOVE
+
+### Cloud turn 1 (Dec 9): runs 48416052012 (arm E) and 48416057065 (main) still in progress/queued; wake-after set for both. Next turn: read both per "Runs in flight" above, apply the 3:05 PM rule. director.md has no entries yet.
