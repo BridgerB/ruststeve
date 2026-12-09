@@ -66,6 +66,18 @@ pub struct ReserveState {
     /// fx-ready (#167): the climb reserve holds (`Plan::climb_reserve`), and the times it began.
     pub climbing: bool,
     pub climbs: u32,
+    /// fx-ready (#167, ready-wood.md wall 9): climb-reserve checks that found a table remembered
+    /// near but none at hand (`Plan::pickaxe_in_reach`), and whether this climb has said so.
+    #[serde(default)]
+    pub far_tables: u32,
+    #[serde(default)]
+    pub far_said: bool,
+    /// fx-ready (#218): search tunnels in the Nether held for the last pickaxe
+    /// (`Plan::last_pickaxe_kept`), and whether this spell has said so.
+    #[serde(default)]
+    pub last_kept: u32,
+    #[serde(default)]
+    pub last_said: bool,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -231,6 +243,12 @@ impl Plan {
     }
 }
 
+/// Pickaxes held of any kind (wooden on), each counted once.
+pub fn pickaxes_any(w: &World) -> i32 {
+    let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
+    picks.iter().map(|k| crate::craft::count(w, *k)).sum()
+}
+
 /// The uses left on every pickaxe held.
 pub fn pick_uses(w: &World) -> i32 {
     let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
@@ -243,6 +261,67 @@ pub fn pick_uses(w: &World) -> i32 {
 }
 
 impl Plan {
+    /// fx-ready (#218): in the Nether, the last pickaxe held (no spare) with no makings of another
+    /// in reach is kept: a blind search tunnel (`explore_tunnel`) is not cut with it, and the
+    /// search walks instead. Race 48222665856's rs-l00-b03 broke four stone pickaxes and its
+    /// wooden one on search tunnels from 58,020 to 66,720 with no stick or plank held, reached
+    /// the spawner by walks at 133,960, and had none to tunnel home with. Said once a spell,
+    /// counted in `reserve.last_kept`.
+    pub(crate) fn last_pickaxe_kept(&mut self, w: &World, tick: u64) -> bool {
+        let keep =
+            world::stage::in_nether(w) && pickaxes_any(w) == 1 && !self.pickaxe_in_reach(w, tick);
+        if !keep {
+            self.reserve.last_said = false;
+            return false;
+        }
+        self.reserve.last_kept += 1;
+        if !self.reserve.last_said {
+            self.reserve.last_said = true;
+            self.note(
+                tick,
+                "tool reserve: the last pickaxe kept".to_owned(),
+                format!(
+                    "{} uses left on the one pickaxe held, no spare and no makings of another \
+                     ({} sticks' worth of wood): no search tunnel, a walk instead; {} in the run",
+                    pick_uses(w),
+                    crate::fortress_search::wood_sticks(w),
+                    self.reserve.last_kept
+                ),
+            );
+        }
+        true
+    }
+
+    /// fx-ready (#167, ready-wood.md wall 9): the makings of a stone pickaxe the reserve's round
+    /// can craft: a table at hand (`TABLE_AT_HAND`, as `reserve_gate` asks), held, or made from
+    /// the wood held. A table only remembered within `TABLE_SEARCH` is not: race 48222665856's
+    /// rs-l02-b03 had its climb out ended 41 times by a table 58 off it could not reach (the
+    /// round found no makings, the craft there failed Unopened), and went back down, its last
+    /// pickaxe broken at y -5. Said once a climb, counted in `reserve.far_tables`.
+    pub(crate) fn pickaxe_in_reach(&mut self, w: &World, tick: u64) -> bool {
+        let at_hand = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        let makeable = crate::pickaxe_makeable(w, at_hand);
+        if !makeable && self.pickaxe_at_hand(w, tick) {
+            self.reserve.far_tables += 1;
+            if !self.reserve.far_said {
+                self.reserve.far_said = true;
+                let far = self.near_block(w, data::BlockKind::CraftingTable, tick);
+                self.note(
+                    tick,
+                    "tool reserve: the table is out of reach".to_owned(),
+                    format!(
+                        "a table remembered at {far:?}, none within reach: the makings held are no \
+                         pickaxe here; {} in the run",
+                        self.reserve.far_tables
+                    ),
+                );
+            }
+        }
+        makeable
+    }
+
     /// The climb reserve (fx-ready, #167; docs/problems/ready-wood.md wall 3). In the overworld
     /// under rock with no pickaxe makeable, a digging task is held once the pickaxes' uses left
     /// are fewer than the climb up to `climb_to` costs (`climb_digs` a rise): the wood choice
@@ -268,9 +347,10 @@ impl Plan {
         let sky = world::stage::open_sky(w);
         let uses = pick_uses(w);
         if self.reserve.climbing {
-            let makeable = self.pickaxe_at_hand(w, tick);
+            let makeable = self.pickaxe_in_reach(w, tick);
             if !overworld || sky || makeable {
                 self.reserve.climbing = false;
+                self.reserve.far_said = false;
                 self.note(
                     tick,
                     "tool reserve: climb out ended".to_owned(),
@@ -289,7 +369,8 @@ impl Plan {
             }
         } else {
             let need = rules.climb_digs * (rules.climb_to - feet.1).max(0);
-            if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_at_hand(w, tick) {
+            if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_in_reach(w, tick)
+            {
                 return None;
             }
             self.reserve.climbing = true;
@@ -299,10 +380,14 @@ impl Plan {
                 "tool reserve: climb out for wood".to_owned(),
                 format!(
                     "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}; no pickaxe \
-                     makeable; {} held back; {} in the run",
+                     makeable; {} held back; {} in the run; wood {} sticks' worth ({} sticks, {} \
+                     planks)",
                     rules.climb_to,
                     chosen.name(),
-                    self.reserve.climbs
+                    self.reserve.climbs,
+                    crate::fortress_search::wood_sticks(w),
+                    crate::craft::count(w, data::ItemKind::Stick),
+                    crate::base::planks_held(w)
                 ),
             );
         }
