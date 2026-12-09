@@ -142,3 +142,65 @@ fn seagrass_under_water_is_no_bank() {
         e.notes
     );
 }
+
+/// Issue 172 (race 48188180475, 8 of 8 lanes from rs-l00-b00's prewall snapshot): the bot cut up
+/// through a river's sand bed, fallen sand filled its feet cell at (191, 52, 36), its own seal of
+/// cobblestone shut the cell over its head, and cobblestone stood beside its feet under the
+/// river's water column. No bank, notch or swim to air: it trod in place 3,000 ticks to the cap.
+/// Here the feet are (8, 52, 8) in sand, the lid (8, 54, 8) with water over it, the door
+/// (9, 52, 8) (dirt here: the test holds no pickaxe) under water up to y 63, air over that.
+#[test]
+fn boxed_under_a_river_digs_a_door_into_its_column_and_swims_up() {
+    let mut w = world([8.5, 52.0, 8.5]);
+    set(&mut w, (8, 52, 8), state(BlockKind::Sand));
+    set(&mut w, (8, 53, 8), water(0));
+    set(&mut w, (8, 54, 8), state(BlockKind::Cobblestone));
+    set(&mut w, (9, 52, 8), state(BlockKind::Dirt));
+    for y in 53..=63 {
+        set(&mut w, (9, y, 8), water(0));
+    }
+    for y in 55..=63 {
+        set(&mut w, (8, y, 8), water(0));
+    }
+    let mut e = Escape::new(TrapKind::Water, &w, 0);
+    let out = (0..2400u64).find(|t| {
+        let (c, act) = e.step(&w, *t);
+        if let Some(world::Act::Dig {
+            step: world::DigStep::Finish,
+            pos,
+            ..
+        }) = act
+        {
+            set(&mut w, (pos.x, pos.y, pos.z), water(0));
+        }
+        move_body(&mut w, &c);
+        w.body.is_some_and(|b| b.pos[1] > 62.5)
+    });
+    let body = w.body.unwrap_or_default();
+    assert!(
+        out.is_some(),
+        "still boxed at {:?}: {}",
+        body.pos,
+        e.report()
+    );
+    assert_eq!(e.water_doors, 1, "{}", e.report());
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: water door dug at (9, 52, 8)"),
+        "{:?}",
+        e.notes
+    );
+}
+
+#[test]
+fn a_water_door_needs_water_open_to_the_air_over_it() {
+    use plan::escape::water_door;
+    let full = |c: (i32, i32, i32)| c.1 == 52 && c != (8, 52, 8);
+    let wet = |c: (i32, i32, i32)| c == (9, 53, 8) || c == (7, 53, 8);
+    // East's column is shut, west's open: west.
+    let open = |c: (i32, i32, i32)| c == (7, 53, 8);
+    assert_eq!(water_door((8, 52, 8), full, wet, open), Some((7, 52, 8)));
+    // No water over any side: none.
+    assert_eq!(water_door((8, 52, 8), full, |_| false, |_| true), None);
+}
