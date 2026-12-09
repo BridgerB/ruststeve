@@ -1376,6 +1376,17 @@ impl Plan {
         // the pearls_6 relay snapshot's 296 clay balls and moss stayed in a full pack and every
         // plank craft of the wood picks failed StaleWindow to the cap (race 47868711615: one
         // drop a bot, at tick 80, then none).
+        // fx-late (#277): hurt with a shooter in range by the spawner, the heal pocket first: the
+        // hunt is its own held step, so the Nether task's ask never came (lanes 1 and 6 of race
+        // 48257534518 burned at 5.3 to 0.4 health in the hunt's explore, 9 shooters in range).
+        match self.heal_pocket_early(w, tick) {
+            Some(Task::Idle) => return Some(Controls::default()),
+            Some(t) => {
+                self.begin(t);
+                return None;
+            }
+            None => {}
+        }
         let acts = self.acts.len();
         self.equip(w, tick);
         if self.acts.len() > acts {

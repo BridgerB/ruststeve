@@ -24,10 +24,12 @@
 //! and the case is flipped to `"passes"` in the PR that fixes it.
 //!
 //! The sim counts only where the parity table covers the mechanic
-//! (brain/ruststeve/decisions/measurement-rules.md): mobs are listed, never summoned unless the
-//! case asks; the entities the bot knew are put back but stand still; tools carry the cut's wear,
-//! which the model does not add to; other players are not played, only the blocks they changed. The live case (a snapshot raced 8 times) stays the
-//! judge where the sim does not reach.
+//! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
+//! (`summon`): they are placed under the ids and health the bot knew and moved along their
+//! recorded tracks until they die, but a mob's own attack (a zombie's hit, a skeleton's arrow)
+//! is not played. The items on the ground are placed; the server's open dig, food exhaustion
+//! and tool wear are carried over. Other players are not played, only the blocks they changed.
+//! The live case (a snapshot raced 8 times) stays the judge where the sim does not reach.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -104,6 +106,10 @@ pub struct Start {
     pub saturation: Option<f32>,
     #[serde(default)]
     pub air: Option<i32>,
+    /// The server's food exhaustion at the cut, which it never sends: estimated from the
+    /// recording (`exhaustion_at`). `None` in older cases (the sim starts it at 0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exhaustion: Option<f32>,
     /// The dig the server was timing at the cut (a cut inside a dig): the sim starts it as many
     /// ticks back, or the bot's FINISH would meet no START and the block would stay.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -196,7 +202,19 @@ pub struct CaseWorld {
     /// tick reaches each: (world tick, x, y, z, state). Empty in older cases.
     #[serde(default)]
     pub later: Vec<Later>,
+    /// Each mob the bot knew at the cut, where the recording saw it after, up to the stop:
+    /// (world tick, position) at each move. The sim steers it along this until the bot hurts it
+    /// (a mob's wander is the server's random draws: only its track is exact). Empty in older
+    /// cases.
+    #[serde(default)]
+    pub tracks: BTreeMap<i32, Vec<Mark>>,
 }
+
+/// A mob's place at a world tick.
+pub type Mark = (u64, [f64; 3]);
+
+/// What a cut keeps from after it: others' block changes, the stage at the stop, mob tracks.
+type After = (Vec<Later>, Option<world::Stage>, BTreeMap<i32, Vec<Mark>>);
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -204,6 +222,9 @@ pub struct Known {
     pub entities: BTreeMap<i32, world::Entity>,
     pub wear: BTreeMap<i16, protocol::slot::Wear>,
     pub player: world::Player,
+    /// The bot's kill count: a hunt begun before the cut counts its kill against it.
+    #[serde(default)]
+    pub kills: u64,
 }
 
 /// A case in memory.
@@ -258,7 +279,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage) = later_changes(
+    let (later, stop_stage, tracks) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -333,6 +354,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         saturation: w.player.saturation,
         air: w.player.air,
         dig: open_dig(&records[..next]),
+        exhaustion: Some(exhaustion_at(records, c.at, next)?),
         inventory,
         entities,
     };
@@ -353,7 +375,13 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             tick_seed: Some(w.seed),
             plan_recorded,
             aim: plan.aim.name().to_owned(),
-            summon: false,
+            // The mobs the bot knew are placed under their ids (mob parity); none, nothing.
+            summon: w.entities.values().any(|e| {
+                !e.dead
+                    && data::generated::mobs::MOBS
+                        .iter()
+                        .any(|m| m.entity == e.kind)
+            }),
             start,
             expect: Expect {
                 stop_stage: stop_stage
@@ -367,6 +395,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             columns,
             changes,
             later,
+            tracks,
         },
         memory: w.memory.clone(),
         plan,
@@ -374,8 +403,70 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             entities: w.entities.clone(),
             wear: w.inventory.wear.clone(),
             player: w.player.clone(),
+            kills: w.kills,
         }),
     })
+}
+
+/// The server's food exhaustion at record `cut` (`FoodData.exhaustionLevel`), which no packet
+/// carries: the recording folded from up to 6,000 ticks before, adding what the sim adds
+/// (`sim::life`: a ground sprint 0.1 a metre, a swim 0.01, a jump 0.05 or 0.2 sprinting, a hit
+/// 0.1, a block 0.005, a hurt 0.1, a healed point 6), back to 0 at each food or saturation
+/// point the server took (it takes one past 4 and keeps the small rest, read as 0).
+fn exhaustion_at(records: &[Record], at: u64, cut: usize) -> Result<f32, String> {
+    use sim::life as l;
+    let (mut f, from) = fold_ticks(records, at.saturating_sub(6000))?;
+    let mut e = 0.0f32;
+    let mut body = f.world.body;
+    let p = &f.world.player;
+    let mut was = (p.health, p.food, p.saturation);
+    for rec in records.get(from..cut).unwrap_or_default() {
+        let Record::Event(ev) = rec else {
+            continue;
+        };
+        match ev {
+            record::EventRecord::Act(world::Act::Attack { .. }) => e += l::EXHAUSTION_ATTACK,
+            record::EventRecord::Act(world::Act::Dig {
+                step: world::DigStep::Finish,
+                ..
+            }) => e += l::EXHAUSTION_MINE,
+            _ => {}
+        }
+        f.step(ev)?;
+        let p = &f.world.player;
+        let now = (p.health, p.food, p.saturation);
+        if now.1 < was.1 || now.2 < was.2 {
+            e = 0.0;
+        }
+        if let (Some(h), Some(g)) = (now.0, was.0) {
+            if h < g {
+                e += l::EXHAUSTION_HURT;
+            } else if h > g && now.1 >= was.1 {
+                e += l::EXHAUSTION_HEAL * (h - g);
+            }
+        }
+        was = now;
+        if let (record::EventRecord::Tick { .. }, Some(b), Some(a)) = (ev, f.world.body, body) {
+            let sprint = f.world.sent_sprinting;
+            let flat = (b.pos[0] - a.pos[0]).hypot(b.pos[2] - a.pos[2]);
+            if b.eye_in_water {
+                let d = (flat * flat + (b.pos[1] - a.pos[1]).powi(2)).sqrt();
+                e += l::EXHAUSTION_SWIM_PER_METRE * ((d * 100.0).round() as f32) * 0.01;
+            } else if b.on_ground && sprint {
+                e += l::EXHAUSTION_SPRINT_PER_METRE * ((flat * 100.0).round() as f32) * 0.01;
+            }
+            if a.on_ground && !b.on_ground && b.pos[1] > a.pos[1] {
+                e += if sprint {
+                    l::EXHAUSTION_SPRINT_JUMP
+                } else {
+                    l::EXHAUSTION_JUMP
+                };
+            }
+        }
+        body = f.world.body;
+        e = e.min(l::EXHAUSTION_CAP);
+    }
+    Ok(e)
 }
 
 /// The bot's dig open at the end of `records`: its last dig action a START, within a minute.
@@ -460,12 +551,24 @@ fn fold_by(
 /// item on) and that is no fluid running (the sim runs the fluids), with the bot's world tick it
 /// came at. In a lane of several bots, another bot's dig is part of the world the bot met (the
 /// first case's choice turned on an ore another bot dug 90 ticks after the cut).
-/// Also the stage the bot had reached at the stop.
-fn later_changes(
-    records: &[Record],
-    mut folder: Folder,
-    stop: u64,
-) -> Result<(Vec<Later>, Option<world::Stage>), String> {
+/// Also the stage the bot had reached at the stop, and the tracks of the mobs it knew at the cut.
+fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<After, String> {
+    let mut tracks: BTreeMap<i32, Vec<Mark>> = folder
+        .world
+        .entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead
+                && data::generated::mobs::MOBS
+                    .iter()
+                    .any(|m| m.entity == e.kind)
+        })
+        .map(|(id, _)| (*id, Vec::new()))
+        .collect();
+    let mut last: BTreeMap<i32, [f64; 3]> = tracks
+        .keys()
+        .filter_map(|id| Some((*id, folder.world.entities.get(id)?.pos)))
+        .collect();
     use std::collections::BTreeSet;
     let fluid = |s: Option<u32>| {
         s.and_then(data::block_of_state)
@@ -514,8 +617,29 @@ fn later_changes(
             _ => {}
         }
         folder.step(e)?;
+        if matches!(e, record::EventRecord::Tick { .. }) {
+            for (id, track) in &mut tracks {
+                let Some(p) = folder
+                    .world
+                    .entities
+                    .get(id)
+                    .filter(|e| !e.dead)
+                    .map(|e| e.pos)
+                else {
+                    continue;
+                };
+                let moved = last
+                    .get(id)
+                    .is_none_or(|q| (0..3).any(|a| (p[a] - q[a]).abs() > 1e-3));
+                if moved {
+                    track.push((folder.world.ticks, p));
+                    last.insert(*id, p);
+                }
+            }
+        }
     }
-    Ok((out, folder.world.stage_reached))
+    tracks.retain(|_, t| !t.is_empty());
+    Ok((out, folder.world.stage_reached, tracks))
 }
 
 impl Case {
@@ -710,6 +834,26 @@ pub fn run_observed(
             *slot = Some((item, s.count));
         }
     }
+    // The server's wear on each tool and shield at the cut (`tool_wear`, `shield_wear`): the sim
+    // wears them on from there, and a tool breaks when the bot's did (rs-l01-b01: its stone
+    // pickaxe broke 1,600 ticks after the cut, and the bot turned back for wood).
+    if let Some(k) = &case.known {
+        for (slot, w) in &k.wear {
+            let (Ok(i), Some(d)) = (usize::try_from(*slot), w.damage) else {
+                continue;
+            };
+            let shield = matches!(
+                sim.survival.slots.get(i).copied().flatten(),
+                Some((data::ItemKind::Shield, _))
+            );
+            let life = &mut sim.survival.life;
+            if shield {
+                life.shield_wear.insert(i, d);
+            } else {
+                life.tool_wear.insert(i, d);
+            }
+        }
+    }
     sim.survival.held = m.start.held;
     sim.health = m.start.health;
     sim.survival.life.food = m.start.food;
@@ -719,13 +863,43 @@ pub fn run_observed(
     if let Some(a) = m.start.air {
         sim.survival.life.air = a;
     }
+    if let Some(e) = m.start.exhaustion {
+        sim.survival.life.exhaustion = e;
+    }
     if let Some(t) = m.start.day_time {
         sim.day_time = t;
     }
+    // The items on the ground the bot knew, under their ids: it walks into them and picks them
+    // up. A block's drop waits 10 ticks (`ItemEntity.setDefaultPickUpDelay`), less its age.
+    if let Some(k) = &case.known {
+        for (id, e) in &k.entities {
+            if let (data::EntityKind::Item, false, Some(stack)) = (e.kind, e.dead, e.item()) {
+                let age = u32::try_from(m.at.saturating_sub(e.first_seen)).unwrap_or(u32::MAX);
+                let v = e.velocity.unwrap_or([0.0; 3]);
+                sim.place_item_as(*id, stack, e.pos, v, 10u32.saturating_sub(age));
+            }
+        }
+    }
     if m.summon {
-        for e in &m.start.entities {
-            if let Some(k) = data::EntityKind::from_name(&e.kind) {
-                sim.summon(k, e.pos);
+        // The mobs the bot knew at the cut, under their recorded ids and health (its plan names
+        // its target by id); a case cut before the bot's entities were kept places the listed ones.
+        match &case.known {
+            Some(k) => {
+                for (id, e) in &k.entities {
+                    let mob = data::generated::mobs::MOBS
+                        .iter()
+                        .any(|m| m.entity == e.kind);
+                    if mob && !e.dead {
+                        sim.summon_as(*id, e.kind, e.pos, e.health());
+                    }
+                }
+            }
+            None => {
+                for e in &m.start.entities {
+                    if let Some(k) = data::EntityKind::from_name(&e.kind) {
+                        sim.summon(k, e.pos);
+                    }
+                }
             }
         }
     }
@@ -745,6 +919,8 @@ pub fn run_observed(
     let (saturation, air, yaw, pitch) =
         (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
     let mut dig = m.start.dig;
+    let tracks = &case.world.tracks;
+    let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
     // room to stall again, or the window ending would pass it.
@@ -790,6 +966,7 @@ pub fn run_observed(
                     w.player.entity_id = id;
                     w.player.pos = pos;
                     w.inventory.wear = k.wear;
+                    w.kills = k.kills;
                     for (eid, e) in k.entities {
                         w.entities.entry(eid).or_insert(e);
                     }
@@ -806,6 +983,17 @@ pub fn run_observed(
                     });
                 }
                 let mut out = Vec::new();
+                // Each mob to its recorded place of this tick, until it dies.
+                for (id, track) in tracks {
+                    let i = along.entry(*id).or_insert(0);
+                    let from = *i;
+                    while track.get(*i).is_some_and(|m| m.0 <= w.ticks) {
+                        *i += 1;
+                    }
+                    if *i > from {
+                        out.extend(sim.steer_mob(*id, track[*i - 1].1));
+                    }
+                }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
                 }

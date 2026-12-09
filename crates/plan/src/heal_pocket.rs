@@ -25,6 +25,9 @@ pub const HEAL_POCKET_UNTIL: f32 = 16.0;
 pub const HEAL_POCKET_MAX_TICKS: u64 = 2400;
 /// Pockets a run: a bot hurt again on the walk away may wall in once more.
 pub const HEAL_POCKETS_MAX: u32 = 3;
+/// A spawner this near on the plane (the fortress's own ground) and a pocket may go up after
+/// the leave walk is over; farther, the endermen leg's own rules rest the bot.
+pub const SPAWNER_NEAR: f64 = 64.0;
 /// Digs of the way out at most.
 const EXIT_DIGS: u32 = 4;
 /// Ticks after a pocket given up before another may begin (the lane-0 bot of race 48219975869
@@ -59,16 +62,25 @@ impl HealPocket {
 
 impl Plan {
     /// The heal pocket from the Nether task, before the armour, the junk drop and the full
-    /// pack's wait: the rods held, the leave walk not over, a spawner on record. The judging arm
+    /// pack's wait: the rods held and a spawner on record within `SPAWNER_NEAR`. The judging arm
     /// (race 48228757066) began its pockets at tick 160, after four junk drops of 20 ticks each
     /// at 2.9 to 4.9 health, and five of 8 bots were alight before the third block.
+    /// After the leave walk too, while the spawner is that near: lane 0 of race 48235950907 was
+    /// out of its pocket at 16.9, found no way past 9 shooters, was down to 4.3 by tick 3,840 with
+    /// the endermen leg begun and no second pocket, and burned at 3,960.
     pub(crate) fn heal_pocket_early(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if self.ender.left || craft::count(w, data::ItemKind::BlazeRod) < self.rods_wanted(w) {
+        if craft::count(w, data::ItemKind::BlazeRod) < self.rods_wanted(w) {
             return None;
         }
+        let body = w.body?;
         let sp = world::stage::kind_near(w, data::BlockKind::Spawner, crate::FORTRESS_CHUNKS)
             .first()
             .copied()?;
+        let flat = f64::from(sp.0) + 0.5 - body.pos[0];
+        let flat_z = f64::from(sp.2) + 0.5 - body.pos[2];
+        if self.heal_pocket.begun.is_none() && flat.hypot(flat_z) > SPAWNER_NEAR {
+            return None;
+        }
         self.heal_pocket_step(w, tick, sp)
     }
 
