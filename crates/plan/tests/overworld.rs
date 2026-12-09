@@ -287,3 +287,36 @@ fn the_portal_food_look_is_bounded() {
     assert!(!portal_food_look(false, 0, 6000, false), "under rock");
     assert!(!portal_food_look(true, 0, 6000, true), "readied");
 }
+
+/// Wall 26 of fortress-search (#215: race 47924750683's rs-l04-b08 went in at y -54 with
+/// "provisions 0 of 36; no animal lives under rock"): short under rock, up first, once; the
+/// surface reached ends the trip and starts the look; over, as before.
+#[test]
+fn short_under_rock_the_bot_goes_up_for_food_before_the_nether() {
+    use plan::{PortalUp, portal_food_up};
+    assert_eq!(
+        portal_food_up(false, false, false),
+        PortalUp::Climb,
+        "under rock"
+    );
+    assert_eq!(
+        portal_food_up(false, true, false),
+        PortalUp::Climb,
+        "still climbing"
+    );
+    assert_eq!(
+        portal_food_up(true, true, false),
+        PortalUp::Arrived,
+        "the surface"
+    );
+    assert_eq!(
+        portal_food_up(true, false, false),
+        PortalUp::Pass,
+        "on the surface already"
+    );
+    assert_eq!(
+        portal_food_up(false, true, true),
+        PortalUp::Pass,
+        "the trip is over"
+    );
+}

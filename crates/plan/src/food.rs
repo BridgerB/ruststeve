@@ -975,7 +975,7 @@ impl crate::Plan {
     /// Stairs up for food: `Plan::stairs_to_surface`'s targets (`SURFACE_RISE` up, a quarter
     /// turn each time one is refused, `SURFACE_TRIES` at most), kept in `food::Up`, with the
     /// ledger's reason "up for food".
-    fn food_stairs(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+    pub(crate) fn food_stairs(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
         let (fx, fy, fz) = path::feet_cell(w.body?.pos);
         for _ in 0..2 {
             let live = self

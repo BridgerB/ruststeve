@@ -1097,6 +1097,12 @@ pub struct Plan {
     pub portal_food_since: Option<u64>,
     #[serde(default)]
     pub portal_food_noted: bool,
+    /// Wall 26 of fortress-search: when the trip up for food before the Nether began, and
+    /// whether it is over (on the surface, or no way up).
+    #[serde(default)]
+    pub portal_food_up: Option<u64>,
+    #[serde(default)]
+    pub portal_food_up_done: bool,
     /// Meals eaten and hunts that ended in a kill (issue 12c); an eat or hunt row is not
     /// chosen again before `always_retry_at` after it failed, and animals a hunt failed on are
     /// refused until then too.
@@ -1428,6 +1434,8 @@ impl Plan {
             descent_legs: 0,
             portal_food_since: None,
             portal_food_noted: false,
+            portal_food_up: None,
+            portal_food_up_done: false,
             cook_tasks: 0,
             cook_over: false,
             home_cook: false,
@@ -4566,6 +4574,51 @@ impl Plan {
             })
             .filter(|(have, want, _)| have < want);
         if let Some((have, want, clock)) = short {
+            // >>> fortress-search wall 26 (#215, #218): under rock and short, up to the surface for
+            // food once before the Nether, then the look under the sky on its own clock. Race
+            // 47924750683's rs-l04-b08 lit its portal at y -54, went in with "provisions 0 of 36;
+            // no animal lives under rock", and rested at the fortress to the cap with nothing to
+            // heal with (race 48203251525: 3 of 4 from its Nether snapshot).
+            let up = portal_food_up(
+                world::stage::open_sky(w),
+                self.portal_food_up.is_some(),
+                self.portal_food_up_done,
+            );
+            if up == PortalUp::Climb {
+                if self.portal_food_up.is_none() {
+                    self.portal_food_up = Some(tick);
+                    self.note(
+                        tick,
+                        "provisions: up for food before the Nether".to_owned(),
+                        format!(
+                            "provisions {have} of {want} under rock; the portal at {:?}",
+                            cells.first()
+                        ),
+                    );
+                }
+                if let Some(t) = self.food_stairs(w, tick) {
+                    return t;
+                }
+                self.portal_food_up_done = true;
+                self.note(
+                    tick,
+                    "provisions: no way up".to_owned(),
+                    format!("provisions {have} of {want}; the Nether as it is"),
+                );
+            }
+            if up == PortalUp::Arrived {
+                self.portal_food_up_done = true;
+                self.portal_food_since = Some(tick);
+                self.note(
+                    tick,
+                    "provisions: on the surface".to_owned(),
+                    format!(
+                        "provisions {have} of {want}, {} ticks up; animals looked for {clock} ticks",
+                        tick.saturating_sub(self.portal_food_up.unwrap_or(tick))
+                    ),
+                );
+            }
+            // <<< wall 26
             let since = *self.portal_food_since.get_or_insert(tick);
             let spent = tick.saturating_sub(since);
             if portal_food_look(self.readied, spent, clock, world::stage::open_sky(w)) {
@@ -9430,6 +9483,25 @@ pub fn hunt_may_cut(task: &Task) -> bool {
 /// walked 48-block legs away from its lit portal for the whole run).
 pub fn portal_food_look(readied: bool, spent: u64, clock: u64, open_sky: bool) -> bool {
     !readied && open_sky && spent < clock
+}
+
+/// Wall 26 of fortress-search (#215, #218): the trip up for food before the Nether. Short of the
+/// portal's food under rock, `Climb` (once: until the surface or no way up); on the surface with the
+/// trip begun, `Arrived` (the look's clock starts there); else `Pass` (the look as before).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortalUp {
+    Climb,
+    Arrived,
+    Pass,
+}
+
+pub fn portal_food_up(open_sky: bool, begun: bool, done: bool) -> PortalUp {
+    match (done, open_sky, begun) {
+        (true, _, _) => PortalUp::Pass,
+        (false, false, _) => PortalUp::Climb,
+        (false, true, true) => PortalUp::Arrived,
+        (false, true, false) => PortalUp::Pass,
+    }
 }
 
 /// The hunger points a portal is entered with: `portal_food`, or the whole reserve when unset.

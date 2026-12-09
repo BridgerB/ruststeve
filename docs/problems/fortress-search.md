@@ -228,6 +228,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Firings** (race 48165649457, 2 bots in the overworld): 2 restarts each (ticks 1,420 to 4,480); from the pocket the bots rose 56 blocks, y -49 to y 7, by stairs and two arrival shafts, where water at y 9 (an aquifer under the cold ocean) refused every way up.
 - **Test**: `boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet` (crates/plan/tests/home.rs).
 
+### 26. Into the Nether with no food, from a portal under rock (#215, #218)
+- **Read** (race 47924750683, rs-l04-b08's ledger in evidence-lane-4): the bot lit its portal at (-364, -54, -30) at tick 65,360 and noted "into the Nether short of food (provisions 0 of 36; no animal lives under rock)" in the same tick: the portal's food check (overworld-leg wall 3) looks for animals only under the open sky, so under rock it lets the bot in with nothing. It rested at the fortress from tick 93,600 at 7.9 health, food 10 (wall 24). From the gear snapshot on main (race 48190304839) the one bot that reached its portal went in the same way, "provisions 21 of 36; no animal lives under rock".
+- **Reproduced** from the lane's Nether snapshot, the portal just crossed (race 48203251525, main 7e747b30, 1 bot a lane): 3 of 4 rested to the cap at the fortress (health 1.2 to 4.3, food 9 to 10, no food gained in the run), 1 killed by a piglin.
+- **Fix** (`portal_food_up`, in the portal step): short of `portal_food` under rock, up to the surface once by the food leg's stairs (`food_stairs`), noted "provisions: up for food before the Nether"; on the surface the look's clock (`provision_ticks`) starts ("provisions: on the surface"), the hunt row takes the animals in view, and then the portal on record as before. No way up: "provisions: no way up", and the Nether as it is.
+- **Test**: `short_under_rock_the_bot_goes_up_for_food_before_the_nether` (crates/plan/tests/overworld.rs).
+- **Judged**: JUDGE
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
