@@ -100,15 +100,15 @@ fn notes(p: &plan::Plan) -> Vec<String> {
         .collect()
 }
 
-/// The budget the hunt counts: the worn pickaxe's 40 uses, and one stone pickaxe's 131 from the
-/// nine sticks and a plank once a table's eight sticks' worth is kept back; with a table held,
-/// five pickaxes' worth.
+/// The budget the hunt counts: the worn pickaxe's 40 uses alone, since nine sticks and a plank
+/// make no table (four planks) to keep back; with a table held, the nine sticks' four pickaxes
+/// (a lone plank makes no sticks: ready-wood.md wall 8).
 #[test]
 fn the_budget_keeps_a_table_back() {
     let mut w = world(false);
-    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 131);
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40);
     w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
-    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 5 * 131);
+    assert_eq!(plan::hunt_wood::hunt_dig_budget(&w), 40 + 4 * 131);
 }
 
 /// The fix: short of the hunt's digs with a log in sight, the planner walks to it before any

@@ -9554,20 +9554,16 @@ const STONE_PICKAXE_USES: i32 = 131;
 fn wood_sticks(w: &World) -> i32 {
     let tag = |t: &str| data::generated::tags::item_tag(t).unwrap_or(&[]);
     let (planks, logs) = (tag("planks"), tag("logs"));
-    held(w)
-        .iter()
-        .map(|(k, n)| {
-            if *k == data::ItemKind::Stick {
-                *n
-            } else if planks.contains(k) {
-                2 * n
-            } else if logs.contains(k) {
-                8 * n
-            } else {
-                0
-            }
-        })
-        .sum()
+    let count = |kinds: &[data::ItemKind]| -> i32 {
+        held(w)
+            .iter()
+            .filter(|(k, _)| kinds.contains(k))
+            .map(|(_, n)| *n)
+            .sum()
+    };
+    // fx-ready (ready-wood.md wall 8): planks four sticks a pair, a lone plank none.
+    let planks = count(planks) + 4 * count(logs);
+    count(&[data::ItemKind::Stick]) + 4 * (planks / 2)
 }
 
 /// The digs held: every pickaxe's uses left, and a stone pickaxe's for each one the held wood
