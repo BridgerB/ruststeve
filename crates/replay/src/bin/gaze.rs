@@ -194,7 +194,7 @@ fn run() -> Result<(), String> {
             } => {
                 folder.take_start(event_index, &world);
             }
-            Record::Header(_) | Record::Effects(_) => {}
+            Record::Header(_) | Record::Effects(_) | Record::PlanCheckpoint { .. } => {}
         }
         if folder.world.session.server_ticks > to {
             break;

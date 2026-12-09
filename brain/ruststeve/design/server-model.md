@@ -5,8 +5,8 @@ type: reference
 tags: [sim, model, server, body, closed-loop]
 aliases: [arrow, bow draw, walker, Sim::walk, arrow_hits, air supply, drowning, fire, lava, hunger, eating, melee, Life, summon, sim crate, Sim, server model, survival, digging model, item entities, window 0 model, delayed destroy, model body, In, Wire, ModelWorld, flat_world, S2c encode, NotModelled, movement check, moved wrongly, moved too quickly, fall damage, lockstep, generated worlds, sim terrain, 1000 worlds, nether_world, Stage, Wall, Nether stage, magma, hot_floor, fast lava, setblock, enderman, endermen, stare, simulation distance, frozen mobs, ticking, biome palette, warped forest, natural spawning, eye of ender, stronghold, with_stronghold, eye flight, the End, EndStage, end crystal, crystal blast, seen_percent, cage, ender dragon, summon_dragon, exit portal, win_game, credits, sprint, player_command, sprint exhaustion, checkMovementStatistics]
 status: verified
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@e130fe54 clojurecraft@be85a92
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@c5829f02 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/sim/src/eye.rs#pub fn eye_step(e: &mut Eye) {"
   - "ruststeve:crates/sim/src/arrow.rs#pub(crate) fn tick_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {"
@@ -97,7 +97,7 @@ The 26.1.2 server jar is not obfuscated, so the rules are read with `javap` from
 
 ## Generated worlds and lockstep (08b)
 - `sim::terrain::world(seed, radius)`: seeded rolling ground (value noise), one-block steps, still water to y 62 over sand, carpets, cobblestone pillars, encoded as real chunk columns; a pure function of its seed.
-- `bot::lockstep::run`: the bot's world and the model folded together in one thread with no clock: each tick the model ticks, the world ticks, and every packet is delivered both ways before the next. A run is a pure function of world, seed and code. `run_acting` lets the controller act too (digs, clicks); `Sim::seeded` gives the model's rolls the run's seed.
+- `bot::lockstep::run`: the bot's world and the model folded together in one thread with no clock: each tick the model ticks, the world ticks, and every packet is delivered both ways before the next. A run is a pure function of world, seed and code. `run_acting` lets the controller act too (digs, clicks); `Sim::seeded` gives the model's rolls the run's seed. `run_prepared` hands the bot's world to a closure after the join and before the first tick: an exact case puts back the bot's memory, server-tick count and stage there ([[incident-to-regression]]).
 
 ## Evidence
 - **1,000 generated worlds** (`the_bot_walks_a_thousand_generated_worlds_clean`, CI's `worlds` job, release): every run placed, no correction, no violation, no decode error, no kick, no death; walked median 31 blocks in 400 ticks. A run repeats exactly from its seed. The first run found 1 world of 1,000 where the server corrected the bot 31 times at a water bank: a bot physics bug, fixed in [[physics]] (vanilla's 1e-7 collision tolerance).

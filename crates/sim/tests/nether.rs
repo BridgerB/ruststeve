@@ -201,6 +201,30 @@ fn a_lake_flows_once_its_bank_is_dug() {
     assert_eq!(trench, [7, 6, 5, 4]);
 }
 
+/// `FlowingFluid.canHoldFluid`: a waterloggable block (glow lichen, a ladder) and the water
+/// plants (seagrass, kelp) are never washed away by a flow; a plain plant-free cell is.
+#[test]
+fn flowing_water_leaves_waterloggable_blocks_and_seagrass_standing() {
+    let (mut sim, y) = overworld();
+    sim.setblock((1, y, 0), state(BlockKind::GlowLichen))
+        .unwrap();
+    sim.setblock((-1, y, 0), state(BlockKind::Seagrass))
+        .unwrap();
+    sim.setblock((0, y, -1), state(BlockKind::Ladder)).unwrap();
+    sim.setblock((0, y, 0), state(BlockKind::Water)).unwrap();
+    for _ in 0..40 {
+        tick(&mut sim);
+    }
+    assert_eq!(kind(&sim, 1, y, 0), Some(BlockKind::GlowLichen));
+    assert_eq!(kind(&sim, -1, y, 0), Some(BlockKind::Seagrass));
+    assert_eq!(kind(&sim, 0, y, -1), Some(BlockKind::Ladder));
+    assert_eq!(
+        kind(&sim, 0, y, 1),
+        Some(BlockKind::Water),
+        "the open side runs"
+    );
+}
+
 /// How many `hot_floor` hits the player takes in `ticks` standing at the spawn of `stage`.
 fn burns(stage: &Stage, ticks: u32, set: impl Fn(&mut Sim)) -> usize {
     let (mut sim, _) = joined(stage.build().unwrap());
