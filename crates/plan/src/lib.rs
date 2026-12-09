@@ -297,6 +297,10 @@ const SHELTER_MAX: u32 = 80;
 /// table and furnace among the walls), more where the body spans two columns or a floor is
 /// missing (overworld-leg wall 11).
 const HUT_MAX: u32 = 24;
+/// Blocks the sealed rest places at most in a run (fortress-search wall 26): a pocket is ten (the
+/// feet's and the head's four sides and the roof, less those already solid); six more for blocks
+/// a mob stood in or a click that missed.
+pub const SEALED_MAX: u32 = 16;
 /// Ticks before dusk at which the surface walks stop: a walk back of up to 48 blocks and a hut
 /// of ten blocks, with room (overworld-leg wall 16).
 const DUSK_MARGIN: i64 = 1200;
@@ -814,6 +818,12 @@ pub struct Plan {
     pub shelter_at: u64,
     #[serde(default)]
     pub shelter_blocks: u32,
+    /// Fortress-search wall 26 (#218): blocks placed for the sealed rest, and whether its close
+    /// (or its giving up) was noted (`sealed_rest_step`).
+    #[serde(default)]
+    pub sealed_blocks: u32,
+    #[serde(default)]
+    pub sealed_noted: bool,
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
@@ -1074,10 +1084,17 @@ pub struct Plan {
     /// fx-late (#277): the heal pocket's state.
     #[serde(default)]
     pub heal_pocket: heal_pocket::HealPocket,
+    /// fx-late (blaze defend): number-key swaps made with no main slot free.
+    #[serde(default)]
+    pub full_swaps: u32,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
     pub hunt_over: bool,
+    /// Wall 27 of fortress-search: the day whose night the second stocking waited out, short of
+    /// meat (one night a run).
+    #[serde(default)]
+    pub stock_night: Option<i64>,
     /// The feet cell the last leg of own stairs began from, and legs begun from it since: a leg
     /// that leaves the feet where they were made no way down (wall 1).
     #[serde(default)]
@@ -1379,6 +1396,8 @@ impl Plan {
             equip_at: 0,
             shelter_at: 0,
             shelter_blocks: 0,
+            sealed_blocks: 0,
+            sealed_noted: false,
             unhealed_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
@@ -1453,6 +1472,7 @@ impl Plan {
             full_noted: None,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
+            full_swaps: 0,
             heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
@@ -1467,6 +1487,7 @@ impl Plan {
             repickups: 0,
             dropped: None,
             hunt_over: false,
+            stock_night: None,
             own_from: None,
             own_leg: None,
             own_into: None,
@@ -1709,7 +1730,35 @@ impl Plan {
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
+        let acts_before = self.acts.len();
         let c = self.step_inner(w);
+        // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
+        // counted, the first and every tenth noted.
+        let full_main = (9i16..=35).all(|m| w.inventory.slots.contains_key(&m));
+        if full_main {
+            let swaps: Vec<i16> = self.acts[acts_before.min(self.acts.len())..]
+                .iter()
+                .filter_map(|a| match a {
+                    world::Act::Click { slot, mode: 2, .. } if (9..=35).contains(slot) => {
+                        Some(*slot)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for slot in swaps {
+                self.full_swaps += 1;
+                if self.full_swaps % 10 == 1 {
+                    self.note(
+                        w.session.server_ticks,
+                        format!("full pack: number-key swap from slot {slot}"),
+                        format!(
+                            "no main slot free: no cursor; {} in the run",
+                            self.full_swaps
+                        ),
+                    );
+                }
+            }
+        }
         self.cursor_watch(w);
         self.click_watch(w);
         // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
@@ -4833,6 +4882,13 @@ impl Plan {
         // A spawner within 16 blocks of a player is awake: resting there, the shooters multiply.
         let awake = cover::spawners_awake(w, body.pos);
         if !burning && awake.is_empty() && !cover::seen_body(w, &eyes, body.pos) {
+            // >>> fortress-search wall 26 (#218): a rest that cannot heal is walled in first.
+            if !can_heal(w.player.food, eat::best_food(w, &rules).is_some())
+                && let Some(t) = self.sealed_rest_step(w, tick)
+            {
+                return Some(t);
+            }
+            // <<< wall 26
             self.retry_at = tick + RETRY_TICKS;
             self.note(
                 tick,
@@ -5028,6 +5084,89 @@ impl Plan {
                 self.hut_done = true;
                 None
             }
+        }
+    }
+
+    /// Fortress-search wall 26 (#218): the sealed rest. At or under the danger line with no rest
+    /// that heals (food under 18, no safe food held) and no way home for food, the bot rests where
+    /// it stands for good; race 48264784559 (#218's prewall case, main, 8 lanes of 1 bot) rested so
+    /// in the open at 4.6 health, and 7 of 8 were killed there by what walked up: a small magma
+    /// cube four times, a wither skeleton, two arrows. So before the rest the bot walls itself in
+    /// with held blocks, the walls on the nearest hostile's side first and the roof last
+    /// (`cover::pocket_block`), a block a look, `SEALED_MAX` at most. `None` once closed, given
+    /// up or with nothing to place (noted once): the rest goes on as before.
+    fn sealed_rest_step(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let dist2 = |a: [f64; 3], b: [f64; 3]| {
+            (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
+        };
+        let item = SHELTER_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| craft::count(w, *k) > 0);
+        let threat = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && crate::defend::hostile(e.kind))
+            .map(|e| e.pos)
+            .min_by(|a, b| dist2(*a, body.pos).total_cmp(&dist2(*b, body.pos)));
+        let next = cover::pocket_block(w, body.pos, threat);
+        let end = match (item, next) {
+            (_, None) => Some("sealed rest: walled in"),
+            (None, Some(_)) => Some("sealed rest: no block held"),
+            _ if self.sealed_blocks >= SEALED_MAX => Some("sealed rest: given up"),
+            _ if !body.on_ground => return None,
+            _ => None,
+        };
+        if let Some(what) = end {
+            if !self.sealed_noted {
+                self.sealed_noted = true;
+                self.note(
+                    tick,
+                    what.to_owned(),
+                    format!(
+                        "{} blocks placed; health {:?}, food {:?}, no safe food held: no rest heals",
+                        self.sealed_blocks, w.player.health, w.player.food
+                    ),
+                );
+            }
+            return None;
+        }
+        // Moved out of a closed pocket (a defend's retreat): it is walled in again, noted again.
+        self.sealed_noted = false;
+        let (item, (cell, click, face)) = item.zip(next)?;
+        self.retry_at = tick + 1;
+        if w.window.is_some()
+            || w.click.is_some()
+            || !self.acts.is_empty()
+            || tick < self.shelter_at
+        {
+            return Some(Task::Idle);
+        }
+        match hold::toward(w, item) {
+            hold::Hold::Held => {
+                self.shelter_at = tick + SHELTER_EVERY_TICKS;
+                self.sealed_blocks += 1;
+                self.acts.push(world::Act::UseOn {
+                    pos: world::BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("sealed rest: block {} at {cell:?}", self.sealed_blocks),
+                    format!(
+                        "health {:?}, food {:?}, no rest heals; on {click:?} face {face}",
+                        w.player.health, w.player.food
+                    ),
+                );
+                Some(Task::Idle)
+            }
+            hold::Hold::Act(a) => {
+                self.acts.push(a);
+                Some(Task::Idle)
+            }
+            hold::Hold::Wait => Some(Task::Idle),
+            hold::Hold::Missing => None,
         }
     }
 
@@ -5956,6 +6095,38 @@ impl Plan {
             // Dusk near: no more walks out for animals or trees (wall 16: lane 0 of race
             // 45349387912 walked to trees after dark and a creeper killed it).
             let dusk = self.dusk_near(w, tick);
+            // >>> fortress-search wall 27 (#215): short of meat at dusk, the second stocking waits
+            // out that night and looks again by day, its clock begun again. Race 47924750683's
+            // rs-l04-b08 came out of the sea onto a beach at day time 20,900 with nothing to eat,
+            // noted "stocked again (0 logs, 0 pieces of meat and 0 food points held after 0 ticks)",
+            // went down to the lava and into the Nether with "provisions 0 of 36", and rested at the
+            // fortress to the cap.
+            let day = w.day_time().unwrap_or(0) / 24_000;
+            if stock_waits_night(
+                dusk,
+                pieces,
+                rules.meat_stock,
+                to_cook,
+                self.stock_night,
+                day,
+            ) {
+                if self.stock_night.is_none() {
+                    self.stock_night = Some(day);
+                    self.note(
+                        tick,
+                        "stocking: the night waited, short of food".to_owned(),
+                        format!(
+                            "{pieces} of {} pieces at day time {:?}; the look again by day",
+                            rules.meat_stock,
+                            w.day_time()
+                        ),
+                    );
+                }
+                self.provision_since = None;
+                self.retry_at = tick + RETRY_TICKS;
+                return Flow::Task(Box::new(Task::Idle));
+            }
+            // <<< wall 27
             if pieces < rules.meat_stock
                 && spent < rules.provision_ticks
                 && !self.hunt_over
@@ -9113,9 +9284,14 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
-    match st.floor_turns {
+    let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
+    };
+    // fx-ready (#167, ready-wood.md wall 9): floor blocks swapped from the pack to the hotbar.
+    match st.hotbar_swaps {
+        0 => turned,
+        n => format!("{turned} ({n} floor blocks swapped to the hotbar)"),
     }
 }
 
@@ -9493,10 +9669,10 @@ pub fn landing_stalls(kept: &mut Vec<(Cell, f64, u32)>, aim: Cell, d: f64) -> (f
 const LANDINGS_KEPT: usize = 8;
 
 /// Whether sticks, planks and logs make a crafting table (four planks' worth) and two sticks
-/// beyond it: a log is four planks, a plank two sticks' worth.
+/// beyond it: a log is four planks, two planks four sticks (a plank alone none: wall 8).
 pub fn wood_makes(sticks: i32, planks: i32, logs: i32) -> bool {
     let planks = planks + 4 * logs;
-    planks >= 4 && sticks + 2 * (planks - 4) >= 2
+    planks >= 4 && sticks + 4 * ((planks - 4) / 2) >= 2
 }
 
 /// Whether held wood (two sticks' worth) and stone (three) make a stone pickaxe, with a table
@@ -9574,20 +9750,16 @@ const STONE_PICKAXE_USES: i32 = 131;
 fn wood_sticks(w: &World) -> i32 {
     let tag = |t: &str| data::generated::tags::item_tag(t).unwrap_or(&[]);
     let (planks, logs) = (tag("planks"), tag("logs"));
-    held(w)
-        .iter()
-        .map(|(k, n)| {
-            if *k == data::ItemKind::Stick {
-                *n
-            } else if planks.contains(k) {
-                2 * n
-            } else if logs.contains(k) {
-                8 * n
-            } else {
-                0
-            }
-        })
-        .sum()
+    let count = |kinds: &[data::ItemKind]| -> i32 {
+        held(w)
+            .iter()
+            .filter(|(k, _)| kinds.contains(k))
+            .map(|(_, n)| *n)
+            .sum()
+    };
+    // fx-ready (ready-wood.md wall 8): planks four sticks a pair, a lone plank none.
+    let planks = count(planks) + 4 * count(logs);
+    count(&[data::ItemKind::Stick]) + 4 * (planks / 2)
 }
 
 /// The digs held: every pickaxe's uses left, and a stone pickaxe's for each one the held wood
@@ -9675,6 +9847,20 @@ enum Flow {
     Cook,
     /// Nothing: the race goes on.
     On,
+}
+
+/// Wall 27 of fortress-search (#215): whether the second stocking waits the night out. At dusk
+/// or after, short of half the meat stock and nothing to cook (the cook works by night), for the
+/// night of `day` only (one night a run: a `waited` day that is not this one is over).
+pub fn stock_waits_night(
+    dusk: bool,
+    pieces: i32,
+    stock: i32,
+    to_cook: bool,
+    waited: Option<i64>,
+    day: i64,
+) -> bool {
+    dusk && pieces < stock / 2 && !to_cook && waited.is_none_or(|d| d == day)
 }
 
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.

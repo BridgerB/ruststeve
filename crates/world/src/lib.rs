@@ -1633,6 +1633,34 @@ impl World {
         ]
     }
 
+    /// #175: a rider sits on its mount. The server sends no position for a passenger (the jar:
+    /// `ServerEntity.sendChanges` sends a passenger's rotation only; the client places it with
+    /// `Entity.positionRider`), so a spider jockey's skeleton kept the spot it spawned at while
+    /// the spider walked. In race 48301435000 (main 52170ebc), rs-l00-b00 and rs-l00-b01 were
+    /// shot dead by Skeleton 1960 riding Spider 1959. The defend saw only the spider at 3.9, and
+    /// `plan::defend::under_fire` found no shooter near. Each rider other than the bot is put at
+    /// the mount's feet plus `rider_height`, seen when the mount is.
+    fn ride_along(&mut self, vehicle: i32) {
+        let me = self.player.entity_id;
+        let Some(v) = self.entities.get(&vehicle) else {
+            return;
+        };
+        if v.passengers.is_empty() {
+            return;
+        }
+        let at = [v.pos[0], v.pos[1] + rider_height(v.kind), v.pos[2]];
+        let (seen, riders) = (v.last_seen, v.passengers.clone());
+        for r in riders {
+            if Some(r) == me {
+                continue;
+            }
+            if let Some(e) = self.entities.get_mut(&r) {
+                e.pos = at;
+                e.last_seen = e.last_seen.max(seen);
+            }
+        }
+    }
+
     /// What rides `vehicle` now, where it is or was the bot's boat: the bot boards as the first
     /// passenger (the one who controls it), and leaves when it is not one.
     fn seat(&mut self, vehicle: i32, passengers: &[i32]) {
@@ -2748,6 +2776,7 @@ impl World {
                     }
                     None => self.unknown_entity_updates += 1,
                 }
+                self.ride_along(*id); // #175
             }
             S2c::MoveEntityRot { id, yaw } => {
                 let tick = self.session.server_ticks;
@@ -2761,6 +2790,7 @@ impl World {
             }
             S2c::EntityPositionSync { id, x, y, z } => {
                 self.place_entity(*id, [*x, *y, *z], 0, true);
+                self.ride_along(*id); // #175
             }
             S2c::TeleportEntity {
                 id,
@@ -2771,6 +2801,7 @@ impl World {
                 yaw,
             } => {
                 self.place_entity(*id, [*x, *y, *z], *flags, false);
+                self.ride_along(*id); // #175
                 if let Some(e) = self.entities.get_mut(id)
                     && yaw.is_finite()
                 {
@@ -3209,6 +3240,7 @@ impl World {
                     e.passengers.clone_from(passengers);
                 }
                 self.seat(*vehicle, passengers); // boats (73)
+                self.ride_along(*vehicle); // #175
             }
             // boats (73): the server's pose for the boat it corrected; the next tick's
             // `move_vehicle` answers it.
@@ -4122,5 +4154,16 @@ mod potion_tests {
             w.inventory.truncated_by.get("custom_name").copied(),
             Some(1)
         );
+    }
+}
+
+/// #175: a rider's feet over its mount's: a spider's passenger attachment is 0.765 (the jar's
+/// `EntityType`, 26.1.2); a cave spider and a chicken about their height; any other mount 1.
+pub fn rider_height(mount: EntityKind) -> f64 {
+    match mount {
+        EntityKind::Spider => 0.765,
+        EntityKind::CaveSpider => 0.5,
+        EntityKind::Chicken => 0.7,
+        _ => 1.0,
     }
 }

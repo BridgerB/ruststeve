@@ -32,7 +32,7 @@ The Mac never runs code ([[runners-not-the-mac]]). Two workflows are how it runs
 - `crates/xtask`: repository automation: `deps-boundary` (CI), `commit-msg` (the git hook), `server` (a local vanilla server, [[connection]]).
 
 ## How it works
-- **Triggers**: `ci` runs on pushes to `main` and `issue-*` branches, on PRs into `main`, and by hand. A newer push to the same ref cancels the older run (`concurrency`).
+- **Triggers**: `ci` runs on pushes to `main` and `issue-*` branches, on PRs into `main`, and by hand. A newer push to the same ref cancels the older run (`concurrency`). A PR's run from an `issue-*` branch skips every job (Dec 9): the push run on the same head sha already runs them, and those pairs were a third of all ci.yml runs while the queue never emptied; READY lines and the merger read the push run. A PR from any other branch runs in full.
 - **Jobs, in parallel**: `fmt` (`cargo fmt --all --check`), `clippy` (`--workspace --all-targets --locked -- -D warnings`), `test` (`cargo nextest run --workspace --locked --no-tests=pass`), `brain` (`brain-check --strict` with the sibling repositories fetched at their pins from `brain/sources`, and full history for `ruststeve-v1`), `boundary` (`xtask deps-boundary`), and `ci-ok`, one stable check that fails if any job did.
 - **Cache**: `Swatinem/rust-cache@v2` with one `shared-key`; only `main` saves it, branches and PRs restore it, so a branch never evicts `main`'s warm cache.
 - **Environment**: `CARGO_INCREMENTAL=0` (incremental compilation only adds overhead and cache churn on a fresh runner), `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_PROFILE_TEST_DEBUG=0` (smaller `target/`, smaller cache). `-D warnings` is passed to clippy only, never through `RUSTFLAGS`, which would change every cache key.

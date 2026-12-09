@@ -142,12 +142,27 @@ fn with_no_block_held_the_heading_turns_at_once() {
 }
 
 /// Race 47831720043: a block only in the pack was swapped through the cursor, and the swap
-/// stalled 1,200 ticks a stair. The floor is laid from the hotbar only; with the cobblestone in
-/// the pack, the heading is refused at once.
+/// stalled 1,200 ticks a stair. A floor is laid from the hotbar only: a block in the pack is
+/// first swapped into the hotbar by one number-key click (mode 2, no cursor; ready-wood.md wall
+/// 9), and with the swaps spent the heading is refused at once.
 #[test]
 fn a_block_only_in_the_pack_lays_no_floor() {
     let w = cave_at(32, 20);
     let mut s = Stairs::up((1, 0), 0);
+    let (_, act, _) = s.step(&w, 0);
+    assert!(
+        matches!(
+            act,
+            Some(world::Act::Click {
+                slot: 20,
+                button: 8,
+                mode: 2
+            })
+        ),
+        "one number-key swap: {act:?}"
+    );
+    let mut s = Stairs::up((1, 0), 0);
+    s.hotbar_swaps = plan::stairs::HOTBAR_SWAPS;
     let (_, act, status) = s.step(&w, 0);
     assert_eq!(status, StairsStatus::Running);
     assert_eq!(s.floors, 0);
