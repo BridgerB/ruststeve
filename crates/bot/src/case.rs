@@ -235,6 +235,11 @@ pub struct Case {
     pub memory: memory::Memory,
     pub plan: Plan,
     pub known: Option<Known>,
+    /// `progress.rsw`: the bot's progress watcher (places, biomes and most of each item seen,
+    /// the tick of its last progress), from its prewall snapshot. A fresh one counts every
+    /// place as new, so a sim bot looping where the real one stalled never stalls (12 of 13
+    /// no-progress cases of the k-of-n table passed so). Absent: a fresh one.
+    pub progress: Option<crate::progress::Progress>,
 }
 
 /// What `cut` is asked.
@@ -405,6 +410,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             player: w.player.clone(),
             kills: w.kills,
         }),
+        progress: None,
     })
 }
 
@@ -651,6 +657,9 @@ impl Case {
         results::write(&dir.join("world.rsw"), &self.world)?;
         results::write(&dir.join("memory.rsw"), &self.memory)?;
         results::write(&dir.join("plan.rsw"), &self.plan)?;
+        if let Some(p) = &self.progress {
+            results::snapshot::write_rsw(&dir.join("progress.rsw"), p)?;
+        }
         match &self.known {
             Some(k) => results::write(&dir.join("bot.rsw"), k),
             None => Ok(()),
@@ -679,12 +688,19 @@ impl Case {
         } else {
             None
         };
+        let progress = dir.join("progress.rsw");
+        let progress = if progress.exists() {
+            Some(results::snapshot::read_rsw(&progress)?)
+        } else {
+            None
+        };
         Ok(Self {
             meta,
             world,
             memory,
             plan,
             known,
+            progress,
         })
     }
 
@@ -926,7 +942,10 @@ pub fn run_observed(
     // room to stall again, or the window ending would pass it.
     let window =
         m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks.max(m.expect.idle_limit + 20);
-    let mut progress = crate::progress::Progress::new(goal_items);
+    let mut progress = case
+        .progress
+        .clone()
+        .unwrap_or_else(|| crate::progress::Progress::new(goal_items));
     let mut last_snap: Option<observe::Snapshot> = None;
     let mut ledger: Vec<String> = Vec::new();
     // The planner's notes too: a fix's firings are counted in the case's ledger (issue 172).
