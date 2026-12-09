@@ -313,7 +313,8 @@ fn a_full_pack_swaps_the_pockets_block_in_by_its_number_key() {
 fn a_hurt_bot_walls_in_again_after_the_leave_walk_by_the_spawner() {
     let mut w = by_the_spawner();
     w.player.health = Some(4.0);
-    w.player.food = Some(17);
+    // Fed (no meal first: past the leave walk the heal-eat hold is over).
+    w.player.food = Some(20);
     w.inventory.slots.insert(36, (ItemKind::Cobblestone, 40));
     w.held = 0;
     with_a_blaze(&mut w);
