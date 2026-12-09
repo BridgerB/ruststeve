@@ -175,3 +175,20 @@ fn a_stone_sword_kills_a_husk_in_four_charged_swings() {
     );
     assert_eq!(sim.survival.life.kills, 1);
 }
+
+/// A case plays a recorded mob blow as the health it cost (`Sim::replay_blow`): the health
+/// packet follows, and a blow past the health kills.
+#[test]
+fn a_replayed_blow_costs_its_health_and_can_kill() {
+    let mut sim = joined(&[], &[]);
+    let out = packets(sim.replay_blow(5.0, "mob_attack"));
+    assert!(
+        out.iter()
+            .any(|p| matches!(p, S2c::SetHealth { health, .. } if *health == 15.0))
+    );
+    let out = packets(sim.replay_blow(30.0, "mob_attack"));
+    assert!(
+        out.iter()
+            .any(|p| matches!(p, S2c::SetHealth { health, .. } if *health == 0.0))
+    );
+}
