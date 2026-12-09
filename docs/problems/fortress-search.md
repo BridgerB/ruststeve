@@ -228,6 +228,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Firings** (race 48165649457, 2 bots in the overworld): 2 restarts each (ticks 1,420 to 4,480); from the pocket the bots rose 56 blocks, y -49 to y 7, by stairs and two arrival shafts, where water at y 9 (an aquifer under the cold ocean) refused every way up.
 - **Test**: `boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet` (crates/plan/tests/home.rs).
 
+### 26. The rest that never heals, in the open at the spawner: killed where it rested (#218)
+- **Read** (#218's prewall case, race 48222665856 `rs-l00-b03`, resumed exact on main: race 48264784559, 8 lanes of 1 bot): every bot resumed at the spawner in the nether wastes at 4.6 health, food 17, no food held (its 9 cooked porkchops and 3 cooked mutton were eaten by tick 136,320) and no pickaxe (the last broke at tick 66,720). It rested in the open (`take_cover`'s "rest", out of the shooters' sight) and 7 of 8 were killed there by what walked up: a small magma cube 4 times (the defend backed off it, "Retreat", 0 swings), a wither skeleton, a skeleton's and a piglin's arrow. The eighth rested to the cap.
+- **Cause**: the rest cannot heal (food under 18, `eat::HEALS_FROM`) and the bot has no way home for food (no pickaxe for a covered tunnel; the portal about 300 blocks off; wall 24's food run, a walk, lost 3 of 3 leaving cover), so it rests for good, and its rest is open on four sides and over the head.
+- **Fix** (`Plan::sealed_rest_step`, in `take_cover` before the "rest"): at or under the danger line with no rest that heals, the bot walls itself in with held blocks where it stands, the walls on the nearest hostile's side first and the roof last (`cover::pocket_block`), a block a look, `SEALED_MAX` 16 at most. Ledger: "sealed rest: block N at", "sealed rest: walled in", "sealed rest: no block held", "sealed rest: given up". The stop stays (nothing heals); this is about the deaths. The real cause, no pickaxe for 70,000 ticks, is the tool reserve (#167).
+- **Test**: crates/plan/tests/sealed_rest.rs.
+- **Judged**: JUDGE
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
