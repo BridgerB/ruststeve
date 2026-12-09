@@ -281,3 +281,6 @@ READY TO MOVE
 
 ## HANDOFF (fx-ready, Dec 9 cloud turn 1)
 On cc-cloud now; clones made. CI 48412749687 (issue-270-keep 59d8454b) was still queued; wake-after armed. NEXT: when it is green, fill /workspace/fleet/agents/fx-ready/pr-270-keep.md (What/Why/Proof from the 3:45 PM handoff above, "green" CI), append to ready.txt: "2026-12-09 issue-270-keep 59d8454b 48412749687 agents/fx-ready/pr-270-keep.md Part of #270". If it fails, read the log and fix on issue-270-keep (worktree under /workspace/wt). Nothing else running.
+
+## HANDOFF (fx-ready, Dec 9 cloud turn 2)
+CI 48412749687 green. #270 (issue-270-keep 59d8454b) is in ready.txt with pr-270-keep.md. Nothing in flight. NEXT: wait for the director; if sent back, fix on issue-270-keep. Optional: #218 needs an earlier snapshot for a Nether-hold race; #218's health-4.58-at-spawner wall is a separate item.
