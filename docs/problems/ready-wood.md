@@ -136,3 +136,15 @@ Wall 4's fix on the same snapshot (after arm 48115455138, f666ea4c): 0/8 ready i
 ## Wall 6 (open): the old hunt boxed in a pocket over a deep cave (race 48129825984, rs-l01-b00)
 
 After the walk back was spent at (66, 8, 48), the old hunt's "stairs down" were boxed at (64, 7, 47) and (64, 7, 48) 529 times from 27,900. Every heading's floor at y 5 was air, deeper than `MAX_DROP` (3) to the cave floor. Relocations' walks found no way out, and the bot ended NoProgress (idle) near 51,860. Wall 5 swapped one loop for this one: the bot is no worse off, but it is still held. The cause is structural: a ledge over a cave deeper than a safe drop has no way down that the stairs take (no floor laid going down, never a dig under the feet). The way out has to go up or across: stairs up toward the surface, or a bridge laid level to the cave's wall. Not fixed on this branch.
+
+A fix is parked on branch fx-ready-cave (b1bcaa48: stairs down boxed over a drop take stairs up, once a cell). It fired 0 times in two near-village arms (48155254894, 48173330919), and the stuck snapshot resumed on main (48189952538, 3x1) did not stop there again. Old stuck snapshots carry no plan state, so that says nothing either way; it waits for a prewall case.
+
+## Wall 7 (open): boxed by lava beside the hunt's own stairs (race 48155254894, rs-l00-b02)
+
+At 25,120 the own stairs down came out at (149, 48, -345) with lava beside every heading. A site at (151, 49, -353) was seen, and "dig toward the landing (153, 49, -351)" failed three times with "nothing cut and nowhere gone". Then the site was gone ("no site"), and the own stairs were boxed by lava beside 542 times, with 42 relocations' explores failing NoPath, to NoProgress. Not fixed; the stuck snapshot on main (48237109335, 3x1) did not stop there again.
+
+## Wall 8: a lone plank counted two sticks (race 48185698354, jungle, rs-l05-b07, #167's newest case)
+
+The bot ended at the 288,000-tick cap at (43, 5, -74) in deepslate. Its stairs tasks took 157,440 ticks: "tool reserve: no pickaxe made" 24 times, then stairs cut by hand at 6 stairs per 5,540 ticks. It held one stick, one jungle plank, a crafting table and 33 cobbled deepslate. `wood_sticks` counted a plank as two sticks (3 in all), so `pickaxe_makeable` said yes. With a pickaxe "makeable", the climb reserve never climbed out for wood. The reserve's round, asked for the stone pickaxe row, found that its next step was no craft (one plank makes no sticks), ended, and was tried again 2,400 ticks later, while the chosen stairs ran by hand.
+
+The cause is structural: sticks are crafted from planks in pairs, so a lone plank is no wood at all. Fixed by counting planks four sticks a pair (`fortress_search::wood_sticks`, and `wood_makes` past the table's four). The climb-out note now names the wood held. Tests `hunt_wood.rs`: `a_lone_plank_is_no_pickaxe_and_the_bot_climbs_for_wood` (1 stick and 1 plank: no pickaxe, the climb out is taken; 2 planks: makeable, nothing held back) and `planks_make_sticks_in_pairs`. To be proven on #167's prewall case when it lands (the director ruled out the 8x1 300k stage-snapshot repro).
