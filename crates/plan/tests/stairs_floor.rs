@@ -141,12 +141,19 @@ fn with_no_block_held_the_heading_turns_at_once() {
     );
 }
 
-/// Race 47831720043: a block only in the pack was swapped through the cursor, and the swap
-/// stalled 1,200 ticks a stair. The floor is laid from the hotbar only; with the cobblestone in
-/// the pack, the heading is refused at once.
+/// Race 47831720043: a block only in the pack was swapped through the cursor with the pack near
+/// full, and the swap stalled 1,200 ticks a stair. With the pack near full (fewer than
+/// `PACK_FLOOR_FREE` main slots free) and the cobblestone in it, the heading is refused at once;
+/// with slots free the pack's block is laid (ready-wood.md wall 9, `hunt_wood.rs`).
 #[test]
 fn a_block_only_in_the_pack_lays_no_floor() {
-    let w = cave_at(32, 20);
+    let mut w = cave_at(32, 20);
+    for slot in 9i16..=35 {
+        w.inventory
+            .slots
+            .entry(slot)
+            .or_insert((ItemKind::Stick, 1));
+    }
     let mut s = Stairs::up((1, 0), 0);
     let (_, act, status) = s.step(&w, 0);
     assert_eq!(status, StairsStatus::Running);
