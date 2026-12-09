@@ -105,9 +105,20 @@ fn sealed_notes(all: &[String]) -> usize {
 fn with_no_rest_that_heals_the_bot_walls_itself_in_first() {
     let mut w = resting(4.6, 17);
     let mut p = race_plan();
-    run(&mut w, &mut p, 40);
+    let mut tasks = Vec::new();
+    for t in 0..40 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+        tasks.push(
+            format!("{t}: {:?}", p.task)
+                .chars()
+                .take(160)
+                .collect::<String>(),
+        );
+    }
     let all = notes(&p);
-    assert!(sealed_notes(&all) >= 1, "{all:#?}");
+    assert!(sealed_notes(&all) >= 1, "{all:#?}\n{tasks:#?}");
     assert!(p.sealed_blocks >= 1 && p.sealed_blocks <= plan::SEALED_MAX);
 }
 
