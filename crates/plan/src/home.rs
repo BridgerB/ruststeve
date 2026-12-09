@@ -134,6 +134,9 @@ pub struct HomeState {
     /// Where the climb began (the feet's cell): the rock rule's start.
     #[serde(default)]
     pub climb_from: Option<Cell>,
+    /// Times the rock rule's start moved to the feet, every heading refused (`CLIMB_RESTARTS`).
+    #[serde(default)]
+    pub climb_restarts: u32,
     #[serde(default)]
     pub surface_at: Option<u64>,
     #[serde(default)]
@@ -300,6 +303,9 @@ pub struct HomeState {
 /// Lava cells sealed beside the portal at most: two rows of five in front of it and its sides
 /// (the row (21 to 25, 34, -19) was lava by tick 25,700: docs/problems/nether-walk.md), with room.
 pub const SEALS: u32 = 24;
+/// Times the overworld climb's rock rule may start again where the feet are, every heading
+/// refused (wall 25 of docs/problems/fortress-search.md): each restart is a new pocket up.
+pub const CLIMB_RESTARTS: u32 = 8;
 /// Walks to a log for the cook's fuel at most (the coordinator, 2026-11-25: the overland route is
 /// forest and plains, logs are near), and how far a log seen may be (32, the coordinator's).
 pub const FUEL_WALKS: u32 = 6;
@@ -3081,14 +3087,26 @@ impl Plan {
                     && cells.at((c.0, c.1 - 1, c.2)) == path::Class::Solid
             })
             // Else the south face (Q1's region read: the overworld portal's way out, z -107), open
-            // at the feet and the head and no lava under it.
+            // at the feet and the head and no lava under it; then any other face so (wall 24 of
+            // docs/problems/fortress-search.md: #215's overworld portal at (-366, -53, -30) faces a
+            // pit north, z -31, open to y -55, and its south is deepslate; race 48140663006's two
+            // bots stood in it to the cap), with a landing within `stairs::MAX_DROP`.
             .or_else(|| {
-                let c = (feet.0, feet.1, feet.2 + 1);
-                (!portal(c)
-                    && cells.at(c) == path::Class::Clear
-                    && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
-                    && cells.at((c.0, c.1 - 1, c.2)) != path::Class::Lava)
-                    .then_some(c)
+                [(0, 1), (0, -1), (1, 0), (-1, 0)]
+                    .into_iter()
+                    .map(|(dx, dz)| (feet.0 + dx, feet.1, feet.2 + dz))
+                    .enumerate()
+                    .find(|(i, c)| {
+                        !portal(*c)
+                            && cells.at(*c) == path::Class::Clear
+                            && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
+                            && cells.at((c.0, c.1 - 1, c.2)) != path::Class::Lava
+                            && (*i == 0
+                                || (0..crate::stairs::MAX_DROP).any(|d| {
+                                    cells.at((c.0, c.1 - d - 1, c.2)) == path::Class::Solid
+                                }))
+                    })
+                    .map(|(_, c)| c)
             })
             // Over a drop (F2, race 45796865676: the room south of the portal floors at y -54,
             // so (125, -52, -107) stands on nothing and the walk to it was refused 162 times):
@@ -3509,6 +3527,50 @@ impl Plan {
             }
             return Some(t);
         }
+        // >>> wall 25 (docs/problems/fortress-search.md): every heading refused away from the
+        // climb's start, the rock rule's start moves to the feet: the stairs may cut through the
+        // pocket the bot stands in (race 48151366480: 4 bots, 5 stairs up from the portal at
+        // (-366, -53, -30), stood in a cave at (-361, -49, -31) with air round the head on every
+        // side and idled 24,000 ticks), at most `CLIMB_RESTARTS` times.
+        let feet = w.body.map(|b| path::feet_cell(b.pos));
+        if feet.is_some()
+            && feet != self.ender.home.climb_from
+            && self.ender.home.climb_restarts < CLIMB_RESTARTS
+        {
+            self.ender.home.climb_restarts += 1;
+            let from = self.ender.home.climb_from;
+            self.ender.home.climb_from = feet;
+            self.surface_tries = 0;
+            self.surface_target = None;
+            self.toward = None;
+            // The four ways up from these feet were refused under the old start (three stalls
+            // each in `dig_toward`): forgotten, so the new start's stairs are tried.
+            if let Some((fx, fy, fz)) = feet {
+                for (dx, dz) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
+                    self.refused.remove(&(
+                        fx + dx * crate::SURFACE_RISE,
+                        fy + crate::SURFACE_RISE,
+                        fz + dz * crate::SURFACE_RISE,
+                    ));
+                }
+            }
+            self.note(
+                tick,
+                format!("home: the climb begun again at {:?}", feet.unwrap_or_default()),
+                format!(
+                    "every heading refused; the rock rule's start was {from:?}; restart {} of {CLIMB_RESTARTS}",
+                    self.ender.home.climb_restarts
+                ),
+            );
+            if let Some(mut t) = self.stairs_to_surface(w, tick) {
+                if let Task::Stairs(s) = &mut t {
+                    s.dry = true;
+                    s.rock = self.ender.home.climb_from;
+                }
+                return Some(t);
+            }
+        }
+        // <<< wall 25
         // Every heading refused: begin the round again later.
         self.surface_tries = 0;
         self.surface_target = None;
