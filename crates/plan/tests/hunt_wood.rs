@@ -420,3 +420,52 @@ fn a_walk_back_up_from_a_ledge_is_once_a_cell() {
         assert_eq!((back, note), (!spent, spent), "spent {spent}: {all:#?}");
     }
 }
+
+/// fx-ready (#167, ready-wood.md wall 8): a plank alone makes no sticks. Race 48185698354's
+/// rs-l05-b07 held one stick and one jungle plank with a table and stone: counted a pickaxe's
+/// makings, its climb out for wood was never taken and it cut stairs by hand at y 5 to the cap.
+/// Here, in the pocket with 40 uses: one plank is no pickaxe and the climb out is taken, its note
+/// saying the wood; two planks (four sticks) make one and nothing is held back.
+#[test]
+fn a_lone_plank_is_no_pickaxe_and_the_bot_climbs_for_wood() {
+    for planks in [1, 2] {
+        let mut w = pocket();
+        w.inventory.slots.insert(9, (ItemKind::Stick, 1));
+        w.inventory
+            .slots
+            .insert(10, (ItemKind::JunglePlanks, planks));
+        w.inventory.slots.insert(11, (ItemKind::CraftingTable, 1));
+        assert_eq!(
+            plan::pickaxe_makeable(&w, false),
+            planks == 2,
+            "{planks} planks"
+        );
+        let mut p = planner();
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let climb = all
+            .iter()
+            .find(|n| n.contains("tool reserve: climb out for wood"));
+        assert_eq!(climb.is_some(), planks == 1, "{planks} planks: {all:#?}");
+        if let Some(n) = climb {
+            assert!(
+                n.contains("wood 1 sticks' worth (1 sticks, 1 planks)"),
+                "{n}"
+            );
+        }
+    }
+}
+
+/// The counts: a plank alone nothing, a pair four sticks, a log eight; a table's four planks
+/// first, then the pair.
+#[test]
+fn planks_make_sticks_in_pairs() {
+    assert!(
+        !plan::wood_makes(1, 5, 0),
+        "a table and a lone plank: one stick"
+    );
+    assert!(plan::wood_makes(0, 6, 0), "a table and a pair: four sticks");
+    assert!(plan::wood_makes(0, 0, 2), "two logs");
+    assert!(plan::wood_makes(2, 4, 0), "a table, two sticks held");
+}

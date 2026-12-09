@@ -9473,10 +9473,10 @@ pub fn landing_stalls(kept: &mut Vec<(Cell, f64, u32)>, aim: Cell, d: f64) -> (f
 const LANDINGS_KEPT: usize = 8;
 
 /// Whether sticks, planks and logs make a crafting table (four planks' worth) and two sticks
-/// beyond it: a log is four planks, a plank two sticks' worth.
+/// beyond it: a log is four planks, two planks four sticks (a plank alone none: wall 8).
 pub fn wood_makes(sticks: i32, planks: i32, logs: i32) -> bool {
     let planks = planks + 4 * logs;
-    planks >= 4 && sticks + 2 * (planks - 4) >= 2
+    planks >= 4 && sticks + 4 * ((planks - 4) / 2) >= 2
 }
 
 /// Whether held wood (two sticks' worth) and stone (three) make a stone pickaxe, with a table

@@ -299,10 +299,14 @@ impl Plan {
                 "tool reserve: climb out for wood".to_owned(),
                 format!(
                     "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}; no pickaxe \
-                     makeable; {} held back; {} in the run",
+                     makeable; {} held back; {} in the run; wood {} sticks' worth ({} sticks, {} \
+                     planks)",
                     rules.climb_to,
                     chosen.name(),
-                    self.reserve.climbs
+                    self.reserve.climbs,
+                    crate::fortress_search::wood_sticks(w),
+                    crate::craft::count(w, data::ItemKind::Stick),
+                    crate::base::planks_held(w)
                 ),
             );
         }
