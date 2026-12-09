@@ -142,3 +142,6 @@ Next: (1) CI green -> prove on a death issue that now 'passes' (#171 #175 #203 #
 
 ## HANDOFF (Dec 9, ~4:10 PM Denver, cloud)
 issue-case-mobhurt 193f8b0d: CI 48421831138 green. Probe 48429284351 (on that branch) cuts and runs the 4 death cases that passed before: #171 rs-l02-b06, #175 rs-l02-b12, #168 rs-l04-b12 (run 48258574611) and #203 rs-l00-b05; result lines in artifact probe-out/result.txt (gh run download 48429284351). Before: all 4 "Passed". Want: Stopped/died near the stop. Then pr-mobhurt.md + ready.txt (Part of #172); next memory parity (#187). Scripts: /workspace/scratch/k is not saved; gen.ts is on wip-repro-case-kofn scratch/kofn only as kofn.ts.
+
+## HANDOFF (Dec 9, ~4:30 PM Denver, cloud)
+Probe 48429284351 produced no outcome lines (my grep filter dropped the test output; cases cut fine). Re-dispatched as probe 48431535273 with full test output per case in probe-out/kofn-<bot>-48258574611.txt (look for the line "case <name>: Stopped|Passed ..."). Rest as in the previous HANDOFF (issue-case-mobhurt 193f8b0d, CI green). Before: all 4 Passed.
