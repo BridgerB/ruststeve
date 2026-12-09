@@ -14,6 +14,11 @@ permissions:
   contents: read
 
 # A newer push to the same ref cancels the older run.
+# A pull_request run from an issue-* branch skips every job: the push run on the same head sha
+# already runs them (Dec 9: 64 of the last 67 pull_request runs repeated a push run's sha, a third
+# of all ci.yml runs, while the queue never emptied). The fleet's READY lines and the merger read
+# the push run; no branch protection asks for the pull_request one. A PR from any other branch
+# still runs in full.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -29,6 +34,7 @@ env:
 
 jobs:
   fmt:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -37,6 +43,7 @@ jobs:
       - run: cargo fmt --all --check
 
   clippy:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -50,6 +57,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
     # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
@@ -71,6 +79,7 @@ jobs:
       - run: cargo nextest run --workspace --locked --no-tests=pass
 
   brain:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -102,6 +111,7 @@ jobs:
       - run: cargo run -q --locked -p brain-check -- --strict
 
   boundary:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -116,6 +126,7 @@ jobs:
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
   worlds:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -135,6 +146,7 @@ jobs:
   # release. The worlds are captured once from a fresh server on the race seed and cached by the
   # landing list.
   walk:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -203,7 +215,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     needs: [fmt, clippy, test, brain, boundary, worlds, walk]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-'))
     steps:
       - run: |
           echo '${{ toJSON(needs) }}'
