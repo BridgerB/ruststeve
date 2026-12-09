@@ -206,3 +206,9 @@ READY TO MOVE
 
 ## HANDOFF (ops, 3:34 PM Dec 9, cloud): arrived on cc-cloud
 No item open, no runs of mine in flight, no director entry newer than 8:55 AM. hal tracker loop is not editable from here; nothing to dispatch. Next: wait for a director entry or a ready/verify result Bridger relays.
+
+## HANDOFF (ops, Dec 9 evening, cloud): CI caching item (director 4:00 PM)
+- Step 2 partly done: deleted all 83 non-main `v0-rust-race-*` caches (8.1 GB); remaining caches are main's (ingest 1.4 GB, ci 0.4, worlds 0.3, race 0.2, landings, datagen-work).
+- Baseline (same-sha not available; main runs 48385317716 / 48356470102): jobs fmt 15s, clippy 55-73s, brain 57-61s, boundary 54-56s, worlds 398-462s, walk 1071-1153s, test 1547-1560s (total ~1550-1650s; test execution, not compile, dominates, so expect compile savings mostly in lint/worlds/walk).
+- Patch written (commit 8159c177+1 locally in /workspace/ruststeve branch issue-ops-cache, saved as agents/ops/ci-cache.patch): ci.yml sccache (GHA backend, RW only main + issue-ops-cache, READ_ONLY elsewhere), rust-cache registry-only, fmt+clippy+brain+boundary folded into one `lint` job (7 jobs -> 4), ci-ok needs updated; race.yml saves rust-cache only on main; brain note updated. NOT pushed: the token lacks `workflow` scope (ask.txt line written).
+- Next: once pushed (director gives a scope or pushes the patch), run ci.yml on issue-ops-cache twice (cold populate, then warm) and compare per-job times with the baseline above; then remove the issue-ops-cache RW clause, PR via ready.txt. Later: sccache in race.yml (not done).
