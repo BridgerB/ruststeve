@@ -206,6 +206,11 @@ pub struct TriageBot {
     /// The case as text, inside `batches-<id>.tar.zst`.
     #[serde(default)]
     pub case: String,
+    /// The exact case cut from the bot's recording at its prewall (repro-case:
+    /// `race-<id>/case-<bot>-<id>.tar.zst`, a `cases/<name>/` directory that runs in the sim and
+    /// stops where the bot stopped), when the race made one.
+    #[serde(default)]
+    pub exact_case: String,
 }
 
 /// One signature of a race and its bots.
@@ -352,6 +357,11 @@ pub fn triage(
                 .iter()
                 .find(|a| a.starts_with(&stuck_prefix))
                 .map_or(String::new(), |a| format!("race-{run}/{a}"));
+            let exact_name = format!("case-{}-{run}.tar.zst", row.bot);
+            let exact_case = assets
+                .iter()
+                .find(|a| **a == exact_name)
+                .map_or(String::new(), |a| format!("race-{run}/{a}"));
             let case = row
                 .case
                 .as_ref()
@@ -375,6 +385,7 @@ pub fn triage(
                 ),
                 stuck,
                 case,
+                exact_case,
             });
         }
     }
@@ -615,6 +626,7 @@ mod tests {
             "snapshot-nether-9-race-9-lane-10.tar.zst".to_owned(),
             "snapshot-stuck-rs-l00-b01-9-race-9-lane-0.tar.zst".to_owned(),
             "snapshot-prewall-rs-l00-b01-9-race-9-lane-0.tar.zst".to_owned(),
+            "case-rs-l00-b01-9.tar.zst".to_owned(),
         ];
         let t = triage("9", &batches, &lanes, &assets);
         assert_eq!((t.runs, t.wins), (4, 1), "the cut run is not counted");
@@ -632,6 +644,9 @@ mod tests {
             top.cases[1].snapshot,
             "race-9/snapshot-prewall-rs-l00-b01-9-race-9-lane-0.tar.zst"
         );
+        // Its exact case, cut at the prewall, beside it; the other bot has none.
+        assert_eq!(top.cases[1].exact_case, "race-9/case-rs-l00-b01-9.tar.zst");
+        assert_eq!(top.cases[0].exact_case, "");
         assert_eq!(
             top.cases[1].stuck,
             "race-9/snapshot-stuck-rs-l00-b01-9-race-9-lane-0.tar.zst"

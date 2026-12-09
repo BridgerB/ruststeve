@@ -446,6 +446,8 @@ async fn add_batch(
                 "sig_title": sig.as_ref().map(results::triage::Signature::title),
                 "pre_wall": triaged.map(|c| c.snapshot.clone()),
                 "stuck_snap": triaged.map(|c| c.stuck.clone()),
+                // repro-case: the exact case cut at the prewall (`race-<id>/case-<bot>-<id>.tar.zst`).
+                "exact_case": triaged.map(|c| c.exact_case.clone()).filter(|c| !c.is_empty()),
                 "server_ticks": row.server_ticks, "wall_ms": row.wall_ms,
                 "recording": row.recording,
                 "replay": case.as_ref().map_or("-".to_owned(), |c| c.replay.clone()),
