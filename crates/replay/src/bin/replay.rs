@@ -717,6 +717,7 @@ fn case(
             idle_limit: 0,
             pass_ticks: bot::case::PASS_TICKS,
             status: bot::case::Status::Fails,
+            stop_stage: None,
         },
         radius,
     };
