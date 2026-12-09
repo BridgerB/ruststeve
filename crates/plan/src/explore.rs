@@ -144,6 +144,9 @@ impl Plan {
             );
             return None;
         }
+        if let Some(t) = self.unstick_overworld(w, tick, why) {
+            return Some(t);
+        }
         for d in [EXPLORE_DISTANCE, AHEAD_SHORT] {
             for _ in 0..4 {
                 let dir = quarter(self.heading);
