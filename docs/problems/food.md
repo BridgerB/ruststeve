@@ -154,3 +154,14 @@ After dusk the wood gather never walks to a log or explores for one. It shelters
 
 ### The fix
 `Plan::night_wood` (crates/plan/src/night.rs), first in `Plan::choose` (one marked block in lib.rs). Notes: "wood: no log walk after dusk (<log> at <d>)" once a night, "night: hut", "night: dug in by hand (<block> at <cell>): ..." (sealed, covered, or "no cover" with the reason), "night: no shelter (...)" naming the nearest hand-diggable block seen, "night: out of the shelter" at dawn. A cell is dug only when it is the next under the feet or beside the shaft's foot, breaks by hand within `[night] dig_max_ticks` (40) and drops itself, has no lava beside it and a floor under it; no pocket opens under a block that falls (stairs.rs `falls`), and a block that falls is never set over the bot's head. On red sand (badlands) no cover can be made with what the dig gives: the shaft stays open, three deep, and the note says so. Tests: crates/plan/tests/night.rs.
+
+## Wall 7 (#203): geared and starving where the only game fights back
+
+#203 (zombie at ready), on its lead snapshot `race-48143042042/snapshot-gear-48143042042-race-48143042042-lane-0.tar.zst` (seed fresh-104059122243802234, snowy plains), main aa08327a's base race 48215231058 lost 3 of 8 bots to zombies (rs-l00-b00, rs-l00-b01, rs-l01-b02). All 3 were starving.
+
+- Each bot held an iron sword. Each was at food 6 or under from tick 12,020, 16,300 and 15,620, and died at 28,200, 35,020 and 29,400, with food 0 to 2 at the end. The food plan's looks came back dry ("food look over: 4 walks ... nothing seen or gained"). The one animal of the country, the polar bear, was skipped each time ("hunt: skip polar_bear (fights back)", wall 3). At food 0 the health fell to 1, and a zombie's blow ended it.
+- Wall 3 still holds for an ungeared bot: a polar bear has 30 health and bites for 6 on Normal. A bot with an iron sword (6 a blow, 5 blows) and iron armour is another matter, when the alternative is starving.
+
+**Fix.** `food::bear_hunt_ok`. A bot is geared (`food::geared`) when it holds an iron or better sword and wears an iron or better armour piece (slots 5 to 8). When it is geared, at food `bear_when_geared_food_at_most` (6, the sprint line) or under, and over the danger line, the `fights_back` kinds are prey (`hunt::prey`), ranked after every other animal in view. The look notes "hunt: polar_bear after all (geared and starving)" in place of the skip. Tests are in `crates/plan/tests/food.rs`.
+
+**Not covered.** A bear drops 0 to 2 raw cod or salmon (2 points each), so one bear is a meal, not a larder. Of the 3 dead bots, only rs-l00-b01 had a bear near: it heard polar bear steps at 14 to 16 blocks from tick 24,360, inside its window. The village at (127, 63, -284) that the bots' fetch named (apple, bread, cod, potato, salmon) is a separate food source not taken here.

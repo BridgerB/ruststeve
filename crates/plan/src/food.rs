@@ -50,6 +50,8 @@ pub struct PlanRules {
     pub up_stall_tasks: u32,
     /// Animals that answer a hit (wall 3): never a cover and never the hunt row's prey.
     pub fights_back: Vec<String>,
+    /// #203: food at or under which a geared bot hunts a `fights_back` animal (`bear_hunt_ok`).
+    pub bear_when_geared_food_at_most: i32,
 }
 
 /// What a leg is expected to spend: a measured rate over its ticks, the health expected to be
@@ -133,6 +135,43 @@ pub fn fights_back_kinds() -> Vec<EntityKind> {
         .map(|r| r.fights_back())
         .unwrap_or_default()
 }
+
+// >>> #203 (docs/problems/food.md wall 7): starving and geared, a polar bear is game.
+/// Geared to fight back an animal that fights back: an iron or better sword held and an iron or
+/// better armour piece worn (the armour slots 5 to 8).
+pub fn geared(w: &World) -> bool {
+    let tier = |n: &str| {
+        ["iron_", "diamond_", "netherite_"]
+            .iter()
+            .any(|t| n.starts_with(t))
+    };
+    let sword = crate::held(w)
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .filter_map(|(k, _)| k.name())
+        .any(|n| tier(n) && n.ends_with("_sword"));
+    let worn = (5..=8).any(|s| {
+        w.inventory
+            .slots
+            .get(&s)
+            .is_some_and(|(k, _)| crate::recover::armour(*k) && k.name().is_some_and(tier))
+    });
+    sword && worn
+}
+
+/// Whether the animals that fight back (`fights_back_kinds`) are game now: geared, food at or
+/// under `bear_when_geared_food_at_most`, and health over the danger line.
+pub fn bear_hunt_ok(w: &World, rules: &SurvivalRules) -> bool {
+    let Ok(food) = FoodRules::compiled() else {
+        return false;
+    };
+    w.player
+        .food
+        .is_some_and(|f| f <= food.plan.bear_when_geared_food_at_most)
+        && w.player.health.is_some_and(|h| h > rules.danger_health)
+        && geared(w)
+}
+// <<< #203
 
 /// Food points (hunger and saturation) an item gives when eaten, if it is safe food.
 pub fn points(item: ItemKind, rules: &SurvivalRules) -> f64 {
@@ -664,6 +703,22 @@ impl crate::Plan {
                 .any(|e| !e.dead && e.kind == k && crate::hunt::game(k, &rules))
             {
                 look.skipped.push(name.clone());
+                // >>> #203: geared and starving, it is prey (`hunt::prey`, after all others).
+                if bear_hunt_ok(w, &rules) {
+                    self.note(
+                        tick,
+                        format!("hunt: {name} after all (geared and starving)"),
+                        format!(
+                            "food {:?} at or under {}, health {:?} over {}, an iron sword and armour: config/food.toml [plan] bear_when_geared_food_at_most",
+                            w.player.food,
+                            food.plan.bear_when_geared_food_at_most,
+                            w.player.health,
+                            rules.danger_health
+                        ),
+                    );
+                    continue;
+                }
+                // <<< #203
                 self.note(
                     tick,
                     format!("hunt: skip {name} (fights back)"),

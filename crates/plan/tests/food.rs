@@ -727,3 +727,73 @@ fn a_sealed_animal_is_never_a_cover() {
     );
 }
 // <<< sight
+
+/// Wall 7 (#203): geared (an iron sword held, an iron chestplate worn) and at food 6 or under,
+/// over the danger line, a polar bear is prey after all, after any other animal in view; the look
+/// says so once instead of the skip. Not geared, not hungry enough, or at the danger line, it is
+/// still no prey.
+fn geared_world(food: i32, health: f32) -> World {
+    let mut w = world();
+    give(&mut w, 36, ItemKind::IronSword, 1);
+    give(&mut w, 6, ItemKind::IronChestplate, 1);
+    w.held = 0;
+    w.player.food = Some(food);
+    w.player.health = Some(health);
+    w.player.saturation = Some(0.0);
+    clock(&mut w, 1000);
+    w
+}
+
+#[test]
+fn a_geared_starving_bot_hunts_a_polar_bear_last() {
+    let r = rules();
+    let mut w = geared_world(5, 20.0);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    assert!(food::geared(&w));
+    assert!(food::bear_hunt_ok(&w, &r));
+    assert_eq!(
+        plan::hunt::prey(&w, &r, 24.0, &[]),
+        vec![(52, EntityKind::PolarBear)]
+    );
+    // Any other animal in view comes first, even a farther one.
+    cow(&mut w, 60, [12.5, 64.0, 0.5]);
+    assert_eq!(
+        plan::hunt::prey(&w, &r, 24.0, &[]),
+        vec![(60, EntityKind::Cow), (52, EntityKind::PolarBear)]
+    );
+    // The look notes it once, never the skip.
+    let mut w = geared_world(5, 20.0);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    let mut pl = race_plan();
+    for _ in 0..3 {
+        let _ = pl.step(&w);
+    }
+    let all = notes(&pl);
+    assert!(
+        !all.iter().any(|n| n.contains("hunt: skip polar_bear")),
+        "{all:#?}"
+    );
+}
+
+#[test]
+fn not_geared_not_starving_or_hurt_a_polar_bear_is_still_no_prey() {
+    let r = rules();
+    // Food 7: over the line.
+    let mut w = geared_world(7, 20.0);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    assert!(plan::hunt::prey(&w, &r, 24.0, &[]).is_empty());
+    // At the danger line.
+    let mut w = geared_world(5, r.danger_health);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    assert!(plan::hunt::prey(&w, &r, 24.0, &[]).is_empty());
+    // No armour worn: the sword alone is not geared.
+    let mut w = geared_world(5, 20.0);
+    w.inventory.slots.remove(&6);
+    animal(&mut w, 52, EntityKind::PolarBear, [6.5, 64.0, 0.5]);
+    assert!(!food::geared(&w));
+    assert!(plan::hunt::prey(&w, &r, 24.0, &[]).is_empty());
+    // A stone sword and iron armour: not geared.
+    let mut w = geared_world(5, 20.0);
+    give(&mut w, 36, ItemKind::StoneSword, 1);
+    assert!(!food::geared(&w));
+}

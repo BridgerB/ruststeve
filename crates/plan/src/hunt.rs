@@ -202,13 +202,15 @@ pub fn prey(
     // >>> food (78): never an animal that fights back (config/food.toml [plan] fights_back,
     // docs/problems/food.md wall 3); the food plan notes "hunt: skip <kind> (fights back)".
     let back = crate::food::fights_back_kinds();
+    // #203: geared and starving, one is prey after all, after every other animal in view.
+    let bear_ok = crate::food::bear_hunt_ok(w, rules);
     // <<< food (78)
     let mut v: Vec<(f64, i32, EntityKind)> = w
         .entities
         .iter()
         .filter(|(id, e)| !e.dead && !refused.contains(id) && game(e.kind, rules))
         // >>> food (78)
-        .filter(|(_, e)| !back.contains(&e.kind))
+        .filter(|(_, e)| bear_ok || !back.contains(&e.kind))
         // <<< food (78)
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
         .filter(|(d, _, _)| *d <= radius)
@@ -218,7 +220,12 @@ pub fn prey(
         .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
         // <<< sight
         .collect();
-    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| {
+        back.contains(&a.2)
+            .cmp(&back.contains(&b.2)) // #203: one that fights back last
+            .then(a.0.total_cmp(&b.0))
+            .then(a.1.cmp(&b.1))
+    });
     v.into_iter().map(|(_, id, k)| (id, k)).collect()
 }
 

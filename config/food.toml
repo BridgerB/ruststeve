@@ -48,6 +48,13 @@ up_stall_tasks = 4
 # HurtByTargetGoal answers a hit; 30 health, 6 damage a bite on Normal). Polar bears killed 4
 # bots of race 46203958484 (cold) that walked toward them as a food cover.
 fights_back = ["polar_bear"]
+# #203 (docs/problems/food.md wall 7): a bot geared for it (an iron or better sword held, an iron or
+# better armour piece worn) at this food or under, over the danger line, with no other game in
+# view, hunts a polar bear after all. Race 48215231058 (#203's lead snapshot, a polar-bear-only
+# snow seed) starved 3 of 8 bots to a zombie's last blow, each holding an iron sword, at food 6 or
+# under for 13,800 to 18,700 ticks before it died. 6 is the sprint line: under it the bot cannot
+# run from anything.
+bear_when_geared_food_at_most = 6
 
 # A leg: what it spends. rate_per_1000 is food points (hunger and saturation) a thousand ticks,
 # measured; hurt_hp is health expected to be healed over the leg (heal_per_hp each); sprint_m is
