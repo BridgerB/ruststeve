@@ -148,6 +148,8 @@ fn a_vine_over_a_long_drop_is_never_hung_on() {
         !cells.hangable((12, 77, 12)),
         "the ground 11 under the foot"
     );
+    // The refusal is counted, for the walk's note.
+    assert_eq!(cells.hang_refused(), 1);
     // Down to y 66: the ground 2 under the foot (cells 65 and 64 open, 63 stone): a node.
     for y in 66..=74 {
         w.step(&Event::Packet(S2c::BlockUpdate {

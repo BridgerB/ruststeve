@@ -283,6 +283,9 @@ pub struct Cells<'a> {
     ladders: i32,
     /// Cells the server refused a rung in (#193): no route lays a ladder there again.
     no_ladder: BTreeSet<Cell>,
+    /// Climbable cells refused as nodes for the drop under their column's foot (`climb_lands`,
+    /// fortress-search wall 28): counted for the walk's note.
+    hang_refused: BTreeSet<Cell>,
 }
 
 impl<'a> Cells<'a> {
@@ -299,6 +302,7 @@ impl<'a> Cells<'a> {
             wade: false,
             ladders: 0,
             no_ladder: BTreeSet::new(),
+            hang_refused: BTreeSet::new(),
         }
     }
 
@@ -443,10 +447,19 @@ impl<'a> Cells<'a> {
     /// A climbable cell the body can hold, with its head's cell clear: a node with no floor.
     /// Only over ground (`climb_lands`): a climb let go of slides down its column, and off its foot.
     pub fn hangable(&mut self, (x, y, z): Cell) -> bool {
-        self.climbable((x, y, z))
-            && self.clear((x, y, z))
-            && self.clear((x, y + 1, z))
-            && self.climb_lands((x, y, z))
+        if !(self.climbable((x, y, z)) && self.clear((x, y, z)) && self.clear((x, y + 1, z))) {
+            return false;
+        }
+        if self.climb_lands((x, y, z)) {
+            return true;
+        }
+        self.hang_refused.insert((x, y, z));
+        false
+    }
+
+    /// Climbable cells refused as nodes so far for the drop under them (`climb_lands`).
+    pub fn hang_refused(&self) -> usize {
+        self.hang_refused.len()
     }
 
     /// Whether a body that lets go of the climbable column at `c` lands within `HANG_DROP`
@@ -1108,6 +1121,9 @@ pub struct Route {
     /// The move that reaches each waypoint, one a waypoint.
     #[serde(default)]
     pub kinds: Vec<MoveKind>,
+    /// Climbable cells the search refused as nodes for the drop under them (`Cells::climb_lands`).
+    #[serde(default)]
+    pub hang_refused: usize,
 }
 
 /// An f64 that orders totally, for the open set.
@@ -1173,6 +1189,7 @@ pub fn search_weighted(
             from: Some(start),
             expanded,
             kinds: back.iter().map(|(_, k)| *k).collect(),
+            hang_refused: 0,
         }
     };
     loop {
@@ -1370,12 +1387,13 @@ pub fn plan_over(
         .and_then(collision)
         .is_some_and(|c| c == Collision::Full);
     if start != Some(from) && supported && cells.clear(from) && cells.clear((x, y + 1, z)) {
-        let departure = search_weighted(&mut cells, from, goal, max_nodes, weight);
+        let mut departure = search_weighted(&mut cells, from, goal, max_nodes, weight);
         if departure.status == Status::Found {
+            departure.hang_refused = cells.hang_refused.len();
             return departure;
         }
     }
-    match start {
+    let mut r = match start {
         Some(s) => search_weighted(&mut cells, s, goal, max_nodes, weight),
         None => Route {
             waypoints: Vec::new(),
@@ -1384,8 +1402,11 @@ pub fn plan_over(
             from: None,
             expanded: 0,
             kinds: Vec::new(),
+            hang_refused: 0,
         },
-    }
+    };
+    r.hang_refused = cells.hang_refused.len();
+    r
 }
 
 #[cfg(test)]
