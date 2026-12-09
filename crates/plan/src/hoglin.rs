@@ -18,6 +18,9 @@ use crate::{Plan, Task};
 pub const HOGLIN_FOOD: i32 = 16;
 /// Hunts begun at most in a run (each a target that a route reaches).
 pub const HOGLIN_HUNTS: u32 = 6;
+/// Blocks round a hoglin within which another adult makes it a herd, never hunted (race
+/// 48235969705 lane 0: its second hunt, a hoglin 10 off, killed it from 20 health in 100 ticks).
+pub const HERD: f64 = 6.0;
 
 /// A baby hoglin (`AgeableMob`'s baby flag, index 16): it drops nothing.
 fn baby(e: &Entity) -> bool {
@@ -64,6 +67,19 @@ impl Plan {
             return None;
         }
         self.hoglin.ended_noted = false;
+        // v2 (race 48235969705: 5 of 7 died, 0 of 8 on main): never from under fire. Lane 6 walked
+        // to a hoglin 34 off under the awake spawner at tick 140 and burned at 520.
+        if let Some(why) = crate::cover::unsafe_to_work(w) {
+            if !self.hoglin.unsafe_noted {
+                self.hoglin.unsafe_noted = true;
+                self.note(
+                    tick,
+                    "hoglin hunt: not from here".to_owned(),
+                    format!("{why}; {food} food points held"),
+                );
+            }
+            return None;
+        }
         let body = w.body?;
         let pork = [ItemKind::Porkchop, ItemKind::CookedPorkchop];
         if let Some(c) = w
@@ -100,6 +116,16 @@ impl Plan {
                     && !baby(e)
                     && !self.refused_prey.contains(id)
             })
+            .filter(|(id, e)| {
+                crate::cover::spawners_awake(w, e.pos).is_empty()
+                    && !w.entities.iter().any(|(o, x)| {
+                        o != *id
+                            && x.kind == EntityKind::Hoglin
+                            && !x.dead
+                            && !baby(x)
+                            && dist(x.pos, e.pos) <= HERD
+                    })
+            })
             .map(|(id, e)| (dist(e.pos, body.pos), *id))
             .filter(|(d, id)| *d <= radius && crate::seen::entity_id_seen(w, *id))
             .collect();
@@ -131,4 +157,6 @@ pub struct HoglinState {
     pub hunts: u32,
     #[serde(default)]
     pub ended_noted: bool,
+    #[serde(default)]
+    pub unsafe_noted: bool,
 }
