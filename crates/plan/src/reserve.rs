@@ -66,6 +66,12 @@ pub struct ReserveState {
     /// fx-ready (#167): the climb reserve holds (`Plan::climb_reserve`), and the times it began.
     pub climbing: bool,
     pub climbs: u32,
+    /// fx-ready (#167, ready-wood.md wall 9): climb-reserve checks that found a table remembered
+    /// near but none at hand (`Plan::pickaxe_in_reach`), and whether this climb has said so.
+    #[serde(default)]
+    pub far_tables: u32,
+    #[serde(default)]
+    pub far_said: bool,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -243,6 +249,36 @@ pub fn pick_uses(w: &World) -> i32 {
 }
 
 impl Plan {
+    /// fx-ready (#167, ready-wood.md wall 9): the makings of a stone pickaxe the reserve's round
+    /// can craft: a table at hand (`TABLE_AT_HAND`, as `reserve_gate` asks), held, or made from
+    /// the wood held. A table only remembered within `TABLE_SEARCH` is not: race 48222665856's
+    /// rs-l02-b03 had its climb out ended 41 times by a table 58 off it could not reach (the
+    /// round found no makings, the craft there failed Unopened), and went back down, its last
+    /// pickaxe broken at y -5. Said once a climb, counted in `reserve.far_tables`.
+    pub(crate) fn pickaxe_in_reach(&mut self, w: &World, tick: u64) -> bool {
+        let at_hand = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        let makeable = crate::pickaxe_makeable(w, at_hand);
+        if !makeable && self.pickaxe_at_hand(w, tick) {
+            self.reserve.far_tables += 1;
+            if !self.reserve.far_said {
+                self.reserve.far_said = true;
+                let far = self.near_block(w, data::BlockKind::CraftingTable, tick);
+                self.note(
+                    tick,
+                    "tool reserve: the table is out of reach".to_owned(),
+                    format!(
+                        "a table remembered at {far:?}, none within reach: the makings held are no \
+                         pickaxe here; {} in the run",
+                        self.reserve.far_tables
+                    ),
+                );
+            }
+        }
+        makeable
+    }
+
     /// The climb reserve (fx-ready, #167; docs/problems/ready-wood.md wall 3). In the overworld
     /// under rock with no pickaxe makeable, a digging task is held once the pickaxes' uses left
     /// are fewer than the climb up to `climb_to` costs (`climb_digs` a rise): the wood choice
@@ -268,9 +304,10 @@ impl Plan {
         let sky = world::stage::open_sky(w);
         let uses = pick_uses(w);
         if self.reserve.climbing {
-            let makeable = self.pickaxe_at_hand(w, tick);
+            let makeable = self.pickaxe_in_reach(w, tick);
             if !overworld || sky || makeable {
                 self.reserve.climbing = false;
+                self.reserve.far_said = false;
                 self.note(
                     tick,
                     "tool reserve: climb out ended".to_owned(),
@@ -289,7 +326,8 @@ impl Plan {
             }
         } else {
             let need = rules.climb_digs * (rules.climb_to - feet.1).max(0);
-            if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_at_hand(w, tick) {
+            if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_in_reach(w, tick)
+            {
                 return None;
             }
             self.reserve.climbing = true;

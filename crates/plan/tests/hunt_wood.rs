@@ -469,3 +469,35 @@ fn planks_make_sticks_in_pairs() {
     assert!(plan::wood_makes(0, 0, 2), "two logs");
     assert!(plan::wood_makes(2, 4, 0), "a table, two sticks held");
 }
+
+/// fx-ready (#167, ready-wood.md wall 9): a table remembered 40 off, none at hand, is no
+/// pickaxe's makings for the climb reserve: race 48222665856's rs-l02-b03 had its climb out
+/// ended 41 times by a table 58 off it could not reach, and spent its last pickaxe back down.
+/// Here (the pocket, 40 uses, two sticks and stone): the climb out is taken and the far table
+/// said; with the table at hand (3 off) the makings are held and nothing is held back.
+#[test]
+fn a_far_table_does_not_end_the_climb_out() {
+    for (table, climbs) in [((40, 40, 0), true), ((3, 40, 0), false)] {
+        let mut w = pocket();
+        w.inventory.slots.insert(9, (ItemKind::Stick, 2));
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: table,
+            state: state(BlockKind::CraftingTable),
+        }));
+        let mut p = planner();
+        let _ = p.step(&w);
+        let _ = p.step(&w);
+        let all = notes(&p);
+        let climb = all
+            .iter()
+            .any(|n| n.contains("tool reserve: climb out for wood"));
+        let far = all
+            .iter()
+            .any(|n| n.contains("tool reserve: the table is out of reach"));
+        assert_eq!((climb, far), (climbs, climbs), "{table:?}: {all:#?}");
+        assert!(
+            !all.iter().any(|n| n.contains("climb out ended")),
+            "{table:?}: {all:#?}"
+        );
+    }
+}
