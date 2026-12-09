@@ -1074,6 +1074,9 @@ pub struct Plan {
     /// fx-late (#277): the heal pocket's state.
     #[serde(default)]
     pub heal_pocket: heal_pocket::HealPocket,
+    /// fx-late (#225): ticks a meal was held for an angry enderman near, out of B.
+    #[serde(default)]
+    pub meal_holds: u32,
     /// fx-late (blaze defend): number-key swaps made with no main slot free.
     #[serde(default)]
     pub full_swaps: u32,
@@ -1460,6 +1463,7 @@ impl Plan {
             full_noted: None,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
+            meal_holds: 0,
             full_swaps: 0,
             heal_hold_noted_at: 0,
             dusk_noted: false,
@@ -1696,6 +1700,40 @@ impl Plan {
     /// after the task's own event and are skipped.
     pub fn last_task_event(&self) -> Option<&PlanEvent> {
         self.events.iter().rev().find(|e| !sprint::is_note(&e.what))
+    }
+
+    /// fx-late (#225): the hunt has a burrow, the feet are out of B, and an angry enderman is
+    /// within `MEAL_HOLD_NEAR`: the meal waits (counted, the first and every 200th noted).
+    fn meal_held_for_enderman(&mut self, w: &World, tick: u64) -> bool {
+        const MEAL_HOLD_NEAR: f64 = 40.0;
+        let (Some(b), Some(body)) = (self.pearls.burrow, w.body) else {
+            return false;
+        };
+        let f = path::feet_cell(body.pos);
+        if b.inside([f.0, f.1, f.2]) {
+            return false;
+        }
+        let Some(s) = endermen::endermen(w)
+            .into_iter()
+            .find(|s| s.dist <= MEAL_HOLD_NEAR && pearls::creepy(w, s.id))
+        else {
+            return false;
+        };
+        self.meal_holds += 1;
+        if self.meal_holds % 200 == 1 {
+            self.note(
+                tick,
+                format!(
+                    "no meal: enderman {} angry {:.1} off, out of B",
+                    s.id, s.dist
+                ),
+                format!(
+                    "food {:?}; {} ticks held in the run",
+                    w.player.food, self.meal_holds
+                ),
+            );
+        }
+        true
     }
 
     /// One tick: the controls to press. The world is read, never changed. Every task begun or
@@ -3516,6 +3554,10 @@ impl Plan {
                 // fx-late (#277): no meal while a heal pocket goes up (its swap through the
                 // cursor dropped the pocket's cobblestone, lane 1 of race 48223310586).
                 make::Always::Eat if self.heal_pocket.holds() && !self.heal_pocket.sealed => false,
+                // fx-late (#225): no meal out of B with an angry enderman near: lane 7 of race
+                // 48357655230 provoked one from the look-out, began a meal at food 14 on the way
+                // back, and five blows took it from 20 to dead in 80 ticks.
+                make::Always::Eat if self.meal_held_for_enderman(w, tick) => false,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
                 make::Always::Eat => {
                     running != Some(make::Always::Hunt)
