@@ -1,0 +1,137 @@
+# STATE repro-case
+Worktree: /storage/Developer/rs-agents/repro-case (cut from origin/main; branch issue-repro-case). Target dir: /storage/Developer/rs-targets/repro-case.
+Plan: /home/bridger/.claude/plans/snappy-hugging-gray-of-be26655a-769e-4eff-a000-452800805c9a.md, part D.
+
+## HANDOFF (old, Dec 9 4:50 AM): superseded by the HANDOFF at the end of this file.
+
+## Progress (Dec 8, 1:00 PM Denver)
+- Worktree made; branch issue-repro-case; scratch ref wip-repro-case. Commit c5829f02: PlanCheckpoint record (record/src/lib.rs), bot writes it (bot/src/lib.rs planner branch), bot::case (crates/bot/src/case.rs: cut/write/read/run), lockstep::run_prepared, replay::plan_check (verify --plan), replay bin `case` + `verify --plan`, tests replay/tests/plan_and_case.rs, bot/tests/cases.rs, cases/README.md. replay now depends on bot.
+- Probe 48148595983 (tests on wip-repro-case) in flight.
+- Next: brain notes (incident-to-regression.md, replay notes); then a race on a race-repro-case ref from #172's snapshot to get a recording WITH plan checkpoints of a bot stopping in escape; cut cases/172/ (status fails), prove it fails in CI.
+- For repro-snap: to restore a Plan read from disk, set plan.table (bot::case::rearm); only table/keep/records/acts/kit_row/shield_only are serde(skip) and the latter are per-tick transient.
+- 1:02 PM: race 48148969598 on wip-repro-case (2 lanes x 4 bots, #172 snapshot stone_pickaxe lane-0, cap 36000, 60 min) to get recordings with PlanCheckpoints. Brain notes edited (uncommitted at this line): incident-to-regression, replay-and-why, recordings, server-model.
+- 1:10 PM: probe 48148595983 SUCCESS (tests green on c5829f02). Brain notes committed faa55789 (hooks passed). Waiting on race 48148969598 (lanes started 1:03 PM, cap 60 min). Next: download its release recordings to /storage, find a bot stopping in escape with PlanCheckpoints, `replay case` it into cases/172/ status fails; push wip-repro-case probe.
+- 1:27 PM: race 48148969598 still in_progress; next check ~2:12 PM. Release tag race-48148969598 (recordings per lane, race.yml:436).
+- 5:50 PM: race 48148969598 done (lanes ok; insight job cancelled, not mine). Recordings in /storage/rs-repro/r48148969598/lane-1. rs-l01-b01 stuck in escape-water 31360..36000 (#172 mechanic, signature ready|cap|escape).
+- verify --plan on it: 35950 steps, 29 checkpoints, 0 mismatches (after comparing plans via record::as_recorded; serde(skip) `rules` caches had made 27 false diffs).
+- Built `replay parity --case --at [--show] [--decide]` (world/plan field diff, block diff, field+cell bisect). Causes found and fixed in the case: World::ticks clock not restored (task timers never fired), tick seed, saturation/air, wake_fluids ran unrun flows, ANOTHER BOT'S DIG of ore (94,13,66) at world tick 31292 -> CaseWorld.later (others' block changes replayed in sim). Also bot.rsw (entities, wear, player), view covers all case columns.
+- Result: cases/172-water-ladder repeats the real ledger (scoop fail 31280, walk-to-log laying ladder 31300, NoPath 31340, escape-water 31360) and stops in escape, no progress 4800. status fails.
+- Commit b844a30e (hooks passed; radius 4, world.rsw 389 KB < 500 KB hook). Merging origin/main 7e747b30 (conflict in bot/src/lib.rs plan_seen resolved: kept both). Next: finish merge commit, push wip-repro-case, probe tests, then push issue-repro-case for CI, PR body pr-repro-case.md, READY line ("Part of #172").
+- Side bug for a separate small PR: sim flowing water replaces waterloggables (glow lichen) and seagrass/kelp (sim/src/fluid.rs holds_any). Patch at /storage/rs-repro/sim-fluid-waterlogged.patch; needs a unit test. Not needed by the case (no wake_fluids now).
+- 6:15 PM: merge commit 39fecd83 (main 7e747b30), case still reproduces, replay tests green locally. Pushed wip-repro-case; probe 48202232443 (record, replay, sim lib, cases, nether_exit/wood/buckets). PR body written: /storage/Developer/rs-agents/pr-repro-case.md (Part of #172).
+- Side fix: worktree /storage/Developer/rs-agents/repro-case-fluid, branch fix-sim-waterlogged, commit 6dec20fa (holds_any + test failing on main, passing with fix). Probe 48202868688 on wip-sim-waterlogged (sim all + water-touching bot tests). Next for it: push fix-sim-waterlogged (check ci.yml < cap), PR body pr-sim-waterlogged.md, READY line, ASK line naming owner.
+- Next for main item: when probe 48202232443 green -> count ci.yml runs, push issue-repro-case, wait CI, READY line.
+- 6:35 PM: probes 48202232443 and 48202868688 green (logs read; case reproduces on the runner). ci.yml at 4 in flight: waiting to push issue-repro-case (39fecd83) and issue-sim-waterlogged (6dec20fa, renamed from fix-*).
+- 6:44 PM: pushed issue-repro-case 39fecd83, CI 48207292159. issue-sim-waterlogged waits for ci room (cap 4; 4 in flight now).
+- 7:47 PM: pushed issue-sim-waterlogged 39e1cc58 (merged main de54e729), CI 48215601433.
+
+## DIRECTOR (Dec 8, 8:52 PM): next item
+After #299 and #301 merge (fix their CI if needed): make exact cases automatic. In race.yml's publish job, for every bot that leaves a prewall snapshot, run `replay case` on its recording at the prewall tick and upload the case dir as `case-<bot>-<run>.tar.zst`; triage records it beside pre_wall, and the issue body names it (coordinate the issues.rs line with ops, who owns crates/ingest). A fixer then copies the case into cases/<issue>/ with status = "fails" in its fixing PR. Prove it on one race: every prewall bot has a case asset, and one of them replayed in the sim stops as the bot did.
+
+## Item: exact cases automatic (from DIRECTOR 8:52 PM)
+- 9:05 PM: branch issue-exact-cases in worktree repro-case, from issue-repro-case + main de54e729. #299 (one CI run green, one in progress; the failure is a cancelled superseded run) and #301 (checks pending) not merged yet.
+- Plan: (1) replay case --prewall <dir> (snap.toml stop_ticks/server_ticks; idle = recording end - stop); (2) race.yml publish: case per prewall -> case-<bot>-<run>.tar.zst asset; (3) triage TriageBot.exact_case; (4) issues.rs line via ops (ASK); (5) prove on one race.
+- 9:07 PM: commit 79bf8288 (replay case --prewall; race.yml publish cuts case-<bot>-<run>.tar.zst per prewall; triage exact_case + test). Local proof of --prewall on 48148969598's rs-l01-b01 (fake snap.toml at 31300/stop 31360): case stops at 36000, no progress 4640, escape, as the bot did.
+- Race 48225916816 on race-exact-cases (2x4, #172 stone_pickaxe snapshot, cap 36000, 60 min) to prove: every prewall bot has a case asset; one replayed stops as the bot did. Uses 2 runners.
+- ASK line to ops (via director) for the ingest/issues.rs exact_case line.
+- 9:23 PM: race 48225916816 in_progress. My background wait was killed by Claude Code for low memory on hal; not restarted (needs a user/director go or a later wake). Next: read race result, check case-*.tar.zst assets vs prewall snapshots, replay one in the sim.
+- 11:22 PM: proof race 48225916816 done. Every prewall bot (4: l00-b02, l01-b00, l01-b01, l01-b03) has case-<bot>-<run>.tar.zst; triage names each in exact_case. None replays exactly yet. Fixed in 8406e0ce: window too short to stall (b02 passed at 6000 of a 24000 stall), pass on any stage above the cut's (b00 reached gear before its stall), mid-dig cut (b01: the server's open dig lost; now the first two stair legs match the ledger to the tick). Remaining gap: mobs (sim has none): b02 hunts pigs at the cut, b00/b01 have skeletons/zombies near. 172 case unchanged (36160 escape).
+- 9b675851 = 8406e0ce + main merged (clean). Not pushed: ci.yml at 4 (3 queued, 1 going). #299 and #301 merged.
+- Not READY: the proof's "one replay stops as the bot did" is not met exactly (b01 stops idle, ~5400 ticks later than the bot). ASK filed.
+
+## DIRECTOR (Dec 8, 11:50 PM)
+(a): ship issue-exact-cases as Part of #172 now, with the mob gap stated in the PR body. Next item: mob parity, so the sim summons the mobs the recording saw at the cut (positions, kinds, health, targets as recorded) and a prewall case with mobs replays the bot's stop. Prove on race 48225916816's cases.
+- 11:50 PM: director chose (a). Pushed issue-exact-cases 9b675851 (main 3af4f52f in), CI 48246737876. READY when green. Next item after: mob parity (summon recorded mobs at the cut; prove on race 48225916816's cases).
+- Dec 9 12:20 AM, mob parity (uncommitted, worktree repro-case on issue-exact-cases; branch off it before commit as issue-mob-parity): sim Sim::summon_as(id, kind, pos, health) + Survival::bump_ids_past; case summon from Known.entities (living mobs, recorded id + health). b02 with summon=true: hunts now succeed (513/514/512/515), vs all "Slow" before (ids didn't match). Open: pig 509 (mid-fight at the cut) is "Lost"; pigs stand Still (need wander/panic brain); zombie Melee constants; skeletons (ranged) none; cut should set summon=true when Known has mobs.
+- 12:30 AM: + Known.kills (a hunt begun before the cut counted its kill against kills_before; was 0 in the sim -> "Lost"), cut sets summon when a living mob is known. b02 re-cut (--force; build commit differs): pig 509 hunt now ends 3640 after 180, 4 swings = real ledger exactly. After that the order differs (sim 513,512,515,514; real 514,513,515,512,508): pigs stand still in the sim, wander in the real run. Then sim reaches gear at 24280 instead of the water stall. Next design: drive each summoned mob along its recorded track (positions from the recording's entity moves after the cut, as `later` does for blocks) until the bot hits it; wandering is RNG so copying the track is the only exact way.
+- 12:41 AM: READY issue-exact-cases 9b675851, CI 48246737876 green, pr-exact-cases.md, Part of #172 (mob gap stated). Mob parity continues uncommitted in the same worktree; branch it as issue-mob-parity before committing.
+- 1:05 AM: committed 57ee5ed8 on issue-mob-parity (off issue-exact-cases 9b675851): summon_as/steer_mob, Known.kills, cut summon + world.rsw tracks. b02: hunt order = recorded (514,513,515,512,508), 509 and 514 on the tick. Next divergence: hunger (real eats at 4100, food 13; sim bot not hungry) -> check sim exhaustion vs vanilla (attacks 0.1, sprint, jump). Then zombies (Melee brain once hurt), skeletons (ranged). Test case dir kept at /storage/rs-repro/case-b02-tracks.
+- 1:40 AM: a669e1f2 on issue-mob-parity: start.exhaustion (estimated at the cut, 1.93 for b02) + mobs steered along their track until death (panic run is in the track). b02: 509/514 on the tick, 513/515 +20, eat at 4520 vs real 4100 (exhaustion still a bit low: real drop 4080). Next: (1) why the estimate is low — compare against the recorded food drops before the cut (the estimator can self-check: predicted vs recorded drop ticks in its 6000-tick window); (2) b00/b01/b03 with the new cut (zombies/skeletons: tracks steer them but they never hit; hurt from mobs = recorded damage could be applied as `later`-style events); (3) then a proof race / summary. Case dirs: /storage/rs-repro/case-b02-exh.
+- 1:50 AM: estimator self-check on b02: at the two recorded food drops in its window it read 3.962 and 4.007 (server takes the point at 4): the estimate is right; the late eat comes from the 20-tick lag from pig 513 on.
+- 2:32 AM issue-mob-parity: 0d600e23 items on the ground at the cut (place_item_as); ed2fe55e sim throw click (mode 4) — main bug, also on its own branch issue-sim-throw c7a63c04 (off main 5022e02a; test red on main, green with fix; clippy clean), pr-sim-throw.md, ASK filed. Not pushed: ci.yml 4 queued.
+- PROOF status: rs-l01-b01 with all fixes stops at 36020 after 3100 idle (stall from ~32920) vs the real bot's stall from 32900; same ending (explore back up own stairs, "look again for a log", then idle). One extra stair leg in the sim (leg 7). Case dir /storage/rs-repro/case-b01-throw.
+- 2:52 AM: 1d79679a tool wear carried into the sim (tool_wear/shield_wear). PROOF MET: rs-l01-b01 (summon=true: zombies + skeleton near) stops as the bot did: stall from 32900, Stopped at 36000 (real run ended 36000, idle since 32900); leg 6 380 ticks both; explore back begun 32980 both. 172 unchanged. Case dir /storage/rs-repro/case-b01-wear. Next: re-cut and run b00, b02, b03 with all fixes for the PR body; push issue-sim-throw then issue-mob-parity when ci.yml < 4.
+- 3:00 AM: b03 with all fixes still diverges (cut 4600 ticks before its stop; real stuck at (117,27,42) stairs up NoPath, sim goes elsewhere and is trapped in water at 35560). Not chased yet; for the PR body.
+- 3:08 AM: #308 (issue-exact-cases) merged 1:56 AM. ci.yml stuck (4 queued since 1:19 AM, 0 running); ASK filed. issue-mob-parity must merge origin/main before its push.
+- 3:20 AM: issue-mob-parity merged main (8199aa51), tests pass (172 unchanged). PR body pr-mob-parity.md drafted. Both branches wait for ci.yml (stuck). Push order: issue-sim-throw, then issue-mob-parity.
+- 3:33 AM: pushed issue-sim-throw 243f5fb0 (main merged), CI 48282194578. issue-mob-parity next when ci.yml < 4.
+- 3:56 AM: pushed issue-mob-parity deb41bfa (main merged; 172 case now passes on main and here), CI 48286678784. Waiting: issue-sim-throw CI 48282194578, issue-mob-parity CI 48286678784; then READY lines.
+
+## DIRECTOR (Dec 9, 5:20 AM)
+sim-throw and mob-parity verified. Next: the divergence you found in rs-l01-b03 (cut 4,600 ticks before the stop): measure how many of the open issues' prewall cases replay their stop in the sim (k of n, per issue) and post that table in STATE; then close the biggest parity gap it shows. Exact cases are only worth CI time where they replay.
+- 5:40 AM item k-of-n (DIRECTOR 5:20 AM): branch issue-case-kofn (off issue-mob-parity deb41bfa; #315/#316 open). Inventory (/storage/rs-repro/kofn/inventory.json via scratchpad inventory.ts): 255 prewall bots in 23 races, 50 open issues. Sample pick.json: up to 2 bots per issue from distinct races = 80 cases over 40 lane artifacts. Driver scratchpad kofn.ts (cut --force from the lane recording + prewall snap.toml, run CASE, "replays" = stops within 600 ticks of the recorded stop), results in /storage/rs-repro/kofn/*.jsonl. Trial of 2 running.
+- 5:41 AM: trial ok (~4.5 min/case; both #207 cases stop ~940 ticks early = stops-elsewhere). Full run of 80 started in background (node kofn.ts pick.json results.jsonl; log /storage/rs-repro/kofn/run.log; resumable: skips done keys). ETA ~11:30 AM.
+- 7:30 AM: k-of-n run killed by Claude Code for low memory on hal (not a failure of the run). 18 of 80 done in results.jsonl; resumable (skips done keys). Not restarted: needs a go.
+- 7:49 AM: director re-armed; k-of-n run restarted (resumes at 18/80, 5 GB free), status check in 15 min.
+
+## DIRECTOR (Dec 9, 10:50 AM)
+Prewalls land up to ~3,800 ticks before a stall (fx-stall's #173: prewall at 9,600, stall ~13,400), and the bots diverge in that gap: 0/8. Weigh ROLL_EVERY 1,200 (or a capture at the stall onset kept beside the prewall) against its disk and time cost, and ship it if it is cheap. Keep the parity table going too.
+- 10:57 AM: found the big gap: cases start a FRESH progress watcher (every place new) — 12/13 no-progress cases 'pass'. Fix (uncommitted, issue-case-kofn): Case.progress from the prewall's progress.rsw. Stopped the k-of-n run at 54/80 to test it; baseline saved as /storage/rs-repro/kofn/before.jsonl.
+
+## k-of-n table (repro-case, Dec 9 11:50 AM) — 54 of 80 sampled prewall cases, code = issue-mob-parity (#316), before the progress fix
+replays = the sim stall begins within 600 ticks of the real stop; elsewhere = stops, but not there; passes = the sim bot gets past; error = lane artifact not fetched (run 48222665856 etc.: 2-5 GB lanes).
+
+| issue | signature | k/n | results |
+|---|---|---|---|
+| #167 | ready: the cap in stairs | 1/2 | elsewhere, replays |
+| #168 | gear: killed by skeleton (arrow) | 0/2 | passes, error |
+| #169 | gear: the cap in stairs | 0/2 | passes, elsewhere |
+| #171 | gear: killed by zombie | 0/2 | passes, error |
+| #173 | gear: no progress in idle | 0/2 | error, passes |
+| #174 | log: no progress in idle | 0/1 | passes |
+| #175 | ready: killed by skeleton (arrow) | 0/2 | passes, elsewhere |
+| #176 | ready: drowned | 0/2 | elsewhere, elsewhere |
+| #178 | gear: killed by creeper (explosion) | 0/2 | passes, error |
+| #179 | log: no progress in explore | 0/1 | passes |
+| #186 | ready: no progress in escape | 0/2 | elsewhere, passes |
+| #187 | ready: no progress in idle | 0/2 | passes, passes |
+| #188 | ready: no progress in stairs | 0/2 | error, passes |
+| #200 | ready: killed by creeper (explosion) | 0/2 | passes, passes |
+| #202 | gear: no progress in stairs | 0/2 | error, error |
+| #203 | ready: killed by zombie | 0/2 | elsewhere, passes |
+| #206 | gear: no progress in defend | 0/2 | passes, passes |
+| #207 | ready: the cap in craft | 0/2 | elsewhere, elsewhere |
+| #208 | ready: the cap in walk-to-log | 0/1 | passes |
+| #217 | rods_7: killed by blaze (onfire) | 1/2 | replays, elsewhere |
+| #226 | ready: died of inwall | 0/2 | error, error |
+| #234 | ready: the cap in escape | 0/2 | error, passes |
+| #235 | ready: the cap in explore | 1/2 | elsewhere, replays |
+| #247 | gear: no progress in dig | 0/1 | passes |
+| #248 | ready: no progress in defend | 0/2 | error, passes |
+| #270 | fortress: the cap in stairs | 1/2 | replays, error |
+| #274 | ready: the cap in dig | 0/1 | passes |
+| #276 | gear: no progress in smelt | 0/1 | passes |
+| #279 | ready: died of fell.accident.generic | 1/1 | replays |
+| #280 | stone_pickaxe: killed by zombie | 0/2 | error, error |
+| #292 | gear: the cap in craft | 0/1 | error |
+
+by ending: {"cap":{"stops-elsewhere":5,"replays":3,"passes":4,"error":3},"no-progress":{"passes":12,"stops-elsewhere":1,"error":5},"death":{"stops-elsewhere":5,"passes":7,"replays":2,"error":7}}
+total replays 5 of 54
+
+Findings: (1) cases start a FRESH progress watcher (fix in hand: progress.rsw from the prewall); (2) the first split in #187's case is a cave choice at 10,360, 760 ticks after the cut, with the bot's memory differing by sightings outside the case's 4-chunk radius; (3) deaths by mobs pass (mob attacks are not played). Gap vs cut distance is weak: 0/10 replay at >= 3,400 ticks, 3/13 under 2,600.
+- 11:38 AM: DIRECTOR 10:50 AM: ROLL_EVERY_TICKS 2,400 -> 1,200 shipped (cheap: save-all + ~17 MB copy a minute) with the progress-watcher fix, branch issue-case-kofn (08a5c0c7), ci run 48376219877; body pr-case-kofn.md. k-of-n table above (54/80 measured, 5 replay); the other 26 to be measured after this merges.
+- 12:49 PM: issue-case-kofn green (ci 48376219877), READY. Next: finish k-of-n (26 left) after it merges, then mob attacks in the sim (deaths by mobs pass).
+
+## HANDOFF (Dec 9, 3:45 PM Denver): for the agent continuing in the cloud
+Item (DIRECTOR Dec 9 5:20 AM + 10:50 AM): measure how many open issues' prewall cases replay their stop in the sim (k of n, per issue), keep that table in this file, and close the biggest parity gap it shows. Exact cases are only worth CI time where they replay.
+
+Branches (BridgerB/ruststeve):
+- issue-case-kofn, head 98dcf881 on origin (my 08a5c0c7 plus a main merge by someone else). CI 48376219877 green on 08a5c0c7. In READY.txt, body /storage/Developer/rs-agents/pr-case-kofn.md, Part of #172. No PR yet (the director opens it). Two commits: e507e828 (cases carry the prewall's progress.rsw: Case.progress in crates/bot/src/case.rs; replay case --prewall reads it) and 711bccbc (bot::ROLL_EVERY_TICKS 2,400 -> 1,200, so a prewall is 1,200-2,400 ticks before the stop; doc comments in race.rs, results/triage.rs, brain design/triage.md).
+- wip-repro-case-kofn, head c5b257b8 (issue-case-kofn + scratch/kofn/): kofn.ts (the measurement driver), inventory.ts (open issue -> prewall bots from the races' triage files), firstdiff.ts (first task line where a real ledger and a case run part), pick.json (80 picks over 50 issues), results.jsonl (78 done), before.jsonl (the first 54, before the progress fix), table-before.md (per-issue table of those 54). Not for main.
+- Merged earlier: #299 #301 #308 (exact cases in race.yml publish) #315 (sim throw) #316 (mob parity).
+
+Runs in flight: no races or probes. The local k-of-n driver (kofn.ts, results in /storage/rs-repro/kofn/) is still on its last ~2 picks locally; it will not come along. The 2 missing results are not worth redoing.
+
+Evidence so far:
+- k-of-n before the progress fix (54 picks, table above): 5 replay, 11 stop elsewhere, 23 pass, 15 error (lane artifacts of 2-5 GB that failed to download, run 48222665856 etc.: not measured). After the fix (24 more picks): 1 replays (#241 rs-l00-b02 48226921427), 5 elsewhere, 7 pass, 11 error. "replays" = the sim stall starts within 600 ticks of the recorded stop (at - idle, or at for a death).
+- By ending (first 54): no-progress 12 of 13 passed (fresh progress watcher: fixed in e507e828, but #187 rs-l00-b00 48286727295 still passes after it); deaths mostly pass (mob attacks are not played in the sim); caps split.
+- Distance cut->stop: 0 of 10 replay from 3,400 ticks or more, 3 of 13 under 2,600 (why ROLL_EVERY_TICKS is now 1,200).
+- #187's case (rs-l00-b00 run 48286727295, cut 9,600): first split at 10,360, a cave choice ((115,55,-263) real vs (115,55,-262) sim), then a retreat route of 15 vs 20 steps; from there it never comes back. replay parity at 10,340: body equal, 4 far blocks differ, and the bot's memory differs (sightings at 9,880 near (232,68,-230), outside the case's columns, are missing from the case).
+
+Next step:
+1. Biggest gap left: mob attacks are not played in cases (zombie melee, skeleton arrows, creeper blasts), so death issues pass. Recorded hurts are in the .rsr (hurt/health events); either replay the recorded damage at its tick while the bot is where it was, or have sim mobs attack (crates/sim/src/life.rs Brain). Prove on a death issue from results.jsonl that now 'passes' (e.g. #171, #175, #203, #168).
+2. Second: memory parity: cut should keep sightings the bot's memory had, not only the columns (#187).
+3. Re-measure after #1 with kofn.ts (needs the races' lane artifacts and the prewall snapshot assets: it downloads both with gh; the replay binary from issue-case-kofn).
+Fleet rules: /storage/Developer/rs-agents/FLEET-RULES.md (ci.yml cap 4, commits via nix develop -c git commit, subjects end "(D)", never push main, never open PRs: READY.txt).
+
+READY TO MOVE
