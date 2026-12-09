@@ -1,0 +1,722 @@
+[
+ {
+  "issue": 207,
+  "title": "Bot stops at ready: the cap in craft",
+  "run": "48286727295",
+  "bot": "rs-l00-b01",
+  "lane": 0,
+  "snapshot": "race-48286727295/snapshot-prewall-rs-l00-b01-48286727295-race-48286727295-lane-0.tar.zst",
+  "task": "craft"
+ },
+ {
+  "issue": 207,
+  "title": "Bot stops at ready: the cap in craft",
+  "run": "48257473220",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48257473220/snapshot-prewall-rs-l00-b00-48257473220-race-48257473220-lane-0.tar.zst",
+  "task": "craft"
+ },
+ {
+  "issue": 187,
+  "title": "Bot stops at ready: no progress in idle",
+  "run": "48286727295",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48286727295/snapshot-prewall-rs-l00-b00-48286727295-race-48286727295-lane-0.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 187,
+  "title": "Bot stops at ready: no progress in idle",
+  "run": "48259709703",
+  "bot": "rs-l01-b00",
+  "lane": 1,
+  "snapshot": "race-48259709703/snapshot-prewall-rs-l01-b00-48259709703-race-48259709703-lane-1.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 167,
+  "title": "Bot stops at ready: the cap in stairs",
+  "run": "48259709703",
+  "bot": "rs-l02-b00",
+  "lane": 2,
+  "snapshot": "race-48259709703/snapshot-prewall-rs-l02-b00-48259709703-race-48259709703-lane-2.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 167,
+  "title": "Bot stops at ready: the cap in stairs",
+  "run": "48258574611",
+  "bot": "rs-l00-b07",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b07-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 203,
+  "title": "Bot stops at ready: killed by zombie",
+  "run": "48259709703",
+  "bot": "rs-l05-b00",
+  "lane": 5,
+  "snapshot": "race-48259709703/snapshot-prewall-rs-l05-b00-48259709703-race-48259709703-lane-5.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 203,
+  "title": "Bot stops at ready: killed by zombie",
+  "run": "48258574611",
+  "bot": "rs-l00-b05",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b05-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 186,
+  "title": "Bot stops at ready: no progress in escape",
+  "run": "48259709703",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48259709703/snapshot-prewall-rs-l00-b00-48259709703-race-48259709703-lane-0.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 186,
+  "title": "Bot stops at ready: no progress in escape",
+  "run": "48258574611",
+  "bot": "rs-l00-b03",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b03-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 217,
+  "title": "Bot stops at rods_7: killed by blaze (onfire)",
+  "run": "48259709703",
+  "bot": "rs-l03-b00",
+  "lane": 3,
+  "snapshot": "race-48259709703/snapshot-prewall-rs-l03-b00-48259709703-race-48259709703-lane-3.tar.zst",
+  "task": "eat"
+ },
+ {
+  "issue": 217,
+  "title": "Bot stops at rods_7: killed by blaze (onfire)",
+  "run": "48225714969",
+  "bot": "rs-l02-b00",
+  "lane": 2,
+  "snapshot": "race-48225714969/snapshot-prewall-rs-l02-b00-48225714969-race-48225714969-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 169,
+  "title": "Bot stops at gear: the cap in stairs",
+  "run": "48258574611",
+  "bot": "rs-l00-b09",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b09-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 169,
+  "title": "Bot stops at gear: the cap in stairs",
+  "run": "48169953347",
+  "bot": "rs-l00-b01",
+  "lane": 0,
+  "snapshot": "race-48169953347/snapshot-prewall-rs-l00-b01-48169953347-race-48169953347-lane-0.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 270,
+  "title": "Bot stops at fortress: the cap in stairs",
+  "run": "48258574611",
+  "bot": "rs-l02-b13",
+  "lane": 2,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l02-b13-48258574611-race-48258574611-lane-2.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 270,
+  "title": "Bot stops at fortress: the cap in stairs",
+  "run": "48222665856",
+  "bot": "rs-l03-b09",
+  "lane": 3,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l03-b09-48222665856-race-48222665856-lane-3.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 235,
+  "title": "Bot stops at ready: the cap in explore",
+  "run": "48258574611",
+  "bot": "rs-l00-b02",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b02-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 235,
+  "title": "Bot stops at ready: the cap in explore",
+  "run": "48225916816",
+  "bot": "rs-l01-b01",
+  "lane": 1,
+  "snapshot": "race-48225916816/snapshot-prewall-rs-l01-b01-48225916816-race-48225916816-lane-1.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 171,
+  "title": "Bot stops at gear: killed by zombie",
+  "run": "48258574611",
+  "bot": "rs-l02-b06",
+  "lane": 2,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l02-b06-48258574611-race-48258574611-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 171,
+  "title": "Bot stops at gear: killed by zombie",
+  "run": "48222665856",
+  "bot": "rs-l02-b11",
+  "lane": 2,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l02-b11-48222665856-race-48222665856-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 206,
+  "title": "Bot stops at gear: no progress in defend",
+  "run": "48258574611",
+  "bot": "rs-l00-b01",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b01-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 206,
+  "title": "Bot stops at gear: no progress in defend",
+  "run": "48222665856",
+  "bot": "rs-l04-b11",
+  "lane": 4,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l04-b11-48222665856-race-48222665856-lane-4.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 175,
+  "title": "Bot stops at ready: killed by skeleton (arrow)",
+  "run": "48258574611",
+  "bot": "rs-l02-b12",
+  "lane": 2,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l02-b12-48258574611-race-48258574611-lane-2.tar.zst",
+  "task": "hunt"
+ },
+ {
+  "issue": 175,
+  "title": "Bot stops at ready: killed by skeleton (arrow)",
+  "run": "48249305466",
+  "bot": "rs-l05-b00",
+  "lane": 5,
+  "snapshot": "race-48249305466/snapshot-prewall-rs-l05-b00-48249305466-race-48249305466-lane-5.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 168,
+  "title": "Bot stops at gear: killed by skeleton (arrow)",
+  "run": "48258574611",
+  "bot": "rs-l04-b12",
+  "lane": 4,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l04-b12-48258574611-race-48258574611-lane-4.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 168,
+  "title": "Bot stops at gear: killed by skeleton (arrow)",
+  "run": "48222665856",
+  "bot": "rs-l02-b06",
+  "lane": 2,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l02-b06-48222665856-race-48222665856-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 179,
+  "title": "Bot stops at log: no progress in explore",
+  "run": "48258574611",
+  "bot": "rs-l03-b09",
+  "lane": 3,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l03-b09-48258574611-race-48258574611-lane-3.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 274,
+  "title": "Bot stops at ready: the cap in dig",
+  "run": "48258574611",
+  "bot": "rs-l01-b01",
+  "lane": 1,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l01-b01-48258574611-race-48258574611-lane-1.tar.zst",
+  "task": "dig"
+ },
+ {
+  "issue": 176,
+  "title": "Bot stops at ready: drowned",
+  "run": "48258574611",
+  "bot": "rs-l04-b05",
+  "lane": 4,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l04-b05-48258574611-race-48258574611-lane-4.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 176,
+  "title": "Bot stops at ready: drowned",
+  "run": "48251801236",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48251801236/snapshot-prewall-rs-l00-b00-48251801236-race-48251801236-lane-0.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 248,
+  "title": "Bot stops at ready: no progress in defend",
+  "run": "48258574611",
+  "bot": "rs-l06-b02",
+  "lane": 6,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l06-b02-48258574611-race-48258574611-lane-6.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 248,
+  "title": "Bot stops at ready: no progress in defend",
+  "run": "48222665856",
+  "bot": "rs-l04-b05",
+  "lane": 4,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l04-b05-48222665856-race-48222665856-lane-4.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 292,
+  "title": "Bot stops at gear: the cap in craft",
+  "run": "48258574611",
+  "bot": "rs-l07-b00",
+  "lane": 7,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l07-b00-48258574611-race-48258574611-lane-7.tar.zst",
+  "task": "craft"
+ },
+ {
+  "issue": 178,
+  "title": "Bot stops at gear: killed by creeper (explosion)",
+  "run": "48258574611",
+  "bot": "rs-l01-b00",
+  "lane": 1,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l01-b00-48258574611-race-48258574611-lane-1.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 178,
+  "title": "Bot stops at gear: killed by creeper (explosion)",
+  "run": "48222665856",
+  "bot": "rs-l02-b02",
+  "lane": 2,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l02-b02-48222665856-race-48222665856-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 247,
+  "title": "Bot stops at gear: no progress in dig",
+  "run": "48258574611",
+  "bot": "rs-l01-b05",
+  "lane": 1,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l01-b05-48258574611-race-48258574611-lane-1.tar.zst",
+  "task": "dig"
+ },
+ {
+  "issue": 173,
+  "title": "Bot stops at gear: no progress in idle",
+  "run": "48258574611",
+  "bot": "rs-l06-b13",
+  "lane": 6,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l06-b13-48258574611-race-48258574611-lane-6.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 173,
+  "title": "Bot stops at gear: no progress in idle",
+  "run": "48225916816",
+  "bot": "rs-l00-b02",
+  "lane": 0,
+  "snapshot": "race-48225916816/snapshot-prewall-rs-l00-b02-48225916816-race-48225916816-lane-0.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 276,
+  "title": "Bot stops at gear: no progress in smelt",
+  "run": "48258574611",
+  "bot": "rs-l00-b10",
+  "lane": 0,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l00-b10-48258574611-race-48258574611-lane-0.tar.zst",
+  "task": "smelt"
+ },
+ {
+  "issue": 202,
+  "title": "Bot stops at gear: no progress in stairs",
+  "run": "48258574611",
+  "bot": "rs-l05-b04",
+  "lane": 5,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l05-b04-48258574611-race-48258574611-lane-5.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 202,
+  "title": "Bot stops at gear: no progress in stairs",
+  "run": "48222665856",
+  "bot": "rs-l03-b10",
+  "lane": 3,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l03-b10-48222665856-race-48222665856-lane-3.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 174,
+  "title": "Bot stops at log: no progress in idle",
+  "run": "48258574611",
+  "bot": "rs-l03-b06",
+  "lane": 3,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l03-b06-48258574611-race-48258574611-lane-3.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 234,
+  "title": "Bot stops at ready: the cap in escape",
+  "run": "48258574611",
+  "bot": "rs-l05-b12",
+  "lane": 5,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l05-b12-48258574611-race-48258574611-lane-5.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 234,
+  "title": "Bot stops at ready: the cap in escape",
+  "run": "48169953347",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48169953347/snapshot-prewall-rs-l00-b00-48169953347-race-48169953347-lane-0.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 208,
+  "title": "Bot stops at ready: the cap in walk-to-log",
+  "run": "48258574611",
+  "bot": "rs-l03-b01",
+  "lane": 3,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l03-b01-48258574611-race-48258574611-lane-3.tar.zst",
+  "task": "walk-to-log"
+ },
+ {
+  "issue": 200,
+  "title": "Bot stops at ready: killed by creeper (explosion)",
+  "run": "48258574611",
+  "bot": "rs-l01-b04",
+  "lane": 1,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l01-b04-48258574611-race-48258574611-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 200,
+  "title": "Bot stops at ready: killed by creeper (explosion)",
+  "run": "48251801236",
+  "bot": "rs-l01-b01",
+  "lane": 1,
+  "snapshot": "race-48251801236/snapshot-prewall-rs-l01-b01-48251801236-race-48251801236-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 226,
+  "title": "Bot stops at ready: died of inwall",
+  "run": "48258574611",
+  "bot": "rs-l07-b07",
+  "lane": 7,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l07-b07-48258574611-race-48258574611-lane-7.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 226,
+  "title": "Bot stops at ready: died of inwall",
+  "run": "48222665856",
+  "bot": "rs-l03-b12",
+  "lane": 3,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l03-b12-48222665856-race-48222665856-lane-3.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 279,
+  "title": "Bot stops at ready: died of fell.accident.generic",
+  "run": "48258574611",
+  "bot": "rs-l01-b08",
+  "lane": 1,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l01-b08-48258574611-race-48258574611-lane-1.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 188,
+  "title": "Bot stops at ready: no progress in stairs",
+  "run": "48258574611",
+  "bot": "rs-l06-b00",
+  "lane": 6,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l06-b00-48258574611-race-48258574611-lane-6.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 188,
+  "title": "Bot stops at ready: no progress in stairs",
+  "run": "48234718738",
+  "bot": "rs-l03-b00",
+  "lane": 3,
+  "snapshot": "race-48234718738/snapshot-prewall-rs-l03-b00-48234718738-race-48234718738-lane-3.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 280,
+  "title": "Bot stops at stone_pickaxe: killed by zombie",
+  "run": "48258574611",
+  "bot": "rs-l07-b10",
+  "lane": 7,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l07-b10-48258574611-race-48258574611-lane-7.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 280,
+  "title": "Bot stops at stone_pickaxe: killed by zombie",
+  "run": "48222665856",
+  "bot": "rs-l02-b00",
+  "lane": 2,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l02-b00-48222665856-race-48222665856-lane-2.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 197,
+  "title": "Bot stops at stone_pickaxe: no progress in idle",
+  "run": "48258574611",
+  "bot": "rs-l03-b08",
+  "lane": 3,
+  "snapshot": "race-48258574611/snapshot-prewall-rs-l03-b08-48258574611-race-48258574611-lane-3.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 294,
+  "title": "Bot stops at ready: killed by spider",
+  "run": "48257473220",
+  "bot": "rs-l01-b01",
+  "lane": 1,
+  "snapshot": "race-48257473220/snapshot-prewall-rs-l01-b01-48257473220-race-48257473220-lane-1.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 294,
+  "title": "Bot stops at ready: killed by spider",
+  "run": "48222665856",
+  "bot": "rs-l03-b07",
+  "lane": 3,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l03-b07-48222665856-race-48222665856-lane-3.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 218,
+  "title": "Bot stops at rods_7: no progress in idle",
+  "run": "48244483685",
+  "bot": "rs-l03-b00",
+  "lane": 3,
+  "snapshot": "race-48244483685/snapshot-prewall-rs-l03-b00-48244483685-race-48244483685-lane-3.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 218,
+  "title": "Bot stops at rods_7: no progress in idle",
+  "run": "48235969705",
+  "bot": "rs-l05-b00",
+  "lane": 5,
+  "snapshot": "race-48235969705/snapshot-prewall-rs-l05-b00-48235969705-race-48235969705-lane-5.tar.zst",
+  "task": "idle"
+ },
+ {
+  "issue": 229,
+  "title": "Bot stops at spawner: killed by wither_skeleton",
+  "run": "48234718738",
+  "bot": "rs-l01-b00",
+  "lane": 1,
+  "snapshot": "race-48234718738/snapshot-prewall-rs-l01-b00-48234718738-race-48234718738-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 264,
+  "title": "Bot stops at fortress: died in lava",
+  "run": "48226921427",
+  "bot": "rs-l01-b03",
+  "lane": 1,
+  "snapshot": "race-48226921427/snapshot-prewall-rs-l01-b03-48226921427-race-48226921427-lane-1.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 264,
+  "title": "Bot stops at fortress: died in lava",
+  "run": "48225714969",
+  "bot": "rs-l04-b00",
+  "lane": 4,
+  "snapshot": "race-48225714969/snapshot-prewall-rs-l04-b00-48225714969-race-48225714969-lane-4.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 241,
+  "title": "Bot stops at fortress: killed by magma_cube",
+  "run": "48226921427",
+  "bot": "rs-l00-b02",
+  "lane": 0,
+  "snapshot": "race-48226921427/snapshot-prewall-rs-l00-b02-48226921427-race-48226921427-lane-0.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 241,
+  "title": "Bot stops at fortress: killed by magma_cube",
+  "run": "48226917751",
+  "bot": "rs-l01-b01",
+  "lane": 1,
+  "snapshot": "race-48226917751/snapshot-prewall-rs-l01-b01-48226917751-race-48226917751-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 230,
+  "title": "Bot stops at spawner: no progress in stairs",
+  "run": "48226917751",
+  "bot": "rs-l01-b00",
+  "lane": 1,
+  "snapshot": "race-48226917751/snapshot-prewall-rs-l01-b00-48226917751-race-48226917751-lane-1.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 219,
+  "title": "Bot stops at rods_7: killed by blaze (fireball)",
+  "run": "48225714969",
+  "bot": "rs-l00-b00",
+  "lane": 0,
+  "snapshot": "race-48225714969/snapshot-prewall-rs-l00-b00-48225714969-race-48225714969-lane-0.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 219,
+  "title": "Bot stops at rods_7: killed by blaze (fireball)",
+  "run": "48222665856",
+  "bot": "rs-l01-b10",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b10-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 221,
+  "title": "Bot stops at fortress: killed by piglin",
+  "run": "48225714969",
+  "bot": "rs-l05-b00",
+  "lane": 5,
+  "snapshot": "race-48225714969/snapshot-prewall-rs-l05-b00-48225714969-race-48225714969-lane-5.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 221,
+  "title": "Bot stops at fortress: killed by piglin",
+  "run": "48222665856",
+  "bot": "rs-l01-b11",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b11-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 312,
+  "title": "Bot stops at fortress: killed by hoglin",
+  "run": "48224302265",
+  "bot": "rs-l06-b00",
+  "lane": 6,
+  "snapshot": "race-48224302265/snapshot-prewall-rs-l06-b00-48224302265-race-48224302265-lane-6.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 312,
+  "title": "Bot stops at fortress: killed by hoglin",
+  "run": "48222665856",
+  "bot": "rs-l00-b07",
+  "lane": 0,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l00-b07-48222665856-race-48222665856-lane-0.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 310,
+  "title": "Bot stops at gear: died in lava",
+  "run": "48222665856",
+  "bot": "rs-l01-b05",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b05-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 201,
+  "title": "Bot stops at ready: killed by warden (sonic_boom)",
+  "run": "48222665856",
+  "bot": "rs-l02-b01",
+  "lane": 2,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l02-b01-48222665856-race-48222665856-lane-2.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 302,
+  "title": "Bot stops at fortress: killed by piglin (arrow)",
+  "run": "48222665856",
+  "bot": "rs-l01-b04",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b04-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 205,
+  "title": "Bot stops at gear: died of inwall",
+  "run": "48222665856",
+  "bot": "rs-l03-b01",
+  "lane": 3,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l03-b01-48222665856-race-48222665856-lane-3.tar.zst",
+  "task": "escape"
+ },
+ {
+  "issue": 293,
+  "title": "Bot stops at gear: died of fell.accident.generic",
+  "run": "48222665856",
+  "bot": "rs-l01-b09",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b09-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 305,
+  "title": "Bot stops at gear: no progress in explore",
+  "run": "48222665856",
+  "bot": "rs-l01-b00",
+  "lane": 1,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l01-b00-48222665856-race-48222665856-lane-1.tar.zst",
+  "task": "explore"
+ },
+ {
+  "issue": 259,
+  "title": "Bot stops at nether: no progress in stairs",
+  "run": "48222665856",
+  "bot": "rs-l05-b02",
+  "lane": 5,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l05-b02-48222665856-race-48222665856-lane-5.tar.zst",
+  "task": "stairs"
+ },
+ {
+  "issue": 209,
+  "title": "Bot stops at ready: killed by cave_spider",
+  "run": "48222665856",
+  "bot": "rs-l04-b10",
+  "lane": 4,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l04-b10-48222665856-race-48222665856-lane-4.tar.zst",
+  "task": "defend"
+ },
+ {
+  "issue": 313,
+  "title": "Bot stops at spawner: the cap in stairs",
+  "run": "48222665856",
+  "bot": "rs-l00-b13",
+  "lane": 0,
+  "snapshot": "race-48222665856/snapshot-prewall-rs-l00-b13-48222665856-race-48222665856-lane-0.tar.zst",
+  "task": "stairs"
+ }
+]
