@@ -305,3 +305,26 @@ fn a_full_pack_swaps_the_pockets_block_in_by_its_number_key() {
     );
     assert!(swapped, "{all:#?}");
 }
+
+/// The leave walk over (the endermen leg begun) and the spawner still 6 off: hurt again with a
+/// blaze in range, a second pocket goes up (lane 0 of race 48235950907 burned at 4.3 health with
+/// none).
+#[test]
+fn a_hurt_bot_walls_in_again_after_the_leave_walk_by_the_spawner() {
+    let mut w = by_the_spawner();
+    w.player.health = Some(4.0);
+    // Fed (no meal first: past the leave walk the heal-eat hold is over).
+    w.player.food = Some(20);
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 40));
+    w.held = 0;
+    with_a_blaze(&mut w);
+    let mut p = race_plan();
+    p.ender.left = true;
+    run_acting(&mut w, &mut p, 0..12);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("heal pocket: begun (1 in the run)")),
+        "{all:#?}"
+    );
+}

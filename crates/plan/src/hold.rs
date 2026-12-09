@@ -88,6 +88,20 @@ pub fn toward_where(w: &World, wanted: &dyn Fn(ItemKind, Option<u32>) -> bool) -
     };
     // In the main inventory: a swap through the cursor into the hotbar's last slot.
     let source = (9i16..=35).find(|s| at(*s));
+    // fx-late (blaze defend): with no main slot free and nothing on the cursor, a number-key swap
+    // into the selected hotbar slot, one click and no cursor: the cursor's swap had nowhere to put
+    // the hand's stack down, and the meal and the sword traded places on the cursor 41 times in
+    // lane 4 of race 48235950907, 100 ticks stuck each, the sword not in hand at a blaze in touch.
+    if w.inventory.carried.is_none()
+        && let Some(s) = source
+        && (9i16..=35).all(|m| w.inventory.slots.contains_key(&m))
+    {
+        return Hold::Act(Act::Click {
+            slot: s,
+            button: i8::try_from(w.held).unwrap_or(0),
+            mode: 2,
+        });
+    }
     match (w.inventory.carried, source) {
         (Some((k, _)), _) if wanted(k, w.inventory.carried_potion) => click(SWAP_SLOT),
         (Some(_), _) => match (
@@ -110,6 +124,36 @@ pub fn toward_where(w: &World, wanted: &dyn Fn(ItemKind, Option<u32>) -> bool) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// fx-late (blaze defend): every main slot full, nothing on the cursor, the sword in slot 20:
+    /// a number-key swap into the selected hotbar slot, no cursor.
+    #[test]
+    fn a_full_pack_takes_the_item_by_its_number_key() {
+        let mut w = World::new();
+        for s in 9i16..=44 {
+            w.inventory.slots.insert(s, (ItemKind::Cobblestone, 64));
+        }
+        w.inventory.slots.insert(20, (ItemKind::IronSword, 1));
+        w.held = 3;
+        assert_eq!(
+            toward(&w, ItemKind::IronSword),
+            Hold::Act(Act::Click {
+                slot: 20,
+                button: 3,
+                mode: 2
+            })
+        );
+        // A main slot free: the cursor's swap, as before.
+        w.inventory.slots.remove(&12);
+        assert_eq!(
+            toward(&w, ItemKind::IronSword),
+            Hold::Act(Act::Click {
+                slot: 20,
+                button: 0,
+                mode: 0
+            })
+        );
+    }
 
     /// Blaze wall 13: every main slot full, a pickaxe left on the cursor, the bucket in slot 34:
     /// the bucket's own slot is clicked (a swap onto the cursor), never `Missing`.
