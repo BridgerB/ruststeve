@@ -4,6 +4,7 @@
 //! every 50 ms, records every run when asked, and ends with an `Ending`.
 
 pub mod captured;
+pub mod case;
 pub mod devstart;
 pub mod evidence;
 pub mod landings;
@@ -115,6 +116,12 @@ pub struct Opts {
     /// a failure's case must stop again where the bot stopped.
     pub resume: Option<Resume>,
     // <<< exact resume
+    // >>> prewall (repro-snap)
+    /// The lane's rolling capture number, shared by its bots: the first to play past the next
+    /// `ROLL_EVERY_TICKS` raises it, and every bot sends its state (`SnapKind::Rolling`) on its
+    /// next turn, so one lane's captures are of one moment. `None` takes none.
+    pub roll: Option<std::sync::Arc<std::sync::atomic::AtomicU64>>,
+    // <<< prewall
 }
 
 // >>> exact resume (repro-snap)
@@ -208,7 +215,25 @@ pub enum SnapKind {
     /// which from spawn come to about one bot a race.
     Armed,
     // <<< 76
+    // >>> prewall (repro-snap)
+    /// The lane's rolling capture number `n` (`ROLL_EVERY_TICKS`): every bot's state, with one
+    /// world copy for the lane, kept a short while for a prewall snapshot.
+    Rolling(u64),
+    /// The run ended `NoProgress` or in a death: its state at the stop, for the
+    /// race to pick the rolling capture from before the wall (`prewall-<bot>`).
+    Ended,
+    // <<< prewall
 }
+
+// >>> prewall (repro-snap)
+/// Ticks between a lane's rolling captures: two game minutes, the progress files' interval.
+/// A bot's prewall snapshot is the newest capture `PREWALL_LEAD_TICKS` or more before its stop,
+/// so it lies 1,200 to 3,600 ticks before it: one to three game minutes, before the wall and
+/// near enough that the same wall is ahead (the stage snapshot could be tens of thousands of
+/// ticks back, from another bot: plan "every bot-failure issue becomes a reproducible case").
+pub const ROLL_EVERY_TICKS: u64 = PROGRESS_EVERY_TICKS;
+pub const PREWALL_LEAD_TICKS: u64 = 1200;
+// <<< prewall
 
 // >>> 76 (bow-mobs wall 21)
 /// Arrows held, with a bow, for the armed snapshot. One: in ten races of Dec 3 (140 bots from
@@ -581,6 +606,7 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         eyes,
         seed: lane_seed,
         resume,
+        roll,
     } = opts;
     let (addr, conn) = match model {
         Some(sim) => ("model".to_owned(), model::connect(*sim)),
@@ -711,6 +737,9 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         p.spikes.geography = end_spikes("config/end.toml");
     }
     // <<< E4
+    // The first plan checkpoint at the first planner step (repro-case): a resumed run's plan is
+    // on record from its start.
+    let mut next_plan_checkpoint: u64 = 0;
     // A resumed planner's events were the snapshot run's: only those after it are this run's.
     let mut plan_seen: u64 = planner.as_ref().map_or(0, |p| p.event_count);
     let mut aim_met_at: Option<u64> = None;
@@ -778,6 +807,7 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     };
 
     let mut deaths: u32 = 0;
+    let mut roll_sent: u64 = 0; // prewall (repro-snap): the last rolling capture sent
     let mut snapshot_at_sent = false;
     let mut armed_sent = false;
     let ending = 'run: loop {
@@ -855,6 +885,34 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
                 &progressed,
             ));
         }
+        // >>> prewall (repro-snap): the lane's rolling capture, raised by whichever bot of the
+        // lane plays past the next interval first, and sent by every bot once a capture.
+        if let (Some(r), Some(tx), Some(_)) = (roll.as_ref(), on_stage.as_ref(), play_since)
+            && run.world.body.is_some()
+        {
+            let played = run
+                .world
+                .session
+                .server_ticks
+                .saturating_sub(stats.play_ticks_from);
+            r.fetch_max(
+                played / ROLL_EVERY_TICKS,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            let n = r.load(std::sync::atomic::Ordering::Relaxed);
+            if n > roll_sent {
+                roll_sent = n;
+                let _ = tx.send(StageUp::now(
+                    &name,
+                    run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+                    &run.world,
+                    SnapKind::Rolling(n),
+                    planner.as_ref(),
+                    &progressed,
+                ));
+            }
+        }
+        // <<< prewall
         if let (Some(cap), Some(_)) = (cap_ticks, play_since)
             && run
                 .world
@@ -977,6 +1035,22 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
                     if let Some(h) = run.world.player.health {
                         min_health_in_script =
                             Some(min_health_in_script.map_or(h, |m: f32| m.min(h)));
+                    }
+                }
+                // The planner whole before this step, once a checkpoint's ticks (repro-case): a
+                // fold to here and this plan make the same decisions again (`replay case`).
+                let ticks_now = run.world.session.server_ticks;
+                if ticks_now >= next_plan_checkpoint
+                    && let Some(r) = &mut run.recorder
+                {
+                    next_plan_checkpoint = (ticks_now / CHECKPOINT_TICKS + 1) * CHECKPOINT_TICKS;
+                    if let Err(err) = r.write(&Record::PlanCheckpoint {
+                        event_index: run.events,
+                        server_ticks: ticks_now,
+                        plan: Box::new(p.clone()),
+                        last_controls,
+                    }) {
+                        eprintln!("bot {name}: plan checkpoint: {err}");
                     }
                 }
                 let t0 = Instant::now();
@@ -1208,6 +1282,27 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
             };
         }
     };
+    // >>> prewall (repro-snap): a stop that is a failure's tells the race, which keeps the
+    // rolling capture from before it as this bot's prewall snapshot. A cap only when the bot was
+    // stalled at it (`PREWALL_LEAD_TICKS` or more without progress): the bot-failure signatures
+    // end at the cap too (race 48149478266: 8 of 8), but a bot still progressing at the race's
+    // limit is no wall, and in a wide race most bots end at it (a world upload each, on a token
+    // of 1,000 requests an hour for the repository).
+    let stalled = progressed.idle(run.world.session.server_ticks) >= PREWALL_LEAD_TICKS;
+    if let Some(tx) = on_stage.as_ref()
+        && (matches!(ending, Ending::NoProgress { .. } | Ending::Death { .. })
+            || (matches!(ending, Ending::Cap) && stalled))
+    {
+        let _ = tx.send(StageUp::now(
+            &name,
+            run.world.stage_reached.unwrap_or(world::Stage::InWorld),
+            &run.world,
+            SnapKind::Ended,
+            planner.as_ref(),
+            &progressed,
+        ));
+    }
+    // <<< prewall
     // The last evidence is whole on disk before the run's end writes the same files.
     if let Some(h) = evidence_writer.take()
         && h.join().is_err()

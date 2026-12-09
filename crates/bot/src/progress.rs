@@ -183,6 +183,11 @@ impl Progress {
     pub fn idle(&self, tick: u64) -> u64 {
         self.last.map_or(0, |s| tick.saturating_sub(s))
     }
+
+    /// The tick of the last progress, if any (a stall began there: the prewall's stop).
+    pub fn last(&self) -> Option<u64> {
+        self.last
+    }
 }
 
 /// The items `config/goals.toml`'s rows name (needs, provides, holds, wants), each with the most

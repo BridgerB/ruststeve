@@ -50,6 +50,8 @@ path = "src/bin/memkinds.rs"
 # <<< barter
 
 [dependencies]
+# `replay case` cuts a `bot::case` (repro-case): the case format and its runner live with the bot.
+bot = { path = "../bot" }
 data = { path = "../data" }
 physics = { path = "../physics" }
 plan = { path = "../plan" }
@@ -62,3 +64,4 @@ world = { path = "../world" }
 
 [dev-dependencies]
 memory = { path = "../memory" }
+sim = { path = "../sim" }

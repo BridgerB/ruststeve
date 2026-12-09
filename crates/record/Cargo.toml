@@ -9,6 +9,8 @@ description = "Recordings: MessagePack with named fields in zstd, commit-pinned 
 [dependencies]
 data = { path = "../data" }
 physics = { path = "../physics" }
+# The planner's checkpoint (repro-case): the bot's own decisions replay from a recording.
+plan = { path = "../plan" }
 protocol = { path = "../protocol" }
 rmp-serde = "1"
 serde = { version = "1", features = ["derive", "rc"] }
