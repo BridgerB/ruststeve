@@ -775,13 +775,39 @@ fn weapons(w: &World) -> Vec<(i16, ItemKind, f64, i32)> {
 }
 
 /// The weapon to strike with: the hardest-hitting with more than `min` uses left, the most
-/// worn of those first (a sword under `min` is switched at once). `None` with none.
+/// worn of those first (a sword under `min` is switched at once), the one in hand on a tie.
+/// `None` with none.
+///
+/// The hand on a tie: with two stone pickaxes of 131 uses (slots 35 and 44, 44 held) the lower
+/// slot won, its number-key swap traded the two like for like, and the next tick chose 35
+/// again; a swap every tick held the strike and the seal for 23,000 ticks (race 47953082320
+/// lane 0, enderman 53 at 2 off with 34 health, "breach: sealed ... Building" x39).
 pub fn weapon_slot(w: &World, min: i32) -> Option<i16> {
+    let held = 36 + i16::from(w.held);
     weapons(w)
         .into_iter()
         .filter(|(_, _, _, u)| *u > min)
-        .max_by(|a, b| a.2.total_cmp(&b.2).then(b.3.cmp(&a.3)).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| {
+            a.2.total_cmp(&b.2)
+                .then(b.3.cmp(&a.3))
+                .then((a.0 == held).cmp(&(b.0 == held)))
+                .then(b.0.cmp(&a.0))
+        })
         .map(|(s, _, _, _)| s)
+}
+
+/// Whether the weapon in hand is `weapon_slot`'s pick only by the tie to the hand: another slot
+/// holds one of like damage and uses (the swap-loop case of race 47953082320).
+pub fn weapon_tie_kept(w: &World, min: i32) -> bool {
+    let held = 36 + i16::from(w.held);
+    let all = weapons(w);
+    let Some(h) = all.iter().find(|x| x.0 == held && x.3 > min) else {
+        return false;
+    };
+    weapon_slot(w, min) == Some(held)
+        && all
+            .iter()
+            .any(|x| x.0 != held && x.2.total_cmp(&h.2).is_eq() && x.3 == h.3)
 }
 
 /// Uses left on every weapon held, summed.
@@ -849,6 +875,15 @@ pub const THROUGH_O: f64 = 0.8;
 /// key was let go, and the enderman's reach came within 0.23 of it, not 0.37 (P4's parity row
 /// e04, parity 45531046147).
 pub const HOLD_BACK: f64 = 0.1;
+
+/// Whether a cell of the mouth (M, two high) holds anything with collision: a seal not yet dug.
+pub fn mouth_shut(w: &World, b: &Burrow) -> bool {
+    b.mouth().iter().any(|c| {
+        w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+            .and_then(data::generated::shapes::collision)
+            .is_some_and(|k| k != data::types::Collision::Empty)
+    })
+}
 
 /// Between strikes, the body pressed back against B's back wall (facing it, sneaking: no stare
 /// at a wall), unless it is already `HOLD_BACK` behind B's middle or the wall is missing; else
@@ -1183,18 +1218,37 @@ impl Plan {
                 self.cut_task(tick, "breach");
                 return Some(self.row_breach(w, tick, &r, b, feet, &angry));
             }
-            // 3 and 4. strike and hold.
-            if !angry.is_empty() {
+            // 3 and 4. strike and hold. Not through a shut mouth: a seal that is over is dug open
+            // first from B (`pearls_task`'s reopen), so one at O comes into reach; B stays shut to
+            // it (two high). #213, race 48115458398 lane 3: enderman 14 stood at O behind the
+            // seal, the fight cut the reopen every tick, the line to its torso stayed shut, and
+            // park, seal and "calm" went round ten times over 16,000 ticks with no dig begun.
+            let reopen = feet == b.b && mouth_shut(w, &b);
+            if reopen && let Some(s) = angry.first() {
+                self.pearl_note(
+                    tick,
+                    "reopen first",
+                    "fight: the mouth reopened first".to_owned(),
+                    format!(
+                        "enderman {} angry {:.1} off with the seal over: dug open from B",
+                        s.id, s.dist
+                    ),
+                );
+            }
+            if !angry.is_empty() && !reopen {
                 self.cut_task(tick, "hold");
                 return Some(self.row_fight(w, tick, &r, b, feet, &angry));
             }
-            self.pearls.fight = None;
+            if !reopen {
+                self.pearls.fight = None;
+            }
             // An angry one beyond the fight's 64, ticking or frozen, is present too: in B,
             // never in M (P4's closed loop stood in M with an angry frozen one 80 off; the real
             // server hit M 4 times in 6).
-            if let Some(s) = endermen::endermen(w)
-                .into_iter()
-                .find(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
+            if !reopen
+                && let Some(s) = endermen::endermen(w)
+                    .into_iter()
+                    .find(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
             {
                 self.cut_task(tick, "hold");
                 self.row(tick, "hold", || {
@@ -1817,6 +1871,14 @@ impl Plan {
             }
             return look(yaw, pitch);
         };
+        if weapon_tie_kept(w, r.weapon_min_uses) {
+            self.pearl_note_once(
+                tick,
+                &format!("tie {id}"),
+                "weapon tie: the one in hand kept".to_owned(),
+                format!("a like weapon in another slot; no swap (fight with enderman {id})"),
+            );
+        }
         if let Some(a) = hold_slot(w, slot) {
             if self.acts.is_empty() {
                 self.acts.push(a);

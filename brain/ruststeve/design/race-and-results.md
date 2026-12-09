@@ -5,8 +5,8 @@ type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
 aliases: [food line, FoodCounts, stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
-lastUpdated: 2026-12-06
-verifiedAgainst: ruststeve@41a237d1 clojurecraft@be85a92
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@249909d6 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
   - "ruststeve:crates/bot/src/lib.rs#pub fn run(opts: Opts) -> Result<Outcome, String> {"
@@ -96,7 +96,7 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 - Revive: `world::Act::Respawn` sends `client_command` 0 and clears the death; `Plan::revived` drops the task in hand and notes "died (…) and respawned".
 
 ## Snapshots and the frontier ([[one-bot-first]])
-- `race` takes a snapshot the first time any bot in a lane reaches a stage above the lane's floor (the start's stage, or a resumed snapshot's): `save-all flush`, the server's `world/` copied to `<out>/snapshots/<stage>/` with `memory.rsw` (the bot's memory, `results::snapshot::write_memory`), `eyes.rsw` (the plan's eyes state, issue 19c, [[eyes-of-ender]]; a resume without it starts with no lines) and `snap.toml` (stage, bot, offline UUID, position, dimension, commit). Publish steps add each as a release asset `snapshot-<stage>-<run>-<lane>.tar.zst`.
+- `race` takes a snapshot the first time any bot in a lane reaches a stage above the lane's floor (the start's stage, or a resumed snapshot's): `save-all flush`, the server's `world/` copied to `<out>/snapshots/<stage>/` with `memory.rsw` (the bot's memory, `results::snapshot::write_memory`), `eyes.rsw` (the plan's eyes state, issue 19c, [[eyes-of-ender]]; a resume without it starts with no lines) `plan.rsw`, `progress.rsw` and `world.rsw` (the bot's whole state, for an exact resume: [[one-bot-first]]) and `snap.toml` (stage, bot, offline UUID, position, dimension, commit, tick, lane and loot seeds). Publish steps add each as a release asset `snapshot-<stage>-<run>-<lane>.tar.zst`.
 - `race.yml -f snapshot=frontier` (or `<tag>/<asset>`) restores it: the world unpacked into the server's before it starts, the snapshot bot's `players/data/<uuid>.dat` (26.1.2's place for it, not the older `playerdata/`) copied to every bot's own offline UUID (`results offline-uuid`), `--memory` seeding each bot; the `snapshot` start gives nothing more. `config/frontier.toml` names the furthest snapshot.
 - **Each lane its own loot rolls**: vanilla loot draws from per-world random sequences kept in the world, so lanes restored from one snapshot would roll alike. race.yml resets `minecraft:entities/enderman` (issue 18, pearls-hunt wall 4) and `minecraft:gameplay/piglin_bartering` (issue 82, `docs/problems/barter.md` wall 1) to a seed from the run and the lane with `random reset`, failing the lane when the reply is not "Reset random sequence".
 - **Snapshots that are not a stage's** (`bot::SnapKind`): `race --snapshot-at <ticks>` (race.yml `snapshot_at`) copies the world and the memory of the first bot of the lane to have played that long, a bot ending `NoProgress` leaves one of where it stood, and the first bot of the lane to hold a bow and `bot::ARMED_ARROWS` (1) arrow leaves one of that moment (issue 76, bow-mobs wall 21: a real start for the bow's fights, which from spawn come to about one bot a race). Their directory and asset are `at-<ticks>`, `stuck-<bot>` and `armed-<bot>`, `snap.toml` begins `kind = "at"`, `kind = "stuck"` or `kind = "armed"`, and the frontier refuses both; resume one with `-f start=snapshot -f snapshot=race-<id>/<asset>`.

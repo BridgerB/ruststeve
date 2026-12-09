@@ -5,8 +5,8 @@ type: reference
 tags: [plan, pearls, endermen, burrow, combat, rules]
 aliases: [burrow, pearls hunt, provoke, pearls_task, pearls_step, keep_off_except, B M O]
 status: draft
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@f877f0b
+lastUpdated: 2026-12-08
+verifiedAgainst: ruststeve@6ceda1a2
 sourceRefs:
   - "ruststeve:crates/plan/src/burrow.rs#pub fn site_avoiding("
   - "ruststeve:crates/plan/src/burrow.rs#pub fn missing(w: &World, b: &Burrow) -> Vec<[i32; 3]> {"
@@ -51,6 +51,8 @@ In the way home (issue 19d, [[way-home]]) the hunt runs on as the top-up: `pearl
 - **Moves and safety** (races 45578610032 to 45588764709): the hunt point first: with `hunt_point_seen` (gen-g4, docs/problems/seeds.md wall 3) the known forest column with the most warped signs less basalt signs (`seen_hunt_point`), else the config's typecraft [490, 5]; a site that has had a kill moves after 4,800 quiet ticks (9,600 with none), 48+ blocks (new ticking chunks, new spawns) to the place with the most endermen seen, no delta ground within 16, within 96 of the hunt point, no piglin in sight within 24; three failed walks drop a place. Out of the burrow, a magma cube within 3 or a piglin within 12 seals a pocket where the bot stands (held until none within 8 or 16); a magma cube is never a foe in the hunt, hit or not (`defend::foe_except`). Race 45588764709 lane 1 lost 10.2 health to two piglins at a restock: the reason.
 - **Provoke distances and the run home**: from O no target nearer than 20, from the near look-out none nearer than 30, none past 36 anywhere; the run home from off the line goes to O at a run (no sneak) and turns for B within 0.8 of O (race 45615781100 lane 3 sneaked to within 0.2 of O and M, over 40 ticks, and was hit at M).
 
+- **The weapon on a tie and the stale click** (#213, race 47953082320 lane 0): `weapon_slot` keeps the one in hand when another slot holds a weapon of like damage and uses (noted "weapon tie: the one in hand kept"); a number-key swap of two stone pickaxes of 131 uses drew no reply, `w.click` stayed pending, and no strike, hold or seal block went out for 23,000 ticks with an angry enderman at the mouth. `Plan::click_watch` resyncs window 0 after a click is unanswered `CLICK_STALE_TICKS` (200), noted "resync an unanswered click".
+- **The mouth reopened before the fight** (#213, race 48115458398 lane 3; [docs/problems/pearls-standoff.md](../../../docs/problems/pearls-standoff.md)): in B with the mouth shut after a seal is over, the fight row and the angry hold wait and `pearls_task`'s reopen digs first (`mouth_shut`, noted "fight: the mouth reopened first"); the fight had cut the reopen every tick, and park, seal and "calm" went round ten times with an enderman at O behind the seal.
 - **The junk drop in the hunt** (fx-late, #239): `pearls_step` is a held step that calls `pearls_task` (and through it the base's crafts) itself, so `Plan::equip`, which `nether_task` runs first, never ran in the hunt. The pearls_6 relay snapshot's full pack (clay balls and moss) stayed full to the cap, and every plank craft of the wood picks failed StaleWindow. The step now runs `equip` before the hunt's task and stands that tick when it acted; the ledger counts it: `hunt: equip acted (<n> in the run)` at the first and every tenth.
 
 ## Limits

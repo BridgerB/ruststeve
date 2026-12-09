@@ -23,10 +23,44 @@ pub struct Snap {
     pub lane: u32,
     pub pos: [f64; 3],
     pub dimension: String,
+    // >>> exact resume (repro-snap)
+    /// The tick seeds' state at the snapshot (`World::seed`), for an exact resume to draw on
+    /// from; as text, since a u64 can pass TOML's i64. None before repro-snap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tick_seed: Option<String>,
+    /// The bot's lane seed (`plan::lane_seed::derive`), its first tick seed: the record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane_seed: Option<String>,
+    /// The seed the lane's loot sequences were reset to (race.yml "Each lane its own loot
+    /// rolls"). The sequences' state then is in the world copy's `random_sequences.dat`, so an
+    /// exact resume leaves them unreset; this is the record of where they began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_seed: Option<i64>,
+    /// Whether `plan.rsw`, `progress.rsw` and `world.rsw` were written beside the memory: the
+    /// snapshot can be resumed exactly.
+    #[serde(default)]
+    pub exact: bool,
+    // <<< exact resume
     /// What the bot held, by item name (issue 16a: a snapshot's food is read without unpacking).
     #[serde(default)]
     pub items: std::collections::BTreeMap<String, i64>,
 }
+
+// >>> exact resume (repro-snap)
+/// A snapshot part beside `memory.rsw` (`plan.rsw`, `progress.rsw`, `world.rsw`): MessagePack
+/// with named fields, zstd, as the memory and the recordings are.
+pub fn write_rsw<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    let bytes = rmp_serde::to_vec_named(value).map_err(|e| e.to_string())?;
+    let packed = zstd::encode_all(bytes.as_slice(), 3).map_err(|e| e.to_string())?;
+    std::fs::write(path, packed).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+pub fn read_rsw<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let packed = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = zstd::decode_all(packed.as_slice()).map_err(|e| e.to_string())?;
+    rmp_serde::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+}
+// <<< exact resume
 
 /// The UUID an offline-mode server gives `name` (vanilla's `UUIDUtil.createOfflinePlayerUUID`:
 /// version 3, MD5 of `OfflinePlayer:<name>`), as the player file names it.
@@ -260,9 +294,63 @@ mod tests {
             lane: 0,
             pos: [1.5, 64.0, -3.5],
             dimension: "minecraft:the_nether".to_owned(),
+            tick_seed: Some(u64::MAX.to_string()),
+            lane_seed: Some("12345".to_owned()),
+            loot_seed: Some(4_712_300),
+            exact: true,
             items: [("cooked_beef".to_owned(), 6)].into_iter().collect(),
         };
         let text = toml::to_string(&s).expect("toml");
         assert_eq!(toml::from_str::<Snap>(&text).expect("back"), s);
+        // A snap.toml from before repro-snap reads with no seeds and not exact.
+        let old = "stage = \"log\"\nbot = \"b\"\nuuid = \"u\"\nserver_ticks = 1\ncommit = \"c\"\nrun = \"r\"\nlane = 0\npos = [0.0, 0.0, 0.0]\ndimension = \"d\"\n";
+        let back = toml::from_str::<Snap>(old).expect("old");
+        assert_eq!((back.tick_seed, back.exact), (None, false));
+    }
+
+    /// Exact resume (repro-snap): a planner part way through a task, with its refusals and
+    /// counters, comes back whole through `plan.rsw`, and `Plan::resumed` keeps it while taking
+    /// the fresh planner's tables.
+    #[test]
+    fn a_plan_round_trips_through_plan_rsw() {
+        let dir = std::env::temp_dir().join(format!("rs-snap-plan-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("plan.rsw");
+        let mut saved = plan::Plan::new(plan::Aim::Hold);
+        saved.refused.insert((4, 64, -9), (12_400, 3));
+        saved.heading = 1.25;
+        saved.event_count = 77;
+        saved.task_serial = 9;
+        write_rsw(&path, &saved).expect("write");
+        let back: plan::Plan = read_rsw(&path).expect("read");
+        let resumed = plan::Plan::resumed(back, plan::Plan::new(plan::Aim::Hold));
+        assert_eq!(resumed.refused, saved.refused);
+        assert_eq!(resumed.task, saved.task);
+        assert_eq!(resumed.heading, saved.heading);
+        assert_eq!((resumed.event_count, resumed.task_serial), (77, 9));
+        assert_eq!(resumed.keep, plan::Plan::new(plan::Aim::Hold).keep);
+        assert_eq!(resumed, saved);
+        std::fs::remove_dir_all(&dir).expect("clean");
+    }
+
+    /// Exact resume: the bot's world, the run-long part a resume carries included, comes back
+    /// through `world.rsw`.
+    #[test]
+    fn a_world_round_trips_through_world_rsw() {
+        let dir = std::env::temp_dir().join(format!("rs-snap-world-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("world.rsw");
+        let mut w = world::World::new();
+        w.session.server_ticks = 48_020;
+        w.seed = 0xdead_beef_cafe_f00d;
+        w.stage_reached = Some(world::stage::Stage::Nether);
+        w.dragon_dead = Some(9);
+        write_rsw(&path, &w).expect("write");
+        let back: world::World = read_rsw(&path).expect("read");
+        assert_eq!(back.session.server_ticks, 48_020);
+        assert_eq!(back.seed, 0xdead_beef_cafe_f00d);
+        assert_eq!(back.stage_reached, Some(world::stage::Stage::Nether));
+        assert_eq!(back.dragon_dead, Some(9));
+        std::fs::remove_dir_all(&dir).expect("clean");
     }
 }

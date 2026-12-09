@@ -284,6 +284,10 @@ const SHELTER_EVERY_TICKS: u64 = 10;
 /// Ticks a stack may sit on the cursor with no window and no click before it is put down: a swap
 /// through the cursor is a few ticks (a click and its answer), five seconds is stuck.
 const CURSOR_STUCK_TICKS: u64 = 100;
+/// Ticks a click may go unanswered before window 0 is asked for again (#213): an answer is a
+/// tick or two; a click that changes nothing (a number-key swap of two like tools) draws none,
+/// and every gate on `w.click` (a hold, a strike, a seal block) waited on it for good.
+const CLICK_STALE_TICKS: u64 = 200;
 /// Shelter blocks in one run before the bot stops building: a closed box round one cell is 10
 /// (eight wall cells, one more for the roof to hang on, the roof); eight boxes.
 const SHELTER_MAX: u32 = 80;
@@ -976,6 +980,12 @@ pub struct Plan {
     pub laddering: bool,
     #[serde(default)]
     pub ladders_retry_at: u64,
+    /// #171: a stone sword is being made ahead of the iron leg (the `stone-sword` row), not
+    /// asked again before `sword_retry_at` once it could not be.
+    #[serde(default)]
+    pub swording: bool,
+    #[serde(default)]
+    pub sword_retry_at: u64,
     /// Legs of the lava hunt's own stairs cut so far: the spiral's next heading (wall 1).
     #[serde(default)]
     pub descent_legs: u32,
@@ -994,6 +1004,9 @@ pub struct Plan {
     pub cursor_since: Option<u64>,
     #[serde(default)]
     pub cursor_puts: u32,
+    /// Stale clicks resynced by `click_watch` (#213).
+    #[serde(default)]
+    pub click_resyncs: u32,
     // >>> iron pickaxe (issue 83)
     /// The pickaxe kind last seen in the hand, noted at each change (lava-portal wall 2).
     #[serde(default)]
@@ -1073,6 +1086,11 @@ pub struct Plan {
     pub own_into: Option<(Cell, (i32, i32))>,
     #[serde(default)]
     pub own_back: Option<(Cell, (i32, i32))>,
+    /// fx-ready (#167, ready-wood.md wall 5): cells already walked back to from a ledge. The walk
+    /// back is once a cell: race 48115460963's rs-l00-b02 walked back to (-7, 25, -140) and
+    /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
+    #[serde(default)]
+    pub own_backed: Vec<Cell>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1404,6 +1422,8 @@ impl Plan {
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
+            swording: false,
+            sword_retry_at: 0,
             ladders_retry_at: 0,
             descent_legs: 0,
             portal_food_since: None,
@@ -1413,6 +1433,7 @@ impl Plan {
             home_cook: false,
             cursor_since: None,
             cursor_puts: 0,
+            click_resyncs: 0,
             // >>> iron pickaxe (issue 83)
             pick_held: None,
             pick_fuel_noted: false,
@@ -1441,6 +1462,7 @@ impl Plan {
             own_leg: None,
             own_into: None,
             own_back: None,
+            own_backed: Vec::new(),
             provision_since: None,
             surface_target: None,
             surface_tries: 0,
@@ -1574,6 +1596,22 @@ impl Plan {
         p
     }
 
+    // >>> exact resume (repro-snap)
+    /// A planner resumed from a snapshot's `plan.rsw` (`race --exact`): the saved state whole,
+    /// task, refusals, retry timers and counters, so the bot continues the task it had instead
+    /// of choosing afresh. The parts never saved (the goal and keep tables, this tick's acts and
+    /// unwritten records) come from `fresh`, a planner made for the same run.
+    pub fn resumed(saved: Plan, fresh: Plan) -> Self {
+        Self {
+            table: fresh.table,
+            keep: fresh.keep,
+            records: Vec::new(),
+            acts: Vec::new(),
+            ..saved
+        }
+    }
+    // <<< exact resume
+
     /// After a death and a respawn (the marathon's revive): drop the task in hand, whose targets
     /// were where the body was, and say so; the aim and what memory holds carry on.
     pub fn revived(&mut self, tick: u64, killer: &str, deaths: u32) {
@@ -1663,6 +1701,7 @@ impl Plan {
         let swings_before = self.swing_count();
         let c = self.step_inner(w);
         self.cursor_watch(w);
+        self.click_watch(w);
         // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
         self.pick_watch(w);
         // <<< iron pickaxe
@@ -1732,6 +1771,30 @@ impl Plan {
         (self.heading + self.lane.turn()) % 360.0
     }
     // <<< lane seed
+
+    /// A click unanswered for `CLICK_STALE_TICKS`: window 0 asked for again (a full resend moves
+    /// the state id, which answers it), noted. Race 47953082320 lane 0: a number-key swap of two
+    /// stone pickaxes of 131 uses drew no reply; no strike, hold or seal block went out for
+    /// 23,000 ticks with an angry enderman at the mouth.
+    fn click_watch(&mut self, w: &World) {
+        let Some(c) = w.click else {
+            return;
+        };
+        let waited = w.ticks.saturating_sub(c.at_tick);
+        if waited < CLICK_STALE_TICKS || self.acts.contains(&world::Act::Resync) {
+            return;
+        }
+        self.click_resyncs += 1;
+        self.acts.insert(0, world::Act::Resync);
+        self.note(
+            w.session.server_ticks,
+            "resync an unanswered click".to_owned(),
+            format!(
+                "slot {} of window {} unanswered {waited} ticks; {} in the run",
+                c.slot, c.window, self.click_resyncs
+            ),
+        );
+    }
 
     /// A stack left on the cursor with no window and no click pending for `CURSOR_STUCK_TICKS` is
     /// put down in a free main slot (else the window is asked for again), noted: every task
@@ -6185,12 +6248,16 @@ impl Plan {
         let spare_row = !stock_row && !cook_row && self.spares_wanted(w, &table.survival, tick);
         // 72b: ladders ahead of need, at a table at hand, from the pack.
         let ladder_row = !stock_row && !cook_row && !spare_row && self.ladders_wanted(w, tick);
+        // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
+        let sword_row =
+            !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
             _ if self.shield_only => shield::kit_row(&held(w)).unwrap_or("shield").to_owned(),
             _ if self.kit_row => "nether-kit".to_owned(),
             _ if ladder_row => "ladders".to_owned(),
+            _ if sword_row => "stone-sword".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => "gear".to_owned(),
@@ -6560,6 +6627,36 @@ impl Plan {
                          pickaxes",
                         ladders::sticks_makeable(w),
                         ladders::STICKS_KEPT
+                    ),
+                );
+                return self.carry_table(w, tick).unwrap_or(Task::Idle);
+            }
+        }
+        // #171: the stone sword ends as the ladders do: held, or the next step no craft (never
+        // a trip for wood or stone).
+        if sword_row {
+            let crafts = matches!(
+                &choice,
+                make::Choice::Act(r)
+                    if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
+            );
+            if choice == make::Choice::Done || !crafts {
+                self.swording = false;
+                let made = holds_sword(w);
+                if !made {
+                    self.sword_retry_at = tick + ladders::RETRY_TICKS;
+                }
+                self.note(
+                    tick,
+                    if made {
+                        "stone sword held".to_owned()
+                    } else {
+                        "stone sword not makeable".to_owned()
+                    },
+                    format!(
+                        "{} sticks makeable from the pack, {} stone",
+                        wood_sticks(w),
+                        stone_held(w)
                     ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
@@ -7582,6 +7679,61 @@ impl Plan {
         true
     }
 
+    /// #171 (docs/problems/defend-switch.md wall 2): a race bot with a pickaxe and no sword
+    /// crafts a stone sword before the iron leg, when the pack and a table at hand make one.
+    /// Race 48044024988 lane 4 and its fix arm 48125760539: the race's rows make no sword
+    /// before the gear's iron one (only the end kit's cobweb row made a stone one, by chance),
+    /// and every swordless bot of the two (7) died, 6 to zombies, against 1 zombie death among
+    /// the 15 that made a sword. A stone sword deals 5 to a stone pickaxe's 3.
+    fn sword_wanted(&mut self, w: &World, tick: u64) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if self.swording && holds_sword(w) {
+            self.swording = false;
+            self.note(
+                tick,
+                "stone sword held".to_owned(),
+                "made ahead of the iron leg (#171)".to_owned(),
+            );
+            return false;
+        }
+        if self.aim != Aim::Race
+            || self.kit_row
+            || self.portal.is_some()
+            || !overworld
+            || geared(w)
+            || holds_sword(w)
+            || !holds_pickaxe(w)
+            || tick < self.sword_retry_at
+        {
+            self.swording = false;
+            return false;
+        }
+        if self.swording {
+            return true;
+        }
+        let table_near = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        if !sword_makeable(w, table_near) {
+            return false;
+        }
+        self.swording = true;
+        self.note(
+            tick,
+            "stone sword: made ahead".to_owned(),
+            format!(
+                "no sword held; {} sticks makeable from the pack, {} stone, the table {}",
+                wood_sticks(w),
+                stone_held(w),
+                if table_near { "at hand" } else { "held" }
+            ),
+        );
+        true
+    }
+
     fn spares_wanted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) -> bool {
         let overworld = w
             .dimension
@@ -7816,12 +7968,28 @@ impl Plan {
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
-            let legs_here = match self.own_from {
-                Some((c, n)) if c == feet => n + 1,
-                Some(_) | None => 0,
+            // The count is kept on the first cell of the ledge, the feet anywhere on it.
+            let (anchor, legs_here) = match self.own_from {
+                Some((c, n))
+                    if c.1 == feet.1
+                        && (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= OWN_LEDGE_REACH =>
+                {
+                    (c, n + 1)
+                }
+                Some(_) | None => (feet, 0),
             };
             if overworld && feet.1 > SEA_FEET && pool.is_none_or(|p| feet.1 - p.1 > DESCENT_WALK) {
-                self.own_from = Some((feet, legs_here));
+                self.own_from = Some((anchor, legs_here));
+                if legs_here == OWN_LEGS_STUCK && anchor != feet {
+                    self.note(
+                        tick,
+                        "own stairs: legs drift on one ledge".to_owned(),
+                        format!(
+                            "{legs_here} legs begun at y {} within {OWN_LEDGE_REACH} of {anchor:?}, the feet now {feet:?}: counted as one cell",
+                            feet.1
+                        ),
+                    );
+                }
                 if legs_here == 0 {
                     // A new cell: the leg that led here, kept for a walk back from it.
                     // Not at a cell walked back to: the leg into it is the ledge's.
@@ -7841,12 +8009,24 @@ impl Plan {
                 // Boxed on a ledge (wall 9: every heading's floor air over a cave, the old hunt's
                 // stairs boxed too, relocations spent on walks with no path): back up the leg's
                 // own stairs to where it began, once, and from there another heading.
-                if let Some((start, dir)) = self.own_into.take()
+                let into = self.own_into.take();
+                if let Some((start, _)) = into
+                    && self.own_backed.contains(&start)
+                    && legs_here == OWN_LEGS_STUCK
+                {
+                    self.note(
+                        tick,
+                        format!("own stairs: back to {start:?} spent"),
+                        format!("{legs_here} legs begun from {feet:?} left the feet there, and the walk back to {start:?} was taken before: the old hunt from here"),
+                    );
+                }
+                if let Some((start, dir)) = into.filter(|(c, _)| !self.own_backed.contains(c))
                     && !self.refused_now(start, tick)
                 {
                     let mut walk = Walk::new(start, Goal::Block { pos: start }, Arrive::Goal, tick);
                     if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                         self.own_back = Some((start, dir));
+                        self.own_backed.push(start);
                         self.own_from = None;
                         self.walks += 1;
                         self.note(
@@ -8856,6 +9036,11 @@ const HUNT_WALK_FAILS: u32 = 6;
 /// Legs of own stairs begun from one cell before the old hunt takes over there: a leg turns
 /// through all four headings itself, so the second failure is no accident.
 const OWN_LEGS_STUCK: u32 = 2;
+/// fx-ready (#167, ready-wood.md wall 4): legs begun at the same height this near the first count
+/// as begun from one cell. A boxed leg takes up to `MAX_LEVEL_STEPS` level steps before it fails,
+/// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
+/// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
+const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
@@ -9310,6 +9495,34 @@ pub fn pickaxe_makeable(w: &World, table_near: bool) -> bool {
         .map(|(_, n)| *n)
         .sum();
     table && wood_sticks(w) >= 2 && stone >= 3
+}
+
+/// The stone tool materials held (cobblestone and its kin).
+fn stone_held(w: &World) -> i32 {
+    let kinds = data::generated::tags::item_tag("stone_tool_materials").unwrap_or(&[]);
+    held(w)
+        .iter()
+        .filter(|(k, _)| kinds.contains(k))
+        .map(|(_, n)| *n)
+        .sum()
+}
+
+/// #171: a stone sword makes from the pack: a table at hand or held, a stick (with two more
+/// left for a pickaxe) and two stone.
+pub fn sword_makeable(w: &World, table_near: bool) -> bool {
+    let table = table_near || craft::count(w, data::ItemKind::CraftingTable) > 0;
+    table && wood_sticks(w) >= 3 && stone_held(w) >= 2
+}
+
+/// Whether a sword with uses left is held (#171).
+pub fn holds_sword(w: &World) -> bool {
+    let swords = data::generated::tags::item_tag("swords").unwrap_or(&[]);
+    w.inventory
+        .carried
+        .is_some_and(|(k, _)| swords.contains(&k))
+        || w.inventory.slots.iter().any(|(slot, (k, _))| {
+            *slot >= 1 && swords.contains(k) && w.inventory.uses_left(*slot).is_none_or(|u| u > 0)
+        })
 }
 
 /// Whether a pickaxe with uses left is held (blaze wall 8).

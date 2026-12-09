@@ -56,6 +56,9 @@ on:
       snapshot_at:
         description: Take a snapshot once a bot has played this many server ticks (not a stage's - named snapshot-at-<ticks>), or empty
         default: ""
+      exact:
+        description: Resume the snapshot bot exactly - its plan, progress, world, tick seeds and loot rolls (a failure's case; needs bots=1 and a snapshot from repro-snap on) - true or false
+        default: "false"
       minutes:
         description: The lane job's timeout; bots still running 10 minutes before it end Cut (72,000 ticks, a game hour, needs over 60 of play)
         default: "60"
@@ -340,6 +343,9 @@ jobs:
       # reset to a seed from the run and the lane: the drop chance is the game's, only the lanes'
       # rolls are independent. Nothing is given to any bot.
       - name: Each lane its own loot rolls
+        # An exact resume keeps the snapshot's own loot rolls: the sequences' state is in its
+        # world copy (random_sequences.dat), and resetting them would make it another moment.
+        if: inputs.exact != 'true'
         env:
           LANE: ${{ matrix.lane }}
         # The command is `random reset <sequence> <seed>` (probe 45601982494: "Reset random
@@ -348,6 +354,8 @@ jobs:
         run: |
           set -euo pipefail
           seed=$(( (GITHUB_RUN_ID % 1000000) * 100 + LANE ))
+          # Kept in each snapshot's snap.toml (loot_seed), the record of where its rolls began.
+          echo "LOOT_SEED=$seed" >> "$GITHUB_ENV"
           reply="$(./target/release/rcon "random reset minecraft:entities/enderman $seed")"
           echo "$reply"
           if ! grep -q 'Reset random sequence' <<< "$reply"; then
@@ -380,6 +388,7 @@ jobs:
           HOLD: ${{ inputs.hold }}
           REVIVE: ${{ inputs.revive }}
           SNAPSHOT_AT: ${{ inputs.snapshot_at }}
+          EXACT: ${{ inputs.exact }}
           MINUTES: ${{ inputs.minutes }}
         # The wall limit is the job's end, not a cap: bots still running 10 minutes before it end
         # Cut (not counted) and write their files; 7 minutes before it the race is killed. Both
@@ -393,6 +402,10 @@ jobs:
           memory=()
           if [ -n "${SNAP_MEMORY:-}" ]; then memory=(--memory "$SNAP_MEMORY"); fi
           if [ -n "$SNAPSHOT_AT" ]; then memory+=(--snapshot-at "$SNAPSHOT_AT"); fi
+          # Exact resume (repro-snap): race refuses it without a snapshot from repro-snap on, or
+          # with more than one bot.
+          if [ "$EXACT" = true ]; then memory+=(--exact true); fi
+          if [ -n "${LOOT_SEED:-}" ]; then memory+=(--loot-seed "$LOOT_SEED"); fi
           now="$(date +%s)"
           echo "RACE_START=$now" >> "$GITHUB_ENV"
           end=$(( JOB_START + MINUTES * 60 ))
@@ -647,6 +660,7 @@ jobs:
           IN_SCOREBOARD: ${{ inputs.scoreboard }}
           IN_WIDE: ${{ inputs.wide }}
           IN_FRONTIER: ${{ inputs.frontier }}
+          IN_EXACT: ${{ inputs.exact }}
           IN_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -674,6 +688,7 @@ jobs:
             echo "scoreboard = $(q "$IN_SCOREBOARD")"
             echo "wide = $(q "$IN_WIDE")"
             echo "frontier = $(q "$IN_FRONTIER")"
+            echo "exact = $(q "$IN_EXACT")"
           } > "race-inputs-${{ github.run_id }}.toml"
           cat "race-inputs-${{ github.run_id }}.toml"
           # Batches, cases, ledgers, senses and moments (all small): recordings stay in the lane artifacts.
