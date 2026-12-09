@@ -4529,8 +4529,12 @@ impl Plan {
                     return t;
                 }
                 // <<< shield
-                // >>> wall 26 (#218): pork from a seen hoglin while healthy, before the long stay.
-                if let Some(t) = self.hoglin_food(w, tick) {
+                // >>> wall 26 (#218): pork from a seen hoglin while healthy, on the way to the
+                // fortress only: at the spawner the hunt walked out under blazes (race 48235969705).
+                let at_fortress = w
+                    .stage_reached
+                    .is_some_and(|s| s >= world::stage::Stage::Fortress);
+                if let Some(t) = (!at_fortress).then(|| self.hoglin_food(w, tick)).flatten() {
                     return t;
                 }
                 // <<< wall 26
