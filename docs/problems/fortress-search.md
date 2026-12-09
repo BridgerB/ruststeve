@@ -228,6 +228,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Firings** (race 48165649457, 2 bots in the overworld): 2 restarts each (ticks 1,420 to 4,480); from the pocket the bots rose 56 blocks, y -49 to y 7, by stairs and two arrival shafts, where water at y 9 (an aquifer under the cold ocean) refused every way up.
 - **Test**: `boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet` (crates/plan/tests/home.rs).
 
+### 26. At the spawner with no food beside two hoglins: rested at food 17 to the cap (#218)
+- **Read** (#218's spawner snapshot, race 48085788010 lane 0, on main: race 48177559505, 4 lanes of 1 bot): every bot began at 20 health in a crimson forest with no food held and two hoglins 31 blocks off. None hunted them: the only hoglin hunt is the barter's (barter.rs wall 33), which runs for a barter only. They ate nothing all run, the bar fell to 17, under the 18 health comes back from, and all 4 rested to the cap at 0.4 to 6.9 health (wall 24), about 1,200 "rest" notes each.
+- **Tried first** (branch issue-nether-ration, not shipped): rotten flesh as a last-resort ration. It was eaten (32 meals in 4 of 8 bots from the lane's Nether snapshot), but a piece is about 2 health, the spawner snapshot holds none, and deaths rose from 2 of 8 to 5 of 8 (race 48225714969 against 48224302265).
+- **Fix** (`plan::hoglin::hoglin_food`, in `nether_task` before the fortress and spawner work): at the engage line or over, with fewer than `HOGLIN_FOOD` 16 food points held, pork lying near is picked up, then the nearest seen adult hoglin a route reaches is hunted (the starving radius with no food held, else the hunt radius), `HOGLIN_HUNTS` 6 a run at most. Never begun under the engage line: a hoglin that turns the fight is the defend row's, and the hunt is not begun again until health is back. Ledger: "hoglin hunt: hoglin", "hoglin hunt: pick up pork at", "hoglin hunt: over, health under the engage line".
+- **Test**: crates/plan/tests/hoglin.rs.
+- **Judged**: JUDGE
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 

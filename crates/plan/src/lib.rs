@@ -84,6 +84,7 @@ pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
 pub mod reserve;
 // <<< G4
+pub mod hoglin; // fortress-search wall 26 (#218): pork before the long stay
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
@@ -1186,6 +1187,9 @@ pub struct Plan {
     pub maroon: bool,
     #[serde(default)]
     pub refused_prey: Vec<i32>,
+    /// Fortress-search wall 26 (#218): the hoglin hunt's counters (`hoglin::hoglin_food`).
+    #[serde(default)]
+    pub hoglin: hoglin::HoglinState,
     /// The shield's raise and lower, and what it met (docs/problems/shield.md).
     #[serde(default)]
     pub shield: shield::Shield,
@@ -1505,6 +1509,7 @@ impl Plan {
             relocate: false,
             maroon: false,
             refused_prey: Vec::new(),
+            hoglin: hoglin::HoglinState::default(),
             shield: shield::Shield::default(),
             shield_done: false,
             shield_tasks: 0,
@@ -4524,6 +4529,11 @@ impl Plan {
                     return t;
                 }
                 // <<< shield
+                // >>> wall 26 (#218): pork from a seen hoglin while healthy, before the long stay.
+                if let Some(t) = self.hoglin_food(w, tick) {
+                    return t;
+                }
+                // <<< wall 26
                 // Seven rods held is past the fortress whatever the stage clock has read yet
                 // (issue 17: the leave walk, then the endermen).
                 if w.stage_reached
