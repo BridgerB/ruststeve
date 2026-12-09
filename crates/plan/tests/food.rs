@@ -783,3 +783,44 @@ fn starving_an_unripe_crop_is_a_cover_after_the_ripe() {
     let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
     assert!(p.covers.is_empty(), "{:?}", p.covers);
 }
+
+/// Wall 7 (#203): a crop seen is taken outside the look. The look resting after a dry trip, at
+/// food 4 with nothing held, a ripe potato in reach is dug, noted; starving, so is an unripe one.
+#[test]
+fn a_crop_in_reach_is_dug_while_the_look_rests() {
+    let at = |w: &mut World, c: (i32, i32, i32), age: u32| {
+        let info = BlockKind::Potatoes.info().unwrap();
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: c,
+            state: info.first_state + age,
+        }));
+    };
+    for age in [7, 4] {
+        let mut w = world();
+        w.player.food = Some(4);
+        w.player.saturation = Some(0.0);
+        w.player.health = Some(12.0);
+        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        w.held = 0;
+        clock(&mut w, 1000);
+        at(&mut w, (2, 64, 0), age);
+        let mut p = stocked_plan();
+        p.food_up.rest_until = 50_000;
+        for t in 0..3 {
+            w.ticks = t;
+            let _ = p.step(&w);
+        }
+        let all = notes(&p);
+        assert!(
+            all.iter()
+                .any(|n| n.contains(": food: crop outside the look (in reach) (the look resting")),
+            "age {age}: {all:#?}"
+        );
+        let dig = if age == 7 {
+            ": food: dig crop Potatoes at (2, 64, 0)"
+        } else {
+            ": food: dig unripe crop Potatoes at (2, 64, 0)"
+        };
+        assert!(all.iter().any(|n| n.contains(dig)), "age {age}: {all:#?}");
+    }
+}

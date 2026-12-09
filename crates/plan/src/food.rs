@@ -614,6 +614,53 @@ impl crate::Plan {
         }
     }
 
+    /// #203 (wall 7): the crops seen, taken outside the look: one in reach dug; starving, the
+    /// nearest walked to (`crop_walk`). Noted "food: crop outside the look" with why.
+    fn crop_any_time(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        food: &FoodRules,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let gap = f64::from(20 - w.player.food.unwrap_or(0));
+        let found = covers(w, rules, food, gap, &self.refused_prey);
+        if !found.iter().any(|c| matches!(c, Cover::Crops { .. })) {
+            return None;
+        }
+        let why = if tick < self.food_up.rest_until {
+            "the look resting after a dry trip"
+        } else if self.dusk_near(w, tick) {
+            "dusk"
+        } else {
+            "a crop seen"
+        };
+        let say = |p: &mut Self, what: &str| {
+            p.note(
+                tick,
+                format!("food: crop outside the look ({what})"),
+                format!(
+                    "{why}; food {:?}, health {:?}",
+                    w.player.food, w.player.health
+                ),
+            );
+        };
+        if let Some(t) = self.crop_in_reach(w, &found, tick) {
+            say(self, "in reach");
+            return Some(t);
+        }
+        if !food.starving(w) {
+            return None;
+        }
+        let (cells, kind) = found.iter().find_map(|c| match c {
+            Cover::Crops { cells, kind, .. } => Some((cells.clone(), *kind)),
+            Cover::Hunt { .. } => None,
+        })?;
+        let t = self.crop_walk(w, &cells, kind, tick)?;
+        say(self, "a walk, starving");
+        Some(t)
+    }
+
     /// A ripe crop of any crops cover within reach of the eye: dug for its drop.
     fn crop_in_reach(&mut self, w: &World, covers: &[Cover], tick: u64) -> Option<crate::Task> {
         let body = w.body?;
@@ -883,6 +930,18 @@ impl crate::Plan {
         // Wall 5 row (c) (race 46214363674, rs-l02-b11: a dry trip at 24,960, then stairs down
         // for iron at food 0 and health 1): at food 0 with nothing held the rest after a dry
         // trip, and dusk, hold the bot where it stands instead of handing it back to a dig.
+        // >>> #203 (wall 7): a crop seen is taken whatever the look's state: its rest after a
+        // dry trip, dusk, or no look at all. Race 48215231058 rs-l00-b01 walked to water beside
+        // the village's potatoes at food 4 by day with the look resting; race 48247450266
+        // rs-l01-b01 stood 18 off ripe potatoes at food 6 and health 2.5 at dusk and went back
+        // under rock. A crop does not move and is never a fight.
+        if overworld
+            && starved
+            && let Some(t) = self.crop_any_time(w, rules, &food, tick)
+        {
+            return Some(t);
+        }
+        // <<< #203
         let empty = overworld && starved && w.player.food == Some(0);
         if empty && crate::defend::foe(w, rules, &[]).is_none() {
             let why = if tick < self.food_up.rest_until {
