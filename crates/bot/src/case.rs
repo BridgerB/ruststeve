@@ -24,11 +24,12 @@
 //! and the case is flipped to `"passes"` in the PR that fixes it.
 //!
 //! The sim counts only where the parity table covers the mechanic
-//! (brain/ruststeve/decisions/measurement-rules.md): a cut with mobs near asks for them
-//! (`summon`), and they are placed under the ids and health the bot knew, but stand still (no
-//! wander, chase or bow yet); tools carry the cut's wear,
-//! which the model does not add to; other players are not played, only the blocks they changed. The live case (a snapshot raced 8 times) stays the
-//! judge where the sim does not reach.
+//! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
+//! (`summon`): they are placed under the ids and health the bot knew and moved along their
+//! recorded tracks until they die, but a mob's own attack (a zombie's hit, a skeleton's arrow)
+//! is not played. The items on the ground are placed; the server's open dig, food exhaustion
+//! and tool wear are carried over. Other players are not played, only the blocks they changed.
+//! The live case (a snapshot raced 8 times) stays the judge where the sim does not reach.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -831,6 +832,26 @@ pub fn run_observed(
         };
         if let Some(slot) = sim.survival.slots.get_mut(i) {
             *slot = Some((item, s.count));
+        }
+    }
+    // The server's wear on each tool and shield at the cut (`tool_wear`, `shield_wear`): the sim
+    // wears them on from there, and a tool breaks when the bot's did (rs-l01-b01: its stone
+    // pickaxe broke 1,600 ticks after the cut, and the bot turned back for wood).
+    if let Some(k) = &case.known {
+        for (slot, w) in &k.wear {
+            let (Ok(i), Some(d)) = (usize::try_from(*slot), w.damage) else {
+                continue;
+            };
+            let shield = matches!(
+                sim.survival.slots.get(i).copied().flatten(),
+                Some((data::ItemKind::Shield, _))
+            );
+            let life = &mut sim.survival.life;
+            if shield {
+                life.shield_wear.insert(i, d);
+            } else {
+                life.tool_wear.insert(i, d);
+            }
         }
     }
     sim.survival.held = m.start.held;
