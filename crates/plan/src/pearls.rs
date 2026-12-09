@@ -2201,12 +2201,13 @@ impl Plan {
             "wait",
             "waiting at the burrow".to_owned(),
             format!(
-                "{idle} ticks since the last kill or the build; nearest enderman {}; {} kills, {} pearls",
+                "{idle} ticks since the last kill or the build; nearest enderman {}; {} kills, {} pearls; {}",
                 endermen::endermen(w)
                     .first()
                     .map_or("none".to_owned(), |s| format!("{} at {:.1}, ticking {}", s.id, s.dist, s.ticking)),
                 self.pearls.kills,
-                craft::count(w, ItemKind::EnderPearl)
+                craft::count(w, ItemKind::EnderPearl),
+                self.why_no_provoke(w, tick, r, b)
             ),
         );
         // At O, not in M: O sees all round where M sees one cone, and a calm enderman is harmless
@@ -2550,6 +2551,43 @@ impl Plan {
         let (yaw, pitch) = look_at(eye, eye_of(cand.pos));
         self.pearls.provoking = u32::try_from(cand.id).ok();
         Some(look(yaw, pitch))
+    }
+
+    /// fx-late (#225, hunt rate): why the nearest calm ticking enderman is no provoke candidate
+    /// from M or O, for the wait note: race 48305584959 waited 182 times with one ticking, many
+    /// within 32, and provoked 5 times in some 275,000 hunt ticks.
+    fn why_no_provoke(&self, w: &World, tick: u64, r: &PearlRules, b: Burrow) -> String {
+        let calm: Vec<Sighting> = endermen::endermen(w)
+            .into_iter()
+            .filter(|s| s.ticking && !creepy(w, s.id))
+            .collect();
+        let Some(s) = calm.first() else {
+            return "no calm ticking enderman".to_owned();
+        };
+        let (m, o) = (eye_in(b.m), eye_in(b.o));
+        let (dm, d_o) = (dist(m, eye_of(s.pos)), dist(o, eye_of(s.pos)));
+        let up = s.pos[1] - Burrow::centre(b.o)[1];
+        let tried = self
+            .pearls
+            .tries
+            .iter()
+            .any(|(i, _, until)| *i == s.id && tick < *until);
+        let why = if dm.min(d_o) > r.provoke_max {
+            "beyond provoke_max"
+        } else if dm.min(d_o) < r.provoke_min {
+            "inside provoke_min"
+        } else if tried {
+            "skipped after its tries"
+        } else if !line_open(w, m, eye_of(s.pos)) && !line_open(w, o, eye_of(s.pos)) {
+            "no line from M or O"
+        } else {
+            "in line (hurt, by magma or the far band)"
+        };
+        format!(
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up",
+            s.id,
+            calm.len()
+        )
     }
 
     /// The look-out given up: back to O, the wait's clock restarted.
