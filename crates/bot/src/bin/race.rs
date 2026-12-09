@@ -1089,7 +1089,7 @@ mod tests {
     use super::*;
 
     /// A prewall is the newest capture holding the bot 1,200 ticks or more before its stop:
-    /// so 1,200 to 3,600 ticks back with captures every 2,400; none when the run was shorter.
+    /// so 1,200 to 2,400 ticks back with captures every 1,200; none when the run was shorter.
     #[test]
     fn the_prewall_is_the_newest_capture_a_minute_before_the_stop() {
         let captures = [(1, 2_400), (2, 4_810), (3, 7_205)];

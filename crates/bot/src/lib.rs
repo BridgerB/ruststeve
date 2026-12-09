@@ -226,12 +226,15 @@ pub enum SnapKind {
 }
 
 // >>> prewall (repro-snap)
-/// Ticks between a lane's rolling captures: two game minutes, the progress files' interval.
-/// A bot's prewall snapshot is the newest capture `PREWALL_LEAD_TICKS` or more before its stop,
-/// so it lies 1,200 to 3,600 ticks before it: one to three game minutes, before the wall and
-/// near enough that the same wall is ahead (the stage snapshot could be tens of thousands of
-/// ticks back, from another bot: plan "every bot-failure issue becomes a reproducible case").
-pub const ROLL_EVERY_TICKS: u64 = PROGRESS_EVERY_TICKS;
+/// Ticks between a lane's rolling captures: one game minute. A bot's prewall snapshot is the
+/// newest capture `PREWALL_LEAD_TICKS` or more before its stop, so it lies 1,200 to 2,400 ticks
+/// before it: before the wall and near enough that the same wall is ahead (plan "every
+/// bot-failure issue becomes a reproducible case"). It was two minutes (the progress files'
+/// interval), up to 3,600 ticks back; the exact cases cut there replayed their stop less often
+/// the further the cut (repro-case's k-of-n table, Dec 9: 0 of 10 from 3,400 ticks or more, 3 of
+/// 13 under 2,600). A capture is a `save-all flush` and a copy of the world; a lane saw a
+/// server stall of up to 6 s on 1 or 2 of its 36 saves an hour.
+pub const ROLL_EVERY_TICKS: u64 = 1200;
 pub const PREWALL_LEAD_TICKS: u64 = 1200;
 // <<< prewall
 
