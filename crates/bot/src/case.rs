@@ -18,7 +18,8 @@
 //!   (`replay parity` names what the run's world still lacks). Absent in older cases.
 //!
 //! A case passes when the bot gets past the stop: a stage above the case's, or alive at the stop
-//! tick plus `pass_ticks` without dying or idling `idle_limit` ticks. A case not yet fixed is
+//! tick plus `pass_ticks` (or `idle_limit` and a second, when longer: the stall must have room to
+//! show) without dying or idling `idle_limit` ticks. A case not yet fixed is
 //! `status = "fails"` with its issue: the runner then asserts it still fails, so CI stays green
 //! and the case is flipped to `"passes"` in the PR that fixes it.
 //!
@@ -103,6 +104,10 @@ pub struct Start {
     pub saturation: Option<f32>,
     #[serde(default)]
     pub air: Option<i32>,
+    /// The dig the server was timing at the cut (a cut inside a dig): the sim starts it as many
+    /// ticks back, or the bot's FINISH would meet no START and the block would stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dig: Option<OpenDig>,
     pub inventory: Vec<Slot>,
     #[serde(default)]
     pub entities: Vec<Seen>,
@@ -134,7 +139,19 @@ pub struct Expect {
     pub idle_limit: u64,
     /// Ticks past the stop to live.
     pub pass_ticks: u64,
+    /// The stage the bot had reached at its stop, when above the cut's (it advanced between the
+    /// cut and the stall): only a stage above it passes. Absent in older cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_stage: Option<String>,
     pub status: Status,
+}
+
+/// A dig begun before the cut and not finished or aborted by it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OpenDig {
+    pub pos: [i32; 3],
+    /// Bot ticks from its START to the cut.
+    pub age: u64,
 }
 
 /// `case.toml`.
@@ -241,7 +258,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let later = later_changes(
+    let (later, stop_stage) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -315,6 +332,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         day_time: w.day_time(),
         saturation: w.player.saturation,
         air: w.player.air,
+        dig: open_dig(&records[..next]),
         inventory,
         entities,
     };
@@ -337,7 +355,12 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             aim: plan.aim.name().to_owned(),
             summon: false,
             start,
-            expect: c.expect.clone(),
+            expect: Expect {
+                stop_stage: stop_stage
+                    .filter(|s| w.stage_reached.is_none_or(|c| *s > c))
+                    .map(|s| s.name().to_owned()),
+                ..c.expect.clone()
+            },
         },
         world: CaseWorld {
             format_version: FORMAT_VERSION,
@@ -353,6 +376,29 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             player: w.player.clone(),
         }),
     })
+}
+
+/// The bot's dig open at the end of `records`: its last dig action a START, within a minute.
+fn open_dig(records: &[Record]) -> Option<OpenDig> {
+    let mut age = 0u64;
+    for rec in records.iter().rev() {
+        match rec {
+            Record::Event(record::EventRecord::Tick { .. }) => {
+                age += 1;
+                if age > 1200 {
+                    return None;
+                }
+            }
+            Record::Event(record::EventRecord::Act(world::Act::Dig { step, pos, .. })) => {
+                return matches!(step, world::DigStep::Start).then_some(OpenDig {
+                    pos: [pos.x, pos.y, pos.z],
+                    age,
+                });
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The world folded to `event_index` events, from the last world checkpoint at or before it.
@@ -414,7 +460,12 @@ fn fold_by(
 /// item on) and that is no fluid running (the sim runs the fluids), with the bot's world tick it
 /// came at. In a lane of several bots, another bot's dig is part of the world the bot met (the
 /// first case's choice turned on an ore another bot dug 90 ticks after the cut).
-fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Vec<Later>, String> {
+/// Also the stage the bot had reached at the stop.
+fn later_changes(
+    records: &[Record],
+    mut folder: Folder,
+    stop: u64,
+) -> Result<(Vec<Later>, Option<world::Stage>), String> {
     use std::collections::BTreeSet;
     let fluid = |s: Option<u32>| {
         s.and_then(data::block_of_state)
@@ -464,7 +515,7 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Ve
         }
         folder.step(e)?;
     }
-    Ok(out)
+    Ok((out, folder.world.stage_reached))
 }
 
 impl Case {
@@ -693,7 +744,12 @@ pub fn run_observed(
     let mut later = case.world.later.iter().peekable();
     let (saturation, air, yaw, pitch) =
         (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
-    let window = m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks;
+    let mut dig = m.start.dig;
+    // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
+    // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
+    // room to stall again, or the window ending would pass it.
+    let window =
+        m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks.max(m.expect.idle_limit + 20);
     let mut progress = crate::progress::Progress::new(goal_items);
     let mut last_snap: Option<observe::Snapshot> = None;
     let mut ledger: Vec<String> = Vec::new();
@@ -739,6 +795,14 @@ pub fn run_observed(
                 tick_seed
             },
             between: |sim: &mut Sim, w: &World| {
+                // The open dig, once: started its age back from the cut on the sim's clock.
+                if let Some(d) = dig.take() {
+                    let back = d.age + w.ticks.saturating_sub(world_ticks);
+                    sim.survival.dig = Some(sim::survival::Dig {
+                        pos: (d.pos[0], d.pos[1], d.pos[2]),
+                        start: sim.ticks.saturating_sub(back),
+                    });
+                }
                 let mut out = Vec::new();
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
@@ -808,10 +872,12 @@ fn judge(
     now: u64,
     task: &str,
 ) -> Option<Outcome> {
+    // Above the stage at the stop when the bot advanced after the cut, else the cut's.
     let above = |s: world::Stage| {
-        m.start
-            .stage
+        m.expect
+            .stop_stage
             .as_deref()
+            .or(m.start.stage.as_deref())
             .and_then(world::Stage::from_name)
             .is_none_or(|c| s > c)
     };
