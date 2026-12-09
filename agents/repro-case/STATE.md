@@ -135,3 +135,7 @@ Next step:
 Fleet rules: /storage/Developer/rs-agents/FLEET-RULES.md (ci.yml cap 4, commits via nix develop -c git commit, subjects end "(D)", never push main, never open PRs: READY.txt).
 
 READY TO MOVE
+
+## HANDOFF (Dec 9, 3:50 PM Denver, cloud)
+issue-case-kofn merged as #333 (done). New branch issue-case-mobhurt, head 193f8b0d (worktree /workspace/wt/mobhurt; recreate with git worktree add from origin/issue-case-mobhurt): cases carry the recorded mob blows (CaseWorld.hurts, from DamageEvent with a mob cause plus the SetHealth drop) and the sim plays each at its tick via Sim::replay_blow (crates/sim/src/lib.rs); test in crates/sim/tests/life.rs. CI run 48421831138 queued, wake-after set.
+Next: (1) CI green -> prove on a death issue that now 'passes' (#171 #175 #203 #168): kofn.ts re-measure needs a local replay binary, so use a probe.yml run of `replay case --prewall` on those cases from this branch; (2) if green and proven, write pr-mobhurt.md, ready.txt line (Part of #172); (3) then memory parity (#187: keep sightings, not only columns). No new cases format version needed (serde default).
