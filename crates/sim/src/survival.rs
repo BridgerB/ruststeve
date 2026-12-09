@@ -211,6 +211,11 @@ impl Survival {
     }
 
     /// The next entity id the model gives.
+    /// Ids handed out after this are above `id`.
+    pub(crate) fn bump_ids_past(&mut self, id: i32) {
+        self.next_entity = self.next_entity.max(id.saturating_add(1));
+    }
+
     pub(crate) fn next_id(&mut self) -> i32 {
         let id = self.next_entity;
         self.next_entity += 1;
@@ -782,6 +787,37 @@ impl Sim {
             )?);
         }
         Ok(out)
+    }
+
+    /// An item on the ground a recording knew, under its id (a case's cut): the client has it
+    /// already, so nothing is sent. `false` when the id is taken.
+    pub fn place_item_as(
+        &mut self,
+        id: i32,
+        stack: Stack,
+        pos: [f64; 3],
+        velocity: [f64; 3],
+        pickup_delay: u32,
+    ) -> bool {
+        if id == crate::PLAYER_ID
+            || self.survival.items.contains_key(&id)
+            || self.survival.life.mobs.contains_key(&id)
+        {
+            return false;
+        }
+        self.survival.items.insert(
+            id,
+            ItemEntity {
+                stack,
+                pos,
+                velocity,
+                on_ground: velocity[1].abs() < 1e-6,
+                pickup_delay,
+                age: 0,
+            },
+        );
+        self.survival.bump_ids_past(id);
+        true
     }
 
     pub(crate) fn spawn_item(
@@ -1480,6 +1516,7 @@ impl Sim {
         match mode {
             0 => self.pickup_click(l, button == 0),
             1 => self.quick_move(i, l),
+            4 => self.throw_click(l, button == 1),
             other => {
                 self.violations.push(format!("click mode {other}"));
                 Ok(Vec::new())
@@ -1517,6 +1554,42 @@ impl Sim {
     }
 
     /// Mode 0 (PICKUP), left (`all`) or right.
+    /// Mode 4 (THROW, `AbstractContainerMenu.doClick`): with nothing on the cursor, one item of
+    /// the slot (Q) or its whole stack (ctrl+Q, button 1) thrown as `Player.drop` throws it: from
+    /// the eye less 0.3, along the look at 0.3 and 0.1 up, a 0.02 spread in a random heading and
+    /// up to 0.1 up or down, picked up after 40 ticks. The model ignored the mode: the bot's junk
+    /// stayed in its pack.
+    fn throw_click(&mut self, l: Loc, all: bool) -> Result<Vec<Wire>, EncodeError> {
+        if self.survival.carried.is_some() {
+            return Ok(Vec::new());
+        }
+        let Some((kind, n)) = self.get(l) else {
+            return Ok(Vec::new());
+        };
+        let take = if all { n } else { 1 };
+        self.put(l, (n > take).then_some((kind, n - take)));
+        let (yaw, pitch) = (
+            f64::from(self.look.0).to_radians(),
+            f64::from(self.look.1).to_radians(),
+        );
+        let f = 0.3;
+        let s = &mut self.survival;
+        let heading = f64::from(s.next_double() as f32) * std::f64::consts::TAU;
+        let spread = 0.02 * f64::from(s.next_double() as f32);
+        let up = (f64::from(s.next_double() as f32) - f64::from(s.next_double() as f32)) * 0.1;
+        let v = [
+            -yaw.sin() * pitch.cos() * f + heading.cos() * spread,
+            -pitch.sin() * f + 0.1 + up,
+            yaw.cos() * pitch.cos() * f + heading.sin() * spread,
+        ];
+        let at = [
+            self.pos[0],
+            self.pos[1] + physics::EYE_HEIGHT - 0.3,
+            self.pos[2],
+        ];
+        self.spawn_item((kind, take), at, v, THROW_PICKUP_DELAY)
+    }
+
     fn pickup_click(&mut self, l: Loc, all: bool) -> Result<Vec<Wire>, EncodeError> {
         let s = self.get(l);
         let c = self.survival.carried;

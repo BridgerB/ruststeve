@@ -182,6 +182,30 @@ pub fn command(seed: &str, snapshot: &str, stop_ticks: u64) -> String {
 /// it): `Reproduces: k/8 on <commit> (race <id>)`, `verifying (race <id>)` or
 /// `pending: <why>` with the `repro:pending` label.
 pub const REPRO_LINE: &str = "**Reproduces:**";
+/// The body line naming the issue's exact case (repro-case): the newest case cut from a bot's
+/// recording at its prewall, which runs in the sim and stops where the bot stopped.
+pub const EXACT_LINE: &str = "**Exact case:**";
+
+/// The exact-case line: the newest run's `exact_case` asset, or none yet.
+fn exact_line(rs: &[&Value]) -> String {
+    let newest = rs
+        .iter()
+        .filter(|r| !s(r, "exact_case").is_empty())
+        .max_by(|a, b| s(a, "at").cmp(s(b, "at")));
+    match newest {
+        Some(r) => {
+            let asset = s(r, "exact_case");
+            let name = asset.rsplit('/').next().unwrap_or(asset);
+            format!(
+                "{EXACT_LINE} [`{name}`](https://github.com/{REPO}/releases/download/{asset}): `{}`'s recording cut at its prewall; unpack it into `cases/<issue>/` and `cargo test -p bot --test cases` runs it in the sim, stopping where the bot stopped.",
+                s(r, "bot"),
+            )
+        }
+        None => format!(
+            "{EXACT_LINE} none yet (a race with prewall snapshots cuts one per bot that stops)."
+        ),
+    }
+}
 
 /// One signature's entry: key, title, counts, and the body.
 pub fn failures(runs: &[Value]) -> Value {
@@ -323,6 +347,8 @@ fn entry(key: &str, rs: &[&Value]) -> Value {
         "### Reproduce".to_owned(),
         String::new(),
         format!("{REPRO_LINE} not verified yet (hal's verify race resumes the lead case)."),
+        String::new(),
+        exact_line(rs),
         String::new(),
         resumes,
         String::new(),
@@ -580,5 +606,29 @@ mod tests {
         );
         assert_eq!(f[0]["verify"][0]["exact"], true);
         assert!(!is_prewall("race-2/snapshot-gear-2-race-2-lane-0.tar.zst"));
+    }
+
+    /// The body names the newest exact case (repro-case) as a release link, or says none yet.
+    #[test]
+    fn the_body_names_the_newest_exact_case() {
+        let mut runs = vec![
+            run("1", "rs-l00-b00", "2026-12-06T23:00:00Z", true, ""),
+            run("2", "rs-l00-b01", "2026-12-07T01:00:00Z", true, ""),
+            run("3", "rs-l00-b02", "2026-12-07T02:00:00Z", true, ""),
+        ];
+        let none = failures(&runs);
+        let body = none[0]["body"].as_str().unwrap_or("");
+        assert!(body.contains("**Exact case:** none yet"), "{body}");
+        runs[0]["exact_case"] = json!("race-1/case-rs-l00-b00-1.tar.zst");
+        runs[1]["exact_case"] = json!("race-2/case-rs-l00-b01-2.tar.zst");
+        let f = failures(&runs);
+        let body = f[0]["body"].as_str().unwrap_or("");
+        assert!(
+            body.contains(&format!(
+                "**Exact case:** [`case-rs-l00-b01-2.tar.zst`](https://github.com/{REPO}/releases/download/race-2/case-rs-l00-b01-2.tar.zst): `rs-l00-b01`'s recording"
+            )),
+            "{body}"
+        );
+        assert!(!body.contains("case-rs-l00-b00-1"), "{body}");
     }
 }

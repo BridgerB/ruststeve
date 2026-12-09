@@ -84,6 +84,7 @@ pub mod fortress_breach; // gen-g4: explore legs that stop getting farther
 // <<< gen-g4
 pub mod reserve;
 // <<< G4
+pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hurt, in sight
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
@@ -1070,10 +1071,20 @@ pub struct Plan {
     pub heal_holds: u32,
     #[serde(default)]
     pub heal_hold_noted_at: u64,
+    /// fx-late (#277): the heal pocket's state.
+    #[serde(default)]
+    pub heal_pocket: heal_pocket::HealPocket,
+    /// fx-late (blaze defend): number-key swaps made with no main slot free.
+    #[serde(default)]
+    pub full_swaps: u32,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
     pub hunt_over: bool,
+    /// Wall 27 of fortress-search: the day whose night the second stocking waited out, short of
+    /// meat (one night a run).
+    #[serde(default)]
+    pub stock_night: Option<i64>,
     /// The feet cell the last leg of own stairs began from, and legs begun from it since: a leg
     /// that leaves the feet where they were made no way down (wall 1).
     #[serde(default)]
@@ -1448,6 +1459,8 @@ impl Plan {
             drop_due: false,
             full_noted: None,
             heal_holds: 0,
+            heal_pocket: heal_pocket::HealPocket::default(),
+            full_swaps: 0,
             heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
@@ -1462,6 +1475,7 @@ impl Plan {
             repickups: 0,
             dropped: None,
             hunt_over: false,
+            stock_night: None,
             own_from: None,
             own_leg: None,
             own_into: None,
@@ -1704,7 +1718,35 @@ impl Plan {
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
+        let acts_before = self.acts.len();
         let c = self.step_inner(w);
+        // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
+        // counted, the first and every tenth noted.
+        let full_main = (9i16..=35).all(|m| w.inventory.slots.contains_key(&m));
+        if full_main {
+            let swaps: Vec<i16> = self.acts[acts_before.min(self.acts.len())..]
+                .iter()
+                .filter_map(|a| match a {
+                    world::Act::Click { slot, mode: 2, .. } if (9..=35).contains(slot) => {
+                        Some(*slot)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for slot in swaps {
+                self.full_swaps += 1;
+                if self.full_swaps % 10 == 1 {
+                    self.note(
+                        w.session.server_ticks,
+                        format!("full pack: number-key swap from slot {slot}"),
+                        format!(
+                            "no main slot free: no cursor; {} in the run",
+                            self.full_swaps
+                        ),
+                    );
+                }
+            }
+        }
         self.cursor_watch(w);
         self.click_watch(w);
         // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
@@ -3451,6 +3493,8 @@ impl Plan {
             // The leave walk's span only: the endermen leg rests out of sight by its own rules.
             && !self.ender.left
             && craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w)
+            // fx-late (#277): sealed in a heal pocket, the meal goes.
+            && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
@@ -3458,6 +3502,8 @@ impl Plan {
         for (id, row) in &table.always {
             let in_force = match row {
                 make::Always::Escape(k) => trap == Some(*k),
+                // fx-late (#277): no retreat out of a heal pocket going up or rested in.
+                make::Always::Defend if self.heal_pocket.holds() => false,
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
@@ -3467,6 +3513,9 @@ impl Plan {
                         || defend::under_fire(w, rules).is_some() // under fire (#168)
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
+                // fx-late (#277): no meal while a heal pocket goes up (its swap through the
+                // cursor dropped the pocket's cobblestone, lane 1 of race 48223310586).
+                make::Always::Eat if self.heal_pocket.holds() && !self.heal_pocket.sealed => false,
                 // A hunt picks up all its drops before the meal: only an escape cuts it.
                 make::Always::Eat => {
                     running != Some(make::Always::Hunt)
@@ -4443,6 +4492,10 @@ impl Plan {
     /// Issue 15c's aim: met in the Nether. A portal seen (or the one this bot lit) is walked into
     /// and stood in until the dimension changes; with none, the portal row casts one.
     fn nether_task(&mut self, w: &World, origin: [f64; 3], tick: u64) -> Task {
+        // fx-late (#277): hurt among the blazes with the rods held, walled in before the junk.
+        if let Some(t) = self.heal_pocket_early(w, tick) {
+            return t;
+        }
         self.equip(w, tick);
         // No main slot free and junk to drop: nothing begun until a stack is out (wall 10: a
         // craft into a full pack failed twelve times running and the run ended stuck), for
@@ -5036,6 +5089,10 @@ impl Plan {
                         .copied()
                 && self.leave_tries < LEAVE_TRIES
             {
+                // fx-late (#277): hurt and in a shooter's sight, walled in to eat first.
+                if let Some(t) = self.heal_pocket_step(w, tick, sp) {
+                    return t;
+                }
                 let feet = path::feet_cell(body.pos);
                 let range = LEAVE_RANGE;
                 let goal = Goal::Away { pos: sp, range };
@@ -5936,6 +5993,38 @@ impl Plan {
             // Dusk near: no more walks out for animals or trees (wall 16: lane 0 of race
             // 45349387912 walked to trees after dark and a creeper killed it).
             let dusk = self.dusk_near(w, tick);
+            // >>> fortress-search wall 27 (#215): short of meat at dusk, the second stocking waits
+            // out that night and looks again by day, its clock begun again. Race 47924750683's
+            // rs-l04-b08 came out of the sea onto a beach at day time 20,900 with nothing to eat,
+            // noted "stocked again (0 logs, 0 pieces of meat and 0 food points held after 0 ticks)",
+            // went down to the lava and into the Nether with "provisions 0 of 36", and rested at the
+            // fortress to the cap.
+            let day = w.day_time().unwrap_or(0) / 24_000;
+            if stock_waits_night(
+                dusk,
+                pieces,
+                rules.meat_stock,
+                to_cook,
+                self.stock_night,
+                day,
+            ) {
+                if self.stock_night.is_none() {
+                    self.stock_night = Some(day);
+                    self.note(
+                        tick,
+                        "stocking: the night waited, short of food".to_owned(),
+                        format!(
+                            "{pieces} of {} pieces at day time {:?}; the look again by day",
+                            rules.meat_stock,
+                            w.day_time()
+                        ),
+                    );
+                }
+                self.provision_since = None;
+                self.retry_at = tick + RETRY_TICKS;
+                return Flow::Task(Box::new(Task::Idle));
+            }
+            // <<< wall 27
             if pieces < rules.meat_stock
                 && spent < rules.provision_ticks
                 && !self.hunt_over
@@ -9656,6 +9745,20 @@ enum Flow {
     Cook,
     /// Nothing: the race goes on.
     On,
+}
+
+/// Wall 27 of fortress-search (#215): whether the second stocking waits the night out. At dusk
+/// or after, short of half the meat stock and nothing to cook (the cook works by night), for the
+/// night of `day` only (one night a run: a `waited` day that is not this one is over).
+pub fn stock_waits_night(
+    dusk: bool,
+    pieces: i32,
+    stock: i32,
+    to_cook: bool,
+    waited: Option<i64>,
+    day: i64,
+) -> bool {
+    dusk && pieces < stock / 2 && !to_cook && waited.is_none_or(|d| d == day)
 }
 
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.

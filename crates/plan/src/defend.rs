@@ -165,6 +165,9 @@ pub struct Defend {
     /// The rods held, a blaze in touch was struck in this defend (wall 17, noted once).
     #[serde(default)]
     pub touch_after_rods: bool,
+    /// fx-late (blaze defend): a retreat's strikes at a blaze in touch, the first noted.
+    #[serde(default)]
+    pub touch_strikes: u32,
     #[serde(default)]
     pub sweeps_held: u32,
     /// What the fight did that the ledger should hold, taken by the planner each tick.
@@ -370,6 +373,13 @@ pub fn sight(w: &World, from: [f64; 3], to: [f64; 3]) -> bool {
 /// hits once a second inside 2 blocks (vanilla `BlazeAttackGoal`: `distanceToSqr < 4`), for 3.6 in
 /// iron armour. The fight keeps this far off and strikes from its own reach of 3.
 pub const KEEP_OFF: f64 = 2.4;
+/// fx-late (blaze defend): past `KEEP_OFF` by up to this, a blaze already struck in touch, or
+/// one whose blow landed within `BLOW_TICKS`, stays in touch. Lane 4 of race 48235950907: Blaze
+/// 20 drifted 2.2 to 2.4 off and each defend was "in touch struck", then "left alone", ended
+/// after 0 ticks, three times in 40 ticks, while its blows took 12.9 health to 2.1.
+pub const TOUCH_HOLD: f64 = 1.0;
+/// Ticks a blaze's blow (`mob_attack`) keeps a near blaze in touch: its blows come once a second.
+pub const BLOW_TICKS: u64 = 40;
 /// Whether a live blaze is within `KEEP_OFF` of the feet: in touch. A shield raised then holds
 /// the bot still (its controls stop any step not toward the threat) and drops the strike, and the
 /// blaze touches it every second: in the whole-stage model with the shield the touch was the top
@@ -1187,6 +1197,27 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
 const HOLD_BROKEN_WITHIN: f64 = 1.0;
 
 impl Defend {
+    /// fx-late (blaze defend): the foe is a live blaze in touch: within `KEEP_OFF`, or within
+    /// `KEEP_OFF + TOUCH_HOLD` once struck in touch in this defend or after a blaze's blow within
+    /// `BLOW_TICKS`.
+    fn blaze_touch(&self, w: &World, feet: [f64; 3]) -> bool {
+        let Some(d) = w
+            .entities
+            .get(&self.foe)
+            .filter(|e| !e.dead && e.kind == EntityKind::Blaze)
+            .map(|e| distance(feet, e.pos))
+        else {
+            return false;
+        };
+        let now = w.session.server_ticks;
+        let blow = w.hits.iter().any(|h| {
+            h.damage_type == "mob_attack"
+                && h.cause == Some(EntityKind::Blaze)
+                && h.at_tick + BLOW_TICKS >= now
+        });
+        d < KEEP_OFF || (d < KEEP_OFF + TOUCH_HOLD && (self.touch_after_rods || blow))
+    }
+
     /// A retreat's strike at a melee foe within reach, when a swing is ready: the weapon to the
     /// hand first, then the attack, the feet still backing away. Counted as the fight's swings
     /// are, so the defend's ledger line shows a retreat that struck.
@@ -1316,6 +1347,7 @@ impl Defend {
             dodges_known: 0,
             no_way: 0,
             touch_after_rods: false,
+            touch_strikes: 0,
             sweeps_held: 0,
             // >>> strafe (70)
             route_held: 0,
@@ -2136,11 +2168,7 @@ impl Defend {
         // A blaze in touch is struck all the same: it hits once a second and follows the walk
         // (race 47298622476: b00 and b02 left with blazes 0.5 to 2 off, unanswered, and died in
         // 120 ticks). The leave walk goes on once it is out of touch or dead (wall 17).
-        let touch = w
-            .entities
-            .get(&self.foe)
-            .filter(|e| !e.dead)
-            .is_some_and(|e| distance(body.pos, e.pos) < KEEP_OFF);
+        let touch = self.blaze_touch(w, body.pos);
         if self.kind == EntityKind::Blaze
             && crate::craft::count(w, data::ItemKind::BlazeRod) >= rules.rods_wanted
         {
@@ -2295,10 +2323,26 @@ impl Defend {
                 // A melee foe in the bot's face is struck as it backs away from a fight that
                 // went nowhere (overworld-leg wall 1). Never under the danger line: there the
                 // retreat is only a retreat.
-                let strike = if never || rules.ranged.contains(&self.kind) || in_danger(w, rules) {
+                // fx-late (blaze defend): a blaze in touch is struck too, under the danger line
+                // as well: it flies after the retreat and strikes once a second (lane 4 of race
+                // 48235950907 backed off from Blaze 20 at 0.6 off with 0 swings and died).
+                let blaze_touch = self.kind == EntityKind::Blaze && self.blaze_touch(w, body.pos);
+                let strike = if never
+                    || (!blaze_touch && (rules.ranged.contains(&self.kind) || in_danger(w, rules)))
+                {
                     None
                 } else {
-                    self.retreat_strike(w, &body, target, tick)
+                    let a = self.retreat_strike(w, &body, target, tick);
+                    if blaze_touch && matches!(a, Some(Act::Attack { .. })) {
+                        self.touch_strikes += 1;
+                        if self.touch_strikes == 1 {
+                            self.notes.push(format!(
+                                "retreat strikes Blaze {} in touch ({d:.1} off, health {:?})",
+                                self.foe, w.player.health
+                            ));
+                        }
+                    }
+                    a
                 };
                 // >>> strafe (70): wall L3's coverage (docs/problems/sprint.md). Which path moves
                 // the retreat, noted when it changes: before, only the first away step was, and a
@@ -2473,9 +2517,12 @@ impl Defend {
                 // From a shooter: out of every shooter's sight, not out of this one's reach.
                 if shooter
                     && self.trial_from.is_none() // #168: out of the chamber, not into its cover
-                    && let Some(r) = self.cover_step(w, &body, d <= rules.defend_radius, tick)
+                    && let Some((c, act, status)) =
+                        self.cover_step(w, &body, d <= rules.defend_radius, tick)
                 {
-                    return r;
+                    // fx-late (blaze defend): a strike at a blaze in touch goes with the walk to
+                    // cover when the cover has no act of its own (it was dropped: 0 swings).
+                    return (c, act.or(strike), status);
                 }
                 // Along a route to beyond the reach, the way the tunnels go: straight away ran
                 // bots into a tunnel's end with the creeper behind (wall 28).

@@ -17,7 +17,8 @@ use std::process::ExitCode;
 use record::{COMMIT, EffectRecord, Record, Recording, check_commit};
 
 /// Flags that take a value (`--at 1200`); the rest (`--force`, `--plan`) stand alone.
-const VALUED: [&str; 14] = [
+const VALUED: [&str; 15] = [
+    "--prewall",
     "--decide",
     "--at",
     "--case",
@@ -36,7 +37,7 @@ const VALUED: [&str; 14] = [
 
 const USAGE: &str = "usage: replay verify <file> [--force] [--plan [--at <ticks>] [--steps <n>] [--goals <toml>]] \
     | replay export <file> \
-    | replay case <file> --at <ticks> --out <dir> --stop <ticks> [--name <n>] [--issue <n>] \
+    | replay case <file> (--at <ticks> --stop <ticks> | --prewall <snapshot dir>) --out <dir> [--name <n>] [--issue <n>] \
       [--signature <s>] [--idle <ticks>] [--run <id>] [--goal <aim>] [--radius <columns>] [--force]";
 
 fn main() -> ExitCode {
@@ -597,6 +598,38 @@ fn around_first_difference(a: &str, b: &str, span: usize) -> (String, String) {
     (cut(a), cut(b))
 }
 
+/// A prewall snapshot's `snap.toml`, as a case reads it.
+struct Prewall {
+    at: u64,
+    stop: u64,
+    bot: String,
+    run: String,
+}
+
+fn read_prewall(dir: &Path) -> Result<Prewall, String> {
+    let path = dir.join("snap.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let t: toml::Table = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let int = |k: &str| {
+        t.get(k)
+            .and_then(toml::Value::as_integer)
+            .and_then(|v| u64::try_from(v).ok())
+            .ok_or_else(|| format!("{}: no {k}", path.display()))
+    };
+    let string = |k: &str| {
+        t.get(k)
+            .and_then(toml::Value::as_str)
+            .unwrap_or("")
+            .to_owned()
+    };
+    Ok(Prewall {
+        at: int("server_ticks")?,
+        stop: int("stop_ticks")?,
+        bot: string("bot"),
+        run: string("run"),
+    })
+}
+
 /// A case's idle limit when none is given: the race's no-progress cap (`config/race.toml`'s
 /// `no_progress_ticks`), or the ticks from the checkpoint cut to the stop when fewer; the cap when
 /// the cut is at or past the stop.
@@ -616,14 +649,32 @@ fn case(
 ) -> Result<(), String> {
     let (header, records) = Recording::read_all(path)?;
     check_commit(&header, COMMIT, force)?;
-    let at = number(flags, "--at")?.ok_or("--at <ticks>: the cut")?;
+    // A prewall snapshot (race.rs, repro-snap) names the cut, the stop, the bot and the run.
+    let prewall = flags
+        .get("--prewall")
+        .map(|d| read_prewall(Path::new(d)))
+        .transpose()?;
+    let at = match number(flags, "--at")? {
+        Some(t) => t,
+        None => prewall
+            .as_ref()
+            .map(|p| p.at)
+            .ok_or("--at <ticks> or --prewall <dir>: the cut")?,
+    };
     let out = flags.get("--out").ok_or("--out <dir>: cases/<name>")?;
-    let stop = number(flags, "--stop")?.ok_or("--stop <ticks>: the bot's stop tick")?;
+    let stop = match number(flags, "--stop")? {
+        Some(t) => t,
+        None => prewall
+            .as_ref()
+            .map(|p| p.stop)
+            .ok_or("--stop <ticks> or --prewall <dir>: the bot's stop tick")?,
+    };
     let name = flags.get("--name").map_or_else(
-        || {
-            Path::new(out)
+        || match &prewall {
+            Some(p) => format!("{}-{}", p.bot, p.run),
+            None => Path::new(out)
                 .file_name()
-                .map_or_else(|| "case".to_owned(), |n| n.to_string_lossy().into_owned())
+                .map_or_else(|| "case".to_owned(), |n| n.to_string_lossy().into_owned()),
         },
         |n| (*n).to_owned(),
     );
@@ -631,7 +682,17 @@ fn case(
         .map(u32::try_from)
         .transpose()
         .map_err(|e| e.to_string())?;
-    let idle = number(flags, "--idle")?;
+    // From a prewall the bot's own idle stretch: from its stop to the recording's end (a stall
+    // ended by the race's no-progress cap or by the run's), else the race's cap below.
+    let idle = match (number(flags, "--idle")?, &prewall) {
+        (Some(n), _) => Some(n),
+        (None, Some(_)) => {
+            let (end, _) = replay::fold_to(&records, replay::At::Event(u64::MAX))?;
+            let end = end.world.session.server_ticks;
+            (end > stop).then(|| (end - stop).min(24_000))
+        }
+        (None, None) => None,
+    };
     let goal = flags.get("--goal").copied().unwrap_or("race");
     let aim = plan::Aim::parse(goal).ok_or_else(|| format!("--goal {goal}: no such aim"))?;
     let radius = number(flags, "--radius")?
@@ -640,7 +701,10 @@ fn case(
     let c = bot::case::Cut {
         name,
         at,
-        run: flags.get("--run").map(|r| (*r).to_owned()),
+        run: flags
+            .get("--run")
+            .map(|r| (*r).to_owned())
+            .or_else(|| prewall.as_ref().map(|p| p.run.clone())),
         recording: path
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
@@ -653,6 +717,7 @@ fn case(
             idle_limit: 0,
             pass_ticks: bot::case::PASS_TICKS,
             status: bot::case::Status::Fails,
+            stop_stage: None,
         },
         radius,
     };
