@@ -50,6 +50,8 @@ pub struct PlanRules {
     pub up_stall_tasks: u32,
     /// Animals that answer a hit (wall 3): never a cover and never the hunt row's prey.
     pub fights_back: Vec<String>,
+    /// #203 (wall 7): food at or under which unripe crops are covers (`CropRow::unripe_count`).
+    pub unripe_when_food_at_most: i32,
 }
 
 /// What a leg is expected to spend: a measured rate over its ticks, the health expected to be
@@ -69,6 +71,9 @@ pub struct CropRow {
     pub block: String,
     pub item: String,
     pub mean_count: f64,
+    /// #203 (wall 7): the drop of the crop short of its last age (0: seeds only, no food).
+    #[serde(default)]
+    pub unripe_count: f64,
 }
 
 impl FoodRules {
@@ -109,6 +114,21 @@ impl FoodRules {
 
     pub fn leg(&self, name: &str) -> Option<&Leg> {
         self.leg.iter().find(|l| l.name == name)
+    }
+
+    /// #203 (wall 7): a crop's drop short of its last age, by block (0 when it drops no food).
+    pub fn unripe_count(&self, block: BlockKind) -> f64 {
+        self.crop
+            .iter()
+            .find(|c| BlockKind::from_name(&c.block) == Some(block))
+            .map_or(0.0, |c| c.unripe_count)
+    }
+
+    /// Starving: the server's food at or under `unripe_when_food_at_most`.
+    pub fn starving(&self, w: &World) -> bool {
+        w.player
+            .food
+            .is_some_and(|f| f <= self.plan.unripe_when_food_at_most)
     }
 
     /// The crops whose ripe drop is food, with the drop and its mean count.
@@ -271,6 +291,12 @@ pub fn meat_points(kind: EntityKind, rules: &SurvivalRules) -> f64 {
         .sum()
 }
 
+/// #203 (wall 7): a crop cell short of its last age.
+fn unripe(w: &World, c: Cell) -> bool {
+    w.crop_age(world::BlockPos::new(c.0, c.1, c.2))
+        .is_some_and(|a| !a.ripe())
+}
+
 /// Every cover seen for a gap, best first (food points a tick of work; ties by kind of cover,
 /// then nearest). Only what was seen: animals the server shows, crops with an exposed face and
 /// at their last age (no X-ray). A crops cover takes the nearest ripe cells that fill the gap.
@@ -317,18 +343,47 @@ pub fn covers(
         if each <= 0.0 {
             continue;
         }
-        let ripe: Vec<Cell> = crate::exposed_near(w, &[block])
-            .into_iter()
-            .filter(|c| {
-                w.crop_age(world::BlockPos::new(c.0, c.1, c.2))
-                    .is_some_and(world::CropAge::ripe)
-            })
+        // >>> #203 (wall 7): starving, the unripe crops too, after the ripe, for their own drop.
+        let unripe_each = if food.starving(w) {
+            points(item, rules) * food.unripe_count(block)
+        } else {
+            0.0
+        };
+        let seen = crate::exposed_near(w, &[block]);
+        let ripe_at = |c: &Cell| {
+            w.crop_age(world::BlockPos::new(c.0, c.1, c.2))
+                .is_some_and(world::CropAge::ripe)
+        };
+        let mut ripe: Vec<(Cell, f64)> = seen
+            .iter()
+            .filter(|c| ripe_at(c))
+            .map(|c| (*c, each))
             .collect();
-        let Some(first) = ripe.first().copied() else {
+        if unripe_each > 0.0 {
+            ripe.extend(
+                seen.iter()
+                    .filter(|c| {
+                        !ripe_at(c) && w.crop_age(world::BlockPos::new(c.0, c.1, c.2)).is_some()
+                    })
+                    .map(|c| (*c, unripe_each)),
+            );
+        }
+        let Some(first) = ripe.first().map(|(c, _)| *c) else {
             continue;
         };
-        let n = ((gap.max(0.0) / each).ceil() as usize).clamp(1, ripe.len());
-        let cells: Vec<Cell> = ripe.into_iter().take(n).collect();
+        // As many cells, in order, as fill the gap.
+        let mut sum = 0.0;
+        let mut n = 0usize;
+        for (_, y) in &ripe {
+            if n > 0 && sum >= gap {
+                break;
+            }
+            sum += y;
+            n += 1;
+        }
+        let cells: Vec<Cell> = ripe.iter().take(n).map(|(c, _)| *c).collect();
+        let each = sum / n as f64;
+        // <<< #203
         // The walk to the first, a crop's work each, and a block's walk between neighbours.
         let ticks = walk(distance(body.pos, centre(first)))
             + n as u64 * food.plan.crop_ticks
@@ -573,6 +628,19 @@ impl crate::Plan {
             Cover::Hunt { .. } => None,
         });
         let (c, kind) = found?;
+        // >>> #203 (wall 7): an unripe crop, dug only starving, said so.
+        if unripe(w, c) {
+            self.note(
+                tick,
+                format!("food: dig unripe crop {kind:?} at {c:?}"),
+                format!(
+                    "starving (food {:?}): an unripe crop drops one",
+                    w.player.food
+                ),
+            );
+            return Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)));
+        }
+        // <<< #203
         self.note(
             tick,
             format!("food: dig crop {kind:?} at {c:?}"),
@@ -692,10 +760,19 @@ impl crate::Plan {
             let mut walk = Walk::to_dig(*c, tick);
             if walk.route_now(w, tick) {
                 self.walks += 1;
+                // #203 (wall 7): an unripe crop's walk says so.
+                let (what, why) = if unripe(w, *c) {
+                    (
+                        "walk to unripe crop",
+                        "starving: unripe crops seen, one drop each",
+                    )
+                } else {
+                    ("walk to crop", "the food plan's cover: ripe crops seen")
+                };
                 self.note(
                     tick,
-                    format!("food: walk to crop {kind:?} at {c:?}"),
-                    "the food plan's cover: ripe crops seen".to_owned(),
+                    format!("food: {what} {kind:?} at {c:?}"),
+                    why.to_owned(),
                 );
                 return Some(crate::Task::ToLog(walk));
             }

@@ -154,3 +154,14 @@ After dusk the wood gather never walks to a log or explores for one. It shelters
 
 ### The fix
 `Plan::night_wood` (crates/plan/src/night.rs), first in `Plan::choose` (one marked block in lib.rs). Notes: "wood: no log walk after dusk (<log> at <d>)" once a night, "night: hut", "night: dug in by hand (<block> at <cell>): ..." (sealed, covered, or "no cover" with the reason), "night: no shelter (...)" naming the nearest hand-diggable block seen, "night: out of the shelter" at dawn. A cell is dug only when it is the next under the feet or beside the shaft's foot, breaks by hand within `[night] dig_max_ticks` (40) and drops itself, has no lava beside it and a floor under it; no pocket opens under a block that falls (stairs.rs `falls`), and a block that falls is never set over the bot's head. On red sand (badlands) no cover can be made with what the dig gives: the shaft stays open, three deep, and the note says so. Tests: crates/plan/tests/night.rs.
+
+## Wall 7 (#203): starving beside a village's unripe potatoes
+
+#203 (zombie at ready), on its lead snapshot `race-48143042042/snapshot-gear-48143042042-race-48143042042-lane-0.tar.zst` (seed fresh-104059122243802234, snowy plains): main aa08327a's base race 48215231058 lost 3 of 8 bots to zombies (rs-l00-b00, rs-l00-b01, rs-l01-b02), all 3 starving.
+
+- They held iron swords. They were at food 6 or under from ticks 12,020, 16,300 and 15,620, and dead at 28,200, 35,020 and 29,400. The food looks came back dry. At food 0 the health fell to 1, and a zombie's blow ended it.
+- The village at (127, 63, -284) was taken as a detour at tick 40. Its chests had been emptied before the snapshot: each of the 4 opens showed 1 stone pickaxe and nothing else. For rs-l00-b00 the detour ended "no route there".
+- Its potato farm at (99, 65, -282) was seen, at ages 1 to 5 of 7. rs-l00-b01 recorded it at tick 26,140, while starving, and took nothing. A crop was a cover only at its last age.
+- A polar bear hunt (wall 3's skip, lifted when geared) was tried first. It hunted no bear in 8 bots (race 48228655071) and was dropped.
+
+**Fix.** A potato or carrot crop drops one of itself at any age; only the bonus rolls need the last age. Starving (`FoodRules::starving`: food at or under `[plan] unripe_when_food_at_most`, 6), an unripe crop of a row with an `unripe_count` (carrots, potatoes: 1) is a cover for that drop, ranked after the ripe cells of its kind. It is seen only with an exposed face, as a ripe one is. The dig and the walk say so: "food: dig unripe crop", "food: walk to unripe crop". Tests are in `crates/plan/tests/food.rs`.

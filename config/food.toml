@@ -48,6 +48,12 @@ up_stall_tasks = 4
 # HurtByTargetGoal answers a hit; 30 health, 6 damage a bite on Normal). Polar bears killed 4
 # bots of race 46203958484 (cold) that walked toward them as a food cover.
 fights_back = ["polar_bear"]
+# #203 (docs/problems/food.md wall 7): at this food or under (6, the sprint line: starving), a crop
+# short of its last age is a cover too, for its `unripe_count`. A potato or carrot crop drops one
+# of itself at any age (the jar's loot tables: the item's own drop is unconditioned; the bonus
+# rolls need the last age). Race 48215231058 (#203's lead snapshot): rs-l00-b01 stood beside the
+# village's potatoes at ages 4 and 5 of 7 while starving, and died of it; the chests were empty.
+unripe_when_food_at_most = 6
 
 # A leg: what it spends. rate_per_1000 is food points (hunger and saturation) a thousand ticks,
 # measured; hurt_hp is health expected to be healed over the leg (heal_per_hp each); sprint_m is
@@ -72,11 +78,13 @@ sprint_m = 0.0
 block = "carrots"
 item = "carrot"
 mean_count = 2.71
+unripe_count = 1.0
 
 [[crop]]
 block = "potatoes"
 item = "potato"
 mean_count = 2.71
+unripe_count = 1.0
 
 [[crop]]
 block = "beetroots"

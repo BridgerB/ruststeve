@@ -727,3 +727,59 @@ fn a_sealed_animal_is_never_a_cover() {
     );
 }
 // <<< sight
+
+/// Wall 7 (#203): starving (food at or under `unripe_when_food_at_most`), an unripe potato or
+/// carrot crop is a cover for its one drop, after any ripe one; a beetroot (seeds only) never
+/// is, nor an unripe crop under rock. Over the line, an unripe crop is still no cover.
+#[test]
+fn starving_an_unripe_crop_is_a_cover_after_the_ripe() {
+    let r = rules();
+    let f = food_rules();
+    let at = |w: &mut World, kind: BlockKind, c: (i32, i32, i32), age: u32| {
+        let info = kind.info().unwrap();
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: c,
+            state: info.first_state + age,
+        }));
+    };
+    let mut w = world();
+    w.player.food = Some(5);
+    w.player.saturation = Some(0.0);
+    at(&mut w, BlockKind::Potatoes, (5, 64, 0), 4);
+    at(&mut w, BlockKind::Potatoes, (6, 64, 0), 5);
+    at(&mut w, BlockKind::Beetroots, (5, 64, 2), 1);
+    at(&mut w, BlockKind::Potatoes, (5, 40, 0), 4);
+    assert!(f.starving(&w));
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    let crops: Vec<_> = p
+        .covers
+        .iter()
+        .filter_map(|c| match c {
+            Cover::Crops { kind, cells, .. } => Some((*kind, cells.clone())),
+            Cover::Hunt { .. } => None,
+        })
+        .collect();
+    assert_eq!(crops.len(), 1, "{:?}", p.covers);
+    assert_eq!(crops[0].0, BlockKind::Potatoes);
+    assert!(
+        crops[0].1.iter().all(|c| c.1 == 64),
+        "never the one under rock: {:?}",
+        crops[0].1
+    );
+    // A ripe one comes first.
+    at(&mut w, BlockKind::Potatoes, (7, 64, 0), 7);
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    let first = p.covers.iter().find_map(|c| match c {
+        Cover::Crops { cells, .. } => cells.first().copied(),
+        Cover::Hunt { .. } => None,
+    });
+    assert_eq!(first, Some((7, 64, 0)));
+
+    // Over the line: unripe crops are no cover.
+    let mut w = world();
+    w.player.food = Some(7);
+    at(&mut w, BlockKind::Potatoes, (5, 64, 0), 4);
+    assert!(!f.starving(&w));
+    let p = food::plan(&w, &r, &f, f.leg("opening").unwrap(), &[]);
+    assert!(p.covers.is_empty(), "{:?}", p.covers);
+}
