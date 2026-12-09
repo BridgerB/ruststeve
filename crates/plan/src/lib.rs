@@ -1074,6 +1074,9 @@ pub struct Plan {
     /// fx-late (#277): the heal pocket's state.
     #[serde(default)]
     pub heal_pocket: heal_pocket::HealPocket,
+    /// fx-late (blaze defend): number-key swaps made with no main slot free.
+    #[serde(default)]
+    pub full_swaps: u32,
     /// The second stocking's look for animals is over: its walks failed `HUNT_WALK_FAILS` times
     /// running (overworld-leg wall 4: twelve failed walks cost a relocation, and six end the run).
     #[serde(default)]
@@ -1453,6 +1456,7 @@ impl Plan {
             full_noted: None,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
+            full_swaps: 0,
             heal_hold_noted_at: 0,
             dusk_noted: false,
             pressed: 0,
@@ -1709,7 +1713,35 @@ impl Plan {
         // >>> shield (docs/problems/shield.md): the one call site of `plan::shield`. The defend's
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
+        let acts_before = self.acts.len();
         let c = self.step_inner(w);
+        // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
+        // counted, the first and every tenth noted.
+        let full_main = (9i16..=35).all(|m| w.inventory.slots.contains_key(&m));
+        if full_main {
+            let swaps: Vec<i16> = self.acts[acts_before.min(self.acts.len())..]
+                .iter()
+                .filter_map(|a| match a {
+                    world::Act::Click { slot, mode: 2, .. } if (9..=35).contains(slot) => {
+                        Some(*slot)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for slot in swaps {
+                self.full_swaps += 1;
+                if self.full_swaps % 10 == 1 {
+                    self.note(
+                        w.session.server_ticks,
+                        format!("full pack: number-key swap from slot {slot}"),
+                        format!(
+                            "no main slot free: no cursor; {} in the run",
+                            self.full_swaps
+                        ),
+                    );
+                }
+            }
+        }
         self.cursor_watch(w);
         self.click_watch(w);
         // >>> iron pickaxe (issue 83): the pickaxe in the hand, noted at each change.
