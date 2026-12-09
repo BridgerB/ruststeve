@@ -295,3 +295,5 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 4:50 PM)
 - READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
 - IN FLIGHT: #328 why probe 48434156414. Next: read why-*.txt, name cause (docs/problems), fix w/ test + ledger note in worktree under /workspace/wt (branch issue-nether-lava from main), AFTER race exact same command.
+- 5:00 PM: why 48434156414 lane 4: at 246700 standing on Basalt (507.66,70,-105.5); at 246720 (506.92,70,-105.30) standing on CaveAir (floor cell (506,69,-106) gone/absent) -> falls to y58 by 246740 (then y54, no floor below, lava y29). Defend (#1217, 19 'held back', no forward) from 246700 can't have walked it; the stairs task ended 246700 'tunnel level step 0 of 7 toward (504,70,-105)' (route cells beyond basalt, no floor: tunnel level lays/digs?). Finer why probe 48435311733 (positions every 4-6 ticks 246690..246732 + export lines) to see who moved the body.
+- HANDOFF update: IN FLIGHT: probe 48435311733 (positions), then fix as before.
