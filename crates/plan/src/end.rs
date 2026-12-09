@@ -237,6 +237,20 @@ pub fn nearest_air(w: &World, feet: Cell, budget: i32) -> Option<Vec<Cell>> {
     None
 }
 
+/// How far over a side's floor the feet may be for the step across into it under a shut cell:
+/// the box is 1.8 high, so its top stays clear of the cell two over that floor.
+pub const LOW_SIDE_SLACK: f64 = 0.15;
+
+/// Issue 172: the route's next cell is across, no higher than the feet's, the cell two over it
+/// shut (`solid_at`), and the feet more than `LOW_SIDE_SLACK` over its floor: the box does not
+/// fit through until it sinks.
+pub fn low_side(pos: [f64; 3], feet: Cell, next: Cell, solid_at: impl Fn(Cell) -> bool) -> bool {
+    (next.0 != feet.0 || next.2 != feet.2)
+        && next.1 <= feet.1
+        && pos[1] > f64::from(next.1) + LOW_SIDE_SLACK
+        && solid_at((next.0, next.1 + 2, next.2))
+}
+
 /// The controls for a route's next cell: down is let sink (no jump), up is a jump, across is
 /// forward toward its middle with the jump let go so the body settles under a low roof. Up or
 /// down, a body off its column's middle presses toward it too: the box is 0.6 wide, so more than
@@ -977,6 +991,12 @@ pub struct EndState {
     pub drown_route_held: bool,
     #[serde(default)]
     pub drown_holds: u32,
+    /// Issue 172: the route in hand already sunk for (noted once a route), and such sinks: a
+    /// step to a side too low for the box is taken from its floor, not pressed into from above.
+    #[serde(default)]
+    pub drown_route_sunk: bool,
+    #[serde(default)]
+    pub drown_sinks: u32,
     /// Issue 176: the shut cell over the eye last refused for the water over it, and such
     /// refusals.
     #[serde(default)]
@@ -3221,6 +3241,7 @@ impl Plan {
             self.end.drown_side = None;
             self.end.drown_route = None;
             self.end.drown_route_held = false;
+            self.end.drown_route_sunk = false;
             return None;
         }
         if !self.end.drowning {
@@ -3392,6 +3413,7 @@ impl Plan {
             if self.end.drown_route != Some(target) {
                 self.end.drown_route = Some(target);
                 self.end.drown_route_held = false;
+                self.end.drown_route_sunk = false;
                 self.end.drown_routes += 1;
                 self.note(
                     tick,
@@ -3403,6 +3425,36 @@ impl Plan {
                         self.end.drown_routes
                     ),
                 );
+            }
+            // Issue 172: a step across into a side shut a cell over its head is taken with the
+            // feet down on its floor. Pressed into from higher, the box meets that cell; on a
+            // ladder the press climbs, the feet leave the route's cell, the route is lost and the
+            // guard digs up, then sinks and finds it again (case 172-water-ladder, race
+            // 48148969598 rs-l01-b01: (96, 10, 69) to (96, 10, 70) under (96, 12, 70), every 20
+            // ticks from 31360 to the cap, air about 100).
+            if low_side(body.pos, feet, next, |c| solid(w, c)) {
+                if !self.end.drown_route_sunk {
+                    self.end.drown_route_sunk = true;
+                    self.end.drown_sinks += 1;
+                    self.note(
+                        tick,
+                        format!("{side}: sink to the floor before the step to {next:?}"),
+                        format!(
+                            "feet at {:.2}, the cell over its head {:?} shut; air {:?}; sink {}",
+                            body.pos[1],
+                            (next.0, next.1 + 2, next.2),
+                            w.player.air,
+                            self.end.drown_sinks
+                        ),
+                    );
+                }
+                let c = route_controls(body.pos, feet, next, f64::from(w.player.yaw));
+                return Some(Controls {
+                    forward: false,
+                    jump: false,
+                    sneak: false,
+                    ..c
+                });
             }
             return Some(route_controls(
                 body.pos,
@@ -3537,5 +3589,42 @@ impl Work {
             jump_from: None,
             jumped_click: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod low_side_tests {
+    use super::*;
+
+    /// Case 172-water-ladder: feet on the ladder at y 10.97 and 11.19 in (96, 10, 69) and
+    /// (96, 11, 69), the step to (96, 10, 70) under (96, 12, 70). Down on the floor, open over
+    /// the side, or the step up: no sink.
+    #[test]
+    fn a_side_shut_over_its_head_is_stepped_into_from_the_floor() {
+        let shut = |c: Cell| c == (96, 12, 70);
+        assert!(low_side(
+            [96.5, 10.97, 69.7],
+            (96, 10, 69),
+            (96, 10, 70),
+            shut
+        ));
+        assert!(!low_side(
+            [96.5, 10.05, 69.7],
+            (96, 10, 69),
+            (96, 10, 70),
+            shut
+        ));
+        assert!(!low_side(
+            [96.5, 10.97, 69.7],
+            (96, 10, 69),
+            (96, 10, 70),
+            |_| false
+        ));
+        assert!(!low_side(
+            [96.5, 10.97, 69.7],
+            (96, 10, 69),
+            (96, 11, 69),
+            shut
+        ));
     }
 }
