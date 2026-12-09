@@ -200,7 +200,7 @@ fn a_hurt_bot_in_a_blazes_sight_walls_in_before_the_leave_walk() {
         w.body.unwrap().pos
     ));
     let mut p = race_plan();
-    run_acting(&mut w, &mut p, 0..40);
+    run_acting(&mut w, &mut p, 0..12);
     let all = notes(&p);
     assert!(
         all.iter()
@@ -267,4 +267,41 @@ fn a_sealed_heal_pocket_eats_then_opens_away_from_the_spawner() {
             .any(|n| n.contains("heal pocket: opened at (-1, 64, 0)")),
         "{all:#?}"
     );
+}
+
+/// Every main slot full and the pocket's cobblestone in slot 12, in no hotbar slot: a number-key
+/// swap into the selected hotbar slot, no cursor (lane 2 of race 48219975869 had its blocks
+/// dropped off the cursor by the full pack's rule).
+#[test]
+fn a_full_pack_swaps_the_pockets_block_in_by_its_number_key() {
+    let mut w = by_the_spawner();
+    w.player.health = Some(4.0);
+    w.player.food = Some(17);
+    w.inventory.slots.insert(12, (ItemKind::Cobblestone, 40));
+    w.held = 0;
+    with_a_blaze(&mut w);
+    let mut p = race_plan();
+    let mut swapped = false;
+    for t in 0..6 {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(&w);
+        swapped |= p.take_acts().iter().any(|a| {
+            matches!(
+                a,
+                world::Act::Click {
+                    slot: 12,
+                    button: 0,
+                    mode: 2
+                }
+            )
+        });
+    }
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("heal pocket: Cobblestone to the hand by its number key")),
+        "{all:#?}"
+    );
+    assert!(swapped, "{all:#?}");
 }

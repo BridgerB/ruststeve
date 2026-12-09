@@ -27,6 +27,9 @@ pub const HEAL_POCKET_MAX_TICKS: u64 = 2400;
 pub const HEAL_POCKETS_MAX: u32 = 3;
 /// Digs of the way out at most.
 const EXIT_DIGS: u32 = 4;
+/// Ticks after a pocket given up before another may begin (the lane-0 bot of race 48219975869
+/// began three in one tick and gave each up at once).
+pub const HEAL_POCKET_RETRY_TICKS: u64 = 100;
 
 /// The heal pocket's state.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -41,6 +44,10 @@ pub struct HealPocket {
     pub exit_digs: u32,
     /// Pockets begun in the run.
     pub count: u32,
+    /// No new pocket before this tick.
+    pub retry_at: u64,
+    /// Number-key swaps of a block into the hand.
+    pub swaps: u32,
 }
 
 impl HealPocket {
@@ -65,12 +72,14 @@ impl Plan {
                 || !seen
                 || !block
                 || self.heal_pocket.count >= HEAL_POCKETS_MAX
+                || tick < self.heal_pocket.retry_at
             {
                 return None;
             }
             self.heal_pocket = HealPocket {
                 begun: Some(tick),
                 count: self.heal_pocket.count + 1,
+                swaps: self.heal_pocket.swaps,
                 ..HealPocket::default()
             };
             self.note(
@@ -87,6 +96,9 @@ impl Plan {
         let held = tick.saturating_sub(begun);
         if !self.heal_pocket.opening {
             if !self.heal_pocket.sealed {
+                if self.block_to_hand(w, tick) {
+                    return Some(Task::Idle);
+                }
                 match self.pocket_step(w, tick) {
                     Pocket::Building => return Some(Task::Idle),
                     Pocket::Closed => {
@@ -102,6 +114,7 @@ impl Plan {
                     }
                     Pocket::Cannot(why) => {
                         self.heal_pocket.begun = None;
+                        self.heal_pocket.retry_at = tick + HEAL_POCKET_RETRY_TICKS;
                         self.note(
                             tick,
                             "heal pocket: given up".to_owned(),
@@ -159,6 +172,50 @@ impl Plan {
                 None
             }
         }
+    }
+}
+
+impl Plan {
+    /// The pocket's block (the first of `SHELTER_BLOCKS` held, as `pocket_step` takes it) in the
+    /// main inventory and in no hotbar slot: a number-key swap into the selected hotbar slot, no
+    /// cursor. With every main slot full the cursor's swap left the block on the cursor and the
+    /// cursor rule dropped it (lane 2 of race 48219975869: its 40 cobblestone, then the bricks and
+    /// the netherrack, and "no block held for a pocket" at tick 440). True when a swap was sent.
+    fn block_to_hand(&mut self, w: &World, tick: u64) -> bool {
+        let Some(kind) = crate::SHELTER_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| craft::count(w, *k) > 0)
+        else {
+            return false;
+        };
+        let has = |s: i16| w.inventory.slots.get(&s).is_some_and(|(k, _)| *k == kind);
+        if (36i16..=44).any(has)
+            || w.click.is_some()
+            || w.window.is_some()
+            || w.inventory.carried.is_some()
+            || !self.acts.is_empty()
+        {
+            return false;
+        }
+        let Some(slot) = (9i16..=35).find(|s| has(*s)) else {
+            return false;
+        };
+        self.heal_pocket.swaps += 1;
+        self.acts.push(world::Act::Click {
+            slot,
+            button: i8::try_from(w.held).unwrap_or(0),
+            mode: 2,
+        });
+        self.note(
+            tick,
+            format!("heal pocket: {kind:?} to the hand by its number key"),
+            format!(
+                "from slot {slot} to hotbar {}; {} swaps in the run",
+                w.held, self.heal_pocket.swaps
+            ),
+        );
+        true
     }
 }
 
