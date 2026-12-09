@@ -11,6 +11,7 @@
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
 pub mod close_in;
+pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
 // <<< Q7
 // >>> base (P5, issue 18d)
@@ -1323,6 +1324,9 @@ pub struct Plan {
     // >>> #201: the last warden alarm noted (its tick), so each is noted once.
     #[serde(default)]
     pub warden_noted: u64,
+    /// #168: the last trial alarm noted (its tick), so each is noted once.
+    #[serde(default)]
+    pub trial_noted: u64,
     // <<< #201
     // >>> strafe (70): a never-fight retreat with no sprint backs off facing its foe.
     #[serde(default)]
@@ -1583,6 +1587,7 @@ impl Plan {
             food_up: food::Up::default(),
             // <<< food (78)
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
+            trial_noted: 0,                                // #168
             warden_noted: 0,                               // #201
             facing: moves::RetreatFacing::default(),       // strafe (70)
             // >>> seeded (gen)
@@ -6224,6 +6229,11 @@ impl Plan {
         if let Some(t) = self.warden_leave(w, tick) {
             return t;
         }
+        // >>> #168: an active trial spawner near, up and out of its chamber.
+        if let Some(t) = self.trial_leave(w, tick) {
+            return t;
+        }
+        // <<< #168
         // <<< #201
         if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
             return t;
