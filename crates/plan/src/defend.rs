@@ -948,16 +948,30 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
     let body = w.body?;
     let now = w.session.server_ticks;
     let bow = |k: EntityKind| BOW_SHOOTERS.contains(&k) && rules.ranged.contains(&k);
+    let recent = |h: &&world::Hit| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now;
     let shot = w
         .hits
         .iter()
-        .any(|h| h.cause.is_some_and(bow) && h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now);
-    if !shot {
+        .filter(recent)
+        .any(|h| h.cause.is_some_and(bow));
+    // >>> fortress-search wall 29 (#302): a piglin's crossbow bolt is an arrow too. Race
+    // 48378750778 (#302's prewall case on main): a bot cutting a search tunnel was hit by piglin
+    // arrows ten times from 16.3 health to 1.0 in 300 ticks, 6 to 8 blocks off, and never
+    // defended: `BOW_SHOOTERS` had no piglin. Only an arrow counts (a piglin with a sword hits
+    // in melee, and the melee rows answer that).
+    let bolt = w
+        .hits
+        .iter()
+        .filter(recent)
+        .any(|h| h.cause == Some(EntityKind::Piglin) && h.damage_type == "arrow");
+    let shooter = |k: EntityKind| bow(k) || (bolt && k == EntityKind::Piglin);
+    // <<< wall 29
+    if !shot && !bolt {
         return None;
     }
     w.entities
         .iter()
-        .filter(|(_, e)| !e.dead && bow(e.kind))
+        .filter(|(_, e)| !e.dead && shooter(e.kind))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind, e.pos))
         .filter(|(d, ..)| *d <= rules.ranged_radius)
         .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
