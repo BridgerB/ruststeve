@@ -31,3 +31,17 @@ Notes: "heal pocket: begun", "… to the hand by its number key", "pocket block 
 
 - A bot already alight at 2.9 health may burn before the third block (lane 3 of race 48223310586, dead at tick 180).
 - The full pack itself (64 furnaces from the stone press, fx-gear's #207) makes every swap a cursor risk.
+
+## The pair
+
+The issue's snapshot, 1 bot a lane, 8 an arm.
+
+| arm | run | cap | dead by tick 400 | alive at the cap | blaze deaths | pockets sealed and out |
+|---|---|---|---|---|---|---|
+| main e3c2f798 | 48216449946 | 4,000 | 8/8 | 0/8 | 8/8 (ticks 100 to 380) | - |
+| fix e43dc063 | 48235950907 | 7,000 | 0/8 | 6/8 | 2/8 (ticks 3,960 and 4,780) | 8/8 |
+
+The two later deaths are walls of their own, after the pocket:
+
+- Out of the pocket at health 16.9, the leave walk still finds no way past the shooters ("walk: no ladders under a shooter", 9 in range); once the endermen leg has taken over (`ender.left`) no second pocket goes up, and at health 4.3 a fireball and its fire end it (lane 0, tick 3,960).
+- With the rods held the defend row leaves blazes alone ("rods held: Blaze 20 left alone"), even one striking in touch: three blows took 12.9 health to 2.1 (lane 4, tick 4,780).
