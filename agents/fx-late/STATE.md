@@ -226,3 +226,6 @@ READY TO MOVE
 
 ### Result arm E 48416052012 (Dec 9, cloud): 6 kills / 276,720 hunt ticks = 0.22 per 10k, 9 provokes, seen look-out 2, 1 pearl, 0 deaths (lane 4 NoProgress idle). Does NOT reproduce the 0.44 of 6a4d4f90 arms. Fix pooled now 28 / 772,740 = 0.36 (vs main 0.23, main arm 48416057065 still running, wake-after set). Counting script: /workspace/scratch/count.ts (not saved; greps ledger.txt: 'killed (', 'note provoked enderman', 'from the look-out', 'pearl picked up', first 'burrow built' tick, end tick from case.txt).
 Next: when main arm finishes, add to main pool; decide by the 3:05 PM rule. Look-out firings (2 of 6 kills' worth in E) are weak evidence: likely ASK + drop, or ship Part of #225 only if main arm stays <=0.25.
+
+### Result main arm 48416057065: 9 kills / 277,140 = 0.325 per 10k (look-out string 1). Main pool 26 / 1,016,580 = 0.256. Fix pool 0.362. Last paired arms reversed (E 0.22 < main 0.32). DECISION: drop #225 fix per 3:05 PM rule; ASK line pushed. Branch issue-fx-late-225 stays, no PR.
+NEXT: second item, parked-angry wall (see "Second item" above). Need the enderman's position while parked: add a note with its position/offset in pearls.rs row_fight parked branch, push to a scratch branch, probe/race on lane-6 case (case: 48389611030 lane 6 snapshot), no ci.yml.
