@@ -844,3 +844,70 @@ fn a_fight_turns_to_a_creeper_that_walks_into_flee_radius() {
         d.notes
     );
 }
+
+/// Two zombies on the flat: 1648 at `own` east of the feet, 1649 at `other` west, and a zombie's
+/// blow on the bot this tick.
+fn two_zombies(own: f64, other: f64) -> World {
+    let mut w = flat_with_creeper(40.0);
+    for (id, x) in [(1648, 8.5 + own), (1649, 8.5 - other)] {
+        w.step(&Event::Packet(S2c::AddEntity {
+            id,
+            uuid: [0; 16],
+            kind: EntityKind::Zombie.id(),
+            x,
+            y: 64.0,
+            z: 8.5,
+            velocity: [0.0; 3],
+        }));
+    }
+    w.hits.push(world::Hit {
+        at_tick: w.session.server_ticks,
+        damage_type: "mob_attack".to_owned(),
+        cause: Some(EntityKind::Zombie),
+        direct: Some(EntityKind::Zombie),
+    });
+    w
+}
+
+/// #171 (race 48044024988 rs-l04-b04): two zombies past `defend_radius`, both of the kind that
+/// just hit, were switched between 35 times in 30 s and each switch threw the retreat away. A
+/// pressing foe no nearer than the defend's own is not turned to: kept, noted once.
+#[test]
+fn a_pressing_foe_no_nearer_than_its_own_is_not_turned_to() {
+    let r = rules();
+    let w = two_zombies(4.5, 5.0);
+    assert!(4.5 > r.defend_radius);
+    let mut d = Defend::new(&w, 1648, EntityKind::Zombie, &r, 0);
+    for tick in 1..=10 {
+        d.step(&w, &r, tick);
+        assert_eq!(d.foe, 1648, "tick {tick}: {:?}", d.notes);
+    }
+    let kept = d
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("defend kept on Zombie 1648 at 4.5: 1649 presses at 5.0"))
+        .count();
+    assert_eq!(kept, 1, "{:?}", d.notes);
+    assert!(
+        !d.notes.iter().any(|n| n.starts_with("defend switched to")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// The nearer pressing foe is still turned to, as before.
+#[test]
+fn a_nearer_pressing_foe_is_still_turned_to() {
+    let r = rules();
+    let w = two_zombies(4.5, 3.0);
+    let mut d = Defend::new(&w, 1648, EntityKind::Zombie, &r, 0);
+    d.step(&w, &r, 1);
+    assert_eq!(d.foe, 1649, "{:?}", d.notes);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("defend switched to Zombie 1649 from Zombie 1648 at 4.5")),
+        "{:?}",
+        d.notes
+    );
+}
