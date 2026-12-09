@@ -934,6 +934,10 @@ mod tests {
                 lane: 0,
                 pos: [0.0; 3],
                 dimension: "minecraft:overworld".to_owned(),
+                tick_seed: None,
+                lane_seed: None,
+                loot_seed: None,
+                exact: false,
                 items: [("oak_log".to_owned(), 1)].into_iter().collect(),
             };
             let text = format!("{head}{}", toml::to_string(&snap).expect("toml"));

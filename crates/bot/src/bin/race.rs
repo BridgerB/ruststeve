@@ -48,6 +48,12 @@ struct Args {
     server_dir: PathBuf,
     walk: Option<bot::Script>,
     goal: Option<plan::Aim>,
+    // >>> exact resume (repro-snap)
+    /// Resume the snapshot bot exactly (`--exact true`): its plan, progress, world and seeds.
+    exact: bool,
+    /// The seed race.yml reset the lane's loot sequences to (`--loot-seed`), for snap.toml.
+    loot_seed: Option<i64>,
+    // <<< exact resume
 }
 
 fn args() -> Result<Args, String> {
@@ -71,6 +77,8 @@ fn args() -> Result<Args, String> {
         server_dir: PathBuf::from("target/server"),
         walk: None,
         goal: None,
+        exact: false,
+        loot_seed: None,
     };
     let mut it = std::env::args().skip(1);
     let num = |flag: &str, v: &str| -> Result<u64, String> {
@@ -97,6 +105,8 @@ fn args() -> Result<Args, String> {
             "--revive" => a.revive = v == "true",
             "--snapshot-at" => a.snapshot_at = Some(num(&flag, &v)?),
             "--memory" => a.memory = Some(PathBuf::from(v)),
+            "--exact" => a.exact = v == "true",
+            "--loot-seed" => a.loot_seed = Some(v.parse().map_err(|e| format!("{flag}: {e}"))?),
             "--server-dir" => a.server_dir = PathBuf::from(v),
             "--goal" => a.goal = Some(plan::Aim::parse(&v).ok_or(format!("--goal: no aim {v}"))?),
             "--walk" => {
@@ -115,6 +125,7 @@ struct From {
     run: String,
     lane: u32,
     dev: bool,
+    loot_seed: Option<i64>,
 }
 
 /// Copy the server's world (after `save-all flush`), the bot's memory and a `snap.toml` into
@@ -127,7 +138,12 @@ fn snapshot(
     password: &str,
     from: &From,
 ) -> Result<(), String> {
-    let From { run, lane, dev } = from;
+    let From {
+        run,
+        lane,
+        dev,
+        loot_seed,
+    } = from;
     let (lane, dev) = (*lane, *dev);
     if password.is_empty() {
         return Err("no RCON password: the world cannot be saved first".to_owned());
@@ -153,6 +169,24 @@ fn snapshot(
         results::snapshot::write_eyes(&dir.join("eyes.rsw"), k)?;
     }
     // <<< eyes
+    // >>> exact resume (repro-snap): the bot's whole state of the same tick as the memory, for
+    // `--exact`. It was cloned on the bot's thread before this save-all, so the world copy is
+    // at most this thread's delay later than it, never earlier.
+    let exact = match &up.plan {
+        Some(p) => {
+            results::snapshot::write_rsw(&dir.join("plan.rsw"), p.as_ref())?;
+            results::snapshot::write_rsw(&dir.join("progress.rsw"), up.progress.as_ref())?;
+            results::snapshot::write_rsw(&dir.join("world.rsw"), up.world.as_ref())?;
+            true
+        }
+        None => false,
+    };
+    let lane_seed = up
+        .bot
+        .rsplit_once("-b")
+        .and_then(|(_, i)| i.parse::<u32>().ok())
+        .map(|i| plan::lane_seed::derive(run, lane, i).to_string());
+    // <<< exact resume
     let snap = results::snapshot::Snap {
         stage: up.stage.name().to_owned(),
         bot: up.bot.clone(),
@@ -167,6 +201,10 @@ fn snapshot(
             .dimension
             .as_ref()
             .map_or_else(String::new, |d| d.name.clone()),
+        tick_seed: Some(up.world.seed.to_string()),
+        lane_seed,
+        loot_seed: *loot_seed,
+        exact,
         items: up
             .world
             .inventory
@@ -205,6 +243,42 @@ fn snapshot(
     );
     Ok(())
 }
+
+// >>> exact resume (repro-snap)
+/// A snapshot's bot state for `--exact`: its `plan.rsw`, `progress.rsw`, `world.rsw` and
+/// `snap.toml`'s tick seed. A snapshot from before repro-snap has none and is refused: resumed
+/// loosely it would be a different moment, and the case would not be the failure's.
+fn read_resume(dir: &Path) -> Result<bot::Resume, String> {
+    let text = std::fs::read_to_string(dir.join("snap.toml"))
+        .map_err(|e| format!("{}: {e}", dir.join("snap.toml").display()))?;
+    let snap: results::snapshot::Snap = toml::from_str(&text).map_err(|e| e.to_string())?;
+    if !snap.exact {
+        return Err(format!(
+            "--exact: {} has no plan, progress or world (a snapshot from before repro-snap)",
+            dir.display()
+        ));
+    }
+    let tick_seed = snap
+        .tick_seed
+        .as_deref()
+        .and_then(|s| s.parse::<u64>().ok())
+        .ok_or("--exact: snap.toml has no tick_seed")?;
+    let resume = bot::Resume {
+        plan: Some(results::snapshot::read_rsw(&dir.join("plan.rsw"))?),
+        progress: results::snapshot::read_rsw(&dir.join("progress.rsw"))?,
+        world: Box::new(results::snapshot::read_rsw(&dir.join("world.rsw"))?),
+        tick_seed,
+    };
+    println!(
+        "race: exact resume of {} from {} at server tick {} (task {}, tick seed {tick_seed})",
+        snap.bot,
+        snap.run,
+        snap.server_ticks,
+        resume.plan.as_ref().map_or("none", |p| p.task.name())
+    );
+    Ok(resume)
+}
+// <<< exact resume
 
 /// A bot's name: lane and index, within the 16 characters an offline name may have.
 fn bot_name(lane: u32, i: u32) -> String {
@@ -256,6 +330,24 @@ fn race(a: &Args) -> Result<bool, String> {
         .map(|d| results::snapshot::read_eyes(&d.join("eyes.rsw")))
         .transpose()?;
     // <<< eyes
+    // >>> exact resume (repro-snap): the snapshot bot itself, continued. One bot a lane: the
+    // snapshot held one bot's state, and bots crowded on its cell are not the moment it had.
+    let resume = if a.exact {
+        if bots != 1 {
+            return Err(format!(
+                "--exact resumes one bot a lane, not {bots}: race with bots=1"
+            ));
+        }
+        let dir = a
+            .memory
+            .as_ref()
+            .and_then(|m| m.parent())
+            .ok_or("--exact needs a snapshot (--memory)")?;
+        Some(read_resume(dir)?)
+    } else {
+        None
+    };
+    // <<< exact resume
     // The snapshot taker: the first bot to reach each stage above the start's (one-bot-first).
     let (tx, rx) = std::sync::mpsc::channel::<bot::StageUp>();
     let snapper = {
@@ -288,6 +380,7 @@ fn race(a: &Args) -> Result<bool, String> {
             run: a.run.clone(),
             lane: a.lane,
             dev,
+            loot_seed: a.loot_seed,
         };
         std::thread::spawn(move || {
             let mut best = from;
@@ -374,6 +467,7 @@ fn race(a: &Args) -> Result<bool, String> {
             snapshot_at: a.snapshot_at,
             eyes: eyes.clone(), // >>> eyes (Q3, issue 19c)
             seed: Some(plan::lane_seed::derive(&a.run, a.lane, i)), // >>> lane seed (gen)
+            resume: resume.clone(), // exact resume (repro-snap)
         };
         let watch = Watch::start(
             format!("{}:{}", a.host, a.rcon_port),
