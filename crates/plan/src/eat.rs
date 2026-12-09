@@ -122,6 +122,27 @@ pub fn best_food(w: &World, rules: &SurvivalRules) -> Option<ItemKind> {
         .map(|(k, _)| k)
 }
 
+/// The last-resort ration (fortress-search wall 26, #218): rotten flesh, eaten only hurt under the
+/// engage line with the bar under `HEALS_FROM` and no safe food held. Race 48209683892 lane 3
+/// ate its 3 cooked porkchops and its chicken by tick 15,240, then held at food 17 with nothing
+/// to eat and rested at the spawner to the cap at 3.6 health; it had dropped 8 rotten flesh at
+/// tick 300. One piece (4 points, a 30 second hunger) puts the bar back over 18 and health comes
+/// back by itself.
+pub fn ration(w: &World, rules: &SurvivalRules) -> Option<ItemKind> {
+    (best_food(w, rules).is_none()
+        && crate::held(w)
+            .into_iter()
+            .any(|(k, n)| k == ItemKind::RottenFlesh && n > 0)
+        && w.player.health.is_some_and(|h| h < rules.engage_health)
+        && w.player.food.is_some_and(|f| f < HEALS_FROM))
+    .then_some(ItemKind::RottenFlesh)
+}
+
+/// What a meal eats: the best safe food, else the ration.
+pub fn meal(w: &World, rules: &SurvivalRules) -> Option<ItemKind> {
+    best_food(w, rules).or_else(|| ration(w, rules))
+}
+
 impl Eat {
     pub fn new(w: &World, item: ItemKind, tick: u64) -> Self {
         Self {

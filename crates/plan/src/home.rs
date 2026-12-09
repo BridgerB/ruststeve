@@ -1157,7 +1157,7 @@ impl Plan {
     fn home_recover(&mut self, w: &World, tick: u64) -> Option<Task> {
         let rules = self.table.as_ref().map(|t| t.survival.clone())?;
         let health = w.player.health?;
-        let heal = crate::can_heal(w.player.food, eat::best_food(w, &rules).is_some());
+        let heal = crate::can_heal(w.player.food, eat::meal(w, &rules).is_some());
         if let Some(t) = self.home_cubes(w, tick, health, rules.danger_health) {
             return Some(t);
         }

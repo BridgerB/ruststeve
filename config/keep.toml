@@ -102,6 +102,9 @@ name = "glow_ink_sac"
 
 [[item]]
 name = "rotten_flesh"
+# The last-resort ration (fortress-search wall 26, #218: race 48209683892 lane 3 dropped 8 at tick
+# 300, then rested to the cap at food 17 with nothing to eat): 8 kept, eaten only hurt under 18.
+needs = [["win", 8]]
 
 [[item]]
 name = "spider_eye"

@@ -1110,7 +1110,7 @@ fn mob_health(w: &World, id: i32) -> Option<f32> {
 /// heal (spawner wall 7): at 9 to 13 health with nothing to eat the fight and the cover would hand
 /// the bot back and forth with nothing coming back.
 pub fn retreat_line(w: &World, rules: &SurvivalRules) -> f32 {
-    if crate::can_heal(w.player.food, crate::eat::best_food(w, rules).is_some()) {
+    if crate::can_heal(w.player.food, crate::eat::meal(w, rules).is_some()) {
         rules.shooter_retreat_health
     } else {
         rules.danger_health

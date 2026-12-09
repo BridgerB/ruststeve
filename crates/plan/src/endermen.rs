@@ -1357,7 +1357,7 @@ impl Plan {
         // Recover before travel.
         if let Some(r) = &rules {
             let health = w.player.health;
-            let heal = crate::can_heal(w.player.food, crate::eat::best_food(w, r).is_some());
+            let heal = crate::can_heal(w.player.food, crate::eat::meal(w, r).is_some());
             if health.is_some_and(|h| h <= r.danger_health) && !heal {
                 if self
                     .ender

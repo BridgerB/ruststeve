@@ -228,6 +228,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Firings** (race 48165649457, 2 bots in the overworld): 2 restarts each (ticks 1,420 to 4,480); from the pocket the bots rose 56 blocks, y -49 to y 7, by stairs and two arrival shafts, where water at y 9 (an aquifer under the cold ocean) refused every way up.
 - **Test**: `boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet` (crates/plan/tests/home.rs).
 
+### 26. The food eaten, the bar at 17: rested to the cap beside rotten flesh dropped as junk (#218)
+- **Read** (#218's Nether snapshot, race 47967951391 lane 2, resumed 1 bot a lane on main de54e729: race 48209683892): lane 3's bot came through with 3 cooked porkchops, a cooked chicken and 8 rotten flesh. It dropped the rotten flesh at tick 300 (`always+nether_out`, a full pack: the [survival] junk list's count 0). It ate the four safe foods by tick 15,240, each at food 19 to heal, then held at food 17 with nothing safe to eat. It rested at the spawner from then to the cap, 1,038 "rest" notes, health 3.6. 1 of 4 bots so; the other 3 ended by lava, the cap, and stairs with no progress.
+- **Cause**: health comes back by itself only at food 18 or over (`eat::HEALS_FROM`). At 17, with every safe food eaten, `can_heal` is false, and the cover rest never heals (wall 24). Rotten flesh is on the unsafe list and was junk, so the one food that would have put the bar over 18 was dropped and could not have been eaten.
+- **Fix** (`eat::ration`, `eat::meal`): rotten flesh is the last-resort ration, eaten only hurt under the engage line, with the bar under 18 and no safe food held (4 points; the 30 second hunger costs under one). The eat row and the cover rests (`can_heal` in the rest, the endermen's hold, home's pocket, defend's retreat) count it. 8 are kept (keep.toml's row, the [survival] junk count 8). Ledger: "ration: rotten flesh to heal".
+- **Tests**: crates/plan/tests/ration.rs.
+- **Judged**: JUDGE
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 

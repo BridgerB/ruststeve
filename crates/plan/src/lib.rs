@@ -777,7 +777,7 @@ pub struct Plan {
     /// Failed walks since the last one done, and whether the planner has stopped.
     pub failed_in_row: u32,
     /// Failed crafts and places since the last one done: the barter's craft guard counts these,
-    /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
+    /// not every task's (issue 82 wall 26: the bastion search's failed legs reached
     /// `craft_fails_max` and 83 nuggets were never made into ingots).
     #[serde(default)]
     pub crafts_failed_in_row: u32,
@@ -2387,7 +2387,7 @@ impl Plan {
         if let Some(c) = self.dragon_watch(w, tick) {
             return c;
         }
-        // The backstop (coordinator, wall 27): idle in the End with no note for 600 ticks, noted
+        // The backstop (coordinator, wall 26): idle in the End with no note for 600 ticks, noted
         // and handed back to the planner.
         self.end_idle_watch(w, tick);
         // >>> E2 (issue 20d, docs/problems/end-portal.md wall 11): a dimension change ends the task
@@ -3470,7 +3470,7 @@ impl Plan {
                         // <<< E5
                         && tick >= self.always_retry_at
                         && (eat::hungry(w, rules) || eat::eat_to_heal(w, rules))
-                        && eat::best_food(w, rules).is_some()
+                        && eat::meal(w, rules).is_some()
                         && {
                             heal_blocked |= heal_held;
                             !heal_held
@@ -3768,7 +3768,21 @@ impl Plan {
                         // <<< under fire
                     }
                 }
-                make::Always::Eat => eat::best_food(w, rules).map(|f| {
+                make::Always::Eat => eat::meal(w, rules).map(|f| {
+                    // >>> wall 26: the ration, counted.
+                    if eat::best_food(w, rules).is_none() {
+                        self.note(
+                            tick,
+                            "ration: rotten flesh to heal".to_owned(),
+                            format!(
+                                "health {:?}, food {:?} under {}: no safe food held",
+                                w.player.health,
+                                w.player.food,
+                                eat::HEALS_FROM
+                            ),
+                        );
+                    }
+                    // <<< wall 26
                     self.note(
                         tick,
                         format!("eat {}", f.name().unwrap_or_default()),
@@ -4789,7 +4803,7 @@ impl Plan {
         // nothing comes back, and two real bots sat out their last 7,400 and 7,900 ticks at 15.8
         // and 16.8 health, 27 blocks from the spawner, their meat eaten (race 45346418004). Over
         // the danger line the bot goes on with what it has; at or under it, it stays hidden.
-        if !can_heal(w.player.food, eat::best_food(w, &rules).is_some())
+        if !can_heal(w.player.food, eat::meal(w, &rules).is_some())
             && w.player.health.is_some_and(|h| h > rules.danger_health)
         {
             if tick >= self.unhealed_at {
@@ -5121,7 +5135,7 @@ impl Plan {
         let hurt = self.table.as_ref().is_some_and(|t| {
             w.player.health.is_some_and(|h| {
                 h < t.survival.engage_health
-                    && can_heal(w.player.food, eat::best_food(w, &t.survival).is_some())
+                    && can_heal(w.player.food, eat::meal(w, &t.survival).is_some())
             })
         });
         if hurt && defend::spawner_near(w).is_some() {

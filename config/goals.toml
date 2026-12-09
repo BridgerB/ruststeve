@@ -485,7 +485,7 @@ junk = [
   ["cobblestone", 64], ["cobbled_deepslate", 64], ["dirt", 16], ["gravel", 16],
   ["andesite", 0], ["diorite", 0], ["granite", 0], ["tuff", 0], ["calcite", 0],
   ["smooth_basalt", 0], ["raw_copper", 0], ["lapis_lazuli", 0], ["glow_ink_sac", 0],
-  ["rotten_flesh", 0], ["spider_eye", 0], ["bone", 0], ["leaf_litter", 0],
+  ["rotten_flesh", 8], ["spider_eye", 0], ["bone", 0], ["leaf_litter", 0],
   # The hunt's by-products (overworld-leg wall 10: a cook-site bot's pack held eggs, feathers,
   # leather and three colours of wool when it filled and its crafts failed). Leather is kept (4
   # items, one slot): dropped, it came back 167 times to a bot standing still (race 45703184922
