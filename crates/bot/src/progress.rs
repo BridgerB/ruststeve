@@ -42,8 +42,10 @@ pub enum Gain {
     End,
 }
 
-/// The run's progress so far.
-#[derive(Clone, Debug, Default)]
+/// The run's progress so far. Saved in a snapshot as `progress.rsw` (exact resume, repro-snap),
+/// so a resumed bot's no-progress clock runs on from where the snapshot bot's was.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Progress {
     /// Items the goal rows name, with the most any row asks for.
     goal_items: BTreeMap<String, i32>,
@@ -180,6 +182,11 @@ impl Progress {
     /// Server ticks since the last progress.
     pub fn idle(&self, tick: u64) -> u64 {
         self.last.map_or(0, |s| tick.saturating_sub(s))
+    }
+
+    /// The tick of the last progress, if any (a stall began there: the prewall's stop).
+    pub fn last(&self) -> Option<u64> {
+        self.last
     }
 }
 

@@ -48,6 +48,12 @@ struct Args {
     server_dir: PathBuf,
     walk: Option<bot::Script>,
     goal: Option<plan::Aim>,
+    // >>> exact resume (repro-snap)
+    /// Resume the snapshot bot exactly (`--exact true`): its plan, progress, world and seeds.
+    exact: bool,
+    /// The seed race.yml reset the lane's loot sequences to (`--loot-seed`), for snap.toml.
+    loot_seed: Option<i64>,
+    // <<< exact resume
 }
 
 fn args() -> Result<Args, String> {
@@ -71,6 +77,8 @@ fn args() -> Result<Args, String> {
         server_dir: PathBuf::from("target/server"),
         walk: None,
         goal: None,
+        exact: false,
+        loot_seed: None,
     };
     let mut it = std::env::args().skip(1);
     let num = |flag: &str, v: &str| -> Result<u64, String> {
@@ -97,6 +105,8 @@ fn args() -> Result<Args, String> {
             "--revive" => a.revive = v == "true",
             "--snapshot-at" => a.snapshot_at = Some(num(&flag, &v)?),
             "--memory" => a.memory = Some(PathBuf::from(v)),
+            "--exact" => a.exact = v == "true",
+            "--loot-seed" => a.loot_seed = Some(v.parse().map_err(|e| format!("{flag}: {e}"))?),
             "--server-dir" => a.server_dir = PathBuf::from(v),
             "--goal" => a.goal = Some(plan::Aim::parse(&v).ok_or(format!("--goal: no aim {v}"))?),
             "--walk" => {
@@ -115,6 +125,7 @@ struct From {
     run: String,
     lane: u32,
     dev: bool,
+    loot_seed: Option<i64>,
 }
 
 /// Copy the server's world (after `save-all flush`), the bot's memory and a `snap.toml` into
@@ -126,33 +137,79 @@ fn snapshot(
     rcon_addr: &str,
     password: &str,
     from: &From,
+    kind: Option<(&str, u64)>,
 ) -> Result<(), String> {
-    let From { run, lane, dev } = from;
-    let (lane, dev) = (*lane, *dev);
-    if password.is_empty() {
-        return Err("no RCON password: the world cannot be saved first".to_owned());
-    }
-    let mut r = rcon::Rcon::connect(rcon_addr, password)?;
-    let reply = r.command("save-all flush")?;
-    println!("snapshot {}: save-all flush -> {reply}", up.stage.name());
-    // A stage's snapshot is named by the stage; one on request or of a stuck spot by its kind.
-    let kind = match up.kind {
-        bot::SnapKind::Stage => None,
-        bot::SnapKind::At(t) => Some(("at", t)),
-        bot::SnapKind::Stuck => Some(("stuck", 0)),
-        bot::SnapKind::Armed => Some(("armed", 0)),
-    };
+    save_all(rcon_addr, password, up.stage.name())?;
     let dir = out.join(match kind {
         None => up.stage.name().to_owned(),
         Some((k, t)) => bot::devstart::request_dir(k, t, &up.bot),
     });
     let files = results::snapshot::copy_dir(server_world, &dir.join("world"))?;
+    let snap = write_parts(&dir, up, from, kind.map(|(k, _)| k), None)?;
+    println!(
+        "snapshot {}{}: {} at {:?} in {}, {files} files",
+        snap.stage,
+        if from.dev { " (dev)" } else { "" },
+        snap.bot,
+        snap.pos,
+        snap.dimension
+    );
+    Ok(())
+}
+
+/// `save-all flush` over RCON: the world on disk is the server's of now.
+fn save_all(rcon_addr: &str, password: &str, what: &str) -> Result<(), String> {
+    if password.is_empty() {
+        return Err("no RCON password: the world cannot be saved first".to_owned());
+    }
+    let mut r = rcon::Rcon::connect(rcon_addr, password)?;
+    let reply = r.command("save-all flush")?;
+    println!("snapshot {what}: save-all flush -> {reply}");
+    Ok(())
+}
+
+/// The bot's parts of a snapshot in `dir` (beside its `world/`): memory, eyes, plan, progress,
+/// world and `snap.toml`, written last (the lane's uploader waits for it). `kind` marks a
+/// snapshot that is not a stage's; `stop` is a prewall's bot's stop tick.
+fn write_parts(
+    dir: &Path,
+    up: &bot::StageUp,
+    from: &From,
+    kind: Option<&str>,
+    stop: Option<u64>,
+) -> Result<results::snapshot::Snap, String> {
+    let From {
+        run,
+        lane,
+        dev,
+        loot_seed,
+    } = from;
+    let (lane, dev) = (*lane, *dev);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     results::snapshot::write_memory(&dir.join("memory.rsw"), &up.world.memory)?;
     // >>> eyes (Q3, issue 19c)
     if let Some(k) = &up.eyes {
         results::snapshot::write_eyes(&dir.join("eyes.rsw"), k)?;
     }
     // <<< eyes
+    // >>> exact resume (repro-snap): the bot's whole state of the same tick as the memory, for
+    // `--exact`. It was cloned on the bot's thread before this save-all, so the world copy is
+    // at most this thread's delay later than it, never earlier.
+    let exact = match &up.plan {
+        Some(p) => {
+            results::snapshot::write_rsw(&dir.join("plan.rsw"), p.as_ref())?;
+            results::snapshot::write_rsw(&dir.join("progress.rsw"), up.progress.as_ref())?;
+            results::snapshot::write_rsw(&dir.join("world.rsw"), up.world.as_ref())?;
+            true
+        }
+        None => false,
+    };
+    let lane_seed = up
+        .bot
+        .rsplit_once("-b")
+        .and_then(|(_, i)| i.parse::<u32>().ok())
+        .map(|i| plan::lane_seed::derive(run, lane, i).to_string());
+    // <<< exact resume
     let snap = results::snapshot::Snap {
         stage: up.stage.name().to_owned(),
         bot: up.bot.clone(),
@@ -167,6 +224,11 @@ fn snapshot(
             .dimension
             .as_ref()
             .map_or_else(String::new, |d| d.name.clone()),
+        tick_seed: Some(up.world.seed.to_string()),
+        lane_seed,
+        loot_seed: *loot_seed,
+        exact,
+        stop_ticks: stop,
         items: up
             .world
             .inventory
@@ -191,20 +253,209 @@ fn snapshot(
         text
     };
     let text = match kind {
-        Some((k, _)) => bot::devstart::mark_kind(&text, k),
+        Some(k) => bot::devstart::mark_kind(&text, k),
         None => text,
     };
     std::fs::write(dir.join("snap.toml"), text).map_err(|e| e.to_string())?;
+    Ok(snap)
+}
+
+// >>> prewall (repro-snap)
+/// Rolling captures a lane keeps: the newest three, six game minutes.
+const ROLLING_KEPT: u64 = 3;
+
+/// A rolling capture: the lane's world once a capture (the first bot's message of it), and each
+/// bot's parts beside it, in `<out>/rolling/<n>/`; captures older than `ROLLING_KEPT` go.
+fn rolling(
+    up: &bot::StageUp,
+    n: u64,
+    server_world: &Path,
+    out: &Path,
+    rcon_addr: &str,
+    password: &str,
+    from: &From,
+) -> Result<(), String> {
+    let root = out.join("rolling");
+    let dir = root.join(n.to_string());
+    if !dir.join("world").exists() {
+        save_all(rcon_addr, password, &format!("rolling {n}"))?;
+        results::snapshot::copy_dir(server_world, &dir.join("world"))?;
+        // Each bot's anchor stays too: a stall's prewall is from before the stall began, which
+        // can be older than the newest three.
+        let keep = anchors(&root);
+        let old = std::fs::read_dir(&root)
+            .map_err(|e| e.to_string())?
+            .filter_map(Result::ok)
+            .filter_map(|e| e.file_name().to_str()?.parse::<u64>().ok())
+            .filter(|m| m + ROLLING_KEPT <= n && !keep.contains(m))
+            .collect::<Vec<_>>();
+        for m in old {
+            std::fs::remove_dir_all(root.join(m.to_string())).map_err(|e| e.to_string())?;
+        }
+    }
+    write_parts(&dir.join(&up.bot), up, from, Some("prewall"), None)?;
+    Ok(())
+}
+
+/// Each bot's anchor capture: the one its prewall would be if it stalled now, the newest that
+/// holds it `bot::PREWALL_LEAD_TICKS` or more before its last progress (read from its newest
+/// capture's `progress.rsw`). An unreadable capture names no anchor; it only costs a keep.
+fn anchors(root: &Path) -> std::collections::BTreeSet<u64> {
+    let mut held: std::collections::BTreeMap<String, Vec<(u64, u64)>> = Default::default();
+    let mut last: std::collections::BTreeMap<String, (u64, u64)> = Default::default();
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return Default::default();
+    };
+    for n in entries
+        .filter_map(Result::ok)
+        .filter_map(|e| e.file_name().to_str()?.parse::<u64>().ok())
+    {
+        let Ok(bots) = std::fs::read_dir(root.join(n.to_string())) else {
+            continue;
+        };
+        for e in bots.filter_map(Result::ok) {
+            let Some(bot) = e.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(e.path().join("snap.toml")) else {
+                continue;
+            };
+            let Ok(snap) = toml::from_str::<results::snapshot::Snap>(&text) else {
+                continue;
+            };
+            held.entry(bot.clone())
+                .or_default()
+                .push((n, snap.server_ticks));
+            if last.get(&bot).is_none_or(|(m, _)| *m < n)
+                && let Ok(p) = results::snapshot::read_rsw::<bot::progress::Progress>(
+                    &e.path().join("progress.rsw"),
+                )
+                && let Some(l) = p.last()
+            {
+                last.insert(bot, (n, l));
+            }
+        }
+    }
+    last.iter()
+        .filter_map(|(bot, (_, l))| prewall_pick(held.get(bot)?, *l))
+        .collect()
+}
+
+/// A prewall's stop: where the bot's stall began when it ended stalled (`PREWALL_LEAD_TICKS` or
+/// more without progress: a cap or a no-progress ending), else the end itself (a death).
+fn prewall_stop(end: u64, idle: u64) -> u64 {
+    if idle >= bot::PREWALL_LEAD_TICKS {
+        end.saturating_sub(idle)
+    } else {
+        end
+    }
+}
+
+/// The capture a bot's prewall snapshot is: the newest that holds the bot at
+/// `bot::PREWALL_LEAD_TICKS` or more before its stop, by capture number and the bot's ticks then.
+fn prewall_pick(captures: &[(u64, u64)], stop: u64) -> Option<u64> {
+    captures
+        .iter()
+        .filter(|(_, ticks)| ticks.saturating_add(bot::PREWALL_LEAD_TICKS) <= stop)
+        .max_by_key(|(n, _)| *n)
+        .map(|(n, _)| *n)
+}
+
+/// A bot ended in a failure (`SnapKind::Ended`): its prewall snapshot, `<out>/snapshots/
+/// prewall-<bot>/`, from the capture `prewall_pick` names (the world linked, the bot's parts
+/// copied, `snap.toml` last with the stop tick), for the lane's uploader to send.
+fn prewall(up: &bot::StageUp, out: &Path) -> Result<(), String> {
+    let end = up.world.session.server_ticks;
+    let stop = prewall_stop(end, up.progress.idle(end));
+    let root = out.join("rolling");
+    let captures = std::fs::read_dir(&root)
+        .map_err(|e| format!("{}: {e}", root.display()))?
+        .filter_map(Result::ok)
+        .filter_map(|e| e.file_name().to_str()?.parse::<u64>().ok())
+        .filter_map(|n| {
+            let text =
+                std::fs::read_to_string(root.join(n.to_string()).join(&up.bot).join("snap.toml"))
+                    .ok()?;
+            let snap: results::snapshot::Snap = toml::from_str(&text).ok()?;
+            Some((n, snap.server_ticks))
+        })
+        .collect::<Vec<_>>();
+    let Some(n) = prewall_pick(&captures, stop) else {
+        println!(
+            "prewall {}: none (stop at {stop}; captures {captures:?})",
+            up.bot
+        );
+        return Ok(());
+    };
+    let from = root.join(n.to_string());
+    let dir = out
+        .join("snapshots")
+        .join(bot::devstart::request_dir("prewall", 0, &up.bot));
+    let files = results::snapshot::link_dir(&from.join("world"), &dir.join("world"))?;
+    let parts = from.join(&up.bot);
+    for f in [
+        "memory.rsw",
+        "eyes.rsw",
+        "plan.rsw",
+        "progress.rsw",
+        "world.rsw",
+    ] {
+        if parts.join(f).exists() {
+            std::fs::copy(parts.join(f), dir.join(f)).map_err(|e| format!("{f}: {e}"))?;
+        }
+    }
+    let text = std::fs::read_to_string(parts.join("snap.toml")).map_err(|e| e.to_string())?;
+    let at = captures
+        .iter()
+        .find(|(c, _)| *c == n)
+        .map_or(0, |(_, t)| *t);
+    // The stop tick goes first, as the marks do: a key after the [items] table would land in it.
+    let text = format!("stop_ticks = {stop}\n{text}");
+    std::fs::write(dir.join("snap.toml"), text).map_err(|e| e.to_string())?;
     println!(
-        "snapshot {}{}: {} at {:?} in {}, {files} files",
-        snap.stage,
-        if dev { " (dev)" } else { "" },
-        snap.bot,
-        snap.pos,
-        snap.dimension
+        "prewall {}: capture {n} at server tick {at}, {} before the stop at {stop} (the run ended at {end}), {files} files",
+        up.bot,
+        stop.saturating_sub(at)
     );
     Ok(())
 }
+// <<< prewall
+
+// >>> exact resume (repro-snap)
+/// A snapshot's bot state for `--exact`: its `plan.rsw`, `progress.rsw`, `world.rsw` and
+/// `snap.toml`'s tick seed. A snapshot from before repro-snap has none and is refused: resumed
+/// loosely it would be a different moment, and the case would not be the failure's.
+fn read_resume(dir: &Path) -> Result<bot::Resume, String> {
+    let text = std::fs::read_to_string(dir.join("snap.toml"))
+        .map_err(|e| format!("{}: {e}", dir.join("snap.toml").display()))?;
+    let snap: results::snapshot::Snap = toml::from_str(&text).map_err(|e| e.to_string())?;
+    if !snap.exact {
+        return Err(format!(
+            "--exact: {} has no plan, progress or world (a snapshot from before repro-snap)",
+            dir.display()
+        ));
+    }
+    let tick_seed = snap
+        .tick_seed
+        .as_deref()
+        .and_then(|s| s.parse::<u64>().ok())
+        .ok_or("--exact: snap.toml has no tick_seed")?;
+    let resume = bot::Resume {
+        plan: Some(results::snapshot::read_rsw(&dir.join("plan.rsw"))?),
+        progress: results::snapshot::read_rsw(&dir.join("progress.rsw"))?,
+        world: Box::new(results::snapshot::read_rsw(&dir.join("world.rsw"))?),
+        tick_seed,
+    };
+    println!(
+        "race: exact resume of {} from {} at server tick {} (task {}, tick seed {tick_seed})",
+        snap.bot,
+        snap.run,
+        snap.server_ticks,
+        resume.plan.as_ref().map_or("none", |p| p.task.name())
+    );
+    Ok(resume)
+}
+// <<< exact resume
 
 /// A bot's name: lane and index, within the 16 characters an offline name may have.
 fn bot_name(lane: u32, i: u32) -> String {
@@ -256,6 +507,24 @@ fn race(a: &Args) -> Result<bool, String> {
         .map(|d| results::snapshot::read_eyes(&d.join("eyes.rsw")))
         .transpose()?;
     // <<< eyes
+    // >>> exact resume (repro-snap): the snapshot bot itself, continued. One bot a lane: the
+    // snapshot held one bot's state, and bots crowded on its cell are not the moment it had.
+    let resume = if a.exact {
+        if bots != 1 {
+            return Err(format!(
+                "--exact resumes one bot a lane, not {bots}: race with bots=1"
+            ));
+        }
+        let dir = a
+            .memory
+            .as_ref()
+            .and_then(|m| m.parent())
+            .ok_or("--exact needs a snapshot (--memory)")?;
+        Some(read_resume(dir)?)
+    } else {
+        None
+    };
+    // <<< exact resume
     // The snapshot taker: the first bot to reach each stage above the start's (one-bot-first).
     let (tx, rx) = std::sync::mpsc::channel::<bot::StageUp>();
     let snapper = {
@@ -282,12 +551,14 @@ fn race(a: &Args) -> Result<bool, String> {
         let from = resumed.or_else(|| world::stage::Stage::from_name(&start.stage));
         let server_world = a.server_dir.join("world");
         let out = a.out.join("snapshots");
+        let a_out = a.out.clone();
         let rcon_addr = format!("{}:{}", a.host, a.rcon_port);
         let password = password.clone();
         let race = From {
             run: a.run.clone(),
             lane: a.lane,
             dev,
+            loot_seed: a.loot_seed,
         };
         std::thread::spawn(move || {
             let mut best = from;
@@ -309,6 +580,21 @@ fn race(a: &Args) -> Result<bool, String> {
                         at_taken = true;
                     }
                     bot::SnapKind::Stuck => {}
+                    // >>> prewall (repro-snap): kept aside, never a snapshot of their own.
+                    bot::SnapKind::Rolling(n) => {
+                        if let Err(e) =
+                            rolling(&up, n, &server_world, &a_out, &rcon_addr, &password, &race)
+                        {
+                            eprintln!("rolling {n} {}: {e}", up.bot);
+                        }
+                        continue;
+                    }
+                    bot::SnapKind::Ended => {
+                        if let Err(e) = prewall(&up, &a_out) {
+                            eprintln!("prewall {}: {e}", up.bot);
+                        }
+                        continue;
+                    } // <<< prewall
                     // >>> 76 (bow-mobs wall 21): one armed world a lane, the first bot's.
                     bot::SnapKind::Armed => {
                         if armed_taken {
@@ -317,13 +603,26 @@ fn race(a: &Args) -> Result<bool, String> {
                         armed_taken = true;
                     } // <<< 76
                 }
-                if let Err(e) = snapshot(&up, &server_world, &out, &rcon_addr, &password, &race) {
+                // A stage's snapshot is named by the stage; one on request or of a stuck spot by
+                // its kind.
+                let kind = match up.kind {
+                    bot::SnapKind::At(t) => Some(("at", t)),
+                    bot::SnapKind::Stuck => Some(("stuck", 0)),
+                    bot::SnapKind::Armed => Some(("armed", 0)),
+                    bot::SnapKind::Stage | bot::SnapKind::Rolling(_) | bot::SnapKind::Ended => None,
+                };
+                if let Err(e) =
+                    snapshot(&up, &server_world, &out, &rcon_addr, &password, &race, kind)
+                {
                     eprintln!("snapshot {}: {e}", up.stage.name());
                 }
             }
         })
     };
 
+    // >>> prewall (repro-snap): the lane's rolling capture number, shared by its bots.
+    let roll = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    // <<< prewall
     let mut handles = Vec::new();
     for i in 0..bots {
         if i > 0 {
@@ -374,6 +673,8 @@ fn race(a: &Args) -> Result<bool, String> {
             snapshot_at: a.snapshot_at,
             eyes: eyes.clone(), // >>> eyes (Q3, issue 19c)
             seed: Some(plan::lane_seed::derive(&a.run, a.lane, i)), // >>> lane seed (gen)
+            resume: resume.clone(), // exact resume (repro-snap)
+            roll: Some(std::sync::Arc::clone(&roll)), // prewall (repro-snap)
         };
         let watch = Watch::start(
             format!("{}:{}", a.host, a.rcon_port),
@@ -781,4 +1082,80 @@ fn truth_sample(
         bot_items: results::truth::bot_items(&me),
         raw: format!("{reply}\n{me}"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A prewall is the newest capture holding the bot 1,200 ticks or more before its stop:
+    /// so 1,200 to 3,600 ticks back with captures every 2,400; none when the run was shorter.
+    #[test]
+    fn the_prewall_is_the_newest_capture_a_minute_before_the_stop() {
+        let captures = [(1, 2_400), (2, 4_810), (3, 7_205)];
+        // 7,205 + 1,200 > 8,000: capture 3 is too near the wall.
+        assert_eq!(prewall_pick(&captures, 8_000), Some(2));
+        assert_eq!(prewall_pick(&captures, 8_405), Some(3));
+        assert_eq!(prewall_pick(&captures, 3_000), None);
+        assert_eq!(prewall_pick(&[], 50_000), None);
+    }
+
+    /// A bot that ends stalled (a cap or no progress, 1,200 ticks or more idle) stops where its
+    /// stall began; a death, or a cap while still progressing, stops at the end.
+    #[test]
+    fn a_stalled_bot_stops_where_its_stall_began() {
+        assert_eq!(prewall_stop(36_000, 9_000), 27_000);
+        assert_eq!(prewall_stop(36_000, 1_200), 34_800);
+        assert_eq!(prewall_stop(36_000, 1_199), 36_000);
+        assert_eq!(prewall_stop(500, 9_000), 0);
+    }
+
+    /// A bot's anchor, the capture from before its last progress, is kept past the newest three:
+    /// a stall's prewall must still be on disk when the stall ends the run.
+    #[test]
+    fn the_capture_before_a_bots_last_progress_is_kept() {
+        let root = std::env::temp_dir().join(format!("rs-anchors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let snap = |ticks: u64| {
+            format!(
+                "seed = \"typecraft\"\nkind = \"prewall\"\nstage = \"table\"\nbot = \"b0\"\n\
+                 uuid = \"u\"\nserver_ticks = {ticks}\ncommit = \"c\"\nrun = \"1\"\nlane = 0\n\
+                 pos = [0.0, 64.0, 0.0]\ndimension = \"minecraft:overworld\"\n\n[items]\n"
+            )
+        };
+        // Captures 1..=6 every 2,400 ticks; the bot's last progress at 5,000 (seen in capture 6).
+        let mut p = bot::progress::Progress::new(std::collections::BTreeMap::new());
+        p.see(5_000, &[], Some([0.5, 64.0, 0.5]));
+        for n in 1..=6_u64 {
+            let dir = root.join(n.to_string()).join("b0");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("snap.toml"), snap(n * 2_400)).unwrap();
+            results::snapshot::write_rsw(&dir.join("progress.rsw"), &p).unwrap();
+        }
+        // 2,400 + 1,200 <= 5,000 < 4,800 + 1,200: capture 1 is the anchor.
+        assert_eq!(p.last(), Some(5_000));
+        assert_eq!(anchors(&root), std::collections::BTreeSet::from([1]));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A prewall's snapshot is linked from its capture and outlives the capture's removal.
+    #[test]
+    fn a_linked_world_outlives_its_capture() {
+        let d = std::env::temp_dir().join(format!("rs-prewall-{}", std::process::id()));
+        let (from, to) = (
+            d.join("rolling/2/world"),
+            d.join("snapshots/prewall-b/world"),
+        );
+        std::fs::create_dir_all(from.join("region")).unwrap();
+        std::fs::write(from.join("region/r.0.0.mca"), b"chunks").unwrap();
+        std::fs::write(from.join("session.lock"), b"lock").unwrap();
+        assert_eq!(results::snapshot::link_dir(&from, &to).unwrap(), 1);
+        std::fs::remove_dir_all(d.join("rolling")).unwrap();
+        assert_eq!(
+            std::fs::read(to.join("region/r.0.0.mca")).unwrap(),
+            b"chunks"
+        );
+        assert!(!to.join("session.lock").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }
