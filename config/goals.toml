@@ -795,7 +795,7 @@ cube_near = 3.0
 # target is look_out_far_min to look_out_far_max from the spot (an angry one from 24 needs 50 ticks
 # or more to come, the walk back 10 blocks about 46). 4 until P4's real parity row e09-lookout
 # confirms the long look-out; then 10.
-look_out_reach = 4
+look_out_reach = 10
 # Where the hunt goes first: P1's measured spot in the warped forest's main body (race 45534565509:
 # a ticking enderman within 32 in 60 of 61 rows, within 16 in 27, no cubes), by Bridger's ruling of
 # 2026-11-24 that known geography may steer to win. The frontier stands in a thin strip by the deltas.
