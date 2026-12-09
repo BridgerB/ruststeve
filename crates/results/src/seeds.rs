@@ -938,6 +938,7 @@ mod tests {
                 lane_seed: None,
                 loot_seed: None,
                 exact: false,
+                stop_ticks: None,
                 items: [("oak_log".to_owned(), 1)].into_iter().collect(),
             };
             let text = format!("{head}{}", toml::to_string(&snap).expect("toml"));
