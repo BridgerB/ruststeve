@@ -515,6 +515,9 @@ jobs:
           mkdir -p "lane-$LANE"
           cp server.log "lane-$LANE/server.log" || true
           cp "race-$LANE.log" "lane-$LANE/race.log" || true
+          # The rolling captures (repro-snap) stay on the runner: each failure's own is in
+          # snapshots/prewall-<bot>/ already, and three world copies would swell the artifact.
+          rm -rf "lane-$LANE/rolling"
 
       - uses: actions/upload-artifact@v4
         if: always()
