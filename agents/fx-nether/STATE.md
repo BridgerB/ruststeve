@@ -358,3 +358,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 1:05 AM)
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat.
 - IN FLIGHT: #258 tests probe 48501201885 + AFTER 48501205980 (wip-fxn-full 03a13b2b). Bar: bots no longer idle at the cap (stairs resume, tasks started after the shaft pocket), note counted; compare BEFORE idle 8/8. Then docs/problems note, PR body, push issue-nether-full, CI, READY (Closes #258 only if bots get past; else Part of).
+- 1:40 AM: toss tests probe 48501201885 GREEN (03a13b2b, incl. the new full-pack test). Waiting AFTER 48501205980.
