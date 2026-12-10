@@ -296,3 +296,6 @@ Race 48445616354 (wip-fxready-324 11ee3154): compiled, note fired, but 7/8 DROWN
 
 ## HANDOFF (fx-ready, Dec 10, #324 round 3)
 Race 48452386329 (7842b820): 0/8 ready; 2 drown, 5 cap looping smelt<->escape on the bank (bank beside water counted as wet). v3 14f1d475 (wip-fxready-324): only feet/head cell in water blocks the rule. Race 48459586132 dispatched; wake-after armed. NEXT: read deaths/ready/loops. If still bad after v3, the cause may be deeper (drown death in flooded iron site, escape-water air logic) — then file that as the wall and consider "Part of" with honest numbers. If good: push issue-324-smelt, CI, READY.
+
+## HANDOFF (fx-ready, Dec 10, #324 round 4)
+v3 race 48459586132 (14f1d475): ready 1/8 (main 0/8), but 4 drown (main 0): furnace placed in a 1-wide flooded stair tunnel at (-70,14,210) seals the exit (water floods after the iron dig, so not in water at decision time). v4 c9851af7 (wip-fxready-324): also require room (>=8 open of 16 cells round feet/head; roomy()). Race 48465090144 dispatched; wake-after armed. NEXT: read deaths/ready/loops. Good (0 drown, loops gone, >=1 ready): push issue-324-smelt (merge main, ci.yml count<3), CI, pr-324-smelt.md, ready.txt (Part of #324, or Closes if 0/8 stops + past the stop). Bad: report honestly, Part of, or revert and move to #323.
