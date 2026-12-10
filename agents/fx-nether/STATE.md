@@ -346,3 +346,8 @@ READY TO MOVE
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #313, #291 no repro; #259 repro but overworld water loop (ASKed).
 - IN FLIGHT: #258 BEFORE 48484809811. Next: read it, fix if nether and reproduces.
 - 11:15 PM: DIRECTOR 11:13 PM: #259 goes to fx-combat; I continue #258 (BEFORE 48484809811 in flight, wake-after set).
+- 12:25 AM (Dec 10): #258 BEFORE 48484809811 (main, exact prewall rs-l03-b03 mountain-portal 8x1): REPRODUCES 8/8 cap, in the OVERWORLD stairs shaft. Lane 0: 'stairs up toward the log at (142,70,185)' (cut 6 stairs/400 ticks from y 0), last stairs task #884 ends 104360, then IDLE from 104360 to the cap at (138,36,183) ('idle (80 held, 64 after the drop..)'): junk drop at the feet ('no heading has 2 open cells to throw along', toss.rs) is picked up again ('junk picked up again' 44x), pack full (fewer than 6 main slots free). The stairs task is not restarted: idle 12,000 ticks. Cause of idle unknown: why probe 48495517180 (lane 0 at 105000, 110000; blocks round 138,36,183).
+
+## HANDOFF (fx-nether, Dec 10 12:25 AM)
+- READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat. #313/#291 no repro.
+- IN FLIGHT: #258 why probe 48495517180 -> probe-out/why-*.txt (planner last decisions, why idle). Fix in toss.rs/keep or the planner's idle branch; worktree from main under /workspace/wt.
