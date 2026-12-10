@@ -316,3 +316,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 6:35 PM)
 - READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
 - IN FLIGHT: #328 tests probe 48449194928 + AFTER2 48449199071 (wip-fxn-lava 5bece275). Bar: lava 0/8 (main 3/8) AND note counted. Then wall 30 Judged, pr-nether-lava.md, push issue-nether-lava, CI, READY (Closes #328 only if 0/8 lava and bots past).
+- 6:45 PM: tests probe 48449194928: 203/204, only a_wall_two_high_ahead_holds_the_close_in_step failed (message cut by tail). Re-run for the panic: probe 48449892613. AFTER2 48449199071 still in flight.
