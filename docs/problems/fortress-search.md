@@ -270,6 +270,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Test**: `a_hoglin_is_never_fought` (crates/plan/tests/foe.rs).
 - **Judged** (#312's prewall case, exact, 8 lanes of 1 bot, cap 15,600): main 48512471783: hoglin deaths 2/8, hit by a hoglin in 3 lanes. This branch (691f4469) race 48534027414: hoglin deaths 0/8, 0 lanes hit by a hoglin, the turn-to-Hoglin note fired in 2 lanes (lanes 0 and 3, 92 times); total deaths 6/8 (piglin arrow 2, piglin melee 3, lava 1), 2 at the cap. The piglin deaths are other signatures (#221, #267). Open: lanes 0 and 3 flipped between a pressing piglin and a near hoglin (75 and 17 notes).
 
+### 32. A tunnel cut down into the lava sea (#312)
+- **Read** (#312's prewall case, race 48608062956 lane 1, resumed exact): "tunnel stairs down toward the heading" from (-275, 41, 42), the route's far walk "dips to y 32", six stairs cut down to the door at (-279, 31, 41) in 60 ticks, the cut opened into a lava lake the bot had not seen (no X-ray), `escape-lava`, then burning from 20 to 1.5 on the way out.
+- **Cause**: the tunnel router priced a step under `SAFE_Y` 40 (`LOW_COST`) but never refused one: a heading's route that gained a block of the way by going down took it, to the lava sea's depth (the sea fills to y 31).
+- **Fix** (`tunnel::route_keeping`): in the Nether a step down into feet under `LAVA_FLOOR_Y` 33 from a cell at or over it is refused (`Route.lava_refused`, noted in the "tunnel route" note: "N steps down into the lava sea (under y 33) refused").
+- **Test**: `a_nether_tunnel_stops_over_the_lava_sea_and_counts_its_refusals` (crates/plan/tests/lava_floor.rs).
+- **Judged** (exact 8 lanes of 1 bot, cap 15,600): #312's case, main 48512471783 7/8 dead; with this branch (3beed538, on the hoglin change) race 48619941033: 4/8 dead (piglin melee 3, a hoglin's knock into lava 1), 4 at the cap; the refusal note fired 24 times in 6 of 8 lanes. #328's case (bots at y 70 over the sea), race 48619965445: 0 deaths, 8 at the cap, 0 firings, tunnel routes 10 to 36 a lane as before.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
