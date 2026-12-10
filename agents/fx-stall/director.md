@@ -25,3 +25,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-10 3:13 AM
 Take the "cap in explore at rods_7" (3/8 in race 48507379181, lanes have recordings): cut cases, find why explore caps there, fix to the bar. File it as a bot-failure issue first if none exists. Then "cap in defend at spawner" (2/8, may be the #218 stall again).
+
+## 2026-12-10 3:43 AM
+Go. Entering the Nether with 12 food points is the upstream of the #218 stall, so your bounded "portal: short of food, hunting on" (2 more provision_ticks while animals are within hunt_radius) is approved. Bar: paired 8x1 from a snapshot taken at the portal with a small pack, same snapshot both arms; report food at the Nether entry, deaths, stage reached and the extra ticks it costs. A fix that makes bots slower to the portal without more food held or fewer deaths is reverted. Firings counted, unit test, brain notes (lib.rs ~6199 provision_ticks, portal_food, food_reserve) updated. File the bot-failure issue yourself or reference #218.
