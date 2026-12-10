@@ -429,3 +429,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 12:50 PM)
 - IN FLIGHT: tests probe 48608043492, race 48608062956 (wip-fxn-rest2 db507e70). Judge deaths vs 6-7/8, stage reached, firings ('rest pocket: begun', 'heal pocket: sealed', 'rest over', 'out'); risk: rest stalls (cap while sealed), re-trigger loops.
 - Then: tunnel sealing (director's second item). READY waiting: #218, #264, #302?, #312 hog (Part of).
+- 1:20 PM: rest_pocket tests probe 48608043492 GREEN (db507e70: both new tests + plan lib). Waiting race 48608062956.
