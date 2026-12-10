@@ -490,3 +490,5 @@ AFTER race 48499105264 (race-259-dry abcc30c9, exact case, 4 lanes x1): the wate
 In flight: after batch 2 race 48506991939 (4 lanes x1); CI run 48507025683 on issue-259-dry abcc30c9 (main had not moved). Next: both wakes; read k/8; write pr-259-dry.md as "Part of #259" unless a bot reaches a log/pickaxe; ready.txt after green CI. Be honest in the PR: net +5 in height, not a stage.
 
 (update) CI 48507025683 on abcc30c9 failed: my unit test arithmetic (near_cut edge). Fixed; head 93ef9b6a, CI run 48512293666 (wake armed). Race batch 2 48506991939 still has its own wake.
+
+(update) after batch 2 race 48506991939: 4/4 same as batch 1 (y 56, 24 more firings; 48 total, 0/8 in the water loop vs 8/8). pr-259-dry.md written, needs the CI run id filled in and the ready.txt line once CI 48512293666 (head 93ef9b6a) is green. Do not open the PR. Next after that: the stick reserve (keep.toml) as its own item?, then #327.
