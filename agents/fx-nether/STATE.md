@@ -406,3 +406,8 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 8:50 AM)
 - READY waiting: #218, #264, #302?, #312 hog (Part of, b15df047). Parked: issue-nether-full, issue-nether-pig (dead).
 - IN FLIGHT: tests probe 48584285404 + race 48584292580 (wip-fxn-pg 0290eef9). Judge: piglin deaths vs 5/8 and total vs 6/8-7/8, stage reached, firings of the two notes; revert if worse. If better: docs wall, pr-nether-piglin.md (Part of #312/#221), push issue-nether-pg, CI, READY; else tunnel sealing next.
+- 9:20 AM: 0290eef9 did NOT compile (finish: initialised twice in Defend::begun); both runs (probe 48584285404, race 48584292580) died on that. Fixed 554c9522 (pushed wip-fxn-pg). GitHub dispatch returned HTTP 500/503 three times (workflow dispatch down), so the tests probe and the #312-case race on 554c9522 are NOT yet dispatched.
+
+## HANDOFF (fx-nether, Dec 10 9:20 AM)
+- FIRST: dispatch for wip-fxn-pg 554c9522: probe `cargo nextest run --no-fail-fast -p plan --test foe --test close_in --lib 2>&1 | tail -30` and race (#312 case: seed fresh-140692322100782733, snapshot race-48222665856/snapshot-prewall-rs-l00-b07-48222665856-race-48222665856-lane-0.tar.zst, exact=true, lanes 8 bots 1, cap 15600, minutes 33, --ref wip-fxn-pg); wake-after each. Judge vs main 7/8 deaths (piglin 5) and hog arm 6/8 (piglin 5); firings of 'piglin finish' / 'piglin pack'.
+- READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig (dead).
