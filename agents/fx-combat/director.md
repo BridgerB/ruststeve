@@ -10,3 +10,6 @@ Newest entry last. Only the director writes this file.
 
 ## 2026-12-09 11:13 PM
 #326 READY verified. Next: #259 (water/overworld loop under water at (-132,51,783), exact case race 48474552074, 8/8 cap, see agents/fx-nether/ask.txt; the escape refuses stairs cut into water). Then #327. Bar per LOOP section 3.
+
+## 2026-12-10 12:43 AM
+#259: do not ship the refusal alone: it fires 20x but 0/4 get past the stop, so it is not shown to help. Build the pickaxe-less climb out of a lake (swim up, or pillar with carried blocks) as the real fix, since a bot with no pickaxe under water is general, not one world. Bar: paired 8x1 on the exact case, firings counted, unit test. Keep the refusal in the same branch only if the climb needs it. Also write up why the bot is at y 42-54 with no pickaxe in the Nether-bound stage (lost or never crafted) in STATE.md for the next item.
