@@ -980,6 +980,13 @@ pub struct Plan {
     /// The last tick `kit_tasks` was counted in (potions.md wall 10).
     #[serde(default)]
     pub kit_tick: Option<u64>,
+    /// #258: the highest feet cell's y at a kit task counted: a task that rose is a climb that
+    /// is getting somewhere and is not counted against `KIT_TASKS`.
+    #[serde(default)]
+    pub kit_top: Option<i32>,
+    /// #258: the kit tasks not counted for a rise.
+    #[serde(default)]
+    pub kit_rises: u64,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1449,6 +1456,8 @@ impl Plan {
             kit_row: false,
             kit_tasks: 0,
             kit_tick: None,
+            kit_top: None,
+            kit_rises: 0,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -4704,7 +4713,24 @@ impl Plan {
             // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
             if self.kit_tick != Some(tick) {
                 self.kit_tick = Some(tick);
-                self.kit_tasks += 1;
+                // #258 (race 48513671662: 8 of 8 bots gave the kit up 16 stairs tasks into a
+                // 34-block climb for wood, then idled to the cap): a task that began higher than
+                // any before it is progress, not a failure, and is not counted.
+                let y = w.body.map(|b| path::feet_cell(b.pos).1);
+                if let Some(y) = y.filter(|y| self.kit_top.is_none_or(|t| *y > t)) {
+                    self.kit_top = Some(y);
+                    self.kit_rises += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a rise, not counted".to_owned(),
+                        format!(
+                            "feet at y {y}, higher than any kit task before; {} counted, {} rises",
+                            self.kit_tasks, self.kit_rises
+                        ),
+                    );
+                } else {
+                    self.kit_tasks += 1;
+                }
             }
             if self.kit_tasks > KIT_TASKS && !self.kit_done {
                 self.kit_done = true;
