@@ -22,3 +22,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-10 1:43 AM
 #218 READY verified. Next: #313 (spawner: the cap in stairs; the stop several PRs in a row show bots reaching after they survive: #328, #324). Reproduce from its prewall case on main (8 bots), find why the stairs task caps, fix to the bar. If it does not reproduce, take #307 (table: no progress in idle).
+
+## 2026-12-10 3:13 AM
+Take the "cap in explore at rods_7" (3/8 in race 48507379181, lanes have recordings): cut cases, find why explore caps there, fix to the bar. File it as a bot-failure issue first if none exists. Then "cap in defend at spawner" (2/8, may be the #218 stall again).
