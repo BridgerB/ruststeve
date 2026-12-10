@@ -131,16 +131,17 @@ fn a_shooter_far_above_the_eye_is_held_not_stepped_toward() {
 #[test]
 fn a_wall_two_high_ahead_holds_the_close_in_step() {
     let mut w = tunnel(20.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let mut p = plan_on(&w);
+    assert!(matches!(p.task, Task::Defend(_)), "{:?}", p.task.name());
+    // A wall rises in the way after the defend began.
     for y in [20, 21] {
         w.step(&Event::Packet(S2c::BlockUpdate {
             pos: (1, y, 0),
             state: state(BlockKind::Stone),
         }));
     }
-    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
-    arrow(&mut w, 990);
-    let mut p = plan_on(&w);
-    assert!(matches!(p.task, Task::Defend(_)), "{:?}", p.task.name());
     for _ in 0..6 {
         let c = p.step(&w);
         assert!(!c.forward, "stepped into a wall: {c:?}");
