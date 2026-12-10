@@ -1,13 +1,13 @@
-# tracker status, 2026-12-10 00:31 Denver
-2026-12-10 00:03 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:09 held: ci first: 1 ci.yml runs queued
-2026-12-10 00:09 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:14 held: ci first: 2 ci.yml runs queued
-2026-12-10 00:14 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:20 verify: dispatched #186 case 1 (fresh-578286528507910203, race-48256229448/snapshot-prewall-rs-l01-b00-48256229448-race-48256229448-lane-1.tar.zst, cap 15600) on 4f3b89be
-2026-12-10 00:20 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:25 verify: #186 race 48494777328 running (case 1, race-48256229448/snapshot-prewall-rs-l01-b00-48256229448-race-48256229448-lane-1.tar.zst)
-2026-12-10 00:25 held: queue 2 (2 runs queued, 0 jobs waiting, 16 jobs running; frontier pale-garden)
-2026-12-10 00:25 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:31 held: queue 2 (2 runs queued, 0 jobs waiting, 16 jobs running; frontier pale-garden)
-2026-12-10 00:31 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+# tracker status, 2026-12-10 01:03 Denver
+2026-12-10 00:36 held: queue 2 (2 runs queued, 0 jobs waiting, 15 jobs running; frontier pale-garden)
+2026-12-10 00:36 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 00:41 held: ci first: 1 ci.yml runs queued
+2026-12-10 00:42 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 00:47 held: busy 18 jobs running (frontier pale-garden)
+2026-12-10 00:47 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 00:52 held: queue 3 (3 runs queued, 0 jobs waiting, 14 jobs running; frontier pale-garden)
+2026-12-10 00:52 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 00:58 held: queue 1 (1 runs queued, 0 jobs waiting, 13 jobs running; frontier pale-garden)
+2026-12-10 00:58 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 01:03 held: queue 1 (1 runs queued, 0 jobs waiting, 17 jobs running; frontier pale-garden)
+2026-12-10 01:03 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
