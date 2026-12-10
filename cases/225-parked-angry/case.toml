@@ -1,0 +1,323 @@
+format_version = 1
+name = "225-parked-angry"
+at = 24000
+event_index = 115561
+world_ticks = 23982
+tick_seed = 16188222338608224511
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l06-b00.rsr"
+run = "48389611030"
+bot = "rs-l06-b00"
+commit = "6a4d4f9036effd2db815f4c065648f2e51c268f3"
+seed = 6240029772209519777
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [-94.52878447519777, 59.0, 595.7855771450766]
+yaw = -0.9327796
+pitch = 0.0
+health = 20.0
+food = 19
+held = 8
+stage = "forest"
+day_time = 13337
+saturation = 9.6
+exhaustion = 6.015007
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "birch_log"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 11
+
+[[start.inventory]]
+slot = 11
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "warped_wart_block"
+count = 2
+
+[[start.inventory]]
+slot = 14
+item = "blaze_rod"
+count = 7
+
+[[start.inventory]]
+slot = 15
+item = "arrow"
+count = 5
+
+[[start.inventory]]
+slot = 16
+item = "coal"
+count = 3
+
+[[start.inventory]]
+slot = 17
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "warped_stem"
+count = 18
+
+[[start.inventory]]
+slot = 19
+item = "furnace"
+count = 57
+
+[[start.inventory]]
+slot = 20
+item = "dirt"
+count = 22
+
+[[start.inventory]]
+slot = 21
+item = "warped_planks"
+count = 3
+
+[[start.inventory]]
+slot = 22
+item = "twisting_vines"
+count = 10
+
+[[start.inventory]]
+slot = 23
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 24
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "netherrack"
+count = 56
+
+[[start.inventory]]
+slot = 26
+item = "clay_ball"
+count = 40
+
+[[start.inventory]]
+slot = 27
+item = "leather"
+count = 1
+
+[[start.inventory]]
+slot = 33
+item = "clay_ball"
+count = 64
+
+[[start.inventory]]
+slot = 34
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "shield"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "warped_roots"
+count = 2
+
+[[start.inventory]]
+slot = 39
+item = "iron_ingot"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "gravel"
+count = 6
+
+[[start.inventory]]
+slot = 42
+item = "cooked_mutton"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "netherrack"
+count = 8
+
+[[start.inventory]]
+slot = 45
+item = "shield"
+count = 1
+
+[[start.entities]]
+kind = "strider"
+pos = [-48.57436057650072, 31.5, 604.1406922825355]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-76.49631445290154, 42.0, 538.1928660795056]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-106.5385249612291, 83.0, 545.1565817541878]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-105.17823414077473, 88.0, 540.4466260330327]
+
+[[start.entities]]
+kind = "piglin_brute"
+pos = [-106.69990340214137, 83.0, 543.9471984321368]
+
+[[start.entities]]
+kind = "piglin_brute"
+pos = [-106.31912460321062, 83.0, 543.990855146069]
+
+[[start.entities]]
+kind = "piglin_brute"
+pos = [-102.18191219494415, 86.0, 538.5710291258227]
+
+[[start.entities]]
+kind = "strider"
+pos = [-47.86159842212249, 31.5, 605.783310149758]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-121.12095486158779, 54.0, 604.4654492384178]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-74.44101258088011, 62.0, 565.4870382329162]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-109.54372500216111, 102.0, 562.454440634219]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-109.71431900929782, 103.0, 633.5316291408856]
+
+[[start.entities]]
+kind = "item"
+pos = [-98.312649195278, 56.0, 593.7445058922968]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.125, 56.0, 593.875]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.61383738926182, 56.0, 595.4686500970846]
+
+[[start.entities]]
+kind = "item"
+pos = [-99.56026485852644, 56.0, 594.9217962999081]
+
+[[start.entities]]
+kind = "item"
+pos = [-96.13313356969486, 57.0, 593.875]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.37860224603553, 56.0, 592.5997424056067]
+
+[[start.entities]]
+kind = "item"
+pos = [-95.125, 56.0, 591.3014139822823]
+
+[[start.entities]]
+kind = "item"
+pos = [-96.125, 56.0, 589.8105665574019]
+
+[[start.entities]]
+kind = "item"
+pos = [-98.125, 54.0, 588.2940165774069]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.125, 53.0, 588.125]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.4695199045062, 50.0, 592.097103011749]
+
+[[start.entities]]
+kind = "item"
+pos = [-98.40792181076883, 50.0, 593.7855328182852]
+
+[[start.entities]]
+kind = "item"
+pos = [-99.56250288827134, 50.0, 593.125]
+
+[[start.entities]]
+kind = "item"
+pos = [-96.68631490437735, 50.0, 592.5664670275243]
+
+[[start.entities]]
+kind = "item"
+pos = [-97.05769195945778, 50.0, 593.8748857276172]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-40.79913381088412, 49.0, 593.5021676879728]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-44.5, 46.0, 585.5]
+
+[expect]
+issue = 225
+signature = "parked-angry-death"
+stop_tick = 36300
+idle_limit = 12300
+pass_ticks = 6000
+status = "fails"
