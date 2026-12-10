@@ -46,18 +46,30 @@ fn nether_rock(dimension: &str) -> World {
             }));
         }
     }
-    for y in [50, 51] {
-        w.step(&Event::Packet(S2c::BlockUpdate {
-            pos: (0, y, 0),
-            state: state(BlockKind::Air),
-        }));
+    // A staircase of open cells down from (0, 50, 0) to y 28, two wide, three high.
+    for k in 0..=22 {
+        for dx in 0..=1 {
+            for y in (50 - k)..=(52 - k) {
+                w.step(&Event::Packet(S2c::BlockUpdate {
+                    pos: (k + dx, y, 0),
+                    state: state(BlockKind::Air),
+                }));
+            }
+        }
     }
+    let pos = [0.5, 50.0, 0.5];
+    w.body = Some(physics::Body {
+        pos,
+        on_ground: true,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
     w
 }
 
 #[test]
 fn a_nether_tunnel_stops_over_the_lava_sea_and_counts_its_refusals() {
-    let goal = (12, 30, 0);
+    let goal = (22, 28, 0);
     let w = nether_rock("minecraft:the_nether");
     let r = tunnel::route(&w, (0, 50, 0), &[goal], &BTreeSet::new(), false, 20_000)
         .expect("a route down");
