@@ -355,3 +355,7 @@ Probe 48416109604: plan green; case 173-surface-explore Passed at 11920 on the f
 
 ## HANDOFF (Dec 9, cloud, fx-stall, later)
 CI 48421654761 green on a308ac07. pr-173b.md written and READY line appended. Nothing in flight. **Next:** #186 (didn't reproduce from its gear snapshot; needs a capture or an exact case from a recording). Read the issue and the newest race recordings for its signature.
+
+## HANDOFF (Dec 10, cloud, fx-stall)
+Director 5:13 PM: item is #321 (gear: cap in walk-to-log, stall band). Step 1 (reproduce on main, k/8): dispatched race 48437861973 on main (far-stronghold, 8 lanes x 1 bot, exact prewall snapshot of rs-l01-b02, cap 15600). wake-after set. Do NOT touch 48437840973 (not mine).
+**Next:** read k/8 stops with signature gear|cap|walk-to-log. If k>=1: cut exact case with `replay case` from a stopped lane (probe on a branch), read ledger for why walk-to-log hits the cap, fix with unit test + ledger note, paired arms on the same snapshot (before k/8, after 0/8), READY line. If k=0: say so, try the other two snapshots in the issue (race-47778094173 stone_pickaxe, race-47626280828 jungle).
