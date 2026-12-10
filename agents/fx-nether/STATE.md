@@ -335,3 +335,8 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 9:05 PM)
 - READY waiting: #218 seal, #264 vine, #302, #328 (all pushed). #270 waits on fx-ready keep.
 - IN FLIGHT: #291 BEFORE 48469287223. Then #259 (near-portal, snapshot race-48222665856/snapshot-prewall-rs-l05-b02-...-lane-5, command in issue). #313 does not reproduce (see above).
+- 9:47 PM: #291 BEFORE 48469287223 (exact prewall rs-l03-b12 8x1): 8/8 cap in 'explore' ('no fortress in view'), 0 deaths, 0 idle stops: does NOT reproduce as 'no progress in idle' (a 15,600 cap is shorter than the 24,000-tick no-progress rule; capture matter). Stays open. #259 BEFORE (near-portal, exact prewall rs-l05-b02) race 48474555497.
+
+## HANDOFF (fx-nether, Dec 9 9:47 PM)
+- READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #313 and #291 do not reproduce on main (kept open).
+- IN FLIGHT: #259 BEFORE 48474555497. Next after: #258, then any new bot-failure nether issue with a reproducing case; re-check main for fx-ready's keep (#270).
