@@ -537,3 +537,7 @@ Nothing in flight.
 
 ## HANDOFF (fx-combat, Dec 10, cloud) #268 (director 8:43 AM: take #268 then #237; the wood reserve is fx-ready's #258, do not duplicate; re-sample #168 once it lands)
 #268 (log: killed by skeleton arrow): no prewall case (cases from spawn on badlands, stops at 13,220-43,900 ticks). Repro race 48584018661 on main: badlands, spawn, 4 lanes x 2 bots, cap 20000, minutes 40. Next: arrow deaths at in_world/log k/8, read the cases of the dead (task: defend); if 0: comment on #268 once, go to #237. If >0: find the structural cause from the ledgers (an early-stage skeleton at night/cave?), fix + unit test + firings, paired 8 bots.
+
+## HANDOFF (fx-combat, Dec 10, cloud) #268 non-repro; #237
+#268: race 48584018661 (main, badlands spawn, 4x2, cap 20000): 0/8 skeleton (7 cap, 1 zombie); commented once; stays open.
+#237 (stone_pickaxe: killed by skeleton arrow, 14 bots): the issue's command (not exact, non-prewall snapshot): race 48591633626 on main, badlands, snapshot race-48185698354 table lane 3, 4 lanes x1 (issue says 8), cap 45440, minutes 58 (long: ~1 h). Next: arrow deaths k/4 (+ batch 2 on seeds far-stronghold: snapshot race-48143042042/snapshot-table-...lane-5 cap? see issue body) ; read the dead bots' ledgers (task defend) for a cause; fix to the bar. 0 deaths in 8: comment once, ask director.
