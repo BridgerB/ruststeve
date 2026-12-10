@@ -277,6 +277,14 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Test**: `a_nether_tunnel_stops_over_the_lava_sea_and_counts_its_refusals` (crates/plan/tests/lava_floor.rs).
 - **Judged** (exact 8 lanes of 1 bot, cap 15,600): #312's case, main 48512471783 7/8 dead; with this branch (3beed538, on the hoglin change) race 48619941033: 4/8 dead (piglin melee 3, a hoglin's knock into lava 1), 4 at the cap; the refusal note fired 24 times in 6 of 8 lanes. #328's case (bots at y 70 over the sea), race 48619965445: 0 deaths, 8 at the cap, 0 firings, tunnel routes 10 to 36 a lane as before.
 
+### Wall 33: a piglin pack walks the tunnel in behind the bot (#312)
+
+- **Read** (the floor arm, race 48619941033): 3 of 8 dead to piglin melee on the stairs-tunnel dig, two or three piglins arriving along the bot's own tunnel; every per-piglin rule (never fight, finish, rest, arrive healthier) was noise-level.
+- **Cause**: the tunnel the bot digs is a one-way corridor the pack follows in; piglins do not break blocks, so the corridor's sides and roof are the only thing between them and the bot, and the bot has no row that closes them.
+- **Fix** (`Plan::pack_nook_early`, `heal_pocket::PackNook`): in the Nether, two or more piglins within 14 blocks, none within 3, a shelter block held and no heal pocket: the endermen leg's nook (`shell_step`, the pocket with the side away from the pack left open) is built where the bot stands, so the back and sides of the corridor are shut and the bot digs on. Bounded (120 ticks, 4 a run, 300 ticks apart), the defend row waits while it goes up and a piglin inside 3 gives it up. Notes: "pack nook: begun / closed / given up".
+- **Test**: `crates/plan/tests/pack_nook.rs`.
+- **Judged**: see the PR note once the paired race is read.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 

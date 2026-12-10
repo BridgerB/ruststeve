@@ -1084,6 +1084,9 @@ pub struct Plan {
     /// fx-late (#277): the heal pocket's state.
     #[serde(default)]
     pub heal_pocket: heal_pocket::HealPocket,
+    /// #312: the tunnel nook against a piglin pack.
+    #[serde(default)]
+    pub pack_nook: heal_pocket::PackNook,
     /// fx-late (blaze defend): number-key swaps made with no main slot free.
     #[serde(default)]
     pub full_swaps: u32,
@@ -1472,6 +1475,7 @@ impl Plan {
             full_noted: None,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
+            pack_nook: heal_pocket::PackNook::default(),
             full_swaps: 0,
             heal_hold_noted_at: 0,
             dusk_noted: false,
@@ -3520,7 +3524,7 @@ impl Plan {
             let in_force = match row {
                 make::Always::Escape(k) => trap == Some(*k),
                 // fx-late (#277): no retreat out of a heal pocket going up or rested in.
-                make::Always::Defend if self.heal_pocket.holds() => false,
+                make::Always::Defend if self.heal_pocket.holds() || self.pack_nook.holds() => false,
                 make::Always::Defend => {
                     running == Some(make::Always::Defend)
                         || defend::foe_except_held(w, rules, &ignored, never_kinds, &held).is_some()
@@ -4511,6 +4515,10 @@ impl Plan {
     fn nether_task(&mut self, w: &World, origin: [f64; 3], tick: u64) -> Task {
         // fx-late (#277): hurt among the blazes with the rods held, walled in before the junk.
         if let Some(t) = self.heal_pocket_early(w, tick) {
+            return t;
+        }
+        // #312: a piglin pack near, the tunnel's sides and roof walled before the melee.
+        if let Some(t) = self.pack_nook_early(w, tick) {
             return t;
         }
         self.equip(w, tick);

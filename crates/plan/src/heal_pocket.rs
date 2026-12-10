@@ -258,3 +258,143 @@ pub fn away_side(feet: Cell, spawner: Cell) -> (i32, i32) {
         (0, if dz >= 0 { 1 } else { -1 })
     }
 }
+
+/// Piglins this many or more, within `PACK_NEAR`, make a pack (#312: three at once killed 3 of
+/// 8 on the stairs-tunnel case; one is fought).
+pub const PACK_SIZE: usize = 2;
+/// How near (blocks) a pack's piglins count.
+pub const PACK_NEAR: f64 = 14.0;
+/// A piglin this near is melee: no nook is begun, one going up is given up.
+pub const PACK_MELEE: f64 = 3.0;
+/// Ticks a nook may take.
+pub const PACK_NOOK_TICKS: u64 = 120;
+/// Nooks begun in a run at most.
+pub const PACK_NOOKS_MAX: u32 = 4;
+/// Ticks after a nook before another may begin.
+pub const PACK_NOOK_RETRY_TICKS: u64 = 300;
+
+/// The tunnel nook against a piglin pack: walls up the sides and the roof where the bot stands,
+/// the side away from the pack left open, so the pack cannot follow along the tunnel the bot
+/// digs on (piglins do not break blocks).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PackNook {
+    pub begun: Option<u64>,
+    pub side: (i32, i32),
+    pub count: u32,
+    pub retry_at: u64,
+}
+
+impl PackNook {
+    /// A nook is going up: the defend row waits.
+    pub fn holds(&self) -> bool {
+        self.begun.is_some()
+    }
+}
+
+impl Plan {
+    /// The nook against a piglin pack, in the Nether: begun when `PACK_SIZE` piglins are within
+    /// `PACK_NEAR`, none in melee, a block held and no heal pocket up. Notes "pack nook: ...".
+    pub fn pack_nook_early(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if !w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:the_nether")
+        {
+            return None;
+        }
+        let body = w.body?;
+        let piglins: Vec<([f64; 3], f64)> = w
+            .entities
+            .values()
+            .filter(|e| !e.dead && e.kind == data::EntityKind::Piglin)
+            .map(|e| {
+                let d = (e.pos[0] - body.pos[0]).hypot(e.pos[2] - body.pos[2]);
+                (e.pos, d)
+            })
+            .filter(|(_, d)| *d <= PACK_NEAR)
+            .collect();
+        let nearest = piglins.iter().copied().min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some(begun) = self.pack_nook.begun else {
+            let block = crate::SHELTER_BLOCKS
+                .iter()
+                .any(|k| craft::count(w, *k) > 0);
+            let (Some((pos, d)), true) = (nearest, piglins.len() >= PACK_SIZE) else {
+                return None;
+            };
+            if d <= PACK_MELEE
+                || !block
+                || self.heal_pocket.begun.is_some()
+                || self.pack_nook.count >= PACK_NOOKS_MAX
+                || tick < self.pack_nook.retry_at
+            {
+                return None;
+            }
+            let (dx, dz) = (pos[0] - body.pos[0], pos[2] - body.pos[2]);
+            let side = if dx.abs() >= dz.abs() {
+                (if dx >= 0.0 { -1 } else { 1 }, 0)
+            } else {
+                (0, if dz >= 0.0 { -1 } else { 1 })
+            };
+            self.pack_nook = PackNook {
+                begun: Some(tick),
+                side,
+                count: self.pack_nook.count + 1,
+                retry_at: self.pack_nook.retry_at,
+            };
+            self.note(
+                tick,
+                format!("pack nook: begun ({} in the run)", self.pack_nook.count),
+                format!(
+                    "{} piglins within {PACK_NEAR}, nearest {d:.1}; open side {side:?}; health {:?}",
+                    piglins.len(),
+                    w.player.health
+                ),
+            );
+            return Some(Task::Idle);
+        };
+        let end = |me: &mut Self, tick: u64, what: &str, why: String| {
+            me.pack_nook.begun = None;
+            me.pack_nook.retry_at = tick + PACK_NOOK_RETRY_TICKS;
+            me.note(tick, format!("pack nook: {what}"), why);
+        };
+        let held = tick.saturating_sub(begun);
+        if nearest.is_some_and(|(_, d)| d <= PACK_MELEE) {
+            end(
+                self,
+                tick,
+                "given up",
+                format!("a piglin in melee after {held} ticks; the defend row"),
+            );
+            return None;
+        }
+        if held > PACK_NOOK_TICKS {
+            end(self, tick, "given up", format!("{held} ticks, not closed"));
+            return None;
+        }
+        if self.block_to_hand(w, tick) {
+            return Some(Task::Idle);
+        }
+        let side = self.pack_nook.side;
+        match self.nook_step(w, tick, side) {
+            Pocket::Building => Some(Task::Idle),
+            Pocket::Closed => {
+                let blocks = self.ender.pocket_blocks;
+                end(
+                    self,
+                    tick,
+                    "closed",
+                    format!(
+                        "{blocks} blocks in {held} ticks; {} piglins near; health {:?}",
+                        piglins.len(),
+                        w.player.health
+                    ),
+                );
+                None
+            }
+            Pocket::Cannot(why) => {
+                end(self, tick, "given up", format!("{why} after {held} ticks"));
+                None
+            }
+        }
+    }
+}

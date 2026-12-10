@@ -1109,6 +1109,11 @@ impl Plan {
         self.shell_step(w, tick, None)
     }
 
+    /// A nook round the body with `side` left open (the pack nook, #312).
+    pub(crate) fn nook_step(&mut self, w: &World, tick: u64, side: (i32, i32)) -> Pocket {
+        self.shell_step(w, tick, Some(side))
+    }
+
     /// The pocket, or with `open` a nook (`cover::nook_block`): the same blocks, one side left.
     fn shell_step(&mut self, w: &World, tick: u64, open: Option<(i32, i32)>) -> Pocket {
         let Some(body) = w.body else {
