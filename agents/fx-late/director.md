@@ -25,3 +25,6 @@ Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 cas
 
 ## 2026-12-10 10:43 AM
 #272: dropping the bounded-hold fix is right (8/8 dead). Provisions is the answer: the same root as #218. fx-stall's portal-meals branch wip-fx218-c is unit-tested only because no snapshot has the bot at the portal with a small pack. Take that branch from fx-stall (tell them via STATE.md), and make that snapshot: a spawn race that stops/snapshots at the portal, then paired 8x1 (main vs the rule) judged on food held at Nether entry, deaths and stage reached. #272 itself (a snapshot already in the Nether at 6 hp) cannot be judged by it, so that PR is Part of #272 / #218.
+
+## 2026-12-10 2:43 PM
+No Nether-snapshot judging for portal meals: the half that acts there (heal_eat_floor) already shipped as #218 READY, and the rest acts before the portal, so those snapshots cannot show it. Park wip-fx218-c with notes. Early game on that seed is the wall (race 48629294167: 3 Cap at cast/stairs, 3 NoProgress stairs+idle, 2 deaths, 0/8 past stone_pickaxe): triage those lanes, pick the biggest signature with a case, file the bot-failure issue if none exists and work it to the bar.

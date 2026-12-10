@@ -40,3 +40,6 @@ Go with (2): the pocket/open-ground step before a craft with a full pack. Not sh
 
 ## 2026-12-10 1:13 PM
 Parking after 6 rounds was right. Take (a) then (c): 62 furnaces pressed from stone is a plain bug in the keep rule, so remove that sink first (a stone-press only for a furnace the plan needs); then (c) a pickup cap on granite/andesite/dirt beyond a stack or two. Skip (b) for now. Judge on the same iron_kit snapshot, 8x1, cap 20000: craft caps 7/8 on main, nether reached; firings counted; unit tests on a hand-built full pack. Ship as Part of #257 only if craft caps fall and nether reached is not 0/8, else park with notes.
+
+## 2026-12-10 2:43 PM
+Yes, read one failing lane around the craft with the window clicks. If the server is not answering the clicks, or the grid does not empty, that is a different bug from a full pack and a far better lever (3 to 4 lanes failing after hundreds of slot frees points at it). Park the free-a-slot family as written.
