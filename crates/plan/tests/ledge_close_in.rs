@@ -100,6 +100,12 @@ fn arrow(w: &mut World, at_tick: u64) {
     });
 }
 
+fn plan_on(w: &World) -> Plan {
+    let mut p = Plan::with_table(Aim::IronKit, goal_table());
+    let _ = p.step(w);
+    p
+}
+
 #[test]
 fn a_shooter_far_above_the_eye_is_held_not_stepped_toward() {
     let mut w = tunnel(20.0);
