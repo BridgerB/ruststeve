@@ -1157,6 +1157,8 @@ pub struct Plan {
     // >>> G4: the tool reserve's round (`reserve`).
     #[serde(default)]
     pub reserve: reserve::ReserveState,
+    /// #258: the tick an idle bot last said why.
+    pub idle_noted: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1514,6 +1516,7 @@ impl Plan {
             structures: structures::StructuresState::default(),
             // >>> G4
             reserve: reserve::ReserveState::default(),
+            idle_noted: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -2623,6 +2626,16 @@ impl Plan {
         let origin = *self.origin.get_or_insert(body.pos);
         if matches!(self.task, Task::Idle) {
             if tick < self.retry_at {
+                // #258: an idle bot says why, once in 1,200 ticks (the cap's idle rows named
+                // nothing: the ledger held only the last junk drop).
+                if tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: waiting for retry".to_owned(),
+                        format!("retry_at {} (now {tick})", self.retry_at),
+                    );
+                }
                 return Controls::default();
             }
             // #168: held where the retreat from fire left it (`fire_hold`).
@@ -2674,6 +2687,21 @@ impl Plan {
                 let chosen = self.boat_gate(w, chosen, tick);
                 // <<< boats (73c)
                 // <<< structures (84)
+                if matches!(chosen, Task::Idle) && tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: nothing chosen".to_owned(),
+                        format!(
+                            "aim {:?}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            self.aim,
+                            self.reserve.climbing,
+                            self.reserve.retry_at,
+                            self.kit_done,
+                            reserve::pick_uses(w)
+                        ),
+                    );
+                }
                 self.begin(chosen);
             } else {
                 self.begin(chosen); // recovery (issue 81)
@@ -9246,6 +9274,8 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// table lands within two or three of the feet, and a walk of a few blocks stays in the bot's
 /// own cut.
 const TABLE_AT_HAND: f64 = 6.0;
+/// Ticks between an idle bot's "why" notes (#258): a minute of game time, 1,200.
+pub const IDLE_NOTE_TICKS: u64 = 1_200;
 /// Failed walks running that end the second stocking's look for animals: half the twelve that
 /// cost a relocation.
 const HUNT_WALK_FAILS: u32 = 6;
