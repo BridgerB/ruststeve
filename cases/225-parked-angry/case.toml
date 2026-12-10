@@ -1,9 +1,9 @@
 format_version = 1
 name = "225-parked-angry"
-at = 24000
-event_index = 115561
-world_ticks = 23982
-tick_seed = 16188222338608224511
+at = 30000
+event_index = 140417
+world_ticks = 29982
+tick_seed = 11250698685924423789
 plan_recorded = true
 aim = "race"
 summon = true
@@ -17,16 +17,16 @@ seed = 6240029772209519777
 
 [start]
 dimension = "minecraft:the_nether"
-pos = [-94.52878447519777, 59.0, 595.7855771450766]
-yaw = -0.9327796
-pitch = 0.0
+pos = [-94.50678609159792, 59.0, 595.3]
+yaw = -0.0
+pitch = 90.0
 health = 20.0
 food = 19
 held = 8
 stage = "forest"
-day_time = 13337
+day_time = 19337
 saturation = 9.6
-exhaustion = 6.015007
+exhaustion = 0.02
 
 [[start.inventory]]
 slot = 5
@@ -191,7 +191,7 @@ count = 2
 [[start.inventory]]
 slot = 44
 item = "netherrack"
-count = 8
+count = 4
 
 [[start.inventory]]
 slot = 45
@@ -208,7 +208,7 @@ pos = [-76.49631445290154, 42.0, 538.1928660795056]
 
 [[start.entities]]
 kind = "piglin"
-pos = [-106.5385249612291, 83.0, 545.1565817541878]
+pos = [-102.17661180267953, 83.0, 543.9425296886378]
 
 [[start.entities]]
 kind = "piglin"
@@ -232,92 +232,28 @@ pos = [-47.86159842212249, 31.5, 605.783310149758]
 
 [[start.entities]]
 kind = "enderman"
-pos = [-121.12095486158779, 54.0, 604.4654492384178]
+pos = [-88.30000001192093, 55.00504283328961, 596.4999230442876]
 
 [[start.entities]]
 kind = "enderman"
-pos = [-74.44101258088011, 62.0, 565.4870382329162]
+pos = [-87.68412063270162, 60.0, 567.4682908649551]
 
 [[start.entities]]
 kind = "enderman"
-pos = [-109.54372500216111, 102.0, 562.454440634219]
+pos = [-118.50297044880124, 102.0, 556.5508646645931]
 
 [[start.entities]]
 kind = "enderman"
-pos = [-109.71431900929782, 103.0, 633.5316291408856]
+pos = [-129.50465985092592, 101.0, 615.6468248109164]
 
 [[start.entities]]
 kind = "item"
-pos = [-98.312649195278, 56.0, 593.7445058922968]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.125, 56.0, 593.875]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.61383738926182, 56.0, 595.4686500970846]
-
-[[start.entities]]
-kind = "item"
-pos = [-99.56026485852644, 56.0, 594.9217962999081]
-
-[[start.entities]]
-kind = "item"
-pos = [-96.13313356969486, 57.0, 593.875]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.37860224603553, 56.0, 592.5997424056067]
-
-[[start.entities]]
-kind = "item"
-pos = [-95.125, 56.0, 591.3014139822823]
-
-[[start.entities]]
-kind = "item"
-pos = [-96.125, 56.0, 589.8105665574019]
-
-[[start.entities]]
-kind = "item"
-pos = [-98.125, 54.0, 588.2940165774069]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.125, 53.0, 588.125]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.4695199045062, 50.0, 592.097103011749]
-
-[[start.entities]]
-kind = "item"
-pos = [-98.40792181076883, 50.0, 593.7855328182852]
-
-[[start.entities]]
-kind = "item"
-pos = [-99.56250288827134, 50.0, 593.125]
-
-[[start.entities]]
-kind = "item"
-pos = [-96.68631490437735, 50.0, 592.5664670275243]
-
-[[start.entities]]
-kind = "item"
-pos = [-97.05769195945778, 50.0, 593.8748857276172]
-
-[[start.entities]]
-kind = "zombified_piglin"
-pos = [-40.79913381088412, 49.0, 593.5021676879728]
-
-[[start.entities]]
-kind = "zombified_piglin"
-pos = [-44.5, 46.0, 585.5]
+pos = [-93.0316046674946, 59.0, 597.2247687292693]
 
 [expect]
 issue = 225
 signature = "parked-angry-death"
 stop_tick = 36300
-idle_limit = 12300
+idle_limit = 6300
 pass_ticks = 6000
 status = "fails"
