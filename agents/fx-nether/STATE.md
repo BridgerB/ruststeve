@@ -401,3 +401,8 @@ READY TO MOVE
 - READY waiting: #218, #264, #302 (check merged), #312 hog (Part of), #328 merged.
 - No run in flight. Parked: issue-nether-full (#258 -> fx-ready), issue-nether-pig (worse, dead).
 - NEXT: ASKed director how to attack piglin deaths (#221, #312 melee, #267).
+- 8:50 AM: DIRECTOR 8:43 AM: no owner but me for piglins; no gold hunt; try the per-kind finish rule first (lone piglin with a sword at >= 16 hp fought to the finish; 2+ piglins in line left before melee), judge paired 8x1 on the #312 case, revert if worse; tunnel sealing next if it fails. IMPLEMENTED 0290eef9 (branch issue-nether-pg, from issue-nether-hog b15df047 so it includes hoglin never_fight; pushed wip-fxn-pg): defend.rs PIGLIN_FINISH_HEALTH 16, PIGLIN_PACK 2, PIGLIN_PACK_RADIUS 8; Defend.finish/pack_noted; stance_for Retreat for a pack; the danger line does not turn a lone finish; notes 'piglin finish: lone Piglin N fought on at health H' and 'piglin pack: K piglins within 8, Piglin N left'. Test a_lone_piglin_is_fought_to_the_finish_and_a_pack_is_left (foe.rs). Tests probe 48584285404; race 48584292580 (#312 case 8x1). Compare: main 48512471783 7/8 deaths (piglin 5), hog arm 48534027414 6/8 (piglin 5).
+
+## HANDOFF (fx-nether, Dec 10 8:50 AM)
+- READY waiting: #218, #264, #302?, #312 hog (Part of, b15df047). Parked: issue-nether-full, issue-nether-pig (dead).
+- IN FLIGHT: tests probe 48584285404 + race 48584292580 (wip-fxn-pg 0290eef9). Judge: piglin deaths vs 5/8 and total vs 6/8-7/8, stage reached, firings of the two notes; revert if worse. If better: docs wall, pr-nether-piglin.md (Part of #312/#221), push issue-nether-pg, CI, READY; else tunnel sealing next.
