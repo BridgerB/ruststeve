@@ -325,3 +325,8 @@ READY TO MOVE
 - READY waiting: #218 seal, #264 vine (and #302 if not yet merged; main already has wall 29). #270 waits on fx-ready keep.
 - IN FLIGHT: CI 48456933219 on issue-nether-lava 71b4e1d0 (#328). On green: READY line `<date> issue-nether-lava 71b4e1d0 48456933219 agents/fx-nether/pr-nether-lava.md Closes #328`.
 - Then: next nether issue without repro:pending (#313 spawner cap in stairs, #291, #259), verify case first (BEFORE on main exact prewall 8x1).
+- 8:22 PM: CI 48456933219 GREEN on 71b4e1d0. READY appended (Closes #328, pr-nether-lava.md). Took #313 'spawner: the cap in stairs' (4 bots): BEFORE main exact prewall rs-l00-b13 (race 48222665856, fresh-140692322100782733) 8x1: race 48463717756 (main tip then ~75fbbcd0 per local fetch).
+
+## HANDOFF (fx-nether, Dec 9 8:22 PM)
+- READY waiting: #218 seal, #264 vine, #302 (maybe merged), #328 lava (71b4e1d0). #270 waits on fx-ready keep.
+- IN FLIGHT: #313 BEFORE 48463717756. Next: read lanes; if cap/stairs reproduces k/8, name cause (stairs: 'tunnel level/boxed' with no pickaxe? see #328 lanes: 5/8 cap in stairs 'no spawner seen, no walk to its bricks', stairs down/up 'Boxed after 0 stairs'), fix.
