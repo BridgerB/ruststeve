@@ -987,6 +987,9 @@ pub struct Plan {
     /// #258: the kit tasks not counted for a rise.
     #[serde(default)]
     pub kit_rises: u64,
+    /// #258: the kit's stairs tasks not counted.
+    #[serde(default)]
+    pub kit_stairs: u64,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1458,6 +1461,7 @@ impl Plan {
             kit_tick: None,
             kit_top: None,
             kit_rises: 0,
+            kit_stairs: 0,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -4726,6 +4730,20 @@ impl Plan {
                         format!(
                             "feet at y {y}, higher than any kit task before; {} counted, {} rises",
                             self.kit_tasks, self.kit_rises
+                        ),
+                    );
+                } else if matches!(t, Task::Stairs(_)) {
+                    // The kit's wood is a climb, and a climb has its own end (the stairs reach
+                    // the log or are refused): race 48554212587's bots, still 10 to 16 blocks
+                    // below the log at night, gave the kit up on tasks that did not rise
+                    // (shelter, a bed walk) and idled with no pickaxe to the cap.
+                    self.kit_stairs += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a stairs task, not counted".to_owned(),
+                        format!(
+                            "{} counted, {} stairs tasks",
+                            self.kit_tasks, self.kit_stairs
                         ),
                     );
                 } else {
