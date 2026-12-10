@@ -1,13 +1,13 @@
-# tracker status, 2026-12-09 23:31 Denver
-2026-12-09 23:02 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-09 23:08 verify: #186 reproduces 0/8 on f6229131 (race 48474555497, case 0)
-2026-12-09 23:08 held: queue 1 (0 runs queued, 1 jobs waiting, 18 jobs running; frontier pale-garden)
-2026-12-09 23:08 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-09 23:14 held: ci first: 1 ci.yml runs queued
-2026-12-09 23:14 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-09 23:20 held: ci first: 1 ci.yml runs queued
-2026-12-09 23:20 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-09 23:25 held: ci first: 2 ci.yml runs queued
-2026-12-09 23:25 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-09 23:31 held: queue 2 (2 runs queued, 0 jobs waiting, 19 jobs running; verify #186)
-2026-12-09 23:31 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+# tracker status, 2026-12-10 00:03 Denver
+2026-12-09 23:36 held: queue 3 (3 runs queued, 0 jobs waiting, 17 jobs running; verify #186)
+2026-12-09 23:36 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-09 23:41 held: ci first: 1 ci.yml runs queued
+2026-12-09 23:41 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-09 23:47 held: ci first: 1 ci.yml runs queued
+2026-12-09 23:47 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-09 23:52 held: ci first: 1 ci.yml runs queued
+2026-12-09 23:52 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-09 23:58 held: ci first: 2 ci.yml runs queued
+2026-12-09 23:58 canary: fresh seeds from spawn today: 56 bots, 4 worlds, best spawner (2 bots, fresh-633379869039161006, race-48222665856); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 00:03 held: ci first: 2 ci.yml runs queued
+2026-12-10 00:03 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
