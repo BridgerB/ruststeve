@@ -411,3 +411,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 9:20 AM)
 - FIRST: dispatch for wip-fxn-pg 554c9522: probe `cargo nextest run --no-fail-fast -p plan --test foe --test close_in --lib 2>&1 | tail -30` and race (#312 case: seed fresh-140692322100782733, snapshot race-48222665856/snapshot-prewall-rs-l00-b07-48222665856-race-48222665856-lane-0.tar.zst, exact=true, lanes 8 bots 1, cap 15600, minutes 33, --ref wip-fxn-pg); wake-after each. Judge vs main 7/8 deaths (piglin 5) and hog arm 6/8 (piglin 5); firings of 'piglin finish' / 'piglin pack'.
 - READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig (dead).
+- 9:55 AM: dispatch works again. On wip-fxn-pg 554c9522: tests probe 48585192465; race 48584739241 (an earlier 'failed' dispatch actually went through) — cancelled my duplicate 48585214490. IN FLIGHT: 48585192465, 48584739241. (The earlier HANDOFF FIRST step is done.)
