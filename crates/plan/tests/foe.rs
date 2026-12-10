@@ -357,3 +357,14 @@ fn after_no_way_the_kind_out_of_reach_waits_and_one_in_reach_is_fought() {
     assert_eq!(held, vec![7, 9]);
     assert_eq!(foe(&w, &r, &held), Some((8, EntityKind::Blaze)));
 }
+
+/// fx-late (#272): the hold in cover with nothing to heal with ends after `UNHEALED_HOLD_TICKS`
+/// (race 48588648577: eight bots idle 24,000 ticks at 6.1 health, 17 food, no food held).
+#[test]
+fn the_hold_with_nothing_to_heal_with_is_bounded() {
+    use plan::endermen::{UNHEALED_HOLD_TICKS, unhealed_hold_over};
+    assert!(!unhealed_hold_over(100, 100));
+    assert!(!unhealed_hold_over(100, 100 + UNHEALED_HOLD_TICKS - 1));
+    assert!(unhealed_hold_over(100, 100 + UNHEALED_HOLD_TICKS));
+    assert!(unhealed_hold_over(100, u64::MAX));
+}

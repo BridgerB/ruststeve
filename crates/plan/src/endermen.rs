@@ -50,6 +50,18 @@ pub const FORTRESS_CHUNKS: i32 = 8;
 pub const FORTRESS_PAD: i32 = 4;
 /// Ticks between two notes of the same standing condition (a hold, a rest).
 pub(crate) const NOTE_EVERY: u64 = 600;
+
+/// fx-late (#272): ticks the hold in cover with nothing to heal with lasts at most: the heal
+/// pocket had already rested 7,200 ticks (three of its 2,400) at 6.1 health and 17 food with no
+/// food held and healed nothing (race 48588648577: eight of eight bots idle 24,000 ticks to the
+/// no-progress end). A hold that heals nothing is no rest; 3,600 is two rests of the pocket.
+pub const UNHEALED_HOLD_TICKS: u64 = 3600;
+
+/// Whether a hold in cover begun at `since` with nothing to heal with is over at `tick`.
+#[must_use]
+pub fn unhealed_hold_over(since: u64, tick: u64) -> bool {
+    tick >= since.saturating_add(UNHEALED_HOLD_TICKS)
+}
 /// Ticks between two "look kept off" notes (the count is in each).
 const LOOK_NOTE_EVERY: u64 = 200;
 /// Ticks after a fruitless search for a way to a known place before the next is made.
@@ -261,6 +273,9 @@ pub struct EnderState {
     /// When a standing condition was last noted.
     #[serde(default)]
     pub held_noted_at: Option<u64>,
+    /// fx-late (#272): when the hold in cover with nothing to heal with began.
+    #[serde(default)]
+    pub unhealed_hold_since: Option<u64>,
     #[serde(default)]
     pub recover_noted_at: Option<u64>,
     #[serde(default)]
@@ -1358,7 +1373,27 @@ impl Plan {
         if let Some(r) = &rules {
             let health = w.player.health;
             let heal = crate::can_heal(w.player.food, crate::eat::best_food(w, r).is_some());
-            if health.is_some_and(|h| h <= r.danger_health) && !heal {
+            let stuck = health.is_some_and(|h| h <= r.danger_health) && !heal;
+            if !stuck {
+                self.ender.unhealed_hold_since = None;
+            }
+            let since = if stuck {
+                *self.ender.unhealed_hold_since.get_or_insert(tick)
+            } else {
+                tick
+            };
+            if stuck && unhealed_hold_over(since, tick) {
+                if tick == since.saturating_add(UNHEALED_HOLD_TICKS) {
+                    self.note(
+                        tick,
+                        "hold in cover over: nothing to heal with".to_owned(),
+                        format!(
+                            "health {health:?}, food {:?} and no safe food held after {UNHEALED_HOLD_TICKS} ticks; the stage goes on with what it has",
+                            w.player.food
+                        ),
+                    );
+                }
+            } else if stuck {
                 if self
                     .ender
                     .held_noted_at
