@@ -96,6 +96,13 @@ pub struct Defend {
     // route in when the straight step is unsafe (`close_in`).
     #[serde(default)]
     pub closing: bool,
+    /// Fortress-search wall 29 (#302): begun under fire (`Defend::under_fire`), so the foe is
+    /// a shooter to this defend whatever `ranged` says: its reach is `ranged_radius` and its
+    /// retreat goes to cover. A piglin is not in `ranged` (its sword is melee), and a defend on
+    /// one 7.6 off ended the tick it began, past `defend_radius`, 34 times in 180 ticks (race
+    /// 48391575498 lane 1), backing off straight until a sprint ran it into lava.
+    #[serde(default)]
+    pub fired_on: bool,
     #[serde(default)]
     pub close_walk: Option<crate::walk::Walk>,
     /// Routes in walked, and the tick the last was searched.
@@ -968,16 +975,30 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
     let body = w.body?;
     let now = w.session.server_ticks;
     let bow = |k: EntityKind| BOW_SHOOTERS.contains(&k) && rules.ranged.contains(&k);
+    let recent = |h: &&world::Hit| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now;
     let shot = w
         .hits
         .iter()
-        .any(|h| h.cause.is_some_and(bow) && h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now);
-    if !shot {
+        .filter(recent)
+        .any(|h| h.cause.is_some_and(bow));
+    // >>> fortress-search wall 29 (#302): a piglin's crossbow bolt is an arrow too. Race
+    // 48378750778 (#302's prewall case on main): a bot cutting a search tunnel was hit by piglin
+    // arrows ten times from 16.3 health to 1.0 in 300 ticks, 6 to 8 blocks off, and never
+    // defended: `BOW_SHOOTERS` had no piglin. Only an arrow counts (a piglin with a sword hits
+    // in melee, and the melee rows answer that).
+    let bolt = w
+        .hits
+        .iter()
+        .filter(recent)
+        .any(|h| h.cause == Some(EntityKind::Piglin) && h.damage_type == "arrow");
+    let shooter = |k: EntityKind| bow(k) || (bolt && k == EntityKind::Piglin);
+    // <<< wall 29
+    if !shot && !bolt {
         return None;
     }
     w.entities
         .iter()
-        .filter(|(_, e)| !e.dead && bow(e.kind))
+        .filter(|(_, e)| !e.dead && shooter(e.kind))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind, e.pos))
         .filter(|(d, ..)| *d <= rules.ranged_radius)
         .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
@@ -1305,6 +1326,7 @@ impl Defend {
     ) -> Self {
         let mut f = Self::new(w, foe, kind, rules, tick);
         f.stance = Stance::Retreat;
+        f.fired_on = true;
         f.notes.push(format!(
             "under fire: {kind:?} {foe} at {d:.1} sees the bot, an arrow within {UNDER_FIRE_TICKS} \
              ticks; health {:?}: to cover",
@@ -1342,6 +1364,7 @@ impl Defend {
             cover_tried: Vec::new(),
             kept_off: 0,
             closing: false,
+            fired_on: false,
             close_walk: None,
             close_routes: 0,
             close_routed_at: None,
@@ -2222,10 +2245,10 @@ impl Defend {
         }
         let d = distance(body.pos, pos);
         let never = rules.never_fight.contains(&self.kind);
-        let shooter = rules.ranged.contains(&self.kind);
+        let shooter = rules.ranged.contains(&self.kind) || self.fired_on;
         let reach = if never {
             rules.flee_clear - CLEAR_MARGIN
-        } else if rules.ranged.contains(&self.kind) {
+        } else if shooter {
             rules.ranged_radius
         } else {
             rules.defend_radius
