@@ -293,3 +293,6 @@ Reproduce on main: race 48437840973 (beached-wreck prewall l05-b02, 8x1): the is
 
 ## HANDOFF (fx-ready, Dec 9/10, #324 round 2)
 Race 48445616354 (wip-fxready-324 11ee3154): compiled, note fired, but 7/8 DROWNED: placed the furnace in a flooded stair tunnel at (-70,14,210), sealed own way out. Fix v2 7842b820 (wip-fxready-324): leave the far furnace only when dry (in_or_by_water). After arm: race 48452386329; wake-after armed. NEXT: read summary (deaths, stuck at cap, ready reached, "furnace left behind" firings). If still bad, consider placing only on dry land / reverting to cut escape-water's loop instead. Else push issue-324-smelt (ci.yml count <3, merge origin/main first), CI, pr file, ready.txt (Part of #324).
+
+## HANDOFF (fx-ready, Dec 10, #324 round 3)
+Race 48452386329 (7842b820): 0/8 ready; 2 drown, 5 cap looping smelt<->escape on the bank (bank beside water counted as wet). v3 14f1d475 (wip-fxready-324): only feet/head cell in water blocks the rule. Race 48459586132 dispatched; wake-after armed. NEXT: read deaths/ready/loops. If still bad after v3, the cause may be deeper (drown death in flooded iron site, escape-water air logic) — then file that as the wall and consider "Part of" with honest numbers. If good: push issue-324-smelt, CI, READY.
