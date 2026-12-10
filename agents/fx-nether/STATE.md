@@ -442,3 +442,4 @@ READY TO MOVE
 - Then (a) tunnel sealing vs the 3-piglin burst. READY waiting: #218, #264, #302?, #312 hog (Part of).
 - 3:20 PM: lava_floor test FAILED (lava_refused 0: no carved route down in my world, rock is unseen). Reworked 7cf62dfe (test only: staircase carved, body set); tests probe 48620355373. Code unchanged (3beed538), so races 48619941033/48619965445 stay valid. IN FLIGHT: 48620355373 + the two races.
 - 3:35 PM: lava_floor test GREEN 48620355373 (7cf62dfe). Waiting races 48619941033, 48619965445.
+- 4:10 PM: LAVA FLOOR #312 case race 48619941033 (wip-fxn-floor 3beed538, exact 8x1): 4/8 dead (piglin melee 3, lava.player hoglin 1) + 4 cap (before: main 7/8, hog 6/8, rest 6/8): best arm so far. 'steps down into the lava sea refused' fired 24x in 6/8 lanes; lava escapes in lanes 4 and 7 (lane 7 survived 3). Waiting #328-case race 48619965445 (lava deaths, stall check).
