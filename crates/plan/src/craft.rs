@@ -582,8 +582,8 @@ mod tests {
         let mut slots = vec![Slot::Empty; 46];
         slots[0] = Slot::item(ItemKind::BirchPlanks.id(), 4);
         slots[1] = Slot::item(ItemKind::BirchLog.id(), 1);
-        for s in 9..=44 {
-            slots[s] = Slot::item(ItemKind::Cobblestone.id(), 64);
+        for slot in &mut slots[9..=44] {
+            *slot = Slot::item(ItemKind::Cobblestone.id(), 64);
         }
         if junk {
             slots[20] = Slot::item(ItemKind::Dirt.id(), 21);
