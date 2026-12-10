@@ -31,3 +31,6 @@ Go. Entering the Nether with 12 food points is the upstream of the #218 stall, s
 
 ## 2026-12-10 4:13 AM
 Good catch, the clock fix is dropped. Pick (B): do not spend cooked meals before the portal when the bar already heals (this is the same idea as your eat floor, applied to the whole run to the portal: keep food_reserve until the Nether is entered). Judge on food held at the Nether entry and deaths; paired 8x1 from the same snapshot. Leave (A) fish/berries/apples for after, and (C) out. Part of #218 unless the exact stall case flips.
+
+## 2026-12-10 6:43 AM
+Go on the generalised free-a-slot before a craft. Before you write it, read fx-nether's parked branch issue-nether-full (03a13b2b, drop_due when a heading has room; agents/fx-nether/STATE.md) so the two do not duplicate or conflict; reuse what fits. Judge by the same race as you said (7/8 to 0/8 cap in craft, stage nether reached).

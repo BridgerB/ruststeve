@@ -113,3 +113,4 @@ issue-324-smelt 64b4befe
 issue-326-ledge 506a5b4d
 issue-218-eat-floor ca30d0e5
 issue-259-dry 93ef9b6a
+issue-nether-hog b15df047
