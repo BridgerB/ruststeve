@@ -305,3 +305,6 @@ v4 race 48465090144 (c9851af7; lanes all ran, only insight step cancelled): 0 dr
 
 ## HANDOFF (fx-ready, Dec 10, #324 done)
 CI 48469544594 green; #324 in ready.txt (issue-324-smelt 64b4befe, Part of). NEXT: #323 (cap in hunt): read issue (gh api repos/BridgerB/ruststeve/issues/323), reproduce on main from its prewall case (8x1), fix, paired arms. Nothing in flight.
+
+## HANDOFF (fx-ready, Dec 10, #323 started)
+#324 READY line written. #323 (ready: cap in hunt): no prewall case; reproduce on main from the gear snapshot: race 48474058974 (far-stronghold, race-48258574611/snapshot-gear-...lane-1, 8x1, cap 84000, 90 min); wake-after armed. NEXT: read summary: bots capped in hunt (k/8); read a ledger of one (case.txt, notes by kind), name the cause in docs/problems/ready-hunt.md, fix in a new branch issue-323-hunt from main (/workspace/ruststeve), wip ref race, paired arm, CI, READY.
