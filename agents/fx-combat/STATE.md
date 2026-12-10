@@ -546,3 +546,8 @@ Nothing in flight.
 
 ## HANDOFF (fx-combat, Dec 10, cloud) #237 non-repro
 #237: races 48591633626 (badlands table snapshot) + 48603423326 (far-stronghold table snapshot), 8 bots: 0 skeleton arrow deaths (7 cap, 1 spider death during a dig-in); commented once; open. Today's non-repros: #176, #327, #322, #268, #237 (all commented, open). Reproducing and unshipped: #168 (5/8 on the far-fortress prewall; 2 fixes dropped), #326 (ledge fix ready), #259 (dry stairs ready, Part of). Nothing in flight. Asked the director for the next issue; default: re-sample #168 once fx-ready's #258 lands.
+
+## HANDOFF (fx-combat, Dec 10, cloud) director 11:13 AM list: #327, #271, #306, #175 (stop at first k>=1 from own prewall; comment each non-repro with the race)
+#327: still only spawn cases (no prewall); already commented (0/12 over 3 spawn races: 48433218691, 48522813311 +); skip.
+#271 (fortress: skeleton arrow): not a prewall case (stage snapshot nether, race-48002828210 lane 5, jungle). Repro race 48613776159 on main, 4 lanes x1, cap 110100, minutes 112 (~2 h). 
+Queued next (dispatch one at a time, 4 lanes x1, issue's own command with lanes=4): #306 near-ruin race.yml seed=near-ruin start=snapshot snapshot=race-48143042042/snapshot-table-48143042042-race-48143042042-lane-3.tar.zst cap=21200 minutes=38; #175 seed=wreck-treasure exact=true snapshot=race-48256229448/snapshot-prewall-rs-l04-b08-48256229448-race-48256229448-lane-4.tar.zst cap=15600 minutes=33 (also far-fortress prewall rs-l02-b12 race-48258574611 lane 2, badlands rs-l03-b00 lane 3). #175 has real prewalls, so it is the best case: consider running it right after #271's wake.
