@@ -291,3 +291,5 @@ MAIN arm 48533817814 (16 lanes, jungle, race-fxl-225b): kills 67 / 1,156,240 hun
 ### #225 move escalation RESULT (arms 16 lanes jungle cap 89760): main 48533817814 0.58 kills/10k, 1 zero-kill lane, 7 NoProgress, 1 death; fix 48557079803 (c5426faa) 0.63/10k, 0 zero-kill lanes, 1 NoProgress, 2 deaths (piglin spear, lava, unrelated), escalations fired 24 (48+) + 12 (72+). Better on kills/10k (slightly) and 0-kill lanes => keep. Branch issue-fx-late-225b head 0c8be0cb (merged main 4f3b89be, + brain note), CI 48579284541 (wake set). pr-225-move.md written. When CI green: append to ready.txt `<date> issue-fx-late-225b 0c8be0cb <ci id> agents/fx-late/pr-225-move.md Part of #225`, push. #272 next.
 
 CI 48579284541 GREEN on 0c8be0cb. ready.txt line appended (Part of #225). Next: #272 (endermen: no progress in idle) per director: run its body's reproduce command first (k>=1).
+
+#272 reproduce (body's command, seed near-wreck, rods_7 snapshot of 47988137501, 8x1, cap 36480) dispatched on race-fxl-pk-main (= main fc739ca0, slightly behind main 4f3b89be): 48588648577 (wake set). Read: lanes ending NoProgress idle (case.txt line 4); k>=1 reproduces.
