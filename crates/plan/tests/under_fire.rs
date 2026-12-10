@@ -125,6 +125,75 @@ fn an_arrow_with_a_shooter_in_line_is_under_fire() {
     assert_eq!(defend::under_fire(&w, r), None, "sealed: no line");
 }
 
+fn piglin(w: &mut World, id: i32, pos: [f64; 3]) {
+    w.step(&Event::Packet(S2c::AddEntity {
+        id,
+        uuid: [0; 16],
+        kind: EntityKind::Piglin.id(),
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        velocity: [0.0; 3],
+    }));
+}
+
+fn piglin_hit(w: &mut World, at_tick: u64, damage_type: &str) {
+    w.hits.push(Hit {
+        at_tick,
+        damage_type: damage_type.to_owned(),
+        cause: Some(EntityKind::Piglin),
+        direct: None,
+    });
+}
+
+/// Fortress-search wall 29 (#302): a piglin's crossbow bolt is under fire as a skeleton's arrow
+/// is; its sword is not (the melee rows answer that).
+#[test]
+fn a_piglin_bolt_with_the_piglin_in_line_is_under_fire() {
+    let table = goal_table();
+    let r = &table.survival;
+    let mut w = tunnel(16.3);
+    piglin(&mut w, 50, [7.5, 20.0, 0.5]);
+    assert_eq!(defend::under_fire(&w, r), None, "no bolt: not under fire");
+    piglin_hit(&mut w, 990, "mob_attack");
+    assert_eq!(defend::under_fire(&w, r), None, "a sword is no bolt");
+    piglin_hit(&mut w, 995, "arrow");
+    let (id, kind, d) = defend::under_fire(&w, r).expect("a bolt, in line");
+    assert_eq!((id, kind), (50, EntityKind::Piglin));
+    assert!((d - 7.0).abs() < 1e-6, "{d}");
+    // Sealed in rock beside the tunnel: no line, no fire.
+    let mut w = tunnel(16.3);
+    piglin(&mut w, 51, [5.5, 20.0, 3.5]);
+    piglin_hit(&mut w, 995, "arrow");
+    assert_eq!(defend::under_fire(&w, r), None, "sealed: no line");
+}
+
+/// Wall 29 (#302): the defend a piglin's bolt begins treats the piglin as a shooter: past
+/// `defend_radius` it is not over at once, and it walks to cover out of the piglin's line.
+#[test]
+fn a_piglin_bolt_defend_walks_to_cover_and_does_not_end_at_once() {
+    let table = goal_table();
+    let r = &table.survival;
+    let mut w = tunnel(16.3);
+    piglin(&mut w, 50, [7.5, 20.0, 0.5]);
+    piglin_hit(&mut w, 995, "arrow");
+    let fire = defend::under_fire(&w, r).expect("a bolt, in line");
+    let mut d = defend::Defend::under_fire(&w, fire, r, 1_000);
+    assert!(d.fired_on);
+    let (_, _, status) = d.step(&w, r, 1_000);
+    assert_eq!(
+        status,
+        defend::DefendStatus::Running,
+        "ended at 7.0 off: {:?}",
+        d.notes
+    );
+    assert!(
+        d.notes.iter().any(|n| n.starts_with("retreat to cover at")),
+        "{:?}",
+        d.notes
+    );
+}
+
 #[test]
 fn shot_under_the_engage_line_the_plan_retreats_to_cover_and_notes_it() {
     let table = goal_table();
