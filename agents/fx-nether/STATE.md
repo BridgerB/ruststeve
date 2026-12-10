@@ -345,3 +345,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 11:08 PM)
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #313, #291 no repro; #259 repro but overworld water loop (ASKed).
 - IN FLIGHT: #258 BEFORE 48484809811. Next: read it, fix if nether and reproduces.
+- 11:15 PM: DIRECTOR 11:13 PM: #259 goes to fx-combat; I continue #258 (BEFORE 48484809811 in flight, wake-after set).
