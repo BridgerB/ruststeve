@@ -13,3 +13,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-09 7:43 PM
 #321: agreed, stays open with no PR, stop sampling. Next: #218 (stops at the spawner: idle, health 4.58 that never heals, ~14000 ticks no progress; prewall case race-48222665856 snapshot-prewall-rs-l00-b03 lane-0, see agents/fx-ready STATE and pr-270-keep.md). Reproduce on main, find why health does not heal (hunger? no food?), fix to the bar.
+
+## 2026-12-09 8:43 PM
+#218: your plan is approved: bounded sealed rest, then eat rotten flesh when held, else go on to the portal. Check that rotten flesh hunger cannot take the bot below death at hp 4.58 (hunger does not kill, but a mob hit during the walk can; count deaths). Bar: paired 8x1 on the same exact prewall case, 7/8 cap-in-defend before, firings counted, a unit test, wall 26 notes updated. If it only moves the stop, PR is Part of.
