@@ -340,3 +340,8 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 9:47 PM)
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #313 and #291 do not reproduce on main (kept open).
 - IN FLIGHT: #259 BEFORE 48474555497. Next after: #258, then any new bot-failure nether issue with a reproducing case; re-check main for fx-ready's keep (#270).
+- 11:08 PM: (note: 48474555497 was another agent's race; mine was 48474552074.) #259 BEFORE 48474552074 (exact prewall rs-l05-b02, near-portal 8x1): REPRODUCES 8/8 cap, but in the OVERWORLD: bot at (-132,51,783) under water: 'stairs up toward the log at (-136,68,783)' 380 ticks, ends 'escape-water (trapped in water; cut stairs)', escape 'refused ... its stairs cut into water', air dig-up through CobbledDeepslate, repeat (cycles 225640..227320, then night hut). Water/overworld, not nether: ASKed director. Took #258 BEFORE (mountain-portal, exact prewall rs-l03-b03): race 48484809811.
+
+## HANDOFF (fx-nether, Dec 9 11:08 PM)
+- READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #313, #291 no repro; #259 repro but overworld water loop (ASKed).
+- IN FLIGHT: #258 BEFORE 48484809811. Next: read it, fix if nether and reproduces.
