@@ -380,6 +380,16 @@ const HUNT_POINT_TRIES: u32 = 3;
 const HUNT_POINT_WALKS: u32 = 24;
 /// Blocks a walk on for a new site goes at least.
 const WALK_ON: i32 = 24;
+/// fx-late (#225): how far the next burrow site lies from the ones moved from: `burrow_move` for
+/// the first move, twice it for the second, three times from the third on (race 48498567653 lane 0:
+/// five burrows within 40 blocks of each other in a valley where no enderman was in line, one
+/// provoke in 87,000 ticks).
+#[must_use]
+pub fn move_dist(moves_no_kill: u32, base: i32) -> i32 {
+    let step = i32::try_from(moves_no_kill.saturating_sub(1).min(2)).unwrap_or(2);
+    base * (1 + step)
+}
+
 /// Blocks within which an angry enderman, ticking or frozen, stops a new provoke.
 const ANGRY_PRESENT: f64 = 128.0;
 /// Ticks within which an enderman hurt by no one (a magma block, fire, lava) is no provoke
@@ -2661,7 +2671,7 @@ impl Plan {
             "burrow moved: none came".to_owned(),
             format!(
                 "{idle} ticks since the last kill or the build (calm in sight {calm}); move {} ({} without a kill); a new site {}+ off",
-                self.pearls.moves, self.pearls.moves_no_kill, r.burrow_move
+                self.pearls.moves, self.pearls.moves_no_kill, move_dist(self.pearls.moves_no_kill, r.burrow_move)
             ),
         );
     }
@@ -2809,7 +2819,8 @@ impl Plan {
                     let at = [c.0, c.1 + 1, c.2];
                     let d2 = (at[0] - feet[0]).pow(2) + (at[2] - feet[2]).pow(2);
                     let far = self.pearls.moved_from.iter().all(|m| {
-                        (m[0] - at[0]).pow(2) + (m[2] - at[2]).pow(2) >= r.burrow_move.pow(2)
+                        (m[0] - at[0]).pow(2) + (m[2] - at[2]).pow(2)
+                            >= move_dist(self.pearls.moves_no_kill, r.burrow_move).pow(2)
                     });
                     if !near_delta(w, at, DELTA_AVOID)
                         && (FLOOR_MIN * FLOOR_MIN..=burrow::SITE_RADIUS * burrow::SITE_RADIUS)
@@ -3460,7 +3471,11 @@ impl Plan {
             // its view saw few): each place's best site scored by the endermen seen within 40
             // of it, the open floor round O, less delta ground within 16; the best is taken.
             let mut anchors = vec![feet];
-            let away = self.pearls.moved_from.last().map(|m| (*m, r.burrow_move));
+            let away = self
+                .pearls
+                .moved_from
+                .last()
+                .map(|m| (*m, move_dist(self.pearls.moves_no_kill, r.burrow_move)));
             // >>> gen-g4
             let point = self.hunt_point_now(w, &r, tick);
             anchors.extend(supply_anchors(w, &seen, feet, away, point));
@@ -3473,7 +3488,7 @@ impl Plan {
                     &w.memory,
                     a,
                     &recent_moves,
-                    r.burrow_move,
+                    move_dist(self.pearls.moves_no_kill, r.burrow_move),
                     &self.pearls.refused,
                     &seen,
                 );
@@ -3523,17 +3538,22 @@ impl Plan {
                 // After a move: a far walk to the best place 48 or more from the old B (endermen
                 // seen there lately, no delta ground, near the hunt point).
                 if let Some(last) = self.pearls.moved_from.last().copied()
-                    && let Some(a) =
-                        supply_anchors(w, &seen, feet, Some((last, r.burrow_move)), point)
-                            .into_iter()
-                            // A place three walks failed to reach is dropped (race 45588764709
-                            // lane 4 began the same far walk 15 times, stuck at its first cell).
-                            .find(|a| {
-                                self.pearls
-                                    .ground_tries
-                                    .iter()
-                                    .all(|(g, n)| g != a || *n < NEW_GROUND_TRIES)
-                            })
+                    && let Some(a) = supply_anchors(
+                        w,
+                        &seen,
+                        feet,
+                        Some((last, move_dist(self.pearls.moves_no_kill, r.burrow_move))),
+                        point,
+                    )
+                    .into_iter()
+                    // A place three walks failed to reach is dropped (race 45588764709
+                    // lane 4 began the same far walk 15 times, stuck at its first cell).
+                    .find(|a| {
+                        self.pearls
+                            .ground_tries
+                            .iter()
+                            .all(|(g, n)| g != a || *n < NEW_GROUND_TRIES)
+                    })
                 {
                     match self.pearls.ground_tries.iter_mut().find(|(g, _)| *g == a) {
                         Some(e) => e.1 += 1,
@@ -3548,7 +3568,7 @@ impl Plan {
                             format!("to new ground at {a:?}"),
                             format!(
                                 "{}+ from the old burrow {last:?}: new chunks, new spawns",
-                                r.burrow_move
+                                move_dist(self.pearls.moves_no_kill, r.burrow_move)
                             ),
                         );
                         return Some(Task::Explore(walk));
@@ -3575,7 +3595,7 @@ impl Plan {
                     },
                     _ => Goal::Away {
                         pos: (from[0], from[1], from[2]),
-                        range: f64::from(r.burrow_move + 8),
+                        range: f64::from(move_dist(self.pearls.moves_no_kill, r.burrow_move) + 8),
                     },
                 };
                 let target = match goal {
