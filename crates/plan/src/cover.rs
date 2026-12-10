@@ -171,6 +171,46 @@ pub fn cover_cells(w: &World, eyes: &[[f64; 3]]) -> Vec<Cell> {
     out.into_iter().map(|(_, c)| c).collect()
 }
 
+/// Shooters in range at which the cover is not the nearest corner but out of their range
+/// altogether (#168, the director's call): two skeletons reposition and cover each other.
+pub const LEAVE_SHOOTERS: usize = 2;
+/// Cells each way a cell to leave to is looked for in.
+pub const LEAVE_RADIUS: i32 = 24;
+/// Blocks a cell to leave to is from every shooter: past `NEAR_RANGE` (16) and a skeleton's
+/// bow (15), with two for its walk.
+pub const LEAVE_GAP: f64 = 18.0;
+
+/// The cells to leave to (#168): standable on a full block within `LEAVE_RADIUS` of the feet, no
+/// drop beside, at least `LEAVE_GAP` from every one of `eyes`; nearest the feet first.
+pub fn leave_cells(w: &World, eyes: &[[f64; 3]]) -> Vec<Cell> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let f = feet_cell(body.pos);
+    let mut cells = Cells::new(w);
+    let mut out: Vec<(i32, Cell)> = Vec::new();
+    for dx in -LEAVE_RADIUS..=LEAVE_RADIUS {
+        for dz in -LEAVE_RADIUS..=LEAVE_RADIUS {
+            if dx * dx + dz * dz > LEAVE_RADIUS * LEAVE_RADIUS {
+                continue;
+            }
+            for dy in -2..=2 {
+                let c = (f.0 + dx, f.1 + dy, f.2 + dz);
+                let pos = [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5];
+                if eyes.iter().all(|e| distance(*e, pos) >= LEAVE_GAP)
+                    && cells.standable(c)
+                    && full(w, (c.0, c.1 - 1, c.2))
+                    && !beside_drop(&mut cells, c)
+                {
+                    out.push((dx * dx + dy * dy + dz * dz, c));
+                }
+            }
+        }
+    }
+    out.sort();
+    out.into_iter().map(|(_, c)| c).collect()
+}
+
 /// The cells a body standing at `pos` is in: every column its box touches, two high.
 pub fn occupied(pos: [f64; 3]) -> Vec<Cell> {
     let b = physics::aabb(pos);

@@ -182,3 +182,24 @@ fn a_cell_beside_a_drop_is_no_cover() {
     // On the ground: no drop anywhere.
     assert!(!plan::cover::beside_drop(&mut cells, (5, 64, 5)));
 }
+
+/// #168: two shooters in range: the cells to leave to are all at least `LEAVE_GAP` from each, the
+/// nearest to the feet first, and none lies within their range.
+#[test]
+fn leave_cells_are_out_of_every_shooters_range() {
+    let w = joined(flat_world(2, 63).unwrap());
+    let eyes = [[6.5, 65.2, 0.5], [6.5, 65.2, 4.5]];
+    let cells = plan::cover::leave_cells(&w, &eyes);
+    assert!(!cells.is_empty(), "open ground has cells past the range");
+    for c in &cells {
+        let pos = [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5];
+        for e in &eyes {
+            let d = (0..3).map(|i| (e[i] - pos[i]).powi(2)).sum::<f64>().sqrt();
+            assert!(d >= plan::cover::LEAVE_GAP, "{c:?} is {d:.1} from {e:?}");
+        }
+    }
+    // Nearest the feet first: the first is no farther from (0, 64, 0) than the last.
+    let sq = |c: &(i32, i32, i32)| c.0 * c.0 + (c.1 - 64) * (c.1 - 64) + c.2 * c.2;
+    assert!(sq(&cells[0]) <= sq(cells.last().unwrap()));
+    assert!(plan::cover::LEAVE_SHOOTERS >= 2);
+}

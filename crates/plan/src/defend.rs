@@ -260,6 +260,11 @@ pub struct Defend {
     pub dig_in: Option<crate::dig_in::DigIn>,
     #[serde(default)]
     pub dig_in_failed: bool,
+    /// #168: a walk out of the shooters' range tried this defend, and how many were begun.
+    #[serde(default)]
+    pub leave_tried: bool,
+    #[serde(default)]
+    pub leaves: u32,
     #[serde(default)]
     pub dug_in_ticks: u32,
     #[serde(default)]
@@ -1414,6 +1419,8 @@ impl Defend {
             guard_yaw: None,
             dig_in: None,
             dig_in_failed: false,
+            leave_tried: false,
+            leaves: 0,
             dug_in_ticks: 0,
             swarm_noted: false,
             let_come: 0,
@@ -1450,7 +1457,35 @@ impl Defend {
         let still = Controls::default();
         let eyes = crate::cover::shooters(w);
         let feet = crate::path::feet_cell(body.pos);
-        if !crate::cover::seen_body(w, &eyes, body.pos) {
+        // #168: with `LEAVE_SHOOTERS` or more shooters in range the cover is out of their range,
+        // not the nearest corner (race 48527197549: two skeletons took the bot from 12.6 to 0.4
+        // in 120 ticks at the edge of their sight).
+        if eyes.len() >= crate::cover::LEAVE_SHOOTERS && self.cover.is_none() && !self.leave_tried {
+            self.leave_tried = true;
+            for c in crate::cover::leave_cells(w, &eyes)
+                .into_iter()
+                .filter(|c| !self.cover_tried.contains(c) && !edge(w, *c))
+                .take(COVER_TRIES)
+            {
+                let mut walk = crate::walk::Walk::new(
+                    c,
+                    crate::path::Goal::Block { pos: c },
+                    crate::walk::Arrive::Goal,
+                    tick,
+                );
+                if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                    self.leaves += 1;
+                    self.notes.push(format!(
+                        "leave: {} shooters in range of {feet:?}, walking out of range to {c:?} ({} in the run)",
+                        eyes.len(),
+                        self.leaves
+                    ));
+                    self.cover = Some(walk);
+                    break;
+                }
+            }
+        }
+        if self.cover.is_none() && !crate::cover::seen_body(w, &eyes, body.pos) {
             if near {
                 return None;
             }
