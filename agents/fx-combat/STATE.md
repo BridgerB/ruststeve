@@ -442,3 +442,5 @@ Next candidates (need director): swim landing check (look at the far shore for h
 
 ## HANDOFF (fx-combat, Dec 9 evening, cloud)
 Director 7:43 PM: #326 revert done (wip-326-walker-dig-dropped). Swim-landing fix only if a prewall case reproduces it on main (k/8>=1, deaths in a mob crowd at the landing); else take #327. Repro race 48458814447 on main: 4 lanes x1, exact prewall of rs-l01-b00 (race-48445167687 lane 1), beached-wreck, cap 4000. Next: count deaths + whether during/after the swim at a crowd; run a 2nd batch to reach 8. If 0/8: #327 (needs a prewall case; none exists: capture one or comment).
+
+(update) race 48458814447 was void (minutes 20 < 23 for cap 4000). Redispatched as 48459259373 (minutes 23), wake armed; same plan as the handoff above.
