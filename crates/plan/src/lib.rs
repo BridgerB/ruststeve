@@ -3679,11 +3679,25 @@ impl Plan {
                         && matches!(self.task, Task::Stairs(_))
                         && let Some((target, _, _)) = self.toward.take()
                     {
-                        self.refuse(target, tick);
+                        let for_good = self.refuse_water_stairs(target, tick);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
                             "its stairs cut into water".to_owned(),
+                        );
+                        // Issue 259 (race 48474552074, 8 of 8 at the cap): the next log of the
+                        // same tree took the stairs into the same water, 10 cycles of 380 ticks.
+                        self.note(
+                            tick,
+                            format!("log area refused after water: {target:?}"),
+                            format!(
+                                "stairs toward logs within {AREA_RADIUS} cut into water{}",
+                                if for_good {
+                                    "; for good, until a relocation"
+                                } else {
+                                    ""
+                                }
+                            ),
                         );
                     }
                     // fx-idle (#179): an explore leg that ends in a water escape is a leg with no
@@ -4231,6 +4245,14 @@ impl Plan {
         } else {
             tick + FAILURE_MEMORY_TICKS
         };
+    }
+
+    /// Stairs toward `target` cut into water (issue 259): the target and every target within
+    /// `AREA_RADIUS` of it are refused a while, and for good at the third in one area. True when
+    /// refused for good.
+    fn refuse_water_stairs(&mut self, target: Cell, tick: u64) -> bool {
+        self.refuse(target, tick);
+        self.stalled_area(target, tick)
     }
 
     /// A walk into the area around `c` stopped getting closer: every target within
@@ -10179,6 +10201,23 @@ mod bank_tests {
         assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
         assert!(p.stalled_area((13, 65, -111), 400));
         assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
+    }
+
+    /// Issue 259: stairs toward one log cut into water refuse the logs of its tree too (the
+    /// target's neighbours within the area radius), for good at the third.
+    #[test]
+    fn stairs_cut_into_water_refuse_the_logs_around_the_target() {
+        let mut p = Plan::new(Aim::Race);
+        assert!(!p.refuse_water_stairs((-135, 69, 783), 100));
+        assert!(
+            p.refused_now((-134, 70, 783), 200),
+            "the next log of the tree"
+        );
+        assert!(p.refused_now((-136, 68, 783), 200));
+        assert!(!p.refused_now((-100, 69, 783), 200), "another tree");
+        assert!(!p.refuse_water_stairs((-134, 70, 783), 300));
+        assert!(p.refuse_water_stairs((-136, 68, 783), 400));
+        assert!(p.refused_now((-135, 68, 783), u64::MAX - 1));
     }
 
     /// Blaze wall 6: a log 40 blocks over a cave bot's feet, stone over its head, is climbed to.
