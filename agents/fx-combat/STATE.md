@@ -492,3 +492,6 @@ In flight: after batch 2 race 48506991939 (4 lanes x1); CI run 48507025683 on is
 (update) CI 48507025683 on abcc30c9 failed: my unit test arithmetic (near_cut edge). Fixed; head 93ef9b6a, CI run 48512293666 (wake armed). Race batch 2 48506991939 still has its own wake.
 
 (update) after batch 2 race 48506991939: 4/4 same as batch 1 (y 56, 24 more firings; 48 total, 0/8 in the water loop vs 8/8). pr-259-dry.md written, needs the CI run id filled in and the ready.txt line once CI 48512293666 (head 93ef9b6a) is green. Do not open the PR. Next after that: the stick reserve (keep.toml) as its own item?, then #327.
+
+## HANDOFF (fx-combat, Dec 10, cloud)
+#259 READY: issue-259-dry 93ef9b6a, CI 48512293666 green, pr-259-dry.md + ready.txt written (Part of #259: water loop 8/8 -> 0/8, no new stage). Nothing in flight. Next: #327 (no prewall case; capture or comment already done) or the stick-reserve item (keep.toml: hold 2 sticks/planks so reserve.rs can always make a pickaxe) if the director wants it.

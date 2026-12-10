@@ -10,7 +10,7 @@ Change (`Plan::dig_toward`, `Plan::water_cuts`): when stairs toward a target are
 
 - before, main: race 48474552074, 8 bots: 8/8 end in the water loop at y 51 ("its stairs cut into water" ending).
 - after, this branch: races 48499105264 and 48506991939, 4 + 4 bots: 0/8 end in the water loop; all 8 climb out of the flooded pocket (stairs task of 3,720 ticks, "11 turned from water beside") and stand at (-128, 56, 789), y 56, then shelter for the night; "stairs kept dry" fired 6 times per bot (48 in all). The 8 runs are identical (one world, deterministic).
-- CI: run <ci run id>, green, on head 93ef9b6a.
+- CI: run 48512293666, green, on head 93ef9b6a.
 
 ### Not shown (so this is Part of, not Closes)
 
