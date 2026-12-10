@@ -28,6 +28,13 @@ pub const HEAL_POCKETS_MAX: u32 = 3;
 /// A spawner this near on the plane (the fortress's own ground) and a pocket may go up after
 /// the leave walk is over; farther, the endermen leg's own rules rest the bot.
 pub const SPAWNER_NEAR: f64 = 64.0;
+/// Health under which the bot walls itself in to rest in the Nether before it goes on (#312, the
+/// director 2026-12-10: the bots that died to piglin packs met them at 0.8 to 12.6 health).
+pub const REST_BELOW: f32 = 16.0;
+/// Health at which that rest is over: natural healing runs on a food bar of 18 or more.
+pub const REST_UNTIL: f32 = 19.0;
+/// No hostile this near (blocks) when a rest begins: a rest is not begun in a fight.
+pub const REST_FOE_CLEAR: f64 = 16.0;
 /// Digs of the way out at most.
 const EXIT_DIGS: u32 = 4;
 /// Ticks after a pocket given up before another may begin (the lane-0 bot of race 48219975869
@@ -51,6 +58,9 @@ pub struct HealPocket {
     pub retry_at: u64,
     /// Number-key swaps of a block into the hand.
     pub swaps: u32,
+    /// A rest pocket (`Plan::rest_pocket_early`), not the spawner's: rested in to `REST_UNTIL`.
+    #[serde(default)]
+    pub rest: bool,
 }
 
 impl HealPocket {
@@ -154,7 +164,12 @@ impl Plan {
                     }
                 }
             }
-            if health < HEAL_POCKET_UNTIL && held < HEAL_POCKET_MAX_TICKS {
+            let until = if self.heal_pocket.rest {
+                REST_UNTIL
+            } else {
+                HEAL_POCKET_UNTIL
+            };
+            if health < until && held < HEAL_POCKET_MAX_TICKS {
                 return Some(Task::Idle);
             }
             self.heal_pocket.opening = true;
@@ -206,6 +221,61 @@ impl Plan {
 }
 
 impl Plan {
+    /// A rest in the Nether before the bot goes on (#312): hurt under `REST_BELOW`, with food to
+    /// heal on (food held or a bar natural healing runs on), a block to wall with and no hostile
+    /// within `REST_FOE_CLEAR`, it walls itself in as the spawner's heal pocket does, eats inside
+    /// and digs out when healed to `REST_UNTIL` (or after `HEAL_POCKET_MAX_TICKS`). Each step
+    /// writes a "heal pocket: ..." note; the begin writes "rest pocket: begun".
+    pub fn rest_pocket_early(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if !w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:the_nether")
+        {
+            return None;
+        }
+        let body = w.body?;
+        if self.heal_pocket.begun.is_none() {
+            let health = w.player.health?;
+            let table = self.table.clone()?;
+            let food_held = crate::eat::best_food(w, &table.survival).is_some();
+            let block = crate::SHELTER_BLOCKS
+                .iter()
+                .any(|k| craft::count(w, *k) > 0);
+            if health >= REST_BELOW
+                || !crate::can_heal(w.player.food, food_held)
+                || !block
+                || self.heal_pocket.count >= HEAL_POCKETS_MAX
+                || tick < self.heal_pocket.retry_at
+                || crate::defend::nearest_foe(w, REST_FOE_CLEAR).is_some()
+            {
+                return None;
+            }
+            self.heal_pocket = HealPocket {
+                begun: Some(tick),
+                count: self.heal_pocket.count + 1,
+                swaps: self.heal_pocket.swaps,
+                rest: true,
+                ..HealPocket::default()
+            };
+            self.note(
+                tick,
+                "rest pocket: begun".to_owned(),
+                format!(
+                    "health {health:.1} under {REST_BELOW}, food {:?}, food held {food_held}; no \
+                     hostile within {REST_FOE_CLEAR}; {} in the run",
+                    w.player.food, self.heal_pocket.count
+                ),
+            );
+            return Some(Task::Idle);
+        }
+        if !self.heal_pocket.rest {
+            return None;
+        }
+        let feet = path::stand_cell(w, body.pos);
+        self.heal_pocket_step(w, tick, (feet.0, feet.1, feet.2 - 1))
+    }
+
     /// The pocket's block (the first of `SHELTER_BLOCKS` held, as `pocket_step` takes it) in the
     /// main inventory and in no hotbar slot: a number-key swap into the selected hotbar slot, no
     /// cursor. With every main slot full the cursor's swap left the block on the cursor and the

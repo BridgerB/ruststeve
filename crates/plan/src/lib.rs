@@ -4513,6 +4513,9 @@ impl Plan {
         if let Some(t) = self.heal_pocket_early(w, tick) {
             return t;
         }
+        if let Some(t) = self.rest_pocket_early(w, tick) {
+            return t;
+        }
         self.equip(w, tick);
         // No main slot free and junk to drop: nothing begun until a stack is out (wall 10: a
         // craft into a full pack failed twelve times running and the run ended stuck), for
