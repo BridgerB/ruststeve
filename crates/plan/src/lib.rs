@@ -6593,6 +6593,7 @@ impl Plan {
                     if furnace_left_behind(
                         cell_distance(w, f),
                         craft::count(w, data::ItemKind::Furnace),
+                        w.body.is_some_and(|b| in_or_by_water(w, &b)),
                     ) =>
                 {
                     self.note(
@@ -9270,9 +9271,22 @@ const TABLE_AT_HAND: f64 = 6.0;
 /// furnace placed beats a walk that long).
 pub const FURNACE_FAR: f64 = 24.0;
 
-/// Whether a remembered furnace `dist` blocks off is left behind: far, with a furnace in the pack.
-pub fn furnace_left_behind(dist: f64, held: i32) -> bool {
-    held > 0 && dist > FURNACE_FAR
+/// Whether a remembered furnace `dist` blocks off is left behind: far, with a furnace in the pack,
+/// and the bot dry. Wet, it is not: race 48445616354's bots placed the furnace in a flooded
+/// stair tunnel, sealed their own way out and drowned (7 of 8); they walk out first.
+pub fn furnace_left_behind(dist: f64, held: i32, wet: bool) -> bool {
+    held > 0 && dist > FURNACE_FAR && !wet
+}
+
+/// Whether the bot's feet or head cell is water, or water is beside its feet.
+fn in_or_by_water(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    [y, y + 1].iter().any(|y| {
+        matches!(
+            w.block_at(world::BlockPos::new(x, *y, z)),
+            Some(data::BlockKind::Water)
+        )
+    }) || wet(w, body)
 }
 
 /// Blocks from the bot's eye to a cell's centre; zero with no body.
