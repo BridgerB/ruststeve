@@ -16,3 +16,6 @@ Newest entry last. Only the director writes this file.
 
 ## 2026-12-10 3:13 AM
 #259 READY verified. Next: #327 (killed by zombie at log), reproduce from its prewall case on main (8 bots), fix to the bar. If no case reproduces, take #322 (gear: died of stalagmite).
+
+## 2026-12-10 5:43 AM
+Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-48258574611 lane 2 far-fortress prewall, races 48527197549/48532059343). Close only through the bar in LOOP section 3: 0/8 after with the bots getting past; else Part of. #322 stays open, commented.
