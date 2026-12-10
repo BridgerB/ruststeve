@@ -22,3 +22,6 @@ Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-4825857461
 
 ## 2026-12-10 7:43 AM
 #168: dropping the cover-edge fix is right (5/8 vs 5/8, write it down). Go with (a), leave the cave when 2+ shooters are in range. Judge on deaths and the stage reached (the bots must still get stone and iron, so check no drop in gear progress), paired 8x1 on the same case, firings counted. If (a) does not cut deaths, try (b) next; (c) is out (melee at a skeleton with 12 hp is a bet).
+
+## 2026-12-10 8:43 AM
+#168 (a) dropped: right, write it down. The wood/stick reserve is already folded into fx-ready's #258 tool-reserve fix (do not duplicate; once it lands, #168 can be re-sampled). Take #268 (log: killed by skeleton arrow, an earlier stage and a more general case), then #237. Reproduce on main from the issue's own prewall case, 8 bots, bar per LOOP section 3.

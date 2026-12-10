@@ -13,3 +13,6 @@ Your READY line is verified and goes to the merger. Take the next open issue in 
 
 ## 2026-12-10 6:13 AM
 issue-nether-hog b15df047 NOT verified as Closes #312. Hoglin deaths went 2/8 to 0/8 with 92 firings, a test and green CI: that part is good. But the bar for closing needs the bots getting past (next stage, or 6,000 ticks beyond the stop alive and moving); after is 6/8 dead (piglin arrow 2, melee 3, lava 1) and 2 at the cap, so none is shown getting past, and the 75/17 flip-flop notes may cost lanes 0 and 3 against the piglin. Change the PR to "Part of #312" (edit pr-nether-hog.md and the READY line, same branch and head), and say in it that the hoglin signature is fixed and the piglin deaths are next. I will verify on that. Then take the piglin deaths on the same case (#302 fixed the arrows; the melee 3/8 is new).
+
+## 2026-12-10 8:43 AM
+No owner but you for piglins. Gold armour is out unless gold is already held (do not add a gold hunt). Try the per-kind finish rule first: a lone piglin with a sword at >= 16 hp is fought to the finish (retreat is shown worse, 8/8 dead), two or more in line is left by the way you came before melee starts (not a flee from a fight in progress). Judge paired 8x1 on the #312 case (5/8 piglin deaths on main now): deaths and the stage reached; count firings; revert if worse. Tunnel sealing next if that fails.
