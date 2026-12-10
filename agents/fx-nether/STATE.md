@@ -308,3 +308,4 @@ READY TO MOVE
 - READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
 - IN FLIGHT: #328 tests probe 48439090029, AFTER 48439094756 (wip-fxn-lava 24c65c40).
 - NEXT: if tests green and AFTER lava 0/8 with the 'close in held' note counted: fill wall 30 Judged, write pr-nether-lava.md, push issue-nether-lava (ci.yml cap check), CI, READY (Closes #328 if k/8 bar met). If the test fails, fix test/code.
+- 5:40 PM: tests probe 48439090029 FAILED TO COMPILE (my test file lacked plan_on); fixed 3ded4a96 (test-only; code unchanged = 24c65c40, so AFTER race 48439094756 still valid). New tests probe 48441689650 (wip-fxn-lava 3ded4a96). HANDOFF IN FLIGHT: probe 48441689650 + AFTER 48439094756.
