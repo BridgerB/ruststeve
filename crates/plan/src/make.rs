@@ -297,6 +297,10 @@ pub struct Survival {
     /// its stairs and tunnel to the cap, each a craft at a table; the plan needs a handful.
     #[serde(default)]
     pub press_furnaces_max: i32,
+    /// Items thrown away, first listed first, from a pack with no main slot free that the keep
+    /// rule drops nothing from, once a craft waits on it (#321 family, race 48548655082).
+    #[serde(default)]
+    pub slot_sacrifice: Vec<String>,
     /// Logs the race holds before it first goes underground, and again before the cast.
     #[serde(default)]
     pub stock_logs: i32,
@@ -584,6 +588,7 @@ impl Default for Survival {
             travel_reserve_digs: travel_reserve_digs(),
             junk: Vec::new(),
             press_furnaces_max: 0,
+            slot_sacrifice: Vec::new(),
             stock_logs: 0,
             provision_ticks: 0,
             portal_food: 0,
@@ -695,6 +700,7 @@ pub struct SurvivalRules {
     /// Kinds dropped when the main inventory is nearly full, each with how many to keep.
     pub junk: Vec<(data::ItemKind, i32)>,
     pub press_furnaces_max: i32,
+    pub slot_sacrifice: Vec<data::ItemKind>,
     pub stock_logs: i32,
     pub provision_ticks: u64,
     pub portal_food: i32,
@@ -955,6 +961,12 @@ impl Table {
                     .ok_or_else(|| format!("survival: no junk item {n}"))
             })
             .collect::<Result<_, _>>()?;
+        let slot_sacrifice = g
+            .survival
+            .slot_sacrifice
+            .iter()
+            .map(|n| data::ItemKind::from_name(n).ok_or_else(|| format!("survival: no item {n}")))
+            .collect::<Result<_, _>>()?;
         let unsafe_foods = g
             .survival
             .unsafe_foods
@@ -1017,6 +1029,7 @@ impl Table {
                 travel_reserve_digs: g.survival.travel_reserve_digs,
                 junk,
                 press_furnaces_max: g.survival.press_furnaces_max,
+                slot_sacrifice,
                 stock_logs: g.survival.stock_logs,
                 provision_ticks: g.survival.provision_ticks,
                 portal_food: g.survival.portal_food,
