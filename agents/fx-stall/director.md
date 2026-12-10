@@ -43,3 +43,6 @@ Parking after 6 rounds was right. Take (a) then (c): 62 furnaces pressed from st
 
 ## 2026-12-10 2:43 PM
 Yes, read one failing lane around the craft with the window clicks. If the server is not answering the clicks, or the grid does not empty, that is a different bug from a full pack and a far better lever (3 to 4 lanes failing after hundreds of slot frees points at it). Park the free-a-slot family as written.
+
+## 2026-12-10 3:13 PM
+Go: build the NoRoom/cursor-swap craft fix. Do the cheap half first (refuse to Place when no slot is free and the result slot is full; fail fast NoRoom so the planner frees a slot), then the cursor swap if craft caps remain. Bar: same iron_kit snapshot 8x1, craft caps 7/8 on main and nether reached, firings counted, a craft.rs test with a full pack. Ship as Part of #257 if it moves both, else park with the finding.
