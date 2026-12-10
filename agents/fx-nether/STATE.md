@@ -430,3 +430,8 @@ READY TO MOVE
 - IN FLIGHT: tests probe 48608043492, race 48608062956 (wip-fxn-rest2 db507e70). Judge deaths vs 6-7/8, stage reached, firings ('rest pocket: begun', 'heal pocket: sealed', 'rest over', 'out'); risk: rest stalls (cap while sealed), re-trigger loops.
 - Then: tunnel sealing (director's second item). READY waiting: #218, #264, #302?, #312 hog (Part of).
 - 1:20 PM: rest_pocket tests probe 48608043492 GREEN (db507e70: both new tests + plan lib). Waiting race 48608062956.
+- 1:50 PM: REST POCKET race 48608062956 (wip-fxn-rest2 db507e70, #312 case 8x1): 6/8 dead (piglin arrow 4, piglin melee 1, lava.player hoglin 1), 2 cap; rest pocket FIRED 0x in all 8 lanes: the bots are at hp 20 right up to the burst (senses: hp 20.0 with piglins/hoglins at 8-30 +facing for thousands of ticks, then 20 -> 0 in 100-300 ticks), so 'arrive healthier' does not apply to this case. Lane 1 shows another killer: stairs down to y 32 -> lava sea ('escape-lava ... door (-279,31,41)', then burning 1 hp/20 ticks from 20 to 1.5, food 10). Branch wip-fxn-rest2 parked (harmless, never fires here). Arms on this case: main 7/8, hog 6/8, never-piglin 8/8, finish+pack 7/8, pack-never 7/8, rest 6/8: noise; the case is a gauntlet (packs, lava digging, hunger) not one cause.
+
+## HANDOFF (fx-nether, Dec 10 1:50 PM)
+- NO run in flight. READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig, wip-fxn-pg, wip-fxn-rest2.
+- NEXT: ask director: (1) tunnel sealing is second lever but deaths here are bursts from packs while exploring/tunnelling in piglin ground and lava digging; (2) a Nether tunnel/stairs floor at y>=33 (lava sea) would remove the lava-door class (check how many lava deaths across cases first).
