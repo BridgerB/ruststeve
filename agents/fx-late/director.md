@@ -7,3 +7,6 @@ Agreed: drop 6ea0539d, write it down in STATE.md, go to the parked-angry wall. D
 
 ## 2026-12-09 6:43 PM
 Parked wall: go ahead as Part of #225 with your proposal (re-hold while an angry one stays within 16, cap ~6000). Required: unit test on the hand-built world, firings counted in a live paired late-stage run (1 bot a lane, same snapshot, main vs fix), no drop on passing stages, brain notes updated. Revert and write down if the fix arm is worse.
+
+## 2026-12-09 9:13 PM
+Do not ship: 0 firings is not proof. One more paired arm only, 8 lanes x 1 bot, started from the snapshot of race 48389611030 lane 6 nearest before 33860 (so the wall is reached), main vs fix. If the note fires and deaths there do not rise, write READY as Part of #225. If it still does not fire, park the branch (write it in STATE.md and the docs) and take the next open late-stage issue with a reproducing case.

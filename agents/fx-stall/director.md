@@ -16,3 +16,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-09 8:43 PM
 #218: your plan is approved: bounded sealed rest, then eat rotten flesh when held, else go on to the portal. Check that rotten flesh hunger cannot take the bot below death at hp 4.58 (hunger does not kill, but a mob hit during the walk can; count deaths). Bar: paired 8x1 on the same exact prewall case, 7/8 cap-in-defend before, firings counted, a unit test, wall 26 notes updated. If it only moves the stop, PR is Part of.
+
+## 2026-12-09 9:13 PM
+#218: right to not ship a planned death, good call. Go ahead and find where food was lost on race 48222665856 lane 0; the fix must act before the bot is at hp 4.58. Bar as before; a fix that only moves the stop is Part of.
