@@ -26,8 +26,8 @@
 //! The sim counts only where the parity table covers the mechanic
 //! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
 //! (`summon`): they are placed under the ids and health the bot knew and moved along their
-//! recorded tracks until they die, but a mob's own attack (a zombie's hit, a skeleton's arrow)
-//! is not played. The items on the ground are placed; the server's open dig, food exhaustion
+//! recorded tracks until they die, and a mob's own attack (a zombie's hit, a skeleton's arrow)
+//! is not simulated: each blow the recording shows is played as the health it cost, at its tick. The items on the ground are placed; the server's open dig, food exhaustion
 //! and tool wear are carried over. Other players are not played, only the blocks they changed.
 //! The live case (a snapshot raced 8 times) stays the judge where the sim does not reach.
 
@@ -208,13 +208,26 @@ pub struct CaseWorld {
     /// cases.
     #[serde(default)]
     pub tracks: BTreeMap<i32, Vec<Mark>>,
+    /// The damage a mob dealt the bot after the cut, as the recording shows it (the health it
+    /// lost after armour): the sim does not play a mob's attack, so the case plays the blow.
+    /// Empty in older cases.
+    #[serde(default)]
+    pub hurts: Vec<Blow>,
 }
+
+/// A mob's blow on the bot: world tick, health lost, damage type name.
+pub type Blow = (u64, f32, String);
 
 /// A mob's place at a world tick.
 pub type Mark = (u64, [f64; 3]);
 
 /// What a cut keeps from after it: others' block changes, the stage at the stop, mob tracks.
-type After = (Vec<Later>, Option<world::Stage>, BTreeMap<i32, Vec<Mark>>);
+type After = (
+    Vec<Later>,
+    Option<world::Stage>,
+    BTreeMap<i32, Vec<Mark>>,
+    Vec<Blow>,
+);
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -284,7 +297,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage, tracks) = later_changes(
+    let (later, stop_stage, tracks, hurts) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -401,6 +414,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             changes,
             later,
             tracks,
+            hurts,
         },
         memory: w.memory.clone(),
         plan,
@@ -582,6 +596,8 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     };
     let mut own: BTreeSet<(i32, i32, i32)> = BTreeSet::new();
     let mut out = Vec::new();
+    let mut hurts: Vec<Blow> = Vec::new();
+    let mut blow: Option<String> = None;
     for rec in records {
         if folder.world.session.server_ticks > stop {
             break;
@@ -607,7 +623,39 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                 }
             }
             record::EventRecord::Packet { state, id, body } => {
-                let changes = match protocol::decode(*state, *id, body) {
+                let decoded = protocol::decode(*state, *id, body);
+                let is_mob = |i: &Option<i32>| {
+                    i.and_then(|i| folder.world.entities.get(&i))
+                        .is_some_and(|e| {
+                            data::generated::mobs::MOBS
+                                .iter()
+                                .any(|m| m.entity == e.kind)
+                        })
+                };
+                match &decoded {
+                    Ok(protocol::S2c::DamageEvent {
+                        entity_id,
+                        source_type,
+                        cause,
+                        direct,
+                    }) if Some(*entity_id) == folder.world.player.entity_id
+                        && (is_mob(cause) || is_mob(direct)) =>
+                    {
+                        blow = usize::try_from(*source_type)
+                            .ok()
+                            .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
+                            .map(|n| (*n).to_owned());
+                    }
+                    Ok(protocol::S2c::SetHealth { health, .. }) => {
+                        if let (Some(kind), Some(was)) = (blow.take(), folder.world.player.health)
+                            && *health < was
+                        {
+                            hurts.push((folder.world.ticks, was - *health, kind));
+                        }
+                    }
+                    _ => {}
+                }
+                let changes = match decoded {
                     Ok(protocol::S2c::BlockUpdate { pos, state }) => vec![(pos, state)],
                     Ok(protocol::S2c::SectionBlocksUpdate { changes }) => changes,
                     _ => Vec::new(),
@@ -645,7 +693,7 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         }
     }
     tracks.retain(|_, t| !t.is_empty());
-    Ok((out, folder.world.stage_reached, tracks))
+    Ok((out, folder.world.stage_reached, tracks, hurts))
 }
 
 impl Case {
@@ -936,6 +984,7 @@ pub fn run_observed(
         (m.start.saturation, m.start.air, m.start.yaw, m.start.pitch);
     let mut dig = m.start.dig;
     let tracks = &case.world.tracks;
+    let mut blows = case.world.hurts.iter().peekable();
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
@@ -1012,6 +1061,10 @@ pub fn run_observed(
                     if *i > from {
                         out.extend(sim.steer_mob(*id, track[*i - 1].1));
                     }
+                }
+                // A mob's blow the recording shows, as the health it cost.
+                while let Some((_, lost, kind)) = blows.next_if(|b| b.0 <= w.ticks) {
+                    out.extend(sim.replay_blow(*lost, kind));
                 }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
