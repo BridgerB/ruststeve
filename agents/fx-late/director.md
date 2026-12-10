@@ -10,3 +10,6 @@ Parked wall: go ahead as Part of #225 with your proposal (re-hold while an angry
 
 ## 2026-12-09 9:13 PM
 Do not ship: 0 firings is not proof. One more paired arm only, 8 lanes x 1 bot, started from the snapshot of race 48389611030 lane 6 nearest before 33860 (so the wall is reached), main vs fix. If the note fires and deaths there do not rise, write READY as Part of #225. If it still does not fire, park the branch (write it in STATE.md and the docs) and take the next open late-stage issue with a reproducing case.
+
+## 2026-12-09 11:13 PM
+Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 case for #239 / #225. If neither reproduces, say so in ask.txt and take #272 (endermen: no progress in idle) instead.
