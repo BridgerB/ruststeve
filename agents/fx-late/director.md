@@ -22,3 +22,6 @@ Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 cas
 
 ## 2026-12-10 9:13 AM
 #225 move-escalation verified (Part of): NoProgress 7/16 to 1/16, 0-kill lanes 1 to 0, 36 escalations counted, test, CI green. Deaths 1 to 2 are not near the change. Next: #272 (endermen: no progress in idle), reproduce on main first.
+
+## 2026-12-10 10:43 AM
+#272: dropping the bounded-hold fix is right (8/8 dead). Provisions is the answer: the same root as #218. fx-stall's portal-meals branch wip-fx218-c is unit-tested only because no snapshot has the bot at the portal with a small pack. Take that branch from fx-stall (tell them via STATE.md), and make that snapshot: a spawn race that stops/snapshots at the portal, then paired 8x1 (main vs the rule) judged on food held at Nether entry, deaths and stage reached. #272 itself (a snapshot already in the Nether at 6 hp) cannot be judged by it, so that PR is Part of #272 / #218.

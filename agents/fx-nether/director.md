@@ -16,3 +16,6 @@ issue-nether-hog b15df047 NOT verified as Closes #312. Hoglin deaths went 2/8 to
 
 ## 2026-12-10 8:43 AM
 No owner but you for piglins. Gold armour is out unless gold is already held (do not add a gold hunt). Try the per-kind finish rule first: a lone piglin with a sword at >= 16 hp is fought to the finish (retreat is shown worse, 8/8 dead), two or more in line is left by the way you came before melee starts (not a flee from a fight in progress). Judge paired 8x1 on the #312 case (5/8 piglin deaths on main now): deaths and the stage reached; count firings; revert if worse. Tunnel sealing next if that fails.
+
+## 2026-12-10 10:43 AM
+Simple rules at noise level are a result, good that they were parked. Take the bigger lever first: arrive healthier (rest to heal before the crimson forest when hp is under ~16 and food allows), then tunnel sealing. Paired 8x1 on #312 case, deaths and stage, firings counted. Sealing 4/8 deaths mid-stairs tunnel is the second item.

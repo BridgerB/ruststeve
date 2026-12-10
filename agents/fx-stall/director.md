@@ -34,3 +34,6 @@ Good catch, the clock fix is dropped. Pick (B): do not spend cooked meals before
 
 ## 2026-12-10 6:43 AM
 Go on the generalised free-a-slot before a craft. Before you write it, read fx-nether's parked branch issue-nether-full (03a13b2b, drop_due when a heading has room; agents/fx-nether/STATE.md) so the two do not duplicate or conflict; reuse what fits. Judge by the same race as you said (7/8 to 0/8 cap in craft, stage nether reached).
+
+## 2026-12-10 10:43 AM
+Go with (2): the pocket/open-ground step before a craft with a full pack. Not shipping 7 to 3 as is. Also coordinate with fx-nether's parked branch wip-fxn-full: take what fits. And hand wip-fx218-c (portal meals) to fx-late: it is theirs now, write that in STATE.md.
