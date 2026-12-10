@@ -449,3 +449,4 @@ READY TO MOVE
 - IN FLIGHT: CI 48631123915 (issue-nether-floor 18132c8c). READY waiting: #218, #264, #302?, #312 hog (Part of).
 - NEXT: (a) tunnel sealing against the 3-piglin burst (director): piglin melee 3/8 remain on the #312 case.
 - 1:15 PM: CI 48631123915 GREEN on 18132c8c. READY appended (Part of #312, floor). Next: (a) tunnel sealing vs piglin burst.
+- 1:20 PM: (a) TUNNEL NOOK built on issue-nether-nook ac27e0af (off floor 18132c8c): Plan::pack_nook_early (heal_pocket.rs PackNook): Nether, >=2 piglins within 14, none within 3, block held -> shell_step nook (side away from pack open), 120 ticks, 4/run, notes 'pack nook: begun/closed/given up'; defend row waits while it holds. Tests crates/plan/tests/pack_nook.rs; wall 33. IN FLIGHT: CI 48638396819, #312-case race 48638422097 (8x1). Judge vs floor arm 4/8 dead: deaths, stage, firings of 'pack nook'. Revert if worse or 0 firings.
