@@ -341,6 +341,9 @@ const SURPLUS_STACK: i32 = 64;
 /// at the feet and is picked up again, so the pack is emptied under the sky (race 48598749293:
 /// three lanes dropped andesite, string and diorite in turn 29 times each, a craft waiting).
 const FULL_UPS: u32 = 3;
+/// Digs a full pack may begin in a run to open a pocket to throw into: two cells (feet and head)
+/// along a heading, twice over for a heading that is shut at once.
+const FULL_DIGS: u32 = 8;
 // >>> overland and stronghold (Q4)
 /// A throw's walk point (`eyes_way`, read from the feet each call) that moved more than this is
 /// a new target for the overland: a quarter of the shortest leg (`[overland] leg_min` 64), so a
@@ -1086,6 +1089,9 @@ pub struct Plan {
     /// Stairs up begun for a full pack with no room to throw (`FULL_UPS`).
     #[serde(default)]
     pub full_ups: u32,
+    /// Digs begun for it (`FULL_DIGS`).
+    #[serde(default)]
+    pub full_digs: u32,
     /// The full pack's start and drop state whose wait (or its skip) is noted, once each.
     #[serde(default)]
     pub full_noted: Option<(u64, bool)>,
@@ -1485,6 +1491,7 @@ impl Plan {
             drop_due: false,
             full_noted: None,
             full_ups: 0,
+            full_digs: 0,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
             full_swaps: 0,
@@ -4526,12 +4533,46 @@ impl Plan {
     /// held, never in the Nether (its stairs up lead nowhere). Noted.
     pub fn full_to_open_ground(&mut self, w: &World, tick: u64) -> Option<Task> {
         let pos = w.player.pos?;
-        if self.full_ups >= FULL_UPS
-            || world::stage::in_nether(w)
+        if world::stage::in_nether(w)
             || world::stage::open_sky(w)
             || !holds_pickaxe(w)
             || toss::clear_heading(w, pos).is_some()
         {
+            return None;
+        }
+        // First a pocket: the nearest shut cell, feet or head, along the most open heading, so a
+        // throw has two open cells (a dead end, as in race 48607973142 lane 2).
+        if self.full_digs < FULL_DIGS {
+            let feet = dragon::cell_of(pos);
+            let best = [(0, 1), (-1, 0), (0, -1), (1, 0)]
+                .into_iter()
+                .map(|h| (h, toss::open_along(w, feet, h)))
+                .max_by_key(|(_, n)| *n);
+            if let Some(((dx, dz), n)) = best
+                && n < toss::TOSS_OPEN
+            {
+                let (x, z) = (feet[0] + dx * (n + 1), feet[2] + dz * (n + 1));
+                let cell = [feet[1], feet[1] + 1]
+                    .into_iter()
+                    .find(|y| w.solid(x, *y, z).is_some())
+                    .map(|y| (x, y, z));
+                if let Some(cell) = cell {
+                    self.full_digs += 1;
+                    self.note(
+                        tick,
+                        "full pack: no room to throw, a pocket dug".to_owned(),
+                        format!(
+                            "no heading has {} open cells; digging {cell:?} along {:?}; {} of {FULL_DIGS} in the run",
+                            toss::TOSS_OPEN,
+                            (dx, dz),
+                            self.full_digs
+                        ),
+                    );
+                    return Some(Task::Dig(Dig::new(w, cell, tick)));
+                }
+            }
+        }
+        if self.full_ups >= FULL_UPS {
             return None;
         }
         self.full_ups += 1;

@@ -193,11 +193,20 @@ fn a_full_pack_in_rock_climbs_to_open_ground_before_throwing() {
         pitch: 0.0,
         flags: 0,
     }));
-    for n in 1..=3 {
+    // No terrain loaded: every cell is shut, so each look finds a cell to dig first.
+    for n in 1..=8 {
         let t = p.full_to_open_ground(&w, 100 * n);
-        assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {:#?}", p.events);
+        assert!(matches!(t, Some(Task::Dig(_))), "{n} {t:?} {:#?}", p.events);
     }
-    assert!(p.full_to_open_ground(&w, 400).is_none());
+    for n in 9..=11 {
+        let t = p.full_to_open_ground(&w, 100 * n);
+        assert!(
+            matches!(t, Some(Task::Stairs(_))),
+            "{n} {t:?} {:#?}",
+            p.events
+        );
+    }
+    assert!(p.full_to_open_ground(&w, 1200).is_none());
     assert!(
         p.events
             .iter()
