@@ -495,3 +495,6 @@ In flight: after batch 2 race 48506991939 (4 lanes x1); CI run 48507025683 on is
 
 ## HANDOFF (fx-combat, Dec 10, cloud)
 #259 READY: issue-259-dry 93ef9b6a, CI 48512293666 green, pr-259-dry.md + ready.txt written (Part of #259: water loop 8/8 -> 0/8, no new stage). Nothing in flight. Next: #327 (no prewall case; capture or comment already done) or the stick-reserve item (keep.toml: hold 2 sticks/planks so reserve.rs can always make a pickaxe) if the director wants it.
+
+## HANDOFF (fx-combat, Dec 10, cloud) #327 (director 3:13 AM)
+#327 still has no prewall case (cases from spawn, deaths at ~1000 ticks on mountain-portal). Earlier: race 48433218691 (4x2, spawn, main c8f3590a) 0/8, 0 deaths. Now: race 48522813311 on main, mountain-portal, start spawn, 4 lanes x1, cap 4000 (stops were at 960-1060 ticks). Next: zombie deaths at log k/4 (and the case texts of rs-l03-b08/b11 in batches-48256229448 if any die). 0 deaths: say so (comment #327 already exists; no new comment), take #322 (gear: died of stalagmite) per director.
