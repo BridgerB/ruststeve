@@ -314,3 +314,6 @@ Race 48474058974 (main f622913, far-stronghold gear snapshot lane-1, 8x1, cap 84
 
 ## HANDOFF (fx-ready, Dec 10, #320)
 #323: jungle race 48486896825 also 0 hunt caps (ready 3/8; 3 bots stall in "stairs up toward the log, a log over the feet with no walk to it": a possible separate wall, not mine yet). #323 stays open; ask.txt line written. Now #320 (ready: cap in cast): reproduce race 48506317795 on main (typecraft prewall rs-l00-b11 lane-0, exact, 8x1, cap 15600); wake-after armed. NEXT: count cap-in-cast k/8, read a ledger, name cause, fix in branch issue-320-cast (from main, /workspace/ruststeve), wip ref arm, CI, READY. Pending READY: #324 issue-324-smelt (already in ready.txt).
+
+## HANDOFF note (fx-ready, Dec 10, director 2:13 AM)
+Director routed #258 (nether: no progress in idle) to me, after #320. Cause per fx-nether (agents/fx-nether/ask.txt 1:55 AM): bot at y36, wooden pickaxe 38 uses, no wood/table, "nether kit given up (16 tasks)", climb reserve needs 84 uses to reach y64 -> stairs held back -> Idle to the cap; their parked branch issue-nether-full 03a13b2b (full-pack wait) fired 8/8 but did not fix. Reproduce case: race-48256229448 snapshot-prewall-rs-l03-b03 lane-3, mountain-portal, exact, 8x1, cap 15600 (command in issue #258 body; fx-nether's race 48501205980 is a reference run). Still waiting on #320 race 48506317795 (wake-after armed).
