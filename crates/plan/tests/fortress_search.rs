@@ -777,3 +777,42 @@ fn the_last_pickaxe_is_kept_from_a_search_tunnel() {
         }
     }
 }
+
+/// #218 (race 48458820163, main, 7 of 8 lanes): at 4.58 health and food 17 with nothing to eat
+/// no rest heals, and the sealed rest held the bot for 15,600 ticks. The rest is bounded: a
+/// first look rests, and `STARVED_REST_TICKS` later the bot goes on, noted once.
+#[test]
+fn a_rest_that_cannot_heal_is_over_after_its_bound() {
+    let s = Stage::over((-8, 90), (-8, 8), 57, 70);
+    let mut w = load(&s, [0.5, 58.0, 0.5]);
+    w.step(&Event::Packet(S2c::SetHealth {
+        health: 4.58,
+        food: 17,
+        saturation: 0.0,
+    }));
+    let mut p = searcher();
+    let first = p.take_cover(&w, 100);
+    assert!(
+        matches!(first, Some(Task::Idle)),
+        "{first:?} {:#?}",
+        notes(&p)
+    );
+    let mid = p.take_cover(&w, 100 + plan::STARVED_REST_TICKS - 20);
+    assert!(matches!(mid, Some(Task::Idle)), "{mid:?} {:#?}", notes(&p));
+    let over = p.take_cover(&w, 100 + plan::STARVED_REST_TICKS);
+    let n = notes(&p);
+    assert!(over.is_none(), "{over:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("no rest: a rest that heals nothing is over")),
+        "{n:#?}"
+    );
+    // Healed (food back to 18): the bound restarts.
+    w.step(&Event::Packet(S2c::SetHealth {
+        health: 4.58,
+        food: 18,
+        saturation: 0.0,
+    }));
+    let _ = p.take_cover(&w, 100 + plan::STARVED_REST_TICKS + 20);
+    assert_eq!(p.starved_since, None);
+}

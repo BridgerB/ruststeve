@@ -1,0 +1,256 @@
+format_version = 1
+name = "218-starved-rest"
+at = 139280
+event_index = 1291
+world_ticks = 139256
+tick_seed = 1335580333252416011
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l01-b00.rsr"
+run = "48458820163"
+bot = "rs-l01-b00"
+commit = "f62291318d7ca7c2d02c2389768a00fd233d6a7a"
+seed = 1843087299642363471
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [-119.66383250484492, 65.0, -272.2193489122489]
+yaw = 0.0
+pitch = 0.0
+health = 4.580001
+food = 17
+held = 8
+stage = "spawner"
+day_time = 19380
+saturation = 0.0
+exhaustion = 0.0
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "pointed_dripstone"
+count = 2
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "gravel"
+count = 4
+
+[[start.inventory]]
+slot = 12
+item = "raw_iron"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "coal"
+count = 13
+
+[[start.inventory]]
+slot = 14
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "cobbled_deepslate"
+count = 61
+
+[[start.inventory]]
+slot = 16
+item = "netherrack"
+count = 7
+
+[[start.inventory]]
+slot = 17
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 18
+item = "soul_soil"
+count = 15
+
+[[start.inventory]]
+slot = 19
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 20
+item = "bone"
+count = 8
+
+[[start.inventory]]
+slot = 21
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "nether_bricks"
+count = 31
+
+[[start.inventory]]
+slot = 23
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "wheat_seeds"
+count = 2
+
+[[start.inventory]]
+slot = 26
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 27
+item = "brown_wool"
+count = 2
+
+[[start.inventory]]
+slot = 28
+item = "netherrack"
+count = 61
+
+[[start.inventory]]
+slot = 30
+item = "arrow"
+count = 4
+
+[[start.inventory]]
+slot = 31
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "furnace"
+count = 10
+
+[[start.inventory]]
+slot = 37
+item = "blaze_rod"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "dirt"
+count = 39
+
+[[start.inventory]]
+slot = 39
+item = "poppy"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "dripstone_block"
+count = 4
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "iron_sword"
+count = 1
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [-117.92854439170286, 65.0, -274.72284798668704]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-114.73933393789108, 60.0, -260.53990323229056]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-123.26947315973264, 60.0, -268.20641069715276]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-121.11848004066627, 60.0, -264.20521836454844]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-107.51518037320149, 68.0, -297.06874028913126]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-103.83730522181756, 69.0, -298.8674510704886]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-94.19739753648307, 103.0, -242.82372727544387]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-123.31884765625, 115.0, -265.300048828125]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-122.5, 115.0, -268.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-182.5, 71.0, -281.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-81.5, 53.0, -222.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-82.5, 66.0, -222.5]
+
+[[start.entities]]
+kind = "small_fireball"
+pos = [-85.2167814146505, 72.77442717970973, -223.4707389677681]
+
+[[start.entities]]
+kind = "small_fireball"
+pos = [-84.66930011378605, 68.39999997615814, -222.78975320431078]
+
+[[start.entities]]
+kind = "small_fireball"
+pos = [-82.66823182703604, 68.39999997615814, -223.7117479265942]
+
+[[start.entities]]
+kind = "small_fireball"
+pos = [-105.21666926531424, 74.17756002082363, -222.68612707123532]
+
+[expect]
+issue = 218
+signature = "rods_7|no-progress|idle"
+stop_tick = 144000
+idle_limit = 4800
+pass_ticks = 6000
+status = "fails"

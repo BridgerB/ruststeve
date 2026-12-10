@@ -301,6 +301,12 @@ const HUT_MAX: u32 = 24;
 /// feet's and the head's four sides and the roof, less those already solid); six more for blocks
 /// a mob stood in or a click that missed.
 pub const SEALED_MAX: u32 = 16;
+/// Ticks a rest that cannot heal (food under 18, no safe food held) may last at or under the
+/// danger line before the bot goes on (#218, race 48458820163: 7 of 8 resumed bots sat sealed in
+/// at 4.58 health and food 17 for the whole 15,600 ticks, nothing in the pack to eat). Two game
+/// minutes: the pocket is closed in sixteen looks and a wave of mobs has passed; a rest that has
+/// healed nothing by then never will.
+pub const STARVED_REST_TICKS: u64 = 2400;
 /// Ticks before dusk at which the surface walks stop: a walk back of up to 48 blocks and a hut
 /// of ten blocks, with room (overworld-leg wall 16).
 const DUSK_MARGIN: i64 = 1200;
@@ -827,6 +833,9 @@ pub struct Plan {
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
+    /// The tick a rest that cannot heal began (#218); its bound is `STARVED_REST_TICKS`.
+    #[serde(default)]
+    pub starved_since: Option<u64>,
     /// When "no fight post: hurt, no cover found" may next be noted.
     #[serde(default)]
     pub unposted_at: u64,
@@ -1399,6 +1408,7 @@ impl Plan {
             sealed_blocks: 0,
             sealed_noted: false,
             unhealed_at: 0,
+            starved_since: None,
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
@@ -4842,13 +4852,22 @@ impl Plan {
     /// a held block into each cell a line of sight comes in through, until none does
     /// (`cover::shelter_block`, spawner wall 3). `None` when not hurt, or when none of it can be
     /// done.
-    fn take_cover(&mut self, w: &World, tick: u64) -> Option<Task> {
+    pub fn take_cover(&mut self, w: &World, tick: u64) -> Option<Task> {
         let rules = self.table.as_ref().map(|t| t.survival.clone())?;
         let body = w.body?;
         if w.player.health.is_none_or(|h| h >= rules.engage_health) {
+            self.starved_since = None;
             return None;
         }
         let burning = escape::touching_fire(w, body.pos);
+        // #218: a rest that cannot heal is bounded (a progress invariant): after
+        // `STARVED_REST_TICKS` of it, even at the danger line, the bot goes on with what it has.
+        let cannot_heal = !can_heal(w.player.food, eat::best_food(w, &rules).is_some());
+        if !cannot_heal {
+            self.starved_since = None;
+        }
+        let since = *self.starved_since.get_or_insert(tick);
+        let starved_out = cannot_heal && !burning && tick >= since + STARVED_REST_TICKS;
         // A shelter block just placed: its block update is a tick or two away, and the lines of
         // sight are read again only once it is in.
         if !burning && tick < self.shelter_at {
@@ -4859,14 +4878,18 @@ impl Plan {
         // nothing comes back, and two real bots sat out their last 7,400 and 7,900 ticks at 15.8
         // and 16.8 health, 27 blocks from the spawner, their meat eaten (race 45346418004). Over
         // the danger line the bot goes on with what it has; at or under it, it stays hidden.
-        if !can_heal(w.player.food, eat::best_food(w, &rules).is_some())
-            && w.player.health.is_some_and(|h| h > rules.danger_health)
+        if cannot_heal && (starved_out || w.player.health.is_some_and(|h| h > rules.danger_health))
         {
             if tick >= self.unhealed_at {
                 self.unhealed_at = tick + FAILURE_MEMORY_TICKS;
                 self.note(
                     tick,
-                    "no rest: nothing to heal with".to_owned(),
+                    if starved_out {
+                        "no rest: a rest that heals nothing is over"
+                    } else {
+                        "no rest: nothing to heal with"
+                    }
+                    .to_owned(),
                     format!(
                         "health {:?} under {}, food {:?} under {} and no safe food held; on with it",
                         w.player.health,
