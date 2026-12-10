@@ -4715,7 +4715,10 @@ impl Plan {
             // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
             // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
             // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
-            if self.kit_tick != Some(tick) {
+            // #258: only a task begun counts. An idle bot is asked every tick: at dusk (no log walk
+            // after dark) the kit's choice was Idle, and 16 idle ticks gave the kit up (race
+            // 48571004143: 8 of 8, at "8 counted" 20 ticks earlier), leaving the bot idle to the cap.
+            if self.kit_tick != Some(tick) && !matches!(t, Task::Idle) {
                 self.kit_tick = Some(tick);
                 // #258 (race 48513671662: 8 of 8 bots gave the kit up 16 stairs tasks into a
                 // 34-block climb for wood, then idled to the cap): a task that began higher than
