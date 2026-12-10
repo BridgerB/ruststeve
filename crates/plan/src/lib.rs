@@ -10220,8 +10220,8 @@ mod bank_tests {
     #[test]
     fn a_water_cut_keeps_the_stairs_nearby_dry() {
         assert!(near_cut((-135, 69, 783), (-132, 783)));
-        assert!(near_cut((-135, 69, 783), (-132 + WATER_CUT_NEAR, 783)));
-        assert!(!near_cut((-135, 69, 783), (-132 + WATER_CUT_NEAR + 5, 783)));
+        assert!(near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR, 783)));
+        assert!(!near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR + 1, 783)));
         let mut p = Plan::new(Aim::Race);
         assert!(p.water_cuts.is_empty());
         p.water_cuts.push((-135, 69, 783));
