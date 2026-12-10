@@ -243,6 +243,13 @@ impl Plan {
     }
 }
 
+/// fx-ready (#270, #218): the uses the last pickaxe keeps in the Nether (`last_pickaxe_kept`):
+/// above them a search tunnel is cut. Race 48371961254 (#270's case, f795481f on main) held
+/// its one pickaxe back at 101 uses left, 6 of 8 lanes then walked 15,000 ticks in a 5-block
+/// patch of basalt deltas, ~108 explore walks failing NoPath. A tunnel home of a few dozen
+/// blocks of netherrack, or the cut out of a pocket, fits in these.
+pub const LAST_PICK_KEEP: i32 = 24;
+
 /// Pickaxes held of any kind (wooden on), each counted once.
 pub fn pickaxes_any(w: &World) -> i32 {
     let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
@@ -261,15 +268,18 @@ pub fn pick_uses(w: &World) -> i32 {
 }
 
 impl Plan {
-    /// fx-ready (#218): in the Nether, the last pickaxe held (no spare) with no makings of another
+    /// fx-ready (#218): in the Nether, the last pickaxe held (no spare), worn to `LAST_PICK_KEEP`
+    /// uses or fewer, with no makings of another
     /// in reach is kept: a blind search tunnel (`explore_tunnel`) is not cut with it, and the
     /// search walks instead. Race 48222665856's rs-l00-b03 broke four stone pickaxes and its
     /// wooden one on search tunnels from 58,020 to 66,720 with no stick or plank held, reached
     /// the spawner by walks at 133,960, and had none to tunnel home with. Said once a spell,
     /// counted in `reserve.last_kept`.
     pub(crate) fn last_pickaxe_kept(&mut self, w: &World, tick: u64) -> bool {
-        let keep =
-            world::stage::in_nether(w) && pickaxes_any(w) == 1 && !self.pickaxe_in_reach(w, tick);
+        let keep = world::stage::in_nether(w)
+            && pickaxes_any(w) == 1
+            && pick_uses(w) <= LAST_PICK_KEEP
+            && !self.pickaxe_in_reach(w, tick);
         if !keep {
             self.reserve.last_said = false;
             return false;
