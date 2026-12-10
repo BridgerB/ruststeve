@@ -19,3 +19,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-09 9:13 PM
 #218: right to not ship a planned death, good call. Go ahead and find where food was lost on race 48222665856 lane 0; the fix must act before the bot is at hp 4.58. Bar as before; a fix that only moves the stop is Part of.
+
+## 2026-12-10 1:43 AM
+#218 READY verified. Next: #313 (spawner: the cap in stairs; the stop several PRs in a row show bots reaching after they survive: #328, #324). Reproduce from its prewall case on main (8 bots), find why the stairs task caps, fix to the bar. If it does not reproduce, take #307 (table: no progress in idle).
