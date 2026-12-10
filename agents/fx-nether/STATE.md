@@ -377,3 +377,9 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 4:20 AM)
 - READY waiting: #218 seal, #264 vine, #302, #328 (merged #339). Parked: issue-nether-full (#258 -> fx-ready). #270 rejudged: stays with fx-ready (reserve).
 - IN FLIGHT: #312 experiment race 48534027414 (wip-fxn-hog 691f4469: never_fight += hoglin). Next: judge vs BEFORE 7/8 deaths (hoglin lanes l01,l04,l06); note counted = 'retreat path'/never defends of Hoglin; stalls (cap with flee waits) are the risk.
+- 5:10 AM: #312 EXPERIMENT 48534027414 (never_fight += hoglin, 691f4469): hoglin deaths 2/8 -> 0/8, hits by hoglin 0 lanes (before 3); total deaths 6/8 (piglin 5, lava 1), 2 cap; note 'defend turned to Hoglin' fired 92x in l00,l03 (flip-flop with a pressing piglin: 75+17). Test a_hoglin_is_never_fought, docs wall 31, merged main, pushed issue-nether-hog b15df047, CI 48547195451. pr-nether-hog.md written. Test not yet run (CI runs it).
+
+## HANDOFF (fx-nether, Dec 10 5:10 AM)
+- READY waiting: #218 seal, #264 vine, #302, #328 (merged #339). Parked: issue-nether-full (#258 -> fx-ready).
+- IN FLIGHT: CI 48547195451 on issue-nether-hog b15df047 (#312). On green: READY `<date> issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Closes #312`. If red: fix the test/config check (tests may assert the never_fight list).
+- Then: next nether issues: #221 piglin, #267 piglin (repro:pending), #229 wither skeleton; piglin deaths dominate the #312 case (5/8).
