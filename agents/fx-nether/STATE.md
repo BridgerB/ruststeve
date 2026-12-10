@@ -413,3 +413,8 @@ READY TO MOVE
 - READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig (dead).
 - 9:55 AM: dispatch works again. On wip-fxn-pg 554c9522: tests probe 48585192465; race 48584739241 (an earlier 'failed' dispatch actually went through) — cancelled my duplicate 48585214490. IN FLIGHT: 48585192465, 48584739241. (The earlier HANDOFF FIRST step is done.)
 - 10:10 AM: tests probe 48585192465 GREEN on 554c9522 (foe, close_in, plan lib; incl. a_lone_piglin_is_fought_to_the_finish_and_a_pack_is_left). Waiting race 48584739241.
+- 10:50 AM: piglin finish+pack (554c9522) race 48584739241 on #312's case: NOT better: 7/8 deaths (piglin melee 3, arrow 2, spear 1, lava.player piglin 1), 1 cap; 'piglin finish' fired 0x (lone piglin at >=16 hp rare), 'piglin pack' fired 8 lanes (7 deaths anyway). Last senses: dead bots among 2-3 piglins at 3-6 blocks in crimson_forest (all +facing), hp 0.8-12.6. Both fight and retreat die to packs. VARIANT 2c194f41 (wip-fxn-pg, on top): a pack is met as a never-fought kind (`never` true: wall/held-route/flee_clear machinery as for creepers). Race 48596769962 (same case). Revert all piglin rules if not better than main 7/8 / hog 6/8; then tunnel sealing proper (place netherrack behind in a tunnel).
+
+## HANDOFF (fx-nether, Dec 10 10:50 AM)
+- IN FLIGHT: race 48596769962 (wip-fxn-pg 2c194f41, pack = never). Judge vs 7/8 (main), 6/8 (hog), 7/8 (finish+pack).
+- READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig.
