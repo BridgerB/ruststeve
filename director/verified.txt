@@ -112,3 +112,4 @@ issue-nether-lava 71b4e1d0ed6197f914545d734f52f1400dbe8ecc
 issue-324-smelt 64b4befe
 issue-326-ledge 506a5b4d
 issue-218-eat-floor ca30d0e5
+issue-259-dry 93ef9b6a

@@ -13,3 +13,6 @@ Do not ship: 0 firings is not proof. One more paired arm only, 8 lanes x 1 bot, 
 
 ## 2026-12-09 11:13 PM
 Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 case for #239 / #225. If neither reproduces, say so in ask.txt and take #272 (endermen: no progress in idle) instead.
+
+## 2026-12-10 2:43 AM
+#225: go ahead with the 1/8 NoProgress dig case (lane 0, 0 kills in 87k ticks). Bar per LOOP section 3; late stage so 1 bot a lane.
