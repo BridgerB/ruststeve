@@ -292,6 +292,11 @@ pub struct Survival {
     /// wall 13: 700 blocks of stone filled every slot, and digs and scoops failed).
     #[serde(default)]
     pub junk: Vec<(String, i32)>,
+    /// Furnaces held at or over which stone over the junk keep is no longer pressed into more
+    /// (0: `PRESS_STACKS` stacks). Race 48557168811 lane 0 pressed 71 furnaces from stone in
+    /// its stairs and tunnel to the cap, each a craft at a table; the plan needs a handful.
+    #[serde(default)]
+    pub press_furnaces_max: i32,
     /// Logs the race holds before it first goes underground, and again before the cast.
     #[serde(default)]
     pub stock_logs: i32,
@@ -578,6 +583,7 @@ impl Default for Survival {
             spare_uses: spare_uses(),
             travel_reserve_digs: travel_reserve_digs(),
             junk: Vec::new(),
+            press_furnaces_max: 0,
             stock_logs: 0,
             provision_ticks: 0,
             portal_food: 0,
@@ -688,6 +694,7 @@ pub struct SurvivalRules {
     pub travel_way: Vec<[i32; 2]>,
     /// Kinds dropped when the main inventory is nearly full, each with how many to keep.
     pub junk: Vec<(data::ItemKind, i32)>,
+    pub press_furnaces_max: i32,
     pub stock_logs: i32,
     pub provision_ticks: u64,
     pub portal_food: i32,
@@ -1009,6 +1016,7 @@ impl Table {
                 spare_uses: g.survival.spare_uses,
                 travel_reserve_digs: g.survival.travel_reserve_digs,
                 junk,
+                press_furnaces_max: g.survival.press_furnaces_max,
                 stock_logs: g.survival.stock_logs,
                 provision_ticks: g.survival.provision_ticks,
                 portal_food: g.survival.portal_food,

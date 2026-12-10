@@ -481,6 +481,10 @@ spare_pickaxes = 2
 # granite, andesite and diorite in every slot, so a dig's drop went uncollected and the bucket
 # could not be held for the cast). 64 cobblestone and deepslate cover stone tools, stairs' floors,
 # seals and the cast's placed blocks; gravel is kept for flint; nothing else here is ever used.
+# Furnaces held at or over which stone over the junk keep is no longer pressed (race 48557168811
+# lane 0: 71 furnaces pressed from the stairs' and tunnels' stone, a craft each, to the cap, with
+# the pack full; the plan makes and places a handful: smelts, cooks, the kit). A slot is 64.
+press_furnaces_max = 16
 junk = [
   ["cobblestone", 64], ["cobbled_deepslate", 64], ["dirt", 16], ["gravel", 16],
   ["andesite", 0], ["diorite", 0], ["granite", 0], ["tuff", 0], ["calcite", 0],

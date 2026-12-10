@@ -9425,11 +9425,18 @@ const PRESS_STACKS: i32 = 4;
 /// The furnace recipe, when eight stone over the keep are held: junk pressed eight to one
 /// (overworld-leg wall 12). Into a stack of furnaces begun at any count; a new stack (a slot)
 /// only for `PRESS_AT` stone over the keep, which it empties a slot of; `PRESS_STACKS` at most.
-fn press_recipe(w: &World, rules: &make::SurvivalRules) -> Option<&'static data::types::Recipe> {
+pub fn press_recipe(
+    w: &World,
+    rules: &make::SurvivalRules,
+) -> Option<&'static data::types::Recipe> {
     let over = stone_over_keep(w, rules);
     let furnaces = craft::count(w, data::ItemKind::Furnace);
     let room = furnaces < 64 || furnaces % 64 != 0 || over >= PRESS_AT;
-    if over < 8 || furnaces >= PRESS_STACKS * 64 || !room {
+    let cap = match rules.press_furnaces_max {
+        0 => PRESS_STACKS * 64,
+        n => n,
+    };
+    if over < 8 || furnaces >= cap || !room {
         return None;
     }
     data::generated::recipes::RECIPES
