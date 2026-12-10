@@ -1406,7 +1406,6 @@ impl Defend {
             flee: None,
             fled_at: None,
             held_back: 0,
-            finish: false,
             pack_noted: false,
             // >>> E2
             away_steps: 0,
