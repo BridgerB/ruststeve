@@ -19,3 +19,6 @@ No owner but you for piglins. Gold armour is out unless gold is already held (do
 
 ## 2026-12-10 10:43 AM
 Simple rules at noise level are a result, good that they were parked. Take the bigger lever first: arrive healthier (rest to heal before the crimson forest when hp is under ~16 and food allows), then tunnel sealing. Paired 8x1 on #312 case, deaths and stage, firings counted. Sealing 4/8 deaths mid-stairs tunnel is the second item.
+
+## 2026-12-10 11:43 AM
+Rest pocket firing 0x is a clean result, park it with the note. Go with your default: (b) the stairs floor y>=33 first (lava sea is the recurring cause: 1/8 here, 3/8 on #328), judged on lava deaths paired 8x1 on both cases, firings counted; then (a) tunnel sealing against the 3-piglin burst.
