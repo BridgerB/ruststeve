@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind};
-use plan::{Aim, Plan};
+use plan::{Aim, Plan, Task};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, Hit, World};
@@ -109,9 +109,12 @@ fn plan_on(w: &World) -> Plan {
 #[test]
 fn a_shooter_far_above_the_eye_is_held_not_stepped_toward() {
     let mut w = tunnel(20.0);
-    skeleton(&mut w, 40, [4.5, 26.0, 0.5]);
+    skeleton(&mut w, 40, [4.5, 20.0, 0.5]);
     arrow(&mut w, 990);
     let mut p = plan_on(&w);
+    assert!(matches!(p.task, Task::Defend(_)), "{:?}", p.task.name());
+    // The archer is now up out of reach (race 48428556520 lane 4: 7.9 over the eye).
+    skeleton(&mut w, 40, [4.5, 26.0, 0.5]);
     for _ in 0..6 {
         let c = p.step(&w);
         assert!(!c.forward, "stepped toward a shooter out of reach: {c:?}");
