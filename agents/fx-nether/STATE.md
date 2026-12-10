@@ -390,3 +390,8 @@ READY TO MOVE
 - READY waiting: #218 seal, #264 vine, #302, #328 (merged), #312 hog (b15df047). Parked: issue-nether-full (#258 -> fx-ready).
 - IN FLIGHT: #221 BEFORE 48553871869. Read deaths by piglin (melee/arrow/spear), find the structural cause; piglin deaths were 5/8 in #312's case too (arrow 2, melee 3).
 - 6:30 AM: DIRECTOR 6:13 AM: changed pr-nether-hog.md and READY to 'Part of #312'. Next: piglin melee 3/8 on #312's case (and #221 BEFORE 48553871869 in flight).
+- 7:25 AM: #221 BEFORE 48553871869 (main, exact prewall rs-l01-b11 fresh-633379869039161006 8x1): REPRODUCES 2/8 piglin deaths (l03 melee 20->12.6 fight 1, retreat, fight 2 at 13.6: piglin melee 5.1 + 5.1 -> dead; l01 spear piglin 20->13.1->3.9 in 60 ticks), lava 1, 5 cap. Bot has an iron sword; no gold (piglins hostile without gold armour; barter.rs golden boots only with gold). danger_health 8 = two zombie hits; a piglin hits 5.1 (spear 7/4.6). EXPERIMENT: never_fight += piglin on top of hoglin (branch issue-nether-pig 3594a51c from issue-nether-hog, pushed wip-fxn-pig); arms: #221 case race 48567215575, #312 case race 48567281010 (BEFORE 48512471783 had 5/8 piglin deaths; hog arm 48534027414 6/8 deaths).
+
+## HANDOFF (fx-nether, Dec 10 7:25 AM)
+- READY waiting: #218 seal, #264 vine, #302 (check merged), #328 (merged), #312 hog (Part of, b15df047).
+- IN FLIGHT: piglin experiment arms 48567215575 (#221 case) and 48567281010 (#312 case). Judge: piglin deaths vs 2/8 (#221 BEFORE) and 5/8 (#312 BEFORE); stalls (cap with flee waits) are the risk; check notes 'defend turned to Piglin'.
