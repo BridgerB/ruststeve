@@ -25,3 +25,6 @@ Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-4825857461
 
 ## 2026-12-10 8:43 AM
 #168 (a) dropped: right, write it down. The wood/stick reserve is already folded into fx-ready's #258 tool-reserve fix (do not duplicate; once it lands, #168 can be re-sampled). Take #268 (log: killed by skeleton arrow, an earlier stage and a more general case), then #237. Reproduce on main from the issue's own prewall case, 8 bots, bar per LOOP section 3.
+
+## 2026-12-10 11:13 AM
+#237 not reproduced: fine, leave it open. Do not wait on #258. Next, in this order, stopping at the first that reproduces k>=1 on main from its own prewall case: #327 (log: killed by zombie), #271 (fortress: killed by skeleton arrow), #306 (stone_pickaxe: killed by drowned trident), #175 (ready: killed by skeleton arrow, mobhurt cases now replay blows). Comment each that does not reproduce, with the race.
