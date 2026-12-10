@@ -364,3 +364,5 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 1:55 AM)
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat; #258 asked -> fx-ready (parked branch issue-nether-full 03a13b2b / wip-fxn-full; harmless, unjudged).
 - NO run in flight. Next: check main for fx-ready's keep (#270) and re-judge; else next nether issue with a reproducing case not yet tried: #312 (hoglin), #221 (piglin), #229, #217/#219 (rods_7 blaze), #328 done.
+- 2:15 AM: main 4f3b89be has #336 (fx-ready keep, #270) and #339 (my #328 lava). #270 re-judge BEFORE on main: race 48512324745 (far-fortress, exact prewall rs-l02-b13, 8x1; main before had 6/8 cap in explore + 2 magma deaths).
+- IN FLIGHT: 48512324745.
