@@ -318,3 +318,4 @@ READY TO MOVE
 - IN FLIGHT: #328 tests probe 48449194928 + AFTER2 48449199071 (wip-fxn-lava 5bece275). Bar: lava 0/8 (main 3/8) AND note counted. Then wall 30 Judged, pr-nether-lava.md, push issue-nether-lava, CI, READY (Closes #328 only if 0/8 lava and bots past).
 - 6:45 PM: tests probe 48449194928: 203/204, only a_wall_two_high_ahead_holds_the_close_in_step failed (message cut by tail). Re-run for the panic: probe 48449892613. AFTER2 48449199071 still in flight.
 - 7:00 PM: wall test failed because no defend starts with an archer behind a wall ('explore'). Reworked a1bef4ee (wall rises after the defend began); tests probe 48451531241. Code unchanged since 5bece275 so AFTER2 48449199071 stays valid. IN FLIGHT: 48451531241, AFTER2 48449199071.
+- 7:15 PM: ledge_close_in tests GREEN 48451531241 (a1bef4ee, both). AFTER2 48449199071 in progress. NEXT: judge AFTER2 (lava k/8, 'close in held' count).
