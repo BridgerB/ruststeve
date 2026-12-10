@@ -541,3 +541,5 @@ Nothing in flight.
 ## HANDOFF (fx-combat, Dec 10, cloud) #268 non-repro; #237
 #268: race 48584018661 (main, badlands spawn, 4x2, cap 20000): 0/8 skeleton (7 cap, 1 zombie); commented once; stays open.
 #237 (stone_pickaxe: killed by skeleton arrow, 14 bots): the issue's command (not exact, non-prewall snapshot): race 48591633626 on main, badlands, snapshot race-48185698354 table lane 3, 4 lanes x1 (issue says 8), cap 45440, minutes 58 (long: ~1 h). Next: arrow deaths k/4 (+ batch 2 on seeds far-stronghold: snapshot race-48143042042/snapshot-table-...lane-5 cap? see issue body) ; read the dead bots' ledgers (task defend) for a cause; fix to the bar. 0 deaths in 8: comment once, ask director.
+
+(update) #237 batch 1 race 48591633626 (main, badlands table snapshot, 4x1, cap 45440): 0/4 arrow (1 spider death at defend/dig in, 3 cap; stone_pickaxe 4/4, gear 2/4). Batch 2: race 48603423326 (main, far-stronghold table snapshot race-48143042042 lane 5, 4x1, cap 20000). If 0 arrow deaths in the 8: comment once on #237, ask director (note the spider death with 'dig in' at defend: the dig-in (75) path dies to melee, cf. #326's walker note).
