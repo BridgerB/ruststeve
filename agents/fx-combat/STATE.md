@@ -463,3 +463,9 @@ Control race 48466994119 (main, same prewall): 2/4 "hit fall" (+3 deaths: 2 zomb
 
 ## HANDOFF (fx-combat, Dec 9 late, cloud)
 #326 READY: issue-326-ledge 506a5b4d, CI 48475330087 green, pr-326-ledge.md and ready.txt written. Evidence: main damaging falls 5/8 (deaths 7/8) vs fix 0/8 (deaths 1/8, arrow), firings 14. Part of #326 only. Nothing in flight. Next: wait for director/merger; then #327 needs a prewall case (none), else ask.
+
+## HANDOFF (fx-combat, Dec 10, cloud) item #259 (director 11:13 PM; after it #327)
+BEFORE (k/8): race 48474552074 (main f6229131, exact prewall rs-l05-b02 race-48222665856 lane 5, near-portal, cap 15600, 8 lanes x1): 8/8 cap, "escape: refused ... its stairs cut into water".
+Cause (rs-l00-b00 ledger): the stairs toward a log under water cut into the flooded column; the escape refuses ONLY that log cell (lib.rs ~3680 `self.refuse(target)`), the next log of the same tree ((-135,69,783) -> (-134,70) -> (-136,68)) takes the same stairs: ~380 ticks a cycle, 10+ cycles.
+Fix: branch issue-259-water (clone /workspace/ruststeve), pushed as race-259-water: `refuse_water_stairs` = refuse + `stalled_area` (area radius 6, for good at 3rd in one area, existing mechanism), ledger note "log area refused after water", unit test in lib.rs tests. UNBUILT until CI.
+In flight: AFTER arm race 48485794565 (race-259-water, same case, 4 lanes x1). Next: k/4 still looping + count "log area refused after water" notes + bots getting past (next stage or alive and moving 6000 ticks beyond); second 4-lane batch for 8; push issue-259-water for ci.yml (<3 running; merge main first); pr-259-water.md ("Closes #259" only if before 8/8 -> after 0/8 stops; else Part of); ready.txt after green CI.
