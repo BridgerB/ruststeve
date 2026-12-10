@@ -359,3 +359,8 @@ READY TO MOVE
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat.
 - IN FLIGHT: #258 tests probe 48501201885 + AFTER 48501205980 (wip-fxn-full 03a13b2b). Bar: bots no longer idle at the cap (stairs resume, tasks started after the shaft pocket), note counted; compare BEFORE idle 8/8. Then docs/problems note, PR body, push issue-nether-full, CI, READY (Closes #258 only if bots get past; else Part of).
 - 1:40 AM: toss tests probe 48501201885 GREEN (03a13b2b, incl. the new full-pack test). Waiting AFTER 48501205980.
+- 1:55 AM: #258 AFTER 48501205980 (03a13b2b): note 'no room to throw, tasks go on' fired 8/8 but idle unchanged (60/80 senses rows idle, 0 new tasks after 104380 'nether kit given up (16 tasks)'). My full-pack-wait cause is NOT the idle. Real: reserve dead end (38 wooden-pickaxe uses < 84 to climb; no wood; stairs held back; nothing else). PARKED, not READY. ASKed director to route to fx-ready.
+
+## HANDOFF (fx-nether, Dec 10 1:55 AM)
+- READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat; #258 asked -> fx-ready (parked branch issue-nether-full 03a13b2b / wip-fxn-full; harmless, unjudged).
+- NO run in flight. Next: check main for fx-ready's keep (#270) and re-judge; else next nether issue with a reproducing case not yet tried: #312 (hoglin), #221 (piglin), #229, #217/#219 (rods_7 blaze), #328 done.
