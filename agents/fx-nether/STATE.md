@@ -395,3 +395,9 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 7:25 AM)
 - READY waiting: #218 seal, #264 vine, #302 (check merged), #328 (merged), #312 hog (Part of, b15df047).
 - IN FLIGHT: piglin experiment arms 48567215575 (#221 case) and 48567281010 (#312 case). Judge: piglin deaths vs 2/8 (#221 BEFORE) and 5/8 (#312 BEFORE); stalls (cap with flee waits) are the risk; check notes 'defend turned to Piglin'.
+- 8:30 AM: piglin experiment (never_fight += piglin, 3594a51c) on #312's case, race 48567281010: WORSE, 8/8 deaths (piglin melee 4, arrow 1, escape-fire/lava after piglin 2, hoglin 1) vs hog arm 6/8 and BEFORE 7/8. Retreating from a piglin (faster, crossbow) is worse than fighting: REVERTED idea; cancelled my #221 arm 48567215575. Branch issue-nether-pig parked (do not merge). Piglins (no gold armour) are the real killer: fights at 20 hp cost 7-12 hp each, a second piglin kills. Options not yet tried: (1) per-kind danger/finish rules, (2) gold-armour for piglin neutrality in the Nether (barter.rs golden boots only with gold held), (3) avoid piglin ground (seal tunnel). Need director steer.
+
+## HANDOFF (fx-nether, Dec 10 8:30 AM)
+- READY waiting: #218, #264, #302 (check merged), #312 hog (Part of), #328 merged.
+- No run in flight. Parked: issue-nether-full (#258 -> fx-ready), issue-nether-pig (worse, dead).
+- NEXT: ASKed director how to attack piglin deaths (#221, #312 melee, #267).
