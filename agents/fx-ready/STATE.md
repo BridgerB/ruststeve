@@ -308,3 +308,6 @@ CI 48469544594 green; #324 in ready.txt (issue-324-smelt 64b4befe, Part of). NEX
 
 ## HANDOFF (fx-ready, Dec 10, #323 started)
 #324 READY line written. #323 (ready: cap in hunt): no prewall case; reproduce on main from the gear snapshot: race 48474058974 (far-stronghold, race-48258574611/snapshot-gear-...lane-1, 8x1, cap 84000, 90 min); wake-after armed. NEXT: read summary: bots capped in hunt (k/8); read a ledger of one (case.txt, notes by kind), name the cause in docs/problems/ready-hunt.md, fix in a new branch issue-323-hunt from main (/workspace/ruststeve), wip ref race, paired arm, CI, READY.
+
+## HANDOFF (fx-ready, Dec 10, #323 reproduce)
+Race 48474058974 (main f622913, far-stronghold gear snapshot lane-1, 8x1, cap 84000): 0/8 end at cap in hunt (ends: 5 other caps, 2 deaths, 1 escape no-progress); ready 3/8, fortress 1/8. Not reproduced (k=0). Issue stays open (no prewall case). Trying the jungle case: race 48486896825 (race-48017291753 snapshot-gear lane-5, same params); wake-after armed. NEXT: if jungle shows hunt caps, read ledger and fix; else try shore (race-47778094173 snapshot-gear lane-7, seed shore), then ask.txt line "#323 does not reproduce from gear snapshots on 3 seeds; needs a prewall case" and take the next band issue.
