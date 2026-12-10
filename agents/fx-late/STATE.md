@@ -257,3 +257,5 @@ CI 48450865394 FAILED: bot::pearls tests an_angry_enderman_out_of_reach_is_parke
 CI 48455579918 GREEN on cbb603c8. Main arm 48450912837 still in progress (wake set). Next: read main arm, dispatch fix arm on issue-fx-late-parked (inputs above), wake-after.
 
 Main arm 48450912837 (4 lanes): kills 0,0,1,3 = 4; no pocket/hold-over/parked events (so the wall did not occur in it), 0 deaths (all Cap). FIX arm 48462159298 dispatched on cbb603c8 (wake set). Expect it also not to fire the wall in 4 lanes; evidence will be thin: report firings (pocket held again count), deaths, kills; consider a second fix+main pair if rate allows. Honest PR: Part of #225, unit test + 0-fire live run unless it fires.
+
+### Fix arm 48462159298: kills 0, 1 death (lava, lane 2 explore, unrelated), new note fired 0. Main arm 4 kills 0 deaths. pr-parked.md written; NOT in ready.txt; ASK line pushed. Next: director answer. If "more arms": dispatch 8-lane arm pairs (race-fxl-pk-main vs issue-fx-late-parked), count 'pocket held again'.
