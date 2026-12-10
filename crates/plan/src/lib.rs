@@ -6593,7 +6593,7 @@ impl Plan {
                     if furnace_left_behind(
                         cell_distance(w, f),
                         craft::count(w, data::ItemKind::Furnace),
-                        w.body.is_some_and(|b| in_water_now(w, &b)),
+                        w.body.is_some_and(|b| in_water_now(w, &b) || !roomy(w, &b)),
                     ) =>
                 {
                     self.note(
@@ -9288,6 +9288,28 @@ fn in_water_now(w: &World, body: &physics::Body) -> bool {
             Some(data::BlockKind::Water)
         )
     })
+}
+
+/// Open cells among the 8 round the feet and the 8 round the head (3 x 3 each, the bot's own
+/// column left out) that count the spot as room for a furnace: a 1-wide stair tunnel has about 4
+/// (race 48459586132's 4 drownings: the furnace placed in the tunnel shut the way out), a cave
+/// floor 8 or more.
+pub const FURNACE_ROOM: usize = 8;
+
+/// Whether the bot stands with room round it (`FURNACE_ROOM`), not in a tunnel.
+fn roomy(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    let open = [y, y + 1]
+        .iter()
+        .flat_map(|y| {
+            [-1, 0, 1]
+                .into_iter()
+                .flat_map(move |dx| [-1, 0, 1].into_iter().map(move |dz| (dx, *y, dz)))
+        })
+        .filter(|(dx, _, dz)| (*dx, *dz) != (0, 0))
+        .filter(|(dx, y, dz)| w.solid(x + dx, *y, z + dz).is_none())
+        .count();
+    open >= FURNACE_ROOM
 }
 
 /// Blocks from the bot's eye to a cell's centre; zero with no body.
