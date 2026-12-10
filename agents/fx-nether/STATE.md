@@ -440,3 +440,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 2:50 PM)
 - IN FLIGHT: probe 48619903757, race 48619941033 (#312 case), race 48619965445 (#328 case), all wip-fxn-floor 3beed538. Judge lava deaths and the 'steps down into the lava sea' note count; check no stall (route fails, tunnel given up) on the #328 case.
 - Then (a) tunnel sealing vs the 3-piglin burst. READY waiting: #218, #264, #302?, #312 hog (Part of).
+- 3:20 PM: lava_floor test FAILED (lava_refused 0: no carved route down in my world, rock is unseen). Reworked 7cf62dfe (test only: staircase carved, body set); tests probe 48620355373. Code unchanged (3beed538), so races 48619941033/48619965445 stay valid. IN FLIGHT: 48620355373 + the two races.
