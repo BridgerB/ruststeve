@@ -481,6 +481,7 @@ spare_pickaxes = 2
 # bots from the iron_kit snapshot held 36 kinds in 36 slots, the keep rule found every stack
 # needed, and 'craft birch_planks' failed StaleWindow 12 times running until stuck). Cheap stone
 # and leftovers nothing in the plan uses.
+surplus_stacks = ["cobblestone", "dirt", "cobbled_deepslate", "netherrack", "stone", "deepslate"]
 slot_sacrifice = ["granite", "andesite", "diorite", "tuff", "gravel", "wheat_seeds", "raw_copper", "feather", "leather", "string", "poppy", "brown_mushroom", "dripstone_block", "pointed_dripstone"]
 # Dropped a stack at a time when fewer than six main slots (two until wall 21) are free, each kept to its count (blaze
 # wall 13: lane 11 of race 45071679507 held eleven stacks of cobblestone and deepslate, dirt,
