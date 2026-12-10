@@ -424,3 +424,8 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 11:30 AM)
 - READY waiting: #218, #264, #302?, #312 hog (Part of, b15df047). Parked: issue-nether-full (#258), issue-nether-pig, wip-fxn-pg.
 - NO run in flight. Next: tunnel sealing vs pack (director said 'next if that fails'), or the next nether issue with a repro; check main for merges (git log origin/main).
+- 12:50 PM: DIRECTOR 10:43 AM: take the bigger lever first: arrive healthier (rest to heal before the crimson forest when hp < ~16 and food allows), then tunnel sealing (4/8 deaths mid-stairs tunnel). IMPLEMENTED db507e70 (branch issue-nether-rest2 from issue-nether-hog b15df047, pushed wip-fxn-rest2): heal_pocket.rs rest_pocket_early (REST_BELOW 16, REST_UNTIL 19, REST_FOE_CLEAR 16; nether only; needs can_heal food, a shelter block, no hostile within 16, <= 3 pockets/run; reuses the spawner heal pocket's wall-in/eat/dig-out machinery with HealPocket.rest = true); called in lib.rs nether_task right after heal_pocket_early. Notes 'rest pocket: begun' + the existing 'heal pocket: ...' notes. Tests crates/plan/tests/rest_pocket.rs (2). Tests probe 48608043492; race 48608062956 (#312 case 8x1). Compare main 7/8 dead (piglin 5), hog 6/8; also count rest pockets begun/sealed/out and the hp at the deaths.
+
+## HANDOFF (fx-nether, Dec 10 12:50 PM)
+- IN FLIGHT: tests probe 48608043492, race 48608062956 (wip-fxn-rest2 db507e70). Judge deaths vs 6-7/8, stage reached, firings ('rest pocket: begun', 'heal pocket: sealed', 'rest over', 'out'); risk: rest stalls (cap while sealed), re-trigger loops.
+- Then: tunnel sealing (director's second item). READY waiting: #218, #264, #302?, #312 hog (Part of).
