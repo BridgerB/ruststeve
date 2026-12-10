@@ -1072,6 +1072,9 @@ pub struct Plan {
     /// last looked: the full pack's wait holds only for that (potions.md wall 28).
     #[serde(default)]
     pub drop_due: bool,
+    /// The tick of the last "no room to throw" note (#258), one a while.
+    #[serde(default)]
+    pub no_room_at: Option<u64>,
     /// The full pack's start and drop state whose wait (or its skip) is noted, once each.
     #[serde(default)]
     pub full_noted: Option<(u64, bool)>,
@@ -1469,6 +1472,7 @@ impl Plan {
             hut_done: false,
             full_since: None,
             drop_due: false,
+            no_room_at: None,
             full_noted: None,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
@@ -4380,7 +4384,29 @@ impl Plan {
         // <<< overland and stronghold
         // Wall 28 (potions.md): the full pack's wait in `nether_task` asks this, the drop the
         // rule would make, not the goals.toml list (which holds the bed's wool as junk).
-        self.drop_due = junk_slot_by(&w.inventory.slots, &junk, &rank).is_some();
+        // #258: a drop with no heading open to throw along lands at the feet and is picked up
+        // again 40 ticks later, so the pack never stays free: the full pack's wait must not be
+        // for such a drop (race 48484809811: 8 lanes of 1 bot sat idle 12,000 ticks in a shaft
+        // pocket, each pick-up clearing `full` and restarting the wait's clock).
+        let due = junk_slot_by(&w.inventory.slots, &junk, &rank).is_some();
+        let room = w
+            .player
+            .pos
+            .is_none_or(|p| toss::clear_heading(w, p).is_some());
+        self.drop_due = due && room;
+        if due
+            && !room
+            && self
+                .no_room_at
+                .is_none_or(|t| tick.saturating_sub(t) >= 400)
+        {
+            self.no_room_at = Some(tick);
+            self.note(
+                tick,
+                "full pack: the junk has no room to throw, tasks go on".to_owned(),
+                "no heading has the open cells to throw a stack clear; a drop at the feet is picked up again".to_owned(),
+            );
+        }
         // A click no reply came to, with the pack full of junk: window 0 asked for again, so the
         // drop below can go (overworld-leg wall 10: a craft's take into a full pack drew no
         // reply, the click stayed pending, and no junk was dropped for 1,600 ticks until the

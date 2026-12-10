@@ -298,6 +298,36 @@ mod tests {
         );
     }
 
+    /// #258 (race 48484809811): a full pack of junk in a shut pocket has no drop to wait for,
+    /// since a drop at the feet is picked up again; with a heading open the wait stays.
+    #[test]
+    fn a_full_pack_in_a_shut_pocket_does_not_wait_for_a_drop() {
+        let goals: crate::make::Goals =
+            toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+        let table = std::sync::Arc::new(crate::make::Table::new(&goals).unwrap());
+        let mut w = tunnel();
+        for slot in 9..=44 {
+            w.inventory.slots.insert(slot, (ItemKind::Andesite, 64));
+        }
+        w.session.server_ticks = 1_000;
+        let mut p = crate::Plan::with_table(crate::Aim::Race, std::sync::Arc::clone(&table));
+        p.equip(&w, 1_000);
+        assert!(p.drop_due, "the open tunnel has a drop due");
+        for x in 2..=4 {
+            set(&mut w, x, 64, 0, BlockKind::Stone);
+        }
+        let mut p = crate::Plan::with_table(crate::Aim::Race, table);
+        p.equip(&w, 1_000);
+        assert!(!p.drop_due);
+        assert!(
+            p.events
+                .iter()
+                .any(|e| e.what == "full pack: the junk has no room to throw, tasks go on"),
+            "{:?}",
+            p.events.iter().map(|e| e.what.clone()).collect::<Vec<_>>()
+        );
+    }
+
     #[test]
     fn only_drops_are_held() {
         assert!(is_drop(&Act::Click {
