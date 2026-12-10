@@ -109,3 +109,4 @@ issue-270-keep 59d8454b
 issue-173-explore-rock a308ac07
 issue-case-mobhurt 193f8b0d
 issue-nether-lava 71b4e1d0ed6197f914545d734f52f1400dbe8ecc
+issue-324-smelt 64b4befe
