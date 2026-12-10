@@ -547,6 +547,7 @@ impl Plan {
             craft::CraftFailure::StaleWindow
             | craft::CraftFailure::WrongResult
             | craft::CraftFailure::TooManyClicks
+            | craft::CraftFailure::NoRoom
             | craft::CraftFailure::Unopened => false,
         };
         let Task::Craft(c) = &self.task else {

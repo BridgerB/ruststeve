@@ -9407,11 +9407,16 @@ pub fn stone_over_keep(w: &World, rules: &make::SurvivalRules) -> i32 {
 /// The ledger's count of a table craft's steps spent waiting for its window's content
 /// (`Craft::content_waits`), empty when it waited none.
 fn content_waited(c: &Craft) -> String {
+    let freed = if c.frees == 0 {
+        String::new()
+    } else {
+        format!(", {} junk stacks dropped from the window for room", c.frees)
+    };
     if c.content_waits == 0 {
-        return String::new();
+        return freed;
     }
     format!(
-        ", waited {} steps for the window's content",
+        ", waited {} steps for the window's content{freed}",
         c.content_waits
     )
 }

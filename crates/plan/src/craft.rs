@@ -70,6 +70,9 @@ pub enum CraftFailure {
     Missing,
     /// The progress invariant: too many clicks for one run.
     TooManyClicks,
+    /// No slot free for what a shift-click would move (the result, a grid cell's stack) and no
+    /// junk stack to drop: the click would draw no reply and read as three misses.
+    NoRoom,
     /// No way to the table, or it would not open.
     Unopened,
 }
@@ -100,7 +103,28 @@ pub struct Craft {
     /// `container_set_content`), waited out rather than read as empty.
     #[serde(default)]
     pub content_waits: u32,
+    /// Junk stacks dropped from the window to make the room a shift-click needs (#257: a full
+    /// pack drew no reply to the take, three misses, "stuck").
+    #[serde(default)]
+    pub frees: u32,
 }
+
+/// Stacks dropped from the craft's own window when a shift-click has no room: kinds that are
+/// loose rubble in a mined pack, never what a plan builds with (cobblestone is not here). The
+/// recipe's own ingredients and result are skipped.
+const WINDOW_JUNK: [ItemKind; 11] = [
+    ItemKind::LeafLitter,
+    ItemKind::Granite,
+    ItemKind::Diorite,
+    ItemKind::Andesite,
+    ItemKind::Dirt,
+    ItemKind::Gravel,
+    ItemKind::Netherrack,
+    ItemKind::SoulSoil,
+    ItemKind::DripstoneBlock,
+    ItemKind::CobbledDeepslate,
+    ItemKind::Tuff,
+];
 
 /// The recipe's layout at the top left of a grid `side` cells wide (2: window 0, 3: a table):
 /// each grid slot (1 + row × side + column) and the items it accepts.
@@ -187,6 +211,7 @@ impl Craft {
             walk: None,
             opens: 0,
             content_waits: 0,
+            frees: 0,
         }
     }
 
@@ -222,6 +247,38 @@ impl Craft {
         match same.or(empty) {
             Some(s) => self.click(s, 0, 0),
             None => (None, CraftStatus::Failed(CraftFailure::Missing)),
+        }
+    }
+
+    /// Whether a shift-click of a stack of `kind` has somewhere to go: an empty store slot or a
+    /// stack of it with room. Without one the server moves nothing and draws no reply.
+    fn has_room(&self, w: &World, kind: ItemKind) -> bool {
+        let (_, _, store) = frame(self.table.is_some());
+        let max = data::generated::item_props::max_stack(kind);
+        store.into_iter().any(|s| match self.held(w, s) {
+            None => true,
+            Some((k, n)) => k == kind && n < max,
+        })
+    }
+
+    /// One junk stack dropped whole from the window (mode 4, button 1), the smallest first: the
+    /// room the next shift-click needs, taken in the window itself where the pickup of a thrown
+    /// stack is delayed. Failed `NoRoom` with no junk to drop.
+    fn free_a_slot(&mut self, w: &World, recipe: &Recipe) -> (Option<Act>, CraftStatus) {
+        let (_, _, store) = frame(self.table.is_some());
+        let own = |k: ItemKind| {
+            k == recipe.result || layout(recipe, 3).iter().any(|(_, set)| set.contains(&k))
+        };
+        let pick = store
+            .filter_map(|s| self.held(w, s).map(|(k, n)| (s, k, n)))
+            .filter(|(_, k, _)| WINDOW_JUNK.contains(k) && !own(*k))
+            .min_by_key(|(s, _, n)| (*n, *s));
+        match pick {
+            Some((slot, _, _)) => {
+                self.frees += 1;
+                self.click(slot, 1, 4)
+            }
+            None => (None, CraftStatus::Failed(CraftFailure::NoRoom)),
         }
     }
 
@@ -372,6 +429,11 @@ impl Craft {
                     return self.put_down(w);
                 }
                 if let Some(s) = grid.iter().find(|s| self.held(w, **s).is_some()) {
+                    if let Some((k, _)) = self.held(w, *s)
+                        && !self.has_room(w, k)
+                    {
+                        return self.free_a_slot(w, recipe);
+                    }
                     return self.click(*s, 0, 1);
                 }
                 self.stage = Stage::Place;
@@ -406,6 +468,9 @@ impl Craft {
             Stage::Verify { since } => {
                 let want = (recipe.result, i32::from(recipe.count));
                 if self.held(w, RESULT) == Some(want) {
+                    if !self.has_room(w, recipe.result) {
+                        return self.free_a_slot(w, recipe);
+                    }
                     self.stage = Stage::Take {
                         before: count(w, recipe.result),
                     };
@@ -503,5 +568,73 @@ mod tests {
                 mode: 0
             })
         );
+    }
+
+    // A full pack (#257, race 48644387320 lane 2): the result of one birch log sits in slot 0
+    /// and the log in grid slot 1, 36 main slots held. A shift-click moves nothing and draws no
+    /// reply, so three misses made it `StaleWindow`. The craft drops the smallest junk stack
+    /// from the window instead, then the click has room.
+    fn full_pack(junk: bool) -> World {
+        use protocol::S2c;
+        use protocol::slot::Slot;
+        use world::Event;
+        let mut w = World::new();
+        let mut slots = vec![Slot::Empty; 46];
+        slots[0] = Slot::item(ItemKind::BirchPlanks.id(), 4);
+        slots[1] = Slot::item(ItemKind::BirchLog.id(), 1);
+        for s in 9..=44 {
+            slots[s] = Slot::item(ItemKind::Cobblestone.id(), 64);
+        }
+        if junk {
+            slots[20] = Slot::item(ItemKind::Dirt.id(), 21);
+            slots[30] = Slot::item(ItemKind::Granite.id(), 3);
+        }
+        w.step(&Event::Packet(S2c::ContainerSetContent {
+            window: 0,
+            state_id: 1,
+            slots,
+            carried: None,
+        }));
+        w
+    }
+
+    #[test]
+    fn a_take_into_a_full_pack_drops_the_smallest_junk_stack() {
+        let w = full_pack(true);
+        let mut c = Craft::new(recipe("birch_planks"), 0);
+        c.stage = Stage::Verify { since: 0 };
+        let (_, act, status) = c.step(&w, 1);
+        assert_eq!(status, CraftStatus::Running);
+        assert_eq!(
+            act,
+            Some(Act::Click {
+                slot: 30,
+                button: 1,
+                mode: 4
+            })
+        );
+        assert_eq!(c.frees, 1);
+        // Settle, the log still in the grid: the same drop before the shift-click.
+        let mut c = Craft::new(recipe("birch_planks"), 0);
+        c.stage = Stage::Settle;
+        let (_, act, _) = c.step(&w, 1);
+        assert_eq!(
+            act,
+            Some(Act::Click {
+                slot: 30,
+                button: 1,
+                mode: 4
+            })
+        );
+    }
+
+    #[test]
+    fn a_full_pack_with_no_junk_fails_no_room_at_once() {
+        let w = full_pack(false);
+        let mut c = Craft::new(recipe("birch_planks"), 0);
+        c.stage = Stage::Verify { since: 0 };
+        let (_, act, status) = c.step(&w, 1);
+        assert_eq!(act, None);
+        assert_eq!(status, CraftStatus::Failed(CraftFailure::NoRoom));
     }
 }
