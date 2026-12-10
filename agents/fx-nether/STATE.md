@@ -384,3 +384,8 @@ READY TO MOVE
 - IN FLIGHT: CI 48547195451 on issue-nether-hog b15df047 (#312). On green: READY `<date> issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Closes #312`. If red: fix the test/config check (tests may assert the never_fight list).
 - Then: next nether issues: #221 piglin, #267 piglin (repro:pending), #229 wither skeleton; piglin deaths dominate the #312 case (5/8).
 - 6:13 AM: CI 48547195451 GREEN on b15df047. READY appended (Closes #312).
+- 6:15 AM: #221 'fortress: killed by piglin' (16 bots) BEFORE main exact prewall rs-l01-b11 (race 48222665856, fresh-633379869039161006) 8x1: race 48553871869.
+
+## HANDOFF (fx-nether, Dec 10 6:15 AM)
+- READY waiting: #218 seal, #264 vine, #302, #328 (merged), #312 hog (b15df047). Parked: issue-nether-full (#258 -> fx-ready).
+- IN FLIGHT: #221 BEFORE 48553871869. Read deaths by piglin (melee/arrow/spear), find the structural cause; piglin deaths were 5/8 in #312's case too (arrow 2, melee 3).
