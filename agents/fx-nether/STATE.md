@@ -319,3 +319,9 @@ READY TO MOVE
 - 6:45 PM: tests probe 48449194928: 203/204, only a_wall_two_high_ahead_holds_the_close_in_step failed (message cut by tail). Re-run for the panic: probe 48449892613. AFTER2 48449199071 still in flight.
 - 7:00 PM: wall test failed because no defend starts with an archer behind a wall ('explore'). Reworked a1bef4ee (wall rises after the defend began); tests probe 48451531241. Code unchanged since 5bece275 so AFTER2 48449199071 stays valid. IN FLIGHT: 48451531241, AFTER2 48449199071.
 - 7:15 PM: ledge_close_in tests GREEN 48451531241 (a1bef4ee, both). AFTER2 48449199071 in progress. NEXT: judge AFTER2 (lava k/8, 'close in held' count).
+- 7:50 PM: #328 AFTER2 48449199071 (5bece275, exact prewall 8x1): LAVA 3/8 -> 0/8, 8/8 alive at cap, 'close in held' fired 59x in 8/8 lanes. Merged main (wall 29 from #302 already there; kept 29 then 30), wall 30 judged, pushed issue-nether-lava 71b4e1d0; CI 48456933219. pr-nether-lava.md written. NEXT: when CI green append READY (Closes #328).
+
+## HANDOFF (fx-nether, Dec 9 7:50 PM)
+- READY waiting: #218 seal, #264 vine (and #302 if not yet merged; main already has wall 29). #270 waits on fx-ready keep.
+- IN FLIGHT: CI 48456933219 on issue-nether-lava 71b4e1d0 (#328). On green: READY line `<date> issue-nether-lava 71b4e1d0 48456933219 agents/fx-nether/pr-nether-lava.md Closes #328`.
+- Then: next nether issue without repro:pending (#313 spawner cap in stairs, #291, #259), verify case first (BEFORE on main exact prewall 8x1).
