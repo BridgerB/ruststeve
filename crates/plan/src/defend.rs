@@ -169,6 +169,9 @@ pub struct Defend {
     /// Ticks in a row a shooter's fight has had no way to its foe.
     #[serde(default)]
     pub no_way: u32,
+    /// The foe a "close in held" note was written for (#328): one note a foe.
+    #[serde(default)]
+    pub held_note_at: Option<i32>,
     /// The rods held, a blaze in touch was struck in this defend (wall 17, noted once).
     #[serde(default)]
     pub touch_after_rods: bool,
@@ -536,6 +539,23 @@ pub(crate) fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
         }
     }
     false
+}
+
+/// Whether a wall two blocks high stands in the cell 0.9 ahead along `yaw`: a step there is
+/// stopped, and the body slides along it (#328). Seen blocks only.
+fn walled_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
+    let rad = yaw.to_radians();
+    let cell = crate::path::feet_cell([
+        body.pos[0] - rad.sin() * 0.9,
+        body.pos[1],
+        body.pos[2] + rad.cos() * 0.9,
+    ]);
+    let solid = |c: crate::path::Cell| {
+        crate::cast::seen(w, c).is_some_and(|k| {
+            data::generated::shapes::collision(k) == Some(data::types::Collision::Full)
+        })
+    };
+    solid(cell) && solid((cell.0, cell.1 + 1, cell.2))
 }
 
 /// Whether a cell has a fall beside it: a neighbour column with no floor (seen, or never seen)
@@ -1369,6 +1389,7 @@ impl Defend {
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
+            held_note_at: None,
             touch_after_rods: false,
             touch_strikes: 0,
             sweeps_held: 0,
@@ -3030,7 +3051,30 @@ impl Defend {
                     if self.given_up {
                         return (face, None, DefendStatus::Done);
                     }
-                    if !safe {
+                    // A shooter out of straight reach (over `STRIKE_REACH` off the eye in
+                    // height) is not stepped toward: the straight step ends in a wall or a
+                    // drop and never gets there (#328: 20 ticks of forward against a basalt
+                    // wall slid a bot off its ledge, y 70 to lava at y 29).
+                    // A foe that bobs about the reach (a blaze at 2.9 to 3.1) flickers the
+                    // test, so a wall two high dead ahead holds the step too (#328, race
+                    // 48439094756 lane 0: the same slide at 3.0 over the eye).
+                    let walled = shooter && walled_ahead(w, &body, toward);
+                    let off_reach = shooter && (pos[1] - eye_y > STRIKE_REACH || walled);
+                    if off_reach && self.held_note_at != Some(self.foe) {
+                        self.held_note_at = Some(self.foe);
+                        self.notes.push(format!(
+                            "close in held: {:?} {} {:.1} over the eye, {} (defend)",
+                            self.kind,
+                            self.foe,
+                            pos[1] - eye_y,
+                            if walled {
+                                "a wall ahead"
+                            } else {
+                                "no straight step"
+                            }
+                        ));
+                    }
+                    if !safe || off_reach {
                         self.held_back += 1;
                         return (face, None, DefendStatus::Running);
                     }
