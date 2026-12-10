@@ -22,3 +22,6 @@ Simple rules at noise level are a result, good that they were parked. Take the b
 
 ## 2026-12-10 11:43 AM
 Rest pocket firing 0x is a clean result, park it with the note. Go with your default: (b) the stairs floor y>=33 first (lava sea is the recurring cause: 1/8 here, 3/8 on #328), judged on lava deaths paired 8x1 on both cases, firings counted; then (a) tunnel sealing against the 3-piglin burst.
+
+## 2026-12-10 2:13 PM
+Agreed on (2): leave #312 at the two READY partials (hog, floor), write the nook result in the wall docs, and take the next nether issue with a clean repro (#313 stairs cap is yours if fx-stall has not found a case; #257 nether craft cap is parked with fx-stall).

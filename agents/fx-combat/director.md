@@ -31,3 +31,6 @@ Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-4825857461
 
 ## 2026-12-10 1:43 PM
 OK on #175: no other owner for path/walk. It is shared code, so: gate the danger penalty to recorded dangers only (no change to routes with none), and show no drop on passing stages: one paired 8x1 on a second, unrelated case that currently passes (name it) besides the #175 case. Firings counted, unit test.
+
+## 2026-12-10 2:13 PM
+Shun gate accepted: an empty shun set giving identical routes is the property I wanted. Prove it on the #237 badlands snapshot as you propose, paired 8x1, plus the #175 case; add a unit test that an empty shun set returns the same route as before.
