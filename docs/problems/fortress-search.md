@@ -249,6 +249,13 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Test**: `a_vine_over_a_long_drop_is_never_hung_on` (crates/plan/tests/climb.rs).
 - **Judged** (#264's prewall case, exact, 8 lanes of 1 bot, cap 15,600): main 48308691157 (7 lanes with artifacts) against this branch, 01e4372a in race 48327648306 and 282eb0d3 (the note) in race 48344248293. Deaths in lava 3 of 7 to 0 of 8 and 0 of 8. "walk: no hold on a climb over a drop" in all 8 bots of 48344248293, 16 times. Past the bridge: the bots crossed the lava sea east to x 595 (48327648306 lane 5), 570, 459 and 378 (48344248293). Other deaths, not this stop: a hoglin (48327648306 lane 6, #312) and a piglin in a defend (48344248293 lane 7).
 
+### 30. Close in on a shooter out of straight reach: the step slid a bot off its ledge (#328)
+- **Read** (#328's prewall case, race 48256229448 `rs-l00-b06`, resumed exact on main 8159c177: race 48428556520, 8 lanes of 1 bot): 3 of 8 lanes died in lava (lanes 0, 4, 7), 5 ran to the cap in stairs. Lane 4 (no pickaxe) stood at (507, 70, -106) in the basalt deltas, in a trench with a basalt wall to its south, a skeleton 7.9 over the eye; its recording's controls (events 18539 to 18564) were `forward` and `jump` toward it for 20 ticks, and the body slid west along the wall off the ledge: y 70, 58, 54, then lava at y 29.
+- **Cause**: the defend's close-in step is taken whenever `safe_ahead` holds (a floor within `DROP_HELD` under the cell ahead, and here the cell ahead was the wall's own basalt), and a shooter whose foe is over `STRIKE_REACH` off the eye in height gives up only after `NO_WAY_TICKS` 20 ticks: the 20 ticks were spent walking into the wall, and a slide along it ended over the drop.
+- **Fix**: a shooter more than `STRIKE_REACH` off the eye in height is not stepped toward: the defend holds, facing it, until it gives the foe up; the ledger notes "close in held: <kind> <id> <n> over the eye, no straight step (defend)".
+- **Test**: `a_shooter_far_above_the_eye_is_held_not_stepped_toward` (crates/plan/tests/ledge_close_in.rs).
+- **Judged**: JUDGE.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 

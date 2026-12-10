@@ -3007,7 +3007,20 @@ impl Defend {
                     if self.given_up {
                         return (face, None, DefendStatus::Done);
                     }
-                    if !safe {
+                    // A shooter out of straight reach (over `STRIKE_REACH` off the eye in
+                    // height) is not stepped toward: the straight step ends in a wall or a
+                    // drop and never gets there (#328: 20 ticks of forward against a basalt
+                    // wall slid a bot off its ledge, y 70 to lava at y 29).
+                    let off_reach = shooter && pos[1] - eye_y > STRIKE_REACH;
+                    if off_reach && self.no_way == 1 {
+                        self.notes.push(format!(
+                            "close in held: {:?} {} {:.1} over the eye, no straight step (defend)",
+                            self.kind,
+                            self.foe,
+                            pos[1] - eye_y
+                        ));
+                    }
+                    if !safe || off_reach {
                         self.held_back += 1;
                         return (face, None, DefendStatus::Running);
                     }
