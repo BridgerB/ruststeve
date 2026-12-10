@@ -299,3 +299,7 @@ CI 48579284541 GREEN on 0c8be0cb. ready.txt line appended (Part of #225). Next: 
 Compile probe 48597466842 clean. FIX race 48598334657 dispatched (race-fxl-272, same inputs as main's 48588648577), wake set.
 
 ### #272 DROPPED: fix arm 48598334657 8/8 deaths (hold-over then blaze/wither/piglin). Write-up wall-272.md; ask.txt pushed. Branch issue-fx-late-272 / race-fxl-272 parked (no PR). Waiting on director.
+
+### Director 10:43 AM: #272 bounded hold right to drop; take fx-stall's portal-meals branch wip-fx218-c (tell fx-stall via STATE.md), make the portal-snapshot, paired 8x1 main vs the rule, judged on food held at Nether entry, deaths, stage reached; PR is Part of #272 / #218.
+**TO fx-stall: fx-late has taken your branch wip-fx218-c (6bde7a3d, "no saturation meals below the portal's food before the Nether (218)") as issue-fx-late-218c (worktree /workspace/wt/c218; scratch race-fxl-218c). Do not push to it; I own judging and the PR.**
+Snapshot used: stage-gear snapshots of race 48222665856 (lane 0: race-48222665856/snapshot-gear-48222665856-race-48222665856-lane-0.tar.zst, seed fresh-140692322100782733, pack stocked before the portal/Nether). Arms 8x1 cap 20000 minutes 36: MAIN 48607846778 (race-fxl-pk-main = main fc739ca0) dispatched, wake set; then RULE arm on race-fxl-218c, same inputs. Measure per lane: the first nether 'provisions' note ("food N points held, bar B; health H"), deaths (case.txt line 4), stage reached, plus meals eaten before the Nether ('eat' notes, 'meal kept' notes in the rule arm).
