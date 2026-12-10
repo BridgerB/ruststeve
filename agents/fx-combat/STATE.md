@@ -421,3 +421,6 @@ Setup done on cloud. BASE race 48415979376 (main bbb945e5, #176 case) still in p
 
 ## HANDOFF (fx-combat, Dec 9, ~4:50 PM, cloud)
 Director 4:43 PM: next #327 (killed by zombie at log; seed mountain-portal, spawn start), then #326 (zombie_villager at gear). Step 1 reproduce: race 48433218691 on main c8f3590a, 4 lanes x 2 bots, start spawn, cap 12960, minutes 31. Read zombie deaths at log k/8. If 0/8: comment non-repro, keep open, move to #326. If >0: read cases, fix with unit test + ledger note, prove before/after on the same case.
+
+## HANDOFF (fx-combat, Dec 9, ~5:35 PM, cloud)
+#327: race 48433218691 on main c8f3590a = 0/8 zombie, 0 deaths; non-repro commented, issue left open (repro:pending). Now #326 (zombie_villager at gear): repro race 48440718991 on main, beached-wreck, exact prewall snapshot of rs-l05-b01 (race-48256229448 lane 5), 4 lanes x 2 bots, cap 15600. Next: read zombie_villager deaths k/8. 0/8: comment, keep open, ask director for next. >0: read case rs-l05-b01 in batches-48256229448 (swim/craft task at the end), fix + unit test + ledger note, prove before/after on the same snapshot.
