@@ -1158,6 +1158,7 @@ pub struct Plan {
     #[serde(default)]
     pub reserve: reserve::ReserveState,
     /// #258: the tick an idle bot last said why.
+    #[serde(default)]
     pub idle_noted: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
