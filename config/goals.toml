@@ -823,6 +823,10 @@ restock_to = 120
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
 threat_hold_ticks = 1200
+# fx-late (#225): while an angry one stays within threat_near blocks the pocket holds this much
+# longer (race 48389611030 lane 6: released with it parked 7.5 off, killed in the open 1,240 ticks on).
+threat_rehold_ticks = 6000
+threat_near = 16.0
 base_retry_ticks = 6000
 calm_range = 16.0
 # <<< pearls

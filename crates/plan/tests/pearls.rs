@@ -613,7 +613,7 @@ fn an_angry_enderman_before_the_burrow_gets_a_capped_pocket() {
     enderman(
         &mut w,
         54,
-        [f64::from(B[0]) + 10.5, f64::from(B[1]), 8.5],
+        [f64::from(B[0]) + 20.5, f64::from(B[1]), 8.5],
         true,
     );
     w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
@@ -634,6 +634,48 @@ fn an_angry_enderman_before_the_burrow_gets_a_capped_pocket() {
     assert_eq!(c.pitch, Some(plan::endermen::EYES_DOWN));
     // The hold's cap passed: the hunt goes on (a site looked for).
     w.ticks = 100 + 1200 + 1;
+    p.step(&w);
+    assert!(
+        p.pearls.burrow.is_some() || notes(&p).iter().any(|x| x.starts_with("no burrow site")),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+/// fx-late (#225): an angry one parked within 16 keeps the pocket past the first hold (race
+/// 48389611030 lane 6: released with it 7.5 off, the base ran in the open, dead); it ends at the
+/// longer cap, and every re-hold is noted.
+#[test]
+fn a_parked_angry_enderman_within_16_keeps_the_pocket_longer() {
+    let mut w = floor_world(B);
+    enderman(
+        &mut w,
+        54,
+        [f64::from(B[0]) + 7.5, f64::from(B[1]), 8.5],
+        true,
+    );
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.ender.left = true;
+    p.ender.phase = plan::endermen::EnderPhase::Hunt;
+    p.base.over = true;
+    p.pearls.at_hunt_point = true;
+    w.ticks = 100;
+    p.step(&w);
+    // Past the first hold: still the pocket, the re-hold noted once.
+    w.ticks = 100 + 1200;
+    let c = p.step(&w);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|x| x.starts_with("pocket held again: enderman 54")),
+        "{n:?}"
+    );
+    assert_eq!(c.pitch, Some(plan::endermen::EYES_DOWN));
+    assert!(p.pearls.burrow.is_none(), "{n:?}");
+    // The longer cap passed: the hunt goes on.
+    w.ticks = 100 + 1200 + 6000 + 1;
     p.step(&w);
     assert!(
         p.pearls.burrow.is_some() || notes(&p).iter().any(|x| x.starts_with("no burrow site")),

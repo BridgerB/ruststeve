@@ -93,6 +93,9 @@ pub struct PearlRules {
     pub restock_below: i32,
     pub restock_to: i32,
     pub threat_hold_ticks: u64,
+    /// fx-late (#225): extra pocket ticks while an angry one stays within `threat_near`.
+    pub threat_rehold_ticks: u64,
+    pub threat_near: f64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
 }
@@ -148,6 +151,8 @@ impl Default for PearlRules {
             restock_below: 60,
             restock_to: 120,
             threat_hold_ticks: 1200,
+            threat_rehold_ticks: 6000,
+            threat_near: 16.0,
             base_retry_ticks: 6000,
             calm_range: 16.0,
         }
@@ -1317,7 +1322,24 @@ impl Plan {
             // Else issue 17's pocket where it stands, for `threat_hold_ticks` at most: anger
             // with a target lasts, and P4's closed loop held a pocket to the cap.
             let since = *self.pearls.threat_since.get_or_insert(tick);
-            if tick.saturating_sub(since) < r.threat_hold_ticks {
+            // fx-late (#225): one parked angry within `threat_near` keeps the pocket longer (race
+            // 48389611030 lane 6: the hold ended with it 7.5 off, the base ran in the open, dead).
+            let near = angry.iter().any(|a| a.dist <= r.threat_near);
+            let hold = r.threat_hold_ticks + if near { r.threat_rehold_ticks } else { 0 };
+            if near && tick == since + r.threat_hold_ticks {
+                self.note(
+                    tick,
+                    format!(
+                        "pocket held again: enderman {} angry within {}",
+                        angry[0].id, r.threat_near
+                    ),
+                    format!(
+                        "{:.1} off after {} ticks; up to {} more",
+                        angry[0].dist, r.threat_hold_ticks, r.threat_rehold_ticks
+                    ),
+                );
+            }
+            if tick.saturating_sub(since) < hold {
                 self.cut_task(tick, "pocket");
                 if since == tick {
                     self.note(
@@ -1332,14 +1354,11 @@ impl Plan {
                 self.pocket_step(w, tick);
                 return Some(look(w.player.yaw.into(), EYES_DOWN));
             }
-            if since + r.threat_hold_ticks == tick {
+            if since + hold == tick {
                 self.note(
                     tick,
                     "pocket hold over: the hunt goes on".to_owned(),
-                    format!(
-                        "{} ticks with enderman {} angry",
-                        r.threat_hold_ticks, angry[0].id
-                    ),
+                    format!("{} ticks with enderman {} angry", hold, angry[0].id),
                 );
             }
         } else if angry.is_empty() {
