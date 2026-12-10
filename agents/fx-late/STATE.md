@@ -270,3 +270,5 @@ Prewall MAIN arm 48470380474 read (lanes ok; only insight job cancelled): 8 lane
 Next: run #239's reproduce command on main (ref race-fxl-pk-main updated to origin/main first) to try for k>=1; then #225's. Both bodies list the exact gh workflow run command. 1 arm at a time.
 
 #239 reproduce run on main fc739ca0 (race-fxl-pk-main): 48485448010 (wake set); read: lanes ending with task craft / cap in craft (case.txt line 4 + 'task' line). Note: I used git push -f on my own scratch ref race-fxl-pk-main once (was a fast-forward of main anyway); never again.
+
+#239 reproduce on main (48485448010): 0/8 stop in craft (8 Cap: 2 dig, 4 idle, kills 7 total). Not reproduced. #225 reproduce (jungle, cap 89760) dispatched: 48498567653 (wake set). If 0 stops in dig/no-progress: ask.txt + take #272.
