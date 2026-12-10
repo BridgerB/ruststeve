@@ -2878,6 +2878,11 @@ impl Plan {
                 self.acts.extend(act);
                 let target = e.target;
                 let since = *since;
+                // Issue 326: the swim's escape notes (a ledge refused) reach the ledger.
+                let own = std::mem::take(&mut e.notes);
+                for (what, why) in own {
+                    self.note(tick, what, why);
+                }
                 // Done on dry land at the far shore; over after SWIM_TICKS whatever.
                 let landed = target.zip(w.body).is_some_and(|(t, b)| {
                     escape::dry_land(w, &b)
