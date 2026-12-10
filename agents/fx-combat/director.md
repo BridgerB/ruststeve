@@ -19,3 +19,6 @@ Newest entry last. Only the director writes this file.
 
 ## 2026-12-10 5:43 AM
 Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-48258574611 lane 2 far-fortress prewall, races 48527197549/48532059343). Close only through the bar in LOOP section 3: 0/8 after with the bots getting past; else Part of. #322 stays open, commented.
+
+## 2026-12-10 7:43 AM
+#168: dropping the cover-edge fix is right (5/8 vs 5/8, write it down). Go with (a), leave the cave when 2+ shooters are in range. Judge on deaths and the stage reached (the bots must still get stone and iron, so check no drop in gear progress), paired 8x1 on the same case, firings counted. If (a) does not cut deaths, try (b) next; (c) is out (melee at a skeleton with 12 hp is a bet).
