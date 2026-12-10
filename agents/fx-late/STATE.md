@@ -266,3 +266,5 @@ Using snapshot-prewall-rs-l06-b00-48389611030-race-48389611030-lane-6.tar.zst (i
 Prewall MAIN arm 48470380474 read (lanes ok; only insight job cancelled): 8 lanes, all Cap, 0 deaths, kills 6, 'angry with no burrow' 0, hold-over 0, parked 0 (site given up in lanes 5,6 only). FIX arm 48475193960 dispatched on cbb603c8 (wake set).
 
 ### PARKED (Dec 9 ~10 PM): prewall FIX arm 48475193960: 8 lanes, 0 deaths, kills 8, 'pocket held again' 0 (site given up in 6 lanes, never with an angry one near). Per director 9:13 PM rule: branch issue-fx-late-parked parked, written up in agents/fx-late/parked-wall.md. Next: next open late-stage issue with a reproducing case: #239 (bot stops at pearls_6: cap in craft; mine earlier #262 merged Part?) or #225 (no progress in dig).
+
+Next: run #239's reproduce command on main (ref race-fxl-pk-main updated to origin/main first) to try for k>=1; then #225's. Both bodies list the exact gh workflow run command. 1 arm at a time.
