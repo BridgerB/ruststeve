@@ -262,3 +262,5 @@ Main arm 48450912837 (4 lanes): kills 0,0,1,3 = 4; no pocket/hold-over/parked ev
 
 ### Director 9:13 PM: one more paired arm only, 8 lanes x1, from snapshot of 48389611030 lane 6 nearest before 33860; fires + deaths not up => READY Part of #225; else park branch (write in STATE + docs) and take next open late-stage issue with a reproducing case.
 Using snapshot-prewall-rs-l06-b00-48389611030-race-48389611030-lane-6.tar.zst (input: race-48389611030/<that name>), cap 12000, minutes 90, seed fresh-750288815391592359. MAIN arm 48470380474 (race-fxl-pk-main) dispatched (wake set). Then FIX arm on issue-fx-late-parked (same inputs), one at a time. Count: kills, deaths (case.txt line 4), 'pocket held again', 'pocket hold over', 'angry with no burrow', 'parked: the mouth'.
+
+Prewall MAIN arm 48470380474 read (lanes ok; only insight job cancelled): 8 lanes, all Cap, 0 deaths, kills 6, 'angry with no burrow' 0, hold-over 0, parked 0 (site given up in lanes 5,6 only). FIX arm 48475193960 dispatched on cbb603c8 (wake set).
