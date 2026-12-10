@@ -30,7 +30,7 @@ fn put(w: &mut World, slot: i32, item: ItemKind, n: i32) {
 /// 36 main slots, each a different kind; `granite` among them in slot 20 when asked.
 fn full(with_granite: bool) -> World {
     let kinds = [
-        ItemKind::Andesite,
+        ItemKind::Stone,
         ItemKind::Dirt,
         ItemKind::Cobblestone,
         ItemKind::CookedBeef,
