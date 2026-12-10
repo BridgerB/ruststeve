@@ -260,6 +260,12 @@ pub struct Defend {
     pub dig_in: Option<crate::dig_in::DigIn>,
     #[serde(default)]
     pub dig_in_failed: bool,
+    /// #168: a deeper cover looked for once from a cell at the edge of the shooters' sight, and
+    /// how many were walked to.
+    #[serde(default)]
+    pub cover_edge_tried: bool,
+    #[serde(default)]
+    pub cover_edges: u32,
     #[serde(default)]
     pub dug_in_ticks: u32,
     #[serde(default)]
@@ -1414,6 +1420,8 @@ impl Defend {
             guard_yaw: None,
             dig_in: None,
             dig_in_failed: false,
+            cover_edge_tried: false,
+            cover_edges: 0,
             dug_in_ticks: 0,
             swarm_noted: false,
             let_come: 0,
@@ -1449,8 +1457,37 @@ impl Defend {
     ) -> Option<(Controls, Option<Act>, DefendStatus)> {
         let still = Controls::default();
         let eyes = crate::cover::shooters(w);
+        // #168: cover that holds when a shooter steps a block (`cover::stepped_eyes`).
+        let wide = crate::cover::stepped_eyes(w, &eyes);
         let feet = crate::path::feet_cell(body.pos);
-        if !crate::cover::seen_body(w, &eyes, body.pos) {
+        let hidden = !crate::cover::seen_body(w, &eyes, body.pos);
+        let deep = !crate::cover::seen_body(w, &wide, body.pos);
+        let deeper = if hidden && !deep && self.cover.is_none() && !self.cover_edge_tried {
+            self.cover_edge_tried = true;
+            crate::cover::cover_cells(w, &wide)
+                .into_iter()
+                .find(|c| !self.cover_tried.contains(c) && !edge(w, *c))
+        } else {
+            None
+        };
+        if let Some(c) = deeper {
+            let mut walk = crate::walk::Walk::new(
+                c,
+                crate::path::Goal::Block { pos: c },
+                crate::walk::Arrive::Goal,
+                tick,
+            );
+            if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
+                self.cover_edges += 1;
+                self.notes.push(format!(
+                    "cover: edge of sight at {feet:?}, deeper cover at {c:?} ({} in the run): {} shooters",
+                    self.cover_edges,
+                    eyes.len()
+                ));
+                self.cover = Some(walk);
+            }
+        }
+        if hidden && self.cover.is_none() {
             if near {
                 return None;
             }

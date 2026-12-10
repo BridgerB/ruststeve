@@ -61,6 +61,37 @@ pub fn shooters(w: &World) -> Vec<[f64; 3]> {
         .collect()
 }
 
+/// Blocks a shooter is taken to step either way on the plane before it shoots again (#168): a
+/// skeleton strafes and walks to regain its line, so a cell hidden from where it stands this tick
+/// but in view a block along is no cover. Race 48527197549 lane 3: five covers in one tick at the
+/// edge of two skeletons' sight, 12.6 health to 0.4 in 120 ticks.
+pub const SHOOTER_STEP: f64 = 1.5;
+
+/// `eyes` and, for each, the four eyes a step of `SHOOTER_STEP` along x or z away (those inside
+/// a solid cell left out): cover from all of them holds when the shooter moves.
+pub fn stepped_eyes(w: &World, eyes: &[[f64; 3]]) -> Vec<[f64; 3]> {
+    let mut out = eyes.to_vec();
+    for e in eyes {
+        for (dx, dz) in [
+            (SHOOTER_STEP, 0.0),
+            (-SHOOTER_STEP, 0.0),
+            (0.0, SHOOTER_STEP),
+            (0.0, -SHOOTER_STEP),
+        ] {
+            let p = [e[0] + dx, e[1], e[2] + dz];
+            let c = (
+                p[0].floor() as i32,
+                p[1].floor() as i32,
+                p[2].floor() as i32,
+            );
+            if open(w, c) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
 /// The eye of a body whose feet stand in `c`.
 pub fn eye_at(c: Cell) -> [f64; 3] {
     [

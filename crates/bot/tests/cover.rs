@@ -182,3 +182,30 @@ fn a_cell_beside_a_drop_is_no_cover() {
     // On the ground: no drop anywhere.
     assert!(!plan::cover::beside_drop(&mut cells, (5, 64, 5)));
 }
+
+/// #168: the eyes a shooter may step to (`stepped_eyes`): the eye itself and one a step either way
+/// along x or z, none inside a solid cell; the cells hidden from all of them are hidden from the
+/// eye alone, and a cell at the wall's end that the eye alone does not see is dropped.
+#[test]
+fn cover_holds_when_the_shooter_steps_a_block() {
+    let w = walled();
+    // East of the wall, 1.5 from it: the step west is the wall's own cell (x 3), left out.
+    let eye = [4.5, 65.2, 0.5];
+    let wide = plan::cover::stepped_eyes(&w, &[eye]);
+    assert_eq!(wide.len(), 4, "the eye and three open steps: {wide:?}");
+    assert!(wide.contains(&eye));
+    assert!(!wide.contains(&[3.0, 65.2, 0.5]), "inside the wall");
+    // The wall runs z -3 to 3: a shooter at z 3.5 sees the cell (2, 64, 5) past its end only
+    // after a step; the robust cells are a subset of the plain ones.
+    let plain = plan::cover::cover_cells(&w, &[[6.5, 65.2, 4.5]]);
+    let robust = plan::cover::cover_cells(&w, &plan::cover::stepped_eyes(&w, &[[6.5, 65.2, 4.5]]));
+    for c in &robust {
+        assert!(plain.contains(c), "{c:?} is cover only for the exact eye");
+    }
+    assert!(
+        robust.len() < plain.len(),
+        "a step uncovers cells: {} of {}",
+        robust.len(),
+        plain.len()
+    );
+}
