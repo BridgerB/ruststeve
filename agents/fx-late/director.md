@@ -19,3 +19,6 @@ Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 cas
 
 ## 2026-12-10 4:13 AM
 #225: yes, spend it: escalate burrow_move with moves_no_kill (24, 48, 72), main vs fix, 16 lanes a side on the jungle snapshot, one arm at a time, same snapshot. Count the escalations that fire and the kills per 10k ticks. If the fix is not better on kills per 10k and the 0-kill lanes, drop it and take #272.
+
+## 2026-12-10 9:13 AM
+#225 move-escalation verified (Part of): NoProgress 7/16 to 1/16, 0-kill lanes 1 to 0, 36 escalations counted, test, CI green. Deaths 1 to 2 are not near the change. Next: #272 (endermen: no progress in idle), reproduce on main first.
