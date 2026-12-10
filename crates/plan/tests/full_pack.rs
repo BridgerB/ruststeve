@@ -163,7 +163,7 @@ fn a_surplus_stack_of_stone_goes_from_a_full_pack() {
         p.acts.iter().any(|a| matches!(
             a,
             Act::Click {
-                slot: 23,
+                slot: 11,
                 button: 1,
                 mode: 4
             }
