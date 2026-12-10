@@ -1363,7 +1363,7 @@ pub struct Plan {
     // <<< beds (79)
     /// Acts made this tick, for the shell (`take_acts`).
     #[serde(skip)]
-    acts: Vec<world::Act>,
+    pub acts: Vec<world::Act>,
     /// fx-gear (#207): a junk drop's click held one tick for its look (`toss`).
     #[serde(default)]
     pub toss: Option<toss::Held>,
