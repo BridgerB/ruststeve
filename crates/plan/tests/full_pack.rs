@@ -114,3 +114,36 @@ fn with_no_cheap_leftover_nothing_is_thrown_away() {
     assert!(p.sacrifice_slot(&w, 100).is_none());
     assert!(p.acts.is_empty());
 }
+
+/// A birch log on the cursor with the pack full (lane 2 of race 48557168811): it swaps with the
+/// first leftover's slot, then the leftover on the cursor is thrown out of the window.
+#[test]
+fn a_stack_on_the_cursor_swaps_into_a_leftover_slot_and_the_leftover_goes() {
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut w = full(true);
+    w.step(&Event::Packet(S2c::SetCursorItem {
+        item: Slot::Item {
+            item: ItemKind::BirchLog.id(),
+            count: 1,
+            wear: Wear {
+                damage: None,
+                max_damage: None,
+            },
+        },
+    }));
+    assert!(w.inventory.carried.is_some());
+    let t = p.sacrifice_slot(&w, 100);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?}");
+    assert!(
+        p.acts.iter().any(|a| matches!(
+            a,
+            Act::Click {
+                slot: 20,
+                button: 0,
+                mode: 0
+            }
+        )),
+        "{:?}",
+        p.acts
+    );
+}

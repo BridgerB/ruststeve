@@ -4514,6 +4514,38 @@ impl Plan {
     /// whole stack (#321 family). `None` with none of them held.
     pub fn sacrifice_slot(&mut self, w: &World, tick: u64) -> Option<Task> {
         let kinds = self.table.as_ref()?.survival.slot_sacrifice.clone();
+        // A stack on the cursor (a craft's log with no slot to go back to: race 48557168811 lane
+        // 2): a leftover on the cursor is thrown out of the window; any other stack swaps with the
+        // first leftover's slot, and the leftover now on the cursor goes next.
+        if let Some((held, _)) = w.inventory.carried {
+            let slot = if kinds.contains(&held) {
+                OUTSIDE
+            } else {
+                kinds.iter().find_map(|k| {
+                    w.inventory
+                        .slots
+                        .iter()
+                        .find(|(s, (h, _))| (9..=44).contains(*s) && h == k)
+                        .map(|(s, _)| *s)
+                })?
+            };
+            self.equip_at = tick + EQUIP_TICKS;
+            self.acts.push(world::Act::Click {
+                slot,
+                button: 0,
+                mode: 0,
+            });
+            self.note(
+                tick,
+                if slot == OUTSIDE {
+                    format!("a main slot freed: drop {held:?} from the cursor")
+                } else {
+                    format!("a main slot freed: {held:?} swapped with the leftover in slot {slot}")
+                },
+                "no main slot free, a stack on the cursor, a craft waits".to_owned(),
+            );
+            return Some(Task::Idle);
+        }
         let (slot, kind, n) = kinds.iter().find_map(|k| {
             w.inventory
                 .slots
@@ -4588,7 +4620,6 @@ impl Plan {
             && tick.saturating_sub(since) >= FULL_SACRIFICE_TICKS
             && w.window.is_none()
             && w.click.is_none()
-            && w.inventory.carried.is_none()
             && tick >= self.equip_at
             && let Some(t) = self.sacrifice_slot(w, tick)
         {
