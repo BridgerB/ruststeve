@@ -1,2 +1,3 @@
 Dec 09  4:23 PM fx-combat: #176 not reproduced on main bbb945e5 (race 48415979376, 0/8 drowned; commented, left open). No item in flight: next item?
 Dec 09  7:25 PM fx-combat: #326 not fixed: dig-in skip made it worse (4/4 dead vs 2/4); real cause looks like the uncut night swim (lib.rs ~3444) landing in a mob crowd; zombie_villager did not reproduce 0/8. Go ahead with a swim-landing fix on that evidence, or next item?
+Dec 10 12:21 AM fx-combat: #259 area refusal fires (20x) but 0/4 past the stop: the case is a bot with NO PICKAXE at y 42-54 hand-digging toward logs under a lake. Ship the refusal as Part of #259 (needs CI), or build a pillar/swim-up climb for pickaxe-less bots (larger)? Default if no answer: I start the climb design next, then #327.
