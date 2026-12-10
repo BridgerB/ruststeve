@@ -147,3 +147,32 @@ fn a_stack_on_the_cursor_swaps_into_a_leftover_slot_and_the_leftover_goes() {
         p.acts
     );
 }
+
+/// 301 cobblestone in five slots and no leftover kind: the smallest stack goes (a full stack's
+/// worth stays beside it); 40 cobblestone alone is kept.
+#[test]
+fn a_surplus_stack_of_stone_goes_from_a_full_pack() {
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut w = full(false);
+    put(&mut w, 21, ItemKind::Cobblestone, 64);
+    put(&mut w, 22, ItemKind::Cobblestone, 64);
+    put(&mut w, 23, ItemKind::Cobblestone, 13); // with slot 11's 3: 144 held
+    let t = p.sacrifice_slot(&w, 100);
+    assert!(matches!(t, Some(Task::Idle)), "{t:?}");
+    assert!(
+        p.acts.iter().any(|a| matches!(
+            a,
+            Act::Click {
+                slot: 23,
+                button: 1,
+                mode: 4
+            }
+        )),
+        "{:?}",
+        p.acts
+    );
+    let mut q = Plan::with_table(Aim::Race, table());
+    let mut w2 = full(false);
+    put(&mut w2, 11, ItemKind::Cobblestone, 40);
+    assert!(q.sacrifice_slot(&w2, 100).is_none());
+}

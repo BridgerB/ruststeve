@@ -334,6 +334,9 @@ const FULL_WAIT_TICKS: u64 = 200;
 /// `slot_sacrifice` is thrown away: two waits (a craft into a full pack fails three clicks
 /// running, StaleWindow, and begins again).
 const FULL_SACRIFICE_TICKS: u64 = 2 * FULL_WAIT_TICKS;
+/// Items of a `surplus_stacks` kind that stay held when one of its stacks is thrown from a full
+/// pack: a full stack (stone tools, stairs' floors and bridges are counted in tens).
+const SURPLUS_STACK: i32 = 64;
 // >>> overland and stronghold (Q4)
 /// A throw's walk point (`eyes_way`, read from the feet each call) that moved more than this is
 /// a new target for the overland: a quarter of the shortest leg (`[overland] leg_min` 64), so a
@@ -4546,13 +4549,30 @@ impl Plan {
             );
             return Some(Task::Idle);
         }
-        let (slot, kind, n) = kinds.iter().find_map(|k| {
-            w.inventory
-                .slots
-                .iter()
-                .find(|(s, (h, _))| (9..=44).contains(*s) && h == k)
-                .map(|(s, (h, n))| (*s, *h, *n))
-        })?;
+        let surplus = self.table.as_ref()?.survival.surplus_stacks.clone();
+        let (slot, kind, n) = kinds
+            .iter()
+            .find_map(|k| {
+                w.inventory
+                    .slots
+                    .iter()
+                    .find(|(s, (h, _))| (9..=44).contains(*s) && h == k)
+                    .map(|(s, (h, n))| (*s, *h, *n))
+            })
+            .or_else(|| {
+                // The smallest stack of a surplus kind with a stack's worth held beside it.
+                surplus
+                    .iter()
+                    .flat_map(|k| {
+                        w.inventory
+                            .slots
+                            .iter()
+                            .filter(move |(s, (h, _))| (9..=44).contains(*s) && h == k)
+                            .map(|(s, (h, n))| (*s, *h, *n))
+                    })
+                    .filter(|(_, k, n)| craft::count(w, *k) - n >= SURPLUS_STACK)
+                    .min_by_key(|(_, _, n)| *n)
+            })?;
         self.equip_at = tick + EQUIP_TICKS;
         self.dropped = Some((kind, -(craft::count(w, kind) - n).max(0) - 1, tick));
         self.junk_dropped(kind, (craft::count(w, kind) - n).max(0), tick);
