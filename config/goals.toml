@@ -415,6 +415,12 @@ hungry_below = 14
 # health took 5 raw porkchops, and the bot arrived with about 8. 48 is 16 raw beef or porkchop.
 # The `ready` stage's own bar stays 32 (world::stage::READY_FOOD).
 food_reserve = 48
+# Hunger points of safe food a meal taken only for saturation (food bar already 18 or over, so
+# health comes back by itself) leaves in the pack (#218, race 48222665856 lane 0: at the blaze
+# spawner the bot ate 9 cooked meals over 3,400 ticks at food 19 and 20, between fireballs, and
+# was left with none at 4.58 health and food 17, where nothing heals). 24 is three cooked
+# porkchops (8 each): the last meals are kept for a food bar under 18, where a meal is needed.
+heal_eat_floor = 24
 # Never eaten: what poisons or makes hungry, what teleports, a random effect, and golden apples
 # (worth more than food) (clojurecraft's eat/unsafe).
 unsafe_foods = ["rotten_flesh", "spider_eye", "pufferfish", "poisonous_potato", "chicken", "chorus_fruit", "suspicious_stew", "golden_apple", "enchanted_golden_apple"]
