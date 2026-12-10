@@ -330,6 +330,10 @@ const REPICKUP_JUMP: i32 = 4;
 /// Ticks a full pack holds tasks back while its junk is dropped: three drops at `EQUIP_TICKS`
 /// and their resyncs, with room (overworld-leg wall 10).
 const FULL_WAIT_TICKS: u64 = 200;
+/// Ticks a full pack that the keep rule drops nothing from waits before a stack of
+/// `slot_sacrifice` is thrown away: two waits (a craft into a full pack fails three clicks
+/// running, StaleWindow, and begins again).
+const FULL_SACRIFICE_TICKS: u64 = 2 * FULL_WAIT_TICKS;
 // >>> overland and stronghold (Q4)
 /// A throw's walk point (`eyes_way`, read from the feet each call) that moved more than this is
 /// a new target for the overland: a quarter of the shortest leg (`[overland] leg_min` 64), so a
@@ -4506,6 +4510,33 @@ impl Plan {
         }
     }
 
+    /// A main stack thrown away from a full pack: the first `slot_sacrifice` kind held, its
+    /// whole stack (#321 family). `None` with none of them held.
+    pub fn sacrifice_slot(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let kinds = self.table.as_ref()?.survival.slot_sacrifice.clone();
+        let (slot, kind, n) = kinds.iter().find_map(|k| {
+            w.inventory
+                .slots
+                .iter()
+                .find(|(s, (h, _))| (9..=44).contains(*s) && h == k)
+                .map(|(s, (h, n))| (*s, *h, *n))
+        })?;
+        self.equip_at = tick + EQUIP_TICKS;
+        self.dropped = Some((kind, -(craft::count(w, kind) - n).max(0) - 1, tick));
+        self.junk_dropped(kind, (craft::count(w, kind) - n).max(0), tick);
+        self.acts.push(world::Act::Click {
+            slot,
+            button: 1,
+            mode: 4,
+        });
+        self.note(
+            tick,
+            format!("a main slot freed: drop {kind:?} from slot {slot}"),
+            "no main slot free, nothing the keep rule drops, a craft waits".to_owned(),
+        );
+        Some(Task::Idle)
+    }
+
     /// Issue 15c's aim: met in the Nether. A portal seen (or the one this bot lit) is walked into
     /// and stood in until the dimension changes; with none, the portal row casts one.
     fn nether_task(&mut self, w: &World, origin: [f64; 3], tick: u64) -> Task {
@@ -4548,6 +4579,20 @@ impl Plan {
                 )
             };
             self.note(tick, what.to_owned(), why);
+        }
+        // #321 family: a pack full of stacks the keep rule finds needed drops one of the plan's
+        // cheap leftovers (`slot_sacrifice`) after `FULL_SACRIFICE_TICKS`, so the next craft has a
+        // slot (race 48548655082: 7 of 8 lanes stuck on 'craft birch_planks').
+        if full
+            && !self.drop_due
+            && tick.saturating_sub(since) >= FULL_SACRIFICE_TICKS
+            && w.window.is_none()
+            && w.click.is_none()
+            && w.inventory.carried.is_none()
+            && tick >= self.equip_at
+            && let Some(t) = self.sacrifice_slot(w, tick)
+        {
+            return t;
         }
         if full
             && tick.saturating_sub(since) < FULL_WAIT_TICKS
