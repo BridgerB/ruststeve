@@ -284,3 +284,6 @@ On cc-cloud now; clones made. CI 48412749687 (issue-270-keep 59d8454b) was still
 
 ## HANDOFF (fx-ready, Dec 9 cloud turn 2)
 CI 48412749687 green. #270 (issue-270-keep 59d8454b) is in ready.txt with pr-270-keep.md. Nothing in flight. NEXT: wait for the director; if sent back, fix on issue-270-keep. Optional: #218 needs an earlier snapshot for a Nether-hold race; #218's health-4.58-at-spawner wall is a separate item.
+
+## HANDOFF (fx-ready, Dec 9 ~5:20 PM, #324)
+Director item: #324 (ready: no progress in smelt), then #323 (cap in hunt). Step 1 (reproduce on main, 8 bots): race 48437840973 dispatched on main (beached-wreck, snapshot-prewall-rs-l05-b02 lane-5, exact, 8x1, cap 15600); wake-after armed. NEXT: read k/8 stops at smelt from the release's cases/ledgers (node script in /workspace/scratch); if k>=1, read the ledger of a stopped bot, name the cause, fix in worktree /workspace/wt/issue-324-smelt (branch from main), unit test + ledger note, push wip ref, paired arm, then CI, READY line. If k=0, try the shore case (race-48258574611 snapshot-prewall-rs-l07-b01-...lane-7) and far-fortress. Then #323.
