@@ -295,10 +295,10 @@ impl Plan {
     /// The nook against a piglin pack, in the Nether: begun when `PACK_SIZE` piglins are within
     /// `PACK_NEAR`, none in melee, a block held and no heal pocket up. Notes "pack nook: ...".
     pub fn pack_nook_early(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if !w
+        if w
             .dimension
             .as_ref()
-            .is_some_and(|d| d.name == "minecraft:the_nether")
+            .is_none_or(|d| d.name != "minecraft:the_nether")
         {
             return None;
         }
