@@ -1,3 +1,3 @@
 2026-12-09 3:47 PM issue-nether-piglin 53f8c94ca9f6150a0f584db662049ced90f0b347 48413433175 agents/fx-nether/pr-nether-piglin.md Closes #302
 2026-12-09 8:21 PM issue-nether-lava 71b4e1d0ed6197f914545d734f52f1400dbe8ecc 48456933219 agents/fx-nether/pr-nether-lava.md Closes #328
-2026-12-10 6:13 AM issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Closes #312
+2026-12-10 6:13 AM issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Part of #312

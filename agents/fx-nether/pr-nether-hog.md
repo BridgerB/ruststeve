@@ -1,4 +1,4 @@
-Closes #312
+Part of #312
 
 A fortress bot fought a hoglin because its health (12.6) was over `danger_health` 8, a line sized for two zombie hits. A hoglin hits for about 5 and runs down a retreat: lane 1 took 4.3 and 5.1 in two hits and died chased; lane 6 was among three hoglins at 6.8 and died after 320 ticks of routed retreat.
 
@@ -9,3 +9,5 @@ Evidence, #312's exact prewall case (race 48222665856 `rs-l00-b07`), 8 lanes of 
 - AFTER 691f4469, race 48534027414: hoglin deaths 0/8, no lane hit by a hoglin; the turn-to-Hoglin note fired 92 times in lanes 0 and 3; total deaths 6/8 (piglin arrow 2, piglin melee 3, lava 1), 2 at the cap.
 
 Not fixed here: the piglin deaths (other signatures), and lanes 0 and 3 flipped between a pressing piglin and a near hoglin (75 and 17 turn notes), which may cost them against the piglin. The branch head b15df047 merges main; CI is the gate.
+
+The hoglin signature of #312 is fixed (2/8 deaths to 0/8, 92 firings); no bot is shown getting past the stop yet, since 6 of 8 still die to piglins and lava, so this is "Part of #312". The piglin deaths on the same case are next.

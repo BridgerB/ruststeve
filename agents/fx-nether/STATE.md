@@ -389,3 +389,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 6:15 AM)
 - READY waiting: #218 seal, #264 vine, #302, #328 (merged), #312 hog (b15df047). Parked: issue-nether-full (#258 -> fx-ready).
 - IN FLIGHT: #221 BEFORE 48553871869. Read deaths by piglin (melee/arrow/spear), find the structural cause; piglin deaths were 5/8 in #312's case too (arrow 2, melee 3).
+- 6:30 AM: DIRECTOR 6:13 AM: changed pr-nether-hog.md and READY to 'Part of #312'. Next: piglin melee 3/8 on #312's case (and #221 BEFORE 48553871869 in flight).
