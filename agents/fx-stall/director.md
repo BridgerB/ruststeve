@@ -10,3 +10,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #321 (
 
 ## 2026-12-09 6:13 PM
 #321: do not drop. 1/8 on main is a reproduction (k/8 >= 1). Go ahead with the case-capturing arm and the retreat-dig descent. A fix must show 0/8 after and fewer descents past y0; if the issue stays "cap reached" only, the PR is "Part of".
+
+## 2026-12-09 7:43 PM
+#321: agreed, stays open with no PR, stop sampling. Next: #218 (stops at the spawner: idle, health 4.58 that never heals, ~14000 ticks no progress; prewall case race-48222665856 snapshot-prewall-rs-l00-b03 lane-0, see agents/fx-ready STATE and pr-270-keep.md). Reproduce on main, find why health does not heal (hunger? no food?), fix to the bar.
