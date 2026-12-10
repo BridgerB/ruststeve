@@ -498,3 +498,7 @@ In flight: after batch 2 race 48506991939 (4 lanes x1); CI run 48507025683 on is
 
 ## HANDOFF (fx-combat, Dec 10, cloud) #327 (director 3:13 AM)
 #327 still has no prewall case (cases from spawn, deaths at ~1000 ticks on mountain-portal). Earlier: race 48433218691 (4x2, spawn, main c8f3590a) 0/8, 0 deaths. Now: race 48522813311 on main, mountain-portal, start spawn, 4 lanes x1, cap 4000 (stops were at 960-1060 ticks). Next: zombie deaths at log k/4 (and the case texts of rs-l03-b08/b11 in batches-48256229448 if any die). 0 deaths: say so (comment #327 already exists; no new comment), take #322 (gear: died of stalagmite) per director.
+
+## HANDOFF (fx-combat, Dec 10, cloud) #327 non-repro again; now #322
+#327: race 48522813311 (main, mountain-portal spawn, 4x1, cap 4000): 0 zombie deaths (1 arrow, 3 cap). Total spawn evidence 0/12 zombie deaths over 3 races; no comment added (one exists), stays open, repro:pending.
+#322 (gear: died of stalagmite): lead case rs-l02-b09 far-fortress, exact prewall race-48258574611 lane 2. Repro race 48527197549 on main: 4 lanes x1, cap 15600. Next: stalagmite deaths k/4 (second batch for 8 if >0), read the case, fix to the bar. 0: comment non-repro on #322, ask director.
