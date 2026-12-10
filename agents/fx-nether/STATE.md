@@ -383,3 +383,4 @@ READY TO MOVE
 - READY waiting: #218 seal, #264 vine, #302, #328 (merged #339). Parked: issue-nether-full (#258 -> fx-ready).
 - IN FLIGHT: CI 48547195451 on issue-nether-hog b15df047 (#312). On green: READY `<date> issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Closes #312`. If red: fix the test/config check (tests may assert the never_fight list).
 - Then: next nether issues: #221 piglin, #267 piglin (repro:pending), #229 wither skeleton; piglin deaths dominate the #312 case (5/8).
+- 6:13 AM: CI 48547195451 GREEN on b15df047. READY appended (Closes #312).
