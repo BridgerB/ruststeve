@@ -502,3 +502,5 @@ In flight: after batch 2 race 48506991939 (4 lanes x1); CI run 48507025683 on is
 ## HANDOFF (fx-combat, Dec 10, cloud) #327 non-repro again; now #322
 #327: race 48522813311 (main, mountain-portal spawn, 4x1, cap 4000): 0 zombie deaths (1 arrow, 3 cap). Total spawn evidence 0/12 zombie deaths over 3 races; no comment added (one exists), stays open, repro:pending.
 #322 (gear: died of stalagmite): lead case rs-l02-b09 far-fortress, exact prewall race-48258574611 lane 2. Repro race 48527197549 on main: 4 lanes x1, cap 15600. Next: stalagmite deaths k/4 (second batch for 8 if >0), read the case, fix to the bar. 0: comment non-repro on #322, ask director.
+
+(update) #322 batch 1 race 48527197549 (main, exact prewall rs-l02-b09): 0/4 stalagmite; 4/4 died anyway: arrow skeleton x3 (defend retreat to cover x2, explore x1), zombie_villager x1 (defend: retreat path, creeper). Batch 2 race 48532059343 in flight (wake armed) for k/8. Note for the combat band: 4/4 deaths at this snapshot are other signatures; the arrow and zombie_villager deaths are worth a look if stalagmite stays 0/8.
