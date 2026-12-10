@@ -448,3 +448,4 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 4:25 PM)
 - IN FLIGHT: CI 48631123915 (issue-nether-floor 18132c8c). READY waiting: #218, #264, #302?, #312 hog (Part of).
 - NEXT: (a) tunnel sealing against the 3-piglin burst (director): piglin melee 3/8 remain on the #312 case.
+- 1:15 PM: CI 48631123915 GREEN on 18132c8c. READY appended (Part of #312, floor). Next: (a) tunnel sealing vs piglin burst.
