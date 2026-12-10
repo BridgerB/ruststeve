@@ -6604,7 +6604,27 @@ impl Plan {
         let furnace_cell = if cook_row {
             self.at_hand(w, data::BlockKind::Furnace, tick)
         } else {
-            self.near_block(w, data::BlockKind::Furnace, tick)
+            let far = self.near_block(w, data::BlockKind::Furnace, tick);
+            // #324: a furnace in the pack is placed where the bot stands, not walked to across
+            // the map (a remembered one 45 blocks off, over water, was walked at and cut by the
+            // water escape 62 times in a row).
+            match far {
+                Some(f)
+                    if furnace_left_behind(
+                        cell_distance(w, f),
+                        craft::count(w, data::ItemKind::Furnace),
+                        w.body.is_some_and(|b| in_water_now(w, &b) || !roomy(w, &b)),
+                    ) =>
+                {
+                    self.note(
+                        tick,
+                        "furnace left behind".to_owned(),
+                        format!("the one at {f:?} is far and a furnace is held: placed here"),
+                    );
+                    None
+                }
+                other => other,
+            }
         };
         let furnace_near = furnace_cell.is_some();
         let near = move |b: data::BlockKind| match b {
@@ -9266,6 +9286,63 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// table lands within two or three of the feet, and a walk of a few blocks stays in the bot's
 /// own cut.
 const TABLE_AT_HAND: f64 = 6.0;
+/// Blocks from the eye past which a remembered furnace is left behind for a held one (#324:
+/// the stall's furnace was 45 off; 24 is the table search's walk of a stair and a half, and a
+/// furnace placed beats a walk that long).
+pub const FURNACE_FAR: f64 = 24.0;
+
+/// Whether a remembered furnace `dist` blocks off is left behind: far, with a furnace in the pack,
+/// and the bot dry. Wet, it is not: race 48445616354's bots placed the furnace in a flooded
+/// stair tunnel, sealed their own way out and drowned (7 of 8); they walk out first.
+pub fn furnace_left_behind(dist: f64, held: i32, wet: bool) -> bool {
+    held > 0 && dist > FURNACE_FAR && !wet
+}
+
+/// Whether the bot's feet or head cell is water (a bank with water beside it is dry: race
+/// 48452386329's bots looped on one, 5 of 8).
+fn in_water_now(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    [y, y + 1].iter().any(|y| {
+        matches!(
+            w.block_at(world::BlockPos::new(x, *y, z)),
+            Some(data::BlockKind::Water)
+        )
+    })
+}
+
+/// Open cells among the 8 round the feet and the 8 round the head (3 x 3 each, the bot's own
+/// column left out) that count the spot as room for a furnace: a 1-wide stair tunnel has about 4
+/// (race 48459586132's 4 drownings: the furnace placed in the tunnel shut the way out), a cave
+/// floor 8 or more.
+pub const FURNACE_ROOM: usize = 8;
+
+/// Whether the bot stands with room round it (`FURNACE_ROOM`), not in a tunnel.
+fn roomy(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    let open = [y, y + 1]
+        .iter()
+        .flat_map(|y| {
+            [-1, 0, 1]
+                .into_iter()
+                .flat_map(move |dx| [-1, 0, 1].into_iter().map(move |dz| (dx, *y, dz)))
+        })
+        .filter(|(dx, _, dz)| (*dx, *dz) != (0, 0))
+        .filter(|(dx, y, dz)| w.solid(x + dx, *y, z + dz).is_none())
+        .count();
+    open >= FURNACE_ROOM
+}
+
+/// Blocks from the bot's eye to a cell's centre; zero with no body.
+fn cell_distance(w: &World, c: Cell) -> f64 {
+    let Some(b) = w.body else { return 0.0 };
+    let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+    let t = [
+        f64::from(c.0) + 0.5,
+        f64::from(c.1) + 0.5,
+        f64::from(c.2) + 0.5,
+    ];
+    (0..3).map(|i| (eye[i] - t[i]).powi(2)).sum::<f64>().sqrt()
+}
 /// Failed walks running that end the second stocking's look for animals: half the twelve that
 /// cost a relocation.
 const HUNT_WALK_FAILS: u32 = 6;
