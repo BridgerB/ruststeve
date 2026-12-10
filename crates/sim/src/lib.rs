@@ -749,6 +749,13 @@ impl Sim {
         Ok(out)
     }
 
+    /// A blow the recording shows (a case's mob attack the sim does not play): the health it
+    /// cost after armour, of the damage type the server named, with no invulnerability of its own.
+    pub fn replay_blow(&mut self, lost: f32, damage_type: &str) -> Vec<Wire> {
+        self.hurt(lost, damage_type, "death.attack.mob")
+            .unwrap_or_default()
+    }
+
     /// Damage the player: the hurt, the health, and at 0 the server's death message.
     fn hurt(
         &mut self,
