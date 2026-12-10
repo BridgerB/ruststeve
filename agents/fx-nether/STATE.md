@@ -418,3 +418,9 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 10:50 AM)
 - IN FLIGHT: race 48596769962 (wip-fxn-pg 2c194f41, pack = never). Judge vs 7/8 (main), 6/8 (hog), 7/8 (finish+pack).
 - READY waiting: #218, #264, #302?, #312 hog (Part of). Parked: issue-nether-full, issue-nether-pig.
+- 11:30 AM: pack-as-never variant 2c194f41, race 48596769962 (#312 case 8x1): 7/8 deaths (piglin melee 4, hoglin 1, fell.assist piglin 1, ...), 1 cap. Same band as every other arm: main 7/8, hog-only 6/8, never-piglin 8/8, finish+pack 7/8, pack-never 7/8 (the case is noise-limited at 8 lanes: 6-8/8 whatever the piglin rule). ALL piglin-rule variants (issue-nether-pig, wip-fxn-pg 554c9522/2c194f41) REVERTED = parked, not for merge; only issue-nether-hog (b15df047, Part of #312) stays. Dead bots meet 2-3 piglins 3-6 away in crimson_forest at hp 0.8-12.6 (already hurt by arrows/earlier fights, food 16: heals slowly) with an iron sword and no gold.
+- Tunnel sealing (director's next): 4 of 8 deaths were mid-'stairs' tunnel dig ('cut stairs'); a seal needs: pack seen within ~12 and the bot in its own tunnel -> place netherrack (192 held) in the cell behind/ahead of the pack's side (retreat_out::Try::Wall exists for creepers: way_shut/wall_at) and wait for the pack to lose interest. Not started: asks director whether to proceed given the noise.
+
+## HANDOFF (fx-nether, Dec 10 11:30 AM)
+- READY waiting: #218, #264, #302?, #312 hog (Part of, b15df047). Parked: issue-nether-full (#258), issue-nether-pig, wip-fxn-pg.
+- NO run in flight. Next: tunnel sealing vs pack (director said 'next if that fails'), or the next nether issue with a repro; check main for merges (git log origin/main).
