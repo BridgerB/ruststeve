@@ -302,3 +302,6 @@ v3 race 48459586132 (14f1d475): ready 1/8 (main 0/8), but 4 drown (main 0): furn
 
 ## HANDOFF (fx-ready, Dec 10, #324 round 5)
 v4 race 48465090144 (c9851af7; lanes all ran, only insight step cancelled): 0 drownings, no smelt<->escape loop at cap, ready 1/8 (main 0/8, 8/8 capped), "furnace left behind" 34 firings. Not "Closes": the issue's literal no-progress-in-smelt stop never reproduced (0/8 on main too; main's wall was the cap loop). Pushed issue-324-smelt (64b4befe = v4 + merge main); CI 48469544594 queued; wake-after armed. NEXT: when green write agents/fx-ready/pr-324-smelt.md (What/Why/Proof: runs 48437840973 main 8/8 capped 6 escape/2 smelt 0 ready; 48445616354 v1 7 drown; 48452386329 v2 5 loops 2 drown; 48459586132 v3 4 drown 1 ready; 48465090144 v4 0 drown 1 ready; unverified: only 1 world, ready 1/8), ready.txt line "Part of #324", push. Then #323 (cap in hunt).
+
+## HANDOFF (fx-ready, Dec 10, #324 done)
+CI 48469544594 green; #324 in ready.txt (issue-324-smelt 64b4befe, Part of). NEXT: #323 (cap in hunt): read issue (gh api repos/BridgerB/ruststeve/issues/323), reproduce on main from its prewall case (8x1), fix, paired arms. Nothing in flight.
