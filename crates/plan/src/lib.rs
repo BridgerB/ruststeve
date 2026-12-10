@@ -2682,6 +2682,7 @@ impl Plan {
                 // walk.
                 let chosen = self.structures_gate(w, chosen, tick);
                 // >>> G4: no pickaxe and the makings of one: made before a digging task.
+                let pre_gate = chosen.name();
                 let chosen = self.reserve_gate(w, chosen, tick);
                 // <<< G4
                 // >>> boats (73c): a route that swims far goes by boat.
@@ -2694,7 +2695,7 @@ impl Plan {
                         tick,
                         "idle: nothing chosen".to_owned(),
                         format!(
-                            "aim {:?}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
                             self.aim,
                             self.reserve.climbing,
                             self.reserve.retry_at,
