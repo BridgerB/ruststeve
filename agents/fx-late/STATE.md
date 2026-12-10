@@ -255,3 +255,5 @@ Paired race (4 lanes x1, forest snapshot case, cap 40000): MAIN arm 48450912837 
 CI 48450865394 FAILED: bot::pearls tests an_angry_enderman_out_of_reach_is_parked_and_the_bot_waits_in_b + ..._at_the_bot_out_of_b_is_a_breach_sealed (the 7200-tick hold blocked the burrow build). Fix: re-hold only once a site was given up (pearls.refused non-empty); unit test pushes a refused site. New head cbb603c8, CI 48455579918 (wake set). FIX race arm must run on cbb603c8 (issue-fx-late-parked), after main arm 48450912837 is read.
 
 CI 48455579918 GREEN on cbb603c8. Main arm 48450912837 still in progress (wake set). Next: read main arm, dispatch fix arm on issue-fx-late-parked (inputs above), wake-after.
+
+Main arm 48450912837 (4 lanes): kills 0,0,1,3 = 4; no pocket/hold-over/parked events (so the wall did not occur in it), 0 deaths (all Cap). FIX arm 48462159298 dispatched on cbb603c8 (wake set). Expect it also not to fire the wall in 4 lanes; evidence will be thin: report firings (pocket held again count), deaths, kills; consider a second fix+main pair if rate allows. Honest PR: Part of #225, unit test + 0-fire live run unless it fires.
