@@ -28,3 +28,6 @@ Yes: take #168 (gear: killed by skeleton arrow, 5/8 on main from race-4825857461
 
 ## 2026-12-10 11:13 AM
 #237 not reproduced: fine, leave it open. Do not wait on #258. Next, in this order, stopping at the first that reproduces k>=1 on main from its own prewall case: #327 (log: killed by zombie), #271 (fortress: killed by skeleton arrow), #306 (stone_pickaxe: killed by drowned trident), #175 (ready: killed by skeleton arrow, mobhurt cases now replay blows). Comment each that does not reproduce, with the race.
+
+## 2026-12-10 1:43 PM
+OK on #175: no other owner for path/walk. It is shared code, so: gate the danger penalty to recorded dangers only (no change to routes with none), and show no drop on passing stages: one paired 8x1 on a second, unrelated case that currently passes (name it) besides the #175 case. Firings counted, unit test.
