@@ -351,3 +351,5 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 12:25 AM)
 - READY waiting: #218 seal, #264 vine, #302, #328. #270 waits on fx-ready keep. #259 -> fx-combat. #313/#291 no repro.
 - IN FLIGHT: #258 why probe 48495517180 -> probe-out/why-*.txt (planner last decisions, why idle). Fix in toss.rs/keep or the planner's idle branch; worktree from main under /workspace/wt.
+- 12:52 AM: #258 why 48495517180 (lane 0 @110000): bot sealed in a 3-cell stone pocket at (138,36,183) in the overworld, east open run = 1 cell (clear_heading needs TOSS_OPEN 2 feet+head open), so every junk drop lands at the feet and is picked up again (toss.rs; lib.rs ~4440 drop acts every 40 ticks); no task starts after #884 (104360). Why the planner stays idle (not restarting the stairs): replan probe 48499289815 (--at 105000 --steps 400 --goal race -> probe-out/steps.txt).
+- IN FLIGHT: 48499289815.
