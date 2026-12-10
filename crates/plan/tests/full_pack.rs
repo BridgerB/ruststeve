@@ -176,3 +176,33 @@ fn a_surplus_stack_of_stone_goes_from_a_full_pack() {
     put(&mut w2, 11, ItemKind::Cobblestone, 40);
     assert!(q.sacrifice_slot(&w2, 100).is_none());
 }
+
+/// A full pack in rock (no heading open to throw along, no sky) with a pickaxe: stairs up, three
+/// times at most in a run.
+#[test]
+fn a_full_pack_in_rock_climbs_to_open_ground_before_throwing() {
+    let mut p = Plan::with_table(Aim::Race, table());
+    let mut w = full(true);
+    put(&mut w, 9, ItemKind::StonePickaxe, 1);
+    w.step(&Event::Packet(S2c::PlayerPosition {
+        teleport_id: 1,
+        x: 0.5,
+        y: 5.0,
+        z: 0.5,
+        yaw: 0.0,
+        pitch: 0.0,
+        flags: 0,
+    }));
+    for n in 1..=3 {
+        let t = p.full_to_open_ground(&w, 100 * n);
+        assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {:#?}", p.events);
+    }
+    assert!(p.full_to_open_ground(&w, 400).is_none());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("full pack: no room to throw, stairs up")),
+        "{:?}",
+        p.events
+    );
+}

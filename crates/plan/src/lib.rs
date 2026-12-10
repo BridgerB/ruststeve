@@ -337,6 +337,10 @@ const FULL_SACRIFICE_TICKS: u64 = 2 * FULL_WAIT_TICKS;
 /// Items of a `surplus_stacks` kind that stay held when one of its stacks is thrown from a full
 /// pack: a full stack (stone tools, stairs' floors and bridges are counted in tens).
 const SURPLUS_STACK: i32 = 64;
+/// Stairs up to open ground a full pack may begin in a run: a stack thrown in a rock tunnel lands
+/// at the feet and is picked up again, so the pack is emptied under the sky (race 48598749293:
+/// three lanes dropped andesite, string and diorite in turn 29 times each, a craft waiting).
+const FULL_UPS: u32 = 3;
 // >>> overland and stronghold (Q4)
 /// A throw's walk point (`eyes_way`, read from the feet each call) that moved more than this is
 /// a new target for the overland: a quarter of the shortest leg (`[overland] leg_min` 64), so a
@@ -1079,6 +1083,9 @@ pub struct Plan {
     /// last looked: the full pack's wait holds only for that (potions.md wall 28).
     #[serde(default)]
     pub drop_due: bool,
+    /// Stairs up begun for a full pack with no room to throw (`FULL_UPS`).
+    #[serde(default)]
+    pub full_ups: u32,
     /// The full pack's start and drop state whose wait (or its skip) is noted, once each.
     #[serde(default)]
     pub full_noted: Option<(u64, bool)>,
@@ -1477,6 +1484,7 @@ impl Plan {
             full_since: None,
             drop_due: false,
             full_noted: None,
+            full_ups: 0,
             heal_holds: 0,
             heal_pocket: heal_pocket::HealPocket::default(),
             full_swaps: 0,
@@ -4513,6 +4521,33 @@ impl Plan {
         }
     }
 
+    /// A full pack in rock with no heading open to throw along (`toss::clear_heading`): stairs up
+    /// toward the open sky, where a thrown stack lands clear; `FULL_UPS` a run, with a pickaxe
+    /// held, never in the Nether (its stairs up lead nowhere). Noted.
+    pub fn full_to_open_ground(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let pos = w.player.pos?;
+        if self.full_ups >= FULL_UPS
+            || world::stage::in_nether(w)
+            || world::stage::open_sky(w)
+            || !holds_pickaxe(w)
+            || toss::clear_heading(w, pos).is_some()
+        {
+            return None;
+        }
+        self.full_ups += 1;
+        let dir = explore::quarter(self.heading);
+        self.note(
+            tick,
+            "full pack: no room to throw, stairs up to open ground".to_owned(),
+            format!(
+                "no heading has {} open cells and no open sky; heading {dir:?}; {} of {FULL_UPS} in the run",
+                toss::TOSS_OPEN,
+                self.full_ups
+            ),
+        );
+        Some(Task::Stairs(Box::new(stairs::Stairs::up(dir, tick))))
+    }
+
     /// A main stack thrown away from a full pack: the first `slot_sacrifice` kind held, its
     /// whole stack (#321 family). `None` with none of them held.
     pub fn sacrifice_slot(&mut self, w: &World, tick: u64) -> Option<Task> {
@@ -4641,9 +4676,13 @@ impl Plan {
             && w.window.is_none()
             && w.click.is_none()
             && tick >= self.equip_at
-            && let Some(t) = self.sacrifice_slot(w, tick)
         {
-            return t;
+            if let Some(t) = self.full_to_open_ground(w, tick) {
+                return t;
+            }
+            if let Some(t) = self.sacrifice_slot(w, tick) {
+                return t;
+            }
         }
         if full
             && tick.saturating_sub(since) < FULL_WAIT_TICKS
