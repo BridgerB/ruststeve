@@ -424,3 +424,7 @@ Director 4:43 PM: next #327 (killed by zombie at log; seed mountain-portal, spaw
 
 ## HANDOFF (fx-combat, Dec 9, ~5:35 PM, cloud)
 #327: race 48433218691 on main c8f3590a = 0/8 zombie, 0 deaths; non-repro commented, issue left open (repro:pending). Now #326 (zombie_villager at gear): repro race 48440718991 on main, beached-wreck, exact prewall snapshot of rs-l05-b01 (race-48256229448 lane 5), 4 lanes x 2 bots, cap 15600. Next: read zombie_villager deaths k/8. 0/8: comment, keep open, ask director for next. >0: read case rs-l05-b01 in batches-48256229448 (swim/craft task at the end), fix + unit test + ledger note, prove before/after on the same snapshot.
+
+## HANDOFF (fx-combat, Dec 9, ~6:10 PM, cloud)
+#326: race 48440718991 was void (exact=true needs bots=1; lanes wrote no batch, publish failed). Redispatched as race 48445167687 on main: 4 lanes x 1 bot, exact prewall snapshot of rs-l05-b01 (race-48256229448 lane 5), beached-wreck, cap 15600 (wake-after armed). Next: read zombie_villager deaths k/4; then run a second 4-lane batch (same command) for k/8 if needed. 0/8: comment, keep open, ask director. >0: read case rs-l05-b01, fix + unit test + ledger note, prove before/after on the same snapshot.
+Note for #327: the non-repro race was from spawn (no prewall exists), 8 bots as 4x2.
