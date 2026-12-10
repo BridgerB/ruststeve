@@ -2295,7 +2295,9 @@ impl Defend {
             self.read_blaze_clock(w, tick);
         }
         let d = distance(body.pos, pos);
-        let never = rules.never_fight.contains(&self.kind);
+        // A piglin pack is met as a never-fought kind (walls, held routes, flee_clear): #312.
+        let never = rules.never_fight.contains(&self.kind)
+            || (self.kind == EntityKind::Piglin && piglins_near(w) >= PIGLIN_PACK);
         let shooter = rules.ranged.contains(&self.kind) || self.fired_on;
         let reach = if never {
             rules.flee_clear - CLEAR_MARGIN
