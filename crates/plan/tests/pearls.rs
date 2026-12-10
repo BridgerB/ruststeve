@@ -613,7 +613,7 @@ fn an_angry_enderman_before_the_burrow_gets_a_capped_pocket() {
     enderman(
         &mut w,
         54,
-        [f64::from(B[0]) + 20.5, f64::from(B[1]), 8.5],
+        [f64::from(B[0]) + 10.5, f64::from(B[1]), 8.5],
         true,
     );
     w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
@@ -661,6 +661,8 @@ fn a_parked_angry_enderman_within_16_keeps_the_pocket_longer() {
     p.ender.phase = plan::endermen::EnderPhase::Hunt;
     p.base.over = true;
     p.pearls.at_hunt_point = true;
+    // A site given up already (the burrow cap, as in the race).
+    p.pearls.refused.push([B[0], B[1], B[2]]);
     w.ticks = 100;
     p.step(&w);
     // Past the first hold: still the pocket, the re-hold noted once.

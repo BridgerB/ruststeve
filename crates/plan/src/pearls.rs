@@ -1324,7 +1324,9 @@ impl Plan {
             let since = *self.pearls.threat_since.get_or_insert(tick);
             // fx-late (#225): one parked angry within `threat_near` keeps the pocket longer (race
             // 48389611030 lane 6: the hold ended with it 7.5 off, the base ran in the open, dead).
-            let near = angry.iter().any(|a| a.dist <= r.threat_near);
+            // Only once a site was given up: before that the hunt after the first hold builds the burrow.
+            let near =
+                !self.pearls.refused.is_empty() && angry.iter().any(|a| a.dist <= r.threat_near);
             let hold = r.threat_hold_ticks + if near { r.threat_rehold_ticks } else { 0 };
             if near && tick == since + r.threat_hold_ticks {
                 self.note(
