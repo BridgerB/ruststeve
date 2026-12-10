@@ -302,3 +302,9 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 10 5:15 PM)
 - READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
 - IN FLIGHT: probe 48437508426 (blocks round the ledge). Next: worktree /workspace/wt/fx-nether-lava branch issue-nether-lava from main; edit defend.rs; test; push wip; CI + AFTER race exact (command in #328 body, ref = branch).
+- 5:25 PM: #328 blocks: bot in a trench (wall of basalt south at z-105 y70-71), skeleton south; forward+jump into the wall slid it west off the ledge (x506 air at y69). FIX 24c65c40 on issue-nether-lava (worktree /workspace/wt/fx-nether-lava), pushed wip-fxn-lava: defend.rs shooter with pos[1]-eye_y > STRIKE_REACH is held, note 'close in held: <kind> <id> ...'. Test crates/plan/tests/ledge_close_in.rs (unrun). Docs wall 30 (Judged: JUDGE). Tests probe 48439090029; AFTER race 48439094756 (exact prewall 8x1, vs BEFORE 48428556520: 3/8 lava).
+
+## HANDOFF (fx-nether, Dec 10 5:25 PM)
+- READY waiting: #302, #218 seal, #264 vine. #270 waits on fx-ready keep.
+- IN FLIGHT: #328 tests probe 48439090029, AFTER 48439094756 (wip-fxn-lava 24c65c40).
+- NEXT: if tests green and AFTER lava 0/8 with the 'close in held' note counted: fill wall 30 Judged, write pr-nether-lava.md, push issue-nether-lava (ci.yml cap check), CI, READY (Closes #328 if k/8 bar met). If the test fails, fix test/code.
