@@ -60,7 +60,7 @@ pub fn eat_to_heal(w: &World, rules: &SurvivalRules) -> bool {
         .is_some_and(|f| f.saturation >= f32::from(f.nutrition));
     // #218: a meal at a bar that already heals (18 or over) is only a boost; it is not taken
     // once the pack is down to `heal_eat_floor` points, which are kept for a bar under 18.
-    let boost_ok = food_points(w, rules) > rules.heal_eat_floor;
+    let boost_ok = food_points(w, rules) > heal_floor(w, rules);
     let under = if rich && boost_ok { 20 } else { HEALS_FROM };
     w.player.health.is_some_and(|h| h < rules.engage_health)
         && w.player.food.is_some_and(|f| f < under)
@@ -72,7 +72,22 @@ pub fn floor_holds(w: &World, rules: &SurvivalRules) -> bool {
     w.player.health.is_some_and(|h| h < rules.engage_health)
         && w.player.food.is_some_and(|f| (HEALS_FROM..20).contains(&f))
         && best_food(w, rules).is_some()
-        && food_points(w, rules) <= rules.heal_eat_floor
+        && food_points(w, rules) <= heal_floor(w, rules)
+}
+
+/// The points a meal only for saturation leaves in the pack (#218): `heal_eat_floor`, and in the
+/// overworld before any blaze rod is held (the Nether not yet worked) the portal's own food
+/// (`portal_food`), so the pack the bot goes in with is the pack it stocked. Race 48222665856 lane
+/// 0 went in with 58 points and had none at the spawner; lanes 4 and 5 of race 48507379181 went
+/// in with 12 and could not heal there.
+pub fn heal_floor(w: &World, rules: &SurvivalRules) -> i32 {
+    let to_portal =
+        world::stage::in_overworld(w) && crate::craft::count(w, ItemKind::BlazeRod) == 0;
+    if to_portal {
+        rules.heal_eat_floor.max(crate::portal_food(rules))
+    } else {
+        rules.heal_eat_floor
+    }
 }
 
 /// Hunger points of safe food held: what a reserve is counted in (issue 16a).

@@ -3520,7 +3520,7 @@ impl Plan {
                     rules.engage_health,
                     w.player.food,
                     eat::food_points(w, rules),
-                    rules.heal_eat_floor
+                    eat::heal_floor(w, rules)
                 ),
             );
         }

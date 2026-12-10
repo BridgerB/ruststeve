@@ -11,3 +11,7 @@ Race 48222665856 lane 0 (rs-l00-b03) reached the blaze spawner at 20 health, foo
 ## Tests
 
 `plan/tests/eat_floor.rs`.
+
+## Before the portal (director 2026-12-10 4:13 AM, pick B)
+
+Bots enter the Nether with the pack they have, and meals eaten for saturation on the way (food 18 or over, hurt) spend it: lanes 4 and 5 of race 48507379181 went in with 12 points, lane 0 of race 48222665856 with 58 and none left by the spawner. `eat::heal_floor`: in the overworld before any blaze rod is held, the floor is `portal_food` (36) instead of `heal_eat_floor` (24). The clock (`provision_ticks`) is not changed: where no animal lives, hunting on buys nothing (race 48433277383: 0 points after 6,140 ticks). Test: `before_the_portal_the_floor_is_the_portal_food`.
