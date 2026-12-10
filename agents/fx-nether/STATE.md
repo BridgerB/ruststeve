@@ -330,3 +330,8 @@ READY TO MOVE
 ## HANDOFF (fx-nether, Dec 9 8:22 PM)
 - READY waiting: #218 seal, #264 vine, #302 (maybe merged), #328 lava (71b4e1d0). #270 waits on fx-ready keep.
 - IN FLIGHT: #313 BEFORE 48463717756. Next: read lanes; if cap/stairs reproduces k/8, name cause (stairs: 'tunnel level/boxed' with no pickaxe? see #328 lanes: 5/8 cap in stairs 'no spawner seen, no walk to its bricks', stairs down/up 'Boxed after 0 stairs'), fix.
+- 9:05 PM: #313 BEFORE 48463717756 (main ~75fbbcd0, exact prewall rs-l00-b13 8x1; insight job cancelled by someone else, lanes+publish fine): 0/8 'cap in stairs' (bots reached explore/defend; endings: 3 cap-explore, 2 cap-defend, 1 cap-explore lava edge, deaths onFire, magma_cube, wither_skeleton). Does NOT reproduce on current main; issue stays open (non-reproduction is a capture matter). Took #291 'fortress: no progress in idle' (4 bots): BEFORE main exact prewall rs-l03-b12 (race 48256229448, mountain-portal) 8x1: race 48469287223.
+
+## HANDOFF (fx-nether, Dec 9 9:05 PM)
+- READY waiting: #218 seal, #264 vine, #302, #328 (all pushed). #270 waits on fx-ready keep.
+- IN FLIGHT: #291 BEFORE 48469287223. Then #259 (near-portal, snapshot race-48222665856/snapshot-prewall-rs-l05-b02-...-lane-5, command in issue). #313 does not reproduce (see above).
