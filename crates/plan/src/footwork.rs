@@ -118,6 +118,8 @@ pub struct Swarm {
     pub dig_in_ticks: u64,
     /// In the overworld, no shaft whose floor reaches this y or lower.
     pub lava_level: i32,
+    /// Foes the retreat outruns (registry names): never dug in against alone.
+    pub walkers: Vec<String>,
 }
 
 /// The melee foes (kinds footwork answers, alive) within `radius` of the feet, nearest first:
@@ -141,6 +143,19 @@ pub fn melee_near(w: &World, rules: &FootRules, radius: f64) -> Vec<(f64, i32)> 
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     out
+}
+
+/// Whether every foe of `near` (distance and id) is a walker kind the retreat outruns.
+pub fn all_walkers(w: &World, rules: &FootRules, near: &[(f64, i32)]) -> bool {
+    near.iter().all(|(_, id)| {
+        w.entities.get(id).is_some_and(|e| {
+            rules
+                .swarm
+                .walkers
+                .iter()
+                .any(|n| EntityKind::from_name(n) == Some(e.kind))
+        })
+    })
 }
 
 /// The width a one-wide cell leaves beside the bot's body: 1 less the player's 0.6.

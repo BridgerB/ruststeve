@@ -257,6 +257,9 @@ pub struct Defend {
     pub dig_in: Option<crate::dig_in::DigIn>,
     #[serde(default)]
     pub dig_in_failed: bool,
+    /// Whether the skipped dig-in (a lone walker foe the retreat outruns) was noted this defend.
+    #[serde(default)]
+    pub dig_in_skip_noted: bool,
     #[serde(default)]
     pub dug_in_ticks: u32,
     #[serde(default)]
@@ -1393,6 +1396,7 @@ impl Defend {
             guard_yaw: None,
             dig_in: None,
             dig_in_failed: false,
+            dig_in_skip_noted: false,
             dug_in_ticks: 0,
             swarm_noted: false,
             let_come: 0,
@@ -1690,6 +1694,21 @@ impl Defend {
             let danger = in_danger(w, rules);
             let near = crate::footwork::melee_near(w, &fr, s.dig_in_within);
             if !(danger || swarm.is_some()) || near.is_empty() {
+                return None;
+            }
+            // A lone walker (a zombie) is outrun by the retreat, and a shaft takes longer to dig
+            // than its blows take to kill a bot under the danger line (issue 326: rs-l00-b00
+            // dead 60 ticks, rs-l01-b00 40 ticks after the dig began, race 48445167687).
+            if swarm.is_none() && crate::footwork::all_walkers(w, &fr, &near) {
+                if !self.dig_in_skip_noted {
+                    self.dig_in_skip_noted = true;
+                    self.notes.push(format!(
+                        "dig in skipped: {} walker foes within {:.0}, health {:?}; the retreat outruns them",
+                        near.len(),
+                        s.dig_in_within,
+                        w.player.health
+                    ));
+                }
                 return None;
             }
             // A small foe comes down the shaft too: sealed in with it, the bot only lost health

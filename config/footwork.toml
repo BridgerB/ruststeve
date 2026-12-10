@@ -71,6 +71,12 @@ dig_max_ticks = 40
 lava_level = -54
 # The dig-in gives up this many ticks after it began (three blocks and the falls, with room).
 dig_in_ticks = 200
+# Foes a sprinting retreat outruns, so a lone one never gets a dig-in (the shaft takes 40+ ticks
+# to dig and a zombie lands a blow every 20: config/crit.toml foe_attack_every). Race 48445167687
+# (issue 326, from the prewall snapshot of rs-l05-b01): rs-l00-b00 retreated 180 ticks with the
+# zombie held at 3.5 to 6, then died 60 ticks into a dig-in at 6.3 health; rs-l01-b00 died 40
+# ticks into one at 5.0. The spiders (faster than the bot) keep the dig-in. Ours.
+walkers = ["zombie", "husk", "drowned", "zombie_villager", "zombified_piglin"]
 
 # 75e: a blaze's touch clock. Blaze$BlazeAttackGoal.tick (26.1.2 client jar, javap, probe
 # 47197382557) keeps one attackTime for the touch and the volley, counted down each tick: within

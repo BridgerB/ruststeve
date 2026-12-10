@@ -461,15 +461,46 @@ fn b00s_swarm_digs_in_under_the_feet() {
     );
 }
 
-/// Under the danger line one melee foe in the face is enough to dig in.
+/// Under the danger line a lone walker (a zombie) in the face gets no dig-in: the retreat
+/// outruns it (issue 326), and the skip is noted once.
 #[test]
-fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
+fn under_the_danger_line_a_lone_zombie_gets_no_dig_in() {
     let r = rules();
     let mut w = floor(false);
     add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
     give(&mut w, ItemKind::Cobblestone, 16, 37);
     w.player.health = Some(r.danger_health - 1.0);
     let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
+    for t in 1..4 {
+        let (_, act, _) = d.step(&w, &r, t);
+        assert!(!matches!(act, Some(Act::Dig { .. })), "no dig: {act:?}");
+    }
+    assert!(d.dig_in.is_none(), "{:?}", d.notes);
+    assert_eq!(
+        d.notes
+            .iter()
+            .filter(|n| n.starts_with("dig in skipped: "))
+            .count(),
+        1,
+        "{:?}",
+        d.notes
+    );
+    assert!(
+        !d.notes.iter().any(|n| n.starts_with("dig in: ")),
+        "{:?}",
+        d.notes
+    );
+}
+
+/// Under the danger line one fast melee foe (a spider) in the face is enough to dig in.
+#[test]
+fn under_the_danger_line_a_spider_in_the_face_digs_in() {
+    let r = rules();
+    let mut w = floor(false);
+    add(&mut w, ZOMBIE, EntityKind::Spider, [1.7, 64.0, 0.5]);
+    give(&mut w, ItemKind::Cobblestone, 16, 37);
+    w.player.health = Some(r.danger_health - 1.0);
+    let mut d = Defend::new(&w, ZOMBIE, EntityKind::Spider, &r, 0);
     assert_eq!(d.stance, Stance::Retreat);
     let _ = d.step(&w, &r, 1);
     assert!(
