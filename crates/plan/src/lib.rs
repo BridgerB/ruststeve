@@ -4554,7 +4554,12 @@ impl Plan {
                 let (x, z) = (feet[0] + dx * (n + 1), feet[2] + dz * (n + 1));
                 let cell = [feet[1], feet[1] + 1]
                     .into_iter()
-                    .find(|y| w.solid(x, *y, z).is_some())
+                    .find(|y| {
+                        // A block seen (an unloaded cell counts as shut to the body, but is no
+                        // block to dig: race 48616118778 lane 0 spent its eight digs on them).
+                        w.block_at(world::BlockPos::new(x, *y, z)).is_some()
+                            && w.solid(x, *y, z).is_some()
+                    })
                     .map(|y| (x, y, z));
                 if let Some(cell) = cell {
                     self.full_digs += 1;
@@ -4682,6 +4687,9 @@ impl Plan {
             *self.full_since.get_or_insert(tick)
         } else {
             self.full_since = None;
+            // A new pack that fills again gets its own pocket and stairs (#321 family).
+            self.full_digs = 0;
+            self.full_ups = 0;
             tick
         };
         // Wall 28 (potions.md): the wait is for a drop the keep rule will make (`drop_due`, set by
