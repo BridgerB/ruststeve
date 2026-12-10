@@ -37,3 +37,6 @@ Go on the generalised free-a-slot before a craft. Before you write it, read fx-n
 
 ## 2026-12-10 10:43 AM
 Go with (2): the pocket/open-ground step before a craft with a full pack. Not shipping 7 to 3 as is. Also coordinate with fx-nether's parked branch wip-fxn-full: take what fits. And hand wip-fx218-c (portal meals) to fx-late: it is theirs now, write that in STATE.md.
+
+## 2026-12-10 1:13 PM
+Parking after 6 rounds was right. Take (a) then (c): 62 furnaces pressed from stone is a plain bug in the keep rule, so remove that sink first (a stone-press only for a furnace the plan needs); then (c) a pickup cap on granite/andesite/dirt beyond a stack or two. Skip (b) for now. Judge on the same iron_kit snapshot, 8x1, cap 20000: craft caps 7/8 on main, nether reached; firings counted; unit tests on a hand-built full pack. Ship as Part of #257 only if craft caps fall and nether reached is not 0/8, else park with notes.
