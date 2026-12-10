@@ -373,3 +373,35 @@ fn a_hoglin_is_never_fought() {
     assert_eq!(id, 9);
     assert!(d <= r.flee_radius, "{d}");
 }
+
+/// #312, #221 (the director, 2026-12-10): a lone piglin met with a weapon at 16 or more health is
+/// fought to the finish; two or more piglins within 8 are left before melee.
+#[test]
+fn a_lone_piglin_is_fought_to_the_finish_and_a_pack_is_left() {
+    use plan::defend::{Defend, Stance};
+    let r = rules();
+    let mut w = standing();
+    w.player.health = Some(20.0);
+    w.inventory.slots.insert(36, (data::ItemKind::IronSword, 1));
+    add(&mut w, 5, EntityKind::Piglin, [2.5, 0.0, 0.5]);
+    let d = Defend::new(&w, 5, EntityKind::Piglin, &r, 100);
+    assert_eq!(d.stance, Stance::Fight);
+    assert!(d.finish, "a lone piglin at 20 with a sword is a finish");
+    // Hurt below the line to begin: no finish.
+    w.player.health = Some(12.0);
+    let d = Defend::new(&w, 5, EntityKind::Piglin, &r, 100);
+    assert!(!d.finish);
+    // A second piglin in line: a pack, left.
+    w.player.health = Some(20.0);
+    add(&mut w, 6, EntityKind::Piglin, [5.5, 0.0, 0.5]);
+    let d = Defend::new(&w, 5, EntityKind::Piglin, &r, 100);
+    assert_eq!(d.stance, Stance::Retreat);
+    assert!(!d.finish);
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("piglin pack: 2 piglins")),
+        "{:?}",
+        d.notes
+    );
+}

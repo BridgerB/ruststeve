@@ -75,6 +75,15 @@ pub struct Defend {
     /// was seen ahead or under the cell ahead, or the drop there was too deep (wall 29).
     #[serde(default)]
     pub held_back: u32,
+    /// A lone piglin fought to the finish (#312, #221: retreating from one was worse, 8 of 8 dead
+    /// in race 48567281010): set when a fight with the only piglin near begins at or over
+    /// `PIGLIN_FINISH_HEALTH` with a weapon held; the danger line then does not turn it to a
+    /// retreat, noted once.
+    #[serde(default)]
+    pub finish: bool,
+    /// A piglin note (the finish or the pack) was written (once a foe).
+    #[serde(default)]
+    pub pack_noted: bool,
     // >>> E2 (wall 12): steps by `away_step` from a creeper near.
     #[serde(default)]
     pub away_steps: u32,
@@ -1211,6 +1220,36 @@ fn in_trial(w: &World) -> Option<crate::trial::Alarm> {
 }
 // <<< #168
 
+/// Health at or over which a fight with a lone piglin is begun and held to its end: a piglin hits
+/// for 5.1 (7 with its spear), a sword kills it in a few blows, and the retreat from one is
+/// chased down (race 48567281010, never-fought piglins: 8 of 8 dead; the director, 2026-12-10).
+pub const PIGLIN_FINISH_HEALTH: f32 = 16.0;
+/// Piglins within `PIGLIN_PACK_RADIUS` that make a pack, left before melee: two hits from two
+/// swords are 10 a second (#312's lane 3: a second fight at 13.6 health ended in two hits).
+pub const PIGLIN_PACK: usize = 2;
+/// Blocks round the body in which piglins count toward a pack: `defend_radius` doubled.
+pub const PIGLIN_PACK_RADIUS: f64 = 8.0;
+
+/// Live piglins within `PIGLIN_PACK_RADIUS` of the body.
+fn piglins_near(w: &World) -> usize {
+    let Some(body) = w.body else {
+        return 0;
+    };
+    w.entities
+        .values()
+        .filter(|e| !e.dead && e.kind == EntityKind::Piglin)
+        .filter(|e| distance(body.pos, e.pos) <= PIGLIN_PACK_RADIUS)
+        .count()
+}
+
+/// Whether a fight with a piglin is a lone piglin's, with a weapon held and the health to start.
+fn piglin_finish_ok(w: &World, kind: EntityKind) -> bool {
+    kind == EntityKind::Piglin
+        && piglins_near(w) == 1
+        && crate::hunt::weapon(w).is_some()
+        && w.player.health.is_some_and(|h| h >= PIGLIN_FINISH_HEALTH)
+}
+
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));
@@ -1223,6 +1262,7 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         || in_danger(w, rules)
         || hurt
         || swarmed
+        || (kind == EntityKind::Piglin && piglins_near(w) >= PIGLIN_PACK)
         || burn_danger(w, rules, rules.ranged.contains(&kind))
         || (rules.ranged.contains(&kind) && in_trial(w).is_some())
     // #168
@@ -1303,6 +1343,15 @@ impl Defend {
 
     pub fn new(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let mut d = Self::begun(w, foe, kind, rules, tick);
+        // #312/#221: a piglin pack is left from the start, noted once.
+        if kind == EntityKind::Piglin && piglins_near(w) >= PIGLIN_PACK {
+            d.pack_noted = true;
+            d.notes.push(format!(
+                "piglin pack: {} piglins within {PIGLIN_PACK_RADIUS}, Piglin {foe} left (health {:?})",
+                piglins_near(w),
+                w.player.health
+            ));
+        }
         // 75i: a fight not begun while the burn puts the bot under its line, noted.
         if burn_danger(w, rules, rules.ranged.contains(&kind)) {
             d.burn_noted = true;
@@ -1342,6 +1391,7 @@ impl Defend {
             foe,
             kind,
             stance,
+            finish: stance == Stance::Fight && piglin_finish_ok(w, kind),
             last_seen: w.entities.get(&foe).map_or([0.0; 3], |e| e.pos),
             faced_at: None,
             last_swing: None,
@@ -1356,6 +1406,8 @@ impl Defend {
             flee: None,
             fled_at: None,
             held_back: 0,
+            finish: false,
+            pack_noted: false,
             // >>> E2
             away_steps: 0,
             // <<< E2
@@ -2333,13 +2385,34 @@ impl Defend {
                     self.foe
                 ));
             }
-            if in_danger(w, rules)
+            // A lone piglin begun at the finish health is fought on under the danger line (the
+            // pack, a burn, a stale fight or the clock still turn it).
+            let lone = self.finish && piglins_near(w) <= 1;
+            if lone && in_danger(w, rules) && !self.pack_noted {
+                self.pack_noted = true;
+                self.notes.push(format!(
+                    "piglin finish: lone Piglin {} fought on at health {:?} (began over {PIGLIN_FINISH_HEALTH})",
+                    self.foe, w.player.health
+                ));
+            }
+            let pack = self.kind == EntityKind::Piglin && piglins_near(w) >= PIGLIN_PACK;
+            if (in_danger(w, rules) && !lone)
+                || pack
                 || burned
                 || hurt
                 || stale
                 || swarmed.is_some()
                 || tick.saturating_sub(self.started) > FIGHT_TICKS
             {
+                if pack && !self.pack_noted {
+                    self.pack_noted = true;
+                    self.notes.push(format!(
+                        "piglin pack: {} piglins within {PIGLIN_PACK_RADIUS}, Piglin {} left (health {:?})",
+                        piglins_near(w),
+                        self.foe,
+                        w.player.health
+                    ));
+                }
                 self.stance = Stance::Retreat;
                 if shooter {
                     self.notes.push(format!(
