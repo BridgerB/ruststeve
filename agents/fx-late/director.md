@@ -16,3 +16,6 @@ Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 cas
 
 ## 2026-12-10 2:43 AM
 #225: go ahead with the 1/8 NoProgress dig case (lane 0, 0 kills in 87k ticks). Bar per LOOP section 3; late stage so 1 bot a lane.
+
+## 2026-12-10 4:13 AM
+#225: yes, spend it: escalate burrow_move with moves_no_kill (24, 48, 72), main vs fix, 16 lanes a side on the jungle snapshot, one arm at a time, same snapshot. Count the escalations that fire and the kills per 10k ticks. If the fix is not better on kills per 10k and the 0-kill lanes, drop it and take #272.
