@@ -311,3 +311,6 @@ CI 48469544594 green; #324 in ready.txt (issue-324-smelt 64b4befe, Part of). NEX
 
 ## HANDOFF (fx-ready, Dec 10, #323 reproduce)
 Race 48474058974 (main f622913, far-stronghold gear snapshot lane-1, 8x1, cap 84000): 0/8 end at cap in hunt (ends: 5 other caps, 2 deaths, 1 escape no-progress); ready 3/8, fortress 1/8. Not reproduced (k=0). Issue stays open (no prewall case). Trying the jungle case: race 48486896825 (race-48017291753 snapshot-gear lane-5, same params); wake-after armed. NEXT: if jungle shows hunt caps, read ledger and fix; else try shore (race-47778094173 snapshot-gear lane-7, seed shore), then ask.txt line "#323 does not reproduce from gear snapshots on 3 seeds; needs a prewall case" and take the next band issue.
+
+## HANDOFF (fx-ready, Dec 10, #320)
+#323: jungle race 48486896825 also 0 hunt caps (ready 3/8; 3 bots stall in "stairs up toward the log, a log over the feet with no walk to it": a possible separate wall, not mine yet). #323 stays open; ask.txt line written. Now #320 (ready: cap in cast): reproduce race 48506317795 on main (typecraft prewall rs-l00-b11 lane-0, exact, 8x1, cap 15600); wake-after armed. NEXT: count cap-in-cast k/8, read a ledger, name cause, fix in branch issue-320-cast (from main, /workspace/ruststeve), wip ref arm, CI, READY. Pending READY: #324 issue-324-smelt (already in ready.txt).
