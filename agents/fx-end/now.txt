@@ -1,1 +1,1 @@
-the dragon: 0 of 41
+#70 the End: current-main End-arrival race (req 31), then read why the dragon is never hit
