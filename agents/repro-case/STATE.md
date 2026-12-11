@@ -153,3 +153,64 @@ Next: memory parity (#187 rs-l00-b00 48286727295: the cut keeps sightings the bo
 ## HANDOFF (Dec 10, ~7:50 PM Denver, cloud)
 mobhurt merged (on main). Memory-parity premise corrected: the case already keeps the whole bot memory at the cut (6,065 sightings in #171's); #187's "missing sightings" were made at tick 9,880, AFTER the cut at 9,600, in columns outside the case's 9x9 columns the sim never has. So the real parity gap there is the 81-column radius, not memory. Not changing it without evidence of cost (case size).
 Re-measure in flight (main, 3 probes, 54 picks that downloaded before, 18 each; per-pick lines "#<issue>" then "case kofn-...: Stopped|Passed" in probe-out/result.txt): runs 48700786089, 48700790011, 48700793207. Compare with results.jsonl (pick.json on wip-repro-case-kofn scratch/kofn/). Next: tally k of n per issue (replays = sim stall within 600 ticks of recorded stop; death = Stopped died at about stop), write the table here, then pick the biggest remaining gap (distance cut->stop, caps, #175-style stalls elsewhere).
+
+## k-of-n re-measure with mobhurt on main (Dec 10, 54 picks; probes 48700786089 48700790011 48700793207)
+Now: replays 9, stops elsewhere 21, passes 22, no outcome 2 (#209 #313; the first run had none). Before (78 picks, 54+24): replays ~6, elsewhere 16, passes 30, errors 26 (these 54 are the ones whose lane downloaded).
+Deaths now replay: #203 (59520), #171, #234, #200, #178, #188 passes->replays. #175 rs-l05-b00 elsewhere->replays. But four replays->elsewhere: #279 rs-l01-b08, #241 rs-l00-b02, #167 rs-l00-b07, #270 rs-l02-b13 (all earlier "replays"; suspect a played blow or main's changes shifting the sim; unread). Passes remaining (22) are mostly no-progress endings and caps.
+Per pick (issue bot-run before -> now):
+#187 rs-l01-b00-48259709703 passes -> passes
+#203 rs-l05-b00-48259709703 stops-elsewhere -> passes
+#186 rs-l00-b03-48258574611 passes -> passes
+#169 rs-l00-b09-48258574611 passes -> passes
+#235 rs-l00-b02-48258574611 stops-elsewhere -> elsewhere
+#206 rs-l00-b01-48258574611 passes -> passes
+#175 rs-l05-b00-48249305466 stops-elsewhere -> replays
+#274 rs-l01-b01-48258574611 passes -> passes
+#248 rs-l04-b05-48222665856 passes -> passes
+#173 rs-l00-b02-48225916816 passes -> passes
+#234 rs-l00-b00-48169953347 passes -> replays
+#200 rs-l01-b01-48251801236 passes -> replays
+#197 rs-l03-b08-48258574611 passes -> passes
+#218 rs-l05-b00-48235969705 stops-elsewhere -> elsewhere
+#264 rs-l04-b00-48225714969 passes -> passes
+#230 rs-l01-b00-48226917751 passes -> passes
+#312 rs-l06-b00-48224302265 passes -> passes
+#207 rs-l00-b00-48257473220 stops-elsewhere -> elsewhere
+#167 rs-l02-b00-48259709703 stops-elsewhere -> elsewhere
+#203 rs-l00-b05-48258574611 passes -> replays
+#217 rs-l03-b00-48259709703 replays -> replays
+#169 rs-l00-b01-48169953347 stops-elsewhere -> elsewhere
+#235 rs-l01-b01-48225916816 replays -> replays
+#206 rs-l04-b11-48222665856 passes -> passes
+#168 rs-l04-b12-48258574611 passes -> passes
+#176 rs-l04-b05-48258574611 stops-elsewhere -> elsewhere
+#178 rs-l01-b00-48258574611 passes -> replays
+#276 rs-l00-b10-48258574611 passes -> passes
+#208 rs-l03-b01-48258574611 passes -> elsewhere
+#279 rs-l01-b08-48258574611 replays -> elsewhere
+#294 rs-l01-b01-48257473220 stops-elsewhere -> elsewhere
+#229 rs-l01-b00-48234718738 stops-elsewhere -> elsewhere
+#241 rs-l00-b02-48226921427 replays -> elsewhere
+#219 rs-l00-b00-48225714969 stops-elsewhere -> elsewhere
+#209 rs-l04-b10-48222665856 undefined -> stopped
+#187 rs-l00-b00-48286727295 passes -> passes
+#167 rs-l00-b07-48258574611 replays -> elsewhere
+#186 rs-l00-b00-48259709703 stops-elsewhere -> elsewhere
+#217 rs-l02-b00-48225714969 stops-elsewhere -> elsewhere
+#270 rs-l02-b13-48258574611 replays -> elsewhere
+#171 rs-l02-b06-48258574611 passes -> replays
+#175 rs-l02-b12-48258574611 passes -> elsewhere
+#179 rs-l03-b09-48258574611 passes -> passes
+#176 rs-l00-b00-48251801236 stops-elsewhere -> elsewhere
+#247 rs-l01-b05-48258574611 passes -> passes
+#174 rs-l03-b06-48258574611 passes -> passes
+#200 rs-l01-b04-48258574611 passes -> passes
+#188 rs-l03-b00-48234718738 passes -> replays
+#218 rs-l03-b00-48244483685 stops-elsewhere -> elsewhere
+#264 rs-l01-b03-48226921427 passes -> passes
+#241 rs-l01-b01-48226917751 passes -> elsewhere
+#221 rs-l05-b00-48225714969 passes -> passes
+#313 rs-l00-b13-48222665856 undefined -> stopped
+
+## HANDOFF (Dec 10, ~8:30 PM Denver, cloud)
+No runs in flight, no open branches. Done: mobhurt merged; re-measure above. Next: (1) read the four replays->elsewhere regressions (#279 #241 #167 #270): run the case again and diff the first task line against the real ledger (firstdiff.ts on wip-repro-case-kofn scratch/kofn) to see whether the played blows (hurts) are the cause; (2) then the 22 passes by ending: no-progress passes are the biggest bucket, find why the sim does not stall there (fresh progress watcher: #187 rs-l00-b00 48286727295 still passes). Scratch (not saved): /workspace/scratch/m has tally.ts; cmd generator is gen2.ts on this turn only, rebuild from kofn.ts.
