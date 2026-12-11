@@ -403,3 +403,6 @@ Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b
 #277 probe 48852872070: test ok (status fails verified: sim stops) but my tail cut off the Stopped line; late rows show the bot at 5.7 health at (-30,72,199) with every burrow walk NoPath ~19000. Req 215 reads the stop line and blaze/health lines.
 
 #277 sim does not replay the stop (Stopped at 12000 no-progress artefact; blaze contact at 13960 but no fire/damage): parity gap written to agents/repro-case/ask.txt. No other open pearls_6 issue besides #213 (done) and #277. Asking director for the next pearls item.
+
+## HANDOFF (fx-late, Dec 11, cloud) #277 (director 12:50 PM)
+BEFORE arm requested: req 227 (race.yml main, 8x1, snapshot=race-48441686200/snapshot-prewall-rs-l00-b00-48441686200-race-48441686200-lane-0.tar.zst, cap 30000, seed fresh-247588259522842979). Messaged on finish. Next: count stops by cause (death onfire/blaze, Cap, idle), read blaze fire handling in the ledgers of deaths, build the fix on issue-fx-late-277, then the FIX arm same inputs. Gravel gap (#197) is already in repro-case/ask.txt (my Dec 11 line is in fx-late/ask.txt; copy it there if absent).
