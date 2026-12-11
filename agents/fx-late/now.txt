@@ -1,1 +1,1 @@
-#213 pearls_6 wait (rs-l04-b05, sparse endermen): exact case 213c in the sim
+#277 pearls_6 killed by blaze (onfire): exact case first

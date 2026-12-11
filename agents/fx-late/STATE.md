@@ -395,3 +395,5 @@ CI 48774104005 green on da13e484 (213 and 213b cases pass). Still waiting on fix
 Fix arm 48824663687: 8 Cap, 0 deaths, 0 idle; decks_spared 25-26x per lane in 8/8, stranded far leg 1x in 8/8 (23 bridge laid), restock digs 0. Main 7 Cap + 1 death. Results added to pr-213.md; RE-READY da13e484 / CI 48774104005.
 
 Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b05. Cut cases/213c-pearls6-wait-l04b05 (at 240000, stop 241820, status fails, branch issue-fx-late-213); probe req 210 runs it. If the sim does not stop at 241820: parity gap to agents/repro-case/ask.txt and take the next open pearls issue.
+
+213c (rs-l04-b05) exact case on current main+fix: Passed at 265820; sim shows "burrow moved: none came ... move 10 (5 without a kill); a new site 72+ off" at 247136, i.e. the #225 move escalation (already in main) leaves the barren valley; the recorded bot ran 20870ac5 before it. So the sparse-endermen wait is covered by #225 (merged); 213c is a regression case (status passes, pushed, no CI yet). Next pearls issue: #277 (killed by blaze onfire at pearls_6, 5 bots): exact case case-rs-l00-b00-48441686200.
