@@ -1,1 +1,1 @@
-#173 gear: no progress in idle (swim-went-nowhere guard 01994bdd on wip-fx173-swim, CI requested)
+#173 gear: swim-went-nowhere guard done, READY (wip-fx173-swim 01994bdd), next #188
