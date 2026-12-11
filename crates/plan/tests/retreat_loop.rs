@@ -191,3 +191,27 @@ fn a_collect_with_no_foe_by_it_is_not_counted() {
     }
     assert_eq!(noted(&p, "retreat loop"), 0);
 }
+
+/// #171: a crowd sends a new zombie each return; the returns are counted by the furnace, so the
+/// second return is held though the zombie by it is another one (race 48869592310 lane 2 went
+/// back to one furnace again and again from 12 health to 0.7).
+#[test]
+fn a_new_zombie_by_the_furnace_does_not_begin_the_count_again() {
+    let mut p = planner();
+    let w = with_zombie();
+    assert_eq!(p.collect_gate(&w, FURNACE, 100), Gate::Collect);
+    let mut other = w.clone();
+    other.entities.remove(&ZOMBIE);
+    other.step(&Event::Packet(S2c::AddEntity {
+        id: ZOMBIE + 1,
+        uuid: [0; 16],
+        kind: EntityKind::Zombie.id(),
+        x: 15.5,
+        y: 64.0,
+        z: 8.5,
+        velocity: [0.0; 3],
+    }));
+    let out = p.collect_gate(&other, FURNACE, 200);
+    assert!(matches!(out, Gate::Out(_) | Gate::Held), "{out:?}");
+    assert_eq!(noted(&p, "retreat loop: (12, 64, 8) refused"), 1);
+}

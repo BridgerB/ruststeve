@@ -123,11 +123,16 @@ impl Plan {
             self.lift(tick, "the batch is at another furnace".to_owned());
         }
         if let Some(h) = self.retreat.hold {
-            let gone = h.foe.filter(|(id, _)| {
-                w.entities
-                    .get(id)
-                    .is_none_or(|e| e.dead || distance(e.pos, site) > n.flee_clear)
-            });
+            // #171: and held while any hostile is within `flee_clear` of it, not only the one
+            // the hold began on (the next zombie of the crowd stood where it had).
+            let gone = h
+                .foe
+                .filter(|(id, _)| {
+                    w.entities
+                        .get(id)
+                        .is_none_or(|e| e.dead || distance(e.pos, site) > n.flee_clear)
+                })
+                .filter(|_| foe_by(w, site, n.flee_clear).is_none());
             if let Some((id, kind)) = gone {
                 self.lift(
                     tick,
@@ -160,7 +165,10 @@ impl Plan {
             return Gate::Collect;
         };
         let returns = match self.retreat.watch {
-            Some(wt) if wt.site == furnace && wt.foe == id => wt.returns + 1,
+            // #171: counted by the furnace, not by the foe's id: a crowd sends a new zombie each
+            // return, and a count per id began again at 1 each time (race 48869592310 lane 2:
+            // returns to one furnace from 12 health to 0.7, "return 1 of 1" once).
+            Some(wt) if wt.site == furnace => wt.returns + 1,
             _ => 1,
         };
         if returns <= n.returns {
