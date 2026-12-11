@@ -192,3 +192,19 @@ fn a_replayed_blow_costs_its_health_and_can_kill() {
             .any(|p| matches!(p, S2c::SetHealth { health, .. } if *health == 0.0))
     );
 }
+
+/// A mob that came into view after a case's cut is placed mid-run under its recorded id and
+/// announced to the client (`Sim::spawn_late`); an id already taken places nothing.
+#[test]
+fn a_late_mob_is_placed_under_its_recorded_id_and_announced() {
+    let mut sim = joined(&[], &[]);
+    let out = packets(sim.spawn_late(9000, EntityKind::Creeper, [4.5, 64.0, 0.5]));
+    assert!(
+        out.iter()
+            .any(|p| matches!(p, S2c::AddEntity { id: 9000, .. }))
+    );
+    assert!(
+        sim.spawn_late(9000, EntityKind::Creeper, [4.5, 64.0, 0.5])
+            .is_empty()
+    );
+}
