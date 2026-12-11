@@ -24,8 +24,8 @@ From that snapshot main ends 7/8 lanes at the cap inside `craft birch_planks` ("
 |---|---|---|---|
 | main | 7/8 | 0/8 | race 48548655082 |
 | wip-fxcraft-a v1 (drop a sacrifice kind from the pack, `a main slot freed`) | 4/8 | 0/8 | 135 firings; lane 0 then pressed 62 furnaces |
-| v2 | 3-4/8 | 1/8 | best nether count of any arm |
-| v3-v6 | 3-4/8 | 0/8 | variants of where and what to free |
+| v2 | 3-4/8 | 1/8 | the only arm that reached the nether (once) |
+| v3-v6 | 3-4/8 | 0/8 | none beat v2 |
 | wip-fxpress-b (press cap + free a slot) | 4/8 | 0/8 | race 48644387320: 162 frees, 1 zombie death |
 | wip-fxnoroom-a (check room, drop a junk stack in the window, else `NoRoom`) | 8/8 | 0/8 | race 48670497631: fired 0 in lane 0; failure moved to signature 3 |
 
