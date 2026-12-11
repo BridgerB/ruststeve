@@ -188,6 +188,15 @@ pub const FAILURE_MEMORY_TICKS: u64 = 600;
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
 pub const EXPLORE_DISTANCE: i32 = 48;
+
+/// #218 (wall 34): legs of the look for animals with no food gained before the look moves to
+/// another region (the case bot walked 26 legs round one spot, 0 animals found).
+pub const ANIMAL_EMPTY_LEGS: u32 = 10;
+/// The relocation's distances, the longest a route reaches first (the director, 2026-12-11:
+/// "200+ blocks").
+pub const ANIMAL_RELOCATE: [f64; 3] = [200.0, 160.0, 120.0];
+/// Relocations of the look a run.
+pub const ANIMAL_MOVES: u32 = 2;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
 /// never a scan of the world).
 pub const SEARCH_COLUMNS: i32 = 8;
@@ -969,6 +978,14 @@ pub struct Plan {
     pub readied: bool,
     #[serde(default)]
     pub provision_since: Option<u64>,
+    /// #218 (wall 34): legs of the stocking's look for animals that gained no food since the last
+    /// relocation, the food points held at the last leg, and the relocations made.
+    #[serde(default)]
+    pub animal_empty: u32,
+    #[serde(default)]
+    pub animal_food: i32,
+    #[serde(default)]
+    pub animal_moves: u32,
     /// The cell the climb to the surface heads for, and how many headings were refused.
     #[serde(default)]
     pub surface_target: Option<Cell>,
@@ -1511,6 +1528,9 @@ impl Plan {
             own_back: None,
             own_backed: Vec::new(),
             provision_since: None,
+            animal_empty: 0,
+            animal_food: 0,
+            animal_moves: 0,
             surface_target: None,
             surface_tries: 0,
             surface_spent_at: None,
@@ -6175,7 +6195,7 @@ impl Plan {
                     "provisions {pieces} of {} pieces: look for animals",
                     rules.meat_stock
                 );
-                if let Some(t) = self.explore_walk(w, tick, &why) {
+                if let Some(t) = self.animal_look(w, tick, &why, food) {
                     return Flow::Task(Box::new(t));
                 }
             }
@@ -6240,7 +6260,7 @@ impl Plan {
                 "provisions {food} of {}: look for animals",
                 rules.food_reserve
             );
-            if let Some(t) = self.explore_walk(w, tick, &why) {
+            if let Some(t) = self.animal_look(w, tick, &why, food) {
                 return Flow::Task(Box::new(t));
             }
         }
@@ -8867,6 +8887,58 @@ impl Plan {
         let found = near.route_now(w, tick) && near.route == Some(path::Status::Found);
         self.expanded += near.expanded;
         found
+    }
+
+    /// The stocking's look for animals (#218, wall 34): `explore_walk`, but after
+    /// `ANIMAL_EMPTY_LEGS` legs that gained no food a long walk to another region
+    /// (`ANIMAL_RELOCATE` blocks on a turned heading, the look's clock begun again), at most
+    /// `ANIMAL_MOVES` a run. The case bot (race 48481289227 rs-l05-b01) walked 26 legs of 48
+    /// blocks over 15,000 ticks round one spot with 0 animals and went down with no food.
+    pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
+        if food > self.animal_food {
+            self.animal_empty = 0;
+        } else {
+            self.animal_empty += 1;
+        }
+        self.animal_food = food;
+        if self.animal_empty >= ANIMAL_EMPTY_LEGS
+            && self.animal_moves < ANIMAL_MOVES
+            && let Some(body) = w.body
+        {
+            self.heading = self.turned();
+            for d in ANIMAL_RELOCATE {
+                let (s, c) = self.heading.to_radians().sin_cos();
+                let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
+                let target = path::feet_cell(p);
+                let mut walk = Walk::new(
+                    target,
+                    Goal::Afar {
+                        pos: path::feet_cell(body.pos),
+                        range: d - 4.0,
+                    },
+                    Arrive::Goal,
+                    tick,
+                );
+                if walk.route_now(w, tick) {
+                    self.walks += 1;
+                    self.animal_moves += 1;
+                    let legs = self.animal_empty;
+                    self.animal_empty = 0;
+                    self.provision_since = Some(tick);
+                    self.note(
+                        tick,
+                        format!("animals: relocate {d:.0} blocks toward {target:?}"),
+                        format!(
+                            "{legs} legs gained no food (food {food}); heading {:.0}; {} of {ANIMAL_MOVES} relocations; the look's clock begins again",
+                            self.heading, self.animal_moves
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+                self.expanded += walk.expanded;
+            }
+        }
+        self.explore_walk(w, tick, why)
     }
 
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {

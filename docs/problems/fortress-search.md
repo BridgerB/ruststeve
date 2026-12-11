@@ -270,6 +270,14 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Test**: `a_hoglin_is_never_fought` (crates/plan/tests/foe.rs).
 - **Judged** (#312's prewall case, exact, 8 lanes of 1 bot, cap 15,600): main 48512471783: hoglin deaths 2/8, hit by a hoglin in 3 lanes. This branch (691f4469) race 48534027414: hoglin deaths 0/8, 0 lanes hit by a hoglin, the turn-to-Hoglin note fired in 2 lanes (lanes 0 and 3, 92 times); total deaths 6/8 (piglin arrow 2, piglin melee 3, lava 1), 2 at the cap. The piglin deaths are other signatures (#221, #267). Open: lanes 0 and 3 flipped between a pressing piglin and a near hoglin (75 and 17 notes).
 
+### Wall 34: the look for animals walks 26 legs round one spot and the bot goes down with no food (#218)
+
+- **Read** (#218's case, race 48481289227 `rs-l05-b01`'s ledger): the second stocking's "provisions 1 of 30 pieces: look for animals" ran 26 explore legs of 48 blocks between ticks 80,000 and 95,600 (the last five paced between (-126, 75, 340) and (-221, 76, 340), 40 ticks apart), "stocked again (0 logs, 0 pieces of meat and 0 food points held after 176 ticks)", and at 117,300 "into the Nether short of food (provisions 0 of 36; no animal lives under rock)". In the fortress it had food 16, then 12, never 18: nothing healed; blazes at the spawner took it from 13.4 to 3.0 health and wall 26's sealed rest then idled it to the cap (53 bots end idle at rods_7).
+- **Cause**: the look's legs go on from where the bot stands, quarter by quarter, so a region with no animals (the bot was in a sea-and-stone stretch) is searched for the whole clock; nothing ever moves the look elsewhere.
+- **Fix** (`Plan::animal_look`, both stocking looks): `ANIMAL_EMPTY_LEGS` 10 legs that gained no food, then one walk of `ANIMAL_RELOCATE` 200 blocks (160, then 120, if no route reaches) on the turned heading, the look's clock begun again, at most `ANIMAL_MOVES` 2 a run. Ledger: "animals: relocate N blocks toward (cell)", with the legs without food and the relocations so far.
+- **Test**: `ten_empty_legs_move_the_look_and_a_leg_with_food_begins_the_count_again` (crates/plan/tests/animal_relocate.rs).
+- **Judged**: see the PR note; the sim cannot test it (the search ran far outside the case's 4 columns), so the check is a live race from a snapshot at tick 80,000 of rs-l05-b01 (asked of ops).
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
