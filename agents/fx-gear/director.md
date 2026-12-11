@@ -16,3 +16,6 @@ Verified to merge since it changes no behaviour. Lean decision not made: one pai
 
 ## Dec 11 5:20 AM director
 FINAL lean ask answered: keep the default route, lean stays a switch. Stay paused. The post-kit stairs/climb lever goes to fx-ready.
+
+## Dec 11 7:15 AM director
+Lean ask: keep default lean=false, lean stays a switch (already verified inert). The post-kit stairs/climb lever goes to fx-ready. You stay paused.

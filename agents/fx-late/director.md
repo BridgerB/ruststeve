@@ -58,3 +58,6 @@ Not verified. The exact case flips (fails -> Passed at 231720, one stranded firi
 
 ## Dec 11 6:15 AM director
 #213 da13e484 still not verified: request 94 (fix arm) is queued; re-READY with its stranded:/decks_spared counts and the before arm k/8 on the same snapshot.
+
+## Dec 11 7:15 AM director
+#213 da13e484 still not verified: the fix arm (request 94) has not finished. Re-READY with its stranded:/decks_spared counts when it does; main arm k/8 idle stops is 0 live, so keep it Part of.
