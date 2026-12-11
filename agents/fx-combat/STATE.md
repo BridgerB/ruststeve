@@ -610,3 +610,5 @@ Director go (6:43 PM): (1) then (2), runtime-learned only. Built on issue-175-sh
 (update) issue-175-shot cf6aa82a CI 48693253003 GREEN. Batch 1 on the exact #175 case: race 48696881597 (4x1, cap 15600). Next: batch 2, badlands pair, count 'shot here'.
 
 (update) #175 shot batch 1 race 48696881597 (issue-175-shot cf6aa82a, exact case 4x1): deaths 0/4 (caps 4: 2 stairs up toward a log, 1 defend creeper retreat, 1 stairs junk), gear 4/4, 'shot here' fired 4 times in 2 of 4 bots (lane 0: 1, lane 2: 3). Main 7/8 deaths, shun 6/8. Batch 2: race 48701071871.
+
+(update) #175 shot batch 2 race 48701071871: deaths 2/4 (arrow 1, zombie 1), caps 2, gear 4/4, 'shot here' 8 (lane 1: 7, lane 0: 1). 8 bots total on the exact case: deaths 2/8 (arrow 1, zombie 1) vs main 7/8 (arrow 3, creeper 3, witch 1) vs shun 6/8; gear 8/8; 12 firings in 4/8 bots. Now the badlands pair on issue-175-shot: batch A race 48713062174 (4x1, cap 45440, minutes 58); then batch B. Main before: 6/8 stone_pickaxe, 3/8 gear (races 48591633626, 48665907124).
