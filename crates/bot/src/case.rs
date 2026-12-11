@@ -1192,7 +1192,12 @@ pub fn run_observed(
                     if kind.as_str() == "arrow" {
                         continue;
                     }
+                    let before = sim.health;
                     out.extend(sim.replay_blow(*lost, kind));
+                    eprintln!(
+                        "blowplay w.ticks {} lost {lost} {kind}: health {before} -> {}",
+                        w.ticks, sim.health
+                    );
                 }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
