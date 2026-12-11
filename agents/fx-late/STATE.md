@@ -393,3 +393,5 @@ Director 5:20 AM: #213 third send-back; the pair is requested (main done 4874732
 CI 48774104005 green on da13e484 (213 and 213b cases pass). Still waiting on fix arm req 94.
 
 Fix arm 48824663687: 8 Cap, 0 deaths, 0 idle; decks_spared 25-26x per lane in 8/8, stranded far leg 1x in 8/8 (23 bridge laid), restock digs 0. Main 7 Cap + 1 death. Results added to pr-213.md; RE-READY da13e484 / CI 48774104005.
+
+Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b05. Cut cases/213c-pearls6-wait-l04b05 (at 240000, stop 241820, status fails, branch issue-fx-late-213); probe req 210 runs it. If the sim does not stop at 241820: parity gap to agents/repro-case/ask.txt and take the next open pearls issue.

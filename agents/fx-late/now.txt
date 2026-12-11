@@ -1,1 +1,1 @@
-#213 pearls_6 idle: re-ready with paired run; next: the sparse-endermen wait (rs-l04-b05, #225 family)
+#213 pearls_6 wait (rs-l04-b05, sparse endermen): exact case 213c in the sim
