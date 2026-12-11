@@ -9,3 +9,8 @@ Evidence, exact prewall cases, 8 lanes of 1 bot, cap 15,600. This branch is on t
 - #328's case: race 48619965445, 0 deaths, 8 at the cap, 0 firings, 10 to 36 tunnel routes a lane as before (no stall).
 
 "Part of": no bot is shown past the stop yet; piglin packs still kill 3 of 8 on #312's case.
+
+
+## Second world (director 2026-12-10 4:43 PM)
+
+Another seed, `far-fortress` (snapshot-nether lane 2 of race 48185698354, the Nether stage; not an exact resume: an exact resume of a stage snapshot exits at 0 s, race 48675231999), 8 lanes of 1 bot, cap 15,600, same commit pair. Before (main, race 48676891328): 1/8 dead (lava, a piglin's knock), 7 at the cap. After (this branch with the hoglin and lava-floor changes, race 48676906796): 2/8 dead (both magma cube), 6 at the cap. None of the deaths is a hoglin, piglin-melee or lava-sea death in the after arm; the signatures this PR targets did not occur in this world, so it shows no regression of them and no gain (the world has none to remove). The two magma-cube deaths are a different path (n=8, noise-level). Stages reached are the same (stairs and explore caps).

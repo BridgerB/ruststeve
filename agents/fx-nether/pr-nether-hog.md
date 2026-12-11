@@ -11,3 +11,8 @@ Evidence, #312's exact prewall case (race 48222665856 `rs-l00-b07`), 8 lanes of 
 Not fixed here: the piglin deaths (other signatures), and lanes 0 and 3 flipped between a pressing piglin and a near hoglin (75 and 17 turn notes), which may cost them against the piglin. The branch head b15df047 merges main; CI is the gate.
 
 The hoglin signature of #312 is fixed (2/8 deaths to 0/8, 92 firings); no bot is shown getting past the stop yet, since 6 of 8 still die to piglins and lava, so this is "Part of #312". The piglin deaths on the same case are next.
+
+
+## Second world (director 2026-12-10 4:43 PM)
+
+Another seed, `far-fortress` (snapshot-nether lane 2 of race 48185698354, the Nether stage; not an exact resume: an exact resume of a stage snapshot exits at 0 s, race 48675231999), 8 lanes of 1 bot, cap 15,600, same commit pair. Before (main, race 48676891328): 1/8 dead (lava, a piglin's knock), 7 at the cap. After (this branch with the hoglin and lava-floor changes, race 48676906796): 2/8 dead (both magma cube), 6 at the cap. None of the deaths is a hoglin, piglin-melee or lava-sea death in the after arm; the signatures this PR targets did not occur in this world, so it shows no regression of them and no gain (the world has none to remove). The two magma-cube deaths are a different path (n=8, noise-level). Stages reached are the same (stairs and explore caps).
