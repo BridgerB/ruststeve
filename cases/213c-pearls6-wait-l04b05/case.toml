@@ -1,0 +1,239 @@
+format_version = 1
+name = "213c-pearls6-wait-l04b05"
+at = 240000
+event_index = 2475781
+world_ticks = 239564
+tick_seed = 8394869758321633370
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l04-b05.rsr"
+run = "48481289227"
+bot = "rs-l04-b05"
+commit = "20870ac5733ddb73810f363106e9636e9a2aefe3"
+seed = 14151829713669990047
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [20.3, 78.0, 72.49932930461483]
+yaw = -90.0
+pitch = 0.0
+health = 20.0
+food = 19
+held = 8
+stage = "forest"
+day_time = 159
+saturation = 9.6
+air = 300
+exhaustion = 1.77
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "cooked_mutton"
+count = 8
+
+[[start.inventory]]
+slot = 12
+item = "feather"
+count = 4
+
+[[start.inventory]]
+slot = 13
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "nether_bricks"
+count = 21
+
+[[start.inventory]]
+slot = 15
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 16
+item = "warped_stem"
+count = 16
+
+[[start.inventory]]
+slot = 17
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "gravel"
+count = 6
+
+[[start.inventory]]
+slot = 19
+item = "stick"
+count = 3
+
+[[start.inventory]]
+slot = 20
+item = "warped_planks"
+count = 2
+
+[[start.inventory]]
+slot = 21
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "coal"
+count = 3
+
+[[start.inventory]]
+slot = 24
+item = "netherrack"
+count = 55
+
+[[start.inventory]]
+slot = 26
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 27
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 29
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 33
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 34
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "sand"
+count = 10
+
+[[start.inventory]]
+slot = 37
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "furnace"
+count = 41
+
+[[start.inventory]]
+slot = 39
+item = "dirt"
+count = 45
+
+[[start.inventory]]
+slot = 40
+item = "blaze_rod"
+count = 8
+
+[[start.inventory]]
+slot = 41
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "gray_wool"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "ender_pearl"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "netherrack"
+count = 43
+
+[[start.entities]]
+kind = "strider"
+pos = [-4.509775151958544, 31.5, 53.44999998807907]
+
+[[start.entities]]
+kind = "strider"
+pos = [-3.8544011758836167, 31.5, 58.4778798866369]
+
+[[start.entities]]
+kind = "strider"
+pos = [-6.852221702436172, 31.5, 63.14949800976682]
+
+[[start.entities]]
+kind = "strider"
+pos = [-8.499015475652822, 31.5, 56.46252372463112]
+
+[[start.entities]]
+kind = "strider"
+pos = [-8.499015475652822, 32.5, 56.46252372463112]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-20.49134934270115, 78.09999990463257, 96.30000001192093]
+
+[[start.entities]]
+kind = "piglin"
+pos = [20.646966476845503, 79.0, 66.31690223945773]
+
+[[start.entities]]
+kind = "item"
+pos = [2.322903129014252, 76.0, 48.76784208461961]
+
+[[start.entities]]
+kind = "item"
+pos = [5.382459210540294, 76.0, 48.875]
+
+[expect]
+signature = "pearls_6-no-progress-idle"
+issue = 213
+stop_tick = 241820
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
