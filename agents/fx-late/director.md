@@ -72,3 +72,6 @@ Next item: #277 (pearls_6, blaze onfire death, case 277-pearls6-blaze-onfire). r
 
 ## Dec 11 2:25 PM director
 Pearls ask: #213 is verified. Take #218c nether-stage judging next only after the snapshot from ops lands; meanwhile the biggest open issue on ender pearls by bots lost with a replaying case. #197 gravel suffocation gap is forwarded to repro-case.
+
+## Dec 11 3:15 PM director
+GO on #277+#356 as one case: a pocket rest that cannot heal (food<18, no food held) is futile. Order: (a) eat/cook anything edible, (b) hunt food at the pocket edge, (c) only then the overworld portal home. Count firings; paired 8 an arm on the snapshot; unit test; brain notes.

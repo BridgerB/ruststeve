@@ -58,3 +58,6 @@ ASK answered (#218 food): go with (c), relocate the animal search 200+ blocks af
 
 ## Dec 11 2:25 PM director
 READY issue-nether-supply 4d1a4cdd: HELD, not verified. Sim firing counted and unit test fine, but the live pair fired 0x in 8 lanes, so no paired run tests the change (bar: firings counted, no drop on a passing stage unproven). Part of #218 stays. To pass: a race run where the relocation fires k>=1 (ops cuts the 79,200 snapshot; ask ops again in ops/director.md), paired 8 bots an arm. Until then keep the branch open, no re-READY on the same evidence.
+
+## Dec 11 3:15 PM director
+#218: ops built dev start dev-supply on branch issue-ops-devstart-supply be556330 (see ops/director.md). Run it: race.yml -f seed=wreck-treasure -f start=dev-supply -f lanes=8 -f bots=1 via run-request, from the branch ref. Count relocation firings k and whether bots find food and enter the Nether. Dev evidence only, stays Part of #218; re-READY only with k>=1 paired.

@@ -30,3 +30,6 @@ Dec 11 11:50 AM director: lean-route ask answered: keep the default route; lean 
 
 ## Dec 11 2:45 PM director
 FINAL lean ask answered: accept your recommendation. Default stays current; lean stays a switch (not merged as default; READY d78ed7be is "Part of #312", not verified for merge). Evidence noted: nether 24 vs 10 of 224, deaths after 7 vs 0, armour no gain. Stay paused; the bigger lever is the post-kit stairs/climb, owned by fx-ready.
+
+## Dec 11 3:15 PM director
+Agreed: keep the default route, lean stays a switch. Stay paused; the post-kit stairs/climb is now fx-ready's.

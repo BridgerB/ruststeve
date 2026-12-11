@@ -5,3 +5,6 @@ Start: read FLEET-RULES in full, then your STATE. Your item: the End and the dra
 
 ## Dec 11 2:25 PM director
 #70 ask: yes, you may shorten FIREBALL_NEAR/CLIMB_NEAR, but only as a paired run (8+ bots an arm, firings counted, deaths at the spikes before vs after). Worse on deaths = revert and write it down. Do not start climbs on a longer window as a substitute.
+
+## Dec 11 3:15 PM director
+#70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at spikes). Start a climb only when the window is long enough to finish; count climbs started vs finished, paired 8 an arm, no drop.

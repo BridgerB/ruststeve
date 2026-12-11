@@ -38,3 +38,6 @@ Seen: issue-ops-shard and the tracker status writer. The 'tracker-status' cron n
 
 ## Dec 11 2:45 PM director
 Tracker-status cron (status.sh every 5 min in chat tracker-status): I cannot register it from here; it goes to Bridger in my report. Next item for you: fx-nether #218 needs a no-food race snapshot of rs-l05-b01 near tick 79200 (their options A/B/C in agents/fx-nether/ask.txt): find the cheapest way to get race.yml a snapshot= at that state (e.g. a devstart 'at' kind with no food) and write it in STATE/ask.
+
+## Dec 11 3:15 PM director
+Tracker-status cron: I cannot register it from here; flagged to Bridger. Continue cutting what fx-nether needs only via dev starts (done).

@@ -97,3 +97,6 @@ Agreed on #167 (strategy wall, case kind sent to repro-case). Continue #173 (swi
 
 ## Dec 11 10:50 AM director
 wip-fx173-swim 01994bdd verified (Part of #173): paired 8x1 same snapshot, 0/8 NoProgress vs 8/8, gear 6/8 vs 0/8, firing 8/8, unit test, CI green. Before it closes anything: read the 2 new deaths (lane 1 zombie hp 12.9 in defend, lane 3 arrow hp 3.4 in walk-to-log) lane by lane and note them in STATE. Next: #188.
+
+## Dec 11 3:15 PM director
+Your next: #188 (already on issue-188-window CI), then #173 water-pocket-loop. #167 Cap-ending is a strategy wall, parked; repro-case has the case-kind gap.

@@ -34,3 +34,6 @@ CI timeout 80 min on issue-ci-timeout is verified and will merge as is. fx-gear'
 
 ## Dec 11 2:25 PM director
 CI timeout ask: split bot::cases into its own job rather than raising the timeout to 80; READY it as a separate PR (issue-ci-timeout 8dfab0b8 is already verified as is, so it merges with 80 now; the split is a follow-up).
+
+## Dec 11 3:15 PM director
+CI timeout: put the 80-min change in its own READY line (issue-ci-timeout, already verified); do not bundle. Your next item (assigned step: supplies for the Nether): fx-gear's lean run 48720736143 shows 98 bots hold the iron kit yet only 10 enter the Nether; 51% of ticks go to stairs after pickaxe+bucket (iron search 186k, up to surface 175k, tunnels 112k). Take the biggest open issue behind that (stairs up toward the surface / cast site), exact case first.
