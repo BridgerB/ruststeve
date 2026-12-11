@@ -132,11 +132,16 @@ fn a_draw_too_short_looses_nothing() {
 /// case replay lets mobs shoot (`Life::mobs_shoot`); a placed one stays quiet otherwise.
 #[test]
 fn a_skeleton_in_sight_shoots_the_player_in_a_case() {
-    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    let (mut sim, skeleton) = joined([0.5, 64.0, 8.5]);
     sim.survival.life.mobs_shoot = true;
+    let mut caused = 0;
     for _ in 0..400 {
-        tick(&mut sim);
+        caused += tick(&mut sim)
+            .iter()
+            .filter(|p| matches!(p, S2c::DamageEvent { entity_id: 1, cause: Some(c), .. } if *c == skeleton))
+            .count();
     }
+    assert!(caused >= 1, "no damage event named the skeleton");
     let life = &sim.survival.life;
     assert!(life.mob_arrows_shot >= 5, "shot {}", life.mob_arrows_shot);
     assert!(
