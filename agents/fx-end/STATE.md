@@ -8,4 +8,4 @@ New agent (Dec 11, 2026). Item: the End and the dragon. In the End: 10% step suc
 - The frontier already won once (race 46108868213, 9e1cfa0, from a crystals snapshot), so the fight itself works from crystals; the loss is between End arrival and the crystals (island, crystals stage) on current main. Nothing since Dec 7 reached the End.
 - Snapshot for relays: race-47431591210/snapshot-end-47431591210-race-47431591210-lane-0.tar.zst (End arrival).
 ## HANDOFF
-In flight: run-request #31 (race.yml main, 8x1 from the End-arrival snapshot, cap 84000, verify). When it finishes (messaged): download batches + evidence from the release, count per bot where it died / what it was doing (crystals seen/struck, dragon hits, killers, notes "no dodge"), name the biggest cause in docs/problems/end-*.md, fix on a wip branch, prove before/after on the same snapshot.
+In flight: request #196 (race.yml main, 8x1, End-arrival snapshot, cap 60000, minutes 75; #31 failed: cap 84000 needs minutes>=90). When it finishes: read per-bot ledgers, name biggest cause, fix on wip branch, prove before/after.
