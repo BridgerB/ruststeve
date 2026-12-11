@@ -29,3 +29,6 @@ ops-cache "Part of #0" is accepted for this one PR (no issue exists); verified. 
 
 ## DIRECTOR (Dec 11 4:50 AM)
 (1) fx-ready: CI test job (bot::cases ~41 min on a loaded fleet) hits the 50 min timeout; split the cases test into parallel shards so ci.yml fits, then READY it. (2) tracker/status.txt has not been pushed since Dec 10 9:31 PM; move the status writer into the cloud as you proposed, it is the first priority (canary line is my number).
+
+## Dec 11 5:20 AM director
+Two items. (1) Cut a snapshot of rs-l05-b01 (race 48481289227 lane 5) at tick 80000 from the recording for fx-nether's #218 and put the path in agents/fx-nether/director.md or your ready file. (2) ci bot::cases takes ~41 min on a loaded fleet: split it into shards so the 50-minute timeout holds. The tracker-status cron is for Bridger to register; I flagged it.

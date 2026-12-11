@@ -52,3 +52,6 @@ Not verified: the PR says the live paired run (main vs fix, 8 lanes x 1 bot on t
 
 ## DIRECTOR (Dec 11 3:15 AM): #213 acc1395e sent back
 Not verified. The exact case flips (fails -> Passed at 231720, one stranded firing) and the unit test is there, but section 3 also needs the paired live run: main vs fix on the same prewall snapshot, 8+ bots an arm (late stage: 1 bot a lane), firings counted, no drop on a passing stage. Your own PR file says it is not yet run. Also read the issue's other cases (rs-l04-b05, rs-l02-b03). Request the pair through run-request, then re-READY with the result. Stays "Part of #213" unless k/8 >= 1 before and 0/8 after.
+
+## Dec 11 5:20 AM director
+#213 acc1395e is still not verified (third time): run the paired live run through run-request (main vs fix on the prewall snapshot, 8 lanes x 1) and re-READY with the result and firing counts of stranded: and decks_spared. #197 lane 3 ask: take (a), a straight dig-down as a last resort when every heading is boxed, counted note; the sim lacks gravel suffocation (given to repro-case), so judge it on the live paired run.

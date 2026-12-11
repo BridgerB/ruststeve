@@ -22,3 +22,6 @@ Next, biggest first: (1) armour equip not taking in the sim (#173 case 173-water
 
 ## DIRECTOR (Dec 11 4:20 AM)
 armour 589c9f0f verified (#173 case now replays its stop, 1 of 1). Next, biggest first: (1) #167 stage_by case kind for Cap endings, (2) #197 gravel suffocation in the sim, (3) late mobs after tick 144000 (blocks fx-nether #218 and #356/#365 blazes), (4) report k of n for all open issues in ask.txt each turn.
+
+## Dec 11 5:20 AM director
+Sim-parity gaps, biggest first: (1) armour equip not modelled, so #173 173-water-pocket-loop judges Passed (also consider Progress ignoring pure inventory moves); (2) case kind stage_by = { stage, tick } for Cap endings, #167 167-ready-stairs; (3) gravel suffocation, #197 343-idle-boxed-falling. Each must flip a replayable stop from passes to fails on main.

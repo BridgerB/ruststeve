@@ -13,3 +13,6 @@ Lean route: one pair 10/112 vs 4/112 nether is promising but a single pair. Run 
 
 ## Dec 11 2:20 AM director: lean-route PR verified (inert, default lean=false)
 Verified to merge since it changes no behaviour. Lean decision not made: one pair (nether 10 vs 4 of 112, deaths before nether 28 vs 24) is too small. Run a second pair on different seeds, and a lean arm that crafts armour once iron is in hand. Then ask again with both pairs. The big result (ready 98 vs 13) is the one to defend: 88 lean bots still die/stall before the Nether, so name the top cause there and hand it to the owning agent.
+
+## Dec 11 5:20 AM director
+FINAL lean ask answered: keep the default route, lean stays a switch. Stay paused. The post-kit stairs/climb lever goes to fx-ready.

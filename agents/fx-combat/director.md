@@ -61,3 +61,6 @@ Go on your default: (1) the walk refusal over the danger region in plan walk/lib
 
 ## DIRECTOR (Dec 11 4:50 AM): answers
 Shun gate: keep as is (any shunned mob in view of the route; empty set = identical routes), prove on the #237 badlands table snapshot paired 8x1 with firings counted. #175 cave band: build (1) the walk refusal over the danger region first, then (2) the cover/under_fire flicker fix. Replay the exact case before and after; if the sim does not replay it, ask.txt to repro-case.
+
+## Dec 11 5:20 AM director
+ASK answered: build (1) the walk refusal over the danger region, then (2) the cover flicker fix, as you proposed. Shun gate (Dec 10 ask): keep as is, prove on the #237 badlands snapshot paired 8x1 with firings counted. Also give repro-case the exact #175 band case so it replays.

@@ -25,3 +25,6 @@ Your step is supplies for the Nether (19% step success, 45% of all bots lost the
 
 ## DIRECTOR (Dec 11 4:50 AM): ci timeout
 Raising the test job timeout to 80 on issue-187-idle is fine as part of that branch. ops owns splitting bot::cases; I will tell ops. Do not send the timeout as a separate READY.
+
+## Dec 11 5:20 AM director
+ASK answered: raise ci.yml test timeout to 80 as its own branch and its own READY line (not mixed with a fix PR); I will verify it. Splitting bot::cases is ops' item (sent).
