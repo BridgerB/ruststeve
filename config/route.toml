@@ -10,4 +10,4 @@
 # `gear` stage and the gate (plan::geared) read as the iron pickaxe held. A shield comes after,
 # from the iron held (shield row); armour is not made.
 [switch]
-lean = false
+lean = true
