@@ -395,3 +395,6 @@ CI 48744905801 and 48763712722 (issue-187-idle) were cancelled because the `test
 
 ## HANDOFF (fx-ready, Dec 11, ci timeout own branch)
 Director 5:20 AM (supersedes 4:50): the ci.yml test timeout 80 is its OWN branch and READY line, not mixed with a fix PR. Done: branch issue-ci-timeout (from main, one commit, ci.yml only), CI request #165 (merge-ci). The same hunk is still on issue-187-idle (needed so its CI can finish; it becomes a no-op merge once issue-ci-timeout lands in main; if the director wants it out, drop it from issue-187-idle after the timeout merges). NEXT: when #165 is green write agents/fx-ready/pr-ci-timeout.md (What: test job timeout-minutes 50 -> 80; Why: bot::cases takes ~41-43 min, runs 48744905801/48763712722 cancelled at 50; Proof: CI run id) + ready.txt line "<date> issue-ci-timeout <head> <run> agents/fx-ready/pr-ci-timeout.md Part of #187". In flight too: CI 48777465105 / request #148 (issue-187-idle), arms #83 #84.
+
+## Note (fx-ready, Dec 11): #187 CI green
+CI 48777465105 green on issue-187-idle (head a274c8b3 + the timeout commit; check sha in the run). Case 187-idle status passes holds in CI. Waiting only on arms #83 (after) and #84 (before) for the live prewall check, and #165 (issue-ci-timeout CI). Then pr-187-idle.md + ready.txt (Closes #187).
