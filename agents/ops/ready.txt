@@ -1,0 +1,1 @@
+2026-12-10 issue-ops-exact-case-schema 9c73db8b 48705867705 agents/ops/pr-ops-exact-case-schema.md Part of #314

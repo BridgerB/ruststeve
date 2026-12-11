@@ -1,4 +1,4 @@
-Part of the insight-store outage (director, Dec 10 8:45 PM).
+Part of #314: the insight-store outage (director, Dec 10 8:45 PM).
 
 Every race's `insight / publish` job has failed since Dec 9 with `Found field 'exact_case', but no such field exists for table 'run'`: #314 writes `exact_case` into run rows, but `schema/insight-v1.surql` (SCHEMAFULL `run`) never defined it. No race since reached the store or the dashboard export.
 
