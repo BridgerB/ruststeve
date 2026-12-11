@@ -2,3 +2,4 @@
 2026-12-10 issue-324-smelt 64b4befe 48469544594 agents/fx-ready/pr-324-smelt.md Part of #324
 2026-12-11 issue-258-reserve cc26657b 48700821528 agents/fx-ready/pr-258-kit.md Part of #258
 2026-12-11 issue-258-reserve 7553b63d 48711833864 agents/fx-ready/pr-258-kit.md Part of #258
+2026-12-11 issue-ci-timeout 8dfab0b8 48783390610 agents/fx-ready/pr-ci-timeout.md Part of #187

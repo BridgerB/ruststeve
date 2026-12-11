@@ -398,3 +398,6 @@ Director 5:20 AM (supersedes 4:50): the ci.yml test timeout 80 is its OWN branch
 
 ## Note (fx-ready, Dec 11): #187 CI green
 CI 48777465105 green on issue-187-idle (head a274c8b3 + the timeout commit; check sha in the run). Case 187-idle status passes holds in CI. Waiting only on arms #83 (after) and #84 (before) for the live prewall check, and #165 (issue-ci-timeout CI). Then pr-187-idle.md + ready.txt (Closes #187).
+
+## Note (fx-ready, Dec 11): ci-timeout READY
+CI 48783390610 green on issue-ci-timeout; READY line written (own line, as the director asked). Still waiting: arms #83 (after) and #84 (before) for #187.
