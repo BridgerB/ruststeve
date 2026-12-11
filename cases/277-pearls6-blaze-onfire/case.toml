@@ -201,12 +201,252 @@ kind = "enderman"
 pos = [8.390394645255332, 66.0, 279.488503378831]
 
 [[start.entities]]
+kind = "zombified_piglin"
+pos = [-57.53030652371946, 40.0, 288.0505959111327]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-60.5, 66.0, 293.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-63.5, 66.0, 293.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-45.09064810867669, 53.0, 288.0842184160295]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-24.5, 53.0, 295.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-24.5, 53.0, 294.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-23.5, 53.0, 293.47460342619473]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-73.5, 66.0, 164.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-89.5, 114.0, 225.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-92.5, 40.0, 260.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-91.5, 40.0, 263.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-81.5, 53.0, 271.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-80.5, 53.0, 276.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-84.5, 70.0, 274.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-85.5, 70.0, 273.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-12.273554137939987, 103.0, 166.49308913797066]
+
+[[start.entities]]
 kind = "enderman"
 pos = [3.454486158328509, 100.0, 175.99151090733739]
 
 [[start.entities]]
 kind = "enderman"
 pos = [1.5131632172218765, 93.0, 223.46831053495407]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-65.5, 68.0, 293.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-78.03597338397209, 79.0, 288.0352348820013]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-78.5, 82.0, 298.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-79.5, 82.0, 300.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-78.5, 82.0, 301.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-82.5, 80.0, 298.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-30.5, 38.0, 310.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-65.5, 37.0, 309.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-66.5, 37.0, 307.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-33.5, 38.0, 309.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-32.5, 38.0, 309.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-2.5, 63.0, 318.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [56.97198334310203, 75.0, 231.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [24.5, 86.0, 148.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [0.5, 63.0, 318.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-110.5, 43.0, 254.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-109.5, 43.0, 254.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-110.5, 73.0, 254.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-46.04960558951999, 53.0, 287.8309157619707]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-97.5, 43.0, 257.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-101.5, 78.0, 287.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-101.5, 78.0, 288.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-103.5, 78.0, 288.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [-103.0, 31.0, 237.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [-108.0, 31.0, 234.0]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-104.5, 39.0, 223.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-102.5, 80.0, 203.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [48.5, 96.0, 309.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [77.5, 86.0, 194.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-73.5, 33.0, 325.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-75.5, 33.0, 328.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-78.5, 33.0, 330.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-65.5, 68.0, 324.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-66.5, 68.0, 326.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-16.5, 34.0, 332.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-22.5, 58.0, 326.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-24.5, 53.0, 326.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-22.5, 53.0, 329.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-24.5, 53.0, 324.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [-116.0, 31.0, 267.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [-119.0, 31.0, 268.0]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-12.5, 34.0, 330.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-14.5, 34.0, 331.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-14.5, 34.0, 334.5]
 
 [[start.entities]]
 kind = "zombified_piglin"
@@ -217,8 +457,52 @@ kind = "zombified_piglin"
 pos = [31.910120387373933, 80.0, 197.01313495542266]
 
 [[start.entities]]
+kind = "enderman"
+pos = [10.5, 34.0, 333.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [9.5, 75.0, 326.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-28.5, 72.0, 336.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [6.5, 34.0, 337.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [11.5, 34.0, 336.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [19.5, 34.0, 339.5]
+
+[[start.entities]]
 kind = "player"
 pos = [-18.448055022629863, 74.0, 226.49999899482015]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-134.5, 100.0, 217.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [90.5, 41.0, 246.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [81.5, 75.0, 256.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-46.5, 69.0, 108.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [7.502898113343336, 87.0, 111.84322654725881]
 
 [[start.entities]]
 kind = "blaze"
@@ -281,8 +565,8 @@ kind = "experience_orb"
 pos = [-20.25, 75.0, 226.4969578635894]
 
 [expect]
-signature = "pearls_6-death-onfire-blaze"
 issue = 277
+signature = "pearls_6-death-onfire-blaze"
 stop_tick = 13780
 idle_limit = 24000
 pass_ticks = 6000
