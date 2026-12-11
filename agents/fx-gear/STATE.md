@@ -189,3 +189,4 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Top cause handed to fx-ready via ask.txt (stairs = 51% of post-kit ticks).
 - Next: when #108/#109/#110 finish: compare nether/fortress/deaths (node scripts of Dec 11: signatures by key bots, summary.md stage table); ask again with both pairs + armour arm. Fix the armour arm via CI (ci.yml merge-ci request on wip branch if pushing issue-* branch needed).
 - pair 2 CUR done: run 48752272112 (see summary.md stage table; redownload). Waiting #109 lean, #110 leanarm.
+- PAIR 2 judged: cur 48752272112 vs lean 48752283833: nether 6 vs 14, fortress 2 vs 4, deaths before 26 vs 30, after 0 vs 5. Combined nether 10 vs 24, deaths before 50 vs 58, after 0 vs 7. Added to pr-lean-route.md. Waiting #110 (lean+armour, pair-1 seeds) then ask again.

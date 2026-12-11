@@ -13,3 +13,16 @@ Evidence, one paired scoreboard-seed race per arm on the same commit apart from 
 | deaths after the Nether (ending toward fortress) | 0 | 2 |
 
 Lean gets 2.5x the bots into the Nether, but the Nether step is still where they are lost: 98 of 112 lean bots hold the kit and 88 end short of the Nether (50 at the cap in stairs, 22 dead, 16 no-progress). Deaths before the Nether rose by 4 and two lean bots died after entering, so the "no more deaths" half of the bar is not shown by one pair (small counts). Not run: a second pair, a lean arm with armour made when iron is in hand. Default is left to the director.
+
+Second pair (the other 8 seeds: near-village, near-portal, near-wreck, mountain-portal, wreck-treasure, beached-wreck, shore-wreck, near-ruin; same two commits): current = run 48752272112, lean = run 48752283833 (lane 2 near-wreck failed on one bot's "writer thread stopped" infra error; its data still published, 112 bots counted).
+
+| bots of 112 | current | lean |
+|---|---|---|
+| gear | 79 | 98 |
+| ready | 11 | 96 |
+| nether | 6 | 14 |
+| fortress | 2 | 4 |
+| deaths before the Nether | 26 | 30 |
+| deaths after the Nether | 0 | 5 |
+
+Both pairs (224 bots each): nether 10 -> 24, fortress 3 -> 5, deaths before the Nether 50 -> 58, deaths after 0 -> 7. Lean puts about 2.4x the bots in the Nether in both pairs; the deaths after are 7 of the 24 who got there (none of the 10 current ones died after), so the bar "without more deaths after it" is not met as worded, and the larger Nether arrivals are the exposed ones.
