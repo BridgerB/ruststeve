@@ -1,1 +1,1 @@
-#353 lean route vs current, 8 scoreboard seeds x14, requests 32 (cur) 33 (lean)
+#353 lean pair 2 (#108,#109) and lean+armour arm (#110)

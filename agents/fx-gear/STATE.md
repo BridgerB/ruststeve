@@ -182,3 +182,9 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 
 ## HANDOFF (fx-gear, Dec 11, after director 1:20 AM)
 - (READY written, CI 48743415769 green) Added test the_gear_gate_is_the_pickaxe_on_the_lean_route_and_the_armour_on_the_current (crates/plan/tests/route.rs), head d78ed7be pushed on issue-fx-gear-lean. Removed the "Part of #-" READY line. CI request #78 (ci.yml, merge-ci) in flight. On green: READY line `<date> issue-fx-gear-lean d78ed7be <CI run id> agents/fx-gear/pr-lean-route.md Part of #312`. Fix test if it fails.
+
+## HANDOFF (fx-gear, Dec 11 ~3 AM, director 2:20 AM)
+- Pair 2 (other 8 seeds near-village,near-portal,near-wreck,mountain-portal,wreck-treasure,beached-wreck,shore-wreck,near-ruin): requests #108 (race-fxgear-cur) and #109 (race-fxgear-lean), same commits as pair 1.
+- Armour arm: branch wip-fxgear-lean-armour @ 6f8deb04 (route.toml [switch] armour; plan::lean_armour_wanted, ARMOUR_INGOTS 26 -> row "gear" from ingots in hand only; test in route.rs; switch default off). Race ref race-fxgear-leanarm (lean=true armour=true), request #110 on the pair-1 seeds. NOT compiled/tested before dispatch; if the race fails to build, fix on the wip branch and re-point the ref. The armour firings are counted as ledger tasks "toward gear" after the pickaxe in lean arm.
+- Top cause handed to fx-ready via ask.txt (stairs = 51% of post-kit ticks).
+- Next: when #108/#109/#110 finish: compare nether/fortress/deaths (node scripts of Dec 11: signatures by key bots, summary.md stage table); ask again with both pairs + armour arm. Fix the armour arm via CI (ci.yml merge-ci request on wip branch if pushing issue-* branch needed).
