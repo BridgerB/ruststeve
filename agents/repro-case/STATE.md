@@ -277,3 +277,8 @@ Open after: #197 gravel suffocation, late mobs after tick 144000 (#218 blazes: c
 
 ## HANDOFF (Dec 11, cloud)
 #167 proven: probe 48777771315 Stopped at 288000 "no stage past the case's by tick 288000". pr-stageby.md written. Waiting for ci.yml #159 (head = fallback fix) green; then ready.txt line `2026-12-11 issue-case-stageby <head> <run id> agents/repro-case/pr-stageby.md Part of #172` (head = git rev-parse origin/issue-case-stageby). Then: #197 gravel suffocation, late mobs after tick 144000 (#218), columns.
+
+## HANDOFF (Dec 11, cloud)
+Director 5:20 AM list: (1) armour: done, READY 589c9f0f (merged on main already). (2) stage_by: done and proven (probe 48777771315), tick-only (`stage_by = <tick>`, the stage is "above the case's"; the director's {stage, tick} form is not needed); waiting for ci.yml #159 (head f5d71271, run 48780245589 in progress) then the ready.txt line for pr-stageby.md. (3) #197: fx-late's probe 48685175130 shows the exact case 343-idle-boxed-falling DOES replay on main: Stopped 30940 (recorded stop 30900), so no gravel-suffocation gap shows there (parity table: #197 replays yes). Not coding gravel.
+In flight: probe (issue-case-latemobs, #218 rs-l05-b01 race 48481289227 lane 5 and #221 rs-l02-b00 race 48666903301 lane 2: probe-out/c218.* and c221.* cut + test files): does late-mob placement now give the blaze/piglin fights (blaze at the spawner 145280.. for #218; piglins 112180.. for #221)? If the sim ledger shows the fight but the bot lives, mob ATTACKS are the gap (only recorded blows are played): then model it from blows or give Brain::Melee to hostile mobs.
+Then: columns widening (#322 at 23960, #221 120-block walk).
