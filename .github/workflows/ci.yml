@@ -5,7 +5,9 @@ name: ci
 
 on:
   push:
-    branches: [main, "issue-*"]
+    # Branches get runs only through the fleet's runner scheduler (cc-cloud /runs, workflow_dispatch),
+    # so nothing starts a run outside the queue (Dec 11). main still runs on its own push.
+    branches: [main]
     # The Pages site is not Rust: a push that touches only it runs no Rust CI (pages.yml builds it).
     paths-ignore: [site/**, .github/workflows/pages.yml]
   pull_request:
