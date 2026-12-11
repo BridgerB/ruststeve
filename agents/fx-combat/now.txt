@@ -1,1 +1,1 @@
-#171 crowd cells (issue-171-crowd): CI #273 + after arm #274 queued; then fx-stall's two #173 deaths (no rest below danger line; dig in with a zombie adjacent)
+#173 (C) heal first: issue-173-heal bf6143da, CI #287; crowd arm #274 in flight; next (B) then (A)
