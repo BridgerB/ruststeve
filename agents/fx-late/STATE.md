@@ -385,3 +385,5 @@ rs-l04-b05 (lane 4, 48481289227) is NOT the bridge story: 65 restock digs, 0 str
 rs-l02-b03 (48375769335 lane 2, far-fortress): same symptom (walk on stalled 147x at (-641,52,239), NoPath each leg, 0 restock digs, 0 stranded), not the restock cause; maybe the stranded far leg frees it. Cut exact case cases/213b-pearls6-idle-l02b03 (status fails, pushed on issue-fx-late-213); probe req 115 runs it with the fix. gh artifact download of that lane fails (no space): read via batches tar.
 
 Main arm 48747322023 (prewall rs-l01-b03, 8x1, cap 15600): 7 Cap, 1 death (ghast), 0 idle stops; restock digs 4/25/32/42/25/25/40/48 per lane; 0 stranded/0 bridge laid. The idle stop did not recur live on main either (the wall needs the bot to dig out its own bridge, seed/timing dependent). Waiting on fix arm req 94 for firings.
+
+213b (rs-l02-b03) exact case with the fix: Passed at 237460 (probe 48761488800); stranded far legs fired 19+ times (first after 6 failed legs, one every 200 ticks) before the bot got off. So the stranded recovery covers a second, non-restock stranding (2 of 3 cases read now flip). status passes pushed, CI requested.
