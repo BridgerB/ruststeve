@@ -1,1 +1,1 @@
-tracker to cc-cloud cron
+#ops tracker to cc-cloud: blocked on hal sources (ask.txt); meanwhile ops-cache CI request #4
