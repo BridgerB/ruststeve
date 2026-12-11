@@ -1053,6 +1053,32 @@ pub fn run_observed(
                         start: sim.ticks.saturating_sub(back),
                     });
                 }
+                if w.ticks % 200 == 0 {
+                    for (id, mob) in &sim.survival.life.mobs {
+                        if matches!(
+                            mob.kind,
+                            data::EntityKind::Skeleton | data::EntityKind::Stray
+                        ) && mob.dead_at.is_none()
+                        {
+                            let eye = [mob.pos[0], mob.pos[1] + 1.74, mob.pos[2]];
+                            let head = [sim.pos[0], sim.pos[1] + 1.62, sim.pos[2]];
+                            let d = (0..3)
+                                .map(|i| (head[i] - eye[i]).powi(2))
+                                .sum::<f64>()
+                                .sqrt();
+                            if d < 40.0 {
+                                eprintln!(
+                                    "skel {} t{} id {id} d {d:.1} sight {} shot {} landed {}",
+                                    w.ticks,
+                                    format!("{:?}", mob.kind),
+                                    sim.sight(eye, head),
+                                    sim.survival.life.mob_arrows_shot,
+                                    sim.survival.life.mob_arrows_landed
+                                );
+                            }
+                        }
+                    }
+                }
                 let mut out = Vec::new();
                 // Each mob to its recorded place of this tick, until it dies.
                 for (id, track) in tracks {
