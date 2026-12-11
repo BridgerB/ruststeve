@@ -95,7 +95,7 @@ jobs:
       total: ${{ steps.m.outputs.total }}
       race_minutes: ${{ steps.m.outputs.race_minutes }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
@@ -167,7 +167,7 @@ jobs:
           # so the steps after it (the lane's files, the replay) always get their time.
           echo "race_minutes=$(( MINUTES - 9 ))" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: race-${{ github.run_id }}-lanes-toml
           path: lanes.toml
@@ -205,9 +205,9 @@ jobs:
     steps:
       - name: Mark the job's start
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -219,7 +219,7 @@ jobs:
           shared-key: race
           save-if: ${{ matrix.lane == 0 }}
       - id: work
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DATAGEN_WORK }}
           key: datagen-work-26.1.2-v2
@@ -233,7 +233,7 @@ jobs:
       - name: Keep the server jar for later lanes
         if: steps.work.outputs.cache-hit != 'true' && matrix.lane == 0
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DATAGEN_WORK }}
           key: datagen-work-26.1.2-v2
@@ -519,7 +519,7 @@ jobs:
           # snapshots/prewall-<bot>/ already, and three world copies would swell the artifact.
           rm -rf "lane-$LANE/rolling"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: race-${{ github.run_id }}-lane-${{ matrix.lane }}
@@ -597,18 +597,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: race
           save-if: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: race-${{ github.run_id }}-lane-*
           path: lanes
       # Each lane's seed (issue 69).
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: race-${{ github.run_id }}-lanes-toml
           path: .
@@ -809,7 +809,7 @@ jobs:
           mkdir -p snaps
           find lanes -path '*/snapshots/*/snap.toml' -exec cp --parents -t snaps {} +
           find snaps -name snap.toml | sort
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.relay == 'true'
         with:
           name: race-${{ github.run_id }}-snaps
@@ -828,7 +828,7 @@ jobs:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
@@ -836,7 +836,7 @@ jobs:
           save-if: false
       - name: Build the seed tools
         run: cargo build -q --locked --release -p xtask
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: race-${{ github.run_id }}-snaps

@@ -276,6 +276,10 @@ pub struct Survival {
     /// little to eat and healing between blaze fights needs food); 0 for none.
     #[serde(default)]
     pub food_reserve: i32,
+    /// Hunger points of safe food a meal only for saturation leaves in the pack (#218): with the
+    /// food bar at 18 or over health already comes back, and a meal there is a boost, not a need.
+    #[serde(default)]
+    pub heal_eat_floor: i32,
     /// Blocks from the feet an animal is hunted within (`hunt-radius`) ...
     pub hunt_radius: f64,
     /// ... and within this when starving: food at or under `starving_below`.
@@ -571,6 +575,7 @@ impl Default for Survival {
             hungry_below: 14,
             unsafe_foods: Vec::new(),
             food_reserve: 0,
+            heal_eat_floor: 0,
             hunt_radius: 24.0,
             starving_below: 6,
             starving_radius: 48.0,
@@ -648,6 +653,7 @@ pub struct SurvivalRules {
     pub hungry_below: i32,
     pub unsafe_foods: Vec<data::ItemKind>,
     pub food_reserve: i32,
+    pub heal_eat_floor: i32,
     pub hunt_radius: f64,
     pub starving_below: i32,
     pub starving_radius: f64,
@@ -1000,6 +1006,7 @@ impl Table {
             survival: SurvivalRules {
                 hungry_below: g.survival.hungry_below,
                 food_reserve: g.survival.food_reserve,
+                heal_eat_floor: g.survival.heal_eat_floor,
                 unsafe_foods,
                 hunt_radius: g.survival.hunt_radius,
                 starving_below: g.survival.starving_below,
