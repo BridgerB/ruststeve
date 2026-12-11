@@ -246,3 +246,6 @@ Then: (1) widen columns (#322 divergence 23960, #221 ask: bot walks 120 blocks p
 
 ## HANDOFF (Dec 11, cloud)
 issue-case-latemobs 15c4c34b READY (CI 48735306330 green; ready.txt, pr-latemobs.md). Next: widen columns (record columns the server sent after the cut, place them as the bot nears), then ask.txt gaps #173, #167, #197. Branch for that: new worktree from origin/issue-case-latemobs.
+
+## HANDOFF (Dec 11, cloud)
+Director held 15c4c34b (no unit test named). Added the recorded-drop test (crates/sim/tests/survival.rs; spawn_late test was already in life.rs) as fddb97b4 on issue-case-latemobs; pr-latemobs.md names both tests. CI requested (ci.yml, issue-case-latemobs): when green, add ready.txt line for fddb97b4 with that run id (the older 15c4c34b line stays; supersede it). Next: #173 armour put-on in the sim (781 repeats), then #167 stage_by case kind, then #197 gravel; columns widening after.
