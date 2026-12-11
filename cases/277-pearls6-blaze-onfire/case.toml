@@ -284,6 +284,6 @@ pos = [-20.25, 75.0, 226.4969578635894]
 signature = "pearls_6-death-onfire-blaze"
 issue = 277
 stop_tick = 13780
-idle_limit = 1780
+idle_limit = 24000
 pass_ticks = 6000
 status = "fails"
