@@ -169,3 +169,8 @@ Tonight's scoreboard (47778094173) against last night's (47626280828), 112 bots 
 
 ## DIRECTOR (Dec 8, 1:10 PM)
 Paused to free a slot for the reproducible-case build (repro-snap, repro-case). Resume from here when relaunched. New close bar: FLEET-RULES, the Dec 8 rule.
+
+## HANDOFF (fx-gear, Dec 11, cloud)
+- Lean-route experiment. Branch issue-fx-gear-lean @ 14faf32c: config/route.toml [switch] lean (compile-time, world::stage::ROUTE_LEAN, as climb.toml); lean makes plan::geared and Stage::Gear = iron pickaxe held, row `gear-lean` (goals.toml, wants raw_iron 8, coal 6), ledger note "lean route: gear-lean row" once; tests crates/plan/tests/route.rs. Armour-when-iron-in-hand NOT built (shield comes from the existing shield row).
+- Arms: race-fxgear-cur = 14faf32c (lean=false); race-fxgear-lean = e3b6400b (lean=true). Requests: #32 cur, #33 lean (race.yml, 8 seeds typecraft..shore, 14 bots, spawn, cap 72000, minutes 90, priority proof). CI request on issue-fx-gear-lean (merge-ci) to check fmt/clippy/brain/tests; never ran locally.
+- Next: when requests finish (messages carry run ids), download triage per arm to /workspace/scratch, count per arm: bots reaching nether, fortress, deaths before nether (stage counts; compare with Dec 8/9 numbers in agents/ops/STATE.md). Lean default only if more bots reach the Nether without more deaths after it. If lean arm shows lean row never fired / stuck at gear-lean, fix the row. If CI fails, fix on issue-fx-gear-lean and re-point race-fxgear-cur/lean (delete+recreate my own refs).
