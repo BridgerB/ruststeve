@@ -11,6 +11,7 @@
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
 pub mod close_in;
+pub mod heal_first; // #173: rest until healed below the danger line, nothing in view
 pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
 // <<< Q7
@@ -839,6 +840,16 @@ pub struct Plan {
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
+    /// Heal first (#173, `heal_first.rs`): when the rest began, the tick a spent rest may be
+    /// followed by another, when "nothing to heal with" may next be noted, and the rests begun.
+    #[serde(default)]
+    pub heal_first_since: Option<u64>,
+    #[serde(default)]
+    pub heal_first_cool: u64,
+    #[serde(default)]
+    pub heal_first_noted_at: u64,
+    #[serde(default)]
+    pub heal_firsts: u64,
     /// When "meal kept: the last food is for a bar under 18" may next be noted (#218).
     #[serde(default)]
     pub floor_noted_at: u64,
@@ -1415,6 +1426,10 @@ impl Plan {
             sealed_blocks: 0,
             sealed_noted: false,
             unhealed_at: 0,
+            heal_first_since: None,
+            heal_first_cool: 0,
+            heal_first_noted_at: 0,
+            heal_firsts: 0,
             floor_noted_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
@@ -6449,6 +6464,10 @@ impl Plan {
             return t;
         }
         // <<< food (78)
+        // #173: at or under the danger line with nothing in view, rest until it is back.
+        if let Some(t) = self.heal_first(w, tick) {
+            return t;
+        }
         // >>> beds (79): the bed wherever the dark finds the bot.
         if let Some(t) = self.bed_anywhere(w, tick) {
             return t;
