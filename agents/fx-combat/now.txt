@@ -1,1 +1,1 @@
-#175 both exact cases still stop on shot+cover: reading their ledgers (probe #186); live arm A #146; #171 before #27
+#171 gear zombies: before race #27 queued; #175 shot ready (re-pointing to docs head), cover dropped
