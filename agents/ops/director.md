@@ -14,3 +14,6 @@ Every race's `insight / publish` job fails: `ingest: Found field 'exact_case', b
 
 ## Dec 11, 1:00 AM: only reproducible issues are filed (after the exact_case schema fix)
 Bridger closed the 40 bot-failure issues led by an old stage snapshot. In tracker-issues.sh / issues.rs: (1) file a new signature only when its lead case is a bot's own pre-wall snapshot (and name its exact case); with none yet, wait for an occurrence that has one; (2) a closed issue reopens on recurrence only with such a case, and its body then leads with it; (3) the body's "Reproduces" line reports the exact sim case first (replays the stop / parity gap at tick t), then the live k/8. Never the words "not reproduced".
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+In order: (1) move tracker-loop.sh off hal to a cc-cloud cron as a shell turn of a 'tracker' chat, like the merger (fleet/merger/), with its state on the fleet branch; it queues races through the scheduler only; (2) then CI caching. The scheduler's per-requester cap and backfill are written in cc-cloud, deploy pending Bridger.

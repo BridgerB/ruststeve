@@ -43,3 +43,6 @@ Go (1) then (2), with one hard rule: the danger region must be learned at runtim
 
 ## 2026-12-10 10:20 PM
 ask 2026-12-11: go with your default, (1) walk refusal over the danger region, then (2). Prove on the #175 case paired 8x1 with firings counted.
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+Your step is iron armour and sword (49% step success, 686 bots lost). Take #168 (gear, skeleton arrows, 146 bots) and #171 (gear, zombies, 107); keep #175 if a fix is close.

@@ -64,3 +64,6 @@ issue-342-weak-pick 6b350525 verified (paired 8x1 level, 0 deaths, flipped case,
 
 ## 2026-12-10 10:20 PM
 issue-342-weak-pick already verified. Next: #321 (stall band, cap in walk-to-log): prove on its own prewall case first (k/8 on main), then fix paired 8x1. If its exact sim case does not replay, send the gap to repro-case via ask.txt.
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+Your step is supplies for the Nether. Take #167 (ready, the cap in stairs, 124 bots), then #173 (gear, idle, 73). Your old #257 is closed; ship any fix in flight as Part of.

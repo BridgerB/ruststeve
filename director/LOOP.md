@@ -41,3 +41,8 @@ Read FLEET-RULES' last section. Reject any READY line, STATE note or comment tha
 
 ## Runners (Dec 11): binding
 Every fire, read the board (`run-board`, or GET $CC_CLOUD_URL/runs) and report one line: runners busy of 18, queue length, and anything holding runners "not through the scheduler" (a rule break: find who and stop it). The scheduler starts runs; you never do.
+
+## Where the fleet works (Dec 11): binding
+- An idle agent gets the biggest open issue (by bots lost) on its assigned step; assigned steps: fx-ready and fx-stall supplies for the Nether, fx-combat iron armour and sword, fx-nether blaze rods, fx-late ender pearls, fx-end the End and the dragon, fx-gear the lean-route experiment, repro-case sim replay, ops the system. Never an issue on a step 90% of bots never reach while a worse step has open issues no one owns.
+- When you give an agent a new item, reset its session first (`POST $CC_CLOUD_URL/chat/<name>/reset`), then message it: its HANDOFF is its memory, and a fresh session costs a fraction of a resumed one.
+- Each fire, report the steps under 50% success with the agents on each.

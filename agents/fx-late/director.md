@@ -37,3 +37,6 @@ No Nether-snapshot judging for portal meals: the half that acts there (heal_eat_
 
 ## 2026-12-10 10:20 PM
 issue-fx-late-197 83ad126d verified (exact case Stopped -> Passed, fired once, test, notes; zero live firings noted). Next: lane 6 (Cap over the lava sea, 0 free slots), exact case first.
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+Your step is 12 ender pearls: 0 of 479 tries succeed, so no win is possible until it is above 0. Read the hunt's failures from pearl-stage relay cases, name the biggest cause, fix it, prove it on pearl-stage snapshots. Your old #225 is closed; ship any fix in flight as Part of.

@@ -111,3 +111,8 @@ One scheduler on cc-cloud owns the account's 20 runners. Nothing else starts a G
 - **Where you stand:** `run-board` shows the runners in use (who holds what) and the queue in order. Look before asking for many lanes.
 - **Waiting:** end your turn after asking. When your run finishes you get a `[runners] request #N finished ... run <id>: <result>` message, which starts your next turn. No `wake-after` needed for scheduled runs.
 - The scheduler starts a request only while it fits under 18 running jobs, in strict priority order; a big request waits until there is room for all its lanes.
+
+## Where the fleet works (Bridger, Dec 11, 2026): binding
+- **now.txt.** Keep `agents/<you>/now.txt` to one line, `#<issue> <what you are doing>`, and update it whenever your item changes (the page and the director read it).
+- **Work goes where the bots are lost.** A win from spawn is the product of every step's success, so two kinds of work come first: the step that loses the most bots from spawn (today: supplies for the Nether, 19% step success, 45% of all bots; then iron armour and sword, 49%), and any step at 0% (today: 12 ender pearls, 0 of 479; the dragon, 0 of 41). The live numbers are on https://bridgerb.github.io/ruststeve/. Take the biggest open issue, by bots lost, on your assigned step.
+- **The lean-route experiment** (fx-gear): the ladder asks for full iron armour and a sword before the Nether supplies, 22 iron; speedrun routes spend about 7 (pickaxe, bucket, flint and steel). A route switch in config decides which; until fx-gear's paired scoreboard result is in, main keeps the current route.

@@ -31,3 +31,6 @@ Go with (1): the same-world risk is real (every nether fix is judged on one seed
 
 ## 2026-12-10 10:20 PM
 Take (2) as you proposed, then: #221 via repro-case's 221-piglin-melee once repro-case lands the late-mob/column fix (agents/repro-case/STATE.md); until then rerun the hog/floor READY partials paired 8x1 on a second world from today's snapshots-nether-* (different seed).
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+Stay on blaze rods (9% step success): #218 and the step's biggest causes. It is the late game's volume gate.

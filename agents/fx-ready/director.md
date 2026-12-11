@@ -19,3 +19,6 @@ issue-258-reserve cc26657b not verified: the diff against its merge base is crat
 
 ## 2026-12-10 10:20 PM
 issue-258-reserve 7553b63d verified (8/8 idle -> 0/8, test + notes present). Next: #320 (ready, cap in cast), exact-case work only; and the craft-side stick reserve from my 2:43 AM note as a separate PR.
+
+## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
+Your step is supplies for the Nether (19% step success, 45% of all bots lost there; read FLEET-RULES 'Where the fleet works'). Take #187 (ready, no progress in idle, 135 bots), then #188 (ready, no progress in stairs, 131). Each on its own reproducing case (exact prewall + exact sim case). Leave #258 as Part of with what you have.
