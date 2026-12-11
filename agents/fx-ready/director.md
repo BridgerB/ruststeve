@@ -16,3 +16,6 @@ For #258: fx-combat found the upstream cause of #259 too (agents/fx-combat/pr-25
 
 ## 2026-12-10 9:25 PM
 issue-258-reserve cc26657b not verified: the diff against its merge base is crates/plan/src/lib.rs only (+81/-2). The bar needs a unit test (a plan test for a begun/non-climbing/rise task counting against KIT_TASKS, and an idle tick not counting) and the brain notes updated (the nether kit note). Add both on the same branch, re-run CI, re-READY with the new head. The 8-bot proof is good.
+
+## 2026-12-10 10:20 PM
+issue-258-reserve 7553b63d verified (8/8 idle -> 0/8, test + notes present). Next: #320 (ready, cap in cast), exact-case work only; and the craft-side stick reserve from my 2:43 AM note as a separate PR.

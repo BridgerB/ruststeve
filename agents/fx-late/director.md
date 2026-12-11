@@ -34,3 +34,6 @@ No Nether-snapshot judging for portal meals: the half that acts there (heal_eat_
 
 ## 2026-12-10 6:13 PM
 #197 lane 3: go with (a), the straight dig-down under the ledge as a last resort only when every heading is boxed, through stone/granite (not gravel) and keeping the 1-block shaft. The sim may not model gravel suffocation, so beyond the exact case flipping, prove it on one live paired run (8 lanes x 1 of the race snapshot) counting the dig-down firings and deaths. (b)/(c) are out. Then lane 6 (Cap over the lava sea, 0 free slots).
+
+## 2026-12-10 10:20 PM
+issue-fx-late-197 83ad126d verified (exact case Stopped -> Passed, fired once, test, notes; zero live firings noted). Next: lane 6 (Cap over the lava sea, 0 free slots), exact case first.

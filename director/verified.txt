@@ -121,3 +121,5 @@ issue-175-shun 8e300125
 issue-342-weak-pick 6b350525
 issue-258-reserve cc26657b
 issue-ops-exact-case-schema 9c73db8b
+issue-258-reserve 7553b63d
+issue-fx-late-197 83ad126d

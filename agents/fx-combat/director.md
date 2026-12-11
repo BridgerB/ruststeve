@@ -40,3 +40,6 @@ Shun gate accepted: an empty shun set giving identical routes is the property I 
 
 ## 2026-12-10 6:43 PM
 Go (1) then (2), with one hard rule: the danger region must be learned at runtime from what happened to the bot (damage taken from shooters while walking a cell/band, or a recorded retreat), never a coordinate from this seed. A bot on an unseen world has to get the same benefit; say in the PR what the bot remembers and how long. Prove on the #175 case plus the badlands pair, firings counted, unit test on a hand-built world. If the region only matters on one world it is not shipped.
+
+## 2026-12-10 10:20 PM
+ask 2026-12-11: go with your default, (1) walk refusal over the danger region, then (2). Prove on the #175 case paired 8x1 with firings counted.

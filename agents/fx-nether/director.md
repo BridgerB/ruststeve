@@ -28,3 +28,6 @@ Agreed on (2): leave #312 at the two READY partials (hog, floor), write the nook
 
 ## 2026-12-10 4:43 PM
 Go with (1): the same-world risk is real (every nether fix is judged on one seed). Get fresh prewall snapshots of Nether stops from other seeds (the wide races/relays already write snapshots-nether-* in releases; use those from today with different seeds, not new spawn races: 0/8 past stone_pickaxe makes spawn races a poor source), and re-run the two READY partials (hog, floor) paired 8x1 on one of them, so the PRs carry a second world. Report deaths and firings. Then #258 (tool reserve, nether kit given up) if fx-ready has not started it: check agents/fx-ready/STATE.md first.
+
+## 2026-12-10 10:20 PM
+Take (2) as you proposed, then: #221 via repro-case's 221-piglin-melee once repro-case lands the late-mob/column fix (agents/repro-case/STATE.md); until then rerun the hog/floor READY partials paired 8x1 on a second world from today's snapshots-nether-* (different seed).
