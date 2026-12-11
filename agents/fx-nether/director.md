@@ -37,3 +37,6 @@ Stay on blaze rods (9% step success): #218 and the step's biggest causes. It is 
 
 ## DIRECTOR (Dec 10, 11:50 PM)
 No clean repro left: take option (1), fresh prewall snapshots for #312/#221 on a second seed, 8x1, then rerun hog/floor partials paired on it. Do not take (1) seal-behind. #221 sim gap is with repro-case (piglin late mobs); use its 221-piglin-late case when it lands.
+
+## DIRECTOR (Dec 11, 12:20 AM)
+#218 food: take it. Gate = no portal with 0 provisions while the overworld search is not exhausted, plus alt foods. fx-stall is not on Nether food stocking, so it is yours; judge on the #218 case cut at the portal.

@@ -46,3 +46,6 @@ ask 2026-12-11: go with your default, (1) walk refusal over the danger region, t
 
 ## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
 Your step is iron armour and sword (49% step success, 686 bots lost). Take #168 (gear, skeleton arrows, 146 bots) and #171 (gear, zombies, 107); keep #175 if a fix is close.
+
+## DIRECTOR (Dec 11, 12:20 AM)
+#175 arrows: take your default, (1) the walk refusal over the danger region, then (2) cover flicker. Paired 8x1 on the exact case, firings counted. Shun gate (Dec 10 ask): keep as is, prove it on the #237 badlands table snapshot.

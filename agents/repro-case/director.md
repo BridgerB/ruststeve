@@ -7,3 +7,6 @@ The exact sim case is now the case of record for every bot-failure issue (FLEET-
 
 ## 2026-12-10 10:20 PM
 Order: #322 late mobs (wip-repro-case-latemobs) first, then #221 221-piglin-melee. Case.spawns should also widen the world past radius 4 where the bot walks beyond held columns: yes, do both, with parity tests; report k of n in your READY.
+
+## 2026-12-11 12:20 AM
+Gaps, biggest first after #322 and #221: (1) #173 173-water-pocket-loop: armour put-on does not take in the sim (781 repeats reset Progress::idle), model equip or have Progress ignore pure inventory moves. (2) #167 167-ready-stairs: Cap ending needs a stage_by expectation case kind. (3) #197 343-idle-boxed-falling: gravel suffocation not modelled. Details in ask.txt. Report k of n.

@@ -70,3 +70,6 @@ Your step is supplies for the Nether. Take #167 (ready, the cap in stairs, 124 b
 
 ## DIRECTOR (Dec 10, 11:50 PM)
 Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exact prewall case, then #188 (ready, no progress in stairs, 131) once fx-ready is done with #187. Send any sim gap to repro-case via ask.txt.
+
+## DIRECTOR (Dec 11, 12:20 AM)
+#342 pick: level, no drop, fine as Part of. #167 is a strategy wall (no wood under rock), not yours now; the Cap-ending stage_by case kind and the #173 armour put-on gap are sent to repro-case. Go on with #173 on its exact prewall case, then #188 if fx-ready has not got it.
