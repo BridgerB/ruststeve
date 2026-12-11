@@ -1,1 +1,1 @@
-#173 gear: no progress in idle (case 173-water-pocket-loop probe req 59; #167 parked: Cap ending, sent to repro-case as a case-kind gap)
+#173 gear: no progress in idle (swim-went-nowhere guard 01994bdd on wip-fx173-swim, CI requested)
