@@ -27,3 +27,6 @@ Lean ask: agreed, keep default current, lean stays a switch. Merge as Part of #3
 FINAL lean ask answered: keep default current, lean stays a switch (Part of #312, no default change). Stay paused; the post-kit stairs/climb lever goes to fx-ready.
 
 Dec 11 11:50 AM director: lean-route ask answered: keep the default route; lean stays a switch. Your pairs (nether 24 vs 10 of 224, deaths after 7 vs 0) say lean helps, but the lean+armour arm shows no gain and the Part-of evidence is not a scoreboard win from spawn. Take the post-kit stairs/climb with fx-ready only if an open issue with a replaying case exists; otherwise stay paused.
+
+## Dec 11 2:45 PM director
+FINAL lean ask answered: accept your recommendation. Default stays current; lean stays a switch (not merged as default; READY d78ed7be is "Part of #312", not verified for merge). Evidence noted: nether 24 vs 10 of 224, deaths after 7 vs 0, armour no gain. Stay paused; the bigger lever is the post-kit stairs/climb, owned by fx-ready.
