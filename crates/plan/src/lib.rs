@@ -170,7 +170,7 @@ use crate::craft::{Craft, CraftStatus};
 use crate::dig::{Dig, DigStatus};
 use crate::path::{Cell, Goal};
 use crate::place::{Place, PlaceStatus};
-use crate::stairs::{Stairs, StairsStatus};
+use crate::stairs::{Stairs, StairsFailure, StairsStatus};
 use crate::walk::{Arrive, TaskStatus, Walk};
 
 /// A failed target is refused for this long (clojurecraft's `failure-memory-ms`, 30 s).
@@ -416,6 +416,30 @@ pub const MAX_UNWALKABLE: u32 = 12;
 /// explore walk on a turned heading) this many times before it stops (issue 13b: 13 of 56 bots
 /// stopped for good on a ledge, a lake or out of reach of the trees, and idled out the cap).
 pub const MAX_RELOCATIONS: u32 = 6;
+/// fx-late (#197): stairs failing Boxed this many times since the last cut stair dig one cell
+/// straight down (a last resort, the 1-block shaft), and at most `BOXED_SHAFT_MAX` such cells a
+/// stretch. Race 48629294167 lane 3 stood 24,000 ticks on a ledge over a gravel cave: every
+/// heading refused for gravel over it or no floor, 20 stairs failures a minute, nothing dug.
+pub const BOXED_DIG_DOWN_AFTER: u32 = 4;
+pub const BOXED_SHAFT_MAX: u32 = 8;
+
+/// fx-late (#197): whether the cell `under` the feet may be dug as a shaft cell of a ledge every
+/// heading was refused on: plain rock only, nothing that falls or flows in the cell `below` it
+/// (the head is not buried; air or rock there is fine), and not past `BOXED_SHAFT_MAX` cells.
+#[must_use]
+pub fn shaft_cell_ok(
+    under: Option<data::BlockKind>,
+    below: Option<data::BlockKind>,
+    shaft: u32,
+) -> bool {
+    use data::BlockKind as K;
+    let rock = matches!(
+        under,
+        Some(K::Stone | K::Granite | K::Andesite | K::Diorite | K::Tuff | K::Deepslate)
+    );
+    let bad_below = stairs::falls(below) || matches!(below, Some(K::Water | K::Lava | K::Bedrock));
+    shaft < BOXED_SHAFT_MAX && rock && !bad_below
+}
 /// After its relocations, a goal aim rests this long and starts again.
 pub const REST_TICKS: u64 = 600;
 /// A task with no progress this long (the body not a block from where it was, the items held
@@ -782,6 +806,12 @@ pub struct Plan {
     pub retry_at: u64,
     /// Failed walks since the last one done, and whether the planner has stopped.
     pub failed_in_row: u32,
+    /// fx-late (#197): stairs failed Boxed since the last stair cut, and the shaft cells dug down
+    /// from a ledge every heading was refused on since then.
+    #[serde(default)]
+    pub boxed_row: u32,
+    #[serde(default)]
+    pub boxed_shaft: u32,
     /// Failed crafts and places since the last one done: the barter's craft guard counts these,
     /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
     /// `craft_fails_max` and 83 nuggets were never made into ingots).
@@ -1383,6 +1413,8 @@ impl Plan {
             expanded: 0,
             retry_at: 0,
             failed_in_row: 0,
+            boxed_row: 0,
+            boxed_shaft: 0,
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
@@ -6496,6 +6528,12 @@ impl Plan {
             );
             return Task::Idle;
         };
+        // fx-late (#197): boxed on every heading: one cell dug straight down, as a last resort.
+        if self.boxed_row >= BOXED_DIG_DOWN_AFTER
+            && let Some(t) = self.boxed_dig_down(w, tick)
+        {
+            return t;
+        }
         // A relocation first: walk off on the turned heading, then plan from there (issue 13b).
         if std::mem::take(&mut self.relocate)
             && let Some(t) = self.explore_walk(w, tick, "relocate: plan again from elsewhere")
@@ -8642,6 +8680,8 @@ impl Plan {
             StairsStatus::Running => c,
             StairsStatus::Done => {
                 self.failed_in_row = 0;
+                self.boxed_row = 0;
+                self.boxed_shaft = 0;
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
                     // A travel tunnel's laid blocks and straight-steered steps, counted here.
                     let extra = if st.laid + st.steered > 0 {
@@ -8664,6 +8704,9 @@ impl Plan {
                 *self.failures.entry(format!("{f:?}")).or_default() += 1;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
+                if matches!(f, StairsFailure::Boxed) {
+                    self.boxed_row += 1;
+                }
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
                     let last = st.refusals.last().cloned().unwrap_or_default();
@@ -8681,6 +8724,36 @@ impl Plan {
                 Controls::default()
             }
         }
+    }
+
+    /// fx-late (#197): the cell under the feet dug when the stairs have failed Boxed
+    /// `BOXED_DIG_DOWN_AFTER` times with no stair cut between: through plain rock only (stone,
+    /// granite, andesite, diorite, tuff, deepslate), over rock, air or a drop short enough to
+    /// land, never over a falling block or a fluid in the cell below (the head is not buried), at
+    /// most `BOXED_SHAFT_MAX` cells. The shaft is one block wide: the bot drops in and the
+    /// stairs are tried again from the cell it lands in.
+    fn boxed_dig_down(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let (x, y, z) = path::feet_cell(body.pos);
+        let at = |dy: i32| w.block_at(world::BlockPos::new(x, y + dy, z));
+        if !shaft_cell_ok(at(-1), at(-2), self.boxed_shaft) {
+            return None;
+        }
+        self.boxed_shaft += 1;
+        // One more Boxed stair re-arms it; a stair cut resets the stretch.
+        self.boxed_row = BOXED_DIG_DOWN_AFTER - 1;
+        let under = (x, y - 1, z);
+        self.note(
+            tick,
+            "boxed: dig down".to_owned(),
+            format!(
+                "stairs boxed {BOXED_DIG_DOWN_AFTER} times on every heading from {:?}: the {:?} under the feet dug, shaft cell {} of {BOXED_SHAFT_MAX}",
+                (x, y, z),
+                at(-1),
+                self.boxed_shaft
+            ),
+        );
+        Some(Task::Dig(dig::Dig::new(w, under, tick)))
     }
 
     fn check_stuck(&mut self, tick: u64) {

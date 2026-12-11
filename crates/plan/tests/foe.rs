@@ -357,3 +357,29 @@ fn after_no_way_the_kind_out_of_reach_waits_and_one_in_reach_is_fought() {
     assert_eq!(held, vec![7, 9]);
     assert_eq!(foe(&w, &r, &held), Some((8, EntityKind::Blaze)));
 }
+
+/// fx-late (#197): the last-resort shaft off a ledge every heading was refused on digs plain rock
+/// only, never over a falling block or a fluid, and stops at its cap.
+#[test]
+fn the_boxed_shaft_digs_rock_over_no_gravel_or_fluid() {
+    use data::BlockKind as K;
+    use plan::{BOXED_SHAFT_MAX, shaft_cell_ok};
+    assert!(shaft_cell_ok(Some(K::Stone), Some(K::Stone), 0));
+    assert!(shaft_cell_ok(Some(K::Granite), Some(K::Air), 3));
+    assert!(
+        !shaft_cell_ok(Some(K::Stone), Some(K::Gravel), 0),
+        "gravel under it"
+    );
+    assert!(!shaft_cell_ok(Some(K::Stone), Some(K::Sand), 0));
+    assert!(!shaft_cell_ok(Some(K::Stone), Some(K::Lava), 0));
+    assert!(
+        !shaft_cell_ok(Some(K::Gravel), Some(K::Stone), 0),
+        "not rock"
+    );
+    assert!(!shaft_cell_ok(Some(K::Dirt), Some(K::Stone), 0));
+    assert!(!shaft_cell_ok(
+        Some(K::Stone),
+        Some(K::Stone),
+        BOXED_SHAFT_MAX
+    ));
+}
