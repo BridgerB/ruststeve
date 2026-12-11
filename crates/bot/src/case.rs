@@ -991,6 +991,7 @@ pub fn run_observed(
     // room to stall again, or the window ending would pass it.
     let window =
         m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks.max(m.expect.idle_limit + 20);
+    let clock_from_cut = case.progress.is_none();
     let mut progress = case
         .progress
         .clone()
@@ -1100,7 +1101,11 @@ pub fn run_observed(
                 .map(|prev| observe::diff(prev, &mut snap, w))
                 .unwrap_or_default();
             last_snap = Some(snap);
-            progress.see(now, &facts, w.body.map(|b| b.pos));
+            // A case with no saved progress starts its no-progress clock at the cut, not at the
+            // first ticks of the sim's own clock (which read 60 before the cut's tick arrives).
+            if !(clock_from_cut && now < at) {
+                progress.see(now, &facts, w.body.map(|b| b.pos));
+            }
             if outcome.is_none() {
                 outcome = judge(m, w, &progress, now, plan.task.name());
             }
