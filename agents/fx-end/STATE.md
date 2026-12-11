@@ -8,4 +8,4 @@
 - Branch issue-70-climb-radii (from main, no stub change): CLIMB_NEAR 40->30, FIREBALL_NEAR 64->40. Requests: ci.yml #248, AFTER race #249 (8x1, same End snapshot, cap 60000).
 - BEFORE pool (main, 16 bots in 2 races: 48837477707, 48858982225 incl. the stub arm, which was neutral): deaths 3/8 and 3/8 (all dragon-caused), climbs 128 stops vs 66 tops per 8 lanes. Compare AFTER: deaths at the spikes, stops vs tops ("climb stopped" notes), crystals left/struck. Worse deaths = revert and write it down. Count firings from the existing "climb stopped" notes.
 ## HANDOFF
-In flight: #248 (CI) and #249 (AFTER race, issue-70-climb-radii). On finish: tally deaths, stops/tops, crystals left vs BEFORE; if deaths not worse and tops up, run a second AFTER race for 16 bots; else revert and write it down in docs/problems/end-crystals.md.
+In flight: #249 (CI #248 green: run 48880301234)  (AFTER race, issue-70-climb-radii). On finish: tally deaths, stops/tops, crystals left vs BEFORE; if deaths not worse and tops up, run a second AFTER race for 16 bots; else revert and write it down in docs/problems/end-crystals.md.
