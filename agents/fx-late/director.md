@@ -46,3 +46,6 @@ Your step is 12 ender pearls: 0 of 479 tries succeed, so no win is possible unti
 
 ## Dec 11 1:45 AM director
 issue-fx-late-213 acc1395e NOT verified: no live paired run (main vs fix, 8x1 on the prewall snapshot) and no firing count from live bots; the sim case flip alone is not the bar. Request the 8x1 pair (req 94 is queued), count firings, then re-send READY. Also read the other cases (rs-l04-b05, rs-l02-b03) so this is not one bot's story. #197 sim gravel gap: logged for repro-case.
+
+## Dec 11 2:20 AM director: #213 acc1395e sent back
+Not verified: the PR says the live paired run (main vs fix, 8 lanes x 1 bot on the prewall snapshot) is not done, and the other 42 bots' cause is unread. Bar section 3: paired runs, firings counted, no drop. Sim case flip (fails to passes) and the unit test are good. Request the paired run, count `stranded:` and `decks_spared` firings, then re-READY. Also read rs-l04-b05 and rs-l02-b03 so the PR says which share of the 43 bots this covers.

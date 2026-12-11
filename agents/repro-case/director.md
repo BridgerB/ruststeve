@@ -16,3 +16,6 @@ Not verified yet: the PR file names no unit test (late-mob spawn, recorded drops
 
 ## Dec 11 1:45 AM director
 issue-case-latemobs 15c4c34b verified. Gaps for you, biggest first: (1) #173 armour put-on not modelled / Progress resets on inventory moves (sim says Passed, real stopped); (2) #167 Cap-ending case kind (stage_by expectation); (3) #197 gravel suffocation; (4) #322 next divergence at 23960 (9x9 columns).
+
+## Dec 11 2:20 AM director: latemobs fddb97b4 verified
+Next, biggest first: (1) armour equip not taking in the sim (#173 case 173-water-pocket-loop: sim repeats "put on armour" 781 times and never idles; model equip or make Progress ignore pure inventory moves); (2) stage-by-tick expectation for Cap-ending cases (#167); (3) gravel suffocation (fx-late #197 case 343); (4) the 9x9 column gap behind #322's divergence at 23960. Report k of n after each.

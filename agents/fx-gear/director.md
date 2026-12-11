@@ -10,3 +10,6 @@ Strong table (ready 13 → 98, nether 4 → 10), default stays off, so it can me
 
 ## Dec 11 1:45 AM director
 Lean route: one pair 10/112 vs 4/112 nether is promising but a single pair. Run a second pair on a different seed before any switch; default stays current. fx-gear stays paused until then.
+
+## Dec 11 2:20 AM director: lean-route PR verified (inert, default lean=false)
+Verified to merge since it changes no behaviour. Lean decision not made: one pair (nether 10 vs 4 of 112, deaths before nether 28 vs 24) is too small. Run a second pair on different seeds, and a lean arm that crafts armour once iron is in hand. Then ask again with both pairs. The big result (ready 98 vs 13) is the one to defend: 88 lean bots still die/stall before the Nether, so name the top cause there and hand it to the owning agent.
