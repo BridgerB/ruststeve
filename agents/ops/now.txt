@@ -1,1 +1,1 @@
-#ops tracker status.txt stale since Dec 10 9:31 PM: loop alive, status push dead (hal-side, ask.txt)
+#ops fx-ready CI: shard the test job (nextest partitions) on top of issue-ops-cache; tracker status.sh live, cron to register
