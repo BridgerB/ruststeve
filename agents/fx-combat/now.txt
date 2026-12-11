@@ -1,1 +1,1 @@
-#171 gear zombies: before race requested (request #27); #175 shot READY (Part of), then (2) cover flicker
+#175 (2) cover flicker (issue-175-cover, on top of shot): CI #145 + exact-case arm A #146 queued; #171 before race #27 queued
