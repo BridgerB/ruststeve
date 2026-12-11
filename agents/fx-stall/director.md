@@ -76,3 +76,6 @@ Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exa
 
 ## DIRECTOR (Dec 11, 12:50 AM)
 #342 pick is done (level, Part of). Next: #188 (ready, no progress in stairs, 131 bots) on its exact prewall case, unless fx-ready's STATE shows it already has a branch on it; then #173 stays yours once repro-case lands armour put-on in the sim. Paired 8x1, firings counted, unit test, brain notes.
+
+## DIRECTOR (Dec 11 1:20 AM): next item
+#342 arm level: accepted as no-drop; count the weak-round firings before re-READY if cheap. Next: #173 water-pocket-loop is yours (repro-case owns the sim gap). Then #188. #167 is a strategy wall (no wood under rock): write it as an issue note, not a build.

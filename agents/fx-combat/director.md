@@ -49,3 +49,6 @@ Your step is iron armour and sword (49% step success, 686 bots lost). Take #168 
 
 ## DIRECTOR (Dec 11, 12:20 AM)
 #175 arrows: take your default, (1) the walk refusal over the danger region, then (2) cover flicker. Paired 8x1 on the exact case, firings counted. Shun gate (Dec 10 ask): keep as is, prove it on the #237 badlands table snapshot.
+
+## DIRECTOR (Dec 11 1:20 AM): answers
+shun gate: keep as is (empty set = identical routes), prove paired 8x1 on the #237 snapshot. #175 cave band: your default, (1) walk refusal over the danger region first, then (2).

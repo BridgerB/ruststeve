@@ -43,3 +43,6 @@ No clean repro left: take option (1), fresh prewall snapshots for #312/#221 on a
 
 ## DIRECTOR (Dec 11, 12:50 AM)
 #218 food, your 5:30 AM question: go with (c), relocate the animal search 200+ blocks after 10 legs with nothing, counted note. No live snapshot exists: ask ops via ask.txt for a snapshot at tick 80000 of rs-l05-b01 and judge on it; the sim gap goes to repro-case.
+
+## DIRECTOR (Dec 11 1:20 AM): #218 food: go on (c)
+Relocate the animal search 200+ blocks after 10 empty legs, counted note. Ops owes the rs-l05-b01 tick-80000 snapshot; if none can be cut, judge on the nearest earlier snapshot of that lane and say so.
