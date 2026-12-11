@@ -311,3 +311,5 @@ In flight: probe #189 (issue-case-horizon): #322 (rs-l02-b09, race 48258574611 l
 
 ## HANDOFF (Dec 11, cloud)
 Radius probe 48810959546: #322 at radius 8 first diverges at 25220 (was 23960): real explore ends "defend Creeper" at 25220, sim 40 ticks later (late creeper seen late). 12 no better; size 0.8/1.9/2.2 MB. Branch issue-case-radius (RADIUS 4 -> 8 in crates/bot/src/case.rs, from main; worktree /workspace/wt/rad); ci.yml #191 requested. pr-radius.md written. When green: ready.txt `... issue-case-radius <head> <run> agents/repro-case/pr-radius.md Part of #172`. Parity table #322: replays no; first divergence 25220 (creeper sighting timing). Next: why the sim sees the late creeper ~40 ticks late (spawn placed at first-seen tick; sim's AddEntity visibility / Brain::Still; the real mob was approaching earlier than first-seen? first-seen is when the client got AddEntity), then the #221/#218 divergences at radius 8.
+
+HANDOFF note: radius 530d5588 READY (CI 48815531268 green). Next: #322's creeper sighting timing at 25220; #221/#218 at radius 8.
