@@ -996,7 +996,7 @@ pub fn run_observed(
     // room to stall again, or the window ending would pass it.
     let window = (m.expect.stop_tick.saturating_sub(at)
         + m.expect.pass_ticks.max(m.expect.idle_limit + 20))
-    .max(m.expect.stage_by.map_or(0, |t| t.saturating_sub(at) + 1));
+    .max(m.expect.stage_by.map_or(0, |t| t.saturating_sub(at) + 20));
     let mut progress = case
         .progress
         .clone()
@@ -1119,6 +1119,14 @@ pub fn run_observed(
             Outcome::Stopped {
                 at: end,
                 why: "died".to_owned(),
+                task: plan.task.name().to_owned(),
+            }
+        } else if missed_stage_by(&m.expect, end + 20) {
+            // The window ends a few ticks short of the tick itself: a bot that was still alive
+            // and moving at it got no stage past the case's.
+            Outcome::Stopped {
+                at: end,
+                why: format!("no stage past the case's by tick {end}"),
                 task: plan.task.name().to_owned(),
             }
         } else {
