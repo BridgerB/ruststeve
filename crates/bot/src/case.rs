@@ -49,6 +49,8 @@ pub const FORMAT_VERSION: u32 = 1;
 /// Ticks past the stop a case must live to pass: the lifecycle's "6,000 ticks beyond the stop
 /// point alive and moving" (FLEET-RULES, Dec 8).
 pub const PASS_TICKS: u64 = 6000;
+/// Ticks added to a stall case's window: the sim may begin to stall a little after the bot did.
+pub const IDLE_SLACK: u64 = 3000;
 
 /// Chunk columns kept each way round the body's column: 9 by 9, 144 blocks across, past the
 /// bot's walks of a few minutes (nether_capture kept 7 by 11 for a 121-block walk).
@@ -1090,9 +1092,13 @@ pub fn run_observed(
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
-    // room to stall again, or the window ending would pass it.
-    let window =
-        m.expect.stop_tick.saturating_sub(at) + m.expect.pass_ticks.max(m.expect.idle_limit + 20);
+    // room to stall again, or the window ending would pass it. The sim's stall may begin a little
+    // after the recorded one (#218: the same idle spot, 2,160 ticks later, from the mob damage's
+    // timing), so a stalled run gets `IDLE_SLACK` more to fill its idle limit.
+    let window = m.expect.stop_tick.saturating_sub(at)
+        + m.expect
+            .pass_ticks
+            .max(m.expect.idle_limit + 20 + IDLE_SLACK);
     let mut progress = case
         .progress
         .clone()
