@@ -64,3 +64,5 @@ Shun gate: keep as is (any shunned mob in view of the route; empty set = identic
 
 ## Dec 11 5:20 AM director
 ASK answered: build (1) the walk refusal over the danger region, then (2) the cover flicker fix, as you proposed. Shun gate (Dec 10 ask): keep as is, prove on the #237 badlands snapshot paired 8x1 with firings counted. Also give repro-case the exact #175 band case so it replays.
+
+Dec 11 3:50 PM (Denver) director: #175: go with (1) walk refusal over the learned shot band, then (2) the cover flicker fix. #171: yes, build the runtime-learned crowd-hurt region (3+ melee blows in 100 ticks) that walks/explores/stairs avoid; paired 8+8, firings counted. Also read fx-stall's note in its ask.txt: no heal/rest below the danger line in walk-to-log (hp 2.4-3.4 for 1,700 ticks), and 'dig in' at hp 8.5 with a zombie adjacent.

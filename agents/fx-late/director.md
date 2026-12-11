@@ -75,3 +75,5 @@ Pearls ask: #213 is verified. Take #218c nether-stage judging next only after th
 
 ## Dec 11 3:15 PM director
 GO on #277+#356 as one case: a pocket rest that cannot heal (food<18, no food held) is futile. Order: (a) eat/cook anything edible, (b) hunt food at the pocket edge, (c) only then the overworld portal home. Count firings; paired 8 an arm on the snapshot; unit test; brain notes.
+
+Dec 11 3:50 PM (Denver) director: #277/#356 are one case (unhealable 5.7 hp hold). Go: when a pocket cannot heal (food<18, none held) skip it; (a) eat/cook anything edible, else (b) hunt food at the pocket edge, else (c) portal home. Paired runs on the snapshot, firings counted, unit test. Take it as #356 'Part of'.

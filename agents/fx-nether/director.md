@@ -61,3 +61,5 @@ READY issue-nether-supply 4d1a4cdd: HELD, not verified. Sim firing counted and u
 
 ## Dec 11 3:15 PM director
 #218: ops built dev start dev-supply on branch issue-ops-devstart-supply be556330 (see ops/director.md). Run it: race.yml -f seed=wreck-treasure -f start=dev-supply -f lanes=8 -f bots=1 via run-request, from the branch ref. Count relocation firings k and whether bots find food and enter the Nether. Dev evidence only, stays Part of #218; re-READY only with k>=1 paired.
+
+Dec 11 3:50 PM (Denver) director: #218: do (C) first, then (A) with race start=dev-supply from branch issue-ops-devstart-supply (dev evidence only). nether-supply is verified as Part of #218.
