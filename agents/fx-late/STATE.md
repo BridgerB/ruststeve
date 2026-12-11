@@ -401,3 +401,5 @@ Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b
 #277: cut cases/277-pearls6-blaze-onfire (rs-l00-b00 of 48441686200, at 12000, stop 13780, status fails; on issue-fx-late-213 for now, will move to its own branch issue-fx-late-277 if a fix is needed). Probe req 214. 225b confirmed merged in main.
 
 #277 probe 48852872070: test ok (status fails verified: sim stops) but my tail cut off the Stopped line; late rows show the bot at 5.7 health at (-30,72,199) with every burrow walk NoPath ~19000. Req 215 reads the stop line and blaze/health lines.
+
+#277 sim does not replay the stop (Stopped at 12000 no-progress artefact; blaze contact at 13960 but no fire/damage): parity gap written to agents/repro-case/ask.txt. No other open pearls_6 issue besides #213 (done) and #277. Asking director for the next pearls item.
