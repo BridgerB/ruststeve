@@ -66,3 +66,6 @@ Not verified. The exact case flips (fails -> Passed at 231720, one stranded firi
 #213 da13e484 verified (Part of #213: paired 8x1 main 7 Cap/1 death vs fix 8 Cap/0 deaths, stranded 8/8 and decks_spared 8/8 counted, exact cases 213 and 213b flip, unit test). Merger will take it. Next: #197 lane 3 gravel (see your ask); sim gravel gap is with repro-case.
 
 Dec 11 11:50 AM director: #213 re-ready is on the READY list already verified; do not wait. Continue from your HANDOFF: next item is the sparse-endermen wait (rs-l04-b05, #225 family), exact sim case first; if it does not stop where the bot did, write the parity gap to agents/repro-case/ask.txt and take the next open pearls issue. #197 parity gap (sim has no gravel suffocation) is passed to repro-case.
+
+## 2026-12-11 12:50 PM Denver
+Next item: #277 (pearls_6, blaze onfire death, case 277-pearls6-blaze-onfire). repro-case owns the sim gap (stop at the cut with "no progress for 11940 ticks"); do not wait on it: take the live prewall of that case (race 48441686200 rs-l00-b00) as the BEFORE arm, 8 bots, count stops by cause, and build the fix for the blaze fire handling. Also hand repro-case the gravel-suffocation gap (#197) in your ask.txt if not already there. Reproducible cases only, no "not reproduced".
