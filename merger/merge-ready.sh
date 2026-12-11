@@ -19,6 +19,13 @@ DONE=$F/merger/merged.txt
 NOTES=$F/merger/notes.txt
 UPDATED=$F/merger/updated.txt
 touch "$DONE" "$NOTES" "$UPDATED" "$LOG"
+# Branch CI starts only through the runner scheduler (Dec 11): the updated head needs its own run.
+request_ci() {
+  # Once: not while the same request is still queued or running.
+  if curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" | jq -e --arg n "merge $1" '(.queue[] | select(.note == $n)), (.running[] | select(.branch == ($n | ltrimstr("merge "))) | select(.workflow == "ci"))' >/dev/null 2>&1; then return 0; fi
+  curl -fsS -X POST -H "authorization: Bearer $CC_CLOUD_KEY" -H "content-type: application/json" \
+    --data "{\"who\":\"merger\",\"workflow\":\"ci.yml\",\"ref\":\"$1\",\"priority\":\"merge-ci\",\"note\":\"merge $1\"}" "$CC_CLOUD_URL/runs" >>"$LOG" 2>&1 && log "$1: CI requested from the scheduler"
+}
 log() { echo "$(TZ=America/Denver date '+%F %R') $*" >>"$LOG"; }
 git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*" || { log "fetch failed"; exit 0; }
 git -C "$F" pull -q --rebase || log "fleet pull failed"
@@ -67,12 +74,15 @@ while read -r day branch head ci prfile rest; do
     if grep -qxF "$num" "$UPDATED"; then
       st=$(gh pr checks -R $R "$num" 2>/dev/null | awk '{print $2}' | sort -u | tr '\n' ' ')
       log "$branch: behind main after update, checks: $st"
+      # No checks on the updated head: branch pushes no longer start CI, so ask the scheduler.
+      if ! echo "$st" | grep -qE "pass|pending|fail"; then request_ci "$branch"; fi
       if echo "$st" | grep -q 'pass' && ! echo "$st" | grep -qE 'pending|fail' && gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
         log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
       fi
     else
       if git -C "$REPO" merge-tree --write-tree origin/main "origin/$branch" >/dev/null 2>&1; then
-        gh api -X PUT "repos/$R/pulls/$num/update-branch" >/dev/null 2>>"$LOG" && echo "$num" >>"$UPDATED" && log "$branch: behind main, update-branch on PR #$num"
+        gh api -X PUT "repos/$R/pulls/$num/update-branch" >/dev/null 2>>"$LOG" && echo "$num" >>"$UPDATED" && log "$branch: behind main, update-branch on PR #$num" \
+          && sleep 5 && request_ci "$branch"
       else
         log "$branch: CONFLICTS with main; the agent must merge main"; echo "$(TZ=America/Denver date '+%F %R') $branch conflicts with main: merge main, push, new READY line" >>"$NOTES"
       fi
