@@ -5,14 +5,8 @@ name: datagen
 
 on:
   push:
-    branches: [main, "issue-*"]
-    paths:
-      - crates/datagen/**
-      - crates/data/**
-      - crates/verify-stream/**
-      - rust-toolchain.toml
-      - .github/workflows/datagen.yml
-  pull_request:
+    # Branches get runs only through the fleet's runner scheduler (cc-cloud /runs, workflow_dispatch),
+    # so nothing starts a run outside the queue (Dec 11). main still runs on its own push.
     branches: [main]
     paths:
       - crates/datagen/**

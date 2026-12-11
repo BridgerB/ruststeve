@@ -9,9 +9,8 @@ name: ingest
 
 on:
   push:
-    branches: [main, "issue-*"]
-    paths: [crates/ingest/**, crates/results/**, crates/world/**, schema/**, .github/workflows/ingest.yml]
-  pull_request:
+    # Branches get runs only through the fleet's runner scheduler (cc-cloud /runs, workflow_dispatch),
+    # so nothing starts a run outside the queue (Dec 11). main still runs on its own push.
     branches: [main]
     paths: [crates/ingest/**, crates/results/**, crates/world/**, schema/**, .github/workflows/ingest.yml]
   workflow_dispatch:

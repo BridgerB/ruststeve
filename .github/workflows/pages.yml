@@ -4,8 +4,7 @@
 name: pages
 
 on:
-  schedule:
-    - cron: "7,37 * * * *"
+  # The runner scheduler (cc-cloud /runs) dispatches this every 30 minutes, through its queue.
   workflow_dispatch:
   push:
     branches: [main]
