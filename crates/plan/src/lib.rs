@@ -2720,7 +2720,7 @@ impl Plan {
                 if !walk.more.no_ladder.iter().eq(self.unladdered.keys()) {
                     walk.more.no_ladder = self.unladdered.keys().copied().collect();
                 }
-                let shot = self.shot_band();
+                let shot: Vec<Cell> = self.shot_cells.iter().map(|(c, _)| *c).collect();
                 if walk.more.shot != shot {
                     walk.more.shot = shot;
                 }
