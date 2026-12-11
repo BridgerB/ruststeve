@@ -229,3 +229,4 @@ Dec 10 9:47 PM ops: issue-ops-cache pushed at 7f1eec38; CI requested via run-req
 - Tracker: sources are only on hal; asked in ask.txt for a copy at fleet:tracker/hal-src/. I cannot port what I cannot read (rewriting from the STATE description would lose behaviour). When they land: port to tracker/tracker.sh shaped like merger/merge-ready.sh (state files under tracker/, races only through the scheduler via POST $CC_CLOUD_URL/runs, who=tracker, priorities verify/relay/wide), ask the director to register the cron/chat (I cannot).
 - CI caching: issue-ops-cache 7f1eec38 pushed; ci via run-request #4 (merge-ci), waiting for its finished message; then ready.txt line (pr-ops-cache.md, Part of Dec 9 item). Schema fix READY already (9c73db8b).
 - now.txt kept current.
+Dec 10 10:56 PM ops: ops-cache READY (7f1eec38, ci 48718712140 green). Next: tracker port once hal sources land in fleet:tracker/hal-src/.

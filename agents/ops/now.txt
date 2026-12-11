@@ -1,1 +1,1 @@
-#ops tracker to cc-cloud: blocked on hal sources (ask.txt); meanwhile ops-cache CI request #4
+#ops ops-cache READY; tracker to cc-cloud blocked on hal sources (ask.txt)
