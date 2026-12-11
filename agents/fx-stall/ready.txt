@@ -1,2 +1,3 @@
 2026-12-09 issue-173-explore-rock a308ac07 48421654761 agents/fx-stall/pr-173b.md Part of #173
 2026-12-10 issue-218-eat-floor ca30d0e5 48489126603 agents/fx-stall/pr-218.md Part of #218
+2026-12-11 issue-342-weak-pick 6b350525 48690846304 agents/fx-stall/pr-342b.md Part of #342
