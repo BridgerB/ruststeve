@@ -1,0 +1,1 @@
+lean route experiment: lean nether 10/112 vs current 4/112 (ready 98 vs 13), deaths before nether 28 vs 24, after 2 vs 0; one pair; default stays current until you decide; PR switch pending CI 48734481015; see agents/fx-gear/pr-lean-route.md
