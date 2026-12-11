@@ -406,3 +406,6 @@ Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b
 
 ## HANDOFF (fx-late, Dec 11, cloud) #277 (director 12:50 PM)
 BEFORE arm requested: req 227 (race.yml main, 8x1, snapshot=race-48441686200/snapshot-prewall-rs-l00-b00-48441686200-race-48441686200-lane-0.tar.zst, cap 30000, seed fresh-247588259522842979). Messaged on finish. Next: count stops by cause (death onfire/blaze, Cap, idle), read blaze fire handling in the ledgers of deaths, build the fix on issue-fx-late-277, then the FIX arm same inputs. Gravel gap (#197) is already in repro-case/ask.txt (my Dec 11 line is in fx-late/ask.txt; copy it there if absent).
+
+## HANDOFF (fx-late, Dec 11, cloud) #356 (director 2:25 PM: biggest open pearls issue with a case)
+#356 (pearls_6 blaze fireball, 5 bots, same race/seed family as #277): cut cases/356-pearls6-blaze-fireball from case-rs-l00-b01-48441686200 (at 10800, stop 13740, status fails) on branch issue-fx-late-356 (worktree /workspace/wt/i356), pushed as race-fxl-356. Probe req 250 (does the sim replay the stop). #277 BEFORE arm req 227 still queued. Next: read the probe; Stopped => find cause from ledger; Passed/no-stop => parity gap to repro-case/ask.txt and use the live prewall (8x1) of rs-l00-b01 for the BEFORE arm. #218c judging waits on the ops snapshot.
