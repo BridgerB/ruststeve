@@ -1,1 +1,1 @@
-#356 probe req 250 + #277 BEFORE req 227 queued; waiting.
+#277 BEFORE read: 8/8 unhealable-hold NoProgress; asked director; #356 probe req 250 pending.
