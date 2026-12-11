@@ -991,6 +991,10 @@ pub struct Plan {
     pub animal_moves: u32,
     #[serde(default)]
     pub animal_hops: u32,
+    /// The relocation's own heading, set when it starts: the explore code turns `heading`
+    /// between legs (sim probe 48771612804: hops at 90, 0 and 270 degrees walked a loop).
+    #[serde(default)]
+    pub animal_heading: f64,
     /// The cell the climb to the surface heads for, and how many headings were refused.
     #[serde(default)]
     pub surface_target: Option<Cell>,
@@ -1537,6 +1541,7 @@ impl Plan {
             animal_food: 0,
             animal_moves: 0,
             animal_hops: 0,
+            animal_heading: 0.0,
             surface_target: None,
             surface_tries: 0,
             surface_spent_at: None,
@@ -8924,12 +8929,12 @@ impl Plan {
             && let Some(body) = w.body
         {
             if starting {
-                self.heading = self.turned();
+                self.animal_heading = self.turned();
                 self.animal_moves += 1;
                 self.animal_hops = ANIMAL_HOPS;
             }
             for d in ANIMAL_HOP {
-                let (s, c) = self.heading.to_radians().sin_cos();
+                let (s, c) = self.animal_heading.to_radians().sin_cos();
                 let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
                 let target = path::feet_cell(p);
                 let mut walk = Walk::new(
@@ -8954,7 +8959,7 @@ impl Plan {
                         ),
                         format!(
                             "{legs} legs gained no food (food {food}); heading {:.0}; relocation {} of {ANIMAL_MOVES}; the look's clock begins again",
-                            self.heading, self.animal_moves
+                            self.animal_heading, self.animal_moves
                         ),
                     );
                     return Some(Task::Explore(walk));
