@@ -739,6 +739,9 @@ fn case(
         "{} block changes by others after the cut, set in the sim at their ticks",
         case.world.later.len()
     );
+    for (t, lost, kind) in &case.world.hurts {
+        println!("blow at {t}: {lost:.2} health, {kind}");
+    }
     println!(
         "{} mobs came into view after the cut, {} mob tracks, {} mob blows played, {} drops placed as recorded",
         case.world.spawns.len(),
