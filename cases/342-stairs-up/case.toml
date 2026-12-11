@@ -1,0 +1,195 @@
+format_version = 1
+name = "342-stairs-up"
+at = 8400
+event_index = 86754
+world_ticks = 8445
+tick_seed = 4289497246188198792
+plan_recorded = true
+aim = "portal"
+summon = true
+
+[source]
+recording = "rs-l00-b00.rsr"
+run = "48629294167"
+bot = "rs-l00-b00"
+commit = "fc739ca0cba258f9f707f00394b1d73ed3e29861"
+seed = 15687666086922288587
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-4.5000000178105335, 12.0, 92.6138967876779]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 8
+stage = "stone_pickaxe"
+day_time = 8459
+saturation = 5.0
+exhaustion = 1.9089987
+
+[[start.inventory]]
+slot = 9
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 18
+
+[[start.inventory]]
+slot = 11
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "gravel"
+count = 3
+
+[[start.inventory]]
+slot = 13
+item = "raw_copper"
+count = 11
+
+[[start.inventory]]
+slot = 14
+item = "granite"
+count = 27
+
+[[start.inventory]]
+slot = 15
+item = "dripstone_block"
+count = 5
+
+[[start.inventory]]
+slot = 16
+item = "diorite"
+count = 2
+
+[[start.inventory]]
+slot = 17
+item = "cobblestone"
+count = 21
+
+[[start.inventory]]
+slot = 18
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 19
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 36
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "cocoa_beans"
+count = 4
+
+[[start.inventory]]
+slot = 38
+item = "dirt"
+count = 22
+
+[[start.inventory]]
+slot = 40
+item = "andesite"
+count = 32
+
+[[start.inventory]]
+slot = 41
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "creeper"
+pos = [-39.54215107982135, 10.0, 61.849678289454]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-42.5, 17.0, 141.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-37.83505376016764, 20.0, 139.77866335533082]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-25.5, -5.0, 146.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-23.5, -4.0, 142.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-23.5, -4.0, 140.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-13.186126777981931, -10.0, 109.49842013761638]
+
+[[start.entities]]
+kind = "bat"
+pos = [41.54156219216943, 7.127654233770132, 114.53630833741822]
+
+[[start.entities]]
+kind = "bat"
+pos = [48.10338724439527, 2.2877435600881086, 100.36686832437954]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-16.330998211633357, -8.0, 70.58181351117648]
+
+[[start.entities]]
+kind = "creeper"
+pos = [23.5, 39.0, 93.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-9.037566776912865, -32.0, 83.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [-6.346363689011417, -45.81308651803689, 99.4505471825388]
+
+[[start.entities]]
+kind = "zombie"
+pos = [5.495495653190705, -32.0, 81.21084382196857]
+
+[[start.entities]]
+kind = "bat"
+pos = [15.5, 31.0, 148.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-43.5, 3.0, 133.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [-61.37414527584663, 14.0, 71.45373435773992]
+
+[expect]
+issue = 342
+signature = "stone_pickaxe|no-progress|stairs"
+stop_tick = 9400
+idle_limit = 4800
+pass_ticks = 6000
+status = "fails"
