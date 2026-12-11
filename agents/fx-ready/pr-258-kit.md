@@ -9,6 +9,8 @@ Proof, same case, 8 bots an arm:
 - rise-only 48537667012 (cap 15,600): 0/8 idle, bots climbed to y49-60.
 - rise-only 48554212587 and stairs-not-counted 48571004143 (cap 31,200): 8/8 idle again at y53-60 (the pickaxe broke; at dusk 16 idle ticks gave the kit up: "8 counted" at 107,220, "given up" at 107,240).
 - this head's logic 48584759506 (31d549f2, cap 31,200): 0/8 idle, 8/8 out of the rock on the surface at y69-72; "a rise, not counted" fired ~100 times; 8/8 end at the cap in "dig the table: take the table along".
-- CI 48700821528 green on cc26657b (31d549f2 plus main).
+- CI 48711833864 green on 7553b63d (31d549f2 plus main, the unit test and the brain note).
+
+Unit test: `crates/plan/tests/kit_count.rs` (`plan::kit_count`: idle, rise, stairs, counted); notes: `docs/problems/nether-idle.md`, `brain/ruststeve/design/planner.md`.
 
 Unverified: one world and one case; no bot reaches the Nether in 31,200 ticks (other walls follow); the kit is still given up once per bot after the climb; the craft-side stick reserve for the pickaxe (the director's 2:43 AM note) is not in this PR. So this is Part of #258.
