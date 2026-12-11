@@ -253,3 +253,5 @@ Director held 15c4c34b (no unit test named). Added the recorded-drop test (crate
 ## HANDOFF (Dec 11, cloud)
 #173 armour: issue-case-armour (worktree /workspace/wt/arm, pushed): sim quick_move now puts armour on its own slot (InventoryMenu.quickMoveStack), test a_shift_click_puts_the_armour_on_its_own_slot in crates/sim/tests/survival.rs. In flight: ci.yml request #98 on issue-case-armour; probe (#173 case rs-l00-b03 run 48700650329 lane 0, cut prewall, cases test; probe-out/test.txt, armour-count.txt = how many "put on the armour" notes; want few and Stopped near stop 26440 as "no progress"). Also pending: ci.yml #79 on issue-case-latemobs (fddb97b4, recorded-drop test): when green, ready.txt line for fddb97b4.
 Next: if #173 replays -> pr-armour.md + ready.txt (Part of #172); then #167 stage_by case kind, #197 gravel, column widening.
+
+HANDOFF note: latemobs fddb97b4 READY (CI 48744607098 green, ready.txt).
