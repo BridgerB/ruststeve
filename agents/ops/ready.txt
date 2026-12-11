@@ -1,2 +1,3 @@
 2026-12-10 issue-ops-exact-case-schema 9c73db8b 48705867705 agents/ops/pr-ops-exact-case-schema.md Part of #314
 2026-12-10 issue-ops-cache 7f1eec38 48718712140 agents/ops/pr-ops-cache.md Part of #0
+2026-12-11 issue-ops-shard 2a995208 48780869966 agents/ops/pr-ops-shard.md Part of #0

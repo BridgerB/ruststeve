@@ -1,1 +1,1 @@
-#ops CI cases sharded (issue-ops-shard), CI #157 requested
+#ops idle: ops-shard READY; tracker port blocked on hal sources; status cron for Bridger

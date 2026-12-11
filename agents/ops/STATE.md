@@ -238,3 +238,4 @@ Dec 11 2:13 AM ops: #218 case delivered (probe 48750701325, line in ask.txt). Re
 Dec 11 4:15 AM ops: status.txt diagnosis: tracker alive via scheduler (requests #26 #62 #107 #139 verify; frontier relays), status push dead; needs hal access (ask.txt).
 Dec 11 4:46 AM ops: DONE director 4:50 (2): tracker/status.sh + canary.ts + sched.jq written, run once, status.txt current; cron registration asked. NOW (1): shard ci.yml test job on branch issue-ops-shard (based on issue-ops-cache 7f1eec38).
 Dec 11 4:47 AM ops: (1) cases sharding pushed: issue-ops-shard 2a995208 (on top of issue-ops-cache), CI requested #157 (merge-ci). On finished: ready.txt line (pr-ops-shard.md, Part of #0), report shard/test times in the pr file.
+Dec 11 5:51 AM ops: ops-shard READY (2a995208, ci 48780869966 green; test 1894 s, so test's own tests are the next timeout risk).
