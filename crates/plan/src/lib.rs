@@ -8902,7 +8902,10 @@ impl Plan {
     /// each, at most `ANIMAL_MOVES` a run. Food found ends the hops. The case bot (race
     /// 48481289227 rs-l05-b01) walked 26 legs of 48 blocks over 15,000 ticks round one spot with
     /// 0 animals and went down with no food.
-    pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
+    /// One leg of the look with `food` points held: food gained begins the count of empty legs
+    /// again and ends the hops. True when a relocation is due now (no hops going, the empty legs
+    /// at `ANIMAL_EMPTY_LEGS`, relocations under `ANIMAL_MOVES`).
+    pub fn animal_leg(&mut self, food: i32) -> bool {
         if food > self.animal_food {
             self.animal_empty = 0;
             self.animal_hops = 0;
@@ -8910,9 +8913,13 @@ impl Plan {
             self.animal_empty += 1;
         }
         self.animal_food = food;
-        let starting = self.animal_hops == 0
+        self.animal_hops == 0
             && self.animal_empty >= ANIMAL_EMPTY_LEGS
-            && self.animal_moves < ANIMAL_MOVES;
+            && self.animal_moves < ANIMAL_MOVES
+    }
+
+    pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
+        let starting = self.animal_leg(food);
         if (starting || self.animal_hops > 0)
             && let Some(body) = w.body
         {
