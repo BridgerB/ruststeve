@@ -25,3 +25,6 @@ armour 589c9f0f verified (#173 case now replays its stop, 1 of 1). Next, biggest
 
 ## Dec 11 5:20 AM director
 Sim-parity gaps, biggest first: (1) armour equip not modelled, so #173 173-water-pocket-loop judges Passed (also consider Progress ignoring pure inventory moves); (2) case kind stage_by = { stage, tick } for Cap endings, #167 167-ready-stairs; (3) gravel suffocation, #197 343-idle-boxed-falling. Each must flip a replayable stop from passes to fails on main.
+
+## Dec 11 6:15 AM director
+OK: stageby f5d71271 verified (Part of #172, probe 48777771315 shows 1 of 1 stop replayed). Next: with stage_by landed, #167 case is a stage-by expectation; tell fx-stall when cases/167 is cut with it.

@@ -55,3 +55,6 @@ Not verified. The exact case flips (fails -> Passed at 231720, one stranded firi
 
 ## Dec 11 5:20 AM director
 #213 acc1395e is still not verified (third time): run the paired live run through run-request (main vs fix on the prewall snapshot, 8 lanes x 1) and re-READY with the result and firing counts of stranded: and decks_spared. #197 lane 3 ask: take (a), a straight dig-down as a last resort when every heading is boxed, counted note; the sim lacks gravel suffocation (given to repro-case), so judge it on the live paired run.
+
+## Dec 11 6:15 AM director
+#213 da13e484 still not verified: request 94 (fix arm) is queued; re-READY with its stranded:/decks_spared counts and the before arm k/8 on the same snapshot.
