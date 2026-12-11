@@ -218,7 +218,15 @@ pub struct CaseWorld {
     /// and steers it along `tracks`. Empty in older cases.
     #[serde(default)]
     pub spawns: Vec<Spawn>,
+    /// The drops of blocks broken after the cut as the recording shows them: the block's cell,
+    /// where the item first stood and its velocity (the server's random spread; the sim's own
+    /// seed would put the item elsewhere and the bot would miss it). Empty in older cases.
+    #[serde(default)]
+    pub drops: Vec<Drop>,
 }
+
+/// An item that first appeared after the cut: the cell it stood in, its place and velocity.
+pub type Drop = ([i32; 3], [f64; 3], [f64; 3]);
 
 /// A mob that appeared after the cut: world tick, id, kind name, place.
 pub type Spawn = (u64, i32, String, [f64; 3]);
@@ -236,6 +244,7 @@ type After = (
     BTreeMap<i32, Vec<Mark>>,
     Vec<Blow>,
     Vec<Spawn>,
+    Vec<Drop>,
 );
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
@@ -306,7 +315,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage, tracks, hurts, spawns) = later_changes(
+    let (later, stop_stage, tracks, hurts, spawns, drops) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -426,6 +435,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             tracks,
             hurts,
             spawns,
+            drops,
         },
         memory: w.memory.clone(),
         plan,
@@ -609,6 +619,7 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     let mut out = Vec::new();
     let mut hurts: Vec<Blow> = Vec::new();
     let mut spawns: Vec<Spawn> = Vec::new();
+    let mut drops: Vec<Drop> = Vec::new();
     let mut known: std::collections::BTreeSet<i32> =
         folder.world.entities.keys().copied().collect();
     let mut blow: Option<String> = None;
@@ -688,6 +699,15 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         if matches!(e, record::EventRecord::Tick { .. }) {
             // A mob first seen after the cut: placed at its tick, then steered along its track.
             for (id, ent) in &folder.world.entities {
+                if !ent.dead && ent.kind == data::EntityKind::Item && known.insert(*id) {
+                    let cell = [
+                        ent.pos[0].floor() as i32,
+                        ent.pos[1].floor() as i32,
+                        ent.pos[2].floor() as i32,
+                    ];
+                    drops.push((cell, ent.pos, ent.velocity.unwrap_or([0.0; 3])));
+                    continue;
+                }
                 if ent.dead
                     || !data::generated::mobs::MOBS
                         .iter()
@@ -723,7 +743,14 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         }
     }
     tracks.retain(|_, t| !t.is_empty());
-    Ok((out, folder.world.stage_reached, tracks, hurts, spawns))
+    Ok((
+        out,
+        folder.world.stage_reached,
+        tracks,
+        hurts,
+        spawns,
+        drops,
+    ))
 }
 
 impl Case {
@@ -1016,6 +1043,7 @@ pub fn run_observed(
     let tracks = &case.world.tracks;
     let mut blows = case.world.hurts.iter().peekable();
     let mut arrivals = case.world.spawns.iter().peekable();
+    sim.survival.recorded_drops = case.world.drops.iter().copied().collect();
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the

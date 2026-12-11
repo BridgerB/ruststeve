@@ -142,6 +142,10 @@ pub struct Survival {
     pub delayed: Option<Dig>,
     pub items: std::collections::BTreeMap<i32, ItemEntity>,
     next_entity: i32,
+    /// Drops a recording showed, in order: the block's cell, where the item first stood and its
+    /// velocity (a case's cut). A block broken at a cell in the list drops its item there, as
+    /// the server's random spread did, not as the sim's own seed would.
+    pub recorded_drops: std::collections::VecDeque<([i32; 3], [f64; 3], [f64; 3])>,
     rng: u64,
     /// Blocks broken, items picked up, clicks handled: the parity table's counts.
     pub broken: u64,
@@ -176,6 +180,7 @@ impl Survival {
             delayed: None,
             items: std::collections::BTreeMap::new(),
             next_entity: PLAYER_ID + 1,
+            recorded_drops: std::collections::VecDeque::new(),
             rng: seed ^ 0x9e37_79b9_7f4a_7c15,
             broken: 0,
             picked: 0,
@@ -738,7 +743,14 @@ impl Sim {
         let pz = f64::from(z) + 0.5 + s.between(-0.25, 0.25);
         let vx = s.next_double() * 0.2 - 0.1;
         let vz = s.next_double() * 0.2 - 0.1;
-        self.spawn_item(stack, [px, py, pz], [vx, 0.2, vz], PICKUP_DELAY)
+        let (pos, vel) = match s.recorded_drops.iter().position(|d| d.0 == [x, y, z]) {
+            Some(i) => s
+                .recorded_drops
+                .remove(i)
+                .map_or(([px, py, pz], [vx, 0.2, vz]), |d| (d.1, d.2)),
+            None => ([px, py, pz], [vx, 0.2, vz]),
+        };
+        self.spawn_item(stack, pos, vel, PICKUP_DELAY)
     }
 
     /// Lay an item on the ground before the player joins (a parity row's `items`, issue 18: a
