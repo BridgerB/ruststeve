@@ -1,13 +1,13 @@
-# tracker status, 2026-12-10 01:03 Denver
-2026-12-10 00:36 held: queue 2 (2 runs queued, 0 jobs waiting, 15 jobs running; frontier pale-garden)
-2026-12-10 00:36 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:41 held: ci first: 1 ci.yml runs queued
-2026-12-10 00:42 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:47 held: busy 18 jobs running (frontier pale-garden)
-2026-12-10 00:47 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:52 held: queue 3 (3 runs queued, 0 jobs waiting, 14 jobs running; frontier pale-garden)
-2026-12-10 00:52 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 00:58 held: queue 1 (1 runs queued, 0 jobs waiting, 13 jobs running; frontier pale-garden)
-2026-12-10 00:58 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+# tracker status, 2026-12-10 20:01 Denver
 2026-12-10 01:03 held: queue 1 (1 runs queued, 0 jobs waiting, 17 jobs running; frontier pale-garden)
 2026-12-10 01:03 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 19:45 verify: #186 reproduces 0/8 on 4f3b89be (race 48494777328, case 1)
+2026-12-10 19:45 frontier: dispatched pale-garden from spawner on main (race-48044024988/snapshot-spawner-48044024988-race-48044024988-lane-2.tar.zst), 2 bots
+2026-12-10 19:45 wide: kept, dispatched fresh-162233334413117555,fresh-151833416804662176,shore-wreck,near-ruin,typecraft,far-stronghold
+2026-12-10 19:45 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 19:50 held: ci first: 6 ci.yml runs queued
+2026-12-10 19:50 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 19:56 held: ci first: 5 ci.yml runs queued
+2026-12-10 19:56 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 20:01 held: ci first: 4 ci.yml runs queued
+2026-12-10 20:01 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
