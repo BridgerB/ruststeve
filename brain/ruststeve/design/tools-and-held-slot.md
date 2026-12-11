@@ -5,8 +5,8 @@ type: reference
 tags: [data, tools, dig, items, components]
 aliases: [item_props, MAX_STACK, MAX_DAMAGE, TOOLS, Tool, tool_of, max_stack, data::dig, progress, harvests, best_tool, break_ticks, tool component, default components]
 status: verified
-lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@6ceda1a2 clojurecraft@be85a92
+lastUpdated: 2026-12-11
+verifiedAgainst: ruststeve@f519792c clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/datagen/src/model.rs#fn read_item_props("
   - "ruststeve:crates/data/src/dig.rs#pub fn progress("
@@ -44,6 +44,8 @@ Issue 11a. A tool's speed and drops, and every item's stack size, come from the 
 
 
 **The climb reserve** (fx-ready, #167, `docs/problems/ready-wood.md` wall 3): first in `reserve_gate`, `Plan::climb_reserve` holds a digging task in the overworld under rock when no pickaxe is makeable and the pickaxes' uses left (`reserve::pick_uses`) are fewer than `climb_digs` a rise up to `climb_to` (`[tool_reserve]`, 3 and y 64). It takes the wood choice (`Plan::choose`) instead, until the feet are under the open sky or the makings are held. Notes: "tool reserve: climb out for wood" (counted in `reserve.climbs`) and "climb out ended". On #167's snapshot (races 47924060462 before, 47932816346 after), the rows dug with no pickaxe fell from 200 of 1,356 to 18 of 1,257.
+
+**The weak-pickaxe round and the climb margin** (fx-stall, #342, race 48629294167 lane 7): the lava hunt's own stairs went from y 19 to y -23 on a wooden pickaxe of 54 uses with a table, 18 sticks and cobblestone held, and ran dry on the way up. `Plan::weak_pick` (`reserve_gate`): in the overworld, with only wooden pickaxes held, fewer than `[tool_reserve] weak_uses` (100) uses on them, a stone pickaxe makeable (`pickaxe_in_reach`) and a digging task chosen, the reserve's round (a table placed, a craft, the table dug) makes the stone pickaxe first. Note "tool reserve: a worn wooden pickaxe, a stone one made first", counted in `reserve.weak_rounds`. The climb reserve's cost gains `climb_margin` (36 uses, two six-step legs), so the hold comes a leg before the uses run short. The exact case `cases/342-stairs-lane7` (main stops at tick 35,020) passes.
 
 - **A click with no answer** (#213): a click that changes nothing (a like-for-like swap) draws no packet, so `w.click` never clears and every gate on it waits; `Plan::click_watch` sends a `Resync` after `CLICK_STALE_TICKS` (200) and notes "resync an unanswered click". The hunt's `weapon_slot` keeps the held weapon on a tie, so the swap is not sent.
 
