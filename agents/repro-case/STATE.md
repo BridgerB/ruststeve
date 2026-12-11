@@ -255,3 +255,7 @@ Director held 15c4c34b (no unit test named). Added the recorded-drop test (crate
 Next: if #173 replays -> pr-armour.md + ready.txt (Part of #172); then #167 stage_by case kind, #197 gravel, column widening.
 
 HANDOFF note: latemobs fddb97b4 READY (CI 48744607098 green, ready.txt).
+
+## HANDOFF (Dec 11, cloud)
+#173: probe 48750689481 (issue-case-armour first commit): the case now Stopped "no progress for 24000" at 50420 (stall starts 26420, recorded stop 26440: replays within 20 ticks) but 787 "put on the armour in slot 37" notes still: the shift-click did not take because Survival::may_place refused armour slots 5..8. Fixed in 589c9f0f (may_place allows armour in its own slot; armour_slot is a free fn). In flight: ci.yml request #112 and probe #114 (issue-case-armour, #173 case; #113 is a dud echo, ignore). Expect: few "put on the armour" notes (armour-count.txt) and still Stopped near 26440. Then pr-armour.md ("Part of #172", tests: a_shift_click_puts_the_armour_on_its_own_slot, and say the 787 -> n count), ready.txt with CI run id.
+Parity table row #173: case173-rs-l00-b03-48700650329 replays YES (stall 26420 vs 26440) on first commit; the armour model removes the 781 spurious repeats.
