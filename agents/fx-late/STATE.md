@@ -336,3 +336,5 @@ CORRECTION to my triage: lanes 1 and 4 of 48629294167 (the 'Cap at cast') both L
 Lane 3 case cut OK (probe 48684231090): cases/343-idle-boxed-falling (at 6000, stop 30900, issue 197) committed in /workspace/wt/i197 (branch issue-fx-late-197 from main), scratch race-fxl-197. Case test probe 48685175130 (wake set; log probe-out/case.log). If Stopped: sim reproduces; read the ledger for 'boxed ... falling block' cause.
 
 197 case test 48685175130: sim REPRODUCES (Stopped at 30940, no progress 24000, idle; status fails correct). Boxed refusals: 'boxed at (65,15,-28) after 0 level steps: falling block over (65,16,-27); falling block over (64,16,-28); no floor at (65,14,-29); no floor at (66,14,-28)' from tick 6,940. why probe 48686327066 (--at 6930 --blocks 65,15,-28 --radius 4 --ys 12,19) to see the cells (gravel/sand overhead?).
+
+197 lane 3: cause read (see ask.txt), sim case reproduces, no fix yet; worktree /workspace/wt/i197 (branch issue-fx-late-197 with the case, status fails), scratch race-fxl-197. Waiting on director's choice (a/b/c or lane 6).
