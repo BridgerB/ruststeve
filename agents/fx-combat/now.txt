@@ -1,1 +1,1 @@
-#175 arrow-band fix (issue-175-shot) badlands check + CI, then #168 (gear skeleton arrows) and #171 (gear zombies)
+#171 gear zombies: before race requested (request #27, main, exact beached-wreck rs-l05-b08 prewall 8x1, issue's command). Meanwhile #175 batch A 48713062174 (wake armed) then batch B + CI for issue-175-shot.
