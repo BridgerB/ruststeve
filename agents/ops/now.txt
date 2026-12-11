@@ -1,1 +1,1 @@
-#ops idle: tracker port blocked on hal sources; all other ops items READY
+#ops tracker status.txt stale since Dec 10 9:31 PM: loop alive, status push dead (hal-side, ask.txt)
