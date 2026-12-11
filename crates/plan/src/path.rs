@@ -327,6 +327,17 @@ impl<'a> Cells<'a> {
         }
     }
 
+    /// The same cells with every cell within `radius` of `at` shunned (#175: where arrows hit).
+    pub fn shunning(mut self, at: &[Cell], radius: f64) -> Self {
+        self.shun.extend(at.iter().map(|c| {
+            (
+                [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+                radius,
+            )
+        }));
+        self
+    }
+
     /// The same cells with `blocked` never entered.
     pub fn blocking(mut self, blocked: BTreeSet<Cell>) -> Self {
         self.blocked = blocked;
