@@ -1,1 +1,1 @@
-#168 gear: killed by skeleton (arrow)
+#175 arrow-band fix (issue-175-shot) badlands check + CI, then #168 (gear skeleton arrows) and #171 (gear zombies)
