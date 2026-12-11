@@ -271,3 +271,6 @@ Open after: #197 gravel suffocation, late mobs after tick 144000 (#218 blazes: c
 
 ## HANDOFF (Dec 11, cloud)
 #167 probe 48771589496 failed to build: replay.rs `const VALUED: [&str; 15]` needed 16 for --stage-by (my miss; CI #141 on that head will fail, ignore it). Fixed in the head of issue-case-stageby (fix(replay): VALUED holds --stage-by). In flight: ci.yml #153 and probe #154 (retry, same command). Then as before: read probe-out/test.txt for "Stopped ... no stage past the case's by tick 288000"; pr-stageby.md; ready.txt.
+
+## HANDOFF (Dec 11, cloud)
+#167 probe 48774402614: stage_by = 288000 is in case.toml and the run reaches 288000 but ended "Passed alive and moving" via the end-of-run fallback (window too short by a tick). Fixed on issue-case-stageby: fallback returns Stopped "no stage past the case's by tick N" when stage_by is within 20 ticks; window +20. In flight: ci.yml #159, probe #161 (real command; #160 has an empty command, ignore its result). Expect Stopped at ~288000. Then pr-stageby.md, ready.txt.
