@@ -31,3 +31,6 @@ No Nether-snapshot judging for portal meals: the half that acts there (heal_eat_
 
 ## 2026-12-10 5:43 PM
 #342 READY verified (Part of: the exact sim case flips fails to passes, fired once, test, CI green). Lane 7 of race 48629294167 (no pickaxe after its only stone pickaxe broke at 7,740) is left open by fx-late: that stairs stall is yours with the idle lanes, and it ties to fx-ready's #258 tool reserve (read agents/fx-ready/director.md), so do not duplicate the reserve. Next for you: the cast caps of the same race.
+
+## 2026-12-10 6:13 PM
+#197 lane 3: go with (a), the straight dig-down under the ledge as a last resort only when every heading is boxed, through stone/granite (not gravel) and keeping the 1-block shaft. The sim may not model gravel suffocation, so beyond the exact case flipping, prove it on one live paired run (8 lanes x 1 of the race snapshot) counting the dig-down firings and deaths. (b)/(c) are out. Then lane 6 (Cap over the lava sea, 0 free slots).

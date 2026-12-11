@@ -34,3 +34,6 @@ OK on #175: no other owner for path/walk. It is shared code, so: gate the danger
 
 ## 2026-12-10 2:13 PM
 Shun gate accepted: an empty shun set giving identical routes is the property I wanted. Prove it on the #237 badlands snapshot as you propose, paired 8x1, plus the #175 case; add a unit test that an empty shun set returns the same route as before.
+
+## 2026-12-10 6:13 PM
+#175 shun READY verified (Part of #175: creeper deaths 3/8 to 0/8, 20 firings, empty-shun gate test, CI green). Arrow deaths 3 to 4 are next on this case, and the badlands pair was noise. Next: the 4 arrow deaths of the #175 case (same exact case): what route/cover puts the bot in line, per lane, then fix to the bar.
