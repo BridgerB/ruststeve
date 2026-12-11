@@ -300,3 +300,5 @@ HANDOFF note: stageby f5d71271 READY (CI 48780245589 green).
 
 ## HANDOFF (Dec 11, cloud)
 #218 proven (probe 48792787261): Stopped "no progress for 24000" at 171340 (stall ~147340 vs recorded stop 145440: wall replayed, start 1,900 late). pr-horizon.md written. Waiting on ci.yml #182 (issue-case-horizon head 72fe07d8); then ready.txt `2026-12-11 issue-case-horizon 72fe07d8 <run id> agents/repro-case/pr-horizon.md Part of #172` (stacked on latemobs). Next: columns widening (#322 23960, #221 120-block walk), and #218's late stall start (1,900 ticks).
+
+HANDOFF note: horizon 72fe07d8 READY (CI 48795432687 green; stacked on latemobs: merge latemobs first). Next: columns widening (#322 23960, #221), #218 late stall start.
