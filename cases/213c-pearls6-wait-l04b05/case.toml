@@ -236,4 +236,4 @@ issue = 213
 stop_tick = 241820
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+status = "passes"
