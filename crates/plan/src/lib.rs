@@ -967,6 +967,9 @@ pub struct Plan {
     pub stocked: bool,
     #[serde(default)]
     pub readied: bool,
+    /// The lean route's gate was noted once (config/route.toml).
+    #[serde(default)]
+    pub lean_noted: bool,
     #[serde(default)]
     pub provision_since: Option<u64>,
     /// The cell the climb to the surface heads for, and how many headings were refused.
@@ -1459,6 +1462,7 @@ impl Plan {
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
+            lean_noted: false,
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
@@ -6491,6 +6495,14 @@ impl Plan {
         // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
         let sword_row =
             !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
+        if world::stage::ROUTE_LEAN && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
+            self.lean_noted = true;
+            self.note(
+                tick,
+                "lean route: gear-lean row".to_owned(),
+                "the gate is an iron pickaxe, no armour (config/route.toml)".to_owned(),
+            );
+        }
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
@@ -6500,7 +6512,12 @@ impl Plan {
             _ if sword_row => "stone-sword".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
-            Aim::Race if !geared(w) => "gear".to_owned(),
+            Aim::Race if !geared(w) => if world::stage::ROUTE_LEAN {
+                "gear-lean"
+            } else {
+                "gear"
+            }
+            .to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -10203,6 +10220,10 @@ pub fn kit_made(w: &World) -> bool {
 }
 
 pub fn geared(w: &World) -> bool {
+    // The lean route (config/route.toml): the gate is an iron pickaxe.
+    if world::stage::ROUTE_LEAN {
+        return craft::count(w, data::ItemKind::IronPickaxe) >= 1;
+    }
     [
         data::ItemKind::IronHelmet,
         data::ItemKind::IronChestplate,

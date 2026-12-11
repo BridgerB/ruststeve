@@ -1,0 +1,13 @@
+# The route switch (fx-gear, the lean-route experiment; FLEET-RULES "Where the fleet works").
+# Read at compile time (world::stage::ROUTE_TOML; plan/tests/route.rs holds the constant equal to
+# this file's parse), so a race has a lean arm and a current arm on the same commit, as
+# config/climb.toml's switch does.
+#
+# false (the current route): the `gear` goal row asks for an iron helmet, chestplate, leggings and
+# a sword before the portal: 22 iron, 49% of bots through it.
+# true (the lean route): the `gear-lean` row asks for an iron pickaxe only, 7 iron with the
+# bucket and the flint and steel the portal row makes (speedrun routes spend about 7); the
+# `gear` stage and the gate (plan::geared) read as the iron pickaxe held. A shield comes after,
+# from the iron held (shield row); armour is not made.
+[switch]
+lean = false

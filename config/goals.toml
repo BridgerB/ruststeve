@@ -278,6 +278,17 @@ holds = [["tag:pickaxes", 1]]
 # Twenty ingots of armour and two of sword, and coal to smelt them, taken whenever exposed near.
 wants = [["item:raw_iron", 22], ["item:coal", 6]]
 
+# The lean route's gate (config/route.toml, fx-gear): an iron pickaxe, then the portal row's bucket
+# and flint and steel. Iron: pickaxe 3, bucket 3, flint and steel 1, a shield 1 = 8, and coal.
+[[goal]]
+id = "gear-lean"
+priority = 13
+until = "gear-lean"
+doc = "an iron pickaxe, before the Nether (the lean route)"
+provides = [["item:iron_pickaxe", 1]]
+holds = [["tag:pickaxes", 1]]
+wants = [["item:raw_iron", 8], ["item:coal", 6]]
+
 [[goal]]
 id = "portal"
 priority = 15
