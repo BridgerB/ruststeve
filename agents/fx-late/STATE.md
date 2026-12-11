@@ -379,3 +379,5 @@ Probe 48739156698: restock spare fires (1040x in the sim case) but "stranded" ne
 #213 CI green 48741955466 on acc1395e. READY line + pr-213.md written (Part of). Paired live runs requested: req 93 main, req 94 fix (prewall rs-l01-b03, 8x1, cap 15600). Add their results to pr-213.md when in; then read the other pearl cases (rs-l04-b05, rs-l02-b03) and #277.
 
 Director Dec 11 1:45 AM: #213 not verified until the live 8x1 pair (req 93/94 queued) is counted and the other cases (rs-l04-b05 lane 4 of 48481289227, rs-l02-b03 of 48375769335) are read. Downloading lane 4 ledger now; will grep for restock dig of own bridge / floors over a drop.
+
+rs-l04-b05 (lane 4, 48481289227) is NOT the bridge story: 65 restock digs, 0 stranded, ends 265720 waiting at the burrow (71,270 ticks waited at O, 4 provokes, 4 kills, 2 pearls, nearest enderman 36 off ticking, look-out 55 runs with none in sight). That is the sparse-endermen wait (#225 family): a second cause under the same signature. rs-l02-b03 (48375769335) still unread. Add both to pr-213.md when the paired runs are in.
