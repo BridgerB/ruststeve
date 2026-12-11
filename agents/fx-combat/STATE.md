@@ -589,3 +589,5 @@ AFTER race 48655216042 (race-175-shun a643cb2e, 4x1, cap 45440): stone_pickaxe 2
 ## HANDOFF (fx-combat, Dec 10, cloud) #175 shun: control done, CI + last batch in flight
 Control: main on the #237 badlands table snapshot again, race 48665907124 (4x1): stone_pickaxe 2/4, gear 1/4, deaths 2/4 (arrow, zombie) = the same as the shun arm (race 48655216042: 2/4, 0/4, 2/4). Main total 8 bots on this snapshot: stone_pickaxe 6/8, gear 3/8, deaths 3/8; shun arm so far 4 bots: 2/4, 0/4, 2/4, 0 firings. So no sign of harm; the gap was noise (main alone spans 4/4 .. 2/4).
 In flight: CI run 48675353912 on issue-175-shun a643cb2e (main merged, nothing new); after batch 2 on the unrelated case, race 48675332275 (race-175-shun, same command, ~1 h). Both wakes armed. Next: read both; write pr-175-shun.md "Part of #175" (creeper deaths 3/8 -> 0/8 with 20 firings; total 7/8 -> 6/8; arrow 3/8 -> 4/8; unrelated case no change with 0 firings; unit tests), ready.txt after green CI + batch.
+
+(update) CI 48675353912 failed on clippy: assertions_on_constants in my shun_creeper.rs test. Fixed, head 8e300125, CI run 48679597056 (wake armed). Batch 48675332275 still has its own wake.
