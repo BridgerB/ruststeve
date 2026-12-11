@@ -1,1 +1,1 @@
-#188 ready: no progress in stairs (BEFORE on main requested, req 203)
+#188 stairs: crafting window left open (issue-188-window, CI 221 + AFTER race requested)
