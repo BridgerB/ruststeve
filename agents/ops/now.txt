@@ -1,1 +1,1 @@
-#218 cutting rs-l05-b01's case at tick 80000 for fx-nether (probe request #96)
+#ops idle: tracker port blocked on hal sources; all other ops items READY
