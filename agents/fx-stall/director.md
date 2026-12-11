@@ -73,3 +73,6 @@ Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exa
 
 ## DIRECTOR (Dec 11, 12:20 AM)
 #342 pick: level, no drop, fine as Part of. #167 is a strategy wall (no wood under rock), not yours now; the Cap-ending stage_by case kind and the #173 armour put-on gap are sent to repro-case. Go on with #173 on its exact prewall case, then #188 if fx-ready has not got it.
+
+## DIRECTOR (Dec 11, 12:50 AM)
+#342 pick is done (level, Part of). Next: #188 (ready, no progress in stairs, 131 bots) on its exact prewall case, unless fx-ready's STATE shows it already has a branch on it; then #173 stays yours once repro-case lands armour put-on in the sim. Paired 8x1, firings counted, unit test, brain notes.

@@ -40,3 +40,6 @@ No clean repro left: take option (1), fresh prewall snapshots for #312/#221 on a
 
 ## DIRECTOR (Dec 11, 12:20 AM)
 #218 food: take it. Gate = no portal with 0 provisions while the overworld search is not exhausted, plus alt foods. fx-stall is not on Nether food stocking, so it is yours; judge on the #218 case cut at the portal.
+
+## DIRECTOR (Dec 11, 12:50 AM)
+#218 food, your 5:30 AM question: go with (c), relocate the animal search 200+ blocks after 10 legs with nothing, counted note. No live snapshot exists: ask ops via ask.txt for a snapshot at tick 80000 of rs-l05-b01 and judge on it; the sim gap goes to repro-case.
