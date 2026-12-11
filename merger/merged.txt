@@ -134,3 +134,7 @@ issue-175-shun 8e300125
 issue-fx-late-342 09efbe1e
 issue-fx-late-225b 0c8be0cb
 issue-nether-hog b15df047
+issue-175-shot 96799ac9
+issue-fx-late-213 da13e484
+issue-ci-timeout 8dfab0b8
+issue-218-eat-floor ca30d0e5

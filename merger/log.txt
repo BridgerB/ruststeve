@@ -63,3 +63,29 @@
 2026-12-10 21:05 issue-nether-floor: behind main after update, checks: pass skipping 
 GraphQL: Pull Request has merge conflicts (mergePullRequest)
 2026-12-10 21:06 issue-218-eat-floor: behind main after update, checks: pass pending skipping 
+2026-12-11 16:53 issue-175-shot: MERGED PR #371
+2026-12-11 16:53 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
+2026-12-11 16:53 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
+2026-12-11 16:53 issue-nether-floor: behind main after update, checks: pass skipping 
+GraphQL: Pull Request has merge conflicts (mergePullRequest)
+2026-12-11 16:53 issue-nether-supply: opened PR #385
+2026-12-11 16:53 issue-nether-supply: behind main, update-branch on PR #385
+{"id":289,"position":2,"jobs":7,"jobs_ahead":7,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 16:53 issue-nether-supply: CI requested from the scheduler
+2026-12-11 16:53 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
+2026-12-11 16:53 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
+2026-12-11 16:53 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
+2026-12-11 16:53 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
+2026-12-11 16:53 issue-ops-cache: CONFLICTS with main; the agent must merge main
+2026-12-11 16:53 issue-ops-shard: CONFLICTS with main; the agent must merge main
+2026-12-11 16:53 issue-ops-devstart-supply: opened PR #386
+2026-12-11 16:53 issue-ops-devstart-supply: behind main, update-branch on PR #386
+{"id":290,"position":3,"jobs":7,"jobs_ahead":14,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 16:54 issue-ops-devstart-supply: CI requested from the scheduler
+2026-12-11 16:54 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
+2026-12-11 16:54 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
+2026-12-11 16:54 issue-case-armour: behind main, update-branch on PR #379
+{"id":291,"position":4,"jobs":7,"jobs_ahead":21,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 16:54 issue-case-armour: CI requested from the scheduler
+2026-12-11 16:54 issue-case-stageby: behind main, update-branch on PR #380
+{"id":292,"position":5,"jobs":7,"jobs_ahead":28,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 16:54 issue-case-stageby: CI requested from the scheduler
+2026-12-11 16:54 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
+2026-12-11 16:54 issue-case-radius: behind main, update-branch on PR #382
+{"id":293,"position":6,"jobs":7,"jobs_ahead":35,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 16:54 issue-case-radius: CI requested from the scheduler
