@@ -362,3 +362,7 @@ CI 48711010585 GREEN on 83ad126d; ready.txt line appended (Part of #197). Next: 
 
 ## Dec 11
 New item: pearls (0 of 479). Pearl-band open issues: #213 pearls_6 idle (43 bots, biggest), #277 blaze onfire (5). Took #213; now.txt set. Request #25 (blocks probe) still queued behind busy runners; next: read its why.txt, name why every walk NoPath at (132,61,154), fix against cases/213-pearls6-idle. Housekeeping: fix "not reproduced" wording in #342 body.
+
+## Dec 11 (pearls, #213)
+CAUSE (43 bots, pearls_6 idle): the bot dug its own laid bridge as pearl "restock" netherrack (restock: dig (132,60,151)/(132,60,155) in rs-l01-b03, run 48481289227 lane 1), stood on a bridge line with 3-gaps, and plain explore/burrow walks lay no bridge, so every walk NoPath 24000 ticks. Probe 48729719041 showed 5 netherrack in an all-air box.
+FIX issue-fx-late-213 d5b754d2: restock skips floor cells over a drop (decks_spared note); explore legs failed 2x from same feet in nether with 16+ filler are far legs (stranded_legs note); unit test a_restock_leaves_the_bridge_under_the_feet_standing; brain note. CI requested (req 55). NEXT: read CI; run the exact case cases/213-pearls6-idle (starts already stranded, so tests the far-leg recovery) and flip status to passes if it does; then paired live run on a pearl-stage snapshot counting both notes; ship as Part of.
