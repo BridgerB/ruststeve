@@ -268,3 +268,6 @@ HANDOFF note: armour 589c9f0f READY (CI 48763391102 green). Next: #167 stage_by 
 ## HANDOFF (Dec 11, cloud)
 #167: issue-case-stageby (worktree /workspace/wt/sb, pushed): Expect.stage_by (case stops at that tick with no stage above the case's; window extended; replay case --stage-by <tick>), tests in crates/bot/src/case.rs (stage_by_tests). In flight: ci.yml #141, probe #142 (the #167 case rs-l02-b10 run 48433277383 lane 2 prewall, --stage-by 288000; read probe-out/test.txt: want Stopped "no stage past ... by tick 288000" at ~288000). When both are good: pr-stageby.md + ready.txt (Part of #172; report #167 replays yes). Note for fx-stall: how to write it into the case: replay case ... --stage-by 288000.
 Open after: #197 gravel suffocation, late mobs after tick 144000 (#218 blazes: check whether Case.spawns now covers it; a blaze attack is only played as recorded blows), columns past radius 4.
+
+## HANDOFF (Dec 11, cloud)
+#167 probe 48771589496 failed to build: replay.rs `const VALUED: [&str; 15]` needed 16 for --stage-by (my miss; CI #141 on that head will fail, ignore it). Fixed in the head of issue-case-stageby (fix(replay): VALUED holds --stage-by). In flight: ci.yml #153 and probe #154 (retry, same command). Then as before: read probe-out/test.txt for "Stopped ... no stage past the case's by tick 288000"; pr-stageby.md; ready.txt.
