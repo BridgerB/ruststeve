@@ -399,3 +399,5 @@ Director 11:50 AM: #213 verified (Part of). Next: sparse-endermen wait, rs-l04-b
 213c (rs-l04-b05) exact case on current main+fix: Passed at 265820; sim shows "burrow moved: none came ... move 10 (5 without a kill); a new site 72+ off" at 247136, i.e. the #225 move escalation (already in main) leaves the barren valley; the recorded bot ran 20870ac5 before it. So the sparse-endermen wait is covered by #225 (merged); 213c is a regression case (status passes, pushed, no CI yet). Next pearls issue: #277 (killed by blaze onfire at pearls_6, 5 bots): exact case case-rs-l00-b00-48441686200.
 
 #277: cut cases/277-pearls6-blaze-onfire (rs-l00-b00 of 48441686200, at 12000, stop 13780, status fails; on issue-fx-late-213 for now, will move to its own branch issue-fx-late-277 if a fix is needed). Probe req 214. 225b confirmed merged in main.
+
+#277 probe 48852872070: test ok (status fails verified: sim stops) but my tail cut off the Stopped line; late rows show the bot at 5.7 health at (-30,72,199) with every burrow walk NoPath ~19000. Req 215 reads the stop line and blaze/health lines.
