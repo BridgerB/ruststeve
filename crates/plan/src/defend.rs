@@ -96,6 +96,13 @@ pub struct Defend {
     // route in when the straight step is unsafe (`close_in`).
     #[serde(default)]
     pub closing: bool,
+    /// Fortress-search wall 29 (#302): begun under fire (`Defend::under_fire`), so the foe is
+    /// a shooter to this defend whatever `ranged` says: its reach is `ranged_radius` and its
+    /// retreat goes to cover. A piglin is not in `ranged` (its sword is melee), and a defend on
+    /// one 7.6 off ended the tick it began, past `defend_radius`, 34 times in 180 ticks (race
+    /// 48391575498 lane 1), backing off straight until a sprint ran it into lava.
+    #[serde(default)]
+    pub fired_on: bool,
     #[serde(default)]
     pub close_walk: Option<crate::walk::Walk>,
     /// Routes in walked, and the tick the last was searched.
@@ -162,6 +169,9 @@ pub struct Defend {
     /// Ticks in a row a shooter's fight has had no way to its foe.
     #[serde(default)]
     pub no_way: u32,
+    /// The foe a "close in held" note was written for (#328): one note a foe.
+    #[serde(default)]
+    pub held_note_at: Option<i32>,
     /// The rods held, a blaze in touch was struck in this defend (wall 17, noted once).
     #[serde(default)]
     pub touch_after_rods: bool,
@@ -529,6 +539,23 @@ pub(crate) fn safe_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
         }
     }
     false
+}
+
+/// Whether a wall two blocks high stands in the cell 0.9 ahead along `yaw`: a step there is
+/// stopped, and the body slides along it (#328). Seen blocks only.
+fn walled_ahead(w: &World, body: &physics::Body, yaw: f64) -> bool {
+    let rad = yaw.to_radians();
+    let cell = crate::path::feet_cell([
+        body.pos[0] - rad.sin() * 0.9,
+        body.pos[1],
+        body.pos[2] + rad.cos() * 0.9,
+    ]);
+    let solid = |c: crate::path::Cell| {
+        crate::cast::seen(w, c).is_some_and(|k| {
+            data::generated::shapes::collision(k) == Some(data::types::Collision::Full)
+        })
+    };
+    solid(cell) && solid((cell.0, cell.1 + 1, cell.2))
 }
 
 /// Whether a cell has a fall beside it: a neighbour column with no floor (seen, or never seen)
@@ -948,16 +975,30 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
     let body = w.body?;
     let now = w.session.server_ticks;
     let bow = |k: EntityKind| BOW_SHOOTERS.contains(&k) && rules.ranged.contains(&k);
+    let recent = |h: &&world::Hit| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now;
     let shot = w
         .hits
         .iter()
-        .any(|h| h.cause.is_some_and(bow) && h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now);
-    if !shot {
+        .filter(recent)
+        .any(|h| h.cause.is_some_and(bow));
+    // >>> fortress-search wall 29 (#302): a piglin's crossbow bolt is an arrow too. Race
+    // 48378750778 (#302's prewall case on main): a bot cutting a search tunnel was hit by piglin
+    // arrows ten times from 16.3 health to 1.0 in 300 ticks, 6 to 8 blocks off, and never
+    // defended: `BOW_SHOOTERS` had no piglin. Only an arrow counts (a piglin with a sword hits
+    // in melee, and the melee rows answer that).
+    let bolt = w
+        .hits
+        .iter()
+        .filter(recent)
+        .any(|h| h.cause == Some(EntityKind::Piglin) && h.damage_type == "arrow");
+    let shooter = |k: EntityKind| bow(k) || (bolt && k == EntityKind::Piglin);
+    // <<< wall 29
+    if !shot && !bolt {
         return None;
     }
     w.entities
         .iter()
-        .filter(|(_, e)| !e.dead && bow(e.kind))
+        .filter(|(_, e)| !e.dead && shooter(e.kind))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind, e.pos))
         .filter(|(d, ..)| *d <= rules.ranged_radius)
         .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
@@ -1285,6 +1326,7 @@ impl Defend {
     ) -> Self {
         let mut f = Self::new(w, foe, kind, rules, tick);
         f.stance = Stance::Retreat;
+        f.fired_on = true;
         f.notes.push(format!(
             "under fire: {kind:?} {foe} at {d:.1} sees the bot, an arrow within {UNDER_FIRE_TICKS} \
              ticks; health {:?}: to cover",
@@ -1322,6 +1364,7 @@ impl Defend {
             cover_tried: Vec::new(),
             kept_off: 0,
             closing: false,
+            fired_on: false,
             close_walk: None,
             close_routes: 0,
             close_routed_at: None,
@@ -1346,6 +1389,7 @@ impl Defend {
             dodges: 0,
             dodges_known: 0,
             no_way: 0,
+            held_note_at: None,
             touch_after_rods: false,
             touch_strikes: 0,
             sweeps_held: 0,
@@ -2201,10 +2245,10 @@ impl Defend {
         }
         let d = distance(body.pos, pos);
         let never = rules.never_fight.contains(&self.kind);
-        let shooter = rules.ranged.contains(&self.kind);
+        let shooter = rules.ranged.contains(&self.kind) || self.fired_on;
         let reach = if never {
             rules.flee_clear - CLEAR_MARGIN
-        } else if rules.ranged.contains(&self.kind) {
+        } else if shooter {
             rules.ranged_radius
         } else {
             rules.defend_radius
@@ -3007,7 +3051,30 @@ impl Defend {
                     if self.given_up {
                         return (face, None, DefendStatus::Done);
                     }
-                    if !safe {
+                    // A shooter out of straight reach (over `STRIKE_REACH` off the eye in
+                    // height) is not stepped toward: the straight step ends in a wall or a
+                    // drop and never gets there (#328: 20 ticks of forward against a basalt
+                    // wall slid a bot off its ledge, y 70 to lava at y 29).
+                    // A foe that bobs about the reach (a blaze at 2.9 to 3.1) flickers the
+                    // test, so a wall two high dead ahead holds the step too (#328, race
+                    // 48439094756 lane 0: the same slide at 3.0 over the eye).
+                    let walled = shooter && walled_ahead(w, &body, toward);
+                    let off_reach = shooter && (pos[1] - eye_y > STRIKE_REACH || walled);
+                    if off_reach && self.held_note_at != Some(self.foe) {
+                        self.held_note_at = Some(self.foe);
+                        self.notes.push(format!(
+                            "close in held: {:?} {} {:.1} over the eye, {} (defend)",
+                            self.kind,
+                            self.foe,
+                            pos[1] - eye_y,
+                            if walled {
+                                "a wall ahead"
+                            } else {
+                                "no straight step"
+                            }
+                        ));
+                    }
+                    if !safe || off_reach {
                         self.held_back += 1;
                         return (face, None, DefendStatus::Running);
                     }

@@ -258,6 +258,26 @@ pub fn unsealed_flee(e: &Escape, w: &World) -> Option<Cell> {
 /// Seals tried against lava at the door before the escape flees without one.
 pub const MAX_LAVA_SEALS: u32 = 16;
 
+/// A fall of this many blocks or fewer costs no health (vanilla: fall damage is the distance
+/// less 3).
+const SAFE_DROP: i32 = 3;
+
+/// Whether the walk along `yaw` (Notchian: forward is (-sin, cos)) leaves a ledge within two
+/// blocks of the feet: a column with no solid floor and no water within `SAFE_DROP` cells under
+/// the level of the feet.
+pub fn ledge_ahead(w: &World, pos: [f64; 3], yaw: f64) -> bool {
+    let r = yaw.to_radians();
+    let feet_y = pos[1].floor() as i32;
+    [0.8, 1.6].iter().any(|d| {
+        let x = (pos[0] - r.sin() * d).floor() as i32;
+        let z = (pos[2] + r.cos() * d).floor() as i32;
+        !(1..=SAFE_DROP + 1).any(|dy| {
+            let c = (x, feet_y - dy, z);
+            full(kind_at(w, c)) || is_water(w, c)
+        })
+    })
+}
+
 fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
 }
@@ -365,6 +385,9 @@ pub struct Escape {
     /// The cell the feet are headed for: a bank, footing, or a notch being cut.
     pub target: Option<Cell>,
     pub refused: Vec<Cell>,
+    /// Banks refused for a ledge on the way (issue 326).
+    #[serde(default)]
+    pub ledges: u32,
     /// The best distance to the target so far, and when.
     pub best: f64,
     pub best_at: u64,
@@ -727,6 +750,7 @@ impl Escape {
             doors: 0,
             sinks: 0,
             water_doors: 0,
+            ledges: 0,
         }
     }
 
@@ -1384,6 +1408,34 @@ impl Escape {
                     ),
                 ));
             }
+        }
+        // Issue 326: on land the straight walk to a bank walks off a ledge: race 48459259373
+        // (rs-l00-b00, rs-l02-b00, rs-l03-b00) fell from y 47 to 33 during a swim, 20 to 8 health,
+        // and the zombies at the foot finished it. The bank is refused and another chosen.
+        if self.kind == TrapKind::Water
+            && !body.in_water
+            && body.on_ground
+            && !there
+            && ledge_ahead(w, body.pos, self.yaw)
+        {
+            self.refused.push(target);
+            self.target = None;
+            self.ledges += 1;
+            self.notes.push((
+                "escape: a ledge ahead, the bank refused".to_owned(),
+                format!(
+                    "no floor or water within {SAFE_DROP} under the way from {feet:?} to {target:?}; ledge {}",
+                    self.ledges
+                ),
+            ));
+            return (
+                Controls {
+                    yaw: self.yaw,
+                    pitch: None,
+                    ..Controls::default()
+                },
+                None,
+            );
         }
         // Out of fire on land the escape asks to sprint (issue 56); the pace gate refuses it in
         // water (no swim model), in lava and toward either, so a swim or a lava escape walks.
