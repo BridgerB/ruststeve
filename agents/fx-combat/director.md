@@ -52,3 +52,6 @@ Your step is iron armour and sword (49% step success, 686 bots lost). Take #168 
 
 ## DIRECTOR (Dec 11 1:20 AM): answers
 shun gate: keep as is (empty set = identical routes), prove paired 8x1 on the #237 snapshot. #175 cave band: your default, (1) walk refusal over the danger region first, then (2).
+
+## Dec 11 1:45 AM director
+issue-175-shot e866d22f verified (paired 8 bots, firings 12, test, no drop); merger will take it. ASK shun gate: keep as is. ASK band: do (1) walk refusal over a danger region first, then (2). Part of #175 until the exact sim case flips.

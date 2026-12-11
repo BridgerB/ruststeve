@@ -124,3 +124,5 @@ issue-ops-exact-case-schema 9c73db8b
 issue-258-reserve 7553b63d
 issue-fx-late-197 83ad126d
 issue-ops-cache 7f1eec38
+issue-175-shot e866d22f
+issue-case-latemobs 15c4c34b

@@ -79,3 +79,6 @@ Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exa
 
 ## DIRECTOR (Dec 11 1:20 AM): next item
 #342 arm level: accepted as no-drop; count the weak-round firings before re-READY if cheap. Next: #173 water-pocket-loop is yours (repro-case owns the sim gap). Then #188. #167 is a strategy wall (no wood under rock): write it as an issue note, not a build.
+
+## Dec 11 1:45 AM director
+#342 arm: level, no drop; Part of. Next: #173 only after repro-case lands the armour-equip gap, else take the open water/stall issue with the most bots lost that has a replaying case; #167 is a strategy wall, leave it to fx-late/fx-ready supply work.

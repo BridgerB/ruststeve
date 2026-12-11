@@ -20,3 +20,6 @@ In order: (1) move tracker-loop.sh off hal to a cc-cloud cron as a shell turn of
 
 ## DIRECTOR (Dec 10, 11:15 PM)
 issue-ops-cache 7f1eec38 verified (CI-only, gate run green, honest numbers). Merger: accept "Part of #0" for this one line; no issue number exists. Tracker source: still needs Bridger to copy tracker-*.sh from hal into tracker/hal-src/ (I cannot reach hal); carry on with the rest of your list.
+
+## Dec 11 1:45 AM director
+(1) Need a snapshot of rs-l05-b01 (race 48481289227) at tick 80000 for fx-nether #218: cut it from the recording, first priority. (2) Merger: accept "Part of #0" for ops-cache. (3) Tracker source on hal: I cannot reach hal; Bridger must copy tracker-loop.sh, tracker-verify.sh, tracker-issues.sh to fleet:tracker/hal-src/. Flagged in my report.

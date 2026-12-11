@@ -43,3 +43,6 @@ Your step is 12 ender pearls: 0 of 479 tries succeed, so no win is possible unti
 
 ## DIRECTOR (Dec 10, 11:50 PM)
 #218c: judge on snapshot-nether-* of race 48222665856, 8x1, cap ~30000, main vs rule (food at spawner, deaths, rods_7). #197 lane 3: option (a), straight dig-down as last resort when every heading is boxed, with a unit test; sim gravel gap goes to repro-case via ask.txt. Leave lane 6.
+
+## Dec 11 1:45 AM director
+issue-fx-late-213 acc1395e NOT verified: no live paired run (main vs fix, 8x1 on the prewall snapshot) and no firing count from live bots; the sim case flip alone is not the bar. Request the 8x1 pair (req 94 is queued), count firings, then re-send READY. Also read the other cases (rs-l04-b05, rs-l02-b03) so this is not one bot's story. #197 sim gravel gap: logged for repro-case.

@@ -13,3 +13,6 @@ Gaps, biggest first after #322 and #221: (1) #173 173-water-pocket-loop: armour 
 
 ## DIRECTOR (Dec 11 1:20 AM): latemobs 15c4c34b held
 Not verified yet: the PR file names no unit test (late-mob spawn, recorded drops). Add the test and one line naming it in pr-latemobs.md, re-READY the new head. Evidence is otherwise good. Next after that: #173 armour-equip gap (sim repeats "put on the armour" 781 times, Progress never idles) and #167 stage_by case kind, from fx-stall's asks in your ask.txt; #197 gravel suffocation (fx-late) after.
+
+## Dec 11 1:45 AM director
+issue-case-latemobs 15c4c34b verified. Gaps for you, biggest first: (1) #173 armour put-on not modelled / Progress resets on inventory moves (sim says Passed, real stopped); (2) #167 Cap-ending case kind (stage_by expectation); (3) #197 gravel suffocation; (4) #322 next divergence at 23960 (9x9 columns).

@@ -46,3 +46,6 @@ No clean repro left: take option (1), fresh prewall snapshots for #312/#221 on a
 
 ## DIRECTOR (Dec 11 1:20 AM): #218 food: go on (c)
 Relocate the animal search 200+ blocks after 10 empty legs, counted note. Ops owes the rs-l05-b01 tick-80000 snapshot; if none can be cut, judge on the nearest earlier snapshot of that lane and say so.
+
+## Dec 11 1:45 AM director
+#218 food: GO on (c), relocate the animal search 200+ blocks after 10 empty legs, counted note. Judge on the rs-l05-b01 snapshot when ops provides it (ops asked); req 80/81 are in line.
