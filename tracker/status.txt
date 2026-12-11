@@ -1,13 +1,13 @@
-# tracker status, 2026-12-10 20:32 Denver
-2026-12-10 20:06 held: ci first: 4 ci.yml runs queued
-2026-12-10 20:06 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 20:11 held: ci first: 5 ci.yml runs queued
-2026-12-10 20:11 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 20:16 held: ci first: 5 ci.yml runs queued
-2026-12-10 20:16 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 20:21 held: ci first: 5 ci.yml runs queued
-2026-12-10 20:21 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 20:27 held: ci first: 6 ci.yml runs queued
-2026-12-10 20:27 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 20:32 held: ci first: 8 ci.yml runs queued
-2026-12-10 20:32 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none; wins today: 0 (from spawn 0, on unseen worlds 0)
+# tracker status, 2026-12-10 21:04 Denver
+2026-12-10 20:58 frontier: fresh-581639776401207150 now at forest (race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst)
+2026-12-10 20:58 frontier: fresh-633379869039161006 now at spawner (race-48666903301/snapshot-spawner-48666903301-race-48666903301-lane-3.tar.zst)
+2026-12-10 20:58 frontier: fresh-750288815391592359 now at forest (race-48389611030/snapshot-prewall-rs-l06-b00-48389611030-race-48389611030-lane-6.tar.zst)
+2026-12-10 20:58 frontier: fresh-877531759730569626 now at gear (race-48375769335/snapshot-gear-48375769335-race-48375769335-lane-1.tar.zst)
+2026-12-10 20:58 frontier: fresh-982808220582136109 now at nether (race-48481289227/snapshot-nether-48481289227-race-48481289227-lane-0.tar.zst)
+2026-12-10 20:58 frontier: fresh-997795281646548020 now at endermen (race-48482441605/snapshot-endermen-48482441605-race-48482441605-lane-7.tar.zst)
+2026-12-10 20:58 frontier: jungle now at pearls_6 (race-48557079803/snapshot-pearls_6-48557079803-race-48557079803-lane-9.tar.zst)
+2026-12-10 20:58 frontier: shore-wreck now at spawner (race-48315002830/snapshot-spawner-48315002830-race-48315002830-lane-2.tar.zst)
+2026-12-10 20:58 frontier: wreck-treasure now at forest (race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst)
+2026-12-10 20:58 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-10 21:04 held: ci first: 4 ci.yml runs queued
+2026-12-10 21:04 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
