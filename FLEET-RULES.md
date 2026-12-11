@@ -103,3 +103,11 @@ The fleet runs on cc-cloud (Cloudflare). Each agent is a cc-cloud chat: every me
 3. **A fix is proven** by the exact case flipping from `fails` to `passes` in CI, plus the live prewall case showing the stop does not happen and nothing else got worse. Closes needs both.
 4. On an issue, comment only a fix's evidence. Status lives in the body hal writes.
 5. **Only reproducible issues stay open** (Bridger, Dec 11). The 40 issues whose cases were old stage snapshots were closed; the tracker reopens one when its failure recurs, with the failing bot's own pre-wall case. Work only on open issues. A fix already in flight for a closed issue ships as "Part of" with its evidence, then you take the next open issue in your band.
+
+## Runners are scheduled centrally (Bridger, Dec 11, 2026): binding, overrides every runner rule above
+One scheduler on cc-cloud owns the account's 20 runners. Nothing else starts a GitHub Actions run.
+- **Ask, never start.** `run-request <workflow> <ref> [--priority P] [--note TEXT] [key=value ...]` queues a run and prints your request id and place in line. Never `gh workflow run`, never `gh run rerun`. Pushing an `issue-*` branch no longer starts CI: ask for it with `run-request ci.yml <branch> --priority merge-ci`.
+- **Priorities**, highest first: `merge-ci` (CI that gates a merge), `pages`, `proof` (a fix's before/after arms), `verify` (reproduction races), `relay`, `other`, `wide`. Use the honest one.
+- **Where you stand:** `run-board` shows the runners in use (who holds what) and the queue in order. Look before asking for many lanes.
+- **Waiting:** end your turn after asking. When your run finishes you get a `[runners] request #N finished ... run <id>: <result>` message, which starts your next turn. No `wake-after` needed for scheduled runs.
+- The scheduler starts a request only while it fits under 18 running jobs, in strict priority order; a big request waits until there is room for all its lanes.
