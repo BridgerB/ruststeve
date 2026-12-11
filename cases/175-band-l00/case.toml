@@ -1,0 +1,355 @@
+format_version = 1
+name = "175-band-l00"
+at = 144000
+event_index = 78688
+world_ticks = 140547
+tick_seed = 6241285934099179320
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b00.rsr"
+run = "48642698224"
+bot = "rs-l00-b00"
+commit = "c1d301e74ea287b7f73ba301ff6caceee8bff395"
+seed = 9930870550502342487
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-592.4954889466369, 24.0, 364.5583585336476]
+yaw = 0.0
+pitch = 0.0
+health = 19.653334
+food = 14
+held = 8
+stage = "gear"
+day_time = 340
+saturation = 0.0
+exhaustion = 2.1749992
+
+[start.dig]
+pos = [-593, 26, 364]
+age = 6
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "furnace"
+count = 5
+
+[[start.inventory]]
+slot = 11
+item = "mutton"
+count = 5
+
+[[start.inventory]]
+slot = 12
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 15
+item = "gravel"
+count = 16
+
+[[start.inventory]]
+slot = 16
+item = "coal"
+count = 16
+
+[[start.inventory]]
+slot = 17
+item = "beef"
+count = 5
+
+[[start.inventory]]
+slot = 18
+item = "iron_ingot"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "cobblestone"
+count = 13
+
+[[start.inventory]]
+slot = 20
+item = "leather"
+count = 6
+
+[[start.inventory]]
+slot = 21
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 22
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 23
+item = "sugar_cane"
+count = 5
+
+[[start.inventory]]
+slot = 24
+item = "cobbled_deepslate"
+count = 45
+
+[[start.inventory]]
+slot = 26
+item = "amethyst_block"
+count = 10
+
+[[start.inventory]]
+slot = 27
+item = "arrow"
+count = 4
+
+[[start.inventory]]
+slot = 29
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 30
+item = "raw_iron"
+count = 28
+
+[[start.inventory]]
+slot = 31
+item = "rabbit"
+count = 2
+
+[[start.inventory]]
+slot = 32
+item = "flint"
+count = 2
+
+[[start.inventory]]
+slot = 34
+item = "rabbit_hide"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "string"
+count = 3
+
+[[start.inventory]]
+slot = 36
+item = "sand"
+count = 17
+
+[[start.inventory]]
+slot = 37
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "dirt"
+count = 37
+
+[[start.inventory]]
+slot = 40
+item = "ladder"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-593.4986808188179, -15.0, 356.3022150451426]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-590.6700379394699, -16.0, 357.33014032468395]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-542.5635563166287, -3.0, 355.8196429078137]
+
+[[start.entities]]
+kind = "sheep"
+pos = [-607.5028926089465, 67.0, 403.1625341488585]
+
+[[start.entities]]
+kind = "item"
+pos = [-532.875, 4.0, 370.54846411380413]
+
+[[start.entities]]
+kind = "item"
+pos = [-533.0317469555166, 5.0, 370.125]
+
+[[start.entities]]
+kind = "bat"
+pos = [-599.55148559908, -5.90244198678689, 386.41892891112553]
+
+[[start.entities]]
+kind = "bat"
+pos = [-567.25, -22.899999976158142, 361.25]
+
+[[start.entities]]
+kind = "chicken"
+pos = [-629.8307734582941, 64.0, 357.2177807317357]
+
+[[start.entities]]
+kind = "item"
+pos = [-638.4505971073662, 63.0, 349.4958138650585]
+
+[[start.entities]]
+kind = "chicken"
+pos = [-637.4955746674678, 64.0, 375.2000035158591]
+
+[[start.entities]]
+kind = "chicken"
+pos = [-637.0778461783605, 64.0, 375.92864030526187]
+
+[[start.entities]]
+kind = "item"
+pos = [-564.875, -26.0, 356.94878622792936]
+
+[[start.entities]]
+kind = "item"
+pos = [-556.8305523134078, 29.0, 347.3017210356062]
+
+[[start.entities]]
+kind = "item"
+pos = [-588.7451154854051, -9.0, 355.7238893361884]
+
+[[start.entities]]
+kind = "bat"
+pos = [-579.9412995534221, -9.321631439911892, 416.1498085662172]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-536.5, 5.0, 374.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-543.5, 26.0, 329.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-543.5, 26.0, 325.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-540.5, 26.0, 333.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-602.5, 22.0, 420.5]
+
+[[start.entities]]
+kind = "item"
+pos = [-637.2730401511454, 64.0, 375.2335888880663]
+
+[[start.entities]]
+kind = "bat"
+pos = [-591.9367599915156, 4.922018568027099, 368.6428625703855]
+
+[[start.entities]]
+kind = "bat"
+pos = [-603.7627214423317, 7.812196125246153, 350.592021899875]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-590.680000123604, 37.0, 364.67336405737035]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-615.8375638086424, 37.0, 372.238037109375]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-611.779296875, 36.0, 363.779296875]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-628.2217516165758, 40.0, 382.4426154614183]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-636.498079755713, -1.0, 393.2433317997431]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-644.3022146899737, 0.0, 385.503278863711]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-640.5, -4.0, 383.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-641.5, -4.0, 383.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-599.2146970293905, 15.0, 414.4663398567682]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-595.41064453125, 61.80615234375, 322.41064453125]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [-625.39990234375, 26.0869140625, 328.39990234375]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-595.5, 56.195068359375, 321.5]
+
+[expect]
+issue = 175
+signature = "ready|death|death.attack.arrow skeleton"
+stop_tick = 146700
+idle_limit = 2700
+pass_ticks = 6000
+status = "fails"
