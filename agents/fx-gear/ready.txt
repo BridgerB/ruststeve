@@ -1,0 +1,1 @@
+2026-12-11 issue-fx-gear-lean d78ed7be622278aa841351707ecce46a507e6ceb 48743415769 agents/fx-gear/pr-lean-route.md Part of #312
