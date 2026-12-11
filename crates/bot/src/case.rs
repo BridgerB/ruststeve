@@ -52,9 +52,11 @@ pub const PASS_TICKS: u64 = 6000;
 /// Ticks added to a stall case's window: the sim may begin to stall a little after the bot did.
 pub const IDLE_SLACK: u64 = 3000;
 
-/// Chunk columns kept each way round the body's column: 9 by 9, 144 blocks across, past the
+/// Chunk columns kept each way round the body's column: 17 by 17, 272 blocks across (it was 4: a bot that
+/// walked past the 9 by 9 met columns the sim lacked, and the planner chose differently, #322 at tick
+/// 23960; radius 8 follows the real run 1,300 ticks further, a case 1.9 MB against 0.8). Past the
 /// bot's walks of a few minutes (nether_capture kept 7 by 11 for a 121-block walk).
-pub const RADIUS: i32 = 4;
+pub const RADIUS: i32 = 8;
 
 /// Where a case came from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
