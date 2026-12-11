@@ -28,7 +28,9 @@ request_ci() {
 }
 log() { echo "$(TZ=America/Denver date '+%F %R') $*" >>"$LOG"; }
 git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*" || { log "fetch failed"; exit 0; }
-git -C "$F" pull -q --rebase || log "fleet pull failed"
+# Leftovers from a run cut off mid-way (Dec 11: a dirty clone blocked every pull and push all day) are committed first.
+git -C "$F" add merger >/dev/null 2>&1; git -C "$F" commit -qm "merger: leftovers" >/dev/null 2>&1
+git -C "$F" pull -q --rebase --autostash || log "fleet pull failed"
 ALL=$(mktemp); cat "$F/legacy/READY.txt" "$F"/agents/*/ready.txt >"$ALL" 2>/dev/null
 VER=$(mktemp); cat "$F/director/verified.txt" >"$VER" 2>/dev/null
 trap 'rm -f "$ALL" "$VER"' EXIT
@@ -93,5 +95,5 @@ done < <(awk '{for(i=1;i<=NF;i++) if($i ~ /^(issue|fix)-/){s="d"; for(j=i;j<=NF;
 tail -n 400 "$LOG" >"$LOG.t" && mv "$LOG.t" "$LOG"
 if [ -n "$(git -C "$F" status --porcelain merger)" ]; then
   git -C "$F" add merger && git -C "$F" commit -qm "merger: $(TZ=America/Denver date +%R)" || true
-  git -C "$F" push -q 2>>"$LOG" || { git -C "$F" pull -q --rebase && git -C "$F" push -q; } || echo "fleet push failed"
+  git -C "$F" push -q 2>>"$LOG" || { git -C "$F" pull -q --rebase --autostash && git -C "$F" push -q; } || echo "fleet push failed"
 fi
