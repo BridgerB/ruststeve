@@ -11,3 +11,7 @@
 # from the iron held (shield row); armour is not made.
 [switch]
 lean = false
+# Only with lean = true: once the pickaxe gate is met, a bot holding plan::ARMOUR_INGOTS iron
+# ingots (the armour and sword's 22, and the bucket and flint and steel's 4) makes the armour and
+# sword from them, never a trip for iron. false: the lean route makes none.
+armour = false

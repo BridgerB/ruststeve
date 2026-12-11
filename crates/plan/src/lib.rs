@@ -6518,6 +6518,8 @@ impl Plan {
                 "gear"
             }
             .to_owned(),
+            // The lean route with armour (config/route.toml): armour from iron already in hand.
+            Aim::Race if lean_armour_wanted(w) => "gear".to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -10217,6 +10219,32 @@ pub fn kit_made(w: &World) -> bool {
         ]
         .iter()
         .all(|k| craft::count(w, *k) >= 1)
+}
+
+/// Iron ingots held before a lean bot makes armour (the armour and sword's 22, a bucket's 3 and
+/// flint and steel's 1: the kit is never short for it).
+pub const ARMOUR_INGOTS: i32 = 26;
+
+/// The four armour pieces and the sword held.
+fn armoured(w: &World) -> bool {
+    [
+        data::ItemKind::IronHelmet,
+        data::ItemKind::IronChestplate,
+        data::ItemKind::IronLeggings,
+        data::ItemKind::IronSword,
+    ]
+    .iter()
+    .all(|k| craft::count(w, *k) >= 1)
+}
+
+/// The lean route with armour: the pickaxe gate is met, the armour is not, and the iron for it is
+/// held as ingots (never a trip for iron).
+pub fn lean_armour_wanted(w: &World) -> bool {
+    world::stage::ROUTE_LEAN
+        && world::stage::ROUTE_ARMOUR
+        && geared(w)
+        && !armoured(w)
+        && craft::count(w, data::ItemKind::IronIngot) >= ARMOUR_INGOTS
 }
 
 pub fn geared(w: &World) -> bool {

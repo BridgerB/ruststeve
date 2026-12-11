@@ -56,3 +56,23 @@ fn the_gear_gate_is_the_pickaxe_on_the_lean_route_and_the_armour_on_the_current(
     assert_eq!(plan::geared(&armour), !lean);
     assert_eq!(world::stage::Stage::Gear.holds(&armour), !lean);
 }
+
+/// The armour arm of the lean route asks for armour only with the ingots in hand, and never off
+/// the lean route or with the switch off.
+#[test]
+fn lean_armour_is_wanted_only_with_the_switch_the_pickaxe_and_the_ingots() {
+    use data::ItemKind::{IronIngot, IronPickaxe};
+    let on = world::stage::ROUTE_LEAN && world::stage::ROUTE_ARMOUR;
+    let mut w = World::new();
+    give(&mut w, 36, IronPickaxe, 1);
+    give(&mut w, 37, IronIngot, plan::ARMOUR_INGOTS - 1);
+    assert!(!plan::lean_armour_wanted(&w), "too few ingots");
+    give(&mut w, 37, IronIngot, plan::ARMOUR_INGOTS);
+    assert_eq!(plan::lean_armour_wanted(&w), on);
+    let mut no_pick = World::new();
+    give(&mut no_pick, 37, IronIngot, plan::ARMOUR_INGOTS);
+    assert!(
+        !plan::lean_armour_wanted(&no_pick),
+        "the pickaxe gate first"
+    );
+}

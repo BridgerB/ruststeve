@@ -21,6 +21,10 @@ pub const ROUTE_TOML: &str = include_str!("../../../config/route.toml");
 /// pickaxe, not the armour and sword. Read at compile time, so a race has an arm of each.
 pub const ROUTE_LEAN: bool = contains(ROUTE_TOML.as_bytes(), b"\nlean = true");
 
+/// The lean route's armour switch (config/route.toml [switch] `armour`): true and a lean bot that
+/// holds `plan::ARMOUR_INGOTS` iron ingots makes the armour and sword too, from the iron in hand.
+pub const ROUTE_ARMOUR: bool = contains(ROUTE_TOML.as_bytes(), b"\narmour = true");
+
 /// `needle` in `hay`, at compile time.
 const fn contains(hay: &[u8], needle: &[u8]) -> bool {
     let mut i = 0;
