@@ -1,1 +1,1 @@
-#187 ready: no progress in idle
+#187 ready: no progress in idle (exact case cases/187-idle on issue-187-idle, CI request #28)
