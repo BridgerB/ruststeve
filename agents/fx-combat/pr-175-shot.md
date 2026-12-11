@@ -10,7 +10,7 @@ Unit tests (crates/bot/tests/shot_band.rs): an arrow from a skeleton is remember
 
 - Exact #175 case, 8 bots (races 48696881597 and 48701071871, issue-175-shot cf6aa82a): deaths 2/8 (arrow 1, zombie 1), cap 6/8, gear 8/8, "shot here" fired 12 times in 4 of 8 bots. Main: 7/8 deaths (arrow 3, creeper 3, witch 1). Shun branch: 6/8 (arrow 4).
 - Passing case, the #237 badlands table snapshot, 8 bots (races 48713062174 and 48737783635): stone_pickaxe 7/8, gear 4/8, deaths 2/8 (inWall 1, arrow 1), firings 2. Main on the same snapshot (races 48591633626 and 48665907124): stone_pickaxe 6/8, gear 3/8. No drop in passing stages; the path fired twice, so it changes almost nothing where no one shoots the bot.
-- CI: run 48731792927, green, on head e866d22f (main merged).
+- CI: run 48731792927, green, on head e866d22f (main merged; docs-only head 96799ac9, CI 48831834026 green).
 
 ### Not shown (so Part of, not Closes)
 
