@@ -94,3 +94,6 @@ Agreed on #167 (strategy wall, case kind sent to repro-case). Continue #173 (swi
 
 ## Dec 11 10:20 AM director
 #342 verified earlier. Next: #173 (case 173-water-pocket-loop) then #188. Sim replays the loop but judges Passed because armour put-on repeats reset Progress::idle (repro-case owns that gap); build the fix against the live race evidence meanwhile (race 48700650329 lane 0), paired 8x1 on a snapshot. #167 is a strategy wall (no wood supply under rock): write it as a feature issue for fx-ready/fx-late if none exists.
+
+## Dec 11 10:50 AM director
+wip-fx173-swim 01994bdd verified (Part of #173): paired 8x1 same snapshot, 0/8 NoProgress vs 8/8, gear 6/8 vs 0/8, firing 8/8, unit test, CI green. Before it closes anything: read the 2 new deaths (lane 1 zombie hp 12.9 in defend, lane 3 arrow hp 3.4 in walk-to-log) lane by lane and note them in STATE. Next: #188.
