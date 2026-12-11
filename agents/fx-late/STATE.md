@@ -389,3 +389,5 @@ Main arm 48747322023 (prewall rs-l01-b03, 8x1, cap 15600): 7 Cap, 1 death (ghast
 213b (rs-l02-b03) exact case with the fix: Passed at 237460 (probe 48761488800); stranded far legs fired 19+ times (first after 6 failed legs, one every 200 ticks) before the bot got off. So the stranded recovery covers a second, non-restock stranding (2 of 3 cases read now flip). status passes pushed, CI requested.
 
 Director 5:20 AM: #213 third send-back; the pair is requested (main done 48747322023, fix req 94 queued). Put that in pr-213.md. Nothing else to run; waiting on req 94 and CI 48774104005.
+
+CI 48774104005 green on da13e484 (213 and 213b cases pass). Still waiting on fix arm req 94.
