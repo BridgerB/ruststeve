@@ -1034,6 +1034,13 @@ pub fn on_spike(w: &World, feet: Cell) -> bool {
     (1..=3).all(|d| kind(w, (feet.0, feet.1 - d, feet.2)) == Some(BlockKind::Obsidian))
 }
 
+/// The blocks standing in a stub's column from its base up (the world's, not the record's).
+fn stub_height(w: &World, r: &PillarRec) -> usize {
+    (r.base..r.base + 130)
+        .take_while(|y| full(kind(w, (r.x, *y, r.z))))
+        .count()
+}
+
 /// A crystal (its id and place) with the spike it stands on and the approach worked to it.
 pub type Chosen = ((i32, [f64; 3]), (Spike, Approach));
 
@@ -1059,14 +1066,26 @@ pub fn chosen_approach(w: &World, st: &SpikeState, pos: [f64; 3], tick: u64) -> 
         });
         // Then a stub of its own: a stopped climb resumes there, not on a new column (race
         // 46071506005 lane 0: four columns begun at [33, -25], each stopped low).
+        // The tallest standing stub first, not the first on record (fx-end, race 48837477707:
+        // lane 3 left 8 stubs at one spike, each 3 to 25 blocks, and began a new pillar from the
+        // ground on another axis each time, so the blocks it had mined stood unused).
         let stubbed = || {
-            st.stubs.iter().find_map(|r| {
-                Axis::ALL
+            let mut best: Option<(usize, Approach)> = None;
+            for r in &st.stubs {
+                let Some(a) = Axis::ALL
                     .iter()
                     .filter(|a| !refused(a))
                     .filter_map(|a| approach_along(w, &spike, *a))
                     .find(|a| a.plan.column == (r.x, r.z))
-            })
+                else {
+                    continue;
+                };
+                let height = stub_height(w, r);
+                if best.as_ref().is_none_or(|(h, _)| height > *h) {
+                    best = Some((height, a));
+                }
+            }
+            best.map(|(_, a)| a)
         };
         // >>> pumpkin (issue 80, wall 7): up a pillar of its own, the approach that pillar is
         // for goes first, refused or not: its own column, or the stub it is the side pillar of
@@ -2344,6 +2363,28 @@ impl Plan {
             );
         }
         // <<< pumpkin
+        // The tallest stub resumed (fx-end): noted each time the choice is a stub, so the run's
+        // count says how often it fired.
+        if self.spikes.stubs.len() > 1
+            && let Some(((_, cpos), (_, a))) = chosen_approach(w, &self.spikes, body.pos, tick)
+            && let Some(r) = self
+                .spikes
+                .stubs
+                .iter()
+                .find(|r| (r.x, r.z) == a.plan.column)
+        {
+            let height = stub_height(w, r);
+            self.spikes_note(
+                tick,
+                "spikes: the tallest stub resumed".to_owned(),
+                format!(
+                    "column ({}, {}) standing {height} of {} stubs on record, for the crystal at {cpos:?}",
+                    r.x,
+                    r.z,
+                    self.spikes.stubs.len()
+                ),
+            );
+        }
         let n = next(w, &self.spikes, tick);
         if !on_pillar(w, feet, &self.spikes.pillars) {
             self.spikes.open_hold_since = None;
