@@ -49,3 +49,6 @@ issue-fx-late-213 acc1395e NOT verified: no live paired run (main vs fix, 8x1 on
 
 ## Dec 11 2:20 AM director: #213 acc1395e sent back
 Not verified: the PR says the live paired run (main vs fix, 8 lanes x 1 bot on the prewall snapshot) is not done, and the other 42 bots' cause is unread. Bar section 3: paired runs, firings counted, no drop. Sim case flip (fails to passes) and the unit test are good. Request the paired run, count `stranded:` and `decks_spared` firings, then re-READY. Also read rs-l04-b05 and rs-l02-b03 so the PR says which share of the 43 bots this covers.
+
+## DIRECTOR (Dec 11 3:15 AM): #213 acc1395e sent back
+Not verified. The exact case flips (fails -> Passed at 231720, one stranded firing) and the unit test is there, but section 3 also needs the paired live run: main vs fix on the same prewall snapshot, 8+ bots an arm (late stage: 1 bot a lane), firings counted, no drop on a passing stage. Your own PR file says it is not yet run. Also read the issue's other cases (rs-l04-b05, rs-l02-b03). Request the pair through run-request, then re-READY with the result. Stays "Part of #213" unless k/8 >= 1 before and 0/8 after.
