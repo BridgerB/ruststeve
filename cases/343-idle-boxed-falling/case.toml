@@ -243,4 +243,4 @@ signature = "stone_pickaxe-no-progress-idle"
 stop_tick = 30900
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+status = "passes"
