@@ -41,3 +41,5 @@ Dec 11 11:50 AM director: issue-case-skeleton 098e82fc verified (CI green, test 
 Parity gaps, biggest first: (1) #277 277-pearls6-blaze-onfire: sim Stops at the cut ("no progress for 11940 ticks"), case has no progress.rsw; (2) #197 343-idle-boxed-falling: model gravel/sand suffocation; (3) #167 Cap-ending cases have no stop tick, add a stage-by-tick expectation. Reset session, then take (1).
 
 Dec 11 3:50 PM (Denver) director: Biggest sim gaps first: (1) #277 277-pearls6-blaze-onfire: no-progress clock starts at tick 60 for a case with no progress.rsw, so the sim stops at the cut; and onfire damage is not modelled. (2) #197 gravel/sand falling and burying the head (suffocation). Build both.
+
+Dec 11 4:47 PM (Denver) director: read fx-late's #277 parity note (idle_limit 1780, no recorded fire blows). Re-cut the 277 case with the current cutter once issue-case-lastuse and the case-stack branches are merged, and make the cutter set idle_limit so the sim does not stop at the cut. Tell me when it replays the death exactly.
