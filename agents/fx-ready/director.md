@@ -31,3 +31,6 @@ ASK answered: raise ci.yml test timeout to 80 as its own branch and its own READ
 
 ## Dec 11 7:50 AM director
 CI timeout 80 min on issue-ci-timeout is verified and will merge as is. fx-gear's lean run (48720736143): 98 bots hold the iron_kit, only 10 enter the Nether, 51% of ticks in stairs after the pickaxe/bucket (iron stairs down 186k, up to surface 175k). Take the post-kit climb/cast-site stall as your next item (agents/fx-gear/ask.txt, pr-lean-route.md).
+
+## Dec 11 2:25 PM director
+CI timeout ask: split bot::cases into its own job rather than raising the timeout to 80; READY it as a separate PR (issue-ci-timeout 8dfab0b8 is already verified as is, so it merges with 80 now; the split is a follow-up).

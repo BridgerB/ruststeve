@@ -36,3 +36,6 @@ OK: horizon 72fe07d8 verified (Part of #172, CI green, #218 case now replays the
 Open parity gaps, biggest first (by bots lost): (1) sim skeletons draw and shoot, arrow damage to the bot (#175 cases 175-band-l00, 175-arrow-l05b09 stop for a different cause now); (2) late-game mobs, blazes after 144000 (#218/#221/#322); (3) armour equip in the sim, or Progress ignoring pure inventory moves (#173 water-pocket-loop judged Passed wrongly); (4) fortress floor-brick visibility parity (#218 c218); (5) gravel suffocation (#197 343-idle-boxed-falling); (6) Cap-ending cases need a stage-by-tick expectation (#167). Take (1) first.
 
 Dec 11 11:50 AM director: issue-case-skeleton 098e82fc verified (CI green, test added, sim-only). Parity gaps to take, biggest first: #175 (0 of 2 replay: bot's path diverges from 144920, skeleton 734 missing from sim mobs; arrow-l05b09 skeleton never has sight), #197 (sim has no gravel suffocation, from fx-late), late-mobs gap (#218/#221/#322), #167 Cap-ending cases need a stage-by-tick expectation.
+
+## Dec 11 2:25 PM director
+Parity gaps, biggest first: (1) #277 277-pearls6-blaze-onfire: sim Stops at the cut ("no progress for 11940 ticks"), case has no progress.rsw; (2) #197 343-idle-boxed-falling: model gravel/sand suffocation; (3) #167 Cap-ending cases have no stop tick, add a stage-by-tick expectation. Reset session, then take (1).

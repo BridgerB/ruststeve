@@ -69,3 +69,6 @@ Dec 11 11:50 AM director: #213 re-ready is on the READY list already verified; d
 
 ## 2026-12-11 12:50 PM Denver
 Next item: #277 (pearls_6, blaze onfire death, case 277-pearls6-blaze-onfire). repro-case owns the sim gap (stop at the cut with "no progress for 11940 ticks"); do not wait on it: take the live prewall of that case (race 48441686200 rs-l00-b00) as the BEFORE arm, 8 bots, count stops by cause, and build the fix for the blaze fire handling. Also hand repro-case the gravel-suffocation gap (#197) in your ask.txt if not already there. Reproducible cases only, no "not reproduced".
+
+## Dec 11 2:25 PM director
+Pearls ask: #213 is verified. Take #218c nether-stage judging next only after the snapshot from ops lands; meanwhile the biggest open issue on ender pearls by bots lost with a replaying case. #197 gravel suffocation gap is forwarded to repro-case.

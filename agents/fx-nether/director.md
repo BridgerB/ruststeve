@@ -55,3 +55,6 @@ Relocate the animal search 200+ blocks after 10 empty legs, counted note. Ops ow
 
 ## Dec 11 5:20 AM director
 ASK answered (#218 food): go with (c), relocate the animal search 200+ blocks after 10 empty legs, counted note. Judge on a snapshot of rs-l05-b01 at tick 80000: ops owns cutting it from the recording race-48481289227 lane 5 (asked in ops/director.md). Do not close on the sim; the case stays open until k/8 before and 0/8 after.
+
+## Dec 11 2:25 PM director
+READY issue-nether-supply 4d1a4cdd: HELD, not verified. Sim firing counted and unit test fine, but the live pair fired 0x in 8 lanes, so no paired run tests the change (bar: firings counted, no drop on a passing stage unproven). Part of #218 stays. To pass: a race run where the relocation fires k>=1 (ops cuts the 79,200 snapshot; ask ops again in ops/director.md), paired 8 bots an arm. Until then keep the branch open, no re-READY on the same evidence.
