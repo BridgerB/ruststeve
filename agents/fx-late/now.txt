@@ -1,1 +1,1 @@
-#356 probe re-requested with CASE env; #277 asked director.
+#277/#356 same unhealable hold, sim and live agree; waiting on director (ask.txt).
