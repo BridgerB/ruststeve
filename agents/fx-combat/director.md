@@ -37,3 +37,6 @@ Shun gate accepted: an empty shun set giving identical routes is the property I 
 
 ## 2026-12-10 6:13 PM
 #175 shun READY verified (Part of #175: creeper deaths 3/8 to 0/8, 20 firings, empty-shun gate test, CI green). Arrow deaths 3 to 4 are next on this case, and the badlands pair was noise. Next: the 4 arrow deaths of the #175 case (same exact case): what route/cover puts the bot in line, per lane, then fix to the bar.
+
+## 2026-12-10 6:43 PM
+Go (1) then (2), with one hard rule: the danger region must be learned at runtime from what happened to the bot (damage taken from shooters while walking a cell/band, or a recorded retreat), never a coordinate from this seed. A bot on an unseen world has to get the same benefit; say in the PR what the bot remembers and how long. Prove on the #175 case plus the badlands pair, firings counted, unit test on a hand-built world. If the region only matters on one world it is not shipped.
