@@ -27,6 +27,10 @@ pub struct ReserveRules {
     /// fx-stall (#342, lane 7): the uses under which a wooden pickaxe held alone is replaced
     /// by a stone one before a digging task, when the stone one is makeable.
     pub weak_uses: i32,
+    /// fx-stall (#342): uses added to the climb's cost, so the reserve holds a leg's digs before
+    /// the pickaxes are short, not after (lane 7: held at y -10 with 197 uses for a 222-use
+    /// climb, dry at y 22 on the way up; a six-step leg burns about 18 uses).
+    pub climb_margin: i32,
 }
 
 impl Default for ReserveRules {
@@ -37,6 +41,7 @@ impl Default for ReserveRules {
             climb_to: 64,
             climb_digs: 3,
             weak_uses: 100,
+            climb_margin: 36,
         }
     }
 }
@@ -438,7 +443,7 @@ impl Plan {
                 return None;
             }
         } else {
-            let need = rules.climb_digs * (rules.climb_to - feet.1).max(0);
+            let need = rules.climb_digs * (rules.climb_to - feet.1).max(0) + rules.climb_margin;
             if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_in_reach(w, tick)
             {
                 return None;

@@ -1224,6 +1224,9 @@ climb_digs = 3
 # lane dug 42 levels down on a wooden pickaxe of 54 uses with the makings in the pack; the stone
 # pickaxe gives 131, and a wooden one's 59 is under the ~100 a descent's first legs spend.
 weak_uses = 100
+# fx-stall (#342): uses added to the climb's cost before a digging task is held back: two six-step
+# legs of stairs burn about 36 (3 a rise), so the hold comes a leg before the uses run short.
+climb_margin = 36
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid
