@@ -1,1 +1,1 @@
-#70 the End: CLIMB_NEAR 30 / FIREBALL_NEAR 40 paired run (branch issue-70-climb-radii)
+#70 the End: climb window rule (branch issue-70-climb-window), paired 8x1 vs BEFORE

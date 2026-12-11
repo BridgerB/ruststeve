@@ -7,5 +7,9 @@
 ## Dec 11 turn 5: director 2:25 PM says shorten the radii, paired
 - Branch issue-70-climb-radii (from main, no stub change): CLIMB_NEAR 40->30, FIREBALL_NEAR 64->40. Requests: ci.yml #248, AFTER race #249 (8x1, same End snapshot, cap 60000).
 - BEFORE pool (main, 16 bots in 2 races: 48837477707, 48858982225 incl. the stub arm, which was neutral): deaths 3/8 and 3/8 (all dragon-caused), climbs 128 stops vs 66 tops per 8 lanes. Compare AFTER: deaths at the spikes, stops vs tops ("climb stopped" notes), crystals left/struck. Worse deaths = revert and write it down. Count firings from the existing "climb stopped" notes.
+## Dec 11 turn 6: director 3:15 PM — do NOT shorten the radii; start a climb only when the window is long enough
+- Radii branch issue-70-climb-radii is dropped (CI #248 green, race #249 may still run: ignore its result, never merge). Reason: director 3:15 PM.
+- New branch issue-70-climb-window (from main): `window_refusal` in spikes.rs (needs blocks x 10 + 30 ticks; window = (dist - CLIMB_NEAR)/closing speed from the dragon's last two readings 10+ ticks apart; refuses only when closing >= 0.05 a tick); unit tests crates/plan/tests/climb_window.rs; ledger "spikes: climb window too short" counts refusals; climbs started = "pillar up from", finished = "pillar up to". Requests: ci.yml #264, AFTER race #265 (8x1, End snapshot, cap 60000).
+- BEFORE for the pair: 48837477707 and 48858982225 (main-equivalent; ~128 stops vs ~66 tops per 8 lanes, 3/8 deaths each).
 ## HANDOFF
-In flight: #249 (CI #248 green: run 48880301234)  (AFTER race, issue-70-climb-radii). On finish: tally deaths, stops/tops, crystals left vs BEFORE; if deaths not worse and tops up, run a second AFTER race for 16 bots; else revert and write it down in docs/problems/end-crystals.md.
+In flight: #264 (CI) and #265 (AFTER race on issue-70-climb-window). On finish: count "pillar up from" vs "pillar up to" per lane, stops, deaths at the spikes, crystals left vs BEFORE ("no drop" = tops/starts not lower, deaths not higher). Note: the window only reads closing; a receding dragon is unmeasured (next idea: the holding circle's period).
