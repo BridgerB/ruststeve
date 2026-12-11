@@ -69,6 +69,20 @@ enum Loc {
     Chest(usize),
 }
 
+/// The armour slot (5 helmet, 6 chestplate, 7 leggings, 8 boots) a piece of armour is worn in
+/// (the `Equippable` slot of its default components, by its name).
+fn armour_slot(item: ItemKind) -> Option<usize> {
+    let n = item.name()?;
+    [
+        ("_helmet", 5),
+        ("_chestplate", 6),
+        ("_leggings", 7),
+        ("_boots", 8),
+    ]
+    .into_iter()
+    .find_map(|(suffix, slot)| n.ends_with(suffix).then_some(slot))
+}
+
 /// A furnace's open menu (`FurnaceMenu`, issue 13a): its slots live in the block entity.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FurnaceMenu {
@@ -1543,7 +1557,8 @@ impl Sim {
     fn may_place(l: Loc, item: ItemKind) -> bool {
         match l {
             Loc::Result | Loc::Furnace(crate::furnace::RESULT) => false,
-            Loc::Inv(i) => !(5..=8).contains(&i),
+            Loc::Inv(i) if (5..=8).contains(&i) => armour_slot(item) == Some(i),
+            Loc::Inv(_) => true,
             Loc::Grid(_) => true,
             // `FurnaceFuelSlot.mayPlace`: fuel, or a bucket.
             Loc::Furnace(crate::furnace::FUEL) => {
@@ -1685,30 +1700,16 @@ impl Sim {
         count
     }
 
-    /// Mode 1 (QUICK_MOVE). The result crafts again and again into the inventory from the
-    /// hotbar's end while it fits whole. Window 0 (`InventoryMenu.quickMoveStack`): the grid and
-    /// armour to 9-44, the main inventory to the hotbar, the hotbar to the main inventory. A
-    /// table (`CraftingMenu.quickMoveStack`): the grid to 10-45; the inventory into the grid
-    /// first, then the main inventory to the hotbar or the hotbar to the main inventory.
-    /// The armour slot (5 helmet, 6 chestplate, 7 leggings, 8 boots) a piece of armour is worn
-    /// in (`Equippable` slot of its default components, by its name).
-    fn armour_slot(&self, item: ItemKind) -> Option<usize> {
-        let n = item.name()?;
-        [
-            ("_helmet", 5),
-            ("_chestplate", 6),
-            ("_leggings", 7),
-            ("_boots", 8),
-        ]
-        .into_iter()
-        .find_map(|(suffix, slot)| n.ends_with(suffix).then_some(slot))
-    }
-
     /// Whether menu slot `s` holds nothing.
     fn slot_free(&self, s: usize) -> bool {
         self.loc(s).is_some_and(|l| self.get(l).is_none())
     }
 
+    /// Mode 1 (QUICK_MOVE). The result crafts again and again into the inventory from the
+    /// hotbar's end while it fits whole. Window 0 (`InventoryMenu.quickMoveStack`): the grid and
+    /// armour to 9-44, the main inventory to the hotbar, the hotbar to the main inventory. A
+    /// table (`CraftingMenu.quickMoveStack`): the grid to 10-45; the inventory into the grid
+    /// first, then the main inventory to the hotbar or the hotbar to the main inventory.
     fn quick_move(&mut self, i: usize, l: Loc) -> Result<Vec<Wire>, EncodeError> {
         let mut out = Vec::new();
         let table = self.survival.table.is_some();
@@ -1745,8 +1746,8 @@ impl Sim {
         let left = match (table, i) {
             // `InventoryMenu.quickMoveStack`: a piece of armour from the main inventory or the
             // hotbar goes to its own slot when that one is empty, before the hotbar/main swap.
-            (false, 9..=44) if self.armour_slot(stack.0).is_some_and(|a| self.slot_free(a)) => {
-                let a = self.armour_slot(stack.0).unwrap_or(5);
+            (false, 9..=44) if armour_slot(stack.0).is_some_and(|a| self.slot_free(a)) => {
+                let a = armour_slot(stack.0).unwrap_or(5);
                 self.move_to(stack, a..a + 1, false)
             }
             (false, 1..=8) => self.move_to(stack, 9..45, false),
