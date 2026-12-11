@@ -11,6 +11,7 @@
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
 pub mod close_in;
+pub mod shot; // #175: a band where arrows landed, kept clear of
 pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
 // <<< Q7
@@ -967,6 +968,13 @@ pub struct Plan {
     /// `UNLADDERED_TICKS`, so a heading turned does not plan the same refused rung again.
     #[serde(default)]
     pub unladdered: BTreeMap<Cell, u64>,
+    /// Feet cells where a bow shooter's arrow hit the bot, and the tick of the last one there
+    /// (#175, `shot.rs`): walks keep clear of them for `shot::SHOT_MEMORY_TICKS`.
+    #[serde(default)]
+    pub shot_cells: Vec<(Cell, u64)>,
+    /// The latest hit tick read by `learn_shots`.
+    #[serde(default)]
+    pub shot_seen: u64,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -1498,6 +1506,8 @@ impl Plan {
             surface_tries: 0,
             surface_spent_at: None,
             unladdered: BTreeMap::new(),
+            shot_cells: Vec::new(),
+            shot_seen: 0,
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -1731,6 +1741,7 @@ impl Plan {
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
         let acts_before = self.acts.len();
+        self.learn_shots(w, w.session.server_ticks);
         let c = self.step_inner(w);
         // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
         // counted, the first and every tenth noted.
@@ -2708,6 +2719,10 @@ impl Plan {
                     .retain(|_, at| tick.saturating_sub(*at) < UNLADDERED_TICKS);
                 if !walk.more.no_ladder.iter().eq(self.unladdered.keys()) {
                     walk.more.no_ladder = self.unladdered.keys().copied().collect();
+                }
+                let shot = self.shot_band();
+                if walk.more.shot != shot {
+                    walk.more.shot = shot;
                 }
                 let out = walk.step(w, tick);
                 let refused = walk.more.refused_rung.take();
