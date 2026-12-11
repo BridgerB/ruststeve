@@ -289,3 +289,5 @@ Parity table additions: #221 221-piglin-melee replays yes (420 off) after latemo
 
 ## HANDOFF (Dec 11, cloud)
 #218 probe 48783698548 (horizon): still Passed, only 1 mob blow played. Real bot ends at 3.0 health (13.4 before; food 12 so no regeneration, idle for health). The damage is not all mob-caused: added Case.world.other_hurts (damage by type with no mob cause) and `replay case` prints "other damage <type>: n hits, x health". In flight: probe #174 (issue-case-horizon, #218). Read probe-out/cut.txt: if fireball/on_fire/in_fire dominate, the sim must play them (blaze fireballs set fire; sim fires from fireballs) or the recorded blows should include them when no sim mechanism applies. CI #170 on issue-case-horizon (older head) pending.
+
+HANDOFF note: stageby f5d71271 READY (CI 48780245589 green).

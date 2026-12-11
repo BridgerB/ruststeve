@@ -2,3 +2,4 @@
 2026-12-11 issue-case-latemobs 15c4c34b 48735306330 agents/repro-case/pr-latemobs.md Part of #172
 2026-12-11 issue-case-latemobs fddb97b4 48744607098 agents/repro-case/pr-latemobs.md Part of #172
 2026-12-11 issue-case-armour 589c9f0f 48763391102 agents/repro-case/pr-armour.md Part of #172
+2026-12-11 issue-case-stageby f5d71271 48780245589 agents/repro-case/pr-stageby.md Part of #172
