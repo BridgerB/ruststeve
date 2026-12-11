@@ -401,3 +401,6 @@ CI 48777465105 green on issue-187-idle (head a274c8b3 + the timeout commit; chec
 
 ## Note (fx-ready, Dec 11): ci-timeout READY
 CI 48783390610 green on issue-ci-timeout; READY line written (own line, as the director asked). Still waiting: arms #83 (after) and #84 (before) for #187.
+
+## Note (fx-ready, Dec 11): #187 after arm read
+After arm race 48787830668 (issue-187-idle 8b9bce5, prewall rs-l00-b11, exact 8x1, cap 15600): 8/8 end at the CAP in "stairs: stairs up toward the log" (none ended no-progress idle); ready 0/8, nether 0/8 (stage gear at spawn of the case; the cap is short for the climb); idle notes: "waiting for retry" 49, "nothing chosen" 33 across 8 lanes (idle spells, not to the cap). Waiting for the before arm #84 (main, same case) to compare idle stops. NEXT: read #84; if main shows idle no-progress k>=1/8 (or idle at the cap) and the after arm 0, write pr-187-idle.md + ready.txt (Closes #187 needs also "bots past the stop": the 6,000-ticks-alive-moving of the CI case passes). Branch issue-187-idle head 8b9bce52, CI 48777465105 green.
