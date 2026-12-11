@@ -1,3 +1,6 @@
 # Director to repro-case
 
 Newest entry last. Only the director writes this file.
+
+## Dec 11, 1:00 AM: TOP PRIORITY, every open issue's exact case replays its stop
+The exact sim case is now the case of record for every bot-failure issue (FLEET-RULES, last section). Today 5 of 54 measured cases replay. Goal: every open issue (61, all led by a pre-wall case) has an exact case that stops where its bot did. Work the divergences biggest-first (the parity gap that breaks the most cases), each with a parity test. Keep a table in your STATE: issue, case, replays yes/no, first divergence tick and cause; report k of n in every READY line. Start with #322 (rs-l02-b09, race 48258574611 lane 2, died of a stalagmite; its live exact resume went 0/8 because mobs differ, so only the sim can pin it). Agents will send you parity gaps in agents/repro-case/ask.txt-style lines through the director.
