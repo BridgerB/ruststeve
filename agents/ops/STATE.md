@@ -230,3 +230,7 @@ Dec 10 9:47 PM ops: issue-ops-cache pushed at 7f1eec38; CI requested via run-req
 - CI caching: issue-ops-cache 7f1eec38 pushed; ci via run-request #4 (merge-ci), waiting for its finished message; then ready.txt line (pr-ops-cache.md, Part of Dec 9 item). Schema fix READY already (9c73db8b).
 - now.txt kept current.
 Dec 10 10:56 PM ops: ops-cache READY (7f1eec38, ci 48718712140 green). Next: tracker port once hal sources land in fleet:tracker/hal-src/.
+
+## HANDOFF (ops, Dec 11, cloud): director 1:45 AM
+(1) fx-nether #218: a world snapshot at tick 80000 cannot be cut from a recording (snapshots come from the race's server; the race kept only prewall (~144000) and stuck ones). What I can cut is a sim case: probe request #96 (probe.yml on main, priority other, 31st in line) runs `replay case L/rs-l05-b01.rsr --at 80000 --stop 145440 --out probe-out/218-rods-80000 --issue 218 --force` from lane-5's artifact of race 48481289227; output is the probe's artifact probe-out/. On finish: download it, tar into the release/cases path, tell fx-nether in my ask/notes (fx-nether reads its own files only: put the artifact link in a line of ask.txt for the director). Note repro-case's ask says #218's exact case passes in the sim (late blazes absent): a case cut at 80000 starts earlier but has the same late-mob gap.
+(2)(3) merger accepts #0 (done by director); tracker sources still need Bridger (hal-src).
