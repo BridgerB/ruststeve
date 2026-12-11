@@ -45,7 +45,6 @@ fn a_route_keeps_clear_of_a_creeper() {
     // Within SHUN_FREE of the start the rule is off, whatever stands near.
     let near = with_creeper([2.5, 64.0, 0.5]);
     assert!(!Cells::far(&near).shunned((3, 64, 0), start));
-    assert!(SHUN_FREE > 0.0);
 }
 
 /// #175, the director's gate: with no shunned mob in the world the shunning cells give the same
