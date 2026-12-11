@@ -658,6 +658,10 @@ impl Sim {
         let mut out = self.set_and_update(pos, air)?;
         self.survival.broken += 1;
         self.mined();
+        // The tool as it was when the block broke decides the drops (`ServerPlayerGameMode.destroyBlock`:
+        // a copy of the stack taken before `mineBlock` wears it): the use that breaks the tool still
+        // harvests.
+        let held = self.survival.held_stack().map(|(k, _)| k);
         // The held tool wears for a block that takes time to break (`ItemStack.mineBlock`; issue
         // 18): 1 a block, a sword 2 (its tool's `damage_per_block`); an instant one wears nothing.
         if data::generated::hardness::hardness(k).unwrap_or(0.0) > 0.0 {
@@ -671,7 +675,6 @@ impl Sim {
         // setBlock's neighbour updates run before the broken block's own drops: what rested on
         // it pops off first.
         out.extend(self.pop_unsupported((pos.0, pos.1 + 1, pos.2))?);
-        let held = self.survival.held_stack().map(|(k, _)| k);
         if data::dig::harvests(k, held) {
             for item in self.roll_drops(k) {
                 out.extend(self.pop_resource(pos, (item, 1))?);
