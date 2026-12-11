@@ -1,1 +1,0 @@
-2026-12-11 issue-fx-gear-lean 14faf32c341a13a5c53c63a47793163ca1362f75 48734481015 agents/fx-gear/pr-lean-route.md Part of #- (no issue exists for the lean-route experiment; director to name one)
