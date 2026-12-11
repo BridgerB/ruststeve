@@ -1,1 +1,1 @@
-#218 dev-supply start row for fx-nether's food stocking (issue-ops-devstart-supply), CI requested
+#ops idle: devstart-supply READY; tracker port blocked on hal sources; status cron with Bridger

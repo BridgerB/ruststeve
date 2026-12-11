@@ -240,3 +240,4 @@ Dec 11 4:46 AM ops: DONE director 4:50 (2): tracker/status.sh + canary.ts + sche
 Dec 11 4:47 AM ops: (1) cases sharding pushed: issue-ops-shard 2a995208 (on top of issue-ops-cache), CI requested #157 (merge-ci). On finished: ready.txt line (pr-ops-shard.md, Part of #0), report shard/test times in the pr file.
 Dec 11 5:51 AM ops: ops-shard READY (2a995208, ci 48780869966 green; test 1894 s, so test's own tests are the next timeout risk).
 Dec 11 2:45 PM ops: director 2:45 PM item done: dev-supply start on issue-ops-devstart-supply be556330, CI requested (merge-ci). On CI green: ready.txt line (Part of #218), pr file pr-ops-devstart-supply.md (not yet written).
+Dec 11 3:32 PM ops: devstart-supply READY (be556330, ci 48882969180 green).
