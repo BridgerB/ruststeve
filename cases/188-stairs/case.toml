@@ -1,0 +1,220 @@
+format_version = 1
+name = "188-stairs"
+at = 42000
+event_index = 827677
+world_ticks = 41986
+tick_seed = 988354663689016904
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b08.rsr"
+run = "48700650329"
+bot = "rs-l00-b08"
+commit = "8097e60d8388cc6ecfc19552bdc6f3477188ef06"
+seed = 3841758122083078575
+
+[start]
+dimension = "minecraft:overworld"
+pos = [36.20961572024663, -4.0, -163.17920298440012]
+yaw = 0.0
+pitch = -4.4106245
+health = 3.596008
+food = 16
+held = 8
+stage = "stone_pickaxe"
+day_time = 18319
+saturation = 0.0
+air = 300
+exhaustion = 1.14
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 12
+
+[[start.inventory]]
+slot = 11
+item = "cobbled_deepslate"
+count = 4
+
+[[start.inventory]]
+slot = 13
+item = "diorite"
+count = 22
+
+[[start.inventory]]
+slot = 15
+item = "furnace"
+count = 28
+
+[[start.inventory]]
+slot = 16
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "granite"
+count = 16
+
+[[start.inventory]]
+slot = 19
+item = "raw_copper"
+count = 8
+
+[[start.inventory]]
+slot = 20
+item = "lapis_lazuli"
+count = 14
+
+[[start.inventory]]
+slot = 21
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 23
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 24
+item = "bone"
+count = 2
+
+[[start.inventory]]
+slot = 25
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "iron_ingot"
+count = 3
+
+[[start.inventory]]
+slot = 36
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "andesite"
+count = 54
+
+[[start.inventory]]
+slot = 39
+item = "birch_sapling"
+count = 2
+
+[[start.inventory]]
+slot = 40
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "gravel"
+count = 3
+
+[[start.inventory]]
+slot = 42
+item = "dirt"
+count = 4
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "item"
+pos = [83.26536835781162, 2.0, -172.875]
+
+[[start.entities]]
+kind = "zombie"
+pos = [56.18214205693298, -26.0, -182.55883116233758]
+
+[[start.entities]]
+kind = "item"
+pos = [61.19384076723473, -2.0, -178.125]
+
+[[start.entities]]
+kind = "item"
+pos = [61.988925342076044, -2.0, -178.2187484816093]
+
+[[start.entities]]
+kind = "item"
+pos = [39.125, 0.0, -177.125]
+
+[[start.entities]]
+kind = "creeper"
+pos = [2.5, 11.0, -141.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [3.81141545926329, 15.0, -168.29901740215865]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [51.8525390625, 50.0, -140.91455078125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [52.0810546875, 50.0, -139.341552734375]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [51.4013671875, 50.0, -139.29638671875]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [51.41076618407232, 50.0, -140.17012820255013]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [50.637451171875, 50.0, -140.173095703125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [50.30111580205555, 50.0, -140.733178173705]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [62.5, -14.0, -127.5]
+
+[expect]
+issue = 188
+signature = "ready-no-progress-stairs"
+stop_tick = 44300
+idle_limit = 24000
+pass_ticks = 6000
+stop_stage = "gear"
+status = "fails"
