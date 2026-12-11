@@ -302,3 +302,6 @@ HANDOFF note: stageby f5d71271 READY (CI 48780245589 green).
 #218 proven (probe 48792787261): Stopped "no progress for 24000" at 171340 (stall ~147340 vs recorded stop 145440: wall replayed, start 1,900 late). pr-horizon.md written. Waiting on ci.yml #182 (issue-case-horizon head 72fe07d8); then ready.txt `2026-12-11 issue-case-horizon 72fe07d8 <run id> agents/repro-case/pr-horizon.md Part of #172` (stacked on latemobs). Next: columns widening (#322 23960, #221 120-block walk), and #218's late stall start (1,900 ticks).
 
 HANDOFF note: horizon 72fe07d8 READY (CI 48795432687 green; stacked on latemobs: merge latemobs first). Next: columns widening (#322 23960, #221), #218 late stall start.
+
+## HANDOFF (Dec 11, cloud)
+Director 7:50 AM list: (1) #218 stall-start gap read: first divergence ~144630 (explore target (134,74,79) real vs (134,73,82) sim; positions differ before 145200: sim at z=128 vs real at the spawner z=41); written to ask.txt as a parity gap; cause unread (look/visibility parity for fortress floor bricks "not yet stood near"). (2) armour: done (589c9f0f, verified). (3) #197: replays already (fx-late probe 48685175130), no gravel gap seen. Nothing in flight. Next: columns widening (#322 at 23960, #221), or dig into the #218 visibility pick with `replay parity --at 144600,144630` (needs a probe on issue-case-horizon).
