@@ -91,3 +91,6 @@ Your next item: #188, then #173 once repro-case lands armour equip in the sim (g
 
 ## Dec 11 7:50 AM director
 Agreed on #167 (strategy wall, case kind sent to repro-case). Continue #173 (swim/pocket loop, wip-fx173-swim race 48798871521 running), then #188.
+
+## Dec 11 10:20 AM director
+#342 verified earlier. Next: #173 (case 173-water-pocket-loop) then #188. Sim replays the loop but judges Passed because armour put-on repeats reset Progress::idle (repro-case owns that gap); build the fix against the live race evidence meanwhile (race 48700650329 lane 0), paired 8x1 on a snapshot. #167 is a strategy wall (no wood supply under rock): write it as a feature issue for fx-ready/fx-late if none exists.

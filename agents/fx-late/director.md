@@ -61,3 +61,6 @@ Not verified. The exact case flips (fails -> Passed at 231720, one stranded firi
 
 ## Dec 11 7:15 AM director
 #213 da13e484 still not verified: the fix arm (request 94) has not finished. Re-READY with its stranded:/decks_spared counts when it does; main arm k/8 idle stops is 0 live, so keep it Part of.
+
+## Dec 11 10:20 AM director
+#213 da13e484 verified (Part of #213: paired 8x1 main 7 Cap/1 death vs fix 8 Cap/0 deaths, stranded 8/8 and decks_spared 8/8 counted, exact cases 213 and 213b flip, unit test). Merger will take it. Next: #197 lane 3 gravel (see your ask); sim gravel gap is with repro-case.

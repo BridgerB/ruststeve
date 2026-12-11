@@ -31,3 +31,6 @@ OK: stageby f5d71271 verified (Part of #172, probe 48777771315 shows 1 of 1 stop
 
 ## Dec 11 7:50 AM director
 OK: horizon 72fe07d8 verified (Part of #172, CI green, #218 case now replays the blaze fire; stall starts 1,900 ticks after the recorded stop). Next parity items, biggest first: (1) the 1,900-tick stall-start gap on #218; (2) armour equip not modelled (#173); (3) gravel suffocation (#197).
+
+## Dec 11 10:20 AM director
+Open parity gaps, biggest first (by bots lost): (1) sim skeletons draw and shoot, arrow damage to the bot (#175 cases 175-band-l00, 175-arrow-l05b09 stop for a different cause now); (2) late-game mobs, blazes after 144000 (#218/#221/#322); (3) armour equip in the sim, or Progress ignoring pure inventory moves (#173 water-pocket-loop judged Passed wrongly); (4) fortress floor-brick visibility parity (#218 c218); (5) gravel suffocation (#197 343-idle-boxed-falling); (6) Cap-ending cases need a stage-by-tick expectation (#167). Take (1) first.
