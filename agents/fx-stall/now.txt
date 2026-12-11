@@ -1,1 +1,1 @@
-#167 ready: the cap in stairs (exact case 167-ready-stairs probe queued, req 53)
+#173 gear: no progress in idle (exact case rs-l00-b03 of 48700650329 read queued; #167 case probe running)
