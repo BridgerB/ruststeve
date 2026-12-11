@@ -45,3 +45,9 @@ The two later deaths are walls of their own, after the pocket:
 
 - Out of the pocket at health 16.9, the leave walk still finds no way past the shooters ("walk: no ladders under a shooter", 9 in range); once the endermen leg has taken over (`ender.left`) no second pocket goes up, and at health 4.3 a fireball and its fire end it (lane 0, tick 3,960).
 - With the rods held the defend row leaves blazes alone ("rods held: Blaze 20 left alone"), even one striking in touch: three blows took 12.9 health to 2.1 (lane 4, tick 4,780).
+
+## A rest that cannot heal (#277 / #356, Dec 11)
+
+The pearls_6 snapshots of race 48441686200 (rs-l00-b00, rs-l00-b01) put a bot in the Nether at 5.7 health, food 17, saturation 0, no food held, beside the spawner. Food 17 is under the 18 natural regeneration needs, so the pocket's rest never heals: BEFORE arm 48874411290 (main, 8 lanes x 1) stopped 8/8 NoProgress at the snapshot cell after three 2,400-tick rests and then the danger-line refusal in `explore_ahead` (0 deaths; the sim replays the same stop, probe 48883615637). The blaze onfire death of the original bots is what follows when one leaves at 5.7.
+
+The rest is futile when the bar is under 18 and no safe food and no raw food is held (`heal_pocket::rest_futile`). The way out, in order: (a) food held or raw food held is not futile (the eat and cook rows act); (b) prey within 12 is hunted (`heal pocket: futile, hunt`); (c) a covered tunnel (`tunnel_toward_covered`, rock kept over the head) toward the nearest Nether portal on record (`heal pocket: futile, tunnel home`), else `heal pocket: futile, no portal known`. Firings are counted in `HealPocket::futile` and the notes. Test: `crates/plan/tests/heal_futile.rs`.
