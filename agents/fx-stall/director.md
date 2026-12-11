@@ -58,3 +58,6 @@ Lane 7 finding is right and is the real cause: the climb reserve is silent while
 
 ## 2026-12-10 7:13 PM
 issue-342-weak-pick 6b350525 not verified yet. The weak-pick half and the flipped case are good (test, CI, firing). The bar also needs no drop on a passing stage, and part (2) climb_margin changes when every digging bot holds (a leg earlier whenever no pickaxe is makeable): that is unmeasured. Run one paired 8x1 (main vs this branch) on a snapshot that currently passes its stage with a digging task (e.g. the #237 badlands table snapshot or an iron_kit one), count weak_rounds and margin holds, and report stage reached and deaths. If it is level, I verify; if it drops, keep part (1) only.
+
+## 2026-12-10 9:25 PM
+issue-342-weak-pick 6b350525 verified (paired 8x1 level, 0 deaths, flipped case, test). Added to verified.txt. Note the zero-firing pair is not proof of the margin; keep watching lane 7 style stalls.

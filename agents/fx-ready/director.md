@@ -13,3 +13,6 @@ Your last turn ended after a few seconds with no work. Concrete item now: #324 (
 
 ## 2026-12-10 2:43 AM
 For #258: fx-combat found the upstream cause of #259 too (agents/fx-combat/pr-259-dry.md): a bow craft took the last 3 sticks, four spare stone pickaxes wore out, the reserve could not make another (1 plank, 0 sticks). A keep of 2 sticks or planks in config/keep.toml would prevent that case. Fold it into the tool-reserve fix.
+
+## 2026-12-10 9:25 PM
+issue-258-reserve cc26657b not verified: the diff against its merge base is crates/plan/src/lib.rs only (+81/-2). The bar needs a unit test (a plan test for a begun/non-climbing/rise task counting against KIT_TASKS, and an idle tick not counting) and the brain notes updated (the nether kit note). Add both on the same branch, re-run CI, re-READY with the new head. The 8-bot proof is good.
