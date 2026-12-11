@@ -386,7 +386,7 @@ fn a_full_block_over_the_eye_suffocates_the_player() {
     let gravel = BlockKind::Gravel.info().unwrap().default_state;
     let (x, z) = (sim.pos[0].floor() as i32, sim.pos[2].floor() as i32);
     let y = (sim.pos[1] + 1.62).floor() as i32;
-    sim.world.set_block(x, y, z, gravel).unwrap();
+    sim.setblock((x, y, z), gravel).unwrap();
     for _ in 0..60 {
         tick(&mut sim);
     }
