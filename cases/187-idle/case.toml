@@ -219,4 +219,4 @@ signature = "ready-no-progress-idle"
 stop_tick = 112840
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+status = "passes"
