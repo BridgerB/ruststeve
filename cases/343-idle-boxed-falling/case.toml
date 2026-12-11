@@ -1,0 +1,246 @@
+format_version = 1
+name = "343-idle-boxed-falling"
+at = 6000
+event_index = 48340
+world_ticks = 6110
+tick_seed = 4248459802312803319
+plan_recorded = true
+aim = "portal"
+summon = true
+
+[source]
+recording = "rs-l03-b00.rsr"
+run = "48629294167"
+bot = "rs-l03-b00"
+commit = "fc739ca0cba258f9f707f00394b1d73ed3e29861"
+seed = 709116300725076643
+
+[start]
+dimension = "minecraft:overworld"
+pos = [65.50370795293284, 17.0, -24.3]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 0
+stage = "stone_pickaxe"
+day_time = 6079
+saturation = 5.0
+exhaustion = 15.412004
+
+[start.dig]
+pos = [65, 18, -24]
+age = 12
+
+[[start.inventory]]
+slot = 9
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 26
+
+[[start.inventory]]
+slot = 11
+item = "andesite"
+count = 37
+
+[[start.inventory]]
+slot = 12
+item = "cobblestone"
+count = 34
+
+[[start.inventory]]
+slot = 13
+item = "raw_copper"
+count = 7
+
+[[start.inventory]]
+slot = 14
+item = "raw_iron"
+count = 2
+
+[[start.inventory]]
+slot = 15
+item = "gravel"
+count = 5
+
+[[start.inventory]]
+slot = 16
+item = "granite"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "dirt"
+count = 26
+
+[[start.inventory]]
+slot = 38
+item = "diorite"
+count = 7
+
+[[start.inventory]]
+slot = 39
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 40
+item = "coal"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "wooden_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "pig"
+pos = [80.14562590183223, 70.0, -41.908614358024025]
+
+[[start.entities]]
+kind = "pig"
+pos = [71.70173707866392, 70.0, -43.50377054709378]
+
+[[start.entities]]
+kind = "pig"
+pos = [68.67755432797874, 68.0, -46.499840413398964]
+
+[[start.entities]]
+kind = "pig"
+pos = [79.0, 70.0, -46.0]
+
+[[start.entities]]
+kind = "sheep"
+pos = [87.76774925873708, 68.0, 7.177050084668232]
+
+[[start.entities]]
+kind = "sheep"
+pos = [87.0, 68.0, 4.0]
+
+[[start.entities]]
+kind = "zombie"
+pos = [69.50004901932235, 7.0, -78.69999998807907]
+
+[[start.entities]]
+kind = "zombie"
+pos = [102.5, 29.0, -29.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [102.48556287451635, 31.0, -24.71994556326689]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [104.30000001192093, 28.0, -28.63156807563992]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [98.5, 47.0, -32.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [120.39098153956598, 20.991600981963106, -31.750103671872914]
+
+[[start.entities]]
+kind = "bat"
+pos = [117.63375699358649, 30.024229395586573, -26.547870901526995]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [119.29222123992237, 25.0, -24.752368903546348]
+
+[[start.entities]]
+kind = "zombie"
+pos = [54.5, 5.0, -74.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [59.50587135099762, 7.0, -78.27023083305451]
+
+[[start.entities]]
+kind = "zombie"
+pos = [63.4328985087187, 5.0, -69.21357222933219]
+
+[[start.entities]]
+kind = "creeper"
+pos = [57.0464627370829, -17.0, -65.04763270683083]
+
+[[start.entities]]
+kind = "bat"
+pos = [98.73617559652939, 35.07014446784711, -65.95417276172924]
+
+[[start.entities]]
+kind = "bat"
+pos = [94.818603515625, 35.73818301321311, -64.68585665819091]
+
+[[start.entities]]
+kind = "bat"
+pos = [92.27851562574506, 37.85585879446311, -57.3585152174352]
+
+[[start.entities]]
+kind = "creeper"
+pos = [94.5, 14.0, 21.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [93.50242205936127, 15.0, 25.198130479883247]
+
+[[start.entities]]
+kind = "creeper"
+pos = [97.2099609375, 14.0, 22.571044921875]
+
+[[start.entities]]
+kind = "zombie"
+pos = [98.495849609375, 14.0, 15.70947265625]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [64.5, 7.0, -73.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [51.5029296875, -16.0, -61.112456003712154]
+
+[[start.entities]]
+kind = "creeper"
+pos = [54.5, -21.0, -32.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [39.69779377358634, -18.0, -44.4929041841948]
+
+[[start.entities]]
+kind = "item"
+pos = [68.25231279542673, 21.0, -25.25670342829483]
+
+[expect]
+issue = 197
+signature = "stone_pickaxe-no-progress-idle"
+stop_tick = 30900
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
