@@ -549,6 +549,8 @@ pub struct Life {
     pub mobs_shoot: bool,
     pub skeleton_draw: std::collections::BTreeMap<i32, u64>,
     pub mob_arrows: Vec<crate::arrow::Arrow>,
+    /// Who loosed each mob arrow in flight (arrow id to mob id): the hit's damage cause.
+    pub mob_arrow_from: std::collections::BTreeMap<i32, i32>,
     pub mob_arrows_shot: u64,
     pub mob_arrows_landed: u64,
 }
@@ -621,6 +623,7 @@ impl Default for Life {
             mobs_shoot: false,
             skeleton_draw: std::collections::BTreeMap::new(),
             mob_arrows: Vec::new(),
+            mob_arrow_from: std::collections::BTreeMap::new(),
             mob_arrows_shot: 0,
             mob_arrows_landed: 0,
         }

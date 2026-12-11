@@ -482,6 +482,7 @@ impl Sim {
                 age: 0,
             });
             self.survival.life.mob_arrows_shot += 1;
+            self.survival.life.mob_arrow_from.insert(aid, id);
             let mut uuid = [0u8; 16];
             uuid[12..].copy_from_slice(&aid.to_be_bytes());
             uuid[0] = 0xa8;
@@ -526,7 +527,11 @@ impl Sim {
                 if let Some(slot) = self.shield_stops(a.pos) {
                     out.extend(self.shield_takes(slot, damage)?);
                 } else {
+                    // The shooter is the damage's cause, as the server sends it.
+                    self.survival.life.blow_cause =
+                        self.survival.life.mob_arrow_from.get(&a.id).copied();
                     let landed = self.hit_from(damage, "arrow", "death.attack.arrow", a.pos)?;
+                    self.survival.life.blow_cause = None;
                     if !landed.is_empty() {
                         self.survival.life.mob_arrows_landed += 1;
                     }
@@ -534,6 +539,7 @@ impl Sim {
                 }
             }
             if hit || stop.is_some() || a.age >= LIFE {
+                self.survival.life.mob_arrow_from.remove(&a.id);
                 out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
                 continue;
             }
