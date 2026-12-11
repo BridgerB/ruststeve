@@ -1,0 +1,293 @@
+format_version = 1
+name = "356-pearls6-blaze-fireball"
+at = 10800
+event_index = 69744
+world_ticks = 10732
+tick_seed = 9896543394010913496
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b01.rsr"
+run = "48441686200"
+bot = "rs-l00-b01"
+commit = "75fbbcd0e5d43ab8700e6c27c44356664579a7ff"
+seed = 17149728587131103235
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [-18.576413012729482, 74.0, 226.49821916739458]
+yaw = 0.0
+pitch = -2.0258136
+health = 5.700001
+food = 17
+held = 8
+stage = "forest"
+day_time = 4585
+saturation = 0.0
+exhaustion = 0.70000005
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "white_bed"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 13
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "dirt"
+count = 58
+
+[[start.inventory]]
+slot = 15
+item = "warped_planks"
+count = 15
+
+[[start.inventory]]
+slot = 16
+item = "furnace"
+count = 48
+
+[[start.inventory]]
+slot = 17
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 20
+item = "string"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "raw_iron"
+count = 2
+
+[[start.inventory]]
+slot = 23
+item = "gravel"
+count = 4
+
+[[start.inventory]]
+slot = 24
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 25
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 26
+item = "crafting_table"
+count = 2
+
+[[start.inventory]]
+slot = 27
+item = "rabbit_hide"
+count = 3
+
+[[start.inventory]]
+slot = 28
+item = "stick"
+count = 2
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "cobbled_deepslate"
+count = 60
+
+[[start.inventory]]
+slot = 37
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 38
+item = "leather"
+count = 3
+
+[[start.inventory]]
+slot = 39
+item = "netherrack"
+count = 17
+
+[[start.inventory]]
+slot = 40
+item = "spruce_sapling"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "nether_bricks"
+count = 30
+
+[[start.inventory]]
+slot = 42
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 43
+item = "blaze_rod"
+count = 7
+
+[[start.inventory]]
+slot = 44
+item = "iron_sword"
+count = 1
+
+[[start.entities]]
+kind = "blaze"
+pos = [-17.30000001192093, 77.0, 226.80725826841612]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-66.5, 35.0, 217.2151526003143]
+
+[[start.entities]]
+kind = "enderman"
+pos = [8.39196943120142, 66.0, 279.4846766485168]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-6.505337480500398, 94.0, 198.70242805243794]
+
+[[start.entities]]
+kind = "player"
+pos = [-18.517083595394883, 74.0, 226.4999999999921]
+
+[[start.entities]]
+kind = "enderman"
+pos = [3.454486158328509, 100.0, 175.99151090733739]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-1.3715147760044903, 93.0, 218.6045757214204]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [31.969214504482775, 81.0, 194.48446162083943]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [31.910158984503703, 80.0, 197.01314464470897]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-18.998647358942765, 52.0, 229.70006993669256]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-6.300000011920929, 75.19991492889405, 230.30000001192093]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-24.176341235125488, 77.0, 231.09019878269078]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-23.30000001192093, 72.0, 226.1110934394795]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-18.30015895754502, 52.0, 229.30005581470013]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-23.348159535163308, 78.19991492889405, 230.53652537225497]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-25.92500001192093, 78.0, 227.7247402718557]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-24.384205780158872, 77.0, 227.70687380229774]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-19.618162710245194, 51.22053709626198, 229.31171876192093]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-7.057757741218064, 75.0, 228.33259904452328]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-19.80710613544256, 77.0, 229.1055937856432]
+
+[[start.entities]]
+kind = "blaze"
+pos = [-21.121847836769174, 77.70186805389405, 230.66094887332332]
+
+[[start.entities]]
+kind = "item"
+pos = [-20.12511730747007, 75.0, 226.125]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [-20.25, 75.0, 226.5029582208913]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [-20.25, 75.0, 226.4969578635894]
+
+[expect]
+signature = "pearls_6-death-fireball-blaze"
+issue = 356
+stop_tick = 13740
+idle_limit = 2940
+pass_ticks = 6000
+status = "fails"
