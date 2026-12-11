@@ -1,1 +1,1 @@
-#171 gear zombies: before race #27 queued; #175 shot ready (re-pointing to docs head), cover dropped
+#171 gear zombies: fix built (held bot strikes back), CI + after arm requested; #175 shot ready
