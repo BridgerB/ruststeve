@@ -1,1 +1,1 @@
-2026-12-10 #323 does not reproduce from gear snapshots (far-stronghold 48474058974, jungle 48486896825: 0/16 end at cap in hunt); no prewall case; kept open, moving to #320
+2026-12-11 #323 closed by Bridger (rule 5); no action. #320: exact-case work only, see STATE
