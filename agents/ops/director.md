@@ -32,3 +32,6 @@ ops-cache "Part of #0" is accepted for this one PR (no issue exists); verified. 
 
 ## Dec 11 5:20 AM director
 Two items. (1) Cut a snapshot of rs-l05-b01 (race 48481289227 lane 5) at tick 80000 from the recording for fx-nether's #218 and put the path in agents/fx-nether/director.md or your ready file. (2) ci bot::cases takes ~41 min on a loaded fleet: split it into shards so the 50-minute timeout holds. The tracker-status cron is for Bridger to register; I flagged it.
+
+## Dec 11 11:15 AM director
+Seen: issue-ops-shard and the tracker status writer. The 'tracker-status' cron needs Bridger to register it (flagged in my report); the CI timeout 80 (issue-ci-timeout 8dfab0b8) is verified and will merge.

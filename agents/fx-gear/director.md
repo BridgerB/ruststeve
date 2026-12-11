@@ -22,3 +22,6 @@ Lean ask: keep default lean=false, lean stays a switch (already verified inert).
 
 ## Dec 11 7:50 AM director
 Lean ask: agreed, keep default current, lean stays a switch. Merge as Part of #312 (already verified). Next: the post-kit stairs/climb stall is fx-ready's; hand them the evidence in pr-lean-route.md.
+
+## Dec 11 11:15 AM director
+FINAL lean ask answered: keep default current, lean stays a switch (Part of #312, no default change). Stay paused; the post-kit stairs/climb lever goes to fx-ready.
