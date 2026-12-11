@@ -1,0 +1,388 @@
+format_version = 1
+name = "case-rs-l00-b03-48700650329"
+at = 24000
+event_index = 756861
+world_ticks = 24018
+tick_seed = 10601055038569374831
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b03.rsr"
+run = "48700650329"
+bot = "rs-l00-b03"
+commit = "8097e60d8388cc6ecfc19552bdc6f3477188ef06"
+seed = 18194387730072470005
+
+[start]
+dimension = "minecraft:overworld"
+pos = [60.72773254967577, 13.0, -38.49960420326068]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 14
+held = 8
+stage = "stone_pickaxe"
+day_time = 119
+saturation = 0.0
+air = 300
+exhaustion = 1.0249993
+
+[start.dig]
+pos = [59, 13, -39]
+age = 8
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "oak_log"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "oak_planks"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "sandstone"
+count = 6
+
+[[start.inventory]]
+slot = 12
+item = "stick"
+count = 27
+
+[[start.inventory]]
+slot = 13
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 15
+item = "coal"
+count = 6
+
+[[start.inventory]]
+slot = 16
+item = "jungle_log"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "granite"
+count = 40
+
+[[start.inventory]]
+slot = 18
+item = "furnace"
+count = 31
+
+[[start.inventory]]
+slot = 19
+item = "andesite"
+count = 64
+
+[[start.inventory]]
+slot = 20
+item = "flint"
+count = 2
+
+[[start.inventory]]
+slot = 21
+item = "iron_ingot"
+count = 6
+
+[[start.inventory]]
+slot = 22
+item = "diorite"
+count = 27
+
+[[start.inventory]]
+slot = 23
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 24
+item = "dirt"
+count = 9
+
+[[start.inventory]]
+slot = 25
+item = "cobblestone"
+count = 31
+
+[[start.inventory]]
+slot = 26
+item = "raw_copper"
+count = 6
+
+[[start.inventory]]
+slot = 27
+item = "andesite"
+count = 18
+
+[[start.inventory]]
+slot = 34
+item = "ladder"
+count = 6
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "feather"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "oak_sapling"
+count = 4
+
+[[start.inventory]]
+slot = 40
+item = "cooked_chicken"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "gravel"
+count = 13
+
+[[start.inventory]]
+slot = 42
+item = "sand"
+count = 9
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "enderman"
+pos = [73.70998956213431, 6.0, -77.22847821821698]
+
+[[start.entities]]
+kind = "creeper"
+pos = [88.8370989441171, -13.0, -52.48830001125536]
+
+[[start.entities]]
+kind = "creeper"
+pos = [15.84375, -8.0, -22.76513671875]
+
+[[start.entities]]
+kind = "zombie"
+pos = [88.58233853674895, 0.0, -80.15823273326058]
+
+[[start.entities]]
+kind = "zombie"
+pos = [75.48080369447403, 7.0, -84.20629937986519]
+
+[[start.entities]]
+kind = "cod"
+pos = [43.37547103410764, 53.0, 2.5079015747869953]
+
+[[start.entities]]
+kind = "cod"
+pos = [43.45809896440813, 52.846612489127075, 3.6240582579090863]
+
+[[start.entities]]
+kind = "cod"
+pos = [42.7504455705715, 50.993890527091025, -59.22063855829518]
+
+[[start.entities]]
+kind = "cod"
+pos = [43.98659031927445, 51.52030075977058, -58.63200308895243]
+
+[[start.entities]]
+kind = "cod"
+pos = [42.91129407023885, 51.01025986368178, -58.23261679509977]
+
+[[start.entities]]
+kind = "bat"
+pos = [40.05329078383117, -27.87705136178689, -45.9462895301003]
+
+[[start.entities]]
+kind = "item"
+pos = [72.9796890626251, 6.0, -78.08037735917512]
+
+[[start.entities]]
+kind = "item"
+pos = [71.7738936708484, 7.0, -71.40797321160048]
+
+[[start.entities]]
+kind = "item"
+pos = [69.125, 6.0, -79.02080613344746]
+
+[[start.entities]]
+kind = "item"
+pos = [73.10962656764184, 6.0, -78.5379648120274]
+
+[[start.entities]]
+kind = "item"
+pos = [73.42735262514367, 6.0, -78.85264869394383]
+
+[[start.entities]]
+kind = "item"
+pos = [70.3996648864715, 6.0, -74.23569225609269]
+
+[[start.entities]]
+kind = "item"
+pos = [69.125, 6.0, -78.875]
+
+[[start.entities]]
+kind = "item"
+pos = [68.4097210840002, 6.0, -75.02066629636147]
+
+[[start.entities]]
+kind = "item"
+pos = [71.64577238338963, 7.0, -73.2038279992594]
+
+[[start.entities]]
+kind = "item"
+pos = [71.92670508489206, 6.0, -78.58428843155531]
+
+[[start.entities]]
+kind = "item"
+pos = [75.07807266981196, 6.0, -78.24510422900988]
+
+[[start.entities]]
+kind = "item"
+pos = [74.87146598745437, 6.0, -79.29096225959411]
+
+[[start.entities]]
+kind = "item"
+pos = [68.8946470127157, 6.0, -76.23381418932995]
+
+[[start.entities]]
+kind = "item"
+pos = [68.15823865071654, 6.0, -76.18625772078109]
+
+[[start.entities]]
+kind = "item"
+pos = [75.74965922963133, 6.0, -81.05422972449199]
+
+[[start.entities]]
+kind = "item"
+pos = [73.43782665344101, 6.0, -76.41563671751275]
+
+[[start.entities]]
+kind = "item"
+pos = [68.125, 6.0, -73.125]
+
+[[start.entities]]
+kind = "item"
+pos = [70.98916786916847, 6.0, -76.51402621966983]
+
+[[start.entities]]
+kind = "item"
+pos = [72.53496872978661, 7.0, -72.12616990167471]
+
+[[start.entities]]
+kind = "item"
+pos = [75.68308007404049, 6.0, -77.72192797041421]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [72.02951860957138, 6.0, -77.03677779308897]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [71.03173874694203, 6.0, -77.26962978575257]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [70.180372605106, 6.0, -77.90785631802808]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [70.723459550318, 6.0, -75.18320404428673]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [53.7499500092346, 53.0, -59.250110815400994]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [52.70935692065073, 53.0, -59.26713802498835]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [53.75, 52.99999488215764, -60.28848029289032]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [52.17161348339047, 52.999965337229085, -59.007120003018635]
+
+[[start.entities]]
+kind = "zombie"
+pos = [80.25671644510382, -13.0, -40.585036725615225]
+
+[[start.entities]]
+kind = "zombie"
+pos = [86.34698700648121, -5.833906263113022, -30.28740064823358]
+
+[[start.entities]]
+kind = "bat"
+pos = [65.82763671875, -11.30224609375, -40.852294921875]
+
+[[start.entities]]
+kind = "bat"
+pos = [49.26878896950416, -11.92002011178689, -33.70830498411875]
+
+[[start.entities]]
+kind = "item"
+pos = [59.35985441527049, 14.0, -38.34289545938883]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [95.5, -13.0, -64.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [96.5, -13.0, -66.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [95.5, -13.0, -61.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [93.5, -13.0, -59.5]
+
+[expect]
+signature = "stone_pickaxe|no-progress|idle"
+stop_tick = 26440
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
