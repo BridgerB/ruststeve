@@ -1,5 +1,5 @@
 format_version = 1
-name = "case-rs-l02-b10-48433277383"
+name = "167-ready-stairs"
 at = 265200
 event_index = 1175014
 world_ticks = 260022
@@ -194,6 +194,7 @@ item = "stone_pickaxe"
 count = 1
 
 [expect]
+issue = 167
 signature = "gear|cap|stairs"
 stop_tick = 267460
 idle_limit = 20540
