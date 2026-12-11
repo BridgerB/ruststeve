@@ -1,1 +1,2 @@
 2026-12-11 #323 closed by Bridger (rule 5); no action. #320: exact-case work only, see STATE
+2026-12-11 CI test job timeout (50 min) cancels runs now that bot::cases takes ~41 min on a loaded fleet (48744905801, 48763712722 on issue-187-idle); I raised it to 80 in issue-187-idle ci.yml; director: consider splitting the cases test or merging that line separately

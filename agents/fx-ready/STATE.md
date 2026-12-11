@@ -389,3 +389,6 @@ CI run 48736950707 (issue-187-idle 272d1c45 = case + issue-258-reserve): the cas
 
 ## Note (fx-ready, Dec 11): CI cancelled
 Request #82 (CI 48744905801 on issue-187-idle a274c8b3) ended "cancelled" after ~66 min (not by me; cause unknown, maybe the scheduler or the job timeout on the 40-min cases test). Re-requested CI (merge-ci). Arms #83/#84 still queued.
+
+## HANDOFF (fx-ready, Dec 11, #187 CI timeouts)
+CI 48744905801 and 48763712722 (issue-187-idle) were cancelled because the `test` job hit its 50-minute timeout (jobs: all others green; test 10:26 -> 11:17). bot::cases (5 sims incl. 187-idle 26k ticks, 342 49k ticks) takes ~41-43 min. Fix on the branch: ci.yml test timeout 50 -> 80 (head after a274c8b3); line in ask.txt for the director. Re-requested CI (merge-ci). Arms #83 (after, proof) and #84 (before, verify) still queued. NEXT: results -> pr-187-idle.md + ready.txt (Closes #187 only with CI green and the after arm 0 stops; mention it contains #258's commits and the ci timeout line).
