@@ -197,6 +197,9 @@ pub struct Defend {
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
+    /// A cover that did not hold against a bow shooter this near was noted (#175).
+    #[serde(default)]
+    pub cover_held_noted: bool,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
     #[serde(default)]
     pub large_dodges: u32,
@@ -1162,6 +1165,10 @@ fn mob_health(w: &World, id: i32) -> Option<f32> {
     w.entities.get(&id).and_then(world::Entity::health)
 }
 
+/// A bow shooter within this many blocks is not left to a cover that "holds" (#175): it walks and
+/// re-aims, and the arrows came at 5 to 8 off while the bot stood "in cover".
+pub const COVER_HELD_NEAR: f64 = 8.0;
+
 /// The health at or under which a shooter's fight turns to a retreat to cover: `shooter_retreat_health`
 /// while a rest can heal (safe food held, or the food bar at 18 or more: `crate::can_heal`), else
 /// the danger line. A retreat is the way to a rest, and the spawner task takes no rest that cannot
@@ -1429,8 +1436,9 @@ impl Defend {
             // >>> 76
             by_bow: false,
             creeper_ranks: 0,
-            trial_from: None, // #168
-            trial_turns: 0,   // #168
+            trial_from: None,        // #168
+            trial_turns: 0,          // #168
+            cover_held_noted: false, // #175
             large_dodges: 0,
             // <<< 76
         }
@@ -2559,11 +2567,30 @@ impl Defend {
                 }
                 // <<< E2
                 // From a shooter: out of every shooter's sight, not out of this one's reach.
-                if shooter
-                    && self.trial_from.is_none() // #168: out of the chamber, not into its cover
-                    && let Some((c, act, status)) =
-                        self.cover_step(w, &body, d <= rules.defend_radius, tick)
-                {
+                let cover = if shooter && self.trial_from.is_none() {
+                    // #168: out of the chamber, not into its cover.
+                    // #175: a bow shooter this near re-aims as it walks, so the cover found
+                    // stops being cover a few ticks later (race 48642698224 lane 0: 360 ticks of
+                    // cover, eat, cover with a skeleton 5.5 off, 10.5 health to 0). Within
+                    // `COVER_HELD_NEAR` the retreat goes on away from it, not "in cover" and idle.
+                    let bow_near = BOW_SHOOTERS.contains(&self.kind)
+                        && d > rules.defend_radius
+                        && d <= COVER_HELD_NEAR;
+                    if bow_near
+                        && !self.cover_held_noted
+                        && !crate::cover::seen_body(w, &crate::cover::shooters(w), body.pos)
+                    {
+                        self.cover_held_noted = true;
+                        self.notes.push(format!(
+                            "cover not held: {:?} {} at {d:.1} re-aims as it walks; the retreat goes on",
+                            self.kind, self.foe
+                        ));
+                    }
+                    self.cover_step(w, &body, d <= rules.defend_radius || bow_near, tick)
+                } else {
+                    None
+                };
+                if let Some((c, act, status)) = cover {
                     // fx-late (blaze defend): a strike at a blaze in touch goes with the walk to
                     // cover when the cover has no act of its own (it was dropped: 0 swings).
                     return (c, act.or(strike), status);
