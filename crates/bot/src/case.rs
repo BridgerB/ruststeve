@@ -153,6 +153,11 @@ pub struct Expect {
     /// cut and the stall): only a stage above it passes. Absent in older cases.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_stage: Option<String>,
+    /// For a stop the race's cap made (the bot was alive and moving, with no stall to stop at):
+    /// the bot's server tick by which a stage above the case's must be reached, else the case
+    /// stops there ("no stage past gear by 288000"). Absent: the idle limit and the stop's tick.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_by: Option<u64>,
     pub status: Status,
 }
 
@@ -1100,10 +1105,11 @@ pub fn run_observed(
     // room to stall again, or the window ending would pass it. The sim's stall may begin a little
     // after the recorded one (#218: the same idle spot, 2,160 ticks later, from the mob damage's
     // timing), so a stalled run gets `IDLE_SLACK` more to fill its idle limit.
-    let window = m.expect.stop_tick.saturating_sub(at)
+    let window = (m.expect.stop_tick.saturating_sub(at)
         + m.expect
             .pass_ticks
-            .max(m.expect.idle_limit + 20 + IDLE_SLACK);
+            .max(m.expect.idle_limit + 20 + IDLE_SLACK))
+    .max(m.expect.stage_by.map_or(0, |t| t.saturating_sub(at) + 20));
     let mut progress = case
         .progress
         .clone()
@@ -1237,6 +1243,14 @@ pub fn run_observed(
                 why: "died".to_owned(),
                 task: plan.task.name().to_owned(),
             }
+        } else if missed_stage_by(&m.expect, end + 20) {
+            // The window ends a few ticks short of the tick itself: a bot that was still alive
+            // and moving at it got no stage past the case's.
+            Outcome::Stopped {
+                at: end,
+                why: format!("no stage past the case's by tick {end}"),
+                task: plan.task.name().to_owned(),
+            }
         } else {
             Outcome::Passed {
                 at: end,
@@ -1252,6 +1266,12 @@ pub fn run_observed(
         ledger,
         ticks,
     }
+}
+
+/// A cap-made case (`Expect::stage_by`) has failed once its tick is reached with no stage above the
+/// case's: the bot may be alive and moving, the wall is that it got nowhere.
+fn missed_stage_by(e: &Expect, now: u64) -> bool {
+    e.stage_by.is_some_and(|t| now >= t)
 }
 
 /// The judge, a tick: past the case's stage passes; dead or idle `idle_limit` stops.
@@ -1284,6 +1304,13 @@ fn judge(
             task: task.to_owned(),
         });
     }
+    if missed_stage_by(&m.expect, now) {
+        return Some(Outcome::Stopped {
+            at: now,
+            why: format!("no stage past the case's by tick {now}"),
+            task: task.to_owned(),
+        });
+    }
     let idle = progress.idle(now);
     (idle >= m.expect.idle_limit).then(|| Outcome::Stopped {
         at: now,
@@ -1304,4 +1331,45 @@ pub fn dirs(root: &Path) -> Vec<std::path::PathBuf> {
         .unwrap_or_default();
     out.sort();
     out
+}
+
+#[cfg(test)]
+mod stage_by_tests {
+    use super::*;
+
+    fn expect(stage_by: Option<u64>) -> Expect {
+        Expect {
+            issue: None,
+            signature: String::new(),
+            stop_tick: 267_460,
+            idle_limit: 20_540,
+            pass_ticks: PASS_TICKS,
+            stop_stage: None,
+            stage_by,
+            status: Status::Fails,
+        }
+    }
+
+    /// A cap-made case (#167: no stage past gear by 288,000, the bot alive and moving) stops
+    /// at its tick and not before; a case with no `stage_by` never does.
+    #[test]
+    fn a_case_with_a_stage_by_stops_at_that_tick_only() {
+        let e = expect(Some(288_000));
+        assert!(!missed_stage_by(&e, 287_999));
+        assert!(missed_stage_by(&e, 288_000));
+        assert!(!missed_stage_by(&expect(None), 999_999));
+    }
+
+    /// `stage_by` survives the case's TOML, and an older case without it reads as none.
+    #[test]
+    fn stage_by_round_trips_and_defaults_to_none() {
+        let text = toml::to_string(&expect(Some(288_000))).unwrap();
+        assert_eq!(
+            toml::from_str::<Expect>(&text).unwrap().stage_by,
+            Some(288_000)
+        );
+        let old = toml::to_string(&expect(None)).unwrap();
+        assert!(!old.contains("stage_by"));
+        assert_eq!(toml::from_str::<Expect>(&old).unwrap().stage_by, None);
+    }
 }

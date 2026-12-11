@@ -394,6 +394,7 @@ fn a_recorded_drop_places_the_item_where_the_server_put_it() {
     assert_eq!(item.pos, [1.31, 64.2, 0.62]);
     assert_eq!(item.velocity, [0.01, 0.2, -0.02]);
     assert_eq!(sim.survival.recorded_drops.len(), 1);
+}
 
 /// `InventoryMenu.quickMoveStack`: a shift-click on a piece of armour in the inventory puts it
 /// on when its slot is empty (the bot's "put on the armour"), and a second helmet is moved
