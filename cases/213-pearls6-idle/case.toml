@@ -265,4 +265,4 @@ signature = "pearls_6-no-progress-idle"
 stop_tick = 207720
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+status = "passes"
