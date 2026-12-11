@@ -14,3 +14,8 @@ Evidence, exact prewall cases, 8 lanes of 1 bot, cap 15,600. This branch is on t
 ## Second world (director 2026-12-10 4:43 PM)
 
 Another seed, `far-fortress` (snapshot-nether lane 2 of race 48185698354, the Nether stage; not an exact resume: an exact resume of a stage snapshot exits at 0 s, race 48675231999), 8 lanes of 1 bot, cap 15,600, same commit pair. Before (main, race 48676891328): 1/8 dead (lava, a piglin's knock), 7 at the cap. After (this branch with the hoglin and lava-floor changes, race 48676906796): 2/8 dead (both magma cube), 6 at the cap. None of the deaths is a hoglin, piglin-melee or lava-sea death in the after arm; the signatures this PR targets did not occur in this world, so it shows no regression of them and no gain (the world has none to remove). The two magma-cube deaths are a different path (n=8, noise-level). Stages reached are the same (stairs and explore caps).
+
+
+### Exact second world (far-fortress, rs-l00-b00's own prewall snapshot of race 48676891328)
+
+Paired 8 lanes of 1 bot, exact, cap 15,600, seed far-fortress. Before (main, race 48700799035): 4/8 dead (piglin arrow 2, piglin spear 1, lava after a ghast 1), 4 at the cap. After (this branch, race 48700811118): 6/8 dead (piglin arrow 3, piglin melee 3), 2 at the cap. No hoglin death in either arm and no lava-sea death in the after arm, so the two signatures this PR targets are absent here and it shows no gain in this world. The after arm has more piglin deaths (6 against 3); at n=8 that is within noise, but it is not evidence for the PR either, and piglins remain the dominant killer in both worlds.
