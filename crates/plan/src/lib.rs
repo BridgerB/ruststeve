@@ -192,9 +192,12 @@ pub const EXPLORE_DISTANCE: i32 = 48;
 /// #218 (wall 34): legs of the look for animals with no food gained before the look moves to
 /// another region (the case bot walked 26 legs round one spot, 0 animals found).
 pub const ANIMAL_EMPTY_LEGS: u32 = 10;
-/// The relocation's distances, the longest a route reaches first (the director, 2026-12-11:
-/// "200+ blocks").
-pub const ANIMAL_RELOCATE: [f64; 3] = [200.0, 160.0, 120.0];
+/// One relocation hop's distances, the longest a route reaches first: the server's view holds
+/// about 8 chunks, so a hop must end inside it; `ANIMAL_HOPS` of them make 200+ blocks (the
+/// director, 2026-12-11: "200+ blocks").
+pub const ANIMAL_HOP: [f64; 3] = [80.0, 64.0, 48.0];
+/// Hops in one relocation.
+pub const ANIMAL_HOPS: u32 = 3;
 /// Relocations of the look a run.
 pub const ANIMAL_MOVES: u32 = 2;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
@@ -986,6 +989,8 @@ pub struct Plan {
     pub animal_food: i32,
     #[serde(default)]
     pub animal_moves: u32,
+    #[serde(default)]
+    pub animal_hops: u32,
     /// The cell the climb to the surface heads for, and how many headings were refused.
     #[serde(default)]
     pub surface_target: Option<Cell>,
@@ -1531,6 +1536,7 @@ impl Plan {
             animal_empty: 0,
             animal_food: 0,
             animal_moves: 0,
+            animal_hops: 0,
             surface_target: None,
             surface_tries: 0,
             surface_spent_at: None,
@@ -8890,23 +8896,32 @@ impl Plan {
     }
 
     /// The stocking's look for animals (#218, wall 34): `explore_walk`, but after
-    /// `ANIMAL_EMPTY_LEGS` legs that gained no food a long walk to another region
-    /// (`ANIMAL_RELOCATE` blocks on a turned heading, the look's clock begun again), at most
-    /// `ANIMAL_MOVES` a run. The case bot (race 48481289227 rs-l05-b01) walked 26 legs of 48
-    /// blocks over 15,000 ticks round one spot with 0 animals and went down with no food.
+    /// `ANIMAL_EMPTY_LEGS` legs that gained no food a relocation: `ANIMAL_HOPS` hops of
+    /// `ANIMAL_HOP` blocks on one turned heading (about 240 blocks: a route only reaches what the
+    /// server's view holds, so one 200-block walk has no route), the look's clock begun again at
+    /// each, at most `ANIMAL_MOVES` a run. Food found ends the hops. The case bot (race
+    /// 48481289227 rs-l05-b01) walked 26 legs of 48 blocks over 15,000 ticks round one spot with
+    /// 0 animals and went down with no food.
     pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
         if food > self.animal_food {
             self.animal_empty = 0;
+            self.animal_hops = 0;
         } else {
             self.animal_empty += 1;
         }
         self.animal_food = food;
-        if self.animal_empty >= ANIMAL_EMPTY_LEGS
-            && self.animal_moves < ANIMAL_MOVES
+        let starting = self.animal_hops == 0
+            && self.animal_empty >= ANIMAL_EMPTY_LEGS
+            && self.animal_moves < ANIMAL_MOVES;
+        if (starting || self.animal_hops > 0)
             && let Some(body) = w.body
         {
-            self.heading = self.turned();
-            for d in ANIMAL_RELOCATE {
+            if starting {
+                self.heading = self.turned();
+                self.animal_moves += 1;
+                self.animal_hops = ANIMAL_HOPS;
+            }
+            for d in ANIMAL_HOP {
                 let (s, c) = self.heading.to_radians().sin_cos();
                 let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
                 let target = path::feet_cell(p);
@@ -8921,15 +8936,17 @@ impl Plan {
                 );
                 if walk.route_now(w, tick) {
                     self.walks += 1;
-                    self.animal_moves += 1;
-                    let legs = self.animal_empty;
-                    self.animal_empty = 0;
+                    let hop = ANIMAL_HOPS - self.animal_hops + 1;
+                    self.animal_hops -= 1;
+                    let legs = std::mem::take(&mut self.animal_empty);
                     self.provision_since = Some(tick);
                     self.note(
                         tick,
-                        format!("animals: relocate {d:.0} blocks toward {target:?}"),
                         format!(
-                            "{legs} legs gained no food (food {food}); heading {:.0}; {} of {ANIMAL_MOVES} relocations; the look's clock begins again",
+                            "animals: relocate hop {hop} of {ANIMAL_HOPS}, {d:.0} blocks toward {target:?}"
+                        ),
+                        format!(
+                            "{legs} legs gained no food (food {food}); heading {:.0}; relocation {} of {ANIMAL_MOVES}; the look's clock begins again",
                             self.heading, self.animal_moves
                         ),
                     );
@@ -8937,6 +8954,8 @@ impl Plan {
                 }
                 self.expanded += walk.expanded;
             }
+            // No hop has a route: the relocation is over.
+            self.animal_hops = 0;
         }
         self.explore_walk(w, tick, why)
     }

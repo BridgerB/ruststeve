@@ -105,7 +105,16 @@ fn ten_empty_legs_move_the_look_and_a_leg_with_food_begins_the_count_again() {
     assert!(
         p.events
             .iter()
-            .any(|e| e.what.starts_with("animals: relocate"))
+            .any(|e| e.what.starts_with("animals: relocate hop 1 of 3"))
     );
     assert_eq!(p.provision_since, Some(1_300));
+    // The next legs go on as hops on the same heading, then it is over; food found ends it.
+    assert!(p.animal_look(&w, 1_400, "x", 8).is_some());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what.starts_with("animals: relocate hop 2 of 3"))
+    );
+    p.animal_look(&w, 1_500, "x", 16);
+    assert_eq!(p.animal_hops, 0);
 }
