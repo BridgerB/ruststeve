@@ -391,3 +391,5 @@ Main arm 48747322023 (prewall rs-l01-b03, 8x1, cap 15600): 7 Cap, 1 death (ghast
 Director 5:20 AM: #213 third send-back; the pair is requested (main done 48747322023, fix req 94 queued). Put that in pr-213.md. Nothing else to run; waiting on req 94 and CI 48774104005.
 
 CI 48774104005 green on da13e484 (213 and 213b cases pass). Still waiting on fix arm req 94.
+
+Fix arm 48824663687: 8 Cap, 0 deaths, 0 idle; decks_spared 25-26x per lane in 8/8, stranded far leg 1x in 8/8 (23 bridge laid), restock digs 0. Main 7 Cap + 1 death. Results added to pr-213.md; RE-READY da13e484 / CI 48774104005.

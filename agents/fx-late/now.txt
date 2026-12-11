@@ -1,1 +1,1 @@
-#213 pearls_6 idle: ready (case passes); live paired run on prewall snapshot next
+#213 pearls_6 idle: re-ready with paired run; next: the sparse-endermen wait (rs-l04-b05, #225 family)
