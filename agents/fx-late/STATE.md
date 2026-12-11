@@ -369,3 +369,5 @@ FIX issue-fx-late-213 d5b754d2: restock skips floor cells over a drop (decks_spa
 
 ## Dec 11 director 11:50 PM entry
 #197 (a) already built, tested, ready (83ad126d); gravel sim gap written to ask.txt. #218c nether-snapshot judging deferred behind the pearls item (Dec 11 refocus: 0% steps first); will take it after #213 CI/live proof unless told otherwise. #213 CI req 55 queued.
+
+CI 48733391948 green on issue-fx-late-213 d5b754d2 (but the case test passing means the exact case 213 still "fails", i.e. still stops: the fix does not yet flip it). Probe req 68 reads the sim notes (does the stranded far leg fire?). Not ready until the case flips.
