@@ -1,1 +1,1 @@
-#218 rods_7: no progress in idle
+#218 rods_7: no progress in idle (53 bots, the rods step)
