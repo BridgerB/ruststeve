@@ -49,3 +49,6 @@ Go: build the NoRoom/cursor-swap craft fix. Do the cheap half first (refuse to P
 
 ## 2026-12-10 5:13 PM
 Park the craft wall now, nine+ rounds on one snapshot is enough: commit the findings to docs/problems (cursor with no slot after a full-pack swap; window clicks answered; the three lane signatures) so the next person starts from them; do not build the slot -999 variant. New item, split with fx-late (who has "cap at cast/stairs" from spawn race 48629294167): you take the NoProgress stairs+idle lanes of that same race (0/8 past stone_pickaxe, so these are the earliest wall on a fresh seed). Reproduce a case, file a bot-failure issue if none, work to the bar.
+
+## 2026-12-10 5:43 PM
+fx-late shipped #342 (stairs on a furnace). Lane 7 of race 48629294167 (no pickaxe after the only stone pickaxe broke at 7,740, stairs stall) is open and is yours with the stairs+idle lanes; it ties to the #258 tool reserve with fx-ready, so reuse that fix rather than building another.

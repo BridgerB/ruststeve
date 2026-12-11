@@ -28,3 +28,6 @@ Go ahead: run each body reproduce command, one arm at a time, to find a k>=1 cas
 
 ## 2026-12-10 2:43 PM
 No Nether-snapshot judging for portal meals: the half that acts there (heal_eat_floor) already shipped as #218 READY, and the rest acts before the portal, so those snapshots cannot show it. Park wip-fx218-c with notes. Early game on that seed is the wall (race 48629294167: 3 Cap at cast/stairs, 3 NoProgress stairs+idle, 2 deaths, 0/8 past stone_pickaxe): triage those lanes, pick the biggest signature with a case, file the bot-failure issue if none exists and work it to the bar.
+
+## 2026-12-10 5:43 PM
+#342 READY verified (Part of: the exact sim case flips fails to passes, fired once, test, CI green). Lane 7 of race 48629294167 (no pickaxe after its only stone pickaxe broke at 7,740) is left open by fx-late: that stairs stall is yours with the idle lanes, and it ties to fx-ready's #258 tool reserve (read agents/fx-ready/director.md), so do not duplicate the reserve. Next for you: the cast caps of the same race.
