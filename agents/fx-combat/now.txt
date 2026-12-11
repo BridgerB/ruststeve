@@ -1,1 +1,1 @@
-#175 exact sim case BEFORE on main (wip-175-case, CI #156), then AFTER on issue-175-cover; #171 before race #27 queued
+#175 both exact cases still stop on shot+cover: reading their ledgers (probe #186); live arm A #146; #171 before #27
