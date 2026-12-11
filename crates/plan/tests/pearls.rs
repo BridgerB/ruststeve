@@ -911,3 +911,14 @@ fn a_full_pack_in_the_hunt_drops_its_clay_first() {
     // No site chosen on the drop's tick: the hunt's task waits for the next.
     assert!(p.pearls.burrow.is_none());
 }
+
+/// fx-late (#225): the next site lies `burrow_move`, twice, then three times that from the burrows
+/// moved from, by the moves made without a kill; a kill (the count back to 0) starts over.
+#[test]
+fn the_move_distance_grows_with_the_moves_without_a_kill() {
+    assert_eq!(pearls::move_dist(0, 24), 24);
+    assert_eq!(pearls::move_dist(1, 24), 24);
+    assert_eq!(pearls::move_dist(2, 24), 48);
+    assert_eq!(pearls::move_dist(3, 24), 72);
+    assert_eq!(pearls::move_dist(9, 24), 72);
+}
