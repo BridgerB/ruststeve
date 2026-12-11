@@ -243,3 +243,6 @@ Next after that: columns past radius 4 (record the columns the server sent after
 ## HANDOFF (Dec 11, cloud)
 Re-measure on issue-case-latemobs (54 picks): replays 9, elsewhere 18, passes 24 (+1 by stage), 2 no outcome: same 9 replaying as before. pr-latemobs.md written (not yet in ready.txt). Waiting: ci.yml request #39 on issue-case-latemobs (head 15c4c34b); when green: add the ready.txt line `2026-12-11 issue-case-latemobs 15c4c34b <CI run id> agents/repro-case/pr-latemobs.md Part of #172`, push.
 Then: (1) widen columns (#322 divergence 23960, #221 ask: bot walks 120 blocks past the 4-column radius; record the columns sent after the cut and place them as the bot nears); (2) the ask.txt gaps #173 (armour equip in sim), #167 (stage_by case kind), #197 (gravel suffocation); (3) #221 piglin/#218 blaze late-mob attacks only by recorded blows: check a case's blaze fight replays.
+
+## HANDOFF (Dec 11, cloud)
+issue-case-latemobs 15c4c34b READY (CI 48735306330 green; ready.txt, pr-latemobs.md). Next: widen columns (record columns the server sent after the cut, place them as the bot nears), then ask.txt gaps #173, #167, #197. Branch for that: new worktree from origin/issue-case-latemobs.
