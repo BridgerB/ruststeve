@@ -191,3 +191,6 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - pair 2 CUR done: run 48752272112 (see summary.md stage table; redownload). Waiting #109 lean, #110 leanarm.
 - PAIR 2 judged: cur 48752272112 vs lean 48752283833: nether 6 vs 14, fortress 2 vs 4, deaths before 26 vs 30, after 0 vs 5. Combined nether 10 vs 24, deaths before 50 vs 58, after 0 vs 7. Added to pr-lean-route.md. Waiting #110 (lean+armour, pair-1 seeds) then ask again.
 - #110 lean+armour done: 48763726275: nether 8 (lean 10, cur 4), fortress 1; armour path fired in 2 bots only. Final ask written.
+
+## HANDOFF (fx-gear, Dec 11 after director 11:50 AM)
+- Lean ask answered: default stays current; PR (d78ed7be, Part of #312) on READY. PAUSED. Post-kit stairs open issues (#188, #167 fx-ready's; #259 fx-combat's; #224, #273, #270, #313, #230, #202, #169) have no case I verified replaying and none is unowned, so I take none. Resume only on a new director entry naming an issue.
