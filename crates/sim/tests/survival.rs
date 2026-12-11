@@ -394,4 +394,31 @@ fn a_recorded_drop_places_the_item_where_the_server_put_it() {
     assert_eq!(item.pos, [1.31, 64.2, 0.62]);
     assert_eq!(item.velocity, [0.01, 0.2, -0.02]);
     assert_eq!(sim.survival.recorded_drops.len(), 1);
+
+/// `InventoryMenu.quickMoveStack`: a shift-click on a piece of armour in the inventory puts it
+/// on when its slot is empty (the bot's "put on the armour"), and a second helmet is moved
+/// along the inventory as any item is. Without it the sim left the armour held, not worn.
+#[test]
+fn a_shift_click_puts_the_armour_on_its_own_slot() {
+    let (mut sim, _) = joined();
+    sim.survival.give((ItemKind::IronHelmet, 1));
+    sim.survival.give((ItemKind::IronBoots, 1));
+    let from = (9..45usize)
+        .find(|s| stack(&sim, *s) == Some((ItemKind::IronHelmet, 1)))
+        .unwrap();
+    click(&mut sim, i16::try_from(from).unwrap(), 0, 1);
+    assert_eq!(stack(&sim, 5), Some((ItemKind::IronHelmet, 1)));
+    assert_eq!(stack(&sim, from), None);
+    let boots = (9..45usize)
+        .find(|s| stack(&sim, *s) == Some((ItemKind::IronBoots, 1)))
+        .unwrap();
+    click(&mut sim, i16::try_from(boots).unwrap(), 0, 1);
+    assert_eq!(stack(&sim, 8), Some((ItemKind::IronBoots, 1)));
+    // A second helmet finds its slot taken: it only changes between hotbar and main.
+    sim.survival.give((ItemKind::IronHelmet, 1));
+    let again = (9..45usize)
+        .find(|s| stack(&sim, *s) == Some((ItemKind::IronHelmet, 1)))
+        .unwrap();
+    click(&mut sim, i16::try_from(again).unwrap(), 0, 1);
+    assert_eq!(stack(&sim, 5), Some((ItemKind::IronHelmet, 1)));
 }
