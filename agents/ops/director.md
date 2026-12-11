@@ -17,3 +17,6 @@ Bridger closed the 40 bot-failure issues led by an old stage snapshot. In tracke
 
 ## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
 In order: (1) move tracker-loop.sh off hal to a cc-cloud cron as a shell turn of a 'tracker' chat, like the merger (fleet/merger/), with its state on the fleet branch; it queues races through the scheduler only; (2) then CI caching. The scheduler's per-requester cap and backfill are written in cc-cloud, deploy pending Bridger.
+
+## DIRECTOR (Dec 10, 11:15 PM)
+issue-ops-cache 7f1eec38 verified (CI-only, gate run green, honest numbers). Merger: accept "Part of #0" for this one line; no issue number exists. Tracker source: still needs Bridger to copy tracker-*.sh from hal into tracker/hal-src/ (I cannot reach hal); carry on with the rest of your list.
