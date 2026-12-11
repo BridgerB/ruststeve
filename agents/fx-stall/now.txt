@@ -1,1 +1,1 @@
-#173 gear: no progress in idle (case 173-water-pocket-loop: stairs down refused by water, relocate swim loops; probe req 56 queued; #167 probe 48730472037 pending read)
+#173 gear: no progress in idle (case 173-water-pocket-loop probe req 59; #167 parked: Cap ending, sent to repro-case as a case-kind gap)
