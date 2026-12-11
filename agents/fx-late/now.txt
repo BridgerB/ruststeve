@@ -1,1 +1,1 @@
-#277 BEFORE read: 8/8 unhealable-hold NoProgress; asked director; #356 probe req 250 pending.
+#356 probe re-requested with CASE env; #277 asked director.
