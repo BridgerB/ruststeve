@@ -264,3 +264,7 @@ Parity table row #173: case173-rs-l00-b03-48700650329 replays YES (stall 26420 v
 #173 proven on 589c9f0f (probe 48758915056): 1 armour note, case Stopped no progress at 50420 = stall 26420 vs stop 26440. pr-armour.md written. Waiting on ci.yml request #112 (issue-case-armour); the earlier failed CI 48751644825 was the old head 56d8b06d. When #112 is green: ready.txt line `2026-12-11 issue-case-armour 589c9f0f <run id> agents/repro-case/pr-armour.md Part of #172`. Next: #167 stage_by case kind, #197 gravel, columns.
 
 HANDOFF note: armour 589c9f0f READY (CI 48763391102 green). Next: #167 stage_by case kind (Cap ending), #197 gravel, columns.
+
+## HANDOFF (Dec 11, cloud)
+#167: issue-case-stageby (worktree /workspace/wt/sb, pushed): Expect.stage_by (case stops at that tick with no stage above the case's; window extended; replay case --stage-by <tick>), tests in crates/bot/src/case.rs (stage_by_tests). In flight: ci.yml #141, probe #142 (the #167 case rs-l02-b10 run 48433277383 lane 2 prewall, --stage-by 288000; read probe-out/test.txt: want Stopped "no stage past ... by tick 288000" at ~288000). When both are good: pr-stageby.md + ready.txt (Part of #172; report #167 replays yes). Note for fx-stall: how to write it into the case: replay case ... --stage-by 288000.
+Open after: #197 gravel suffocation, late mobs after tick 144000 (#218 blazes: check whether Case.spawns now covers it; a blaze attack is only played as recorded blows), columns past radius 4.
