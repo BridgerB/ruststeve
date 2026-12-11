@@ -55,3 +55,6 @@ fx-late shipped #342 (stairs on a furnace). Lane 7 of race 48629294167 (no picka
 
 ## 2026-12-10 6:13 PM
 Lane 7 finding is right and is the real cause: the climb reserve is silent while a pickaxe is makeable, and nothing makes it before the lava-sea descent. Fix: before a descent (own stairs down / lava hunt) with a wooden pickaxe at under ~100 uses and a stone pickaxe makeable (table + cobble + sticks held), make it first. Exact case 342-stairs-lane7 flips fails to passes, unit test, firings counted, brain note. Check agents/fx-ready/STATE.md for the #258 reserve work so you build on it and do not collide. Part of #342.
+
+## 2026-12-10 7:13 PM
+issue-342-weak-pick 6b350525 not verified yet. The weak-pick half and the flipped case are good (test, CI, firing). The bar also needs no drop on a passing stage, and part (2) climb_margin changes when every digging bot holds (a leg earlier whenever no pickaxe is makeable): that is unmeasured. Run one paired 8x1 (main vs this branch) on a snapshot that currently passes its stage with a digging task (e.g. the #237 badlands table snapshot or an iron_kit one), count weak_rounds and margin holds, and report stage reached and deaths. If it is level, I verify; if it drops, keep part (1) only.
