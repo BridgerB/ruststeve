@@ -95,3 +95,68 @@ impl Plan {
         self.shot_cells.iter().map(|(c, _)| *c).collect()
     }
 }
+
+/// Melee blows within `CROWD_TICKS` that make a crowd (#171): one zombie lands 2 or 3 in a duel,
+/// so 4 in 100 ticks are from several (races 48848470653, 48869592310, 48885176855: 24 bots in
+/// one cave with 10 to 14 zombies each, 5 of 8 dead every time).
+pub const CROWD_BLOWS: usize = 4;
+/// The window the blows are counted in.
+pub const CROWD_TICKS: u64 = 100;
+/// Cells a crowd is remembered at most, and how near a new one renews an old.
+pub const CROWD_CAP: usize = 8;
+pub const CROWD_MERGE: f64 = 8.0;
+/// A target (ore, log, site) this near a crowd cell is refused while it is remembered, and walks
+/// keep `SHOT_RADIUS` from it.
+pub const CROWD_REFUSE: f64 = 10.0;
+
+/// Whether `c` is within `CROWD_REFUSE` of a crowd cell still remembered at `tick`.
+pub fn crowd_refuses(cells: &[(Cell, u64)], c: Cell, tick: u64) -> bool {
+    cells.iter().any(|(at, last)| {
+        tick.saturating_sub(*last) < SHOT_MEMORY_TICKS && near(*at, c, CROWD_REFUSE)
+    })
+}
+
+impl Plan {
+    /// Reads the melee blows of the last `CROWD_TICKS`: `CROWD_BLOWS` or more of `mob_attack`
+    /// make the feet cell a crowd cell, for `SHOT_MEMORY_TICKS` after the last such blow; one
+    /// cell within `CROWD_MERGE` of another only renews it.
+    pub fn learn_crowd(&mut self, w: &World, tick: u64) {
+        self.crowd_cells
+            .retain(|(_, at)| tick.saturating_sub(*at) < SHOT_MEMORY_TICKS);
+        let Some(body) = w.body else {
+            return;
+        };
+        let blows = w
+            .hits
+            .iter()
+            .filter(|h| {
+                h.damage_type == "mob_attack" && h.at_tick.saturating_add(CROWD_TICKS) >= tick
+            })
+            .count();
+        if blows < CROWD_BLOWS {
+            return;
+        }
+        let feet = path::feet_cell(body.pos);
+        if let Some(e) = self
+            .crowd_cells
+            .iter_mut()
+            .find(|(c, _)| near(*c, feet, CROWD_MERGE))
+        {
+            e.1 = tick;
+            return;
+        }
+        if self.crowd_cells.len() >= CROWD_CAP {
+            self.crowd_cells.remove(0);
+        }
+        self.crowd_cells.push((feet, tick));
+        let n = self.crowd_cells.len();
+        self.note(
+            tick,
+            format!("crowd hurt here: walks and targets keep {CROWD_REFUSE} blocks from {feet:?}"),
+            format!(
+                "{blows} melee blows in {CROWD_TICKS} ticks; {n} cells remembered, each \
+                 {SHOT_MEMORY_TICKS} ticks after its last blow"
+            ),
+        );
+    }
+}
