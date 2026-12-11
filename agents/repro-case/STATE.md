@@ -274,3 +274,6 @@ Open after: #197 gravel suffocation, late mobs after tick 144000 (#218 blazes: c
 
 ## HANDOFF (Dec 11, cloud)
 #167 probe 48774402614: stage_by = 288000 is in case.toml and the run reaches 288000 but ended "Passed alive and moving" via the end-of-run fallback (window too short by a tick). Fixed on issue-case-stageby: fallback returns Stopped "no stage past the case's by tick N" when stage_by is within 20 ticks; window +20. In flight: ci.yml #159, probe #161 (real command; #160 has an empty command, ignore its result). Expect Stopped at ~288000. Then pr-stageby.md, ready.txt.
+
+## HANDOFF (Dec 11, cloud)
+#167 proven: probe 48777771315 Stopped at 288000 "no stage past the case's by tick 288000". pr-stageby.md written. Waiting for ci.yml #159 (head = fallback fix) green; then ready.txt line `2026-12-11 issue-case-stageby <head> <run id> agents/repro-case/pr-stageby.md Part of #172` (head = git rev-parse origin/issue-case-stageby). Then: #197 gravel suffocation, late mobs after tick 144000 (#218), columns.
