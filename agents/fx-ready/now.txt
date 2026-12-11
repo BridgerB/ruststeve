@@ -1,1 +1,1 @@
-#187 ready: no progress in idle (exact case cases/187-idle on issue-187-idle, CI request #28)
+#187 ready: no progress in idle (case 187-idle flips to passes with the #258 kit fix; CI + before/after arms requested)
