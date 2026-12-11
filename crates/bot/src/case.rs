@@ -682,7 +682,14 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                         cause,
                         direct,
                     }) if Some(*entity_id) == folder.world.player.entity_id
-                        && (is_mob(cause) || is_mob(direct)) =>
+                        && (is_mob(cause)
+                            || is_mob(direct)
+                            || matches!(
+                                usize::try_from(*source_type).ok().and_then(|i| {
+                                    data::generated::registries::DAMAGE_TYPE.get(i)
+                                }),
+                                Some(&("on_fire" | "in_fire"))
+                            )) =>
                     {
                         blow = usize::try_from(*source_type)
                             .ok()
