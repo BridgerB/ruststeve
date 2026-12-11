@@ -297,3 +297,6 @@ HANDOFF note: stageby f5d71271 READY (CI 48780245589 green).
 
 ## HANDOFF (Dec 11, cloud)
 #218 probe 48787508264 (fire blows): the sim bot now ends idle at (135.7,74,44.5) health 4.04 from ~147600 (real: idle at (136.3,74,42.7) health 3.0, spawner stage 145440), i.e. the same wall, but its stall starts ~2160 ticks later so the 24000 idle limit was not filled inside the window -> "Passed". Fix 72fe07d8 on issue-case-horizon: window + IDLE_SLACK 3000 for stall cases. In flight: probe #181 (#218), ci.yml #182 (older #177 may also run). Expect #218 Stopped "no progress for 24000" ~171600. Then pr-horizon.md (covers: horizon to stop+PASS_TICKS, other_hurts tally, fire blows, idle slack; stacked on latemobs), ready.txt. Tell the director: merge issue-case-latemobs before issue-case-horizon.
+
+## HANDOFF (Dec 11, cloud)
+#218 proven (probe 48792787261): Stopped "no progress for 24000" at 171340 (stall ~147340 vs recorded stop 145440: wall replayed, start 1,900 late). pr-horizon.md written. Waiting on ci.yml #182 (issue-case-horizon head 72fe07d8); then ready.txt `2026-12-11 issue-case-horizon 72fe07d8 <run id> agents/repro-case/pr-horizon.md Part of #172` (stacked on latemobs). Next: columns widening (#322 23960, #221 120-block walk), and #218's late stall start (1,900 ticks).
