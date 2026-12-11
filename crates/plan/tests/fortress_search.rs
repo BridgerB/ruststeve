@@ -60,6 +60,21 @@ fn give(w: &mut World, slot: i32, item: ItemKind, n: i32) {
     }));
 }
 
+/// A pickaxe with `uses` uses left (of a stone pickaxe's 131).
+fn give_worn(w: &mut World, slot: i32, uses: i32) {
+    w.step(&Event::Packet(S2c::SetPlayerInventory {
+        slot,
+        item: Slot::Item {
+            item: ItemKind::StonePickaxe.id(),
+            count: 1,
+            wear: Wear {
+                damage: Some(131 - uses),
+                max_damage: None,
+            },
+        },
+    }));
+}
+
 fn notes(p: &Plan) -> Vec<String> {
     p.events
         .iter()
@@ -721,14 +736,20 @@ fn on_the_way_out_a_pack_full_of_netherrack_drops_it() {
 /// kept: no search tunnel (the search walks instead), said once. Race 48222665856's rs-l00-b03
 /// broke its last pickaxes on search tunnels with no stick or plank held and had none to tunnel
 /// home from the spawner. A spare pickaxe, or the makings of one (a table, sticks, stone), lets
-/// the tunnel go.
+/// the tunnel go, and so do uses above `LAST_PICK_KEEP` (#270).
 #[test]
 fn the_last_pickaxe_is_kept_from_a_search_tunnel() {
-    for kit in ["last", "spare", "makings"] {
+    for kit in ["last", "fresh", "spare", "makings"] {
         let mut s = Stage::over((-8, 90), (-8, 8), 200, 100);
         s.air((-1, 1), (80, 81), (-1, 1));
         let mut w = load(&s, [0.5, 80.0, 0.5]);
-        give(&mut w, 36, ItemKind::StonePickaxe, 1);
+        // #270 (race 48371961254): a last pickaxe with plenty of uses (101 there) still tunnels.
+        let uses = if kit == "fresh" {
+            101
+        } else {
+            plan::reserve::LAST_PICK_KEEP
+        };
+        give_worn(&mut w, 36, uses);
         match kit {
             "spare" => give(&mut w, 37, ItemKind::StonePickaxe, 1),
             "makings" => {

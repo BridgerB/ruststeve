@@ -173,6 +173,15 @@ use crate::place::{Place, PlaceStatus};
 use crate::stairs::{Stairs, StairsStatus};
 use crate::walk::{Arrive, TaskStatus, Walk};
 
+/// Stairs near a target whose stairs were cut into water keep dry when the feet are within this
+/// many blocks of it on the plane (issue 259: the log tree's stairs began 3 to 10 blocks apart).
+pub const WATER_CUT_NEAR: i32 = 24;
+
+/// Whether the feet's column `(x, z)` is within `WATER_CUT_NEAR` of a water-cut target.
+fn near_cut(cut: Cell, (fx, fz): (i32, i32)) -> bool {
+    (cut.0 - fx).abs().max((cut.2 - fz).abs()) <= WATER_CUT_NEAR
+}
+
 /// A failed target is refused for this long (clojurecraft's `failure-memory-ms`, 30 s).
 pub const FAILURE_MEMORY_TICKS: u64 = 600;
 /// After this many failures a target is refused for good (`blocked-after`).
@@ -790,6 +799,9 @@ pub struct Plan {
     pub stuck: bool,
     /// Areas refused after a `NoPath`: their centre and until when.
     pub refused_areas: Vec<(Cell, u64)>,
+    /// Targets whose stairs were cut by water (issue 259): later stairs near them keep dry.
+    #[serde(default)]
+    pub water_cuts: Vec<Cell>,
     /// Targets whose walks stopped getting closer (`NoProgress`), cleared on a relocation.
     pub stalled: Vec<Cell>,
     /// Where a `never_fight` mob was fled from, until when, and how far round it work waits.
@@ -1399,6 +1411,7 @@ impl Plan {
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
+            water_cuts: Vec::new(),
             stalled: Vec::new(),
             dangers: Vec::new(),
             site: None,
@@ -2917,6 +2930,11 @@ impl Plan {
                 self.acts.extend(act);
                 let target = e.target;
                 let since = *since;
+                // Issue 326: the swim's escape notes (a ledge refused) reach the ledger.
+                let own = std::mem::take(&mut e.notes);
+                for (what, why) in own {
+                    self.note(tick, what, why);
+                }
                 // Done on dry land at the far shore; over after SWIM_TICKS whatever.
                 let landed = target.zip(w.body).is_some_and(|(t, b)| {
                     escape::dry_land(w, &b)
@@ -3723,6 +3741,7 @@ impl Plan {
                         && let Some((target, _, _)) = self.toward.take()
                     {
                         self.refuse(target, tick);
+                        self.water_cuts.push(target);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
@@ -6661,7 +6680,27 @@ impl Plan {
         let furnace_cell = if cook_row {
             self.at_hand(w, data::BlockKind::Furnace, tick)
         } else {
-            self.near_block(w, data::BlockKind::Furnace, tick)
+            let far = self.near_block(w, data::BlockKind::Furnace, tick);
+            // #324: a furnace in the pack is placed where the bot stands, not walked to across
+            // the map (a remembered one 45 blocks off, over water, was walked at and cut by the
+            // water escape 62 times in a row).
+            match far {
+                Some(f)
+                    if furnace_left_behind(
+                        cell_distance(w, f),
+                        craft::count(w, data::ItemKind::Furnace),
+                        w.body.is_some_and(|b| in_water_now(w, &b) || !roomy(w, &b)),
+                    ) =>
+                {
+                    self.note(
+                        tick,
+                        "furnace left behind".to_owned(),
+                        format!("the one at {f:?} is far and a furnace is held: placed here"),
+                    );
+                    None
+                }
+                other => other,
+            }
         };
         let furnace_near = furnace_cell.is_some();
         let near = move |b: data::BlockKind| match b {
@@ -7681,13 +7720,29 @@ impl Plan {
             ),
             why.to_owned(),
         );
-        Some(Task::Stairs(Box::new(if down {
+        let mut st = if down {
             Stairs::new(dir, tick)
         } else if up {
             Stairs::up(dir, tick)
         } else {
             Stairs::level(dir, tick)
-        })))
+        };
+        // Issue 259 (race 48474552074, 8 of 8 at the cap): stairs toward a log cut into the
+        // aquifer's water beside the shaft, flooded it, and the next log's stairs began in the
+        // same cell. After a water cut within `WATER_CUT_NEAR` of the feet, a staircase keeps
+        // dry: a cut cell beside water turns the heading (`Stairs::dry`).
+        if self.water_cuts.iter().any(|c| near_cut(*c, (fx, fz))) {
+            st.dry = true;
+            self.note(
+                tick,
+                format!("stairs kept dry toward {bank:?}"),
+                format!(
+                    "stairs toward a target within {WATER_CUT_NEAR} of the feet were cut into water; {} cuts so far",
+                    self.water_cuts.len()
+                ),
+            );
+        }
+        Some(Task::Stairs(Box::new(st)))
     }
 
     /// The nearest remembered surface source a walk reaches (issue 14b); none: explore for one.
@@ -9325,6 +9380,63 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 const TABLE_AT_HAND: f64 = 6.0;
 /// Ticks between an idle bot's "why" notes (#258): a minute of game time, 1,200.
 pub const IDLE_NOTE_TICKS: u64 = 1_200;
+/// Blocks from the eye past which a remembered furnace is left behind for a held one (#324:
+/// the stall's furnace was 45 off; 24 is the table search's walk of a stair and a half, and a
+/// furnace placed beats a walk that long).
+pub const FURNACE_FAR: f64 = 24.0;
+
+/// Whether a remembered furnace `dist` blocks off is left behind: far, with a furnace in the pack,
+/// and the bot dry. Wet, it is not: race 48445616354's bots placed the furnace in a flooded
+/// stair tunnel, sealed their own way out and drowned (7 of 8); they walk out first.
+pub fn furnace_left_behind(dist: f64, held: i32, wet: bool) -> bool {
+    held > 0 && dist > FURNACE_FAR && !wet
+}
+
+/// Whether the bot's feet or head cell is water (a bank with water beside it is dry: race
+/// 48452386329's bots looped on one, 5 of 8).
+fn in_water_now(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    [y, y + 1].iter().any(|y| {
+        matches!(
+            w.block_at(world::BlockPos::new(x, *y, z)),
+            Some(data::BlockKind::Water)
+        )
+    })
+}
+
+/// Open cells among the 8 round the feet and the 8 round the head (3 x 3 each, the bot's own
+/// column left out) that count the spot as room for a furnace: a 1-wide stair tunnel has about 4
+/// (race 48459586132's 4 drownings: the furnace placed in the tunnel shut the way out), a cave
+/// floor 8 or more.
+pub const FURNACE_ROOM: usize = 8;
+
+/// Whether the bot stands with room round it (`FURNACE_ROOM`), not in a tunnel.
+fn roomy(w: &World, body: &physics::Body) -> bool {
+    let (x, y, z) = path::feet_cell(body.pos);
+    let open = [y, y + 1]
+        .iter()
+        .flat_map(|y| {
+            [-1, 0, 1]
+                .into_iter()
+                .flat_map(move |dx| [-1, 0, 1].into_iter().map(move |dz| (dx, *y, dz)))
+        })
+        .filter(|(dx, _, dz)| (*dx, *dz) != (0, 0))
+        .filter(|(dx, y, dz)| w.solid(x + dx, *y, z + dz).is_none())
+        .count();
+    open >= FURNACE_ROOM
+}
+
+/// Blocks from the bot's eye to a cell's centre; zero with no body.
+fn cell_distance(w: &World, c: Cell) -> f64 {
+    let Some(b) = w.body else { return 0.0 };
+    let eye = [b.pos[0], b.pos[1] + physics::EYE_HEIGHT, b.pos[2]];
+    let t = [
+        f64::from(c.0) + 0.5,
+        f64::from(c.1) + 0.5,
+        f64::from(c.2) + 0.5,
+    ];
+    (0..3).map(|i| (eye[i] - t[i]).powi(2)).sum::<f64>().sqrt()
+}
 /// Failed walks running that end the second stocking's look for animals: half the twelve that
 /// cost a relocation.
 const HUNT_WALK_FAILS: u32 = 6;
@@ -10181,6 +10293,18 @@ mod bank_tests {
         assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
         assert!(p.stalled_area((13, 65, -111), 400));
         assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
+    }
+
+    /// Issue 259: stairs kept dry only near a target whose stairs were cut into water.
+    #[test]
+    fn a_water_cut_keeps_the_stairs_nearby_dry() {
+        assert!(near_cut((-135, 69, 783), (-132, 783)));
+        assert!(near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR, 783)));
+        assert!(!near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR + 1, 783)));
+        let mut p = Plan::new(Aim::Race);
+        assert!(p.water_cuts.is_empty());
+        p.water_cuts.push((-135, 69, 783));
+        assert!(p.water_cuts.iter().any(|c| near_cut(*c, (-132, 783))));
     }
 
     /// Blaze wall 6: a log 40 blocks over a cave bot's feet, stone over its head, is climbed to.
