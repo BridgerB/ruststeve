@@ -445,6 +445,10 @@ pub const EXPLORED_KEPT: usize = 24;
 pub const EXPLORED_NEAR: f64 = 12.0;
 /// The most a swim off an island takes.
 pub const SWIM_TICKS: u64 = 1200;
+/// fx-stall (#173): blocks round where a relocation's swim began within which its end counts as
+/// having gone nowhere, and the swims in a row that may before the relocation skips the swim.
+pub const SWIM_NOWHERE: i32 = 2;
+pub const SWIM_NOWHERE_MAX: u32 = 2;
 /// A target that failed `NoPath` refuses every target within this of it: one unreachable tree
 /// is not tried log by log (clojurecraft's `area-radius`).
 pub const AREA_RADIUS: f64 = 6.0;
@@ -1220,6 +1224,13 @@ pub struct Plan {
     pub relocate: bool,
     /// Walks failed in a row with water beside the feet: the next relocation swims (wall 24).
     pub maroon: bool,
+    /// fx-stall (#173): where the last relocation's swim began, and the swims in a row that
+    /// ended within `SWIM_NOWHERE` blocks of it (a pocket of air over a lake: the swim ends
+    /// "swum across" in place, 170 times in race 48700650329 lane 0).
+    #[serde(default)]
+    pub swim_from: Option<path::Cell>,
+    #[serde(default)]
+    pub swim_nowhere: u32,
     #[serde(default)]
     pub refused_prey: Vec<i32>,
     /// The shield's raise and lower, and what it met (docs/problems/shield.md).
@@ -1547,6 +1558,8 @@ impl Plan {
             trail: Vec::new(),
             relocate: false,
             maroon: false,
+            swim_from: None,
+            swim_nowhere: 0,
             refused_prey: Vec::new(),
             shield: shield::Shield::default(),
             shield_done: false,
@@ -2905,6 +2918,17 @@ impl Plan {
                 if landed || tick.saturating_sub(since) > SWIM_TICKS {
                     self.task = Task::Idle;
                     self.retry_at = tick;
+                    // Where it ended against where it began: a swim that went nowhere is counted.
+                    if let (Some(from), Some(b)) = (self.swim_from, w.body) {
+                        let at = path::feet_cell(b.pos);
+                        if (from.0 - at.0).abs().max((from.2 - at.2).abs()) <= SWIM_NOWHERE
+                            && (from.1 - at.1).abs() <= 2
+                        {
+                            self.swim_nowhere += 1;
+                        } else {
+                            self.swim_nowhere = 0;
+                        }
+                    }
                     self.note(
                         tick,
                         if landed { "swum across" } else { "swim over" }.to_owned(),
@@ -8869,15 +8893,45 @@ impl Plan {
         found
     }
 
+    /// A relocation's swim to a far shore, unless the last `SWIM_NOWHERE_MAX` ended where they
+    /// began: the bot stands in a pocket of air over a lake (a pillar, rock round it) and the
+    /// swim never leaves it, "swum across" in place and the same boxed stairs planned again (race
+    /// 48700650329 lane 0, #173: 170 cycles, 22,000 ticks). Then the relocation goes on to its
+    /// stairs up. Noted when it gives the swim up.
+    fn begin_swim(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let near = |a: path::Cell, b: path::Cell| {
+            (a.0 - b.0).abs().max((a.2 - b.2).abs()) <= SWIM_NOWHERE && (a.1 - b.1).abs() <= 2
+        };
+        if self.swim_from.is_some_and(|f| !near(f, feet)) {
+            self.swim_nowhere = 0;
+        }
+        if self.swim_nowhere >= SWIM_NOWHERE_MAX {
+            self.note(
+                tick,
+                "swim given up: it went nowhere".to_owned(),
+                format!(
+                    "{} swims in a row ended within {SWIM_NOWHERE} blocks of {feet:?}",
+                    self.swim_nowhere
+                ),
+            );
+            return None;
+        }
+        let e = escape::Escape::swim(w, tick)?;
+        self.swim_from = Some(feet);
+        self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
+        Some(Task::Swim(Box::new(e), tick))
+    }
+
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         // Marooned (every walk failed, water beside the feet): swim to a far shore
         // (docs/problems/iron-kit.md wall 24).
         if std::mem::take(&mut self.maroon)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(t) = self.begin_swim(w, tick, why)
         {
-            self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
-            return Some(Task::Swim(Box::new(e), tick));
+            return Some(t);
         }
         // gen-g4 (docs/problems/fortress-search.md wall 9): a leg along the heading's quarter
         // first, as the wood explore's (`explore::wood_explore`, G2). The `Afar` leg below ends
@@ -8958,10 +9012,9 @@ impl Plan {
         // No walk off at all with water beside the feet: swim (a relocation after boxed stairs
         // on a lake shore never armed `maroon`, which walk failures set: wall 26).
         if wet(w, &body)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(t) = self.begin_swim(w, tick, why)
         {
-            self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
-            return Some(Task::Swim(Box::new(e), tick));
+            return Some(t);
         }
         // Issue 173: a relocation shut in rock, no walk off, no swim, no sky over the feet: stairs
         // up along the turned heading. Race 48259709703 lane 1 stood in a pocket of air in the
@@ -10239,6 +10292,27 @@ mod bank_tests {
         assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
         assert!(p.stalled_area((13, 65, -111), 400));
         assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
+    }
+
+    /// fx-stall (#173): after `SWIM_NOWHERE_MAX` swims that ended where they began, a relocation
+    /// no longer starts a swim (it returns None and notes it), and one that left the cell resets
+    /// the count. With no water loaded `Escape::swim` finds nothing, so the count is all that
+    /// is seen here.
+    #[test]
+    fn swims_that_went_nowhere_are_given_up() {
+        let w = at(70.0);
+        let mut p = Plan::new(Aim::Race);
+        p.swim_from = Some((0, 70, 0));
+        p.swim_nowhere = SWIM_NOWHERE_MAX;
+        assert!(p.begin_swim(&w, 100, "relocate").is_none());
+        assert_eq!(
+            p.swim_nowhere, SWIM_NOWHERE_MAX,
+            "still counted at the same cell"
+        );
+        // Far from where the last swim began, the count starts again.
+        p.swim_from = Some((40, 70, 0));
+        let _ = p.begin_swim(&w, 200, "relocate");
+        assert_eq!(p.swim_nowhere, 0);
     }
 
     /// Issue 259: stairs kept dry only near a target whose stairs were cut into water.
