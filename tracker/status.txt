@@ -1,4 +1,4 @@
-# tracker status, 2026-12-10 21:31 Denver
+# tracker status, 2026-12-11 04:46 Denver
 2026-12-10 21:04 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
 2026-12-10 21:10 held: ci first: 4 ci.yml runs queued
 2026-12-10 21:10 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
@@ -11,3 +11,6 @@
 2026-12-10 21:26 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
 2026-12-10 21:31 held: ci first: 2 ci.yml runs queued
 2026-12-10 21:31 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-11 04:46 scheduler: 12 of 18 jobs running, 60 queued; tracker running 3 jobs, queued 45 requests (frontier 39, scoreboard 1, verify 4, wide 1)
+2026-12-11 04:46 insight: run 48765644188 at 2026-12-11T11:39:41Z, newest run 2026-12-11T11:29:18Z
+2026-12-11 04:46 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none (0 bots, , race-); wins today: 0 (from spawn 0, on unseen worlds 0)
