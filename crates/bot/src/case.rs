@@ -223,6 +223,11 @@ pub struct CaseWorld {
     /// seed would put the item elsewhere and the bot would miss it). Empty in older cases.
     #[serde(default)]
     pub drops: Vec<Drop>,
+    /// Damage the bot took after the cut that no mob dealt (fire, lava, a fall, drowning, hunger,
+    /// a fireball with no known owner), by damage type: how many hits and the health lost. The
+    /// sim runs these itself; the tally says what the recording had that it should match.
+    #[serde(default)]
+    pub other_hurts: BTreeMap<String, (u32, f32)>,
 }
 
 /// An item that first appeared after the cut: the cell it stood in, its place and velocity.
@@ -245,6 +250,7 @@ type After = (
     Vec<Blow>,
     Vec<Spawn>,
     Vec<Drop>,
+    BTreeMap<String, (u32, f32)>,
 );
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
@@ -315,7 +321,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage, tracks, hurts, spawns, drops) = later_changes(
+    let (later, stop_stage, tracks, hurts, spawns, drops, other_hurts) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -436,6 +442,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             hurts,
             spawns,
             drops,
+            other_hurts,
         },
         memory: w.memory.clone(),
         plan,
@@ -623,6 +630,8 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     let mut known: std::collections::BTreeSet<i32> =
         folder.world.entities.keys().copied().collect();
     let mut blow: Option<String> = None;
+    let mut other_blow: Option<String> = None;
+    let mut other_hurts: BTreeMap<String, (u32, f32)> = BTreeMap::new();
     // What the recording shows is kept past the stop by the window the case runs: a stall ends
     // the case `pass_ticks` after the stop, and the fight that went on (a blaze's fireballs
     // at a spawner, #218) must be there to be played. The stage the bot had at the stop is kept
@@ -680,11 +689,28 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                             .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
                             .map(|n| (*n).to_owned());
                     }
+                    Ok(protocol::S2c::DamageEvent {
+                        entity_id,
+                        source_type,
+                        ..
+                    }) if Some(*entity_id) == folder.world.player.entity_id => {
+                        other_blow = usize::try_from(*source_type)
+                            .ok()
+                            .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
+                            .map(|n| (*n).to_owned());
+                    }
                     Ok(protocol::S2c::SetHealth { health, .. }) => {
+                        let other = other_blow.take();
                         if let (Some(kind), Some(was)) = (blow.take(), folder.world.player.health)
                             && *health < was
                         {
                             hurts.push((folder.world.ticks, was - *health, kind));
+                        } else if let (Some(kind), Some(was)) = (other, folder.world.player.health)
+                            && *health < was
+                        {
+                            let e = other_hurts.entry(kind).or_default();
+                            e.0 += 1;
+                            e.1 += was - *health;
                         }
                     }
                     _ => {}
@@ -759,6 +785,7 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         hurts,
         spawns,
         drops,
+        other_hurts,
     ))
 }
 

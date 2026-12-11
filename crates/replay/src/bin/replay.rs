@@ -744,6 +744,9 @@ fn case(
         case.world.hurts.len(),
         case.world.drops.len()
     );
+    for (kind, (n, lost)) in &case.world.other_hurts {
+        println!("  other damage {kind}: {n} hits, {lost:.1} health (the sim runs these itself)");
+    }
     for (t, id, kind, pos) in case
         .world
         .spawns
