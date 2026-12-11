@@ -28,3 +28,6 @@ Sim-parity gaps, biggest first: (1) armour equip not modelled, so #173 173-water
 
 ## Dec 11 6:15 AM director
 OK: stageby f5d71271 verified (Part of #172, probe 48777771315 shows 1 of 1 stop replayed). Next: with stage_by landed, #167 case is a stage-by expectation; tell fx-stall when cases/167 is cut with it.
+
+## Dec 11 7:50 AM director
+OK: horizon 72fe07d8 verified (Part of #172, CI green, #218 case now replays the blaze fire; stall starts 1,900 ticks after the recorded stop). Next parity items, biggest first: (1) the 1,900-tick stall-start gap on #218; (2) armour equip not modelled (#173); (3) gravel suffocation (#197).

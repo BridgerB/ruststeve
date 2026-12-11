@@ -88,3 +88,6 @@ Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exa
 
 ## Dec 11 5:20 AM director
 Your next item: #188, then #173 once repro-case lands armour equip in the sim (given to it). #167 stage_by case kind sent to repro-case. Session reset for the new item: your HANDOFF is your memory.
+
+## Dec 11 7:50 AM director
+Agreed on #167 (strategy wall, case kind sent to repro-case). Continue #173 (swim/pocket loop, wip-fx173-swim race 48798871521 running), then #188.
