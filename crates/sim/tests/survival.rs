@@ -372,3 +372,26 @@ fn a_throw_click_drops_one_or_the_stack_along_the_look() {
     counts.sort_unstable();
     assert_eq!(counts, [1, 4]);
 }
+
+/// A case's recorded drop (`Survival::recorded_drops`): the log broken at (1, 64, 0) drops its
+/// item where the recording saw it stand and with its velocity, not where the sim's own seed
+/// spreads it; a drop recorded for another cell is left for that cell.
+#[test]
+fn a_recorded_drop_places_the_item_where_the_server_put_it() {
+    let (mut sim, _) = joined();
+    sim.survival
+        .recorded_drops
+        .push_back(([5, 64, 5], [5.9, 64.2, 5.9], [0.0; 3]));
+    sim.survival
+        .recorded_drops
+        .push_back(([1, 64, 0], [1.31, 64.2, 0.62], [0.01, 0.2, -0.02]));
+    dig(&mut sim, 0, 1);
+    for _ in 0..41 {
+        tick(&mut sim);
+    }
+    assert!(broken(&dig(&mut sim, 2, 2)));
+    let item = sim.survival.items.values().next().copied().unwrap();
+    assert_eq!(item.pos, [1.31, 64.2, 0.62]);
+    assert_eq!(item.velocity, [0.01, 0.2, -0.02]);
+    assert_eq!(sim.survival.recorded_drops.len(), 1);
+}
