@@ -544,6 +544,13 @@ pub struct Life {
     pub arrows: Vec<crate::arrow::Arrow>,
     pub arrows_shot: u64,
     pub arrow_hits: u64,
+    /// A case replay's skeletons shoot (`Sim::tick_skeletons`): the tick each may loose its next
+    /// arrow, the arrows in flight at the player, those shot and those that landed.
+    pub mobs_shoot: bool,
+    pub skeleton_draw: std::collections::BTreeMap<i32, u64>,
+    pub mob_arrows: Vec<crate::arrow::Arrow>,
+    pub mob_arrows_shot: u64,
+    pub mob_arrows_landed: u64,
 }
 
 impl Default for Life {
@@ -611,6 +618,11 @@ impl Default for Life {
             arrows: Vec::new(),
             arrows_shot: 0,
             arrow_hits: 0,
+            mobs_shoot: false,
+            skeleton_draw: std::collections::BTreeMap::new(),
+            mob_arrows: Vec::new(),
+            mob_arrows_shot: 0,
+            mob_arrows_landed: 0,
         }
     }
 }
@@ -821,7 +833,7 @@ impl Sim {
     /// A hit by a mob or its projectile from `from`: the damage after armour and, when it lands,
     /// the knock (`LivingEntity.knockback`, strength 0.4): the motion the player is sent this
     /// tick is 0.4 away from `from` on the plane, and 0.4 up when it stands on the ground.
-    fn hit_from(
+    pub(crate) fn hit_from(
         &mut self,
         damage: f32,
         damage_type: &str,
@@ -1069,7 +1081,7 @@ impl Sim {
     /// the item in use for its `block_delay_seconds`, and the damage's source position, the
     /// direct entity's, within `horizontal_blocking_angle` 90 of the look on the plane). Only
     /// for damage not in `#bypasses_shield` (a fireball's, a mob's blow).
-    fn shield_stops(&self, source: [f64; 3]) -> Option<usize> {
+    pub(crate) fn shield_stops(&self, source: [f64; 3]) -> Option<usize> {
         let life = &self.survival.life;
         let since = life.blocking_since?;
         if self.ticks < since + SHIELD_DELAY {
@@ -1089,7 +1101,11 @@ impl Sim {
     /// A hit the shield in `slot` stopped (`BlocksAttacks.hurtBlockingItem` and `onBlocked`):
     /// the block sound, and the shield's wear, sent as its `damage`; worn through, it breaks
     /// (`hurtAndBreak`: the slot emptied, the use stopped, the break sound).
-    fn shield_takes(&mut self, slot: usize, damage: f32) -> Result<Vec<Wire>, EncodeError> {
+    pub(crate) fn shield_takes(
+        &mut self,
+        slot: usize,
+        damage: f32,
+    ) -> Result<Vec<Wire>, EncodeError> {
         // `hurtServer` goes on with the blocked hit's 0: outside the invulnerable half it
         // starts a fresh 20 ticks with `lastHurt` 0, so the next hit in them lands whole.
         let life = &mut self.survival.life;
@@ -1773,6 +1789,8 @@ impl Sim {
         out.extend(self.tick_ender_spawns()?);
         // Arrows tick after the mobs that were there before them (issue 76).
         out.extend(self.tick_arrows()?);
+        out.extend(self.tick_skeletons()?);
+        out.extend(self.tick_mob_arrows()?);
         // Eating.
         if let Some((item, left)) = self.survival.life.using {
             if left > 1 {

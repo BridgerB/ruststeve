@@ -406,6 +406,156 @@ impl Sim {
     }
 }
 
+/// `Skeleton.performRangedAttack` shoots at 1.6 (`AbstractSkeleton`: `getArrowVelocity` 1.6).
+const MOB_ARROW_SPEED: f64 = 1.6;
+/// Its inaccuracy `14 - difficulty × 4`, taken at normal difficulty (2): 6 on hard, 10 on normal.
+const MOB_INACCURACY: f64 = 10.0;
+/// `RangedBowAttackGoal`: attack radius 15 (`attackRadiusSqr` 225), the draw it holds before a
+/// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
+const MOB_RANGE: f64 = 15.0;
+const MOB_DRAW: u64 = 20;
+const MOB_INTERVAL: u64 = 40;
+/// A skeleton's eye over its feet (1.99 high, eye 1.74), and the player's body third the arrow
+/// is aimed at (`getY(0.3333)`).
+const SKELETON_EYE: f64 = 1.74;
+const AIM_AT: f64 = 0.3333;
+/// The player's box grows by the arrow's margin (`ProjectileUtil`, as the fireball's).
+const HIT_MARGIN: f64 = 0.3;
+
+impl Sim {
+    /// The skeletons' tick (`RangedBowAttackGoal.tick`), for a case's replay (`mobs_shoot`):
+    /// one with the player in sight within 15 draws 20 ticks, looses an arrow, and waits 40
+    /// before drawing again. Mobs stand where the recording's track puts them; no strafing.
+    pub(crate) fn tick_skeletons(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        let mut out = Vec::new();
+        if !self.survival.life.mobs_shoot {
+            return Ok(out);
+        }
+        let ids: Vec<i32> = self.survival.life.mobs.keys().copied().collect();
+        for id in ids {
+            let Some(m) = self.survival.life.mobs.get(&id).copied() else {
+                continue;
+            };
+            if !matches!(m.kind, EntityKind::Skeleton | EntityKind::Stray) {
+                continue;
+            }
+            let eye = [m.pos[0], m.pos[1] + SKELETON_EYE, m.pos[2]];
+            let head = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
+            let d2: f64 = (0..3).map(|i| (head[i] - eye[i]).powi(2)).sum();
+            let live = m.dead_at.is_none() && self.health > 0.0 && self.ticking(m.pos);
+            if !(live && d2 <= MOB_RANGE * MOB_RANGE && self.sight(eye, head)) {
+                self.survival.life.skeleton_draw.remove(&id);
+                continue;
+            }
+            let ready = *self
+                .survival
+                .life
+                .skeleton_draw
+                .entry(id)
+                .or_insert(self.ticks + MOB_DRAW);
+            if self.ticks < ready {
+                continue;
+            }
+            self.survival
+                .life
+                .skeleton_draw
+                .insert(id, self.ticks + MOB_INTERVAL + MOB_DRAW);
+            let from = [eye[0], eye[1] - START_DROP, eye[2]];
+            let (dx, dz) = (self.pos[0] - from[0], self.pos[2] - from[2]);
+            let dy = self.pos[1] + 1.8 * AIM_AT - from[1] + dx.hypot(dz) * 0.2;
+            let len = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-9);
+            // `Projectile.shoot`: a gaussian of 0.0075 × inaccuracy on each axis.
+            let mut gauss = || {
+                let s: f64 = (0..4).map(|_| self.survival.next_double()).sum();
+                (s - 2.0) * 3f64.sqrt() * 0.0075 * MOB_INACCURACY
+            };
+            let vel = [
+                (dx / len + gauss()) * MOB_ARROW_SPEED,
+                (dy / len + gauss()) * MOB_ARROW_SPEED,
+                (dz / len + gauss()) * MOB_ARROW_SPEED,
+            ];
+            let aid = self.survival.next_id();
+            self.survival.life.mob_arrows.push(Arrow {
+                id: aid,
+                pos: from,
+                vel,
+                age: 0,
+            });
+            self.survival.life.mob_arrows_shot += 1;
+            let mut uuid = [0u8; 16];
+            uuid[12..].copy_from_slice(&aid.to_be_bytes());
+            uuid[0] = 0xa8;
+            out.push(wire(
+                State::Play,
+                &S2c::AddEntity {
+                    id: aid,
+                    uuid,
+                    kind: EntityKind::Arrow.id(),
+                    x: from[0],
+                    y: from[1],
+                    z: from[2],
+                    velocity: vel,
+                },
+            )?);
+        }
+        Ok(out)
+    }
+
+    /// The mobs' arrows in flight: a block ends one, the player's box takes `ceil(|v| × 2)` as
+    /// `arrow` (`AbstractArrow.onHitEntity`, less armour; a raised shield stops it).
+    pub(crate) fn tick_mob_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        let mut out = Vec::new();
+        let arrows = std::mem::take(&mut self.survival.life.mob_arrows);
+        let mut kept = Vec::new();
+        for mut a in arrows {
+            let b = [
+                a.pos[0] + a.vel[0],
+                a.pos[1] + a.vel[1],
+                a.pos[2] + a.vel[2],
+            ];
+            let stop = self.arrow_block(a.pos, b);
+            let end = stop.unwrap_or(1.0);
+            let body = physics::aabb(self.pos);
+            let lo = [0, 1, 2].map(|i| body[i] - HIT_MARGIN);
+            let hi = [0, 1, 2].map(|i| body[i + 3] + HIT_MARGIN);
+            let hit = self.health > 0.0 && segment_box(a.pos, b, lo, hi).is_some_and(|t| t <= end);
+            if hit {
+                let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
+                #[allow(clippy::cast_possible_truncation)]
+                let damage = (speed * BASE_DAMAGE).ceil() as f32;
+                if let Some(slot) = self.shield_stops(a.pos) {
+                    out.extend(self.shield_takes(slot, damage)?);
+                } else {
+                    let landed = self.hit_from(damage, "arrow", "death.attack.arrow", a.pos)?;
+                    if !landed.is_empty() {
+                        self.survival.life.mob_arrows_landed += 1;
+                    }
+                    out.extend(landed);
+                }
+            }
+            if hit || stop.is_some() || a.age >= LIFE {
+                out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
+                continue;
+            }
+            a.pos = b;
+            a.vel = [a.vel[0] * DRAG, a.vel[1] * DRAG - GRAVITY, a.vel[2] * DRAG];
+            a.age += 1;
+            out.push(wire(
+                State::Play,
+                &S2c::EntityPositionSync {
+                    id: a.id,
+                    x: a.pos[0],
+                    y: a.pos[1],
+                    z: a.pos[2],
+                },
+            )?);
+            kept.push(a);
+        }
+        self.survival.life.mob_arrows = kept;
+        Ok(out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

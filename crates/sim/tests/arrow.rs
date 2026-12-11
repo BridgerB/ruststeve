@@ -127,3 +127,32 @@ fn a_draw_too_short_looses_nothing() {
     assert_eq!(sim.survival.life.arrows_shot, 0);
     assert_eq!(arrows(&sim), 16);
 }
+
+/// A skeleton 8 blocks off with the player in sight draws, looses and hits the player when a
+/// case replay lets mobs shoot (`Life::mobs_shoot`); a placed one stays quiet otherwise.
+#[test]
+fn a_skeleton_in_sight_shoots_the_player_in_a_case() {
+    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    sim.survival.life.mobs_shoot = true;
+    for _ in 0..400 {
+        tick(&mut sim);
+    }
+    let life = &sim.survival.life;
+    assert!(life.mob_arrows_shot >= 5, "shot {}", life.mob_arrows_shot);
+    assert!(
+        life.mob_arrows_landed >= 1,
+        "landed {}",
+        life.mob_arrows_landed
+    );
+    assert!(sim.health < 20.0, "health {}", sim.health);
+    assert!(life.hurt_by.contains_key("arrow"));
+}
+
+#[test]
+fn a_skeleton_does_not_shoot_unless_the_case_lets_it() {
+    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    for _ in 0..200 {
+        tick(&mut sim);
+    }
+    assert_eq!(sim.survival.life.mob_arrows_shot, 0);
+}
