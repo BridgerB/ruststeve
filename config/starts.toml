@@ -477,3 +477,25 @@ setup = [
   "item replace entity {bot} armor.feet with minecraft:golden_boots",
 ]
 # <<< barter
+
+# A DEVELOPMENT start for the Nether supplies' food stocking (ops for fx-nether #218, Dec 11; never
+# issue evidence, never the frontier). The bot of race 48481289227 lane 5 (`rs-l05-b01`, seed
+# wreck-treasure) as it stood at tick 79200, just before its 26 overworld legs that found no animal:
+# overworld (-155.3, 69, 192.5) on the shore, the iron armour worn, an iron sword, two stone
+# pickaxes, both buckets (one holding water), flint and steel, 14 iron ingots, coal, a table, a
+# furnace, blocks, and NO FOOD (the recording's one cooked chicken is left out). Race it with
+# `-f seed=wreck-treasure -f start=dev-supply -f lanes=8 -f bots=1`. The world is the real seed's,
+# so the animals the real bot never found are as it left them; the plan and memory are fresh, so
+# the walk to the portal and the stocking legs are the bot's own again. The real bot's own state
+# at that tick exists only as the sim case 218-rods-80000 (probe 48750701325): a race snapshot
+# cannot be cut from a recording.
+[[start]]
+name = "dev-supply"
+stage = "gear"
+place = { dimension = "minecraft:overworld", x = -155.5, y = 69, z = 192.5 }
+kit = [["iron_sword", 1], ["stone_pickaxe", 2], ["bucket", 1], ["water_bucket", 1], ["flint_and_steel", 1], ["iron_ingot", 14], ["coal", 8], ["crafting_table", 1], ["furnace", 50], ["chest", 1], ["cobblestone", 63], ["dirt", 52], ["sand", 9], ["gravel", 4], ["arrow", 7], ["bone", 4], ["feather", 3], ["flint", 1]]
+setup = [
+  "item replace entity {bot} armor.head with minecraft:iron_helmet",
+  "item replace entity {bot} armor.chest with minecraft:iron_chestplate",
+  "item replace entity {bot} armor.legs with minecraft:iron_leggings",
+]
