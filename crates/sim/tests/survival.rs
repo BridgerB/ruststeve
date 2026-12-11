@@ -380,7 +380,7 @@ fn a_throw_click_drops_one_or_the_stack_along_the_look() {
 fn the_use_that_breaks_the_pickaxe_still_drops_the_block() {
     let (mut sim, _) = joined();
     let stone = BlockKind::Stone.info().unwrap().default_state;
-    sim.world.set_block(1, 64, 0, stone).unwrap();
+    sim.setblock((1, 64, 0), stone).unwrap();
     sim.survival.slots[36] = Some((ItemKind::StonePickaxe, 1));
     sim.survival.held = 0;
     let max = data::generated::item_props::max_damage(ItemKind::StonePickaxe);
