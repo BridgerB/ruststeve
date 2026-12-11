@@ -1,1 +1,1 @@
-pearls: 0 of 479 succeed
+#213 pearls_6 no progress idle: reading the exact case and blocks probe
