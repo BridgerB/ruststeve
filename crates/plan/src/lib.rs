@@ -2785,6 +2785,23 @@ impl Plan {
                     ..c
                 });
             }
+            // fx-stall (#342): a stairs lays and digs by hand, and every hand-swap and block laid
+            // waits while a window is open (`hotbar_floor`, `hold::toward`). Race 48629294167's
+            // rs-l00-b00 stood on its furnace with the smelt's window (id 10, menu 14) open from
+            // tick 8,860: "a block laid did not show", then 1,200 ticks with the feet still, 46
+            // stairs tasks, NoProgress at 32,860. The place's close (#195), for a stairs.
+            Task::Stairs(_) if w.window.is_some() && w.click.is_none() => {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "stairs: a window left open closed".to_owned(),
+                    format!(
+                        "window {id}, menu {menu}: no block can be laid or swapped with it open"
+                    ),
+                );
+                return Controls::default();
+            }
             Task::Stairs(st) => {
                 let (c, act, status) = st.step(w, tick);
                 self.acts.extend(act);
