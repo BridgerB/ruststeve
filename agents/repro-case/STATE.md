@@ -328,3 +328,5 @@ Probe 48835976906 (#202): sim skeletons shoot (band-l00: 3 shot, 1 landed ~serve
 
 ## HANDOFF (Dec 11, cloud)
 Probe 48837502937 (#204): with the cause fix the sim bot answers arrows as the real one ("under fire ... to cover"), 3 shot / 1 landed, but takes cover and survives: 175-band-l00 Passes alive; 175-arrow-l05b09 stalls at stairs 71900 (its skeleton never has sight). Debug print removed; issue-case-skeleton head 098e82fc; ci.yml #205 requested. pr-skeleton.md written. When #205 is green: ready.txt `2026-12-11 issue-case-skeleton 098e82fc <run id> agents/repro-case/pr-skeleton.md Part of #172`. Next gaps for #175: (a) band-l00 divergence at server 144920 (real walk-to-log vs sim stairs: try radius 8 branch issue-case-radius), (b) late skeleton 734 missing, (c) l05b09 skeleton sight. Table: #175 replays no (0 of 2).
+
+HANDOFF note: skeleton 098e82fc READY (CI 48843340855 green). #175 replays 0 of 2 (next: band-l00 walk-to-log divergence at 144920, late skeleton 734, l05b09 sight). Next from the director's list: (2) late mobs after 144000 / blazes, (4) fortress floor-brick visibility #218.

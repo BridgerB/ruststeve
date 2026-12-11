@@ -5,3 +5,4 @@
 2026-12-11 issue-case-stageby f5d71271 48780245589 agents/repro-case/pr-stageby.md Part of #172
 2026-12-11 issue-case-horizon 72fe07d8 48795432687 agents/repro-case/pr-horizon.md Part of #172
 2026-12-11 issue-case-radius 530d5588 48815531268 agents/repro-case/pr-radius.md Part of #172
+2026-12-11 issue-case-skeleton 098e82fc 48843340855 agents/repro-case/pr-skeleton.md Part of #172
