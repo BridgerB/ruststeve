@@ -1,1 +1,1 @@
-#213 pearls_6 stranded on own bridge: restock spares bridge, far legs; CI requested
+#213 pearls_6 idle: ready (case passes); live paired run on prewall snapshot next

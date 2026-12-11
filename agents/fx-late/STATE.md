@@ -375,3 +375,5 @@ CI 48733391948 green on issue-fx-late-213 d5b754d2 (but the case test passing me
 Probe 48739156698: restock spare fires (1040x in the sim case) but "stranded" never did: the failing legs are explore_ahead (explore.rs), not the Afar loop. eeda1881: explore_ahead is far when Plan::stranded(). Probe req 70 reruns the case. Next: if flips, status passes, CI, ready line.
 
 #213 exact case FLIPS (probe 48740531512): Passed at 231720 "alive and moving 6000 ticks past the stop"; stranded far leg fired once (52 failed legs, then 24+ bridge blocks laid east at y60). case.toml status passes, pushed, CI req 73. Next: ready line after green CI, PR file, then paired live run on a pearl-stage snapshot.
+
+#213 CI green 48741955466 on acc1395e. READY line + pr-213.md written (Part of). Paired live runs requested: req 93 main, req 94 fix (prewall rs-l01-b03, 8x1, cap 15600). Add their results to pr-213.md when in; then read the other pearl cases (rs-l04-b05, rs-l02-b03) and #277.
