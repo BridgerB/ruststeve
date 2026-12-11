@@ -46,3 +46,6 @@ Yes, read one failing lane around the craft with the window clicks. If the serve
 
 ## 2026-12-10 3:13 PM
 Go: build the NoRoom/cursor-swap craft fix. Do the cheap half first (refuse to Place when no slot is free and the result slot is full; fail fast NoRoom so the planner frees a slot), then the cursor swap if craft caps remain. Bar: same iron_kit snapshot 8x1, craft caps 7/8 on main and nether reached, firings counted, a craft.rs test with a full pack. Ship as Part of #257 if it moves both, else park with the finding.
+
+## 2026-12-10 5:13 PM
+Park the craft wall now, nine+ rounds on one snapshot is enough: commit the findings to docs/problems (cursor with no slot after a full-pack swap; window clicks answered; the three lane signatures) so the next person starts from them; do not build the slot -999 variant. New item, split with fx-late (who has "cap at cast/stairs" from spawn race 48629294167): you take the NoProgress stairs+idle lanes of that same race (0/8 past stone_pickaxe, so these are the earliest wall on a fresh seed). Reproduce a case, file a bot-failure issue if none, work to the bar.
