@@ -623,8 +623,17 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     let mut known: std::collections::BTreeSet<i32> =
         folder.world.entities.keys().copied().collect();
     let mut blow: Option<String> = None;
+    // What the recording shows is kept past the stop by the window the case runs: a stall ends
+    // the case `pass_ticks` after the stop, and the fight that went on (a blaze's fireballs
+    // at a spawner, #218) must be there to be played. The stage the bot had at the stop is kept
+    // apart: only a stage above it passes.
+    let horizon = stop + PASS_TICKS;
+    let mut stage_at_stop = None;
     for rec in records {
-        if folder.world.session.server_ticks > stop {
+        if stage_at_stop.is_none() && folder.world.session.server_ticks > stop {
+            stage_at_stop = Some(folder.world.stage_reached);
+        }
+        if folder.world.session.server_ticks > horizon {
             break;
         }
         let Record::Event(e) = rec else {
@@ -745,7 +754,7 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     tracks.retain(|_, t| !t.is_empty());
     Ok((
         out,
-        folder.world.stage_reached,
+        stage_at_stop.unwrap_or(folder.world.stage_reached),
         tracks,
         hurts,
         spawns,
