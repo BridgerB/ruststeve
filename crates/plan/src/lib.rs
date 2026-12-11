@@ -4737,13 +4737,16 @@ impl Plan {
             // #258: only a task begun counts. An idle bot is asked every tick: at dusk (no log walk
             // after dark) the kit's choice was Idle, and 16 idle ticks gave the kit up (race
             // 48571004143: 8 of 8, at "8 counted" 20 ticks earlier), leaving the bot idle to the cap.
-            if self.kit_tick != Some(tick) && !matches!(t, Task::Idle) {
+            if self.kit_tick != Some(tick)
+                && kit_count(matches!(t, Task::Idle), false, None, None) != KitCount::Idle
+            {
                 self.kit_tick = Some(tick);
                 // #258 (race 48513671662: 8 of 8 bots gave the kit up 16 stairs tasks into a
                 // 34-block climb for wood, then idled to the cap): a task that began higher than
                 // any before it is progress, not a failure, and is not counted.
                 let y = w.body.map(|b| path::feet_cell(b.pos).1);
-                if let Some(y) = y.filter(|y| self.kit_top.is_none_or(|t| *y > t)) {
+                let kind = kit_count(false, matches!(t, Task::Stairs(_)), y, self.kit_top);
+                if let (KitCount::Rise, Some(y)) = (kind, y) {
                     self.kit_top = Some(y);
                     self.kit_rises += 1;
                     self.note(
@@ -4754,7 +4757,7 @@ impl Plan {
                             self.kit_tasks, self.kit_rises
                         ),
                     );
-                } else if matches!(t, Task::Stairs(_)) {
+                } else if kind == KitCount::Stairs {
                     // The kit's wood is a climb, and a climb has its own end (the stairs reach
                     // the log or are refused): race 48554212587's bots, still 10 to 16 blocks
                     // below the log at night, gave the kit up on tasks that did not rise
@@ -9378,6 +9381,33 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// table lands within two or three of the feet, and a walk of a few blocks stays in the bot's
 /// own cut.
 const TABLE_AT_HAND: f64 = 6.0;
+/// How a task the Nether kit's choice began counts against `KIT_TASKS` (#258).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitCount {
+    /// No task began (the choice was Idle, asked again every tick): not counted.
+    Idle,
+    /// A task that began higher than any kit task before: a climb getting somewhere, not counted.
+    Rise,
+    /// A stairs task (the kit's wood is a climb, with its own end): not counted.
+    Stairs,
+    /// Any other task begun: counted.
+    Counted,
+}
+
+/// The rule: `idle` the choice was Idle, `stairs` it is a stairs task, `feet_y` the feet cell's
+/// y and `top` the highest y at a counted kit task so far.
+pub fn kit_count(idle: bool, stairs: bool, feet_y: Option<i32>, top: Option<i32>) -> KitCount {
+    if idle {
+        KitCount::Idle
+    } else if feet_y.is_some_and(|y| top.is_none_or(|t| y > t)) {
+        KitCount::Rise
+    } else if stairs {
+        KitCount::Stairs
+    } else {
+        KitCount::Counted
+    }
+}
+
 /// Ticks between an idle bot's "why" notes (#258): a minute of game time, 1,200.
 pub const IDLE_NOTE_TICKS: u64 = 1_200;
 /// Blocks from the eye past which a remembered furnace is left behind for a held one (#324:
