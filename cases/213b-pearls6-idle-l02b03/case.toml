@@ -1,0 +1,279 @@
+format_version = 1
+name = "213b-pearls6-idle-l02b03"
+at = 211200
+event_index = 2547127
+world_ticks = 209247
+tick_seed = 8618331593337262408
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l02-b03.rsr"
+run = "48375769335"
+bot = "rs-l02-b03"
+commit = "cd1beb813bc3ef9a70d0f742d0e2c5da5f401dd9"
+seed = 1712885178277466657
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [-639.8758501803921, 53.0, 239.48805959282882]
+yaw = 0.0
+pitch = 90.0
+health = 20.0
+food = 16
+held = 8
+stage = "forest"
+day_time = 19299
+saturation = 0.0
+exhaustion = 0.0
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "warped_stem"
+count = 5
+
+[[start.inventory]]
+slot = 10
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 11
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 12
+item = "coal"
+count = 5
+
+[[start.inventory]]
+slot = 13
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "feather"
+count = 10
+
+[[start.inventory]]
+slot = 16
+item = "gravel"
+count = 24
+
+[[start.inventory]]
+slot = 17
+item = "nether_brick_fence"
+count = 3
+
+[[start.inventory]]
+slot = 18
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 20
+item = "basalt"
+count = 12
+
+[[start.inventory]]
+slot = 21
+item = "blaze_rod"
+count = 7
+
+[[start.inventory]]
+slot = 22
+item = "wildflowers"
+count = 9
+
+[[start.inventory]]
+slot = 23
+item = "warped_planks"
+count = 3
+
+[[start.inventory]]
+slot = 24
+item = "gray_wool"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "iron_ingot"
+count = 2
+
+[[start.inventory]]
+slot = 30
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 32
+item = "glowstone_dust"
+count = 2
+
+[[start.inventory]]
+slot = 34
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 37
+item = "cooked_mutton"
+count = 2
+
+[[start.inventory]]
+slot = 38
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 39
+item = "white_wool"
+count = 7
+
+[[start.inventory]]
+slot = 40
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "dirt"
+count = 11
+
+[[start.inventory]]
+slot = 44
+item = "nether_bricks"
+count = 40
+
+[[start.inventory]]
+slot = 45
+item = "shield"
+count = 1
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-643.7305609521286, 50.0, 239.37950483018932]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-635.305837296421, 53.0, 239.77222246783845]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-622.5844353456374, 43.0, 244.9906761354737]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-650.5123325894076, 57.0, 220.73994894332571]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-632.2330845001103, 53.0, 260.71287519961936]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [-636.4265701613768, 53.0, 243.36453518455696]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [-638.6856696000187, 37.0, 231.60979200877225]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-637.5823570236147, 56.0, 238.74725950900688]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-635.8427570825489, 53.0, 239.07119709901616]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-619.4132108372409, 47.0, 275.0731467799598]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-669.6001788812073, 41.53584062504456, 246.50219931691322]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-620.6225636638867, 65.0, 235.5012080660508]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-634.6176407118322, 53.0, 235.49531927056717]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-647.4744768442094, 67.0, 208.71390230121537]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-622.6882953008378, 66.0, 258.11634752550447]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-623.5, 67.0, 288.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [-622.49365234375, 67.0, 288.001220703125]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-624.5, 67.0, 288.5]
+
+[expect]
+signature = "pearls_6-no-progress-idle"
+issue = 213
+stop_tick = 213460
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
