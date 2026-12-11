@@ -55,7 +55,7 @@ jobs:
       matrix:
         lane: ${{ fromJSON(needs.lanes.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
@@ -75,7 +75,7 @@ jobs:
           if [ -n "$WALK" ]; then walk=(--walk "$WALK"); fi
           ./target/release/simrace --runs "$RUNS" --first-seed "$((LANE * RUNS))" --lane "$LANE" \
             --cap "$CAP" --run "sim-${{ github.run_id }}" --out "lane-$LANE" "${walk[@]}" | tee "lane-$LANE/simrace.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: simrace-${{ github.run_id }}-lane-${{ matrix.lane }}
@@ -90,13 +90,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: datagen
           save-if: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: simrace-${{ github.run_id }}-lane-*
           path: lanes

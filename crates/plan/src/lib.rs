@@ -869,6 +869,9 @@ pub struct Plan {
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
+    /// When "meal kept: the last food is for a bar under 18" may next be noted (#218).
+    #[serde(default)]
+    pub floor_noted_at: u64,
     /// When "no fight post: hurt, no cover found" may next be noted.
     #[serde(default)]
     pub unposted_at: u64,
@@ -1444,6 +1447,7 @@ impl Plan {
             sealed_blocks: 0,
             sealed_noted: false,
             unhealed_at: 0,
+            floor_noted_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
@@ -3549,6 +3553,22 @@ impl Plan {
         // spawner is awake beside the bot or a shooter sees it: the leave walk is the cure. Race
         // 47511076420's bots ate at food 16 to 17 among three blazes and a second meal cut the
         // walk away at tick 320 (food 17, health 5); 12 of 16 burned to death by the spawner.
+        // #218: the pack's last meals are kept for a food bar under 18 (`heal_eat_floor`).
+        if eat::floor_holds(w, rules) && tick >= self.floor_noted_at {
+            self.floor_noted_at = tick + FAILURE_MEMORY_TICKS;
+            self.note(
+                tick,
+                "meal kept: the last food is for a bar under 18".to_owned(),
+                format!(
+                    "health {:?} under {}, food {:?} already heals, {} points held at the floor {}",
+                    w.player.health,
+                    rules.engage_health,
+                    w.player.food,
+                    eat::food_points(w, rules),
+                    rules.heal_eat_floor
+                ),
+            );
+        }
         let heal_held = running != Some(make::Always::Eat)
             && !eat::hungry(w, rules)
             && eat::eat_to_heal(w, rules)
