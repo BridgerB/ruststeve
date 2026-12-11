@@ -9411,6 +9411,11 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
+    // fx-late (#342): laid round a block under the feet that opens its menu when clicked.
+    let floors = match st.round_opens {
+        0 => floors,
+        n => format!("{floors} ({n} laid round a block that opens)"),
+    };
     let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
