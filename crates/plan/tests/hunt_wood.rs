@@ -549,3 +549,53 @@ fn a_stair_up_swaps_a_floor_block_into_the_hotbar() {
         assert_eq!(st.hotbar_swaps, u32::from(in_pack));
     }
 }
+
+/// fx-stall (#342, lane 7 of race 48629294167): the hunt's own stairs down on a wooden pickaxe of
+/// 54 uses with a table, sticks and cobblestone held. A stone pickaxe is made first, noted.
+fn wooden_worn(damage: i32) -> World {
+    let mut w = held();
+    w.inventory.slots.remove(&41);
+    w.inventory.slots.insert(36, (ItemKind::WoodenPickaxe, 1));
+    w.inventory.wear.insert(
+        36,
+        protocol::slot::Wear {
+            damage: Some(damage),
+            max_damage: Some(59),
+        },
+    );
+    w
+}
+
+#[test]
+fn a_worn_wooden_pickaxe_is_replaced_before_a_descent() {
+    let w = wooden_worn(5);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(
+            "tool reserve: a worn wooden pickaxe, a stone one made first (54 uses left on the wooden pickaxe (under 100)"
+        )),
+        "{all:#?}"
+    );
+    assert_eq!(p.reserve.weak_rounds, 1, "{all:#?}");
+    assert!(p.reserve.picking, "{all:#?}");
+}
+
+/// A stone pickaxe held beside the wooden one, or none makeable, leaves the descent alone.
+#[test]
+fn a_stone_pickaxe_or_no_makings_leave_the_descent_alone() {
+    let mut w = wooden_worn(5);
+    w.inventory.slots.insert(41, (ItemKind::StonePickaxe, 1));
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    assert_eq!(p.reserve.weak_rounds, 0, "{:#?}", notes(&p));
+    let mut w = wooden_worn(5);
+    w.inventory.slots.remove(&40);
+    let mut p = planner();
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    assert_eq!(p.reserve.weak_rounds, 0, "{:#?}", notes(&p));
+}

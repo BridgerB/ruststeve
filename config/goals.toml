@@ -1219,6 +1219,11 @@ retry_ticks = 2400
 # three cells (the hunt's HUNT_DIGS counts its stairs so).
 climb_to = 64
 climb_digs = 3
+# fx-stall (#342, lane 7 of race 48629294167): a wooden pickaxe held alone with fewer than this
+# many uses is replaced by a stone one (131 uses) before a digging task, when it is makeable. The
+# lane dug 42 levels down on a wooden pickaxe of 54 uses with the makings in the pack; the stone
+# pickaxe gives 131, and a wooden one's 59 is under the ~100 a descent's first legs spend.
+weak_uses = 100
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

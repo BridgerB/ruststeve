@@ -24,6 +24,9 @@ pub struct ReserveRules {
     /// the digs a rise costs.
     pub climb_to: i32,
     pub climb_digs: i32,
+    /// fx-stall (#342, lane 7): the uses under which a wooden pickaxe held alone is replaced
+    /// by a stone one before a digging task, when the stone one is makeable.
+    pub weak_uses: i32,
 }
 
 impl Default for ReserveRules {
@@ -33,6 +36,7 @@ impl Default for ReserveRules {
             retry_ticks: 2400,
             climb_to: 64,
             climb_digs: 3,
+            weak_uses: 100,
         }
     }
 }
@@ -78,6 +82,9 @@ pub struct ReserveState {
     pub last_kept: u32,
     #[serde(default)]
     pub last_said: bool,
+    /// fx-stall (#342): rounds begun to replace a worn wooden pickaxe (`Plan::weak_pick`).
+    #[serde(default)]
+    pub weak_rounds: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -120,7 +127,8 @@ impl Plan {
         if let Some(t) = self.climb_reserve(w, &chosen, &rules, tick) {
             return t;
         }
-        if crate::holds_pickaxe(w) {
+        let weak = self.weak_pick(w, &chosen, &rules, tick);
+        if crate::holds_pickaxe(w) && !weak {
             if self.reserve.picking {
                 self.reserve.picking = false;
                 self.reserve.tasks = 0;
@@ -268,6 +276,58 @@ pub fn pick_uses(w: &World) -> i32 {
 }
 
 impl Plan {
+    /// fx-stall (#342, lane 7 of race 48629294167): a digging task chosen in the overworld with
+    /// only wooden pickaxes held, fewer than `weak_uses` uses on them, and a stone pickaxe
+    /// makeable (table, three cobblestone, two sticks' worth of wood held or at hand): the
+    /// reserve's round makes the stone pickaxe first, as with no pickaxe. The lane dug its own
+    /// stairs down from y 19 to y -23 on a wooden pickaxe of 54 uses with a table, 18 sticks and
+    /// cobblestone in the pack (a stone pickaxe made only at y -22, 131 uses against the 261 the
+    /// climb needed), and ended dry on the way up. Noted once a round, counted in
+    /// `reserve.weak_rounds`.
+    pub(crate) fn weak_pick(
+        &mut self,
+        w: &World,
+        chosen: &Task,
+        rules: &ReserveRules,
+        tick: u64,
+    ) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if !overworld || !digs(chosen) {
+            return false;
+        }
+        let picks = data::generated::tags::item_tag("pickaxes").unwrap_or(&[]);
+        let wooden = crate::craft::count(w, data::ItemKind::WoodenPickaxe);
+        let weak = wooden >= 1
+            && pickaxes_any(w) == wooden
+            && pick_uses(w) < rules.weak_uses
+            && !picks.is_empty();
+        // A round that ended with none made waits out its retry, as the no-pickaxe round does.
+        if !weak
+            || (!self.reserve.picking && tick < self.reserve.retry_at)
+            || !self.pickaxe_in_reach(w, tick)
+        {
+            return false;
+        }
+        if !self.reserve.picking {
+            self.reserve.weak_rounds += 1;
+            self.note(
+                tick,
+                "tool reserve: a worn wooden pickaxe, a stone one made first".to_owned(),
+                format!(
+                    "{} uses left on the wooden pickaxe (under {}), before a {} task; {} in the run",
+                    pick_uses(w),
+                    rules.weak_uses,
+                    chosen.name(),
+                    self.reserve.weak_rounds
+                ),
+            );
+        }
+        true
+    }
+
     /// fx-ready (#218): in the Nether, the last pickaxe held (no spare), worn to `LAST_PICK_KEEP`
     /// uses or fewer, with no makings of another
     /// in reach is kept: a blind search tunnel (`explore_tunnel`) is not cut with it, and the
