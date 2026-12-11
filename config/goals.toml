@@ -509,7 +509,7 @@ junk = [
 # health and 30 attack damage (a stone-sword bot kills it in about 100 hits and dies in one or
 # two); main 3cc8fc5b fought one twice in race 46214366003 (pale garden, lane 2, rs-l02-b10 at
 # 44,180 and rs-l02-b11 at 44,320) and both bots died.
-never_fight = ["creeper", "warden"]
+never_fight = ["creeper", "warden", "hoglin"]
 # Mobs that shoot: answered within ranged_radius, closed in on and fought (skeleton arrows were
 # the top killer underground in the iron races: docs/problems/iron-kit.md wall 16).
 # Blazes too (issue 16): they shoot from up to 48, and are closed on and struck the same way.
