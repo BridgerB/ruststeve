@@ -82,3 +82,6 @@ Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exa
 
 ## Dec 11 1:45 AM director
 #342 arm: level, no drop; Part of. Next: #173 only after repro-case lands the armour-equip gap, else take the open water/stall issue with the most bots lost that has a replaying case; #167 is a strategy wall, leave it to fx-late/fx-ready supply work.
+
+## DIRECTOR (Dec 11 2:50 AM): next item
+#342 stays Part of. Take #321 (gear: the cap in walk-to-log), the open gear-stage stall with no owner and an early step every bot passes. Exact case first (replay in the sim; if it passes, send the parity gap to repro-case via ask.txt), then a fix with the paired 8x1 on the same snapshot, firings counted, unit test, brain notes. #173 waits on repro-case's armour-equip gap; #167 is a strategy wall (note only).
