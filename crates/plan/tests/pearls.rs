@@ -922,3 +922,40 @@ fn the_move_distance_grows_with_the_moves_without_a_kill() {
     assert_eq!(pearls::move_dist(3, 24), 72);
     assert_eq!(pearls::move_dist(9, 24), 72);
 }
+
+/// #213: the bridge the bot laid is netherrack over the air, and a restock must not dig it out
+/// from under itself (race 48481289227 lane 1 dug two cells of its own bridge, stood on a line
+/// with gaps of three, and no plain walk lays a bridge: 24,000 ticks of NoPath).
+#[test]
+fn a_restock_leaves_the_bridge_under_the_feet_standing() {
+    let mut w = floor_world(B);
+    // Air everywhere under and beside the feet but a deck of netherrack along x at the floor's
+    // height (y 63), over open air.
+    for x in -6..=22 {
+        for z in -6..=22 {
+            for y in 40..=63 {
+                set(&mut w, [x, y, z], BlockKind::Air);
+            }
+        }
+    }
+    for x in 2..=14 {
+        set(&mut w, [x, 63, 8], BlockKind::Netherrack);
+    }
+    w.look_round();
+    w.inventory.slots.insert(36, (ItemKind::StonePickaxe, 1));
+    w.inventory.slots.insert(37, (ItemKind::WoodenPickaxe, 1));
+    w.inventory.slots.insert(38, (ItemKind::Cobblestone, 5));
+    w.held = 0;
+    let mut p = Plan::with_table(Aim::Race, table());
+    w.ticks = 100;
+    let t = p.restock_task(&w, 100, 5);
+    assert!(t.is_none(), "no deck cell is dug: {:?}", notes(&p));
+    assert_eq!(p.pearls.decks_spared, 1, "{:?}", notes(&p));
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n.contains("floor cells over a drop left standing")),
+        "{:?}",
+        notes(&p)
+    );
+}

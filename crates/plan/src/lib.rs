@@ -188,6 +188,10 @@ pub const FAILURE_MEMORY_TICKS: u64 = 600;
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
 pub const EXPLORE_DISTANCE: i32 = 48;
+/// Explore legs failed in a row from the same feet (`explore_stuck::Stuck`) after which a leg in
+/// the Nether is a far one that may bridge (#213): two, before a full turn of quarters (4) has
+/// tried every way on plain ground.
+pub const STRANDED_LEGS: u32 = 2;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
 /// never a scan of the world).
 pub const SEARCH_COLUMNS: i32 = 8;
@@ -778,6 +782,10 @@ pub struct Plan {
     /// For the batch: walks started, how many failed and why, the longest stall of any walk,
     /// searches' expansions.
     pub walks: u64,
+    /// Explore legs made far (laying a bridge) because the legs from the same feet kept failing
+    /// NoPath (#213), counted for the ledger.
+    #[serde(default)]
+    pub stranded_legs: u32,
     /// Swings sent and swings that took health off a foe, over every fight (issue 16: the case
     /// file wrote 0 for both, so blaze wall 3's "0 swings" was no reading).
     #[serde(default)]
@@ -1391,6 +1399,7 @@ impl Plan {
             heading: 0.0,
             events: Vec::new(),
             walks: 0,
+            stranded_legs: 0,
             swings_sent: 0,
             swings_landed: 0,
             failures: BTreeMap::new(),
@@ -8904,22 +8913,40 @@ impl Plan {
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 continue;
             }
-            let mut walk = Walk::new(
-                target,
-                Goal::Afar {
-                    pos: path::feet_cell(body.pos),
-                    range: d - 4.0,
-                },
-                Arrive::Goal,
-                tick,
-            );
+            let goal = Goal::Afar {
+                pos: path::feet_cell(body.pos),
+                range: d - 4.0,
+            };
+            // #213: legs that fail NoPath from the same feet in the Nether, with blocks held:
+            // the feet are on a floor with gaps (race 48481289227 lane 1 stood on a bridge line
+            // with gaps of three for 24,000 ticks, every plain leg NoPath). A far leg lays a
+            // bridge where it must.
+            let stranded = self.travel.stuck.legs >= STRANDED_LEGS
+                && world::stage::in_nether(w)
+                && path::bridge_blocks(w) >= path::BRIDGE_RESERVE;
+            let mut walk = if stranded {
+                Walk::far_to(target, goal, tick)
+            } else {
+                Walk::new(target, goal, Arrive::Goal, tick)
+            };
             if walk.route_now(w, tick) {
                 self.walks += 1;
                 self.travel.any_legs += 1; // gen-g4
+                if stranded {
+                    self.stranded_legs += 1;
+                }
                 self.note(
                     tick,
                     format!("explore toward {target:?}"),
-                    format!("{why}; any way (no leg ahead on a quarter)"),
+                    if stranded {
+                        format!(
+                            "{why}; stranded: {} legs failed from these feet, a far leg that \
+                             bridges ({} so far)",
+                            self.travel.stuck.legs, self.stranded_legs
+                        )
+                    } else {
+                        format!("{why}; any way (no leg ahead on a quarter)")
+                    },
                 );
                 return Some(Task::Explore(walk));
             }

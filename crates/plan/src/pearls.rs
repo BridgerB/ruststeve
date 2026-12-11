@@ -570,6 +570,9 @@ pub struct PearlState {
     /// The feet's height when the restock began: no dig below it.
     #[serde(default)]
     pub restock_floor: Option<i32>,
+    /// Restock digs refused for a floor cell over a drop (#213), counted for the ledger.
+    #[serde(default)]
+    pub decks_spared: u32,
     /// A pillar out of a hole in hand: the feet cell it began from.
     #[serde(default)]
     pub pillar: Option<[i32; 3]>,
@@ -3056,7 +3059,7 @@ impl Plan {
 
     /// A walk to dig exposed netherrack (or nylium, which drops netherrack to a pickaxe) near the
     /// feet, with a pickaxe above the reserve; `None` with none (noted once a `NOTE_EVERY`).
-    fn restock_task(&mut self, w: &World, tick: u64, filler: i32) -> Option<Task> {
+    pub fn restock_task(&mut self, w: &World, tick: u64, filler: i32) -> Option<Task> {
         let reserve = self
             .table
             .as_ref()
@@ -3135,11 +3138,37 @@ impl Plan {
                         <= RESERVE_TRIP * RESERVE_TRIP
             })
         };
-        let cands: Vec<path::Cell> = crate::exposed_near(w, &kinds)
+        // #213: never a floor cell with nothing under it. The bridge the bot laid over the air
+        // is netherrack too: race 48481289227 lane 1 (rs-l01-b03) dug (132, 60, 151) and
+        // (132, 60, 155) out of its own bridge as "restock", stood on what was left over a gap of
+        // three, and every walk after it failed NoPath (plain walks lay no bridge) for 24,000
+        // ticks.
+        let feet_y = w.body.map_or(0, |b| path::stand_cell(w, b.pos).1);
+        let over_air = |c: &path::Cell| {
+            c.1 < feet_y
+                && w.block_at(world::BlockPos::new(c.0, c.1 - 1, c.2))
+                    .and_then(data::generated::shapes::collision)
+                    != Some(data::types::Collision::Full)
+        };
+        let all: Vec<path::Cell> = crate::exposed_near(w, &kinds)
             .into_iter()
             .filter(|c| c.1 >= floor_y - 1 && !self.refused_now(*c, tick) && near(c))
-            .take(3)
             .collect();
+        let spared = all.iter().filter(|c| over_air(c)).count();
+        if spared > 0 {
+            self.pearls.decks_spared += 1;
+            self.pearl_note(
+                tick,
+                "deck_spared",
+                format!("restock: {spared} floor cells over a drop left standing"),
+                format!(
+                    "a bridge is not netherrack to dig; {} times in all; feet {:?}",
+                    self.pearls.decks_spared,
+                    w.body.map(|b| path::stand_cell(w, b.pos))
+                ),
+            );
+        }
+        let cands: Vec<path::Cell> = all.into_iter().filter(|c| !over_air(c)).take(3).collect();
         for c in cands {
             let mut walk = Walk::to_dig(c, tick);
             if walk.route_now(w, tick) {
