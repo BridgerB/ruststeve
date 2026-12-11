@@ -423,3 +423,25 @@ fn a_shift_click_puts_the_armour_on_its_own_slot() {
     click(&mut sim, i16::try_from(again).unwrap(), 0, 1);
     assert_eq!(stack(&sim, 5), Some((ItemKind::IronHelmet, 1)));
 }
+
+/// The use that breaks a tool still harvests (`ServerPlayerGameMode.destroyBlock` decides the
+/// drops from the stack as it was before `mineBlock` wears it): stone dug with a stone pickaxe
+/// on its last point drops cobblestone, and the pickaxe is gone.
+#[test]
+fn the_use_that_breaks_the_pickaxe_still_drops_the_block() {
+    let (mut sim, _) = joined();
+    let stone = BlockKind::Stone.info().unwrap().default_state;
+    sim.world.set_block(1, 64, 0, stone).unwrap();
+    sim.survival.slots[36] = Some((ItemKind::StonePickaxe, 1));
+    sim.survival.held = 0;
+    let max = data::generated::item_props::max_damage(ItemKind::StonePickaxe);
+    sim.survival.life.tool_wear.insert(36, max - 1);
+    dig(&mut sim, 0, 1);
+    for _ in 0..41 {
+        tick(&mut sim);
+    }
+    assert!(broken(&dig(&mut sim, 2, 2)));
+    assert_eq!(sim.survival.slots[36], None, "the pickaxe broke");
+    let item = sim.survival.items.values().next().copied().unwrap();
+    assert_eq!(item.stack.0, ItemKind::Cobblestone);
+}
