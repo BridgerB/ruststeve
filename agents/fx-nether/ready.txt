@@ -2,3 +2,4 @@
 2026-12-09 8:21 PM issue-nether-lava 71b4e1d0ed6197f914545d734f52f1400dbe8ecc 48456933219 agents/fx-nether/pr-nether-lava.md Closes #328
 2026-12-10 6:13 AM issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Part of #312
 2026-12-10 1:15 PM issue-nether-floor 18132c8c 48631123915 agents/fx-nether/pr-nether-floor.md Part of #312
+2026-12-11 2:11 PM issue-nether-supply 4d1a4cdd 48872041377 agents/fx-nether/pr-nether-supply.md Part of #218
