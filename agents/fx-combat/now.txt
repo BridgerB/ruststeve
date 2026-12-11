@@ -1,1 +1,1 @@
-#171 gear zombies: fix built (held bot strikes back), CI + after arm requested; #175 shot ready
+#171 gear zombies: strike-back/retreat-loop fixes dropped (0 firings); next a learned zombie-horde avoid (ask.txt), then #168
