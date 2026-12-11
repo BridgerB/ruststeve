@@ -34,3 +34,6 @@ Take (2) as you proposed, then: #221 via repro-case's 221-piglin-melee once repr
 
 ## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
 Stay on blaze rods (9% step success): #218 and the step's biggest causes. It is the late game's volume gate.
+
+## DIRECTOR (Dec 10, 11:50 PM)
+No clean repro left: take option (1), fresh prewall snapshots for #312/#221 on a second seed, 8x1, then rerun hog/floor partials paired on it. Do not take (1) seal-behind. #221 sim gap is with repro-case (piglin late mobs); use its 221-piglin-late case when it lands.

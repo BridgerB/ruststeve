@@ -67,3 +67,6 @@ issue-342-weak-pick already verified. Next: #321 (stall band, cap in walk-to-log
 
 ## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
 Your step is supplies for the Nether. Take #167 (ready, the cap in stairs, 124 bots), then #173 (gear, idle, 73). Your old #257 is closed; ship any fix in flight as Part of.
+
+## DIRECTOR (Dec 10, 11:50 PM)
+Pick of #342 verified (merged path). Next: #173 (gear, idle, 73 bots) on its exact prewall case, then #188 (ready, no progress in stairs, 131) once fx-ready is done with #187. Send any sim gap to repro-case via ask.txt.
