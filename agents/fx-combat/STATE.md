@@ -593,3 +593,5 @@ In flight: CI run 48675353912 on issue-175-shun a643cb2e (main merged, nothing n
 (update) CI 48675353912 failed on clippy: assertions_on_constants in my shun_creeper.rs test. Fixed, head 8e300125, CI run 48679597056 (wake armed). Batch 48675332275 still has its own wake.
 
 (update) CI 48679597056 on issue-175-shun 8e300125: GREEN. Only the unrelated-case batch 48675332275 remains (wake armed); then pr-175-shun.md + ready.txt.
+
+HANDOFF (2026-12-11): #175 READY (issue-175-shun 8e300125, CI 48679597056 green, Part of). Badlands noise check done (race 48675332275: stone_pickaxe 3/4, gear 3/4; no harm). Next: #306 if the director wants it; re-sample #168 once #258 lands. Do not open PRs.
