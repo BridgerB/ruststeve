@@ -108,10 +108,37 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --workspace --locked --no-tests=pass
+      # The exact cases run in the `cases` job, four shards in parallel (Dec 11: bot::cases alone took
+      # ~41 minutes on a loaded fleet and hit this job's timeout).
+      - run: cargo nextest run --workspace --locked --no-tests=pass -E 'not (package(bot) and binary(cases))'
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
+  # The exact cases under cases/ (crates/bot/tests/cases.rs), split four ways by CASE_SHARD.
+  cases:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      CASE_SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+          cache-targets: false
+          save-if: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --locked -p bot --test cases --no-capture
+
   worlds:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
@@ -205,7 +232,7 @@ jobs:
   ci-ok:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    needs: [lint, test, worlds, walk]
+    needs: [lint, test, cases, worlds, walk]
     if: always() && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-'))
     steps:
       - run: |
