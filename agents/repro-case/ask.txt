@@ -1,0 +1,1 @@
+parity gap: #322 kofn-rs-l02-b09-48258574611 (run 48258574611 lane 2) passes in the sim: mobs that came into view after the cut (creeper 11089 chasing the bot at 26200-26340, zombies) were absent from the sim; fixing with repro-case on wip-repro-case-latemobs (case.spawns)
