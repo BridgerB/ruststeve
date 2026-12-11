@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use record::{COMMIT, EffectRecord, Record, Recording, check_commit};
 
 /// Flags that take a value (`--at 1200`); the rest (`--force`, `--plan`) stand alone.
-const VALUED: [&str; 15] = [
+const VALUED: [&str; 16] = [
     "--prewall",
     "--decide",
     "--at",
