@@ -1028,6 +1028,9 @@ pub fn run_observed(
     if let Some(s) = m.start.saturation {
         sim.survival.life.saturation = s;
     }
+    // Skeletons loose their own arrows (`Sim::tick_skeletons`), so the recording's arrow hits
+    // are not played as blows on top of them.
+    sim.survival.life.mobs_shoot = true;
     if let Some(a) = m.start.air {
         sim.survival.life.air = a;
     }
@@ -1180,6 +1183,9 @@ pub fn run_observed(
                 }
                 // A mob's blow the recording shows, as the health it cost.
                 while let Some((_, lost, kind)) = blows.next_if(|b| b.0 <= w.ticks) {
+                    if kind.as_str() == "arrow" {
+                        continue;
+                    }
                     out.extend(sim.replay_blow(*lost, kind));
                 }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
