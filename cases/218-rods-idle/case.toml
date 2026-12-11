@@ -1,0 +1,221 @@
+format_version = 1
+name = "218-rods-idle"
+at = 144000
+event_index = 1281439
+world_ticks = 143867
+tick_seed = 7306013766307915880
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l05-b01.rsr"
+run = "48481289227"
+bot = "rs-l05-b01"
+commit = "20870ac5733ddb73810f363106e9636e9a2aefe3"
+seed = 3952425025670379885
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [117.49113865002901, 74.0, 71.28173062876998]
+yaw = 0.0
+pitch = 0.0
+health = 13.439999
+food = 12
+held = 3
+stage = "fortress"
+day_time = 39
+saturation = 0.0
+air = 300
+exhaustion = 0.50499994
+
+[start.dig]
+pos = [117, 73, 72]
+age = 170
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "iron_ingot"
+count = 9
+
+[[start.inventory]]
+slot = 10
+item = "coal"
+count = 9
+
+[[start.inventory]]
+slot = 12
+item = "stick"
+count = 3
+
+[[start.inventory]]
+slot = 13
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 14
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 15
+item = "furnace"
+count = 31
+
+[[start.inventory]]
+slot = 16
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "nether_bricks"
+count = 64
+
+[[start.inventory]]
+slot = 20
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "spruce_sapling"
+count = 1
+
+[[start.inventory]]
+slot = 23
+item = "netherrack"
+count = 55
+
+[[start.inventory]]
+slot = 24
+item = "amethyst_block"
+count = 4
+
+[[start.inventory]]
+slot = 25
+item = "phantom_membrane"
+count = 2
+
+[[start.inventory]]
+slot = 26
+item = "blackstone"
+count = 25
+
+[[start.inventory]]
+slot = 27
+item = "arrow"
+count = 20
+
+[[start.inventory]]
+slot = 28
+item = "sand"
+count = 9
+
+[[start.inventory]]
+slot = 30
+item = "nether_brick_fence"
+count = 2
+
+[[start.inventory]]
+slot = 31
+item = "raw_iron"
+count = 9
+
+[[start.inventory]]
+slot = 32
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "basalt"
+count = 64
+
+[[start.inventory]]
+slot = 37
+item = "shield"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "gravel"
+count = 15
+
+[[start.inventory]]
+slot = 39
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "sandstone"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "gray_wool"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "black_wool"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "sugar_cane"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "cobbled_deepslate"
+count = 53
+
+[[start.inventory]]
+slot = 45
+item = "shield"
+count = 1
+
+[[start.entities]]
+kind = "item"
+pos = [99.51371893020895, 68.0, 80.47516922130265]
+
+[[start.entities]]
+kind = "item"
+pos = [107.125, 74.0, 71.75]
+
+[expect]
+issue = 218
+signature = ""
+stop_tick = 145440
+idle_limit = 24000
+pass_ticks = 6000
+stop_stage = "spawner"
+status = "fails"
