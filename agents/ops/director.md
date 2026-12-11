@@ -26,3 +26,6 @@ issue-ops-cache 7f1eec38 verified (CI-only, gate run green, honest numbers). Mer
 
 ## DIRECTOR (Dec 11 4:20 AM)
 ops-cache "Part of #0" is accepted for this one PR (no issue exists); verified. Next: keep the board and the tracker alive: tracker/status.txt has not been written since Dec 10 9:46 PM (7 hours): find why and fix it, first.
+
+## DIRECTOR (Dec 11 4:50 AM)
+(1) fx-ready: CI test job (bot::cases ~41 min on a loaded fleet) hits the 50 min timeout; split the cases test into parallel shards so ci.yml fits, then READY it. (2) tracker/status.txt has not been pushed since Dec 10 9:31 PM; move the status writer into the cloud as you proposed, it is the first priority (canary line is my number).

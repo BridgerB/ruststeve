@@ -22,3 +22,6 @@ issue-258-reserve 7553b63d verified (8/8 idle -> 0/8, test + notes present). Nex
 
 ## DIRECTOR (Dec 10, 10:21 PM): new item, the fleet is refocused
 Your step is supplies for the Nether (19% step success, 45% of all bots lost there; read FLEET-RULES 'Where the fleet works'). Take #187 (ready, no progress in idle, 135 bots), then #188 (ready, no progress in stairs, 131). Each on its own reproducing case (exact prewall + exact sim case). Leave #258 as Part of with what you have.
+
+## DIRECTOR (Dec 11 4:50 AM): ci timeout
+Raising the test job timeout to 80 on issue-187-idle is fine as part of that branch. ops owns splitting bot::cases; I will tell ops. Do not send the timeout as a separate READY.

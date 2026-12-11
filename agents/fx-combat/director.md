@@ -58,3 +58,6 @@ issue-175-shot e866d22f verified (paired 8 bots, firings 12, test, no drop); mer
 
 ## DIRECTOR (Dec 11 4:20 AM)
 Go on your default: (1) the walk refusal over the danger region in plan walk/lib.rs, then (2) the defend.rs flicker fix. Shun gate as built is accepted (view-based, empty shun set = identical routes). Prove paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Also: ready lines #259-dry and #175-shun/shot are "Part of" and wait for the paired evidence, not yet verified.
+
+## DIRECTOR (Dec 11 4:50 AM): answers
+Shun gate: keep as is (any shunned mob in view of the route; empty set = identical routes), prove on the #237 badlands table snapshot paired 8x1 with firings counted. #175 cave band: build (1) the walk refusal over the danger region first, then (2) the cover/under_fire flicker fix. Replay the exact case before and after; if the sim does not replay it, ask.txt to repro-case.
