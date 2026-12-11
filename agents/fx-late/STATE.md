@@ -377,3 +377,5 @@ Probe 48739156698: restock spare fires (1040x in the sim case) but "stranded" ne
 #213 exact case FLIPS (probe 48740531512): Passed at 231720 "alive and moving 6000 ticks past the stop"; stranded far leg fired once (52 failed legs, then 24+ bridge blocks laid east at y60). case.toml status passes, pushed, CI req 73. Next: ready line after green CI, PR file, then paired live run on a pearl-stage snapshot.
 
 #213 CI green 48741955466 on acc1395e. READY line + pr-213.md written (Part of). Paired live runs requested: req 93 main, req 94 fix (prewall rs-l01-b03, 8x1, cap 15600). Add their results to pr-213.md when in; then read the other pearl cases (rs-l04-b05, rs-l02-b03) and #277.
+
+Director Dec 11 1:45 AM: #213 not verified until the live 8x1 pair (req 93/94 queued) is counted and the other cases (rs-l04-b05 lane 4 of 48481289227, rs-l02-b03 of 48375769335) are read. Downloading lane 4 ledger now; will grep for restock dig of own bridge / floors over a drop.
