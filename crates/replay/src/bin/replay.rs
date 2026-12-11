@@ -28,6 +28,7 @@ const VALUED: [&str; 15] = [
     "--signature",
     "--stop",
     "--idle",
+    "--stage-by",
     "--run",
     "--goal",
     "--goals",
@@ -38,7 +39,7 @@ const VALUED: [&str; 15] = [
 const USAGE: &str = "usage: replay verify <file> [--force] [--plan [--at <ticks>] [--steps <n>] [--goals <toml>]] \
     | replay export <file> \
     | replay case <file> (--at <ticks> --stop <ticks> | --prewall <snapshot dir>) --out <dir> [--name <n>] [--issue <n>] \
-      [--signature <s>] [--idle <ticks>] [--run <id>] [--goal <aim>] [--radius <columns>] [--force]";
+      [--signature <s>] [--idle <ticks>] [--stage-by <tick>] [--run <id>] [--goal <aim>] [--radius <columns>] [--force]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -718,6 +719,7 @@ fn case(
             pass_ticks: bot::case::PASS_TICKS,
             status: bot::case::Status::Fails,
             stop_stage: None,
+            stage_by: number(flags, "--stage-by")?,
         },
         radius,
     };
