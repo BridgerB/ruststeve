@@ -9,3 +9,11 @@ New agent (Dec 11, 2026). Item: the End and the dragon. In the End: 10% step suc
 - Snapshot for relays: race-47431591210/snapshot-end-47431591210-race-47431591210-lane-0.tar.zst (End arrival).
 ## HANDOFF
 In flight: request #196 (race.yml main, 8x1, End-arrival snapshot, cap 60000, minutes 75; #31 failed: cap 84000 needs minutes>=90). When it finishes: read per-bot ledgers, name biggest cause, fix on wip branch, prove before/after.
+
+## Dec 11 turn 3: evidence and fix
+- BEFORE: race 48837477707 (main f812e6b, 8x1 from the End-arrival snapshot, cap 60000): 0/8 crystals done; 5 capped with 3-7 crystals left, 3 died (breath 1, fall.assist 2); dragon at 200 all run (never lands for a blow while crystals stand).
+- Cause: the crystal pillars. Per lane 27-34 climbs begun, ~9 reach the top; 2/3 stopped by a fireball <=64 off, dragon not holding >=40 off, or the perch. Each stop leaves a stub; lane 3 left 8 stubs at one spike [-13,-40] (97 high) and started a new pillar from the ground on another axis each time ("too few blocks" ~180 a lane); end stone mines at ~40 ticks a block but only when the dragon is not landing, so the stock (39 wanted per pillar) refills slowly.
+- Fix (5fd01c2a, branch issue-70-tallest-stub): `chosen_approach` resumes the tallest standing stub, not the first on record; ledger note "spikes: the tallest stub resumed" counts firings. No unit test yet (no builds here): CI is the check.
+- Not done: a threshold change for start/stop of climbs (starts at dragon 41 off, stops at 39 off: no hysteresis) — next candidate if the stub fix is not enough.
+## HANDOFF
+In flight: ci.yml request #211 and AFTER race request #212 (race.yml on issue-70-tallest-stub, same snapshot/params as BEFORE 48837477707). When #212 finishes: compare crystals struck/left, "tallest stub resumed" firings, deaths vs BEFORE. When #211 finishes: fix fmt/clippy/test failures. If the stub fix is not enough, fix climb start/stop hysteresis (spikes.rs CLIMB_NEAR rules). Then write pr-<slug>.md + ready.txt line.
