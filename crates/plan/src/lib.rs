@@ -8921,9 +8921,7 @@ impl Plan {
             // the feet are on a floor with gaps (race 48481289227 lane 1 stood on a bridge line
             // with gaps of three for 24,000 ticks, every plain leg NoPath). A far leg lays a
             // bridge where it must.
-            let stranded = self.travel.stuck.legs >= STRANDED_LEGS
-                && world::stage::in_nether(w)
-                && path::bridge_blocks(w) >= path::BRIDGE_RESERVE;
+            let stranded = self.stranded(w);
             let mut walk = if stranded {
                 Walk::far_to(target, goal, tick)
             } else {

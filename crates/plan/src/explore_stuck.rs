@@ -70,6 +70,14 @@ impl Stuck {
 }
 
 impl Plan {
+    /// #213: the explore legs have failed from the same feet `STRANDED_LEGS` times in the Nether
+    /// with bridge blocks held: the next leg is a far one, which may lay a bridge.
+    pub fn stranded(&self, w: &World) -> bool {
+        self.travel.stuck.legs >= crate::STRANDED_LEGS
+            && world::stage::in_nether(w)
+            && crate::path::bridge_blocks(w) >= crate::path::BRIDGE_RESERVE
+    }
+
     /// An explore leg failed: counted against the progress invariant.
     pub fn explore_leg_failed(&mut self, w: &World) {
         if let Some(b) = w.body {

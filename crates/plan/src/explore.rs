@@ -151,25 +151,38 @@ impl Plan {
             for _ in 0..4 {
                 let dir = quarter(self.heading);
                 let target = ahead_of(feet, dir, d);
-                let mut walk = Walk::new(
-                    target,
-                    Goal::Ahead {
-                        from: feet,
-                        dir,
-                        gain: d - 4,
-                    },
-                    Arrive::Goal,
-                    tick,
-                );
+                let goal = Goal::Ahead {
+                    from: feet,
+                    dir,
+                    gain: d - 4,
+                };
+                let stranded = self.stranded(w);
+                let mut walk = if stranded {
+                    Walk::far_to(target, goal, tick)
+                } else {
+                    Walk::new(target, goal, Arrive::Goal, tick)
+                };
                 if walk.route_now(w, tick) {
                     self.walks += 1;
                     self.travel.ahead_legs += 1;
+                    if stranded {
+                        self.stranded_legs += 1;
+                    }
                     self.note(
                         tick,
                         format!("explore toward {target:?}"),
                         format!(
-                            "{why}; ahead on the quarter {dir:?}, {d} blocks, leg {} ahead and {} any way",
-                            self.travel.ahead_legs, self.travel.any_legs
+                            "{why}; ahead on the quarter {dir:?}, {d} blocks, leg {} ahead and {} any way{}",
+                            self.travel.ahead_legs,
+                            self.travel.any_legs,
+                            if stranded {
+                                format!(
+                                    "; stranded: {} legs failed from these feet, a far leg that bridges ({} so far)",
+                                    self.travel.stuck.legs, self.stranded_legs
+                                )
+                            } else {
+                                String::new()
+                            }
                         ),
                     );
                     return Some(Task::Explore(walk));
