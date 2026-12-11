@@ -1,1 +1,1 @@
-#171 gear zombies: before race requested (request #27, main, exact beached-wreck rs-l05-b08 prewall 8x1, issue's command). Meanwhile #175 batch A 48713062174 (wake armed) then batch B + CI for issue-175-shot.
+#171 gear zombies: before race requested (request #27); #175 shot READY (Part of), then (2) cover flicker
