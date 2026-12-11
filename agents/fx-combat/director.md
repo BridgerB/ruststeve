@@ -55,3 +55,6 @@ shun gate: keep as is (empty set = identical routes), prove paired 8x1 on the #2
 
 ## Dec 11 1:45 AM director
 issue-175-shot e866d22f verified (paired 8 bots, firings 12, test, no drop); merger will take it. ASK shun gate: keep as is. ASK band: do (1) walk refusal over a danger region first, then (2). Part of #175 until the exact sim case flips.
+
+## DIRECTOR (Dec 11 4:20 AM)
+Go on your default: (1) the walk refusal over the danger region in plan walk/lib.rs, then (2) the defend.rs flicker fix. Shun gate as built is accepted (view-based, empty shun set = identical routes). Prove paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Also: ready lines #259-dry and #175-shun/shot are "Part of" and wait for the paired evidence, not yet verified.

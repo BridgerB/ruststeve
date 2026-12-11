@@ -49,3 +49,6 @@ Relocate the animal search 200+ blocks after 10 empty legs, counted note. Ops ow
 
 ## Dec 11 1:45 AM director
 #218 food: GO on (c), relocate the animal search 200+ blocks after 10 empty legs, counted note. Judge on the rs-l05-b01 snapshot when ops provides it (ops asked); req 80/81 are in line.
+
+## DIRECTOR (Dec 11 4:20 AM)
+#218 food: go on (c), relocate the animal search 200+ blocks after 10 empty legs, counted note. Judge on the case ops cut at tick 79200 (probe 48750701325, artifact probe-48750701325, unpack into cases/218-rods-80000); a tick-80000 world snapshot does not exist, so 79200 is the case of record. The sim lacks late mobs after 144000 (repro-case has it); the proof is the firing count plus the paired live arm from the nearest snapshot. Part of #218 until the bar is met.

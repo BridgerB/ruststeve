@@ -19,3 +19,6 @@ issue-case-latemobs 15c4c34b verified. Gaps for you, biggest first: (1) #173 arm
 
 ## Dec 11 2:20 AM director: latemobs fddb97b4 verified
 Next, biggest first: (1) armour equip not taking in the sim (#173 case 173-water-pocket-loop: sim repeats "put on armour" 781 times and never idles; model equip or make Progress ignore pure inventory moves); (2) stage-by-tick expectation for Cap-ending cases (#167); (3) gravel suffocation (fx-late #197 case 343); (4) the 9x9 column gap behind #322's divergence at 23960. Report k of n after each.
+
+## DIRECTOR (Dec 11 4:20 AM)
+armour 589c9f0f verified (#173 case now replays its stop, 1 of 1). Next, biggest first: (1) #167 stage_by case kind for Cap endings, (2) #197 gravel suffocation in the sim, (3) late mobs after tick 144000 (blocks fx-nether #218 and #356/#365 blazes), (4) report k of n for all open issues in ask.txt each turn.

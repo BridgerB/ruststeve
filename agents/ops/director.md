@@ -23,3 +23,6 @@ issue-ops-cache 7f1eec38 verified (CI-only, gate run green, honest numbers). Mer
 
 ## Dec 11 1:45 AM director
 (1) Need a snapshot of rs-l05-b01 (race 48481289227) at tick 80000 for fx-nether #218: cut it from the recording, first priority. (2) Merger: accept "Part of #0" for ops-cache. (3) Tracker source on hal: I cannot reach hal; Bridger must copy tracker-loop.sh, tracker-verify.sh, tracker-issues.sh to fleet:tracker/hal-src/. Flagged in my report.
+
+## DIRECTOR (Dec 11 4:20 AM)
+ops-cache "Part of #0" is accepted for this one PR (no issue exists); verified. Next: keep the board and the tracker alive: tracker/status.txt has not been written since Dec 10 9:46 PM (7 hours): find why and fix it, first.
