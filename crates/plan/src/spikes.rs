@@ -165,7 +165,8 @@ pub const CLOSING_BY: f64 = 1.0;
 /// perches and take-offs (the orchestrator, after race 46071506005: with "over 64" a 30-block
 /// climb, about 360 ticks, almost never saw the dragon far enough for long enough, and 4 climbs
 /// in a lane stopped low, 0 strikes in 5 lanes).
-pub const CLIMB_NEAR: f64 = 40.0;
+// fx-end (Dec 11, director 2:25 PM): 40 -> 30. Race 48858982225: 60 of 128 climb stops were "the dragon not calm" within 40; a paired run judges it (deaths at the spikes before vs after).
+pub const CLIMB_NEAR: f64 = 30.0;
 /// Ticks a repeated note waits before it is written again.
 pub const NOTE_EVERY: u64 = 200;
 /// The dragon's phase is its metadata index 16, an INT (`EnderDragon.DATA_PHASE`, after the
@@ -313,7 +314,8 @@ pub fn open(k: Option<BlockKind>) -> bool {
 
 /// Blocks within which a dragon fireball in flight keeps the bot off its pillars (the strafe
 /// fires from 64, `THREAT_NEAR`).
-pub const FIREBALL_NEAR: f64 = 64.0;
+// fx-end (Dec 11, director 2:25 PM): 64 -> 40. Race 48858982225: 53 of 128 climb stops were a fireball within 64; a paired run judges it.
+pub const FIREBALL_NEAR: f64 = 40.0;
 
 /// The distance to the nearest dragon fireball in flight within `FIREBALL_NEAR`, if any.
 pub fn fireball_near(w: &World, pos: [f64; 3]) -> Option<f64> {
