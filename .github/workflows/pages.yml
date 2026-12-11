@@ -1,0 +1,61 @@
+# The Road and Trends pages (site/), rebuilt every 30 minutes from the insight export
+# (dashboard.json.zst on the insight-latest release) and deployed to GitHub Pages.
+# The browser loads one small precomputed view per filter, never the export.
+name: pages
+
+on:
+  # The runner scheduler (cc-cloud /runs) dispatches this every 30 minutes, through its queue.
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: site/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch the export, merges and running races
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/fetch-data.sh work
+      - name: Build every view
+        run: node scripts/build-data.ts work static/data
+      - name: Build the site
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+        run: pnpm build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/build
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

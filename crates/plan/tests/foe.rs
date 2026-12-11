@@ -357,3 +357,19 @@ fn after_no_way_the_kind_out_of_reach_waits_and_one_in_reach_is_fought() {
     assert_eq!(held, vec![7, 9]);
     assert_eq!(foe(&w, &r, &held), Some((8, EntityKind::Blaze)));
 }
+
+/// #312 (race 48512471783: 2 of 8 bots killed by hoglins, three more hurt by them): a hoglin hits
+/// for about 5 and chases faster than a retreat runs, so it is a never-fought kind like the
+/// creeper: the defend backs away from it within `flee_radius` and never trades blows (the old
+/// `danger_health` of 8 was two zombie hits).
+#[test]
+fn a_hoglin_is_never_fought() {
+    let r = rules();
+    assert!(r.never_fight.contains(&EntityKind::Hoglin));
+    let mut w = standing();
+    w.player.health = Some(20.0);
+    add(&mut w, 9, EntityKind::Hoglin, [5.5, 0.0, 0.5]);
+    let (id, d) = plan::defend::never_fight_near(&w, &r).expect("a hoglin near");
+    assert_eq!(id, 9);
+    assert!(d <= r.flee_radius, "{d}");
+}
