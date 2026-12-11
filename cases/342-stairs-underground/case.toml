@@ -1,0 +1,235 @@
+format_version = 1
+name = "342-stairs-underground"
+at = 7200
+event_index = 78840
+world_ticks = 7245
+tick_seed = 12319628317367636872
+plan_recorded = true
+aim = "portal"
+summon = true
+
+[source]
+recording = "rs-l00-b00.rsr"
+run = "48629294167"
+bot = "rs-l00-b00"
+commit = "fc739ca0cba258f9f707f00394b1d73ed3e29861"
+seed = 15687666086922288587
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-4.709559382223607, 12.0, 70.49999999999442]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 0
+stage = "stone_pickaxe"
+day_time = 7259
+saturation = 5.0
+exhaustion = 2.1040015
+
+[start.dig]
+pos = [-5, 13, 71]
+age = 14
+
+[[start.inventory]]
+slot = 9
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 26
+
+[[start.inventory]]
+slot = 11
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 12
+item = "gravel"
+count = 3
+
+[[start.inventory]]
+slot = 13
+item = "raw_copper"
+count = 11
+
+[[start.inventory]]
+slot = 14
+item = "granite"
+count = 12
+
+[[start.inventory]]
+slot = 15
+item = "dripstone_block"
+count = 5
+
+[[start.inventory]]
+slot = 16
+item = "diorite"
+count = 2
+
+[[start.inventory]]
+slot = 17
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 36
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "cocoa_beans"
+count = 4
+
+[[start.inventory]]
+slot = 38
+item = "dirt"
+count = 20
+
+[[start.inventory]]
+slot = 39
+item = "raw_iron"
+count = 2
+
+[[start.inventory]]
+slot = 40
+item = "andesite"
+count = 32
+
+[[start.inventory]]
+slot = 41
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "wooden_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "cow"
+pos = [-14.0, 70.0, 53.0]
+
+[[start.entities]]
+kind = "cow"
+pos = [-13.0, 70.0, 49.66078738805764]
+
+[[start.entities]]
+kind = "cow"
+pos = [-13.0, 70.0, 48.2112199801062]
+
+[[start.entities]]
+kind = "cow"
+pos = [-11.0, 70.0, 49.0]
+
+[[start.entities]]
+kind = "pig"
+pos = [-22.0, 70.0, 54.0]
+
+[[start.entities]]
+kind = "pig"
+pos = [-19.098878951478994, 70.0, 50.92438211544175]
+
+[[start.entities]]
+kind = "pig"
+pos = [-16.61157522141231, 70.0, 51.7410541590632]
+
+[[start.entities]]
+kind = "pig"
+pos = [-18.07229445549441, 70.0, 51.67023530482291]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [29.30000001192093, 50.0, 74.53357524789813]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-39.542353887634526, 10.0, 61.84957217291901]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-16.866087733708284, 41.0, 114.44170326869941]
+
+[[start.entities]]
+kind = "creeper"
+pos = [50.5, 33.0, 61.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-13.038789368678461, -10.0, 109.45992865712189]
+
+[[start.entities]]
+kind = "bat"
+pos = [48.10338724439527, 2.2877435600881086, 100.36686832437954]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-6.698202949059044, 1.0, 65.50487971050154]
+
+[[start.entities]]
+kind = "bat"
+pos = [49.5, 32.0, 49.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [-36.15397438870236, -19.724180827878843, 88.5672170916114]
+
+[[start.entities]]
+kind = "spider"
+pos = [-32.07806911688505, -8.3125, 38.69986572275673]
+
+[[start.entities]]
+kind = "spider"
+pos = [-34.54166667163372, -15.0, 40.69999998807907]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-26.92500001192093, -12.0, 54.69999998807907]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-33.21987762122785, -29.0, 67.56511489105019]
+
+[[start.entities]]
+kind = "spider"
+pos = [-42.5, -21.0, 92.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-43.5, -21.0, 88.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [23.5, 39.0, 93.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [15.565306207768238, 42.0, 92.78835716869241]
+
+[[start.entities]]
+kind = "enderman"
+pos = [20.748291015625, 39.0, 92.1318359375]
+
+[expect]
+issue = 342
+signature = "stone_pickaxe-no-progress-stairs"
+stop_tick = 32860
+idle_limit = 24000
+pass_ticks = 6000
+status = "passes"

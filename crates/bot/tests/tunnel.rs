@@ -349,6 +349,26 @@ fn bricks_in_a_pocket_under_the_ground_are_unseen_and_unplanned() {
     assert!(!p.met, "{notes:#?}");
 }
 
+/// fx-late (#342): a furnace under the feet opens its menu when clicked, so the cell under the
+/// step is laid from the top of the stone under that cell, not from the furnace's side (race
+/// 48629294167 lane 0: 102 laid blocks did not show).
+#[test]
+fn a_furnace_under_the_feet_is_not_clicked_to_lay_a_stair() {
+    let mut set = filled([1, 1], [63, 63], [0, 0], BlockKind::Air);
+    set.push(((0, 63, 0), BlockKind::Furnace));
+    let w = world_with(&set);
+    assert_eq!(
+        plan::stairs::lays(&w, (0, 64, 0), (1, 65, 0)),
+        vec![((1, 63, 0), (1, 62, 0), 1), ((1, 64, 0), (1, 63, 0), 1)]
+    );
+    // Plain stone under the feet: the side of it, as before.
+    let w = world_with(&filled([1, 1], [63, 63], [0, 0], BlockKind::Air));
+    assert_eq!(
+        plan::stairs::lays(&w, (0, 64, 0), (1, 65, 0)),
+        vec![((1, 63, 0), (0, 63, 0), 5), ((1, 64, 0), (1, 63, 0), 1)]
+    );
+}
+
 /// A stair up with nothing to step onto is laid from held blocks, but only over ground near
 /// under it: on the flat one block, over a pit three deep the cell under the step too, and over
 /// a drop nothing (race 45340444298: stairs laid from a cliff's edge out over a cavern).

@@ -173,6 +173,15 @@ use crate::place::{Place, PlaceStatus};
 use crate::stairs::{Stairs, StairsStatus};
 use crate::walk::{Arrive, TaskStatus, Walk};
 
+/// Stairs near a target whose stairs were cut into water keep dry when the feet are within this
+/// many blocks of it on the plane (issue 259: the log tree's stairs began 3 to 10 blocks apart).
+pub const WATER_CUT_NEAR: i32 = 24;
+
+/// Whether the feet's column `(x, z)` is within `WATER_CUT_NEAR` of a water-cut target.
+fn near_cut(cut: Cell, (fx, fz): (i32, i32)) -> bool {
+    (cut.0 - fx).abs().max((cut.2 - fz).abs()) <= WATER_CUT_NEAR
+}
+
 /// A failed target is refused for this long (clojurecraft's `failure-memory-ms`, 30 s).
 pub const FAILURE_MEMORY_TICKS: u64 = 600;
 /// After this many failures a target is refused for good (`blocked-after`).
@@ -790,6 +799,9 @@ pub struct Plan {
     pub stuck: bool,
     /// Areas refused after a `NoPath`: their centre and until when.
     pub refused_areas: Vec<(Cell, u64)>,
+    /// Targets whose stairs were cut by water (issue 259): later stairs near them keep dry.
+    #[serde(default)]
+    pub water_cuts: Vec<Cell>,
     /// Targets whose walks stopped getting closer (`NoProgress`), cleared on a relocation.
     pub stalled: Vec<Cell>,
     /// Where a `never_fight` mob was fled from, until when, and how far round it work waits.
@@ -827,6 +839,9 @@ pub struct Plan {
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
+    /// When "meal kept: the last food is for a bar under 18" may next be noted (#218).
+    #[serde(default)]
+    pub floor_noted_at: u64,
     /// When "no fight post: hurt, no cover found" may next be noted.
     #[serde(default)]
     pub unposted_at: u64,
@@ -1386,6 +1401,7 @@ impl Plan {
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
+            water_cuts: Vec::new(),
             stalled: Vec::new(),
             dangers: Vec::new(),
             site: None,
@@ -1399,6 +1415,7 @@ impl Plan {
             sealed_blocks: 0,
             sealed_noted: false,
             unhealed_at: 0,
+            floor_noted_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
@@ -3504,6 +3521,22 @@ impl Plan {
         // spawner is awake beside the bot or a shooter sees it: the leave walk is the cure. Race
         // 47511076420's bots ate at food 16 to 17 among three blazes and a second meal cut the
         // walk away at tick 320 (food 17, health 5); 12 of 16 burned to death by the spawner.
+        // #218: the pack's last meals are kept for a food bar under 18 (`heal_eat_floor`).
+        if eat::floor_holds(w, rules) && tick >= self.floor_noted_at {
+            self.floor_noted_at = tick + FAILURE_MEMORY_TICKS;
+            self.note(
+                tick,
+                "meal kept: the last food is for a bar under 18".to_owned(),
+                format!(
+                    "health {:?} under {}, food {:?} already heals, {} points held at the floor {}",
+                    w.player.health,
+                    rules.engage_health,
+                    w.player.food,
+                    eat::food_points(w, rules),
+                    rules.heal_eat_floor
+                ),
+            );
+        }
         let heal_held = running != Some(make::Always::Eat)
             && !eat::hungry(w, rules)
             && eat::eat_to_heal(w, rules)
@@ -3685,6 +3718,7 @@ impl Plan {
                         && let Some((target, _, _)) = self.toward.take()
                     {
                         self.refuse(target, tick);
+                        self.water_cuts.push(target);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
@@ -7629,13 +7663,29 @@ impl Plan {
             ),
             why.to_owned(),
         );
-        Some(Task::Stairs(Box::new(if down {
+        let mut st = if down {
             Stairs::new(dir, tick)
         } else if up {
             Stairs::up(dir, tick)
         } else {
             Stairs::level(dir, tick)
-        })))
+        };
+        // Issue 259 (race 48474552074, 8 of 8 at the cap): stairs toward a log cut into the
+        // aquifer's water beside the shaft, flooded it, and the next log's stairs began in the
+        // same cell. After a water cut within `WATER_CUT_NEAR` of the feet, a staircase keeps
+        // dry: a cut cell beside water turns the heading (`Stairs::dry`).
+        if self.water_cuts.iter().any(|c| near_cut(*c, (fx, fz))) {
+            st.dry = true;
+            self.note(
+                tick,
+                format!("stairs kept dry toward {bank:?}"),
+                format!(
+                    "stairs toward a target within {WATER_CUT_NEAR} of the feet were cut into water; {} cuts so far",
+                    self.water_cuts.len()
+                ),
+            );
+        }
+        Some(Task::Stairs(Box::new(st)))
     }
 
     /// The nearest remembered surface source a walk reaches (issue 14b); none: explore for one.
@@ -9381,6 +9431,11 @@ fn water_turns(st: &Stairs) -> String {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
     };
+    // fx-late (#342): laid round a block under the feet that opens its menu when clicked.
+    let floors = match st.round_opens {
+        0 => floors,
+        n => format!("{floors} ({n} laid round a block that opens)"),
+    };
     let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
@@ -10184,6 +10239,18 @@ mod bank_tests {
         assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
         assert!(p.stalled_area((13, 65, -111), 400));
         assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
+    }
+
+    /// Issue 259: stairs kept dry only near a target whose stairs were cut into water.
+    #[test]
+    fn a_water_cut_keeps_the_stairs_nearby_dry() {
+        assert!(near_cut((-135, 69, 783), (-132, 783)));
+        assert!(near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR, 783)));
+        assert!(!near_cut((-135, 69, 783), (-135 + WATER_CUT_NEAR + 1, 783)));
+        let mut p = Plan::new(Aim::Race);
+        assert!(p.water_cuts.is_empty());
+        p.water_cuts.push((-135, 69, 783));
+        assert!(p.water_cuts.iter().any(|c| near_cut(*c, (-132, 783))));
     }
 
     /// Blaze wall 6: a log 40 blocks over a cave bot's feet, stone over its head, is climbed to.
