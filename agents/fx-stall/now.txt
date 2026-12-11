@@ -1,1 +1,1 @@
-#173 gear: swim-went-nowhere guard done, READY (wip-fx173-swim 01994bdd), next #188
+#188 ready: no progress in stairs (BEFORE on main requested, req 203)
