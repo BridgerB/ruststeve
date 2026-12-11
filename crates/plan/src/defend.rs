@@ -197,6 +197,9 @@ pub struct Defend {
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
+    /// Strikes made from an open shaft or a pillar at a mob that reached the bot (#171).
+    #[serde(default)]
+    pub held_strikes: u32,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
     #[serde(default)]
     pub large_dodges: u32,
@@ -957,6 +960,8 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
 /// their arrows 40 to 120 ticks apart (a skeleton draws for 20 ticks on hard, 40 otherwise, and
 /// misses some), so 200 holds through two misses; it is the iron search's own `hold_clear`.
 pub const UNDER_FIRE_TICKS: u64 = 200;
+/// A melee blow within this many ticks means a mob reached the bot in its hold (#171).
+pub const REACHED_TICKS: u64 = 40;
 
 /// The kinds that shoot arrows from a bow (the jar: `AbstractSkeleton`'s `RangedBowAttackGoal`).
 pub const BOW_SHOOTERS: &[EntityKind] =
@@ -1431,6 +1436,7 @@ impl Defend {
             creeper_ranks: 0,
             trial_from: None, // #168
             trial_turns: 0,   // #168
+            held_strikes: 0,  // #171
             large_dodges: 0,
             // <<< 76
         }
@@ -1800,10 +1806,42 @@ impl Defend {
                 if holding {
                     self.dug_in_ticks += 1;
                 }
+                let open_hold = matches!(
+                    di.phase,
+                    crate::dig_in::Phase::Open | crate::dig_in::Phase::OnPillar
+                );
                 let c = if holding && c.pitch.is_none() {
                     Controls { yaw: toward, ..c }
                 } else {
                     c
+                };
+                // #171: an open shaft or a pillar is held on the premise that no melee mob
+                // reaches the bot; zombies fall into the shaft and climb to a pillar's foot, and
+                // seven of eight bots of one case sat there with 0 swings, 20 to 0 health in 300
+                // to 480 ticks (race 48848470653 lanes 1 and 3). A melee mob that has hit the bot
+                // since the hold began is struck back, a swing at a time, at any health: only one
+                // can reach it there.
+                let act = if act.is_none()
+                    && open_hold
+                    && let Some(body) = w.body
+                    && let Some(foe_at) = w.entities.get(&self.foe).map(|e| e.pos)
+                    && w.hits.iter().any(|h| {
+                        h.damage_type == "mob_attack"
+                            && h.at_tick.saturating_add(REACHED_TICKS) >= tick
+                    }) {
+                    let a = self.retreat_strike(w, &body, middle(foe_at), tick);
+                    if matches!(a, Some(Act::Attack { .. })) {
+                        self.held_strikes += 1;
+                        if self.held_strikes == 1 {
+                            self.notes.push(format!(
+                                "dug in but reached: striking back at {:?} {} (health {:?})",
+                                self.kind, self.foe, w.player.health
+                            ));
+                        }
+                    }
+                    a
+                } else {
+                    act
                 };
                 Some((c, act, DefendStatus::Running))
             }
