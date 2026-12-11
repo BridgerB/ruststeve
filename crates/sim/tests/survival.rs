@@ -372,3 +372,25 @@ fn a_throw_click_drops_one_or_the_stack_along_the_look() {
     counts.sort_unstable();
     assert_eq!(counts, [1, 4]);
 }
+
+/// `Entity.isInWall`: gravel over the eye (fallen on the player, issue 197) suffocates, `in_wall`
+/// damage about every half second of invulnerability; in open air nothing does.
+#[test]
+fn a_full_block_over_the_eye_suffocates_the_player() {
+    let (mut sim, _) = joined();
+    for _ in 0..40 {
+        tick(&mut sim);
+    }
+    assert_eq!(sim.survival.life.in_wall_ticks, 0);
+    let before = sim.health;
+    let gravel = BlockKind::Gravel.info().unwrap().default_state;
+    let (x, z) = (sim.pos[0].floor() as i32, sim.pos[2].floor() as i32);
+    let y = (sim.pos[1] + 1.62).floor() as i32;
+    sim.world.set_block(x, y, z, gravel).unwrap();
+    for _ in 0..60 {
+        tick(&mut sim);
+    }
+    assert!(sim.survival.life.in_wall_ticks >= 50);
+    assert!(sim.health <= before - 3.0, "{} -> {}", before, sim.health);
+    assert!(sim.survival.life.hurt_by.contains_key("in_wall"));
+}

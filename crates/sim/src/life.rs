@@ -538,6 +538,8 @@ pub struct Life {
     pub tool_wear: std::collections::BTreeMap<usize, i32>,
     pub tools_worn: u64,
     pub tools_broken: u64,
+    /// Ticks the player stood with the eye in a full block (`in_wall` damage tried).
+    pub in_wall_ticks: u64,
     /// The tick a bow's draw began (issue 76, `crate::arrow`), until the use key is let go;
     /// the arrows in flight; arrows loosed and the hits they made on mobs.
     pub drawing_since: Option<u64>,
@@ -607,6 +609,7 @@ impl Default for Life {
             tool_wear: std::collections::BTreeMap::new(),
             tools_worn: 0,
             tools_broken: 0,
+            in_wall_ticks: 0,
             drawing_since: None,
             arrows: Vec::new(),
             arrows_shot: 0,
@@ -1718,6 +1721,19 @@ impl Sim {
             }
         } else if self.survival.life.air < MAX_AIR {
             self.survival.life.air = (self.survival.life.air + AIR_REGAIN).min(MAX_AIR);
+        }
+        // In a wall (`Entity.isInWall`, then `LivingEntity.baseTick`: `hurt(inWall, 1)`): a full block
+        // over the eye box (0.8 of the width, a hair high), as gravel or sand that fell on the
+        // player makes. `hurt_player` keeps the invulnerable half, so it lands about every 10 ticks.
+        let half = 0.6 * 0.8 / 2.0;
+        let walled = [eye[0] - half, eye[0] + half].iter().any(|&x| {
+            [eye[2] - half, eye[2] + half]
+                .iter()
+                .any(|&z| self.solid(x.floor() as i32, eye_cell.1, z.floor() as i32) == Some(1.0))
+        });
+        if walled && self.health > 0.0 {
+            self.survival.life.in_wall_ticks += 1;
+            out.extend(self.hurt_player(1.0, "in_wall", "death.attack.inWall")?);
         }
         // Lava, fire blocks, burning.
         let in_water = self.box_touches(&[BlockKind::Water, BlockKind::BubbleColumn]);
