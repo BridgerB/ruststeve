@@ -1,1 +1,1 @@
-#167 ready: the cap in stairs
+#167 ready: the cap in stairs (cut exact case rs-l02-b10, read it; #321 BEFORE race 21 still queued)
