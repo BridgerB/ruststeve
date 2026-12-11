@@ -1,0 +1,290 @@
+format_version = 1
+name = "221-piglin-melee"
+at = 110400
+event_index = 57863
+world_ticks = 110365
+tick_seed = 4284553187556798416
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l02-b00.rsr"
+run = "48666903301"
+bot = "rs-l02-b00"
+commit = "4f3b89becbe87dbd3e1185e7b115b48b1f556431"
+seed = 3582384635402566047
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [-127.6920165590427, 75.0, -133.03767453984918]
+yaw = 93.63099
+pitch = 0.0
+health = 13.6866665
+food = 20
+held = 8
+stage = "nether"
+day_time = 14780
+saturation = 1.6000004
+exhaustion = 1.9499985
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 10
+item = "furnace"
+count = 35
+
+[[start.inventory]]
+slot = 11
+item = "stick"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "crimson_roots"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 15
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 16
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "flint"
+count = 5
+
+[[start.inventory]]
+slot = 19
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 20
+item = "amethyst_block"
+count = 13
+
+[[start.inventory]]
+slot = 22
+item = "raw_iron"
+count = 1
+
+[[start.inventory]]
+slot = 24
+item = "cobbled_deepslate"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "gravel"
+count = 24
+
+[[start.inventory]]
+slot = 26
+item = "quartz"
+count = 6
+
+[[start.inventory]]
+slot = 27
+item = "dripstone_block"
+count = 7
+
+[[start.inventory]]
+slot = 28
+item = "diorite"
+count = 8
+
+[[start.inventory]]
+slot = 29
+item = "tuff"
+count = 26
+
+[[start.inventory]]
+slot = 30
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 31
+item = "netherrack"
+count = 12
+
+[[start.inventory]]
+slot = 36
+item = "lapis_lazuli"
+count = 24
+
+[[start.inventory]]
+slot = 37
+item = "cooked_mutton"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "diorite"
+count = 64
+
+[[start.inventory]]
+slot = 40
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 41
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "nether_wart_block"
+count = 11
+
+[[start.inventory]]
+slot = 43
+item = "cobbled_deepslate"
+count = 64
+
+[[start.inventory]]
+slot = 44
+item = "iron_sword"
+count = 1
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-126.22456309667321, 75.0, -131.13502218310293]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-156.93115234375, 74.0, -138.810546875]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-129.69052751864695, 75.0, -133.14742513418057]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-148.86865234375, 74.0, -132.859375]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-137.7184350943583, 75.0, -142.45898161285515]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-90.51647466551428, 76.0, -166.25841903214976]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-103.56853905303875, 40.0, -129.18015611891468]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-88.00049419797278, 68.0, -159.99609881442927]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-132.88875989088265, 48.0, -166.37751068859947]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-93.60480614796005, 97.0, -162.58402806217134]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-92.48536893256257, 37.0, -143.85807534204253]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-91.96403885082579, 99.0, -168.53094257040007]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [-101.16368158680856, 42.0, -111.24434421702604]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-169.5, 74.0, -142.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-159.79896201996127, 73.0, -136.75173240806487]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-178.2323724371052, 73.0, -152.26548438245263]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-174.372796291466, 76.17683592438698, -129.24593953725284]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-158.8448499736627, 61.0, -177.85024743053143]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [-106.57864643587422, 41.0, -96.70048842599172]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-95.59830528016727, 41.0, -104.54030663216872]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-77.48201986316299, 52.0, -155.80602587971282]
+
+[[start.entities]]
+kind = "piglin"
+pos = [-78.45751953125, 51.0, -159.299072265625]
+
+[expect]
+issue = 221
+signature = "death.attack.mob piglin"
+stop_tick = 112500
+idle_limit = 2100
+pass_ticks = 6000
+status = "fails"
