@@ -1,1 +1,1 @@
-#70 the End: tallest-stub fix on issue-70-tallest-stub, CI + AFTER race requested
+#70 the End: tallest-stub fix measured neutral (0/8 both arms); next: climb stop rules (fireball 64, calm 40)

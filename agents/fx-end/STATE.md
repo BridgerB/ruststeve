@@ -1,19 +1,8 @@
 # STATE fx-end
 
+## Dec 11 turn 4: AFTER result (run 48858982225, 5fd01c2a, same snapshot and params)
+- Crystals left per lane BEFORE 5,10,9,3,6,5,5,7 (48837477707) vs AFTER 4,7,6,10,7,6,10,6; struck 5,1,7,4,5,3 vs 6,3,4,0,3,4,0,4; deaths 3/8 both (all dragon-caused); 0/8 done both. Stub note fired (rate-limited) 200-400 times a lane in 6 of 8 lanes. Result: NEUTRAL, not an improvement. Do not merge 5fd01c2a as a fix; leave the branch.
+- AFTER stops: 128 climb stops vs ~66 tops: 60 "dragon not calm" (within 40), 53 "fireball within 64", 15 perch.
+- Asked the director (ask.txt) whether the stop radii may be shortened.
 ## HANDOFF
-New agent (Dec 11, 2026). Item: the End and the dragon. In the End: 10% step success (43 tries); dragon killed: 0 of 41. Read the cases of the relays that reached the End (race releases, End-stage snapshots), name the biggest cause the dragon is never killed, fix it, prove it on End-stage snapshots before vs after.
-
-## Dec 11 notes (turn 1)
-- Stages: `end` = entered the End; island/crystals_*/dragon_dead/win follow. Real bots reaching `end` since Dec 1: 10; 8 capped there, 2 died to the dragon. Last real End race read: 47431591210 (Dec 4, 9444c5d, 6 bots): every bot died to breath clouds/fireballs ("no dodge cell", "no dodge from ... charge") with 0 dragon hits, dragon at 200 the whole time, 0 crystals struck; the kit was lost on death ("recovery refused", death in the_end) and the bot then walked the overworld again until cap.
-- The frontier already won once (race 46108868213, 9e1cfa0, from a crystals snapshot), so the fight itself works from crystals; the loss is between End arrival and the crystals (island, crystals stage) on current main. Nothing since Dec 7 reached the End.
-- Snapshot for relays: race-47431591210/snapshot-end-47431591210-race-47431591210-lane-0.tar.zst (End arrival).
-## HANDOFF
-In flight: request #196 (race.yml main, 8x1, End-arrival snapshot, cap 60000, minutes 75; #31 failed: cap 84000 needs minutes>=90). When it finishes: read per-bot ledgers, name biggest cause, fix on wip branch, prove before/after.
-
-## Dec 11 turn 3: evidence and fix
-- BEFORE: race 48837477707 (main f812e6b, 8x1 from the End-arrival snapshot, cap 60000): 0/8 crystals done; 5 capped with 3-7 crystals left, 3 died (breath 1, fall.assist 2); dragon at 200 all run (never lands for a blow while crystals stand).
-- Cause: the crystal pillars. Per lane 27-34 climbs begun, ~9 reach the top; 2/3 stopped by a fireball <=64 off, dragon not holding >=40 off, or the perch. Each stop leaves a stub; lane 3 left 8 stubs at one spike [-13,-40] (97 high) and started a new pillar from the ground on another axis each time ("too few blocks" ~180 a lane); end stone mines at ~40 ticks a block but only when the dragon is not landing, so the stock (39 wanted per pillar) refills slowly.
-- Fix (5fd01c2a, branch issue-70-tallest-stub): `chosen_approach` resumes the tallest standing stub, not the first on record; ledger note "spikes: the tallest stub resumed" counts firings. No unit test yet (no builds here): CI is the check.
-- Not done: a threshold change for start/stop of climbs (starts at dragon 41 off, stops at 39 off: no hysteresis) — next candidate if the stub fix is not enough.
-## HANDOFF
-In flight: AFTER race request #212 (CI #211 green: run 48852507204 on 5fd01c2a) (race.yml on issue-70-tallest-stub, same snapshot/params as BEFORE 48837477707). When #212 finishes: compare crystals struck/left, "tallest stub resumed" firings, deaths vs BEFORE. When #211 finishes: fix fmt/clippy/test failures. If the stub fix is not enough, fix climb start/stop hysteresis (spikes.rs CLIMB_NEAR rules). Then write pr-<slug>.md + ready.txt line.
+Nothing in flight. Next: climb stop/start rules in crates/plan/src/spikes.rs (CLIMB_NEAR 40, FIREBALL_NEAR 64): e.g. start a climb only when the dragon's holding-circle phase leaves a window >= the climb's ticks (10 ticks a block), or time-to-impact for fireballs instead of distance. Needs a unit test on a hand-built world and the same 8x1 End snapshot race (race-47431591210/snapshot-end-...lane-0, cap 60000, minutes 75, via run-request). BEFORE to beat: 48837477707.

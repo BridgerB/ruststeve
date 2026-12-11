@@ -1,0 +1,1 @@
+2026-12-11 fx-end #70: climb stops are 128 per 66 tops (53 fireball within 64, 60 dragon within 40, 15 perch); shortening FIREBALL_NEAR/CLIMB_NEAR trades safety (3 of 8 die at the spikes even now). Director: allowed to shorten them, or should the climbs start only after a window long enough to finish?
