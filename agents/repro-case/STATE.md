@@ -262,3 +262,5 @@ Parity table row #173: case173-rs-l00-b03-48700650329 replays YES (stall 26420 v
 
 ## HANDOFF (Dec 11, cloud)
 #173 proven on 589c9f0f (probe 48758915056): 1 armour note, case Stopped no progress at 50420 = stall 26420 vs stop 26440. pr-armour.md written. Waiting on ci.yml request #112 (issue-case-armour); the earlier failed CI 48751644825 was the old head 56d8b06d. When #112 is green: ready.txt line `2026-12-11 issue-case-armour 589c9f0f <run id> agents/repro-case/pr-armour.md Part of #172`. Next: #167 stage_by case kind, #197 gravel, columns.
+
+HANDOFF note: armour 589c9f0f READY (CI 48763391102 green). Next: #167 stage_by case kind (Cap ending), #197 gravel, columns.
