@@ -95,3 +95,10 @@ The fleet runs on cc-cloud (Cloudflare). Each agent is a cc-cloud chat: every me
 - **Reading results.** `gh run view`, `gh api`, `gh release download` into `/workspace/scratch`, and TypeScript scripts run with `node x.ts` for counts. The ruststeve MCP tools are not available here; `gh` does the same.
 - **Never write a secret** (GH_TOKEN, the Claude token, CC_CLOUD_KEY) into any file, commit, PR, issue or comment. The ruststeve repo and this branch are public.
 - **Ending a turn.** Before every turn ends: STATE.md's HANDOFF says what is in flight and what is next; your fleet files are pushed; your code is committed and pushed (a `wip-*` ref is fine). Anything not pushed is lost.
+
+## Every failure is reproduced (Bridger, Dec 11, 2026): binding, overrides anything above
+"Not reproduced", "non-repro", "does not reproduce" and "0/8 on the case" are never a result, never a comment, never a STATE conclusion. A case that does not stop again is a broken capture, and fixing the capture is the work.
+1. **The case of record is the exact sim case**, cut from the failing bot's own recording (`replay case`, with mob parity), because only the sim replays deterministically. The live prewall race (exact, 8 x 1) is the second check: it shows the fix holds on the real server, never whether the failure exists.
+2. **If the exact case does not stop where the bot did**, that is a sim-parity gap: find the first tick where sim and recording diverge (`replay parity`), write it to `agents/repro-case/ask.txt` as `parity gap: #<issue> <case> diverges at tick <t>: <what>`, and fix it with repro-case or take the next issue meanwhile. Never write "not reproduced" anywhere.
+3. **A fix is proven** by the exact case flipping from `fails` to `passes` in CI, plus the live prewall case showing the stop does not happen and nothing else got worse. Closes needs both.
+4. On an issue, comment only a fix's evidence. Status lives in the body hal writes.
