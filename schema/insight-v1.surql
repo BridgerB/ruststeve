@@ -209,6 +209,9 @@ DEFINE FIELD IF NOT EXISTS goal ON leg_try TYPE option<string>;
 -- triage-<id>.toml: `race-<id>/<asset>`, `spawn`, or "" when none was kept.
 DEFINE FIELD IF NOT EXISTS pre_wall ON run TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS stuck_snap ON run TYPE option<string>;
+-- The exact case cut at the prewall tick (ops, Dec 9): `race-<id>/case-<bot>-<id>.tar.zst`, absent when none.
+-- ingest runs this file on every open, so a published store picks the field up by re-definition.
+DEFINE FIELD IF NOT EXISTS exact_case ON run TYPE option<string>;
 -- Phase B's frontier relays (ops, Dec 6): hal's loop resumes each seed's furthest real snapshot
 -- and races on (race-inputs' `frontier`). They file the late-game bot-failure issues; the Road
 -- tells them apart from the wide runs from spawn by this flag.
