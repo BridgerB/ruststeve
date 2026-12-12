@@ -153,3 +153,14 @@ Race 47779157395 lane 1 (f6199cbd, one bot from `typecraft`'s overworld snapshot
 Race 47824376629 (c234d257, `typecraft`'s overworld snapshot): "eye throw 2 (baseline) waits (the drop's column 12 out on the bearing is blocked ...)" in 5 of 6 lanes, 2 to 10 spots a lane. Each spot cost the walk there and `WAY_WAIT` 600 ticks of standing before the next move, though a canopy or a cliff does not go away. Lane 0 stood at 10 spots from tick 15,480 to 21,780, the night came, and throw 2 went at 35,420: 19,900 ticks for one throw of a 60,000 cap. Lanes 1 and 4 lost 3,900 each, lane 3 2,300.
 
 **Fix**: `EyeState::apex_wait` says the due throw waits on its column; the spot then moves after `WAY_WAIT_STILL` 40 ticks, not 600 (a foe or the night still waits 600). `eyes::next_spot` passes over a spot whose own column is already seen blocked from here (`Plan::eyes_spot_blocked`), never the last of the 12. The move's note says the ticks waited and the spots passed over. Test: `a_spot_seen_blocked_is_passed_over`. **Count to read**: "overland throw spot moved" with its waited ticks, and the tick of "eye throw 2 (baseline)".
+
+## fx-eyes, 2026-12-12: the search in the closed loop, and the room entered on a corridor walk
+
+`crates/bot/tests/stronghold_search.rs` runs the planner in lockstep on flat ground with what race 47824376629 had under its fix: a 5 by 5 stone-brick well 2 to 6 past the fix with its top at y 27, a 20-long corridor from its foot, the sim's portal room at the corridor's end; the kit of an overland arrival; seed 19; 9,000 ticks. One synthetic world and one seed: development evidence, not the race.
+
+- Main 09a986f9's code under the test (probe 49003582158): 6 stairs legs to y 29 by tick 1,576, then 8 spiral legs to the end, every one "0 stone bricks seen exposed"; no corridor walk, no room. The race's three searches again.
+- This branch (probe 49005027640): 8 stairs legs through the well's column, "stone bricks seen at (5, 17, 6) on the way down" at 2,104, 6 corridor walks, "portal room found" (11 frames) and "stronghold way kept: 15 marks" at 2,316, then the End kit up the bot's own way (7 walks, 7 old stairs legs) and on the surface at 3,390. Health 20 throughout.
+
+The first two runs of the test (probes 49002524906, 49003582158) reached the room with no "portal room found" and no way kept: six corridor walks take about 200 ticks, the frames came into view in the middle of the last one, and the world's stage said portal_room before the search had another decision (`end_portal_task` is the planner's first call). `Plan::stronghold_arrived`, called where the End kit begins, reads the room and closes the way; `stronghold_room` also looks at every decision once the search has descended, not every `look_every`.
+
+Not fixed, seen in the same runs: after the climb the End kit walks toward `[end_kit]`'s wood points, which are typecraft's coordinates (1,615 off in the test's world).
