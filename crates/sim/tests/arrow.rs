@@ -161,3 +161,56 @@ fn a_skeleton_does_not_shoot_unless_the_case_lets_it() {
     }
     assert_eq!(sim.survival.life.mob_arrows_shot, 0);
 }
+
+/// #168 (rs-l06-b11): a skeleton's line of sight passes over a partial block's top. Its eye
+/// (65.74 at z 8.5) looks at the player's (65.62 at z 0.5): beside the skeleton the line is
+/// above a pointed dripstone's 0.6875, near the player it has sunk under it; a full cube stops
+/// it anywhere.
+#[test]
+fn a_sight_line_passes_over_a_partial_block_and_not_through_it() {
+    let state = |k: data::BlockKind| k.info().unwrap().default_state;
+    let eye = [0.5, 65.74, 8.5];
+    let head = [0.5, 65.62, 0.5];
+    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    assert!(sim.sight(eye, head), "the open line");
+    sim.setblock((0, 65, 7), state(data::BlockKind::PointedDripstone))
+        .unwrap();
+    assert_eq!(sim.sight_stop(eye, head), None, "over the tip's top");
+    sim.setblock((0, 65, 7), state(data::BlockKind::Stone))
+        .unwrap();
+    assert_eq!(sim.sight_stop(eye, head), Some((0, 65, 7)), "a full cube");
+    sim.setblock((0, 65, 7), 0).unwrap();
+    sim.setblock((0, 65, 2), state(data::BlockKind::PointedDripstone))
+        .unwrap();
+    assert_eq!(
+        sim.sight_stop(eye, head),
+        Some((0, 65, 2)),
+        "under the tip's top"
+    );
+}
+
+/// #168 (rs-l06-b11): a skeleton's arrow, loosed 0.1 under its eye and climbing, flies over
+/// the top of a partial block two cells ahead of it (a pointed dripstone, 0.6875) and still
+/// lands; a full cube in that cell ends every arrow.
+#[test]
+fn a_skeletons_arrow_flies_over_a_partial_block_and_not_through_a_cube() {
+    let state = |k: data::BlockKind| k.info().unwrap().default_state;
+    let landed = |block: data::BlockKind| {
+        let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+        sim.survival.life.mobs_shoot = true;
+        sim.setblock((0, 65, 6), state(block)).unwrap();
+        for _ in 0..400 {
+            tick(&mut sim);
+        }
+        let life = &sim.survival.life;
+        (life.mob_arrows_shot, life.mob_arrows_landed)
+    };
+    let (shot, hit) = landed(data::BlockKind::PointedDripstone);
+    assert!(
+        shot >= 5 && hit >= 1,
+        "over the tip: shot {shot}, landed {hit}"
+    );
+    // A cube at eye height hides the player: nothing is shot at all.
+    let (shot, hit) = landed(data::BlockKind::Stone);
+    assert_eq!((shot, hit), (0, 0), "a cube in the way");
+}
