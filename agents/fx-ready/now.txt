@@ -1,1 +1,1 @@
-#188 case 188-table-dig 3,240 s -> 93 s on issue-188-night-scan, CI 529 queued; night pair 483/484, lean gate CI 470 queued; lane7 re-CI after this is in main
+#188 slow case fix READY (issue-188-night-scan, CI 48991249790); next: merge main into lane7 / lean gate / night descent and re-ask CI; night pair 483/484 queued

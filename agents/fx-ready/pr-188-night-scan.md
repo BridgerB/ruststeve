@@ -17,6 +17,6 @@ Evidence (the case alone, one probe each, debug test profile):
 
 The case's outcome is unchanged, so it stays `status = "fails"`: the stop itself (idle under the reserve's climb with no way to wood) is not fixed here.
 
-CI: CI_LINE
+CI: run 48991249790, green on the head c5e2c130 (request 530).
 
 Not verified: no live race (the change is a wait of 20 ticks inside an idle the bot was already in; always-rows such as defend and eat run before the choice and are not delayed). No unit test of its own: the case's seconds are the check. How often live lean bots sit in this state was not counted.

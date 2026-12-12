@@ -666,3 +666,8 @@ WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).
 
 ## HANDOFF (fx-ready, push turn 30)
 Director 8:25 AM: CI for issue-188-night-scan is request 530 now (529 cancelled), first in the queue. ON 530 GREEN, the same turn: fill CI_LINE in pr-188-night-scan.md with the run id, append to ready.txt `2026-12-12 issue-188-night-scan c5e2c130 <run id> agents/fx-ready/pr-188-night-scan.md Part of #188` (numbers 3,240 s -> 93 s are in the PR body), push. The director signs it off at once; then merge main into my other branches and re-ask their CIs.
+
+## HANDOFF (fx-ready, push turn 31: READY issue-188-night-scan)
+CI 530 = run 48991249790 green on c5e2c130 (cases (0) 5 min 24 s; main 41.5 min). ready.txt line appended (Part of #188); pr-188-night-scan.md CI line filled.
+NEXT, once it is merged to main (director signs off at once): merge origin/main into issue-342-lane7, issue-167-lean-gate, issue-167-night-descent (careful: night.rs touched on main by this fix and on night-descent by the day_count fix: different hunks, expect a clean merge; lean-gate's CI 470 is still queued on the pre-fix head: after merging main, ask a new CI and note 470 is superseded), re-ask CIs (merge-ci), READY lines on green (lane7: Part of #167; lean gate: Part of #167).
+WAITING: CI 470, pair 483/484.
