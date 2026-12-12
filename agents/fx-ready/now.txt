@@ -1,1 +1,1 @@
-CAST FIRST (#167): issue-167-cast-first 5e4893bf, probe 584 running tests+cases, then the one AFTER race; night pair 483/484 cancelled (cast_first subsumes the night wait); lane7 CI 543 queued
+CAST FIRST (#167): issue-167-cast-first 4d846f44; the one AFTER race = request 609 (before 48998613657, 5/8); probe 608 = tests + cases; lane7 and lean gate READY
