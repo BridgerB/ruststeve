@@ -656,3 +656,10 @@ ON 528: seconds down to a few minutes and outcome still Stopped (expected Fails)
 
 ## HANDOFF (fx-ready, push turn 28: probe 513 = main's ledger, the cause)
 Probe 513 (run 48984667042, main f8896d83): 3,240 s, 14,599 ticks, Stopped at 90,640 idle (expected Fails). Ledger 7,963 lines, 7,639 of them "tunnel (no exposed Some(CoalOre) in sight, at its depth)" one a tick up to 93,778; "idle: nothing chosen (... chosen before the reserve gate stairs, climbing true ...)" 7; "tool reserve: climb out for wood" 1; "want Coal ... gear-lean". CAUSE: per-tick full re-choice: mine-coal tunnel chosen -> reserve climb swaps to the wood choice -> night wait Idle with no retry -> next tick again. 1ab480cf (retry under climb_reserve) is the fix for exactly that; 528 times it. In the lean races this is also a live stall (idle under the climb all night, ledger flooded): count "tunnel (no exposed" per-tick runs in lean ledgers for the PR body.
+
+## HANDOFF (fx-ready, push turn 29: 188-table-dig 3,240 s -> 93 s)
+Probe 528 (run 48990231257, issue-188-night-scan 1ab480cf): the case in 93 s, 14,599 ticks, Stopped at 90,640 idle (expected Fails: ok), 7 "idle: waiting for retry" notes. Branch head now c5e2c130 (docs/problems/reserve-idle.md, brain tools-and-held-slot.md pinned 1ab480cf). CI req 529 (merge-ci). PR body agents/fx-ready/pr-188-night-scan.md (CI_LINE to fill).
+ON 529 green: fill CI_LINE; ready.txt: `2026-12-12 issue-188-night-scan c5e2c130 <run> agents/fx-ready/pr-188-night-scan.md Part of #188`. Red: read the failed job (if cases (0) is merely slow for another case, say which).
+Probe 527 (stack samples) is moot now; ignore its result.
+THEN: when this is in main, merge main into issue-342-lane7, issue-167-lean-gate (if CI 470 was cut at the cases timeout) and issue-167-night-descent, re-ask their CIs.
+WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).
