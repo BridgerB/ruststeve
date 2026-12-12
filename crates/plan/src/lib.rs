@@ -1010,6 +1010,11 @@ pub struct Plan {
     pub stocked: bool,
     #[serde(default)]
     pub readied: bool,
+    /// fx-ready (#167): the cast-first switch (config/route.toml `cast_first`), on the plan so a
+    /// test of the second stocking can turn it off: with the kit whole on the lean route, no
+    /// second stocking, straight to the descent and the cast.
+    #[serde(default = "cast_first_default")]
+    pub cast_first: bool,
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
@@ -1551,6 +1556,7 @@ impl Plan {
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
+            cast_first: cast_first_default(),
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
@@ -6243,6 +6249,25 @@ impl Plan {
             return Flow::On;
         }
         if !first {
+            // fx-ready (#167, docs/problems/lean-gate.md wall 2): cast first. The kit is whole, so
+            // the descent and the cast begin from where the bot stands: no climb to the open sky,
+            // no meat, logs or bow, no waited night. The always-rows (defend, eat, escape) stay.
+            if self.cast_first && w.lean_route() {
+                self.readied = true;
+                self.note(
+                    tick,
+                    "cast first: no second stocking".to_owned(),
+                    format!(
+                        "the cast's kit is whole at {:?} ({logs} logs, {food} food points, {pieces} pieces of meat held, under the open sky {}): straight to the descent and the cast",
+                        w.body.map(|b| path::feet_cell(b.pos)),
+                        world::stage::open_sky(w)
+                    ),
+                );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "cast first: no second stocking");
+                // <<< 76
+                return Flow::On;
+            }
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
@@ -10574,6 +10599,11 @@ pub fn junk_slot_by(
         return None;
     }
     keep::least_needed(slots, junk, rank)
+}
+
+/// The plan's cast-first default: the compiled switch (config/route.toml).
+pub fn cast_first_default() -> bool {
+    world::stage::ROUTE_CAST_FIRST
 }
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or

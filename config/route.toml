@@ -11,3 +11,11 @@
 # from the iron held (shield row); armour is not made.
 [switch]
 lean = true
+# Cast first (fx-ready, #167, director Dec 12 1:00 PM; docs/problems/lean-gate.md): once the
+# cast's kit is whole (the lean gate passed, a water bucket, a bucket, flint and steel) the race
+# goes straight to the descent and the cast from where the bot stands: no climb to the open sky,
+# no second stocking (30 meat, logs, a bow), no waited night. In lean races 48720736143 and
+# 48752283833 that stocking was 29.6% of the bot-ticks between the kit and the Nether and 50 of
+# the 194 kit holders ended in it; a bot that begins a cast gets in. Holds on the lean route
+# only. false: the second stocking as before.
+cast_first = true
