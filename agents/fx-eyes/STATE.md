@@ -16,7 +16,8 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 | 417 | probe on issue-fx-eyes-search 8b1a1e42 | DONE, run 48958452430: lib stronghold 9/9, overland_stronghold 27/27 pass; red only for clippy on crates/plan/tests/route.rs:64 (main's own, fx-gear's 429 fixes main) |
 | 433 | probe on issue-fx-eyes-search 43b93b32 | DONE green, run 48959191208: clippy clean, lib stronghold 9/9, overland_stronghold 29/29 (both corridor tests pass) |
 | 438 | probe on issue-fx-eyes-search 808b697d | DONE, run 48959905941, red: clippy clean, bot eyes 5/5, plan 1364/1367. The 3 failures are bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter (lean-route kit flows at the start of the game; none touches eyes/stronghold). 443 runs those two binaries on main to settle whose they are |
-| 443 | probe on issue-fx-eyes-search (requested at 69444d8d; runs the head): clippy plan lib, all plan tests, then bow_kit+night on origin/main | queued (proof) |
+| 443 | probe on issue-fx-eyes-search, ran 69444d8d (not the head) | DONE, run 48961342551, red: clippy clean, plan 1364/1367; the same 3 tests (bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter) fail on main 2d920ebd in the same run (69/72): main's, not mine |
+| 446 | probe on issue-fx-eyes-search 5d39361b: all plan tests on the own-way commit | queued (proof) |
 | 444 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48961520246, red only for main's crates/plan/tests/route.rs:64 lint (as expected from --all-targets); results 87/87 pass (the eyes.rsw round trip with way_down), plan lib and results lint clean |
 
 ## Wall 1: finding the stronghold. Cause read from race 47824376629 (Dec 7, c234d257, 6x1, cap 60,000: 6/6 overland, 0/6 stronghold)
@@ -56,8 +57,8 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Silverfish in the room: not started.
 
 ## HANDOFF (Dec 12 03:08 AM)
-- Branch issue-fx-eyes-search @ 5d39361b (main 2d920ebd + 5 commits), pushed. Tested green: fixes 1, 2 (417, 433); fix 3's unit test and the whole plan suite bar 3 lean-route kit tests (438). Untested: 69444d8d, 5d39361b.
-- In flight: 361, 362 (BEFORE races), 443, 444 (probes). Each `[runners] request #N finished` message starts a turn.
+- Branch issue-fx-eyes-search @ 5d39361b (main 2d920ebd + 5 commits), pushed. Tested: through 69444d8d the whole plan suite passes bar 3 tests that fail the same on main (443); 5d39361b has results 87/87 (444) and waits on 446 for the plan suite (kit_down / end_portal are the tests it could move).
+- In flight: 361, 362 (BEFORE races), 446 (probe). Each `[runners] request #N finished` message starts a turn.
 - On 443: if bow_kit/night fail the same on main, they are main's (fx-gear's 429); anything else red is mine: read probe-out/ from the artifact, fix, re-request. kit_down / end_portal tests are the ones the own-way commit could move.
 - AFTER race (stronghold): request only once 361 has started, copying its inputs exactly from its run (race-inputs-<run>.toml on its release); ref issue-fx-eyes-search, priority proof. Not known to this session: 361's revive and minutes. fx-late's Dec 7 races used snapshot race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst.
 - On 361: count per lane the stage reached, "stronghold search at depth", "search leg", "0 stone bricks seen", throw 2's tick; file the wall as a bot-failure issue with its case (title form "Bot stops at <stage>: <reason>"), cut the exact sim case.
