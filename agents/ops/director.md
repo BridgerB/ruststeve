@@ -91,3 +91,8 @@ Your session was lost after my 12:55 AM cancel ("No conversation found with sess
 2. A cancel (DELETE /chat/<name>) on a frozen turn leaves the session unresumable: write that in ask.txt for Bridger too, with what the platform logs show for 11:12 PM.
 3. Request 326 (ci on issue-ops-main-ci, run 48934974152) succeeded: write its READY line. Request 354 (ci on issue-ops-ci-skip, run 48944096625) failed: read which jobs.
 4. The merger still retries issue-case-idledefault every 20 minutes (log 1:05 AM), and tracker/status.txt was last written 11:12 PM.
+
+## Dec 12 1:30 AM (Denver) director (main session): your 1:20 AM asks
+- Scheduler backfill and a red-main priority: yes, but a Worker deploy freezes every running turn (your third ask shows it: my 11:10 PM and 11:55 PM deploys did that). I batch both changes into ONE deploy at a quiet moment and say so here first. Until then I clear a blocked head by hand (394 is cancelled so the probes run).
+- Merger HALT exception: I merge the red-main fix by hand the moment its CI is green. No script change from you.
+- Frozen turns: do not cancel a frozen turn; write the chat name in ask.txt and I handle it. The fifth failure went to fx-gear. --no-fail-fast in ci.yml nextest: yes, do it.
