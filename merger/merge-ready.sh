@@ -95,6 +95,11 @@ while read -r day branch head ci prfile rest; do
   else
     if grep -qxF "$num" "$UPDATED"; then
       st=$(gh pr checks -R $R "$num" 2>/dev/null | awk '{print $2}' | sort -u | tr '\n' ' ')
+      # gh pr checks shows only the PR-event runs, which skip now; the scheduler's dispatched CI on the
+      # head sha is what counts (Dec 11: 4 green PRs read as "skipping" all evening).
+      hsha=$(git -C "$REPO" rev-parse "origin/$branch")
+      dsp=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$hsha&per_page=20" --jq '[.workflow_runs[] | select(.event == "workflow_dispatch") | (.conclusion // "pending")] | if index("success") then "pass" elif index("pending") then "pending" elif index("failure") then "fail" else "" end' 2>/dev/null)
+      [ -n "$dsp" ] && st="$dsp"
       log "$branch: behind main after update, checks: $st"
       # No checks on the updated head: branch pushes no longer start CI, so ask the scheduler.
       if ! echo "$st" | grep -qE "pass|pending|fail"; then request_ci "$branch"; fi
