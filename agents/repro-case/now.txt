@@ -1,1 +1,1 @@
-#167 #186 #168 exact cases replay their stops (probe on wip-case-3stops)
+#188 parity gap (sim passes, real stalled): parity at 43000/44000/44300
