@@ -596,3 +596,9 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - After arm 481 (place 24) will also build the head at its start (4d48c6da): gate + crown descent + night number, all in one arm. BEFORE = 371, run 48949287956.
 - In flight: 480, 487, 481, 392.
 - Director 7:15 AM: 480/487 cannot be cancelled. Take the FIRST of the two that runs (it builds 4d48c6da; confirm head_sha): green -> it is the READY CI, ignore the second. If it is cut ONLY in `cases (0)` at 50 minutes with every other job green: that is main's 188-table-dig, not mine: change nothing, the second request is the re-run. READY still also needs after arm 481 read vs 371.
+
+## HANDOFF (fx-nether, Dec 12, CI green on the head)
+- CI request 480 = run **48995302486**: GREEN on **4d48c6da** (head of issue-218-provision; confirmed head_sha). This is the READY CI. The branch merges clean with main 63aeffc8 (merge-tree). 487 (place 2) is the redundant second run: ignore it.
+- agents/fx-nether/pr-218-provision.md is written as a DRAFT with the before table and the first after arm; it has two markers to fill: the "DRAFT:" line at the top (delete) and "race AFTER2: PENDING" (the per-lane table of 481).
+- READY waits ONLY for after arm 481 (place 22): judge with `node /workspace/scripts/judge-gate.ts <lanes>` after adding "provisions: down off the crown" and "canopy: dig the leaves" to its NOTES; check race-inputs commit = 4d48c6da. Then, if not worse than 371 on its own target: fill the PR file and append to ready.txt: `2026-12-12 issue-218-provision 4d48c6da7e44b400640fe12ce18450eeaaee18c3 48995302486 agents/fx-nether/pr-218-provision.md Part of #218`. Before that, re-check the merge with main is still clean (git merge-tree); if not, merge main, push, new CI, and the line carries the new head and run.
+- In flight: 481, 392, 487 (ignore).
