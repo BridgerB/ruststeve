@@ -1,1 +1,1 @@
-#273 iron_kit: the cap in stairs (nether|cap|stairs wall): BEFORE arm exact prewall rs-l01-b05 8x1
+Nether entry (#312): remembered lava pool at any distance + no surface trip; CI and paired 8x1 (lean iron_kit typecraft) queued; lean default dc5854f8 awaits CI
