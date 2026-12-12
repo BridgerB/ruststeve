@@ -14,6 +14,29 @@ use crate::World;
 /// stood, open bridges in view 180 blocks off (docs/problems/fortress.md wall 1).
 pub const FORTRESS_NEAR: f64 = 6.0;
 
+/// config/route.toml, compiled in (an edit needs a rebuild).
+pub const ROUTE_TOML: &str = include_str!("../../../config/route.toml");
+
+/// The lean-route switch (config/route.toml [switch] `lean`): true and the gear gate is an iron
+/// pickaxe, not the armour and sword. Read at compile time, so a race has an arm of each.
+pub const ROUTE_LEAN: bool = contains(ROUTE_TOML.as_bytes(), b"\nlean = true");
+
+/// `needle` in `hay`, at compile time.
+const fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    let mut i = 0;
+    while i + needle.len() <= hay.len() {
+        let mut j = 0;
+        while j < needle.len() && hay[i + j] == needle[j] {
+            j += 1;
+        }
+        if j == needle.len() {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 /// The nether-brick cells on record in the dimension the bot is in, within `chunks` chunk columns
 /// of the feet, nearest first.
 pub fn bricks_near(w: &World, chunks: i32) -> Vec<(i32, i32, i32)> {
@@ -699,6 +722,8 @@ impl Stage {
                 .is_some_and(|logs| logs.iter().any(|item| w.inventory.count(*item) > 0)),
             Stage::Table => has(ItemKind::CraftingTable, 1),
             Stage::StonePickaxe => has(ItemKind::StonePickaxe, 1),
+            // The lean route (config/route.toml): the gate is the iron pickaxe.
+            Stage::Gear if ROUTE_LEAN => has(ItemKind::IronPickaxe, 1),
             Stage::Gear => [
                 ItemKind::IronHelmet,
                 ItemKind::IronChestplate,
