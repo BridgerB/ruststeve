@@ -527,3 +527,20 @@ Probe 475 (run 48970991508) read in full. Six cuts from sprint 48957518927's arr
 The sim ledger does not print the killing blow's kind; the read "by arrows" is from "under fire: Skeleton 19024 ... an arrow within 200 ticks" and the "shot here" notes with health falling 14, 11, 8, 4 and no melee foe named.
 All four walls now have a stopping case. In flight: CI 468 (issue-case-nether-entry 3096f3dc), CI 469 (issue-case-route; queued by branch, so it should run on 486c55e4: check the run's head sha before writing the READY line; if it ran on 5fae46a8, re-request once).
 Next: on green 468: ready.txt line, full sha, pr-nether-entry.md, Part of #395. On green 469 at 486c55e4: check the cases shards show 186, 218, 168 Stopped/expected Fails, then ready.txt line, pr-route.md, Part of #172.
+
+## HANDOFF (Dec 12 6:05 AM Denver, cloud): director's 5:45 AM order, read without a probe
+Order: a second #168 case whose bot holds the shield kit at the cut (iron pickaxe, 1+ ingot, wood for 6 planks). Read the inventories first. Sources: the sprint release race-48957518927's own case-<bot>-48957518927.tar.zst (case.toml at the last checkpoint before the end), probe 475's cuts, and each bot's .case.txt in batches-48957518927.tar.zst (items gained, notes by kind, hits).
+| bot | death | inventory read at | iron pickaxe | iron ingot | logs or planks | last "walk to log" | note |
+|---|---|---|---|---|---|---|---|
+| rs-l07-b13 | 26,120 | 24,000 | 1 | 4 | 0 (16 sticks, 1 oak_boat, table) | 7,760 | "want planks" 10 times to 20,160, never met |
+| rs-l03-b04 | 50,520 | 48,000 and 49,200 | 0 (2 wooden) | 3 | 0 | (walking for a log when shot) | the case on the branch |
+| rs-l03-b06 | 55,540 | 48,000 | 0 (1 stone, 1 wooden) | 3 | 0 (6 sticks) | 11,080 | |
+| rs-l03-b08 | 50,740 | 48,000 | 1 | 0 | 0 (4 sticks, 2 oak_fence, table) | 33,520 | |
+| rs-l04-b05 | 62,000 | 57,600 | 1 | 3 | 0 | 2,320 | |
+| rs-l06-b11 | 69,400 | 61,200 | 0 (3 stone, 2 wooden) | 1 | 0 (9 sticks, table) | 31,900 | ALREADY HOLDS A SHIELD (crafted 36,880, in the off hand); "shield raised against arrow" 5 times 63,340 to 66,520; then 13 arrow hits 68,200 to 69,400 and dead |
+| rs-l06-b08 | 4,740 | 2,400 | 0 | 0 | 9 birch_log | | table stage, no pickaxe at all |
+RESULT: none of the seven holds the kit. No bot holds a log or a plank at its last checkpoint, and none walked to a log afterwards (last "walk to log" ticks above; b04 was on its way to one when it was shot). Two hold everything but the wood (b13: pickaxe + 4 ingots; b05: pickaxe + 3 ingots). No probe requested: there is no candidate to cut.
+Not read: inventories at cuts earlier than the last checkpoint. A cut early enough to hold wood (before 7,760 for b13, before 2,320 for b05) is 18,000+ ticks before the death and would not reach it.
+Also read on fx-combat's branch (issue-168-shield bd4b1285): the lean shield row needs geared(w) (iron pickaxe) and only acts "where the bot stands"; with no wood it notes "lean shield waits". So on these seven the row can only wait.
+Sim note: crates/bot/src/case.rs skips recorded "arrow" blows (line 1227): the case's arrows are the sim's own skeletons shooting, not played health losses, so a raised shield can change a case's outcome if the sim's arrow honours it (not checked).
+In flight unchanged: CI 468, CI 469 (check 469's head is 486c55e4).

@@ -1,1 +1,1 @@
-walls 4 of 4 have a stopping case (#168: cases/168-arrow-skeleton on issue-case-route 486c55e4); waiting on CI 468 and 469 for the READY lines
+5:45 order read: none of the 7 arrow deaths holds the shield kit (no wood on any), told director; walls 4 of 4 have a case; waiting on CI 468, 469
