@@ -1,0 +1,38 @@
+{
+	"bot": "rs-l00-b01",
+	"race": "48983295016",
+	"seed": "typecraft",
+	"commit": "f8896d83c92fbb790dcba77dc6f841aee5185256",
+	"issue": null,
+	"issueTitle": "",
+	"headline": "A bot that had its portal kit after 11 minutes and never reached the Nether",
+	"story": [
+		"10:42: it crafts the bucket and holds the iron kit. Everything up to here went well.",
+		"The next 49 minutes: 28 of them in the task \"stairs\" (digging its own staircases and tunnels). It ends the hour alive, at full health, underground at y 18, with no portal.",
+		"It breaks five iron pickaxes on the way (20:28, 30:39, 35:58, 41:57, 47:04) and goes back for iron each time.",
+		"From 28:43 it digs its own stairs from the surface (y 64) down toward lava level (y -54); from 35:39 to 46:51 it tunnels there, 47 tunnel tasks, without casting a portal.",
+		"One of 24 bots across the 8 worlds of sprint 48983295016 (Dec 12) that ended this way, \"the cap in stairs\": the most common ending of that sprint."
+	],
+	"jumps": [
+		{
+			"label": "Kit held (10:42)",
+			"tick": 12840
+		},
+		{
+			"label": "First pickaxe breaks (20:28)",
+			"tick": 24500
+		},
+		{
+			"label": "Stairs down begin (28:43)",
+			"tick": 34460
+		},
+		{
+			"label": "Tunnelling (35:39)",
+			"tick": 42780
+		},
+		{
+			"label": "Last five minutes",
+			"tick": 66000
+		}
+	]
+}
