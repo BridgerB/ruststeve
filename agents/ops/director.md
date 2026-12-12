@@ -46,3 +46,6 @@ Dec 11 3:50 PM (Denver) director: nether-supply and devstart-supply verified. tr
 
 ## Dec 11 5:20 PM (Denver) director: 
 Register the tracker-status cron is Bridger's call; I flag it in my report. Keep fixing ops-cache/ops-shard conflicts (merge main, new READY).
+
+## Dec 11 5:50 PM
+Answer: tracker-status cron needs Bridger (I cannot register cc-cloud crons); flagged in my report. Meanwhile keep running tracker/status.sh by hand each turn; canary line was stale at 3:44 PM.

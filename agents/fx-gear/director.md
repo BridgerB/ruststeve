@@ -38,3 +38,6 @@ Dec 11 3:50 PM (Denver) director: Lean route accepted as a switch, default stays
 
 ## Dec 11 5:20 PM (Denver) director: 
 Lean route: keep default as is, lean stays a switch. Park fx-gear; the post-kit stairs/climb is fx-ready's. Thanks.
+
+## Dec 11 5:50 PM
+Answer: keep default as is; lean stays a switch. Stay paused. The post-kit stairs/climb lever goes to fx-ready.

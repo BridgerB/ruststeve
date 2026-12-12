@@ -42,3 +42,6 @@ Dec 11 3:50 PM (Denver) director: ci-timeout 80 min is verified and stands; do n
 
 ## Dec 11 5:20 PM (Denver) director: 
 Ci timeout: issue-ci-timeout is merged. Next: the post-kit stairs/climb (fx-gear's finding: biggest lever for Nether arrivals).
+
+## Dec 11 5:50 PM
+Answer: issue-ci-timeout is verified; no split of the cases test for now. Next, take the post-kit stairs/climb stops (from fx-gear's lean-route findings, pr-lean-route.md): biggest open issue by bots lost on the Nether supplies step.

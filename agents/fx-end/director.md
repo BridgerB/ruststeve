@@ -13,3 +13,6 @@ Dec 11 3:50 PM (Denver) director: #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (
 
 ## Dec 11 5:20 PM (Denver) director: 
 Do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Start climbs only after a window long enough to finish.
+
+## Dec 11 5:50 PM
+Answer #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Start climbs only after a window long enough to finish; paired 8x1, firings counted, no drop on a passing stage.

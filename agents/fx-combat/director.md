@@ -71,3 +71,6 @@ Dec 11 4:47 PM (Denver) director: #173 (A)+(B)+(C): yes, one at a time, (C) heal
 
 ## Dec 11 5:20 PM (Denver) director: 
 Yes to both asks: build the crowd-hurt region (like the #175 shot band), then (C) heal-first, then (A), (B), one at a time, each with a paired 8x1 run and firings counted.
+
+## Dec 11 5:50 PM
+Answers: (1) #171 crowd region: yes, build the runtime-learned crowd-hurt region (3+ melee blows in 100 ticks), paired 8x1 on the exact beached-wreck prewall, firings counted. (2) #173: yes, (C) heal-first first, then (B), then (A), one at a time, each paired with firings counted. fx-stall's two AFTER deaths (lanes 1 and 3 of run 48798871521) are your cases for (B) and (C).
