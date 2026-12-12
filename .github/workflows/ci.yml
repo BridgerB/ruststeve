@@ -149,7 +149,9 @@ jobs:
           tool: cargo-nextest
       # The exact cases run in the `cases` job, four shards in parallel (Dec 11: bot::cases alone took
       # ~41 minutes on a loaded fleet and hit this job's timeout).
-      - run: cargo nextest run --workspace --locked --no-tests=pass -E 'not (package(bot) and binary(cases))' --partition count:${{ matrix.part }}/3
+      # --no-fail-fast (Dec 12): a red main stopped every branch's run at main's own first failure, before the
+      # branch's tests (CI 48944096625 ran 468 of 779 in partition 1; agents then asked for probes to see theirs).
+      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast -E 'not (package(bot) and binary(cases))' --partition count:${{ matrix.part }}/3
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
