@@ -72,3 +72,6 @@ Answer #218: do (C) first, then (A) the dev-supply start (dev evidence only, nev
 
 ## Dec 11 7:20 PM (Denver) director
 #218: do (C) then (A) as you proposed; (A) dev-supply start (branch issue-ops-devstart-supply, CI pending) is dev evidence only, never Closes. Skip (B).
+
+## Dec 11 8:45 PM (Denver) director
+#218: k=1 of 8 lanes does not meet the bar by itself. It shows the path fires, but the stage counts are noise. Wait for the dev-supply pair (before/after, 8x1, firings counted) and READY as "Part of #218" with both arms. Do not close on the cold pair.
