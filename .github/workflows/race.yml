@@ -96,13 +96,35 @@ jobs:
       race_minutes: ${{ steps.m.outputs.race_minutes }}
     steps:
       - uses: actions/checkout@v7
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
+      # One build a commit (Dec 12): every lane used to compile the bot itself (4.7 to 6 minutes
+      # each, race 48815558272: 361 s in lane 0), and publish and relay compiled their tools
+      # again. The release binaries of xtask, bot, results, replay and rcon are built here once
+      # and kept in a cache keyed by the commit; the lanes, publish and relay restore them, and
+      # a later race of the same commit (the other arm, the next sprint) builds nothing.
+      - id: bin
+        uses: actions/cache@v6
+        with:
+          path: race-bin
+          key: race-bin-v1-${{ github.sha }}
+      - if: steps.bin.outputs.cache-hit != 'true'
+        run: rustup show
+      # The release build's dependencies: only main saves (Dec 9: 83 per-branch race caches
+      # filled 8 GB of the 10 GB quota).
+      - if: steps.bin.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           shared-key: race
-          save-if: false
-      - name: Build the seed tools
-        run: cargo build -q --locked --release -p xtask
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the race's binaries (once a commit)
+        if: steps.bin.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          cargo build -q --locked --release -p xtask -p bot -p results -p replay -p rcon
+          mkdir -p race-bin
+          find target/release -maxdepth 1 -type f -executable -exec cp -t race-bin {} +
+          ls -l race-bin
+      - name: The binaries where the steps expect them
+        run: mkdir -p target/release && cp race-bin/* target/release/
 
       # The previous leg's relay-<seed>.toml files (issue 69): each seed's furthest snapshot.
       - name: The previous leg
@@ -206,19 +228,18 @@ jobs:
       - name: Mark the job's start
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
-      - run: rustup show
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
-      # The release build's dependencies, saved once by lane 0 (a cache is saved only when its
-      # key is new) and restored by every later lane of the branch: the old key was the datagen
-      # workflow's debug build, restore only, so every lane built everything.
-      - uses: Swatinem/rust-cache@v2
+      # The race's binaries, built once a commit by the lanes job (Dec 12).
+      - uses: actions/cache/restore@v6
         with:
-          shared-key: race
-          # Only main saves (Dec 9: 83 per-branch race caches filled 8 GB of the 10 GB quota).
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.lane == 0 }}
+          path: race-bin
+          key: race-bin-v1-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: The binaries where the steps expect them
+        run: mkdir -p target/release && cp race-bin/* target/release/
       - id: work
         uses: actions/cache/restore@v6
         with:
@@ -228,6 +249,7 @@ jobs:
       - name: Get the server jar if the cache missed
         run: |
           if [ ! -f "$DATAGEN_WORK/server.jar" ]; then
+            rustup show
             cargo run -q --locked -p datagen -- generate --work "$DATAGEN_WORK" --out "$RUNNER_TEMP/generated"
           fi
 
@@ -238,9 +260,6 @@ jobs:
         with:
           path: ${{ env.DATAGEN_WORK }}
           key: datagen-work-26.1.2-v2
-
-      - name: Build
-        run: cargo build -q --locked --release -p xtask -p bot -p results -p replay -p rcon
 
       - name: Restore the snapshot into the server's world
         if: matrix.snapshot != ''
@@ -599,11 +618,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
+      # The race's binaries, built once a commit by the lanes job (Dec 12).
+      - uses: actions/cache/restore@v6
         with:
-          shared-key: race
-          save-if: false
+          path: race-bin
+          key: race-bin-v1-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: The binaries where the steps expect them
+        run: mkdir -p target/release && cp race-bin/* target/release/
       - uses: actions/download-artifact@v8
         with:
           pattern: race-${{ github.run_id }}-lane-*
@@ -619,13 +641,13 @@ jobs:
           SEED_INPUT: ${{ inputs.seed }}
         run: |
           set -euo pipefail
-          cargo run -q --locked --release -p results -- summary lanes | tee summary.md
+          ./target/release/results summary lanes | tee summary.md
           # The race's own diagnosis: by place, cast failures, note kinds (results::diagnose).
-          cargo run -q --locked --release -p results -- diagnose lanes | tee -a summary.md
+          ./target/release/results diagnose lanes | tee -a summary.md
           # Per seed the game ticks from spawn to each stage, from each snapshot's level.dat
           # (issue 69, results::seeds), and the rows for the insight store (ingest.yml reads
           # seed-rows-*.toml from the release). Best-effort: a failure never costs the summary.
-          if ! cargo run -q --locked --release -p results -- seeds --rows "seed-rows-${{ github.run_id }}.toml" lanes > seeds.md; then
+          if ! ./target/release/results seeds --rows "seed-rows-${{ github.run_id }}.toml" lanes > seeds.md; then
             echo "::warning::results seeds failed; the per-seed table is missing"
             echo "(results seeds failed)" > seeds.md
           fi
@@ -719,32 +741,44 @@ jobs:
           # Exact cases (repro-case, brain/ruststeve/design/incident-to-regression.md): each bot
           # with a prewall snapshot cut from its own recording at the prewall's tick, stopping
           # where it stopped, as case-<bot>-<run>.tar.zst; a fixer copies it into cases/<issue>/.
-          # Bounded, and a failure costs only that case.
+          # Bounded, and a failure costs only that case. Four at a time (Dec 12: one after the
+          # other they were most of this step's 13 minutes on race 48815558272; a runner has 4 cores).
           cases=()
           mkdir -p cases-out
-          if cargo build -q --locked --release -p replay --bin replay; then
+          cut_case() {
+            local d="$1" bot rsr name
+            bot="${d##*/prewall-}"
+            rsr="$(find "$(dirname "$(dirname "$d")")" -name "$bot.rsr" | head -n 1)"
+            if [ -z "$rsr" ]; then echo "::warning::case $bot: no recording"; return 0; fi
+            name="case-$bot-${{ github.run_id }}"
+            if timeout --kill-after=10 600 ./target/release/replay case "$rsr" --prewall "$d" \
+              --run "${{ github.run_id }}" --out "cases-out/$name" --name "$name" > "cases-out/$name.log" 2>&1; then
+              tar --zstd -C cases-out -cf "$name.tar.zst" "$name"
+              tail -n 2 "cases-out/$name.log"
+            else
+              echo "::warning::case $bot: $(tail -n 1 "cases-out/$name.log")"
+            fi
+            return 0
+          }
+          if [ -x target/release/replay ]; then
+            from="$(date +%s)"
             for d in lanes/*/snapshots/prewall-*; do
               [ -f "$d/snap.toml" ] || continue
-              bot="${d##*/prewall-}"
-              rsr="$(find "$(dirname "$(dirname "$d")")" -name "$bot.rsr" | head -n 1)"
-              if [ -z "$rsr" ]; then echo "::warning::case $bot: no recording"; continue; fi
-              name="case-$bot-${{ github.run_id }}"
-              if timeout --kill-after=10 600 ./target/release/replay case "$rsr" --prewall "$d" \
-                --run "${{ github.run_id }}" --out "cases-out/$name" --name "$name" > "cases-out/$name.log" 2>&1; then
-                tar --zstd -C cases-out -cf "$name.tar.zst" "$name"
-                cases+=("$name.tar.zst")
-                tail -n 2 "cases-out/$name.log"
-              else
-                echo "::warning::case $bot: $(tail -n 1 "cases-out/$name.log")"
-              fi
+              while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n || true; done
+              cut_case "$d" &
             done
+            wait
+            for f in case-*.tar.zst; do
+              if [ -f "$f" ]; then cases+=("$f"); fi
+            done
+            echo "exact cases cut in $(( $(date +%s) - from )) s"
           else
-            echo "::warning::replay did not build; no exact cases for this race"
+            echo "::warning::no replay binary; no exact cases for this race"
           fi
           echo "exact cases: ${#cases[@]}"
           if [ "${#cases[@]}" -gt 0 ]; then printf '%s\n' "${cases[@]}" >> snapshot-assets.txt; fi
           triage=()
-          if cargo run -q --locked --release -p results -- triage --run "${{ github.run_id }}" --lanes lanes.toml \
+          if ./target/release/results triage --run "${{ github.run_id }}" --lanes lanes.toml \
             --assets snapshot-assets.txt --out "triage-${{ github.run_id }}.toml" lanes >> summary.md; then
             triage=("triage-${{ github.run_id }}.toml")
           else
@@ -830,13 +864,14 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v7
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
+      # The race's binaries, built once a commit by the lanes job (Dec 12).
+      - uses: actions/cache/restore@v6
         with:
-          shared-key: race
-          save-if: false
-      - name: Build the seed tools
-        run: cargo build -q --locked --release -p xtask
+          path: race-bin
+          key: race-bin-v1-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: The binaries where the steps expect them
+        run: mkdir -p target/release && cp race-bin/* target/release/
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
@@ -920,9 +955,14 @@ jobs:
             -f leg="$NEXT" -f relay_from="race-${{ github.run_id }}" -f frontier="$FRONTIER"
           echo "dispatched leg $NEXT on $REF from race-${{ github.run_id }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The insight store: add this race to the published store (ingest.yml).
+  # The insight store: add this race to the published store (ingest.yml). A lane that failed
+  # (a bot lost to the harness) fails the run but publish still releases the batches, and a job
+  # whose needs include a failure is skipped unless it says always(): the Dec 11 scoreboard
+  # (48815558272) published and its insight job was skipped, so it reached the page only when a
+  # later race's insight job walked the releases.
   insight:
     needs: publish
+    if: always() && needs.publish.result == 'success'
     permissions:
       contents: write
     uses: ./.github/workflows/ingest.yml
