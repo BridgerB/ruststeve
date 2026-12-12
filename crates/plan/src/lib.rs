@@ -1044,6 +1044,10 @@ pub struct Plan {
     pub line_away_over: bool,
     #[serde(default)]
     pub line_aways: u64,
+    /// The pockets tunnelled away from and where their shooters stood, with the tick: targets
+    /// near them on the plane are refused (`line_break::ground_refuses`).
+    #[serde(default)]
+    pub line_grounds: Vec<(Cell, u64)>,
     #[serde(default)]
     pub line_move: Option<Controls>,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
@@ -1604,6 +1608,7 @@ impl Plan {
             line_away_tries: 0,
             line_away_over: false,
             line_aways: 0,
+            line_grounds: Vec::new(),
             line_move: None,
             stocked: false,
             readied: false,
@@ -4582,6 +4587,7 @@ impl Plan {
         };
         self.refused.get(&c).is_some_and(|(until, _)| tick < *until)
             || crate::shot::crowd_refuses(&self.crowd_cells, c, tick)
+            || line_break::ground_refuses(&self.line_grounds, c, tick)
             || self.dangers.iter().any(|(centre, until, r)| {
                 tick < *until && {
                     let (dx, dy, dz) = (

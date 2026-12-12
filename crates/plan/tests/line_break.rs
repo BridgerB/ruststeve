@@ -235,6 +235,20 @@ fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
         line_break::away_target((0, 20, 0), [6.5, 20.0, 0.5]),
         (-24, 20, 0)
     );
+    // A ground tunnelled away from refuses targets near it on the plane at any height, while
+    // it is remembered.
+    let grounds = [((150, 74, -49), 1_000)];
+    assert!(line_break::ground_refuses(&grounds, (150, 111, -46), 2_000));
+    assert!(!line_break::ground_refuses(
+        &grounds,
+        (150, 111, -20),
+        2_000
+    ));
+    assert!(!line_break::ground_refuses(
+        &grounds,
+        (150, 111, -46),
+        8_000
+    ));
     // With an open cell two off to the south, that side.
     carve(&mut w, (0, 20, 2));
     assert_eq!(
