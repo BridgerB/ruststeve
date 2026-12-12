@@ -460,7 +460,7 @@ Branch issue-fx-late-hunt 24bcf381 (worktree /workspace/wt/hunt, from main 2d920
 - Tests written (NOT yet run: no builds in the box): sim (never hit 3 up; 7 strikes kill), plan rows on a hand-built world (4 tests), bot closed loop 3 seeds (perch, provoke, kill, no hit, no burrow). Burrow tests keep the burrow (table with active_hunt off). docs/problems/pearls-hunt.md wall 6, brain pearl-hunt note.
 - Known limits: an angry one never in reach holds the bot on the perch; angered on the ground gets the old pocket; a perch only on open floor (8 cells round open, 5 over).
 
-## HANDOFF (fx-late, Dec 12 ~3 AM Denver, cloud) 12 ENDER PEARLS: the active hunt
+## HANDOFF (fx-late, Dec 12 1:30 AM Denver, cloud) 12 ENDER PEARLS: the active hunt
 IN FLIGHT:
 - req 419: probe.yml on issue-fx-late-hunt 24bcf381 (clippy plan/sim/bot + cargo test sim pearls, plan pearls, bot pearls+burrow). I am messaged when it ends. Read probe-out/{clippy,sim,plan,bot}.log (gh run download <id> into /workspace/scratch). The code has never been compiled: expect compile or clippy errors first; fix in /workspace/wt/hunt, cargo fmt --all, commit, push, new probe.
 - req 356: race.yml main, wreck-treasure, 8x1, snapshot-forest of 48481289227 lane 4, cap 184960: this is the BEFORE arm of the pair. Still queued (do not re-request).
