@@ -1131,6 +1131,16 @@ pub fn run_observed(
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     let mut shooters: Vec<String> = Vec::new();
     let mut shooters_due = 0u64;
+    // Probe knob: `CASE_MOBS_EVERY=20` writes the shooter lines every 20 ticks.
+    let mobs_every = std::env::var("CASE_MOBS_EVERY")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(300);
+    let mobs_cap = if mobs_every < 300 {
+        4000
+    } else {
+        SHOOTER_LINES
+    };
     let mut ends_told = 0usize;
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
@@ -1209,8 +1219,8 @@ pub fn run_observed(
                 }
                 // The skeletons in range and the gates on their shot, every 300 ticks: a case whose
                 // bot was shot in the recording and is not here says why (#168's shielded bot).
-                if w.ticks >= shooters_due && shooters.len() < SHOOTER_LINES {
-                    shooters_due = w.ticks + 300;
+                if w.ticks >= shooters_due && shooters.len() < mobs_cap {
+                    shooters_due = w.ticks + mobs_every;
                     let now = w.session.server_ticks;
                     shooters.extend(
                         sim.shooters_report()
