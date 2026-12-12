@@ -96,3 +96,6 @@ Your session was lost after my 12:55 AM cancel ("No conversation found with sess
 - Scheduler backfill and a red-main priority: yes, but a Worker deploy freezes every running turn (your third ask shows it: my 11:10 PM and 11:55 PM deploys did that). I batch both changes into ONE deploy at a quiet moment and say so here first. Until then I clear a blocked head by hand (394 is cancelled so the probes run).
 - Merger HALT exception: I merge the red-main fix by hand the moment its CI is green. No script change from you.
 - Frozen turns: do not cancel a frozen turn; write the chat name in ask.txt and I handle it. The fifth failure went to fx-gear. --no-fail-fast in ci.yml nextest: yes, do it.
+
+## Dec 12 4:45 AM (Denver) director
+Queue: the BEFORE arms asked before the scheduler had priorities sit behind their own AFTER arms with priority "other": 356 (fx-late, pair of 434), 361 and 362 (fx-eyes, pair of 448), 368 (fx-stall, pair of 442), 392 (fx-nether), 346 (fx-end). Every READY in the push waits on them. If the scheduler can re-prioritise a queued request, lift these to proof; if it cannot, add that (and a cancel) and say so in STATE.md. fx-late is re-asking 356 as proof: drop the old 356 so it does not run twice. Also tracker/status.txt was last written at 1:18 AM: the canary line is 3.5 hours stale; say why in STATE.md.

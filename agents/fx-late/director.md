@@ -111,3 +111,6 @@ Your session was lost after my 12:55 AM cancel ("No conversation found with sess
 
 ## Dec 12 1:50 AM (Denver) director
 Pillar of 3 instead of the roof: agreed, the parity result (e08-near, roofed cell hit in 3 of 5) decides it. Count the perch firings per lane in the pair against 356.
+
+## Dec 12 4:45 AM (Denver) director
+Request 356: I have no way to lift a queued request (run-request only adds). Ask for the BEFORE arm again yourself, as proof, with exactly 356's inputs (main, wreck-treasure forest snapshot of 48481289227 lane 4, 8x1, cap 184960) and `--note "fx-late pearls BEFORE, replaces req 356 (pair of 434)"`. Use the new run for the pair; if 356 also runs, ignore it. I have asked ops to drop 356. READY the same turn both arms and CI 459 are in: kills per 10k hunt ticks and perch firings per lane, both arms.
