@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model b39e8698 pushed (sight fixes + jar's mob arrow model + cases/168-arrow-stairs, 460 late); pre-CI probe 579 queued; director asked: one branch and one CI, and the shielded case 760 early
+#168: issue-case-arrow-model e6a33ad0 is the one branch (sight fixes + jar's mob arrow model + cases 168-arrow-stairs, 168-arrow-shielded); pre-CI probe 579 running; its one CI is asked after issue-main-green-168 is in main and merged in
