@@ -26,7 +26,7 @@
 //! The sim counts only where the parity table covers the mechanic
 //! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
 //! (`summon`): they are placed under the ids and health the bot knew and moved along their
-//! recorded tracks until they die, and a mob's own attack (a zombie's hit, a skeleton's arrow)
+//! recorded tracks until they die (those that came into view after the cut too, placed at their tick), and a mob's own attack (a zombie's hit, a skeleton's arrow)
 //! is not simulated: each blow the recording shows is played as the health it cost, at its tick. The items on the ground are placed; the server's open dig, food exhaustion
 //! and tool wear are carried over. Other players are not played, only the blocks they changed.
 //! The live case (a snapshot raced 8 times) stays the judge where the sim does not reach.
@@ -49,6 +49,8 @@ pub const FORMAT_VERSION: u32 = 1;
 /// Ticks past the stop a case must live to pass: the lifecycle's "6,000 ticks beyond the stop
 /// point alive and moving" (FLEET-RULES, Dec 8).
 pub const PASS_TICKS: u64 = 6000;
+/// Ticks added to a stall case's window: the sim may begin to stall a little after the bot did.
+pub const IDLE_SLACK: u64 = 3000;
 
 /// Chunk columns kept each way round the body's column: 17 by 17, 272 blocks across (it was 4: a bot that
 /// walked past the 9 by 9 met columns the sim lacked, and the planner chose differently, #322 at tick
@@ -220,7 +222,28 @@ pub struct CaseWorld {
     /// Empty in older cases.
     #[serde(default)]
     pub hurts: Vec<Blow>,
+    /// Mobs that first came into the bot's view after the cut (a creeper that found it in a
+    /// cave): world tick, id, kind (the registry name), place. The sim places each at its tick
+    /// and steers it along `tracks`. Empty in older cases.
+    #[serde(default)]
+    pub spawns: Vec<Spawn>,
+    /// The drops of blocks broken after the cut as the recording shows them: the block's cell,
+    /// where the item first stood and its velocity (the server's random spread; the sim's own
+    /// seed would put the item elsewhere and the bot would miss it). Empty in older cases.
+    #[serde(default)]
+    pub drops: Vec<Drop>,
+    /// Damage the bot took after the cut that no mob dealt (fire, lava, a fall, drowning, hunger,
+    /// a fireball with no known owner), by damage type: how many hits and the health lost. The
+    /// sim runs these itself; the tally says what the recording had that it should match.
+    #[serde(default)]
+    pub other_hurts: BTreeMap<String, (u32, f32)>,
 }
+
+/// An item that first appeared after the cut: the cell it stood in, its place and velocity.
+pub type Drop = ([i32; 3], [f64; 3], [f64; 3]);
+
+/// A mob that appeared after the cut: world tick, id, kind name, place.
+pub type Spawn = (u64, i32, String, [f64; 3]);
 
 /// A mob's blow on the bot: world tick, health lost, damage type name.
 pub type Blow = (u64, f32, String);
@@ -234,6 +257,9 @@ type After = (
     Option<world::Stage>,
     BTreeMap<i32, Vec<Mark>>,
     Vec<Blow>,
+    Vec<Spawn>,
+    Vec<Drop>,
+    BTreeMap<String, (u32, f32)>,
 );
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
@@ -304,7 +330,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage, tracks, hurts) = later_changes(
+    let (later, stop_stage, tracks, hurts, spawns, drops, other_hurts) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -401,12 +427,13 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             plan_recorded,
             aim: plan.aim.name().to_owned(),
             // The mobs the bot knew are placed under their ids (mob parity); none, nothing.
-            summon: w.entities.values().any(|e| {
-                !e.dead
-                    && data::generated::mobs::MOBS
-                        .iter()
-                        .any(|m| m.entity == e.kind)
-            }),
+            summon: !spawns.is_empty()
+                || w.entities.values().any(|e| {
+                    !e.dead
+                        && data::generated::mobs::MOBS
+                            .iter()
+                            .any(|m| m.entity == e.kind)
+                }),
             start,
             expect: Expect {
                 stop_stage: stop_stage
@@ -422,6 +449,9 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             later,
             tracks,
             hurts,
+            spawns,
+            drops,
+            other_hurts,
         },
         memory: w.memory.clone(),
         plan,
@@ -604,9 +634,24 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     let mut own: BTreeSet<(i32, i32, i32)> = BTreeSet::new();
     let mut out = Vec::new();
     let mut hurts: Vec<Blow> = Vec::new();
+    let mut spawns: Vec<Spawn> = Vec::new();
+    let mut drops: Vec<Drop> = Vec::new();
+    let mut known: std::collections::BTreeSet<i32> =
+        folder.world.entities.keys().copied().collect();
     let mut blow: Option<String> = None;
+    let mut other_blow: Option<String> = None;
+    let mut other_hurts: BTreeMap<String, (u32, f32)> = BTreeMap::new();
+    // What the recording shows is kept past the stop by the window the case runs: a stall ends
+    // the case `pass_ticks` after the stop, and the fight that went on (a blaze's fireballs
+    // at a spawner, #218) must be there to be played. The stage the bot had at the stop is kept
+    // apart: only a stage above it passes.
+    let horizon = stop + PASS_TICKS;
+    let mut stage_at_stop = None;
     for rec in records {
-        if folder.world.session.server_ticks > stop {
+        if stage_at_stop.is_none() && folder.world.session.server_ticks > stop {
+            stage_at_stop = Some(folder.world.stage_reached);
+        }
+        if folder.world.session.server_ticks > horizon {
             break;
         }
         let Record::Event(e) = rec else {
@@ -646,18 +691,42 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                         cause,
                         direct,
                     }) if Some(*entity_id) == folder.world.player.entity_id
-                        && (is_mob(cause) || is_mob(direct)) =>
+                        && (is_mob(cause)
+                            || is_mob(direct)
+                            || matches!(
+                                usize::try_from(*source_type).ok().and_then(|i| {
+                                    data::generated::registries::DAMAGE_TYPE.get(i)
+                                }),
+                                Some(&("on_fire" | "in_fire"))
+                            )) =>
                     {
                         blow = usize::try_from(*source_type)
                             .ok()
                             .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
                             .map(|n| (*n).to_owned());
                     }
+                    Ok(protocol::S2c::DamageEvent {
+                        entity_id,
+                        source_type,
+                        ..
+                    }) if Some(*entity_id) == folder.world.player.entity_id => {
+                        other_blow = usize::try_from(*source_type)
+                            .ok()
+                            .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
+                            .map(|n| (*n).to_owned());
+                    }
                     Ok(protocol::S2c::SetHealth { health, .. }) => {
+                        let other = other_blow.take();
                         if let (Some(kind), Some(was)) = (blow.take(), folder.world.player.health)
                             && *health < was
                         {
                             hurts.push((folder.world.ticks, was - *health, kind));
+                        } else if let (Some(kind), Some(was)) = (other, folder.world.player.health)
+                            && *health < was
+                        {
+                            let e = other_hurts.entry(kind).or_default();
+                            e.0 += 1;
+                            e.1 += was - *health;
                         }
                     }
                     _ => {}
@@ -679,6 +748,31 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         }
         folder.step(e)?;
         if matches!(e, record::EventRecord::Tick { .. }) {
+            // A mob first seen after the cut: placed at its tick, then steered along its track.
+            for (id, ent) in &folder.world.entities {
+                if !ent.dead && ent.kind == data::EntityKind::Item && known.insert(*id) {
+                    let cell = [
+                        ent.pos[0].floor() as i32,
+                        ent.pos[1].floor() as i32,
+                        ent.pos[2].floor() as i32,
+                    ];
+                    drops.push((cell, ent.pos, ent.velocity.unwrap_or([0.0; 3])));
+                    continue;
+                }
+                if ent.dead
+                    || !data::generated::mobs::MOBS
+                        .iter()
+                        .any(|m| m.entity == ent.kind)
+                    || !known.insert(*id)
+                {
+                    continue;
+                }
+                if let Some(name) = ent.kind.name() {
+                    spawns.push((folder.world.ticks, *id, name.to_owned(), ent.pos));
+                    tracks.insert(*id, Vec::new());
+                    last.insert(*id, ent.pos);
+                }
+            }
             for (id, track) in &mut tracks {
                 let Some(p) = folder
                     .world
@@ -700,7 +794,15 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         }
     }
     tracks.retain(|_, t| !t.is_empty());
-    Ok((out, folder.world.stage_reached, tracks, hurts))
+    Ok((
+        out,
+        stage_at_stop.unwrap_or(folder.world.stage_reached),
+        tracks,
+        hurts,
+        spawns,
+        drops,
+        other_hurts,
+    ))
 }
 
 impl Case {
@@ -931,6 +1033,9 @@ pub fn run_observed(
     if let Some(s) = m.start.saturation {
         sim.survival.life.saturation = s;
     }
+    // Skeletons loose their own arrows (`Sim::tick_skeletons`), so the recording's arrow hits
+    // are not played as blows on top of them.
+    sim.survival.life.mobs_shoot = true;
     if let Some(a) = m.start.air {
         sim.survival.life.air = a;
     }
@@ -992,12 +1097,18 @@ pub fn run_observed(
     let mut dig = m.start.dig;
     let tracks = &case.world.tracks;
     let mut blows = case.world.hurts.iter().peekable();
+    let mut arrivals = case.world.spawns.iter().peekable();
+    sim.survival.recorded_drops = case.world.drops.iter().copied().collect();
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
-    // room to stall again, or the window ending would pass it.
+    // room to stall again, or the window ending would pass it. The sim's stall may begin a little
+    // after the recorded one (#218: the same idle spot, 2,160 ticks later, from the mob damage's
+    // timing), so a stalled run gets `IDLE_SLACK` more to fill its idle limit.
     let window = (m.expect.stop_tick.saturating_sub(at)
-        + m.expect.pass_ticks.max(m.expect.idle_limit + 20))
+        + m.expect
+            .pass_ticks
+            .max(m.expect.idle_limit + 20 + IDLE_SLACK))
     .max(m.expect.stage_by.map_or(0, |t| t.saturating_sub(at) + 20));
     let mut progress = case
         .progress
@@ -1070,8 +1181,17 @@ pub fn run_observed(
                         out.extend(sim.steer_mob(*id, track[*i - 1].1));
                     }
                 }
+                // Mobs that came into view after the cut, each at its tick.
+                while let Some((_, id, name, pos)) = arrivals.next_if(|a| a.0 <= w.ticks) {
+                    if let Some(kind) = data::EntityKind::from_name(name) {
+                        out.extend(sim.spawn_late(*id, kind, *pos));
+                    }
+                }
                 // A mob's blow the recording shows, as the health it cost.
                 while let Some((_, lost, kind)) = blows.next_if(|b| b.0 <= w.ticks) {
+                    if kind.as_str() == "arrow" {
+                        continue;
+                    }
                     out.extend(sim.replay_blow(*lost, kind));
                 }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {

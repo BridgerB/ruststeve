@@ -752,6 +752,10 @@ impl Sim {
     /// A blow the recording shows (a case's mob attack the sim does not play): the health it
     /// cost after armour, of the damage type the server named, with no invulnerability of its own.
     pub fn replay_blow(&mut self, lost: f32, damage_type: &str) -> Vec<Wire> {
+        // Burning the sim lit itself (lava, a fire block) it also hurts for: not twice.
+        if matches!(damage_type, "on_fire" | "in_fire") && self.survival.life.fire_ticks > 0 {
+            return Vec::new();
+        }
         self.hurt(lost, damage_type, "death.attack.mob")
             .unwrap_or_default()
     }

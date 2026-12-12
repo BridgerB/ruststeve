@@ -120,7 +120,7 @@ const build = (window: string, days: number | null): Progress => {
 		nights.set(r.race_run, n);
 	}
 	const order = [...nights.values()].filter((n) => n.at).sort((a, b) => a.at.localeCompare(b.at)).slice(-30);
-	const TREND = ['gear', 'ready', 'nether', 'fortress', 'rods_7'];
+	const TREND = ['gear', 'ready', 'iron_kit', 'nether', 'fortress', 'rods_7'];
 
 	return {
 		built: now.toISOString(),
@@ -134,7 +134,8 @@ const build = (window: string, days: number | null): Progress => {
 		steps,
 		worst: steps[worstI].lost > 0 ? { step: worstI, lost: steps[worstI].lost, share: runs.length ? steps[worstI].lost / runs.length : 0 } : null,
 		trend: {
-			nights: order.map((n) => denverDay(n.at)),
+			// A point per scoreboard race (4 sprints a day from Dec 12): the label is the Denver day and hour.
+			nights: order.map((n) => `${denverDay(n.at)} ${new Date(n.at).toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: true }).replace(' ', '').toLowerCase()}`),
 			lines: TREND.map((stage) => {
 				const i = MILESTONES.findIndex((m) => m.stage === stage);
 				return {

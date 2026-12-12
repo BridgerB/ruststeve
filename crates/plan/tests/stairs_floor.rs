@@ -176,3 +176,29 @@ fn a_block_only_in_the_pack_lays_no_floor() {
         s.refusals
     );
 }
+
+fn set(w: &mut World, pos: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos,
+        state: state(k),
+    }));
+}
+
+/// #188 (race 48853954802, eight bots at one cell): a crafting table under the floor to lay
+/// opens its menu when clicked, so the floor is clicked onto the plain block beside it.
+#[test]
+fn a_table_under_the_floor_is_not_clicked() {
+    let mut w = cave(32);
+    set(&mut w, (9, 55, 8), BlockKind::CraftingTable);
+    set(&mut w, (10, 56, 8), BlockKind::Stone);
+    let lays = plan::stairs::lays(&w, (8, 56, 8), (9, 57, 8));
+    // The floor (9, 56, 8) onto the stone at (10, 56, 8), face 4 (its west side).
+    assert_eq!(lays.as_slice(), &[((9, 56, 8), (10, 56, 8), 4)]);
+}
+
+#[test]
+fn a_plain_block_under_the_floor_is_still_clicked_on_top() {
+    let w = cave(32);
+    let lays = plan::stairs::lays(&w, (8, 56, 8), (9, 57, 8));
+    assert_eq!(lays.as_slice(), &[((9, 56, 8), (9, 55, 8), 1)]);
+}
