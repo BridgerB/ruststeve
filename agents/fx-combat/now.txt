@@ -1,1 +1,1 @@
-#168 line break v9 (issue-168-line f01b1e36: in the case the bot walls in with one arrow taken and tunnels away at 8 health; then walks back to a log over the pocket, now refused): probe #518 queued; question in ask.txt; kit-only shield sprint #489 and CI #466 queued
+#168 line break: cases/168-arrow-skeleton now gets past on issue-168-line 847560bb (probe 48985457510); docs + brain written; CI #520 and the one pair (#521 before, #522 after, exact prewall rs-l03-b04 8x1) queued; kit-only shield sprint #489 and CI #466 queued
