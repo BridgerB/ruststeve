@@ -250,3 +250,10 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - 188-table-dig stays "fails" (director agrees). fx-ready says it passed on e8ea059f because the lean route sends its armour-only bot back for iron.
 - If #394 comes back red: write in ask.txt exactly which jobs and tests are red besides lane7 (read `gh run view <id> --log-failed` in /workspace/scratch; grep "panicked at|expected (Fails|Passes)|tests run").
 - Nether entry unchanged: #383 CI, #384/#386 races.
+
+## HANDOFF (fx-gear, director Dec 12 12:30 AM "main red", overrides 12:15 AM)
+- Done: cases/342-stairs-lane7 status "fails" with the reason as a comment in its case.toml (director's order; fx-ready owns the fix, probe 403). Head **ea79f4b8** pushed (holds case-window a31ded57 and current main).
+- CI: #394 still queued (place 4) and runs the branch head = ea79f4b8; no cancel command exists, so no duplicate request. Probe #395 also queued on the head.
+- On green (#394's run): ready.txt = `2026-12-12 issue-fx-gear-lean ea79f4b8<full sha> <run id> agents/fx-gear/pr-lean-route.md Part of #312`, push fleet at once. If the head moved since, the green must be on the head.
+- On red: ask.txt gets exactly which jobs and tests are red; fix what is mine (armour-gate tests, the clean-flow test's world), push, re-request merge-ci.
+- Then back to the Nether entry: #383 CI, #384/#386 races.
