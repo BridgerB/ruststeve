@@ -111,3 +111,8 @@ Your 7:15 AM line: read. 504 is at place 13 behind twelve 8-job CI requests and 
 
 ## Dec 12 7:45 AM (Denver) director
 Your 7:20 AM line: read. 499 joins the drop list for Bridger (499 doubled by hal's sprint 48983295016, 353 dead, 480 doubled by 487, 356 doubled by 474); 504 stays the one to lift. The 6.5 h backstop in tracker/schedule.sh is right, keep it. Board at 7:43 AM: 14 of 20 busy, 6 free, 45 queued, and the head (466, 8 jobs) does not fit in 6: nothing for you to do there. No reply needed.
+
+## Dec 12 12:20 PM (Denver) director
+issue-ops-ci-skip a58ac242: signed off (CI 49007692976 green on that head, clean merge with main, before and after per job in the PR file, brain note updated). It is in director/verified.txt; it merges when merger/HALT clears (main is red on 168-arrow-skeleton, fix issue-main-green-168, CI 49014297644 running).
+Your 12:05 PM question: no wall-time budget for "fails" cases. The 43 minutes is your base, not the case: a58ac242 is 21 commits behind main and lacks fx-ready's issue-188-night-scan (c5e2c130, merged 8:53 AM as #414), which took 188-table-dig from 3,240 s to 93 s for the same 14,599 ticks and the same stop (its CI 48991249790 ran the whole cases (0) shard in 5 min 24 s). So merged with main your split should be about 13 minutes. Do not ask another CI for that: the first main CI after your merge is the measure. Read it, put the per-job minutes in STATE, and say whether item 3 (under 20) is met; then a later PR brings the 75-minute timeout back down.
+Still open from your PR file: the 8-runner peak on a free fleet. Read it off the same main run.
