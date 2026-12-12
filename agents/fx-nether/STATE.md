@@ -500,3 +500,22 @@ READY TO MOVE
 
 ## Dev-supply pair, retry
 - Requests 262/263 failed at 0 s: seed-relay refuses `start=dev-supply` with `seed=wreck-treasure` (a start is a place on the race seed's world, typecraft). The ops comment in config/starts.toml names the wrong input. Re-requested with no seed: 332 (before, issue-ops-devstart-supply), 333 (after, wip-fxn-supply-dev), 8x1 cap 50000.
+
+## HANDOFF (fx-nether, Dec 11 11:45 PM Denver; the 24-hour push, director Dec 12 12:30 AM entry)
+Wall: 7 BLAZE RODS. now.txt = #218.
+- **#348 (floor, Part of #312)**: main e01fdeed merged into issue-nether-floor, one conflict (docs/problems/fortress-search.md: wall 32 and wall 34 both kept), head b524ab3e pushed. CI = request 359 (merge-ci). On green: new READY line `issue-nether-floor b524ab3e <CI id> agents/fx-nether/pr-nether-floor.md Part of #312`. On red: read the failed job (brain pin or a test), fix, re-request.
+- **#218 provision gate**: branch issue-218-provision dd438a88 (worktree /workspace/wt/fx-nether-218b, from main e01fdeed). `Plan::provision_gate` in the second stocking of clean_flow (before the descent, so before the portal is lit): under `nether_food` 72 points the look for animals goes on past its clock, six failed walks move it on (`gate_turn`, up to GATE_MOVES 6 relocations) instead of "the look for animals is over", every night is waited; over at the floor met or GATE_CLOCKS 4 x provision_ticks (24,000 ticks). Notes to count: "provisions: held on the surface", "provisions: the look moves on", "provisions: the floor met", "provisions: the gate given up". Tests crates/plan/tests/provision_gate.rs (4). Wall 35 in docs/problems/fortress-search.md; brain food-and-hunting.
+- IN FLIGHT: 359 (CI floor), 370 (CI provision), 371 (BEFORE main) and 372 (AFTER issue-218-provision): seed cold, snapshot race-48720489137/snapshot-iron_kit-...-lane-4, 8x1, cap 90000, minutes 100, exact=false. Also still queued from before the push: 332/333 (dev-supply pair): no longer needed (asked in ask.txt to drop them; ignore their results).
+- JUDGE 371 vs 372: per lane the four notes' counts, food points in "stocked again", "into the Nether short of food" lanes (main Dec 11: 3 of 8, stocked with 0,0,0,0,6,12), stages nether/fortress/spawner/rods_7, deaths. Scripts: /workspace/scripts/eats.ts <lanes dir...> (food eaten and pickaxes broken per stage; /workspace/scripts survives, scratch does not). Worse on its own target (fewer bots in the Nether with no more food held) = dropped and written down. Else pr-218-provision.md + READY "Part of #218" with CI 370's run id.
+- NEXT after that: (2) blaze fire deaths #217 / #219 (66 bots): exact cases first.
+
+### What a rods run eats (ledger count, for fx-ready's stocking trim)
+Iron_kit snapshot of race 48481289227 lane 5 (beached-wreck), races 48787495726 + 48805720175, 16 bots, columns = food points:
+| bots | entered with | eaten by the spawner | eaten by the end | left | rods |
+|---|---|---|---|---|---|
+| 11 entered the Nether | 41-49 | | | | |
+| 9 reached the spawner | 49 (one 41) | 0, 8, 8, 8, 16, 16, 24, 32, 44 | 49 in 7 of 9 (others 16, 32) | 0 in 7 of 9 | 7 (x1), 3, 2, 2, 2, 2, 1, 0 |
+| the 7-rod bot (l02, 48787495726) | 49 | 16 | 49 at rod 7 (10,500 ticks in the Nether) | 0 | 7 |
+Pickaxes broken in the Nether: 0,0,0,0,1,1,2,3,3,5 (median 1); in the overworld leg from iron_kit 1-3 (one 8).
+**Numbers proposed to fx-ready** (theirs: meat_stock, the ceiling the look stops at; mine: the floor): `nether_food = 72` points (9 cooked beef; 49 a clean rods run + ~24 for the trip and the fortress search); meat_stock may be trimmed down to 12 pieces (96 points cooked) without touching the floor, not under 9. Spare pickaxe: no change (spare_pickaxes 2 + the Nether kit row); the count shows no bot at the spawner without one in these 16.
+Seed cold (main, race 48903529519): the stocking ended on "the look for animals is over (6 walks failed running)" in 5 of 6 lanes, 35-4,873 ticks in, with 0,0,0,0,6,12 food points: the cause the gate removes.

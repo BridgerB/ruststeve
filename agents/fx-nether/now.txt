@@ -1,1 +1,1 @@
-#218 rods_7: no progress in idle (53 bots, the rods step)
+#218 provision gate before the descent: CI 370, cold pair 371/372 queued; #348 merged with main, CI 359
