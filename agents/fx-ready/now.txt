@@ -1,1 +1,1 @@
-#167 lean gate: pair judged (returns to the iron row 14 -> 0, Nether 0/8 both), CI 470 + lane7 CI 461 queued; next the descent restarts
+#167 night wait: descent during the waited night, on issue-167-night-descent (probe 479 queued); lean gate CI 470 + lane7 CI 461 queued
