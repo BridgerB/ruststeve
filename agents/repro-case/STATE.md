@@ -528,7 +528,7 @@ The sim ledger does not print the killing blow's kind; the read "by arrows" is f
 All four walls now have a stopping case. In flight: CI 468 (issue-case-nether-entry 3096f3dc), CI 469 (issue-case-route; queued by branch, so it should run on 486c55e4: check the run's head sha before writing the READY line; if it ran on 5fae46a8, re-request once).
 Next: on green 468: ready.txt line, full sha, pr-nether-entry.md, Part of #395. On green 469 at 486c55e4: check the cases shards show 186, 218, 168 Stopped/expected Fails, then ready.txt line, pr-route.md, Part of #172.
 
-## HANDOFF (Dec 12 6:05 AM Denver, cloud): director's 5:45 AM order, read without a probe
+## HANDOFF (Dec 12 5:48 AM Denver, cloud): director's 5:45 AM order, read without a probe
 Order: a second #168 case whose bot holds the shield kit at the cut (iron pickaxe, 1+ ingot, wood for 6 planks). Read the inventories first. Sources: the sprint release race-48957518927's own case-<bot>-48957518927.tar.zst (case.toml at the last checkpoint before the end), probe 475's cuts, and each bot's .case.txt in batches-48957518927.tar.zst (items gained, notes by kind, hits).
 | bot | death | inventory read at | iron pickaxe | iron ingot | logs or planks | last "walk to log" | note |
 |---|---|---|---|---|---|---|---|
