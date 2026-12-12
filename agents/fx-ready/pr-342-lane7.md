@@ -16,6 +16,6 @@ In the passing run the bot reaches the open sky at (200, 71, -25), walks off at 
 
 Why the case went red on main: it passes at 24f829cd (probe 48948040625) and stops from 040c643e on; the merges between are the sim and case-harness stack (#375, #378, #381, #388, #390) and nether-floor's tunnel.rs. The run differs from tick 20,086 by two cobblestone and then meets this wall. Which of those merges moved the run was not chased.
 
-CI: CI_LINE
+CI: run 49019397049, green on the head 78ac79b3 (main 958032e4 merged in; request 543). The earlier run 48976521412 was green on every job but the cases shard that main's slow 188-table-dig case held to the timeout.
 
 Not verified: no live race. No snapshot stops at this wall (the old stuck snapshot of rs-l01-b00 did not stop there again on main, race 48189952538), so the live count of the three notes is 0 and there is no paired 8x1 for it; the exact case is the proof. One sim case, one cave. fx-late's "boxed: dig down" (#373) fired 0 times in this case before and after. The climb to the sky gives back the depth dug (about 26 blocks here) and costs about 2,000 ticks; a way down into the cave itself (laying a floor going down, or a safe dig under the feet) would be cheaper and is not built.

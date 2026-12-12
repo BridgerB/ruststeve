@@ -689,3 +689,6 @@ PROBE req 584 (sprint, 1 runner, timeout 75): the cast_first tests' tail; `cargo
 THEN ONE RACE, AFTER arm only (director): `run-request race.yml issue-167-cast-first --priority sprint --note "..." lanes=8 bots=1 seed=typecraft start=snapshot snapshot=race-48720736143/snapshot-iron_kit-48720736143-race-48720736143-lane-0.tar.zst exact=true cap=72000 minutes=90 goal=race revive=false`. BEFORE = fx-gear's race 48998613657 (race-fxpool-before dc5854f8): Nether 5/8, median 48,094 (director; fx-gear writes 47,940), casts 7. Bar: more than 5/8, or 5/8 with a clearly lower median; count "cast first: no second stocking". Say in the PR that the before ran dc5854f8 and the after runs main 09a986f9 + the switch (lean gate #415 and others are between them).
 NOTE: fx-gear has a related change in flight ("surface trip skipped: the kit is made under rock", race-fxpool-noclimb): cast_first makes it moot on the lean route; said in ask.txt.
 STILL: CI 543 (lane7).
+
+## HANDOFF (fx-ready, push turn 35: READY lane7)
+CI 543 = run 49019397049 green on issue-342-lane7 78ac79b3; ready.txt line appended (Part of #167, wall 6), PR body CI line filled; merges clean with main 4ee54afa (merge-tree). Requests 483/484 reported cancelled (mine). WAITING: probe 584 (cast_first), then the one AFTER race.
