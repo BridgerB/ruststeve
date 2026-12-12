@@ -62,15 +62,31 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
+      # The ingest binary, built once a commit (Dec 12: every race's insight job spent 82 s
+      # building it, race 48913752077); ingest links results and plan, so the key is the commit.
+      - id: bin
+        uses: actions/cache@v6
+        with:
+          path: ingest-bin
+          key: ingest-bin-v1-${{ github.sha }}
+      - if: steps.bin.outputs.cache-hit != 'true'
+        run: rustup show
+      - if: steps.bin.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           shared-key: ingest
           workspaces: crates/ingest -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build ingest
-        working-directory: crates/ingest
-        run: cargo build --release --locked
+        if: steps.bin.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          (cd crates/ingest && cargo build --release --locked)
+          # Kept outside target/: rust-cache cleans the workspace's own outputs before it saves.
+          mkdir -p ingest-bin
+          cp crates/ingest/target/release/ingest ingest-bin/
+      - name: The binary where the steps expect it
+        run: mkdir -p crates/ingest/target/release && cp ingest-bin/ingest crates/ingest/target/release/ingest
 
       # The workflow token has 5,000 requests an hour for the whole repository, shared by every
       # race, lane and probe. This job ran `gh release download` twice for each of 714 race
