@@ -21,3 +21,4 @@
 2026-12-11 20:05 issue-ops-cache conflicts with main: merge main, push, new READY line
 2026-12-11 20:05 issue-ops-shard conflicts with main: merge main, push, new READY line
 2026-12-11 23:06 issue-case-lastuse conflicts with main: merge main, push, new READY line
+2026-12-12 00:25 main CI red (failure 2d920ebd 48941497166): merging halted
