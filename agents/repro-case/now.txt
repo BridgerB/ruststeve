@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model e6a33ad0 ready (probe 579 green); blocked only on issue-main-green-168 reaching main (CI green, not merged at 12:59 PM); then merge main and ask the one CI
+#168: issue-case-arrow-model e6a33ad0 ready, its one CI waits for issue-main-green-168 in main (director messages me); meanwhile the sight-line gap of sprint 48983295016's cuts: probe 590 (wip-case-sightgap, shooter lines every 20 ticks)
