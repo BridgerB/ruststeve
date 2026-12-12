@@ -1,1 +1,1 @@
-red main: 394 passed over (cause in ask.txt, scheduler is Bridger's); then CI-under-20 green run, race-fast proof #381
+race-fast: cold proof green (48955711077), warm race #427 queued; CI for ci-skip and race-fast once main is green

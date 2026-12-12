@@ -8,6 +8,8 @@ What changed
 
 Before (race 48815558272, the Dec 11 scoreboard on main): lane 0 build 361 s; publish 107 s artifacts + 73 s compiling results + 791 s publish step (replay build and cases one by one); insight 82 s building ingest (race 48913752077).
 
-After: EVIDENCE PENDING (proof race request #381 on this branch; a second race of the same commit for the cache hit).
+After, cold (race 48955711077 on ce28170a, 2 lanes x 2 bots, cap 6000, green): `lanes` built the binaries once in 364 s; each lane compiled nothing (16 to 21 s from checkout to the race step, against 361 s); `publish` took 18 s whole and compiled nothing (a 4-bot race, so no measure of the case cutting); `insight` ran and built ingest in 79 s (first build of the commit).
 
-Unverified until those runs: the YAML itself (no actionlint on the cloud box), and the cache's size per commit.
+EVIDENCE PENDING: the warm race of the same commit (request #427: `lanes` and `insight` should build nothing) and a green ci.yml run once main is green.
+
+Unverified until then: the cache hit, the cache's size per commit, and the four-at-a-time case cutting on a full race.
