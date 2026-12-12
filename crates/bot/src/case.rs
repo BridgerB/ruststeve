@@ -1131,6 +1131,7 @@ pub fn run_observed(
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     let mut shooters: Vec<String> = Vec::new();
     let mut shooters_due = 0u64;
+    let mut ends_told = 0usize;
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
     // room to stall again, or the window ending would pass it. The sim's stall may begin a little
@@ -1216,6 +1217,14 @@ pub fn run_observed(
                             .into_iter()
                             .map(|s| format!("{now:>6} mobs  {s}")),
                     );
+                    // Where the mobs' first arrows ended (the sim keeps a few), once each.
+                    let ends = &sim.survival.life.mob_arrow_ends;
+                    shooters.extend(
+                        ends.iter()
+                            .skip(ends_told)
+                            .map(|s| format!("{now:>6} mobs  by now: {s}")),
+                    );
+                    ends_told = ends.len();
                 }
                 let mut out = Vec::new();
                 // Each mob to its recorded place of this tick, until it dies.
@@ -1326,7 +1335,7 @@ pub fn run_observed(
 }
 
 /// The most lines of `Sim::shooters_report` a case's ledger keeps.
-const SHOOTER_LINES: usize = 40;
+const SHOOTER_LINES: usize = 64;
 
 /// A cap-made case (`Expect::stage_by`) has failed once its tick is reached with no stage above the
 /// case's: the bot may be alive and moving, the wall is that it got nowhere.

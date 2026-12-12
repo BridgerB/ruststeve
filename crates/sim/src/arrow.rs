@@ -425,6 +425,8 @@ const SKELETON_EYE: f64 = 1.74;
 const AIM_AT: f64 = 0.3333;
 /// The player's box grows by the arrow's margin (`ProjectileUtil`, as the fireball's).
 const HIT_MARGIN: f64 = 0.3;
+/// The most mob arrows whose end a run keeps (`Life::mob_arrow_ends`).
+const ARROW_ENDS: usize = 24;
 
 impl Sim {
     /// The skeletons' tick (`RangedBowAttackGoal.tick`), for a case's replay (`mobs_shoot`):
@@ -564,11 +566,14 @@ impl Sim {
             let lo = [0, 1, 2].map(|i| body[i] - HIT_MARGIN);
             let hi = [0, 1, 2].map(|i| body[i + 3] + HIT_MARGIN);
             let hit = self.health > 0.0 && segment_box(a.pos, b, lo, hi).is_some_and(|t| t <= end);
+            let mut how = "flew out its life";
             if hit {
                 let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
                 #[allow(clippy::cast_possible_truncation)]
                 let damage = (speed * BASE_DAMAGE).ceil() as f32;
+                how = "met the player's box and took no health";
                 if let Some(slot) = self.shield_stops(a.pos) {
+                    how = "stopped by the shield";
                     out.extend(self.shield_takes(slot, damage)?);
                 } else {
                     // The shooter is the damage's cause, as the server sends it.
@@ -577,12 +582,34 @@ impl Sim {
                     let landed = self.hit_from(damage, "arrow", "death.attack.arrow", a.pos)?;
                     self.survival.life.blow_cause = None;
                     if !landed.is_empty() {
+                        how = "landed";
                         self.survival.life.mob_arrows_landed += 1;
                     }
                     out.extend(landed);
                 }
             }
             if hit || stop.is_some() || a.age >= LIFE {
+                // Where it ended, for a case's ledger (`Life::mob_arrow_ends`).
+                if self.survival.life.mob_arrow_ends.len() < ARROW_ENDS {
+                    let at = [0, 1, 2].map(|i| a.pos[i] + (b[i] - a.pos[i]) * end);
+                    #[allow(clippy::cast_possible_truncation)]
+                    let c = at.map(|v| v.floor() as i32);
+                    let what = if !hit && stop.is_some() {
+                        format!(
+                            "ended in the block at ({}, {}, {}), state {:?}",
+                            c[0],
+                            c[1],
+                            c[2],
+                            self.state_at(c[0], c[1], c[2])
+                        )
+                    } else {
+                        how.to_owned()
+                    };
+                    self.survival.life.mob_arrow_ends.push(format!(
+                        "arrow {} at age {} {what}, at ({:.2}, {:.2}, {:.2}); the player's feet ({:.2}, {:.2}, {:.2})",
+                        a.id, a.age, at[0], at[1], at[2], self.pos[0], self.pos[1], self.pos[2]
+                    ));
+                }
                 self.survival.life.mob_arrow_from.remove(&a.id);
                 out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
                 continue;
