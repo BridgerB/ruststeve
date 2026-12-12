@@ -918,3 +918,10 @@ Probe 597 = run 49023107008 (main, server=true):
 - `BlockBehaviour.getMaxHorizontalOffset`: 0.25f; BambooStalkBlock does not override it.
 NOT read yet: the offset function itself (the lambda in `BlockBehaviour$Properties.offsetType`, taken from memory as: seed = Mth.getSeed(x, 0, z); x offset = clamp(((seed & 15) / 15.0f - 0.5) * 0.5, -max, max); z the same from seed >> 8). The first probe's javap of the inner classes failed on the `$` in their names (25 byte files, "class not found"). Probe request 600 asks them again by full path.
 Waiting: probe 596 (the stalk test on two cuts), probe 600 (offset function), the director's message that issue-main-green-168 is in main.
+
+## HANDOFF (Dec 12 1:47 PM Denver, cloud): jar probe 600 read: the XZ offset function is as coded; every bamboo number is now from the jar
+Probe 600 = run 49023706167 (main, server=true):
+- `BlockBehaviour$Properties.lambda$offsetType$1` (the XZ function), bytecode 0 to 84: `seed = Mth.getSeed(pos.getX(), 0, pos.getZ())`; `max = block.getMaxHorizontalOffset()`; x = `Mth.clamp(((double)((float)(seed & 15L) / 15.0f) - 0.5) * 0.5, -max, max)`; z the same from `seed >> 8 & 15L`. `lambda$offsetType$0` (XYZ) has the same x and z and adds a vertical offset from `seed >> 4`.
+- `BlockBehaviour$BlockStateBase.getOffset`, bytecode 0 to 24: the state's offset function at the position, or Vec3.ZERO.
+With probe 597 (`SHAPE_COLLISION = Block.column(3, 0, 16)`, `getCollisionShape` = that moved by `getOffset`, `Mth.getSeed`, max 0.25): `bamboo_stalk` in wip-case-sightgap 980bb2af matches the jar line for line. Not read: which OffsetType bamboo is registered with in `Blocks` (XZ assumed; with XYZ the x and z are the same and only a vertical shift of a full-height column is missed).
+Waiting: probe 596 (does rs-l05-b02 die at its tick with the stalk test), the director's message on issue-main-green-168.
