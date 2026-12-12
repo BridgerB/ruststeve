@@ -345,3 +345,17 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
   then end the turn. If the probe is red: fix on wip-fxgear-noclimb, re-probe, rebuild the race ref (new branch name; never force-push).
 - Judge: per bot kit tick, " stage nether" tick, counts of both "surface trip skipped" notes, casts begun; at Nether entry the food and logs held (ledger `item` lines: last counts before the entry tick for logs/planks and food items; senses.txt rows carry food/health) and whether the bot is alive with tasks ending 6,000 ticks after entry.
 - Probe #580 = run 49017183458 on wip-fxgear-noclimb 083a1a3c: CLEAN (clippy -p plan finished with no error; 105 of 105 plan test binaries ok). After race requested: **#582** (race-fxpool-noclimb 39361149, sprint, place 5), same snapshot and inputs as before 48998613657. Judge by the director's four terms (previous HANDOFF) when it reports; no other request of mine is in the queue.
+
+## HANDOFF (fx-gear, director Dec 12 1:00 PM: the pair did not move the wall; next wall = phase C)
+- Request #582 (wall 2 after race) CANCELLED by me before it started (scheduler DELETE): fx-ready owns `cast_first` (no surface climb / second stocking before the cast): do not duplicate. My wall-2 code stays on wip-fxgear-noclimb 083a1a3c and race-fxpool-noclimb 39361149, unraced; offered to fx-ready in ask.txt.
+- The remembered-pool fix is DROPPED (a): fired 0 of 8, written in docs/problems/nether-entry.md on issue-fx-gear-pool 5285fd82 (unmerged, no READY). It sent no bot on a long walk.
+- After arm 49007488560, the read (bot ticks; resume at 13,780, cap at 85,780):
+  - l00 CAPPED: kit +5,840, B 15,620, C 50,540: tunnels 33%, iron strip rise 13%, own stairs 10%; lowest feet y -51; from ~50,000 its stairs fail every 20-40 ticks at ONE ledge (103,-14,511): "the walk onto (104,-15,511) failed NoPath (its floor Some(Air)); turn the heading" = an open cave under the ledge that the descent never enters.
+  - l02 CAPPED: B 12,560, C 50,880: 55 own-stairs legs (21%), 12 "cut into water", stairs up toward logs 7%; lowest y -52.
+  - l04 CAPPED: B 14,040, C 53,000: 24 water cuts, own stairs 13%, tunnels 11%; walked/hunted lava at (751,-55,-262) 61 off, reached, no site; lowest y -50.
+  - l05 CAPPED: B 12,880, C 50,180: own stairs 12%, logs, iron strip; 0 water cuts; lowest y -49.
+  - l06 CAPPED: B 13,200, first cast after 15,560 of C, then capped (2 casts begun, none lit); 13 water cuts; lowest y -47.
+  - entered: l01 (C 17,340 to first cast), l03 (34,560), l07 (13,720); 0 water cuts in all three.
+  - "cut into water" notes per lane 0..7: 11, 0, 5, 0, 0, 17, 24, 13 (whole run). The three that entered had 0 in phase C.
+- NEXT WALL (mine): phase C, the descent: (1) reading a cave or ravine seen on the way down instead of cutting blind stairs past it (l00's ledge is the first case: a why probe at tick ~50,300 on rs-l00-b00 of 49007488560 for the geometry under (103,-14,511); own_stairs/own_heading in crates/plan/src/lib.rs ~8216, "Boxed, no floor", OWN_LEGS_STUCK); (2) stairs cut into water (st.dry in own_stairs; the director counts 571,160 ticks fleet-wide): which stairs task, what it does after the cut, per bot ticks from a water cut to the next stair that makes depth.
+- Method (road rules): the exact sim case or a 1-runner probe first; no race until the ledgers name the cause; then ONE pair. Start next turn with director.md and agents/fx-ready/ask.txt (cast_first overlap), then the why probe.

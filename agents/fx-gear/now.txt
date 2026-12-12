@@ -1,1 +1,1 @@
-Nether entry (#312): remembered-pool fix judged, did not fire (0/8), not READY; wall 2 (no surface trip from deep under rock) in a 1-runner probe, then one after race
+Nether entry phase C (#312): the descent after the kit (cave/ravine seen on the way down, stairs cut into water); remembered-pool fix dropped (fired 0/8)
