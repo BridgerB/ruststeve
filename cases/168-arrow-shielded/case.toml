@@ -793,4 +793,7 @@ signature = "nether|death|death.attack.arrow skeleton"
 stop_tick = 69400
 idle_limit = 24000
 pass_ticks = 6000
+# parity gap: #168 168-arrow-shielded diverges at tick 68,640: the sim's bot is dead, the
+# recorded one ate through 13 hits until 69,400. It stops "died" under its skeleton, 760 ticks
+# early: outside the 600 tick bar, so it is not counted as #168's stop replayed.
 status = "fails"
