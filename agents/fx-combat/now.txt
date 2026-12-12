@@ -1,1 +1,1 @@
-deaths before the Nether: shield raise at skeletons DROPPED (arrow deaths 7 -> 15 of 112); lean-kit shield alone: AFTER sprint #489 queued, CI #466 queued
+#168 line break when cover fails (issue-168-line 20fae36a): probe #493 on the exact case queued; kit-only shield sprint #489 and CI #466 queued
