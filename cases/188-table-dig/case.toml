@@ -1,0 +1,218 @@
+format_version = 1
+name = "188-table-dig"
+at = 79200
+event_index = 9760
+world_ticks = 79180
+tick_seed = 1629585505395962540
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b00.rsr"
+run = "48848845600"
+bot = "rs-l00-b00"
+commit = "f812e6ba7ff02490cb83d046e8be94f7d58c6200"
+seed = 5420386935208148217
+
+[start]
+dimension = "minecraft:overworld"
+pos = [138.50008198310488, -43.0, -418.6645051223795]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 8
+stage = "gear"
+day_time = 7300
+saturation = 12.8
+exhaustion = 0.94
+
+[start.dig]
+pos = [138, -41, -419]
+age = 11
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 11
+item = "cobbled_deepslate"
+count = 64
+
+[[start.inventory]]
+slot = 12
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "arrow"
+count = 2
+
+[[start.inventory]]
+slot = 14
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 16
+item = "cooked_porkchop"
+count = 2
+
+[[start.inventory]]
+slot = 17
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "flint"
+count = 8
+
+[[start.inventory]]
+slot = 23
+item = "sand"
+count = 2
+
+[[start.inventory]]
+slot = 25
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 27
+item = "cocoa_beans"
+count = 6
+
+[[start.inventory]]
+slot = 31
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 32
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 33
+item = "cooked_chicken"
+count = 4
+
+[[start.inventory]]
+slot = 34
+item = "cooked_beef"
+count = 16
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "cobbled_deepslate"
+count = 60
+
+[[start.inventory]]
+slot = 38
+item = "feather"
+count = 10
+
+[[start.inventory]]
+slot = 40
+item = "brown_wool"
+count = 2
+
+[[start.inventory]]
+slot = 41
+item = "gravel"
+count = 21
+
+[[start.inventory]]
+slot = 42
+item = "leather"
+count = 12
+
+[[start.inventory]]
+slot = 43
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "zombie"
+pos = [143.227620592549, 13.0, -419.2966024979482]
+
+[[start.entities]]
+kind = "zombie"
+pos = [142.19042783157502, 12.0, -411.76890330897845]
+
+[[start.entities]]
+kind = "creeper"
+pos = [150.2194038996405, 16.0, -401.5008836534737]
+
+[[start.entities]]
+kind = "creeper"
+pos = [141.83642212768774, -16.0, -463.15050527433584]
+
+[[start.entities]]
+kind = "creeper"
+pos = [142.77440094669416, -16.0, -463.1599310144076]
+
+[[start.entities]]
+kind = "bat"
+pos = [117.62130425802788, 12.04677676321311, -402.8929872615558]
+
+[[start.entities]]
+kind = "spider"
+pos = [139.5, -17.0, -399.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [95.5, -43.0, -413.5]
+
+[expect]
+issue = 188
+signature = "ready|no-progress|stairs"
+stop_tick = 86000
+idle_limit = 4800
+pass_ticks = 6000
+status = "fails"

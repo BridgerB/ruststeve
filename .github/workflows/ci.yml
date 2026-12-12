@@ -69,8 +69,9 @@ jobs:
     # and 6 the suite grew to about 1,870 tests, and a pull_request run and a push run of one head
     # build at once: PR runs hit 35 minutes at 1,705 to 1,869 of 1,872 tests (CI 47640370360,
     # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
-    # room for both.
-    timeout-minutes: 50
+    # room for both. Dec 11: bot::cases runs every exact case in the sim (about 41 minutes with
+    # five cases on a loaded fleet; CI 48744905801 and 48763712722 hit 50 and were cancelled), so 80.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - run: rustup show
