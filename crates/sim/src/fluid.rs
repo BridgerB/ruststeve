@@ -307,6 +307,10 @@ impl Sim {
         while free(self, (land.0, land.1 - 1, land.2)) {
             land.1 -= 1;
         }
+        eprintln!(
+            "fall_onto tick {} p {:?} land {:?} player {:?}",
+            self.ticks, p, land, self.pos
+        );
         let block = self.st(above);
         let air = BlockKind::Air.info().map_or(0, |i| i.default_state);
         let mut out = self.set_and_update(land, block)?;
