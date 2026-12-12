@@ -18,4 +18,4 @@ lean = true
 # 48752283833 that stocking was 29.6% of the bot-ticks between the kit and the Nether and 50 of
 # the 194 kit holders ended in it; a bot that begins a cast gets in. Holds on the lean route
 # only. false: the second stocking as before.
-cast_first = true
+cast_first = false
