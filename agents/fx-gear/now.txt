@@ -1,1 +1,1 @@
-Nether entry phase C (#312): the descent after the kit (cave/ravine seen on the way down, stairs cut into water); remembered-pool fix dropped (fired 0/8)
+Nether entry phase C (#312): cave-floor fix dropped (2/8 vs 5/8); next: water cuts, read on main (with the lean-gate fix)
