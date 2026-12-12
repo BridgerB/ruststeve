@@ -488,6 +488,15 @@ kit_iron_pickaxe = 1
 # the bots of race 45204423376 stood at their portals with 21 to 30, two of them hunting at y -53
 # for 24,000 ticks at 24 and 21. 36 since the reserve is 48: the trip down eats two to four pieces.
 portal_food = 36
+# The second stocking holds the descent (and so the portal) for this much safe food (#218,
+# docs/problems/fortress-search.md wall 35): the look for animals goes on past its clock,
+# relocating, for up to 4 provision_ticks (one game day). Counted from ledgers (iron_kit snapshot,
+# races 48787495726 and 48805720175, 16 bots): all 9 that reached the spawner ate the 49 points
+# they entered with (8 to 44 of them before the spawner) and 7 of 9 ended holding 0, at 1 to 3
+# rods; the one bot with 7 rods ate its 49th point at the 7th rod. 72: the 49 a clean rods run
+# eats and the 24 the trip down and the fortress search eat on the median. fx-ready trims
+# meat_stock (the ceiling the look stops at); this is the floor it never goes down under.
+nether_food = 72
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

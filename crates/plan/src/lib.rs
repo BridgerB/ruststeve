@@ -201,6 +201,13 @@ pub const ANIMAL_HOP: [f64; 3] = [80.0, 64.0, 48.0];
 pub const ANIMAL_HOPS: u32 = 3;
 /// Relocations of the look a run.
 pub const ANIMAL_MOVES: u32 = 2;
+/// #218 (wall 35): `provision_ticks` the second stocking is held on the surface, short of
+/// `nether_food`, before it goes down as it is: 4 clocks are 24,000 ticks, one game day, so a
+/// night waited and a morning's look fit, and an empty world costs a day, never the run.
+pub const GATE_CLOCKS: u64 = 4;
+/// Relocations of the look while the gate holds (each about 240 blocks; `ANIMAL_MOVES` 2 were
+/// spent in 5,000 ticks on seed cold, race 48903529519).
+pub const GATE_MOVES: u32 = 6;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
 /// never a scan of the world).
 pub const SEARCH_COLUMNS: i32 = 8;
@@ -993,6 +1000,15 @@ pub struct Plan {
     pub animal_food: i32,
     #[serde(default)]
     pub animal_moves: u32,
+    /// #218 (wall 35): the tick the provision gate first held the second stocking, whether it
+    /// is over (the floor met, or its clocks spent), and the walks' failure runs it turned into
+    /// relocations.
+    #[serde(default)]
+    pub gate_since: Option<u64>,
+    #[serde(default)]
+    pub gate_over: bool,
+    #[serde(default)]
+    pub gate_turns: u32,
     #[serde(default)]
     pub animal_hops: u32,
     /// The relocation's own heading, set when it starts: the explore code turns `heading`
@@ -1568,6 +1584,9 @@ impl Plan {
             animal_empty: 0,
             animal_food: 0,
             animal_moves: 0,
+            gate_since: None,
+            gate_over: false,
+            gate_turns: 0,
             animal_hops: 0,
             animal_heading: 0.0,
             surface_target: None,
@@ -6267,6 +6286,21 @@ impl Plan {
         // that looked for three would still be hunting after dark); then all the raw meat cooked;
         // then the logs the cook burned.
         if !first && rules.meat_stock > 0 {
+            // >>> #218 (wall 35): the provision gate. Short of `nether_food` the look goes on past
+            // its clock, failed walks move it elsewhere instead of ending it, and each night is
+            // waited; the descent (and so the portal) waits for the food.
+            let gated = self.provision_gate(food, rules.nether_food, rules.provision_ticks, tick);
+            if gated && !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
+                self.gate_turn(tick);
+            }
+            if gated
+                && self
+                    .stock_night
+                    .is_some_and(|d| d != w.day_time().unwrap_or(0) / 24_000)
+            {
+                self.stock_night = None;
+            }
+            // <<< wall 35
             if !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
                 self.hunt_over = true;
                 self.note(
@@ -6314,7 +6348,7 @@ impl Plan {
             }
             // <<< wall 27
             if pieces < rules.meat_stock
-                && spent < rules.provision_ticks
+                && (spent < rules.provision_ticks || gated)
                 && !self.hunt_over
                 && !dusk
             {
@@ -9029,6 +9063,87 @@ impl Plan {
         found
     }
 
+    /// #218 (wall 35): the provision gate. True while the second stocking is held on the surface:
+    /// the safe food held is under `floor` (`nether_food`) and fewer than `GATE_CLOCKS` clocks
+    /// have gone since it first held. A rods run eats what it brings: every bot of races
+    /// 48787495726 and 48805720175 that reached the spawner ate all 49 points it entered with,
+    /// and seed cold's bots went down with 0 to 12 after "the look for animals is over". The
+    /// ledger counts "provisions: held on the surface", "provisions: the floor met" and
+    /// "provisions: the gate given up".
+    pub fn provision_gate(&mut self, food: i32, floor: i32, clock: u64, tick: u64) -> bool {
+        if floor <= 0 || self.gate_over {
+            return false;
+        }
+        if food >= floor {
+            if let Some(since) = self.gate_since {
+                self.gate_over = true;
+                self.note(
+                    tick,
+                    "provisions: the floor met".to_owned(),
+                    format!(
+                        "{food} of {floor} food points held after {} ticks held on the surface, {} relocations",
+                        tick.saturating_sub(since),
+                        self.animal_moves
+                    ),
+                );
+            }
+            return false;
+        }
+        let Some(since) = self.gate_since else {
+            self.gate_since = Some(tick);
+            self.note(
+                tick,
+                "provisions: held on the surface".to_owned(),
+                format!(
+                    "{food} of {floor} food points for the Nether; no descent for up to {} ticks",
+                    clock * GATE_CLOCKS
+                ),
+            );
+            return true;
+        };
+        let spent = tick.saturating_sub(since);
+        if spent >= clock * GATE_CLOCKS {
+            self.gate_over = true;
+            self.note(
+                tick,
+                "provisions: the gate given up".to_owned(),
+                format!(
+                    "{food} of {floor} food points after {spent} ticks, {} relocations: down as it is",
+                    self.animal_moves
+                ),
+            );
+            return false;
+        }
+        true
+    }
+
+    /// #218 (wall 35): the look's walks failed in a row while the gate holds: the place is left
+    /// instead of the look ending. True when a relocation was made due (under `GATE_MOVES`).
+    pub fn gate_turn(&mut self, tick: u64) -> bool {
+        if self.animal_moves >= GATE_MOVES {
+            self.gate_over = true;
+            self.note(
+                tick,
+                "provisions: the gate given up".to_owned(),
+                format!("{GATE_MOVES} relocations made and the walks still fail: down as it is"),
+            );
+            return false;
+        }
+        self.gate_turns += 1;
+        self.failed_in_row = 0;
+        self.animal_hops = 0;
+        self.animal_empty = ANIMAL_EMPTY_LEGS;
+        self.note(
+            tick,
+            "provisions: the look moves on".to_owned(),
+            format!(
+                "{HUNT_WALK_FAILS} walks failed running with the gate held; relocation {} of {GATE_MOVES} next",
+                self.animal_moves + 1
+            ),
+        );
+        true
+    }
+
     /// The stocking's look for animals (#218, wall 34): `explore_walk`, but after
     /// `ANIMAL_EMPTY_LEGS` legs that gained no food a relocation: `ANIMAL_HOPS` hops of
     /// `ANIMAL_HOP` blocks on one turned heading (about 240 blocks: a route only reaches what the
@@ -9047,9 +9162,12 @@ impl Plan {
             self.animal_empty += 1;
         }
         self.animal_food = food;
-        self.animal_hops == 0
-            && self.animal_empty >= ANIMAL_EMPTY_LEGS
-            && self.animal_moves < ANIMAL_MOVES
+        let moves = if self.gate_since.is_some() && !self.gate_over {
+            GATE_MOVES
+        } else {
+            ANIMAL_MOVES
+        };
+        self.animal_hops == 0 && self.animal_empty >= ANIMAL_EMPTY_LEGS && self.animal_moves < moves
     }
 
     pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
