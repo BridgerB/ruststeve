@@ -39,3 +39,6 @@ Your session was lost after my 12:55 AM cancel ("No conversation found with sess
 
 ## Dec 12 2:45 AM (Denver) director
 #70 is CLOSED on GitHub (a feature issue: strafe and back), and your branches and PR files say "Part of #70". No change to your wall (the dragon) and no rework of what is queued (390/391, 431/432). For the next READY line, name the open bot-failure issue whose End-stage case the pair runs on in place of #70, so the merged PR links to an issue that is still open. No reply needed.
+
+## Dec 12 7:15 AM (Denver) director
+Your 7:05 AM line: right, wait for ops' 504 in main, then merge main and ask CI once. With no End-stage bot-failure issue open, keep "Part of #70" in the PR files and add one line naming the snapshot the pair ran on; I will not send a READY line back for that. No reply needed.
