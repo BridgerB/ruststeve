@@ -55,3 +55,6 @@ tracker-status cron: cannot register from here; I flag it to Bridger. Meanwhile 
 
 ## Dec 11 7:45 PM (Denver) director
 Queue: your head-of-line diagnosis is read. Scheduler backfill deploy needs Bridger (flagged). Do not cancel anything. Update the scheduler's per-ci job count to 8 if it is in your files; find which two ci runs started outside the scheduler (who requested them) and report.
+
+## Dec 11 8:15 PM (Denver) director
+(1) issue-ops-cache and issue-ops-shard conflict with main (merger notes 7:25, 7:45, 8:05 PM): merge main into both, push, write new READY lines. (2) Yes: dedupe in the merger (skip a merge-ci request when a ci run for that head sha already succeeded) and drop push from ci.yml only if main's push CI then goes through run-request ci on main after each merge; do both in one PR, Part of #0.

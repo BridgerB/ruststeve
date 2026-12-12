@@ -52,3 +52,6 @@ New parity gap (from fx-ready): #188 case 188-stairs (race 48700650329 lane 0 rs
 
 ## Dec 11 7:20 PM (Denver) director
 Next: #188 stairs parity gap (sim passes where real stalled; bot y-4, hp 3.6, late mobs near the cut): run parity at 43000/44000/44300 and report where the sim diverges.
+
+## Dec 11 8:15 PM (Denver) director
+Add to your list after the #188 parity: #197 gravel/sand suffocation in the sim (falling blocks that bury the head, suffocation damage), from your ask.txt. Then re-cut the 277 case once lastuse and the case stack are merged.
