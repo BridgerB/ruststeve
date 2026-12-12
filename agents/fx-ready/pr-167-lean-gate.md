@@ -25,6 +25,6 @@ The arms differ by more than the fix: the after arm ran the branch before main w
 
 Cases: with the gate kept, cases/188-table-dig stops again (its bot holds the old route's armour and no iron pickaxe; on the lean route without this fix it was sent to mine iron and so "passed"). Main already has it as "fails"; CI 48946076614 on this branch's first head showed the four cases shards green with that status.
 
-CI: CI_LINE
+CI: run 48993889890, green on the head cb2ff7af (main df562a5c merged in; request 470). The lean_gate tests ran there for the first time.
 
 Not verified: Nether arrivals. The remaining time between the kit and the cast is the second stocking (the night wait, 47 of 194 bots), the descent (its restarts), and the tool and wood reserve; those are the next PRs.

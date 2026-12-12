@@ -6,3 +6,4 @@
 2026-12-11 issue-187-idle 8b9bce52 48777465105 agents/fx-ready/pr-187-idle.md Part of #187
 2026-12-12 issue-188-table-floor e0f1fcb9 48916499760 agents/fx-ready/pr-188-table.md Part of #188
 2026-12-12 issue-188-night-scan c5e2c130 48991249790 agents/fx-ready/pr-188-night-scan.md Part of #188
+2026-12-12 issue-167-lean-gate cb2ff7af 48993889890 agents/fx-ready/pr-167-lean-gate.md Part of #167

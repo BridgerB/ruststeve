@@ -1,1 +1,1 @@
-#188 slow case fix READY (issue-188-night-scan, CI 48991249790); next: merge main into lane7 / lean gate / night descent and re-ask CI; night pair 483/484 queued
+#167 lean gate READY (CI 48993889890); lane7 CI 543 queued; night pair 483/484 queued
