@@ -1,1 +1,1 @@
-#168 shielded cuts do not die in the sim (no arrow lands; parity gap at 68,500), parity probe 494 asked; kit case waits on sprint 489; CI 468, 469 queued
+#168 shielded cuts take no arrow in the sim (parity gap at 68,500); parity probe re-asked as 496 (494 had my command slips); CI 468, 469 queued

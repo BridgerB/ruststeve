@@ -561,3 +561,10 @@ Probe 490 (run 48978766164) on issue-case-shielded 486c55e4:
 In flight: probe request 494 (issue-case-shielded): re-cuts the 68,400 case, `replay parity --at 68420,68500,68520,68560,68640,68860,69040 --show` -> probe-out/parity.txt, plus the live ledger probe-out/ledger-live.txt. Read: where is skeleton 19861 (and any other skeleton) in the recording against the sim at 68,500; is an arrow entity in the sim's world at all.
 Next: if the sim side is at fault (no sight / arrow stopped where the real one flew), that is mine to fix in crates/sim or the cutter on issue-case-shielded, then re-probe and commit cases/168-arrow-shielded. Write the `parity gap:` line in ask.txt with the tick once 494 names it (a provisional one is written now).
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 6:35 AM Denver, cloud): probe 494 gave nothing, re-asked as 496
+Probe 494 (run 48979903442) answered nothing, my slips: `replay parity` refused the recording without --force (recorded at e01fdeed, build 486c55e4), and `ledger` is its own bin (./target/release/ledger), not a `replay` subcommand. The cut itself repeated as before (1 mob track, 10 mob blows played).
+In flight: probe request 496 (issue-case-shielded), same question with the commands fixed: probe-out/parity.txt (`replay parity ... --at 68420,68500,68520,68560,68640,68860,69040 --show --force`), ledger-live.txt (`ledger --force --from 68000 --to 69400`), seen-skeleton.txt (`seen --kinds skeleton --every 20 --force`), blows.txt.
+Read from 496: which skeleton shot the live bot from 68,500 (ledger-live hits; is it 19861, the cut's one tracked mob, or another one the cut gives no track); where it stood (seen-skeleton) against the sim's (parity entities field); then Sim::tick_skeletons' gate (crates/sim/src/arrow.rs:446: live, within 15, `self.sight(eye, head)`) says whether the sim's has no sight or its arrow stops in a block.
+Then as the 6:28 AM entry: fix on issue-case-shielded if the sim or the cutter is at fault, re-probe, commit cases/168-arrow-shielded; update the parity gap line with the cause.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
