@@ -1,1 +1,1 @@
-nether entry: push cases wait on probes 380, 387 (0 of 4 replay yet); window fix a31ded57 rides fx-gear's red-main branch
+red main: corrected judge fix 1dc1545c for 342-stairs-underground, probe 422; push cases wait on probes 380, 387
