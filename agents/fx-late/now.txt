@@ -1,1 +1,1 @@
-12 ender pearls: active hunt (stalk, 3-block perch) a9048d84, tests pass in probe 419; 8x1 pair queued (req 356 main, req 434 fix), CI req 435
+12 ender pearls: active hunt b49d381e: model forest 5x the kills, 0 hits, but 0 pearls picked: collect fix in probe 440; 8x1 pair queued (req 356, 434)

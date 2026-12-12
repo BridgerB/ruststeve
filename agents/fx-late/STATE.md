@@ -484,3 +484,21 @@ NEXT when both arms are in:
 2. Table in STATE.md: kills per 10k hunt ticks main vs fix (target 1.5), pearls, deaths, `perch: hurt by an enderman` (must be 0), `perch built at`, `fight enderman N from the perch`, stage reached.
 3. Better and no perch hit: agents/fx-late/pr-hunt.md + ready.txt line "Part of #225" with the green CI id. Worse: active_hunt = false in config/goals.toml, written down in docs/problems/pearls-hunt.md wall 6 and here.
 4. Read 2 fix-arm ledgers whole for what the hunt wastes now (the next cut): time in stalk, perches left idle, endermen out of reach, angers on the ground (the old pocket).
+
+## Probe 436 (run 48959548103, a9048d84): the model forest, burrow vs active hunt, 3 seeds x 36,000 ticks (development evidence only)
+| seed | burrow kills | burrow pearls | active kills | active pearls | perches | stalks | perch hits | min health |
+|---|---|---|---|---|---|---|---|---|
+| 21 | 5 | 2 | 28 | 0 | 21 | 18 | 0 | 20 |
+| 22 | 11 | 7 | 34 | 0 | 24 | 18 | 0 | 20 |
+| 23 | 3 | 2 | 37 | 0 | 26 | 22 | 0 | 20 |
+Kills per 10k ticks: burrow 1.4 / 3.1 / 0.8, active 7.8 / 9.4 / 10.3 (5.2 times the burrow's sum, 99 against 19). No hit on a perch, no damage.
+**But 0 pearls picked up in the active arm** (99 kills). The ledger was not printed, so the cause is a guess, not read: the collect was one walk with a goal within 1.5 of the pearl, which has no route when the feet land that near (the step off the perch lands by the pearl at the pillar's foot), and the pearl was refused when the walk began. Fix b49d381e: `stalk_collect` steps to a pearl within 4, cell by cell, up to collect_ticks; the walk is for farther ones and no longer refuses on its start. The model test now prints its pearl notes, so the next probe says what happened either way.
+
+## HANDOFF (fx-late, Dec 12, cloud) 12 ENDER PEARLS: active hunt, collect fix in a probe, pair queued
+Branch issue-fx-late-hunt b49d381e (worktree /workspace/wt/hunt), from main 2d920ebd, pushed.
+IN FLIGHT (messaged at each end; do not re-request):
+- req 440: probe on b49d381e: clippy, plan + bot tests, the model forest again. READ probe-out/model.log lines "ACTIVE true SEED n ..." first: pearls must be above 0 and near kills/2. If still 0, the printed "| ... pearl ..." ledger lines say why (dropped where? collect begun? given up?): fix that before the race arm means anything for pearls.
+- req 435: ci.yml on issue-fx-late-hunt (runs the head when it starts).
+- req 434: AFTER arm, race.yml on issue-fx-late-hunt: seed=wreck-treasure lanes=8 bots=1 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst goal=race cap=184960 minutes=175. It runs the branch head at its start: check its commit in the result; if it ran a9048d84 (before the collect fix) its kills still count but its pearls do not.
+- req 356: BEFORE arm, the same inputs on main.
+NEXT when both arms are in: as the earlier HANDOFF (split.ts each arm, table, READY Part of #225 or active_hunt = false and written down; read 2 fix ledgers whole for the next cut).
