@@ -1,1 +1,1 @@
-#342 lane7: CI 461 hung in case 188-table-dig on my branch, probe 498 takes the stack; #167 night wait pair 483/484 + lean gate CI 470 queued
+#188 case 188-table-dig slow on main (37 min): probes 511/513/514 find where the time goes; lane7 READY waits for ops' cases timeout; night pair 483/484 + lean gate CI 470 queued
