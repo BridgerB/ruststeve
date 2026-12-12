@@ -1,33 +1,3 @@
-2026-12-09 21:08 issue-nether-lava: PR #339 has a failing or pending check, not merging yet
-2026-12-09 21:28 issue-nether-lava: PR #339 has a failing or pending check, not merging yet
-2026-12-09 21:48 issue-nether-lava: MERGED PR #339
-2026-12-09 21:48 issue-324-smelt: opened PR #340
-2026-12-09 21:48 issue-324-smelt: behind main, update-branch on PR #340
-2026-12-09 22:08 issue-324-smelt: PR #340 has a failing or pending check, not merging yet
-2026-12-09 22:28 issue-324-smelt: PR #340 has a failing or pending check, not merging yet
-2026-12-09 22:49 issue-326-ledge: opened PR #341
-2026-12-09 22:49 issue-326-ledge: on tip, waiting (ci 506a5b4d success, state UNKNOWN)
-2026-12-09 22:49 issue-324-smelt: MERGED PR #340
-2026-12-09 23:09 issue-326-ledge: behind main, update-branch on PR #341
-2026-12-09 23:29 issue-326-ledge: PR #341 has a failing or pending check, not merging yet
-2026-12-09 23:49 issue-326-ledge: PR #341 has a failing or pending check, not merging yet
-2026-12-10 00:09 issue-326-ledge: MERGED PR #341
-2026-12-10 19:45 issue-259-dry: opened PR #343
-2026-12-10 19:45 issue-259-dry: MERGED PR #343
-2026-12-10 19:45 issue-175-shun: opened PR #344
-2026-12-10 19:45 issue-175-shun: behind main, update-branch on PR #344
-2026-12-10 19:45 issue-fx-late-225b: opened PR #345
-2026-12-10 19:45 issue-fx-late-225b: behind main, update-branch on PR #345
-2026-12-10 19:45 issue-fx-late-342: opened PR #346
-2026-12-10 19:45 issue-fx-late-342: behind main, update-branch on PR #346
-2026-12-10 19:46 issue-nether-hog: opened PR #347
-2026-12-10 19:46 issue-nether-hog: behind main, update-branch on PR #347
-2026-12-10 19:46 issue-nether-floor: opened PR #348
-2026-12-10 19:46 issue-nether-floor: behind main, update-branch on PR #348
-2026-12-10 19:46 issue-218-eat-floor: opened PR #349
-2026-12-10 19:46 issue-218-eat-floor: behind main, update-branch on PR #349
-2026-12-10 20:05 issue-175-shun: PR #344 has a failing or pending check, not merging yet
-2026-12-10 20:05 issue-fx-late-225b: PR #345 has a failing or pending check, not merging yet
 2026-12-10 20:05 issue-fx-late-342: PR #346 has a failing or pending check, not merging yet
 2026-12-10 20:05 issue-nether-hog: PR #347 has a failing or pending check, not merging yet
 2026-12-10 20:05 issue-nether-floor: PR #348 has a failing or pending check, not merging yet
@@ -398,3 +368,33 @@ To have the pull request merged after all the requirements have been met, add th
 2026-12-11 22:05 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
 2026-12-11 22:05 issue-case-radius: behind main after update, checks: skipping 
 2026-12-11 22:05 issue-case-lastuse: behind main after update, checks: skipping 
+2026-12-11 22:19 issue-fx-gear-lean: head moved by merging main only (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), still verified
+2026-12-11 22:19 issue-fx-gear-lean: behind main, update-branch on PR #372
+2026-12-11 22:19 issue-fx-late-197: head moved by merging main only (83ad126d -> 0cbf67a3), still verified
+2026-12-11 22:19 issue-fx-late-197: behind main, update-branch on PR #373
+2026-12-11 22:19 issue-nether-floor: behind main after update, checks: pass skipping 
+X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+2026-12-11 22:19 issue-258-reserve: head moved by merging main only (cc26657b -> e293cd01), still verified
+2026-12-11 22:19 issue-258-reserve: behind main, update-branch on PR #374
+2026-12-11 22:19 issue-258-reserve: behind main after update, checks: 
+2026-12-11 22:19 issue-342-weak-pick: head moved by merging main only (6b350525 -> a7085963), still verified
+2026-12-11 22:19 issue-342-weak-pick: behind main, update-branch on PR #350
+{"id":339,"position":3,"jobs":7,"jobs_ahead":14,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 22:20 issue-342-weak-pick: CI requested from the scheduler
+2026-12-11 22:20 issue-ops-exact-case-schema: head moved by merging main only (9c73db8b -> f894c53d), still verified
+2026-12-11 22:20 issue-ops-exact-case-schema: behind main, update-branch on PR #375
+2026-12-11 22:20 issue-ops-cache: head moved by merging main only (7f1eec38 -> 60a9270e), still verified
+2026-12-11 22:20 issue-ops-cache: MERGED PR #376
+2026-12-11 22:20 issue-ops-shard: head moved by merging main only (2a995208 -> ebcdc64a), still verified
+2026-12-11 22:20 issue-ops-shard: behind main, update-branch on PR #377
+2026-12-11 22:20 issue-ops-devstart-supply: behind main after update, checks: skipping 
+2026-12-11 22:21 issue-ops-shard: behind main after update, checks: skipping 
+2026-12-11 22:21 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
+2026-12-11 22:21 issue-case-latemobs: head moved by merging main only (fddb97b4 -> 4e67e248), still verified
+2026-12-11 22:21 issue-case-latemobs: behind main, update-branch on PR #378
+2026-12-11 22:21 issue-case-armour: behind main after update, checks: skipping 
+2026-12-11 22:21 issue-case-stageby: behind main after update, checks: skipping 
+2026-12-11 22:21 issue-case-horizon: head moved by merging main only (72fe07d8 -> 42be19a3), still verified
+2026-12-11 22:21 issue-case-horizon: behind main, update-branch on PR #381
+2026-12-11 22:21 issue-case-radius: behind main after update, checks: skipping 
+2026-12-11 22:21 issue-case-lastuse: behind main after update, checks: skipping 
