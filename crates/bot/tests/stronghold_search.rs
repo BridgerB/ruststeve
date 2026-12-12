@@ -70,7 +70,7 @@ impl Search {
 
 /// The world: the well at 2 to 6 past the fix (0, 0), solid brick but for its lowest three
 /// heights, the corridor south from it and the room at the corridor's end.
-fn world() -> sim::ModelWorld {
+fn world(more: impl Fn(&mut sim::ModelWorld)) -> sim::ModelWorld {
     // The room's shell is 11 wide with its door at its x 5; the corridor's inside is its x 4
     // to 6: over the well's inside (3 to 5) with the origin at x -1.
     let origin = (-1, WELL_FLOOR, WELL.1 + 1 + CORRIDOR);
@@ -91,10 +91,11 @@ fn world() -> sim::ModelWorld {
             }
         }
     }
+    more(&mut m);
     m
 }
 
-fn search() -> Search {
+fn search(more: impl Fn(&mut sim::ModelWorld)) -> Search {
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
     let mut plan = plan::Plan::with_table(plan::Aim::Race, table);
@@ -104,7 +105,7 @@ fn search() -> Search {
         err_along: 3.0,
         err_across: 3.0,
     });
-    let mut sim = Sim::new(CONFIG, world()).seeded(19);
+    let mut sim = Sim::new(CONFIG, world(more)).seeded(19);
     // An overland arrival's kit (race 47824376629 lane 5 at the fix: eyes, pickaxes, blocks, food).
     for stack in [
         (ItemKind::IronPickaxe, 1),
@@ -154,7 +155,7 @@ fn search() -> Search {
 /// spiral legs over the well's top, every leg "0 stone bricks seen exposed".
 #[test]
 fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room_and_back_up() {
-    let s = search();
+    let s = search(|_| {});
     let feet = s.run.world.body.map(|b| b.pos);
     println!(
         "search: {} stairs legs, {} bricks on the way down, {} walls broken, {} corridor walks, \
@@ -193,5 +194,41 @@ fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room_and_back_
         s.count("end kit: up over"),
         1,
         "the End kit's climb did not reach the surface in {TICKS} ticks"
+    );
+}
+
+/// A grate across the corridor (a stronghold's corridors hold iron bars, wooden doors and iron
+/// doors): iron bars over the corridor's whole inside, 9 past the well. The walker's moves do
+/// not pass bars, so the corridor walk's flood ends there.
+#[test]
+fn a_grate_across_the_corridor_is_passed() {
+    let s = search(|m| {
+        let bars = state(BlockKind::IronBars);
+        for x in WELL.0 + 1..WELL.1 {
+            for y in WELL_FLOOR + 1..=WELL_FLOOR + 3 {
+                m.set_block(x, y, WELL.1 + 10, bars).unwrap();
+            }
+        }
+    });
+    println!(
+        "grate: {} stairs legs, {} bricks on the way down, {} walls broken, {} corridor walks, \
+         {} no route, {} spiral legs, {} rooms found, {} up over; lowest y {:.0}, feet {:?}",
+        s.count("stronghold search stairs down"),
+        s.count("stone bricks seen at"),
+        s.count("stronghold wall broken"),
+        s.count("stronghold corridor walk"),
+        s.count("stronghold corridor: no route"),
+        s.count("stronghold search leg"),
+        s.count("portal room found"),
+        s.count("end kit: up over"),
+        s.lowest,
+        s.run.world.body.map(|b| b.pos),
+    );
+    println!("{}", s.story());
+    assert!(s.run.world.death.is_none(), "the bot died");
+    assert_eq!(
+        s.count("portal room found"),
+        1,
+        "no portal room found past the grate in {TICKS} ticks"
     );
 }
