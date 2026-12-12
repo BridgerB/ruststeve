@@ -57,3 +57,15 @@ Before3 race 47857228283 (main 63224924) and after3 race 47857235498 (ee53a92a),
 - The four after bots that missed the sky are pair 2's lane 0, all in one water escape at (-81, -3, -287) for ~20,000 ticks (the water band's wall; after3's lane 0 climbed clear, 4/4).
 - One after3 bot died to a pillager's arrow at 16,660, under the open sky; none of the before's died.
 - Ready stays 0/16 both: a 24,000-tick cap ends the stocking that follows the climb. One world judged it (seed jungle, lane 5's cave).
+
+## Wall 2: the floor's block under it is a table (a laid block "did not show", #188)
+
+### The last recorded failure (race 48853954802, main f812e6ba, exact prewall rs-l00-b02 of race 48700650329)
+- 8/8 bots ended at the Cap at one cell (143, -36, -418), task "stairs up toward the log" at (138, 67..73, -418) (a log 100 blocks up, "enclosed"), no progress for ~13,800 ticks (79,960 to 93,600). Lane 0 (why replays 79,900 / 80,300 / 81,500 / 85,000, probe 48914599647 and 48915432264): two stone pickaxes (131 uses) and a wooden one held, 73 furnaces made at a table placed at (143, -37, -418); every stairs task then failed `StepFailed after 0 stairs (1 floors laid under stairs up) (last refusal: a block laid at (143, -36, -418) did not show)`, then "dig the table (take the table along)", and again; at 84,248 the feet stood on the table.
+
+### Cause (structural)
+`stairs::lays` clicks a floor onto the top of the block under it. Under the floor (143, -36, -418) is the crafting table at (143, -37, -418): the click opens its menu and no block is laid (#342 handled this for a furnace under the *feet*, `side`, not under the floor). The step fails, the heading turns, the planner digs the table and carries it, the next stair places it again at the same feet's floor.
+
+### The fix (issue-188-table-floor)
+- `crates/plan/src/stairs.rs` `lays`: when the block under the floor opens a menu (`place::OPENS`), the floor is clicked onto a plain full block beside it at its own level (not the cell the feet are in), with the face toward the floor; otherwise as before.
+- Tests `crates/plan/tests/stairs_floor.rs`: `a_table_under_the_floor_is_not_clicked`, `a_plain_block_under_the_floor_is_still_clicked_on_top`.
