@@ -651,3 +651,17 @@ Next:
 - a cut Stopped "died" within ~600 of 69,400: extract, commit cases/168-arrow-shielded (name line; status fails) on issue-case-shielded; `run-request ci.yml issue-case-shielded --priority merge-ci`; write pr-shielded.md (Part of #168: cause x3, changes, tests, evidence probes 500/509/517/531/534, unverified: whole-cell top approximation, the inaccuracy constant's comment); ask.txt to fx-combat; CASES READY row; close the parity gap line.
 - alive still: report the landed/shot numbers; no tuning.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 8:46 AM Denver, cloud): director's 8:45 AM terms taken, jar probe 535 asked
+Director 8:45 AM (after my 8:27 question; written before the 8:43 shield finding): land the sim fixes on their own. Terms, to do IN THIS ORDER, none started yet because (1) is not met:
+1. WAIT for CI 469's READY line (issue-case-route) to MERGE. Then cut `issue-case-sight` from main with only the fixes: cherry-pick a725ccf6 (sight over a partial block) and 07632133 (arrow over a partial block). No cases/168-arrow-shielded dir (a case that does not stop is not committed as "fails"); 0845d9cc and its revert e59bef77 stay out.
+   My addition, told in ask.txt: b6dc421b (a use is of the packet's hand: eating no longer raises the off-hand shield) is the same kind of parity correction and goes on the same branch unless the director says otherwise; the two diagnostics (9f9ca0e1 shooter lines, ca9b0d6f arrow ends) go with it only if the director wants them (they change every skeleton case's printed ledger, not its outcome). 07632133's diff also touches the shooter-lines text (the "landed" count): when cherry-picking without 9f9ca0e1, keep only arrow_block's change and its test.
+2. A unit test for each: have them (a_sight_line_passes_over_a_partial_block_and_not_through_it; a_skeletons_arrow_flies_over_a_partial_block_and_not_through_a_cube; eating_does_not_raise_the_off_hand_shield), all passing in probes 517/531 except the last (first run: probe 534).
+3. Ask CI only AFTER fx-ready's issue-188-night-scan is in main (before it, cases (0) is cut at 50 min). The cases shards must show NO case changing its outcome; say in the PR file that cases/168-arrow-skeleton still dies at 50,540.
+4. PR file (pr-sight.md) Part of #172; READY line on green.
+Also: the skeleton's inaccuracy constant is mine (the sim's mob model): read the value and the difficulty formula from the 26.1.2 jar in a probe and write the class and line in STATE.md BEFORE changing it again; the hit-rate gap stays a parity gap until then; cases/168-arrow-skeleton stays #168's stopping case.
+In flight:
+- probe request 535 (main, server=true so the runner has the jar and java): unzips the inner server jar from $DATAGEN_WORK/server.jar and javap -c -p -constants of AbstractSkeleton, Difficulty, AbstractArrow, Projectile, RangedBowAttackGoal, ProjectileUtil -> probe-out/<Class>.txt, inner-list.txt. Read: performRangedAttack's shoot(...) arguments (speed, the inaccuracy expression), Difficulty's ids, AbstractArrow.tick's order of gravity/drag/move, the arrow's start height. Write class + method + the bytecode lines here.
+- probe request 534 (issue-case-shielded b6dc421b): both shielded cuts with the hand fix.
+- CI 468, CI 469.
+Kit case: waits on sprint 489.

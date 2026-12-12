@@ -1,1 +1,1 @@
-#168 shielded: real cause found, the sim raised the off-hand shield when the bot ate; fix pushed (issue-case-shielded b6dc421b), probe 534 asked; CI 468, 469 queued
+#168 shielded: sim raised the off-hand shield on a meal, fix in probe 534; jar read of the skeleton's aim in probe 535; issue-case-sight waits on 469's merge; CI 468, 469 queued
