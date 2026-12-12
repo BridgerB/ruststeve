@@ -6322,11 +6322,9 @@ impl Plan {
             // first (race 48964450627) and is out: the road's worst step is entering the Nether
             // and 30% of the ticks between the kit and the cast are this stocking (the director,
             // 2026-12-12 1:00 PM), so the Nether's food is stocked after the portal stands. What
-            // stays costs no tick: a walk of the look failed on a tree's crown, and the bot comes
-            // down instead of spending its six walks there; and the night has its own number.
-            if let Some(t) = self.gate_perch(w, tick) {
-                return Flow::Task(Box::new(t));
-            }
+            // stays is the night's own number. A crown descent on a failed walk of the look was
+            // tried here and dropped (race 49023698692: it walked two lanes to the trunk 115 times
+            // and did not fire in the other six).
             let night = night_of(w.day_count().unwrap_or(0), w.day_time().unwrap_or(0));
             self.stock_night = gate_night(self.stock_night, night, false);
             // <<< wall 35
@@ -9187,28 +9185,6 @@ impl Plan {
             return false;
         }
         true
-    }
-
-    /// #218 (wall 35): a walk of the stocking's look failed and the bot stands on a tree's
-    /// crown: down through the leaves (`canopy_down`) before another walk or a relocation. Race
-    /// 48964450627 (seed cold): the climb "up under the open sky" ended on a spruce's crown at
-    /// (105, 76, -65), 12 over the ground; every leg and every relocation hop from it failed
-    /// `NoPath`, and 7 of 8 lanes spent the gate's six relocations there in 3,200 ticks.
-    pub fn gate_perch(&mut self, w: &World, tick: u64) -> Option<Task> {
-        if self.failed_in_row == 0 {
-            return None;
-        }
-        let t = self.canopy_down(w, tick)?;
-        self.note(
-            tick,
-            "provisions: down off the crown".to_owned(),
-            format!(
-                "{} walks failed running from {:?} in the look for animals",
-                self.failed_in_row,
-                w.body.map(|b| path::feet_cell(b.pos))
-            ),
-        );
-        Some(t)
     }
 
     /// #218 (wall 35): the look's walks failed in a row while the gate holds: the place is left
