@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 7edabaef (main merged): CI req 459 queued; 8x1 pair queued (req 434 fix #11, req 356 main #21); model 12+ pearls 3/3 seeds, 0 hits
+12 ender pearls: active hunt 7edabaef: CI req 459, 8x1 pair queued (req 434 fix, req 474 main); model 12+ pearls 3/3 seeds, 0 hits
