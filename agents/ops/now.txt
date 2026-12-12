@@ -1,1 +1,1 @@
-#ops idle: devstart-supply READY; tracker port blocked on hal sources; status cron with Bridger
+#ops READY re-lines after merging main (cache, shard) and main-ci PR; CI requests pending

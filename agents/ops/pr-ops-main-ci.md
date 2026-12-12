@@ -1,0 +1,3 @@
+Part of #0 (director, Dec 11 8:15 PM). Drops the `push` trigger from ci.yml: since Dec 11 branch runs start only through the runner scheduler, and main's own push CI was the last run outside the queue (it held jobs beyond the 18-runner cap, one per merge). The merger (fleet branch, merger/merge-ready.sh, already updated) now requests ci on main through the scheduler after each merge, and requests one ci run per head only: it skips when a ci.yml run of that head sha succeeded or is queued or running, whoever asked (seven branches had got two scheduled runs each). Until this merges the push trigger still runs on main and the merger's request dedupes against it by sha.
+
+Merge only after the merger's new script is live (it is: the merger runs from the fleet branch).
