@@ -1,1 +1,1 @@
-nether entry: exact cases for the push's 4 walls (probes 380, 387 queued); #378 #381 #388 re-merged with main
+red main: judge fix for 342-stairs-underground (CI 404), lane7 bisect probe 405; push cases wait on probes 380, 387
