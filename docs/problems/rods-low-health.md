@@ -45,3 +45,9 @@ The two later deaths are walls of their own, after the pocket:
 
 - Out of the pocket at health 16.9, the leave walk still finds no way past the shooters ("walk: no ladders under a shooter", 9 in range); once the endermen leg has taken over (`ender.left`) no second pocket goes up, and at health 4.3 a fireball and its fire end it (lane 0, tick 3,960).
 - With the rods held the defend row leaves blazes alone ("rods held: Blaze 20 left alone"), even one striking in touch: three blows took 12.9 health to 2.1 (lane 4, tick 4,780).
+
+## A rest that cannot heal: the covered tunnel home DROPPED (#277 / #356, Dec 11)
+
+The pearls_6 snapshots of race 48441686200 (rs-l00-b00, rs-l00-b01) put a bot in the Nether at 5.7 health, food 17, saturation 0, no food held, beside the spawner. Food 17 is under the 18 natural regeneration needs, so the pocket's rest never heals: main (run 48874411290, 8 lanes x 1, cap 30,000) stopped 8/8 NoProgress at the snapshot cell after three 2,400-tick rests and the danger-line refusal in `explore_ahead`, 0 deaths; the sim replays the same stop (probe 48883615637).
+
+Tried (wip-fxl-356-futile c09304d9): a futile rest (bar under 18, no safe or raw food) hunts prey within 12, else digs a `tunnel_toward_covered` toward the nearest Nether portal. Fix arm 48913532403 (same snapshot, 8 x 1): 7 of 8 DEAD (5 onFire blaze, 2 fireball), all during "tunnel level / stairs up toward the entry portal" with 9 `heal pocket: futile, tunnel home` firings; 1 Cap. Main: 0 deaths. Worse, reverted. The tunnel's first cells are cut from inside the sealed pocket and its covered rock is not cover from 13 blazes in range at 5.7 health.
