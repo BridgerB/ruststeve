@@ -43,6 +43,7 @@ pub mod defend;
 pub mod dig;
 pub mod dig_in; // footwork (75): dug in from a swarm
 pub mod fire_hold; // #168: held in cover after fire
+pub mod line_break; // #168: the line broken when cover fails
 pub mod standoff; // #178: a creeper held after a standoff
 // >>> E5 (issue 20g, the dragon and the win)
 pub mod dragon;
@@ -1003,6 +1004,17 @@ pub struct Plan {
     pub fire_holds: u64,
     #[serde(default)]
     pub fire_held_ticks: u64,
+    /// The line broken when cover fails (`line_break`, #168): the shooter and tick of the last
+    /// under-fire defend, the blocks placed into the line in this hold and in the run, and the
+    /// lone shooters closed on with no block to place.
+    #[serde(default)]
+    pub fire_last: Option<(i32, u64)>,
+    #[serde(default)]
+    pub line_blocks: u32,
+    #[serde(default)]
+    pub line_breaks: u64,
+    #[serde(default)]
+    pub closed_on: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1546,6 +1558,10 @@ impl Plan {
             fire_hold: None,
             fire_holds: 0,
             fire_held_ticks: 0,
+            fire_last: None,
+            line_blocks: 0,
+            line_breaks: 0,
+            closed_on: 0,
             stocked: false,
             readied: false,
             lean_noted: false,
@@ -4028,8 +4044,38 @@ impl Plan {
                         })
                         // <<< close in
                         .or_else(|| {
+                            // >>> line break (#168): cover failed once: the line is broken
+                            // where the bot stands, or a lone shooter near is closed on.
+                            let idle = matches!(self.task, Task::Idle);
+                            match self.cover_failed_step(w, rules, idle, tick) {
+                                line_break::Broke::Wait => return None,
+                                line_break::Broke::Close(fire) => {
+                                    let mut d =
+                                        defend::Defend::new(w, fire.0, fire.1, rules, tick);
+                                    d.stance = defend::Stance::Fight;
+                                    d.closing = true;
+                                    self.closed_on += 1;
+                                    self.fire_last = Some((fire.0, tick));
+                                    self.note(
+                                        tick,
+                                        format!("closed on shooter: {:?} {}", fire.1, fire.0),
+                                        format!(
+                                            "cover failed and no block breaks the line; alone, \
+                                             {:.1} off; health {:?} over {}; {} in the run; cut {cut}",
+                                            fire.2,
+                                            w.player.health,
+                                            rules.danger_health,
+                                            self.closed_on
+                                        ),
+                                    );
+                                    return Some(Task::Defend(Box::new(d)));
+                                }
+                                line_break::Broke::No => {}
+                            }
+                            // <<< line break
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
+                            self.fire_last = Some((fire.0, tick));
                             self.fire_hold_begin(tick);
                             self.note(
                                 tick,

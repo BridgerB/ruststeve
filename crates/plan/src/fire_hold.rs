@@ -76,6 +76,7 @@ impl crate::Plan {
     pub fn fire_hold_begin(&mut self, tick: u64) {
         if self.fire_hold.is_none() {
             self.fire_holds += 1;
+            self.line_blocks = 0; // #168: a new hold may break the line afresh
             self.note(
                 tick,
                 "fire hold: begun".to_owned(),
