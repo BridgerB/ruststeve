@@ -1,1 +1,1 @@
-stronghold + End entry: final head issue-fx-eyes-search a550d0de pushed (grate, spiral level, standing cell folded in; all plan/bot/results tests green in probe 570); CI 575 queued; READY held for races 361/448
+stronghold + End entry: PR head issue-fx-eyes-search a550d0de, CI 575 queued (#9); READY held for races 361/448; follow-up fx-eyes-search-2 5985397c (doors, floor bricks, wood points) green in probe 578, parked

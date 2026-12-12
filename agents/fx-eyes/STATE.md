@@ -213,3 +213,12 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Request 578 (probe, proof, 1 runner) on fx-eyes-search-2 5985397c: sim.txt, plan.txt (lib incl. the new test, overland_stronghold), clippy.txt.
 - fx-eyes-search-2 stays off the PR: no CI and no race requested for it. After issue-fx-eyes-search merges it is rebased by merge onto main and offered as a second PR, or folded if the director says so.
 - Local clone is on issue-fx-eyes-search (a550d0de).
+
+## Probe 578 read (run 49014515320): the follow-up branch is green in probes
+- fx-eyes-search-2 @ 5985397c: sim 4/4 (bars, iron door, oak door, the plain run), plan lib 160/160 (the wood-points test in it), overland_stronghold 33/33, clippy clean (plan, bot).
+- Nothing more is requested for it. It waits for issue-fx-eyes-search to merge; then merge main into it, one probe, one CI, a second PR draft (pr-fx-eyes-search-2.md). Its contents: floor bricks left alone, iron/oak door sim tests, wood points ring.
+
+## HANDOFF (Dec 12, see the stamp in the commit)
+- PR head: issue-fx-eyes-search @ a550d0de (0 behind main 09a986f9). In flight: CI 575 (queue #9), races 361 (#17), 362 (#18), 448 (#25). No probes in flight.
+- Follow-up: fx-eyes-search-2 @ 5985397c, green in probe 578, parked.
+- Next turn is started by 575, 361, 362 or 448 reporting: see the 11:57 AM HANDOFF for each. Nothing else is owed that a probe can answer: silverfish need 362's cases (not in the sim); the bot-failure issue needs 361's cases.
