@@ -240,6 +240,10 @@ pub struct More {
     pub no_ladder: std::collections::BTreeSet<Cell>,
     #[serde(default)]
     pub refused_rung: Option<Cell>,
+    /// Cells where arrows hit the bot lately (#175, `Plan::shot_cells`): the walk's routes keep
+    /// `shot::SHOT_RADIUS` from each. Empty: the route is what it was.
+    #[serde(default)]
+    pub shot: Vec<Cell>,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -704,7 +708,7 @@ impl Walk {
     /// walk deep underground (#175: seven of eight bots from one prewall crossed a cave full of
     /// creepers and skeletons on a walk to a log and died in 3,000 to 4,000 ticks).
     fn shuns(&self, w: &World) -> bool {
-        self.more.shun || deep(w)
+        self.more.shun || deep(w) || !self.more.shot.is_empty()
     }
 
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
@@ -723,6 +727,11 @@ impl Walk {
         if self.more.water {
             cells
         } else {
+            // #175: and no route enters a band where arrows landed (`shot::bands`).
+            let cells = cells.shunning(
+                &crate::shot::bands(w, &self.more.shot),
+                crate::shot::SHOT_RADIUS,
+            );
             // 72b: no rung is laid with a skeleton or a piglin in bow range. A bot on a ladder
             // climbs one rung a few ticks and cannot fight back: race 47071064151's
             // rs-l00-b08 laid six rungs in 500 ticks under one skeleton, every walk ending
