@@ -1,1 +1,1 @@
-5:45 order read: none of the 7 arrow deaths holds the shield kit (no wood on any), told director; walls 4 of 4 have a case; waiting on CI 468, 469
+#168 shielded bot rs-l06-b11: cuts 68,400 and 67,200 in probe 490 on new branch issue-case-shielded; kit case waits on sprint 489; CI 468, 469 queued

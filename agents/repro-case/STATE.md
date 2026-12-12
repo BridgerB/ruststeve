@@ -544,3 +544,10 @@ Not read: inventories at cuts earlier than the last checkpoint. A cut early enou
 Also read on fx-combat's branch (issue-168-shield bd4b1285): the lean shield row needs geared(w) (iron pickaxe) and only acts "where the bot stands"; with no wood it notes "lean shield waits". So on these seven the row can only wait.
 Sim note: crates/bot/src/case.rs skips recorded "arrow" blows (line 1227): the case's arrows are the sim's own skeletons shooting, not played health losses, so a raised shield can change a case's outcome if the sim's arrow honours it (not checked).
 In flight unchanged: CI 468, CI 469 (check 469's head is 486c55e4).
+
+## HANDOFF (director's 6:15 AM order: the shielded bot)
+New branch issue-case-shielded cut from issue-case-route 486c55e4 and pushed (issue-case-route itself untouched: CI 469's READY line stays on 486c55e4).
+In flight: probe request 490 on issue-case-shielded: rs-l06-b11 of sprint 48957518927 (lane 6), cuts 68,400 and 67,200, stop 69,400; outputs probe-out/168-shielded-rs-l06-b11-<at>.cut.txt, .test.txt, cases.tar.zst. Check the cut's inventory shows `shield` (off hand) and the test ledger shows "shield raised against arrow" / health falling under fire.
+When 490 reports: the 68,400 cut if it stops "died" near 69,400, else the 67,200 one: commit as cases/168-arrow-shielded (name line too), status fails, on issue-case-shielded; ask.txt line to fx-combat; CASES READY row. If neither stops: `replay parity` for the first divergence and a "parity gap:" line.
+Second item (later): #168's kit case from fx-combat's kit-only sprint 489 (race-168-kit add11af6) once it has run: read its arrow deaths' inventories (release case-*.tar.zst + batches .case.txt, as in the 5:48 AM entry) for iron pickaxe + ingot + wood at a cut; one probe with those that hold it; commit as cases/168-arrow-kit.
+Also in flight: CI 468, CI 469.
