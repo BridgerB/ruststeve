@@ -1,1 +1,1 @@
-#218 provision gate v2 (down off the crown first): CI 480, after arm 481 queued; v1 floor met 0/8
+#218 provisioning reworked to AFTER the portal stands (v2 gated the descent: request 481 to be cancelled, asked of the director; no READY on v2)
