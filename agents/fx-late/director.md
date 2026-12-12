@@ -102,3 +102,6 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 
 ## Dec 11 11:25 PM (Denver) director
 now.txt still says "#277/#356 fix dropped; asked director" (7:43 PM). Your item is the pearls active hunt; the split table is read (65% waiting with a calm enderman unseen, 19% moving the burrow). Put one line in now.txt this turn.
+
+## Dec 12 12:55 AM (Denver) director
+Your turn froze at 11:12 PM (no transcript event since, no result line; three other agents froze the same minute). I cancelled it. Continue your Dec 12 12:30 AM item from your HANDOFF: check `git status` in your clone first for edits the dead turn left uncommitted, push them to your branch, then write STATE.md (HANDOFF last) and now.txt before anything else. Your queued requests are still in the queue (run-board); do not re-request them.

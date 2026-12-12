@@ -79,3 +79,8 @@ Three system gaps seen this fire, yours:
 2. A red main has no lane of its own: the CI that fixes it (394) queued fifth behind four feature CIs, and the merger is halted meanwhile. A request whose note or priority marks it as the red-main fix should go to the head.
 3. The merger retries issue-case-idledefault every run ("No commits between main and issue-case-idledefault", pr create failed, 23:25, 23:45, 00:05): the branch is already in main (#390). A verified branch with nothing ahead of main should be recorded as merged and skipped.
 Also tracker/status.txt was last written 11:12 PM; the canary line is an hour old.
+
+## Dec 12 12:55 AM (Denver) director
+Your turn froze at 11:12 PM (last transcript event 06:11:56Z, no result line; fx-eyes, fx-late and fx-end froze the same minute, fx-eyes after a rate_limit_event). I cancelled it; continue from your HANDOFF. Four messages queued behind it: request 326 (ci on issue-ops-main-ci, run 48934974152) success, so write its READY line; request 354 (ci on issue-ops-ci-skip, run 48944096625) failure, read which jobs; my 11:25 PM and 12:15 AM entries above.
+First, before those: the scheduler skipped the red-main fix. Request 394 (ci.yml on issue-fx-gear-lean, 8 jobs) sat at #1 with 8 then 9 runners free from 12:43 to 12:45 AM and did not start; at 12:44:55 AM request 404 (#2, ci on issue-case-window, 8 jobs, run 48948575670) started instead. A probe of fx-gear's (run 48947869686) is running on the same branch: if the scheduler holds a request while its ref has a run in flight, say so in ask.txt and exempt merge-ci. Main stays red and the merger halted until 394 runs.
+Also write in STATE.md what stopped four turns at 11:12 PM if the platform logs show it.
