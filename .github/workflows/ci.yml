@@ -152,18 +152,24 @@ jobs:
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
-  # The exact cases under cases/ (crates/bot/tests/cases.rs), split four ways by CASE_SHARD.
+  # The exact cases under cases/ (crates/bot/tests/cases.rs), split by CASE_SHARD.
+  # Dec 12: a shard's cases run a thread each, so a shard takes as long as its slowest case and two
+  # shards do what four did (ten cases, five threads on a four-core runner). Case 188-table-dig
+  # alone took 12 minutes in CI 48944096625 and 37 in main's 48962071269, and CI 459, 461 and
+  # 48970618948 were cut at 50 with every other job green: 75 until the case is faster.
+  # The run is at most 8 jobs at once (lint, 3 test, 2 cases, worlds, then the 2 walk halves in
+  # lint's place): a 13-job run could not start while a race held 8 runners and blocked the queue.
   cases:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1]
     env:
-      CASE_SHARD: ${{ matrix.shard }}/4
+      CASE_SHARD: ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
@@ -202,8 +208,9 @@ jobs:
   # release. The worlds are captured once from a fresh server on the race seed and cached by the
   # landing list.
   walk:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # After lint (about 2 minutes), so the run never holds more than 8 runners; it runs whatever lint said.
+    needs: [changes, lint]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # Dec 12: two halves side by side (one job took 23 minutes, CI 48931689971: build 346 s, the
