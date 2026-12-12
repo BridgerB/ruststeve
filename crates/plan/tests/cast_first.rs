@@ -163,7 +163,12 @@ fn with_the_kit_whole_the_descent_begins_at_once() {
         "{all:#?}"
     );
     assert!(p.readied);
-    assert!(has(&all, ": own stairs down, leg 1 ") >= 1, "{all:#?}");
+    // The hunt is on: its wood step first (a log is 20 blocks off in this world), else its own
+    // stairs.
+    assert!(
+        has(&all, ": lava hunt: wood walk to ") + has(&all, ": own stairs down, leg 1 ") >= 1,
+        "{all:#?}"
+    );
     assert_eq!(has(&all, "look for animals"), 0, "{all:#?}");
     assert_eq!(has(&all, ": stocking: the night waited"), 0, "{all:#?}");
 }
