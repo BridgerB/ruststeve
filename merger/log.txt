@@ -1,15 +1,3 @@
-2026-12-11 17:05 issue-ops-cache: CONFLICTS with main; the agent must merge main
-2026-12-11 17:05 issue-ops-shard: CONFLICTS with main; the agent must merge main
-2026-12-11 17:05 issue-ops-devstart-supply: behind main after update, checks: skipping 
-2026-12-11 17:05 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
-2026-12-11 17:05 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
-2026-12-11 17:05 issue-case-armour: behind main after update, checks: skipping 
-2026-12-11 17:05 issue-case-stageby: behind main after update, checks: skipping 
-2026-12-11 17:05 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
-2026-12-11 17:05 issue-case-radius: behind main after update, checks: skipping 
-2026-12-11 17:26 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
-2026-12-11 17:26 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
-2026-12-11 17:26 issue-nether-floor: behind main after update, checks: pass skipping 
 GraphQL: Pull Request has merge conflicts (mergePullRequest)
 2026-12-11 17:26 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
 2026-12-11 17:26 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
@@ -398,3 +386,15 @@ GraphQL: Pull Request has merge conflicts (mergePullRequest)
 GraphQL: Pull Request has merge conflicts (mergePullRequest)
 2026-12-11 22:46 issue-case-idledefault: opened PR #390
 2026-12-11 22:46 issue-case-idledefault: behind main, update-branch on PR #390
+2026-12-11 23:05 issue-fx-late-197: no CI on 48d644ac, requested
+2026-12-11 23:05 issue-nether-floor: no CI on b524ab3e, requested
+2026-12-11 23:05 issue-258-reserve: no CI on 5e7cc7e2, requested
+2026-12-11 23:05 issue-258-reserve: no CI on 5e7cc7e2, requested
+2026-12-11 23:05 issue-342-weak-pick: no CI on 787ef8c4, requested
+2026-12-11 23:05 issue-ops-exact-case-schema: no CI on 5552726d, requested
+2026-12-11 23:06 issue-case-latemobs: no CI on c9cdc28b, requested
+2026-12-11 23:06 issue-case-latemobs: no CI on c9cdc28b, requested
+2026-12-11 23:06 issue-case-horizon: no CI on 178b77b5, requested
+2026-12-11 23:06 issue-case-lastuse: CONFLICTS with main; the agent must merge main
+{"id":365,"position":11,"jobs":8,"jobs_ahead":73,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 23:06 issue-case-idledefault: CI requested from the scheduler
+2026-12-11 23:06 issue-case-idledefault: no CI on 5049682f, requested
