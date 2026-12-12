@@ -93,6 +93,15 @@ while read -r day branch head ci prfile rest; do
   fi
   hsha=$(git -C "$REPO" rev-parse "origin/$branch")
   dsp=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$hsha&per_page=20" --jq '[.workflow_runs[] | (.conclusion // "pending")] | if index("success") then "pass" elif index("pending") then "pending" elif index("failure") then "fail" else "none" end' 2>/dev/null)
+  # A head that is green work plus merges of main only is green enough (Dec 12: nine PRs waited on a second
+  # CI for their own "merge main" commits). main's CI after the batch checks the combination.
+  if [ "$dsp" != pass ] && [ "$dsp" != fail ]; then
+    for g in $(gh api "repos/$R/actions/workflows/ci.yml/runs?branch=$branch&per_page=20" --jq '.workflow_runs[] | select(.conclusion == "success") | .head_sha' 2>/dev/null); do
+      if git -C "$REPO" merge-base --is-ancestor "$g" "origin/$branch" 2>/dev/null && [ -z "$(git -C "$REPO" rev-list --no-merges "origin/$branch" "^$g" ^origin/main 2>/dev/null)" ]; then
+        dsp=pass; log "$branch: green on ${g:0:8}, only merges of main since"; break
+      fi
+    done
+  fi
   case "$dsp" in
     pass)
       if gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
