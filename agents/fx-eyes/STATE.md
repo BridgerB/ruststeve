@@ -17,7 +17,7 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 | 433 | probe on issue-fx-eyes-search 43b93b32 | DONE green, run 48959191208: clippy clean, lib stronghold 9/9, overland_stronghold 29/29 (both corridor tests pass) |
 | 438 | probe on issue-fx-eyes-search 808b697d | DONE, run 48959905941, red: clippy clean, bot eyes 5/5, plan 1364/1367. The 3 failures are bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter (lean-route kit flows at the start of the game; none touches eyes/stronghold). 443 runs those two binaries on main to settle whose they are |
 | 443 | probe on issue-fx-eyes-search (requested at 69444d8d; runs the head): clippy plan lib, all plan tests, then bow_kit+night on origin/main | queued (proof) |
-| 444 | probe on issue-fx-eyes-search 5d39361b: clippy plan+results (its --all-targets also lints plan's tests, so main's route.rs:64 will show), results tests | queued (proof) |
+| 444 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48961520246, red only for main's crates/plan/tests/route.rs:64 lint (as expected from --all-targets); results 87/87 pass (the eyes.rsw round trip with way_down), plan lib and results lint clean |
 
 ## Wall 1: finding the stronghold. Cause read from race 47824376629 (Dec 7, c234d257, 6x1, cap 60,000: 6/6 overland, 0/6 stronghold)
 - Since gen-xray (Nov 28) a frame is on record only when a ray reaches it, so the room is never "found from the surface" any more: the search at the fix is the only way in.
