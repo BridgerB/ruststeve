@@ -621,3 +621,20 @@ Next:
 - 168-arrow-skeleton moved off "died near 50,520": say by how much; tighter aim should not make it later.
 These three sim changes touch every case with a skeleton and Sim::sight's other readers (endermen, blazes): full CI on the branch before any READY line.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 8:27 AM Denver, cloud): probe 524 read, aim change REVERTED, arrow-end lines in probe 531
+Probe 524 (run 48987808980) on 0845d9cc (inaccuracy 6): WORSE, and it broke a matching case.
+- 68,400 cut: Passed 75,400; 31 shot / 1 landed by 70,200 (at 10: 16 / 2 by 69,300, 151 / 17 by 79,800). 67,200 cut: Passed 75,400.
+- cases/168-arrow-skeleton: Passed 56,520 (the bot gets away at health 3.0) where it stopped "died" at 50,540 with the value at 10.
+- Reading: a tighter spread landing fewer arrows means the arrows' MEAN path misses the bot and only the spread lands some: the gap is in the path (or what it meets), not the spread. And my source for "normal is 6" was memory of the game, not the jar.
+REVERTED on issue-case-shielded: e59bef773408cb9ac41604a2158d454dfd135576 "revert: a skeleton's aim stays at 10 until the jar is read (168)". MOB_INACCURACY is 10.0 again, as on main. The comment on main still reads "taken at normal difficulty (2): 6 on hard, 10 on normal", which its own formula contradicts: left as found, flagged in ask.txt for whoever owns #175's skeleton model; it needs the jar (datagen's probe), not a guess.
+Pushed after it: ca9b0d6f734fe1f5e266940649f1b2204ccda72c "feat(case): a case's ledger says where its mobs' arrows ended (168)": Life::mob_arrow_ends (first 24 arrows: "ended in the block at (x, y, z), state S" / "landed" / "stopped by the shield" / "met the player's box and took no health" / "flew out its life", where, the player's feet), written with the "mobs" lines as "<tick> mobs  by now: arrow ...".
+Branch head ca9b0d6f = 486c55e4 + 9f9ca0e1 (shooter lines) + a725ccf6 (sight over a partial block) + 07632133 (arrow over a partial block) + 0845d9cc and its revert e59bef77 + ca9b0d6f (arrow ends). Net sim behaviour = probe 517's (sight + arrow fixes).
+In flight: probe request 531 (issue-case-shielded ca9b0d6f): the 68,400 cut -> test.txt, mobs.txt; 168-arrow-skeleton rerun (must be back to Stopped died 50,540); sim arrow tests; clippy.
+Next, from the "by now: arrow" lines:
+- most end in one block: read its state. Another partial block (the whole-cell top is still an approximation: a thin tip's box is 6/16 wide), or the ledge the bot stands on: then compare with the recording ("arrow passed within 8.4" + hit at 1 means the real arrow reached the bot).
+- they "flew out" or pass the box: the aim/drop arithmetic (tick_skeletons: dy + horizontal x 0.2; drag 0.99, gravity 0.05 after the move) against the jar's order.
+- "met the player's box and took no health": the hurt cooldown (hit_from) against the recording's hits 60 ticks apart.
+One more fix at most from this read; if the cause is not a plain sim error, stop and report the gap to the director with the numbers (do not tune).
+Open decision for the director (in ask.txt): the branch's two sim fixes are real and keep 168-arrow-skeleton at 50,540, but they make no case stop yet; CI and a PR for them alone, or hold until the shielded case dies.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.

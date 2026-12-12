@@ -1,1 +1,1 @@
-#168 shielded: sim arrows land but 11% against the recording's 59% (aim was easy's); third fix pushed (issue-case-shielded 0845d9cc), probe 524 asked; CI 468, 469 queued
+#168 shielded: 2 sim fixes in, arrows still land 2 of 16 against 10 of 17; aim change reverted (broke 168-arrow-skeleton); probe 531 records where arrows end; CI 468, 469 queued
