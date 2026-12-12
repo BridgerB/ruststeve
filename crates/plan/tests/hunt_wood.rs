@@ -667,7 +667,7 @@ fn stairs_boxed_over_a_drop_climb_out_once_a_cell() {
                 p.task
             );
             assert_eq!(p.drop_climbed, vec![(0, 64, 0)]);
-            // The walk back up the own stairs is owed from the climb on (#342 lane 7).
+            // The climb to the sky is owed from the first stairs up on (#342 lane 7).
             assert!(
                 matches!(p.drop_away, Some(((0, 64, 0), _, 12))),
                 "{:?}",
