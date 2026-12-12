@@ -412,8 +412,11 @@ impl Sim {
 
 /// `Skeleton.performRangedAttack` shoots at 1.6 (`AbstractSkeleton`: `getArrowVelocity` 1.6).
 const MOB_ARROW_SPEED: f64 = 1.6;
-/// Its inaccuracy `14 - difficulty × 4`, taken at normal difficulty (2): 6 on hard, 10 on normal.
-const MOB_INACCURACY: f64 = 10.0;
+/// Its inaccuracy `14 - difficulty.getId() × 4` (`AbstractSkeleton.performRangedAttack`), at the
+/// races' difficulty, normal (id 2, config/race.toml): 6; easy (1) is 10 and hard (3) is 2. It was
+/// 10, easy's: rs-l06-b11's skeleton landed 10 of 17 arrows from 9 blocks in the recording and
+/// 17 of 151 here (#168).
+const MOB_INACCURACY: f64 = 6.0;
 /// `RangedBowAttackGoal`: attack radius 15 (`attackRadiusSqr` 225), the draw it holds before a
 /// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
 const MOB_RANGE: f64 = 15.0;
