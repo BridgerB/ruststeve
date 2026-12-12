@@ -1,1 +1,1 @@
-probe 536 read: at the jar's aim (6) 168-arrow-shielded still dies, 168-arrow-skeleton lives; director asked (ask.txt 9:16 AM); CI 469 queued; issue-case-sight waits on it
+director 9:15 AM taken: issue-case-sight (3 sim fixes + shielded case) waits only on CI 469's merge; re-cut probe 542 queued for the unshielded #168 case at aim 6; kit case waits on sprint 489
