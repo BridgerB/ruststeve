@@ -210,7 +210,7 @@ fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
             state: state(BlockKind::Cobblestone),
         }));
     }
-    w.session.server_ticks += 40;
+    w.ticks += 40;
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
     assert_eq!(
@@ -220,13 +220,20 @@ fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
         p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
     );
     assert!(p.line_closed);
-    w.session.server_ticks += 40;
+    // Sealed in, the skeleton has no line: it is not a foe to defend from.
+    assert_eq!(line_break::unseeing(&w, &table.survival), vec![40]);
+    w.ticks += 40;
     let _ = p.step(&w);
     assert_eq!(said(&p, "line broken: pocket closed"), 1);
     // Out: the skeleton is east; west, south and north are rock two off: the farthest, west.
     assert_eq!(
         line_break::exit_side(&w, (0, 20, 0), Some([6.5, 20.0, 0.5])),
         (-1, 0)
+    );
+    // The tunnel away ends 24 off, straight away from the shooter, 4 down.
+    assert_eq!(
+        line_break::away_target((0, 20, 0), [6.5, 20.0, 0.5]),
+        (-24, 16, 0)
     );
     // With an open cell two off to the south, that side.
     carve(&mut w, (0, 20, 2));

@@ -90,6 +90,9 @@ impl crate::Plan {
             self.fire_hold_kept = false;
             self.line_closed = false;
             self.line_centring = 0;
+            self.line_away = None;
+            self.line_away_tries = 0;
+            self.line_away_over = false;
             self.line_move = None;
             self.line_exit = None;
             self.note(
@@ -149,6 +152,8 @@ impl crate::Plan {
             Some(why) => {
                 self.fire_hold = None;
                 self.line_exit_begin(w, &rules, tick);
+                self.line_closed = false;
+                self.line_away = None;
                 self.note(
                     tick,
                     format!("fire hold: over, {}", why.name()),

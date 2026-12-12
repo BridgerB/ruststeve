@@ -20,6 +20,10 @@
 //! nothing to eat, dead 45 ticks on). At its end the side away from the shooter is dug open.
 //! Over an edge the bot first steps to its cell's middle, so the pocket is one column's.
 //!
+//! Sealed in, a shooter with no line to the body is not defended from (`unseeing`), and after
+//! `AWAY_AFTER_TICKS` with one still near the bot tunnels away under cover (`line_away_step`):
+//! the case's skeleton stood by the pocket for 24,000 ticks (probe 48982713469).
+//!
 //! Tried on the case and dropped: closing on the lone skeleton when cover fails, at health over
 //! the danger line (probe 48980473857: closed on at 11 health from 6.6 off, an arrow 9 ticks
 //! later took it to 7, under the line, "shooter fight given up" with 0 swings at 4.3 off). An
@@ -143,6 +147,61 @@ pub fn to_centre(w: &World) -> Option<physics::Controls> {
     })
 }
 
+/// Ticks in a closed pocket with a bow shooter still near before the tunnel away:
+/// `fire_hold::CLEAR_TICKS`, the span a shooter gone would have ended the hold in.
+pub const AWAY_AFTER_TICKS: u64 = crate::fire_hold::CLEAR_TICKS;
+/// Blocks the tunnel away runs from the pocket on the plane: half as far again as
+/// `ranged_radius` (16), so its end is out of the shooter's range.
+pub const AWAY_BLOCKS: f64 = 24.0;
+/// Blocks under the pocket's floor the tunnel away ends: two of rock over the head and one to
+/// spare.
+pub const AWAY_DOWN: i32 = 4;
+/// Stretches of the tunnel away at most (a stretch is a few steps).
+pub const AWAY_TRIES: u32 = 40;
+
+/// The live bow shooters with no line to the body where it stands: in a closed pocket, or in
+/// the tunnel away from it, they are not defended from (probe 48982713469 on the case: the
+/// skeleton stood within 4 of the pocket and a retreat was begun every 1,200 ticks for 24,000,
+/// against its own walls, to food 0 and 1 health).
+pub fn unseeing(w: &World, rules: &SurvivalRules) -> Vec<i32> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let mut out: Vec<i32> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead
+                && crate::defend::BOW_SHOOTERS.contains(&e.kind)
+                && rules.ranged.contains(&e.kind)
+                && !crate::cover::seen_body(w, &[crate::cover::shooter_eye(e.pos)], body.pos)
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// Where the tunnel away ends: `AWAY_BLOCKS` from `feet` straight away from `threat` on the
+/// plane (east when it stands on the feet), `AWAY_DOWN` under them.
+pub fn away_target(feet: crate::path::Cell, threat: [f64; 3]) -> crate::path::Cell {
+    let (dx, dz) = (
+        f64::from(feet.0) + 0.5 - threat[0],
+        f64::from(feet.2) + 0.5 - threat[2],
+    );
+    let len = dx.hypot(dz);
+    let (ux, uz) = if len < 0.01 {
+        (1.0, 0.0)
+    } else {
+        (dx / len, dz / len)
+    };
+    (
+        feet.0 + (ux * AWAY_BLOCKS).round() as i32,
+        feet.1 - AWAY_DOWN,
+        feet.2 + (uz * AWAY_BLOCKS).round() as i32,
+    )
+}
+
 /// What a click of the line's block came to.
 enum Click {
     Placed,
@@ -234,6 +293,7 @@ impl crate::Plan {
         }
         let Some(spot) = crate::cover::pocket_block(w, body.pos, nearest_shooter(w, rules)) else {
             self.line_closed = true;
+            self.line_closed_at = tick;
             self.note(
                 tick,
                 "line broken: pocket closed".to_owned(),
@@ -265,6 +325,84 @@ impl crate::Plan {
             return;
         };
         let _ = self.line_place(w, tick, item, spot, "closing the pocket".to_owned());
+    }
+
+    /// Sealed in with a bow shooter still near after `AWAY_AFTER_TICKS`: the bot cannot heal
+    /// there with nothing to eat and the shooter does not leave (the case's stood 24,000
+    /// ticks), so it tunnels away under cover (`tunnel_toward_covered`) to `away_target`, a
+    /// stretch each time the planner looks, until no bow shooter is in range.
+    pub(crate) fn line_away_step(&mut self, w: &World, tick: u64) -> Option<crate::Task> {
+        if self.fire_hold.is_none()
+            || !self.line_closed
+            || self.line_away_over
+            || tick < self.line_closed_at + AWAY_AFTER_TICKS
+        {
+            return None;
+        }
+        let rules = self.table.as_ref().map(|t| t.survival.clone())?;
+        let body = w.body?;
+        let feet = crate::path::stand_cell(w, body.pos);
+        let threat = nearest_shooter(w, &rules)
+            .filter(|t| crate::defend::distance(body.pos, *t) <= rules.ranged_radius);
+        let target = match (self.line_away, threat) {
+            (Some(t), _) => t,
+            // None near: the hold ends by itself.
+            (None, None) => return None,
+            (None, Some(threat)) => {
+                let t = away_target(feet, threat);
+                self.line_away = Some(t);
+                self.line_aways += 1;
+                self.note(
+                    tick,
+                    format!("line broken: tunnel away toward {t:?}"),
+                    format!(
+                        "sealed in {} ticks with a bow shooter still within {}; health {:?}, \
+                         food {:?}; {} in the run",
+                        tick.saturating_sub(self.line_closed_at),
+                        rules.ranged_radius,
+                        w.player.health,
+                        w.player.food,
+                        self.line_aways
+                    ),
+                );
+                t
+            }
+        };
+        let left = (feet.0 - target.0).abs() + (feet.2 - target.2).abs();
+        if threat.is_none() || left <= 3 || self.line_away_tries >= AWAY_TRIES {
+            self.line_away_over = true;
+            self.line_closed = false;
+            self.note(
+                tick,
+                "line broken: away".to_owned(),
+                format!(
+                    "at {feet:?}, {left} from the tunnel's end after {} stretches; a bow shooter \
+                     in range: {}",
+                    self.line_away_tries,
+                    threat.is_some()
+                ),
+            );
+            return None;
+        }
+        self.line_away_tries += 1;
+        let task = self.tunnel_toward_covered(
+            w,
+            target,
+            (
+                "away from the shooter",
+                "sealed in with a bow shooter still near",
+            ),
+            tick,
+        );
+        if task.is_none() {
+            self.line_away_over = true;
+            self.note(
+                tick,
+                "line not broken: no tunnel away".to_owned(),
+                format!("toward {target:?} from {feet:?}; the pocket is kept"),
+            );
+        }
+        task
     }
 
     /// The hold over with a line broken in it: the way out is dug on `exit_side`.
