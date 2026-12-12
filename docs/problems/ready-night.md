@@ -40,3 +40,27 @@ Two rules each own the bot's height and neither knows the other. `clean_flow` re
 - l01-b03: held back at 23,860, dug a near log for the cook's fuel, cooked through (30 pieces, 2 shields, an iron pickaxe), stocked at 24,640 and began the lava hunt's stairs at 24,800; at y -27 by 29,760.
 - l01-b02: held back at 18,100; its hut's blocks ran out and it waited; the cook's 61 tasks were spent and it began the lava hunt at 18,180, at y -33 at the cap.
 - The two stops in stairs at the cap left are the lava hunt's own stairs and its tunnel at depth (l01-b01, l01-b02), not this wall: #167 stays open for them. No bot reached ready in any arm.
+
+## Wall 2: the waited night is idle (lean route, #167)
+
+### Measured (lean races 48720736143 and 48752283833, 224 bots from spawn, cap 72,000)
+- 194 bots made the kit; 47 of them noted "stocking: the night waited, short of food" (fortress-search wall 27) and stood idle on the surface till dawn: 836,980 bot-ticks, median 13,180 a bot; 38 of the 47 held under 6 pieces of meat; 23 of the 47 were never readied.
+- The descent that follows the stocking is the lava hunt's own stairs: about 40 ticks a block, 118 blocks from the surface to the lava sea's feet height, so a night is long enough for all of it.
+
+### Cause (structural)
+The wait is a `Task::Idle` under the open sky. Nothing the bot must do later is done in it, and the surface at night is where the hostiles are.
+
+### Fix (`crates/plan/src/night_descent.rs`)
+- While the night is waited, each idle is a leg of the own stairs (`Plan::night_leg`): six steps, dry, from where the bot stands, to the sea's height. Not without a pickaxe held; three legs that leave the feet where they were stop it for the night. Notes: "night descent: the waited night spent on the stairs" (once a night), "night descent: the stairs wait for dawn".
+- The kit's climb does not cut up out of those stairs while the night lasts (`Plan::night_descent_on`). At dawn a walk back up them, no digs (`Plan::night_climb`: "night descent: dawn, back up the night's stairs to ..."), given up after three hops no nearer ("no walk back up", then the climb as before). The look for animals goes on by day as before.
+- With the stocking over, the cast's hunt walks back down them before any stair of its own (`Plan::night_resume`: "back down the night's stairs to ...", "the hunt goes on from the night's stairs at ...", or "the night's stairs not reached").
+- The provision gate (#218) is not touched: no cast and no portal by night.
+- Tests: `crates/plan/tests/night_descent.rs`.
+
+### Risks
+- A long walk up or down the stairs may come back partial; each hop is a walk, three no nearer give it up and the old way takes over (counted in the ledger).
+- A bot that hunts far from the stairs' top by day walks back to them; the hops guard a walk that does not arrive.
+- The legs spend pickaxe uses before the hunt's wood step (`hunt_wood`) has run; the dry hunt (`hunt_dry`) is the guard.
+
+### Judged
+Not yet: the pair waits for the unit tests (probe request 479).
