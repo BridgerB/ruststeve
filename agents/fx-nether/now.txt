@@ -1,1 +1,1 @@
-#218 provisioning reworked to AFTER the portal stands (v2 gated the descent: request 481 to be cancelled, asked of the director; no READY on v2)
+#218 provisioning: gate out of the pre-cast stocking (head 95ed577d, zero-cost crown descent stays; arm 481 now tests that); stocking after the portal stands is next
