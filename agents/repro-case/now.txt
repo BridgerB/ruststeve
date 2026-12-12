@@ -1,1 +1,1 @@
-waiting on CI 547 (issue-case-route e3737ea2, place 17) and probe 542 (running, re-cut at aim 6); then issue-case-sight; kit case parked (sprint 489 cancelled)
+issue-case-sight b42f9d59 pushed (3 sim fixes + tests + cases/168-arrow-shielded); pre-CI probe 553 queued, then one full CI; re-cut probe 542 running (aim 6)
