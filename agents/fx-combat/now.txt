@@ -1,1 +1,1 @@
-#168 line break (issue-168-line 847560bb): pair BEFORE #521 read: 0/8 dead and 0 arrow hits, so it cannot judge; AFTER #522 queued; asked the director what the judge is (default: wait for repro-case's new case)
+#168 line break NOT READY: pair read (before 0/8 dead, after 2/8 by drowned tridents; 0 arrows and 0 firings in both arms). issue-168-line 98bb7e39 = main merged + docs (pair reading, shield tried and dropped); probe #587 queued; waiting for repro-case's new #168 case
