@@ -89,6 +89,8 @@ impl crate::Plan {
             self.line_refused_noted = false;
             self.fire_hold_kept = false;
             self.line_closed = false;
+            self.line_centring = 0;
+            self.line_move = None;
             self.line_exit = None;
             self.note(
                 tick,
@@ -116,7 +118,16 @@ impl crate::Plan {
         if shooter_near(w, &rules) {
             shooter_at = tick;
         }
-        match over(w, &rules, from, shooter_at, tick) {
+        // #168: in a closed pocket at or under the danger line with a bow shooter still near,
+        // the hold has no longest: the way out is into its arrows.
+        let sealed = self.line_closed
+            && shooter_at == tick
+            && w.player.health.is_some_and(|h| h <= rules.danger_health);
+        let ends = match over(w, &rules, from, shooter_at, tick) {
+            Some(Over::Long) if sealed => None,
+            other => other,
+        };
+        match ends {
             None => {
                 self.fire_hold = Some((from, shooter_at));
                 self.fire_held_ticks += 1;

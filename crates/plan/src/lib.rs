@@ -1028,6 +1028,12 @@ pub struct Plan {
     pub line_exit: Option<(i32, i32)>,
     #[serde(default)]
     pub line_exit_digs: u32,
+    /// Ticks this hold stepped toward its cell's middle, and that step's controls for the
+    /// tick (taken by the idle branch).
+    #[serde(default)]
+    pub line_centring: u32,
+    #[serde(default)]
+    pub line_move: Option<Controls>,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1580,6 +1586,8 @@ impl Plan {
             line_closed: false,
             line_exit: None,
             line_exit_digs: 0,
+            line_centring: 0,
+            line_move: None,
             stocked: false,
             readied: false,
             lean_noted: false,
@@ -2789,11 +2797,12 @@ impl Plan {
                         format!("retry_at {} (now {tick})", self.retry_at),
                     );
                 }
-                return Controls::default();
+                // #168: the step to the cell's middle before the line is broken.
+                return self.line_move.take().unwrap_or_default();
             }
             // #168: held where the retreat from fire left it (`fire_hold`).
             if self.fire_hold_step(w, tick) {
-                return Controls::default();
+                return self.line_move.take().unwrap_or_default();
             }
             // #168: out of the pocket a broken line left (`line_break`).
             if let Some(t) = self.line_exit_step(w, tick) {
