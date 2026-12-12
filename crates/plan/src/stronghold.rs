@@ -711,7 +711,12 @@ impl Plan {
             return self.stronghold_inside(w, &room, &rules, feet, tick);
         }
         let centre = (room.centre[0], room.centre[1], room.centre[2]);
-        let target = stand_target(w, &room, feet, rules.room_reach).unwrap_or_else(|| {
+        let stand = stand_target(w, &room, feet, rules.room_reach);
+        // A standing cell is walked onto, not to within one of it: the cell is inside the
+        // stage's box and the one beside it may not be (probe 49007057109: the room found from
+        // (6, 18, 32), the cell (6, 18, 33), and 6,617 walks of 0 cells, one a tick, to the end).
+        let range = if stand.is_some() { 0.0 } else { 1.0 };
+        let target = stand.unwrap_or_else(|| {
             // No standing cell seen yet: the floor beside the ring, on the bot's side.
             let (dx, dz) = axis_toward(centre, feet);
             (
@@ -724,14 +729,12 @@ impl Plan {
         if (feet.1 - target.1).abs() <= 1 && path::octile(feet, target) <= WALK_NEAR {
             let mut walk = Walk::new(
                 target,
-                Goal::Near {
-                    pos: target,
-                    range: 1.0,
-                },
+                Goal::Near { pos: target, range },
                 Arrive::Goal,
                 tick,
             );
-            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+            if feet != target && walk.route_now(w, tick) && walk.route == Some(path::Status::Found)
+            {
                 self.walks += 1;
                 self.note(
                     tick,

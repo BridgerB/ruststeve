@@ -231,4 +231,16 @@ fn a_grate_across_the_corridor_is_passed() {
         1,
         "no portal room found past the grate in {TICKS} ticks"
     );
+    // Probe 49007057109: the room found from one cell outside its box, then a walk of 0 cells
+    // every tick to the end.
+    assert!(
+        s.count("stronghold walk to") <= 20,
+        "{} walks to the room's floor",
+        s.count("stronghold walk to")
+    );
+    assert_eq!(
+        s.count("end kit: up over"),
+        1,
+        "the End kit's climb did not reach the surface in {TICKS} ticks"
+    );
 }
