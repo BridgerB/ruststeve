@@ -1,1 +1,1 @@
-#70 the End: do arrows (bow island snapshot) remove the pillar problem? race req 346
+the dragon: spikes and bridge floor read from what is seen (issue-70-seen-end 47affce6), tests on probe 414, races 390/391/346 queued
