@@ -1,1 +1,1 @@
-#168 arrows: cuts nearer the death in probe 451; walls 1, 2, 4 have stopping cases on branches (3 of 4), waiting for a green main
+#168 arrows: sim skeletons do not have the bot under fire at 16,900; parity probe 453; walls 3 of 4 on branches, waiting for a green main
