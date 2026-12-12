@@ -199,3 +199,7 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Done: issue-fx-gear-lean e8ea059f: route.toml lean=true (default), test the_lean_route_is_the_default, brain note design/route-switch.md (+_moc), pr-lean-route.md updated. Not compiled locally; CI requests #350 (may run an earlier head, redundant) and #352 (merge-ci) in flight.
 - On green: READY line `<date> issue-fx-gear-lean e8ea059f <CI run id> agents/fx-gear/pr-lean-route.md Part of #312`; fix failures (tests that assumed armour gate) on the branch, re-request CI.
 - Next: the nether|cap|stairs wall (50 lean bots) from a lean-route snapshot: find a lean snapshot/case from the pair-2 lean run 48752283833, take the stairs issue (fx-ready owns post-kit stairs; check open issues and ask.txt before duplicating), paired 8x1 on same snapshot, firings counted, unit test, brain notes.
+
+## HANDOFF (fx-gear, Dec 12, director Dec 11 10:50 PM)
+- Taking #273 (iron_kit|cap|stairs; unowned; fx-ready has #167/#188). Step 1: BEFORE race ref race-fx273-before (= e8ea059f, lean default) exact prewall rs-l01-b05, 8x1 cap 15600 (verify). Report k/8 stops. Next: exact case (case-rs-l01-b05-48815558272 from release race-48815558272) in cases/273/; why at the stop; fix; AFTER arm. If the case does not stop: parity gap line to agents/repro-case/ask.txt.
+- CI #352 for e8ea059f in flight: on green write READY line (Part of #312).
