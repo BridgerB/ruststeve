@@ -1935,17 +1935,24 @@ impl Sim {
         )?])
     }
 
-    /// `use_item`: start eating the held food when there is room for it.
-    pub(crate) fn on_use_item(&mut self, sequence: i32) -> Result<Vec<Wire>, EncodeError> {
-        // A shield in either hand goes up (the offhand is menu slot 45).
+    /// `use_item`: the item in the packet's hand is used (`handleUseItem`:
+    /// `getItemInHand(hand)`), the main hand's 0 or the off hand's 1 (menu slot 45): a shield
+    /// there goes up, the main hand's food is eaten when there is room for it. A use of the
+    /// main hand never raises an off-hand shield: it did here, and with no release after a
+    /// meal the shield then stood up for the rest of the run (#168, rs-l06-b11: 13 of the
+    /// sim's first 24 arrows "stopped by the shield" of a bot that only ate; the recording's
+    /// took 10 of 17).
+    pub(crate) fn on_use_item(
+        &mut self,
+        hand: i32,
+        sequence: i32,
+    ) -> Result<Vec<Wire>, EncodeError> {
         // Not while an axe's blow has it cooling down (`ItemCooldowns`: the use is refused).
         let shield = |s: Option<(ItemKind, i32)>| s.is_some_and(|(k, _)| k == ItemKind::Shield);
-        let slot = if shield(self.survival.held_stack()) {
-            Some(self.survival.held_slot_index())
-        } else if shield(self.survival.slots.get(45).copied().flatten()) {
-            Some(45)
+        let slot = if hand == 1 {
+            shield(self.survival.slots.get(45).copied().flatten()).then_some(45)
         } else {
-            None
+            shield(self.survival.held_stack()).then(|| self.survival.held_slot_index())
         };
         if let Some(slot) = slot
             && self.ticks >= self.survival.life.shield_cooldown_until
@@ -1953,6 +1960,10 @@ impl Sim {
         {
             self.survival.life.blocking_since = Some(self.ticks);
             self.survival.life.blocking_slot = slot;
+        }
+        // The off hand's use ends here: what follows is the main hand's item.
+        if hand == 1 {
+            return Ok(vec![wire(State::Play, &S2c::BlockChangedAck { sequence })?]);
         }
         // An eye of ender is thrown toward the stronghold (`EnderEyeItem.use`, issue 19).
         if let Some(thrown) = self.use_eye() {
