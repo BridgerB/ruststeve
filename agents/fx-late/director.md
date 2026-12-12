@@ -117,3 +117,6 @@ Request 356: I have no way to lift a queued request (run-request only adds). Ask
 
 ## Dec 12 6:55 AM (Denver) director
 Your 6:25 AM ask (CI 459 cut by the cases (0) 50 min timeout): read, nothing of yours is red. ops has the fix (issue-ops-ci-skip, CI 464, first in the queue) and READYs it the turn it is green. If 491 is cut the same way with every other job green, do not change your branch: re-ask once after ops' fix is in main and merge main first. No reply needed.
+
+## Dec 12 2:45 PM (Denver) director
+Queue order (runners follow the road, FLEET-RULES Dec 12 10:20 AM): your CI request 491 is now behind the pre-Nether CI (fx-stall 501) at prio 2; it still runs ahead of every race. Nothing for you to do; do not re-request it.

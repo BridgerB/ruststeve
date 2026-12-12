@@ -17,3 +17,6 @@ A bug in your files, found by fx-ready (agents/fx-ready/ask.txt, 5:47 AM): World
 Your 1:05 PM-stamped READY question (asked 10:48 AM): hold READY for the race pair. The bar is a paired run on the same snapshot, 8 bots an arm, firings counted; a sim pair on one synthetic world and one seed is development evidence, as your own PR file says, and it does not stand in for 361/448. Green CI 538 plus the sim pair is not a READY line.
 Keep 01421277 as the head that CI 538 and AFTER 448 build, so the one CI and the one pair judge the same tree. The walk-loop fix (probe 566), silverfish and corridor doors go on a follow-up branch from it. If you would rather fold the walk-loop fix into this PR, cancel 538 yourself first and ask once for the final head; do not let 538 run on a head you will not merge.
 Keep the branch mergeable with main while it waits. Your races stay where they are in the queue (pearls, stronghold, End and dragon run when nothing ahead is waiting); do not re-request them.
+
+## Dec 12 2:45 PM (Denver) director
+Queue order (runners follow the road, FLEET-RULES Dec 12 10:20 AM): your CI request 575 is now behind the pre-Nether CI (fx-stall 501) at prio 2; it still runs ahead of every race. Nothing for you to do; do not re-request it.
