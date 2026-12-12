@@ -678,6 +678,72 @@ fn a_cage_is_struck_through_its_bars() {
     );
 }
 
+// >>> seen End (issue 70)
+#[test]
+fn a_spike_is_read_from_the_ground_with_no_row_of_any_seed() {
+    // On the ground 12 east of a radius-3 spike: its top's bedrock is over the eye, behind the
+    // spike's edge. The height is the crystal's own, the radius the obsidian side in sight.
+    let w = world(3, [20.5, 64.0, 8.5]);
+    assert_eq!(spikes::crystal_top(CRYSTAL_AT), 70);
+    assert_eq!(spikes::seen_radius(&w, (8, 8), 70), Some(3));
+    assert_eq!(
+        spikes::spike_for(&w, &[], CRYSTAL_AT),
+        Some(Spike {
+            centre: [8, 8],
+            radius: 3,
+            top_y: 70,
+            caged: false,
+        })
+    );
+    // A row of another seed for this centre is never asked: the shell gives none, and the
+    // planner keeps what it read, noted once.
+    let mut p = Plan::new(Aim::Race);
+    p.spikes_task(&w, 100);
+    p.spikes_task(&w, 101);
+    let read: Vec<String> = notes(&p)
+        .into_iter()
+        .filter(|n| n.starts_with("spikes: spike read at"))
+        .collect();
+    assert_eq!(
+        read,
+        vec!["spikes: spike read at [8, 8]: top 70, radius 3, open".to_owned()]
+    );
+    assert_eq!(
+        p.spikes.geography,
+        vec![Spike {
+            centre: [8, 8],
+            radius: 3,
+            top_y: 70,
+            caged: false,
+        }]
+    );
+}
+
+#[test]
+fn a_cage_is_read_from_its_bars_and_a_spike_unloaded_is_not_read() {
+    // Vanilla's guarded spike: bars two out from the column, from the bedrock's y up.
+    let mut w = world(2, [20.5, 64.0, 8.5]);
+    assert!(!spikes::caged_at(&w, CRYSTAL_AT));
+    for y in 70..=72 {
+        set(&mut w, (10, y, 8), BlockKind::IronBars);
+    }
+    assert!(spikes::caged_at(&w, CRYSTAL_AT));
+    assert_eq!(
+        spikes::spike_for(&w, &[], CRYSTAL_AT),
+        Some(Spike {
+            centre: [8, 8],
+            radius: 2,
+            top_y: 70,
+            caged: true,
+        })
+    );
+    // A crystal over columns not loaded (tracked farther than the chunks sent): no blocks, no
+    // spike, and nothing made up.
+    assert_eq!(spikes::spike_for(&w, &[], [200.5, 90.0, 200.5]), None);
+    assert_eq!(spikes::seen_radius(&w, (200, 200), 89), None);
+}
+// <<< seen End
+
 #[test]
 fn a_blast_takes_the_wall_and_a_crystal_left_gets_it_again() {
     // Parity e03: both wall cells are air after the blast. A crystal still there is walled

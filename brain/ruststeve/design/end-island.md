@@ -5,8 +5,8 @@ type: reference
 tags: [plan, end, bridge, bunker, gaze, void]
 aliases: [end, EndState, end_task, end_step, end_look, end_gaze, void_edge, void_column, bunker, Bunker, the bridge, BRIDGE_FLOOR, STOCK_WANTED, DRAGON_CLEAR, stock_dir]
 status: draft
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@9f7f7507
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@e01fdeed
 sourceRefs:
   - "ruststeve:crates/plan/src/end.rs#pub fn end_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/end.rs#pub fn end_step(&mut self, w: &World, tick: u64) -> Option<Controls> {"
@@ -26,7 +26,7 @@ Issue 20e (agent E3, `docs/problems/end-island.md`). `Plan::end_step` runs ahead
 
 ## Order
 1. **Arrival** ("end: arrived at").
-2. **The pillar**: on the platform (obsidian 5x5 at y 48, x 98 to 102, z -2 to 2) the bot rises to the bridge's floor `BRIDGE_FLOOR` 52 (E1's measure: the island ends at x 72 in a lip one block thick at y 52; a bridge at the platform's height runs under it into its side): a jump from the cell's centre and a block into the cell left at the jump's top ("end: pillar up N at").
+2. **The pillar**: on the platform (obsidian 5x5 at y 48, x 98 to 102, z -2 to 2) the bot rises to the bridge's floor, read since issue 70 from the end stone it sees (`seen_edge`: the nearest column west along the bridge's line whose top end stone a source admits; `floor_for`: flush with that top, never under the level stood on, at most 16 over it; kept in `EndState::floor`, noted "end: bridge floor F read from end stone seen at"). With the columns west not loaded it waits up to 200 ticks; with no end stone seen the bridge runs at the level stood on to the first end stone. On seed typecraft the read is 52 (E1's measure, the fixture `BRIDGE_FLOOR`: the island ends at x 72 in a lip one block thick at y 52; a bridge at the platform's height runs under it into its side). An edge under the platform is bridged over at the platform's level to the first cliff: a bridge does not go down. The pillar: a jump from the cell's centre and a block into the cell left at the jump's top ("end: pillar up N at").
 3. **The bridge** west along z 0: the guards first (`home::guard_next` across the axis, none on the platform's obsidian), then the floor ahead clicked onto the side of the block stood on, then a sneaking step. Cut only while the dragon is more than `DRAGON_CLEAR` 48 off or perched (phase 5 to 7, metadata 16); otherwise it waits crouched at the cell's centre ("end: bridge waits for the dragon", "end: bridge goes on"). Progress invariant: no cell gained in `BRIDGE_STALL` 1,200 ticks (waits not counted) fails it. Over on end stone under the sky ("end: on the island at") or at a cliff of end stone ahead, which is climbed by `Stairs::up` west ("end: cliff at …").
 4. **The bunker site**: about `BUNKER_FROM_FOUNTAIN` 12 off the fountain on the bot's bearing (turned up to 60 degrees on failure), a far walk ("end: walk to the bunker site"); dug where the bot stands within 30 after `SITE_WALKS`.
 5. **The bunker**: begun only with the dragon over 64 off or perched; a post of two blocks on the ground beside the column, then four digs under the feet, the cell over the new head laid after each (`shaft_ops`, never open to the sky); the door (a three-step stair out) on another side. "end: bunker dug at". Sealed (roof and door laid back) on every return; opened (roof and stair dug) to leave.

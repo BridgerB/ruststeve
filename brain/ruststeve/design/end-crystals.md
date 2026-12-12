@@ -5,8 +5,8 @@ type: reference
 tags: [plan, end, crystals, pillar, strike, dragon]
 aliases: [spikes, Spike, StandPlan, spikes_task, spikes_step, SpikeState, pillar and strike, end crystal, guard ring, bars_shield, rise_jump, rise_click]
 status: draft
-lastUpdated: 2026-12-05
-verifiedAgainst: ruststeve@025b3f3 clojurecraft@be85a92
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@e01fdeed clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/spikes.rs#pub fn stand(spike: &Spike, axis: Axis) -> StandPlan {"
   - "ruststeve:crates/plan/src/spikes.rs#pub fn next(w: &World, st: &SpikeState, tick: u64) -> Next {"
@@ -24,7 +24,7 @@ related:
 Issue 20f (agent E4, `docs/problems/end-crystals.md`), the port of clojurecraft's `dragon.clj` crystal half. A hit of any kind blows a crystal up, power 6: about 56 damage at 3 off with the body fully seen (E1, jar 26.1.2), so every strike is from behind a wall.
 
 ## The geometry
-`Spike { centre, radius, top_y, caged }`: `top_y` is the bedrock's y (obsidian below it, the crystal at `top_y + 1`). It comes from `config/end.toml`'s ten `[[spike]]` rows (E1), loaded into `SpikeState::geography` by the shell (`bot::end_spikes`) or, when none matches, from the blocks seen round the crystal (`spike_for`: its bedrock, its top layer followed out along +x, bars two out).
+`Spike { centre, radius, top_y, caged }`: `top_y` is the bedrock's y (obsidian below it, the crystal at `top_y + 1`). Since issue 70 it is read from what the bot sees, on any seed (`spike_for` with no geography): the height from the crystal's own y (`crystal_top`; from the ground the bedrock is hidden by the spike's top), the radius from the outermost obsidian of a row under the top whose outer face a source admits (`seen_radius`), the cage from iron bars two out at the crystal's height (`caged_at`). `Plan::read_spikes` keeps each reading in `SpikeState::geography` and notes it once ("spikes: spike read at [x, z]: top T, radius R, caged|open"). The shell loads no rows: `config/end.toml`'s ten `[[spike]]` rows are seed typecraft's measure (a spike's height, radius and cage are shuffled by seed), kept as a fixture for tests and the sim, and rows carried by an older snapshot are dropped at resume.
 
 `stand(spike, axis)`, pure: the pillar's column is the first column out from the top layer (cells with dx² + dz² <= r² + 1), `STAND_OFF` (3) at the nearest; the stand is 3 out at the bedrock's height; the walls are the cells 2 out at the feet's and the eye's height. A radius-2 spike's stand is its pillar's top; a wider one's is on the spike's top, walked onto from the pillar. `approach_along` adds the pillar's foot (the column's ground, seen) and refuses a column with something in the way; `best_approach` takes the foot nearest the feet.
 

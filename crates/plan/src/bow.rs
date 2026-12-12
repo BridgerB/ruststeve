@@ -758,7 +758,12 @@ impl Plan {
                 continue;
             }
             let spike = crate::spikes::spike_for(w, &self.spikes.geography, pos);
-            if spike.as_ref().is_some_and(|s| s.caged) {
+            // The cage is read from its bars even while the spike's side is not seen yet (issue
+            // 70: no row of another seed says which spikes are caged).
+            if spike
+                .as_ref()
+                .map_or_else(|| crate::spikes::caged_at(w, pos), |s| s.caged)
+            {
                 if !self.bow.noted_caged.contains(&id) {
                     self.bow.noted_caged.push(id);
                     self.note(
@@ -785,6 +790,8 @@ impl Plan {
             self.spikes.bow_keep.clear();
             return None;
         }
+        // Issue 70: the spikes are read from what is seen before the bow chooses among them.
+        self.read_spikes(w, tick);
         if self.bow.doing.is_some() {
             self.retry_at = tick + 1;
             return Some(Task::Idle);

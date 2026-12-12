@@ -5,8 +5,8 @@ type: reference
 tags: [seeds, worlds, race, relay, measurement, generalising]
 aliases: [seeds.toml, xtask seeds, xtask seed, server --seed, level-seed, race seed, typecraft, seed coupling, known geography]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@9f7f7507
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@e01fdeed
 sourceRefs:
   - "ruststeve:crates/results/src/config.rs#pub struct Seeds {"
   - "ruststeve:crates/results/src/config.rs#pub enum SeedValue {"
@@ -14,9 +14,9 @@ sourceRefs:
   - "ruststeve:crates/xtask/src/main.rs#struct ServerArgs {"
   - "ruststeve:config/race.toml#seed = \"typecraft\""
   - "ruststeve:crates/plan/src/arrival.rs#pub fn food_bearing(from: [f64; 2], signs: &FoodSigns, tried: u8) -> (f64, Option<u8>, FoodWhy) {"
-  - "ruststeve:crates/bot/src/lib.rs#p.spikes.geography = end_spikes(\"config/end.toml\");"
+  - "ruststeve:crates/plan/src/spikes.rs#pub fn seen_radius(w: &World, centre: (i32, i32), top_y: i32) -> Option<i32> {"
   - "ruststeve:config/goals.toml#travel_way = []"
-  - "ruststeve:crates/plan/src/end.rs#pub const BRIDGE_FLOOR: i32 = 52;"
+  - "ruststeve:crates/plan/src/end.rs#pub fn seen_edge(w: &World, feet: Cell) -> Option<(i32, i32)> {"
   - "ruststeve:config/seeds.toml#tests = \"a shore spawn by a warm ocean: water and a coast from the first minute\""
 related:
   - "[[ruststeve/design/_moc|Design]]"
@@ -62,16 +62,15 @@ The win's lineage put the world's own geography into the bot, under Bridger's 20
 - `[pearls] travel_way` and `hunt_point`, that world's warped forest (gen-g4, 2026-12-03: `travel_way` is empty and `hunt_point_seen` picks the point from the forests seen; judge pending);
 - `[home] way`, `portal` and `bridges`, that lineage's Nether route;
 - `[end_kit] way_up` and `way`, that lineage's stairs up from its portal room;
-- `config/end.toml`'s `[[spike]]` rows, read as geography by `bot::end_spikes`.
-
-- `plan::end::BRIDGE_FLOOR`, the height of typecraft's island lip.
+- `config/end.toml`'s `[[spike]]` rows, once read as geography by the shell (fx-end, 2026-12-12, issue 70: gone; `plan::spikes::spike_for` reads each spike from the crystal's height, the obsidian side seen and the bars, and the shell loads no rows; judge pending);
+- `plan::end::BRIDGE_FLOOR`, the height of typecraft's island lip (fx-end, 2026-12-12, issue 70: a fixture only; `plan::end::seen_edge` reads the bridge's floor from the end stone seen; judge pending).
 
 The End is not the same on every seed. The spike centres (the jar's ring), the arrival platform and the fountain's (0, 0) are fixed. But the probe shows:
 - each spike's height and cage shuffled on every kept seed, by up to 27 blocks, with the caged two on other spikes;
 - the main island's edge on z 0 anywhere from x 63 to past x 76, with its top from y 40 to 59 (typecraft: x 72, y 52);
 - the ground at (0, 0) from 58 to 64.
 
-So on another seed every `[[spike]]` row matches a centre but carries the wrong height and the wrong cage, and the bridge's floor 52 meets the island's side or passes over the void. Everything else fitted to `typecraft` is a fixture: development starts' places, landings, the capture's default label and the frontier files.
+So on another seed every `[[spike]]` row would match a centre but carry the wrong height and the wrong cage, and a bridge floor of 52 would meet the island's side or pass over the void: which is why neither is a bot input since issue 70. Everything else fitted to `typecraft` is a fixture: development starts' places, landings, the capture's default label and the frontier files.
 
 ## The seeds baseline
 - The first relay on every seed (2026-11-28) ran the bot at issue-69-seeds 4a1bda89, before #56 (sprint). That commit is the seeds baseline every later issue is compared against. Its table, one row per seed with game ticks from spawn to each stage and the issue-20 lineage first, is in `docs/problems/seeds.md` ("The seeds baseline").

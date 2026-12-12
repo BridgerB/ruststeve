@@ -527,9 +527,10 @@ pub fn ground(w: &World, x: i32, z: i32, top: i32) -> Option<i32> {
     None
 }
 
-/// The spike under a crystal at `pos`: from the geography when one there is known, else from the
-/// blocks seen round it (its bedrock under the crystal, its top layer followed out along +x, bars
-/// two out over it).
+/// The spike under a crystal at `pos`: from the geography when a test or a model gives one (the
+/// shell gives none since issue 70: a spike's height, radius and cage differ by seed), else from
+/// what the bot sees: the crystal's own height, the spike's obsidian side for the radius, the
+/// bars two out over it for the cage.
 pub fn spike_for(w: &World, geography: &[Spike], pos: [f64; 3]) -> Option<Spike> {
     let (cx, cz) = (pos[0].floor() as i32, pos[2].floor() as i32);
     if let Some(s) = geography
@@ -538,28 +539,64 @@ pub fn spike_for(w: &World, geography: &[Spike], pos: [f64; 3]) -> Option<Spike>
     {
         return Some(*s);
     }
+    // >>> seen End (issue 70): the spike read from what the bot sees, on any seed.
     // The crystal stands on its bedrock (`SpikeFeature`: bedrock at the spike's height, the
-    // crystal one over it), in the fire it lights.
-    let by = (pos[1] + 0.01).floor() as i32 - 1;
-    if crate::cast::seen(w, (cx, by, cz)) != Some(BlockKind::Bedrock) {
-        return None;
-    }
-    let top_y = by;
-    let radius = (1..=SPIKE_SEARCH)
-        .take_while(|k| crate::cast::seen(w, (cx + k, by - 1, cz)) == Some(BlockKind::Obsidian))
-        .count();
-    let radius = i32::try_from(radius).ok().filter(|r| *r >= 1)?;
-    let caged = Axis::ALL.iter().any(|a| {
-        let (dx, dz) = a.step();
-        kind(w, (cx + 2 * dx, by + 1, cz + 2 * dz)) == Some(BlockKind::IronBars)
-    });
+    // crystal one over it), in the fire it lights: the height is the crystal's own, an entity
+    // the server sends. From the ground the bedrock itself is hidden by the spike's top.
+    let top_y = crystal_top(pos);
+    let radius = seen_radius(w, (cx, cz), top_y)?;
     Some(Spike {
         centre: [cx, cz],
         radius,
         top_y,
-        caged,
+        caged: caged_at(w, pos),
     })
 }
+
+/// The y of the bedrock a crystal at `pos` stands on (the spike's top): one under the crystal.
+pub fn crystal_top(pos: [f64; 3]) -> i32 {
+    (pos[1] + 0.01).floor() as i32 - 1
+}
+
+/// Whether the crystal at `pos` is caged: iron bars two out from its column along an axis, at
+/// the crystal's height (vanilla's guarded spike: bars over centre -2..+2 from the bedrock's y
+/// to 2 over it, a roof at 3 over). Bars are no full block: read as the cage's own cells are
+/// (`cage_bar`), in loaded chunks.
+pub fn caged_at(w: &World, pos: [f64; 3]) -> bool {
+    let (cx, cz) = (pos[0].floor() as i32, pos[2].floor() as i32);
+    let by = crystal_top(pos);
+    Axis::ALL.iter().any(|a| {
+        let (dx, dz) = a.step();
+        kind(w, (cx + 2 * dx, by + 1, cz + 2 * dz)) == Some(BlockKind::IronBars)
+    })
+}
+
+/// Levels under a spike's top its side is looked at for the radius: the top layers show a side
+/// to any eye on the ground that sees the spike at all.
+pub const RADIUS_LEVELS: i32 = 12;
+
+/// The radius of the spike at `centre` with its bedrock at `top_y`, from its obsidian seen: along
+/// each axis, the outermost obsidian of the row at a level under the top (the cell past it not
+/// obsidian), counted only when a source admits that cell (`cast::seen`: its outer face shows
+/// to the eye). A spike's rows are the same at every level (`SpikeFeature`: dx² + dz² <= r² + 1
+/// all the way up), and the outermost on an axis is `radius` out. `None` until a side is seen.
+pub fn seen_radius(w: &World, centre: (i32, i32), top_y: i32) -> Option<i32> {
+    let (cx, cz) = centre;
+    (1..=RADIUS_LEVELS).find_map(|down| {
+        let y = top_y - down;
+        Axis::ALL.iter().find_map(|a| {
+            let (dx, dz) = a.step();
+            let at = |k: i32| (cx + k * dx, y, cz + k * dz);
+            let out = (1..=SPIKE_SEARCH)
+                .take_while(|k| kind(w, at(*k)) == Some(BlockKind::Obsidian))
+                .last()?;
+            // Past the search's end the row's end is not known.
+            (out < SPIKE_SEARCH && crate::cast::seen(w, at(out)) == Some(BlockKind::Obsidian))
+                .then_some(out)
+        })
+    })
+}
+// <<< seen End
 
 /// The approach along `axis`, or `None` when its column has no ground under the stand's height
 /// or something in the way of the climb (the feet's and head's cells up to the top).
@@ -1249,8 +1286,9 @@ pub enum Next {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SpikeState {
-    /// The spikes' geography from `config/end.toml` (E1), set by the shell; empty reads the
-    /// blocks round each crystal.
+    /// The spikes known: each read from what the bot sees round its crystal and kept here
+    /// (`Plan::read_spikes`, issue 70; the shell gives none and drops a snapshot's old rows). A
+    /// test or a model may set rows of its own.
     pub geography: Vec<Spike>,
     // >>> E8 (issue 20, the bow line)
     /// Crystals the bow may still take (`Plan::bow_task` sets it): `next` leaves them.
@@ -2239,12 +2277,54 @@ impl Plan {
         );
     }
 
+    // >>> seen End (issue 70)
+    /// Every live crystal's spike with no row yet is read from what the bot sees (`spike_for`
+    /// with no geography: the crystal's height, the obsidian side seen, the bars) and kept in
+    /// `SpikeState::geography`, noted once a spike: "spikes: spike read at [x, z]".
+    pub(crate) fn read_spikes(&mut self, w: &World, tick: u64) {
+        let Some(body) = w.body else {
+            return;
+        };
+        for (_, cpos) in crystals_in_order(w, body.pos) {
+            let (cx, cz) = (cpos[0].floor() as i32, cpos[2].floor() as i32);
+            let known = self
+                .spikes
+                .geography
+                .iter()
+                .any(|s| (s.centre[0] - cx).abs() <= 1 && (s.centre[1] - cz).abs() <= 1);
+            if known {
+                continue;
+            }
+            let Some(spike) = spike_for(w, &[], cpos) else {
+                continue;
+            };
+            self.spikes.geography.push(spike);
+            self.note(
+                tick,
+                format!(
+                    "spikes: spike read at [{}, {}]: top {}, radius {}, {}",
+                    spike.centre[0],
+                    spike.centre[1],
+                    spike.top_y,
+                    spike.radius,
+                    if spike.caged { "caged" } else { "open" }
+                ),
+                format!(
+                    "from the crystal's height and the obsidian and bars seen, no config row; {} spikes read",
+                    self.spikes.geography.len()
+                ),
+            );
+        }
+    }
+    // <<< seen End
+
     /// The crystals' task in the End (called by `end_task` while a crystal is alive; `None` once
     /// none is left and the feet are down). `Some(Task::Idle)` while the driver
     /// (`spikes_step`) runs a climb, a block, a strike or a hold.
     pub fn spikes_task(&mut self, w: &World, tick: u64) -> Option<Task> {
         self.spikes.now = tick;
         self.spikes_gone(w, tick);
+        self.read_spikes(w, tick);
         if self.spikes.doing.is_some() {
             self.retry_at = tick + 1;
             return Some(Task::Idle);

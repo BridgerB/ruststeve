@@ -166,12 +166,32 @@ fn in_the_end_a_walk_looks_down() {
     assert_eq!(c.pitch, Some(90.0), "{:?}", notes(&p));
 }
 
+/// The island's edge west of the platform: end stone one thick at `top` from x `edge` - 4 to
+/// `edge`, along z 0 (seed typecraft's lip is `edge` 72, `top` 52: E1's measure).
+fn lip(w: &mut World, edge: i32, top: i32) {
+    for x in edge - 4..=edge {
+        set(w, (x, top, 0), BlockKind::EndStone);
+    }
+}
+
 #[test]
 fn on_the_platform_the_bot_pillars_up_to_the_bridges_height() {
-    let w = platform([100.5, 49.0, 0.5]);
+    let mut w = platform([100.5, 49.0, 0.5]);
+    lip(&mut w, 72, BRIDGE_FLOOR);
     let mut p = racer();
     p.step(&w);
     assert!(noted(&p, "end: arrived at (100, 49, 0)"), "{:?}", notes(&p));
+    // Issue 70: the floor is the edge's top as seen, no constant of one seed.
+    assert!(
+        noted(
+            &p,
+            &format!(
+                "end: bridge floor {BRIDGE_FLOOR} read from end stone seen at (72, {BRIDGE_FLOOR}, 0)"
+            )
+        ),
+        "{:?}",
+        notes(&p)
+    );
     assert!(
         noted(&p, &format!("end: pillar up {} at", BRIDGE_FLOOR + 1 - 49)),
         "{:?}",
@@ -180,6 +200,76 @@ fn on_the_platform_the_bot_pillars_up_to_the_bridges_height() {
     // Centred and holding a block, it jumps.
     let jumped = (0..4).any(|_| p.step(&w).jump);
     assert!(jumped, "{:?}", notes(&p));
+}
+
+#[test]
+fn the_bridges_floor_follows_the_end_stone_seen_on_another_seed() {
+    // Seed far-stronghold's edge stands at y 57 (docs/problems/seeds.md wall 7): 9 over the
+    // platform's floor, where seed typecraft's 52 would run under it.
+    let mut w = platform([100.5, 49.0, 0.5]);
+    lip(&mut w, 80, 57);
+    assert_eq!(end::seen_edge(&w, (100, 49, 0)), Some((80, 57)));
+    let mut p = racer();
+    p.step(&w);
+    assert!(
+        noted(
+            &p,
+            "end: bridge floor 57 read from end stone seen at (80, 57, 0)"
+        ),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(noted(&p, "end: pillar up 9 at"), "{:?}", notes(&p));
+    // An edge under the platform (seed far-fortress: y 44): no pillar, the bridge at the level
+    // stood on, over the low end stone to the first cliff.
+    let mut w = platform([100.5, 49.0, 0.5]);
+    lip(&mut w, 68, 44);
+    assert_eq!(end::seen_edge(&w, (100, 49, 0)), Some((68, 44)));
+    assert_eq!(end::floor_for(44, 49), 48);
+    let mut p = racer();
+    p.step(&w);
+    assert!(
+        noted(
+            &p,
+            "end: bridge floor 48 read from end stone seen at (68, 44, 0)"
+        ),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(!noted(&p, "end: pillar up"), "{:?}", notes(&p));
+    assert!(noted(&p, "end: bridge west from"), "{:?}", notes(&p));
+}
+
+#[test]
+fn with_no_end_stone_seen_the_bridge_runs_at_the_level_stood_on() {
+    // Every column west loaded and empty: nothing to read, and no height of another world used.
+    let w = platform([100.5, 49.0, 0.5]);
+    assert_eq!(end::seen_edge(&w, (100, 49, 0)), None);
+    let mut p = racer();
+    p.step(&w);
+    assert!(
+        noted(&p, "end: bridge floor 48, no end stone seen west of"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(!noted(&p, "end: pillar up"), "{:?}", notes(&p));
+    assert!(noted(&p, "end: bridge west from"), "{:?}", notes(&p));
+    // The columns west not loaded yet (an arrival's first ticks): it waits for them.
+    let mut w = world(0, 6..=7, [100.5, 49.0, 0.5]);
+    w.stage_reached = Some(world::stage::Stage::End);
+    for x in 98..=102 {
+        for z in -2..=2 {
+            set(&mut w, (x, 48, z), BlockKind::Obsidian);
+        }
+    }
+    let mut p = racer();
+    p.step(&w);
+    assert!(
+        noted(&p, "end: bridge floor waits for the columns west of"),
+        "{:?}",
+        notes(&p)
+    );
+    assert!(!noted(&p, "end: bridge west from"), "{:?}", notes(&p));
 }
 
 /// The bot on its pillar at the bridge's height, the column under it of cobblestone.

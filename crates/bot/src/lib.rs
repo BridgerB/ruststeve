@@ -462,25 +462,6 @@ pub fn goals_table(path: &str) -> Result<plan::make::Table, String> {
     plan::make::Table::new(&goals)
 }
 
-// >>> E4 (issue 20f)
-/// `config/end.toml`'s `[[spike]]` rows (E1: centre, top_y the bedrock's y, radius, caged).
-#[derive(serde::Deserialize)]
-struct EndSpikes {
-    #[serde(default)]
-    spike: Vec<plan::spikes::Spike>,
-}
-
-/// The End's spikes from `path` (`config/end.toml`), empty when it is missing or unread: the
-/// planner then reads each spike from the blocks round its crystal.
-pub fn end_spikes(path: &str) -> Vec<plan::spikes::Spike> {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| toml::from_str::<EndSpikes>(&t).ok())
-        .map(|e| e.spike)
-        .unwrap_or_default()
-}
-// <<< E4
-
 /// Packets handled between two ticks at most: the queue is taken whole in all but a flood.
 pub const MAX_PACKETS_A_TURN: usize = 4096;
 
@@ -735,11 +716,14 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         planner = planner.map(|fresh| plan::Plan::resumed(saved, fresh));
     }
     // <<< exact resume
-    // >>> E4 (issue 20f): the spikes' geography, E1's measured `[[spike]]` rows.
+    // >>> seen End (issue 70): no spike rows from config (`config/end.toml`'s `[[spike]]` are
+    // seed typecraft's: a spike's height, radius and cage differ by seed). The planner reads
+    // each spike from what it sees and keeps its readings here; rows a snapshot from before
+    // this carried are dropped, so they are read again.
     if let Some(p) = planner.as_mut() {
-        p.spikes.geography = end_spikes("config/end.toml");
+        p.spikes.geography.clear();
     }
-    // <<< E4
+    // <<< seen End
     // The first plan checkpoint at the first planner step (repro-case): a resumed run's plan is
     // on record from its start.
     let mut next_plan_checkpoint: u64 = 0;
