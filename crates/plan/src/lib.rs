@@ -6333,6 +6333,9 @@ impl Plan {
             // its clock, failed walks move it elsewhere instead of ending it, and each night is
             // waited; the descent (and so the portal) waits for the food.
             let gated = self.provision_gate(food, rules.nether_food, rules.provision_ticks, tick);
+            if gated && let Some(t) = self.gate_perch(w, tick) {
+                return Flow::Task(Box::new(t));
+            }
             if gated && !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
                 self.gate_turn(tick);
             }
@@ -9209,6 +9212,28 @@ impl Plan {
             return false;
         }
         true
+    }
+
+    /// #218 (wall 35): a walk of the look failed while the gate holds and the bot stands on a
+    /// tree's crown: down through the leaves (`canopy_down`) before any relocation. Race
+    /// 48964450627 (seed cold): the climb "up under the open sky" ended on a spruce's crown at
+    /// (105, 76, -65), 12 over the ground; every leg and every relocation hop from it failed
+    /// `NoPath`, and 7 of 8 lanes spent the gate's six relocations there in 3,200 ticks.
+    pub fn gate_perch(&mut self, w: &World, tick: u64) -> Option<Task> {
+        if self.failed_in_row == 0 {
+            return None;
+        }
+        let t = self.canopy_down(w, tick)?;
+        self.note(
+            tick,
+            "provisions: down off the crown".to_owned(),
+            format!(
+                "{} walks failed running from {:?} with the gate held",
+                self.failed_in_row,
+                w.body.map(|b| path::feet_cell(b.pos))
+            ),
+        );
+        Some(t)
     }
 
     /// #218 (wall 35): the look's walks failed in a row while the gate holds: the place is left
