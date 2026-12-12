@@ -1,1 +1,1 @@
-#168 shielded bot rs-l06-b11: cuts 68,400 and 67,200 in probe 490 on new branch issue-case-shielded; kit case waits on sprint 489; CI 468, 469 queued
+#168 shielded cuts do not die in the sim (no arrow lands; parity gap at 68,500), parity probe 494 asked; kit case waits on sprint 489; CI 468, 469 queued
