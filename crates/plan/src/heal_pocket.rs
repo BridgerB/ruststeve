@@ -272,7 +272,7 @@ impl Plan {
             }
             return None;
         };
-        if n == 1 || n.is_multiple_of(50) {
+        if n == 1 || n % 50 == 0 {
             self.note(
                 tick,
                 format!("heal pocket: futile, tunnel home to {portal:?}"),
