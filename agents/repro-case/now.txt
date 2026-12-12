@@ -1,1 +1,1 @@
-cases/168-arrow-skeleton passes on main's new planner (stale, main CI 548 likely red): replacement cuts in probes 560 (main) and 561 (issue-case-sight); issue-case-sight b42f9d59 sound, its CI waits on that
+first item: swap stale cases/168-arrow-skeleton for rs-l03-b06 cut 55,200; probes 560 (main) and 561 (issue-case-sight) running; then issue-case-sight's one CI
