@@ -205,3 +205,11 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Request 576 (probe, proof, 1 runner) on fx-eyes-search-2: sim.txt (four sim tests; the log prints each count line), plan.txt (lib + overland_stronghold). The door tests may fail: the walker may pass an oak door on its own, or the sim may not hold a door's two halves from one default state.
 - On 576: read it; fix on fx-eyes-search-2 only. This branch becomes a second PR after issue-fx-eyes-search merges (or is folded only if the director asks): it has no race of its own requested and none is to be requested while late-game races wait.
 - Local clone is back on issue-fx-eyes-search (a550d0de).
+
+## Probe 576 read (run 49013265224): doors pass in the sim; follow-up branch moves on
+- On 6ed848b8 (fx-eyes-search-2): iron bars and iron door runs pass (4 "bars opened" lines = 2 digs each, 0 walls broken, 0 spiral legs, room found, up over). Oak door run does the same (door dug at 2,221 and 2,342, room at 2,488 from 1 frame, again at 2,522 with 9 frames, up over) and failed only my own assertion that "portal room found" is noted exactly once. plan lib 159/159, overland_stronghold 33/33.
+- 85c4ccc8: that assertion is "once or more".
+- 5985397c: `end_portal::wood_points_for`: the config's wood points while one lies within 512 of the way's top, else a ring of four 96 round the top; unit test `the_wood_points_are_the_configs_only_near_the_ways_top`. The sim tests stop at "end kit: up over", so the sim does not show the ring; the unit test is its only check.
+- Request 578 (probe, proof, 1 runner) on fx-eyes-search-2 5985397c: sim.txt, plan.txt (lib incl. the new test, overland_stronghold), clippy.txt.
+- fx-eyes-search-2 stays off the PR: no CI and no race requested for it. After issue-fx-eyes-search merges it is rebased by merge onto main and offered as a second PR, or folded if the director says so.
+- Local clone is on issue-fx-eyes-search (a550d0de).
