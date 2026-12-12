@@ -1,1 +1,1 @@
-the dragon: CI 462 (seen End) and 463 (night hunt) green but for cases (0) cut by the 50-min timeout, waiting on ops 504; races 390/391, pair 431/432 queued
+the dragon: second-seed bridge in the closed-loop sim (issue-70-seen-end af8f9d4a, probe 551); night hunt re-probed on merged main (552); End races wait for a free queue
