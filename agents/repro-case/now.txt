@@ -1,1 +1,1 @@
-#168: the one CI asked (request 604) on issue-case-arrow-bamboo de377be3 = main bc9a4c32 + sight fixes + jar's arrow model + bamboo stalk + cases 168-arrow-bamboo (80 early), -stairs (460 late), -shielded; READY on green
+#168: CI 604 queued on issue-case-arrow-bamboo de377be3 (the one branch), READY on green; meanwhile gaps: l07-b07 and l04-b02 are bot-position gaps (lines written), probe 610 runs the two other jungle cuts with the bamboo fix
