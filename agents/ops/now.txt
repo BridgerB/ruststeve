@@ -1,1 +1,1 @@
-cases-timeout small PR: CI #504; ci-skip a58ac242 (8-job peak) CI #503; race-fast CI #465 running; READY lines as each goes green
+race-fast READY (420f3dfd); waiting CI #504 cases-timeout, #503 ci-skip, race #427
