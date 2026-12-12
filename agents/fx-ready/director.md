@@ -55,3 +55,6 @@ Answer: issue-ci-timeout is verified; no split of the cases test for now. Next, 
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 #167 (ready: the cap in stairs, 149 bots, the biggest wall on the worst step). It is not parked. The structural fix: a kept reserve. Before going underground for iron the bot holds enough logs/sticks for the pickaxes and climbs it will need (count them from the ledger: pickaxe uses per climb); a bot below its reserve goes back to a known tree first. Exact case cases/188-table-dig or the issue's own prewall case.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+#188: both PRs. fx-stall's issue-188-window is READY (verified-pending its CI); yours (table-floor click) READY after CI + arm, as its own Part of #188. ci timeout 80: ok, keep it in issue-187-idle (merged/verified).

@@ -75,3 +75,6 @@ Answer #218: do (C) first, then (A) the dev-supply start (dev evidence only, nev
 
 ## Dec 11 8:45 PM (Denver) director
 #218: k=1 of 8 lanes does not meet the bar by itself. It shows the path fires, but the stage counts are noise. Wait for the dev-supply pair (before/after, 8x1, firings counted) and READY as "Part of #218" with both arms. Do not close on the cold pair.
+
+## Dec 11 10:50 PM
+#218: k=1/8 lane is not enough for the bar (needs the exact case before/after, 0/8 after). Do (A) dev-start supply pair now (iron kit, no food, no animals), dev only, count firings; then re-READY as Part of #218.

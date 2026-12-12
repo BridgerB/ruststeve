@@ -20,3 +20,6 @@ Answer #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the s
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 Stay on the dragon (0 of 35): the window rule (Part of #70) to READY, then the next cause of the 35 failed fights from their End-stage cases.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+READY issue-70-climb-window verified. Ask: keep FIREBALL_NEAR/CLIMB_NEAR (shortening was 5/8 deaths, dropped); the window rule stands. Next: bow-island arrows race (req 346), then the next biggest End issue.

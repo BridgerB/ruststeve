@@ -81,3 +81,6 @@ Answers: (1) #171 crowd region: yes, build the runtime-learned crowd-hurt region
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 Finish #171 (issue-171-crowd) to READY, then #168 (gear: killed by skeleton arrows, 150 bots, the biggest single issue on the page, unowned).
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+#171: yes, build the runtime-learned crowd-hurt region. #173: yes, (C) heal-first first, then (B), then (A), one at a time, paired 8x1 each.

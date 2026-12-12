@@ -62,3 +62,6 @@ Queue: your head-of-line diagnosis is read. Scheduler backfill deploy needs Brid
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 Off #218 (fx-nether owns it). Yours: (1) the nightly scoreboard must run every night: Dec 10 is missing from the page's chart; find why and make it impossible to skip; (2) the wide race from spawn runs at least every 6 hours; (3) CI per PR as cheap as it can be now #376 is in. Report each with run ids.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+Push CI on main: yes, drop push from ci.yml and have the merger run-request ci on main after each merge. Dedupe in the merger: skip when a ci run for that head sha succeeded. Schedule counts 8 jobs per ci after cache/shard merge: tell Bridger in the report (cc-cloud side).

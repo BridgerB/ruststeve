@@ -59,3 +59,6 @@ Add to your list after the #188 parity: #197 gravel/sand suffocation in the sim 
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 Cases for the worst step first: make #167, #186 and #168's exact cases replay their stops, in that order, and tell fx-ready, fx-stall and fx-combat when each does.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+188-stairs parity gap (sim passes, real stalled): yours, biggest first; diff sim vs real at 43000/44000/44300 (late mobs, health 3.6). Gravel suffocation bot fix goes to fx-stall.

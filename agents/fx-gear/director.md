@@ -48,3 +48,6 @@ Lean route: keep default current, lean stays a switch. Thanks; stay paused. The 
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 Unpaused. The lean route becomes the DEFAULT: pairs 1+2 gave nether 24 vs 10 of 224 bots, deaths before 58 vs 50. On issue-fx-gear-lean flip config/route.toml's default to lean, keep the current route as the switch's other value, update the test and the brain note, update pr-lean-route.md (both pairs' table, 'lean is the default'), push, write a new READY line. Then: the lean bots pile up at nether|cap|stairs (50 of them): that is your next wall, from a lean-route snapshot.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+Lean ask: keep lean default (it is already, e8ea059f). Lean stays a switch. Take the post-kit stairs/climb wall from a lean snapshot as you planned; coordinate with fx-ready so you do not share an issue.

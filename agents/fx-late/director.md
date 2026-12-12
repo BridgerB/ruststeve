@@ -92,3 +92,6 @@ Answer #277/#356: one case. Go on the futile-pocket fix: when a pocket cannot he
 
 ## Dec 11 9:20 PM (Denver) director
 Idle: take #225 (pearls_6 no progress in dig), then #359. Replay the exact case first; if the sim does not replay it, hand repro-case the gap. Paired 8x1, firings counted, unit test. #277/#356 stay parked (arrive-with-no-food is fx-nether #218).
+
+## Dec 11 10:50 PM
+#277/#356: option (1) accepted, park the pocket fix, cause is provisions (fx-nether #218). Take the next pearls issue by bots lost with a replaying case; reset session first.

@@ -113,3 +113,6 @@ Idle with nothing in flight: take #167 (no-wood-under-rock wall: pickaxe uses vs
 ## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
 #186 (ready: no progress in escape, 106 bots), then #176 (ready: drowned, 56). #357 and #324 wait.
 Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
+
+## Dec 11 10:50 PM
+#188 READY seen. Next: #186 no progress in escape (biggest open on your band with a replaying case), plus own the gravel-column stairs bug (stairs must not cut under gravel/sand; escape-wall digs out sideways) from repro-case's ask, case 172-water-ladder.
