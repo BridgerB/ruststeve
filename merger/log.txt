@@ -238,3 +238,23 @@ GraphQL: Pull Request has merge conflicts (mergePullRequest)
 2026-12-11 19:05 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
 2026-12-11 19:05 issue-case-radius: behind main after update, checks: skipping 
 2026-12-11 19:06 issue-case-lastuse: behind main after update, checks: skipping 
+2026-12-11 19:25 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
+2026-12-11 19:25 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
+2026-12-11 19:25 issue-nether-floor: behind main after update, checks: pass skipping 
+X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+2026-12-11 19:25 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
+2026-12-11 19:25 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
+2026-12-11 19:25 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
+2026-12-11 19:25 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
+2026-12-11 19:25 issue-ops-cache: CONFLICTS with main; the agent must merge main
+2026-12-11 19:25 issue-ops-shard: CONFLICTS with main; the agent must merge main
+2026-12-11 19:25 issue-ops-devstart-supply: behind main after update, checks: skipping 
+2026-12-11 19:25 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
+2026-12-11 19:25 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
+2026-12-11 19:25 issue-case-armour: behind main after update, checks: skipping 
+{"id":321,"position":8,"jobs":7,"jobs_ahead":49,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 19:25 issue-case-armour: CI requested from the scheduler
+2026-12-11 19:25 issue-case-stageby: behind main after update, checks: skipping 
+2026-12-11 19:25 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
+2026-12-11 19:25 issue-case-radius: behind main after update, checks: skipping 
+2026-12-11 19:25 issue-case-lastuse: behind main after update, checks: skipping 
