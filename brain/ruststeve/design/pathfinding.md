@@ -5,8 +5,8 @@ type: reference
 tags: [plan, path, astar, routes, core]
 aliases: [path, pathfinder, A*, route, waypoints, Cells, classify, awkward, moves, goals, Near, Afar, AwayOpen, open_run, budget, expansions, start_cell]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@8473e0bb clojurecraft@be85a92
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@574040fb clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/path.rs#pub fn classify(state: Option<u32>) -> Class {"
   - "ruststeve:crates/plan/src/path.rs#pub fn search(cells: &mut Cells<'_>, start: Cell, goal: &Goal, max_nodes: u32) -> Route {"
@@ -78,3 +78,4 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 - [[cc-stall-and-budgets]] - the budgets' source.
 
 - **Shunned cells beyond mobs** (#175): `Cells::shunning(cells, radius)` adds cells (not mobs) to a search's shun set, read through `shunned` with the same `SHUN_FREE` ring round the start; a walk gets `plan::shot`'s remembered arrow cells this way (see [[combat-and-pacing]]). Creepers are shunned at `SHUN_CREEPER` 8, and a plain walk below y 50 with no open sky shuns what a far walk does (`walk::deep`). With no cell and no mob near, a route is the plain one (`crates/bot/tests/shun_creeper.rs`, `shot_band.rs`).
+- **A zombie crowd in view** (#171, docs/problems/zombie-crowd.md): with 3 or more zombies (zombie, zombie villager, husk, drowned) within 24 blocks in view, every walk shuns each of them by 6 blocks (`plan::shot::crowd_seen`, `Cells::shunning_mobs`); with fewer the route is the plain one. Note "crowd in view: walks keep 6 blocks from each of N zombies", at most once in 600 ticks. Cells where 4 melee blows landed within 100 ticks are remembered 6000 ticks too (`Plan::learn_crowd`, note "crowd hurt here"): walks shun them and targets within 10 are refused (`shot::crowd_refuses`).
