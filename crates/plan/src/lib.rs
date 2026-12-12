@@ -983,6 +983,9 @@ pub struct Plan {
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
+    /// The lean gate kept with its iron pickaxe gone was noted once (`world::stage::gear_passed`).
+    #[serde(default)]
+    pub lean_kept_noted: bool,
     #[serde(default)]
     pub provision_since: Option<u64>,
     /// #218 (wall 34): legs of the stocking's look for animals that gained no food since the last
@@ -1510,6 +1513,7 @@ impl Plan {
             stocked: false,
             readied: false,
             lean_noted: false,
+            lean_kept_noted: false,
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
@@ -6646,6 +6650,25 @@ impl Plan {
                 "the gate is an iron pickaxe, no armour (config/route.toml)".to_owned(),
             );
         }
+        // fx-ready (#167, docs/problems/lean-gate.md): the gate's iron pickaxe is gone and the
+        // gate stays passed; the portal row goes on with the pickaxes held.
+        if world::stage::ROUTE_LEAN
+            && self.aim == Aim::Race
+            && !self.lean_kept_noted
+            && geared(w)
+            && craft::count(w, data::ItemKind::IronPickaxe) == 0
+        {
+            self.lean_kept_noted = true;
+            self.note(
+                tick,
+                "lean route: gate kept, the iron pickaxe gone".to_owned(),
+                format!(
+                    "gear was reached ({:?}): no second iron search; pickaxe held {}",
+                    w.stage_reached.map(world::stage::Stage::name),
+                    holds_pickaxe(w)
+                ),
+            );
+        }
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
@@ -10464,9 +10487,10 @@ pub fn kit_made(w: &World) -> bool {
 }
 
 pub fn geared(w: &World) -> bool {
-    // The lean route (config/route.toml): the gate is an iron pickaxe.
+    // The lean route (config/route.toml): the gate is an iron pickaxe, held now or made before
+    // (`world::stage::gear_passed`: a worn-out one is not mined for again).
     if world::stage::ROUTE_LEAN {
-        return craft::count(w, data::ItemKind::IronPickaxe) >= 1;
+        return world::stage::gear_passed(w);
     }
     [
         data::ItemKind::IronHelmet,
