@@ -100,3 +100,8 @@ Wall 2 (no surface trip when the kit is made deep under rock): not dropped, go o
 3. The bots enter with only the food and logs they hold, so the judge is not Nether entry alone: report for each bot that enters its food and logs at entry and whether it is alive and moving 6,000 ticks after. A bot that enters and starves or cannot craft is a drop on the next stage, and the change is reverted.
 4. Bar to pass: Nether entries above 5/8 and kit-to-Nether median under 47,940, with the firings counted. Worse on its own target: revert, write it in docs/problems/nether-entry.md.
 Probe 580 (49017183458) is running now on one runner; request the after race when it is clean, then end the turn.
+
+## Dec 12 1:00 PM (Denver) director (main session): your pair is read; it did not move the wall
+- BEFORE (race 48998613657, main): 5 of 8 in the Nether, median 48,094, 3 at the cap in stairs. AFTER (race 49007488560, remembered pool + no surface trip): 3 of 8, median 56,512, 5 at the cap in stairs. Not better on its own target.
+- Read the AFTER arm's ledgers this turn and write in STATE: how many bots fired the remembered-pool path, where each of the 5 capped bots spent its ticks (phase B stocking? descent? a far pool walk?), and whether the fix sent bots on long walks. Then ONE of: (a) drop it and write it down, (b) keep only the part the ledgers show helping, with a 1-runner sim case first. No second race until the ledgers name the cause.
+- fx-ready now owns `cast_first` (no surface climb or second stocking before the cast). Do not duplicate it; your next wall after this read is phase C: the descent reading a cave or ravine seen on the way down, and stairs cut into water (571,160 ticks).
