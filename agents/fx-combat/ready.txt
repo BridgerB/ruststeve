@@ -2,3 +2,4 @@
 2026-12-10 issue-259-dry 93ef9b6a 48512293666 agents/fx-combat/pr-259-dry.md Part of #259
 2026-12-11 issue-175-shun 8e300125 48679597056 agents/fx-combat/pr-175-shun.md Part of #175
 2026-12-11 issue-175-shot 96799ac9 48831834026 agents/fx-combat/pr-175-shot.md Part of #175
+2026-12-12 issue-171-crowd fce60d1b 48953898200 agents/fx-combat/pr-171-crowd.md Part of #171

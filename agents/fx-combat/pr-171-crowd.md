@@ -11,7 +11,7 @@ Unit tests: `crates/bot/tests/crowd_seen.rs`, `crates/bot/tests/crowd_cells.rs`.
 - After, race 48949113921 (issue-171-crowd 574040fb, the same exact case, 8 x 1): 2 of 8 dead (zombie 2), 6 at the cap in stairs. "crowd in view" fired 14 times in 5 of 8 bots; "crowd hurt here" 4 times in 2 bots.
 - Before, race 48848470653 (main f812e6b): 5 of 8 dead.
 - Dropped on the same case and written down in the problem file: strike back from a held shaft (4 of 8, 0 firings), the retreat loop counted by furnace (5 of 8, 0 firings), the cells from blows alone (4 of 8, 15 firings, each 100 to 360 ticks into the fatal fight).
-- CI: run CI_RUN, green, on head HEAD_SHA (docs over 574040fb, whose CI 48933502764 was green). The branch merges cleanly with main 2d920ebd.
+- CI: run 48953898200, green, on head fce60d1b (docs over 574040fb, whose CI 48933502764 was green). The branch merges cleanly with main 2d920ebd.
 
 ### Not shown (so Part of, not Closes)
 

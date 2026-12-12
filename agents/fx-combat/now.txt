@@ -1,1 +1,1 @@
-deaths before the Nether: lean-kit shield vs skeleton arrows (issue-168-shield, CI #374, paired sprint #376/#378); #171 crowd arm #336 queued
+deaths before the Nether: lean-kit shield vs skeleton arrows (issue-168-shield; paired sprint #376/#378 queued; CI waits on red main). #171 crowd READY fce60d1b
