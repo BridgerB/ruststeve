@@ -1,12 +1,3 @@
-GraphQL: Pull Request has merge conflicts (mergePullRequest)
-2026-12-11 17:26 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
-2026-12-11 17:26 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
-2026-12-11 17:26 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
-2026-12-11 17:26 issue-188-window: opened PR #387
-2026-12-11 17:26 issue-188-window: behind main, update-branch on PR #387
-{"id":298,"position":5,"jobs":7,"jobs_ahead":28,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 17:26 issue-188-window: CI requested from the scheduler
-2026-12-11 17:26 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
-2026-12-11 17:26 issue-ops-cache: CONFLICTS with main; the agent must merge main
 2026-12-11 17:26 issue-ops-shard: CONFLICTS with main; the agent must merge main
 2026-12-11 17:26 issue-ops-devstart-supply: behind main after update, checks: skipping 
 2026-12-11 17:26 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
@@ -398,3 +389,12 @@ GraphQL: Pull Request has merge conflicts (mergePullRequest)
 2026-12-11 23:06 issue-case-lastuse: CONFLICTS with main; the agent must merge main
 {"id":365,"position":11,"jobs":8,"jobs_ahead":73,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-11 23:06 issue-case-idledefault: CI requested from the scheduler
 2026-12-11 23:06 issue-case-idledefault: no CI on 5049682f, requested
+2026-12-11 23:25 issue-70-climb-window: opened PR #392
+2026-12-11 23:25 issue-70-climb-window: MERGED PR #392 (green on e5b23c98)
+2026-12-11 23:25 issue-188-table-floor: opened PR #393
+2026-12-11 23:25 issue-188-table-floor: MERGED PR #393 (green on e0f1fcb9)
+2026-12-11 23:25 issue-case-skeleton: opened PR #394
+2026-12-11 23:25 issue-case-skeleton: MERGED PR #394 (green on 098e82fc)
+2026-12-11 23:25 issue-case-idledefault: head moved by merging main only (fdce0d8e -> 5049682f), still verified
+pull request create failed: GraphQL: No commits between main and issue-case-idledefault (createPullRequest)
+2026-12-11 23:25 issue-case-idledefault: pr create failed
