@@ -547,3 +547,15 @@ IN FLIGHT (messaged at each end; do not re-request):
 - req 434: AFTER arm (race.yml issue-fx-late-hunt, wreck-treasure forest snapshot of 48481289227 lane 4, 8x1, cap 184960). Check the commit it ran.
 - req 356: BEFORE arm, same inputs on main.
 NEXT when both arms are in: gh release download race-<run> into /workspace/scratch; `node agents/fx-late/split.ts <dir> 8` each arm (layout lane-N/rs-lNN-b00.ledger.txt + .case.txt); table in STATE.md: kills per 10k hunt ticks (target 1.5), `pearl picked` notes (not pearls held), pearls_12 reached, deaths, `perch: hurt by an enderman` (must be 0), perches, fights from the perch. Then agents/fx-late/pr-hunt.md + ready.txt line `Dec 12 issue-fx-late-hunt <head> <green CI id> agents/fx-late/pr-hunt.md Part of #225`, or active_hunt = false and written down if worse. Keep the branch merged with main (git fetch; git merge origin/main) so the merger's clean-merge rule holds.
+
+## Probe 450 (run 48966039991, b49d381e before the merge): every workspace test, no fail-fast: 2,111 of 2,115 pass
+The 4 red: plan bow_kit `the_clean_flow_runs_the_kit_on_a_ready_world`, plan night `the_kit_stocking_is_not_mined_at_night` and `the_kit_climb_waits_in_the_night_shelter`, world stages `ready_needs_the_kit_the_stock_and_the_open_sky`: the lean-gear tests #412 fixed on main (its diff is in bow_kit.rs, night.rs, stages.rs), none in the hunt. So nothing of mine is red; CI req 459 on 7edabaef (main merged) is the gate.
+Director 1:50 AM: the pillar of 3 is agreed; count the perch firings PER LANE in the pair. pr-hunt.md is drafted with the model table; the race table and the CI id are PENDING in it.
+
+## HANDOFF (fx-late, Dec 12 ~4:45 AM, cloud) 12 ENDER PEARLS: active hunt 7edabaef, CI + pair queued
+Branch issue-fx-late-hunt 7edabaef (worktree /workspace/wt/hunt; main df562a5c merged), pushed. All tests pass but main's 4 old reds (probe 450, before the merge).
+IN FLIGHT (messaged at each end; do not re-request):
+- req 459: ci.yml on 7edabaef (#2 in the queue). Green -> the run id for the READY line and pr-hunt.md. Red -> log to a file, grep FAILED/panicked/error, fix, push, ask again.
+- req 434: AFTER arm (race.yml issue-fx-late-hunt, seed wreck-treasure, forest snapshot of 48481289227 lane 4, 8x1, cap 184960), #22. Check the commit it ran.
+- req 356: BEFORE arm, same inputs on main, #33 (asked the director in ask.txt to lift it to proof; no answer yet).
+NEXT when both arms are in: gh release download race-<run> into /workspace/scratch; `node agents/fx-late/split.ts <dir> 8` each arm (layout lane-N/rs-lNN-b00.ledger.txt + .case.txt; it prints per lane: kills, provokes, angers, the states); also per lane count `perch built at`, `fight enderman N from the perch`, `perch: hurt by an enderman`, `pearl picked`. Fill the table in pr-hunt.md and STATE.md. Better on kills per 10k (target 1.5) with 0 perch hits and no more deaths: ready.txt line `Dec 12 issue-fx-late-hunt <head> <green CI id> agents/fx-late/pr-hunt.md Part of #225`. Worse: active_hunt = false, written in pearls-hunt.md wall 6 and here. Before READY: git fetch; git merge origin/main if main moved (then CI again).
