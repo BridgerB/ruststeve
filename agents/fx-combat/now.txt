@@ -1,1 +1,1 @@
-#171 finish crowd-in-view to READY (arm #336), then #168 skeleton arrows
+deaths before the Nether: lean-kit shield vs skeleton arrows (issue-168-shield, CI #374, paired sprint #376/#378); #171 crowd arm #336 queued
