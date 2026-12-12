@@ -2,7 +2,7 @@
 //! `cases/168-arrow-skeleton`: five retreats to cover in 140 ticks from one skeleton 5.6 to 8.8
 //! off, each "in cover" and each seen again within a second, 14 health to dead with no swing.
 //! Seen again by the same shooter in the hold after a retreat, the bot puts a held block into
-//! the shooter's line where it stands; with no block, one shooter alone and near is closed on.
+//! the shooter's line where it stands; with no block held the retreat goes on as before.
 
 use std::sync::Arc;
 
@@ -145,7 +145,6 @@ fn seen_again_in_the_hold_at_the_danger_line_a_held_block_goes_into_the_line() {
         p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
     );
     assert_eq!((p.line_blocks, p.line_breaks), (1, 1));
-    assert_eq!(p.closed_on, 0);
     // The block's update is awaited: no second click, no defend, the next tick.
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle));
@@ -153,11 +152,9 @@ fn seen_again_in_the_hold_at_the_danger_line_a_held_block_goes_into_the_line() {
 }
 
 #[test]
-fn a_lone_shooter_near_is_closed_on_over_the_danger_line() {
+fn with_no_block_held_it_is_said_once_and_the_retreat_goes_on() {
     let table = goal_table();
-    let mut w = shot_in_a_tunnel();
-    // Blocks held or not: over the danger line the lone skeleton is fought.
-    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 16));
+    let w = shot_in_a_tunnel();
     let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Defend(_)));
@@ -166,44 +163,29 @@ fn a_lone_shooter_near_is_closed_on_over_the_danger_line() {
     let Task::Defend(d) = &p.task else {
         panic!("no defend: {:?}", p.task.name());
     };
-    assert_eq!(d.foe, 40);
-    assert_eq!(d.stance, Stance::Fight);
-    assert!(d.closing);
-    assert_eq!(p.closed_on, 1);
-    assert_eq!(said(&p, "closed on shooter: Skeleton 40"), 1);
-    assert_eq!(said(&p, "line broken"), 0);
-    // At the danger line with no block held: never closed on, said once, the retreat as before.
-    let mut w = shot_in_a_tunnel();
-    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
-    let _ = p.step(&w);
-    p.task = Task::Idle;
-    w.player.health = Some(table.survival.danger_health);
-    let _ = p.step(&w);
-    assert_eq!(p.closed_on, 0);
-    assert_eq!(said(&p, "closed on shooter"), 0);
-    assert_eq!(said(&p, "line not broken: no block held"), 1);
+    assert_eq!(d.stance, Stance::Retreat);
     assert_eq!(p.under_fire, 2);
+    assert_eq!(said(&p, "line not broken: no block held"), 1);
+    assert_eq!(said(&p, "line broken"), 0);
 }
 
-/// Hurt at the danger line with a bow shooter still near, the hold does not end at its longest:
-/// the case's bot walked out of a broken line at 4 health and died 40 ticks on.
+/// With a bow shooter still near, the hold does not end at its longest: the case's bot walked
+/// out of a broken line into the same skeleton and died 40 ticks on.
 #[test]
-fn a_hurt_hold_with_a_shooter_near_outlasts_its_longest() {
-    use plan::fire_hold::{self, HURT_MAX_TICKS, MAX_TICKS, Over};
+fn a_hold_with_a_shooter_near_outlasts_its_longest() {
+    use plan::fire_hold::{self, MAX_TICKS, NEAR_MAX_TICKS, Over};
     let table = goal_table();
     let r = &table.survival;
-    let mut w = shot_in_a_tunnel();
-    w.player.health = Some(4.0);
-    // A shooter near this very tick: held on.
+    let w = shot_in_a_tunnel();
+    // A shooter near this very tick: held on, to the longer bound.
     assert_eq!(fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS), None);
     assert_eq!(
-        fire_hold::over(&w, r, 0, HURT_MAX_TICKS, HURT_MAX_TICKS),
+        fire_hold::over(&w, r, 0, NEAR_MAX_TICKS, NEAR_MAX_TICKS),
         Some(Over::Long)
     );
-    // Over the danger line: its longest as before.
-    w.player.health = Some(r.danger_health + 1.0);
+    // None near for a tick: its longest as before.
     assert_eq!(
-        fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS),
+        fire_hold::over(&w, r, 0, MAX_TICKS - 1, MAX_TICKS),
         Some(Over::Long)
     );
 }

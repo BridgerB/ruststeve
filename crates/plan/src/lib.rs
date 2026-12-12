@@ -1005,16 +1005,13 @@ pub struct Plan {
     #[serde(default)]
     pub fire_held_ticks: u64,
     /// The line broken when cover fails (`line_break`, #168): the shooter and tick of the last
-    /// under-fire defend, the blocks placed into the line in this hold and in the run, and the
-    /// lone shooters closed on with no block to place.
+    /// under-fire defend, and the blocks placed into the line in this hold and in the run.
     #[serde(default)]
     pub fire_last: Option<(i32, u64)>,
     #[serde(default)]
     pub line_blocks: u32,
     #[serde(default)]
     pub line_breaks: u64,
-    #[serde(default)]
-    pub closed_on: u64,
     /// Ticks this hold waited for the feet to land, whether "line not broken" was said this
     /// hold, and whether the hold was kept past its longest (said once).
     #[serde(default)]
@@ -1569,7 +1566,6 @@ impl Plan {
             fire_last: None,
             line_blocks: 0,
             line_breaks: 0,
-            closed_on: 0,
             line_waits: 0,
             line_refused_noted: false,
             fire_hold_kept: false,
@@ -4056,31 +4052,10 @@ impl Plan {
                         // <<< close in
                         .or_else(|| {
                             // >>> line break (#168): cover failed once: the line is broken
-                            // where the bot stands, or a lone shooter near is closed on.
+                            // where the bot stands.
                             let idle = matches!(self.task, Task::Idle);
                             match self.cover_failed_step(w, rules, idle, tick) {
                                 line_break::Broke::Wait => return None,
-                                line_break::Broke::Close(fire) => {
-                                    let mut d =
-                                        defend::Defend::new(w, fire.0, fire.1, rules, tick);
-                                    d.stance = defend::Stance::Fight;
-                                    d.closing = true;
-                                    self.closed_on += 1;
-                                    self.fire_last = Some((fire.0, tick));
-                                    self.note(
-                                        tick,
-                                        format!("closed on shooter: {:?} {}", fire.1, fire.0),
-                                        format!(
-                                            "cover failed: seen again in the hold; alone, \
-                                             {:.1} off; health {:?} over {}; {} in the run; cut {cut}",
-                                            fire.2,
-                                            w.player.health,
-                                            rules.danger_health,
-                                            self.closed_on
-                                        ),
-                                    );
-                                    return Some(Task::Defend(Box::new(d)));
-                                }
                                 line_break::Broke::No => {}
                             }
                             // <<< line break
