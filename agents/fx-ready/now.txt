@@ -1,1 +1,1 @@
-entering the Nether: lean gate kept once the iron pickaxe is made (#167), CI + paired 8x1 queued
+#342 lane7 (lava hunt stairs boxed, idle) on my own branch; lean gate (#167) CI + paired 8x1 queued
