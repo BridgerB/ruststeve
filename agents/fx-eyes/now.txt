@@ -1,1 +1,1 @@
-stronghold: search column + corridor walk + throw-spot fix on issue-fx-eyes-search 808b697d, tests probe 438 queued; AFTER race once BEFORE 361 starts
+stronghold + End entry: search column, corridor walk, throw spot, own way kept on issue-fx-eyes-search 5d39361b; probes 443/444 queued; AFTER race once BEFORE 361 starts
