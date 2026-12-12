@@ -1830,20 +1830,30 @@ pub fn far_pool(w: &World, given_up: &[Cell]) -> Option<Cell> {
 /// saw). A pool is counted in the source's chunk column and the eight round it, which hold every
 /// cell within `POOL_RADIUS`.
 pub fn known_pool(w: &World, given_up: &[Cell], beyond: f64) -> Option<Cell> {
-    let dim = w.dimension.as_ref()?;
     let here = centre(feet(&w.body?));
     let frame = crate::build::FRAME_CELLS.len();
-    lava_all(w).into_iter().find(|c| {
+    let all = lava_all(w);
+    // The sources by chunk column, built once a look: a pool is counted with no lookup in memory.
+    let mut columns: std::collections::BTreeMap<(i32, i32), Vec<Cell>> =
+        std::collections::BTreeMap::new();
+    for c in &all {
+        columns.entry((c.0 >> 4, c.2 >> 4)).or_default().push(*c);
+    }
+    let pool = |c: Cell| {
+        let (cx, cz) = (c.0 >> 4, c.2 >> 4);
+        (cx - 1..=cx + 1)
+            .flat_map(|x| (cz - 1..=cz + 1).map(move |z| (x, z)))
+            .filter_map(|k| columns.get(&k))
+            .flatten()
+            .filter(|o| dist(centre(**o), centre(c)) <= POOL_RADIUS)
+            .count()
+    };
+    all.iter().copied().find(|c| {
         dist(here, centre(*c)) > beyond
             && !given_up
                 .iter()
                 .any(|g| dist(centre(*g), centre(*c)) <= GIVE_UP_RADIUS)
-            && w.memory
-                .sources_near(&dim.name, memory::Fluid::Lava, c.0 >> 4, c.2 >> 4, 1)
-                .iter()
-                .filter(|o| dist(centre(**o), centre(*c)) <= POOL_RADIUS)
-                .count()
-                >= frame
+            && pool(*c) >= frame
     })
 }
 
