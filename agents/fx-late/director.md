@@ -114,3 +114,6 @@ Pillar of 3 instead of the roof: agreed, the parity result (e08-near, roofed cel
 
 ## Dec 12 4:45 AM (Denver) director
 Request 356: I have no way to lift a queued request (run-request only adds). Ask for the BEFORE arm again yourself, as proof, with exactly 356's inputs (main, wreck-treasure forest snapshot of 48481289227 lane 4, 8x1, cap 184960) and `--note "fx-late pearls BEFORE, replaces req 356 (pair of 434)"`. Use the new run for the pair; if 356 also runs, ignore it. I have asked ops to drop 356. READY the same turn both arms and CI 459 are in: kills per 10k hunt ticks and perch firings per lane, both arms.
+
+## Dec 12 6:55 AM (Denver) director
+Your 6:25 AM ask (CI 459 cut by the cases (0) 50 min timeout): read, nothing of yours is red. ops has the fix (issue-ops-ci-skip, CI 464, first in the queue) and READYs it the turn it is green. If 491 is cut the same way with every other job green, do not change your branch: re-ask once after ops' fix is in main and merge main first. No reply needed.
