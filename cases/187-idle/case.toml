@@ -1,0 +1,222 @@
+format_version = 1
+name = "187-idle"
+at = 110400
+event_index = 685950
+world_ticks = 109289
+tick_seed = 16179010183024909957
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l03-b09.rsr"
+run = "48481289227"
+bot = "rs-l03-b09"
+commit = "20870ac5733ddb73810f363106e9636e9a2aefe3"
+seed = 9369701828571281859
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-198.49998646961072, -31.0, 73.7]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 8
+stage = "gear"
+day_time = 14779
+saturation = 0.0
+air = 300
+exhaustion = 1.1999992
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "oak_planks"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "iron_ingot"
+count = 10
+
+[[start.inventory]]
+slot = 11
+item = "dirt"
+count = 5
+
+[[start.inventory]]
+slot = 12
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 13
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "coal"
+count = 10
+
+[[start.inventory]]
+slot = 16
+item = "raw_copper"
+count = 29
+
+[[start.inventory]]
+slot = 17
+item = "furnace"
+count = 47
+
+[[start.inventory]]
+slot = 18
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 19
+item = "white_wool"
+count = 4
+
+[[start.inventory]]
+slot = 20
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "black_wool"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "cobblestone"
+count = 2
+
+[[start.inventory]]
+slot = 23
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 24
+item = "cobbled_deepslate"
+count = 38
+
+[[start.inventory]]
+slot = 25
+item = "leaf_litter"
+count = 14
+
+[[start.inventory]]
+slot = 26
+item = "stick"
+count = 2
+
+[[start.inventory]]
+slot = 28
+item = "granite"
+count = 64
+
+[[start.inventory]]
+slot = 29
+item = "andesite"
+count = 14
+
+[[start.inventory]]
+slot = 31
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 33
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 34
+item = "cooked_mutton"
+count = 10
+
+[[start.inventory]]
+slot = 35
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "cooked_beef"
+count = 2
+
+[[start.inventory]]
+slot = 38
+item = "leather"
+count = 3
+
+[[start.inventory]]
+slot = 39
+item = "gravel"
+count = 16
+
+[[start.inventory]]
+slot = 40
+item = "dripstone_block"
+count = 64
+
+[[start.inventory]]
+slot = 41
+item = "granite"
+count = 38
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "raw_iron"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "item"
+pos = [-199.4506061536475, -31.509663801371563, 73.27415271900539]
+
+[expect]
+issue = 187
+signature = "ready-no-progress-idle"
+stop_tick = 112840
+idle_limit = 24000
+pass_ticks = 6000
+status = "passes"
