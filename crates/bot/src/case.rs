@@ -1232,6 +1232,12 @@ pub fn run_observed(
             if outcome.is_none() {
                 outcome = judge(m, w, &progress, now, plan.task.name());
             }
+            // The plan's aim met (a portal aim: the portal lit) leaves the bot nothing to do:
+            // standing there is the end of the job, not a stall (342-stairs-underground lit its
+            // portal at 38,960 and was stopped for 24,000 idle ticks at 59,460).
+            if outcome.is_none() && plan.met {
+                outcome = Some(aim_met(now));
+            }
             (c, plan.take_acts())
         },
     );
@@ -1274,12 +1280,20 @@ fn missed_stage_by(e: &Expect, now: u64) -> bool {
     e.stage_by.is_some_and(|t| now >= t)
 }
 
+/// The outcome of a run whose plan met its aim: past the stop, whatever the idle clock reads.
+fn aim_met(now: u64) -> Outcome {
+    Outcome::Passed {
+        at: now,
+        why: "the plan's aim is met".to_owned(),
+    }
+}
+
 /// The bot got past a stall case's stop: `pass_ticks` beyond it, and its last progress came more
 /// than `IDLE_SLACK` after it, so whatever stillness follows is not the recorded stall begun a
-/// little late. Without this the window's slack (`IDLE_SLACK`, for #218) stopped a bot that had
-/// gone on and finished: 342-stairs-underground lit its portal 6,100 ticks past the stop, had
-/// nothing left to do under its aim, and stood the idle limit out inside the longer window. A
-/// cap-made case (`stage_by`) passes by its stage only.
+/// little late: the window's slack (`IDLE_SLACK`, for #218) must not stop a bot for a stillness
+/// that begins long after the stop. (It is not what stopped 342-stairs-underground: the progress
+/// watcher last counted that bot at 35,460, inside the slack, though it cast and lit its portal
+/// after; `aim_met` passes it.) A cap-made case (`stage_by`) passes by its stage only.
 fn moved_on(e: &Expect, now: u64, idle: u64) -> bool {
     e.stage_by.is_none()
         && now >= e.stop_tick + e.pass_ticks
@@ -1383,8 +1397,7 @@ mod stage_by_tests {
 
     /// A stall begun within `IDLE_SLACK` of the stop is the recorded one and runs on to its idle
     /// limit (#218: 1,900 ticks late); progress made later than that, seen `pass_ticks` past the
-    /// stop, is a bot that moved on (342-stairs-underground: stop 32,860, portal lit 38,960, then
-    /// nothing to do); a cap-made case never passes this way.
+    /// stop, is a bot that moved on; a cap-made case never passes this way.
     #[test]
     fn progress_well_past_the_stop_passes_and_a_late_start_of_the_same_stall_does_not() {
         let stall = Expect {
@@ -1408,6 +1421,20 @@ mod stage_by_tests {
             ..expect(Some(72_000))
         };
         assert!(!moved_on(&cap, 38_860, 40));
+    }
+
+    /// A plan that met its aim (the portal lit under a portal aim) has passed, not stalled.
+    #[test]
+    fn a_met_aim_is_a_pass() {
+        let o = aim_met(39_010);
+        assert!(o.passed());
+        assert_eq!(
+            o,
+            Outcome::Passed {
+                at: 39_010,
+                why: "the plan's aim is met".to_owned()
+            }
+        );
     }
 
     /// `stage_by` survives the case's TOML, and an older case without it reads as none.
