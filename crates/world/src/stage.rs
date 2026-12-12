@@ -304,6 +304,17 @@ pub fn safe_food(w: &World) -> i64 {
         .sum()
 }
 
+/// The gear gate is passed. On the lean route (config/route.toml) it stays passed once
+/// `Stage::Gear` was reached: the gate's iron pickaxe is the bot's digging tool and wears out (250
+/// uses) long before the cast. In lean races 48720736143 and 48752283833, 162 of the 194 bots
+/// that made the kit held no iron pickaxe again before the Nether, went back to the `gear-lean`
+/// row 487 times and spent 2.74M of their 7.87M bot-ticks after the kit without one, 1.0M of it
+/// on iron searches and smelting (docs/problems/lean-gate.md). The cast needs any
+/// pickaxe (the `portal` row holds one), not an iron one. The armour route's gate is as held.
+pub fn gear_passed(w: &World) -> bool {
+    Stage::Gear.holds(w) || (w.lean_route() && w.stage_reached.is_some_and(|s| s >= Stage::Gear))
+}
+
 /// Nothing but air (or a tree) in the loaded column over the head for `SKY_CHECK` blocks: the
 /// bot is above ground. Each cell read is over the bot's own column, seen from below.
 pub fn open_sky(w: &World) -> bool {
@@ -733,7 +744,7 @@ impl Stage {
             .iter()
             .all(|k| has(*k, 1)),
             Stage::Ready => {
-                Stage::Gear.holds(w)
+                gear_passed(w)
                     && has(ItemKind::WaterBucket, 1)
                     && has(ItemKind::Bucket, 1)
                     && has(ItemKind::FlintAndSteel, 1)
