@@ -89,6 +89,7 @@ pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hur
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
+pub mod night_descent; // fx-ready (#167): the waited night spent on the own stairs
 // >>> lane seed (gen)
 pub mod lane_seed;
 // <<< lane seed
@@ -1203,6 +1204,9 @@ pub struct Plan {
     /// meat (one night a run).
     #[serde(default)]
     pub stock_night: Option<i64>,
+    /// fx-ready (#167): the stairs cut during that night (`night_descent`).
+    #[serde(default)]
+    pub night_shaft: night_descent::NightShaft,
     /// The feet cell the last leg of own stairs began from, and legs begun from it since: a leg
     /// that leaves the feet where they were made no way down (wall 1).
     #[serde(default)]
@@ -1607,6 +1611,7 @@ impl Plan {
             dropped: None,
             hunt_over: false,
             stock_night: None,
+            night_shaft: night_descent::NightShaft::default(),
             own_from: None,
             own_leg: None,
             own_into: None,
@@ -6260,7 +6265,13 @@ impl Plan {
             // shelter at the top (its hut has a roof; its shaft is a few blocks down), which the
             // night keeps till dawn.
             let sheltered = self.night_shelter_held(w, tick);
-            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
+            // fx-ready (#167, ready-night.md wall 2): nor out of the night's own stairs while
+            // the waited night lasts; at dawn, back up them by a walk before any stair is cut.
+            let descending = self.night_descent_on(w);
+            if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered && !descending {
+                if let Some(t) = self.night_climb(w, tick) {
+                    return Flow::Task(Box::new(t));
+                }
                 if let Some(t) =
                     self.carry_table_out(w, "up under the open sky before the cast", tick)
                 {
@@ -6375,6 +6386,11 @@ impl Plan {
                     );
                 }
                 self.provision_since = None;
+                // fx-ready (#167, ready-night.md wall 2): the night is spent on the lava hunt's
+                // own stairs, a leg for each idle.
+                if let Some(t) = self.night_leg(w, tick) {
+                    return Flow::Task(Box::new(t));
+                }
                 self.retry_at = tick + RETRY_TICKS;
                 return Flow::Task(Box::new(Task::Idle));
             }
@@ -8447,6 +8463,11 @@ impl Plan {
         // never headed for, about 50 of them given up unvisited).
         // fx-ready (#167): no site, so the hunt goes on down; first the wood for its pickaxes.
         if let Some(t) = self.hunt_wood(w, tick) {
+            return t;
+        }
+        // fx-ready (#167, ready-night.md wall 2): the stairs a waited night cut are walked down
+        // before any stair of the hunt's own.
+        if let Some(t) = self.night_resume(w, tick) {
             return t;
         }
         let mut hunted = self.hunt_target(w, tick);
