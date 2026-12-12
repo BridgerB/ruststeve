@@ -1,0 +1,280 @@
+format_version = 1
+name = "case-rs-l04-b09-48815558272"
+at = 24000
+event_index = 348839
+world_ticks = 23929
+tick_seed = 16449121166359105858
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l04-b09.rsr"
+run = "48815558272"
+bot = "rs-l04-b09"
+commit = "f812e6ba7ff02490cb83d046e8be94f7d58c6200"
+seed = 2933355061150694823
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-171.6761289945931, 20.621599988079073, -477.5437159108178]
+yaw = 0.0
+pitch = 25.087088
+health = 20.0
+food = 15
+held = 0
+stage = "gear"
+day_time = 359
+saturation = 0.0
+air = 300
+exhaustion = 0.395
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stick"
+count = 20
+
+[[start.inventory]]
+slot = 11
+item = "cobblestone"
+count = 7
+
+[[start.inventory]]
+slot = 12
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "furnace"
+count = 4
+
+[[start.inventory]]
+slot = 15
+item = "raw_copper"
+count = 30
+
+[[start.inventory]]
+slot = 16
+item = "iron_ingot"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "diorite"
+count = 8
+
+[[start.inventory]]
+slot = 20
+item = "granite"
+count = 41
+
+[[start.inventory]]
+slot = 22
+item = "andesite"
+count = 4
+
+[[start.inventory]]
+slot = 23
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 34
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "ladder"
+count = 3
+
+[[start.inventory]]
+slot = 37
+item = "cooked_rabbit"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "cooked_mutton"
+count = 7
+
+[[start.inventory]]
+slot = 39
+item = "gray_wool"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "dirt"
+count = 21
+
+[[start.inventory]]
+slot = 41
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "black_bed"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "bucket"
+count = 1
+
+[[start.entities]]
+kind = "polar_bear"
+pos = [-186.0, 63.0, -486.0]
+
+[[start.entities]]
+kind = "polar_bear"
+pos = [-140.0, 63.0, -510.0]
+
+[[start.entities]]
+kind = "polar_bear"
+pos = [-146.0, 63.0, -504.55641024278486]
+
+[[start.entities]]
+kind = "polar_bear"
+pos = [-146.0, 62.59562539460304, -506.7185234187204]
+
+[[start.entities]]
+kind = "item"
+pos = [-171.125, 20.0, -479.875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-165.38261201399695, 56.0812542889873, -457.9449182200439]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-206.0279481232712, 62.45303105649503, -464.19972560694475]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-148.4631266192476, 61.709774129013404, -463.53924446960286]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-174.242431640625, 57.27587890625, -513.78466796875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-174.551608388503, 55.823486328125, -512.4489003387102]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-174.6533203125, 56.677734375, -513.31591796875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-174.924072265625, 57.6689453125, -512.08154296875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-175.463134765625, 61.0, -488.93994140625]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-175.39514870449915, 61.0, -487.50796371671476]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-165.308837890625, 56.999755859375, -456.693603515625]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-165.9462890625, 56.942626953125, -458.241455078125]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-189.197021484375, 56.931640625, -516.57568359375]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-189.80517578125, 56.527587890625, -516.61865234375]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-188.507568359375, 55.502197265625, -516.49560546875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-192.922607421875, 51.5224609375, -517.92236328125]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-192.463623046875, 50.29248046875, -516.500732421875]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-177.327880859375, 53.159912109375, -522.68408203125]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-176.36962890625, 52.75, -522.36083984375]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-165.201171875, 51.0, -514.984619140625]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-176.35107421875, 51.7412109375, -515.1240234375]
+
+[[start.entities]]
+kind = "salmon"
+pos = [-174.999267578125, 51.010498046875, -515.2255859375]
+
+[[start.entities]]
+kind = "item"
+pos = [-175.875, 15.0, -477.07862233016436]
+
+[expect]
+signature = ""
+stop_tick = 26580
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"

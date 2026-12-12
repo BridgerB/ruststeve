@@ -1,0 +1,211 @@
+format_version = 1
+name = "case-rs-l06-b05-48815558272"
+at = 67200
+event_index = 786981
+world_ticks = 67164
+tick_seed = 16130341618803673561
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l06-b05.rsr"
+run = "48815558272"
+bot = "rs-l06-b05"
+commit = "f812e6ba7ff02490cb83d046e8be94f7d58c6200"
+seed = 15487792162886095759
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-120.6645051139673, 88.0, 127.50000001327427]
+yaw = 0.0
+pitch = 0.0
+health = 14.0
+food = 10
+held = 7
+stage = "gear"
+day_time = 19399
+saturation = 0.0
+air = 300
+exhaustion = 1.6299994
+
+[start.dig]
+pos = [-121, 89, 128]
+age = 88
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "pale_oak_planks"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "ladder"
+count = 2
+
+[[start.inventory]]
+slot = 11
+item = "stick"
+count = 4
+
+[[start.inventory]]
+slot = 12
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "coal"
+count = 6
+
+[[start.inventory]]
+slot = 14
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 16
+item = "diorite"
+count = 38
+
+[[start.inventory]]
+slot = 17
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 18
+item = "dirt"
+count = 10
+
+[[start.inventory]]
+slot = 19
+item = "gravel"
+count = 7
+
+[[start.inventory]]
+slot = 20
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 22
+item = "cobblestone"
+count = 53
+
+[[start.inventory]]
+slot = 23
+item = "raw_copper"
+count = 27
+
+[[start.inventory]]
+slot = 24
+item = "dripstone_block"
+count = 5
+
+[[start.inventory]]
+slot = 26
+item = "furnace"
+count = 35
+
+[[start.inventory]]
+slot = 27
+item = "lapis_lazuli"
+count = 23
+
+[[start.inventory]]
+slot = 29
+item = "pointed_dripstone"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 37
+item = "pale_moss_block"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "rabbit_hide"
+count = 2
+
+[[start.inventory]]
+slot = 39
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 41
+item = "andesite"
+count = 52
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.entities]]
+kind = "item"
+pos = [-153.875, 73.0, 97.125]
+
+[[start.entities]]
+kind = "bat"
+pos = [-132.99277626537605, 51.0653291149021, 118.65456288182698]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-107.20534667197752, 66.0, 105.49302861655606]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-100.5, 64.0, 103.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-82.450439453125, 58.0, 89.79033296263361]
+
+[expect]
+signature = ""
+stop_tick = 70560
+idle_limit = 1440
+pass_ticks = 6000
+status = "fails"

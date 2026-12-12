@@ -1,0 +1,191 @@
+format_version = 1
+name = "case-rs-l07-b06-48815558272"
+at = 14400
+event_index = 278883
+world_ticks = 14354
+tick_seed = 9730327144685385146
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l07-b06.rsr"
+run = "48815558272"
+bot = "rs-l07-b06"
+commit = "f812e6ba7ff02490cb83d046e8be94f7d58c6200"
+seed = 15310624712848421889
+
+[start]
+dimension = "minecraft:overworld"
+pos = [-521.3, 63.0, 271.49324909832444]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 14
+held = 6
+stage = "stone_pickaxe"
+day_time = 14619
+saturation = 0.0
+exhaustion = 0.4649997
+
+[start.dig]
+pos = [-521, 62, 271]
+age = 15
+
+[[start.inventory]]
+slot = 9
+item = "oak_log"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "acacia_log"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "oak_planks"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "stick"
+count = 25
+
+[[start.inventory]]
+slot = 13
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "cobblestone"
+count = 26
+
+[[start.inventory]]
+slot = 15
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 16
+item = "coal"
+count = 4
+
+[[start.inventory]]
+slot = 34
+item = "ladder"
+count = 6
+
+[[start.inventory]]
+slot = 35
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "dirt"
+count = 18
+
+[[start.inventory]]
+slot = 37
+item = "oak_sapling"
+count = 2
+
+[[start.inventory]]
+slot = 38
+item = "mutton"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "white_wool"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "birch_log"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "leaf_litter"
+count = 2
+
+[[start.inventory]]
+slot = 42
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "crafting_table"
+count = 2
+
+[[start.entities]]
+kind = "chicken"
+pos = [-579.796142578125, 73.0, 275.1572265625]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-510.46403049698836, 54.75325194001198, 271.6545158762355]
+
+[[start.entities]]
+kind = "item"
+pos = [-525.4642505152237, 88.0, 256.58608888816497]
+
+[[start.entities]]
+kind = "item"
+pos = [-524.0969526675062, 88.0, 255.125]
+
+[[start.entities]]
+kind = "item"
+pos = [-522.5766163871746, 73.0, 265.2651403084935]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-539.5, 30.0, 320.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [-530.2083400285445, 16.6875, 236.4026510218918]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-510.49464714930286, 55.0, 272.3057349657133]
+
+[[start.entities]]
+kind = "item"
+pos = [-521.125, 62.39236239737807, 266.875]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-500.681396484375, 50.0, 268.484130859375]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-550.5, 68.0, 327.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [-542.5, 68.0, 331.5]
+
+[[start.entities]]
+kind = "item"
+pos = [-523.2107953628608, 67.0, 266.875]
+
+[[start.entities]]
+kind = "item"
+pos = [-527.5402560860275, 86.0, 260.4218115687046]
+
+[expect]
+signature = ""
+stop_tick = 17160
+idle_limit = 2760
+pass_ticks = 6000
+status = "fails"
