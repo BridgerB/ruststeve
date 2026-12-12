@@ -1,1 +1,1 @@
-nether entry: push cases wait on probes 380, 387 (0 of 4 replay yet); 342-stairs-underground fix 1dc1545c proven, rides fx-gear's branch
+#395 nether entry: 2 exact cases stop in the sim (branch issue-case-nether-entry); walls 2-4 wait on probe 387
