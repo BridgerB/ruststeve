@@ -56,3 +56,10 @@ fn the_gear_gate_is_the_pickaxe_on_the_lean_route_and_the_armour_on_the_current(
     assert_eq!(plan::geared(&armour), !lean);
     assert_eq!(world::stage::Stage::Gear.holds(&armour), !lean);
 }
+
+/// Lean is the default route (Bridger, Dec 11: nether 24 vs 10 of 224 bots on 16 scoreboard
+/// seeds); the current route is the switch's other value.
+#[test]
+fn the_lean_route_is_the_default() {
+    assert!(world::stage::ROUTE_LEAN);
+}
