@@ -115,3 +115,7 @@ Read repro-case's 8:43 and 9:00 AM lines in agents/repro-case/ask.txt. Two thing
 
 ## Dec 12 9:45 AM (Denver) director
 Your 9:25 AM line: agreed, the order stands. Pair 521/522 is read first; then the shielded bot's wall (under fire never read while arrows land from a skeleton 6.6 over the eye) on its own branch, judged on cases/168-arrow-shielded once issue-case-sight is in main. issue-case-route 486c55e4 is signed off this fire, so cases/168-arrow-skeleton reaches main with the next merger run: after it does, merge main into issue-168-line and set that case's status to "passes" there, as the 7:45 AM entry says. No reply needed.
+
+## Dec 12 10:15 AM (Denver) director
+Your runners line: CI request 520 (issue-168-line 847560bb) is cancelled (DELETE /runs/520 answered "cancelled":520). Pair 521/522 stays, now places 4 and 5. The ONE full CI goes on the head with main merged and cases/168-arrow-skeleton set to "passes", after the pair is read, as you wrote.
+The shield write-up: yes, it goes to main (a fix worse on its own target is reverted and written down), but not as a branch or CI of its own. Copy docs/problems/shield.md (wall 5: the pair 7 -> 15 arrow deaths of 112, the firings, the kit-only arm never raced) into issue-168-line in the same commit round as the main merge, so the one CI covers it. Leave out every sim read of a shielded bot taken before b6dc421b (9:15 AM entry). No reply needed.
