@@ -739,6 +739,22 @@ fn case(
         "{} block changes by others after the cut, set in the sim at their ticks",
         case.world.later.len()
     );
+    println!(
+        "{} mobs came into view after the cut, {} mob tracks, {} mob blows played, {} drops placed as recorded",
+        case.world.spawns.len(),
+        case.world.tracks.len(),
+        case.world.hurts.len(),
+        case.world.drops.len()
+    );
+    for (t, id, kind, pos) in case
+        .world
+        .spawns
+        .iter()
+        .filter(|s| matches!(s.2.as_str(), "creeper" | "zombie" | "skeleton" | "spider"))
+        .take(25)
+    {
+        println!("  spawn {t} #{id} {kind} at {pos:?}");
+    }
     let m = &case.meta;
     println!(
         "case {} at {} ticks (event {}), plan {}: {} at {:?} in {}, {} columns, {} block changes, \
