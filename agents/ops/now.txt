@@ -1,1 +1,1 @@
-24h push: sprint every 6 h queued (#360); race-fast proof (#381) and CI-under-20 (#354) waiting on runners
+red main: 394 passed over (cause in ask.txt, scheduler is Bridger's); then CI-under-20 green run, race-fast proof #381

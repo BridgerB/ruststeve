@@ -4,3 +4,4 @@
 2026-12-11 issue-ops-devstart-supply be556330 48882969180 agents/ops/pr-ops-devstart-supply.md Part of #218
 2026-12-11 issue-ops-cache 60a9270e 48924563366 agents/ops/pr-ops-cache.md Part of #0
 2026-12-11 issue-ops-shard ebcdc64a 48931689971 agents/ops/pr-ops-shard.md Part of #0
+2026-12-12 issue-ops-main-ci a18ebbaa 48934974152 agents/ops/pr-ops-main-ci.md Part of #0
