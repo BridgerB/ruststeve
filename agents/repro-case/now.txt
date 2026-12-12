@@ -1,1 +1,1 @@
-wall 1 READY (issue-case-nether-entry, CI 48990432934 green); #168 shielded case on issue-case-shielded b481556b; aim-6 check in probe 536; CI 469 queued; issue-case-sight waits on it
+probe 536 read: at the jar's aim (6) 168-arrow-shielded still dies, 168-arrow-skeleton lives; director asked (ask.txt 9:16 AM); CI 469 queued; issue-case-sight waits on it
