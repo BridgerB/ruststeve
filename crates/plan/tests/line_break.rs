@@ -230,10 +230,10 @@ fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
         line_break::exit_side(&w, (0, 20, 0), Some([6.5, 20.0, 0.5])),
         (-1, 0)
     );
-    // The tunnel away ends 24 off, straight away from the shooter, 4 down.
+    // The tunnel away ends 24 off, straight away from the shooter, at the feet's height.
     assert_eq!(
         line_break::away_target((0, 20, 0), [6.5, 20.0, 0.5]),
-        (-24, 16, 0)
+        (-24, 20, 0)
     );
     // With an open cell two off to the south, that side.
     carve(&mut w, (0, 20, 2));
