@@ -128,7 +128,13 @@ jobs:
     # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
     # room for both. Dec 11: bot::cases runs every exact case in the sim (about 41 minutes with
     # five cases on a loaded fleet; CI 48744905801 and 48763712722 hit 50 and were cancelled), so 80.
-    timeout-minutes: 80
+    # Dec 12: three nextest partitions side by side (the one job took 34 minutes on a loaded fleet,
+    # CI 48931689971: 2,065 s for 2,093 tests, about 100 s of it the build), so 40 each.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - run: rustup show
@@ -143,7 +149,7 @@ jobs:
           tool: cargo-nextest
       # The exact cases run in the `cases` job, four shards in parallel (Dec 11: bot::cases alone took
       # ~41 minutes on a loaded fleet and hit this job's timeout).
-      - run: cargo nextest run --workspace --locked --no-tests=pass -E 'not (package(bot) and binary(cases))'
+      - run: cargo nextest run --workspace --locked --no-tests=pass -E 'not (package(bot) and binary(cases))' --partition count:${{ matrix.part }}/3
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
@@ -201,6 +207,12 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # Dec 12: two halves side by side (one job took 23 minutes, CI 48931689971: build 346 s, the
+    # measures 169 s, 315 s and 527 s; simrace already uses every core, so they cannot share a runner).
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [walk-wood, stone]
     env:
       DATAGEN_WORK: /home/runner/work/datagen-work
     steps:
@@ -241,18 +253,19 @@ jobs:
           for _ in $(seq 1 180); do grep -q 'Done (' server.log && break; sleep 2; done
           RUSTSTEVE_RCON_PASSWORD="$pw" ./target/release/capture --landings config/landings-grid.toml --out landings 2>&1 | tail -5
       - name: The measure
+        if: matrix.half == 'walk-wood'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
             --goal log:30 --ticks 3000 --want 200 --check true --report walk.md
       - name: The kit measure (issue 10, four sticks and a crafting table from nothing in 6,000 ticks)
-        if: always()
+        if: always() && matrix.half == 'walk-wood'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
             --goal table --ticks 6000 --want 200 --rate 0.9 --check true --report wood.md
       - name: The stone measure (issue 11, a stone pickaxe and sword from the table start in 12,000 ticks)
-        if: always()
+        if: always() && matrix.half == 'stone'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
