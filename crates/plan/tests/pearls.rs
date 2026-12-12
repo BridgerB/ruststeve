@@ -990,7 +990,7 @@ fn a_calm_enderman_in_line_gets_a_perch_pillared_up_and_a_provoke_from_its_top()
     p.take_acts();
     let n = notes(&p);
     let begun = format!("perch at {B:?}");
-    assert!(n.iter().any(|x| *x == begun), "{n:?}");
+    assert!(n.contains(&begun), "{n:?}");
     assert_eq!(p.pearls.perch, Some(B));
     assert!(p.pearls.burrow.is_none(), "no burrow in the active hunt");
     // The pillar: a jump from the ground, and at its top a block into the cell the feet left.
@@ -1020,7 +1020,7 @@ fn a_calm_enderman_in_line_gets_a_perch_pillared_up_and_a_provoke_from_its_top()
     let c = p.step(&w);
     let n = notes(&p);
     let built = format!("perch built at {B:?}");
-    assert!(n.iter().any(|x| *x == built), "{n:?}");
+    assert!(n.contains(&built), "{n:?}");
     assert!(n.iter().any(|x| x == "provoke enderman 52"), "{n:?}");
     assert_eq!(p.pearls.provoking, Some(52));
     #[allow(clippy::cast_possible_truncation)]
