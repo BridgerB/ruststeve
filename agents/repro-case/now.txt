@@ -1,1 +1,1 @@
-READY issue-case-route (CI 48992476744 green) and issue-case-nether-entry; issue-case-sight is cut when route merges; re-cut probe 542 queued (aim 6); kit case waits on sprint 489
+issue-case-route: main merged (e3737ea2, conflict with #415 resolved), CI 547 queued, new READY on green; then issue-case-sight; re-cut probe 542 queued; kit case waits on sprint 489
