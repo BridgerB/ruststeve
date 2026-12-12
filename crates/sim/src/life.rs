@@ -365,6 +365,53 @@ const SOURCE_PLAYERS: i32 = 7;
 /// The steps a flight or a line of sight is sampled at, in blocks.
 const SAMPLE: f64 = 0.2;
 
+/// A bamboo stalk's collision column in its cell, as `[x0, z0, x1, z1]`
+/// (`BambooStalkBlock.getCollisionShape`: a column 3 of 16 wide, moved by the state's XZ
+/// offset, which `BlockBehaviour` takes from `Mth.getSeed(x, 0, z)`: each axis
+/// `((seed bits & 15) / 15 - 0.5) × 0.5`, held within 0.25).
+pub(crate) fn bamboo_stalk(x: i32, z: i32) -> [f64; 4] {
+    let l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781);
+    let l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
+    let seed = l >> 16;
+    #[allow(clippy::cast_precision_loss)]
+    let off = |bits: i64| {
+        let f = (bits & 15) as f32 / 15.0;
+        ((f64::from(f) - 0.5) * 0.5).clamp(-0.25, 0.25)
+    };
+    let (ox, oz) = (off(seed), off(seed >> 8));
+    let (lo, hi) = (6.5 / 16.0, 9.5 / 16.0);
+    [
+        f64::from(x) + lo + ox,
+        f64::from(z) + lo + oz,
+        f64::from(x) + hi + ox,
+        f64::from(z) + hi + oz,
+    ]
+}
+
+/// Whether the segment `a` to `b` passes through the box `lo` to `hi` (slabs).
+pub(crate) fn segment_meets_box(a: [f64; 3], b: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for i in 0..3 {
+        let d = b[i] - a[i];
+        if d.abs() < 1e-12 {
+            if a[i] < lo[i] || a[i] > hi[i] {
+                return false;
+            }
+            continue;
+        }
+        let (u, v) = ((lo[i] - a[i]) / d, (hi[i] - a[i]) / d);
+        t0 = t0.max(u.min(v));
+        t1 = t1.min(u.max(v));
+        if t0 > t1 {
+            return false;
+        }
+    }
+    true
+}
+
 /// A fire block a fireball left, and its own clock (`FireBlock.tick`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fire {
@@ -914,9 +961,27 @@ impl Sim {
             );
             // Outside the model's columns nothing is known to collide.
             self.state_at(c.0, c.1, c.2)?;
-            let top = self.solid(c.0, c.1, c.2)?;
-            (p[1] - p[1].floor() < top).then_some(c)
+            self.line_meets([c.0, c.1, c.2], p, a, b).then_some(c)
         })
+    }
+
+    /// Whether the segment `a` to `b`, sampled at `p` inside cell `c`, is in what collides
+    /// there: under a flat box's top, anywhere in a cube, and for a bamboo stalk only where the
+    /// segment crosses the stalk's own thin column (`bamboo_stalk`).
+    pub(crate) fn line_meets(&self, c: [i32; 3], p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> bool {
+        let Some(top) = self.solid(c[0], c[1], c[2]) else {
+            return false;
+        };
+        let bamboo = self
+            .state_at(c[0], c[1], c[2])
+            .and_then(data::block_of_state)
+            .is_some_and(|k| k == BlockKind::Bamboo);
+        if !bamboo {
+            return p[1] - p[1].floor() < top;
+        }
+        let [x0, z0, x1, z1] = bamboo_stalk(c[0], c[2]);
+        let (lo, hi) = ([x0, f64::from(c[1]), z0], [x1, f64::from(c[1]) + 1.0, z1]);
+        segment_meets_box(a, b, lo, hi)
     }
 
     /// The blazes' tick (`Blaze$BlazeAttackGoal.tick`).
