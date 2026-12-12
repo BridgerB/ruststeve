@@ -60,6 +60,11 @@ while read -r day branch head ci prfile rest; do
   grep -qxF "$key" "$DONE" && continue
   grep -qxF "$key" "$VER" || continue
   remote=$(git -C "$REPO" rev-parse --short=8 "origin/$branch" 2>/dev/null) || { log "$branch: no such branch"; continue; }
+  # A verified head already in main with nothing of the branch ahead of main is merged, whoever merged it
+  # (Dec 12: #390 was merged by hand, and the merger retried "pr create" on issue-case-idledefault every run).
+  if git -C "$REPO" merge-base --is-ancestor "$head" origin/main 2>/dev/null && [ "$(git -C "$REPO" rev-list --count "origin/main..origin/$branch" 2>/dev/null)" = 0 ]; then
+    log "$branch: $head is in main and nothing is ahead of main, recorded as merged"; echo "$key" >>"$DONE"; continue
+  fi
   pre=$(gh pr list -R $R --head "$branch" --state open --json number --jq '.[0].number // empty')
   if [ -z "$pre" ] && [ -n "$(gh pr list -R $R --head "$branch" --state merged --json number --jq '.[0].number // empty')" ] && ! grep -qF "$branch $head" <(tail -1 "$ALL"); then echo "$key" >>"$DONE"; continue; fi
   if ! { [ -n "$pre" ] && grep -qxF "$pre" "$UPDATED"; }; then

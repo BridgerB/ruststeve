@@ -18,7 +18,9 @@ log() { echo "$(date '+%F %R') schedule: $*"; }
 SEEDS8=typecraft,far-stronghold,far-fortress,badlands,cold,jungle,pale-garden,shore
 queue=$(curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" 2>/dev/null) || { log "scheduler unreachable"; exit 0; }
 runs=$(gh api "repos/$R/actions/workflows/race.yml/runs?branch=main&per_page=100" --jq '[.workflow_runs[]|{id,t:(.created_at|fromdateiso8601),u:(.updated_at|fromdateiso8601),c:.conclusion,n:.display_title}]' 2>/dev/null) || { log "github unreachable"; exit 0; }
-queued() { echo "$queue" | jq --arg p "$1" '[.queue[]?|select((.note//"")|startswith($p))]|length'; }
+# queued <regex>: requests waiting whose note matches, whoever asked (hal's tracker notes its wide "wide" and its
+# sprint "scoreboard <date>-<n>", this script "tracker: wide" and "tracker: sprint ...": both count, or two get asked).
+queued() { echo "$queue" | jq --arg p "$1" '[.queue[]?|select((.note//"")|test($p))]|length'; }
 now=$(date +%s)
 GOOD='(.c==null or .c=="success" or (.c=="failure" and (.u-.t)>=2400))'
 # newest <jq filter on a run>: seconds since the newest good run that matches was created.
@@ -29,7 +31,7 @@ quick() { echo "$runs" | jq --argjson now "$now" --arg seeds "$SEEDS8" "[.[]|sel
 SB='(.n|contains("cap 72000") and contains("seed "+$seeds))'
 age=$(newest "$SB")
 bad=$(quick "$SB")
-q=$(queued "tracker: sprint")
+q=$(queued "^tracker: sprint|^scoreboard ")
 if [ "$age" -lt 19800 ]; then log "sprint ok (newest good $((age/60)) min ago)"
 elif [ "$q" -ge 1 ]; then log "sprint queued"
 elif [ "$bad" -ge 3 ]; then log "ALERT sprint failed fast $bad times in 6 h, not retrying"
@@ -41,7 +43,7 @@ fi
 W='(.n|contains(", wide"))'
 age=$(newest "$W")
 bad=$(quick "$W")
-q=$(queued "tracker: wide")
+q=$(queued "^(tracker: )?wide$")
 if [ "$age" -lt 19800 ]; then log "wide ok (newest good $((age/60)) min ago)"
 elif [ "$q" -ge 1 ]; then log "wide queued"
 elif [ "$bad" -ge 3 ]; then log "ALERT wide failed fast $bad times in 6 h, not retrying"
