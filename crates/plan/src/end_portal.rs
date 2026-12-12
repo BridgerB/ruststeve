@@ -1078,7 +1078,7 @@ impl Plan {
                 && self.end_portal.row_clock_at > self.end_portal.since
             {
                 self.end_portal.row_paused += tick.saturating_sub(self.end_portal.row_clock_at);
-                let day = w.day_time().unwrap_or(0) / 24_000;
+                let day = crate::home::night_now(w);
                 if self.end_portal.row_pause_day != Some(day) {
                     self.end_portal.row_pause_day = Some(day);
                     let paused = self.end_portal.row_paused;
@@ -1406,7 +1406,7 @@ impl Plan {
         self.end_portal.reclimb = false;
         let night = self.dusk_near(w, tick) || w.is_night() == Some(true);
         if night {
-            let day = w.day_time().unwrap_or(0) / 24_000;
+            let day = crate::home::night_now(w);
             if self.end_portal.hut_night != Some(day) {
                 self.end_portal.hut_night = Some(day);
                 self.hut_done = false;

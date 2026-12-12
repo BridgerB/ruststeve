@@ -323,6 +323,31 @@ pub const CUBE_FIGHT: f64 = 3.0;
 /// `KNOCK_RANGE` with the bot in sight (race 45743712658: lane 1 knocked into lava by a cube at
 /// tick 4,220, lane 3 by a blaze at 3,940, both on the one-wide span). `None` with none near,
 /// no solid block stood on, or no open side.
+/// A night's number is kept until this time of the day after it: noon. The dusk's own guard
+/// (`Plan::dusk_near`) begins at 11,342 and the night ends at 23,460, so no evening or night
+/// straddles it.
+pub const NIGHT_UNTIL: i64 = 6_000;
+
+/// The number of the night a moment belongs to: its dusk's day (`World::day_count`), held across
+/// midnight until the noon after. `World::day_time` is the time of day, 0 to 23,999, so the
+/// `day_time / 24_000` these sites had was 0 on every night of a run: the hut was built and the
+/// cook begun on the first night only (fx-ready, Dec 12). Pure.
+pub fn night_of(day_count: i64, day_time: i64) -> i64 {
+    if day_time < NIGHT_UNTIL {
+        day_count - 1
+    } else {
+        day_count
+    }
+}
+
+/// `night_of` now (0 while the clock is unknown).
+pub fn night_now(w: &World) -> i64 {
+    match (w.day_count(), w.day_time()) {
+        (Some(count), Some(time)) => night_of(count, time),
+        (Some(_), None) | (None, Some(_)) | (None, None) => 0,
+    }
+}
+
 pub fn rail_wanted(w: &World) -> Option<(Cell, i8, bool, bool)> {
     let body = w.body?;
     let cube = w.entities.values().any(|e| {
@@ -3239,7 +3264,7 @@ impl Plan {
         // The night: a hut where the bot stands, one a night, and the night waited out in it.
         let dusk = self.dusk_near(w, tick) || w.is_night() == Some(true);
         if dusk {
-            let day = w.day_time().unwrap_or(0) / 24_000;
+            let day = night_now(w);
             if self.ender.home.hut_night != Some(day) {
                 self.ender.home.hut_night = Some(day);
                 self.hut_done = false;
