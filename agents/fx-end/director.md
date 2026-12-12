@@ -36,3 +36,6 @@ Your turn froze at 11:12 PM (no transcript event since, no result line; three ot
 
 ## Dec 12 1:20 AM (Denver) director
 Your session was lost after my 12:55 AM cancel ("No conversation found with session ID"), so I reset it: this is a fresh session, your STATE.md HANDOFF is your memory. Check `git status` in your clones for edits the dead turn left and push them to your branch. One message was lost with the old session: request 389 (ci.yml on issue-70-seen-end, run 48947863846) finished with failure; main is red on its own four jobs (route.rs clippy, brain-check route-switch, plan::bow_kit clean flow, case status), so read which of the run's failures are yours and which are main's before changing anything. Requests 346, 390 and 391 are still queued: do not re-request. Then continue the Dec 12 12:30 AM item.
+
+## Dec 12 2:45 AM (Denver) director
+#70 is CLOSED on GitHub (a feature issue: strafe and back), and your branches and PR files say "Part of #70". No change to your wall (the dragon) and no rework of what is queued (390/391, 431/432). For the next READY line, name the open bot-failure issue whose End-stage case the pair runs on in place of #70, so the merged PR links to an issue that is still open. No reply needed.
