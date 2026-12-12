@@ -4,12 +4,9 @@
 name: ci
 
 on:
-  push:
-    # Branches get runs only through the fleet's runner scheduler (cc-cloud /runs, workflow_dispatch),
-    # so nothing starts a run outside the queue (Dec 11). main still runs on its own push.
-    branches: [main]
-    # The Pages site is not Rust: a push that touches only it runs no Rust CI (pages.yml builds it).
-    paths-ignore: [site/**, .github/workflows/pages.yml]
+  # No push trigger (Dec 11): every ci.yml run, a branch's or main's after a merge, is a workflow_dispatch the
+  # fleet's runner scheduler starts (cc-cloud /runs), so nothing runs outside the queue and the 18 runners.
+  # The merger requests ci on main after each merge. The Pages site is not Rust: pages.yml builds it.
   pull_request:
     branches: [main]
     paths-ignore: [site/**, .github/workflows/pages.yml]
