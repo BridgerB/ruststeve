@@ -57,7 +57,13 @@ while read -r day branch head ci prfile rest; do
   pre=$(gh pr list -R $R --head "$branch" --state open --json number --jq '.[0].number // empty')
   if [ -z "$pre" ] && [ -n "$(gh pr list -R $R --head "$branch" --state merged --json number --jq '.[0].number // empty')" ] && ! grep -qF "$branch $head" <(tail -1 "$ALL"); then echo "$key" >>"$DONE"; continue; fi
   if ! { [ -n "$pre" ] && grep -qxF "$pre" "$UPDATED"; }; then
-    case "$remote" in "$head"*|"${head:0:7}"*) ;; *) log "$branch: head moved ($head -> $remote), waiting for a new READY line"; continue ;; esac
+    case "$remote" in "$head"*|"${head:0:7}"*) ;; *)
+      # A head that moved only by merging main (no new commits of the agent own) is still the verified work (Dec 11: 8 PRs sat all day on their own "merge main" commits).
+      if git -C "$REPO" merge-base --is-ancestor "$head" "origin/$branch" 2>/dev/null && [ -z "$(git -C "$REPO" rev-list --no-merges "origin/$branch" "^$head" ^origin/main 2>/dev/null)" ]; then
+        log "$branch: head moved by merging main only ($head -> $remote), still verified"
+      else
+        log "$branch: head moved ($head -> $remote), waiting for a new READY line"; continue
+      fi ;; esac
   fi
   case "$prfile" in /*) body="$prfile";; *) body="$F/$prfile"; [ -f "$body" ] || body="$F/legacy/$(basename "$prfile")";; esac; [ -f "$body" ] || { log "$branch: no $prfile"; continue; }
   if grep -qiE 'co-authored|generated with|claude\.(ai|com)' "$body"; then log "$branch: attribution in $prfile, skipped"; continue; fi
