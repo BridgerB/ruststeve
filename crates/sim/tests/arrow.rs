@@ -250,3 +250,37 @@ fn a_skeletons_arrow_takes_three_to_five_health_and_not_always_the_same() {
         "the base damage varies from arrow to arrow: {taken:?}"
     );
 }
+
+/// #168 (rs-l05-b02, a jungle): a bamboo stalk is a column 3 of 16 wide, not a cube
+/// (`BambooStalkBlock.getCollisionShape`, read from the 26.1.2 jar). A sight line through the
+/// stalk's own column is stopped; one through the same cell beside the column is clear, as it
+/// is for the skeleton that shot the recorded bot through a bamboo grove. A cube stops both.
+#[test]
+fn a_sight_line_passes_beside_a_bamboo_stalk_and_not_through_it() {
+    let state = |k: data::BlockKind| k.info().unwrap().default_state;
+    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    let [x0, z0, x1, z1] = sim::life::bamboo_stalk(0, 4);
+    assert!((x1 - x0 - 0.1875).abs() < 1e-9 && (z1 - z0 - 0.1875).abs() < 1e-9);
+    assert!(
+        x0 >= 0.15 && x1 <= 0.85 && z0 >= 4.15 && z1 <= 4.85,
+        "in its cell"
+    );
+    // Two level lines along z through cell (0, 65, 4): one down the stalk's middle, one 0.1
+    // beside it and still inside the cell.
+    let through = (x0 + x1) / 2.0;
+    let beside = x1 + 0.1;
+    let line = |x: f64| ([x, 65.5, 8.5], [x, 65.5, 0.5]);
+    sim.setblock((0, 65, 4), state(data::BlockKind::Bamboo))
+        .unwrap();
+    let (a, b) = line(through);
+    assert_eq!(sim.sight_stop(a, b), Some((0, 65, 4)), "through the stalk");
+    let (a, b) = line(beside);
+    assert_eq!(sim.sight_stop(a, b), None, "beside the stalk");
+    sim.setblock((0, 65, 4), state(data::BlockKind::Stone))
+        .unwrap();
+    assert_eq!(
+        sim.sight_stop(a, b),
+        Some((0, 65, 4)),
+        "a cube fills the cell"
+    );
+}

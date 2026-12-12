@@ -275,8 +275,7 @@ impl Sim {
             let q = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
             #[allow(clippy::cast_possible_truncation)]
             let c = q.map(|v| v.floor() as i32);
-            self.solid(c[0], c[1], c[2])
-                .is_some_and(|top| q[1] - q[1].floor() < top)
+            self.line_meets(c, q, a, b)
         })
     }
 
