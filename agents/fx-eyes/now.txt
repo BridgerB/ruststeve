@@ -1,1 +1,1 @@
-stronghold: search down the start stairs' column (issue-fx-eyes-search 8b1a1e42), tests probe 417 queued; BEFORE races 361/362 queued
+stronghold: corridor walk inside the stronghold (issue-fx-eyes-search 43b93b32), tests probe 433 queued; BEFORE races 361/362 queued
