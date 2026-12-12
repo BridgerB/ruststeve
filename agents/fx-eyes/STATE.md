@@ -18,7 +18,7 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 | 438 | probe on issue-fx-eyes-search 808b697d | DONE, run 48959905941, red: clippy clean, bot eyes 5/5, plan 1364/1367. The 3 failures are bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter (lean-route kit flows at the start of the game; none touches eyes/stronghold). 443 runs those two binaries on main to settle whose they are |
 | 443 | probe on issue-fx-eyes-search, ran 69444d8d (not the head) | DONE, run 48961342551, red: clippy clean, plan 1364/1367; the same 3 tests (bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter) fail on main 2d920ebd in the same run (69/72): main's, not mine |
 | 446 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48962998569, red only for main's 3: plan 1365/1368 on the head (the same bow_kit and night tests that fail on main) |
-| 467 | ci.yml on issue-fx-eyes-search d7c7e4ab (main df562a5c merged in, clean) | queued (merge-ci) |
+| 467 | ci.yml on issue-fx-eyes-search (requested at d7c7e4ab; it runs the head, now 65363ba1) | queued (merge-ci), not re-requested |
 | 448 | race.yml on issue-fx-eyes-search (requested at 5d39361b; it runs the head, now d7c7e4ab with main merged), stronghold AFTER: lanes=8 bots=1 seed=typecraft cap=72000 goal=race hold=false revive=false minutes=120 snapshot=race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst | queued (proof) |
 | 444 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48961520246, red only for main's crates/plan/tests/route.rs:64 lint (as expected from --all-targets); results 87/87 pass (the eyes.rsw round trip with way_down), plan lib and results lint clean |
 
@@ -58,14 +58,18 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - fx-late's own_way branch (Dec 7) was never pushed; nothing of it is on origin.
 - Silverfish in the room: not started.
 
-## HANDOFF (Dec 12 04:25 AM)
-- Director, Dec 12 4:30 AM: main is green (#412, df562a5c); merge main and get to a READY line: one green CI on the head plus before/after numbers.
-- Done: origin/main df562a5c merged into issue-fx-eyes-search, clean, head d7c7e4ab, pushed. CI requested: 467 (merge-ci).
-- In flight: 467 (CI), 448 (stronghold AFTER, proof), 361, 362 (BEFORE races, verify). Each `[runners] request #N finished` message starts a turn.
-- PR body draft: agents/fx-eyes/pr-fx-eyes-search.md, marked DRAFT with PENDING for the CI run and both race arms. No READY line yet: ready.txt is empty until 467 is green AND 361/448 are read.
-- On 467 green: note the run id in the PR body. If red: `gh run view <id> --log-failed`, fix, push, re-request. If main moved and the branch no longer merges cleanly, merge main again before re-requesting.
-- On 448 / 361: per lane count "stronghold search stairs down leg", "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold corridor: no route", "portal room found", "stronghold way kept", "overland throw spot moved" (waited ticks, spots passed over), the tick of "eye throw 2 (baseline)", stage reached. Fill the PR body, drop DRAFT, then the READY line: `<date> issue-fx-eyes-search <head> <green CI run> agents/fx-eyes/pr-fx-eyes-search.md Part of #<issue>`. A fix worse on its own target is dropped and written down.
+## Night-number fix (director, Dec 12 6:15 AM), 7f516731, pushed before 467 or 448 started
+- `home::night_of` / `night_now` replace `day_time / 24_000` at end_portal.rs (row_pause_day, hut_night) and home.rs (hut_night). Test crates/plan/tests/night_number.rs, never run yet: CI 467 is its first run, and the first run of any existing test that a second night's hut or cook moves.
+- The number turns at noon (6,000), not at fx-nether's 12,000: `dusk_near` begins at 11,342 (DUSK_MARGIN 1,200), so 12,000 falls inside one evening. Said in ask.txt.
+- Main moved (f8896d83) and was merged in again: head 65363ba1.
+
+## HANDOFF (Dec 12 06:18 AM)
+- Branch issue-fx-eyes-search @ 65363ba1 (main f8896d83 merged in), pushed. 467 and 448 were both still queued at the push (run-board read just before it), so both run this head.
+- In flight: 467 (CI), 448 (stronghold AFTER, proof), 361, 362 (BEFORE races, verify). None re-requested. Each `[runners] request #N finished` message starts a turn.
+- PR body draft: agents/fx-eyes/pr-fx-eyes-search.md, still DRAFT with PENDING for the CI run and both race arms; it says the hut is now once a night. No READY line: ready.txt is empty until 467 is green AND 361/448 are read.
+- On 467: check its head sha is 65363ba1. Green: note the run id in the PR body. Red: `gh run view <id> --log-failed`; the night fix is the untested part (night.rs, kit_down.rs, bow_kit.rs and home tests are where a second night shows). Fix, push, re-request. If main moved again and the branch no longer merges cleanly, merge main before re-requesting.
+- On 448 / 361: per lane count "stronghold search stairs down leg", "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold corridor: no route", "portal room found", "stronghold way kept", "overland throw spot moved" (waited ticks, spots passed over), the tick of "eye throw 2 (baseline)", huts a lane, stage reached. Fill the PR body, drop DRAFT, then the READY line: `<date> issue-fx-eyes-search <head> <green CI run> agents/fx-eyes/pr-fx-eyes-search.md Part of #<issue>`. A fix worse on its own target is dropped and written down.
 - 448's inputs are mine (Runs table), not copied from 361. When 361 starts, read its race-inputs-<run>.toml: if it differs in snapshot, cap, bots, lanes or revive, request one more main arm with 448's inputs (proof).
 - No bot-failure issue exists for either wall; 361's cases are the ones to file from.
 - On 362: where the 8 bots stop from the portal_room snapshot (the way up, silverfish); silverfish in the room is not started.
-- Scratch is not kept between turns (the directory itself may be gone: mkdir -p /workspace/scratch first).
+- Scratch is not kept between turns (mkdir -p /workspace/scratch first).

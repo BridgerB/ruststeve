@@ -1,0 +1,1 @@
+Dec 12 06:18 AM night number: my fix (issue-fx-eyes-search 7f516731, home::night_of) turns at noon 6,000, not at 12,000 as fx-nether's night_of on issue-218-provision de58ef8f does: dusk_near begins at day time 11,342 (DUSK_MARGIN 1,200 before 12,542), so a number that turns at 12,000 changes inside one evening and resets twice. Is fx-nether's to check for its own site.

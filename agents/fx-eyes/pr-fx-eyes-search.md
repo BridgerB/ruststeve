@@ -14,19 +14,21 @@ Since gen-xray a frame is on record only once a ray from the eye reaches it, so 
 - **From the jar** (probe 48960800692, javap of the 26.1.2 server jar): `StrongholdStructure.generatePieces` lays `StartPiece` at the chunk's block 2 on both axes, 5 by 11 by 5; `moveBelowSeaLevel(63, -64, random, 10)` puts the structure's top at 52 at the highest.
 - **Inside, the corridors are walked.** `corridor_target` floods the walker's own moves from the feet to the nearest seen stone-brick floor 6 or more from every cell already walked from or to; `Plan::stronghold_corridor` walks there, 96 walks at most, ahead of the bricks' tunnel and the wall's breaks. Before, four wall breaks later the search went back to the spiral in rock.
 - **A throw's spot moves at once off a canopy or a cliff.** `EyeState::apex_wait` marks a due throw that waits on its drop's column; the spot then moves after 40 ticks, not 600, and `eyes::next_spot` passes over spots whose column is already seen blocked.
+- **The hut is now once a night, every night.** `World::day_time` is the time of day, so the `day_time / 24_000` that named the night at three sites (the End kit's `hut_night` and `row_pause_day`, the way home's `hut_night`) was 0 on every night: after a run's first night the hut and the cook were never reset (found by fx-ready). `home::night_of(day_count, day_time)` is the dusk's day, held across midnight until noon the day after. Noon, not fx-nether's 12,000: the dusk's guard begins at 11,342, so a number that turned at 12,000 would turn inside one evening. This changes every run with a second night, the BEFORE arm included: main does not have it.
 - **The End kit climbs the bot's own way down.** `stronghold::way_mark` marks the feet every 5 blocks from the search's first step to the room, kept in `eyes.rsw` across a resume; `Plan::end_rules` uses it in place of `[end_kit] way_up` and `way` (one bot's stairs in typecraft) when two or more marks are held. A snapshot without marks keeps the config's way.
 
 ## Evidence
 
 - Unit tests on runners: plan 1365 of 1368 on 5d39361b (probe 48962998569); the 3 red were main's own at 2d920ebd (the same 3 failed on main in probe 48961342551) and main has since been fixed (#412). results 87 of 87 (probe 48961520246). bot eyes tests 5 of 5 (probe 48959905941).
-- New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, and the `eyes.rsw` round trip with `way_down`.
-- CI on the head: PENDING (request 467 on d7c7e4ab).
+- New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, `night_number::two_nights_have_two_numbers_and_each_keeps_its_own_across_midnight` (not yet run: CI 467 is its first run), and the `eyes.rsw` round trip with `way_down`.
+- CI on the head: PENDING (request 467; the head is 65363ba1, main f8896d83 merged in).
 - Before (main), request 361, typecraft overworld snapshot lane 0, 8 lanes of 1 bot, cap 72,000: PENDING.
 - After (this branch), request 448, the same snapshot, 8 lanes of 1 bot, cap 72,000, revive false: PENDING. Firings to count: "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold way kept", "overland throw spot moved".
 
 ## What is unverified
 
 - No race has run this code yet.
+- The night-number fix has had no test run before CI 467, and the two race arms differ by it too: a second night's hut and cook in the AFTER arm are from that fix, not from the search.
 - Doors and iron bars across a corridor stop the corridor flood; only the wall's breaks get past them.
 - The own way has no race evidence: typecraft's portal_room snapshot holds no marks, so it needs a bot that goes from the overworld into the room and on.
 - The lowest start height (-20) rests on a stronghold being 40 to 50 tall, which is not read from the jar.
