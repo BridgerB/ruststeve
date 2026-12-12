@@ -259,7 +259,10 @@ impl Sim {
         Ok(out)
     }
 
-    /// Where along `a` to `b` the first cell that collides is, sampled every `STEP`.
+    /// Where along `a` to `b` the first cell that collides is, sampled every `STEP`. A partial
+    /// block stops the arrow under its top only, as `Sim::sight` reads one: a skeleton's
+    /// arrows, loosed 0.1 under its eye and climbing, flew over the pointed dripstone tip
+    /// beside it in the recording and all ended in it here (#168, rs-l06-b11).
     fn arrow_block(&self, a: [f64; 3], b: [f64; 3]) -> Option<f64> {
         let len = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
         let samples = (len / STEP).ceil().max(1.0);
@@ -269,7 +272,8 @@ impl Sim {
             let q = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
             #[allow(clippy::cast_possible_truncation)]
             let c = q.map(|v| v.floor() as i32);
-            self.solid(c[0], c[1], c[2]).is_some()
+            self.solid(c[0], c[1], c[2])
+                .is_some_and(|top| q[1] - q[1].floor() < top)
         })
     }
 
@@ -526,7 +530,7 @@ impl Sim {
                 .sight_stop(eye, head)
                 .map(|c| (c, self.state_at(c.0, c.1, c.2)));
             out.push(format!(
-                "skeleton {id} at ({:.1}, {:.1}, {:.1}), {d:.1} from the eye ({:.1}, {:.1}, {:.1}): ticking {}, sight {}, line ends at {stop:?}; {} mob arrows shot in the run",
+                "skeleton {id} at ({:.1}, {:.1}, {:.1}), {d:.1} from the eye ({:.1}, {:.1}, {:.1}): ticking {}, sight {}, line ends at {stop:?}; {} mob arrows shot in the run, {} landed",
                 m.pos[0],
                 m.pos[1],
                 m.pos[2],
@@ -536,6 +540,7 @@ impl Sim {
                 self.ticking(m.pos),
                 self.sight(eye, head),
                 self.survival.life.mob_arrows_shot,
+                self.survival.life.mob_arrows_landed,
             ));
         }
         out
