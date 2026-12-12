@@ -17,7 +17,8 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 | 433 | probe on issue-fx-eyes-search 43b93b32 | DONE green, run 48959191208: clippy clean, lib stronghold 9/9, overland_stronghold 29/29 (both corridor tests pass) |
 | 438 | probe on issue-fx-eyes-search 808b697d | DONE, run 48959905941, red: clippy clean, bot eyes 5/5, plan 1364/1367. The 3 failures are bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter (lean-route kit flows at the start of the game; none touches eyes/stronghold). 443 runs those two binaries on main to settle whose they are |
 | 443 | probe on issue-fx-eyes-search, ran 69444d8d (not the head) | DONE, run 48961342551, red: clippy clean, plan 1364/1367; the same 3 tests (bow_kit::the_clean_flow_runs_the_kit_on_a_ready_world, night::the_kit_stocking_is_not_mined_at_night, night::the_kit_climb_waits_in_the_night_shelter) fail on main 2d920ebd in the same run (69/72): main's, not mine |
-| 446 | probe on issue-fx-eyes-search 5d39361b: all plan tests on the own-way commit | queued (proof) |
+| 446 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48962998569, red only for main's 3: plan 1365/1368 on the head (the same bow_kit and night tests that fail on main) |
+| 448 | race.yml on issue-fx-eyes-search 5d39361b, stronghold AFTER: lanes=8 bots=1 seed=typecraft cap=72000 goal=race hold=false revive=false minutes=120 snapshot=race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst | queued (proof) |
 | 444 | probe on issue-fx-eyes-search 5d39361b | DONE, run 48961520246, red only for main's crates/plan/tests/route.rs:64 lint (as expected from --all-targets); results 87/87 pass (the eyes.rsw round trip with way_down), plan lib and results lint clean |
 
 ## Wall 1: finding the stronghold. Cause read from race 47824376629 (Dec 7, c234d257, 6x1, cap 60,000: 6/6 overland, 0/6 stronghold)
@@ -56,12 +57,12 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - fx-late's own_way branch (Dec 7) was never pushed; nothing of it is on origin.
 - Silverfish in the room: not started.
 
-## HANDOFF (Dec 12 03:08 AM)
-- Branch issue-fx-eyes-search @ 5d39361b (main 2d920ebd + 5 commits), pushed. Tested: through 69444d8d the whole plan suite passes bar 3 tests that fail the same on main (443); 5d39361b has results 87/87 (444) and waits on 446 for the plan suite (kit_down / end_portal are the tests it could move).
-- In flight: 361, 362 (BEFORE races), 446 (probe). Each `[runners] request #N finished` message starts a turn.
-- On 443: if bow_kit/night fail the same on main, they are main's (fx-gear's 429); anything else red is mine: read probe-out/ from the artifact, fix, re-request. kit_down / end_portal tests are the ones the own-way commit could move.
-- AFTER race (stronghold): request only once 361 has started, copying its inputs exactly from its run (race-inputs-<run>.toml on its release); ref issue-fx-eyes-search, priority proof. Not known to this session: 361's revive and minutes. fx-late's Dec 7 races used snapshot race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst.
-- On 361: count per lane the stage reached, "stronghold search at depth", "search leg", "0 stone bricks seen", throw 2's tick; file the wall as a bot-failure issue with its case (title form "Bot stops at <stage>: <reason>"), cut the exact sim case.
-- CI for the branch (merge-ci) only after main is green again and merged in.
-- Next code: silverfish in the portal room (docs/problems/late-silverfish.md is named by fx-late but is not on main: read fx-late's STATE lines for 47774788181 and 47798195515); doors in the corridor flood if the AFTER race shows bots stopped at one.
+## HANDOFF (Dec 12 03:37 AM)
+- Branch issue-fx-eyes-search @ 5d39361b (main 2d920ebd + 5 commits), pushed. Every commit is unit-tested on runners: plan 1365/1368 on the head (446; the 3 red fail the same on main, 443), results 87/87 (444), bot eyes 5/5 (438), clippy clean on plan lib and results. Nothing of it has run in a race yet.
+- In flight: 361, 362 (BEFORE races, verify), 448 (stronghold AFTER, proof). Each `[runners] request #N finished` message starts a turn.
+- 448 was requested before 361 started (361 sat at #15 behind 14 races), so its inputs are mine, written in the Runs table, not copied from 361. When 361 starts, read its race-inputs-<run>.toml: if it differs from 448 in snapshot, cap, bots, lanes or revive, request one more main arm with 448's inputs (priority proof) so the pair is true, and say so here.
+- On 448: per lane count "stronghold search stairs down leg", "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold corridor: no route", "portal room found", "stronghold way kept", "overland throw spot moved" (waited ticks, spots passed over), the tick of "eye throw 2 (baseline)", stage reached. A corridor flood stopped at a door or bars shows as bricks seen with no corridor walk: that is the next code.
+- On 361: the same counts on main; file the wall as a bot-failure issue with its case (title form "Bot stops at <stage>: <reason>"), cut the exact sim case.
+- On 362: read where the 8 bots stop from the portal_room snapshot (the way up, silverfish); silverfish in the room is not started and waits on these cases.
+- CI for the branch (merge-ci) only after main is green again (fx-gear's CI on issue-fx-gear-lean was running at Dec 12 03:37 AM) and merged in.
 - Scratch is not kept between turns.
