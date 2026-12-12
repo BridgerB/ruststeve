@@ -638,3 +638,16 @@ Next, from the "by now: arrow" lines:
 One more fix at most from this read; if the cause is not a plain sim error, stop and report the gap to the director with the numbers (do not tune).
 Open decision for the director (in ask.txt): the branch's two sim fixes are real and keep 168-arrow-skeleton at 50,540, but they make no case stop yet; CI and a PR for them alone, or hold until the shielded case dies.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 8:43 AM Denver, cloud): probe 531 read, the real cause found (sim's shield), fix in probe 534
+Probe 531 (run 48991652327) on ca9b0d6f (sight + arrow fixes, aim back at 10): 168-arrow-skeleton back to Stopped died 50,540; sim arrow tests 7 passed; clippy exit 0; the 68,400 cut Passed 80,100.
+The new "by now: arrow" lines, the first 24 arrows: 2 landed (the first and the fifth), 13 "stopped by the shield", 5 ended in the dripstone at (663, 1, -122) at age 1 (another tip, two cells out; real misses happen too: the recording has 7 of 17), 2 in the ledge (665/666, 3, ...), 1 in the furnace (670, 6, -126), 2 flew past. The bot's ledger shows "shield raised" twice in that time: the shield was not raised by the bot.
+CAUSE (sim side, mine): Sim::on_use_item (crates/sim/src/life.rs) ignored the packet's hand: "a shield in either hand goes up" on ANY use. The bot eats with its main hand (world sends UseItem hand 0; the shield's own raise is Act::UseOffHand, hand 1); the sim raised the off-hand shield at the first meal and, with no release after a meal, kept it up for the rest of the run. The recording's bot took 10 of 17 arrows on a shield it held and did not raise.
+FIX 3 pushed on issue-case-shielded: b6dc421b233e6761f23aeb1a60eab0de6f8e2e8b "fix(sim): a main hand's use does not raise the off hand's shield (168)": the use is of the packet's hand (0 the held item, 1 the off hand; the off hand's use ends after the shield); test eating_does_not_raise_the_off_hand_shield (crates/sim/tests/life.rs). The sim's own shield tests raise a HELD shield with hand 0 (crates/sim/tests/nether.rs) and still do; the bot raises with hand 1.
+Branch head b6dc421b = 486c55e4 + 9f9ca0e1 (shooter lines) + a725ccf6 (sight over a partial block) + 07632133 (arrow over a partial block) + 0845d9cc/e59bef77 (aim tried and reverted) + ca9b0d6f (arrow ends) + b6dc421b (use by hand).
+Reach of b6dc421b: every case and sim race whose bot holds a shield in the off hand and eats or uses anything: the sim had been blocking blows for them. Full CI will say which cases move; those that move were passing on a shield the bot did not raise.
+In flight: probe request 534 (b6dc421b): sim arrow + life tests -> sim-tests.txt; both cuts (test.txt, mobs.txt); 168-arrow-skeleton; clippy; cases.tar.zst.
+Next:
+- a cut Stopped "died" within ~600 of 69,400: extract, commit cases/168-arrow-shielded (name line; status fails) on issue-case-shielded; `run-request ci.yml issue-case-shielded --priority merge-ci`; write pr-shielded.md (Part of #168: cause x3, changes, tests, evidence probes 500/509/517/531/534, unverified: whole-cell top approximation, the inaccuracy constant's comment); ask.txt to fx-combat; CASES READY row; close the parity gap line.
+- alive still: report the landed/shot numbers; no tuning.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.

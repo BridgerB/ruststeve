@@ -1,1 +1,1 @@
-#168 shielded: 2 sim fixes in, arrows still land 2 of 16 against 10 of 17; aim change reverted (broke 168-arrow-skeleton); probe 531 records where arrows end; CI 468, 469 queued
+#168 shielded: real cause found, the sim raised the off-hand shield when the bot ate; fix pushed (issue-case-shielded b6dc421b), probe 534 asked; CI 468, 469 queued
