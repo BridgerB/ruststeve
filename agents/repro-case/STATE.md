@@ -594,3 +594,15 @@ Next:
 - sight now true but the case still does not die: read the mobs lines (arrows shot?) and tick_mob_arrows (arrow.rs); the next stop may be another cell (the report names it).
 - 168-arrow-skeleton moved: say so, read why before anything else.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 7:20 AM Denver, cloud): probe 509 read, second sim fix pushed, probe 517 in flight
+Probe 509 (run 48983491390) on a725ccf6:
+- `cargo test -p sim --test arrow`: 6 passed (the new sight test with them). Clippy sim + bot: exit 0.
+- cases/168-arrow-skeleton: still Stopped { at: 50540, why: "died" } (unchanged by the sight fix).
+- Both shielded cuts: sight now TRUE ("line ends at None") and the skeleton shoots at the recording's cadence (5 arrows per 300 ticks; 31 by 70,200), but the case still ends "no progress for 24000 ticks" (92,480 / 91,320): health goes to 20.0 and stays; the bot sees an arrow twice in 24,000 ticks ("shield raised against arrow" at 86,066 and 90,446). So the arrows are shot and do not arrive.
+- Cause read in the code: Sim::arrow_block (crates/sim/src/arrow.rs) ended an arrow in any partial block (`solid(..).is_some()`), the same whole-cube reading as sight had: the arrow starts 0.1 under the eye (y 0.64) and enters the dripstone cell (661, 0, -122) 0.26 blocks out, already climbing over 0.6875.
+FIX 2 pushed on issue-case-shielded: 076321339db6b1846791391768dbcb091a3ede8b "fix(sim): an arrow flies over a partial block's top (168)": arrow_block stops in a partial block under its top only; the "mobs" lines now end "N mob arrows shot in the run, M landed"; test a_skeletons_arrow_flies_over_a_partial_block_and_not_through_a_cube (crates/sim/tests/arrow.rs: dripstone two cells from the skeleton, shot >= 5 and landed >= 1 in 400 ticks; a stone cube there: 0 shot). That test's numbers are not run yet: if it fails on "landed", read the counts and move the block or loosen, do not delete.
+Branch head: 07632133 = 486c55e4 + 9f9ca0e1 (shooter lines) + a725ccf6 (sight) + 07632133 (arrow).
+In flight: probe request 517 (issue-case-shielded 07632133): sim arrow tests, both cuts (test.txt + <name>.mobs.txt), 168-arrow-skeleton rerun, clippy, cases.tar.zst.
+Next: as the 7:02 AM entry's list (commit cases/168-arrow-shielded when a cut dies near 69,400; CI on the branch; pr-shielded.md; tell fx-combat; CASES READY). If arrows now land but the bot survives past 69,400 by more than ~600: compare hits per shot with the recording's 10 of 17 and the damage per hit (recording: 3 to 4 a hit), and the bot's healing (food 20 in both).
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.

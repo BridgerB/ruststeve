@@ -1,1 +1,1 @@
-#168 shielded: cause is sim sight through a dripstone tip, fix pushed (issue-case-shielded a725ccf6), probe 509 asked; CI 468, 469 queued
+#168 shielded: sim skeleton now sees and shoots, arrows ended in the dripstone tip; second fix pushed (issue-case-shielded 07632133), probe 517 asked; CI 468, 469 queued
