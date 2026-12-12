@@ -233,3 +233,4 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Probe request **#395** (probe.yml on issue-fx-gear-lean b1fbf908, 1 runner, timeout 150): `cargo test --workspace --locked --no-fail-fast`, failures in probe-out/fails.txt, full log probe-out/all.txt (`gh run download <id>` into /workspace/scratch). Fix every failure it lists in one commit (candidates seen: crates/plan/tests/night.rs kit world at line ~479 holds armour, no iron pickaxe; shield_row.rs counts), push, re-request CI.
 - CI #394 / #352 on b1fbf908 still queued: green -> READY line at once; red -> its failure should already be in the probe's list.
 - Nether entry requests unchanged: #383 CI, #384/#386 races.
+- Director cancelled request #358 (the #273 before race): it will never report. One before and one after race a proof (#384/#386 only); no second pair before the first reports.
