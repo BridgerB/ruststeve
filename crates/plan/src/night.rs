@@ -229,7 +229,9 @@ impl crate::Plan {
                 | Phase::Sheltered
                 | Phase::Bed
         );
-        let day = w.day_time().map(|t| t.div_euclid(24_000));
+        // The day's number, not the time of day (`World::day_time` is 0 to 23,999, so its
+        // quotient by a day was always 0 and a once-a-night note was written once a run).
+        let day = w.day_count();
         if held && day.is_some() && self.food_up.night.climb_day != day {
             self.food_up.night.climb_day = day;
             let phase = self.food_up.night.phase;
@@ -256,8 +258,10 @@ impl crate::Plan {
         let dusk = overworld && self.dusk_near(w, tick);
         let mut night = std::mem::take(&mut self.food_up.night);
         let t = if dusk {
-            if night.noted_day != Some(day_time.div_euclid(24_000)) {
-                night.noted_day = Some(day_time.div_euclid(24_000));
+            // The day's number (`World::day_count`), so the note is once a night, not once a run.
+            let today = w.day_count();
+            if night.noted_day != today {
+                night.noted_day = today;
                 let origin = self.origin.unwrap_or(body.pos);
                 let log = self.nearest_log(w, origin, 0.0, tick);
                 let d =
@@ -606,7 +610,7 @@ impl crate::Plan {
         let Some(crate::make::Act::Mine { blocks, depth }) = row.act.as_ref() else {
             return None;
         };
-        let day = day_time.div_euclid(24_000);
+        let day = w.day_count().unwrap_or(0);
         // fx-ready (#167, docs/problems/ready-night.md wall 1): with the kit made and the second
         // stocking under way, the clean flow climbs back to the open sky from any stair under
         // rock, so a night mine there cut one stair down and the climb one back up, 60 ticks a
@@ -705,7 +709,7 @@ impl crate::Plan {
                     .map(|(at, _)| format!("hurt at {at}"))
             });
         if let Some(why) = foe {
-            let day = w.day_time().map(|t| t.div_euclid(24_000));
+            let day = w.day_count();
             if night.guard_day != day {
                 night.guard_day = day;
                 self.note(

@@ -564,3 +564,30 @@ fn the_kit_climb_waits_in_the_night_shelter() {
         "{all:#?}"
     );
 }
+
+/// Two nights: the note is once a night, not once a run. `World::day_time` is the time of day
+/// (0 to 23,999), so the day read from it was always 0 and the second night wrote nothing; the
+/// day is `World::day_count`.
+#[test]
+fn the_second_night_is_noted_again() {
+    let mut p = race_plan();
+    let mut tick = 0;
+    for (day_time, nights) in [(11_800, 1), (24_000 + 11_800, 2), (24_000 + 11_900, 2)] {
+        let w = world(&[BlockKind::Stone; 4], day_time);
+        assert_eq!(w.day_time(), Some(day_time % 24_000));
+        for _ in 0..20 {
+            let mut w = w.clone();
+            w.ticks = tick;
+            tick += 1;
+            let _ = p.step(&w);
+        }
+        let all = notes(&p);
+        assert_eq!(
+            all.iter()
+                .filter(|n| n.contains(": wood: no log walk after dusk ("))
+                .count(),
+            nights,
+            "day time {day_time}: {all:#?}"
+        );
+    }
+}
