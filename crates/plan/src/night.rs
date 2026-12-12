@@ -684,17 +684,24 @@ impl crate::Plan {
             .entities
             .values()
             .filter(|e| !e.dead && e.kind != data::EntityKind::Enderman)
-            .filter(|e| crate::defend::hostile(e.kind) && crate::seen::entity_seen(w, e))
+            .filter(|e| crate::defend::hostile(e.kind))
             .map(|e| {
                 (
-                    e.kind,
+                    e,
                     (0..3)
                         .map(|i| (e.pos[i] - body.pos[i]).powi(2))
                         .sum::<f64>()
                         .sqrt(),
                 )
             })
+            // The distance first, the sight rule after (#188): the sight rule floods the open
+            // cells from the eye for each mob it is asked about, and it was asked about every
+            // hostile loaded at every choice of the night. Case 188-table-dig (a cave at y -43,
+            // the reserve's climb asking the wood choice each tick) ran 14,599 ticks in 37
+            // minutes of CI, both stacks of probe 48983875047 in `sight::flood` under here.
             .filter(|(_, d)| *d <= rules.log_guard)
+            .filter(|(e, _)| crate::seen::entity_seen(w, e))
+            .map(|(e, d)| (e.kind, d))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(k, d)| format!("{k:?} at {d:.0}"))
             .or_else(|| {
