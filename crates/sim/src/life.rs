@@ -684,6 +684,29 @@ impl Sim {
         Some(id)
     }
 
+    /// Place a mob that came into view mid-run, under its recorded id, and tell the client
+    /// (`AddEntity`). Nothing when the id is taken.
+    pub fn spawn_late(&mut self, id: i32, kind: EntityKind, pos: [f64; 3]) -> Vec<Wire> {
+        if self.summon_as(id, kind, pos, None).is_none() {
+            return Vec::new();
+        }
+        let mut uuid = [0u8; 16];
+        uuid[12..].copy_from_slice(&id.to_be_bytes());
+        wire(
+            State::Play,
+            &S2c::AddEntity {
+                id,
+                uuid,
+                kind: kind.id(),
+                x: pos[0],
+                y: pos[1],
+                z: pos[2],
+                velocity: [0.0; 3],
+            },
+        )
+        .map_or_else(|_| Vec::new(), |w| vec![w])
+    }
+
     /// Move a placed mob to where a recording saw it (a case's mob track), told to the client.
     /// Hurt too: the recorded track holds its knockback and its panic run (a pig flees its
     /// hunter, `PanicGoal`), which the sim does not play. Nothing once it died.

@@ -631,14 +631,29 @@ fn read_prewall(dir: &Path) -> Result<Prewall, String> {
     })
 }
 
+/// The race's no-progress cap (`config/race.toml`'s `no_progress_ticks`).
+const RACE_NO_PROGRESS: u64 = 24_000;
+
 /// A case's idle limit when none is given: the race's no-progress cap (`config/race.toml`'s
 /// `no_progress_ticks`), or the ticks from the checkpoint cut to the stop when fewer; the cap when
 /// the cut is at or past the stop.
 fn default_idle(stop: u64, cut: u64) -> u64 {
-    const RACE_NO_PROGRESS: u64 = 24_000;
     match stop.saturating_sub(cut) {
         0 => RACE_NO_PROGRESS,
         n => n.min(RACE_NO_PROGRESS),
+    }
+}
+
+/// The idle limit a cut gets when none is asked for: the race's cap for a bot that ended dead; from a
+/// prewall the stretch from the stop to the recording's end (at most the cap); else none (the
+/// default from the cut applies).
+fn idle_after(died: bool, prewall: bool, ended: u64, stop: u64) -> Option<u64> {
+    if died {
+        Some(RACE_NO_PROGRESS)
+    } else if prewall {
+        (ended > stop).then(|| (ended - stop).min(RACE_NO_PROGRESS))
+    } else {
+        None
     }
 }
 
@@ -685,14 +700,16 @@ fn case(
         .map_err(|e| e.to_string())?;
     // From a prewall the bot's own idle stretch: from its stop to the recording's end (a stall
     // ended by the race's no-progress cap or by the run's), else the race's cap below.
+    // A bot that ended dead was not stopped by idling: its case must not idle-stop at the cut
+    // (the stretch from the cut to a death is not an idle limit; #277 stopped at the cut), so it
+    // gets the race's own no-progress cap.
     let idle = match (number(flags, "--idle")?, &prewall) {
         (Some(n), _) => Some(n),
-        (None, Some(_)) => {
+        (None, p) => {
             let (end, _) = replay::fold_to(&records, replay::At::Event(u64::MAX))?;
-            let end = end.world.session.server_ticks;
-            (end > stop).then(|| (end - stop).min(24_000))
+            let ended = end.world.session.server_ticks;
+            idle_after(end.world.death.is_some(), p.is_some(), ended, stop)
         }
-        (None, None) => None,
     };
     let goal = flags.get("--goal").copied().unwrap_or("race");
     let aim = plan::Aim::parse(goal).ok_or_else(|| format!("--goal {goal}: no such aim"))?;
@@ -739,6 +756,25 @@ fn case(
         "{} block changes by others after the cut, set in the sim at their ticks",
         case.world.later.len()
     );
+    println!(
+        "{} mobs came into view after the cut, {} mob tracks, {} mob blows played, {} drops placed as recorded",
+        case.world.spawns.len(),
+        case.world.tracks.len(),
+        case.world.hurts.len(),
+        case.world.drops.len()
+    );
+    for (kind, (n, lost)) in &case.world.other_hurts {
+        println!("  other damage {kind}: {n} hits, {lost:.1} health (the sim runs these itself)");
+    }
+    for (t, id, kind, pos) in case
+        .world
+        .spawns
+        .iter()
+        .filter(|s| matches!(s.2.as_str(), "creeper" | "zombie" | "skeleton" | "spider"))
+        .take(25)
+    {
+        println!("  spawn {t} #{id} {kind} at {pos:?}");
+    }
     let m = &case.meta;
     println!(
         "case {} at {} ticks (event {}), plan {}: {} at {:?} in {}, {} columns, {} block changes, \
@@ -767,6 +803,17 @@ fn case(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_bot_that_died_gets_the_race_cap_not_the_stretch_to_its_stop() {
+        // #277: cut 12,000, death 13,780: the stretch (1,780) stopped the case at the cut.
+        assert_eq!(super::idle_after(true, false, 13_780, 13_780), Some(24_000));
+        assert_eq!(super::idle_after(true, true, 13_780, 13_780), Some(24_000));
+        // A stall from a prewall: the stretch from its stop to the recording's end.
+        assert_eq!(super::idle_after(false, true, 30_000, 26_000), Some(4_000));
+        assert_eq!(super::idle_after(false, true, 60_000, 26_000), Some(24_000));
+        assert_eq!(super::idle_after(false, false, 30_000, 26_000), None);
+    }
+
     #[test]
     fn the_idle_limit_is_the_stretch_from_the_cut_to_the_stop_or_the_race_cap() {
         for (stop, cut, want) in [

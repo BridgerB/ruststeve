@@ -1,0 +1,197 @@
+format_version = 1
+name = "342-stairs-lane7"
+at = 8400
+event_index = 90235
+world_ticks = 8480
+tick_seed = 11628566690358319499
+plan_recorded = true
+aim = "portal"
+summon = true
+
+[source]
+recording = "rs-l07-b00.rsr"
+run = "48629294167"
+bot = "rs-l07-b00"
+commit = "fc739ca0cba258f9f707f00394b1d73ed3e29861"
+seed = 13852977842880020099
+
+[start]
+dimension = "minecraft:overworld"
+pos = [145.71037400913139, 32.0, -9.7]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 16
+held = 5
+stage = "stone_pickaxe"
+day_time = 8499
+saturation = 0.0
+exhaustion = 0.625
+
+[[start.inventory]]
+slot = 9
+item = "stick"
+count = 18
+
+[[start.inventory]]
+slot = 11
+item = "brown_wool"
+count = 2
+
+[[start.inventory]]
+slot = 12
+item = "andesite"
+count = 8
+
+[[start.inventory]]
+slot = 13
+item = "gravel"
+count = 5
+
+[[start.inventory]]
+slot = 15
+item = "granite"
+count = 3
+
+[[start.inventory]]
+slot = 16
+item = "cobblestone"
+count = 54
+
+[[start.inventory]]
+slot = 37
+item = "dirt"
+count = 35
+
+[[start.inventory]]
+slot = 38
+item = "wheat_seeds"
+count = 2
+
+[[start.inventory]]
+slot = 41
+item = "iron_ingot"
+count = 3
+
+[[start.inventory]]
+slot = 42
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 44
+item = "wooden_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "sheep"
+pos = [154.81095225496279, 66.0, -21.563819862975034]
+
+[[start.entities]]
+kind = "sheep"
+pos = [144.4989921271277, 69.0, 2.272557154187206]
+
+[[start.entities]]
+kind = "sheep"
+pos = [147.44999998807907, 65.0, -28.802314819937912]
+
+[[start.entities]]
+kind = "sheep"
+pos = [156.49408295495513, 66.0, -36.28320500374819]
+
+[[start.entities]]
+kind = "bat"
+pos = [122.6205915843322, 33.15493106008811, -63.8355286594791]
+
+[[start.entities]]
+kind = "bat"
+pos = [122.1752385143586, 32.92299746633811, -64.1062796939969]
+
+[[start.entities]]
+kind = "chicken"
+pos = [192.40000000596046, 68.0, -17.0]
+
+[[start.entities]]
+kind = "chicken"
+pos = [192.40000000596046, 68.0, -19.0]
+
+[[start.entities]]
+kind = "chicken"
+pos = [192.40000000596046, 68.0, -19.0]
+
+[[start.entities]]
+kind = "chicken"
+pos = [195.0, 68.0, -18.0]
+
+[[start.entities]]
+kind = "creeper"
+pos = [148.818359375, 13.0, -64.181640625]
+
+[[start.entities]]
+kind = "creeper"
+pos = [204.5, 13.0, -21.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [162.74268692829037, 39.10000002384186, -21.75]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [166.5, 48.0, -64.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [153.50462495331914, 42.0, -34.88755054853162]
+
+[[start.entities]]
+kind = "zombie"
+pos = [200.4418667309411, 12.0, -20.345369318173358]
+
+[[start.entities]]
+kind = "item"
+pos = [139.125, 31.0, -13.191126030388043]
+
+[[start.entities]]
+kind = "item"
+pos = [139.125, 31.0, -12.125]
+
+[[start.entities]]
+kind = "item"
+pos = [138.46009938685788, 28.0, -8.871216913120854]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [170.26983828456062, 5.0, -23.29393383769367]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [141.50323015654467, 5.0, 42.17500001192093]
+
+[[start.entities]]
+kind = "item"
+pos = [145.73260416387095, 31.0, -7.471752635971781]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [145.71037275614822, 31.139404296875, -7.749953767913663]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [145.71037275614822, 31.139404296875, -7.749953767913663]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [149.5, 34.0, -73.5]
+
+[expect]
+issue = 342
+signature = "stone_pickaxe|no-progress|stairs"
+stop_tick = 32980
+idle_limit = 4800
+pass_ticks = 6000
+status = "passes"
