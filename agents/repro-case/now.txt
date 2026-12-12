@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model e6a33ad0 is the one branch (sight fixes + jar's mob arrow model + cases 168-arrow-stairs, 168-arrow-shielded); pre-CI probe 579 running; its one CI is asked after issue-main-green-168 is in main and merged in
+#168: issue-case-arrow-model e6a33ad0 pre-CI probe 579 green (new test passes, 168-arrow-stairs dies 460 after its bot); waiting for issue-main-green-168 to reach main, then merge main and ask the one CI
