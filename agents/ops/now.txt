@@ -1,1 +1,1 @@
-race-fast READY (420f3dfd); waiting CI #504 cases-timeout, #503 ci-skip, race #427
+CI speed: ci-skip a58ac242 waits on CI #503 (place 3); READY the turn it is green
