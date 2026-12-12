@@ -502,6 +502,50 @@ impl Sim {
         Ok(out)
     }
 
+    /// For a case's ledger: each live skeleton within `MOB_RANGE` + 1 of the player's eye, with
+    /// the gates `tick_skeletons` puts on its shot (ticking, range, sight, and the first cell
+    /// that ends the sight line), and the arrows the mobs have shot so far. A case whose bot was
+    /// shot in the recording and is not in the sim reads its cause here.
+    pub fn shooters_report(&self) -> Vec<String> {
+        let head = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
+        let mut out = Vec::new();
+        for (id, m) in &self.survival.life.mobs {
+            if !matches!(m.kind, EntityKind::Skeleton | EntityKind::Stray) || m.dead_at.is_some() {
+                continue;
+            }
+            let eye = [m.pos[0], m.pos[1] + SKELETON_EYE, m.pos[2]];
+            let d = (0..3)
+                .map(|i| (head[i] - eye[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            if d > MOB_RANGE + 1.0 {
+                continue;
+            }
+            // The first sampled cell on the line that collides, as `sight` samples it.
+            let steps = (d / 0.2).ceil().max(1.0) as u32;
+            let stop = (0..=steps).find_map(|i| {
+                let t = f64::from(i) / f64::from(steps);
+                let c = [0, 1, 2].map(|k| (eye[k] + (head[k] - eye[k]) * t).floor() as i32);
+                (self.state_at(c[0], c[1], c[2]).is_some()
+                    && self.solid(c[0], c[1], c[2]).is_some())
+                .then_some((c, self.state_at(c[0], c[1], c[2])))
+            });
+            out.push(format!(
+                "skeleton {id} at ({:.1}, {:.1}, {:.1}), {d:.1} from the eye ({:.1}, {:.1}, {:.1}): ticking {}, sight {}, line ends at {stop:?}; {} mob arrows shot in the run",
+                m.pos[0],
+                m.pos[1],
+                m.pos[2],
+                head[0],
+                head[1],
+                head[2],
+                self.ticking(m.pos),
+                self.sight(eye, head),
+                self.survival.life.mob_arrows_shot,
+            ));
+        }
+        out
+    }
+
     /// The mobs' arrows in flight: a block ends one, the player's box takes `ceil(|v| × 2)` as
     /// `arrow` (`AbstractArrow.onHitEntity`, less armour; a raised shield stops it).
     pub(crate) fn tick_mob_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {
