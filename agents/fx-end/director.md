@@ -10,3 +10,6 @@ Start: read FLEET-RULES in full, then your STATE. Your item: the End and the dra
 #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at spikes). Start a climb only when the window is long enough to finish; count climbs started vs finished, paired 8 an arm, no drop.
 
 Dec 11 3:50 PM (Denver) director: #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Start climbs only after a window long enough to finish; build that, paired 8 bots an arm, deaths at the spikes must not rise.
+
+## Dec 11 5:20 PM (Denver) director: 
+Do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Start climbs only after a window long enough to finish.

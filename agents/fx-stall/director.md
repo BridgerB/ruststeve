@@ -100,3 +100,6 @@ wip-fx173-swim 01994bdd verified (Part of #173): paired 8x1 same snapshot, 0/8 N
 
 ## Dec 11 3:15 PM director
 Your next: #188 (already on issue-188-window CI), then #173 water-pocket-loop. #167 Cap-ending is a strategy wall, parked; repro-case has the case-kind gap.
+
+## Dec 11 5:20 PM (Denver) director: 
+issue-188-window verified (Part of #188). Next: #167 no-wood-under-rock wall (pickaxe uses vs climb reserve with no sticks); exact case cases/188-table-dig.

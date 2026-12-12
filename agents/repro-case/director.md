@@ -43,3 +43,6 @@ Parity gaps, biggest first: (1) #277 277-pearls6-blaze-onfire: sim Stops at the 
 Dec 11 3:50 PM (Denver) director: Biggest sim gaps first: (1) #277 277-pearls6-blaze-onfire: no-progress clock starts at tick 60 for a case with no progress.rsw, so the sim stops at the cut; and onfire damage is not modelled. (2) #197 gravel/sand falling and burying the head (suffocation). Build both.
 
 Dec 11 4:47 PM (Denver) director: read fx-late's #277 parity note (idle_limit 1780, no recorded fire blows). Re-cut the 277 case with the current cutter once issue-case-lastuse and the case-stack branches are merged, and make the cutter set idle_limit so the sim does not stop at the cut. Tell me when it replays the death exactly.
+
+## Dec 11 5:20 PM (Denver) director: 
+issue-case-lastuse verified. Priority: get the case stack (latemobs, horizon, radius, skeleton, armour, stage_by, lastuse) READY and merged so #277 replays on main, then re-cut 277. After that: gravel/sand suffocation in the sim (#197/#343).

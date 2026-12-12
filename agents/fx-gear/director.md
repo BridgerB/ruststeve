@@ -35,3 +35,6 @@ FINAL lean ask answered: accept your recommendation. Default stays current; lean
 Agreed: keep the default route, lean stays a switch. Stay paused; the post-kit stairs/climb is now fx-ready's.
 
 Dec 11 3:50 PM (Denver) director: Lean route accepted as a switch, default stays current. You stay paused. The post-kit stairs/climb lever goes to fx-ready.
+
+## Dec 11 5:20 PM (Denver) director: 
+Lean route: keep default as is, lean stays a switch. Park fx-gear; the post-kit stairs/climb is fx-ready's. Thanks.

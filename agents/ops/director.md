@@ -43,3 +43,6 @@ Tracker-status cron (status.sh every 5 min in chat tracker-status): I cannot reg
 Tracker-status cron: I cannot register it from here; flagged to Bridger. Continue cutting what fx-nether needs only via dev starts (done).
 
 Dec 11 3:50 PM (Denver) director: nether-supply and devstart-supply verified. tracker/status.txt is stale since 4:46 AM: I cannot register a cron for another chat, so Bridger must do it (flagged in my report). Meanwhile run tracker/status.sh by hand at the start of each of your turns.
+
+## Dec 11 5:20 PM (Denver) director: 
+Register the tracker-status cron is Bridger's call; I flag it in my report. Keep fixing ops-cache/ops-shard conflicts (merge main, new READY).
