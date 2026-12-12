@@ -143,6 +143,16 @@ pub fn beside_drop(cells: &mut Cells, (x, y, z): Cell) -> bool {
 /// on a bridge's low wall that it was still seen in (race 45338756013): the planner also refuses
 /// a cover cell once it has walked to it.
 pub fn cover_cells(w: &World, eyes: &[[f64; 3]]) -> Vec<Cell> {
+    cover_cells_by(w, eyes, false)
+}
+
+/// `cover_cells` judged by `seen_body_thin`: cover from a shooter whose arrows land is behind
+/// full blocks.
+pub fn cover_cells_thin(w: &World, eyes: &[[f64; 3]]) -> Vec<Cell> {
+    cover_cells_by(w, eyes, true)
+}
+
+fn cover_cells_by(w: &World, eyes: &[[f64; 3]], thin: bool) -> Vec<Cell> {
     let Some(body) = w.body else {
         return Vec::new();
     };
@@ -159,7 +169,11 @@ pub fn cover_cells(w: &World, eyes: &[[f64; 3]]) -> Vec<Cell> {
                 if cells.standable(c)
                     && full(w, (c.0, c.1 - 1, c.2))
                     && !beside_drop(&mut cells, c)
-                    && !seen_body(w, eyes, pos)
+                    && !(if thin {
+                        seen_body_thin(w, eyes, pos)
+                    } else {
+                        seen_body(w, eyes, pos)
+                    })
                     && !spawners.iter().any(|s| awake_at(*s, pos))
                 {
                     out.push((dx * dx + dy * dy + dz * dz, c));
@@ -219,17 +233,52 @@ fn aims(pos: [f64; 3]) -> [[f64; 3]; 2] {
 /// cell before it is open: the one cell a block in would stop that line. `None` when the line is
 /// stopped already, or starts inside the body's cells.
 pub fn entry(w: &World, eye: [f64; 3], aim: [f64; 3], body: &[Cell]) -> Option<Cell> {
+    entry_by(w, eye, aim, body, false)
+}
+
+/// `entry`, and with `thin` a line is stopped only by a full cube (or a block not known): a
+/// partial shape (a pointed dripstone, a fence, a slab's upper half) lets an arrow by. The
+/// shape table holds a block's height, not its footprint, so a cell is not read finer than
+/// that; `thin` is asked only where an arrow has already landed (#168, the shielded bot's
+/// wall: rs-l06-b11 took 6 arrows past a pointed dripstone from a skeleton the plain check
+/// called unseen, and never defended).
+fn entry_by(w: &World, eye: [f64; 3], aim: [f64; 3], body: &[Cell], thin: bool) -> Option<Cell> {
     let mut last = None;
     for c in crate::scoop::ray_cells(eye, aim) {
         if body.contains(&c) {
             return last;
         }
-        if !open(w, c) {
+        let stopped = if thin {
+            !open(w, c) && !partial(w, c)
+        } else {
+            !open(w, c)
+        };
+        if stopped {
             return None;
         }
         last = Some(c);
     }
     last
+}
+
+/// A block with a collision shape that is not a full cube.
+fn partial(w: &World, c: Cell) -> bool {
+    matches!(
+        w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+            .and_then(data::generated::shapes::collision),
+        Some(data::types::Collision::Partial { .. })
+    )
+}
+
+/// `seen_body` with partial blocks let through (`entry_by`'s `thin`): the sight an arrow
+/// that landed has proved.
+pub fn seen_body_thin(w: &World, eyes: &[[f64; 3]], pos: [f64; 3]) -> bool {
+    let body = occupied(pos);
+    eyes.iter().any(|eye| {
+        aims(pos)
+            .iter()
+            .any(|aim| entry_by(w, *eye, *aim, &body, true).is_some())
+    })
 }
 
 /// Whether any of `eyes` has a clear line to the eye or the middle of a body standing at `pos`
