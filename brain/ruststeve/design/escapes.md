@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@9f7f7507 clojurecraft@be85a92
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@1adb3c35 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -43,6 +43,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - **Water plants are water** (fx-gear, `docs/problems/ready-escape.md` wall 1): seagrass, tall seagrass and kelp have no collision and the routes class them clear, so the bank search took a lake floor's seagrass for dry banks and the water's top read a seagrass column as air; race 47778094173's rs-l07-b05, shut in a pocket under a lake, swam at such banks 2 to 3 over its water for 22,500 ticks. `escape::is_water` counts them, and `Escape::footing` takes no cell with water or a water plant at the feet or the head; a search whose old pick was such a cell is counted in the report ("seagrass banks passed over"), the first noted "escape: seagrass is no bank" (`seagrass_under_water_is_no_bank`).
 - **A wall to the dry side** (fx-gear, `docs/problems/ready-escape.md` wall 2): stuck with nothing in the way it may dig, the escape digs the cardinal wall toward the bank (the larger step first) when it is one cell thick with open space past it at the feet's height, head cell then feet's, never one holding water back and never with water or lava past it (`escape::wall_door`, noted "escape: wall door dug at …", counted as "wall doors"). On the shore gear snapshot a pocket under a lake at (-57, 35, 390) refused its banks in a dry cave one stone block west for 13,000 to 22,700 ticks: the only wall `in_the_way` tried was the diagonal's, with the lake on top (`a_wall_one_block_thick_with_air_behind_is_dug_through`).
 - **A nook under the feet** (fx-gear, `docs/problems/ready-escape.md` wall 3): toward a bank whose cell is under the feet's and within `LOW_BANK_REACH` 2.5 on the plane, jump is let go and sneak held so the body sinks, and the drop left counts as progress (`escape::sinks_to`, noted once "escape: sink to the bank under the feet", counted as "sink ticks"). Race 47856978684 lane 0 bot 2 floated 2.2 from a two-high nook a cell down with dirt over its top cell, jump held, and refused it in turn for 5,440 ticks (`a_near_bank_a_cell_down_is_sunk_to`).
+- **The wall over a low bank's shaft** (fx-stall, issue 186, `docs/problems/ready-escape.md` wall 4): stuck toward a bank under the feet's height with nothing else in the way, `sink_wall` gives the full cell at the feet's height one cardinal step toward it (the larger step first) when the cell under it is open and it holds no water back; dug, the body steps off and drops to the bank. Note "escape: wall over a low bank's shaft dug at", counted in `Escape::sink_walls`.
 - **Lava**: the nearest standable cell within 6 (dy −1 to +2), at once; jump is held in lava.
 - **Fire**: the nearest standable cell within 2 (a fire cell is never standable).
 - An escape dig collects nothing, and a block water flows into counts as gone ([[digging]]).
