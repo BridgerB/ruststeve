@@ -535,3 +535,15 @@ IN FLIGHT (messaged at each end; do not re-request):
 - req 356: BEFORE arm, same inputs on main.
 CI: no new request until origin/main is green (git fetch; git log HEAD..origin/main; /workspace/fleet/merger/HALT gone). Then `git merge origin/main` in /workspace/wt/hunt, push, `run-request ci.yml issue-fx-late-hunt --priority merge-ci`.
 NEXT when both arms are in: split.ts each arm (dir layout: lane-N/rs-lNN-b00.ledger.txt + .case.txt), table in STATE.md (kills per 10k hunt ticks, target 1.5; `pearl picked` notes, not pearls held; pearls_12 reached; deaths; `perch: hurt by an enderman` = 0; perches; fights from the perch), then READY Part of #225 with a green CI, or active_hunt = false and written down. Read 2 fix ledgers whole for the next cut.
+
+## Dec 12 4:24 AM: main (green, df562a5c with #412) merged into issue-fx-late-hunt -> 7edabaef, pushed; CI req 459 queued (#3)
+Clean merge, no conflict. The BEFORE arm (req 356) sits at #21 of the queue behind every proof race (it was asked before priorities were used, with no note); the AFTER arm (req 434) is #11. Asked the director in ask.txt to lift 356 to proof, since READY needs both.
+
+## HANDOFF (fx-late, Dec 12 4:24 AM, cloud) 12 ENDER PEARLS: active hunt 7edabaef, CI + pair queued
+Branch issue-fx-late-hunt 7edabaef (worktree /workspace/wt/hunt; = b49d381e + main df562a5c), pushed. Model: 12+ pearls picked on 3/3 seeds, 0 hits (probe 440).
+IN FLIGHT (messaged at each end; do not re-request):
+- req 459: ci.yml on issue-fx-late-hunt 7edabaef (merge-ci). Green -> its run id goes on the READY line. Red -> `gh run view <id> -R BridgerB/ruststeve --log-failed` to a file, grep FAILED/panicked/error, fix, push, ask again.
+- req 450: probe RUNNING (run 48966039991), all workspace tests no-fail-fast on b49d381e (before the merge: main's old reds will show; anything else red is mine to read).
+- req 434: AFTER arm (race.yml issue-fx-late-hunt, wreck-treasure forest snapshot of 48481289227 lane 4, 8x1, cap 184960). Check the commit it ran.
+- req 356: BEFORE arm, same inputs on main.
+NEXT when both arms are in: gh release download race-<run> into /workspace/scratch; `node agents/fx-late/split.ts <dir> 8` each arm (layout lane-N/rs-lNN-b00.ledger.txt + .case.txt); table in STATE.md: kills per 10k hunt ticks (target 1.5), `pearl picked` notes (not pearls held), pearls_12 reached, deaths, `perch: hurt by an enderman` (must be 0), perches, fights from the perch. Then agents/fx-late/pr-hunt.md + ready.txt line `Dec 12 issue-fx-late-hunt <head> <green CI id> agents/fx-late/pr-hunt.md Part of #225`, or active_hunt = false and written down if worse. Keep the branch merged with main (git fetch; git merge origin/main) so the merger's clean-merge rule holds.
