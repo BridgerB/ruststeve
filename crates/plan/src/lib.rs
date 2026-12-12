@@ -2729,6 +2729,26 @@ impl Plan {
         // sneaking body on its block, a knock-back too (`walk::lava_edge`).
         let idle_sneak = matches!(self.task, Task::Idle) && crate::home::at_lava_edge(w);
         // <<< Q8
+        // #171: a crowd of zombies in view is noted, once in 600 ticks, while a walk runs.
+        if matches!(self.task, Task::ToLog(_) | Task::Explore(_)) {
+            let seen = shot::crowd_seen(w);
+            if !seen.is_empty() && tick >= self.crowd_seen_noted_at {
+                self.crowd_seen_noted_at = tick + 600;
+                self.note(
+                    tick,
+                    format!(
+                        "crowd in view: walks keep {} blocks from each of {} zombies",
+                        shot::CROWD_MOB_RADIUS,
+                        seen.len()
+                    ),
+                    format!(
+                        "{} or more zombies within {} blocks",
+                        shot::CROWD_SEEN,
+                        shot::CROWD_SEEN_RANGE
+                    ),
+                );
+            }
+        }
         let (controls, status) = match &mut self.task {
             Task::Idle => (
                 Controls {
@@ -2753,23 +2773,6 @@ impl Plan {
                     .chain(self.crowd_cells.iter())
                     .map(|(c, _)| *c)
                     .collect();
-                let seen = shot::crowd_seen(w);
-                if !seen.is_empty() && tick >= self.crowd_seen_noted_at {
-                    self.crowd_seen_noted_at = tick + 600;
-                    self.note(
-                        tick,
-                        format!(
-                            "crowd in view: walks keep {} blocks from each of {} zombies",
-                            shot::CROWD_MOB_RADIUS,
-                            seen.len()
-                        ),
-                        format!(
-                            "{} or more zombies within {} blocks",
-                            shot::CROWD_SEEN,
-                            shot::CROWD_SEEN_RANGE
-                        ),
-                    );
-                }
                 if walk.more.shot != shot {
                     walk.more.shot = shot;
                 }
