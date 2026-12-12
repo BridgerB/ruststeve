@@ -292,3 +292,4 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - On #429 green: ready.txt = `2026-12-12 issue-fx-gear-lean 1245949f8216e14795298364b6d856b9dd3562bd <run id> agents/fx-gear/pr-lean-route.md Part of #312`; push fleet at once.
 - On red (or #428 lists a failure): fix on the branch, push, re-request merge-ci; ask.txt gets the exact tests.
 - Then merge the lean head into issue-fx-gear-pool (now 2bef45bc); Nether entry probe #410, races #384/#386 pending.
+- Probe #410 = run 48958081523 on issue-fx-gear-pool 2bef45bc: bow_kit 61/61, lava_hunt 6/6, **lava_known 4/4** ok: the Nether-entry unit tests pass (far pool at any distance, held target not gone, nine sources/given up/forgotten refused, surface skip under rock only). Next for the pool branch: races #384/#386 (queued), then judge; full CI only after the lean branch is green (merge it or main in first).
