@@ -1,1 +1,1 @@
-#168 arrows: case now keeps the hits before the cut (5098c47a), re-cut in probe 455; walls 3 of 4 on branches, waiting for a green main
+cases: CI 468 (nether entry, #395) and 469 (route + hits + #186 #218 cases) on main-merged heads; #168 re-cut in probe 455
