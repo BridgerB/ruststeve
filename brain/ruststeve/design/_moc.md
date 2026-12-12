@@ -98,6 +98,7 @@ How ruststeve is shaped. Read [[sans-io-core]] first; everything else hangs off 
 - [[error-kinds]] - domain outcomes vs boundary, infrastructure and bug errors.
 - [[testing-kinds]] - the seven kinds of test and when each runs.
 - [[accents]] - TypeScript, OOP and Clojure habits to catch in review; the PR checklist.
+- [[route-switch]] - the lean gear gate (iron pickaxe) and the current armour route, a compile-time switch.
 
 ## See also
 - [[ruststeve/decisions/_moc|Decisions]]
