@@ -412,8 +412,11 @@ impl Sim {
 
 /// `Skeleton.performRangedAttack` shoots at 1.6 (`AbstractSkeleton`: `getArrowVelocity` 1.6).
 const MOB_ARROW_SPEED: f64 = 1.6;
-/// Its inaccuracy `14 - difficulty × 4`, taken at normal difficulty (2): 6 on hard, 10 on normal.
-const MOB_INACCURACY: f64 = 10.0;
+/// Its inaccuracy `14 - getDifficulty().getId() × 4` (`AbstractSkeleton.performRangedAttack`,
+/// bytecode 125 to 138; `Difficulty` ids PEACEFUL 0, EASY 1, NORMAL 2, HARD 3: javap of the 26.1.2
+/// jar, probe 48993493866), at the races' difficulty, normal (config/race.toml): 6. Easy is 10,
+/// hard 2.
+const MOB_INACCURACY: f64 = 6.0;
 /// `RangedBowAttackGoal`: attack radius 15 (`attackRadiusSqr` 225), the draw it holds before a
 /// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
 const MOB_RANGE: f64 = 15.0;
