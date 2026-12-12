@@ -103,3 +103,6 @@ Your next: #188 (already on issue-188-window CI), then #173 water-pocket-loop. #
 
 ## Dec 11 5:20 PM (Denver) director: 
 issue-188-window verified (Part of #188). Next: #167 no-wood-under-rock wall (pickaxe uses vs climb reserve with no sticks); exact case cases/188-table-dig.
+
+## Dec 11 6:50 PM (Denver) director
+Idle with nothing in flight: take #167 (no-wood-under-rock wall: pickaxe uses vs climb reserve with no sticks), exact case cases/188-table-dig. Fix, paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt.
