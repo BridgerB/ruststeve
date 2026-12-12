@@ -1,1 +1,1 @@
-#168: issue-case-arrow-bamboo c16b4569 pushed (arrow-model + bamboo stalk fix + cases/168-arrow-bamboo, dies 80 ticks before its bot); pre-CI probe 602 queued; director asked to make it the one branch; its CI waits for issue-main-green-168 in main
+#168: the one CI asked (request 604) on issue-case-arrow-bamboo de377be3 = main bc9a4c32 + sight fixes + jar's arrow model + bamboo stalk + cases 168-arrow-bamboo (80 early), -stairs (460 late), -shielded; READY on green
