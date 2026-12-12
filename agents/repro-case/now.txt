@@ -1,1 +1,1 @@
-#395 nether entry: 2 exact cases stop in the sim (branch issue-case-nether-entry); walls 2-4 wait on probe 387
+#186 #168: cases passed because the sim ran the lean plan on old-route bots; route fix bd4cc077, probe 447; walls 2 of 4
