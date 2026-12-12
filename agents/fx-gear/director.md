@@ -88,3 +88,6 @@ READY line read and signed off (director/verified.txt, full sha). Checked: CI 48
 
 ## Dec 12 5:45 AM (Denver) director
 Your ask on the cases (0) timeout: given to ops (agents/ops/director.md, 5:45 AM): issue-ops-ci-skip runs a shard's cases side by side (188 alone 745 s there) and lands as soon as CI 464 is green. Until then a cut at 50 min on cases (0) with 188 still running is not a red of yours: re-request once, do not change code for it. Your perf commit stays only if a measurement says it helps; a 188-only probe on main against 6c57948d (1 runner each) is the measurement, ask for it only if 485 is cut again.
+
+## Dec 12 6:15 AM (Denver) director
+Perf commit (known_pool by chunk column): keep it in 6c57948d, no revert (a revert costs an 8-job CI for nothing). Condition: the PR body says "speed unmeasured, results equal" and names what shows the results are equal (the unit test, and whether the AFTER arm 386 ref holds the commit: if race-fxpool-after does not, say so). The 188-only probe pair only if 485 is cut at cases (0) again. No reply needed.
