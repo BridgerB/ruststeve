@@ -144,6 +144,10 @@ pub struct StrongholdState {
     pub descended: bool,
     /// The last search stairs leg's heading (`column_dir` goes on along it inside the column).
     pub stair_dir: Option<(i32, i32)>,
+    /// Inside the stronghold: the floor cells the corridor walks began from and went to
+    /// (`corridor_target` keeps `CORRIDOR_GAP` from each), and the walks begun.
+    pub corridor_seen: Vec<Cell>,
+    pub corridor_walks: u32,
     /// The way to a known room reached the floor's height once (the tunnel's from there).
     pub at_floor: bool,
     /// Surface walks toward a known room before the stairs.
@@ -412,6 +416,63 @@ pub fn column_dir(feet: Cell, col: (i32, i32), last: Option<(i32, i32)>, again: 
         dir = quarter(dir);
     }
     dir
+}
+
+/// Nodes the corridors' flood may open in one call (a stronghold's library is about 400 floor
+/// cells; ours).
+pub const CORRIDOR_NODES: usize = 1500;
+
+/// A corridor walk goes to a floor cell this far or more from every cell a corridor walk began
+/// from or went to: each walk then shows the eye a new stretch (a corridor piece is 5 to 7 long,
+/// `StrongholdPieces`; ours).
+pub const CORRIDOR_GAP: f64 = 6.0;
+
+/// Corridor walks a search may begin (a first-ring stronghold has up to about 50 pieces; two
+/// walks a piece; ours): the progress bound, with the gap.
+pub const CORRIDOR_WALKS: u32 = 96;
+
+fn brick(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(BlockKind::StoneBricks | BlockKind::MossyStoneBricks | BlockKind::CrackedStoneBricks)
+    )
+}
+
+/// Inside the stronghold with no frame seen: the nearest cell by walking moves that stands on a
+/// stone-brick floor the bot has seen and lies `CORRIDOR_GAP` or more from the feet and from
+/// every cell of `been`, with the count of cells the flood opened. A flood over the walker's own
+/// moves from the feet (`path::neighbors`), `CORRIDOR_NODES` at most; only a seen floor is a
+/// target (no X-ray). `None` when the feet reach no such floor: nothing here is a corridor, or
+/// all of it has been walked.
+pub fn corridor_target(w: &World, feet: Cell, been: &[Cell]) -> Option<(Cell, usize)> {
+    let mut cells = path::Cells::new(w);
+    let mut opened: std::collections::BTreeSet<Cell> = std::collections::BTreeSet::new();
+    let mut queue: std::collections::VecDeque<Cell> = std::collections::VecDeque::new();
+    opened.insert(feet);
+    queue.push_back(feet);
+    let far = |a: Cell, b: Cell| {
+        f64::from(a.0 - b.0)
+            .hypot(f64::from(a.2 - b.2))
+            .hypot(f64::from(a.1 - b.1))
+            >= CORRIDOR_GAP
+    };
+    while let Some(c) = queue.pop_front() {
+        if far(c, feet)
+            && been.iter().all(|b| far(c, *b))
+            && brick(crate::cast::seen(w, (c.0, c.1 - 1, c.2)))
+        {
+            return Some((c, opened.len()));
+        }
+        if opened.len() >= CORRIDOR_NODES {
+            continue;
+        }
+        for s in path::neighbors(&mut cells, c) {
+            if opened.insert(s.node) {
+                queue.push_back(s.node);
+            }
+        }
+    }
+    None
 }
 
 impl Plan {
@@ -1021,6 +1082,15 @@ impl Plan {
             );
             return Some(Task::Stairs(Box::new(st)));
         }
+        // Inside: the corridors walked, a stretch at a time, until a frame is seen. Before the
+        // bricks' tunnel and the wall's breaks, which are for a bot still in rock: once a wall is
+        // open the nearest brick is always in reach, and four breaks later the spiral went back
+        // into the rock.
+        if self.stronghold.descended
+            && let Some(t) = self.stronghold_corridor(w, feet, tick)
+        {
+            return Some(t);
+        }
         // The bricks seen: tunnel to the nearest.
         let seen = bricks.len();
         if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
@@ -1096,6 +1166,58 @@ impl Plan {
 }
 
 impl Plan {
+    /// A walk along the stronghold's corridors to the nearest seen brick floor not yet walked
+    /// (`corridor_target`), `CORRIDOR_WALKS` at most. The feet's cell and the target are kept,
+    /// so no stretch is walked twice. `None` with no such floor in reach of a walk or no route:
+    /// the bricks' tunnel and the wall then.
+    fn stronghold_corridor(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        if self.stronghold.corridor_walks >= CORRIDOR_WALKS {
+            return None;
+        }
+        let (target, opened) = corridor_target(w, feet, &self.stronghold.corridor_seen)?;
+        let mut walk = Walk::new(
+            target,
+            Goal::Near {
+                pos: target,
+                range: 1.0,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        let ok = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        self.expanded += walk.expanded;
+        // Kept either way: a floor with no route is not asked for again.
+        self.stronghold.corridor_seen.push(target);
+        if !ok {
+            self.note(
+                tick,
+                format!("stronghold corridor: no route to {target:?}"),
+                format!("{:?}; {opened} cells opened from the feet", walk.route),
+            );
+            return None;
+        }
+        if !self.stronghold.corridor_seen.contains(&feet) {
+            self.stronghold.corridor_seen.push(feet);
+        }
+        self.stronghold.corridor_walks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!(
+                "stronghold corridor walk {} to {target:?}",
+                self.stronghold.corridor_walks
+            ),
+            format!(
+                "a brick floor seen, {} cells on a found route, {opened} opened, {} kept; no frame \
+                 seen yet; {}",
+                walk.waypoints.as_ref().map_or(0, Vec::len),
+                self.stronghold.corridor_seen.len(),
+                self.stronghold_state(w)
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
     /// A far walk on the surface toward the room while it is more than the floor's depth and
     /// `approach` and `SURFACE_SLACK` off: a leg of up to `[overland] leg_max` to seen ground on
     /// the bearing, ending that far off at the nearest; `SURFACE_WALKS` at most. `None` when near

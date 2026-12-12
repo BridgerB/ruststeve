@@ -525,6 +525,52 @@ fn a_brick_seen_on_the_way_down_ends_the_stairs() {
     );
 }
 
+/// Inside the stronghold with no frame seen, the corridor is walked a stretch at a time on its
+/// seen brick floor, each walk 6 or more from where the last began and went: never the spiral
+/// back into the rock (race 47824376629: no step of the search walked a corridor).
+#[test]
+fn a_corridor_is_walked_a_stretch_at_a_time() {
+    let mut extra: Vec<(Cell, BlockKind)> = Vec::new();
+    for x in 0..=13 {
+        extra.push(((x, 29, 0), BlockKind::StoneBricks));
+        if x > 0 {
+            extra.push(((x, 30, 0), BlockKind::Air));
+            extra.push(((x, 31, 0), BlockKind::Air));
+        }
+    }
+    let (w, mut p) = deep((0, 30, 0), &extra);
+    p.stronghold.descended = true;
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold corridor walk 1 to (6, 30, 0)")),
+        "{n:#?}"
+    );
+    assert_eq!(p.stronghold.corridor_walks, 1);
+    // From the same place the next stretch is further on, not the same floor again.
+    let t = p.stronghold_task(&w, 2);
+    let n = notes(&p);
+    assert!(matches!(t, Some(Task::Explore(_))), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold corridor walk 2 to (12, 30, 0)")),
+        "{n:#?}"
+    );
+    assert!(
+        !n.iter().any(|n| n.starts_with("stronghold search leg")),
+        "{n:#?}"
+    );
+}
+
+/// In rock with no brick floor in reach of a walk, no corridor walk begins.
+#[test]
+fn no_corridor_walk_in_rock() {
+    let (w, _) = deep((0, 30, 0), &[]);
+    assert_eq!(stronghold::corridor_target(&w, (0, 30, 0), &[]), None);
+}
+
 /// Stone bricks within the tunnel's reach but out of a dig's: a step dug toward them, never the
 /// spiral's turn away (race 45689919380 lane 0 at (1646, 29, -8)).
 #[test]
