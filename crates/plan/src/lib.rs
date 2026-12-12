@@ -2316,11 +2316,6 @@ impl Plan {
                 _ => None,
             },
         };
-        // #168: against a bow shooter the shield goes up on its sight, before its arrow.
-        self.shield.against_bow = matches!(
-            &self.task,
-            Task::Defend(d) if defend::BOW_SHOOTERS.contains(&d.kind)
-        );
         let step = self.shield.step(w, tick, &duty);
         for what in step.notes {
             self.note(tick, what, "shield".to_owned());
@@ -2361,7 +2356,6 @@ impl Plan {
             self.acts.insert(0, act);
         }
         match step.yaw {
-            Some(yaw) if step.backing => shield::controls_backing(c, yaw, tick),
             Some(yaw) => shield::controls(c, yaw, tick),
             None => c,
         }
