@@ -13,6 +13,9 @@ pub const CLEAR_TICKS: u64 = 200;
 /// The longest hold: a minute. At food 18 or more the bot heals one point every 80 ticks
 /// (vanilla `FoodData`), so a minute heals 15 health, from the danger line to full.
 pub const MAX_TICKS: u64 = 1_200;
+/// The longest hold at or under the danger line with a bow shooter still near: five minutes,
+/// as long as a cell an arrow landed in is remembered (`shot::SHOT_MEMORY_TICKS`).
+pub const HURT_MAX_TICKS: u64 = 6_000;
 
 /// Why a hold ends, or `None` while it holds. A closed set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +68,13 @@ pub fn over(
     if tick.saturating_sub(shooter_at) >= CLEAR_TICKS {
         return Some(Over::Clear);
     }
-    if tick.saturating_sub(from) >= MAX_TICKS {
+    // #168: at or under the danger line with a bow shooter still near, the hold's longest is
+    // `HURT_MAX_TICKS`: probe 48979896526 on the case walked out of a broken line at 4 health
+    // into the same skeleton and died 40 ticks on.
+    let held = tick.saturating_sub(from);
+    let hurt_in_sight =
+        w.player.health.is_some_and(|h| h <= rules.danger_health) && shooter_at == tick;
+    if held >= HURT_MAX_TICKS || (held >= MAX_TICKS && !hurt_in_sight) {
         return Some(Over::Long);
     }
     None
@@ -76,7 +85,11 @@ impl crate::Plan {
     pub fn fire_hold_begin(&mut self, tick: u64) {
         if self.fire_hold.is_none() {
             self.fire_holds += 1;
-            self.line_blocks = 0; // #168: a new hold may break the line afresh
+            // #168: a new hold may break the line afresh.
+            self.line_blocks = 0;
+            self.line_waits = 0;
+            self.line_refused_noted = false;
+            self.fire_hold_kept = false;
             self.note(
                 tick,
                 "fire hold: begun".to_owned(),
@@ -107,6 +120,18 @@ impl crate::Plan {
             None => {
                 self.fire_hold = Some((from, shooter_at));
                 self.fire_held_ticks += 1;
+                if tick.saturating_sub(from) >= MAX_TICKS && !self.fire_hold_kept {
+                    self.fire_hold_kept = true;
+                    self.note(
+                        tick,
+                        "fire hold: kept past its longest".to_owned(),
+                        format!(
+                            "health {:?} at or under the danger line and a bow shooter still \
+                             near: held up to {HURT_MAX_TICKS} ticks",
+                            w.player.health
+                        ),
+                    );
+                }
                 true
             }
             Some(why) => {

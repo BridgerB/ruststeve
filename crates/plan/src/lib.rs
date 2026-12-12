@@ -1015,6 +1015,14 @@ pub struct Plan {
     pub line_breaks: u64,
     #[serde(default)]
     pub closed_on: u64,
+    /// Ticks this hold waited for the feet to land, whether "line not broken" was said this
+    /// hold, and whether the hold was kept past its longest (said once).
+    #[serde(default)]
+    pub line_waits: u32,
+    #[serde(default)]
+    pub line_refused_noted: bool,
+    #[serde(default)]
+    pub fire_hold_kept: bool,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1562,6 +1570,9 @@ impl Plan {
             line_blocks: 0,
             line_breaks: 0,
             closed_on: 0,
+            line_waits: 0,
+            line_refused_noted: false,
+            fire_hold_kept: false,
             stocked: false,
             readied: false,
             lean_noted: false,
@@ -4060,7 +4071,7 @@ impl Plan {
                                         tick,
                                         format!("closed on shooter: {:?} {}", fire.1, fire.0),
                                         format!(
-                                            "cover failed and no block breaks the line; alone, \
+                                            "cover failed: seen again in the hold; alone, \
                                              {:.1} off; health {:?} over {}; {} in the run; cut {cut}",
                                             fire.2,
                                             w.player.health,
