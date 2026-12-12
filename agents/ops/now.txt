@@ -1,1 +1,1 @@
-#ops cadence: schedule.sh (scoreboard nightly + wide 6h) done; ci-skip CI pending
+24h push: sprint every 6 h queued (#360); race-fast proof (#381) and CI-under-20 (#354) waiting on runners

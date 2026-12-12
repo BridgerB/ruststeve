@@ -1,3 +1,13 @@
-A `changes` job diffs the head against the PR base (or the push's previous head, or the merge base with main for a dispatch) and sets `rust=false` when every changed file is under `brain/`, `docs/`, `site/` or is a root `*.md`. `test`, `cases` (4 shards), `worlds` and `walk` then skip; `lint` (fmt, clippy, brain check, boundary) always runs. On any doubt (no base, empty diff) it runs everything. `ci-ok` treats a skipped job as a failure only when `rust=true`.
+Part of #0 (CI per PR as cheap and as fast as it can be; the 24-hour push, item 3: CI under 20 minutes).
 
-Why: a docs-only or brain-only PR used about 115 runner-minutes (test 34, cases 31+10+3+2, walk 23, worlds 10, lint 2 in CI 48931689971) and 8 of the 18 runners for 30+ minutes. No test reads brain/, docs/ or site/ (checked with grep over crates/). This branch itself changes ci.yml, so its CI runs everything.
+What changed
+- ci.yml `changes` job: a change that touches only brain/, docs/, site/ or a root *.md skips test, cases, worlds and walk (about 115 runner-minutes saved per such PR); lint still runs.
+- `test` is three nextest partitions side by side (one job: 34 minutes on a loaded fleet, CI 48931689971).
+- `cases`: a shard's cases run a thread each and print their seconds (shard 0's two cases took 31 minutes one after the other; the other shards 3 to 10).
+- `walk` is two halves, the walk and kit measures and the stone measure (one job: 23 minutes).
+
+Before (CI 48931689971, same fleet load): test 34 min, cases(0) 31, walk 23, worlds 10, cases(1-3) 3 to 10, lint 2.
+
+After: EVIDENCE PENDING (CI request #354 on this head).
+
+Note for the scheduler: a ci.yml run is now 13 jobs at its widest (changes, lint, 3 test, 4 cases, worlds, 2 walk, then ci-ok), not 8.
