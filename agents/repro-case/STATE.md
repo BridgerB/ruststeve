@@ -694,3 +694,8 @@ In flight: probe request 536 on throwaway branch wip-case-aim6 (eac21f45 = b4815
 - one lives: that case's stop hangs on the wrong constant: report to the director with the numbers; nothing moves.
 How the shielded case reaches main (director's 8:45 AM terms): issue-case-sight from main after 469's line merges, with a725ccf6, 07632133 and (proposed) b6dc421b; CI after issue-188-night-scan is in main; then cases/168-arrow-shielded on top (its own small branch from main once the sim fixes are in).
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 9:03 AM Denver, cloud): CI 468 green, READY line for wall 1
+CI request 468 = run 48990432934 on issue-case-nether-entry 3096f3dc24b43b605ede9acb53371c235c8c8e8b: success, all jobs (worlds, lint, test, walk, cases 0 to 3, ci-ok). Cases shard logs read: 395-nether-entry-b13 Stopped at 72,000 "no stage past the case's by tick 72000" (task escape), 395-nether-entry-b07 the same (task explore), both "expected Fails".
+READY line written: `2026-12-12 issue-case-nether-entry 3096f3dc24b43b605ede9acb53371c235c8c8e8b 48990432934 agents/repro-case/pr-nether-entry.md Part of #395`. pr-nether-entry.md now carries the CI run.
+Still in flight: CI 469 (issue-case-route; when it reports check its head is 486c55e4 and that the cases shards show 186-escape-noprogress, 218-rods-idle, 168-arrow-skeleton Stopped / expected Fails, then its READY line, Part of #172); probe 536 (aim 6 on wip-case-aim6). issue-case-sight waits on 469's merge. Kit case: waits on sprint 489.

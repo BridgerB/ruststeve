@@ -1,1 +1,1 @@
-#168 shielded case stops (died 69,120 vs 69,400): cases/168-arrow-shielded on issue-case-shielded b481556b, fx-combat told; aim-6 check in probe 536; issue-case-sight waits on 469; CI 468, 469 queued
+wall 1 READY (issue-case-nether-entry, CI 48990432934 green); #168 shielded case on issue-case-shielded b481556b; aim-6 check in probe 536; CI 469 queued; issue-case-sight waits on it
