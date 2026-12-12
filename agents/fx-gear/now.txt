@@ -1,1 +1,1 @@
-Nether entry (#312): remembered lava pool at any distance + no surface trip; CI and paired 8x1 (lean iron_kit typecraft) queued; lean default dc5854f8 awaits CI
+Nether entry (#312): remembered lava pool at any distance + no surface trip; unit tests green, paired 8x1 (lean iron_kit typecraft) queued; lean default READY 1245949f CI 48962071269

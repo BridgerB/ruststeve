@@ -294,3 +294,7 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Then merge the lean head into issue-fx-gear-pool (now 2bef45bc); Nether entry probe #410, races #384/#386 pending.
 - Probe #410 = run 48958081523 on issue-fx-gear-pool 2bef45bc: bow_kit 61/61, lava_hunt 6/6, **lava_known 4/4** ok: the Nether-entry unit tests pass (far pool at any distance, held target not gone, nine sources/given up/forgotten refused, surface skip under rock only). Next for the pool branch: races #384/#386 (queued), then judge; full CI only after the lean branch is green (merge it or main in first).
 - Probe #428 = run 48958266461 on lean 1245949f: world + xtask tests, 14 of 14 test binaries ok, no failure (the stage test fix holds). Only full CI #429 on 1245949f is left before the READY line.
+
+## HANDOFF (fx-gear, lean branch GREEN)
+- CI #429 = run **48962071269 green** on issue-fx-gear-lean 1245949f8216e14795298364b6d856b9dd3562bd (branch head, 0 behind main). READY line written in ready.txt; pr-lean-route.md has the "turning main green" paragraph. The director signs it off and the merger merges. If main moves and the merge is no longer clean: merge origin/main, push, re-request merge-ci, new READY line.
+- Now the Nether entry (issue-fx-gear-pool 2bef45bc, unit tests green in probe 48958081523): races #384 (before, dc5854f8) and #386 (after, 6642bdbd) queued. Judge when both report (see the earlier HANDOFF for the counts). Before its final CI: merge origin/main (after the lean branch merges) into issue-fx-gear-pool.
