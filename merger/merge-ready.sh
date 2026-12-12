@@ -45,6 +45,12 @@ git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:ref
 # Leftovers from a run cut off mid-way (Dec 11: a dirty clone blocked every pull and push all day) are committed first.
 git -C "$F" add merger >/dev/null 2>&1; git -C "$F" commit -qm "merger: leftovers" >/dev/null 2>&1
 git -C "$F" pull -q --rebase --autostash || log "fleet pull failed"
+# main's last finished CI decides whether merging goes on: red halts it until a green run (or a revert) clears it.
+mainci=$(gh api "repos/$R/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=5" --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0] | "\(.conclusion) \(.head_sha[0:8]) \(.id)"' 2>/dev/null)
+case "$mainci" in
+  failure*) [ -f "$F/merger/HALT" ] || { echo "$mainci" >"$F/merger/HALT"; log "HALT: main's CI is red ($mainci)"; echo "$(TZ=America/Denver date '+%F %R') main CI red ($mainci): merging halted" >>"$NOTES"; } ;;
+  success*) [ -f "$F/merger/HALT" ] && { rm -f "$F/merger/HALT"; log "main's CI is green again ($mainci): merging resumes"; } ;;
+esac
 ALL=$(mktemp); cat "$F/legacy/READY.txt" "$F"/agents/*/ready.txt >"$ALL" 2>/dev/null
 VER=$(mktemp); cat "$F/director/verified.txt" >"$VER" 2>/dev/null
 trap 'rm -f "$ALL" "$VER"' EXIT
@@ -77,45 +83,30 @@ while read -r day branch head ci prfile rest; do
     num=$(gh pr list -R $R --head "$branch" --state open --json number --jq '.[0].number // empty')
     log "$branch: opened PR #$num"
   fi
-  ontip=no; git -C "$REPO" merge-base --is-ancestor origin/main "origin/$branch" && ontip=yes
-  if [ "$ontip" = yes ]; then
-    state=$(gh pr view -R $R "$num" --json mergeStateStatus --jq .mergeStateStatus)
-    cires=$(gh api "repos/$R/actions/runs/$ci" --jq '"\(.head_sha[0:8]) \(.conclusion)"' 2>/dev/null)
-    pending=$(gh pr checks -R $R "$num" 2>/dev/null | awk '$2=="fail"||$2=="pending"{print $2}' | head -1)
-    if [ -n "$pending" ]; then log "$branch: PR #$num has a failing or pending check, not merging yet"; continue; fi
-    if [[ "$cires" == *success ]] && [[ "$state" == CLEAN || "$state" == HAS_HOOKS ]]; then
-      if gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
-        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; request_main_ci
-        for r in $(gh run list -R $R --workflow ci.yml --limit 8 --json databaseId,headBranch,event,status --jq ".[]|select(.status!=\"completed\" and (.headBranch==\"$branch\" and .event==\"pull_request\"))|.databaseId"); do gh run cancel -R $R "$r" >/dev/null 2>&1; done
-        git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
-      else log "$branch: merge refused (state $state)"; fi
-    else
-      log "$branch: on tip, waiting (ci $cires, state $state)"
-    fi
-  else
-    if grep -qxF "$num" "$UPDATED"; then
-      st=$(gh pr checks -R $R "$num" 2>/dev/null | awk '{print $2}' | sort -u | tr '\n' ' ')
-      # gh pr checks shows only the PR-event runs, which skip now; the scheduler's dispatched CI on the
-      # head sha is what counts (Dec 11: 4 green PRs read as "skipping" all evening).
-      hsha=$(git -C "$REPO" rev-parse "origin/$branch")
-      dsp=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$hsha&per_page=20" --jq '[.workflow_runs[] | select(.event == "workflow_dispatch") | (.conclusion // "pending")] | if index("success") then "pass" elif index("pending") then "pending" elif index("failure") then "fail" else "" end' 2>/dev/null)
-      [ -n "$dsp" ] && st="$dsp"
-      log "$branch: behind main after update, checks: $st"
-      # No checks on the updated head: branch pushes no longer start CI, so ask the scheduler.
-      if ! echo "$st" | grep -qE "pass|pending|fail"; then request_ci "$branch"; fi
-      if echo "$st" | grep -q 'pass' && ! echo "$st" | grep -qE 'pending|fail' && gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
-        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"; request_main_ci
-      fi
-    else
-      if git -C "$REPO" merge-tree --write-tree origin/main "origin/$branch" >/dev/null 2>&1; then
-        gh api -X PUT "repos/$R/pulls/$num/update-branch" >/dev/null 2>>"$LOG" && echo "$num" >>"$UPDATED" && log "$branch: behind main, update-branch on PR #$num" \
-          && sleep 5 && request_ci "$branch"
-      else
-        log "$branch: CONFLICTS with main; the agent must merge main"; echo "$(TZ=America/Denver date '+%F %R') $branch conflicts with main: merge main, push, new READY line" >>"$NOTES"
-      fi
-    fi
+  # Merge on green (Dec 12): CI green on the PR's head and a clean merge with main are enough. No update-branch
+  # and no second CI: chasing main's tip cost 2 to 3 CI runs and hours a PR. main's own CI is the backstop.
+  if [ -f "$F/merger/HALT" ]; then log "$branch: not merging, main's CI is red (merger/HALT)"; continue; fi
+  if ! git -C "$REPO" merge-tree --write-tree origin/main "origin/$branch" >/dev/null 2>&1; then
+    log "$branch: CONFLICTS with main; the agent must merge main"
+    grep -qF "$branch conflicts with main" "$NOTES" || echo "$(TZ=America/Denver date '+%F %R') $branch conflicts with main: merge main, push, new READY line" >>"$NOTES"
+    continue
   fi
+  hsha=$(git -C "$REPO" rev-parse "origin/$branch")
+  dsp=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$hsha&per_page=20" --jq '[.workflow_runs[] | (.conclusion // "pending")] | if index("success") then "pass" elif index("pending") then "pending" elif index("failure") then "fail" else "none" end' 2>/dev/null)
+  case "$dsp" in
+    pass)
+      if gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
+        log "$branch: MERGED PR #$num (green on ${hsha:0:8})"; echo "$key" >>"$DONE"; merged_any=1
+        git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
+      else log "$branch: merge refused on PR #$num"; fi ;;
+    pending) log "$branch: CI running on ${hsha:0:8}" ;;
+    fail)
+      log "$branch: CI FAILED on ${hsha:0:8}; the agent must fix it"
+      grep -qF "$branch CI failed on ${hsha:0:8}" "$NOTES" || echo "$(TZ=America/Denver date '+%F %R') $branch CI failed on ${hsha:0:8}: fix, push, new READY line" >>"$NOTES" ;;
+    *) request_ci "$branch"; log "$branch: no CI on ${hsha:0:8}, requested" ;;
+  esac
 done < <(awk '{for(i=1;i<=NF;i++) if($i ~ /^(issue|fix)-/){s="d"; for(j=i;j<=NF;j++) s=s" "$j; print s; next}}' "$ALL")
+[ "${merged_any:-0}" = 1 ] && request_main_ci
 # Publish the merged list and notes on the fleet branch.
 tail -n 400 "$LOG" >"$LOG.t" && mv "$LOG.t" "$LOG"
 if [ -n "$(git -C "$F" status --porcelain merger)" ]; then
