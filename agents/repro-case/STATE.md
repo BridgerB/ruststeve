@@ -396,7 +396,7 @@ New item: make #167, #186, #168 exact cases replay their stops, in that order; t
 Director 10:50 PM: #188-stairs parity gap is mine, biggest first. In flight: request #357 (probe.yml on issue-188-stairs 3761ca0c: `replay parity lane/rs-l00-b08.rsr --case cases/188-stairs --at 43000,44000,44300 --show` -> probe-out/parity188.txt; lane from race 48700650329 artifact race-48700650329-lane-0; if the recording filename differs, probe-out/ls.txt lists lane/). Read first divergence (late mobs vs stairs site), write ask.txt "parity gap: ..." line / fix. Also in flight: request #351 (wip-case-3stops: cases 167/186/168 exact cases; read probe-out/cases.txt, tell fx-ready/fx-stall/fx-combat when each replays). Gravel suffocation bot fix goes to fx-stall (director).
 
 ## CASES READY (the push, Dec 12): fixers read here
-k of n (Dec 12 11:08 AM, main 09a986f9; counted by issues): open bot-failure issues with a case on main that stops as its bot did: 4 (#188, #395, #186, #218) of 116 open. #168 comes back when the new cut (rs-l03-b06 55,200) replaces the stale cases/168-arrow-skeleton on main (issue-case-arrow-recut b0c89d08, CI request 564; it dies 1,240 ticks late on main, said in its PR file). On a branch: cases/168-arrow-shielded (issue-case-sight b42f9d59).
+k of n (Dec 12 11:05 AM, main 09a986f9; counted by issues): open bot-failure issues with a case on main that stops as its bot did: 4 (#188, #395, #186, #218) of 116 open. #168 comes back when the new cut (rs-l03-b06 55,200) replaces the stale cases/168-arrow-skeleton on main (issue-case-arrow-recut b0c89d08, CI request 564; it dies 1,240 ticks late on main, said in its PR file). On a branch: cases/168-arrow-shielded (issue-case-sight b42f9d59).
 READY to use from branches (not merged yet: CI 468 and 469 are queued). Wall (1): `git fetch origin issue-case-nether-entry` (3096f3dc), `cases/395-nether-entry-b07` and `cases/395-nether-entry-b13`, no code needed. Walls (2), (3), (4): `git fetch origin issue-case-route` (486c55e4), `cases/186-escape-noprogress`, `cases/168-arrow-skeleton`, `cases/218-rods-idle`. 186 and 218 NEED that branch's code (the case's `route = "current"` line holds the sim bot to the armour route its bot ran; without it main's lean plan runs and the case passes); 168 is a lean bot with no route line, run with that branch's kept hits. Merge issue-case-route into your fix branch. Run one with `CASE=<name> cargo test -p bot --test cases -- --nocapture` in a probe; flip status to passes in the fixing PR.
 | wall | case | source | state |
 |---|---|---|---|
@@ -778,7 +778,7 @@ First item, ahead of issue-case-sight's CI: swap the stale cases/168-arrow-skele
 If neither dies: say so to the director with both ledgers; do not mark anything "passes".
 Main's CI 548 stays queued; red only in cases on 168-arrow-skeleton is expected until the swap lands.
 
-## HANDOFF (Dec 12 11:08 AM Denver, cloud): probes 560/561 read; swap branch issue-case-arrow-recut pushed, CI 564 asked
+## HANDOFF (Dec 12 11:05 AM Denver, cloud): probes 560/561 read; swap branch issue-case-arrow-recut pushed, CI 564 asked
 Probe 560 (run 49005233771, main 09a986f9) and 561 (run 49005241564, issue-case-sight b42f9d59) give the same three lines:
 - cases/168-arrow-skeleton (old, rs-l03-b04 49,200): Passed 56,520 on plain main too. Confirmed stale on main; CI 548 will be red in cases for it.
 - rs-l03-b06 cut 55,200: Stopped died 56,780 (walk-to-log), 1,240 ticks after the recorded 55,540. Shot from 55,450 (7.0), 4.0 at 55,519, 1.0 by 55,960, then alive on 1.0 for 820 ticks.
