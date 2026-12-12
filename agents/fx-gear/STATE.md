@@ -284,3 +284,11 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - On #421 green (on the branch head): READY line `2026-12-12 issue-fx-gear-lean <full head sha> <run id> agents/fx-gear/pr-lean-route.md Part of #312`, push fleet at once. On red: ask.txt gets the exact jobs and tests.
 - Then the Nether entry: merge the lean head into issue-fx-gear-pool; probe #410, races #384/#386.
 - #395 reported cancelled (expected). At that time: #421 queued at place 2 (runs lean head f9c8801f), repro-case's probe 422 at place 3, not reported, so 342-stairs-underground's status is untouched. Pool branch now 2bef45bc (lean f9c8801f merged in); #410, #384, #386 queued.
+
+## HANDOFF (fx-gear, after CI #421 = 48954629704 red on f9c8801f)
+- Only failure: world::stages ready_needs_the_kit_the_stock_and_the_open_sky (stages.rs:199). Everything else green: lint, walk, worlds, cases 0-3; 2081/2082 run tests passed; 28 never ran (fail-fast).
+- Fixed 1245949f (full sha 1245949f8216e14795298364b6d856b9dd3562bd): the test's kit holds an iron pickaxe; expects Stage::Gear held, Ready not held, stage_reached IronKit. Main merged (up to date). Pushed.
+- In flight: probe **#428** (`cargo test -p world -p xtask --no-fail-fast`, the tests that never ran) and full CI **#429**, both on 1245949f.
+- On #429 green: ready.txt = `2026-12-12 issue-fx-gear-lean 1245949f8216e14795298364b6d856b9dd3562bd <run id> agents/fx-gear/pr-lean-route.md Part of #312`; push fleet at once.
+- On red (or #428 lists a failure): fix on the branch, push, re-request merge-ci; ask.txt gets the exact tests.
+- Then merge the lean head into issue-fx-gear-pool (now 2bef45bc); Nether entry probe #410, races #384/#386 pending.
