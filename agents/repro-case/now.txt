@@ -1,1 +1,1 @@
-#168: CI 604 first in queue (issue-case-arrow-bamboo de377be3); skeleton-timing fix on wip c98109fc proven in probe 615 (rs-l04-b02 now dies 40 after its bot, stairs 40, l05-b09 360); probe 618 asked for rs-l07-b07 and rs-l05-b04
+#168: CI 604 first in queue (issue-case-arrow-bamboo de377be3); timing fix on wip proven (ask 3:22 PM open); rs-l07-b07 gap = second arrow of 29,240 missing in the sim, rs-l05-b04 = bot elsewhere before any arrow; probe 620 asked
