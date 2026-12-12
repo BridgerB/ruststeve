@@ -373,6 +373,29 @@ fn a_throw_click_drops_one_or_the_stack_along_the_look() {
     assert_eq!(counts, [1, 4]);
 }
 
+/// A case's recorded drop (`Survival::recorded_drops`): the log broken at (1, 64, 0) drops its
+/// item where the recording saw it stand and with its velocity, not where the sim's own seed
+/// spreads it; a drop recorded for another cell is left for that cell.
+#[test]
+fn a_recorded_drop_places_the_item_where_the_server_put_it() {
+    let (mut sim, _) = joined();
+    sim.survival
+        .recorded_drops
+        .push_back(([5, 64, 5], [5.9, 64.2, 5.9], [0.0; 3]));
+    sim.survival
+        .recorded_drops
+        .push_back(([1, 64, 0], [1.31, 64.2, 0.62], [0.01, 0.2, -0.02]));
+    dig(&mut sim, 0, 1);
+    for _ in 0..41 {
+        tick(&mut sim);
+    }
+    assert!(broken(&dig(&mut sim, 2, 2)));
+    let item = sim.survival.items.values().next().copied().unwrap();
+    assert_eq!(item.pos, [1.31, 64.2, 0.62]);
+    assert_eq!(item.velocity, [0.01, 0.2, -0.02]);
+    assert_eq!(sim.survival.recorded_drops.len(), 1);
+}
+
 /// `InventoryMenu.quickMoveStack`: a shift-click on a piece of armour in the inventory puts it
 /// on when its slot is empty (the bot's "put on the armour"), and a second helmet is moved
 /// along the inventory as any item is. Without it the sim left the armour held, not worn.
@@ -399,4 +422,26 @@ fn a_shift_click_puts_the_armour_on_its_own_slot() {
         .unwrap();
     click(&mut sim, i16::try_from(again).unwrap(), 0, 1);
     assert_eq!(stack(&sim, 5), Some((ItemKind::IronHelmet, 1)));
+}
+
+/// The use that breaks a tool still harvests (`ServerPlayerGameMode.destroyBlock` decides the
+/// drops from the stack as it was before `mineBlock` wears it): stone dug with a stone pickaxe
+/// on its last point drops cobblestone, and the pickaxe is gone.
+#[test]
+fn the_use_that_breaks_the_pickaxe_still_drops_the_block() {
+    let (mut sim, _) = joined();
+    let stone = BlockKind::Stone.info().unwrap().default_state;
+    sim.setblock((1, 64, 0), stone).unwrap();
+    sim.survival.slots[36] = Some((ItemKind::StonePickaxe, 1));
+    sim.survival.held = 0;
+    let max = data::generated::item_props::max_damage(ItemKind::StonePickaxe);
+    sim.survival.life.tool_wear.insert(36, max - 1);
+    dig(&mut sim, 0, 1);
+    for _ in 0..41 {
+        tick(&mut sim);
+    }
+    assert!(broken(&dig(&mut sim, 2, 2)));
+    assert_eq!(sim.survival.slots[36], None, "the pickaxe broke");
+    let item = sim.survival.items.values().next().copied().unwrap();
+    assert_eq!(item.stack.0, ItemKind::Cobblestone);
 }
