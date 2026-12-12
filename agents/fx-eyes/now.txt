@@ -1,1 +1,1 @@
-stronghold + End entry: issue-fx-eyes-search 01421277 pushed, sim test passes (probe 559: room at 2,316, surface at 3,390; main: 0 bricks); CI 538 queued on it; READY question in ask.txt; races wait
+stronghold + End entry: issue-fx-eyes-search 01421277 (sim test passes), CI 538 queued on it; probe 562 tries a grate across the corridor in the sim; READY question in ask.txt; races wait
