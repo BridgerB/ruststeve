@@ -16,6 +16,18 @@ Tests: `crates/plan/tests/lava_known.rs` (a pool seen 296 blocks off: outside th
 
 **Risks.** A bot that skips the surface enters the Nether with the food and logs it holds, not the reserve: deaths and starving after the portal are counted in the judge. A pool seen far away is walked or dug toward through the caves the bot came by; the hunt's stalls give a target up as before.
 
-**Unverified.** Not raced yet. How many kit holders have a pool of ten on record when the kit is made is the first number the judge gives (the note's count).
+**Judged, and not proven: the new paths did not fire (Dec 12).** One pair on the lean `iron_kit` snapshot of race 48720736143 lane 0 (typecraft; one world), exact resume with the snapshot's memory trusted, 8 lanes x 1 bot, cap 72,000 server ticks from the resume: before = run 48998613657 (dc5854f8, the lean default alone), after = run 49007488560 (6642bdbd).
 
-**Judge.** Lean `iron_kit` snapshots of 48720736143 and 48752283833, 8 x 1, before (the lean default alone) against after: bots in the Nether, kit-to-Nether ticks, "surface trip skipped" and "lava target" counts, deaths before and after the portal.
+| 8 bots an arm | before | after |
+|---|---|---|
+| in the Nether | 5 | 3 |
+| kit-to-Nether ticks (those that entered) | 24,200 to 55,220, median 47,940 | 31,600, 34,820, 48,260 |
+| cast tasks begun | 7 | 5 |
+| "surface trip skipped" notes | 0 | 0 |
+| hunt targets beyond 160 blocks | 0 | 0 |
+| stairs-up-to-the-surface tasks begun | 63 | 80 |
+| bots that stocked again on the surface | 8 | 6 |
+
+The after arm's three "lava target" notes were 61 to 93 blocks from the feet, inside the old far radius, and its one "a pool of ten at" leg likewise: the any-distance pool and the surface skip fired 0 times in 8 bots. So this bot, at its kit, holds no pool of ten on record: the caving for iron on this world passed no such pool, and the wall's premise does not hold here. The arms differ (5 against 3) with the fix never running, which is the spread of 8 live bots, not the fix. By the rule (no count, or a worse outcome: not shipped) wall 1's fix is not READY; the branch `issue-fx-gear-pool` stays unmerged.
+
+What the after arm does show about the wall: every bot spends 10,360 to 15,700 ticks (median about 13,000) between the kit and the end of its surface stocking, and then, of the five that never entered, four never begin a cast in the 50,000 ticks left: their task ticks after the kit are spread over own stairs down (9.6%), tunnels (8.4%), stairs up toward logs (5.6%), explore (4.9%), the iron search's strip (4.2%) and smelting more iron, none above 10%.
