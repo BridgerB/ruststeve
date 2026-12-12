@@ -429,3 +429,23 @@ FIX arm 48913532403 (c09304d9, wip-fxl-356-futile): 7/8 DEAD (onFire blaze 5, fi
 
 ## HANDOFF (fx-late, Dec 12, cloud) #225 pearls_6 dig (director Dec 11 7:45 PM / 'take #225 then #359')
 #277/#356 parked. #225 body has no prewall case, so BEFORE arm = body's reproduce command on main: req 356 (race.yml main, wreck-treasure, 8x1, snapshot-forest of 48481289227 lane 4, cap 184960, minutes 175), queued position 32. Next: count NoProgress dig stops k/8, read ledger of a stopped lane for the cause, cut exact case, fix + unit test, FIX arm. Then #359 (exact case tarball case-rs-l00-b13-48433277383 in the issue body; replay in sim first).
+
+## Dec 12 push (director 12:30 AM): 12 ENDER PEARLS, step (1) the hunt-tick split
+Source: main arm 48533817814 (ebdcb1ef = main + wait-why note, 16 lanes x 1, jungle forest snapshot race-48052176584 lane 0, cap 89760): 67 kills / 1,156,240 hunt ticks = 0.579 per 10k; 134 provokes, 69 angers. Script agents/fx-late/split.ts (`node split.ts <dir> <lanes>`; a state machine over the ledger's row notes, hunt = first "burrow built" to the end).
+
+| what the bot was doing | ticks | share |
+|---|---|---|
+| waiting, no calm ticking enderman known | 128,020 | 11.1% |
+| waiting, a calm ticking enderman near, NOT provoked | 754,080 | 65.2% |
+| - no line of sight from M or O | 455,080 | 39.4% |
+| - beyond provoke range (36) | 189,200 | 16.4% |
+| - too near, held in B (calm one within 8 of O) | 52,680 | 4.6% |
+| - in line, not yet provoked | 45,520 | 3.9% |
+| - skipped after its tries | 11,600 | 1.0% |
+| provoking (the stare) | 4,520 | 0.4% |
+| provoked, no blow yet | 34,560 | 3.0% |
+| fighting (first blow to the kill) | 7,940 | 0.7% |
+| moving the burrow (reclaim, walk, build 39 blocks) | 222,400 | 19.2% |
+| collect, eat, escape, dig, other | 4,720 | 0.4% |
+
+Read: a kill costs 119 ticks of fighting and 516 ticks of anger before the first blow; the bot is busy with an enderman 4.1% of the hunt. 65% of the hunt it stands in the burrow with a calm ticking enderman near that the mouth cannot see or reach, and 19% it moves a 39-block burrow. At 635 ticks a kill, a bot that always had a target would make ~15 kills per 10k; the target of 1.5 needs a target 10% of the time. So the active hunt: go to the enderman, stare from where it is seen, fight from a 3-block perch.
