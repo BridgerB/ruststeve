@@ -6176,18 +6176,36 @@ impl Plan {
             // climb to the surface first. 98 of 112 lean bots of race 48720736143 held the kit
             // and 88 never entered the Nether: the climb, the stocking and the blind stairs back
             // down to the lava sea took the rest of the race.
-            if let Some(pool) = surface_skip(w, &self.given_up_sites) {
+            // Wall 2 (the pair 48998613657 / 49007488560: no bot held a pool of ten at its kit, and
+            // every bot spent 10,360 to 15,700 ticks on the climb and the stocking): with no pool
+            // on record the kit made under rock still goes down from where it stands, by the
+            // hunt's own stairs. Not under the bot's own hut or night shelter: there the feet
+            // are at the surface (wall 11, ready-night wall 1).
+            let pool = surface_skip(w, &self.given_up_sites);
+            let deep = pool.is_none()
+                && deep_under_rock(w)
+                && self.hut_blocks == 0
+                && !self.night_shelter_held(w, tick);
+            if pool.is_some() || deep {
                 self.readied = true;
                 let feet = w.body.map(|b| path::feet_cell(b.pos));
-                self.note(
-                    tick,
-                    "surface trip skipped: a lava pool is remembered".to_owned(),
-                    format!(
-                        "the kit is made under rock at {feet:?} and a pool of a frame's sources was seen at {pool:?}: straight to it, {logs} logs and {food} food points held"
+                let (what, why) = match pool {
+                    Some(pool) => (
+                        "surface trip skipped: a lava pool is remembered",
+                        format!(
+                            "the kit is made under rock at {feet:?} and a pool of a frame's sources was seen at {pool:?}: straight to it, {logs} logs and {food} food points held"
+                        ),
                     ),
-                );
+                    None => (
+                        "surface trip skipped: the kit is made under rock",
+                        format!(
+                            "at {feet:?}, no lava pool on record: down from here by the hunt's own stairs, {logs} logs and {food} food points held"
+                        ),
+                    ),
+                };
+                self.note(tick, what.to_owned(), why);
                 // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
-                self.bow_kit_close(w, tick, "a lava pool remembered: no surface trip");
+                self.bow_kit_close(w, tick, "the kit made under rock: no surface trip");
                 // <<< 76
                 return Flow::On;
             }
@@ -10488,14 +10506,45 @@ pub fn kit_made(w: &World) -> bool {
 /// a pool of a frame's sources on record, the nearest at any distance. Under the open sky the
 /// stocking goes on as before.
 pub fn surface_skip(w: &World, given_up: &[Cell]) -> Option<Cell> {
-    let overworld = w
-        .dimension
-        .as_ref()
-        .is_some_and(|d| d.name == "minecraft:overworld");
-    if !overworld || world::stage::open_sky(w) {
+    if !under_rock(w) {
         return None;
     }
     cast::known_pool(w, given_up, -1.0)
+}
+
+/// Whether the feet are in the overworld with no open sky over them (`world::stage::open_sky`).
+pub fn under_rock(w: &World) -> bool {
+    w.dimension
+        .as_ref()
+        .is_some_and(|d| d.name == "minecraft:overworld")
+        && !world::stage::open_sky(w)
+}
+
+/// Cells over the head looked at for a cave's roof (`deep_under_rock`).
+const ROOF_LOOK: i32 = 24;
+/// Full blocks among them that make the roof a cave's: a hut's roof, a ledge or a tree's leaves
+/// are one or two cells, and a roof that thin is climbed out of as before (wall 11).
+const DEEP_ROOF: usize = 8;
+
+/// Whether the feet are under a cave's rock, not a thin roof: in the overworld, no open sky, and
+/// `DEEP_ROOF` full blocks seen in the `ROOF_LOOK` cells over the head. Cells not loaded count
+/// for nothing, so with no terrain seen the answer is no.
+pub fn deep_under_rock(w: &World) -> bool {
+    let Some(body) = w.body else {
+        return false;
+    };
+    if !under_rock(w) {
+        return false;
+    }
+    let (x, y, z) = path::feet_cell(body.pos);
+    (y + 2..y + 2 + ROOF_LOOK)
+        .filter(|yy| {
+            w.block_at(world::BlockPos::new(x, *yy, z))
+                .and_then(data::generated::shapes::collision)
+                == Some(data::types::Collision::Full)
+        })
+        .count()
+        >= DEEP_ROOF
 }
 
 pub fn geared(w: &World) -> bool {
