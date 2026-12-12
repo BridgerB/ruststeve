@@ -541,6 +541,10 @@ fn after_the_kit_a_cobweb_on_the_way_down_is_cut_before_the_nether() {
 #[test]
 fn the_clean_flow_runs_the_kit_on_a_ready_world() {
     let mut w = ready_world();
+    // The lean route's gear gate (config/route.toml): without the iron pickaxe the lean planner
+    // works the gear-lean row before the clean flow's kit. In this test only: the other tests'
+    // weapon and swing counts read the world's pickaxes.
+    w.inventory.slots.insert(42, (ItemKind::IronPickaxe, 1));
     add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
     let mut p = Plan::with_table(Aim::Race, table());
     for _ in 0..5 {
