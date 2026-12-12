@@ -1,1 +1,1 @@
-#186 escape (probe 347) + gravel-column stairs bug (case 172-water-ladder, needs issue-case-suffocate)
+#186 no progress in escape: cause read from rs-l04-b09 ledger, why probe 363 + BEFORE race 368 queued
