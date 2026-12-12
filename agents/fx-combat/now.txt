@@ -1,1 +1,1 @@
-#168 line break: cases/168-arrow-skeleton now gets past on issue-168-line 847560bb (probe 48985457510); docs + brain written; CI #520 and the one pair (#521 before, #522 after, exact prewall rs-l03-b04 8x1) queued; kit-only shield sprint #489 and CI #466 queued
+#168: line break case passes (issue-168-line 847560bb), pair #521/#522 and CI #520 queued; shield CI #466 red on one test of mine (scoop_climb kit, fixed db352559), full-test probe #533 queued; kit-only sprint #489 queued
