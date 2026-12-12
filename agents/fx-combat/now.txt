@@ -1,1 +1,1 @@
-#168 line break NOT READY: pair read (before 0/8 dead, after 2/8 by drowned tridents; 0 arrows and 0 firings in both arms). issue-168-line 98bb7e39 = main merged + docs (pair reading, shield tried and dropped); probe #587 queued; waiting for repro-case's new #168 case
+#168: line break NOT READY (pair judged nothing; judge race named: rs-l03-b06 prewall, after cases/168-arrow-stairs is in main). Now the shielded bot's wall: issue-168-unseen 31de47b7 (diagnostic note), probe #591 on the shielded case queued; probe #587 (line branch, merged head) queued
