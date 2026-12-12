@@ -1214,8 +1214,8 @@ pub struct Plan {
     #[serde(default)]
     pub drop_climbed: Vec<Cell>,
     /// fx-ready (#342 lane 7, ready-wood.md wall 6): after the climb out of a pocket boxed over
-    /// a drop, where it was boxed, the climb's heading, and the level legs still owed before the
-    /// own stairs go down again (`DROP_AWAY_LEGS`).
+    /// a drop, where it was boxed, the climb's heading, and the hops left of the walk back up the
+    /// own stairs before the descent begins elsewhere (`DROP_BACK_HOPS`).
     #[serde(default)]
     pub drop_away: Option<(Cell, (i32, i32), u8)>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
@@ -7634,7 +7634,7 @@ impl Plan {
                 if self.drop_climbed.len() > UNSEEN_KEPT {
                     self.drop_climbed.remove(0);
                 }
-                self.drop_away = Some((feet, dir, DROP_AWAY_LEGS));
+                self.drop_away = Some((feet, dir, DROP_BACK_HOPS));
                 self.note(
                     tick,
                     format!("stairs down boxed over a drop: stairs up from {feet:?}"),
@@ -8484,27 +8484,51 @@ impl Plan {
                 .is_some_and(|d| d.name == "minecraft:overworld");
             // fx-ready (#342 lane 7, ready-wood.md wall 6): climbed out of a pocket boxed over a
             // drop. The own stairs spiral down in place, so the next leg from the climb's top led
-            // straight back into the pocket (case 342-stairs-lane7: up from (215, 42, -31) to
-            // (216, 48, -32), leg 37 back down to (215, 42, -31) in 80 ticks, boxed for good). A
-            // level tunnel away along the climb's heading first, then the legs go down over other
-            // ground.
-            if let Some((from, dir, legs)) = self.drop_away.take()
+            // straight back into the pocket (case 342-stairs-lane7, probe 48952092736: up from
+            // (215, 42, -31) to (216, 48, -32), leg 37 back down in 80 ticks, boxed for good), and
+            // a level tunnel from the top has no floor either (probe 48954089953: the climb's own
+            // laid blocks stand in the cave's air). The pocket is a place: back up the own stairs
+            // to where the descent began, a hop at a time, then a walk elsewhere under the sky,
+            // and the descent begins again from there.
+            if let Some((from, dir, hops)) = self.drop_away.take()
                 && overworld
-                && feet != from
-                && legs > 0
             {
-                if legs > 1 {
-                    self.drop_away = Some((from, dir, legs - 1));
+                let top = self
+                    .reserve
+                    .own_top
+                    .filter(|t| *t != feet && !self.refused_now(*t, tick));
+                if let Some(top) = top.filter(|_| hops > 0 && !world::stage::open_sky(w)) {
+                    let mut walk = Walk::new(top, Goal::Block { pos: top }, Arrive::Goal, tick);
+                    if walk.route_now(w, tick) {
+                        self.drop_away = Some((from, dir, hops - 1));
+                        self.own_from = None;
+                        self.walks += 1;
+                        self.note(
+                            tick,
+                            format!("boxed over a drop: back up the own stairs to {top:?}"),
+                            format!(
+                                "boxed at {from:?}, the feet at {feet:?}: no way down from this pocket ({hops} of {DROP_BACK_HOPS} hops left)"
+                            ),
+                        );
+                        return Task::Explore(walk);
+                    }
+                    self.refuse(top, tick);
                 }
-                self.own_from = None;
-                self.note(
-                    tick,
-                    format!("boxed over a drop: level away from {from:?}"),
-                    format!(
-                        "climbed to {feet:?}: a level tunnel along {dir:?} before the own stairs go down again ({legs} of {DROP_AWAY_LEGS} legs left)"
-                    ),
-                );
-                return Task::Stairs(Box::new(Stairs::level(dir, tick)));
+                if let Some(t) =
+                    self.explore_walk(w, tick, "relocate: the descent ended over a cave")
+                {
+                    self.own_from = None;
+                    self.reserve.own_top = None;
+                    self.note(
+                        tick,
+                        format!("boxed over a drop: the descent begins elsewhere, not at {from:?}"),
+                        format!(
+                            "the feet at {feet:?}, under the open sky {}: a walk off, then the own stairs from there",
+                            world::stage::open_sky(w)
+                        ),
+                    );
+                    return t;
+                }
             }
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
@@ -9791,11 +9815,11 @@ const OWN_LEGS_STUCK: u32 = 2;
 /// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
 /// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
 const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
-/// fx-ready (#342 lane 7, ready-wood.md wall 6): level legs tunnelled away after a climb out of a
-/// pocket boxed over a drop, before the own stairs go down again. Two legs of `STAIR_DEPTH` are
-/// 12 blocks: the pocket in case 342-stairs-lane7 was boxed from cells 5 blocks apart
-/// ((215, 42, -31) and (216, 46, -30)), and one leg of 6 would end over its edge.
-const DROP_AWAY_LEGS: u8 = 2;
+/// fx-ready (#342 lane 7, ready-wood.md wall 6): walks back up the own stairs after a climb out of
+/// a pocket boxed over a drop (a partial route's end is a hop). Case 342-stairs-lane7 was boxed 36
+/// legs of 6 stairs under where its descent began, about 220 cells of staircase: twelve hops of a
+/// route's reach cover it, and a route that is not found ends the walk at once.
+const DROP_BACK_HOPS: u8 = 12;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
