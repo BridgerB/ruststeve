@@ -1,1 +1,1 @@
-CI speed: ci-skip a58ac242 waits on CI #503 (place 3); READY the turn it is green
+ci-skip READY (a58ac242, CI 49007692976); CI under 20 now waits only on case 188-table-dig (43 min alone, fx-ready)

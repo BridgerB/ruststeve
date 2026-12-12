@@ -12,4 +12,8 @@ Before (CI 48931689971, same fleet load): test 34 min, cases(0) 31, walk 23, wor
 
 After, first run of the split (CI 48944096625 on 1b7b4727, four case shards, whole run 15 minutes, RED only on main's failures of that night): test partitions 12, 8 (cut short by fail-fast) and 12 min (the one that ran in full), cases(0) 13 (188-table-dig alone 745 s, 172-water-ladder 129 s, side by side), cases(1-3) 2 to 9, walk 11 and 11, worlds 9, lint 2.
 
-EVIDENCE PENDING: a green run of this head, a58ac242 (CI request #503): its minutes with two case shards and the 8-runner peak, and 188-table-dig's seconds.
+After, this head (CI 49007692976 on a58ac242, GREEN, a full fleet so jobs waited for runners): lint 1 min, test partitions 11, 11 and 7, worlds 7, walk 10 and 12, cases(1) 3 (four cases, 45 to 157 s each), cases(0) 44. Every job but one is under 13 minutes.
+
+Not under 20 minutes yet, and why: the whole run took 54 minutes because of one case. In cases(0) the five cases ran side by side: 172-water-ladder 203 s, 173-water-pocket 136 s, 342-stairs-underground 273 s, 343-idle-boxed-falling 237 s, and 188-table-dig 2,599 s (43 minutes for 14,599 ticks, about 6 ticks a second where the others run 40 to 200). On main the same case took 37 minutes (CI 48962071269). The 75-minute timeout is what kept this run green; at 50 it had 6 minutes to spare. With 188-table-dig as fast as the other cases the run is about 13 minutes of jobs. That is the case's own slowness (fx-ready has the question), not something the workflow can shard away.
+
+Unverified: the 8-runner peak under a free fleet (this run never had 8 runners at once).
