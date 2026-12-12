@@ -839,3 +839,10 @@ All five on main (inaccuracy 10, flat base damage 2), the parity-gap lines the d
 - parity gap: #168 168-arrow-rs-l05-b09-32400 diverges before tick 33,400: the sim's bot is not where its bot was shot (first fire 33,640, one arrow, lives).
 - parity gap: #168 168-arrow-rs-l05-b04-61200 diverges before tick 62,340: the sim's bot keeps 16 health or more through the fight that took its bot's nine hits.
 Nearest: rs-l04-b02 12,000 (same skeleton, same 120 ticks, left on 4.0). By the director's 11:50 AM term it goes onto the aim branch; whether the jar's damage brings it (and the b06 cut) to the tick is what probes 572 and 573 answer. No branch from main is cut for a case that does not stop at its tick.
+
+## HANDOFF (Dec 12 11:56 AM Denver, cloud): jar probe 574 read: both helpers are as the throwaway branch has them
+Probe 574 = run 49012274008 (main, server=true; javap of the 26.1.2 inner jar):
+- `RandomSource.triangle(double mode, double deviation)`, bytecode 0 to 17: `mode + deviation * (nextDouble() - nextDouble())`.
+- `BowItem.getPowerForTime(int t)`, bytecode 0 to 26: `f = t / 20.0f; f = (f*f + f*2) / 3.0f; min(f, 1)`: 1.0 at the goal's 20 ticks of draw (`RangedBowAttackGoal` bytecode 441 to 473 passes `getTicksUsingItem()`).
+- `AbstractArrow.onHitEntity`, bytecode 14 to 110: `velocity.length()` times `baseDamage` (through `EnchantmentHelper.modifyDamage` when the weapon is enchanted), `Mth.clamp(.., 0, 2147483647)`, `Mth.ceil`.
+With the 8:51 AM read (inaccuracy `14 - id * 4`, `Projectile.getMovementToShoot`: triangle(0, 0.0172275 x inaccuracy) per axis) and the 11:48 AM read (`setBaseDamageFromMob`), every number in wip-case-arrowdmg's commit 241cb431 now has its class and bytecode lines. Still waiting: probes 572, 573 (do the cuts die at their ticks with it).
