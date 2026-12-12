@@ -13,6 +13,8 @@ sourceRefs:
   - "ruststeve:crates/plan/tests/route.rs#fn the_lean_route_is_the_default() {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
+  - "[[goal-table-and-needs]]"
+  - "[[portal-cast]]"
 ---
 
 # The route switch (lean gate)

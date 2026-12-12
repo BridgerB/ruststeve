@@ -29,6 +29,11 @@ use crate::{Plan, Task};
 /// docs/problems/nether-tunnel.md); 40 leaves a floor at 39, two blocks over the highest magma
 /// seen there.
 pub const SAFE_Y: i32 = 40;
+/// The lowest feet height a Nether tunnel enters from above: the lava sea fills to y 31, so feet at
+/// 33 stand over the floor block at 32. A stair down past it comes out in a lava lake the bot has
+/// not seen (no X-ray: #312's lane 1 of race 48608062956 cut stairs down from y 41 to the door at
+/// (-279, 31, 41) and burned from 20 to 1.5; the `SAFE_Y` cost is a price, not a wall).
+pub const LAVA_FLOOR_Y: i32 = 33;
 /// The extra cost of a step under `SAFE_Y`: four stairs up (4 each) are repaid within three
 /// steps, so any route longer than that climbs first.
 pub const LOW_COST: u32 = 6;
@@ -340,6 +345,8 @@ pub struct Route {
     pub expanded: u32,
     /// Stairs down the search did not take inside a fortress's footprint (`route_keeping`).
     pub down_refused: u32,
+    /// Steps down into the lava sea's depth (`LAVA_FLOOR_Y`) the search did not take.
+    pub lava_refused: u32,
 }
 
 /// Rock within this many steps of a cell found bad is suspect, and a step into it costs
@@ -428,6 +435,11 @@ pub fn route_keeping(
 ) -> Option<Route> {
     let footprint = limits.footprint;
     let mut down_refused = 0;
+    let mut lava_refused = 0;
+    let nether = w
+        .dimension
+        .as_ref()
+        .is_some_and(|d| d.name == "minecraft:the_nether");
     let target = *goals.first()?;
     // The box: the feet and the target with a margin, the target pulled in when it is far.
     let pull = |f: i32, t: i32| f + (t - f).clamp(-(MAX_SPAN - 2 * MARGIN), MAX_SPAN - 2 * MARGIN);
@@ -508,6 +520,10 @@ pub fn route_keeping(
                     down_refused += 1;
                     continue;
                 }
+                if nether && to.1 < LAVA_FLOOR_Y && c.1 >= LAVA_FLOOR_Y {
+                    lava_refused += 1;
+                    continue;
+                }
                 let Some((cells, floor)) = opened(c, to) else {
                     continue;
                 };
@@ -566,6 +582,7 @@ pub fn route_keeping(
         found,
         expanded,
         down_refused,
+        lava_refused,
     })
 }
 
@@ -1051,13 +1068,21 @@ impl Plan {
                         },
                         r.expanded,
                         self.travel.blocked.len(),
-                        if r.down_refused > 0 {
-                            format!(
-                                "; {} stairs down refused in the fortress footprint",
-                                r.down_refused
-                            )
-                        } else {
-                            String::new()
+                        {
+                            let mut more = String::new();
+                            if r.down_refused > 0 {
+                                more.push_str(&format!(
+                                    "; {} stairs down refused in the fortress footprint",
+                                    r.down_refused
+                                ));
+                            }
+                            if r.lava_refused > 0 {
+                                more.push_str(&format!(
+                                    "; {} steps down into the lava sea (under y {LAVA_FLOOR_Y}) refused",
+                                    r.lava_refused
+                                ));
+                            }
+                            more
                         }
                     ),
                 );
