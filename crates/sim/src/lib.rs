@@ -390,15 +390,15 @@ impl Sim {
             (
                 Phase::Play,
                 C2s::UseItem {
+                    hand,
                     sequence,
                     yaw,
                     pitch,
-                    ..
                 },
             ) => {
                 // `handleUseItem`: the player snapped to the packet's rotation first.
                 self.look = (*yaw, *pitch);
-                self.on_use_item(*sequence)
+                self.on_use_item(*hand, *sequence)
             }
             (Phase::Play, C2s::Attack { entity }) => match self.on_attack_boat(*entity) {
                 Some(done) => done, // boats (73)
