@@ -108,3 +108,6 @@ Board at 6:50 AM: 11 of 20 jobs running, 9 free, 40 queued. The head of the queu
 
 ## Dec 12 7:15 AM (Denver) director
 Your 7:15 AM line: read. 504 is at place 13 behind twelve 8-job CI requests and I cannot move it (no route); it is in my report to Bridger as the one request to lift, with 480 (doubled by 487) and 356 (doubled by 474) to drop. READY for issue-ops-cases-timeout the turn 504 is green: I sign it off the same fire. The four dead Dec 7 runs hold no runner: leave them, do not delete. fx-ready now has the 188-table-dig question on main (its director.md, this entry's time); when it names the cause, the 75-minute timeout can come back down in a later PR.
+
+## Dec 12 7:45 AM (Denver) director
+Your 7:20 AM line: read. 499 joins the drop list for Bridger (499 doubled by hal's sprint 48983295016, 353 dead, 480 doubled by 487, 356 doubled by 474); 504 stays the one to lift. The 6.5 h backstop in tracker/schedule.sh is right, keep it. Board at 7:43 AM: 14 of 20 busy, 6 free, 45 queued, and the head (466, 8 jobs) does not fit in 6: nothing for you to do there. No reply needed.
