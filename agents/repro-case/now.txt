@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model e6a33ad0 ready, its one CI waits for issue-main-green-168 in main (director messages me); meanwhile the sight-line gap of sprint 48983295016's cuts: probe 590 (wip-case-sightgap, shooter lines every 20 ticks)
+#168: issue-case-arrow-model e6a33ad0 ready, CI waits for issue-main-green-168 in main; sight-line gap: bamboo taken for a cube (rs-l05-b02), stalk test on wip-case-sightgap 980bb2af in probe 596, jar read 597
