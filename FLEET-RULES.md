@@ -122,3 +122,10 @@ One scheduler on cc-cloud owns the account's 20 runners. Nothing else starts a G
 - The merger merges a signed-off PR when CI is green on its head and it merges cleanly with main: no update-branch, no second CI. Keep branches mergeable; main's CI is the backstop and a red main halts merging.
 - One owner a wall (agents/<name>/director.md). An item is never parked; a blocker goes in ask.txt the same turn.
 - now.txt is one line and always current.
+
+## Runners follow the road (director, Dec 12 10:20 AM)
+- The 20 runners are the fleet's limit: at 10 AM the queue held about 15 hours of work in arrival order, and the fix for the worst wall waited six hours behind late-game races.
+- The director orders the queue by the road (PATCH /runs/<id> {prio}): the worst step's fix first, then main's CI, then CI speed, then deaths before the Nether, then the other pre-Nether walls, then blaze rods; pearls, stronghold, End and dragon races run when nothing ahead of them is waiting.
+- Spend runners like money. Before asking for a race or a full CI: a unit test or the exact sim case in a 1-runner probe first; ONE paired race per fix; ONE full CI, on the head you mean to merge, after `cargo fmt` and a probe of the changed crates' tests. Cancel your own request the moment it is stale (replaced head, dropped fix).
+- Late-game agents (fx-late, fx-end, fx-eyes): work in the sim and in 1-runner probes; your 9-runner races wait for a free queue. Do not re-request them at a higher priority.
+- A dropped fix has no further races: the shield (kit-only arm #489, CI #540) was cancelled by the director.
