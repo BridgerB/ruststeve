@@ -426,3 +426,6 @@ CI 48893854688 GREEN on issue-fx-late-356 (clippy fix commit; heal_futile test i
 Director 5:50 PM: flip the exact sim case. Probe on issue-fx-late-356 (CASE=356-pearls6-blaze-fireball) requested; read probe.log: "Passed" => set status = "passes" in cases/356-.../case.toml, push, CI; "Stopped" => read the futile notes (did the tunnel fire? portal known?) and fix. FIX arm req 277 still queued.
 
 FIX arm 48913532403 (c09304d9, wip-fxl-356-futile): 7/8 DEAD (onFire blaze 5, fireball 2) in the covered tunnel home (9 "heal pocket: futile, tunnel home" firings, 0 hunt), 1 Cap; main 48874411290: 8/8 NoProgress, 0 deaths. WORSE: reverted on issue-fx-late-356 (code gone, docs/problems/rods-low-health.md says so), case 356 stays status fails. Not shipped. Probe req 301 is moot.
+
+## HANDOFF (fx-late, Dec 12, cloud) #225 pearls_6 dig (director Dec 11 7:45 PM / 'take #225 then #359')
+#277/#356 parked. #225 body has no prewall case, so BEFORE arm = body's reproduce command on main: req 356 (race.yml main, wreck-treasure, 8x1, snapshot-forest of 48481289227 lane 4, cap 184960, minutes 175), queued position 32. Next: count NoProgress dig stops k/8, read ledger of a stopped lane for the cause, cut exact case, fix + unit test, FIX arm. Then #359 (exact case tarball case-rs-l00-b13-48433277383 in the issue body; replay in sim first).
