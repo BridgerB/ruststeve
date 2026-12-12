@@ -568,3 +568,18 @@ In flight: probe request 496 (issue-case-shielded), same question with the comma
 Read from 496: which skeleton shot the live bot from 68,500 (ledger-live hits; is it 19861, the cut's one tracked mob, or another one the cut gives no track); where it stood (seen-skeleton) against the sim's (parity entities field); then Sim::tick_skeletons' gate (crates/sim/src/arrow.rs:446: live, within 15, `self.sight(eye, head)`) says whether the sim's has no sight or its arrow stops in a block.
 Then as the 6:28 AM entry: fix on issue-case-shielded if the sim or the cutter is at fault, re-probe, commit cases/168-arrow-shielded; update the parity gap line with the cause.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 6:47 AM Denver, cloud): probe 496 read, diagnostic pushed, probe 500 in flight
+Probe 496 (run 48980663226):
+- Live ledger 68,000 to 69,400: "heard entity.skeleton.shoot at 9" every 60 ticks, 10 "hit arrow by skeleton" after the cut (68,500 to 69,340), the rest miss ("arrow.hit at 2..4"). The bot never moves off (667.7, 4, -125.7); it eats and collects ingots; no "under fire", no "shield raised" in that window.
+- Parity: at 68,420 player equal (health 12.83 both). At 68,500 sim 14.83 against recording 13.83; 68,520 16.5 against 11.7; 69,040 20.0 against 6.57. `hits` and `hurt_from` differ from 68,520. Blocks in the recording's columns: 0 differ. The entities diff shows only its first entry (a pig's metadata), so it does not place the skeleton; `seen` is for blocks and `blows` printed nothing: parity cannot say which gate holds.
+- The sim's test ledger (probe 490) has the bot's defend naming Skeleton 19861 "-6.6 over the eye at 7.5", as the live bot's did before the cut: the skeleton is in the sim's world, in range (15). So Sim::tick_skeletons (crates/sim/src/arrow.rs) is held by `ticking` or by `sight` (sampled every 0.2, "a partial block counts as a whole one"), or its arrows end in a block.
+Pushed on issue-case-shielded: 9f9ca0e151c7bbd7b911ea476c82193a4504009e "feat(case): a case's ledger says why its skeletons do not shoot (168)": Sim::shooters_report (each live skeleton within 16 of the eye: place, distance, ticking, sight, the first cell that ends the sight line and its state, mob arrows shot so far); the case run writes it every 300 ticks, at most 40 lines, as "<tick> mobs  ..." lines AHEAD of the run's lines. Not compiled here: probe 500 is its first build.
+In flight: probe request 500 (issue-case-shielded 9f9ca0e1): cuts the 68,400 case, runs it -> probe-out/test.txt (the "mobs" lines are first), clippy on sim and bot -> probe-out/clippy.txt, cases.tar.zst.
+Next, from the "mobs" lines:
+- sight false with a line-end cell: look at that block's state. A partial block (a ladder, a slab, a furnace is full...) or the bot's own stair cut: the real server's clip let the skeleton see; fix `Sim::sight` for the skeleton's gate (partial shapes by their box, not as a whole cube) on this branch, with a unit test in crates/sim/tests/arrow.rs, re-probe.
+- sight true and arrows shot > 0: the arrows miss or end in a block: read tick_mob_arrows (arrow.rs after line 550).
+- ticking false: the simulation distance config in the case run.
+- build or clippy red: fix first.
+Then commit cases/168-arrow-shielded when the case dies near 69,400, tell fx-combat, update the parity gap line.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
