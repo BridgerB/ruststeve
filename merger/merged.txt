@@ -168,3 +168,5 @@ issue-fx-gear-lean 1245949f8216e14795298364b6d856b9dd3562bd
 issue-ops-main-ci a18ebbaa
 issue-ops-race-fast 420f3dfd
 issue-188-night-scan c5e2c130
+issue-167-lean-gate cb2ff7af
+issue-case-nether-entry 3096f3dc24b43b605ede9acb53371c235c8c8e8b
