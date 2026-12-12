@@ -394,3 +394,21 @@ fn a_full_block_over_the_eye_suffocates_the_player() {
     assert!(sim.health <= before - 3.0, "{} -> {}", before, sim.health);
     assert!(sim.survival.life.hurt_by.contains_key("in_wall"));
 }
+
+/// A ladder's collision top is 1.0 but it is not a full block: a bot climbing one (or standing
+/// beside one at eye height) is not in a wall (issue 197: 172-water-ladder died of it).
+#[test]
+fn a_ladder_at_the_eye_does_not_suffocate_the_player() {
+    let (mut sim, _) = joined();
+    for _ in 0..40 {
+        tick(&mut sim);
+    }
+    let ladder = BlockKind::Ladder.info().unwrap().default_state;
+    let (x, z) = (sim.pos[0].floor() as i32, sim.pos[2].floor() as i32);
+    let y = (sim.pos[1] + 1.62).floor() as i32;
+    sim.setblock((x, y, z), ladder).unwrap();
+    for _ in 0..60 {
+        tick(&mut sim);
+    }
+    assert_eq!(sim.survival.life.in_wall_ticks, 0);
+}

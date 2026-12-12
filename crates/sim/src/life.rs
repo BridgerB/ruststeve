@@ -630,6 +630,17 @@ impl Life {
     }
 }
 
+/// A cell whose collision shape is the whole block (not a ladder, slab or fence, whose top is 1.0 too).
+impl Sim {
+    fn full_cube(&self, x: i32, y: i32, z: i32) -> bool {
+        use data::types::Collision;
+        self.state_at(x, y, z)
+            .and_then(data::block_of_state)
+            .and_then(data::generated::shapes::collision)
+            == Some(Collision::Full)
+    }
+}
+
 fn kind_at(sim: &Sim, (x, y, z): (i32, i32, i32)) -> Option<BlockKind> {
     sim.state_at(x, y, z).and_then(data::block_of_state)
 }
@@ -1729,7 +1740,7 @@ impl Sim {
         let walled = [eye[0] - half, eye[0] + half].iter().any(|&x| {
             [eye[2] - half, eye[2] + half]
                 .iter()
-                .any(|&z| self.solid(x.floor() as i32, eye_cell.1, z.floor() as i32) == Some(1.0))
+                .any(|&z| self.full_cube(x.floor() as i32, eye_cell.1, z.floor() as i32))
         });
         if walled && self.health > 0.0 {
             self.survival.life.in_wall_ticks += 1;
