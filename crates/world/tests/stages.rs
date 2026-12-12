@@ -181,6 +181,8 @@ fn ready_needs_the_kit_the_stock_and_the_open_sky() {
         (ItemKind::Bucket, 1),
         (ItemKind::FlintAndSteel, 1),
         (ItemKind::StonePickaxe, 1),
+        // The gear on the lean route (config/route.toml); with the bucket it is the iron kit.
+        (ItemKind::IronPickaxe, 1),
         (ItemKind::OakLog, 4),
         (ItemKind::RottenFlesh, 20),
         (ItemKind::Beef, 11),
@@ -195,8 +197,10 @@ fn ready_needs_the_kit_the_stock_and_the_open_sky() {
         !world::stage::open_sky(&w),
         "no column is loaded: no sky seen"
     );
+    assert!(Stage::Gear.holds(&w), "the gear is held on either route");
     assert!(!Stage::Ready.holds(&w));
-    assert_eq!(w.stage_reached, Some(Stage::Gear));
+    // The iron pickaxe and the bucket are the iron kit, the highest stage held: never `ready`.
+    assert_eq!(w.stage_reached, Some(Stage::IronKit));
 }
 
 /// The keys reach the server as vanilla sends them: `player_input` when they change, once,

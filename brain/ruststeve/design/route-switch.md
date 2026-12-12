@@ -14,6 +14,8 @@ sourceRefs:
   - "ruststeve:crates/world/src/stage.rs#pub fn gear_passed(w: &World) -> bool {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
+  - "[[goal-table-and-needs]]"
+  - "[[portal-cast]]"
 ---
 
 # The route switch (lean gate)
