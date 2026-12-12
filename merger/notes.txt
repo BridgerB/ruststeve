@@ -12,3 +12,5 @@
 2026-12-11 18:25 issue-ops-shard conflicts with main: merge main, push, new READY line
 2026-12-11 18:45 issue-ops-cache conflicts with main: merge main, push, new READY line
 2026-12-11 18:45 issue-ops-shard conflicts with main: merge main, push, new READY line
+2026-12-11 19:05 issue-ops-cache conflicts with main: merge main, push, new READY line
+2026-12-11 19:05 issue-ops-shard conflicts with main: merge main, push, new READY line
