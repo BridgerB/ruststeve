@@ -49,6 +49,9 @@ pub const FORMAT_VERSION: u32 = 1;
 /// Ticks past the stop a case must live to pass: the lifecycle's "6,000 ticks beyond the stop
 /// point alive and moving" (FLEET-RULES, Dec 8).
 pub const PASS_TICKS: u64 = 6000;
+/// `Meta::route` of a case whose bot ran the current route (`World::route_current`).
+pub const ROUTE_CURRENT: &str = "current";
+
 /// Ticks added to a stall case's window: the sim may begin to stall a little after the bot did.
 pub const IDLE_SLACK: u64 = 3000;
 
@@ -193,6 +196,13 @@ pub struct Meta {
     /// Summon the entities listed (no AI: off the parity table, so off by default).
     #[serde(default)]
     pub summon: bool,
+    /// The route the recording's bot ran when it is not the one compiled in: "current" (the
+    /// armour and sword before the portal) for a recording made before the lean route became
+    /// the default (Dec 11, config/route.toml). Empty: the compiled switch. Without it the sim
+    /// gave such a bot the lean plan at the cut and it never met its wall (#186 and #168 both
+    /// began "gear-lean" and passed).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub route: String,
     pub start: Start,
     pub expect: Expect,
 }
@@ -434,6 +444,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
                             .iter()
                             .any(|m| m.entity == e.kind)
                 }),
+            route: String::new(),
             start,
             expect: Expect {
                 stop_stage: stop_stage
@@ -1086,6 +1097,7 @@ pub fn run_observed(
     let mut plan = case.plan.clone();
     rearm(&mut plan, table);
     let stage = m.start.stage.clone();
+    let route_current = m.route == ROUTE_CURRENT;
     let memory = case.memory.clone();
     let at = m.at;
     let world_ticks = m.world_ticks;
@@ -1132,6 +1144,8 @@ pub fn run_observed(
                 // Sightings in the settle are stamped near the cut, not at the sim's tick 0.
                 w.session.server_ticks = at;
                 w.stage_reached = stage.as_deref().and_then(world::Stage::from_name);
+                // The route its bot ran, set before the first planner step.
+                w.route_current = route_current;
             },
             begin: |w: &mut World| {
                 // The clocks as the recording's next planner step saw them (the server tick moves
