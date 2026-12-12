@@ -276,3 +276,10 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - On green: agents/fx-gear/ready.txt = `2026-12-12 issue-fx-gear-lean 7c707d2f0f9c13ad9fd8a0eaa51f6c011782dbdd <run id> agents/fx-gear/pr-lean-route.md Part of #312`; push fleet at once.
 - On red: ask.txt gets exactly which jobs/tests (not covered by the plan probe: bot/world/sim tests reading the gear gate, cases: 342-stairs-underground should be green by case-window, 342-stairs-lane7 and 188 are "fails"); fix, plan probe again if plan changed, re-request.
 - Then: merge 7c707d2f into issue-fx-gear-pool; Nether entry probe #410 and races #384/#386 pending.
+
+## HANDOFF (fx-gear, director Dec 12 1:50 AM)
+- Merged origin/issue-case-window 1dc1545c (a met aim is a pass) into issue-fx-gear-lean -> head **f9c8801f** (`git -C /workspace/wt/lean rev-parse HEAD` for the full sha), pushed before #421 started; #421 runs the branch head, no new request. The plan probe's clean result was on 7c707d2f (this merge touches crates/bot/src/case.rs only).
+- Cancelled my own probe 48947869686 (= request #395, workspace tests on old head ea79f4b8, my branch, verified before the cancel). It will not report.
+- If repro-case's probe 422 says 342-stairs-underground is still Stopped BEFORE #421 starts: set cases/342-stairs-underground status "fails" with the reason as a comment (judge counts standing on a met Portal aim as a stall; repro-case owns it, issue-case-window), push. Check agents/repro-case/ask.txt and run-board at the start of the next turn.
+- On #421 green (on the branch head): READY line `2026-12-12 issue-fx-gear-lean <full head sha> <run id> agents/fx-gear/pr-lean-route.md Part of #312`, push fleet at once. On red: ask.txt gets the exact jobs and tests.
+- Then the Nether entry: merge the lean head into issue-fx-gear-pool; probe #410, races #384/#386.
