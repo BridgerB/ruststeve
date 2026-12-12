@@ -129,6 +129,10 @@ pub struct Stairs {
     /// in the task's end note.
     #[serde(default)]
     pub steered: u32,
+    /// Steps steered straight off an edge onto a floor seen a short drop below, after their walk
+    /// found no route (fx-gear, nether-entry.md phase C wall 1): counted in the task's end note.
+    #[serde(default)]
+    pub dropped: u32,
     #[serde(default)]
     pub laid: u32,
     /// fx-late (#342): laid cells clicked round a furnace, table or chest under the feet (its
@@ -565,6 +569,7 @@ impl Stairs {
             dry: false,
             rock: None,
             steered: 0,
+            dropped: 0,
             laid: 0,
             round_opens: 0,
             cut_tries: 0,
@@ -1103,6 +1108,21 @@ impl Stairs {
                         *direct = true;
                         *since = tick;
                         self.steered += 1;
+                        (still, None, StairsStatus::Running)
+                    }
+                    // fx-gear (docs/problems/nether-entry.md, phase C wall 1): the stair was
+                    // planned over a short drop (`refusal` takes a floor up to `MAX_DROP` under
+                    // it, `short_drop`), but the walk has no route onto a cell with air under
+                    // it: the feet are steered straight off the edge and land on the floor seen
+                    // below, which the stage above counts as the stair. Race 49007488560 lane 0
+                    // stood on a one-block roof over a cavern at (103, -14, 511), its floor
+                    // three down, and every heading failed NoPath, 18 times.
+                    (_, TaskStatus::Failed(_))
+                        if to.1 <= feet.1 && short_drop(w, (to.0, to.1 - 1, to.2)) =>
+                    {
+                        *direct = true;
+                        *since = tick;
+                        self.dropped += 1;
                         (still, None, StairsStatus::Running)
                     }
                     (_, TaskStatus::Failed(f)) => {
