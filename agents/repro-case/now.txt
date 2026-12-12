@@ -1,1 +1,1 @@
-#168: CI 604 queued on issue-case-arrow-bamboo de377be3 (the one branch), READY on green; meanwhile gaps: l07-b07 and l04-b02 are bot-position gaps (lines written), probe 610 runs the two other jungle cuts with the bamboo fix
+#168: CI 604 first in queue on issue-case-arrow-bamboo de377be3, READY on green; gaps: probes 613 (rs-l04-b02 hurts + parity) and 614 (parity for rs-l07-b07, rs-l05-b04); rs-l05-b09 becomes a third case after the merge
