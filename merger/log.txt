@@ -151,3 +151,11 @@ To have the pull request merged after all the requirements have been met, add th
 2026-12-11 17:45 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
 2026-12-11 17:45 issue-case-radius: behind main after update, checks: skipping 
 2026-12-11 17:45 issue-case-lastuse: behind main after update, checks: skipping 
+To https://github.com/BridgerB/ruststeve
+ ! [rejected]        fleet -> fleet (fetch first)
+error: failed to push some refs to 'https://github.com/BridgerB/ruststeve'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
