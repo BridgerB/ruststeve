@@ -25,6 +25,7 @@ if gh release download insight-latest -R $R -p dashboard.json.zst -D "$S" --clob
 else
   echo "$(now) insight: export not downloadable" >>"$NEW"
 fi
+bash "$F/tracker/schedule.sh" 2>>"$S/err.txt" >>"$NEW"
 { [ -f "$OUT" ] && grep -v '^# tracker status' "$OUT"; cat "$NEW"; } | tail -n 400 >"$S/body.txt"
 { echo "# tracker status, $(now) Denver"; cat "$S/body.txt"; } >"$OUT"
 git -C "$F" add tracker/status.txt
