@@ -1,1 +1,1 @@
-#186 no progress in escape: sink-wall fix on issue-186-escape, CI 441 + AFTER 442 + BEFORE 368 queued
+#186 no progress in escape: burrow-and-seal fix on issue-186-escape, test+case probe 454, AFTER 442, BEFORE 368 queued
