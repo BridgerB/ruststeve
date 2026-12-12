@@ -1,1 +1,1 @@
-the dragon: second world in the sim: bridge on a higher edge (probe 551) and an edge under the platform (probe 555); night hunt test-green (552); End races wait for a free queue
+the dragon: seen End green in the closed-loop sim on a second seed's edge (probe 551); an edge under the platform on probe 555; night hunt test-green; End races wait for a free queue
