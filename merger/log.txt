@@ -1,7 +1,3 @@
-2026-12-11 18:25 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
-2026-12-11 18:25 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
-2026-12-11 18:25 issue-nether-floor: behind main after update, checks: pass skipping 
-X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
 To have the pull request merged after all the requirements have been met, add the `--auto` flag.
 2026-12-11 18:25 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
 2026-12-11 18:25 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
@@ -398,3 +394,7 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-12 09:25 issue-167-lean-gate: MERGED PR #415 (green on cb2ff7af)
 2026-12-12 09:25 issue-case-nether-entry: opened PR #416
 2026-12-12 09:25 issue-case-nether-entry: MERGED PR #416 (green on 3096f3dc)
+2026-12-12 10:05 issue-case-route: head moved by merging main only (486c55e4ac0d5dec25c889f952d275a8fc30361d -> e3737ea2), still verified
+2026-12-12 10:05 issue-case-route: opened PR #417
+2026-12-12 10:05 issue-case-route: green on 486c55e4, only merges of main since
+2026-12-12 10:05 issue-case-route: MERGED PR #417 (green on e3737ea2)
