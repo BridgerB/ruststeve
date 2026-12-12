@@ -1,1 +1,1 @@
-#188 case 188-table-dig slow on main (37 min): probes 511/513/514 find where the time goes; lane7 READY waits for ops' cases timeout; night pair 483/484 + lean gate CI 470 queued
+#188 case 188-table-dig slow on main: stack = night_log's sight flood per hostile; fix candidate issue-188-night-scan, probe 516 times it; night pair 483/484 + lean gate CI 470 queued
