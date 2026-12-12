@@ -69,6 +69,9 @@ fn ready_world() -> World {
         (7, ItemKind::IronLeggings, 1),
         (36, ItemKind::IronSword, 1),
         (37, ItemKind::StonePickaxe, 2),
+        // The lean route's gear gate (config/route.toml): a ready bot holds its iron pickaxe on
+        // either route; without it the lean planner works the gear-lean row first.
+        (42, ItemKind::IronPickaxe, 1),
         (38, ItemKind::WaterBucket, 1),
         (39, ItemKind::Bucket, 1),
         (40, ItemKind::FlintAndSteel, 1),
