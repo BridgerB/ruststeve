@@ -1,1 +1,1 @@
-#168 shielded bot wall: cases/168-arrow-shielded passes on issue-168-unseen 78028bb6 (probe 49022281539), probe #598 of all plan tests queued; line break NOT READY (merged head 98bb7e39: plan 1370/1370), waits for cases/168-arrow-stairs in main
+#168 shielded bot wall: issue-168-unseen 78028bb6 proven in probes (plan tests green 49023302998, cases/168-arrow-shielded passes 49022281539), waits for issue-case-sight in main / director's word; line break NOT READY, waits for cases/168-arrow-stairs in main
