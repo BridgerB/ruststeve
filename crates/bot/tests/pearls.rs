@@ -475,6 +475,17 @@ fn the_active_hunt_in_a_model_forest_over_seeds() {
                 h.plan.pearls.perch_hits,
                 h.run.died
             );
+            println!(
+                "ACTIVE {active} SEED {seed} notes: pearl dropped {} picked {} collect {} given up {} perch left for a pearl {}",
+                h.has("pearl dropped"),
+                h.has("pearl picked"),
+                h.has("note  collect pearl"),
+                h.has("given up"),
+                h.has("perch left: pearl")
+            );
+            for l in h.ledger.iter().filter(|l| l.contains("pearl ")).take(24) {
+                println!("ACTIVE {active} SEED {seed} | {l}");
+            }
             if active {
                 assert_eq!(h.plan.pearls.perch_hits, 0, "seed {seed}:\n{}", h.story());
             }

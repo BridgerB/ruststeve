@@ -450,6 +450,8 @@ const STALK_LOOK_EVERY: u64 = 5;
 const STALK_TRIES: u32 = 4;
 /// A pearl on the ground within this of the feet is walked to (the active hunt's collect).
 const STALK_COLLECT: f64 = 16.0;
+/// A pearl within this of the feet on the plane is stepped to, with no walk.
+const STALK_STEP: f64 = 4.0;
 
 /// Whether a perch `h` high may stand on the floor cell `f` (the active hunt): a full floor, the
 /// column open for the body at the top and its last jump (`h + 2` over the feet), and every
@@ -755,6 +757,9 @@ pub struct PearlState {
     pub stalks: u32,
     #[serde(default)]
     pub stalk_last: Option<(i32, u32)>,
+    /// Pearl items a collect's walk was begun to (one walk a pearl).
+    #[serde(default)]
+    pub pearl_walked: Vec<i32>,
     // <<< fx-late
     /// The provoke row's target this tick: the one look `keep_look` lets stare.
     #[serde(skip)]
@@ -1479,6 +1484,17 @@ impl Plan {
         // Rows 6 and 7 that are tasks (the base, a walk to B, a dig to reopen the mouth).
         if !matches!(self.task, Task::Idle) {
             return None;
+        }
+        // fx-late (the active hunt): a pearl on the ground within a few steps, none angry and
+        // no perch in hand: by steps to its cell (a walk's goal within 1.5 can end short of the
+        // pickup, and has no route when the feet are already that near).
+        if active
+            && self.pearls.perch.is_none()
+            && angry.is_empty()
+            && free_slots(w) > 0
+            && let Some(c) = self.stalk_collect(w, tick, &r, body.pos)
+        {
+            return Some(c);
         }
         let provoking_out = self.pearls.provoke_from.is_some();
         if self.pearls.burrow.is_some_and(|b| {
@@ -2982,6 +2998,55 @@ impl Plan {
             .map(|(id, _)| *id)
     }
 
+    /// The active hunt's collect by steps: the nearest pearl on the ground within `STALK_STEP`
+    /// on the plane and 1.5 in height that no collect gave up: steps to its cell's middle,
+    /// given up after `collect_ticks`. `None` with none.
+    fn stalk_collect(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        pos: [f64; 3],
+    ) -> Option<Controls> {
+        let id = self.pearl_near(w, pos, STALK_STEP)?;
+        let at = w.entities.get(&id)?.pos;
+        if (at[1] - pos[1]).abs() > 1.5 {
+            return None;
+        }
+        let since = match self.pearls.collect {
+            Some((c, t)) if c == id => t,
+            Some(_) | None => {
+                self.pearls.collect = Some((id, tick));
+                self.note(
+                    tick,
+                    format!("collect pearl {id}"),
+                    format!(
+                        "by steps, {:.1} off; none angry; {} free slots",
+                        flat(at, pos),
+                        free_slots(w)
+                    ),
+                );
+                tick
+            }
+        };
+        if tick.saturating_sub(since) > r.collect_ticks {
+            self.pearls.collect = None;
+            self.pearls.collect_refused.push(id);
+            self.note(
+                tick,
+                format!("collect pearl {id} given up"),
+                format!(
+                    "{} ticks of steps, {:.1} off; it stays",
+                    r.collect_ticks,
+                    flat(at, pos)
+                ),
+            );
+            return None;
+        }
+        self.row(tick, "collect", || format!("pearl {id} on the ground"));
+        Some(step_to(pos, arr(path::feet_cell(at))).0)
+    }
+
     /// One tick of the perch's pillar: the burrow block in hand, a jump from the ground, and in
     /// the air a block into the cell the feet left (clicking the top of the one under it).
     fn pillar_step(&mut self, w: &World, tick: u64, p: [i32; 3], top: [i32; 3]) -> Controls {
@@ -3310,11 +3375,15 @@ impl Plan {
             && let Some(id) = self.pearl_near(w, body.pos, STALK_COLLECT)
             && let Some(at) = w.entities.get(&id).map(|e| e.pos)
         {
-            // One walk a pearl: it is refused from here on whatever the walk does.
-            self.pearls.collect_refused.push(id);
+            // One walk a pearl (`stalk_collect` takes the last steps): walked to before and
+            // still not near, or with no route, it is refused.
             let c = path::feet_cell(at);
             let mut walk = Walk::new(c, Goal::Near { pos: c, range: 1.5 }, Arrive::Goal, tick);
-            if walk.route_now(w, tick) {
+            let walked = self.pearls.pearl_walked.contains(&id);
+            if !walked {
+                self.pearls.pearl_walked.push(id);
+            }
+            if !walked && walk.route_now(w, tick) {
                 self.walks += 1;
                 self.note(
                     tick,
@@ -3327,10 +3396,14 @@ impl Plan {
                 );
                 return Some(Task::Explore(walk));
             }
+            self.pearls.collect_refused.push(id);
             self.note(
                 tick,
                 format!("collect pearl {id} given up"),
-                format!("no route to {c:?}; it stays"),
+                format!(
+                    "at {c:?}, {:.1} off; walked to before {walked}, else no route; it stays",
+                    flat(at, body.pos)
+                ),
             );
         }
         if self.perch_here(w, tick, r, feet) {
