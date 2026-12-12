@@ -240,6 +240,28 @@ pub fn lays(w: &World, from: Cell, to: Cell) -> Vec<(Cell, Cell, i8)> {
             out.push((under, side, face));
         }
     }
+    // fx-ready (#188): the floor is clicked onto the top of the block under it, and a table,
+    // furnace or chest there opens its menu instead of taking the block (race 48853954802: eight
+    // bots, one cell (143,-36,-418), a crafting table under the stair's floor, "a block laid at
+    // … did not show" on every heading for 13,800 ticks). A plain block beside the floor, at its
+    // own level, takes the click then.
+    if crate::place::OPENS
+        .iter()
+        .any(|b| kind(w, under) == Some(*b))
+    {
+        let beside = [(1, 0, 0, 4), (-1, 0, 0, 5), (0, 0, 1, 2), (0, 0, -1, 3)]
+            .into_iter()
+            .map(|(x, y, z, face)| ((floor.0 + x, floor.1 + y, floor.2 + z), face))
+            .find(|(c, _)| {
+                *c != from
+                    && full(kind(w, *c))
+                    && !crate::place::OPENS.iter().any(|b| kind(w, *c) == Some(*b))
+            });
+        if let Some((c, face)) = beside {
+            out.push((floor, c, face));
+            return out;
+        }
+    }
     out.push((floor, under, 1));
     out
 }

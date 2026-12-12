@@ -47,6 +47,7 @@ Issue 11b. The mine act (`mine-stone`) digs the nearest **exposed** block of its
 - Sim measure from the `table` start: 195 of 200 landings make a stone pickaxe and sword in 12,000 ticks.
 
 ## Limits
+- A floor to lay is clicked onto the top of the block under it, except where that block opens a menu (table, furnace, chest, barrel: `place::OPENS`): then it is clicked onto a plain full block beside the floor at its own level (#188: a table under the floor made "a block laid at … did not show" for 13,800 ticks in eight bots).
 - Gravel or sand overhead is not checked (it falls on the bot); the stairs do not go up again (clojurecraft's stairs-up), nor lay a floor over a cave (its cast floor). Air underwater and drowning are issue 12.
 
 ## Issue 13b
