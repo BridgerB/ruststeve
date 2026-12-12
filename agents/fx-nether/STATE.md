@@ -497,3 +497,6 @@ READY TO MOVE
 - Lane 4 on the real case: food 0 at tick 6100, relocated, sheep found by 7800, "stocked again" 36 food points at 10060 (main lane 4 held 0). Entered the Nether with 30 of 36 provisions.
 - Stages after vs main: nether 5/8 vs 2/8, fortress 1/8 vs 1/8, spawner 0/8 both, rods_7 0/8 both. Deaths 6 vs 4. "Short of food" lanes 6 vs 3. The other 7 lanes never reached 10 empty legs.
 - Reading: k=1/8; the lane that fired found food. Stage and death counts are noise-level at n=8. Dev-supply pair (262/263) still to read.
+
+## Dev-supply pair, retry
+- Requests 262/263 failed at 0 s: seed-relay refuses `start=dev-supply` with `seed=wreck-treasure` (a start is a place on the race seed's world, typecraft). The ops comment in config/starts.toml names the wrong input. Re-requested with no seed: 332 (before, issue-ops-devstart-supply), 333 (after, wip-fxn-supply-dev), 8x1 cap 50000.
