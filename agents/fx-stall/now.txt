@@ -1,1 +1,1 @@
-#188 stairs: crafting window left open (issue-188-window, CI 221 + AFTER race requested)
+#188 stairs: crafting-table window fix READY Part of (issue-188-window 59626b71, CI green); next #173 deaths done, then next item
