@@ -1,1 +1,1 @@
-#188 stairs: crafting-table window fix READY Part of (issue-188-window 59626b71, CI green); next #173 deaths done, then next item
+#186 no progress in escape: BEFORE race on case rs-l04-b09 (exact prewall 8x1)
