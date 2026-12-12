@@ -269,3 +269,10 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Probes in flight: **#416** (issue-fx-gear-lean 7c707d2f, `cargo test -p plan --no-fail-fast`, the director's "one more probe": every plan test); #410 (pool branch ec6d7f2a: lava_known, lava_hunt, bow_kit; its bow_kit result is the lean one too, its night.rs is the OLD one); #395 (whole workspace, if it still runs: slow, a superset).
 - Order (director): when #416 lists failures: fix ALL of them on issue-fx-gear-lean in one commit, push, re-run the plan probe until it is clean. Only on a clean plan probe: merge origin/main, push, `run-request ci.yml issue-fx-gear-lean --priority merge-ci` (ONE full CI, green the first time), READY line with the green run id. Tests outside plan that read the gear gate (crates/bot tests, world stage tests) are not covered by #416: #395's list covers them if it reports first.
 - Then merge the lean head into issue-fx-gear-pool; Nether entry races #384/#386 unchanged.
+
+## HANDOFF (fx-gear, plan probe clean, the one full CI requested)
+- Probe #416 = run 48952099415 on 7c707d2f: `cargo test -p plan --no-fail-fast`: 104 of 104 test binaries "test result: ok", no FAILED (bow_kit and night fixes hold). Main already in the branch (0 behind).
+- Full CI request **#421** (merge-ci, place 3) on issue-fx-gear-lean **7c707d2f0f9c13ad9fd8a0eaa51f6c011782dbdd**.
+- On green: agents/fx-gear/ready.txt = `2026-12-12 issue-fx-gear-lean 7c707d2f0f9c13ad9fd8a0eaa51f6c011782dbdd <run id> agents/fx-gear/pr-lean-route.md Part of #312`; push fleet at once.
+- On red: ask.txt gets exactly which jobs/tests (not covered by the plan probe: bot/world/sim tests reading the gear gate, cases: 342-stairs-underground should be green by case-window, 342-stairs-lane7 and 188 are "fails"); fix, plan probe again if plan changed, re-request.
+- Then: merge 7c707d2f into issue-fx-gear-pool; Nether entry probe #410 and races #384/#386 pending.
