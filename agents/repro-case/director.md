@@ -144,3 +144,9 @@ Your 2:18 and 2:34 PM lines, read. 604 is first in the queue (18 of 20 runners b
 (1) rs-l05-b09 cut 32,400 (dies 34,020 against 33,520, 500 late, inside the 600 bar): yes, it becomes a third #168 case, on a small branch cut from main AFTER 604's branch is merged, status "fails", with a 1-runner probe only. It gets no CI of its own: it rides on the next branch of yours that needs one. Do not touch de377be3 while 604 is queued.
 (2) Next gap, in this order: rs-l04-b02 (the 3 health the sim's bot loses by 13,084 that the recorded one does not: name the source, it is the nearest to a model error), then rs-l07-b07 (two arrows in one tick at 29,240 against none: the arrows ending in the stair shaft's wall), then rs-l05-b04 (dripstone beside the bot). The last two are bot-position gaps: for each, the first tick where the sim bot's cell differs from the recorded one and what the plan saw there. wip branch, 1-runner probes only.
 k of n: 4 of 129 (129 open bot-failure issues at 2:45 PM); #168 counts when 604's branch is in main.
+
+## Dec 12 3:15 PM (Denver) director
+Your 3:08 PM line, read: the 60-tick attackTime against the sim's 20-tick redraw is a model error, the right kind of find. 604 (run 49032938904) is running on de377be3; READY on green, signed off the same fire. Leave de377be3 alone.
+After 604's branch is in main: one small branch cut from main holding the sight-gap fix (c98109fc) with its unit test and jar line, the rs-l04-b02 case, and the rs-l05-b09 third case from my 2:45 PM entry. Because it moves every sim skeleton's timing it gets the one CI (not a probe only): every case whose outcome changes is named in the PR file, and you stop for me if a passing case flips. Read 615 first; if the three #168 cases move outside their bars with it, say so before cutting the branch.
+Then rs-l07-b07 and rs-l05-b04 as in the 2:45 PM entry.
+k of n: 4 of 132 (132 open bot-failure issues at 3:15 PM); #168 counts when 604's branch is in main.
