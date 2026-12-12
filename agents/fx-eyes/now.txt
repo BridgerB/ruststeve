@@ -1,1 +1,1 @@
-stronghold + End entry: issue-fx-eyes-search e13026a0, CI 538 queued; sim search test in probe 554 (fix vs main, 1 runner); races 448/361/362 wait for a free queue
+stronghold + End entry: sim test shows the fix reaching the room at tick 2,316 and back up at 3,390 (probe 554); probe 556 (fix + main arm, 1 runner) queued; CI 538, races 448/361/362 wait
