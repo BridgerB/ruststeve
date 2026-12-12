@@ -158,6 +158,28 @@ pub const AWAY_BLOCKS: f64 = 24.0;
 /// Stretches of the tunnel away at most (a stretch is a few steps).
 pub const AWAY_TRIES: u32 = 40;
 
+/// A target this near, on the plane, a ground the bot tunnelled away from is refused while it
+/// is remembered: `ranged_radius`, at any height. Probes 48984273079 and 48984870499 on the
+/// case: up from the tunnel 24 off at 8 health, "walk to log (150, 111, -46)", a tree on the
+/// hill over the pocket at (150, 74, -49); beside the pocket again 160 ticks on, the skeleton
+/// 3.9 off, dead 130 ticks later.
+pub const GROUND_REFUSE: f64 = 16.0;
+/// Grounds remembered at most.
+pub const GROUND_CAP: usize = 8;
+
+/// Whether `c` is within `GROUND_REFUSE` on the plane of a ground still remembered at `tick`
+/// (`shot::SHOT_MEMORY_TICKS`, as a cell an arrow landed in is).
+pub fn ground_refuses(
+    grounds: &[(crate::path::Cell, u64)],
+    c: crate::path::Cell,
+    tick: u64,
+) -> bool {
+    grounds.iter().any(|(at, since)| {
+        tick.saturating_sub(*since) < crate::shot::SHOT_MEMORY_TICKS
+            && f64::from(at.0 - c.0).hypot(f64::from(at.2 - c.2)) <= GROUND_REFUSE
+    })
+}
+
 /// The live bow shooters with no line to the body where it stands: in a closed pocket, or in
 /// the tunnel away from it, they are not defended from (probe 48982713469 on the case: the
 /// skeleton stood within 4 of the pocket and a retreat was begun every 1,200 ticks for 24,000,
@@ -361,15 +383,13 @@ impl crate::Plan {
             (None, Some(threat)) => {
                 let t = away_target(feet, threat);
                 self.line_away = Some(t);
-                // The pocket and where the shooter stands are refused ground for the walks
-                // and targets that follow, as a crowd's cell is (`shot::crowd_refuses`): probe
-                // 48984273079 came up 24 off at 8 health and walked back to the same log,
-                // within 4 of the skeleton 160 ticks on.
+                // The pocket and where the shooter stands are refused ground for the targets
+                // that follow (`ground_refuses`).
                 for at in [feet, crate::path::feet_cell(threat)] {
-                    if self.crowd_cells.len() >= crate::shot::CROWD_CAP {
-                        self.crowd_cells.remove(0);
+                    if self.line_grounds.len() >= GROUND_CAP {
+                        self.line_grounds.remove(0);
                     }
-                    self.crowd_cells.push((at, tick));
+                    self.line_grounds.push((at, tick));
                 }
                 self.line_aways += 1;
                 self.note(
