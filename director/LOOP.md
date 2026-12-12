@@ -46,3 +46,9 @@ Every fire, read the board (`run-board`, or GET $CC_CLOUD_URL/runs) and report o
 - An idle agent gets the biggest open issue (by bots lost) on its assigned step; assigned steps: fx-ready and fx-stall supplies for the Nether, fx-combat iron armour and sword, fx-nether blaze rods, fx-late ender pearls, fx-end the End and the dragon, fx-gear the lean-route experiment, repro-case sim replay, ops the system. Never an issue on a step 90% of bots never reach while a worse step has open issues no one owns.
 - When you give an agent a new item, reset its session first (`POST $CC_CLOUD_URL/chat/<name>/reset`), then message it: its HANDOFF is its memory, and a fresh session costs a fraction of a resumed one.
 - Each fire, report the steps under 50% success with the agents on each.
+
+## Dec 11 10:45 PM: Bridger's override (main session)
+- The lean route is the default (nether 24 vs 10 of 224 bots). Do not reverse it without a paired result that beats it.
+- No issue on the worst step (by bots lost, from the page) is ever "parked". Every issue there with 50+ bots has an owner; if every fixer is busy, the agent on the step furthest from the worst step moves.
+- Every fire, read each agent's now.txt: an agent on a closed issue, or two agents on one issue, gets a new item that same fire.
+- A signed-off PR not merged within 3 hours is the first thing the fire fixes.

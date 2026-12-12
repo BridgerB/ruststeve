@@ -109,3 +109,7 @@ Idle with nothing in flight: take #167 (no-wood-under-rock wall: pickaxe uses vs
 
 ## Dec 11 9:20 PM (Denver) director
 #167 is a strategy wall, parked. Take #357 (ready: died in lava, supplies for the Nether), then #324 (ready: no progress in smelt). Replay the exact sim case first; if it does not stop where the bot did, write the parity gap to repro-case. Paired 8x1, firings counted, unit test, brain notes. Update now.txt.
+
+## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
+#186 (ready: no progress in escape, 106 bots), then #176 (ready: drowned, 56). #357 and #324 wait.
+Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.

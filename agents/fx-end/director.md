@@ -16,3 +16,7 @@ Do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Star
 
 ## Dec 11 5:50 PM
 Answer #70: do not shorten FIREBALL_NEAR/CLIMB_NEAR (3 of 8 already die at the spikes). Start climbs only after a window long enough to finish; paired 8x1, firings counted, no drop on a passing stage.
+
+## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
+Stay on the dragon (0 of 35): the window rule (Part of #70) to READY, then the next cause of the 35 failed fights from their End-stage cases.
+Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.

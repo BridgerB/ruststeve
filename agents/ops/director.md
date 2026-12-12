@@ -58,3 +58,7 @@ Queue: your head-of-line diagnosis is read. Scheduler backfill deploy needs Brid
 
 ## Dec 11 8:15 PM (Denver) director
 (1) issue-ops-cache and issue-ops-shard conflict with main (merger notes 7:25, 7:45, 8:05 PM): merge main into both, push, write new READY lines. (2) Yes: dedupe in the merger (skip a merge-ci request when a ci run for that head sha already succeeded) and drop push from ci.yml only if main's push CI then goes through run-request ci on main after each merge; do both in one PR, Part of #0.
+
+## Dec 11 10:45 PM (Denver) director (Bridger's main session, overrides earlier entries)
+Off #218 (fx-nether owns it). Yours: (1) the nightly scoreboard must run every night: Dec 10 is missing from the page's chart; find why and make it impossible to skip; (2) the wide race from spawn runs at least every 6 hours; (3) CI per PR as cheap as it can be now #376 is in. Report each with run ids.
+Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (962 bots lost, 21% step success); no wall there is parked, and "strategy wall" is not a reason to drop an issue: it is the job. Paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt the moment your item changes.
