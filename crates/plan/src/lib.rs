@@ -1058,6 +1058,9 @@ pub struct Plan {
     pub fire_unanswered_at: Option<u64>,
     #[serde(default)]
     pub fire_unanswered: u64,
+    /// Under-fire defends on a shooter seen only past a partial block (#168).
+    #[serde(default)]
+    pub fire_thin: u64,
     /// Feet cells where a crowd of melee mobs hurt the bot (#171, `shot::learn_crowd`), and the
     /// tick of the last blow there: walks keep clear, and targets near them are refused.
     #[serde(default)]
@@ -1627,6 +1630,7 @@ impl Plan {
             shot_seen: 0,
             fire_unanswered_at: None,
             fire_unanswered: 0,
+            fire_thin: 0,
             crowd_cells: Vec::new(),
             crowd_seen_noted_at: 0,
             meals: 0,
@@ -4071,6 +4075,22 @@ impl Plan {
                         .or_else(|| {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
+                            // #168: a shooter the plain sight check does not see.
+                            if defend::past_a_thin_block(w, fire.0) {
+                                self.fire_thin += 1;
+                                self.note(
+                                    tick,
+                                    format!(
+                                        "under fire past a thin block: {:?} {}",
+                                        fire.1, fire.0
+                                    ),
+                                    format!(
+                                        "its arrows land and its line passes a partial block: \
+                                         cover is looked for behind full blocks; {} in the run",
+                                        self.fire_thin
+                                    ),
+                                );
+                            }
                             self.fire_hold_begin(tick);
                             self.note(
                                 tick,
