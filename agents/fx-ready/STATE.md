@@ -613,3 +613,6 @@ Director 5:45 AM: night.rs day-number sites fixed with World::day_count() on iss
 The AFTER arm 484 will run the branch head at its start (3ad9363b or later), not 20ed8cec: record the real commit from race-inputs when judging.
 JUDGING NOTE: on main and both arms the stocking waits EVERY night (stock_night Some(0) == day 0 always), the note once: count waited nights from idle spans.
 WAITING: probe 486, pair 483/484, CI 470 (lean gate), CI 461 (lane7).
+
+## HANDOFF (fx-ready, push turn 19)
+Probe 486 = run 48976144366 on 3ad9363b: night 12/12 (the_second_night_is_noted_again ok), night_descent 7/7. Judge script for the pair ready: `node /workspace/scripts/judge-night.ts <lanes>` (idle line regex "end #N idle after N ticks" unchecked against a real ledger: check one line first). WAITING: pair 483/484, CI 470 (lean gate), CI 461 (lane7).
