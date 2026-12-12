@@ -603,6 +603,8 @@ pub struct Life {
     /// Where the run's first mob arrows ended (a block, the player, the shield, their life),
     /// for a case's ledger: a case whose bot is shot less than its recording reads why.
     pub mob_arrow_ends: Vec<String>,
+    /// Probe aid: each hurt of the player (amount, type, health before), first 400.
+    pub hurts: Vec<String>,
 }
 
 impl Default for Life {
@@ -677,6 +679,7 @@ impl Default for Life {
             mob_arrows_shot: 0,
             mob_arrows_landed: 0,
             mob_arrow_ends: Vec::new(),
+            hurts: Vec::new(),
         }
     }
 }
@@ -1800,6 +1803,13 @@ impl Sim {
         life.last_hurt = damage;
         life.exhaust(EXHAUSTION_HURT);
         *life.hurt_by.entry(damage_type.to_owned()).or_insert(0.0) += dealt;
+        if life.hurts.len() < 400 {
+            let line = format!(
+                "hurt {dealt} (asked {damage}) by {damage_type}, health before {}, at sim tick {}",
+                self.health, self.ticks
+            );
+            self.survival.life.hurts.push(line);
+        }
         self.hurt(dealt, damage_type, death_key)
     }
 

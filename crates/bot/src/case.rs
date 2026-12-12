@@ -1142,6 +1142,7 @@ pub fn run_observed(
         SHOOTER_LINES
     };
     let mut ends_told = 0usize;
+    let mut hurts_told = 0usize;
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
     // room to stall again, or the window ending would pass it. The sim's stall may begin a little
@@ -1235,6 +1236,14 @@ pub fn run_observed(
                             .map(|s| format!("{now:>6} mobs  by now: {s}")),
                     );
                     ends_told = ends.len();
+                    let hurts = &sim.survival.life.hurts;
+                    shooters.extend(
+                        hurts
+                            .iter()
+                            .skip(hurts_told)
+                            .map(|s| format!("{now:>6} mobs  by now: {s}")),
+                    );
+                    hurts_told = hurts.len();
                 }
                 let mut out = Vec::new();
                 // Each mob to its recorded place of this tick, until it dies.
