@@ -690,7 +690,7 @@ Successor (same branch, 6ea4db32): `shot::crowd_seen`: 3+ zombies (zombie, villa
 (update) CI 48933155289 on issue-171-crowd 6ea4db32 FAILED to compile (E0499: self.note while the walk borrows self.task); fixed by noting before the match (commit after 6ea4db32), CI re-requested. The queued after arm (request #336) was requested on the old head and will run whatever the branch head is when it starts: check the summary's commit hash before reading.
 (update) CI 48933502764 on issue-171-crowd 574040fb GREEN (crowd_seen + crowd_cells tests). Waiting: after arm #336 (check its summary commit hash is 574040f), (C) #296/#297, (B) #330/#331.
 
-## HANDOFF (fx-combat, Dec 12 ~11:35 PM Dec 11 Denver clock; director Dec 12 12:30 AM entry: THE 24-HOUR PUSH)
+## HANDOFF (fx-combat, the 24-hour push; director entry Dec 12 12:30 AM)
 Wall: DEATHS BEFORE THE NETHER (58 of 224 lean bots, 26%; target under 15%). Items: (1) shield in the lean kit, (2) issue-171-crowd to READY if its arm is green, else drop.
 (1) BUILT, UNBUILT until CI: branch issue-168-shield (worktree /workspace/wt/shield, from main e01fdeed): 0645b196 code + tests, 7a0e57a2 docs/brain. Most of the shield already existed (plan::shield: off hand, raise/lower, arrows in flight, Nether kit row). Added:
 - lean kit: in `Plan::decide`, ROUTE_LEAN + Aim::Race + geared (iron pickaxe) + no shield -> the `shield` row (one) ahead of the row in hand, only kit_act steps (craft/smelt/place), at most 12 tasks; a trip is not taken, it waits and is asked again each choice. Notes: "lean shield: <step>", "lean shield waits: ...", "lean shield held after N tasks", "lean shield given up".
