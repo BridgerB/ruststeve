@@ -1,1 +1,1 @@
-issue-case-route: main merged (e3737ea2, conflict with #415 resolved), CI 547 queued, new READY on green; then issue-case-sight; re-cut probe 542 queued; kit case waits on sprint 489
+waiting on CI 547 (issue-case-route e3737ea2, place 17) and probe 542 (running, re-cut at aim 6); then issue-case-sight; kit case parked (sprint 489 cancelled)
