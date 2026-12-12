@@ -113,3 +113,17 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - On 559: download to a new directory under /workspace/scratch; read fix.txt's "search:" line and the test result, plan.txt's three results, clippy.txt. All clean: `git push origin issue-fx-eyes-search` (fast-forward); read run-board: 538 not yet started runs the new head (then nothing to request); 538 already run on e13026a0: request ONE ci.yml on the branch (merge-ci). Then put the sim pair in pr-fx-eyes-search.md (BEFORE/AFTER above, "development evidence, one synthetic world, one seed") and ask the director in ask.txt whether sim pair + green CI makes a READY line while the late-game races wait.
 - fix.txt failing again: read which assertion; the story from "stone bricks seen" on.
 - Still open: no bot-failure issue for either wall; silverfish in the room; doors/iron bars across a corridor; `[end_kit]` wood points are typecraft's; 448/361/362 queued, never re-requested.
+
+## Probe 559 read (run 49005027640, Dec 12 ~1:00 PM): the sim test passes on 9b70b077
+- fix.txt: 1 passed. 8 stairs legs, bricks at 2,104, 6 corridor walks, 0 no route, 0 spiral legs, "portal room found: ring centre [4, 20, 37] (11 frames seen)" and "stronghold way kept: 15 marks" at 2,316, 7 own-way walks + 7 old legs (+1 retry), "end kit: up over" at 3,390, lowest y 17, health 20.
+- plan.txt: 159/159, 1/1, 29/29. clippy.txt: clean.
+- Pushed issue-fx-eyes-search = 01421277 (9b70b077 + docs/problems/eyes-stronghold.md section; main 09a986f9 merged in, 0 behind main at 1:00 PM). 538 had not started (queue #13): it will run this head; not re-requested.
+- pr-fx-eyes-search.md has the sim pair and the arrival fix; still DRAFT (CI and races PENDING).
+- ask.txt: asked the director whether the sim pair + green CI is a READY line while late-game races wait.
+
+## HANDOFF (Dec 12 1:05 PM) (replaces the earlier ones where they differ)
+- Branch issue-fx-eyes-search @ 01421277, pushed, clean. Probe branches probe-fx-eyes-sim and probe-fx-eyes-sim2 are spent (leave them; no request points at them).
+- In flight: 538 (CI; check its head sha when it reports: 01421277 expected), 448, 361, 362 (races, waiting for a free queue). Nothing else.
+- On 538 green: put the run id in the PR body. READY line only if the director answered yes to ask.txt (sim pair in place of the race pair) or 361/448 are read; format `<date> issue-fx-eyes-search <head> <run> agents/fx-eyes/pr-fx-eyes-search.md Part of #<issue>`; there is no issue yet: file the stronghold wall as a bot-failure issue first ("Bot stops at overland: the search at the fix sees no stone brick", case = race 47824376629 lanes 1, 4, 5 and the sim test) unless the director says otherwise.
+- On 538 red: read jobs then --log-failed; if main moved and no longer merges, merge main, probe the changed crates (1 runner), one new CI.
+- Next work that needs no race (sim + 1-runner probes): (a) silverfish in the room: extend the sim test past the kit (peaceful false, the room's spawner) to see where the bot stops; (b) a door/iron bars across the corridor in the test world; (c) `[end_kit]` wood points are typecraft's: the kit should look for logs seen on the way first.

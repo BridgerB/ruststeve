@@ -16,19 +16,24 @@ Since gen-xray a frame is on record only once a ray from the eye reaches it, so 
 - **A throw's spot moves at once off a canopy or a cliff.** `EyeState::apex_wait` marks a due throw that waits on its drop's column; the spot then moves after 40 ticks, not 600, and `eyes::next_spot` passes over spots whose column is already seen blocked.
 - **The hut is now once a night, every night.** `World::day_time` is the time of day, so the `day_time / 24_000` that named the night at three sites (the End kit's `hut_night` and `row_pause_day`, the way home's `hut_night`) was 0 on every night: after a run's first night the hut and the cook were never reset (found by fx-ready). `home::night_of(day_count, day_time)` is the dusk's day, held across midnight until noon the day after. Noon, not fx-nether's 12,000: the dusk's guard begins at 11,342, so a number that turned at 12,000 would turn inside one evening. This changes every run with a second night, the BEFORE arm included: main does not have it.
 - **The End kit climbs the bot's own way down.** `stronghold::way_mark` marks the feet every 5 blocks from the search's first step to the room, kept in `eyes.rsw` across a resume; `Plan::end_rules` uses it in place of `[end_kit] way_up` and `way` (one bot's stairs in typecraft) when two or more marks are held. A snapshot without marks keeps the config's way.
+- **The room entered on a corridor walk is read.** `Plan::stronghold_arrived`, called where the End kit begins, reads the frames and closes the way ("portal room found", "stronghold way kept"); `stronghold_room` looks at every decision once the search has descended. Found by the closed-loop test below: the kit began in the middle of a corridor walk with no room on record.
 
 ## Evidence
+
+- **The search in the sim, before and after** (`crates/bot/tests/stronghold_search.rs`: the planner in lockstep on flat ground with the Dec 7 race's layout: a 5 by 5 brick well 2 to 6 past the fix with its top at y 27, a 20-long corridor, the sim's portal room; seed 19, 9,000 ticks). Main 09a986f9's code (probe 49003582158): 6 stairs legs to y 29, then 8 spiral legs, every one "0 stone bricks seen exposed", no room. This branch at 9b70b077 (probe 49005027640): bricks seen at tick 2,104, 6 corridor walks, "portal room found" and "stronghold way kept: 15 marks" at 2,316, the End kit up its own way and on the surface at 3,390, health 20 throughout. One synthetic world and one seed: development evidence, not the race.
+- Probe 49005027640 on 9b70b077 (main 09a986f9 merged in): plan lib 159 of 159, overland_stronghold 29 of 29, night_number 1 of 1, clippy clean for plan, bot and results.
 
 - Unit tests on runners: plan 1365 of 1368 on 5d39361b (probe 48962998569); the 3 red were main's own at 2d920ebd (the same 3 failed on main in probe 48961342551) and main has since been fixed (#412). results 87 of 87 (probe 48961520246). bot eyes tests 5 of 5 (probe 48959905941).
 - New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, `night_number::two_nights_have_two_numbers_and_each_keeps_its_own_across_midnight`, and the `eyes.rsw` round trip with `way_down`.
 - CI 48990018068 on 65363ba1: lint, test, walk, worlds and cases 1 to 3 green; cancelled only by cases (0)'s 50 minute job timeout (main's 188-table-dig case took 37 minutes; #414 has since fixed it on main).
-- CI on the head: PENDING (request 538 on e13026a0, main 958032e4 merged in).
+- CI on the head: PENDING (request 538, queued; the head is 01421277 = 9b70b077 plus a docs commit, main 09a986f9 merged in).
 - Before (main), request 361, typecraft overworld snapshot lane 0, 8 lanes of 1 bot, cap 72,000: PENDING.
 - After (this branch), request 448, the same snapshot, 8 lanes of 1 bot, cap 72,000, revive false: PENDING. Firings to count: "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold way kept", "overland throw spot moved".
 
 ## What is unverified
 
-- No race has run this code yet.
+- No race has run this code yet; the sim pair above is its only before and after.
+- Doors and iron bars across a corridor stop the corridor walk's flood (not built). The End kit's wood points are typecraft's coordinates (not changed).
 - The two race arms differ by the night-number fix too: a second night's hut and cook in the AFTER arm are from that fix, not from the search.
 - Doors and iron bars across a corridor stop the corridor flood; only the wall's breaks get past them.
 - The own way has no race evidence: typecraft's portal_room snapshot holds no marks, so it needs a bot that goes from the overworld into the room and on.
