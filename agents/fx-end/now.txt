@@ -1,1 +1,1 @@
-the dragon: second world: the bridge now ends over an island lower than the platform (issue-70-seen-end 36e375b7, sim case on probe 557); End races wait for a free queue
+the dragon: seen End green in the sim on edges over and under the platform (issue-70-seen-end 36e375b7, probe 557); night hunt test-green; both wait on their End races (free queue)
