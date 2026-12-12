@@ -884,28 +884,34 @@ impl Sim {
         Ok(out)
     }
 
-    /// Whether nothing that collides lies between two points (sampled; a partial block counts
-    /// as a whole one).
+    /// Whether nothing that collides lies between two points (sampled). A partial block stops
+    /// the line up to its top only (`Collision::Partial`: a slab's lower half, a pointed
+    /// dripstone's 0.6875), across the whole cell: the game clips its real box
+    /// (`ClipContext.Block.COLLIDER`), and counting it as a whole cube hid the bot from a
+    /// skeleton whose eye was over a dripstone tip beside it (#168, rs-l06-b11 at 68,400: ten
+    /// arrows in the recording, none here).
     pub fn sight(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.sight_stop(a, b).is_none()
+    }
+
+    /// The first sampled point between two points that lies in something that collides, as
+    /// its cell, or `None` with a clear line (`sight`).
+    pub fn sight_stop(&self, a: [f64; 3], b: [f64; 3]) -> Option<(i32, i32, i32)> {
         let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let len = d.iter().map(|v| v * v).sum::<f64>().sqrt();
         let steps = (len / SAMPLE).ceil().max(1.0) as u32;
-        (0..=steps).all(|i| {
+        (0..=steps).find_map(|i| {
             let t = f64::from(i) / f64::from(steps);
             let p = [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
-            self.state_at(
+            let c = (
                 p[0].floor() as i32,
                 p[1].floor() as i32,
                 p[2].floor() as i32,
-            )
-            .is_none()
-                || self
-                    .solid(
-                        p[0].floor() as i32,
-                        p[1].floor() as i32,
-                        p[2].floor() as i32,
-                    )
-                    .is_none()
+            );
+            // Outside the model's columns nothing is known to collide.
+            self.state_at(c.0, c.1, c.2)?;
+            let top = self.solid(c.0, c.1, c.2)?;
+            (p[1] - p[1].floor() < top).then_some(c)
         })
     }
 
