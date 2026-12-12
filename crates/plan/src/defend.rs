@@ -1735,7 +1735,11 @@ impl Defend {
                 return None;
             }
             let body = w.body?;
-            if let Some((d, id)) = near.iter().find(|(d, _)| *d <= DIG_IN_REACH) {
+            // A swarm (3 or more) is dug in against as before (b00's spiders); a lone foe in reach
+            // is struck, not dug away from.
+            if swarm.is_none()
+                && let Some((d, id)) = near.iter().find(|(d, _)| *d <= DIG_IN_REACH)
+            {
                 self.dig_in_failed = true;
                 self.reach_refused = true;
                 self.notes.push(format!(
@@ -1818,6 +1822,7 @@ impl Defend {
             && w.hits.iter().any(|h| {
                 h.damage_type == "mob_attack" && h.at_tick.saturating_add(REACHED_TICKS) >= tick
             })
+            && crate::footwork::swarm(w, &fr).is_none()
             && let Some((d, id)) = crate::footwork::melee_near(w, &fr, DIG_IN_REACH).first()
         {
             self.notes.push(format!(
