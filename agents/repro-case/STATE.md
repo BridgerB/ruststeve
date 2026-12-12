@@ -846,3 +846,14 @@ Probe 574 = run 49012274008 (main, server=true; javap of the 26.1.2 inner jar):
 - `BowItem.getPowerForTime(int t)`, bytecode 0 to 26: `f = t / 20.0f; f = (f*f + f*2) / 3.0f; min(f, 1)`: 1.0 at the goal's 20 ticks of draw (`RangedBowAttackGoal` bytecode 441 to 473 passes `getTicksUsingItem()`).
 - `AbstractArrow.onHitEntity`, bytecode 14 to 110: `velocity.length()` times `baseDamage` (through `EnchantmentHelper.modifyDamage` when the weapon is enchanted), `Mth.clamp(.., 0, 2147483647)`, `Mth.ceil`.
 With the 8:51 AM read (inaccuracy `14 - id * 4`, `Projectile.getMovementToShoot`: triangle(0, 0.0172275 x inaccuracy) per axis) and the 11:48 AM read (`setBaseDamageFromMob`), every number in wip-case-arrowdmg's commit 241cb431 now has its class and bytecode lines. Still waiting: probes 572, 573 (do the cuts die at their ticks with it).
+
+## HANDOFF (Dec 12 12:06 PM Denver, cloud): probe 572 read (the jar's mob arrow model on issue-case-sight): mixed
+Probe 572 = run 49012259591 on wip-case-arrowdmg 241cb431 (issue-case-sight + base damage 2 + triangle(0.22, 0.57425), inaccuracy 6, triangle spread). cargo test -p sim: exit 0, every suite ok (no test pinned the old flat damage for a mob's arrow).
+| case | recorded death | flat damage, aim 10 (main) | jar model |
+|---|---|---|---|
+| rs-l03-b06 cut 55,200 | 55,540 | died 56,780 (1,240 late) | died 56,000 (460 late): health 10 > 6 > 3 > dead, in defend. WITHIN 600 |
+| rs-l04-b02 cut 12,000 | 13,200 | died 19,160 (5,960 late) | Passed 19,200. 4 shot / 3 landed by 13,200, 7 / 5 by 13,500, health down to 3.5 and it lives |
+| cases/168-arrow-shielded (cut 68,400) | 69,400 | died 69,120 (280 early) | died 68,640 (760 early): starts on 12.8, dead in 245 ticks. OUTSIDE 600 now |
+Read of l04-b02: the recording has six hits in 120 ticks, two in one tick (13,140): more than one skeleton shooting. The sim has three skeletons there (7648, 7649, 7650) and only 7648 gets a sight line; 7649 and 7650 read "sight false, line ends at (229, 11, 89), state 2" at 13,200. So that cut's gap is which skeletons see the bot (the bot's cell against the recorded tracks), not the damage.
+Read of the shielded case: the recorded bot took 13 hits over 1,200 ticks and ate between them; the sim's arrows now kill from 12.8 in 245 ticks. The truer damage moves this case from 280 early to 760 early. Not tuned, and not hidden: one seeded run of a fight against one live run will not sit on the tick, but the bar is 600 and this one is outside it with the jar's numbers.
+Waiting on 573 (l05-b02 42,000; l07-b07 28,800; b04 50,400 with the same model) before asking the director how to order: the model is the jar's (every number cited), it brings b06 inside the bar and puts the shielded case outside it.
