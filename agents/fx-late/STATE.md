@@ -424,3 +424,5 @@ CI 266 (48888729402) failed only on clippy is_multiple_of (heal_pocket.rs:275); 
 CI 48893854688 GREEN on issue-fx-late-356 (clippy fix commit; heal_futile test included). Waiting on FIX arm req 277; then count "heal pocket: futile" notes, deaths, stops vs main 48874411290, write pr-356.md + ready line (Part of #356, #277).
 
 Director 5:50 PM: flip the exact sim case. Probe on issue-fx-late-356 (CASE=356-pearls6-blaze-fireball) requested; read probe.log: "Passed" => set status = "passes" in cases/356-.../case.toml, push, CI; "Stopped" => read the futile notes (did the tunnel fire? portal known?) and fix. FIX arm req 277 still queued.
+
+FIX arm 48913532403 (c09304d9, wip-fxl-356-futile): 7/8 DEAD (onFire blaze 5, fireball 2) in the covered tunnel home (9 "heal pocket: futile, tunnel home" firings, 0 hunt), 1 Cap; main 48874411290: 8/8 NoProgress, 0 deaths. WORSE: reverted on issue-fx-late-356 (code gone, docs/problems/rods-low-health.md says so), case 356 stays status fails. Not shipped. Probe req 301 is moot.

@@ -1,1 +1,1 @@
-#356 CI green 48893854688; waiting on FIX arm req 277.
+#277/#356 fix dropped (7/8 dead); asked director.
