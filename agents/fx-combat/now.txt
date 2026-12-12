@@ -1,1 +1,1 @@
-#173 (B) dig-in reach built (issue-173-reach 675b05d6, CI #302); (C) arms #296/#297 and #171 crowd arm #274 in flight; then (A)
+#171 crowd in view (issue-171-crowd 6ea4db32): CI #335 + arm queued; #173 (C) arms #296/#297, (B) arms #330/#331 queued; then (A)
