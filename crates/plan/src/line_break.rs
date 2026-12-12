@@ -22,7 +22,9 @@
 //!
 //! Sealed in, a shooter with no line to the body is not defended from (`unseeing`), and after
 //! `AWAY_AFTER_TICKS` with one still near the bot tunnels away under cover (`line_away_step`):
-//! the case's skeleton stood by the pocket for 24,000 ticks (probe 48982713469).
+//! the case's skeleton stood by the pocket for 24,000 ticks (probe 48982713469). A hold at or
+//! under the danger line with a bow shooter in range closes the pocket with no line broken
+//! first, and leaves the same way.
 //!
 //! Tried on the case and dropped: closing on the lone skeleton when cover fails, at health over
 //! the danger line (probe 48980473857: closed on at 11 health from 6.6 off, an arrow 9 ticks
@@ -153,9 +155,6 @@ pub const AWAY_AFTER_TICKS: u64 = crate::fire_hold::CLEAR_TICKS;
 /// Blocks the tunnel away runs from the pocket on the plane: half as far again as
 /// `ranged_radius` (16), so its end is out of the shooter's range.
 pub const AWAY_BLOCKS: f64 = 24.0;
-/// Blocks under the pocket's floor the tunnel away ends: two of rock over the head and one to
-/// spare.
-pub const AWAY_DOWN: i32 = 4;
 /// Stretches of the tunnel away at most (a stretch is a few steps).
 pub const AWAY_TRIES: u32 = 40;
 
@@ -183,7 +182,9 @@ pub fn unseeing(w: &World, rules: &SurvivalRules) -> Vec<i32> {
 }
 
 /// Where the tunnel away ends: `AWAY_BLOCKS` from `feet` straight away from `threat` on the
-/// plane (east when it stands on the feet), `AWAY_DOWN` under them.
+/// plane (east when it stands on the feet), at the feet's own height: the covered tunnel goes
+/// under and comes back up there. Ended 4 under the pocket (probe 48983484627) it was a dead
+/// end whose one mouth was the pocket, and the next walk went back up it to the skeleton.
 pub fn away_target(feet: crate::path::Cell, threat: [f64; 3]) -> crate::path::Cell {
     let (dx, dz) = (
         f64::from(feet.0) + 0.5 - threat[0],
@@ -197,7 +198,7 @@ pub fn away_target(feet: crate::path::Cell, threat: [f64; 3]) -> crate::path::Ce
     };
     (
         feet.0 + (ux * AWAY_BLOCKS).round() as i32,
-        feet.1 - AWAY_DOWN,
+        feet.1,
         feet.2 + (uz * AWAY_BLOCKS).round() as i32,
     )
 }
@@ -282,12 +283,21 @@ impl crate::Plan {
     /// the shooter has a line this tick. Probe 48981222688 on the case: four blocks stopped the
     /// line, the skeleton walked round them to 2.8 off in 180 ticks and shot past them.
     pub(crate) fn line_close_step(&mut self, w: &World, rules: &SurvivalRules, tick: u64) {
-        if self.line_blocks == 0 || self.line_closed || tick < self.shelter_at {
+        if self.line_closed || tick < self.shelter_at {
             return;
         }
         let Some(body) = w.body else {
             return;
         };
+        // With no block in yet: only at or under the danger line with a bow shooter in range
+        // (probe 48983484627: a second hold out of its sight at 1 health, 6,000 ticks, out
+        // into the same skeleton and dead).
+        let hurt_near = w.player.health.is_some_and(|h| h <= rules.danger_health)
+            && nearest_shooter(w, rules)
+                .is_some_and(|t| crate::defend::distance(body.pos, t) <= rules.ranged_radius);
+        if self.line_blocks == 0 && !hurt_near {
+            return;
+        }
         if !body.on_ground || self.line_centre(w, tick) {
             return;
         }
@@ -351,6 +361,12 @@ impl crate::Plan {
             (None, Some(threat)) => {
                 let t = away_target(feet, threat);
                 self.line_away = Some(t);
+                // Where the shooter stands is shunned by the walks that follow, as a cell an
+                // arrow landed in is (`shot`).
+                let at = crate::path::feet_cell(threat);
+                if self.shot_cells.len() < crate::shot::SHOT_CAP {
+                    self.shot_cells.push((at, tick));
+                }
                 self.line_aways += 1;
                 self.note(
                     tick,
@@ -369,7 +385,7 @@ impl crate::Plan {
             }
         };
         let left = (feet.0 - target.0).abs() + (feet.2 - target.2).abs();
-        if threat.is_none() || left <= 3 || self.line_away_tries >= AWAY_TRIES {
+        if left <= 3 || self.line_away_tries >= AWAY_TRIES {
             self.line_away_over = true;
             self.line_closed = false;
             self.note(
