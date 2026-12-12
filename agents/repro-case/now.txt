@@ -1,1 +1,1 @@
-cases: CI 468 (nether entry, #395) and 469 (route + hits + #186 #218 cases) on main-merged heads; #168 re-cut in probe 455
+#168 arrows: 16,800 cut dies 5,900 late, bisect probe 473; CI 468 (nether entry) and 469 (route, #186 #218 cases) asked; walls 3 of 4
