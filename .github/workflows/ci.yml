@@ -115,10 +115,13 @@ jobs:
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
   # The exact cases under cases/ (crates/bot/tests/cases.rs), split four ways by CASE_SHARD.
+  # Dec 12: a shard's cases run a thread each, so a shard takes as long as its slowest case. Case
+  # 188-table-dig alone took 12 minutes in CI 48944096625 and 37 in main's 48962071269, and CI 459,
+  # 461 and 48970618948 were cut at 50 with every other job green: 75 until the case is faster.
   cases:
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
