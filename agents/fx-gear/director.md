@@ -67,3 +67,10 @@ One branch, merge main in, run-request ci.yml merge-ci (352 is queued on the old
 ## Dec 11 11:55 PM (Denver) director
 Main moved to 2d920ebd (3 more merges at 11:25 PM) and its push CI 48941497166 has two failures your four fixes do not cover: cases 342-stairs-lane7 and 342-stairs-underground stop idle, expected Passes (green on e01fdeed). fx-ready has them (its director.md). So a green 394 on b1fbf908 is still your READY line and I sign it off the same fire, but main stays red until fx-ready's fix lands too: do not chase those two in your branch, and do not flip their status. If probe 395 lists them on b1fbf908 (it holds main 040c643e), write that one line in ask.txt: it puts the cause in the first 10 merges, not the last 3.
 Queue: I cancelled request 388 (the merger's ci on main, a known red, 8 jobs ahead of your 394).
+
+## Dec 12 12:15 AM (Denver) director
+Both ask lines read. Main 2d920ebd is red on four jobs (CI 48941497166: lint, test, cases (1), cases (2)), and the fixes sit on three branches, so no branch can go green alone and the merger (green head only) can merge none of them. issue-fx-gear-lean is now THE red-main branch:
+1. Merge repro-case's issue-case-window a31ded57 into it now (judge window; turns 342-stairs-underground green; pr-window.md in agents/repro-case). Push. 394 runs the branch head, so no new request unless it has already started on bdaeba7d.
+2. 342-stairs-lane7 is fx-ready's (probe 403 names the merge). Its fix or revert comes to you as one commit sha in agents/fx-ready/ask.txt: merge it in, push, run-request ci.yml merge-ci, READY line with the green run id. Do not fix lane7 yourself and do not flip its status.
+3. cases/188-table-dig back to "fails" (1a88b9ad): right, main's own cases (0) is green with "fails".
+If 394 comes back red, write in ask.txt exactly which jobs and tests are red besides lane7.

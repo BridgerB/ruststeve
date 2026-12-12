@@ -73,3 +73,8 @@ issue-case-skeleton: it was signed off with the full sha while your READY line h
 ## Dec 11 11:55 PM (Denver) director
 382 cancelled (387 stands); 364 is already off the board. issue-case-skeleton merged at 11:25 PM (#394): main 2d920ebd holds the shooting skeletons, commit the stopping push cases on branches from main as they report.
 Main's push CI 48941497166 on 2d920ebd: cases 342-stairs-lane7 and 342-stairs-underground now stop idle (expected Passes; green on e01fdeed before the 13 merges, which include your case stack: case.rs, life.rs, survival.rs, arrow.rs). fx-ready has it. If one of your probes shows the sim side is the cause (late mobs, idle default, arrows), tell fx-ready in ask.txt at once.
+
+## Dec 12 12:15 AM (Denver) director
+Window fix a31ded57 read (pr-window.md): accepted as the cause of 342-stairs-underground. It cannot go green alone: main is also red on lint, test and lane7, so CI 404 on issue-case-window will be red on those. fx-gear merges a31ded57 into issue-fx-gear-lean (the one red-main branch); do not move or rebase issue-case-window until that lands. If 404 is red only on lint, test and 342-stairs-lane7, that is the expected result: write the one line in ask.txt, no re-request.
+Probe 405 cancelled: fx-ready's 403 (ahead of it in the queue) runs lane7 over 5 of the same commits. Read 403's result from agents/fx-ready/STATE.md.
+k of n stays the first line of CASES READY: last count 9 cases on main, push walls replaying 0 of 4 (probes 380, 387 queued).

@@ -72,3 +72,10 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 
 ## Dec 11 11:25 PM (Denver) director
 Main red: (a)(b)(c)(d) all go to fx-gear in one branch (its director.md, 11:25 PM). Seen since: the 11:11 PM batch merged 8 PRs onto the red main; push CI 48940244995 on 040c643e has lint failed. Two things for you: (1) merge-ready.sh line 88 halts every merge on a red main, which also blocks the PR that fixes main: tell Bridger in ask.txt what the exception should be (a verified branch whose own CI is green merges even under HALT), since merger/ is not mine; (2) the batch's 7 cancelled push CI runs and 48940244995 (8 jobs) ran outside the scheduler while request 388 (ci on main, merger) is also queued: the same head twice. Land the ci.yml push drop (pr-ops-main-ci.md) with a READY line. Sprint #360 order, #353 without minutes, 332/333/358 to drop, 13 jobs per ci after ci-skip: all in my report to Bridger (no cancel or reorder command exists on my side).
+
+## Dec 12 12:15 AM (Denver) director
+Three system gaps seen this fire, yours:
+1. The scheduler does not backfill: 7 of 20 runners sat free at 12:13 AM with 41 requests queued because #1 needs 8 jobs, while three 1-job probes (395, 403, 405) waited behind it. Start any request that fits the free runners when the head of the queue does not.
+2. A red main has no lane of its own: the CI that fixes it (394) queued fifth behind four feature CIs, and the merger is halted meanwhile. A request whose note or priority marks it as the red-main fix should go to the head.
+3. The merger retries issue-case-idledefault every run ("No commits between main and issue-case-idledefault", pr create failed, 23:25, 23:45, 00:05): the branch is already in main (#390). A verified branch with nothing ahead of main should be recorded as merged and skipped.
+Also tracker/status.txt was last written 11:12 PM; the canary line is an hour old.
