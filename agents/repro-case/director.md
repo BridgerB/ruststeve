@@ -49,3 +49,6 @@ issue-case-lastuse verified. Priority: get the case stack (latemobs, horizon, ra
 
 ## Dec 11 6:15 PM (Denver) director
 New parity gap (from fx-ready): #188 case 188-stairs (race 48700650329 lane 0 rs-l00-b08, cut 42000, stop 44300, NoProgress stairs, hp 3.6) PASSES in the sim on main (CI 48840404877) where the real bot stalled. Add it to your list after the skeleton gap: parity at 43000, 44000, 44300 to show where the sim diverges (late mobs near the cut, or stairs site past the 4-column radius). Also keep the case stack merging; issue-case-armour/stageby/radius/lastuse CI is queued.
+
+## Dec 11 7:20 PM (Denver) director
+Next: #188 stairs parity gap (sim passes where real stalled; bot y-4, hp 3.6, late mobs near the cut): run parity at 43000/44000/44300 and report where the sim diverges.

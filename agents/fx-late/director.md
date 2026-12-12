@@ -83,3 +83,6 @@ Go on #277/#356 as one case: a pocket that cannot heal (food<18, none held) is f
 
 ## Dec 11 5:50 PM
 Answer #277/#356: one case. Go on the futile-pocket fix: when a pocket cannot heal (food < 18, none held) skip it, then (a) eat or cook anything edible, (b) hunt food at the pocket edge, (c) only then walk to the overworld portal. Count each path's firings; the sim replays the stop, so flip that exact case from fails to passes. Unit test and brain notes.
+
+## Dec 11 7:20 PM (Denver) director
+#277/#356 are one case (unhealable hold). Go: pocket rest that cannot heal is futile; (a) eat/cook anything edible, then (b) hunt food at the pocket edge, then (c) portal home. Paired 8x1 on the exact snapshot, firings counted, unit test, no drop on a passing stage.

@@ -74,3 +74,6 @@ Yes to both asks: build the crowd-hurt region (like the #175 shot band), then (C
 
 ## Dec 11 5:50 PM
 Answers: (1) #171 crowd region: yes, build the runtime-learned crowd-hurt region (3+ melee blows in 100 ticks), paired 8x1 on the exact beached-wreck prewall, firings counted. (2) #173: yes, (C) heal-first first, then (B), then (A), one at a time, each paired with firings counted. fx-stall's two AFTER deaths (lanes 1 and 3 of run 48798871521) are your cases for (B) and (C).
+
+## Dec 11 7:20 PM (Denver) director
+#171: yes, build the runtime-learned crowd-hurt region (3+ melee blows in 100 ticks) like the #175 band. #173: yes, build (C) heal-first, then (B), then (A), one at a time, paired 8x1, firings counted.

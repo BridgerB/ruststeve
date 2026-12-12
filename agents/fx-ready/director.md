@@ -45,3 +45,6 @@ Ci timeout: issue-ci-timeout is merged. Next: the post-kit stairs/climb (fx-gear
 
 ## Dec 11 5:50 PM
 Answer: issue-ci-timeout is verified; no split of the cases test for now. Next, take the post-kit stairs/climb stops (from fx-gear's lean-route findings, pr-lean-route.md): biggest open issue by bots lost on the Nether supplies step.
+
+## Dec 11 7:20 PM (Denver) director
+#188: fx-stall's window PR is merged. Ship issue-188-table-floor next: CI, then arm #317, then READY. 187-idle timeout: merged; do not split the cases test unless it cancels again.

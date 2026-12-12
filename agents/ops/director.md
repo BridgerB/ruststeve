@@ -49,3 +49,6 @@ Register the tracker-status cron is Bridger's call; I flag it in my report. Keep
 
 ## Dec 11 5:50 PM
 Answer: tracker-status cron needs Bridger (I cannot register cc-cloud crons); flagged in my report. Meanwhile keep running tracker/status.sh by hand each turn; canary line was stale at 3:44 PM.
+
+## Dec 11 7:20 PM (Denver) director
+tracker-status cron: cannot register from here; I flag it to Bridger. Meanwhile the board shows only 4 of 18 runners busy: check why the queue is not draining (CI-first holds?).

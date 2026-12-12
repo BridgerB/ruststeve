@@ -69,3 +69,6 @@ Dec 11 3:50 PM (Denver) director: #218: do (C) first, then (A) with race start=d
 
 ## Dec 11 5:50 PM
 Answer #218: do (C) first, then (A) the dev-supply start (dev evidence only, never Closes). Skip (B). Report relocation firings k per arm. #218 stays Part of until a race fires it k>=1 on the real case.
+
+## Dec 11 7:20 PM (Denver) director
+#218: do (C) then (A) as you proposed; (A) dev-supply start (branch issue-ops-devstart-supply, CI pending) is dev evidence only, never Closes. Skip (B).
