@@ -13,3 +13,6 @@
 - BEFORE for the pair: 48837477707 and 48858982225 (main-equivalent; ~128 stops vs ~66 tops per 8 lanes, 3/8 deaths each).
 ## HANDOFF
 In flight: #265 (CI #264 green: run 48887464854) (AFTER race on issue-70-climb-window). On finish: count "pillar up from" vs "pillar up to" per lane, stops, deaths at the spikes, crystals left vs BEFORE ("no drop" = tops/starts not lower, deaths not higher). Note: the window only reads closing; a receding dragon is unmeasured (next idea: the holding circle's period).
+
+## Radii arm result (run 48895315279, CLIMB_NEAR 30 / FIREBALL_NEAR 40; run only because it was already queued)
+- Deaths 5/8 (BEFORE 3/8 twice): breath 3, fall 2. Climbs started 185, tops 74, stops 89; crystals left 4,10,9,4,3,5,6,6; 0/8 done. WORSE on deaths: reverted (branch issue-70-climb-radii never merged; main's radii stay 40/64). Written down here as the director's rule asks.
