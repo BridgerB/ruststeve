@@ -74,6 +74,8 @@ pub struct StrongholdRules {
     pub frame_chunks: i32,
     pub look_every: u64,
     pub search_y: i32,
+    /// The start stairs' column from the fix, on both axes (`stair_column`).
+    pub stair_off: i32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -106,7 +108,8 @@ impl Default for StrongholdRules {
             approach: 10,
             frame_chunks: 8,
             look_every: 100,
-            search_y: 30,
+            search_y: 10,
+            stair_off: 4,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -139,6 +142,8 @@ pub struct StrongholdState {
     pub spiral_target: Option<Cell>,
     /// The search reached its depth once (the stairs down are never begun again after it).
     pub descended: bool,
+    /// The last search stairs leg's heading (`column_dir` goes on along it inside the column).
+    pub stair_dir: Option<(i32, i32)>,
     /// The way to a known room reached the floor's height once (the tunnel's from there).
     pub at_floor: bool,
     /// Surface walks toward a known room before the stairs.
@@ -369,6 +374,44 @@ pub fn spiral_point(centre: Cell, n: u32, first: i32, step: i32) -> Cell {
         z += dz * len;
     }
     (x, centre.1, z)
+}
+
+/// The stronghold's bricks lie under this height: the jar moves the whole structure down until
+/// its top is 10 or more under the sea's level of 63 (`moveBelowSeaLevel`; ours, to confirm by
+/// probe 415). Stone bricks seen over it are a ruin's or a village's, never the search's.
+pub const BRICKS_UNDER_Y: i32 = 53;
+
+/// Half of the start stairs' footprint (a well 5 by 5): within it on both axes the feet are in
+/// the well's own column.
+pub const COLUMN_HALF: i32 = 2;
+
+/// The column of the stronghold's start stairs from the eyes' fix: the fix is the lower corner
+/// of the start's chunk (`locate`'s point, docs/problems/eyes-model.md) and the stairs' well is
+/// the 5 by 5 from `off` - 2 to `off` + 2 past it on both axes. Pure.
+pub fn stair_column(fix: [i32; 2], off: i32) -> (i32, i32) {
+    (fix[0] + off, fix[1] + off)
+}
+
+/// The heading of the search's next stairs leg, so that the legs cross the start stairs' column
+/// again and again on the way down: out of the column's footprint, toward it on the axis the
+/// feet are further off; inside it, on along the last leg's heading (east with none). A leg that
+/// began `again` times from one cell went nowhere: a quarter turn for each time after the first.
+/// Pure.
+pub fn column_dir(feet: Cell, col: (i32, i32), last: Option<(i32, i32)>, again: u32) -> (i32, i32) {
+    let (dx, dz) = (col.0 - feet.0, col.1 - feet.2);
+    let mut dir = if dx.abs().max(dz.abs()) > COLUMN_HALF {
+        if dx.abs() >= dz.abs() {
+            (dx.signum(), 0)
+        } else {
+            (0, dz.signum())
+        }
+    } else {
+        last.filter(|d| *d != (0, 0)).unwrap_or((1, 0))
+    };
+    for _ in 1..again.min(4) {
+        dir = quarter(dir);
+    }
+    dir
 }
 
 impl Plan {
@@ -901,6 +944,36 @@ impl Plan {
     ) -> Option<Task> {
         let [fx, fz] = self.stronghold.at_fix?;
         let centre = (fx, rules.search_y, fz);
+        let col = stair_column([fx, fz], rules.stair_off);
+        // Stone bricks seen exposed: the stronghold's walls.
+        let bricks = crate::exposed_near(
+            w,
+            &[
+                BlockKind::StoneBricks,
+                BlockKind::MossyStoneBricks,
+                BlockKind::CrackedStoneBricks,
+            ],
+        );
+        // The way down ends at the first brick it lays open, whatever the height: the start
+        // stairs' well. Race 47824376629's three bots in the search went down to y 30 beside the
+        // fix, 3 over the well's bricks at y 27 (race 45689919380), and tunnelled 5 to 11 spiral
+        // legs in rock for 20,000 ticks each with "0 stone bricks seen exposed" on every one.
+        if !self.stronghold.descended
+            && let Some(b) = bricks.iter().find(|b| b.1 <= BRICKS_UNDER_Y)
+        {
+            self.stronghold.descended = true;
+            self.note(
+                tick,
+                format!("stronghold search: stone bricks seen at {b:?} on the way down"),
+                format!(
+                    "the start stairs' column ({}, {}), {} stairs legs; the wall from here; {}",
+                    col.0,
+                    col.1,
+                    self.stronghold.legs,
+                    self.stronghold_state(w)
+                ),
+            );
+        }
         // Down once: a spiral leg's tunnel may climb a few blocks over the search's depth, and
         // stairs down again from there went down and up at the wall (race 45689919380 lane 0).
         if feet.1 <= rules.search_y + 1 && !self.stronghold.descended {
@@ -918,17 +991,16 @@ impl Plan {
             if let Some(t) = self.search_tools(w, rules, feet, tick) {
                 return Some(t);
             }
-            // A spiral down near the fix: each leg turns a quarter.
+            // Down through the start stairs' column, back and forth across it (`column_dir`): a
+            // quarter turn a leg went round the column and never through it.
             let again = match self.stronghold.leg_from {
                 Some((c, n)) if c == feet => n + 1,
                 Some(_) | None => 1,
             };
             self.stronghold.leg_from = Some((feet, again));
             self.stronghold.legs += 1;
-            let mut dir = axis_toward(feet, centre);
-            for _ in 0..(self.stronghold.legs % 4) {
-                dir = quarter(dir);
-            }
+            let dir = column_dir(feet, col, self.stronghold.stair_dir, again);
+            self.stronghold.stair_dir = Some(dir);
             let mut st = Stairs::new(dir, tick);
             st.dry = true;
             self.note(
@@ -938,22 +1010,18 @@ impl Plan {
                     self.stronghold.legs, dir.0, dir.1
                 ),
                 format!(
-                    "no frame seen at the fix ({fx}, {fz}); down to y {}; {}",
+                    "no frame seen at the fix ({fx}, {fz}); through the start stairs' column \
+                     ({}, {}), {} off, down to the first stone brick or y {}; {}",
+                    col.0,
+                    col.1,
+                    (col.0 - feet.0).abs().max((col.1 - feet.2).abs()),
                     rules.search_y,
                     self.stronghold_state(w)
                 ),
             );
             return Some(Task::Stairs(Box::new(st)));
         }
-        // Stone bricks seen exposed: the stronghold's walls; tunnel to the nearest.
-        let bricks = crate::exposed_near(
-            w,
-            &[
-                BlockKind::StoneBricks,
-                BlockKind::MossyStoneBricks,
-                BlockKind::CrackedStoneBricks,
-            ],
-        );
+        // The bricks seen: tunnel to the nearest.
         let seen = bricks.len();
         if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
@@ -1539,6 +1607,63 @@ mod tests {
             v.push([c[0] + 2, c[1], c[2] + k]);
         }
         v
+    }
+
+    /// From anywhere within the overland's arrival of the fix, stairs legs of `STAIR_LEG` on
+    /// `column_dir`'s headings stand in the start stairs' 5 by 5 column, or in the cells beside
+    /// its wall (a cut there lays a brick open), at least once in every 11 heights once they have
+    /// reached it: the well is 11 tall, so no well is passed unseen. Legs of 6 from 3 off on both
+    /// axes go round the well's wall and never in, which is why beside counts.
+    #[test]
+    fn the_legs_cross_the_start_stairs_column_all_the_way_down() {
+        let col = stair_column([1648, -16], 4);
+        assert_eq!(col, (1652, -12));
+        let mut starts = vec![(0, 0), (-14, 9), (21, -3), (5, 17), (-2, -24), (13, 13)];
+        for a in -24..=24 {
+            for b in -24..=24 {
+                starts.push((a, b));
+            }
+        }
+        for (sx, sz) in starts {
+            let mut feet: Cell = (col.0 + sx, 120, col.1 + sz);
+            let mut last = None;
+            let mut inside: Vec<i32> = Vec::new();
+            while feet.1 > 0 {
+                let dir = column_dir(feet, col, last, 1);
+                last = Some(dir);
+                for _ in 0..STAIR_LEG {
+                    feet = (feet.0 + dir.0, feet.1 - 1, feet.2 + dir.1);
+                    if (feet.0 - col.0).abs() <= COLUMN_HALF + 1
+                        && (feet.2 - col.1).abs() <= COLUMN_HALF + 1
+                    {
+                        inside.push(feet.1);
+                    }
+                }
+            }
+            let first = inside.first().copied().unwrap_or(-1);
+            assert!(
+                first >= 120 - 48,
+                "from ({sx}, {sz}): first inside at y {first}"
+            );
+            for pair in inside.windows(2) {
+                assert!(
+                    pair[0] - pair[1] <= 10,
+                    "from ({sx}, {sz}): no step in the column from y {} to {}",
+                    pair[0],
+                    pair[1]
+                );
+            }
+        }
+    }
+
+    /// A leg that went nowhere turns a quarter each time it begins again from the same cell.
+    #[test]
+    fn a_leg_that_went_nowhere_turns() {
+        let col = (4, 4);
+        assert_eq!(column_dir((10, 40, 4), col, None, 1), (-1, 0));
+        assert_eq!(column_dir((10, 40, 4), col, None, 2), quarter((-1, 0)));
+        assert_eq!(column_dir((4, 40, 4), col, Some((0, -1)), 1), (0, -1));
+        assert_eq!(column_dir((4, 40, 4), col, None, 1), (1, 0));
     }
 
     #[test]

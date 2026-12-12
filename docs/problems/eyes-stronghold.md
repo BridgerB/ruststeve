@@ -125,3 +125,23 @@ Race 47762261621 (6bcbd61f, 8 lanes of 1 bot from `typecraft`'s overworld snapsh
 ## fx-late, 2026-12-07: the first throw waits on a foe that never comes
 
 Race 47779157395 lane 1 (f6199cbd, one bot from `typecraft`'s overworld snapshot): on the surface with 14 eyes from tick 23,720, its first throw noted "waits (a Spider (391) within 16)" and "(a Skeleton (390) within 16)" every 600 ticks to past 40,000 (no progress 21,840 ticks at 40,820). `eyes::blocked` counted any hostile within `hostile_clear`, near or caged, with no bound on the wait. Fix: `Plan::eyes_foe_wait`, each foe passed over once it has come no block nearer in `FOE_WAIT_TICKS` (1,200). Test: `eyes_drop::a_foe_that_never_comes_is_passed_over`.
+
+## fx-eyes, 2026-12-12: the search goes down beside the start stairs and round them
+
+**The wall: finding the stronghold (6% step success).** Read from race 47824376629 (c234d257, 6 lanes of 1 bot from `typecraft`'s overworld snapshot, cap 60,000: 6/6 overland, 0/6 `stronghold`), each bot's ledger.
+
+- **Since gen-xray (Nov 28) the search is the only way in.** A frame is on record only once a ray from the eye reaches it (`crates/memory`), so "portal room found" from the surface 116 to 133 off (walls 2 to 4, Nov 25) cannot happen again: every bot arrives with "no frame seen; the search starts here".
+- **The fix is right and is not the room.** Lanes 0, 1, 4 and 5 (the four that came to it): "fix (1648, -16)" with err 2 to 3 after the refine throw, `locate`'s point exactly. The ring is 20 west and 18 north of it (`eyes-model.md`).
+- **Cause 1, the way down ends over the bricks and beside the well.** Lanes 1, 4 and 5 reached "stronghold search at depth" at y 31, 28 and 29, at (1655, 17), (1653, -40) and (1665, -10): 18 to 34 off the fix, each leg a quarter turn from the last. The only bricks this world has shown a bot near the fix are at (1650, 27, -10) (wall 1, race 45689919380): 2 and 6 past the fix, the corner of a 5 by 5 from 2 to 6 past it on both axes, the start stairs' well, with its top under `search_y` 30.
+- **Cause 2, the spiral is blind.** From there lane 1 tunnelled 11 spiral legs in 18,900 ticks, lane 4 4 legs in 18,800, lane 5 5 legs in 22,800, at y 30 to 39 (the tunnel's route climbs), every leg noted "0 stone bricks seen exposed". A tunnel in rock sees its own walls; with no X-ray a ring 16 to 40 out at one height finds a stronghold only by cutting into it.
+- **Not the cause here**: pickaxes (291, 51 and 51 uses at depth; the pickaxes-first gate fired in lanes 0 and 1).
+- **Also read, not yet fixed** (the time the cap ran out on): throw 2 waited on a canopy at each of up to 10 spots and through a night in lane 0 (ticks 15,480 to 35,420); the 1,300 blocks from the baseline's fix to the refine throw took 10,700 ticks in lane 0 and 21,400 to 22,800 in lanes 1, 4 and 5; lanes 2 and 3 threw no refine by 60,000.
+
+**Fix** (`issue-fx-eyes-search`):
+- `stair_column`: the well's middle, `[stronghold] stair_off` 4 past the fix on both axes.
+- `column_dir`: each stairs leg heads for the column on the axis the feet are further off, and on through it once inside, so the legs cross the well or run beside its wall in every 11 heights (the well is 11 tall); a leg begun again from the same cell turns a quarter.
+- The way down ends at the first stone brick laid open under `BRICKS_UNDER_Y` 53 ("stronghold search: stone bricks seen at ... on the way down"), and `search_y` is 10: the bricks decide the depth, not a height fitted to one world.
+- Tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`.
+- **Count to read**: "stronghold search: stone bricks seen", "stronghold wall broken", then stage `stronghold`.
+- **Unconfirmed**: the well's place from the fix and the structure's highest and lowest start are read from one world's bricks and from memory of the jar; probe request 415 reads `StrongholdStructure` and `StrongholdPieces$StartPiece`.
+- **Still open after this**: inside the stronghold nothing walks its corridors to the room: after `wall_breaks` 4 the search goes back to the spiral in rock. That is the next step of this wall.

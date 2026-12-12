@@ -1013,9 +1013,17 @@ approach = 10
 # Frames are looked for within 8 chunk columns (the view distance) every 100 ticks.
 frame_chunks = 8
 look_every = 100
-# No frame seen at the fix: down to y 30 (Q1's jar read; the first ring's strongholds start at
-# y 10 to 40 in this world's measures), then a spiral of 12 tunnel legs from 16, 8 longer a pair.
-search_y = 30
+# No frame seen at the fix: stairs down through the start stairs' column to the first stone brick
+# laid open, y 10 at the lowest (ours: typecraft's well has bricks at y 27, race 45689919380, 3
+# under the old 30, where race 47824376629's three searches saw no brick in 20,000 ticks each; the
+# jar's lowest start is to be read by probe 415), then a spiral of 12 tunnel legs from 16, 8
+# longer a pair.
+search_y = 10
+# The start stairs' well from the fix: the fix is the lower corner of the start's chunk (`locate`'s
+# point) and the well is the 5 by 5 from 2 to 6 past it on both axes, its middle at 4 (typecraft:
+# fix (1648, -16), bricks at (1650, 27, -10), the well's corner; the jar's StartPiece to be read by
+# probe 415).
+stair_off = 4
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12

@@ -445,7 +445,7 @@ fn deep(feet: Cell, extra: &[(Cell, BlockKind)]) -> (World, Plan) {
 /// leg 7 from y 35 after a spiral leg's tunnel climbed.
 #[test]
 fn the_search_descends_once() {
-    let (w, mut p) = deep((0, 30, 0), &[]);
+    let (w, mut p) = deep((0, 10, 0), &[]);
     let _ = p.stronghold_task(&w, 1);
     assert!(p.stronghold.descended, "{:#?}", notes(&p));
     assert!(
@@ -464,6 +464,64 @@ fn the_search_descends_once() {
             .any(|n| n.starts_with("stronghold search stairs down")),
         "{t:?} {:#?}",
         notes(&p)
+    );
+}
+
+/// The way down heads for the start stairs' column, 4 past the fix on both axes, on the axis the
+/// feet are further off (race 47824376629: three searches went down beside the fix and round the
+/// well, and saw no brick).
+#[test]
+fn the_way_down_heads_for_the_start_stairs_column() {
+    // The fix at (0, 0): the column is (4, 4). The feet 6 east of it and 4 north.
+    let (w, mut p) = deep((10, 40, 0), &[]);
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    match t {
+        Some(Task::Stairs(st)) => assert_eq!(st.dir, (-1, 0), "{n:#?}"),
+        other => panic!("{other:?} {n:#?}"),
+    }
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold search stairs down leg 1 on (-1, 0)")),
+        "{n:#?}"
+    );
+    assert!(!p.stronghold.descended, "{n:#?}");
+}
+
+/// A stone brick laid open on the way down ends the stairs there, over the search's depth: the
+/// wall is the next step, never another leg down past it (typecraft's well has bricks at y 27,
+/// and the old way down ended at y 30 with none seen).
+#[test]
+fn a_brick_seen_on_the_way_down_ends_the_stairs() {
+    let (w, mut p) = deep(
+        (0, 30, 0),
+        &[
+            ((4, 29, 1), BlockKind::StoneBricks),
+            ((5, 29, 1), BlockKind::Air),
+            // gen-xray: the face is seen only when its air joins the eye's (the gap of
+            // `a_brick_short_of_reach_is_stepped_to`).
+            ((1, 31, 0), BlockKind::Air),
+            ((2, 31, 0), BlockKind::Air),
+            ((3, 31, 0), BlockKind::Air),
+            ((4, 31, 0), BlockKind::Air),
+            ((5, 31, 0), BlockKind::Air),
+            ((5, 31, 1), BlockKind::Air),
+            ((5, 30, 1), BlockKind::Air),
+        ],
+    );
+    assert!(!p.stronghold.descended);
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(p.stronghold.descended, "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold search: stone bricks seen at (4, 29, 1)")),
+        "{n:#?}"
+    );
+    assert!(
+        !n.iter()
+            .any(|n| n.starts_with("stronghold search stairs down")),
+        "{n:#?}"
     );
 }
 
