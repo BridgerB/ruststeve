@@ -723,7 +723,7 @@ impl Stage {
             Stage::Table => has(ItemKind::CraftingTable, 1),
             Stage::StonePickaxe => has(ItemKind::StonePickaxe, 1),
             // The lean route (config/route.toml): the gate is the iron pickaxe.
-            Stage::Gear if ROUTE_LEAN => has(ItemKind::IronPickaxe, 1),
+            Stage::Gear if w.lean_route() => has(ItemKind::IronPickaxe, 1),
             Stage::Gear => [
                 ItemKind::IronHelmet,
                 ItemKind::IronChestplate,
