@@ -44,6 +44,35 @@ env:
   SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
 
 jobs:
+  # Decides whether the Rust jobs are needed. A change that touches only brain/, docs/, site/ or root
+  # *.md cannot change a test, a case or a bot walk (no test reads those; lint still runs the brain
+  # checker), so test, cases, worlds and walk are skipped and cost no runner (Dec 11: a docs-only PR
+  # used about 115 runner-minutes). Any doubt (no base to diff against, a diff error) runs everything.
+  changes:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-${PUSH_BEFORE:-}}"
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then
+            base=$(git merge-base origin/main HEAD 2>/dev/null || true)
+          fi
+          files=$(git diff --name-only "$base" HEAD 2>/dev/null) || files=""
+          if [ -z "$base" ] || [ -z "$files" ]; then echo "rust=true" >>"$GITHUB_OUTPUT"; echo "no diff, running everything"; exit 0; fi
+          echo "$files"
+          if echo "$files" | grep -qvE '^(brain/|docs/|site/|[^/]+\.md$)'; then r=true; else r=false; fi
+          echo "rust=$r" >>"$GITHUB_OUTPUT"
+
   # fmt, clippy, the brain checker and the dependency boundary share one runner and one
   # checkout; each step runs even if an earlier one failed, so one run reports all four.
   lint:
@@ -89,7 +118,8 @@ jobs:
         run: cargo run -q --locked -p xtask -- deps-boundary
 
   test:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
     # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
@@ -119,7 +149,8 @@ jobs:
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
   # The exact cases under cases/ (crates/bot/tests/cases.rs), split four ways by CASE_SHARD.
   cases:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -143,7 +174,8 @@ jobs:
       - run: cargo nextest run --locked -p bot --test cases --no-capture
 
   worlds:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -165,7 +197,8 @@ jobs:
   # release. The worlds are captured once from a fresh server on the race seed and cached by the
   # landing list.
   walk:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -235,9 +268,11 @@ jobs:
   ci-ok:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    needs: [lint, test, cases, worlds, walk]
+    needs: [lint, changes, test, cases, worlds, walk]
     if: always() && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-'))
     steps:
       - run: |
           echo '${{ toJSON(needs) }}'
-          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false"
+          # Skipped is fine only when changes found no Rust-relevant file.
+          test "${{ needs.changes.outputs.rust == 'true' && contains(needs.*.result, 'skipped') }}" = "false"
