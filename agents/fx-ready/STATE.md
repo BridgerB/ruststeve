@@ -663,3 +663,6 @@ ON 529 green: fill CI_LINE; ready.txt: `2026-12-12 issue-188-night-scan c5e2c130
 Probe 527 (stack samples) is moot now; ignore its result.
 THEN: when this is in main, merge main into issue-342-lane7, issue-167-lean-gate (if CI 470 was cut at the cases timeout) and issue-167-night-descent, re-ask their CIs.
 WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).
+
+## HANDOFF (fx-ready, push turn 30)
+Director 8:25 AM: CI for issue-188-night-scan is request 530 now (529 cancelled), first in the queue. ON 530 GREEN, the same turn: fill CI_LINE in pr-188-night-scan.md with the run id, append to ready.txt `2026-12-12 issue-188-night-scan c5e2c130 <run id> agents/fx-ready/pr-188-night-scan.md Part of #188` (numbers 3,240 s -> 93 s are in the PR body), push. The director signs it off at once; then merge main into my other branches and re-ask their CIs.
