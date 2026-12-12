@@ -1432,7 +1432,7 @@ impl Escape {
                     self.nowhere_at = Some(feet);
                     self.nowhere = 1;
                 }
-                let blocks: u32 = SEAL_BLOCKS
+                let blocks: i32 = SEAL_BLOCKS
                     .iter()
                     .map(|k| crate::held(w).get(k).copied().unwrap_or(0))
                     .sum();
