@@ -5,8 +5,8 @@ type: reference
 tags: [plan, route, gear, lean, switch, nether, iron]
 aliases: [route switch, lean route, ROUTE_LEAN, gear-lean, route.toml]
 status: verified
-lastUpdated: 2026-12-11
-verifiedAgainst: ruststeve@86e3a578
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@0645b196
 sourceRefs:
   - "ruststeve:crates/world/src/stage.rs#pub const ROUTE_LEAN: bool"
   - "ruststeve:config/route.toml#[switch]"
@@ -19,7 +19,7 @@ related:
 
 `config/route.toml` `[switch] lean` is read at compile time (`world::stage::ROUTE_LEAN`), so one commit can race both routes. It decides what the `gear` gate (`plan::geared`, `Stage::Gear`) asks for before the Nether supplies.
 
-- **lean = true (the default since Dec 11)**: the gate is an iron pickaxe held; the planner uses the `gear-lean` row (8 raw iron, 6 coal). With the bucket and flint and steel the portal row makes, that is about 7 iron, as speedrun routes spend. A shield comes later from iron in hand; armour is not made.
+- **lean = true (the default since Dec 11)**: the gate is an iron pickaxe held; the planner uses the `gear-lean` row (8 raw iron, 6 coal). With the bucket and flint and steel the portal row makes, that is about 7 iron, as speedrun routes spend. One shield is made right after the pickaxe from the iron and wood held, where the bot stands (#168, docs/problems/shield.md wall 5; it waits while that would be a trip); armour is not made.
 - **lean = false (the current route)**: the `gear` row asks for an iron helmet, chestplate, leggings and a sword, 22 iron.
 
 ## Evidence

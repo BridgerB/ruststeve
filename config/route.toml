@@ -7,7 +7,7 @@
 # a sword before the portal: 22 iron, 49% of bots through it.
 # true (the lean route, the DEFAULT since Dec 11, Bridger: nether 24 vs 10 of 224 bots on 16 scoreboard seeds): the `gear-lean` row asks for an iron pickaxe only, 7 iron with the
 # bucket and the flint and steel the portal row makes (speedrun routes spend about 7); the
-# `gear` stage and the gate (plan::geared) read as the iron pickaxe held. A shield comes after,
-# from the iron held (shield row); armour is not made.
+# `gear` stage and the gate (plan::geared) read as the iron pickaxe held. One shield comes right
+# after it, from the iron and wood held (the shield row, #168); armour is not made.
 [switch]
 lean = true
