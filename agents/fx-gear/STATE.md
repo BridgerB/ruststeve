@@ -227,3 +227,9 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - On green: ready.txt line `2026-12-12 issue-fx-gear-lean b1fbf908<full sha: git -C /workspace/wt/lean rev-parse HEAD> <run id> agents/fx-gear/pr-lean-route.md Part of #312`, push fleet at once.
 - On red: read every failing test (`gh run view <id> --log-failed` into /workspace/scratch, grep "panicked|FAILED"); other tests that assume the armour gate get the same fix (give the world an iron pickaxe, or assert by ROUTE_LEAN); push, re-request. The test job of 48938567784 (e8ea059f) was still running at this handoff, so its full failure list was not read: read it first next turn.
 - Then back to the Nether-entry wall (previous HANDOFF): requests #383 CI, #384/#386 races. issue-fx-gear-pool is based on dc5854f8: merge issue-fx-gear-lean (or main once this merges) into it before its final CI.
+
+## HANDOFF (fx-gear, after run 48938567784 finished red on e8ea059f)
+- Read: its failures are exactly the four already fixed in b1fbf908 (clippy route.rs, brain links, bow_kit the_clean_flow_runs_the_kit_on_a_ready_world, cases 188 expected Fails). BUT the test job is nextest fail-fast: it stopped at 730 of 2093, **1363 tests never ran on the lean default**, so more armour-gate tests may fail.
+- Probe request **#395** (probe.yml on issue-fx-gear-lean b1fbf908, 1 runner, timeout 150): `cargo test --workspace --locked --no-fail-fast`, failures in probe-out/fails.txt, full log probe-out/all.txt (`gh run download <id>` into /workspace/scratch). Fix every failure it lists in one commit (candidates seen: crates/plan/tests/night.rs kit world at line ~479 holds armour, no iron pickaxe; shield_row.rs counts), push, re-request CI.
+- CI #394 / #352 on b1fbf908 still queued: green -> READY line at once; red -> its failure should already be in the probe's list.
+- Nether entry requests unchanged: #383 CI, #384/#386 races.
