@@ -1274,6 +1274,18 @@ fn missed_stage_by(e: &Expect, now: u64) -> bool {
     e.stage_by.is_some_and(|t| now >= t)
 }
 
+/// The bot got past a stall case's stop: `pass_ticks` beyond it, and its last progress came more
+/// than `IDLE_SLACK` after it, so whatever stillness follows is not the recorded stall begun a
+/// little late. Without this the window's slack (`IDLE_SLACK`, for #218) stopped a bot that had
+/// gone on and finished: 342-stairs-underground lit its portal 6,100 ticks past the stop, had
+/// nothing left to do under its aim, and stood the idle limit out inside the longer window. A
+/// cap-made case (`stage_by`) passes by its stage only.
+fn moved_on(e: &Expect, now: u64, idle: u64) -> bool {
+    e.stage_by.is_none()
+        && now >= e.stop_tick + e.pass_ticks
+        && now.saturating_sub(idle) > e.stop_tick + IDLE_SLACK
+}
+
 /// The judge, a tick: past the case's stage passes; dead or idle `idle_limit` stops.
 fn judge(
     m: &Meta,
@@ -1312,6 +1324,15 @@ fn judge(
         });
     }
     let idle = progress.idle(now);
+    if moved_on(&m.expect, now, idle) {
+        return Some(Outcome::Passed {
+            at: now,
+            why: format!(
+                "alive and moving {} ticks past the stop",
+                m.expect.pass_ticks
+            ),
+        });
+    }
     (idle >= m.expect.idle_limit).then(|| Outcome::Stopped {
         at: now,
         why: format!("no progress for {idle} ticks"),
@@ -1358,6 +1379,35 @@ mod stage_by_tests {
         assert!(!missed_stage_by(&e, 287_999));
         assert!(missed_stage_by(&e, 288_000));
         assert!(!missed_stage_by(&expect(None), 999_999));
+    }
+
+    /// A stall begun within `IDLE_SLACK` of the stop is the recorded one and runs on to its idle
+    /// limit (#218: 1,900 ticks late); progress made later than that, seen `pass_ticks` past the
+    /// stop, is a bot that moved on (342-stairs-underground: stop 32,860, portal lit 38,960, then
+    /// nothing to do); a cap-made case never passes this way.
+    #[test]
+    fn progress_well_past_the_stop_passes_and_a_late_start_of_the_same_stall_does_not() {
+        let stall = Expect {
+            stop_tick: 32_860,
+            idle_limit: 24_000,
+            stage_by: None,
+            ..expect(None)
+        };
+        // Still working 6,000 past the stop.
+        assert!(moved_on(&stall, 38_860, 40));
+        // Idle since the portal was lit at 39,010: passed, whenever it is asked.
+        assert!(moved_on(&stall, 59_460, 20_450));
+        // Not yet pass_ticks past the stop.
+        assert!(!moved_on(&stall, 38_859, 0));
+        // The recorded stall, begun 1,900 late: it must fill its idle limit and stop.
+        assert!(!moved_on(&stall, 38_860, 38_860 - 34_760));
+        assert!(!moved_on(&stall, 58_760, 24_000));
+        // A cap-made case passes by its stage only.
+        let cap = Expect {
+            stop_tick: 32_860,
+            ..expect(Some(72_000))
+        };
+        assert!(!moved_on(&cap, 38_860, 40));
     }
 
     /// `stage_by` survives the case's TOML, and an older case without it reads as none.
