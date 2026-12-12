@@ -257,3 +257,9 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - On green (#394's run): ready.txt = `2026-12-12 issue-fx-gear-lean ea79f4b8<full sha> <run id> agents/fx-gear/pr-lean-route.md Part of #312`, push fleet at once. If the head moved since, the green must be on the head.
 - On red: ask.txt gets exactly which jobs and tests are red; fix what is mine (armour-gate tests, the clean-flow test's world), push, re-request merge-ci.
 - Then back to the Nether entry: #383 CI, #384/#386 races.
+
+## HANDOFF (fx-gear, after CI 48947327981 on issue-fx-gear-pool 6642bdbd: red, but only on its base's known failures)
+- lint GREEN: the pool fix compiles, clippy and brain-check pass. test failed at bow_kit the_clean_flow_runs_the_kit_on_a_ready_world (the lean base's failure, fail-fast: plan::lava_known never ran); cases (0) failed on 188-table-dig (Passed on the dc5854f8 base, expected Fails). Neither is the pool fix's.
+- Merged issue-fx-gear-lean ea79f4b8 into the pool branch -> **ec6d7f2a**, pushed. Race refs unchanged (before dc5854f8, after 6642bdbd: same base, pair stays clean), #384/#386 queued.
+- Probe **#410** (1 runner, issue-fx-gear-pool ec6d7f2a): `cargo test -p plan --test lava_known --test lava_hunt --test bow_kit --no-fail-fast`: gives my 4 new tests AND whether the moved iron pickaxe fixes the clean-flow test (also decides the lean branch's #394). Fix whatever fails on the branch it belongs to (bow_kit -> issue-fx-gear-lean first, then merge into pool).
+- No full CI request for the pool branch until the lean branch is green and the race pair is judged (then merge main, `run-request ci.yml issue-fx-gear-pool --priority merge-ci`).
