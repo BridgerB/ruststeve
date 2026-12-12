@@ -461,12 +461,14 @@ fn b00s_swarm_digs_in_under_the_feet() {
     );
 }
 
-/// Under the danger line one melee foe in the face is enough to dig in.
+/// Under the danger line one melee foe a step off (past `DIG_IN_REACH`, within `dig_in_within`) is
+/// enough to dig in; one in reach is struck instead (#173, `dig_in_reach.rs`: a shaft begun with a
+/// zombie adjacent took three blows in 60 ticks).
 #[test]
 fn under_the_danger_line_a_zombie_in_the_face_digs_in() {
     let r = rules();
     let mut w = floor(false);
-    add(&mut w, ZOMBIE, EntityKind::Zombie, [1.7, 64.0, 0.5]);
+    add(&mut w, ZOMBIE, EntityKind::Zombie, [3.3, 64.0, 0.5]);
     give(&mut w, ItemKind::Cobblestone, 16, 37);
     w.player.health = Some(r.danger_health - 1.0);
     let mut d = Defend::new(&w, ZOMBIE, EntityKind::Zombie, &r, 0);
