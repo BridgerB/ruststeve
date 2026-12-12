@@ -1,1 +1,1 @@
-first item: swap stale cases/168-arrow-skeleton for rs-l03-b06 cut 55,200; probes 560 (main) and 561 (issue-case-sight) running; then issue-case-sight's one CI
+case swap pushed: issue-case-arrow-recut b0c89d08 (stale 168-arrow-skeleton -> rs-l03-b06 cut 55,200), CI 564 queued, READY on green; then issue-case-sight's one CI
