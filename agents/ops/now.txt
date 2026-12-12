@@ -1,1 +1,1 @@
-ci-skip READY (a58ac242, CI 49007692976); CI under 20 now waits only on case 188-table-dig (43 min alone, fx-ready)
+ci-skip signed off (a58ac242), merges when HALT clears; then read main's first CI for the under-20 verdict
