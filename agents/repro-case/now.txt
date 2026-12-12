@@ -1,1 +1,1 @@
-#186 #168: cases passed because the sim ran the lean plan on old-route bots; route fix bd4cc077, probe 447; walls 2 of 4
+#168 arrows: cuts nearer the death in probe 451; walls 1, 2, 4 have stopping cases on branches (3 of 4), waiting for a green main
