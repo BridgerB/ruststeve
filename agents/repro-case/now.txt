@@ -1,1 +1,1 @@
-#168: CI 604 first in queue on issue-case-arrow-bamboo de377be3, READY on green; gaps: probes 613 (rs-l04-b02 hurts + parity) and 614 (parity for rs-l07-b07, rs-l05-b04); rs-l05-b09 becomes a third case after the merge
+#168: CI 604 first in queue (issue-case-arrow-bamboo de377be3); rs-l04-b02 gap named (sim skeleton re-drew in 20 ticks after a break in sight; jar says 60 between arrows), fix on wip c98109fc, probe 615 asked
