@@ -38,7 +38,7 @@
 		for (const o of order) out[o.i] = o.y;
 		return out;
 	};
-	const COLORS = ['#2f7d4f', '#3f72af', '#8a5cc2', '#c77d1a', '#c0392b'];
+	const COLORS = ['#2f7d4f', '#3f72af', '#1a8a8a', '#8a5cc2', '#c77d1a', '#c0392b'];
 	const ends = $derived(
 		data.ok ? labelYs(data.p.trend.lines.map((l) => Y([...l.values].reverse().find((x) => x != null) ?? 0))) : []
 	);
@@ -135,8 +135,8 @@
 
 		{#if p.trend.nights.length}
 			<section>
-				<h2>Night by night, the same 8 worlds</h2>
-				<p class="note">Every night the same 8 worlds are raced from spawn, 14 bots each: the fairest view of whether the bot is getting better.</p>
+				<h2>Sprint by sprint, the same 8 worlds</h2>
+				<p class="note">Four times a day the same 8 worlds are raced from spawn, 14 bots each, for one game hour: the fairest view of whether the bot is getting better. From Dec 12 the bot takes the lean route (no armour before the Nether).</p>
 				<svg viewBox="0 0 {W} {H}" class="chart" role="img" aria-label="Share of bots reaching each milestone, night by night">
 					{#each [0, 0.25, 0.5, 0.75, 1] as g}
 						<line x1={L} x2={W - R} y1={Y(g)} y2={Y(g)} class="grid" />
