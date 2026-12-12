@@ -1,1 +1,1 @@
-red main: corrected judge fix 1dc1545c for 342-stairs-underground, probe 422; push cases wait on probes 380, 387
+nether entry: push cases wait on probes 380, 387 (0 of 4 replay yet); 342-stairs-underground fix 1dc1545c proven, rides fx-gear's branch

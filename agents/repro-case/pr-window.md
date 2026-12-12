@@ -1,13 +1,17 @@
-Part of #172 (case judge: a bot that worked on well past the stop passes; turns main's case 342-stairs-underground green again)
+Part of #172 (case judge: a plan that met its aim has passed; turns main's case 342-stairs-underground green again)
 
-Main's push CI 48941497166 on 2d920ebd went red on two cases. This fixes the one the case stack caused.
+Main's push CI 48941497166 on 2d920ebd went red on two cases. This fixes the one the case stack caused. It rides issue-fx-gear-lean (which holds both commits, a31ded57 and 1dc1545c) to turn main green; this branch is the same change alone.
 
-**Cause.** #381 (horizon) widened a stall case's window by `IDLE_SLACK` (3,000 ticks) so that a sim stall beginning a little after the recorded one (#218, 1,900 ticks late) can still fill its idle limit. `342-stairs-underground` (stop 32,860, idle limit 24,000, status passes) gets past its stop, casts and lights its portal at 38,960, then has nothing left to do under its aim ("idle: nothing chosen (aim Portal ...)") and stands still. The old window ended at 56,880, before 24,000 idle ticks had passed; the wider one ends at 59,880, so the judge stopped it at 59,460 with "no progress for 24000 ticks" (job `cases (2)` of run 48941497166).
+**Cause.** `342-stairs-underground` (aim portal, stop 32,860, idle limit 24,000, status passes) gets past its stop, casts and lights its portal at 38,960, and its aim is then met ("portal met (a portal is lit)", `Plan::met`), so the plan chooses nothing more and the bot stands still. The progress watcher does not count the cast or the lit portal: its idle clock reads from 35,460. Before #381 (horizon) the case window ended at 56,880, short of 24,000 idle ticks, and the run ended "alive and moving". #381 widened a stall case's window by `IDLE_SLACK` (3,000 ticks, for #218's stall that begins 1,900 late), to 59,880, so the judge stopped the bot at 59,460 with "no progress for 24000 ticks".
 
-**Change.** `moved_on` in `crates/bot/src/case.rs`: once the run is `pass_ticks` past the stop and the bot's last progress came more than `IDLE_SLACK` after the stop, the case is Passed ("alive and moving"). A stall that begins inside the slack still runs on to its idle limit, so #218's case is judged as before. A cap-made case (`stage_by`) passes by its stage only.
+**Change** (`crates/bot/src/case.rs`).
+- 1dc1545c: a run whose plan has met its aim ends Passed, "the plan's aim is met". This is the fix.
+- a31ded57: `moved_on`, a run `pass_ticks` past the stop whose last progress came more than `IDLE_SLACK` after the stop is Passed; a stall that begins inside the slack still runs to its idle limit, and a cap-made case (`stage_by`) passes by its stage only. This was my first reading of the cause and does not fix the case by itself (CI 48948575670 on a31ded57: still Stopped at 59,460, because the idle clock starts inside the slack). It stays as a guard on the wider window; its one visible effect is that 173-surface-explore and 173-water-pocket pass 1,800 ticks sooner.
 
-**Test.** `progress_well_past_the_stop_passes_and_a_late_start_of_the_same_stall_does_not` (crates/bot/src/case.rs), with the underground case's own ticks and #218's 1,900-tick late start.
+**Tests.** `a_met_aim_is_a_pass`, `progress_well_past_the_stop_passes_and_a_late_start_of_the_same_stall_does_not` (crates/bot/src/case.rs, `stage_by_tests`).
 
-**Evidence.** CI on the head: the `cases` shards must show `case 342-stairs-underground (#342): Passed`.
+**Evidence.** Probe 48954977053 on 1dc1545c: `case 342-stairs-underground (#342): Passed { at: 38960, why: "the plan's aim is met" }`, expected Passes; the 4 `stage_by_tests` pass. Before: Stopped at 59,460 on main 2d920ebd (run 48941497166, `cases (2)`) and on a31ded57 (run 48948575670).
 
-**Not fixed here.** `342-stairs-lane7` is red for another reason: it stops at 33,260 with "no progress for 4800 ticks", idle from 28,460, which is before its stop (32,980) and inside the old window, so the window is not the cause. Its ledger ends in "own stairs down ... Boxed ... no floor" and "stairs down (no exposed None in sight with a route)" at (215, 42, -31). A probe (request 405) runs that case at four of main's merges to name the one that turned it.
+**Unverified.** No full CI on 1dc1545c: main is red on lint (plan test `route`), test (`plan::bow_kit` `the_clean_flow_runs_the_kit_on_a_ready_world`) and `342-stairs-lane7`, none of them from this change, so a run here would be red on those. The other eight cases were not re-run on 1dc1545c; on a31ded57 the three shards that finished ran the other cases as before, and shard 0 was cancelled after 172-water-ladder passed.
+
+**Not fixed here.** `342-stairs-lane7` (fx-ready, issue-342-lane7).
