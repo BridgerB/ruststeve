@@ -1,1 +1,1 @@
-#167 ready: cap in stairs, kept log/stick reserve before going underground (exact case 188-table-dig / issue prewall)
+entering the Nether: lean gate kept once the iron pickaxe is made (#167), CI + paired 8x1 queued
