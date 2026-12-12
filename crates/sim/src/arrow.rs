@@ -669,8 +669,16 @@ impl Sim {
                         how.to_owned()
                     };
                     self.survival.life.mob_arrow_ends.push(format!(
-                        "arrow {} at age {} {what}, at ({:.2}, {:.2}, {:.2}); the player's feet ({:.2}, {:.2}, {:.2})",
-                        a.id, a.age, at[0], at[1], at[2], self.pos[0], self.pos[1], self.pos[2]
+                        "arrow {} of mob {:?} at age {} {what}, at ({:.2}, {:.2}, {:.2}); the player's feet ({:.2}, {:.2}, {:.2})",
+                        a.id,
+                        self.survival.life.mob_arrow_from.get(&a.id),
+                        a.age,
+                        at[0],
+                        at[1],
+                        at[2],
+                        self.pos[0],
+                        self.pos[1],
+                        self.pos[2]
                     ));
                 }
                 self.survival.life.mob_arrow_from.remove(&a.id);
