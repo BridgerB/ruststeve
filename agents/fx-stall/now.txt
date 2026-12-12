@@ -1,1 +1,1 @@
-#186 no progress in escape: BEFORE race on case rs-l04-b09 (exact prewall 8x1)
+#186 escape (probe 347) + gravel-column stairs bug (case 172-water-ladder, needs issue-case-suffocate)
