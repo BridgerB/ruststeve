@@ -870,6 +870,33 @@ pub fn threatens(d: Option<&DragonNear>) -> bool {
     d.is_some_and(|d| d.dist <= THREAT_NEAR && matches!(d.phase, Some(STRAFE_PHASE | CHARGE_PHASE)))
 }
 
+/// Ticks a pillar takes a block, with the stock held (race 48837477707 lane 3: 33 blocks in 321
+/// ticks).
+pub const CLIMB_TICKS_PER_BLOCK: u64 = 10;
+/// Ticks added to a climb's own for the stand's wall blocks and the first strike.
+pub const CLIMB_WINDOW_SPARE: u64 = 30;
+/// Blocks a tick the dragon must close for the window to count (under it the dragon holds off or
+/// goes away: no window to read).
+pub const WINDOW_CLOSING: f64 = 0.05;
+
+/// Why a climb of `blocks` blocks may not begin now: the dragon, holding `dist` off, closing at
+/// `closing` blocks a tick, would be within `CLIMB_NEAR` before the climb is done (fx-end, the
+/// director's 3:15 PM rule: a climb starts only when the window is long enough to finish; race
+/// 48858982225: 128 climb stops against 66 tops). `None` when it is long enough, or the dragon is
+/// not closing.
+pub fn window_refusal(dist: f64, closing: f64, blocks: i32) -> Option<String> {
+    if closing < WINDOW_CLOSING {
+        return None;
+    }
+    let need = blocks.max(0) as u64 * CLIMB_TICKS_PER_BLOCK + CLIMB_WINDOW_SPARE;
+    let window = ((dist - CLIMB_NEAR).max(0.0) / closing) as u64;
+    (window < need).then(|| {
+        format!(
+            "the climb needs {need} ticks, the dragon {dist:.0} off closing {closing:.2} a tick leaves {window}"
+        )
+    })
+}
+
 /// Why a climb may not begin or go on now, or `None` when it may: the dragon holding (phase 0)
 /// `CLIMB_NEAR` off or more, and health over danger plus `CLIMB_MARGIN` (closing bars only the
 /// start, in `spikes_task`).
@@ -1307,6 +1334,9 @@ pub struct SpikeState {
     pub refills: u32,
     /// The dragon's distance when last read, and when: is it closing?
     pub dragon_seen: Option<(u64, f64)>,
+    /// The dragon's last two distance readings (tick, blocks), 10 ticks apart or more: how fast it
+    /// closes, for a climb's window (fx-end).
+    pub window_seen: [Option<(u64, f64)>; 2],
     /// The pillar column a waterfall is being ridden down beside.
     pub riding: Option<(i32, i32)>,
     /// Deliberate drops off a pillar onto the clutch, from a fireball or a strafe.
@@ -1401,6 +1431,7 @@ impl Default for SpikeState {
             waterfalls: 0,
             refills: 0,
             dragon_seen: None,
+            window_seen: [None, None],
             riding: None,
             landings: Vec::new(),
             dig_out_since: None,
@@ -2361,6 +2392,11 @@ impl Plan {
         {
             self.spikes.dragon_seen = Some((tick, now.dist));
         }
+        if let Some(now) = d
+            && self.spikes.window_seen[1].is_none_or(|(at, _)| tick.saturating_sub(at) >= 10)
+        {
+            self.spikes.window_seen = [self.spikes.window_seen[1], Some((tick, now.dist))];
+        }
         // A waterfall ridden down: landed by its pillar at its base, the pillar left standing.
         if body.on_ground
             && !on_pillar(w, feet, &self.spikes.pillars)
@@ -2941,7 +2977,27 @@ impl Plan {
                 // The dragon by E3's one calm rule (`Plan::calm`: none, or holding 40 off or more
                 // and not closing over 20 ticks), for the start and the going on alike.
                 let calm_refusal = self.spikes_calm_refusal(w, tick, d.as_ref());
+                // A climb begins only when the window is long enough to finish it (the director,
+                // Dec 11 3:15 PM): the dragon's closing speed from its last two readings.
+                let window_refusal = if climbing {
+                    None
+                } else {
+                    match (self.spikes.window_seen, d.as_ref()) {
+                        ([Some((t0, d0)), Some((t1, d1))], Some(dn)) if t1 > t0 => {
+                            window_refusal(dn.dist, (d0 - d1) / (t1 - t0) as f64, top - feet.1)
+                        }
+                        _ => None,
+                    }
+                };
+                if let Some(why) = &window_refusal {
+                    self.spikes_note(
+                        tick,
+                        "spikes: climb window too short".to_owned(),
+                        why.clone(),
+                    );
+                }
                 let refusal = climb_refusal(None, health, danger)
+                    .or(window_refusal)
                     .or(calm_refusal)
                     .or(fireball_refusal)
                     .or_else(|| {
