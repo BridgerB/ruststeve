@@ -1,1 +1,1 @@
-CAST FIRST (#167): issue-167-cast-first 4d846f44; the one AFTER race = request 609 (before 48998613657, 5/8); probe 608 = tests + cases; lane7 and lean gate READY
+cast first DROPPED (0/8 vs 5/8; cause: no logs at the kit, docs/problems/lean-gate.md wall 2); now 187-idle slow on main: probe 625 times it on five merge heads
