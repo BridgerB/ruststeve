@@ -445,16 +445,12 @@ fn deep(feet: Cell, extra: &[(Cell, BlockKind)]) -> (World, Plan) {
 /// leg 7 from y 35 after a spiral leg's tunnel climbed.
 #[test]
 fn the_search_descends_once() {
+    // The depth is under this test world's floor (`[stronghold] search_y` -20: the jar's lowest
+    // start), so at y 10 with no brick seen the stairs still go down.
     let (w, mut p) = deep((0, 10, 0), &[]);
-    let _ = p.stronghold_task(&w, 1);
-    assert!(p.stronghold.descended, "{:#?}", notes(&p));
-    assert!(
-        notes(&p)
-            .iter()
-            .any(|n| n.starts_with("stronghold search at depth")),
-        "{:#?}",
-        notes(&p)
-    );
+    let t = p.stronghold_task(&w, 1);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {:#?}", notes(&p));
+    assert!(!p.stronghold.descended, "{:#?}", notes(&p));
     let (w, mut p) = deep((0, 36, 0), &[]);
     p.stronghold.descended = true;
     let t = p.stronghold_task(&w, 1);

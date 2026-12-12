@@ -1014,15 +1014,18 @@ approach = 10
 frame_chunks = 8
 look_every = 100
 # No frame seen at the fix: stairs down through the start stairs' column to the first stone brick
-# laid open, y 10 at the lowest (ours: typecraft's well has bricks at y 27, race 45689919380, 3
-# under the old 30, where race 47824376629's three searches saw no brick in 20,000 ticks each; the
-# jar's lowest start is to be read by probe 415), then a spiral of 12 tunnel legs from 16, 8
-# longer a pair.
-search_y = 10
+# laid open, y -20 at the lowest, then a spiral of 12 tunnel legs from 16, 8 longer a pair. The jar
+# (probe 48960800692, StructurePiecesBuilder.moveBelowSeaLevel(63, -64, random, 10)) puts the
+# structure's top, the start stairs' own, at its height less 63 plus a draw up to 52: for a
+# stronghold 40 to 50 tall, from about -20 to 52 (the height is ours, the room at y 16 to 23 under
+# a well at 27 in typecraft). The old 30 was 3 over typecraft's well, where race 47824376629's
+# three searches saw no brick in 20,000 ticks each.
+search_y = -20
 # The start stairs' well from the fix: the fix is the lower corner of the start's chunk (`locate`'s
-# point) and the well is the 5 by 5 from 2 to 6 past it on both axes, its middle at 4 (typecraft:
-# fix (1648, -16), bricks at (1650, 27, -10), the well's corner; the jar's StartPiece to be read by
-# probe 415).
+# point) and the jar lays StartPiece at the chunk's block 2 on both axes, 5 by 11 by 5 (probe
+# 48960800692, StrongholdStructure.generatePieces: ChunkPos.getBlockX(2), getBlockZ(2);
+# StairsDown's makeBoundingBox(x, 64, z, direction, 5, 11, 5)): the well is 2 to 6 past the fix,
+# its middle at 4 (typecraft: fix (1648, -16), bricks at (1650, 27, -10), the well's corner).
 stair_off = 4
 spiral_first = 16
 spiral_step = 8

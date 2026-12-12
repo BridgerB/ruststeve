@@ -108,7 +108,7 @@ impl Default for StrongholdRules {
             approach: 10,
             frame_chunks: 8,
             look_every: 100,
-            search_y: 10,
+            search_y: -20,
             stair_off: 4,
             spiral_first: 16,
             spiral_step: 8,
@@ -381,8 +381,9 @@ pub fn spiral_point(centre: Cell, n: u32, first: i32, step: i32) -> Cell {
 }
 
 /// The stronghold's bricks lie under this height: the jar moves the whole structure down until
-/// its top is 10 or more under the sea's level of 63 (`moveBelowSeaLevel`; ours, to confirm by
-/// probe 415). Stone bricks seen over it are a ruin's or a village's, never the search's.
+/// its top is under the sea's level of 63 less 10 (`StructurePiecesBuilder.moveBelowSeaLevel(63,
+/// -64, random, 10)`, probe 48960800692: the top is at most 52). Stone bricks seen over it are a
+/// ruin's or a village's, never the search's.
 pub const BRICKS_UNDER_Y: i32 = 53;
 
 /// Half of the start stairs' footprint (a well 5 by 5): within it on both axes the feet are in
