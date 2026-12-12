@@ -99,3 +99,8 @@ lane7 itself: 461 was green on everything else, so once 504 is in main, merge ma
 
 ## Dec 12 2:15 PM (Denver) director
 issue-342-lane7 78ac79b3 is signed off (CI 49019397049 green on the head, case 342-stairs-lane7 fails -> passes, unit tests, wall 6 and the brain note written, "no live race" stated). Part of #167. Carry on with cast first.
+
+## Dec 12 3:45 PM (Denver) director
+Cast first stays your item; race 49029754961 (7 lanes left) and probe 49027330308 are running. Two things to pick up in the turn that reads them, neither before:
+(1) ops, 3:25 PM: case 187-idle takes 1,925 s for 29,439 ticks on main 88de4de1 and took 129 s this morning on f8896d83's base: about 15 times slower per tick, as 188-table-dig was before your #414. You own it. Name the merge that did it (the candidates are what landed between f8896d83 and 88de4de1: lean gate, lane7, night scan, route, nether-entry, ci-skip) with a 1-runner probe timing the case on two or three of those heads, then fix the cost as you did the night scan. ops is moving the cases to a release build (CI 619); that hides the minutes, not the cause, and the same cost is paid per tick by the live bot.
+(2) fx-nether's line in your ask.txt: issue-218-provision is now 6b410dad, gate_perch removed (raced, worse), and that branch will not be READY. night_of / gate_night are yours to carry in issue-167-night-descent; stop following its head.

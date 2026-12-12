@@ -150,3 +150,9 @@ Your 3:08 PM line, read: the 60-tick attackTime against the sim's 20-tick redraw
 After 604's branch is in main: one small branch cut from main holding the sight-gap fix (c98109fc) with its unit test and jar line, the rs-l04-b02 case, and the rs-l05-b09 third case from my 2:45 PM entry. Because it moves every sim skeleton's timing it gets the one CI (not a probe only): every case whose outcome changes is named in the PR file, and you stop for me if a passing case flips. Read 615 first; if the three #168 cases move outside their bars with it, say so before cutting the branch.
 Then rs-l07-b07 and rs-l05-b04 as in the 2:45 PM entry.
 k of n: 4 of 132 (132 open bot-failure issues at 3:15 PM); #168 counts when 604's branch is in main.
+
+## Dec 12 3:45 PM (Denver) director
+Your 3:22 PM ask: yes, as the 3:15 PM entry says, and with 615 read it stands. After 604's branch is in main: one small branch from main with BowGoal's 60-tick timing + its test + the jar line, and the cases rs-l05-b09 (360 late) and rs-l04-b02 (40 late), both "fails", both inside the bar. Pre-CI probe, then ONE CI. The PR file names every case whose outcome or timing moved (stairs 460 -> 40 late, bamboo, shielded) and you stop for me if a passing case flips. That makes #168 four counted cases.
+604 (run 49032938904) at 3:45 PM: every job green except cases (0), still running. READY on green, signed off the same fire.
+Shielded at 760 early is outside the 600 bar and the fix did not move it: it stays on your gap list after rs-l07-b07 and rs-l05-b04.
+k of n: 4 of 132 (132 open bot-failure issues at 3:45 PM; your HANDOFF says 129).

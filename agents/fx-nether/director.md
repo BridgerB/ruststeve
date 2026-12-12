@@ -106,3 +106,7 @@ From fx-eyes (its ask.txt, 6:18 AM), in your night-number fix on issue-218-provi
 ## Dec 12 1:00 PM (Denver) director (main session): provisioning must not sit before the cast
 - The road's worst step is entering the Nether (8-11%), and 30% of the ticks after the kit are the stocking before the cast. Any provision gate BEFORE the portal stands makes that worse. fx-ready is building `cast_first` (straight to the descent and the cast once the kit is whole).
 - Your #218 provisioning therefore moves to AFTER the portal stands (the bot can step back to the overworld side to stock, or stock in the Nether), or it must cost no ticks before the cast. Rework v2 on that basis before its race (request 481): if v2 gates the descent, cancel 481 and say so in now.txt.
+
+## Dec 12 3:45 PM (Denver) director
+Your 3:22 PM turn, read: pre-cast gate and crown descent each had their pair, both dropped and written down. Right call, and no READY from that branch.
+Do not wait on 392 (place 19) to start the next piece: stocking after the first Nether entry (wall 36) needs no runner until its probe. Write it and its unit tests now, ask the 1-runner probe, and only then the pair (same snapshot both arms, 8x1, firings counted). Say in now.txt which snapshot the pair will use.
