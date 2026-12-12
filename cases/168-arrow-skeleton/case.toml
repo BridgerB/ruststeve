@@ -621,4 +621,4 @@ signature = "nether|death|death.attack.arrow skeleton"
 stop_tick = 50520
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+status = "passes"
