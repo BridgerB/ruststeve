@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model e6a33ad0 ready, CI waits for issue-main-green-168 in main; sight-line gap: bamboo taken for a cube (rs-l05-b02), stalk test on wip-case-sightgap 980bb2af in probe 596, jar read 597
+#168: issue-case-arrow-bamboo c16b4569 pushed (arrow-model + bamboo stalk fix + cases/168-arrow-bamboo, dies 80 ticks before its bot); pre-CI probe 602 queued; director asked to make it the one branch; its CI waits for issue-main-green-168 in main
