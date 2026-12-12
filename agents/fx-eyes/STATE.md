@@ -100,3 +100,16 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - If fix.txt fails: read the count line and the story (grep -v "overland leg\|explored to\|sprint "), fix, re-probe on a new probe branch. Never a race for it.
 - main.txt is the sim's BEFORE: expect stairs to y 30 and spiral legs with 0 bricks. Put both arms in pr-fx-eyes-search.md as development evidence; the paired race (361/448) stays the judge and stays queued. Then ask the director in ask.txt (one line) whether the sim pair plus green CI is enough for a READY line while late-game races wait.
 - Still open: no bot-failure issue for either wall; silverfish in the room not started; doors/iron bars across a corridor; `[end_kit]` wood points are typecraft's.
+
+## Probe 556 read (run 49003582158, Dec 12 ~12:20 PM): the sim's BEFORE arm, and a second miss
+- plan.txt: plan lib 159/159, night_number 1/1, overland_stronghold 29/29 on cd77322f (main 09a986f9 merged). clippy.txt: clean for plan, bot, results, all targets.
+- BEFORE (main 09a986f9's code under the same test, seed 19, 9,000 ticks): 6 stairs legs to y 29 (tick 1,576), then 8 spiral legs to the end, every one "0 stone bricks seen exposed", 0 corridor walks, 0 rooms, lowest y 29, pickaxes remade at 5,547. The same story as race 47824376629's lanes 1, 4, 5.
+- AFTER (cd77322f): bricks at 2,104, room at 2,316, surface again at 3,390, as in 554. But "portal room found" and "way kept" still 0: the End kit began at 2,316 in the middle of corridor walk 6 (the planner's first call each tick is `end_portal_task`), so the search never got another decision; b7d1c175's look at every decision could not fire.
+- Fix 9b70b077: `Plan::stronghold_arrived`, called where the End kit begins: reads the room and closes the way ("stronghold way kept"). Pushed to probe-fx-eyes-sim2 (fast-forward).
+- Request 559 (probe, proof, 1 runner) on probe-fx-eyes-sim2 9b70b077: fix.txt, plan.txt, clippy.txt.
+
+## HANDOFF (Dec 12 12:30 PM) (replaces the earlier ones where they differ)
+- Local issue-fx-eyes-search = 9b70b077 (e13026a0 + sim test + two look fixes + main 09a986f9). origin/issue-fx-eyes-search is still e13026a0 (CI 538 queued for it). 9b70b077 is on origin as probe-fx-eyes-sim2; on a new box: fetch it and fast-forward issue-fx-eyes-search to it.
+- On 559: download to a new directory under /workspace/scratch; read fix.txt's "search:" line and the test result, plan.txt's three results, clippy.txt. All clean: `git push origin issue-fx-eyes-search` (fast-forward); read run-board: 538 not yet started runs the new head (then nothing to request); 538 already run on e13026a0: request ONE ci.yml on the branch (merge-ci). Then put the sim pair in pr-fx-eyes-search.md (BEFORE/AFTER above, "development evidence, one synthetic world, one seed") and ask the director in ask.txt whether sim pair + green CI makes a READY line while the late-game races wait.
+- fix.txt failing again: read which assertion; the story from "stone bricks seen" on.
+- Still open: no bot-failure issue for either wall; silverfish in the room; doors/iron bars across a corridor; `[end_kit]` wood points are typecraft's; 448/361/362 queued, never re-requested.

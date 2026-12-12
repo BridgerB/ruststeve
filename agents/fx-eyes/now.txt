@@ -1,1 +1,1 @@
-stronghold + End entry: sim test shows the fix reaching the room at tick 2,316 and back up at 3,390 (probe 554); probe 556 (fix + main arm, 1 runner) queued; CI 538, races 448/361/362 wait
+stronghold + End entry: sim pair read (main: 8 spiral legs, 0 bricks; fix: room at 2,316, surface at 3,390); probe 559 checks the room note fix; CI 538, races 448/361/362 wait
