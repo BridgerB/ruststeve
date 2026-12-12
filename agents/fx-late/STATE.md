@@ -422,3 +422,5 @@ Built on issue-fx-late-356 @ 1fbd684f (worktree /workspace/wt/i356; also race-fx
 CI 266 (48888729402) failed only on clippy is_multiple_of (heal_pocket.rs:275); fixed, pushed, CI re-requested (req 276). FIX arm requested at the same time (see now.txt for its req id), ref issue-fx-late-356, same inputs as req 227.
 
 CI 48893854688 GREEN on issue-fx-late-356 (clippy fix commit; heal_futile test included). Waiting on FIX arm req 277; then count "heal pocket: futile" notes, deaths, stops vs main 48874411290, write pr-356.md + ready line (Part of #356, #277).
+
+Director 5:50 PM: flip the exact sim case. Probe on issue-fx-late-356 (CASE=356-pearls6-blaze-fireball) requested; read probe.log: "Passed" => set status = "passes" in cases/356-.../case.toml, push, CI; "Stopped" => read the futile notes (did the tunnel fire? portal known?) and fix. FIX arm req 277 still queued.
