@@ -1,0 +1,7 @@
+# nether: no progress in idle (#258)
+
+**Cause.** `Plan::nether_task` counts a kit task against `KIT_TASKS` (16) every tick the planner is asked with the kit row on, and gives the kit up past it. The kit's wood, for a bot under rock with no pickaxe makings, is a climb of stairs (about six steps a task), so 16 tasks pass in the middle of a 34-block climb; and at dusk ("no log walk after dark") the kit's choice is Idle and the planner is asked every tick, so 16 idle ticks end it too. With the kit given up the race flow has nothing to choose for a bot with no route to the portal: Idle to the cap. A fresh planner (kit not yet given up) still climbs, which is why `replan` could not show it; the "idle: nothing chosen" note (aim, the task chosen before the reserve gate, climb flag, reserve retry, kit state, pickaxe uses; every 1,200 ticks) names it.
+
+**Fix.** `plan::kit_count`: an Idle choice, a task that began higher than any kit task before (`Plan::kit_top`) and a stairs task are not counted; any other task begun counts. Ledger notes "nether kit: a rise, not counted", "nether kit: a stairs task, not counted". Unit test: `crates/plan/tests/kit_count.rs`.
+
+**Case.** race-48256229448 snapshot-prewall-rs-l03-b03 lane-3 (mountain-portal, exact, 8x1). Main 48513671662: 8/8 idle at y36. Fix, cap 31,200, 48584759506: 0/8 idle, 8/8 on the surface (y 69-72), 8/8 at the cap in "dig the table: take the table along"; no bot reaches the Nether yet (other walls follow).

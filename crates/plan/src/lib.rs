@@ -1029,6 +1029,16 @@ pub struct Plan {
     /// The last tick `kit_tasks` was counted in (potions.md wall 10).
     #[serde(default)]
     pub kit_tick: Option<u64>,
+    /// #258: the highest feet cell's y at a kit task counted: a task that rose is a climb that
+    /// is getting somewhere and is not counted against `KIT_TASKS`.
+    #[serde(default)]
+    pub kit_top: Option<i32>,
+    /// #258: the kit tasks not counted for a rise.
+    #[serde(default)]
+    pub kit_rises: u64,
+    /// #258: the kit's stairs tasks not counted.
+    #[serde(default)]
+    pub kit_stairs: u64,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1206,6 +1216,9 @@ pub struct Plan {
     // >>> G4: the tool reserve's round (`reserve`).
     #[serde(default)]
     pub reserve: reserve::ReserveState,
+    /// #258: the tick an idle bot last said why.
+    #[serde(default)]
+    pub idle_noted: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1497,6 +1510,9 @@ impl Plan {
             kit_row: false,
             kit_tasks: 0,
             kit_tick: None,
+            kit_top: None,
+            kit_rises: 0,
+            kit_stairs: 0,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -1572,6 +1588,7 @@ impl Plan {
             structures: structures::StructuresState::default(),
             // >>> G4
             reserve: reserve::ReserveState::default(),
+            idle_noted: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -2682,6 +2699,16 @@ impl Plan {
         let origin = *self.origin.get_or_insert(body.pos);
         if matches!(self.task, Task::Idle) {
             if tick < self.retry_at {
+                // #258: an idle bot says why, once in 1,200 ticks (the cap's idle rows named
+                // nothing: the ledger held only the last junk drop).
+                if tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: waiting for retry".to_owned(),
+                        format!("retry_at {} (now {tick})", self.retry_at),
+                    );
+                }
                 return Controls::default();
             }
             // #168: held where the retreat from fire left it (`fire_hold`).
@@ -2727,12 +2754,28 @@ impl Plan {
                 // walk.
                 let chosen = self.structures_gate(w, chosen, tick);
                 // >>> G4: no pickaxe and the makings of one: made before a digging task.
+                let pre_gate = chosen.name();
                 let chosen = self.reserve_gate(w, chosen, tick);
                 // <<< G4
                 // >>> boats (73c): a route that swims far goes by boat.
                 let chosen = self.boat_gate(w, chosen, tick);
                 // <<< boats (73c)
                 // <<< structures (84)
+                if matches!(chosen, Task::Idle) && tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: nothing chosen".to_owned(),
+                        format!(
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            self.aim,
+                            self.reserve.climbing,
+                            self.reserve.retry_at,
+                            self.kit_done,
+                            reserve::pick_uses(w)
+                        ),
+                    );
+                }
                 self.begin(chosen);
             } else {
                 self.begin(chosen); // recovery (issue 81)
@@ -4774,9 +4817,46 @@ impl Plan {
             // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
             // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
             // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
-            if self.kit_tick != Some(tick) {
+            // #258: only a task begun counts. An idle bot is asked every tick: at dusk (no log walk
+            // after dark) the kit's choice was Idle, and 16 idle ticks gave the kit up (race
+            // 48571004143: 8 of 8, at "8 counted" 20 ticks earlier), leaving the bot idle to the cap.
+            if self.kit_tick != Some(tick)
+                && kit_count(matches!(t, Task::Idle), false, None, None) != KitCount::Idle
+            {
                 self.kit_tick = Some(tick);
-                self.kit_tasks += 1;
+                // #258 (race 48513671662: 8 of 8 bots gave the kit up 16 stairs tasks into a
+                // 34-block climb for wood, then idled to the cap): a task that began higher than
+                // any before it is progress, not a failure, and is not counted.
+                let y = w.body.map(|b| path::feet_cell(b.pos).1);
+                let kind = kit_count(false, matches!(t, Task::Stairs(_)), y, self.kit_top);
+                if let (KitCount::Rise, Some(y)) = (kind, y) {
+                    self.kit_top = Some(y);
+                    self.kit_rises += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a rise, not counted".to_owned(),
+                        format!(
+                            "feet at y {y}, higher than any kit task before; {} counted, {} rises",
+                            self.kit_tasks, self.kit_rises
+                        ),
+                    );
+                } else if kind == KitCount::Stairs {
+                    // The kit's wood is a climb, and a climb has its own end (the stairs reach
+                    // the log or are refused): race 48554212587's bots, still 10 to 16 blocks
+                    // below the log at night, gave the kit up on tasks that did not rise
+                    // (shelter, a bed walk) and idled with no pickaxe to the cap.
+                    self.kit_stairs += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a stairs task, not counted".to_owned(),
+                        format!(
+                            "{} counted, {} stairs tasks",
+                            self.kit_tasks, self.kit_stairs
+                        ),
+                    );
+                } else {
+                    self.kit_tasks += 1;
+                }
             }
             if self.kit_tasks > KIT_TASKS && !self.kit_done {
                 self.kit_done = true;
@@ -9456,6 +9536,35 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// table lands within two or three of the feet, and a walk of a few blocks stays in the bot's
 /// own cut.
 const TABLE_AT_HAND: f64 = 6.0;
+/// How a task the Nether kit's choice began counts against `KIT_TASKS` (#258).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitCount {
+    /// No task began (the choice was Idle, asked again every tick): not counted.
+    Idle,
+    /// A task that began higher than any kit task before: a climb getting somewhere, not counted.
+    Rise,
+    /// A stairs task (the kit's wood is a climb, with its own end): not counted.
+    Stairs,
+    /// Any other task begun: counted.
+    Counted,
+}
+
+/// The rule: `idle` the choice was Idle, `stairs` it is a stairs task, `feet_y` the feet cell's
+/// y and `top` the highest y at a counted kit task so far.
+pub fn kit_count(idle: bool, stairs: bool, feet_y: Option<i32>, top: Option<i32>) -> KitCount {
+    if idle {
+        KitCount::Idle
+    } else if feet_y.is_some_and(|y| top.is_none_or(|t| y > t)) {
+        KitCount::Rise
+    } else if stairs {
+        KitCount::Stairs
+    } else {
+        KitCount::Counted
+    }
+}
+
+/// Ticks between an idle bot's "why" notes (#258): a minute of game time, 1,200.
+pub const IDLE_NOTE_TICKS: u64 = 1_200;
 /// Blocks from the eye past which a remembered furnace is left behind for a held one (#324:
 /// the stall's furnace was 45 off; 24 is the table search's walk of a stair and a half, and a
 /// furnace placed beats a walk that long).
