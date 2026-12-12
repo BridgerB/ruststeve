@@ -6328,13 +6328,8 @@ impl Plan {
             if gated && !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
                 self.gate_turn(tick);
             }
-            if gated
-                && self
-                    .stock_night
-                    .is_some_and(|d| d != w.day_time().unwrap_or(0) / 24_000)
-            {
-                self.stock_night = None;
-            }
+            let night = night_of(w.day_count().unwrap_or(0), w.day_time().unwrap_or(0));
+            self.stock_night = gate_night(self.stock_night, night, gated);
             // <<< wall 35
             if !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
                 self.hunt_over = true;
@@ -6356,7 +6351,9 @@ impl Plan {
             // noted "stocked again (0 logs, 0 pieces of meat and 0 food points held after 0 ticks)",
             // went down to the lava and into the Nether with "provisions 0 of 36", and rested at the
             // fortress to the cap.
-            let day = w.day_time().unwrap_or(0) / 24_000;
+            // The night's own number (`night_of`): `day_time` is the time of day, so the day
+            // read from it was always 0 and the one night a run was every night.
+            let day = night;
             if stock_waits_night(
                 dusk,
                 pieces,
@@ -10501,6 +10498,28 @@ pub fn stock_waits_night(
     day: i64,
 ) -> bool {
     dusk && pieces < stock / 2 && !to_cook && waited.is_none_or(|d| d == day)
+}
+
+/// The number of the night a moment belongs to, from the day's number and the time of day: a
+/// night is its dusk's day until the noon after, so it keeps one number across midnight
+/// (`World::day_count` turns at midnight; `World::day_time` is 0 to 23,999 and names no day).
+pub fn night_of(day_count: i64, day_time: i64) -> i64 {
+    if day_time < 12_000 {
+        day_count - 1
+    } else {
+        day_count
+    }
+}
+
+/// #218 (wall 35): the night the second stocking has waited, as the wait reads it. While the
+/// provision gate holds, a night waited that is not this one is forgotten, so every night is
+/// waited; with no gate it stands, one night a run (`stock_waits_night`).
+pub fn gate_night(waited: Option<i64>, night: i64, gated: bool) -> Option<i64> {
+    if gated && waited.is_some_and(|n| n != night) {
+        None
+    } else {
+        waited
+    }
 }
 
 /// Blocks a climb to the surface rises per target, and headings refused before it is given up.

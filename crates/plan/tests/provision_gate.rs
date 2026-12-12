@@ -4,7 +4,10 @@
 
 use std::sync::Arc;
 
-use plan::{ANIMAL_EMPTY_LEGS, ANIMAL_MOVES, Aim, GATE_CLOCKS, GATE_MOVES, Plan};
+use plan::{
+    ANIMAL_EMPTY_LEGS, ANIMAL_MOVES, Aim, GATE_CLOCKS, GATE_MOVES, Plan, gate_night, night_of,
+    stock_waits_night,
+};
 
 fn goal_table() -> Arc<plan::make::Table> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -58,6 +61,46 @@ fn the_gate_is_given_up_after_its_clocks_and_the_descent_goes_on() {
     assert!(!p.provision_gate(0, floor, clock, 500 + clock * GATE_CLOCKS));
     assert!(!p.provision_gate(0, floor, clock, 500 + clock * GATE_CLOCKS + 20));
     assert_eq!(notes(&p, "provisions: the gate given up"), 1);
+}
+
+/// Two nights of one run (fx-ready's read, Dec 12: the day was read from the time of day and
+/// was always 0). Day 3's dusk, past its midnight, then day 4's dusk: the first night keeps one
+/// number across midnight; the second is waited only while the gate holds.
+#[test]
+fn over_two_nights_the_second_is_waited_only_while_the_gate_holds() {
+    let (pieces, stock) = (0, 30);
+    // The first night: dusk on day 3, nothing waited yet.
+    let first = night_of(3, 13_000);
+    assert_eq!(first, 3);
+    assert!(stock_waits_night(true, pieces, stock, false, None, first));
+    let waited = Some(first);
+    // Past midnight the day's number turns; the night's does not, and the wait holds to dawn.
+    let late = night_of(4, 2_000);
+    assert_eq!(late, first);
+    assert_eq!(gate_night(waited, late, true), waited);
+    assert!(stock_waits_night(true, pieces, stock, false, waited, late));
+    // The second night, dusk on day 4. No gate: one night a run.
+    let second = night_of(4, 13_000);
+    assert_eq!(second, 4);
+    assert_eq!(gate_night(waited, second, false), waited);
+    assert!(!stock_waits_night(
+        true,
+        pieces,
+        stock,
+        false,
+        gate_night(waited, second, false),
+        second
+    ));
+    // The gate held: the first night is forgotten and the second is waited too.
+    assert_eq!(gate_night(waited, second, true), None);
+    assert!(stock_waits_night(
+        true,
+        pieces,
+        stock,
+        false,
+        gate_night(waited, second, true),
+        second
+    ));
 }
 
 #[test]
