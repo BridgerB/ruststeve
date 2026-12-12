@@ -523,3 +523,15 @@ NEXT when both arms are in:
 1. gh release download race-<run> into /workspace/scratch; `node agents/fx-late/split.ts <dir> 8` each arm; table in STATE.md: kills per 10k hunt ticks (target 1.5), pearls picked (count `pearl picked` notes, NOT pearls held at the end), stage reached (pearls_12?), deaths, `perch: hurt by an enderman` (must be 0), `perch built at`, `fight enderman N from the perch`.
 2. Better and no perch hit: agents/fx-late/pr-hunt.md + ready.txt "Part of #225" with a green CI id. Worse: active_hunt = false, written in pearls-hunt.md wall 6 and here.
 3. Read 2 fix-arm ledgers whole for the next cut (real forest: caps and stems refuse perch spots; time in stalk; endermen out of reach; angers on the ground).
+
+## CI 48962638514 (req 435, issue-fx-late-hunt b49d381e): red, on the same four jobs as main's own red CI
+Failed jobs: lint, test, cases (1), cases (2); main's CI 48941497166 at 2d920ebd fails the same four (and the merger is halted on it). What failed, read from the log: lint = crates/plan/tests/route.rs:64 assertions_on_constants; test = plan bow_kit `the_clean_flow_runs_the_kit_on_a_ready_world` (fail-fast then stopped at 730 of 2,115 tests); cases = 342-stairs-lane7 and 342-stairs-underground stop again. None is in the hunt. But fail-fast means CI did not run the rest: req 450 (probe) runs every workspace test with --no-fail-fast on b49d381e so the count against main's is known.
+
+## HANDOFF (fx-late, Dec 12, cloud) 12 ENDER PEARLS: active hunt b49d381e, waiting on main green and the pair
+Branch issue-fx-late-hunt b49d381e (worktree /workspace/wt/hunt), from main 2d920ebd, pushed. Model: 12+ pearls picked on 3/3 seeds, 0 hits (probe 440).
+IN FLIGHT (messaged at each end; do not re-request):
+- req 450: probe, all workspace tests no-fail-fast (probe-out/all.log; the probe.log tail lists FAIL lines and the Summary). Expected red: plan bow_kit the_clean_flow... (main's). Any other FAIL: is it main's (fx-eyes saw 3 red of main's on plan: ask.txt/STATE of fx-eyes req 443) or mine (anything hunting with the goals table: fix).
+- req 434: AFTER arm, race.yml on issue-fx-late-hunt (wreck-treasure forest snapshot, 8x1, cap 184960). Check the commit it ran (should be b49d381e or later).
+- req 356: BEFORE arm, same inputs on main.
+CI: no new request until origin/main is green (git fetch; git log HEAD..origin/main; /workspace/fleet/merger/HALT gone). Then `git merge origin/main` in /workspace/wt/hunt, push, `run-request ci.yml issue-fx-late-hunt --priority merge-ci`.
+NEXT when both arms are in: split.ts each arm (dir layout: lane-N/rs-lNN-b00.ledger.txt + .case.txt), table in STATE.md (kills per 10k hunt ticks, target 1.5; `pearl picked` notes, not pearls held; pearls_12 reached; deaths; `perch: hurt by an enderman` = 0; perches; fights from the perch), then READY Part of #225 with a green CI, or active_hunt = false and written down. Read 2 fix ledgers whole for the next cut.
