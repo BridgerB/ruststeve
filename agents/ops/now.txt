@@ -1,1 +1,1 @@
-#ops nightly scoreboard missing Dec 10; wide race every 6h; cheaper PR CI
+#ops cadence: schedule.sh (scoreboard nightly + wide 6h) done; ci-skip CI pending

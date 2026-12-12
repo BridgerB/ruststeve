@@ -1,0 +1,3 @@
+A `changes` job diffs the head against the PR base (or the push's previous head, or the merge base with main for a dispatch) and sets `rust=false` when every changed file is under `brain/`, `docs/`, `site/` or is a root `*.md`. `test`, `cases` (4 shards), `worlds` and `walk` then skip; `lint` (fmt, clippy, brain check, boundary) always runs. On any doubt (no base, empty diff) it runs everything. `ci-ok` treats a skipped job as a failure only when `rust=true`.
+
+Why: a docs-only or brain-only PR used about 115 runner-minutes (test 34, cases 31+10+3+2, walk 23, worlds 10, lint 2 in CI 48931689971) and 8 of the 18 runners for 30+ minutes. No test reads brain/, docs/ or site/ (checked with grep over crates/). This branch itself changes ci.yml, so its CI runs everything.
