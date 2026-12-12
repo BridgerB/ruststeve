@@ -1,1 +1,1 @@
-#186 no progress in escape: AFTER void as a pair (route differs) + burrow missed a second pocket; why probe 605, then widen, merge main, re-run AFTER
+#186 no progress in escape: branch merged with main + no-burrow note; probe 607 (tests, case, grids at the BEFORE stall cells) before the one AFTER race
