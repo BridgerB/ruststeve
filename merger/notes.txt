@@ -23,3 +23,4 @@
 2026-12-11 23:06 issue-case-lastuse conflicts with main: merge main, push, new READY line
 2026-12-12 00:25 main CI red (failure 2d920ebd 48941497166): merging halted
 2026-12-12 07:05 wip-fx173-swim 01994bdd is verified but not read: the merger takes only issue-* and fix-* branches; rename it, new READY line
+2026-12-12 11:45 main CI red (failure 09a986f9 49005858044): merging halted
