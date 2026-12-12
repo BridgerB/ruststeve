@@ -468,3 +468,19 @@ NEXT, in order:
 1. Probe green -> request the FIX arm: the SAME inputs as req 356 on issue-fx-late-hunt, --priority proof (inputs: the reproduce command in issue #225's body; `gh issue view 225 -R BridgerB/ruststeve`), and `run-request ci.yml issue-fx-late-hunt --priority merge-ci`.
 2. Both arms done: kills per 10k hunt ticks main vs fix (agents/fx-late/split.ts needs the perch states: hunt starts at the first `perch at` or `burrow built`; count `perch built at`, `fight enderman N from the perch`, `perch: hurt by an enderman`, deaths). Target 1.5. Numbers into STATE.md; pr-hunt.md; READY "Part of #225" if better and no hit on a perch; if worse, set active_hunt = false, write it in pearls-hunt.md wall 6, say so here.
 3. If the sim test `an_angry_enderman_comes_under_a_perch...` fails (it parks out of reach), that is the design's weak point: read where it stands, before any race.
+
+## Probe 419 (run 48958459571, issue-fx-late-hunt 24bcf381): the active hunt's tests pass
+First compile: clean. sim pearls 7/7 (never hit 3 up in 600 ticks, in reach 300+ of them; 7 iron strikes from the top kill it, no hit). plan pearls 32/32 (4 new: the spot, perch + jump + block + provoke from the top, the strike with no stare, the perch left idle; the 28 burrow rows unchanged). bot closed loop: perch, provoke, kill, no hit, no burrow on 3 seeds; burrow.rs 2/2, pearls.rs 6/6 (3 ignored). clippy: 2 errors, both `manual_contains` in my new test; fixed in a9048d84 (pushed).
+
+## HANDOFF (fx-late, Dec 12, cloud) 12 ENDER PEARLS: the active hunt, pair in the queue
+Branch issue-fx-late-hunt a9048d84 (worktree /workspace/wt/hunt), from main 2d920ebd, pushed.
+IN FLIGHT (I am messaged at each end; do not re-request):
+- req 356: BEFORE arm, race.yml main, seed=wreck-treasure lanes=8 bots=1 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst goal=race cap=184960 minutes=175.
+- req 434: AFTER arm, the same inputs on issue-fx-late-hunt (priority proof).
+- req 435: ci.yml on issue-fx-late-hunt a9048d84 (merge-ci). Red: read `gh run view <id> --log-failed`, fix, push, request again. If only main's own failures are red (main CI was red at 2d920ebd, fx-gear's req 429 turns it green), merge origin/main once it is green and request again.
+- req 436: probe, the model forest burrow vs active, 3 seeds x 36,000 ticks (probe-out/model.log, lines "ACTIVE <bool> SEED ..."): kills and pearls each way, perch hits must be 0. Development evidence only.
+NEXT when both arms are in:
+1. gh release download race-<run> (batches tar) into /workspace/scratch, then `node agents/fx-late/split.ts <dir> 8` each arm (it knows the perch states now: stalk, perch-build, perch-wait, ground; counts perches, stalks, perchHits, perchLeft, outOfReach). Check the dir layout it expects (lane-N/rs-lNN-b00.ledger.txt and .case.txt).
+2. Table in STATE.md: kills per 10k hunt ticks main vs fix (target 1.5), pearls, deaths, `perch: hurt by an enderman` (must be 0), `perch built at`, `fight enderman N from the perch`, stage reached.
+3. Better and no perch hit: agents/fx-late/pr-hunt.md + ready.txt line "Part of #225" with the green CI id. Worse: active_hunt = false in config/goals.toml, written down in docs/problems/pearls-hunt.md wall 6 and here.
+4. Read 2 fix-arm ledgers whole for what the hunt wastes now (the next cut): time in stalk, perches left idle, endermen out of reach, angers on the ground (the old pocket).
