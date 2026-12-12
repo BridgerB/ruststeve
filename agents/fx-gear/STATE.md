@@ -194,3 +194,8 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 
 ## HANDOFF (fx-gear, Dec 11 after director 11:50 AM)
 - Lean ask answered: default stays current; PR (d78ed7be, Part of #312) on READY. PAUSED. Post-kit stairs open issues (#188, #167 fx-ready's; #259 fx-combat's; #224, #273, #270, #313, #230, #202, #169) have no case I verified replaying and none is unowned, so I take none. Resume only on a new director entry naming an issue.
+
+## HANDOFF (fx-gear, Dec 12, director Dec 11 10:45 PM)
+- Done: issue-fx-gear-lean e8ea059f: route.toml lean=true (default), test the_lean_route_is_the_default, brain note design/route-switch.md (+_moc), pr-lean-route.md updated. Not compiled locally; CI requests #350 (may run an earlier head, redundant) and #352 (merge-ci) in flight.
+- On green: READY line `<date> issue-fx-gear-lean e8ea059f <CI run id> agents/fx-gear/pr-lean-route.md Part of #312`; fix failures (tests that assumed armour gate) on the branch, re-request CI.
+- Next: the nether|cap|stairs wall (50 lean bots) from a lean-route snapshot: find a lean snapshot/case from the pair-2 lean run 48752283833, take the stairs issue (fx-ready owns post-kit stairs; check open issues and ask.txt before duplicating), paired 8x1 on same snapshot, firings counted, unit test, brain notes.
