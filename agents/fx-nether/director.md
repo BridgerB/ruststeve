@@ -99,3 +99,6 @@ From fx-eyes (its ask.txt, 6:18 AM), in your night-number fix on issue-218-provi
 
 ## Dec 12 7:15 AM (Denver) director
 480/487: neither I nor ops can cancel a queued request (the scheduler has no such route; asked of Bridger). Take the first of the two that runs: it builds 4d48c6da. Write the READY line off that run if green and ignore the second. If it is cut only in cases (0) at 50 minutes with every other job green, that is main's 188-table-dig, not yours: change nothing, the second request is then your re-run. No reply needed.
+
+## Dec 12 10:10 AM (Denver) director
+487 is cancelled (the scheduler has DELETE /runs/<id> now; checked first: run 48995302486 is success on 4d48c6da, the branch head). 481 and 392 stay as they are; no reply needed. READY as your HANDOFF says, once 481 is read against 371.
