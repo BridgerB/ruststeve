@@ -1,1 +1,1 @@
-stronghold + End entry: issue-fx-eyes-search 01421277 (sim test passes), CI 538 queued on it; probe 562 tries a grate across the corridor in the sim; READY question in ask.txt; races wait
+stronghold + End entry: issue-fx-eyes-search 01421277 (sim test passes), CI 538 queued; a grate across the corridor stopped the search in the sim (probe 562), fix in probe 563; READY question in ask.txt; races wait
