@@ -671,3 +671,9 @@ Director 8:25 AM: CI for issue-188-night-scan is request 530 now (529 cancelled)
 CI 530 = run 48991249790 green on c5e2c130 (cases (0) 5 min 24 s; main 41.5 min). ready.txt line appended (Part of #188); pr-188-night-scan.md CI line filled.
 NEXT, once it is merged to main (director signs off at once): merge origin/main into issue-342-lane7, issue-167-lean-gate, issue-167-night-descent (careful: night.rs touched on main by this fix and on night-descent by the day_count fix: different hunks, expect a clean merge; lean-gate's CI 470 is still queued on the pre-fix head: after merging main, ask a new CI and note 470 is superseded), re-ask CIs (merge-ci), READY lines on green (lane7: Part of #167; lean gate: Part of #167).
 WAITING: CI 470, pair 483/484.
+
+## HANDOFF (fx-ready, push turn 32: READY lean gate; lane7 re-CI)
+CI 470 = run 48993889890 green on issue-167-lean-gate cb2ff7af; ready.txt line appended (Part of #167), PR body CI line filled. Clean merge with main 958032e4 (merge-tree).
+#414 (issue-188-night-scan) is merged into main (958032e4).
+lane7: merged main -> 78ac79b3, pushed (NOTE: this worktree's upstream is origin/main; push only with `git push origin HEAD:refs/heads/issue-342-lane7`), CI req 543. Green -> fill CI_LINE in pr-342-lane7.md, ready.txt `2026-12-12 issue-342-lane7 78ac79b3 <run> agents/fx-ready/pr-342-lane7.md Part of #167`.
+night descent: NOT merged with main or fx-nether's new head (4d48c6da "the night's number turns at noon") on purpose: the pair 483 (pinned 901b35fa) / 484 (branch head 3ad9363b) must differ by my change only. After the pair is judged: merge origin/issue-218-provision (read their noon-turned night number and use the same in night.rs) and main, then CI.
