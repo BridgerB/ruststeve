@@ -3,3 +3,4 @@
 2026-12-11 issue-258-reserve cc26657b 48700821528 agents/fx-ready/pr-258-kit.md Part of #258
 2026-12-11 issue-258-reserve 7553b63d 48711833864 agents/fx-ready/pr-258-kit.md Part of #258
 2026-12-11 issue-ci-timeout 8dfab0b8 48783390610 agents/fx-ready/pr-ci-timeout.md Part of #187
+2026-12-11 issue-187-idle 8b9bce52 48777465105 agents/fx-ready/pr-187-idle.md Part of #187

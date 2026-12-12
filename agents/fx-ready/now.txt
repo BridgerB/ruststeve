@@ -1,1 +1,1 @@
-#187 ready: no progress in idle (case 187-idle flips to passes with the #258 kit fix; CI + before/after arms requested)
+#188 ready: no progress in stairs (exact case 188-stairs on branch issue-188-stairs; CI #206 asks if it still stops)
