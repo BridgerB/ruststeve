@@ -622,3 +622,6 @@ CI 461 (run 48976521412, issue-342-lane7 1ada21a1): walk, test, lint, worlds, ca
 Probe req 498 (issue-342-lane7, timeout 30): runs CASE=188-table-dig in the background, two gdb stacks of all threads at 400 s and 430 s, then the tail of probe-out/case.txt. READ: `gh run view <id> --log > file`, look for plan:: frames (mine recursion? stairs_to_surface_for? explore_walk? path search). If gdb is missing on the runner: fall back to a probe with `timeout 1500` on the case alone to see whether it ends (slow) and print its ledger.
 Then fix on issue-342-lane7 (a unit test for the loop), probe both cases (188-table-dig, 342-stairs-lane7), new CI request.
 WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).
+
+## HANDOFF (fx-ready, push turn 21)
+Probe 498 (run 48981592707) failed for tooling reasons only: gdb is not on the runner, and my pgrep -f matched the probe's own shell (it killed itself, exit 143). What it did show: the case was still running 430 s in (normally ~80 s), so the hang/crawl is real. Probe req 505 repeats it with `apt-get install gdb` and `pgrep '^cases-'`, stacks at 330 s and 360 s. Rest as in turn 20.
