@@ -214,3 +214,45 @@ fn a_level_tunnel_that_cut_nothing_fails() {
     let (_, _, status) = down.step(&w, 1);
     assert_eq!(status, StairsStatus::Done, "{:?}", down.refusals);
 }
+
+/// fx-gear (docs/problems/nether-entry.md, phase C wall 1; race 49007488560 lane 0 at
+/// (103, -14, 511)): the first stair's floor is open two cells down onto a floor seen below, a
+/// fall of three from where the bot stands. The stair is planned (a short drop is taken), the
+/// walk has no route onto a cell with air under it, and the feet are steered off the edge: the
+/// bot lands, the drop counts as the stair, and the staircase goes on down in the rock.
+#[test]
+fn a_stair_over_a_short_drop_is_stepped_off_onto_the_floor_below() {
+    use data::ItemKind;
+    use plan::stairs::{Stairs, StairsStatus};
+    let mut m = flat_world(2, 63).unwrap();
+    m.spawn = [0.5, 64.0, 0.5];
+    for y in [62, 61] {
+        m.set_block(1, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    let mut sim = Sim::new(CONFIG, m);
+    sim.survival.give((ItemKind::StonePickaxe, 1));
+    let mut task: Option<Stairs> = None;
+    let mut ended: Option<(StairsStatus, u32, u32, Vec<String>)> = None;
+    let run = bot::lockstep::run_acting(sim, "rs-drop", 1, 1200, 20, |w, t| {
+        if ended.is_some() {
+            return (physics::Controls::default(), Vec::new());
+        }
+        let s = task.get_or_insert_with(|| Stairs::new((1, 0), t));
+        let (c, act, status) = s.step(w, t);
+        if status != StairsStatus::Running {
+            ended = Some((status, s.stairs, s.dropped, s.refusals.clone()));
+        }
+        (c, act.into_iter().collect())
+    });
+    let (status, stairs, dropped, refusals) = ended.expect("the staircase ended");
+    println!("drop stairs: {status:?}, {stairs} stairs, {dropped} dropped, {refusals:?}");
+    assert_eq!(status, StairsStatus::Done, "{refusals:?}");
+    assert_eq!(dropped, 1, "{refusals:?}");
+    assert_eq!(stairs, 6);
+    assert_eq!(
+        run.world.player.health,
+        Some(20.0),
+        "a fall of three does no damage"
+    );
+    assert!(run.sim.violations.is_empty(), "{:?}", run.sim.violations);
+}
