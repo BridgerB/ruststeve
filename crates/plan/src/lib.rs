@@ -1020,6 +1020,14 @@ pub struct Plan {
     pub line_refused_noted: bool,
     #[serde(default)]
     pub fire_hold_kept: bool,
+    /// The pocket round the broken line is closed (said once a hold); the side its way out is
+    /// dug on once the hold is over, and the digs made.
+    #[serde(default)]
+    pub line_closed: bool,
+    #[serde(default)]
+    pub line_exit: Option<(i32, i32)>,
+    #[serde(default)]
+    pub line_exit_digs: u32,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
     /// the first descent; then, the kit made, back up under the open sky and stocked again before
     /// the cast (`world::stage::Stage::Ready`). Each is done once; the clocks bound the food hunt.
@@ -1569,6 +1577,9 @@ impl Plan {
             line_waits: 0,
             line_refused_noted: false,
             fire_hold_kept: false,
+            line_closed: false,
+            line_exit: None,
+            line_exit_digs: 0,
             stocked: false,
             readied: false,
             lean_noted: false,
@@ -2782,6 +2793,11 @@ impl Plan {
             }
             // #168: held where the retreat from fire left it (`fire_hold`).
             if self.fire_hold_step(w, tick) {
+                return Controls::default();
+            }
+            // #168: out of the pocket a broken line left (`line_break`).
+            if let Some(t) = self.line_exit_step(w, tick) {
+                self.begin(t);
                 return Controls::default();
             }
             let chosen = match self.aim {

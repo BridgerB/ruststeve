@@ -88,6 +88,8 @@ impl crate::Plan {
             self.line_waits = 0;
             self.line_refused_noted = false;
             self.fire_hold_kept = false;
+            self.line_closed = false;
+            self.line_exit = None;
             self.note(
                 tick,
                 "fire hold: begun".to_owned(),
@@ -118,6 +120,7 @@ impl crate::Plan {
             None => {
                 self.fire_hold = Some((from, shooter_at));
                 self.fire_held_ticks += 1;
+                self.line_close_step(w, &rules, tick);
                 if tick.saturating_sub(from) >= MAX_TICKS && !self.fire_hold_kept {
                     self.fire_hold_kept = true;
                     self.note(
@@ -134,6 +137,7 @@ impl crate::Plan {
             }
             Some(why) => {
                 self.fire_hold = None;
+                self.line_exit_begin(w, &rules, tick);
                 self.note(
                     tick,
                     format!("fire hold: over, {}", why.name()),

@@ -189,3 +189,49 @@ fn a_hold_with_a_shooter_near_outlasts_its_longest() {
         Some(Over::Long)
     );
 }
+
+/// The pocket is closed in the hold with no line to the bot, and said once; the way out is
+/// never the shooter's side.
+#[test]
+fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
+    let table = goal_table();
+    let mut w = shot_in_a_tunnel();
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 16));
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let _ = p.step(&w);
+    p.task = Task::Idle;
+    let _ = p.step(&w);
+    assert_eq!(p.line_blocks, 1);
+    // The tunnel's east side shut at the feet and the head (the blocks landed): rock on the
+    // other sides and over the head, so the pocket is closed.
+    for y in [20, 21] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (1, y, 0),
+            state: state(BlockKind::Cobblestone),
+        }));
+    }
+    w.session.server_ticks += 40;
+    let _ = p.step(&w);
+    assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
+    assert_eq!(
+        said(&p, "line broken: pocket closed"),
+        1,
+        "{:?}",
+        p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
+    );
+    assert!(p.line_closed);
+    w.session.server_ticks += 40;
+    let _ = p.step(&w);
+    assert_eq!(said(&p, "line broken: pocket closed"), 1);
+    // Out: the skeleton is east; west, south and north are rock two off: the farthest, west.
+    assert_eq!(
+        line_break::exit_side(&w, (0, 20, 0), Some([6.5, 20.0, 0.5])),
+        (-1, 0)
+    );
+    // With an open cell two off to the south, that side.
+    carve(&mut w, (0, 20, 2));
+    assert_eq!(
+        line_break::exit_side(&w, (0, 20, 0), Some([6.5, 20.0, 0.5])),
+        (0, 1)
+    );
+}
