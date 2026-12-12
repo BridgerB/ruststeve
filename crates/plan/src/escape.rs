@@ -388,6 +388,9 @@ pub struct Escape {
     /// Banks refused for a ledge on the way (issue 326).
     #[serde(default)]
     pub ledges: u32,
+    /// Walls over a low bank's shaft dug (issue 186, `sink_wall`).
+    #[serde(default)]
+    pub sink_walls: u32,
     /// The best distance to the target so far, and when.
     pub best: f64,
     pub best_at: u64,
@@ -628,6 +631,40 @@ pub fn water_door(
         })
 }
 
+/// Issue 186 (race 48815558272 lane 4 bot 9, `why` at 30000, probe 48960088749): afloat at
+/// (-167.50, 47.20, -483.30) under its own seal at (-168, 49, -484), the bank (-168, 44, -483) one
+/// step south and three down: air from y 44 to 46 under the stone (-168, 47, -483) beside the
+/// feet. The sink could not start (the feet's own column has a floor), the head-height cell was
+/// dug and nothing else was in the way, so the bank was refused and the body trod there for
+/// 21,000 ticks. For a bank under the feet's height, the full cell at the feet's height one
+/// cardinal step toward it with an open cell under it is the wall over the bank's shaft: dug, the
+/// body steps off and drops to the bank. The larger step first; never a cell holding water back.
+pub fn sink_wall(
+    feet: Cell,
+    target: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    holds_back: impl Fn(Cell, Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    if target.1 >= y {
+        return None;
+    }
+    let (dx, dz) = (target.0 - x, target.2 - z);
+    let along_x = (dx.signum(), 0);
+    let along_z = (0, dz.signum());
+    let order = if dx.abs() >= dz.abs() {
+        [along_x, along_z]
+    } else {
+        [along_z, along_x]
+    };
+    order
+        .into_iter()
+        .filter(|s| *s != (0, 0))
+        .map(|(sx, sz)| ((x + sx, y, z + sz), (sx, 0, sz)))
+        .find(|(c, away)| full_at(*c) && !full_at((c.0, c.1 - 1, c.2)) && !holds_back(*c, *away))
+        .map(|(c, _)| c)
+}
+
 /// Ready-escape wall 3: a bank to sink to, not swim at: its floor's cell under the feet's and
 /// within `LOW_BANK_REACH` on the plane (`flat`).
 pub fn sinks_to(feet: Cell, target: Cell, flat: f64) -> bool {
@@ -751,6 +788,7 @@ impl Escape {
             sinks: 0,
             water_doors: 0,
             ledges: 0,
+            sink_walls: 0,
         }
     }
 
@@ -1335,6 +1373,24 @@ impl Escape {
                     self.start_dig(w, cell, tick);
                 }
                 None if self.kind == TrapKind::Water
+                    && let Some(cell) = sink_wall(
+                        feet,
+                        target,
+                        |c| full(kind_at(w, c)),
+                        |c, away| holds_back_water(w, c, away),
+                    ) =>
+                {
+                    self.sink_walls += 1;
+                    self.notes.push((
+                        format!("escape: wall over a low bank's shaft dug at {cell:?}"),
+                        format!(
+                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}, open under it; sink wall {}",
+                            self.sink_walls
+                        ),
+                    ));
+                    self.start_dig(w, cell, tick);
+                }
+                None if self.kind == TrapKind::Water
                     && let Some(cell) = wall_door(
                         feet,
                         target,
@@ -1649,6 +1705,25 @@ mod fill_tests {
         assert!(sinks_to((134, 55, 247), (134, 54, 245), 2.2));
         assert!(!sinks_to((134, 55, 247), (134, 55, 245), 2.2));
         assert!(!sinks_to((134, 55, 247), (134, 54, 241), 6.2));
+    }
+
+    /// Issue 186 (race 48815558272 lane 4 bot 9): feet (-168, 47, -484), the bank (-168, 44, -483)
+    /// under stone at (-168, 47, -483) with air below it: that stone is dug. A wall with rock under
+    /// it, one holding water back, or a bank level with the feet: nothing.
+    #[test]
+    fn the_wall_over_a_low_banks_shaft_is_dug() {
+        let feet = (-168, 47, -484);
+        let bank = (-168, 44, -483);
+        let stone = [(-168, 47, -483), (-168, 49, -484), (-168, 46, -484)];
+        let full = |c: Cell| stone.contains(&c);
+        let dry = |_: Cell, _: Cell| false;
+        assert_eq!(sink_wall(feet, bank, full, dry), Some((-168, 47, -483)));
+        let solid_under = |c: Cell| full(c) || c == (-168, 46, -483);
+        assert_eq!(sink_wall(feet, bank, solid_under, dry), None);
+        assert_eq!(sink_wall(feet, bank, full, |_, _| true), None);
+        assert_eq!(sink_wall(feet, (-168, 47, -482), full, dry), None);
+        // The wall dug: nothing more.
+        assert_eq!(sink_wall(feet, bank, |c| c == (-168, 49, -484), dry), None);
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;
