@@ -15,6 +15,9 @@ export PATH="/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 R=BridgerB/ruststeve
 export TZ=America/Denver
 log() { echo "$(date '+%F %R') schedule: $*"; }
+# hal's tracker asks for both every 6 h; this script is the backstop and asks only when one is 30 minutes late
+# (Dec 12: at 5.5 h it asked for sprint 499 eighteen minutes before hal's own started, a second 9-job race).
+LATE=23400
 SEEDS8=typecraft,far-stronghold,far-fortress,badlands,cold,jungle,pale-garden,shore
 queue=$(curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" 2>/dev/null) || { log "scheduler unreachable"; exit 0; }
 runs=$(gh api "repos/$R/actions/workflows/race.yml/runs?branch=main&per_page=100" --jq '[.workflow_runs[]|{id,t:(.created_at|fromdateiso8601),u:(.updated_at|fromdateiso8601),c:.conclusion,n:.display_title}]' 2>/dev/null) || { log "github unreachable"; exit 0; }
@@ -32,7 +35,7 @@ SB='(.n|contains("cap 72000") and contains("seed "+$seeds))'
 age=$(newest "$SB")
 bad=$(quick "$SB")
 q=$(queued "^tracker: sprint|^scoreboard ")
-if [ "$age" -lt 19800 ]; then log "sprint ok (newest good $((age/60)) min ago)"
+if [ "$age" -lt $LATE ]; then log "sprint ok (newest good $((age/60)) min ago)"
 elif [ "$q" -ge 1 ]; then log "sprint queued"
 elif [ "$bad" -ge 3 ]; then log "ALERT sprint failed fast $bad times in 6 h, not retrying"
 else
@@ -44,7 +47,7 @@ W='(.n|contains(", wide"))'
 age=$(newest "$W")
 bad=$(quick "$W")
 q=$(queued "^(tracker: )?wide$")
-if [ "$age" -lt 19800 ]; then log "wide ok (newest good $((age/60)) min ago)"
+if [ "$age" -lt $LATE ]; then log "wide ok (newest good $((age/60)) min ago)"
 elif [ "$q" -ge 1 ]; then log "wide queued"
 elif [ "$bad" -ge 3 ]; then log "ALERT wide failed fast $bad times in 6 h, not retrying"
 else
