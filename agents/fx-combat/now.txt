@@ -1,1 +1,1 @@
-#168: line break case passes (issue-168-line 847560bb), pair #521/#522 and CI #520 queued; shield CI #466 red on one test of mine (scoop_climb kit, fixed db352559), full-test probe #533 queued; kit-only sprint #489 queued
+#168: line break case passes (issue-168-line 847560bb), pair #521/#522 and CI #520 queued; shield branch db352559 all plan+bot tests green in probe, CI #540 queued; kit-only sprint #489 queued
