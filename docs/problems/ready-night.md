@@ -63,4 +63,4 @@ The wait is a `Task::Idle` under the open sky. Nothing the bot must do later is 
 - The legs spend pickaxe uses before the hunt's wood step (`hunt_wood`) has run; the dry hunt (`hunt_dry`) is the guard.
 
 ### Judged
-Not yet: the pair waits for the unit tests (probe request 479).
+Unit tests: probe 48973537046 (808534f6), night_descent 7 of 7, night 19, hunt_wood 11, provision_gate 4. The pair: not yet.
