@@ -44,6 +44,39 @@ Wide race 47819125662 (main 7dc5f343, 84 bots) lost 9 bots to skeleton arrows, 1
 
 The fix (`plan::close_in`): under fire from **one** bow shooter that sees the body, within `CLOSE_IN_RANGE` (10), with health over `shooter_retreat_health` (13), the defend is a fight, noted "defend <kind> <id> (close in)" and counted (`Plan::close_ins`). That fight holds to the danger line (8), not the shooter retreat line, so the first arrow on the way in does not hand it back to the loop. A bow shooter within the range that the straight close-in cannot step toward is walked to by a route (`close_in::route`, noted "close in on <kind> <id> by a route"), before it counts as no way. A close-in that still finds no way leaves that archer to the cover for `FAILURE_MEMORY_TICKS` ("close in on ...: no way"). Two archers, health at 13 or under, or an archer past 10 keep the retreat to cover. Blazes keep their own fight.
 
+### Wall 7: cover fails; the line is broken into a pocket, and the bot tunnels away (Dec 12)
+
+The exact case `cases/168-arrow-skeleton` (rs-l03-b04 of sprint 48957518927, cut at 49,200): one skeleton 5.6 to 8.8 off, five retreats to cover in 140 ticks, each "in cover: none of 1 shooters sees the bot" and each followed within 2 to 26 ticks by "under fire: Skeleton sees the bot". 14 health to dead at 50,540, no swing. The bot holds cobblestone, a stone sword, 3 iron ingots, two wooden pickaxes, no wood and nothing to eat (food 10), so it cannot heal. A cover cell is judged from its middle and the shooter walks: the bot chased cover cell to cell in the shooter's sight. A raised shield held bots in that line longer and lost more (shield.md wall 5).
+
+The fix (`plan::line_break`), each step with its own counted note:
+
+- **Cover failed** means: the hold after a retreat from fire is on, no task is in hand, and the same shooter has a line again within 200 ticks of that retreat (or a block is already in). The bot stops walking.
+- **To the cell's middle** first ("line broken: to the cell's middle"): over an edge the body is in two or four columns and its pocket is twice the blocks.
+- **The line is broken** where it stands: a held block into each cell the shooter's line comes in through, then the rest of the pocket round the body (the shooter's side first, the roof last), one block every 10 ticks, at most 14 a hold ("line broken: block N at <cell>", "line broken: pocket closed", "line not broken: <why>").
+- **Sealed in**, a bow shooter with no line to the body is not defended from (`line_break::unseeing`), and at or under the danger line with one still near the hold has no longest.
+- **The tunnel away**: 200 ticks sealed with a bow shooter still in range, a covered tunnel 24 blocks straight away from it, back up to the feet's height ("line broken: tunnel away toward <cell>", "line broken: away", "line not broken: no tunnel away", then the pocket is kept).
+- **Refused ground**: targets within 16 on the plane of the pocket or of where the shooter stood are refused for 6,000 ticks (`line_break::ground_refuses`).
+- A hold at or under the danger line with a bow shooter in range closes the pocket with no line broken first, and leaves the same way.
+- With no tunnel taken and the hold over, the side of the pocket away from the shooter is dug open ("line broken: out by <side>", "line broken: opened at <cell>").
+
+The ladder on the case, one probe a rung (the case test, sim only):
+
+| version | what it added | the case |
+|---|---|---|
+| main | | died 50,540 |
+| v1 | blocks on the line | died 51,640: one block, hit again, out of the wall at 4 health after 1,200 ticks |
+| v2 | close on the lone skeleton first; a hurt hold lasts 6,000 | died 56,400: closed on at 11 health from 6.6 off, an arrow 9 ticks on, fight given up at 7 with 0 swings; out of the wall at 3 health |
+| v3 | no close-in; the wall first | died 50,720: the skeleton walked round four blocks to 2.8 off |
+| v4 | the whole pocket, closed in the hold | died 56,700: over an edge, 14 blocks placed and a cell still open |
+| v5 | the cell's middle first; the sealed hold stays | no progress at 74,060: sealed at 8 health, the skeleton stood within 4 for 24,000 ticks and a melee retreat began every 1,200 against the pocket's own walls, to food 0 and 1 health |
+| v6 | unseeing shooters left; the tunnel away | died 58,640: the tunnel ended 4 under the pocket, a dead end, and the walk to a log went back up it |
+| v7, v8 | the tunnel comes back up 24 off; crowd cells | died 54,900: out at 8 health, "walk to log (150, 111, -46)", a tree on the hill over the pocket |
+| v9 | refused ground on the plane | **passes**: alive and moving at 56,520 (probe 48985457510) |
+
+**Tried and dropped: closing on the lone skeleton when cover fails** (v2). An arrow is 3 to 4 and the walk in costs one; under 13 health (`close_in::lone`'s own line) the close-in ends as a retreat begun nearer the shooter.
+
+What the pass is and is not. The pocket and the tunnel hold: one arrow taken (11 to 8) where main takes five, and the bot is out of range at 8 health at 54,611. After that the v9 run still passed within 4 of the skeleton on a walk to a farther log (132, 112, -59), was shot to 4 health, got out of its sight and lived to the pass line at 4 health with food 8 and no wood. The refused ground stops the target, not the route. The sim's skeleton never leaves its ground and never burns; a real one may. The case is one world; the paired race is the judge.
+
 ## Done, in world terms
 
 On the issue's own snapshots (the stone_pickaxe and gear snapshots of race 47626280828's lanes), the bot shot by a skeleton goes to cover and lives, and the arrow deaths fall from main to this branch over 8 or more bots an arm, with the "(under fire)" notes counted.
