@@ -7,3 +7,5 @@ One page, https://bridgerb.github.io/ruststeve/: how far the bots get from spawn
 3. builds the site and deploys it.
 
 The browser fetches only the view it shows, never the export. Local: `pnpm install && scripts/fetch-data.sh work && node scripts/build-data.ts work static/data && pnpm dev`.
+
+A second page, `/replay?run=<race run>&bot=<bot>`, plays one stuck bot from its own recording (a map cut at its head, a section, its path, mobs, inventory and health): the lead case of each open bot-failure issue, where its race published a view (`view-<bot>-<run>.json.zst`, the replay crate's `view` binary; `scripts/fetch-replays.ts`).

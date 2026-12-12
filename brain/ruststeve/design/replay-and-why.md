@@ -5,14 +5,15 @@ type: how-to
 tags: [replay, why, recording, debugging]
 aliases: [seen binary, replay verify, replay export, why binary, replan, replan binary, --route, --steps, --blocks, --radius, block slice, --force, debug a run, fold a recording]
 status: verified
-lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@c5829f02
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@75a62118
 sourceRefs:
   - "ruststeve:crates/replay/src/bin/replay.rs#fn verify(path: &Path, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/why.rs#fn print_world(w: &World, events: u64) {"
   - "ruststeve:crates/record/src/lib.rs#pub fn check_commit(header: &Header, own: &str, force: bool) -> Result<(), String> {"
   - "ruststeve:crates/replay/src/bin/memkinds.rs#fn kinds(w: &World) -> BTreeMap<(String, String), u64> {"
   - "ruststeve:crates/replay/src/plan_check.rs#pub fn verify_plan("
+  - "ruststeve:crates/replay/src/bin/view.rs#fn feet(w: &World) -> Option<[f64; 3]> {"
 related:
   - "[[ruststeve/design/_moc|Design]]"
   - "[[recordings]]"
@@ -51,6 +52,13 @@ related:
 
 ## Memory under today's rule: memkinds (issue 82)
 `memkinds <file.rsr> ...` folds the world from the start, taking a resumed run's recorded start state and never a later checkpoint. So every sighting is the current watched rule applied to the recorded packets. It prints the sightings and cells on record at the start and at the end, and the cells on record by dimension and block kind. Issue 82 used it to count the gold that `memory::BARTER_WATCHED` adds to a Nether run ([[memory-sightings]]).
+
+## For a person to watch: view (the site's replay page, Dec 12, 2026)
+`view <file.rsr> --out view.json [--every 100] [--radius 8]` folds a recording from its start and writes a rendering for the browser: the bot's place, yaw, health and food every second, and every `--every` ticks the cube of blocks round it as it knew them (run-length coded against a palette of names; 0 is air, 1 is a cell not loaded), the entities within 16 blocks and the inventory when it changed. A game hour is about 2 MB of JSON, 120 KB as zstd (probe 49022691056, `rs-l00-b01` of race 48983295016).
+- The race's publish step writes one for every bot with a prewall snapshot, as `view-<bot>-<run>.json.zst` on the race's release, beside its exact case.
+- The Pages build (`site/scripts/fetch-replays.ts`) takes, for each open bot-failure issue, the first of its cases that has one, into `static/data/replay/`; the page is `/replay?run=<run>&bot=<bot>` and the issue's chip on the front page links to it. A race from before the view has none, so its issue has no link.
+- The page draws the bot's own knowledge of the world, never the server's: a map from above cut at its head (walls, steps, drops), a section through its row, the last minute's path, mobs and items, what it held, its health over the run and the stages it reached.
+- It is a rendering, never a recording: recordings stay MessagePack ([[recordings]]), and nothing reads a view back.
 
 ## Rules
 - Run a recording at its own commit: check out the header's `commit` first. `replay` and `why` refuse another commit's file unless `--force`, because a fold with newer code drifts.

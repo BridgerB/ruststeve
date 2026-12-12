@@ -758,6 +758,17 @@ jobs:
             else
               echo "::warning::case $bot: $(tail -n 1 "cases-out/$name.log")"
             fi
+            # The same bot for a person to watch (the site's replay page, site/src/routes/replay):
+            # its recording rendered as view-<bot>-<run>.json.zst, about 120 KB a game hour.
+            # Bounded, and a failure costs only that view.
+            if [ -x target/release/view ]; then
+              if timeout --kill-after=10 300 ./target/release/view "$rsr" --out "cases-out/view-$bot-${{ github.run_id }}.json" > "cases-out/view-$bot.log" 2>&1 \
+                && zstd -q -19 -f "cases-out/view-$bot-${{ github.run_id }}.json" -o "view-$bot-${{ github.run_id }}.json.zst"; then
+                tail -n 1 "cases-out/view-$bot.log"
+              else
+                echo "::warning::view $bot: $(tail -n 1 "cases-out/view-$bot.log")"
+              fi
+            fi
             return 0
           }
           if [ -x target/release/replay ]; then
@@ -775,7 +786,11 @@ jobs:
           else
             echo "::warning::no replay binary; no exact cases for this race"
           fi
-          echo "exact cases: ${#cases[@]}"
+          views=()
+          for f in view-*.json.zst; do
+            if [ -f "$f" ]; then views+=("$f"); fi
+          done
+          echo "exact cases: ${#cases[@]}, views: ${#views[@]}"
           if [ "${#cases[@]}" -gt 0 ]; then printf '%s\n' "${cases[@]}" >> snapshot-assets.txt; fi
           triage=()
           if ./target/release/results triage --run "${{ github.run_id }}" --lanes lanes.toml \
@@ -833,7 +848,7 @@ jobs:
           retry ensure_release
           rows=()
           if [ -f "seed-rows-${{ github.run_id }}.toml" ]; then rows=("seed-rows-${{ github.run_id }}.toml"); fi
-          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${triage[@]}" "${snaps[@]}" "${cases[@]}" --clobber
+          retry gh release upload "$tag" "batches-${{ github.run_id }}.tar.zst" summary.md lanes.toml "race-inputs-${{ github.run_id }}.toml" "${rows[@]}" "${triage[@]}" "${snaps[@]}" "${cases[@]}" "${views[@]}" --clobber
           retry gh release edit "$tag" --title "race ${{ github.run_id }} (${{ inputs.start }}, $(git rev-parse --short HEAD))" \
             --notes-file summary.md
 

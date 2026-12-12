@@ -42,6 +42,8 @@ export type Issue = {
 	agent: string | null;
 	/** Open PRs that name it. */
 	prs: number[];
+	/** Its case's bot, where the replay page has its recording (`/replay?run=&bot=`). */
+	watch: { run: string; bot: string } | null;
 };
 
 export type Step = {

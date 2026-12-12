@@ -3,10 +3,11 @@
 // Pages workflow after scripts/fetch-data.sh; the browser never sees the export.
 //
 // node scripts/build-data.ts <work dir> <out dir>
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fromExport, type Export } from '../src/lib/tracker/insight.ts';
 import { denverDay, rankOf } from '../src/lib/tracker/road.ts';
 import { MILESTONES, milestoneOf, type Issue, type Progress, type Step } from '../src/lib/progress.ts';
+import type { ReplayIndex } from '../src/lib/replay.ts';
 
 const [work = 'work', out = 'static/data'] = process.argv.slice(2);
 const read = (f: string) => (existsSync(`${work}/${f}`) ? readFileSync(`${work}/${f}`, 'utf8') : '');
@@ -31,6 +32,9 @@ const prs = (JSON.parse(read('prs.json') || '[]') as { number: number; title: st
 	refs: [...`${p.title}\n${p.body}`.matchAll(/(?:Closes|Part of|Fixes)\s+#(\d+)/gi)].map((m) => Number(m[1]))
 }));
 
+// The recordings the replay page can play (scripts/fetch-replays.ts): an issue with one gets a link.
+const replays = JSON.parse(read('replay/index.json') || '[]') as ReplayIndex;
+
 type RawIssue = { number: number; title: string; body: string };
 const rawIssues = JSON.parse(read('issues.json') || '[]') as RawIssue[];
 const issuesByStep = new Map<number, Issue[]>();
@@ -48,7 +52,8 @@ for (const i of rawIssues) {
 		// The body opens "**3 bots** stopped here ...".
 		bots: Number(/(\d+) bots?\W* stopped here/.exec(i.body)?.[1] ?? 0),
 		agent: [...agentIssue].find(([, n]) => n === i.number)?.[0] ?? null,
-		prs: prs.filter((p) => p.refs.includes(i.number)).map((p) => p.number)
+		prs: prs.filter((p) => p.refs.includes(i.number)).map((p) => p.number),
+		watch: replays.filter((r) => r.issue === i.number).map((r) => ({ run: r.run, bot: r.bot }))[0] ?? null
 	};
 	issuesByStep.set(step, [...(issuesByStep.get(step) ?? []), issue]);
 }
@@ -153,6 +158,8 @@ const build = (window: string, days: number | null): Progress => {
 };
 
 mkdirSync(out, { recursive: true });
+if (existsSync(`${work}/replay`)) cpSync(`${work}/replay`, `${out}/replay`, { recursive: true });
+console.log(`replay: ${replays.length} recordings`);
 for (const [w, d] of [['7d', 7], ['30d', 30], ['all', null]] as const) {
 	const p = build(w, d);
 	writeFileSync(`${out}/progress-${w}.json`, JSON.stringify(p));
