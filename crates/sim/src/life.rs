@@ -1744,6 +1744,14 @@ impl Sim {
         });
         if walled && self.health > 0.0 {
             self.survival.life.in_wall_ticks += 1;
+            eprintln!(
+                "inwall tick {} eye {:?} cell {:?} health {} state {:?}",
+                self.ticks,
+                eye,
+                eye_cell,
+                self.health,
+                self.state_at(eye_cell.0, eye_cell.1, eye_cell.2)
+            );
             out.extend(self.hurt_player(1.0, "in_wall", "death.attack.inWall")?);
         }
         // Lava, fire blocks, burning.
