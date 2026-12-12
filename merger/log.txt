@@ -1,6 +1,3 @@
-2026-12-11 17:26 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
-2026-12-11 17:26 issue-case-armour: behind main after update, checks: skipping 
-2026-12-11 17:26 issue-case-stageby: behind main after update, checks: skipping 
 2026-12-11 17:26 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
 2026-12-11 17:26 issue-case-radius: behind main after update, checks: skipping 
 2026-12-11 17:26 issue-case-lastuse: opened PR #388
@@ -398,3 +395,6 @@ pull request create failed: GraphQL: No commits between main and issue-case-idle
 2026-12-11 23:45 issue-case-idledefault: head moved by merging main only (fdce0d8e -> 5049682f), still verified
 pull request create failed: GraphQL: No commits between main and issue-case-idledefault (createPullRequest)
 2026-12-11 23:45 issue-case-idledefault: pr create failed
+2026-12-12 00:05 issue-case-idledefault: head moved by merging main only (fdce0d8e -> 5049682f), still verified
+pull request create failed: GraphQL: No commits between main and issue-case-idledefault (createPullRequest)
+2026-12-12 00:05 issue-case-idledefault: pr create failed
