@@ -1,1 +1,1 @@
-#168 line break: case passes on issue-168-line 847560bb; the one pair #521/#522 queued (4th, 5th); after it: merge main, shield wall 5 write-up + case status in the same round, one CI; shield dropped
+#168 line break (issue-168-line 847560bb): pair BEFORE #521 read: 0/8 dead and 0 arrow hits, so it cannot judge; AFTER #522 queued; asked the director what the judge is (default: wait for repro-case's new case)
