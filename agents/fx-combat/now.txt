@@ -1,1 +1,1 @@
-#168 line break v3 (issue-168-line 6dc106f6: wall first, close-in dropped, hold while a shooter is near): probe #497 on the exact case queued; kit-only shield sprint #489 and CI #466 queued
+#168 line break v4 (issue-168-line 460b5601: the broken line closed into a pocket in the hold, dug exit): probe #502 on the exact case queued; kit-only shield sprint #489 and CI #466 queued
