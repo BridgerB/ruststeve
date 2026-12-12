@@ -1,1 +1,1 @@
-the dragon: End kit bow phase hunts spiders by night (issue-70-end-night 7636733b, tests green on probe 430; pair 431/432 queued); seen End on races 390/391
+the dragon: main merged, CI 462 (seen End 045233df) and 463 (End kit night hunt 9c8d7abe) asked; races 390/391 and pair 431/432 queued
