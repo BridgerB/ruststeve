@@ -76,3 +76,5 @@ Issue 09a: clojurecraft's `path.clj` in Rust (`plan::path`), constant for consta
 ## See also
 - [[walk-and-watchdog]] - following a route.
 - [[cc-stall-and-budgets]] - the budgets' source.
+
+- **Shunned cells beyond mobs** (#175): `Cells::shunning(cells, radius)` adds cells (not mobs) to a search's shun set, read through `shunned` with the same `SHUN_FREE` ring round the start; a walk gets `plan::shot`'s remembered arrow cells this way (see [[combat-and-pacing]]). Creepers are shunned at `SHUN_CREEPER` 8, and a plain walk below y 50 with no open sky shuns what a far walk does (`walk::deep`). With no cell and no mob near, a route is the plain one (`crates/bot/tests/shun_creeper.rs`, `shot_band.rs`).
