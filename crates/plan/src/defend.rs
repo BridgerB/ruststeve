@@ -197,6 +197,10 @@ pub struct Defend {
     /// #168: shooter defends turned to leave a trial chamber, noted "trial: away from".
     #[serde(default)]
     pub trial_turns: u32,
+    /// A dig-in was refused or broken because a melee foe stood in reach (#173): the retreat
+    /// strikes at it, under the danger line too.
+    #[serde(default)]
+    pub reach_refused: bool,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
     #[serde(default)]
     pub large_dodges: u32,
@@ -957,6 +961,12 @@ pub fn pressing(w: &World, rules: &SurvivalRules, current: i32) -> Option<(i32, 
 /// their arrows 40 to 120 ticks apart (a skeleton draws for 20 ticks on hard, 40 otherwise, and
 /// misses some), so 200 holds through two misses; it is the iron search's own `hold_clear`.
 pub const UNDER_FIRE_TICKS: u64 = 200;
+/// A dig-in is not begun, and is broken before its hold, with a melee foe this near (#173): a
+/// shaft block takes tens of ticks and a zombie lands a blow in 20 (race 48798871521 lane 1: a
+/// shaft begun at 6.2 health with a zombie adjacent, three blows in 60 ticks, dead).
+pub const DIG_IN_REACH: f64 = 2.5;
+/// A melee blow within this many ticks means a mob reached the bot (#173).
+pub const REACHED_TICKS: u64 = 40;
 
 /// The kinds that shoot arrows from a bow (the jar: `AbstractSkeleton`'s `RangedBowAttackGoal`).
 pub const BOW_SHOOTERS: &[EntityKind] =
@@ -1429,8 +1439,9 @@ impl Defend {
             // >>> 76
             by_bow: false,
             creeper_ranks: 0,
-            trial_from: None, // #168
-            trial_turns: 0,   // #168
+            trial_from: None,     // #168
+            trial_turns: 0,       // #168
+            reach_refused: false, // #173
             large_dodges: 0,
             // <<< 76
         }
@@ -1724,6 +1735,16 @@ impl Defend {
                 return None;
             }
             let body = w.body?;
+            if let Some((d, id)) = near.iter().find(|(d, _)| *d <= DIG_IN_REACH) {
+                self.dig_in_failed = true;
+                self.reach_refused = true;
+                self.notes.push(format!(
+                    "dig in refused: {:?} {id} at {d:.1} is in reach; struck as the retreat goes, health {:?}",
+                    w.entities.get(id).map(|e| e.kind),
+                    w.player.health
+                ));
+                return None;
+            }
             // Already in a shaft one wide (a dig-in of an earlier defend): held there, eating
             // when hungry; never dug deeper.
             if crate::dig_in::in_shaft(w) {
@@ -1783,6 +1804,30 @@ impl Defend {
                 w.entities.get(id).map(|e| e.kind),
                 w.player.health
             ));
+            return None;
+        }
+        // #173: a blow while the shaft or pillar is still going up, with a melee foe in reach,
+        // ends the dig-in: it cannot finish under the blows.
+        if let Some(di) = self.dig_in.as_ref()
+            && matches!(
+                di.phase,
+                crate::dig_in::Phase::Dig
+                    | crate::dig_in::Phase::Seal
+                    | crate::dig_in::Phase::Pillar { .. }
+            )
+            && w.hits.iter().any(|h| {
+                h.damage_type == "mob_attack" && h.at_tick.saturating_add(REACHED_TICKS) >= tick
+            })
+            && let Some((d, id)) = crate::footwork::melee_near(w, &fr, DIG_IN_REACH).first()
+        {
+            self.notes.push(format!(
+                "dig in broken: {:?} {id} at {d:.1} reached the bot before the hold, health {:?}",
+                w.entities.get(id).map(|e| e.kind),
+                w.player.health
+            ));
+            self.dig_in = None;
+            self.dig_in_failed = true;
+            self.reach_refused = true;
             return None;
         }
         let food = crate::eat::best_food(w, rules);
@@ -2372,7 +2417,9 @@ impl Defend {
                 // 48235950907 backed off from Blaze 20 at 0.6 off with 0 swings and died).
                 let blaze_touch = self.kind == EntityKind::Blaze && self.blaze_touch(w, body.pos);
                 let strike = if never
-                    || (!blaze_touch && (rules.ranged.contains(&self.kind) || in_danger(w, rules)))
+                    || (!blaze_touch
+                        && (rules.ranged.contains(&self.kind)
+                            || (in_danger(w, rules) && !self.reach_refused)))
                 {
                     None
                 } else {
