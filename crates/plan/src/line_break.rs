@@ -15,7 +15,10 @@
 //! last), at most `LINE_MAX` a hold: a wall on the line alone was walked round (probe
 //! 48981222688). In the pocket the hold goes on as before (a meal, the heal) and ends when no
 //! shooter is near: with a bow shooter still near it does not end at its longest
-//! (`fire_hold::NEAR_MAX_TICKS`). At its end the side away from the shooter is dug open.
+//! (`fire_hold::NEAR_MAX_TICKS`), and in a closed pocket at or under the danger line it
+//! does not end at all while one is (probe 48981970286: out at 4 health after 6,000 ticks,
+//! nothing to eat, dead 45 ticks on). At its end the side away from the shooter is dug open.
+//! Over an edge the bot first steps to its cell's middle, so the pocket is one column's.
 //!
 //! Tried on the case and dropped: closing on the lone skeleton when cover fails, at health over
 //! the danger line (probe 48980473857: closed on at 11 health from 6.6 off, an arrow 9 ticks
@@ -118,6 +121,28 @@ pub fn exit_side(w: &World, feet: crate::path::Cell, threat: Option<[f64; 3]>) -
         .unwrap_or(sides[0])
 }
 
+/// A body this near its cell's middle on both axes stands in one column (its half width is
+/// 0.3): the pocket round it is eight walls and a roof.
+pub const CENTRE: f64 = 0.15;
+/// Ticks a hold steps toward the middle at most: half a block sneaking is under a second.
+pub const CENTRE_TICKS: u32 = 40;
+
+/// A sneaking step toward the middle of the cell the feet are in; `None` once within `CENTRE`.
+pub fn to_centre(w: &World) -> Option<physics::Controls> {
+    let body = w.body?;
+    let feet = crate::path::stand_cell(w, body.pos);
+    let (dx, dz) = (
+        f64::from(feet.0) + 0.5 - body.pos[0],
+        f64::from(feet.2) + 0.5 - body.pos[2],
+    );
+    (dx.abs() > CENTRE || dz.abs() > CENTRE).then(|| physics::Controls {
+        forward: true,
+        sneak: true,
+        yaw: (-dx).atan2(dz).to_degrees(),
+        ..physics::Controls::default()
+    })
+}
+
 /// What a click of the line's block came to.
 enum Click {
     Placed,
@@ -126,6 +151,32 @@ enum Click {
 }
 
 impl crate::Plan {
+    /// Over an edge the body is in two or four columns and its pocket is twice the blocks
+    /// (probe 48981970286 on the case: 14 placed and a cell still open, shot through it): it
+    /// steps to its cell's middle first. True while it does.
+    fn line_centre(&mut self, w: &World, tick: u64) -> bool {
+        if self.line_centring >= CENTRE_TICKS {
+            return false;
+        }
+        let Some(c) = to_centre(w) else {
+            return false;
+        };
+        if self.line_centring == 0 {
+            self.note(
+                tick,
+                "line broken: to the cell's middle".to_owned(),
+                format!(
+                    "the body at {:?} is over an edge: one column's pocket, not two",
+                    w.body.map(|b| b.pos)
+                ),
+            );
+        }
+        self.line_centring += 1;
+        self.line_move = Some(c);
+        self.retry_at = tick + 1;
+        true
+    }
+
     /// One held block into `cell`, one click a look: the hand, the click, the note.
     fn line_place(
         &mut self,
@@ -178,7 +229,7 @@ impl crate::Plan {
         let Some(body) = w.body else {
             return;
         };
-        if !body.on_ground {
+        if !body.on_ground || self.line_centre(w, tick) {
             return;
         }
         let Some(spot) = crate::cover::pocket_block(w, body.pos, nearest_shooter(w, rules)) else {
@@ -306,6 +357,9 @@ impl crate::Plan {
             .iter()
             .copied()
             .find(|k| crate::craft::count(w, *k) > 0);
+        if body.on_ground && item.is_some() && self.line_centre(w, tick) {
+            return Broke::Wait;
+        }
         let spot = if body.on_ground && self.line_blocks < LINE_MAX {
             crate::cover::shelter_block(w, &eyes(w, rules), body.pos)
                 .or_else(|| crate::cover::pocket_block(w, body.pos, nearest_shooter(w, rules)))
