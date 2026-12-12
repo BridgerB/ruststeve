@@ -338,6 +338,13 @@ impl<'a> Cells<'a> {
         self
     }
 
+    /// The same cells with every mob position in `at` shunned within `radius` (#171: a crowd in
+    /// view).
+    pub fn shunning_mobs(mut self, at: &[[f64; 3]], radius: f64) -> Self {
+        self.shun.extend(at.iter().map(|p| (*p, radius)));
+        self
+    }
+
     /// The same cells with `blocked` never entered.
     pub fn blocking(mut self, blocked: BTreeSet<Cell>) -> Self {
         self.blocked = blocked;

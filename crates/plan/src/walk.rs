@@ -708,7 +708,10 @@ impl Walk {
     /// walk deep underground (#175: seven of eight bots from one prewall crossed a cave full of
     /// creepers and skeletons on a walk to a log and died in 3,000 to 4,000 ticks).
     fn shuns(&self, w: &World) -> bool {
-        self.more.shun || deep(w) || !self.more.shot.is_empty()
+        self.more.shun
+            || deep(w)
+            || !self.more.shot.is_empty()
+            || !crate::shot::crowd_seen(w).is_empty()
     }
 
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
@@ -732,6 +735,9 @@ impl Walk {
                 &crate::shot::bands(w, &self.more.shot),
                 crate::shot::SHOT_RADIUS,
             );
+            // #171: nor within `CROWD_MOB_RADIUS` of a zombie of a crowd in view.
+            let cells =
+                cells.shunning_mobs(&crate::shot::crowd_seen(w), crate::shot::CROWD_MOB_RADIUS);
             // 72b: no rung is laid with a skeleton or a piglin in bow range. A bot on a ladder
             // climbs one rung a few ticks and cannot fight back: race 47071064151's
             // rs-l00-b08 laid six rungs in 500 ticks under one skeleton, every walk ending
