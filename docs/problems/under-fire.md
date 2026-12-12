@@ -59,11 +59,11 @@ The fix (`plan::line_break`), each step with its own counted note:
 - A hold at or under the danger line with a bow shooter in range closes the pocket with no line broken first, and leaves the same way.
 - With no tunnel taken and the hold over, the side of the pocket away from the shooter is dug open ("line broken: out by <side>", "line broken: opened at <cell>").
 
-The ladder on the case, one probe a rung (the case test, sim only):
+The ladder on the case, one probe a rung (the case test, sim only), on main f8896d83 with the case's route merged in. On main from 09a986f9 on (the lean gate #415 and the case route #417) this case's bot no longer dies with no line break at all, so the ladder is a record of that base, not a claim about main now, and the case is no longer this fix's before:
 
 | version | what it added | the case |
 |---|---|---|
-| main | | died 50,540 |
+| main f8896d83 | | died 50,540 |
 | v1 | blocks on the line | died 51,640: one block, hit again, out of the wall at 4 health after 1,200 ticks |
 | v2 | close on the lone skeleton first; a hurt hold lasts 6,000 | died 56,400: closed on at 11 health from 6.6 off, an arrow 9 ticks on, fight given up at 7 with 0 swings; out of the wall at 3 health |
 | v3 | no close-in; the wall first | died 50,720: the skeleton walked round four blocks to 2.8 off |
@@ -76,6 +76,20 @@ The ladder on the case, one probe a rung (the case test, sim only):
 **Tried and dropped: closing on the lone skeleton when cover fails** (v2). An arrow is 3 to 4 and the walk in costs one; under 13 health (`close_in::lone`'s own line) the close-in ends as a retreat begun nearer the shooter.
 
 What the pass is and is not. The pocket and the tunnel hold: one arrow taken (11 to 8) where main takes five, and the bot is out of range at 8 health at 54,611. After that the v9 run still passed within 4 of the skeleton on a walk to a farther log (132, 112, -59), was shot to 4 health, got out of its sight and lived to the pass line at 4 health with food 8 and no wood. The refused ground stops the target, not the route. The sim's skeleton never leaves its ground and never burns; a real one may. The case is one world; the paired race is the judge.
+
+**The pair, and what it could not say** (the exact prewall of the case's own bot, `snapshot-prewall-rs-l03-b04` of race 48957518927, badlands, 8 x 1, cap 15,600; before 49015121886 on main f8896d83, after 49015325085 on 847560bb):
+
+| | before | after |
+|---|---|---|
+| dead | 0 of 8 | 2 of 8 (both a drowned's tridents, swimming on an explore leg) |
+| at the cap, iron_kit reached | 8 | 6 |
+| arrow hits, all bots | 0 | 0 |
+| under-fire defends, fire holds | 0 | 0 |
+| "line broken" and "line not broken" notes | | 0 |
+| walks routed through water | 25 | 21 |
+| tridents heard thrown | 0 | 7, in the two bots that died |
+
+No arrow landed on any of the 16 bots: on a live server the prewall does not lead to the skeleton the sim case summons, so the line break never had its precondition and fired 0 times. The two deaths in the after arm are trident drowned met on a swim (14 to 10 to 2 in 20 to 40 ticks); no line-break state was set in either bot, and both arms swam as often. The pair is no evidence for the fix and none against it. **Not yet counted on a real server**: the fix waits for a case that stops on current main and a race where arrows land.
 
 ## Done, in world terms
 

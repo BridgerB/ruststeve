@@ -55,6 +55,26 @@ The fight for 7 blaze rods costs more health than a bot can heal (`docs/problems
 - **Not proven**: no real race; the model's shield blocks only fireballs (a raised shield stops a melee hit from the front too, which it cannot show). The shelter and bridge clicks were held 4 times in 64 model runs.
 - **Seen for the fight (F's)**: in the wither loop's deaths the defend lost the duel with the skeleton itself (one run 15.5 to 1.2 health in 160 ticks, 4 blows landed) or fought blazes while a skeleton stood in reach (the defend keeps its foe while it is within `defend_radius`). With the shield in, the touch is still the largest direct damage: with the shield up the bot stands facing the threat (`shield::controls` has no backward step; any way more than 60 degrees from the threat stands), so a blaze closing in is met only once it is in touch (F's keep-off).
 
+### 5. Tried and dropped: a shield in the lean kit, raised at a skeleton in sight (#168, the 24-hour push, Dec 12)
+- **Needs**: deaths before the Nether, mostly skeleton arrows (#168) and zombies (#171). The lean route makes no armour, so an arrow lands whole. A shield is 1 iron ingot and 6 planks.
+- **What the bot has**: the shield is made only at the portal (the `nether-kit` row's `shield::kit_row`), after the whole overworld leg. Raised, it answers an arrow in flight (`ThreatKind::Arrow`) and a melee blow with no way back (`footwork::Move::Guard`).
+- **Built**: (a) the kit: on the lean route, once the iron pickaxe is held and no shield is, the `shield` row was asked ahead of the row in hand, only for work where the bot stands, at most 12 tasks ("lean shield: <step>", "lean shield held after N tasks"); (b) the raise at a bow shooter in sight: while the defend was against a skeleton, stray or bogged, each one within 16 blocks with a line of sight was a threat, the shield up before the shot, the tick's way walked behind the shield at a fifth of the speed with the body turned to the shooter; a shooter in the fight's reach was struck, the shield lowered.
+- **Raced** (one paired sprint, 8 seeds x 14 bots from spawn, cap 72,000: typecraft, far-stronghold, far-fortress, badlands, cold, jungle, pale-garden, shore; before 48957518927 on main e01fdee, after 48968079296 on 7a0e57a, kit and raise together):
+
+| | before | after |
+|---|---|---|
+| deaths before the Nether | 39 of 112 (34.8%) | 40 of 112 (35.7%) |
+| skeleton arrow | 7 (6 past the iron kit) | 15 (10 past the iron kit) |
+| zombie | 12 | 3 |
+| creeper | 5 | 9 |
+| stuck in a wall | 5 | 5 |
+| gear reached | 94 | 92 |
+| nether reached | 9 | 7 |
+
+- **Firings** (after): "lean shield: <step>" 327 in 86 bots, "lean shield held" in 68 bots, "lean shield waits" 574 in 40 bots, "given up" 1; "shield to the off hand" 69; "shield raised against a bow shooter in sight" 103 in 24 bots; "against arrow" 61 in 15; "against a melee blow" 25 in 9; "shield yields to the strike: Skeleton" 41 in 17.
+- **Read** (the race's ledgers): the raise fired and blocked arrows, and more bots died to arrows. Of the 10 arrow deaths past the iron kit, 9 held the shield. In their last 800 ticks: rs-l06-b00 had it up 1,322 ticks in sum, 14 blocks heard, dead; rs-l07-b04 804 ticks up, 6 blocks, 7 arrow hits; rs-l00-b13 561 ticks up, 7 blocks, 5 hits; rs-l07-b00 a 640-tick defend among four skeletons, three seeing it at 0 to 8 blocks. Behind the shield the bot stays in the shooter's sight at a fifth of its speed instead of leaving it; it is hit when the shield comes down (a meal, the strike, a second shooter past the 90 degrees), and it never gets out. The retreat to cover at full speed, poor as it is, lost fewer.
+- **Verdict**: dropped, all of it, and none of it is in main. The raise is worse on its own target (6 to 10 arrow deaths past the iron kit). The kit alone was never raced: its arm (the zombie deaths fell 12 to 3 with the shield held, which one pair cannot tell from the draw) was cancelled with the drop. The code is kept on the refs `issue-168-shield` (db352559, the kit) and `wip-168-shield-bow` (bd4b1285, the raise). What came next for #168 is the line broken when cover fails (under-fire.md wall 7).
+
 ### 2. Not built, known
 - **Blazes on both sides**: the shield stops 90 degrees either side of the look. Standing with a wall behind (a corner, a tunnel's mouth) would put every blaze in front; it needs a cell choice from `plan::cover` (another owner's).
 - **The slowdown is a duty cycle**, forward one tick in five. A use-item slowdown in `crates/physics` would be the real thing.
