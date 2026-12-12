@@ -1,1 +1,1 @@
-#168: issue-case-arrow-model e6a33ad0 pre-CI probe 579 green (new test passes, 168-arrow-stairs dies 460 after its bot); waiting for issue-main-green-168 to reach main, then merge main and ask the one CI
+#168: issue-case-arrow-model e6a33ad0 ready (probe 579 green); blocked only on issue-main-green-168 reaching main (CI green, not merged at 12:59 PM); then merge main and ask the one CI
