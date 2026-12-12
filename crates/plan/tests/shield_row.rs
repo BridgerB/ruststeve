@@ -265,3 +265,42 @@ fn raw_meat_is_cooked_after_another_smelt() {
     assert!(cook_after(ItemKind::CookedMutton, &c).is_none());
     assert!(cook_after(ItemKind::IronIngot, &counts(&[(ItemKind::Mutton, 2)])).is_none());
 }
+
+/// #168: the lean route asks the `shield` row (one) right after the iron pickaxe, whatever
+/// more the held iron would make: an ingot and six planks at a table are the craft; raw iron
+/// and a log are work where the bot stands; with no wood the next step is a trip, so it waits.
+#[test]
+fn the_lean_kit_makes_one_shield_where_the_bot_stands() {
+    let t = real_table();
+    let goal = t.until("shield").unwrap();
+    let near = |k: BlockKind| k == BlockKind::CraftingTable || k == BlockKind::Furnace;
+    let step = |held: &[(ItemKind, i32)]| match make_with_wear(
+        &t,
+        &counts(held),
+        &near,
+        false,
+        &Wear::default(),
+        goal,
+    ) {
+        Choice::Act(r) => (r.id.clone(), kit_act(r)),
+        Choice::Done => ("done".to_owned(), false),
+        Choice::Stuck => ("stuck".to_owned(), false),
+    };
+    let crafted = step(&[
+        (ItemKind::IronPickaxe, 1),
+        (ItemKind::IronIngot, 4),
+        (ItemKind::OakPlanks, 12),
+    ]);
+    assert_eq!(crafted, ("craft:shield".to_owned(), true));
+    let (_, here) = step(&[
+        (ItemKind::IronPickaxe, 1),
+        (ItemKind::RawIron, 4),
+        (ItemKind::Coal, 2),
+        (ItemKind::OakLog, 2),
+    ]);
+    assert!(here, "raw iron and a log: work where the bot stands");
+    let (_, trip) = step(&[(ItemKind::IronPickaxe, 1), (ItemKind::IronIngot, 4)]);
+    assert!(!trip, "no wood held: a trip, the shield waits");
+    let held = step(&[(ItemKind::IronPickaxe, 1), (ItemKind::Shield, 1)]);
+    assert_eq!(held.0, "done");
+}

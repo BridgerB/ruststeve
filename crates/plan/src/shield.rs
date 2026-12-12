@@ -155,7 +155,8 @@ pub fn striking(w: &World, d: &crate::defend::Defend, ranged: &[EntityKind]) -> 
             !e.dead
                 && (**id == d.foe || e.kind == d.kind)
                 && crate::defend::hostile(e.kind)
-                && !ranged.contains(&e.kind)
+                // #168: a bow shooter in reach is struck too, the shield lowered for the blow.
+                && (!ranged.contains(&e.kind) || crate::defend::BOW_SHOOTERS.contains(&e.kind))
         })
         .map(|(id, e)| (crate::defend::box_distance(eye, e.pos), *id, e.kind))
         .filter(|(r, _, _)| *r <= YIELD_REACH)
@@ -218,6 +219,9 @@ pub enum ThreatKind {
     /// An arrow in flight whose line passes the bot (`arrow_in`), in `ARROW_RANGE`.
     Arrow,
     // <<< footwork (75)
+    /// #168: a bow shooter (`defend::BOW_SHOOTERS`) within `SHOOTER_RANGE` with a line of sight
+    /// to the bot, while the defend is against one (`Shield::against_bow`).
+    Shooter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -387,6 +391,79 @@ pub fn kit_act(row: &crate::make::Row) -> bool {
     }
 }
 
+// >>> #168 (docs/problems/shield.md wall 5): the shield against a skeleton's bow.
+/// Blocks within which a bow shooter with a line of sight is a threat: a skeleton shoots from
+/// 15 (the jar: `AbstractSkeleton`'s `RangedBowAttackGoal` attack radius), and a block of
+/// margin for its step in.
+pub const SHOOTER_RANGE: f64 = 16.0;
+
+/// Live bow shooters within `SHOOTER_RANGE` whose eye has a clear line to the bot's eye or
+/// middle, nearest first. An arrow in flight is seen only 1 to 8 ticks before it lands (3
+/// blocks a tick) and the shield needs `BLOCK_DELAY` 5 up, so inside 15 blocks the raise must
+/// come before the shot: on the shooter's sight, not on its arrow.
+pub fn shooters(w: &World) -> Vec<Threat> {
+    let (Some(body), Some(mid)) = (w.body, middle(w)) else {
+        return Vec::new();
+    };
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    let mut out: Vec<Threat> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| !e.dead && crate::defend::BOW_SHOOTERS.contains(&e.kind))
+        .filter_map(|(id, e)| {
+            let at = [e.pos[0], e.pos[1] + physics::EYE_HEIGHT, e.pos[2]];
+            let d = distance(at, mid);
+            (d <= SHOOTER_RANGE
+                && (crate::defend::sight(w, at, eye) || crate::defend::sight(w, at, mid)))
+            .then_some(Threat {
+                id: *id,
+                kind: ThreatKind::Shooter,
+                pos: at,
+                distance: d,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.distance.total_cmp(&b.distance).then(a.id.cmp(&b.id)));
+    out
+}
+
+/// The tick's controls under a shield held toward a bow shooter at `yaw`: the body stays
+/// turned to the shooter (the shield stops only the front half) and the tick's own way is
+/// walked with the keys that point nearest it, forward, back or to a side, one tick in
+/// `SLOW_EVERY` (a client using an item walks at a fifth). A retreat backs off behind the
+/// shield instead of turning its back; a fight closes in behind it. Yaw 0 faces +z and 90
+/// faces -x, and the left key walks toward yaw - 90 (`physics`: facing south, left is east).
+pub fn controls_backing(c: physics::Controls, yaw: f64, tick: u64) -> physics::Controls {
+    let go = tick.is_multiple_of(SLOW_EVERY);
+    let moving = c.forward || c.back || c.left || c.right;
+    // The way the tick wants, from its keys about its own yaw.
+    let key = if c.forward {
+        0.0
+    } else if c.back {
+        180.0
+    } else if c.left && !c.right {
+        -90.0
+    } else if c.right && !c.left {
+        90.0
+    } else {
+        0.0
+    };
+    // Its bearing from the shield's yaw, in (-180, 180]: positive is to the right.
+    let rel = (c.yaw + key - yaw + 180.0).rem_euclid(360.0) - 180.0;
+    let a = rel.abs();
+    physics::Controls {
+        forward: moving && go && a <= 67.5,
+        back: moving && go && a >= 112.5,
+        left: moving && go && rel < 0.0 && (22.5..=157.5).contains(&a),
+        right: moving && go && rel > 0.0 && (22.5..=157.5).contains(&a),
+        jump: c.jump && go,
+        sprint: false,
+        yaw,
+        ..c
+    }
+}
+// <<< #168
+
 /// Every threat now, nearest first, fireballs ahead of blazes: charged blazes within
 /// `BLAZE_RANGE` that see the bot, and small fireballs within `FIREBALL_RANGE` not known to be
 /// flying away (by the velocity the server last set; one with none yet counts).
@@ -501,6 +578,9 @@ pub struct Step {
     pub act: Option<Act>,
     /// A click to place a block waits: a threat is due and the shield goes up instead.
     pub hold_place: bool,
+    /// #168: the shield is up toward a bow shooter: the tick's way is walked behind it
+    /// (`controls_backing`), not stood out.
+    pub backing: bool,
     /// For the ledger.
     pub notes: Vec<String>,
 }
@@ -565,6 +645,12 @@ pub struct Shield {
     /// Whether the shield is up for a melee guard now.
     pub guarding_melee: bool,
     // <<< footwork (75)
+    /// #168: the defend of this tick is against a bow shooter (set by the planner before
+    /// `step`): bow shooters in sight are threats (`shooters`).
+    pub against_bow: bool,
+    /// Raises against a bow shooter in sight, and the ticks held up toward one.
+    pub bow_raises: u32,
+    pub bow_ticks: u32,
 }
 
 impl Shield {
@@ -582,10 +668,16 @@ impl Shield {
         for id in charged {
             self.charged_since.entry(id).or_insert(tick);
         }
+        let bow = if self.against_bow {
+            shooters(w)
+        } else {
+            Vec::new()
+        };
         let mut due: Vec<Threat> = all
             .into_iter()
+            .chain(bow)
             .filter(|t| match t.kind {
-                ThreatKind::Fireball | ThreatKind::Arrow => true,
+                ThreatKind::Fireball | ThreatKind::Arrow | ThreatKind::Shooter => true,
                 ThreatKind::Blaze => self
                     .charged_since
                     .get(&t.id)
@@ -594,9 +686,11 @@ impl Shield {
             .collect();
         // Fireballs first, the nearest first (as `threats` has them); then the blaze charged
         // longest: its volley comes first.
+        // A bow shooter in sight after what flies (nearest first, as `shooters` has them).
         due.sort_by_key(|t| match t.kind {
             ThreatKind::Fireball | ThreatKind::Arrow => 0,
-            ThreatKind::Blaze => 1 + self.charged_since.get(&t.id).copied().unwrap_or(tick),
+            ThreatKind::Shooter => 1,
+            ThreatKind::Blaze => 2 + self.charged_since.get(&t.id).copied().unwrap_or(tick),
         });
         due
     }
@@ -872,6 +966,13 @@ impl Shield {
         if let Some(first) = due.first().filter(|_| usable) {
             self.threat_at = tick;
             step.yaw = Some(crate::walk::yaw_to(body.pos, first.pos));
+            if first.kind == ThreatKind::Shooter {
+                step.backing = true;
+                self.bow_ticks += 1;
+                if self.raised_at.is_none() {
+                    self.bow_raises += 1;
+                }
+            }
             match self.raised_at {
                 None => {
                     self.raised_at = Some(tick);
@@ -884,6 +985,7 @@ impl Shield {
                             ThreatKind::Blaze => "blaze",
                             ThreatKind::Fireball => "fireball",
                             ThreatKind::Arrow => "arrow",
+                            ThreatKind::Shooter => "a bow shooter in sight,",
                         },
                         first.id,
                         first.distance,

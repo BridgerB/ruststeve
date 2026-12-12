@@ -983,6 +983,15 @@ pub struct Plan {
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
+    /// #168 (the lean kit's shield, docs/problems/shield.md wall 5): tasks begun for the shield
+    /// made right after the iron pickaxe, whether it is over (made or given up), and when
+    /// "lean shield waits" may next be noted.
+    #[serde(default)]
+    pub lean_shield_tasks: u32,
+    #[serde(default)]
+    pub lean_shield_over: bool,
+    #[serde(default)]
+    pub lean_shield_wait_at: u64,
     #[serde(default)]
     pub provision_since: Option<u64>,
     /// #218 (wall 34): legs of the stocking's look for animals that gained no food since the last
@@ -1510,6 +1519,9 @@ impl Plan {
             stocked: false,
             readied: false,
             lean_noted: false,
+            lean_shield_tasks: 0,
+            lean_shield_over: false,
+            lean_shield_wait_at: 0,
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
@@ -2304,6 +2316,11 @@ impl Plan {
                 _ => None,
             },
         };
+        // #168: against a bow shooter the shield goes up on its sight, before its arrow.
+        self.shield.against_bow = matches!(
+            &self.task,
+            Task::Defend(d) if defend::BOW_SHOOTERS.contains(&d.kind)
+        );
         let step = self.shield.step(w, tick, &duty);
         for what in step.notes {
             self.note(tick, what, "shield".to_owned());
@@ -2344,6 +2361,7 @@ impl Plan {
             self.acts.insert(0, act);
         }
         match step.yaw {
+            Some(yaw) if step.backing => shield::controls_backing(c, yaw, tick),
             Some(yaw) => shield::controls(c, yaw, tick),
             None => c,
         }
@@ -6845,6 +6863,76 @@ impl Plan {
         self.goal_wants(&goal.id, &short, tick); // keep (issue 77): the want lines
         // >>> shield (docs/problems/shield.md): the kit's tools held, the shields the held iron
         // and wood make are made next; an act that would be a trip (a gather, a mine) skips them.
+        // #168: on the lean route one shield is made right after the iron pickaxe, ahead of the
+        // row in hand, from the iron and wood held and only by work where the bot stands; with
+        // none of that yet it waits (asked again at every choice) and the row goes on.
+        let lean_shield = world::stage::ROUTE_LEAN
+            && self.aim == Aim::Race
+            && !self.kit_row
+            && !cook_row
+            && !self.lean_shield_over
+            && geared(w)
+            && craft::count(w, data::ItemKind::Shield) == 0;
+        if world::stage::ROUTE_LEAN
+            && !self.lean_shield_over
+            && self.lean_shield_tasks > 0
+            && craft::count(w, data::ItemKind::Shield) > 0
+        {
+            self.lean_shield_over = true;
+            self.note(
+                tick,
+                "lean shield held".to_owned(),
+                format!("after {} tasks", self.lean_shield_tasks),
+            );
+        }
+        let lean_row = if lean_shield {
+            table.until("shield")
+        } else {
+            None
+        };
+        let (goal, choice) = match lean_row {
+            Some(row) => match make::make_with_wear(&table, &counts, &near, gather_now, &wear, row)
+            {
+                make::Choice::Act(r) if shield::kit_act(r) => {
+                    self.lean_shield_tasks += 1;
+                    if self.lean_shield_tasks > SHIELD_TASKS {
+                        self.lean_shield_over = true;
+                        self.note(
+                            tick,
+                            "lean shield given up".to_owned(),
+                            format!(
+                                "{SHIELD_TASKS} tasks begun and none held; next was {}",
+                                r.id
+                            ),
+                        );
+                        (goal, choice)
+                    } else {
+                        self.note(
+                            tick,
+                            format!("lean shield: {}", r.id),
+                            format!(
+                                "an iron pickaxe held and no shield: task {} of at most {SHIELD_TASKS}",
+                                self.lean_shield_tasks
+                            ),
+                        );
+                        (row, make::Choice::Act(r))
+                    }
+                }
+                other => {
+                    if tick >= self.lean_shield_wait_at {
+                        self.lean_shield_wait_at = tick + FAILURE_MEMORY_TICKS;
+                        let why = match other {
+                            make::Choice::Act(r) => format!("{} would be a trip", r.id),
+                            make::Choice::Done => "held".to_owned(),
+                            make::Choice::Stuck => "not makeable where the bot stands".to_owned(),
+                        };
+                        self.note(tick, format!("lean shield waits: {why}"), row.id.clone());
+                    }
+                    (goal, choice)
+                }
+            },
+            None => (goal, choice),
+        };
         let (goal, choice) = match shield::kit_row(&counts).and_then(|r| table.until(r)) {
             Some(row) if self.kit_row && (self.shield_only || choice == make::Choice::Done) => {
                 match make::make_with_wear(&table, &counts, &near, gather_now, &wear, row) {
