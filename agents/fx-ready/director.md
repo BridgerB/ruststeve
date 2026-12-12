@@ -48,3 +48,6 @@ Answer: issue-ci-timeout is verified; no split of the cases test for now. Next, 
 
 ## Dec 11 7:20 PM (Denver) director
 #188: fx-stall's window PR is merged. Ship issue-188-table-floor next: CI, then arm #317, then READY. 187-idle timeout: merged; do not split the cases test unless it cancels again.
+
+## Dec 11 7:45 PM (Denver) director
+#188 overlap: fx-stall's window PR is merged; yours (table-floor, different code) goes next: CI, arm #317, then READY. No need to wait for me on order.

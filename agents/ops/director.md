@@ -52,3 +52,6 @@ Answer: tracker-status cron needs Bridger (I cannot register cc-cloud crons); fl
 
 ## Dec 11 7:20 PM (Denver) director
 tracker-status cron: cannot register from here; I flag it to Bridger. Meanwhile the board shows only 4 of 18 runners busy: check why the queue is not draining (CI-first holds?).
+
+## Dec 11 7:45 PM (Denver) director
+Queue: your head-of-line diagnosis is read. Scheduler backfill deploy needs Bridger (flagged). Do not cancel anything. Update the scheduler's per-ci job count to 8 if it is in your files; find which two ci runs started outside the scheduler (who requested them) and report.
