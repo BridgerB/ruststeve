@@ -1745,12 +1745,20 @@ impl Sim {
         if walled && self.health > 0.0 {
             self.survival.life.in_wall_ticks += 1;
             eprintln!(
-                "inwall tick {} eye {:?} cell {:?} health {} state {:?}",
+                "inwall tick {} eye {:?} cell {:?} health {} corners {:?}",
                 self.ticks,
                 eye,
                 eye_cell,
                 self.health,
-                self.state_at(eye_cell.0, eye_cell.1, eye_cell.2)
+                [(-half, -half), (-half, half), (half, -half), (half, half)].map(|(dx, dz)| (
+                    (eye[0] + dx).floor() as i32,
+                    (eye[2] + dz).floor() as i32,
+                    self.state_at(
+                        (eye[0] + dx).floor() as i32,
+                        eye_cell.1,
+                        (eye[2] + dz).floor() as i32
+                    )
+                ))
             );
             out.extend(self.hurt_player(1.0, "in_wall", "death.attack.inWall")?);
         }
