@@ -625,3 +625,6 @@ WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).
 
 ## HANDOFF (fx-ready, push turn 21)
 Probe 498 (run 48981592707) failed for tooling reasons only: gdb is not on the runner, and my pgrep -f matched the probe's own shell (it killed itself, exit 143). What it did show: the case was still running 430 s in (normally ~80 s), so the hang/crawl is real. Probe req 505 repeats it with `apt-get install gdb` and `pgrep '^cases-'`, stacks at 330 s and 360 s. Rest as in turn 20.
+
+## HANDOFF (fx-ready, push turn 22)
+Probe 505 (run 48982720326): the case again still running at 330 s and 360 s, but gdb printed nothing (`which gdb` empty: the apt install failed without `apt-get update`). Probe req 511 does the update first and writes the stacks to probe-out/bt1.txt, bt2.txt (printed '#' frames). Read by code meanwhile: no loop in my stairs.rs change (drop_boxed is a pure check), Plan::mine's drop_boxed block is once a cell, cast_task's drop_away block is bounded by hops; nothing found. If 511 gives no stack either: bisect by probe, CASE=188-table-dig on 6e8ce095 (first lane7 commit) and on the merge base, each with `timeout 600`.
