@@ -6318,18 +6318,17 @@ impl Plan {
         // that looked for three would still be hunting after dark); then all the raw meat cooked;
         // then the logs the cook burned.
         if !first && rules.meat_stock > 0 {
-            // >>> #218 (wall 35): the provision gate. Short of `nether_food` the look goes on past
-            // its clock, failed walks move it elsewhere instead of ending it, and each night is
-            // waited; the descent (and so the portal) waits for the food.
-            let gated = self.provision_gate(food, rules.nether_food, rules.provision_ticks, tick);
-            if gated && let Some(t) = self.gate_perch(w, tick) {
+            // >>> #218 (wall 35): nothing here holds the descent. The provision gate stood here
+            // first (race 48964450627) and is out: the road's worst step is entering the Nether
+            // and 30% of the ticks between the kit and the cast are this stocking (the director,
+            // 2026-12-12 1:00 PM), so the Nether's food is stocked after the portal stands. What
+            // stays costs no tick: a walk of the look failed on a tree's crown, and the bot comes
+            // down instead of spending its six walks there; and the night has its own number.
+            if let Some(t) = self.gate_perch(w, tick) {
                 return Flow::Task(Box::new(t));
             }
-            if gated && !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
-                self.gate_turn(tick);
-            }
             let night = night_of(w.day_count().unwrap_or(0), w.day_time().unwrap_or(0));
-            self.stock_night = gate_night(self.stock_night, night, gated);
+            self.stock_night = gate_night(self.stock_night, night, false);
             // <<< wall 35
             if !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
                 self.hunt_over = true;
@@ -6380,7 +6379,7 @@ impl Plan {
             }
             // <<< wall 27
             if pieces < rules.meat_stock
-                && (spent < rules.provision_ticks || gated)
+                && spent < rules.provision_ticks
                 && !self.hunt_over
                 && !dusk
             {
@@ -9190,8 +9189,8 @@ impl Plan {
         true
     }
 
-    /// #218 (wall 35): a walk of the look failed while the gate holds and the bot stands on a
-    /// tree's crown: down through the leaves (`canopy_down`) before any relocation. Race
+    /// #218 (wall 35): a walk of the stocking's look failed and the bot stands on a tree's
+    /// crown: down through the leaves (`canopy_down`) before another walk or a relocation. Race
     /// 48964450627 (seed cold): the climb "up under the open sky" ended on a spruce's crown at
     /// (105, 76, -65), 12 over the ground; every leg and every relocation hop from it failed
     /// `NoPath`, and 7 of 8 lanes spent the gate's six relocations there in 3,200 ticks.
@@ -9204,7 +9203,7 @@ impl Plan {
             tick,
             "provisions: down off the crown".to_owned(),
             format!(
-                "{} walks failed running from {:?} with the gate held",
+                "{} walks failed running from {:?} in the look for animals",
                 self.failed_in_row,
                 w.body.map(|b| path::feet_cell(b.pos))
             ),
