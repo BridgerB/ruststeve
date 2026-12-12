@@ -1,1 +1,1 @@
-CI under 20: NOT MET. Main CI 49029956116 (88de4de1, new ci.yml) took 34 min (old layout 40); cases 28 and 33 min, every other job <= 15. Probe #617: cases in a release build
+CI under 20: cases in a release build (33 min -> 3 + 6 build in probe 49033737408); issue-ops-cases-release 9897fb84, CI #619 (place 4); READY when green
