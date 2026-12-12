@@ -1,1 +1,1 @@
-#168: no cut dies at its tick on main; cause read from the jar (sim's mob arrows too weak); throwaway wip-case-arrowdmg in probes 572, 573 (cases) and 574 (jar); probe 569 pending; CI 564 awaiting director's cancel
+#168 new case: probe 569 (main) and 572, 573 (wip-case-arrowdmg: jar's mob arrow damage + aim 6) running, 574 jar read; branch from main after request 567 merges; then issue-case-sight's CI, then the aim branch
