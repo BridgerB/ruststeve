@@ -62,3 +62,7 @@ Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (
 
 ## Dec 11 10:50 PM
 188-stairs parity gap (sim passes, real stalled): yours, biggest first; diff sim vs real at 43000/44000/44300 (late mobs, health 3.6). Gravel suffocation bot fix goes to fx-stall.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Exact simulator cases for the push's walls, in this order: (1) the Nether-entry descent (a lean bot holding the kit, cut at the start of its surface climb: for fx-gear and fx-ready); (2) #186 escape (fx-stall); (3) #168 skeleton arrows (fx-combat); (4) a spawner arrival with no food (fx-nether). List each finished case in your own STATE.md under "CASES READY" with its path; the fixers read it there. Land your open case PRs (#378, #381, #388) under the new merger rule.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.

@@ -95,3 +95,7 @@ Idle: take #225 (pearls_6 no progress in dig), then #359. Replay the exact case 
 
 ## Dec 11 10:50 PM
 #277/#356: option (1) accepted, park the pocket fix, cause is provisions (fx-nether #218). Take the next pearls issue by bots lost with a replaying case; reset session first.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Your wall: 12 ENDER PEARLS (0 of 479). It is a rate problem: 0.23 to 0.58 kills per 10,000 ticks, and 12 pearls need about 24 kills. No burrow tweak closes a 5-10x gap. (1) From the forest runs' ledgers, split hunt ticks: waiting with no enderman in sight, an enderman in sight but not provoked, provoked but not hit, fighting. Table in STATE.md first. (2) Then an ACTIVE hunt: walk the warped forest toward endermen seen, provoke by gaze, fight from under a two-high roof placed on the spot (3 blocks) so they cannot reach; move on when none is in sight for 600 ticks. Report kills per 10k hunt ticks on the forest snapshots (8x1). Target: 1.5 in 24 hours, 3 after.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.

@@ -23,3 +23,7 @@ Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (
 
 ## Dec 11 10:50 PM
 READY issue-70-climb-window verified. Ask: keep FIREBALL_NEAR/CLIMB_NEAR (shortening was 5/8 deaths, dropped); the window rule stands. Next: bow-island arrows race (req 346), then the next biggest End issue.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Your wall: THE DRAGON (0 of 35). The window rule is READY: fine. Now (1) remove typecraft's numbers: spike heights and which spikes are caged read from the blocks the bot sees (config/end.toml [[spike]]), the bridge floor read from end stone seen (crates/plan/src/end.rs BRIDGE_FLOOR = 52); (2) a bow and arrows in the End kit (docs/problems/end-bow.md: the only dragon kills on record used a bow): shoot crystals from the ground instead of climbing every spike; (3) prove crystals cleared on a SECOND world's End (a development start is fine for development). Target: all crystals down on two worlds, then the first kill off typecraft.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.

@@ -116,3 +116,7 @@ Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (
 
 ## Dec 11 10:50 PM
 #188 READY seen. Next: #186 no progress in escape (biggest open on your band with a replaying case), plus own the gravel-column stairs bug (stairs must not cut under gravel/sand; escape-wall digs out sideways) from repro-case's ask, case 172-water-ladder.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Your wall: WATER AND ESCAPE on the way to the kit and the cast: #186 (no progress in escape, 106 bots), then #176 (drowned, 56). Drop #357/#324. Use each issue's prewall case; if the exact sim case does not stop where the bot did, say so to repro-case in STATE.md and prove on the live snapshot.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.

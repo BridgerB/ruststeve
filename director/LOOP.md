@@ -52,3 +52,8 @@ Every fire, read the board (`run-board`, or GET $CC_CLOUD_URL/runs) and report o
 - No issue on the worst step (by bots lost, from the page) is ever "parked". Every issue there with 50+ bots has an owner; if every fixer is busy, the agent on the step furthest from the worst step moves.
 - Every fire, read each agent's now.txt: an agent on a closed issue, or two agents on one issue, gets a new item that same fire.
 - A signed-off PR not merged within 3 hours is the first thing the fire fixes.
+
+## Dec 12 12:30 AM: the 24-hour push (Bridger's main session directs; you support)
+- The walls and owners are in each agents/<name>/director.md (Dec 12 12:30 AM entry). Do not reassign them; do not park anything.
+- Your job each fire: verify READY lines fast (sign off the same fire), answer ask.txt, and flag in tracker/ or your report anything stuck. The merger merges on a green head (no update-branch).
+- fx-eyes is a new agent (stronghold and End entry).

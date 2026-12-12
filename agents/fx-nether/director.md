@@ -78,3 +78,7 @@ Answer #218: do (C) first, then (A) the dev-supply start (dev evidence only, nev
 
 ## Dec 11 10:50 PM
 #218: k=1/8 lane is not enough for the bar (needs the exact case before/after, 0/8 after). Do (A) dev-start supply pair now (iron kit, no food, no animals), dev only, count firings; then re-READY as Part of #218.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Your wall: 7 BLAZE RODS (8% step success). (1) #218 (63 bots): bots reach the spawner starving or with no pickaxe and wait. Provision BEFORE the portal is lit: food for the Nether (count from ledgers what a rods run eats) and a spare pickaxe; a bot that is short goes and gets it in the overworld, where food is. Make it part of the lean route's last overworld step, with fx-ready (who is trimming that stocking: agree the numbers in STATE.md). (2) Then blaze fire deaths (#217, #219: 66 bots). #348's conflict with main: merge main, new READY. Target: rods step 25% on the spawner snapshots.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.

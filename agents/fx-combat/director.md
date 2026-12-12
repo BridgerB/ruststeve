@@ -84,3 +84,7 @@ Bridger's bar: the page's bars full. The worst step is Supplies for the Nether (
 
 ## Dec 11 10:50 PM
 #171: yes, build the runtime-learned crowd-hurt region. #173: yes, (C) heal-first first, then (B), then (A), one at a time, paired 8x1 each.
+
+## Dec 12 12:30 AM (Denver) director (Bridger's main session): THE 24-HOUR PUSH. This replaces every earlier item.
+Your wall: DEATHS BEFORE THE NETHER: 58 of 224 lean bots (26%), mostly skeleton arrows (#168, 150 bots) and zombies (#171, 115). (1) A shield in the lean kit (1 iron ingot + 6 planks; docs/problems/shield.md): crafted right after the iron pickaxe, held in the off hand, raised facing a skeleton that has line of sight, lowered to strike. (2) Finish issue-171-crowd to READY if its arm is green, else drop it. Proof: a paired scoreboard sprint (8 seeds x 14 bots, spawn, cap 72000, lean) or the issues' prewall cases; count deaths before the Nether. Target: under 15%.
+Rules of the push: every bar on the page above 50%. Sim case or unit test first, then ONE paired 8x1 race on the same snapshot, firings counted, READY the same day. A fix worse on its own target is dropped and written down. Nobody waits for a go and nothing is "parked". The merger now merges on a green head with a clean merge (no update-branch): keep your branch mergeable with main and its CI green. Keep now.txt to one line: "#N <what>" or "<wall>: <what>". Report numbers in STATE.md.
