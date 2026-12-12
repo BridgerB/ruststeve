@@ -1,1 +1,1 @@
-CI 564 (issue-case-arrow-recut b0c89d08, the case swap that unblocks main) third in queue, READY on green; then issue-case-sight's one CI; then the aim branch (6)
+new #168 arrow case that stops on current main: five cuts of sprint 48983295016 in probes 568, 569 (main); CI 564 (old swap) collides with issue-main-green-168, director asked to cancel; then issue-case-sight CI, aim branch
