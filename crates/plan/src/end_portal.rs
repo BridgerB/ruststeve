@@ -961,10 +961,21 @@ impl Plan {
     }
 
     pub(crate) fn end_rules(&self) -> EndKitRules {
-        self.table
+        let mut r = self
+            .table
             .as_ref()
             .map(|t| t.end_kit.clone())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // fx-eyes: the bot's own way down, where it kept one (`StrongholdState::way`, marked by
+        // `stronghold::way_mark`), in place of the one world's `way` and `way_up`: its top is
+        // the stairs' top, the rest the points from the room up.
+        if let [top, rest @ ..] = self.stronghold.way.as_slice()
+            && !rest.is_empty()
+        {
+            r.way_up = [top.0, top.1, top.2];
+            r.way = rest.iter().rev().map(|c| [c.0, c.1, c.2]).collect();
+        }
+        r
     }
 
     fn end_kit_note(&mut self, tick: u64, what: String, w: &World) {

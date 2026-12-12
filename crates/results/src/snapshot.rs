@@ -293,6 +293,8 @@ mod tests {
                 force_throw: false,
                 ..EyeState::default()
             },
+            // fx-eyes: the bot's own way down so far rides in the same file.
+            way_down: vec![[55, 63, -133], [55, 58, -130]],
         };
         let mut from = plan::Plan::new(plan::Aim::Hold);
         from.restore_eyes(kept.clone());

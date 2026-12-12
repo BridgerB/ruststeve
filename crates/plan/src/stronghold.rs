@@ -148,6 +148,12 @@ pub struct StrongholdState {
     /// (`corridor_target` keeps `CORRIDOR_GAP` from each), and the walks begun.
     pub corridor_seen: Vec<Cell>,
     pub corridor_walks: u32,
+    /// The bot's own way down, the top first: the feet's cell each `WAY_MARK` blocks from the
+    /// search's or the descent's first step to the room (`way_mark`). The End kit climbs it back
+    /// (`Plan::end_rules`), and it is kept across a resume (`eyes::Kept::way_down`).
+    pub way: Vec<Cell>,
+    /// Said once: the way kept at the room.
+    pub way_noted: bool,
     /// The way to a known room reached the floor's height once (the tunnel's from there).
     pub at_floor: bool,
     /// Surface walks toward a known room before the stairs.
@@ -419,6 +425,36 @@ pub fn column_dir(feet: Cell, col: (i32, i32), last: Option<(i32, i32)>, again: 
     dir
 }
 
+/// The feet's cell joins the bot's own way down every this many blocks: a stairs leg cuts 6, and
+/// the End kit's climb takes a point for reached within 3 (ours).
+pub const WAY_MARK: f64 = 5.0;
+
+/// A step this far from the last mark is no part of the way (a death's respawn, a resume
+/// elsewhere): not marked. Race 47774788181 took the world's spawn for a point of its own way.
+pub const WAY_JUMP: f64 = 24.0;
+
+/// Marks kept at most (a way of 2,000 blocks; ours).
+pub const WAY_MARKS: usize = 400;
+
+/// `way` with the feet's cell joined when it is `WAY_MARK` or more, and under `WAY_JUMP`, from
+/// the last mark (the first mark is the top). Whether it was joined. Pure.
+pub fn way_mark(way: &mut Vec<Cell>, feet: Cell) -> bool {
+    let d = way.last().map(|l| {
+        f64::from(l.0 - feet.0)
+            .hypot(f64::from(l.2 - feet.2))
+            .hypot(f64::from(l.1 - feet.1))
+    });
+    let join = match d {
+        None => true,
+        Some(d) => (WAY_MARK..WAY_JUMP).contains(&d),
+    };
+    if join && way.len() < WAY_MARKS {
+        way.push(feet);
+        return true;
+    }
+    false
+}
+
 /// Nodes the corridors' flood may open in one call (a stronghold's library is about 400 floor
 /// cells; ours).
 pub const CORRIDOR_NODES: usize = 1500;
@@ -584,7 +620,13 @@ impl Plan {
         let rules = self.stronghold_rules();
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
-        let Some(room) = self.stronghold_room(w, &rules, tick) else {
+        let room = self.stronghold_room(w, &rules, tick);
+        // The bot's own way down, marked from the search's or the descent's first step to the
+        // room: what the End kit climbs back, in any world.
+        if (self.stronghold.at_fix.is_some() || room.is_some()) && !self.stronghold.entered_noted {
+            way_mark(&mut self.stronghold.way, feet);
+        }
+        let Some(room) = room else {
             return self.stronghold_search(w, &rules, feet, tick);
         };
         if inside(&room, feet, rules.room_reach) {
@@ -834,6 +876,20 @@ impl Plan {
         feet: Cell,
         tick: u64,
     ) -> Option<Task> {
+        if !self.stronghold.way_noted && self.stronghold.way.len() >= 2 {
+            self.stronghold.way_noted = true;
+            if self.stronghold.way.last() != Some(&feet) && self.stronghold.way.len() < WAY_MARKS {
+                self.stronghold.way.push(feet);
+            }
+            self.note(
+                tick,
+                format!("stronghold way kept: {} marks", self.stronghold.way.len()),
+                format!(
+                    "the bot's own way down from {:?} to {feet:?}, for the End kit's climb",
+                    self.stronghold.way.first()
+                ),
+            );
+        }
         if !self.stronghold.entered_noted {
             self.stronghold.entered_noted = true;
             self.note(
@@ -1777,6 +1833,19 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The way down is marked every 5 blocks from its top, never at a jump (a respawn).
+    #[test]
+    fn the_way_down_is_marked_every_five_blocks_and_never_at_a_jump() {
+        let mut way = Vec::new();
+        assert!(way_mark(&mut way, (0, 64, 0)));
+        assert!(!way_mark(&mut way, (2, 62, 0)));
+        assert!(way_mark(&mut way, (4, 60, 0)));
+        // A respawn 200 off joins nothing.
+        assert!(!way_mark(&mut way, (200, 70, 0)));
+        assert!(way_mark(&mut way, (4, 55, 0)));
+        assert_eq!(way, vec![(0, 64, 0), (4, 60, 0), (4, 55, 0)]);
     }
 
     /// A leg that went nowhere turns a quarter each time it begins again from the same cell.

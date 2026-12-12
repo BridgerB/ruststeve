@@ -1748,6 +1748,10 @@ pub struct Kept {
     pub throws: Vec<Line>,
     #[serde(default)]
     pub state: EyeState,
+    /// fx-eyes: the bot's own way down into the stronghold so far, the top first
+    /// (`StrongholdState::way`): the End kit climbs it back after a resume too.
+    #[serde(default)]
+    pub way_down: Vec<[i32; 3]>,
 }
 
 impl Plan {
@@ -1779,6 +1783,12 @@ impl Plan {
             fix: self.fix,
             throws: self.throws.clone(),
             state: self.eyes.clone(),
+            way_down: self
+                .stronghold
+                .way
+                .iter()
+                .map(|c| [c.0, c.1, c.2])
+                .collect(),
         }
     }
 
@@ -1789,7 +1799,8 @@ impl Plan {
             0,
             "eyes: restored".to_owned(),
             format!(
-                "{} lines, fix {}",
+                "{} way marks, {} lines, fix {}",
+                kept.way_down.len(),
                 kept.throws.len(),
                 kept.fix.map_or_else(
                     || "none".to_owned(),
@@ -1803,6 +1814,7 @@ impl Plan {
         self.fix = kept.fix;
         self.throws = kept.throws;
         self.eyes = kept.state;
+        self.stronghold.way = kept.way_down.iter().map(|c| (c[0], c[1], c[2])).collect();
     }
 
     /// Where the overland leg should walk for the next reading (`way`), with the baseline turned
