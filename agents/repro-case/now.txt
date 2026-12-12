@@ -1,1 +1,1 @@
-new #168 arrow case that stops on current main: five cuts of sprint 48983295016 in probes 568, 569 (main); CI 564 (old swap) collides with issue-main-green-168, director asked to cancel; then issue-case-sight CI, aim branch
+#168: no cut dies at its tick on main; cause read from the jar (sim's mob arrows too weak); throwaway wip-case-arrowdmg in probes 572, 573 (cases) and 574 (jar); probe 569 pending; CI 564 awaiting director's cancel
