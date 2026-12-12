@@ -1,0 +1,33 @@
+DRAFT: not READY. The race numbers and the CI run are not in yet (marked PENDING below).
+
+# The stronghold is found by its start stairs and walked to its room; the End kit climbs the bot's own way
+
+Part of the 24-hour push's walls "finding the stronghold" (6% step success) and "entering the End" (2%). Branch `issue-fx-eyes-search`.
+
+## Cause (race 47824376629, Dec 7, c234d257, typecraft's overworld snapshot, 6 lanes of 1 bot, cap 60,000: 6/6 overland, 0/6 stronghold)
+
+Since gen-xray a frame is on record only once a ray from the eye reaches it, so the room is never found from the surface any more and the search at the eyes' fix is the only way in. The fix was right in the four lanes that reached it ((1648, -16), err 2 to 3). Three bots went down to y 28 to 31, 18 to 34 blocks off the fix, a quarter turn each leg, then tunnelled 4 to 11 spiral legs in rock for 18,800 to 22,800 ticks each, every leg noted "0 stone bricks seen exposed". The only bricks this world has shown near the fix are at (1650, 27, -10), the corner of the start stairs' well, under the old `search_y` of 30. Separately, the baseline throw stood 600 ticks at each canopy-blocked spot: lane 0 lost 19,900 ticks to one throw.
+
+## What changed
+
+- **The way down goes through the start stairs' column.** `stronghold::stair_column` is `[stronghold] stair_off` 4 past the fix on both axes; `column_dir` heads each stairs leg for it and on through it. The way down ends at the first stone brick seen under y 53 ("stronghold search: stone bricks seen at ... on the way down"); `search_y` is -20, only the floor under the lowest start.
+- **From the jar** (probe 48960800692, javap of the 26.1.2 server jar): `StrongholdStructure.generatePieces` lays `StartPiece` at the chunk's block 2 on both axes, 5 by 11 by 5; `moveBelowSeaLevel(63, -64, random, 10)` puts the structure's top at 52 at the highest.
+- **Inside, the corridors are walked.** `corridor_target` floods the walker's own moves from the feet to the nearest seen stone-brick floor 6 or more from every cell already walked from or to; `Plan::stronghold_corridor` walks there, 96 walks at most, ahead of the bricks' tunnel and the wall's breaks. Before, four wall breaks later the search went back to the spiral in rock.
+- **A throw's spot moves at once off a canopy or a cliff.** `EyeState::apex_wait` marks a due throw that waits on its drop's column; the spot then moves after 40 ticks, not 600, and `eyes::next_spot` passes over spots whose column is already seen blocked.
+- **The End kit climbs the bot's own way down.** `stronghold::way_mark` marks the feet every 5 blocks from the search's first step to the room, kept in `eyes.rsw` across a resume; `Plan::end_rules` uses it in place of `[end_kit] way_up` and `way` (one bot's stairs in typecraft) when two or more marks are held. A snapshot without marks keeps the config's way.
+
+## Evidence
+
+- Unit tests on runners: plan 1365 of 1368 on 5d39361b (probe 48962998569); the 3 red were main's own at 2d920ebd (the same 3 failed on main in probe 48961342551) and main has since been fixed (#412). results 87 of 87 (probe 48961520246). bot eyes tests 5 of 5 (probe 48959905941).
+- New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, and the `eyes.rsw` round trip with `way_down`.
+- CI on the head: PENDING (request 467 on d7c7e4ab).
+- Before (main), request 361, typecraft overworld snapshot lane 0, 8 lanes of 1 bot, cap 72,000: PENDING.
+- After (this branch), request 448, the same snapshot, 8 lanes of 1 bot, cap 72,000, revive false: PENDING. Firings to count: "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold way kept", "overland throw spot moved".
+
+## What is unverified
+
+- No race has run this code yet.
+- Doors and iron bars across a corridor stop the corridor flood; only the wall's breaks get past them.
+- The own way has no race evidence: typecraft's portal_room snapshot holds no marks, so it needs a bot that goes from the overworld into the room and on.
+- The lowest start height (-20) rests on a stronghold being 40 to 50 tall, which is not read from the jar.
+- Silverfish in the portal room: not in this PR.

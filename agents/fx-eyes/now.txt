@@ -1,1 +1,1 @@
-stronghold + End entry: issue-fx-eyes-search 5d39361b unit-tested; AFTER race 448 queued (pair of BEFORE 361), 362 queued
+stronghold + End entry: issue-fx-eyes-search d7c7e4ab (main merged), CI 467 queued; AFTER 448 and BEFORE 361 queued, then READY
