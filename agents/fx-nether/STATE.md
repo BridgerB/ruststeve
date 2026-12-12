@@ -542,3 +542,18 @@ Seed cold (main, race 48903529519): the stocking ended on "the look for animals 
 - NEXT: (a) probe 408: green -> tests proven; red -> fix, push, re-probe. (b) when main is green again (git fetch; main CI on its tip), merge origin/main into issue-218-provision (worktree /workspace/wt/fx-nether-218b), push, `run-request ci.yml issue-218-provision --priority merge-ci`. Do not re-request CI before main is green: it would fail the same way. (c) 371/372 judge as before (the after arm runs dd438a88; a later merge of main does not change the gate's code). (d) 392 = #219 BEFORE.
 - In flight: 371, 372, 392, 408.
 - Probe 408 (run 48957881205) GREEN on issue-218-provision dd438a88: 5/5 passed (provision_gate x4, animal_relocate x1). Main still red at 2d920ebd (CI 48941497166), so no CI re-request yet; the branch merges clean with main 2d920ebd (merge-tree, no conflicts). In flight: 371, 372, 392. NEXT unchanged: on main green, merge main, push, `run-request ci.yml issue-218-provision --priority merge-ci`; judge 371/372; read 392.
+
+## #218 pair, BEFORE read (request 371, run 48949287956, main 2d920ebd, seed cold, iron_kit snapshot lane 4, 8x1, cap 90000)
+Judge: `node /workspace/scripts/judge-gate.ts <lanes dir>` (+ eats.ts).
+| lane | "look for animals is over" | "stocked again" food pts (ticks in) | short of food at the portal | stage | ending |
+|---|---|---|---|---|---|
+| 0 | 1 | 0 (1,498) | 1 | nether @21,760 with 0 pts | death piglin brute 44,420 |
+| 1 | 1 | 0 (1,108) | 0 | iron_kit | death zombie 56,600 |
+| 2 | 1 | 0 (2,525) | 0 | iron_kit | cap |
+| 3 | 1 | 47 (5,683) | 0 | iron_kit | no progress, escape 51,800 |
+| 4 | - | - | 0 | iron_kit | death zombie 1,920 |
+| 5 | 1 | 0 (1,110) | 0 | iron_kit | death inWall 84,580 |
+| 6 | - | - | 0 | iron_kit | death zombie 1,580 |
+| 7 | 1 | 0 (870; 3 relocate hops, 1 night waited) | 0 | iron_kit | death skeleton arrow 22,100 |
+Before totals: the stocking ended on failed walks in 6 of 6 lanes that reached it, 870-5,683 ticks in; 5 of 6 went on with 0 food points; nether 1/8 (0 points held), fortress 0, spawner 0; gate notes 0 (no such code). Deaths 6/8 (2 zombie deaths before tick 2,000 are the snapshot's night, both arms will have them).
+WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "stocked again" (target: none at 0 unless "the gate given up"), the four "provisions:" notes per lane, nether count (must not be lower than 1/8 with more food held), deaths on the surface during the longer look (the risk: more nights outside).
