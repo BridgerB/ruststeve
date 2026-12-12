@@ -1,1 +1,1 @@
-#168 line break v5 (issue-168-line 829334ee: step to the cell's middle, pocket closed in the hold, sealed hold stays while the shooter is near): probe #506 on the exact case queued; kit-only shield sprint #489 and CI #466 queued
+#168 line break v6 (issue-168-line 5e92e9e8: pocket closes and the bot no longer dies in the case; now a covered tunnel away from the camping skeleton): probe #510 on the exact case queued; kit-only shield sprint #489 and CI #466 queued
