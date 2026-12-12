@@ -146,3 +146,16 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Sim grate test red: read its story from "stone bricks seen" on; fix; re-probe. Unit test red: fix the test or the rule (the flood runs through bars: `sight::open` is "no full block").
 - If 538 reports first (on 01421277, green): that head is mergeable as it is; the grate work then goes as a follow-up branch from it rather than moving the READY head. Decide by what the director answered in ask.txt (READY question, 1:05 PM).
 - Waiting: 448, 361, 362 (races). Open: bot-failure issue for the stronghold wall; silverfish (parity gap: no silverfish in the sim); `[end_kit]` wood points are typecraft's.
+
+## Probe 563 read (run 49007057109, Dec 12 ~2:25 PM): the grate is passed; a stall one cell outside the room
+- On ad194feb: sim 2/2, plan lib 159/159, night_number 1/1, overland_stronghold 33/33 (the four new tests pass), clippy clean.
+- Grate run: bricks at 2,104, "stronghold corridor: bars opened at (4, 18, 16)" at 2,221 and "(4, 19, 16)" at 2,277, 0 walls broken, 0 spiral legs, "portal room found" (7 frames) at 2,383 from (6, 18, 32).
+- Then a stall the test did not assert: 6,617 "stronghold walk to (6, 18, 33) (0 cells on a found route)", one a tick from 2,383 to 8,999. The room was found from one cell outside the stage's box; the standing cell is one further in; the walk's Goal::Near range 1.0 is met where the feet stand. This walk and its range are main's code (not mine); my look at every decision finds the room from further out, which is how the sim came to stand there. A race bot whose tunnel ends one cell short of the standing cell would do the same.
+- Fix f0895e9a: the walk's range is 0 to a standing cell (1 as before to the fallback point); the sim grate test now asserts at most 10 such walks and the End kit's climb to the surface.
+- Request 566 (probe, proof, 1 runner) on probe-fx-eyes-bars2 f0895e9a: sim.txt, plan.txt, clippy.txt (the probe log itself prints the count lines and results).
+
+## HANDOFF (Dec 12 2:35 PM) (replaces the earlier ones where they differ)
+- origin/issue-fx-eyes-search = 01421277 (CI 538 queued for it). Local issue-fx-eyes-search = f0895e9a = 01421277 + b67bf201 (grate, spiral depth, same wall) + ad194feb (sim grate test) + f0895e9a (standing cell); on origin as probe-fx-eyes-bars2.
+- On 566 all green: `git fetch origin`; merge origin/main if it moved (re-probe only if the merge touched crates/plan or crates/bot); append to docs/problems/eyes-stronghold.md (the grate: probes 49006062747 before, 49007057109 after; the standing-cell stall) and to pr-fx-eyes-search.md; push issue-fx-eyes-search (fast-forward); run-board: 538 not started runs the new head, else ONE new ci.yml request.
+- 566 red: sim.txt's "grate:" line and the story after "portal room found"; plan.txt for a unit test that relied on the old range (the_last_steps_from_the_tunnel_end, a_walk_point_is_reached_at_a_legs_reach).
+- Waiting: 538 (CI), 448/361/362 (races), the director's answer in ask.txt (READY from the sim pair?). Open: bot-failure issue for the stronghold wall; silverfish (not in the sim); floor bricks broken when no corridor target is left; `[end_kit]` wood points are typecraft's.
