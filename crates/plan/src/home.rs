@@ -924,7 +924,7 @@ pub fn carried(w: &World) -> String {
 }
 
 impl Plan {
-    pub(crate) fn home_rules(&self) -> HomeRules {
+    fn home_rules(&self) -> HomeRules {
         self.table
             .as_ref()
             .map_or_else(HomeRules::default, |t| t.home.clone())

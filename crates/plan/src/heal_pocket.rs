@@ -51,9 +51,6 @@ pub struct HealPocket {
     pub retry_at: u64,
     /// Number-key swaps of a block into the hand.
     pub swaps: u32,
-    /// Plan steps a futile rest (food under 18, none held) took the way out (#277 / #356).
-    #[serde(default)]
-    pub futile: u32,
 }
 
 impl HealPocket {
@@ -113,7 +110,6 @@ impl Plan {
                 begun: Some(tick),
                 count: self.heal_pocket.count + 1,
                 swaps: self.heal_pocket.swaps,
-                futile: self.heal_pocket.futile,
                 ..HealPocket::default()
             };
             self.note(
@@ -159,11 +155,6 @@ impl Plan {
                 }
             }
             if health < HEAL_POCKET_UNTIL && held < HEAL_POCKET_MAX_TICKS {
-                // #277 / #356: a rest that cannot heal is futile (race 48874411290: 8 of 8 bots
-                // at 5.7 health, food 17, no food held, rested 3 x 2,400 ticks and never healed).
-                if let Some(t) = self.heal_futile(w, tick, health) {
-                    return Some(t);
-                }
                 return Some(Task::Idle);
             }
             self.heal_pocket.opening = true;
@@ -214,82 +205,7 @@ impl Plan {
     }
 }
 
-/// Whether resting cannot heal: the food bar under 18 (no natural regeneration), no safe food
-/// held and no raw food to cook (#277 / #356).
-pub fn rest_futile(w: &World, rules: &crate::make::SurvivalRules) -> bool {
-    w.player.food.is_some_and(|f| f < crate::eat::HEALS_FROM)
-        && crate::eat::food_points(w, rules) == 0
-        && crate::eat::raw_held(&crate::held(w), rules).is_empty()
-}
-
-/// Radius of the prey a futile rest hunts at the pocket's edge.
-const FUTILE_PREY_RADIUS: f64 = 12.0;
-
 impl Plan {
-    /// The futile rest's way out, in the director's order (Dec 11, 3:15 PM): (a) food held or raw
-    /// food held is not futile (the eat and cook rows act); (b) an animal in view within
-    /// `FUTILE_PREY_RADIUS` is hunted; (c) the covered tunnel toward the nearest Nether portal on
-    /// record (rock kept over the head, so no shooter sees the bot on the way). Each writes a
-    /// "heal pocket: futile" note and counts in `futile`.
-    fn heal_futile(&mut self, w: &World, tick: u64, health: f32) -> Option<Task> {
-        let rules = self.table.as_ref().map(|t| t.survival.clone())?;
-        if !rest_futile(w, &rules) {
-            return None;
-        }
-        let body = w.body?;
-        let feet = path::feet_cell(body.pos);
-        self.heal_pocket.futile += 1;
-        let n = self.heal_pocket.futile;
-        if let Some((id, kind)) = crate::hunt::prey(w, &rules, FUTILE_PREY_RADIUS, &[])
-            .first()
-            .copied()
-        {
-            self.note(
-                tick,
-                format!("heal pocket: futile, hunt {kind:?} {id}"),
-                format!(
-                    "health {health:.1}, food {:?}, no food held; firing {n}",
-                    w.player.food
-                ),
-            );
-            return Some(Task::Hunt(Box::new(crate::hunt::Hunt::new(
-                w, id, kind, tick,
-            ))));
-        }
-        let r = self.home_rules();
-        let portal = crate::home::portal_far(w, crate::home::NETHER, body.pos, r.portal_chunks)
-            .or_else(|| crate::home::portal_scaled(w, feet));
-        let Some(portal) = portal else {
-            if n == 1 {
-                self.note(
-                    tick,
-                    "heal pocket: futile, no portal known".to_owned(),
-                    format!(
-                        "health {health:.1}, food {:?}, no food held, no prey within {}",
-                        w.player.food, FUTILE_PREY_RADIUS
-                    ),
-                );
-            }
-            return None;
-        };
-        if n == 1 || n % 50 == 0 {
-            self.note(
-                tick,
-                format!("heal pocket: futile, tunnel home to {portal:?}"),
-                format!(
-                    "health {health:.1}, food {:?}, no food held, no prey; covered tunnel from {feet:?}; firing {n}",
-                    w.player.food
-                ),
-            );
-        }
-        self.tunnel_toward_covered(
-            w,
-            portal,
-            ("the entry portal", "heal pocket: the rest cannot heal"),
-            tick,
-        )
-    }
-
     /// The pocket's block (the first of `SHELTER_BLOCKS` held, as `pocket_step` takes it) in the
     /// main inventory and in no hotbar slot: a number-key swap into the selected hotbar slot, no
     /// cursor. With every main slot full the cursor's swap left the block on the cursor and the
