@@ -140,3 +140,23 @@ fn the_surface_trip_is_skipped_under_rock_with_a_pool_on_record() {
     stand(&mut none, CAVE);
     assert_eq!(plan::surface_skip(&none, &[]), None, "no pool of a frame");
 }
+
+/// Wall 2: with no pool on record the kit made under a cave's rock still skips the climb; a thin
+/// roof over a bot at the surface (a hut, a ledge) is no cave, and neither is the open sky.
+#[test]
+fn a_caves_rock_is_deep_and_a_thin_roof_is_not() {
+    let mut w = world(9);
+    assert!(!plan::deep_under_rock(&w), "under the open sky");
+    // Two blocks of roof over the head at the surface: under rock, not deep.
+    for y in [66, 67] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (0, y, 0),
+            state: state(BlockKind::Stone),
+        }));
+    }
+    assert!(plan::under_rock(&w));
+    assert!(!plan::deep_under_rock(&w), "a thin roof");
+    // The cave at y 30: 32 cells of stone over the head.
+    stand(&mut w, CAVE);
+    assert!(plan::deep_under_rock(&w));
+}
