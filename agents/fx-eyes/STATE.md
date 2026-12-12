@@ -184,3 +184,18 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - On 570 green: fetch; if main moved merge it (then the final head is the merge); `git push origin issue-fx-eyes-search`; ONE `run-request ci.yml issue-fx-eyes-search --priority merge-ci --note "fx-eyes final head <sha>, replaces 538 (cancelled by me)"`; update pr-fx-eyes-search.md (grate, spiral level, standing cell, probes 49006062747 / 49007057109 / 49009974430, CI request id). From then the head moves only to merge main.
 - On 570 red: read probe-out/plan.txt / bot.txt for the failing test; fix; re-probe that binary only.
 - READY only after CI green on the head 448 built AND 361/448 read. Follow-up branch (from the final head) for: silverfish (needs 362's cases; not in the sim), floor bricks broken when no corridor target is left, `[end_kit]` wood points.
+
+## Dec 12 11:57 AM: the final head is pushed and its one CI is requested
+- Probe 570 (run 49011026515) on a550d0de: every plan test binary green, bot (cases skipped) and results green.
+- Pushed issue-fx-eyes-search = a550d0de (fast-forward from 01421277; main 09a986f9, not moved). FINAL HEAD: from here it moves only to merge main.
+- Request 575: ci.yml on issue-fx-eyes-search (merge-ci), queued at place 12. The only CI request I hold; 538 was cancelled by me.
+- pr-fx-eyes-search.md updated (grate, spiral level, standing cell, probes, CI 575); still DRAFT.
+- Additional firings to count in 448: "stronghold corridor: bars opened at", "to the bars at", "no route to the bars at", "stronghold search at depth", "stronghold walk to" (a lane with hundreds of them is the old loop), "portal room found", "end kit: up its own way", "end kit: up the old leg", "end kit: up over".
+
+## HANDOFF (Dec 12 11:57 AM)
+- Branch issue-fx-eyes-search @ a550d0de, pushed, clean, 0 behind main at 11:55 AM. Probe branches probe-fx-eyes-sim, -sim2, -bars, -bars2 are spent; no request points at them.
+- In flight: 575 (CI), 448 (AFTER, builds the branch head at its start), 361, 362 (BEFORE arms). Never re-request the races.
+- On 575: check its head sha is a550d0de. Green: put the run id in the PR body; no READY line yet (director: READY needs 361/448 read). Red: `gh run view <id> --json jobs`, then `--log-failed`; fix; probe the changed binary (1 runner); one new CI; if 448 already built the old head say so and ask the director.
+- If main moves and no longer merges cleanly before 448/575 start: merge main, push; a queued CI then runs the new head (note it here).
+- On 361/448: counts per lane (list above and in the 09:06 AM HANDOFF), 448's head sha, stage reached per lane; if 361's inputs differ from 448's (snapshot, cap, bots, lanes, revive) request one main arm with 448's inputs. File the stronghold wall as a bot-failure issue from 361's cases. Then fill the PR body, drop DRAFT, READY line: `<date> issue-fx-eyes-search <head> <green CI run> agents/fx-eyes/pr-fx-eyes-search.md Part of #<issue>`. A fix worse on its own target is dropped and written down.
+- Meanwhile (sim and 1-runner probes only, on a follow-up branch cut from a550d0de, never pushed onto the PR's head): (a) the wall's breaks taking the corridor's own floor when no corridor target is left; (b) `[end_kit]` wood points are typecraft's: logs seen on the bot's own way first; (c) an iron door and an oak door in the sim's corridor. Silverfish wait for 362's cases (not in the sim).

@@ -1,1 +1,1 @@
-stronghold + End entry: folded tree a550d0de passes sim + plan tests (probe 566); probe 570 runs the whole plan/bot suites, then push + ONE CI on the final head; READY held for races 361/448
+stronghold + End entry: final head issue-fx-eyes-search a550d0de pushed (grate, spiral level, standing cell folded in; all plan/bot/results tests green in probe 570); CI 575 queued; READY held for races 361/448
