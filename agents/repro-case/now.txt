@@ -1,1 +1,1 @@
-#168 shielded: sim skeleton in range but never shoots; diagnostic pushed (issue-case-shielded 9f9ca0e1), probe 500 asked; CI 468, 469 queued
+#168 shielded: cause is sim sight through a dripstone tip, fix pushed (issue-case-shielded a725ccf6), probe 509 asked; CI 468, 469 queued

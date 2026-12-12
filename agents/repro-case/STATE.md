@@ -583,3 +583,14 @@ Next, from the "mobs" lines:
 - build or clippy red: fix first.
 Then commit cases/168-arrow-shielded when the case dies near 69,400, tell fx-combat, update the parity gap line.
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 7:02 AM Denver, cloud): cause found (sim sight), fix pushed, probe 509 in flight
+Probe 500 (run 48981779356), the new "mobs" lines, the same on every sample 68,400 to 79,800: "skeleton 19861 at (661.7, -1.0, -120.8), 9.1 from the eye (667.7, 5.6, -125.7): ticking true, sight false, line ends at Some(([661, 0, -122], Some(27740))); 0 mob arrows shot". State 27740 is pointed_dripstone's default state (crates/data/src/generated/blocks.rs: 27735..27754), collision Partial { top: 0.6875 } (shapes.rs). The skeleton's eye is at y 0.74, over that top, in the next cell; Sim::sight counted a partial block as a whole cube, so the sim's skeleton never saw the bot. The real one did (10 hits). Clippy on sim and bot: exit 0 at 9f9ca0e1.
+CAUSE (sim side, mine): Sim::sight (crates/sim/src/life.rs).
+FIX pushed on issue-case-shielded: a725ccf6ceca4ed9bf19efa09f850c88c5d77f11 "fix(sim): a sight line passes over a partial block's top (168)": the line stops in a partial block only under its top (Sim::sight_stop names the cell; sight = sight_stop().is_none()); shooters_report uses it; test a_sight_line_passes_over_a_partial_block_and_not_through_it (crates/sim/tests/arrow.rs). Still an approximation: the block's box is taken across its whole cell (the data has only `top`), so a line beside a thin tip but under its top is still stopped. Sim::sight is also read by the endermen's stare and the blazes (enderman.rs:272, 705; life.rs ~941): CI must say no other case or test moved.
+Not compiled here. In flight: probe request 509 (issue-case-shielded a725ccf6): `cargo test -p sim --test arrow` -> sim-arrow.txt; the 68,400 and 67,200 cuts -> 168-shielded-rs-l06-b11-<at>.test.txt (first 8 "mobs" lines in probe.log); cases/168-arrow-skeleton rerun (must still be Stopped died near 50,540); clippy; cases.tar.zst.
+Next:
+- 68,400 (else 67,200) Stopped "died" near 69,400: extract from cases.tar.zst, commit as cases/168-arrow-shielded (name line), status fails, on issue-case-shielded; ask CI (`run-request ci.yml issue-case-shielded --priority merge-ci`); write pr-shielded.md (Part of #168; cause, change, tests, evidence, unverified); ask.txt line to fx-combat + update the parity gap line as closed by a725ccf6; CASES READY row.
+- sight now true but the case still does not die: read the mobs lines (arrows shot?) and tick_mob_arrows (arrow.rs); the next stop may be another cell (the report names it).
+- 168-arrow-skeleton moved: say so, read why before anything else.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
