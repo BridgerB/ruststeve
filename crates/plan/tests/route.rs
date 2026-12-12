@@ -61,5 +61,5 @@ fn the_gear_gate_is_the_pickaxe_on_the_lean_route_and_the_armour_on_the_current(
 /// seeds); the current route is the switch's other value.
 #[test]
 fn the_lean_route_is_the_default() {
-    assert!(world::stage::ROUTE_LEAN);
+    const { assert!(world::stage::ROUTE_LEAN) };
 }
