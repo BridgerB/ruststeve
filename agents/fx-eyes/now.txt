@@ -1,1 +1,1 @@
-stronghold + End entry: BEFORE races 361/362 queued; reading the search code for the triangulate fix
+stronghold: search down the start stairs' column (issue-fx-eyes-search 8b1a1e42), tests probe 417 queued; BEFORE races 361/362 queued
