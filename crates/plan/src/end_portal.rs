@@ -974,6 +974,7 @@ impl Plan {
         {
             r.way_up = [top.0, top.1, top.2];
             r.way = rest.iter().rev().map(|c| [c.0, c.1, c.2]).collect();
+            r.wood_points = wood_points_for([top.0, top.2], &r.wood_points);
         }
         r
     }
@@ -3718,4 +3719,54 @@ impl Plan {
 
 fn body_pos(w: &World) -> [f64; 3] {
     w.body.map_or([0.0; 3], |b| b.pos)
+}
+
+/// Beyond this from the top of the bot's own way, every `[end_kit] wood_points` point is another
+/// world's (typecraft's five lie within 230 of its stairs' top at (1608, -32); ours).
+pub const WOOD_FAR: i32 = 512;
+
+/// The wood look points round the way's top in a world the config's points are not of: this far
+/// east, south, west and north (under an overland leg, `[overland] leg_max` 128; ours).
+pub const WOOD_RING: i32 = 96;
+
+/// The End kit's wood look points for a way whose top is `top` (x, z): the config's while one of
+/// them lies within `WOOD_FAR` of the top, else a ring of four `WOOD_RING` round the top (probe
+/// 49002524906: in the sim's world the kit set out for typecraft's point 1,615 blocks off). Pure.
+pub fn wood_points_for(top: [i32; 2], points: &[[i32; 2]]) -> Vec<[i32; 2]> {
+    let near = points
+        .iter()
+        .any(|p| (p[0] - top[0]).abs() <= WOOD_FAR && (p[1] - top[1]).abs() <= WOOD_FAR);
+    if near {
+        return points.to_vec();
+    }
+    [(1, 0), (0, 1), (-1, 0), (0, -1)]
+        .into_iter()
+        .map(|(dx, dz)| [top[0] + dx * WOOD_RING, top[1] + dz * WOOD_RING])
+        .collect()
+}
+
+#[cfg(test)]
+mod wood_points_tests {
+    use super::*;
+
+    /// Typecraft's points stay for a way in typecraft; a way in another world gets its own ring.
+    #[test]
+    fn the_wood_points_are_the_configs_only_near_the_ways_top() {
+        let config = [
+            [1530, -45],
+            [1610, -130],
+            [1610, 60],
+            [1700, -35],
+            [1420, -70],
+        ];
+        assert_eq!(wood_points_for([1608, -32], &config), config.to_vec());
+        assert_eq!(
+            wood_points_for([0, 0], &config),
+            vec![[96, 0], [0, 96], [-96, 0], [0, -96]]
+        );
+        assert_eq!(
+            wood_points_for([10, -20], &[]),
+            vec![[106, -20], [10, 76], [-86, -20], [10, -116]]
+        );
+    }
 }
