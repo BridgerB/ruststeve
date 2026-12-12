@@ -121,6 +121,16 @@ while read -r day branch head ci prfile rest; do
     *) request_ci "$branch"; log "$branch: no CI on ${hsha:0:8}, requested" ;;
   esac
 done < <(awk '{for(i=1;i<=NF;i++) if($i ~ /^(issue|fix)-/){s="d"; for(j=i;j<=NF;j++) s=s" "$j; print s; next}}' "$ALL")
+# A signed-off READY line whose branch the reader above does not take (only issue-* and fix-*) is said once, in
+# the log and the notes (Dec 12: wip-fx173-swim sat verified since Dec 11 and nothing said why it never merged).
+while read -r vb vh _; do
+  [ -z "${vb:-}" ] && continue
+  case "$vb" in issue-*|fix-*) continue ;; esac
+  grep -qF " $vb $vh" "$ALL" || continue
+  grep -qF "$vb $vh is verified but not read" "$NOTES" && continue
+  log "$vb: verified READY line NOT READ: the merger takes only issue-* and fix-* branches; rename the branch and write a new READY line"
+  echo "$(TZ=America/Denver date '+%F %R') $vb $vh is verified but not read: the merger takes only issue-* and fix-* branches; rename it, new READY line" >>"$NOTES"
+done <"$VER"
 [ "${merged_any:-0}" = 1 ] && request_main_ci
 # Publish the merged list and notes on the fleet branch.
 tail -n 400 "$LOG" >"$LOG.t" && mv "$LOG.t" "$LOG"
