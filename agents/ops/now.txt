@@ -1,1 +1,1 @@
-under-20 verdict: NOT YET MEASURED. Main's CI 49022075224 is on 4ee54afa, the commit before the ci-skip merge (old layout); CI #603 on main's tip is the measure
+CI under 20: NOT MET. Main CI 49029956116 (88de4de1, new ci.yml) took 34 min (old layout 40); cases 28 and 33 min, every other job <= 15. Probe #617: cases in a release build
