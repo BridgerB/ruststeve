@@ -1,1 +1,1 @@
-stronghold + End entry: issue-fx-eyes-search 65363ba1 (night-number fix in, main merged); CI 467, AFTER 448, BEFORE 361/362 queued, then READY
+stronghold + End entry: issue-fx-eyes-search e13026a0 (main merged again), CI 538 queued; AFTER 448, BEFORE 361/362 queued, then READY

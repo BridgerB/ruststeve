@@ -20,15 +20,16 @@ Since gen-xray a frame is on record only once a ray from the eye reaches it, so 
 ## Evidence
 
 - Unit tests on runners: plan 1365 of 1368 on 5d39361b (probe 48962998569); the 3 red were main's own at 2d920ebd (the same 3 failed on main in probe 48961342551) and main has since been fixed (#412). results 87 of 87 (probe 48961520246). bot eyes tests 5 of 5 (probe 48959905941).
-- New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, `night_number::two_nights_have_two_numbers_and_each_keeps_its_own_across_midnight` (not yet run: CI 467 is its first run), and the `eyes.rsw` round trip with `way_down`.
-- CI on the head: PENDING (request 467; the head is 65363ba1, main f8896d83 merged in).
+- New tests: `the_legs_cross_the_start_stairs_column_all_the_way_down`, `a_leg_that_went_nowhere_turns`, `the_way_down_heads_for_the_start_stairs_column`, `a_brick_seen_on_the_way_down_ends_the_stairs`, `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`, `a_spot_seen_blocked_is_passed_over`, `the_way_down_is_marked_every_five_blocks_and_never_at_a_jump`, `night_number::two_nights_have_two_numbers_and_each_keeps_its_own_across_midnight`, and the `eyes.rsw` round trip with `way_down`.
+- CI 48990018068 on 65363ba1: lint, test, walk, worlds and cases 1 to 3 green; cancelled only by cases (0)'s 50 minute job timeout (main's 188-table-dig case took 37 minutes; #414 has since fixed it on main).
+- CI on the head: PENDING (request 538 on e13026a0, main 958032e4 merged in).
 - Before (main), request 361, typecraft overworld snapshot lane 0, 8 lanes of 1 bot, cap 72,000: PENDING.
 - After (this branch), request 448, the same snapshot, 8 lanes of 1 bot, cap 72,000, revive false: PENDING. Firings to count: "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold way kept", "overland throw spot moved".
 
 ## What is unverified
 
 - No race has run this code yet.
-- The night-number fix has had no test run before CI 467, and the two race arms differ by it too: a second night's hut and cook in the AFTER arm are from that fix, not from the search.
+- The two race arms differ by the night-number fix too: a second night's hut and cook in the AFTER arm are from that fix, not from the search.
 - Doors and iron bars across a corridor stop the corridor flood; only the wall's breaks get past them.
 - The own way has no race evidence: typecraft's portal_room snapshot holds no marks, so it needs a bot that goes from the overworld into the room and on.
 - The lowest start height (-20) rests on a stronghold being 40 to 50 tall, which is not read from the jar.
