@@ -7,3 +7,4 @@
 2026-12-11 issue-case-radius 530d5588 48815531268 agents/repro-case/pr-radius.md Part of #172
 2026-12-11 issue-case-skeleton 098e82fc 48843340855 agents/repro-case/pr-skeleton.md Part of #172
 2026-12-11 issue-case-lastuse d91a7409 48900390053 agents/repro-case/pr-lastuse.md Part of #172
+2026-12-12 issue-case-idledefault fdce0d8e 48905055160 agents/repro-case/pr-idledefault.md Part of #172
