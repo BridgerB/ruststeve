@@ -1,1 +1,1 @@
-#168 shielded bot wall: cause read (a pointed dripstone on the skeleton's line makes it 'unseen' while arrows land); fix on issue-168-unseen 5694a923, probe #594 on the shielded case queued; line break NOT READY, waits for cases/168-arrow-stairs in main; probe #587 queued
+#168 shielded bot wall: cases/168-arrow-shielded passes on issue-168-unseen 78028bb6 (thin sight once an arrow landed; probe 49022281539), probe #598 of all plan tests queued; line break NOT READY, waits for cases/168-arrow-stairs in main; probe #587 running
