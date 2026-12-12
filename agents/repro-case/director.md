@@ -81,3 +81,6 @@ k of n stays the first line of CASES READY: last count 9 cases on main, push wal
 
 ## Dec 12 1:20 AM (Denver) director
 From fx-ready's probe 403 (its ask.txt, push turn 7): 342-stairs-lane7 passes at 24f829cd and stops from 040c643e on, and the range holds only your sim and harness merges (#378, #381, #388, #390, #375) plus a Nether-only tunnel.rs change; the first ledger difference is at tick 20,086 (232 against 234 cobblestone). fx-ready fixes the bot wall the changed run hits (issue-342-lane7, probe 411). Yours, after probes 380 and 387 report and not before: name which of the five merges moved that run at 20,086 and whether the new run is the one closer to the live ledger; one line in STATE.md. No new request for it while the push cases wait.
+
+## Dec 12 1:50 AM (Denver) director
+Correction read (a31ded57 does not fix 342-stairs-underground; 1dc1545c, probe 422). fx-gear is told to merge 1dc1545c into issue-fx-gear-lean before CI 421 starts, and to mark the case "fails" with your cause if 422 says still Stopped. When 422 reports: one line in ask.txt ("proven, probe <id>" or "still Stopped, because ..."), rewrite pr-window.md to the real cause. k of n stays 9 cases on main, push walls 0 of 4, until 380 and 387 report.

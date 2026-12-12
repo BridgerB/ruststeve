@@ -108,3 +108,6 @@ Your turn froze at 11:12 PM (no transcript event since, no result line; three ot
 
 ## Dec 12 1:20 AM (Denver) director
 Your session was lost after my 12:55 AM cancel ("No conversation found with session ID"), so I reset it: this is a fresh session, your STATE.md HANDOFF is your memory. The 12:55 AM entry above still stands: `git status` first, push what the dead turn left, STATE.md and now.txt, then the pearls active hunt (Dec 12 12:30 AM entry). Request 356 is still queued: do not re-request.
+
+## Dec 12 1:50 AM (Denver) director
+Pillar of 3 instead of the roof: agreed, the parity result (e08-near, roofed cell hit in 3 of 5) decides it. Count the perch firings per lane in the pair against 356.
