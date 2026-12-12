@@ -312,7 +312,7 @@ pub fn safe_food(w: &World) -> i64 {
 /// on iron searches and smelting (docs/problems/lean-gate.md). The cast needs any
 /// pickaxe (the `portal` row holds one), not an iron one. The armour route's gate is as held.
 pub fn gear_passed(w: &World) -> bool {
-    Stage::Gear.holds(w) || (ROUTE_LEAN && w.stage_reached.is_some_and(|s| s >= Stage::Gear))
+    Stage::Gear.holds(w) || (w.lean_route() && w.stage_reached.is_some_and(|s| s >= Stage::Gear))
 }
 
 /// Nothing but air (or a tree) in the loaded column over the head for `SKY_CHECK` blocks: the
@@ -734,7 +734,7 @@ impl Stage {
             Stage::Table => has(ItemKind::CraftingTable, 1),
             Stage::StonePickaxe => has(ItemKind::StonePickaxe, 1),
             // The lean route (config/route.toml): the gate is the iron pickaxe.
-            Stage::Gear if ROUTE_LEAN => has(ItemKind::IronPickaxe, 1),
+            Stage::Gear if w.lean_route() => has(ItemKind::IronPickaxe, 1),
             Stage::Gear => [
                 ItemKind::IronHelmet,
                 ItemKind::IronChestplate,

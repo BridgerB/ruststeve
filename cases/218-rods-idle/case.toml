@@ -1,0 +1,594 @@
+format_version = 1
+name = "218-rods-idle"
+at = 144000
+event_index = 1281439
+world_ticks = 143867
+tick_seed = 7306013766307915880
+plan_recorded = true
+aim = "race"
+summon = true
+route = "current"
+
+[source]
+recording = "rs-l05-b01.rsr"
+run = "48481289227"
+bot = "rs-l05-b01"
+commit = "20870ac5733ddb73810f363106e9636e9a2aefe3"
+seed = 3952425025670379885
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [117.49113865002901, 74.0, 71.28173062876998]
+yaw = 0.0
+pitch = 0.0
+health = 13.439999
+food = 12
+held = 3
+stage = "fortress"
+day_time = 39
+saturation = 0.0
+air = 300
+exhaustion = 0.50499994
+
+[start.dig]
+pos = [117, 73, 72]
+age = 170
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 7
+item = "iron_leggings"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "iron_ingot"
+count = 9
+
+[[start.inventory]]
+slot = 10
+item = "coal"
+count = 9
+
+[[start.inventory]]
+slot = 12
+item = "stick"
+count = 3
+
+[[start.inventory]]
+slot = 13
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 14
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 15
+item = "furnace"
+count = 31
+
+[[start.inventory]]
+slot = 16
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 17
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 19
+item = "nether_bricks"
+count = 64
+
+[[start.inventory]]
+slot = 20
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "spruce_sapling"
+count = 1
+
+[[start.inventory]]
+slot = 23
+item = "netherrack"
+count = 55
+
+[[start.inventory]]
+slot = 24
+item = "amethyst_block"
+count = 4
+
+[[start.inventory]]
+slot = 25
+item = "phantom_membrane"
+count = 2
+
+[[start.inventory]]
+slot = 26
+item = "blackstone"
+count = 25
+
+[[start.inventory]]
+slot = 27
+item = "arrow"
+count = 20
+
+[[start.inventory]]
+slot = 28
+item = "sand"
+count = 9
+
+[[start.inventory]]
+slot = 30
+item = "nether_brick_fence"
+count = 2
+
+[[start.inventory]]
+slot = 31
+item = "raw_iron"
+count = 9
+
+[[start.inventory]]
+slot = 32
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "basalt"
+count = 64
+
+[[start.inventory]]
+slot = 37
+item = "shield"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "gravel"
+count = 15
+
+[[start.inventory]]
+slot = 39
+item = "iron_sword"
+count = 1
+
+[[start.inventory]]
+slot = 40
+item = "sandstone"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "gray_wool"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "black_wool"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "sugar_cane"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "cobbled_deepslate"
+count = 53
+
+[[start.inventory]]
+slot = 45
+item = "shield"
+count = 1
+
+[[start.entities]]
+kind = "strider"
+pos = [16.17749406467528, 31.5, 47.40274419981852]
+
+[[start.entities]]
+kind = "strider"
+pos = [40.11668709807547, 31.5, -4.795140094012111]
+
+[[start.entities]]
+kind = "strider"
+pos = [45.1075824413921, 31.5, -0.10760283167148649]
+
+[[start.entities]]
+kind = "strider"
+pos = [107.10261821931029, 31.5, 14.102298095275385]
+
+[[start.entities]]
+kind = "strider"
+pos = [100.05247307537965, 31.5, 1.051298265910538]
+
+[[start.entities]]
+kind = "strider"
+pos = [100.05247307537965, 32.5, 1.051298265910538]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [51.5, 83.0, 149.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [51.5, 83.0, 148.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [185.0, 31.0, 92.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [182.0, 31.0, 92.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [182.0, 32.0, 92.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [191.0, 31.0, 16.899999976158142]
+
+[[start.entities]]
+kind = "strider"
+pos = [182.0, 31.0, 23.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [197.0, 31.0, 72.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [197.0, 31.0, 74.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [193.0, 31.0, 29.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [195.0, 31.0, 30.0]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [134.5, 110.0, -3.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [61.5, 84.0, 144.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [216.0, 31.0, 129.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [216.0, 31.0, 128.89999997615814]
+
+[[start.entities]]
+kind = "strider"
+pos = [217.0, 31.0, 138.0]
+
+[[start.entities]]
+kind = "strider"
+pos = [216.0, 31.0, 135.0]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [165.5, 61.0, 8.710205078125]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [166.653564453125, 61.0, 13.3779296875]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [160.02172538387768, 64.0, 10.928013638940115]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [165.0340228550995, 62.0, 11.498789814232849]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [128.5, 77.0, -31.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [124.5, 77.0, -28.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [124.5, 77.0, -27.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [125.5, 77.0, -27.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [231.0, 31.0, 59.0]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [134.5, 66.0, -35.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [62.69707876303332, 84.0, 143.1254788882475]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [127.5, 76.0, -32.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [-1.5, 65.0, 59.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [175.59958706751414, 58.0, 18.630731276138036]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [150.0623115421837, 83.0, -4.12079212714714]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [45.5, 32.0, 141.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [97.7724609375, 74.409912109375, -10.066162109375]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [169.5, 90.0, 1.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [58.86196340719395, 102.14905273914337, -0.033706037563360824]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [108.5, 73.0, -18.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [138.94580078125, 74.0, 143.899658203125]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [44.5, 65.0, -22.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [144.5, 53.0, -19.5]
+
+[[start.entities]]
+kind = "ghast"
+pos = [145.5, 53.0, -14.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [128.9565230699852, 69.0, 6.182195689381425]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [132.60607302485343, 69.0, 3.9691746130147605]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [152.5, 52.0, -14.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [154.5, 52.0, -13.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [150.5, 52.0, -11.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [150.5, 52.0, -16.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [127.5, 77.0, -31.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [128.5, 77.0, -30.5]
+
+[[start.entities]]
+kind = "ghast"
+pos = [138.5, 99.0, -32.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [102.5, 72.0, -20.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [102.5, 72.0, -19.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [142.5, 99.0, -34.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [140.5, 99.0, -36.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [112.26212742675972, 74.0, 137.98073400214835]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [96.5, 88.0, 151.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [122.82406941072674, 65.0, 141.17985453396983]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [122.5, 73.0, -20.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [119.5, 97.0, -39.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [49.5, 84.0, 154.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [51.5, 84.0, 152.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [149.5, 49.0, -0.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [176.5, 65.0, 143.5]
+
+[[start.entities]]
+kind = "item"
+pos = [99.51371893020895, 68.0, 80.47516922130265]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [155.5, 85.0, 174.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [159.5, 85.0, 171.5]
+
+[[start.entities]]
+kind = "item"
+pos = [107.125, 74.0, 71.75]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [53.7977523534489, 74.0, 92.94611043344482]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [206.5, 42.0, 150.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [161.5, 97.0, -25.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [161.5, 85.0, 173.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [161.5, 85.0, 172.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [58.5, 33.0, 42.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [104.5, 88.0, 150.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [201.5, 54.0, -1.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [49.5, 73.0, 110.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [50.5, 73.0, 110.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [49.5, 73.0, 109.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [170.5, 51.0, -29.5]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [7.5, 73.0, 30.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [169.5, 59.0, -37.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [206.5, 81.0, 101.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [208.5, 81.0, 100.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [200.5, 81.0, 99.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [200.5, 81.0, 98.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [127.5, 99.0, -41.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [129.5, 99.0, -40.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [133.5, 99.0, -39.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [128.5, 99.0, -41.5]
+
+[expect]
+issue = 218
+signature = "spawner|no-progress|idle"
+stop_tick = 145440
+idle_limit = 24000
+pass_ticks = 6000
+stop_stage = "spawner"
+status = "fails"
