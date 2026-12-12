@@ -1,1 +1,1 @@
-#168: CI 604 first in queue (issue-case-arrow-bamboo de377be3); rs-l04-b02 gap named (sim skeleton re-drew in 20 ticks after a break in sight; jar says 60 between arrows), fix on wip c98109fc, probe 615 asked
+#168: CI 604 first in queue (issue-case-arrow-bamboo de377be3); skeleton-timing fix on wip c98109fc proven in probe 615 (rs-l04-b02 now dies 40 after its bot, stairs 40, l05-b09 360); probe 618 asked for rs-l07-b07 and rs-l05-b04
