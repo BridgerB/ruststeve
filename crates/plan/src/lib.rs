@@ -6688,7 +6688,7 @@ impl Plan {
         // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
         let sword_row =
             !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
-        if world::stage::ROUTE_LEAN && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
+        if w.lean_route() && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
             self.lean_noted = true;
             self.note(
                 tick,
@@ -6705,12 +6705,7 @@ impl Plan {
             _ if sword_row => "stone-sword".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
-            Aim::Race if !geared(w) => if world::stage::ROUTE_LEAN {
-                "gear-lean"
-            } else {
-                "gear"
-            }
-            .to_owned(),
+            Aim::Race if !geared(w) => if w.lean_route() { "gear-lean" } else { "gear" }.to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -10626,7 +10621,7 @@ pub fn kit_made(w: &World) -> bool {
 
 pub fn geared(w: &World) -> bool {
     // The lean route (config/route.toml): the gate is an iron pickaxe.
-    if world::stage::ROUTE_LEAN {
+    if w.lean_route() {
         return craft::count(w, data::ItemKind::IronPickaxe) >= 1;
     }
     [
