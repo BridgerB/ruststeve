@@ -101,7 +101,10 @@ while read -r day branch head ci prfile rest; do
   dsp=$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$hsha&per_page=20" --jq '[.workflow_runs[] | (.conclusion // "pending")] | if index("success") then "pass" elif index("pending") then "pending" elif index("failure") then "fail" else "none" end' 2>/dev/null)
   # A head that is green work plus merges of main only is green enough (Dec 12: nine PRs waited on a second
   # CI for their own "merge main" commits). main's CI after the batch checks the combination.
-  if [ "$dsp" != pass ] && [ "$dsp" != fail ]; then
+  # Not for a branch that adds or changes an exact case: a case's verdict depends on main's behaviour, so only a
+  # green run on the merged head counts (Dec 12: #417's 168-arrow-skeleton passed on the merge and turned main red).
+  touches_cases=$(git -C "$REPO" diff --name-only "origin/main...origin/$branch" 2>/dev/null | grep -c "^cases/")
+  if [ "$dsp" != pass ] && [ "$dsp" != fail ] && [ "$touches_cases" = 0 ]; then
     for g in $(gh api "repos/$R/actions/workflows/ci.yml/runs?branch=$branch&per_page=20" --jq '.workflow_runs[] | select(.conclusion == "success") | .head_sha' 2>/dev/null); do
       if git -C "$REPO" merge-base --is-ancestor "$g" "origin/$branch" 2>/dev/null && [ -z "$(git -C "$REPO" rev-list --no-merges "origin/$branch" "^$g" ^origin/main 2>/dev/null)" ]; then
         dsp=pass; log "$branch: green on ${g:0:8}, only merges of main since"; break
