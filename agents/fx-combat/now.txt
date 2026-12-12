@@ -1,1 +1,1 @@
-#168 shielded bot wall: issue-168-unseen 78028bb6 proven in probes (plan tests green 49023302998, cases/168-arrow-shielded passes 49022281539), waits for issue-case-sight in main / director's word; line break NOT READY, waits for cases/168-arrow-stairs in main
+#168 shielded bot wall: issue-168-unseen 78028bb6 proven in probes, PR file drafted; nothing to run until issue-case-arrow-bamboo (CI 604) is in main; line break NOT READY, waits for the same branch
