@@ -1,1 +1,1 @@
-race-fast: cold proof green (48955711077), warm race #427 queued; CI for ci-skip and race-fast once main is green
+CI on green main: ci-skip b0d7a218 (#464), race-fast 420f3dfd (#465), race #427 on the merged head; READY lines when green
