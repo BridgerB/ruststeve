@@ -48,7 +48,8 @@ git -C "$F" pull -q --rebase --autostash || log "fleet pull failed"
 # main's last finished CI decides whether merging goes on: red halts it until a green run (or a revert) clears it.
 mainci=$(gh api "repos/$R/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=5" --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0] | "\(.conclusion) \(.head_sha[0:8]) \(.id)"' 2>/dev/null)
 case "$mainci" in
-  failure*) [ -f "$F/merger/HALT" ] || { echo "$mainci" >"$F/merger/HALT"; log "HALT: main's CI is red ($mainci)"; echo "$(TZ=America/Denver date '+%F %R') main CI red ($mainci): merging halted" >>"$NOTES"; } ;;
+  # Only a red run of main's CURRENT tip halts: an older red run says nothing about a tip that fixed it.
+  failure*) [ "$(echo "$mainci" | cut -d" " -f2)" = "$(git -C "$REPO" rev-parse --short=8 origin/main)" ] && { [ -f "$F/merger/HALT" ] || { echo "$mainci" >"$F/merger/HALT"; log "HALT: main's CI is red ($mainci)"; echo "$(TZ=America/Denver date '+%F %R') main CI red ($mainci): merging halted" >>"$NOTES"; }; } ;;
   success*) [ -f "$F/merger/HALT" ] && { rm -f "$F/merger/HALT"; log "main's CI is green again ($mainci): merging resumes"; } ;;
 esac
 ALL=$(mktemp); cat "$F/legacy/READY.txt" "$F"/agents/*/ready.txt >"$ALL" 2>/dev/null
