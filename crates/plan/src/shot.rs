@@ -160,3 +160,47 @@ impl Plan {
         );
     }
 }
+
+/// Zombies in view that make a crowd to keep clear of before it has hurt the bot (#171): the
+/// three runs of the beached-wreck case (24 bots) met 10 to 14 in one cave, and the crowd cells
+/// above are learned from blows, 100 to 360 ticks into the fatal fight.
+pub const CROWD_SEEN: usize = 3;
+/// The hostile melee kinds a crowd is counted of.
+pub const CROWD_KINDS: &[data::EntityKind] = &[
+    data::EntityKind::Zombie,
+    data::EntityKind::ZombieVillager,
+    data::EntityKind::Husk,
+    data::EntityKind::Drowned,
+];
+/// A route keeps this far from each zombie of a crowd in view (a zombie follows from 35 but
+/// reaches 2: 6 is a few steps of notice).
+pub const CROWD_MOB_RADIUS: f64 = 6.0;
+/// Only zombies this near the bot are counted.
+pub const CROWD_SEEN_RANGE: f64 = 24.0;
+
+/// The positions of the zombies of a crowd in view of the bot: all of them when `CROWD_SEEN` or
+/// more stand within `CROWD_SEEN_RANGE`, none otherwise (so with fewer, every route is the plain
+/// one).
+pub fn crowd_seen(w: &World) -> Vec<[f64; 3]> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let near: Vec<[f64; 3]> = w
+        .entities
+        .values()
+        .filter(|e| !e.dead && CROWD_KINDS.contains(&e.kind))
+        .filter(|e| {
+            (0..3)
+                .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+                <= CROWD_SEEN_RANGE
+        })
+        .map(|e| e.pos)
+        .collect();
+    if near.len() >= CROWD_SEEN {
+        near
+    } else {
+        Vec::new()
+    }
+}

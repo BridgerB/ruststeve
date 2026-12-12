@@ -994,6 +994,9 @@ pub struct Plan {
     /// tick of the last blow there: walks keep clear, and targets near them are refused.
     #[serde(default)]
     pub crowd_cells: Vec<(Cell, u64)>,
+    /// When "crowd in view" may next be noted (#171, `shot::crowd_seen`).
+    #[serde(default)]
+    pub crowd_seen_noted_at: u64,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -1530,6 +1533,7 @@ impl Plan {
             shot_cells: Vec::new(),
             shot_seen: 0,
             crowd_cells: Vec::new(),
+            crowd_seen_noted_at: 0,
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -2749,6 +2753,23 @@ impl Plan {
                     .chain(self.crowd_cells.iter())
                     .map(|(c, _)| *c)
                     .collect();
+                let seen = shot::crowd_seen(w);
+                if !seen.is_empty() && tick >= self.crowd_seen_noted_at {
+                    self.crowd_seen_noted_at = tick + 600;
+                    self.note(
+                        tick,
+                        format!(
+                            "crowd in view: walks keep {} blocks from each of {} zombies",
+                            shot::CROWD_MOB_RADIUS,
+                            seen.len()
+                        ),
+                        format!(
+                            "{} or more zombies within {} blocks",
+                            shot::CROWD_SEEN,
+                            shot::CROWD_SEEN_RANGE
+                        ),
+                    );
+                }
                 if walk.more.shot != shot {
                     walk.more.shot = shot;
                 }
