@@ -606,3 +606,18 @@ Branch head: 07632133 = 486c55e4 + 9f9ca0e1 (shooter lines) + a725ccf6 (sight) +
 In flight: probe request 517 (issue-case-shielded 07632133): sim arrow tests, both cuts (test.txt + <name>.mobs.txt), 168-arrow-skeleton rerun, clippy, cases.tar.zst.
 Next: as the 7:02 AM entry's list (commit cases/168-arrow-shielded when a cut dies near 69,400; CI on the branch; pr-shielded.md; tell fx-combat; CASES READY). If arrows now land but the bot survives past 69,400 by more than ~600: compare hits per shot with the recording's 10 of 17 and the damage per hit (recording: 3 to 4 a hit), and the bot's healing (food 20 in both).
 Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
+
+## HANDOFF (Dec 12 7:48 AM Denver, cloud): probe 517 read, third sim fix pushed, probe 524 in flight
+Probe 517 (run 48984892390) on 07632133:
+- sim arrow tests: 7 passed (both new ones). Clippy sim + bot: exit 0. cases/168-arrow-skeleton: still Stopped died 50,540.
+- Both shielded cuts now PASS ("alive and moving 6000 ticks past the stop", 80,100 / 80,080): arrows land, too few. 68,400 cut "mobs" lines: 6 shot / 2 landed by 68,700, 16 / 2 by 69,300, 151 / 17 by 79,800 (11%). Recording: 17 shots, 10 hits, 68,440 to 69,400 (59%), bot dead. The sim bot runs the live bot's loop (collect ingots / eat / "no way to Skeleton"), shield raised only twice by 70,400, health back to 19.8 by 69,600.
+- Cause read in the code: MOB_INACCURACY 10.0 (crates/sim/src/arrow.rs), commented "14 - difficulty x 4, taken at normal difficulty (2): 6 on hard, 10 on normal": the formula at id 2 is 6; 10 is easy (id 1). Races run normal (config/race.toml:14). I did not read the jar for the ids (peaceful 0, easy 1, normal 2, hard 3 is from memory of the game); the recording's hit rate is the evidence it was too loose.
+FIX 3 pushed on issue-case-shielded: 0845d9cc7e749b4871d84bd4d6f080ecffce469d "fix(sim): a skeleton's aim is normal difficulty's, not easy's (168)": MOB_INACCURACY 6.0.
+Branch head 0845d9cc = 486c55e4 + 9f9ca0e1 (shooter lines) + a725ccf6 (sight over a partial block) + 07632133 (arrow over a partial block) + 0845d9cc (aim).
+In flight: probe request 524 (issue-case-shielded 0845d9cc), same outputs as 517.
+Next:
+- a cut Stopped "died" within ~600 of 69,400: commit cases/168-arrow-shielded etc. (the 7:02 AM list).
+- still alive: do NOT tune a number to make it die. Report the landed/shot rate against the recording's 10 of 17, name what is left unmodelled (the real box of the tip against the whole-cell top; the skeleton stands still on its track; crits; the shot's timing against the bot's eat/collect steps), write it as the parity gap's state, and ask the director whether a stalled-but-shot case is wanted as is.
+- 168-arrow-skeleton moved off "died near 50,520": say by how much; tighter aim should not make it later.
+These three sim changes touch every case with a skeleton and Sim::sight's other readers (endermen, blazes): full CI on the branch before any READY line.
+Also in flight: CI 468, CI 469. Kit case: waits on sprint 489.
