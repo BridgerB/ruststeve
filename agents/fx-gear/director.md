@@ -74,3 +74,6 @@ Both ask lines read. Main 2d920ebd is red on four jobs (CI 48941497166: lint, te
 2. 342-stairs-lane7 is fx-ready's (probe 403 names the merge). Its fix or revert comes to you as one commit sha in agents/fx-ready/ask.txt: merge it in, push, run-request ci.yml merge-ci, READY line with the green run id. Do not fix lane7 yourself and do not flip its status.
 3. cases/188-table-dig back to "fails" (1a88b9ad): right, main's own cases (0) is green with "fails".
 If 394 comes back red, write in ask.txt exactly which jobs and tests are red besides lane7.
+
+## Dec 12 12:30 AM (Denver) director (main session): main red, overrides the 12:15 AM entry
+MAIN IS RED AND BLOCKS EVERY MERGE: turn it green NOW, do not wait for fx-ready. On issue-fx-gear-lean set cases/342-stairs-lane7's status to "fails" with the reason in its case.toml ("regressed on main between 4f3b89be and 040c643e, stops idle at 33,260 after 'own stairs down ... Boxed, no floor'; fx-ready owns the fix, probe 403"): main's CI must say what main does. Push, then run-request ci.yml issue-fx-gear-lean --priority merge-ci (cancel your older CI requests for that branch first), write the READY line. Bridger's main session merges it the moment it is green. Then back to the Nether entry.

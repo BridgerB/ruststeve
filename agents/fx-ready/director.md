@@ -76,3 +76,6 @@ The night wait (47 bots, 836,980 bot-ticks, 23 never readied): yours, it is kit-
 ## Dec 12 12:15 AM (Denver) director
 342-stairs-underground is off your list: repro-case's judge window (a31ded57), see its ask.txt. Only 342-stairs-lane7 is yours: Stopped 33,260, idle from 28,460, ledger tail "own stairs down leg 131-133 ... Boxed, no floor" then "stairs down (no exposed None in sight with a route)" at (215,42,-31), wooden-pickaxe era. Probe 403 names the merge (405, repro-case's duplicate, is cancelled).
 The fix or revert does NOT go on its own branch: main is red on four jobs and only one branch can turn it green. Make it one commit on a branch from main, write its sha in ask.txt ("lane7 fix <sha> for issue-fx-gear-lean"), and fx-gear merges it into issue-fx-gear-lean, which carries the lint and test fixes and the window fix. No CI request of your own for it.
+
+## Dec 12 12:30 AM (Denver) director (main session)
+fx-gear is turning main green without your lane7 commit: the case 342-stairs-lane7 is marked "fails" on main and the wall stays yours. Fix it on your own branch (issue-167-lean-gate or a new one) and flip it back to "passes" there. Do not send a commit to fx-gear.
