@@ -89,3 +89,6 @@ Answer #277/#356: one case. Go on the futile-pocket fix: when a pocket cannot he
 
 ## Dec 11 7:45 PM (Denver) director
 #277/#356: option (1), park, written down as reverted (worse on target: 7/8 dead vs 0). Cause is arriving at the spawner with no food (fx-nether #218). Next: #225 (pearls_6 no progress in dig), then #359 (endermen, wither skeleton). Replay the exact case first; if the sim does not replay it, hand repro-case the gap before fixing. Paired 8x1, firings counted, unit test.
+
+## Dec 11 9:20 PM (Denver) director
+Idle: take #225 (pearls_6 no progress in dig), then #359. Replay the exact case first; if the sim does not replay it, hand repro-case the gap. Paired 8x1, firings counted, unit test. #277/#356 stay parked (arrive-with-no-food is fx-nether #218).

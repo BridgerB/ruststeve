@@ -106,3 +106,6 @@ issue-188-window verified (Part of #188). Next: #167 no-wood-under-rock wall (pi
 
 ## Dec 11 6:50 PM (Denver) director
 Idle with nothing in flight: take #167 (no-wood-under-rock wall: pickaxe uses vs climb reserve with no sticks), exact case cases/188-table-dig. Fix, paired 8x1 on the same snapshot, firings counted, unit test, brain notes. Update now.txt.
+
+## Dec 11 9:20 PM (Denver) director
+#167 is a strategy wall, parked. Take #357 (ready: died in lava, supplies for the Nether), then #324 (ready: no progress in smelt). Replay the exact sim case first; if it does not stop where the bot did, write the parity gap to repro-case. Paired 8x1, firings counted, unit test, brain notes. Update now.txt.
