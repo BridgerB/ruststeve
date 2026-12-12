@@ -1,0 +1,624 @@
+format_version = 1
+name = "168-arrow-skeleton"
+at = 49200
+event_index = 1408813
+world_ticks = 49177
+tick_seed = 12008003327590640085
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l03-b04.rsr"
+run = "48957518927"
+bot = "rs-l03-b04"
+commit = "e01fdeed3391ffd8f9f040a5611a640db2d9677e"
+seed = 1227728428001673579
+
+[start]
+dimension = "minecraft:overworld"
+pos = [158.55072683923555, 63.0, -43.49999999999999]
+yaw = 0.0
+pitch = 0.0
+health = 14.0
+food = 10
+held = 8
+stage = "iron_kit"
+day_time = 1339
+saturation = 0.0
+air = 300
+exhaustion = 2.3749988
+
+[[start.inventory]]
+slot = 9
+item = "cobblestone"
+count = 11
+
+[[start.inventory]]
+slot = 10
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 11
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 13
+item = "raw_iron"
+count = 10
+
+[[start.inventory]]
+slot = 14
+item = "white_terracotta"
+count = 2
+
+[[start.inventory]]
+slot = 15
+item = "orange_terracotta"
+count = 17
+
+[[start.inventory]]
+slot = 16
+item = "magma_block"
+count = 3
+
+[[start.inventory]]
+slot = 17
+item = "granite"
+count = 52
+
+[[start.inventory]]
+slot = 18
+item = "clay_ball"
+count = 64
+
+[[start.inventory]]
+slot = 19
+item = "gravel"
+count = 5
+
+[[start.inventory]]
+slot = 20
+item = "andesite"
+count = 42
+
+[[start.inventory]]
+slot = 21
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 22
+item = "dirt"
+count = 17
+
+[[start.inventory]]
+slot = 23
+item = "raw_copper"
+count = 22
+
+[[start.inventory]]
+slot = 24
+item = "iron_ingot"
+count = 3
+
+[[start.inventory]]
+slot = 27
+item = "clay_ball"
+count = 20
+
+[[start.inventory]]
+slot = 33
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 34
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 36
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 37
+item = "leaf_litter"
+count = 3
+
+[[start.inventory]]
+slot = 38
+item = "coarse_dirt"
+count = 1
+
+[[start.inventory]]
+slot = 39
+item = "terracotta"
+count = 33
+
+[[start.inventory]]
+slot = 40
+item = "ladder"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "cobblestone"
+count = 64
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "wooden_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "player"
+pos = [228.36336547178365, 79.753251953125, -29.33103399849273]
+
+[[start.entities]]
+kind = "player"
+pos = [240.29747739239485, 28.0, 20.497786643877557]
+
+[[start.entities]]
+kind = "player"
+pos = [79.50211747884529, 41.0, -120.70270870643141]
+
+[[start.entities]]
+kind = "chest_minecart"
+pos = [137.5, 23.0625, 14.5]
+
+[[start.entities]]
+kind = "player"
+pos = [186.48666075907008, 92.42, -21.58471967249094]
+
+[[start.entities]]
+kind = "player"
+pos = [119.50284388850419, 69.0, -79.50733534597227]
+
+[[start.entities]]
+kind = "player"
+pos = [110.68247749508065, 115.0, -112.50708994158545]
+
+[[start.entities]]
+kind = "item"
+pos = [131.03537211793426, 18.75, 47.31094157717154]
+
+[[start.entities]]
+kind = "armadillo"
+pos = [124.32723408270748, 119.0, -121.8210630451232]
+
+[[start.entities]]
+kind = "zombie"
+pos = [253.48746193221717, 85.0, -105.20808251444237]
+
+[[start.entities]]
+kind = "creeper"
+pos = [82.5, 31.0, 35.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [258.7367679532486, 51.0, -121.48890937848297]
+
+[[start.entities]]
+kind = "zombie"
+pos = [267.5, 46.0, -54.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [148.1455078125, 6.20654296875, 48.16796875]
+
+[[start.entities]]
+kind = "creeper"
+pos = [229.5, 53.0, -149.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [179.40000000596046, 4.0, -94.59999999403954]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [139.521484375, 19.318115234375, 39.125732421875]
+
+[[start.entities]]
+kind = "item"
+pos = [215.1686737488404, 26.0, 13.125]
+
+[[start.entities]]
+kind = "item"
+pos = [170.25000988350521, 46.0, -64.125]
+
+[[start.entities]]
+kind = "item"
+pos = [140.83901448859933, 19.750020253006348, 32.54709950530665]
+
+[[start.entities]]
+kind = "item"
+pos = [216.125, 25.0, 13.125]
+
+[[start.entities]]
+kind = "zombie"
+pos = [181.5, 66.0, -166.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [89.29996691178694, 40.10000002384186, -130.69999998807907]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [129.24951171875, 9.010009765625, 37.013427734375]
+
+[[start.entities]]
+kind = "item"
+pos = [171.125, 18.0, -61.125]
+
+[[start.entities]]
+kind = "item"
+pos = [162.875, 70.0, -64.37813478016236]
+
+[[start.entities]]
+kind = "enderman"
+pos = [99.49731430126627, 25.0, -0.2999833448371144]
+
+[[start.entities]]
+kind = "creeper"
+pos = [221.3919454030653, 53.0, -140.46992473166546]
+
+[[start.entities]]
+kind = "item"
+pos = [156.41696615783192, 77.0, -65.125]
+
+[[start.entities]]
+kind = "item"
+pos = [97.57992376614922, 28.0, -0.125]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [129.734375, 12.90625, 57.732177734375]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [131.407470703125, 13.092041015625, 59.80078125]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [133.97412109375, 12.793701171875, 55.855712890625]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [131.991455078125, 13.1640625, 59.666015625]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [148.775390625, 5.752685546875, 47.655517578125]
+
+[[start.entities]]
+kind = "creeper"
+pos = [136.5, 21.0, 56.5]
+
+[[start.entities]]
+kind = "item"
+pos = [176.19000041744965, 42.0, -82.875]
+
+[[start.entities]]
+kind = "squid"
+pos = [85.5, 56.0, 41.5]
+
+[[start.entities]]
+kind = "squid"
+pos = [79.5, 56.0, 37.5]
+
+[[start.entities]]
+kind = "squid"
+pos = [81.5, 56.0, 38.5]
+
+[[start.entities]]
+kind = "squid"
+pos = [85.5, 56.0, 39.5]
+
+[[start.entities]]
+kind = "item"
+pos = [121.41824998528148, 111.0, -62.65846866021099]
+
+[[start.entities]]
+kind = "item"
+pos = [121.50377587820931, 112.0, -63.16307997177594]
+
+[[start.entities]]
+kind = "item"
+pos = [121.25326356204084, 112.0, -63.21672082778853]
+
+[[start.entities]]
+kind = "item"
+pos = [121.44081272081974, 112.0, -62.95738653842164]
+
+[[start.entities]]
+kind = "item"
+pos = [117.50838403510426, 117.0, -123.875]
+
+[[start.entities]]
+kind = "cow"
+pos = [141.5, 109.0, -142.5]
+
+[[start.entities]]
+kind = "cow"
+pos = [140.5, 109.0, -142.5]
+
+[[start.entities]]
+kind = "chicken"
+pos = [213.5, 120.0, -33.5]
+
+[[start.entities]]
+kind = "chicken"
+pos = [212.16045404640343, 120.0, -33.5]
+
+[[start.entities]]
+kind = "chicken"
+pos = [215.5, 120.0, -30.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [142.37621875837445, 13.009765625, 16.804636733606458]
+
+[[start.entities]]
+kind = "item"
+pos = [121.4802309297583, 112.0, -63.090390412712786]
+
+[[start.entities]]
+kind = "creeper"
+pos = [61.5, 24.0, 0.5]
+
+[[start.entities]]
+kind = "pig"
+pos = [130.44999998807907, 116.0, -119.44999998807907]
+
+[[start.entities]]
+kind = "pig"
+pos = [126.2376249579325, 119.0, -123.76239370954902]
+
+[[start.entities]]
+kind = "sheep"
+pos = [106.48652880521355, 116.0, -136.75474620936635]
+
+[[start.entities]]
+kind = "sheep"
+pos = [107.21188725054763, 116.0, -137.3935016867199]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [95.40000000596046, 15.0, -37.32328117366091]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [92.71106155298936, 39.0, 3.4802284789428692]
+
+[[start.entities]]
+kind = "item"
+pos = [169.52674141925675, 113.0, -112.27956449590762]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [268.30000001192093, 118.0, -44.51648094193473]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [269.04307250208836, 118.0, -44.50848346052791]
+
+[[start.entities]]
+kind = "creeper"
+pos = [118.75831234019937, -25.0, -8.161686229617]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [182.05886556637233, 51.00000407909928, -24.51914429364499]
+
+[[start.entities]]
+kind = "item"
+pos = [219.87489300271162, 58.0, -35.8015892071395]
+
+[[start.entities]]
+kind = "sheep"
+pos = [228.1860593130771, 104.0, -128.80437324469054]
+
+[[start.entities]]
+kind = "pig"
+pos = [120.550048828125, 116.0, -117.62646484375]
+
+[[start.entities]]
+kind = "cow"
+pos = [117.44989277703056, 114.0, -109.67811499281834]
+
+[[start.entities]]
+kind = "pig"
+pos = [109.7421875, 116.0, -117.284423828125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [182.441162109375, 51.0, -25.1669921875]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [124.556640625, 58.03466796875, -42.9638671875]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [124.520751953125, 57.921875, -45.020751953125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [182.71728515625, 50.78662109375, -24.428466796875]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [183.52880859375, 48.940185546875, -24.538818359375]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [64.60508663034437, 38.0, -115.38133737509455]
+
+[[start.entities]]
+kind = "zombie"
+pos = [48.81748218637113, 36.0, -102.8174821863711]
+
+[[start.entities]]
+kind = "creeper"
+pos = [114.5, 9.0, -61.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [228.5, 52.0, -149.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [265.5310780987688, 7.0, -82.82730058336766]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [122.5, -20.0, -57.5]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [147.371826171875, 4.450439453125, 48.088623046875]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [148.8447265625, 4.563720703125, 48.069091796875]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [148.2431640625, 4.343994140625, 48.0693359375]
+
+[[start.entities]]
+kind = "item"
+pos = [241.82349566186048, 118.0, -72.03037448138447]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [132.223388671875, 61.998779296875, -54.497802734375]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [130.468017578125, 58.960205078125, -49.5771484375]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [130.910400390625, 56.1875, -50.738525390625]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [130.681640625, 56.3798828125, -51.454345703125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [131.7314453125, 55.99462890625, -51.8759765625]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [159.5, -36.0, 33.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [160.5, -36.0, 29.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [160.5, -36.0, 33.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [155.5, -36.0, 36.5]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [137.042724609375, 53.093505859375, -56.7685546875]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [184.366455078125, 51.959716796875, -25.366455078125]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [188.5, 51.659912109375, -24.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [172.2041015625, 12.0, -64.517578125]
+
+[[start.entities]]
+kind = "zombie"
+pos = [164.529541015625, 12.0, -64.51318359375]
+
+[[start.entities]]
+kind = "zombie"
+pos = [165.75927734375, 12.0, -64.48388671875]
+
+[[start.entities]]
+kind = "zombie"
+pos = [169.639404296875, 12.0, -63.88134765625]
+
+[[start.entities]]
+kind = "zombie"
+pos = [102.5, 70.0, -130.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [68.5, 35.0, -33.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [64.10205078125, 35.0, -31.10205078125]
+
+[[start.entities]]
+kind = "zombie"
+pos = [71.29694889008309, 36.0, -33.755126953125]
+
+[[start.entities]]
+kind = "zombie"
+pos = [65.685302734375, 35.0, -30.42041015625]
+
+[[start.entities]]
+kind = "creeper"
+pos = [176.5, -7.0, 44.5]
+
+[[start.entities]]
+kind = "tropical_fish"
+pos = [180.5, 54.195068359375, -24.5]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [95.467529296875, 16.21240234375, -34.55615234375]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [107.074951171875, 16.89453125, -27.55859375]
+
+[[start.entities]]
+kind = "axolotl"
+pos = [104.428466796875, 16.650390625, -24.31689453125]
+
+[[start.entities]]
+kind = "item"
+pos = [110.85946425360143, 115.38427734375, -112.87508738120846]
+
+[[start.entities]]
+kind = "item"
+pos = [228.47254660094202, 80.17362359130593, -28.72195163860985]
+
+[[start.entities]]
+kind = "item"
+pos = [157.54543928961735, 62.49989305903453, -43.47629935169839]
+
+[expect]
+issue = 168
+signature = "nether|death|death.attack.arrow skeleton"
+stop_tick = 50520
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
