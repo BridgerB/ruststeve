@@ -40,7 +40,8 @@ fn column() -> Column {
     Column { min_y: 0, sections }
 }
 
-fn table() -> Arc<make::Table> {
+/// The goal table as the race reads it: the active hunt on (pearls-hunt wall 6).
+fn table_active() -> Arc<make::Table> {
     let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../config/goals.toml"
@@ -48,6 +49,14 @@ fn table() -> Arc<make::Table> {
     .unwrap_or_default();
     let goals: make::Goals = toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
     Arc::new(make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")))
+}
+
+/// The goal table with the active hunt off: the burrow's rows, which these tests are of (the
+/// way home's top-up still hunts from the burrow).
+fn table() -> Arc<make::Table> {
+    let mut t = (*table_active()).clone();
+    t.pearls.active_hunt = false;
+    Arc::new(t)
 }
 
 fn floor_world(feet: [i32; 3]) -> World {
@@ -567,9 +576,12 @@ fn a_hunter_with_no_burrow_finds_a_site_and_builds_from_b() {
 
 #[test]
 fn the_rules_load_from_the_goal_table() {
-    let t = table();
+    let t = table_active();
     // The hunt point is the race's geography, not a default.
     let mut loaded = t.pearls.clone();
+    // fx-late (pearls-hunt wall 6): the race hunts actively; the default keeps the burrow.
+    assert!(loaded.active_hunt);
+    loaded.active_hunt = false;
     assert_eq!(loaded.hunt_point, Some([490, 5]));
     loaded.hunt_point = None;
     // gen-g4 (docs/problems/seeds.md wall 3): the race reads the seen point; the default keeps
@@ -921,4 +933,167 @@ fn the_move_distance_grows_with_the_moves_without_a_kill() {
     assert_eq!(pearls::move_dist(2, 24), 48);
     assert_eq!(pearls::move_dist(3, 24), 72);
     assert_eq!(pearls::move_dist(9, 24), 72);
+}
+
+// ---- The active hunt (fx-late, docs/problems/pearls-hunt.md wall 6): the perch. ----
+
+/// A hunting planner with no burrow and the active hunt on: an iron sword in hotbar slot 0 and
+/// a stack of cobblestone in slot 1, the slot held.
+fn stalker(w: &mut World, held: u8) -> Plan {
+    w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
+    w.inventory.slots.insert(37, (ItemKind::Cobblestone, 64));
+    w.held = held;
+    let mut p = Plan::with_table(Aim::Race, table_active());
+    p.ender.left = true;
+    p.ender.phase = plan::endermen::EnderPhase::Hunt;
+    p.base.over = true;
+    p.pearls.at_hunt_point = true;
+    p
+}
+
+fn stand(w: &mut World, pos: [f64; 3], on_ground: bool) {
+    w.body = Some(physics::Body {
+        pos,
+        on_ground,
+        ..physics::Body::default()
+    });
+    w.player.pos = Some(pos);
+}
+
+#[test]
+fn a_perch_spot_is_open_round_and_over_with_a_floor() {
+    let w = floor_world(B);
+    assert!(pearls::perch_spot(&w, B, 3));
+    // A block beside the pillar at the feet's level: an enderman on it would reach the top.
+    let mut w = floor_world(B);
+    set(&mut w, [B[0] + 1, B[1], B[2] + 1], BlockKind::Netherrack);
+    assert!(!pearls::perch_spot(&w, B, 3));
+    // A cap over the column: no room for the last jump.
+    let mut w = floor_world(B);
+    set(&mut w, [B[0], B[1] + 5, B[2]], BlockKind::WarpedWartBlock);
+    assert!(!pearls::perch_spot(&w, B, 3));
+    // No floor under the feet.
+    let mut w = floor_world(B);
+    set(&mut w, [B[0], B[1] - 1, B[2]], BlockKind::Air);
+    assert!(!pearls::perch_spot(&w, B, 3));
+}
+
+#[test]
+fn a_calm_enderman_in_line_gets_a_perch_pillared_up_and_a_provoke_from_its_top() {
+    let mut w = floor_world(B);
+    let at = Burrow::centre(B);
+    enderman(&mut w, 52, [at[0] + 20.0, at[1], at[2]], false);
+    let mut p = stalker(&mut w, 1);
+    w.ticks = 100;
+    w.session.server_ticks = 100;
+    p.step(&w);
+    p.take_acts();
+    let n = notes(&p);
+    let begun = format!("perch at {B:?}");
+    assert!(n.iter().any(|x| *x == begun), "{n:?}");
+    assert_eq!(p.pearls.perch, Some(B));
+    assert!(p.pearls.burrow.is_none(), "no burrow in the active hunt");
+    // The pillar: a jump from the ground, and at its top a block into the cell the feet left.
+    w.ticks = 101;
+    let c = p.step(&w);
+    p.take_acts();
+    assert!(c.jump, "{c:?} {:?}", notes(&p));
+    stand(&mut w, [at[0], at[1] + 1.1, at[2]], false);
+    w.ticks = 102;
+    p.step(&w);
+    let acts = p.take_acts();
+    assert!(
+        acts.contains(&Act::UseOn {
+            pos: BlockPos::new(B[0], B[1] - 1, B[2]),
+            face: 1
+        }),
+        "{acts:?}"
+    );
+    // On the top (three blocks under the feet): built, and the provoke by gaze from there.
+    for y in 0..3 {
+        set(&mut w, [B[0], B[1] + y, B[2]], BlockKind::Cobblestone);
+    }
+    let top = [at[0], at[1] + 3.0, at[2]];
+    stand(&mut w, top, true);
+    w.ticks = 140;
+    w.session.server_ticks = 140;
+    let c = p.step(&w);
+    let n = notes(&p);
+    let built = format!("perch built at {B:?}");
+    assert!(n.iter().any(|x| *x == built), "{n:?}");
+    assert!(n.iter().any(|x| x == "provoke enderman 52"), "{n:?}");
+    assert_eq!(p.pearls.provoking, Some(52));
+    #[allow(clippy::cast_possible_truncation)]
+    let stare = plan::look::stares(
+        &w,
+        [top[0], top[1] + physics::EYE_HEIGHT, top[2]],
+        c.yaw as f32,
+        c.pitch.unwrap_or(0.0),
+    );
+    assert_eq!(stare, Some(52));
+}
+
+#[test]
+fn an_angry_enderman_at_the_perchs_foot_is_struck_from_the_top_with_no_stare() {
+    let mut w = floor_world(B);
+    for y in 0..3 {
+        set(&mut w, [B[0], B[1] + y, B[2]], BlockKind::Cobblestone);
+    }
+    let at = Burrow::centre(B);
+    let top = [at[0], at[1] + 3.0, at[2]];
+    stand(&mut w, top, true);
+    // At the pillar's foot, one cell east.
+    enderman(&mut w, 60, [at[0] + 1.0, at[1], at[2]], true);
+    let mut p = stalker(&mut w, 0);
+    p.pearls.perch = Some(B);
+    p.pearls.perch_up = Some(90);
+    p.pearls.perch_seen = Some(90);
+    w.ticks = 100;
+    let c = p.step(&w);
+    let acts = p.take_acts();
+    assert_eq!(
+        acts,
+        vec![Act::Attack { entity: 60 }, Act::Swing],
+        "notes {:?}",
+        notes(&p)
+    );
+    assert!(!c.forward && !c.jump, "the bot stays on the perch: {c:?}");
+    #[allow(clippy::cast_possible_truncation)]
+    let stare = plan::look::stares(
+        &w,
+        [top[0], top[1] + physics::EYE_HEIGHT, top[2]],
+        c.yaw as f32,
+        c.pitch.unwrap_or(0.0),
+    );
+    assert_eq!(stare, None);
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|n| n == "fight enderman 60 from the perch")
+    );
+    assert_eq!(p.pearls.perch, Some(B), "the perch is kept");
+}
+
+#[test]
+fn a_perch_with_none_in_line_is_left_after_its_idle_ticks() {
+    let mut w = floor_world(B);
+    for y in 0..3 {
+        set(&mut w, [B[0], B[1] + y, B[2]], BlockKind::Cobblestone);
+    }
+    let at = Burrow::centre(B);
+    stand(&mut w, [at[0], at[1] + 3.0, at[2]], true);
+    let mut p = stalker(&mut w, 0);
+    p.pearls.perch = Some(B);
+    p.pearls.perch_up = Some(90);
+    p.pearls.perch_seen = Some(100);
+    w.ticks = 400;
+    let c = p.step(&w);
+    assert!(!c.forward, "waits: {c:?}");
+    assert_eq!(p.pearls.row, "perch-wait", "{:?}", notes(&p));
+    w.ticks = 100 + 600;
+    let c = p.step(&w);
+    let n = notes(&p);
+    assert!(n.iter().any(|x| x == "perch left: none in sight"), "{n:?}");
+    assert!(c.forward && !c.sneak, "a step off the top: {c:?}");
+    assert_eq!(p.pearls.perch_leaves, 1);
 }

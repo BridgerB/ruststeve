@@ -236,3 +236,90 @@ fn the_bot_in_m_is_hit_by_an_enderman_at_o() {
             > 0
     );
 }
+
+// ---- The perch (fx-late, docs/problems/pearls-hunt.md wall 6): a pillar 3 high on the cavern's
+// floor, the player on its top. The enderman's melee box is its own 2.9 high, grown sideways only.
+
+/// The cavern with a pillar of 3 at (0, 0), the player standing on it.
+fn perched() -> Sim {
+    let mut stage = Stage::new(2, FLOOR, FLOOR + 20);
+    stage
+        .fill((0, 0), (FEET, FEET + 2), (0, 0), data::BlockKind::Stone)
+        .spawn((0, FEET + 3, 0));
+    join(Sim::new(CONFIG, stage.build().unwrap()).seeded(7))
+}
+
+/// The distance from the player's eye to an enderman's box (0.6 wide, 2.9 high) at `at`.
+fn eye_to_box(sim: &Sim, at: [f64; 3]) -> f64 {
+    let eye = [sim.pos[0], sim.pos[1] + 1.62, sim.pos[2]];
+    let axis = |e: f64, lo: f64, hi: f64| (lo - e).max(0.0).max(e - hi);
+    let d = [
+        axis(eye[0], at[0] - 0.3, at[0] + 0.3),
+        axis(eye[1], at[1], at[1] + 2.9),
+        axis(eye[2], at[2] - 0.3, at[2] + 0.3),
+    ];
+    d.iter().map(|v| v * v).sum::<f64>().sqrt()
+}
+
+#[test]
+fn an_angry_enderman_comes_under_a_perch_three_up_and_never_reaches_the_bot() {
+    let mut sim = perched();
+    let id = sim.summon_enderman([10.5, FEET_Y, 0.5]);
+    anger(&mut sim, id);
+    // Looking down: no stare, so nothing freezes it.
+    look(&mut sim, 270.0, 90.0);
+    let mut in_reach = 0;
+    for _ in 1..=600u32 {
+        tick(&mut sim);
+        if eye_to_box(&sim, sim.survival.life.mobs[&id].pos) <= 3.0 {
+            in_reach += 1;
+        }
+    }
+    assert!((sim.pos[1] - (FEET_Y + 3.0)).abs() < 1e-6, "off the perch");
+    assert!((sim.health - 20.0).abs() < 1e-6, "hit: {}", sim.health);
+    assert!(sim.survival.life.hurt_by_mob.is_empty());
+    // It comes to the pillar's foot, inside the bot's 3.0 from the top.
+    assert!(
+        in_reach >= 300,
+        "in the bot's reach {in_reach} of 600 ticks, at {:?}",
+        sim.survival.life.mobs[&id].pos
+    );
+}
+
+#[test]
+fn strikes_from_a_perch_three_up_kill_it_with_no_hit_taken() {
+    let mut sim = perched();
+    sim.survival.give((ItemKind::IronSword, 1));
+    let id = sim.summon_enderman([6.5, FEET_Y, 0.5]);
+    anger(&mut sim, id);
+    look(&mut sim, 270.0, 90.0);
+    let mut hits = 0;
+    for t in 1..=3000u32 {
+        tick(&mut sim);
+        let Some(m) = sim.survival.life.mobs.get(&id).copied() else {
+            break;
+        };
+        if m.dead_at.is_some() {
+            break;
+        }
+        // A full charge (iron sword: 12.5 ticks) and its box within 3.0 of the eye.
+        if t % 14 == 0 && eye_to_box(&sim, m.pos) <= 3.0 {
+            let before = m.health;
+            send(&mut sim, C2s::Attack { entity: id });
+            if sim.survival.life.mobs[&id].health < before {
+                hits += 1;
+            }
+        }
+    }
+    assert!(
+        sim.survival
+            .life
+            .mobs
+            .get(&id)
+            .is_none_or(|m| m.dead_at.is_some()),
+        "alive after {hits} hits"
+    );
+    assert_eq!(hits, 7);
+    assert!((sim.health - 20.0).abs() < 1e-6, "hit: {}", sim.health);
+    assert!(sim.survival.life.hurt_by_mob.is_empty());
+}

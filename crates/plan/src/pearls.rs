@@ -95,6 +95,17 @@ pub struct PearlRules {
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
+    // >>> fx-late (pearls rate, docs/problems/pearls-hunt.md wall 6): the active hunt.
+    /// The hunt goes to the endermen (`stalk_task`) and fights from a perch (`row_perch`) in
+    /// place of the burrow; in `EnderPhase::Hunt` only.
+    pub active_hunt: bool,
+    /// Blocks the perch stands over the floor.
+    pub perch_height: i32,
+    /// A stalk's walk ends within this of its enderman.
+    pub stalk_range: f64,
+    /// A perch with no provoke candidate in sight this long is left.
+    pub perch_idle_ticks: u64,
+    // <<< fx-late
 }
 
 impl Default for PearlRules {
@@ -150,6 +161,10 @@ impl Default for PearlRules {
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
+            active_hunt: false,
+            perch_height: 3,
+            stalk_range: 16.0,
+            perch_idle_ticks: 600,
         }
     }
 }
@@ -425,6 +440,47 @@ const NOTE_EVERY: u64 = 600;
 /// its eye from B, far outside the stare's cone).
 pub const TORSO: f64 = 1.2;
 
+/// fx-late (the active hunt): a perch not stood on within this many ticks is given up.
+const PERCH_BUILD_TICKS: u64 = 200;
+/// Ticks between two clicks of the perch's pillar (a jump is some 12 ticks in the air).
+const PERCH_PLACE_EVERY: u64 = 3;
+/// Ticks between the walk's looks for a perch on the way to a stalked enderman.
+const STALK_LOOK_EVERY: u64 = 5;
+/// Walks begun to one enderman with no perch taken before it is skipped.
+const STALK_TRIES: u32 = 4;
+/// A pearl on the ground within this of the feet is walked to (the active hunt's collect).
+const STALK_COLLECT: f64 = 16.0;
+
+/// Whether a perch `h` high may stand on the floor cell `f` (the active hunt): a full floor, the
+/// column open for the body at the top and its last jump (`h + 2` over the feet), and every
+/// cell round it open from the feet's level to the top's head. An enderman's melee box is its own
+/// grown 0.83 sideways and not at all up (2.9 high), so it reaches no feet 3 over its own; one
+/// standing on a block beside the pillar would. A side with a full floor is the way down (a
+/// step off, a fall of `h`), and no drop or lava within 1.
+pub fn perch_spot(w: &World, f: [i32; 3], h: i32) -> bool {
+    let col = |c: [i32; 3]| {
+        w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+            .and_then(data::generated::shapes::collision)
+    };
+    let open = |c: [i32; 3]| col(c) == Some(data::types::Collision::Empty);
+    let full = |c: [i32; 3]| col(c) == Some(data::types::Collision::Full);
+    if !full([f[0], f[1] - 1, f[2]]) || !(0..=h + 2).all(|y| open([f[0], f[1] + y, f[2]])) {
+        return false;
+    }
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            if (dx != 0 || dz != 0) && !(0..=h + 1).all(|y| open([f[0] + dx, f[1] + y, f[2] + dz]))
+            {
+                return false;
+            }
+        }
+    }
+    [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .iter()
+        .any(|d| full([f[0] + d[0], f[1] - 1, f[2] + d[1]]))
+        && !ledge(w, (f[0], f[1], f[2]), 1)
+}
+
 /// The fight in hand.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Fight {
@@ -667,6 +723,39 @@ pub struct PearlState {
     pub noted: BTreeMap<String, u64>,
     #[serde(default)]
     pub weapon_short_noted: bool,
+    // >>> fx-late (pearls rate): the active hunt.
+    /// The perch in hand: the floor cell its pillar stands on (going up, or stood on).
+    #[serde(default)]
+    pub perch: Option<[i32; 3]>,
+    /// When the perch in hand was begun, and when its top was reached.
+    #[serde(default)]
+    pub perch_at: u64,
+    #[serde(default)]
+    pub perch_up: Option<u64>,
+    /// The last tick a provoke candidate or an angry enderman was seen from the perch.
+    #[serde(default)]
+    pub perch_seen: Option<u64>,
+    /// The perch is being left (a step off its top).
+    #[serde(default)]
+    pub perch_leave: bool,
+    /// Perches begun, their blocks placed, perches left idle, and enderman hits taken on one.
+    #[serde(default)]
+    pub perches: u32,
+    #[serde(default)]
+    pub perch_blocks: u32,
+    #[serde(default)]
+    pub perch_leaves: u32,
+    #[serde(default)]
+    pub perch_hits: u32,
+    /// The enderman a stalk's walk in hand goes to, walks begun in the run, and the walks begun
+    /// to the last one stalked.
+    #[serde(default)]
+    pub stalk: Option<i32>,
+    #[serde(default)]
+    pub stalks: u32,
+    #[serde(default)]
+    pub stalk_last: Option<(i32, u32)>,
+    // <<< fx-late
     /// The provoke row's target this tick: the one look `keep_look` lets stare.
     #[serde(skip)]
     pub provoking: Option<u32>,
@@ -1179,6 +1268,15 @@ impl Plan {
         }
         let angry = angry_endermen(w);
         let inside = self.in_burrow(w);
+        // fx-late (pearls rate): the active hunt's perch in hand answers first (built, provoked
+        // and fought from); off its column it is dropped and the rows below answer.
+        let active = r.active_hunt && self.ender.phase == endermen::EnderPhase::Hunt;
+        if active
+            && let Some(p) = self.pearls.perch
+            && let Some(c) = self.row_perch(w, tick, &r, p, feet, &angry)
+        {
+            return Some(c);
+        }
         if let Some(b) = self.pearls.burrow.filter(|_| inside) {
             // 2. breach.
             let hurt = w
@@ -1364,6 +1462,19 @@ impl Plan {
             && let Some(c) = self.out_of_hole(w, tick, feet)
         {
             return Some(c);
+        }
+        // fx-late (pearls rate): on a stalk's walk, the perch is taken where the walk first has a
+        // calm enderman in line from a perch's top (the walk is cut there).
+        if active
+            && self.pearls.stalk.is_some()
+            && !matches!(self.task, Task::Idle)
+            && angry.is_empty()
+            && body.on_ground
+            && tick.is_multiple_of(STALK_LOOK_EVERY)
+            && self.perch_here(w, tick, &r, feet)
+        {
+            self.cut_task(tick, "perch");
+            return Some(Controls::default());
         }
         // Rows 6 and 7 that are tasks (the base, a walk to B, a dig to reopen the mouth).
         if !matches!(self.task, Task::Idle) {
@@ -2633,6 +2744,703 @@ impl Plan {
         n
     }
 
+    // >>> fx-late (pearls rate, docs/problems/pearls-hunt.md wall 6): the active hunt.
+
+    /// A perch begun where the feet stand: filler for it held, no angry enderman present, the
+    /// spot fit (`perch_spot`), and from its top a calm ticking enderman in line within the
+    /// provoke range that is not skipped. Noted and counted.
+    fn perch_here(&mut self, w: &World, tick: u64, r: &PearlRules, feet: [i32; 3]) -> bool {
+        let h = r.perch_height.max(1);
+        if burrow_filler(w) < h
+            || endermen::endermen(w)
+                .iter()
+                .any(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
+        {
+            return false;
+        }
+        let mut cells = path::Cells::new(w);
+        if !cells.standable((feet[0], feet[1], feet[2])) || !perch_spot(w, feet, h) {
+            return false;
+        }
+        let top = [feet[0], feet[1] + h, feet[2]];
+        let cand = {
+            let tries = &self.pearls.tries;
+            provoke_candidates(w, eye_in(top), r).into_iter().find(|s| {
+                !tries
+                    .iter()
+                    .any(|(i, _, until)| *i == s.id && tick < *until)
+            })
+        };
+        let Some(s) = cand else {
+            return false;
+        };
+        self.pearls.perch = Some(feet);
+        self.pearls.perch_at = tick;
+        self.pearls.perch_up = None;
+        self.pearls.perch_seen = Some(tick);
+        self.pearls.perch_leave = false;
+        self.pearls.perches += 1;
+        self.pearls.stalk = None;
+        self.pearls.stalk_last = None;
+        self.note(
+            tick,
+            format!("perch at {feet:?}"),
+            format!(
+                "enderman {} calm and ticking {:.1} off, in line from {h} up; perch {} of the run, {} burrow blocks held",
+                s.id,
+                s.dist,
+                self.pearls.perches,
+                burrow_filler(w)
+            ),
+        );
+        true
+    }
+
+    /// The perch in hand dropped, saying why.
+    fn perch_drop(&mut self, tick: u64, p: [i32; 3], why: &str) {
+        self.pearls.perch = None;
+        self.pearls.perch_up = None;
+        self.pearls.perch_leave = false;
+        self.pearls.provoke = None;
+        self.pearls.provoke_from = None;
+        self.note(
+            tick,
+            format!("perch at {p:?} over"),
+            format!(
+                "{why}; {} perches, {} kills, {} pearls in the run",
+                self.pearls.perches, self.pearls.kills, self.pearls.pearls_seen
+            ),
+        );
+    }
+
+    /// The active hunt's rows at a perch in hand: the pillar up (a jump, a burrow block under
+    /// the feet at its top, `perch_height` times), then from the top: the fight with an angry
+    /// enderman (never a stare), a step off for a pearl on the ground, the provoke by gaze, the
+    /// wait with the yaw sweeping; left after `perch_idle_ticks` with none in sight. `None` once
+    /// the feet are off its column (the perch dropped).
+    fn row_perch(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        p: [i32; 3],
+        feet: [i32; 3],
+        angry: &[Sighting],
+    ) -> Option<Controls> {
+        let body = w.body?;
+        let pos = body.pos;
+        let h = r.perch_height.max(1);
+        let top = [p[0], p[1] + h, p[2]];
+        let on_column = feet[0] == p[0] && feet[2] == p[2] && (p[1]..=top[1]).contains(&feet[1]);
+        if !on_column {
+            self.perch_drop(tick, p, &format!("the feet at {feet:?}, off its column"));
+            return None;
+        }
+        self.cut_task(tick, "perch");
+        let on_top = body.on_ground && feet == top;
+        if !on_top {
+            if self.pearls.perch_leave {
+                return Some(Self::perch_off(w, pos, p, top));
+            }
+            if tick.saturating_sub(self.pearls.perch_at) > PERCH_BUILD_TICKS {
+                self.perch_drop(
+                    tick,
+                    p,
+                    &format!("not stood on in {PERCH_BUILD_TICKS} ticks"),
+                );
+                return None;
+            }
+            self.row(tick, "perch-build", || format!("a pillar of {h} at {p:?}"));
+            if body.on_ground {
+                let (c, there) = step_to(pos, feet);
+                if !there {
+                    return Some(c);
+                }
+            }
+            return Some(self.pillar_step(w, tick, p, top));
+        }
+        if self.pearls.perch_up.is_none() {
+            self.pearls.perch_up = Some(tick);
+            self.pearls.perch_seen = Some(tick);
+            self.note(
+                tick,
+                format!("perch built at {p:?}"),
+                format!(
+                    "{h} up in {} ticks; {} perch blocks in the run, {} burrow blocks held",
+                    tick.saturating_sub(self.pearls.perch_at),
+                    self.pearls.perch_blocks,
+                    burrow_filler(w)
+                ),
+            );
+        }
+        // A hit by an enderman on the perch: counted (the perch's promise is none).
+        let hurt = w
+            .hits
+            .iter()
+            .filter(|x| x.cause == Some(EntityKind::Enderman) && x.at_tick > self.pearls.hit_seen)
+            .map(|x| x.at_tick)
+            .max();
+        if let Some(at) = hurt {
+            self.pearls.hit_seen = at;
+            self.pearls.perch_hits += 1;
+            self.note(
+                tick,
+                "perch: hurt by an enderman".to_owned(),
+                format!(
+                    "on the perch at {p:?}, health {:?}; {} hits on a perch in the run",
+                    w.player.health, self.pearls.perch_hits
+                ),
+            );
+        }
+        if !angry.is_empty() {
+            self.pearls.perch_leave = false;
+            self.pearls.perch_seen = Some(tick);
+            return Some(self.perch_fight(w, tick, r, p, angry));
+        }
+        self.pearls.fight = None;
+        if self.pearls.perch_leave {
+            return Some(Self::perch_off(w, pos, p, top));
+        }
+        let far_angry = endermen::endermen(w)
+            .into_iter()
+            .find(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id));
+        // A pearl on the ground near, none angry: a step off; the stalk's task walks to it.
+        if far_angry.is_none()
+            && free_slots(w) > 0
+            && let Some(id) = self.pearl_near(w, pos, r.collect_range + 2.0)
+        {
+            self.pearls.perch_leave = true;
+            self.note(
+                tick,
+                format!("perch left: pearl {id} on the ground"),
+                format!("none angry; {} free slots", free_slots(w)),
+            );
+            return Some(Self::perch_off(w, pos, p, top));
+        }
+        if far_angry.is_none()
+            && let Some(c) = self.perch_provoke(w, tick, r, top)
+        {
+            return Some(c);
+        }
+        let seen = self.pearls.perch_seen.unwrap_or(tick);
+        if tick.saturating_sub(seen) >= r.perch_idle_ticks {
+            self.pearls.perch_leave = true;
+            self.pearls.perch_leaves += 1;
+            self.note(
+                tick,
+                "perch left: none in sight".to_owned(),
+                format!(
+                    "no provoke candidate for {} ticks from {top:?}; {} perches left so in the run; angry far off: {}",
+                    r.perch_idle_ticks,
+                    self.pearls.perch_leaves,
+                    far_angry.map_or("none".to_owned(), |s| format!("{} at {:.1}", s.id, s.dist))
+                ),
+            );
+            return Some(Self::perch_off(w, pos, p, top));
+        }
+        self.row(tick, "perch-wait", || {
+            format!("on the perch at {top:?}; no calm ticking enderman in line")
+        });
+        #[allow(clippy::cast_precision_loss)]
+        let turn = (tick % SWEEP_TICKS) as f64 / SWEEP_TICKS as f64 * 360.0;
+        Some(look(turn, 0.0))
+    }
+
+    /// The step off a perch's top: a run, eyes down, to the side with a full floor (a fall of
+    /// the perch's height).
+    fn perch_off(w: &World, pos: [f64; 3], p: [i32; 3], top: [i32; 3]) -> Controls {
+        let full = |c: [i32; 3]| {
+            w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+                .and_then(data::generated::shapes::collision)
+                == Some(data::types::Collision::Full)
+        };
+        let side = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+            .into_iter()
+            .find(|d| full([p[0] + d[0], p[1] - 1, p[2] + d[1]]))
+            .unwrap_or([1, 0]);
+        Controls {
+            pitch: Some(EYES_DOWN),
+            ..run_to(pos, [top[0] + side[0], top[1], top[2] + side[1]])
+        }
+    }
+
+    /// A pearl item on the ground within `range` of `pos` on the plane that no collect gave up:
+    /// the nearest's id.
+    fn pearl_near(&self, w: &World, pos: [f64; 3], range: f64) -> Option<i32> {
+        w.entities
+            .iter()
+            .filter(|(id, e)| {
+                e.item().is_some_and(|(k, _)| k == ItemKind::EnderPearl)
+                    && !self.pearls.collect_refused.contains(id)
+                    && flat(e.pos, pos) <= range
+            })
+            .min_by(|a, b| {
+                flat(a.1.pos, pos)
+                    .total_cmp(&flat(b.1.pos, pos))
+                    .then(a.0.cmp(b.0))
+            })
+            .map(|(id, _)| *id)
+    }
+
+    /// One tick of the perch's pillar: the burrow block in hand, a jump from the ground, and in
+    /// the air a block into the cell the feet left (clicking the top of the one under it).
+    fn pillar_step(&mut self, w: &World, tick: u64, p: [i32; 3], top: [i32; 3]) -> Controls {
+        let down = look(w.player.yaw.into(), EYES_DOWN);
+        let Some(body) = w.body else {
+            return down;
+        };
+        let Some(item) = BURROW_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| craft::count(w, *k) > 0)
+        else {
+            self.perch_drop(tick, p, "no burrow block held");
+            return down;
+        };
+        if w.window.is_some() || w.click.is_some() {
+            return down;
+        }
+        match hold::toward(w, item) {
+            hold::Hold::Held => {}
+            hold::Hold::Act(a) => {
+                if self.acts.is_empty() {
+                    self.acts.push(a);
+                }
+                return down;
+            }
+            hold::Hold::Wait => return down,
+            hold::Hold::Missing => {
+                self.perch_drop(tick, p, "no burrow block held");
+                return down;
+            }
+        }
+        let col = |c: [i32; 3]| {
+            w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+                .and_then(data::generated::shapes::collision)
+        };
+        let fill = [p[0], path::feet_cell(body.pos).1 - 1, p[2]];
+        let under = [fill[0], fill[1] - 1, fill[2]];
+        if !body.on_ground
+            && (p[1]..top[1]).contains(&fill[1])
+            && col(fill) == Some(data::types::Collision::Empty)
+            && col(under) == Some(data::types::Collision::Full)
+            && self.acts.is_empty()
+            && tick >= self.pearls.place_at
+        {
+            self.pearls.place_at = tick + PERCH_PLACE_EVERY;
+            self.pearls.blocks += 1;
+            self.pearls.perch_blocks += 1;
+            if !self.pearls.placed.contains(&fill) {
+                self.pearls.placed.push(fill);
+            }
+            self.acts.push(world::Act::UseOn {
+                pos: world::BlockPos::new(under[0], under[1], under[2]),
+                face: 1,
+            });
+        }
+        Controls {
+            jump: body.on_ground,
+            pitch: Some(EYES_DOWN),
+            yaw: w.player.yaw.into(),
+            ..Controls::default()
+        }
+    }
+
+    /// The provoke from a perch's top: a calm ticking enderman in line from the eye, within the
+    /// provoke range and not skipped: its eye until the creepy flag, at most `provoke_ticks`
+    /// server ticks (the fight's row takes it from there). `None` with none.
+    fn perch_provoke(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        top: [i32; 3],
+    ) -> Option<Controls> {
+        let server = w.session.server_ticks;
+        let pos = w.body?.pos;
+        let eye = [pos[0], pos[1] + physics::EYE_HEIGHT, pos[2]];
+        if let Some((id, at)) = self.pearls.provoke {
+            let seen = w
+                .entities
+                .get(&id)
+                .is_some_and(|e| !e.dead && look::clear(w, eye, eye_of(e.pos)));
+            if server.saturating_sub(at) > r.provoke_ticks || !seen {
+                self.pearls.provoke = None;
+                self.pearls.provoke_from = None;
+                let far = self.pearls.provoke_band.take() == Some(2);
+                let t = self.provoke_try(id, tick, r, far);
+                self.note(
+                    tick,
+                    format!("provoke enderman {id}: no anger"),
+                    format!(
+                        "{} server ticks from the perch, in sight {seen}; try {t} of {}",
+                        server.saturating_sub(at),
+                        r.provoke_tries
+                    ),
+                );
+            } else if let Some(e) = w.entities.get(&id) {
+                let (yaw, pitch) = look_at(eye, eye_of(e.pos));
+                self.pearls.provoking = u32::try_from(id).ok();
+                self.pearls.perch_seen = Some(tick);
+                return Some(look(yaw, pitch));
+            }
+        }
+        let cand = {
+            let tries = &self.pearls.tries;
+            provoke_candidates(w, eye, r).into_iter().find(|s| {
+                !tries
+                    .iter()
+                    .any(|(i, _, until)| *i == s.id && tick < *until)
+            })
+        }?;
+        self.pearls.perch_seen = Some(tick);
+        self.row(tick, "provoke", || {
+            format!(
+                "enderman {} calm and ticking {:.1} off, from the perch",
+                cand.id, cand.dist
+            )
+        });
+        self.pearls.provoke = Some((cand.id, server));
+        self.pearls.provoke_from = Some(top);
+        self.pearls.provoke_band = Some(band(cand.dist));
+        self.pearls.band_provokes[band(cand.dist)] += 1;
+        self.pearls.provokes += 1;
+        if !self.pearls.provoked.contains(&cand.id) {
+            self.pearls.provoked.push(cand.id);
+        }
+        self.note(
+            tick,
+            format!("provoke enderman {}", cand.id),
+            format!(
+                "from the perch at {top:?}, {:.1} off, ticking; up to {} server ticks",
+                cand.dist, r.provoke_ticks
+            ),
+        );
+        let (yaw, pitch) = look_at(eye, eye_of(cand.pos));
+        self.pearls.provoking = u32::try_from(cand.id).ok();
+        Some(look(yaw, pitch))
+    }
+
+    /// The fight from a perch's top: a full charge on a target whose box is in reach of the eye
+    /// (attack then swing), aimed at its torso or, where that look would be a stare (it stands
+    /// right under the eye), at its feet; else eyes down. The server asks no line for a blow,
+    /// only the reach. A target out of reach `parked_ticks` and a fight over `fight_cap` are
+    /// noted and held for on the perch (it cannot come up).
+    fn perch_fight(
+        &mut self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        p: [i32; 3],
+        angry: &[Sighting],
+    ) -> Controls {
+        let down = look(w.player.yaw.into(), EYES_DOWN);
+        let Some(pos) = w.body.map(|x| x.pos) else {
+            return down;
+        };
+        self.pearls.back_since = None;
+        self.pearls.provoke = None;
+        self.pearls.provoke_from = None;
+        let target = self
+            .pearls
+            .fight
+            .as_ref()
+            .map(|f| f.id)
+            .filter(|id| angry.iter().any(|s| s.id == *id))
+            .or_else(|| angry.first().map(|s| s.id));
+        let Some(s) = target.and_then(|id| angry.iter().find(|s| s.id == id).copied()) else {
+            return down;
+        };
+        let id = s.id;
+        if self.pearls.fight.as_ref().is_none_or(|f| f.id != id) {
+            self.pearls.fight = Some(Fight {
+                id,
+                since: tick,
+                last_fall: tick,
+                last_health: w.entities.get(&id).and_then(world::Entity::health),
+                weapon_before: weapon_uses(w),
+                ..Fight::default()
+            });
+            self.note(
+                tick,
+                format!("fight enderman {id} from the perch"),
+                format!(
+                    "at {p:?}; {:.1} off, ticking {}; {} angry; health {:?}; weapon uses {}",
+                    s.dist,
+                    s.ticking,
+                    angry.len(),
+                    w.player.health,
+                    weapon_uses(w)
+                ),
+            );
+        }
+        let since = self.pearls.fight.as_ref().map_or(tick, |f| f.since);
+        if tick.saturating_sub(since) > r.fight_cap {
+            self.pearl_note(
+                tick,
+                "perch cap",
+                format!("perch fight over the cap: enderman {id}"),
+                format!(
+                    "{} ticks, {:.1} off; held for on the perch",
+                    tick.saturating_sub(since),
+                    s.dist
+                ),
+            );
+        }
+        if let Some(slot) = weapon_slot(w, r.weapon_min_uses)
+            && let Some(a) = hold_slot(w, slot)
+        {
+            if self.acts.is_empty() {
+                self.acts.push(a);
+                self.pearls.last_swing = Some(tick);
+            }
+            return down;
+        }
+        let eye = [pos[0], pos[1] + physics::EYE_HEIGHT, pos[2]];
+        let reach = defend::box_distance_of(eye, s.pos, EntityKind::Enderman);
+        if reach > defend::STRIKE_REACH {
+            self.row(tick, "perch-hold", || {
+                format!("enderman {id} angry, {:.1} off, out of reach", s.dist)
+            });
+            let f = self.pearls.fight.get_or_insert_with(Fight::default);
+            let out = *f.out_since.get_or_insert(tick);
+            if tick.saturating_sub(out) >= r.parked_ticks {
+                f.out_since = Some(tick);
+                self.note(
+                    tick,
+                    format!("enderman {id} out of the perch's reach"),
+                    format!(
+                        "{} ticks; it at ({:.1}, {:.1}, {:.1}), eye to box {reach:.2}; {} angry",
+                        r.parked_ticks,
+                        s.pos[0],
+                        s.pos[1],
+                        s.pos[2],
+                        angry.len()
+                    ),
+                );
+            }
+            return down;
+        }
+        if let Some(f) = self.pearls.fight.as_mut() {
+            if f.out_since.take().is_some() {
+                f.last_fall = tick;
+            }
+            if tick.saturating_sub(f.last_fall) >= r.fall_window && !f.fall_noted {
+                f.fall_noted = true;
+                let (falls, swings) = (f.falls, f.swings);
+                self.note(
+                    tick,
+                    format!("fight: no health fall on enderman {id}"),
+                    format!(
+                        "{} ticks in reach from the perch with no fall; {falls} hits, {swings} swings",
+                        r.fall_window
+                    ),
+                );
+            }
+        }
+        // The aim: the torso, else the feet; never a look that stares.
+        let aims = [torso_of(s.pos), [s.pos[0], s.pos[1] + 0.1, s.pos[2]]];
+        #[allow(clippy::cast_possible_truncation)]
+        let aim = aims
+            .iter()
+            .map(|a| look_at(eye, *a))
+            .find(|(yaw, pitch)| look::stares(w, eye, *yaw as f32, *pitch).is_none());
+        let Some((yaw, pitch)) = aim else {
+            self.pearl_note(
+                tick,
+                "perch aim",
+                format!("perch: no aim at enderman {id} without a stare"),
+                format!("it {:.1} off; eyes down", s.dist),
+            );
+            return down;
+        };
+        let Some(slot) = weapon_slot(w, r.weapon_min_uses) else {
+            if !self.pearls.weapon_short_noted {
+                self.pearls.weapon_short_noted = true;
+                self.note(
+                    tick,
+                    "no weapon over its minimum".to_owned(),
+                    format!(
+                        "no weapon with more than {} uses: held for on the perch",
+                        r.weapon_min_uses
+                    ),
+                );
+            }
+            return down;
+        };
+        if let Some(a) = hold_slot(w, slot) {
+            if self.acts.is_empty() {
+                self.acts.push(a);
+            }
+            return look(yaw, pitch);
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let ready = (crate::hunt::swing_ticks(w) * crate::dig::slowdown(w)).ceil() as u64 + 1;
+        let charged = self
+            .pearls
+            .last_swing
+            .is_none_or(|t| tick.saturating_sub(t) >= ready);
+        if charged && self.acts.is_empty() && w.click.is_none() {
+            self.row(tick, "strike", String::new);
+            self.pearls.last_swing = Some(tick);
+            self.pearls.swings += 1;
+            self.swings_sent += 1;
+            if let Some(f) = self.pearls.fight.as_mut() {
+                f.swings += 1;
+            }
+            self.acts.push(world::Act::Attack { entity: id });
+            self.acts.push(world::Act::Swing);
+        } else {
+            self.row(tick, "hold", || {
+                format!("enderman {id} angry, {:.1} off, in reach", s.dist)
+            });
+        }
+        look(yaw, pitch)
+    }
+
+    /// The active hunt's task with none in hand and no perch: a walk to a pearl on the ground
+    /// (once a pearl); a perch where the feet stand when a calm enderman is in line from its
+    /// top (`Task::Idle`: the perch's row acts next tick); else a walk toward the nearest calm
+    /// enderman known that is not skipped, to within `stalk_range` (nearer when it is already
+    /// that near with no line), `STALK_TRIES` walks an enderman; with none known, on over the
+    /// forest floor toward where endermen were seen.
+    fn stalk_task(&mut self, w: &World, tick: u64, r: &PearlRules, feet: [i32; 3]) -> Option<Task> {
+        let body = w.body?;
+        if free_slots(w) > 0
+            && let Some(id) = self.pearl_near(w, body.pos, STALK_COLLECT)
+            && let Some(at) = w.entities.get(&id).map(|e| e.pos)
+        {
+            // One walk a pearl: it is refused from here on whatever the walk does.
+            self.pearls.collect_refused.push(id);
+            let c = path::feet_cell(at);
+            let mut walk = Walk::new(c, Goal::Near { pos: c, range: 1.5 }, Arrive::Goal, tick);
+            if walk.route_now(w, tick) {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("collect pearl {id}"),
+                    format!(
+                        "a walk to it at {c:?}, {:.1} off; {} free slots",
+                        flat(at, body.pos),
+                        free_slots(w)
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+            self.note(
+                tick,
+                format!("collect pearl {id} given up"),
+                format!("no route to {c:?}; it stays"),
+            );
+        }
+        if self.perch_here(w, tick, r, feet) {
+            return Some(Task::Idle);
+        }
+        let all = endermen::endermen(w);
+        let target = {
+            let tries = &self.pearls.tries;
+            let open = |s: &&Sighting| {
+                !creepy(w, s.id)
+                    && !tries
+                        .iter()
+                        .any(|(i, _, until)| *i == s.id && tick < *until)
+            };
+            all.iter()
+                .filter(open)
+                .find(|s| s.ticking && s.dist <= endermen::APPROACH_FROM)
+                .or_else(|| {
+                    all.iter()
+                        .filter(open)
+                        .find(|s| s.dist <= endermen::SIGHTING_RANGE)
+                })
+                .copied()
+        };
+        let Some(s) = target else {
+            if self.pearls.site_at.is_some_and(|t| tick < t + r.site_every) {
+                return None;
+            }
+            self.pearls.site_at = Some(tick);
+            self.pearl_note(
+                tick,
+                "stalk none",
+                "stalk: no enderman known".to_owned(),
+                format!(
+                    "{} in sight, all angry or skipped; on over the forest floor; {} kills, {} pearls",
+                    all.len(),
+                    self.pearls.kills,
+                    self.pearls.pearls_seen
+                ),
+            );
+            if let Some(t) = self.walk_to_forest_floor(w, tick, feet, r) {
+                return Some(t);
+            }
+            return self.explore_walk(w, tick, "no enderman known to stalk");
+        };
+        let n = match self.pearls.stalk_last {
+            Some((id, n)) if id == s.id => n + 1,
+            Some(_) | None => 1,
+        };
+        self.pearls.stalk_last = Some((s.id, n));
+        // Too near to walk nearer with still no line from a perch here, or walked to too often:
+        // skipped a while.
+        if n > STALK_TRIES || s.dist <= r.provoke_min + 3.0 {
+            self.pearls
+                .tries
+                .push((s.id, 0, tick + r.provoke_skip_ticks));
+            self.pearls.stalk_last = None;
+            self.note(
+                tick,
+                format!("enderman {} skipped", s.id),
+                format!(
+                    "stalked {} times to {:.1} off with no perch in line; skipped {} ticks",
+                    n - 1,
+                    s.dist,
+                    r.provoke_skip_ticks
+                ),
+            );
+            return None;
+        }
+        let range = if s.dist > r.stalk_range + 4.0 {
+            r.stalk_range
+        } else {
+            (s.dist * 0.5).max(r.provoke_min + 2.0)
+        };
+        let c = path::feet_cell(s.pos);
+        let goal = Goal::Near { pos: c, range };
+        let mut walk = Walk::new(c, goal, Arrive::Goal, tick);
+        if !walk.route_now(w, tick) {
+            walk = Walk::far_to(c, goal, tick);
+            if !walk.route_now(w, tick) {
+                self.pearls
+                    .tries
+                    .push((s.id, 0, tick + r.provoke_skip_ticks));
+                self.pearls.stalk_last = None;
+                self.note(
+                    tick,
+                    format!("enderman {} skipped", s.id),
+                    format!(
+                        "no route toward it at {c:?}, {:.1} off; skipped {} ticks",
+                        s.dist, r.provoke_skip_ticks
+                    ),
+                );
+                return None;
+            }
+        }
+        self.pearls.stalk = Some(s.id);
+        self.pearls.stalks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("stalk enderman {}", s.id),
+            format!(
+                "{:.1} off at {c:?}, ticking {}; a walk to within {range:.0}, walk {n} of {STALK_TRIES} to it; stalk {} of the run",
+                s.dist, s.ticking, self.pearls.stalks
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+    // <<< fx-late
+
     /// The burrow moved: no kill in `kill_window`, or no calm enderman in `burrow_idle_ticks`.
     /// Two moves without a kill end the hunt (the mouth sealed, held in B).
     fn move_burrow(&mut self, tick: u64, r: &PearlRules, b: Burrow, idle: u64, calm: bool) {
@@ -3213,6 +4021,8 @@ impl Plan {
     /// begin (the standing rows act).
     pub fn pearls_task(&mut self, w: &World, tick: u64) -> Option<Task> {
         let body = w.body?;
+        // fx-late: a stalk's walk is over once a task is asked for again.
+        self.pearls.stalk = None;
         // Off a ledge first, before the base or any wait, with no burrow built: a fireball's
         // knock-back off a ledge into lava killed a no-heal bot at tick 140 (race 45548022681
         // lane 3, pearls-hunt wall 3).
@@ -3447,6 +4257,14 @@ impl Plan {
             }
         } else {
             self.pearls.reserve_since = None;
+        }
+        // fx-late (pearls rate, pearls-hunt wall 6): the active hunt goes to the endermen and
+        // perches where one is in line; no burrow site is looked for.
+        if r.active_hunt
+            && self.ender.phase == endermen::EnderPhase::Hunt
+            && self.pearls.burrow.is_none()
+        {
+            return self.stalk_task(w, tick, &r, feet);
         }
         if self.pearls.burrow.is_none() {
             if self.pearls.site_at.is_some_and(|t| tick < t + r.site_every) {

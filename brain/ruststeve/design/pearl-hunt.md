@@ -5,8 +5,8 @@ type: reference
 tags: [plan, pearls, endermen, burrow, combat, rules]
 aliases: [burrow, pearls hunt, provoke, pearls_task, pearls_step, keep_off_except, B M O]
 status: draft
-lastUpdated: 2026-12-10
-verifiedAgainst: ruststeve@4f3b89be
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@2d920ebd
 sourceRefs:
   - "ruststeve:crates/plan/src/burrow.rs#pub fn site_avoiding("
   - "ruststeve:crates/plan/src/burrow.rs#pub fn missing(w: &World, b: &Burrow) -> Vec<[i32; 3]> {"
@@ -54,6 +54,7 @@ In the way home (issue 19d, [[way-home]]) the hunt runs on as the top-up: `pearl
 - **The weapon on a tie and the stale click** (#213, race 47953082320 lane 0): `weapon_slot` keeps the one in hand when another slot holds a weapon of like damage and uses (noted "weapon tie: the one in hand kept"); a number-key swap of two stone pickaxes of 131 uses drew no reply, `w.click` stayed pending, and no strike, hold or seal block went out for 23,000 ticks with an angry enderman at the mouth. `Plan::click_watch` resyncs window 0 after a click is unanswered `CLICK_STALE_TICKS` (200), noted "resync an unanswered click".
 - **The mouth reopened before the fight** (#213, race 48115458398 lane 3; [docs/problems/pearls-standoff.md](../../../docs/problems/pearls-standoff.md)): in B with the mouth shut after a seal is over, the fight row and the angry hold wait and `pearls_task`'s reopen digs first (`mouth_shut`, noted "fight: the mouth reopened first"); the fight had cut the reopen every tick, and park, seal and "calm" went round ten times with an enderman at O behind the seal.
 - **The junk drop in the hunt** (fx-late, #239): `pearls_step` is a held step that calls `pearls_task` (and through it the base's crafts) itself, so `Plan::equip`, which `nether_task` runs first, never ran in the hunt. The pearls_6 relay snapshot's full pack (clay balls and moss) stayed full to the cap, and every plank craft of the wood picks failed StaleWindow. The step now runs `equip` before the hunt's task and stands that tick when it acted; the ledger counts it: `hunt: equip acted (<n> in the run)` at the first and every tenth.
+- **The active hunt** (fx-late, Dec 12, `active_hunt` in `[pearls]`; [docs/problems/pearls-hunt.md](../../../docs/problems/pearls-hunt.md) wall 6): in `EnderPhase::Hunt` no burrow is built. 16 lanes on main made 0.58 kills per 10,000 hunt ticks, 65% of them waiting with a calm enderman near that the mouth could not see or reach and 19% moving the burrow. `stalk_task` walks toward the nearest calm enderman known; `perch_here` takes a perch where one is in line from its top (`perch_spot`: open floor, the 8 cells round open); `row_perch` pillars up `perch_height` 3 burrow blocks, provokes by gaze from the top, strikes when its box is within 3.0 of the eye (the torso, or the feet where the torso look would stare), and steps off for a pearl or after `perch_idle_ticks` 600 with none in line. An enderman's melee box is not grown upward (2.9 high), so feet 3 over the floor are out of it; a roofed two-high cell was hit on the real server (e08-near). The way home's top-up keeps the burrow. Not yet judged on a real server.
 
 ## Limits
 - Real kills from B with no damage (races 45537373222, 45548022681); 12 pearls in P4's model closed loop on one seed; not yet on a real server.

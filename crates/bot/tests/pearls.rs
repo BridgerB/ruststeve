@@ -150,8 +150,24 @@ fn hunt(
     lay: impl Fn(&mut Stage),
     summon: impl Fn(&mut Sim),
 ) -> Hunt {
+    hunt_with(false, ticks, seed, natural, lay, summon)
+}
+
+/// `hunt` from the burrow (`active` false: these walls are the burrow's) or as the race hunts
+/// now, actively from perches (pearls-hunt wall 6).
+fn hunt_with(
+    active: bool,
+    ticks: u64,
+    seed: u64,
+    natural: bool,
+    lay: impl Fn(&mut Stage),
+    summon: impl Fn(&mut Sim),
+) -> Hunt {
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
-    let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+    let mut table = bot::goals_table(goals).unwrap();
+    assert!(table.pearls.active_hunt, "the race hunts actively");
+    table.pearls.active_hunt = active;
+    let table = std::sync::Arc::new(table);
     let mut plan = plan::Plan::with_table(plan::Aim::Race, table);
     plan.ender.left = true;
     plan.ender.phase = plan::endermen::EnderPhase::Hunt;
@@ -393,5 +409,75 @@ fn the_model_forest_supply_against_the_real_counts() {
             run.sim.survival.life.ender_spawns,
             run.sim.survival.life.ender_despawns
         );
+    }
+}
+
+// ---- The active hunt in the closed loop (fx-late, docs/problems/pearls-hunt.md wall 6). ----
+
+/// A calm enderman 20 east on open floor, no natural spawns: the planner perches where it
+/// stands (the enderman is in line from 3 up), provokes it by gaze from the top, and kills it
+/// from there with no hit taken and no burrow built.
+#[test]
+fn the_active_hunt_perches_provokes_and_kills_from_three_up_with_no_hit() {
+    for seed in [31, 32, 33] {
+        let h = hunt_with(
+            true,
+            2400,
+            seed,
+            false,
+            |_| {},
+            |sim| {
+                sim.summon_enderman([20.5, f64::from(FEET), 0.5]);
+            },
+        );
+        let story = h.story();
+        assert!(
+            h.has("perch built at") > 0,
+            "seed {seed}: no perch:\n{story}"
+        );
+        assert!(
+            h.has("provoked enderman") > 0,
+            "seed {seed}: no anger:\n{story}"
+        );
+        assert!(
+            h.has("fight enderman") > 0,
+            "seed {seed}: no fight from the perch:\n{story}"
+        );
+        assert_eq!(h.run.world.kills, 1, "seed {seed}: no kill:\n{story}");
+        assert_eq!(
+            h.has("perch: hurt by an enderman"),
+            0,
+            "seed {seed}:\n{story}"
+        );
+        assert_eq!(h.health(), 20.0, "seed {seed}: hurt:\n{story}");
+        assert!(
+            h.plan.pearls.burrow.is_none(),
+            "seed {seed}: a burrow:\n{story}"
+        );
+    }
+}
+
+/// The issue's goal in the model with the active hunt: printed for the rate (kills per 10,000
+/// ticks against the burrow's), asserted only on damage. Long: run with `--include-ignored`.
+#[test]
+#[ignore = "36,000 ticks a seed: run in release with --include-ignored"]
+fn the_active_hunt_in_a_model_forest_over_seeds() {
+    for seed in [21, 22, 23] {
+        for active in [false, true] {
+            let h = hunt_with(active, 36_000, seed, true, |_| {}, |_| {});
+            println!(
+                "ACTIVE {active} SEED {seed} pearls {} kills {} min health {} perches {} stalks {} perch hits {} died {}",
+                h.pearls(),
+                h.run.world.kills,
+                h.health(),
+                h.plan.pearls.perches,
+                h.plan.pearls.stalks,
+                h.plan.pearls.perch_hits,
+                h.run.died
+            );
+            if active {
+                assert_eq!(h.plan.pearls.perch_hits, 0, "seed {seed}:\n{}", h.story());
+            }
+        }
     }
 }

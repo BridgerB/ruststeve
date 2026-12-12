@@ -56,7 +56,10 @@ fn forest(ticks: u64, summon: impl Fn(&mut Sim)) -> Run {
 /// `forest`, with `lay` laying more of the stage first.
 fn forest_with(ticks: u64, lay: impl Fn(&mut Stage), summon: impl Fn(&mut Sim)) -> Run {
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
-    let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+    // The burrow's own test: the active hunt (pearls-hunt wall 6) off.
+    let mut table = bot::goals_table(goals).unwrap();
+    table.pearls.active_hunt = false;
+    let table = std::sync::Arc::new(table);
     let mut plan = Plan::with_table(Aim::Race, table);
     plan.ender.left = true;
     plan.ender.phase = plan::endermen::EnderPhase::Hunt;

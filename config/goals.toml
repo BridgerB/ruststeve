@@ -842,6 +842,24 @@ restock_to = 120
 threat_hold_ticks = 1200
 base_retry_ticks = 6000
 calm_range = 16.0
+# fx-late (the 12-pearls wall, docs/problems/pearls-hunt.md wall 6): the active hunt. 16 lanes of
+# race 48533817814 made 0.58 kills per 10,000 hunt ticks: 65% of the hunt the bot stood in its
+# burrow with a calm ticking enderman near that the mouth could not see or reach, 19% it moved a
+# 39-block burrow, and 4% it was busy with an enderman. On: the hunt walks to the endermen and
+# fights from a perch; the burrow is not built (in the hunt's phase; the way home's top-up keeps it).
+active_hunt = true
+# Blocks the perch stands over the floor: an enderman's melee box is its own 2.9 high, grown 0.83
+# sideways and not up (the jar's isWithinMeleeAttackRange; crates/sim/src/enderman.rs), so feet 3
+# over its feet are out of it, and the bot's 3.0 reaches its box from there (1.72 down to its top).
+# A roofed two-high cell is not enough: the bot in M under the roof was hit in 3 of 5 real runs
+# (parity e08-near, docs/problems/pearls-model.md).
+perch_height = 3
+# A stalk's walk ends this near its enderman (the perch is taken sooner, where the walk first has
+# one in line from a perch's top): inside the 16-36 band the provokes anger in.
+stalk_range = 16.0
+# A perch with no provoke candidate in line this long is left for the next enderman (the director's
+# 600, Dec 12).
+perch_idle_ticks = 600
 # <<< pearls
 # >>> base (P5, issue 18d, docs/problems/pearls-base.md): the forest base's rows, made where the
 # bot stands in the warped forest before the first provoke (plan::base). Warped stems are in #logs
