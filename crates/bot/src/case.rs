@@ -281,6 +281,19 @@ pub struct Known {
     /// The bot's kill count: a hunt begun before the cut counts its kill against it.
     #[serde(default)]
     pub kills: u64,
+    /// The hits on the bot in the minute before the cut (`World::hits`), its last hurt flash and
+    /// its last attack: the planner reads them ("under fire": an arrow within 200 ticks), so a
+    /// bot cut mid-fight with none of them walked on where the recorded one took cover (#168's
+    /// case at 16,800: three arrows at 16,580 to 16,700, "under fire" at 16,900 live, never in
+    /// the sim). Empty in a case cut before they were kept.
+    #[serde(default)]
+    pub hits: Vec<world::Hit>,
+    #[serde(default)]
+    pub hurt_from: Option<(u64, f32)>,
+    #[serde(default)]
+    pub last_attack: Option<(u64, i32)>,
+    #[serde(default)]
+    pub attacks_sent: u64,
 }
 
 /// A case in memory.
@@ -471,6 +484,10 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             wear: w.inventory.wear.clone(),
             player: w.player.clone(),
             kills: w.kills,
+            hits: w.hits.clone(),
+            hurt_from: w.hurt_from,
+            last_attack: w.last_attack,
+            attacks_sent: w.attacks_sent,
         }),
         progress: None,
     })
@@ -1168,6 +1185,10 @@ pub fn run_observed(
                     w.player.pos = pos;
                     w.inventory.wear = k.wear;
                     w.kills = k.kills;
+                    w.hits = k.hits;
+                    w.hurt_from = k.hurt_from;
+                    w.last_attack = k.last_attack;
+                    w.attacks_sent = k.attacks_sent;
                     for (eid, e) in k.entities {
                         w.entities.entry(eid).or_insert(e);
                     }
@@ -1385,5 +1406,65 @@ mod stage_by_tests {
         let old = toml::to_string(&expect(None)).unwrap();
         assert!(!old.contains("stage_by"));
         assert_eq!(toml::from_str::<Expect>(&old).unwrap().stage_by, None);
+    }
+}
+
+#[cfg(test)]
+mod known_tests {
+    use super::*;
+
+    /// `bot.rsw` as it was before the hits were kept.
+    #[derive(Serialize)]
+    struct OldKnown {
+        entities: BTreeMap<i32, world::Entity>,
+        wear: BTreeMap<i16, protocol::slot::Wear>,
+        player: world::Player,
+        kills: u64,
+    }
+
+    /// The hits on the bot before the cut, its hurt flash and its last attack go into `bot.rsw`
+    /// and come back; a `bot.rsw` written before they were kept reads with none.
+    #[test]
+    fn the_hits_before_the_cut_are_kept_and_an_older_file_reads_without_them() {
+        let dir = std::env::temp_dir().join(format!("rs-case-known-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let arrow = world::Hit {
+            at_tick: 16_700,
+            damage_type: "arrow".to_owned(),
+            cause: Some(data::EntityKind::Skeleton),
+            direct: Some(data::EntityKind::Arrow),
+        };
+        let k = Known {
+            entities: BTreeMap::new(),
+            wear: BTreeMap::new(),
+            player: world::Player::default(),
+            kills: 3,
+            hits: vec![arrow.clone()],
+            hurt_from: Some((16_700, -268.8)),
+            last_attack: Some((16_740, 10_143)),
+            attacks_sent: 25,
+        };
+        let new = dir.join("new.rsw");
+        results::write(&new, &k).unwrap();
+        let back: Known = results::read(&new).unwrap();
+        assert_eq!(back.hits, vec![arrow]);
+        assert_eq!(back.hurt_from.map(|h| h.0), Some(16_700));
+        assert_eq!(back.last_attack, Some((16_740, 10_143)));
+        assert_eq!(back.attacks_sent, 25);
+
+        let old = dir.join("old.rsw");
+        let o = OldKnown {
+            entities: BTreeMap::new(),
+            wear: BTreeMap::new(),
+            player: world::Player::default(),
+            kills: 3,
+        };
+        results::write(&old, &o).unwrap();
+        let back: Known = results::read(&old).unwrap();
+        assert_eq!(back.kills, 3);
+        assert!(back.hits.is_empty());
+        assert_eq!(back.hurt_from, None);
+        assert_eq!(back.last_attack, None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
