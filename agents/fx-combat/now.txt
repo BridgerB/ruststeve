@@ -1,1 +1,1 @@
-#173 (C) heal first: issue-173-heal bf6143da, CI #287; crowd arm #274 in flight; next (B) then (A)
+#173 (B) dig-in reach built (issue-173-reach 675b05d6, CI #302); (C) arms #296/#297 and #171 crowd arm #274 in flight; then (A)
