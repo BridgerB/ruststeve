@@ -1,1 +1,1 @@
-director 9:15 AM taken: issue-case-sight (3 sim fixes + shielded case) waits only on CI 469's merge; re-cut probe 542 queued for the unshielded #168 case at aim 6; kit case waits on sprint 489
+READY issue-case-route (CI 48992476744 green) and issue-case-nether-entry; issue-case-sight is cut when route merges; re-cut probe 542 queued (aim 6); kit case waits on sprint 489
