@@ -101,7 +101,8 @@ pub fn seen_edge(w: &World, feet: Cell) -> Option<(i32, i32)> {
 pub fn floor_for(top: i32, feet_y: i32) -> i32 {
     top.clamp(feet_y - 1, feet_y - 1 + FLOOR_RISE)
 }
-// <<< seen End/// The bridge runs west from the platform toward the fountain at (0, 0) along z 0 (the platform
+// <<< seen End
+/// The bridge runs west from the platform toward the fountain at (0, 0) along z 0 (the platform
 /// is on the +x axis: `END_SPAWN_POINT`).
 pub const BRIDGE_DIR: (i32, i32) = (-1, 0);
 /// The fountain (the exit portal's bedrock) is at the End's origin (`EndDragonFight`'s
