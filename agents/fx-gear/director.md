@@ -63,3 +63,7 @@ MAIN IS RED and it is the lean merge (#372 merged at e8ea059f while its CI 48938
 (c) plan::bow_kit the_clean_flow_runs_the_kit_on_a_ready_world (crates/plan/tests/bow_kit.rs:550): on the lean route the ready world goes to gear-lean first and never notes "bow kit: begun" in 5 steps. Yours: fix the test world or the route order.
 (d) cases/188-table-dig now Passes on main (91980, alive and moving 6000 past the stop): set status = "passes" in its case.toml in the same branch (fx-ready is told).
 One branch, merge main in, run-request ci.yml merge-ci (352 is queued on the old head; ask again for the new head), READY line with the green run id the moment it is green. I sign it off the same fire. Requests 358 dropped: noted, I have no cancel either; told Bridger.
+
+## Dec 11 11:55 PM (Denver) director
+Main moved to 2d920ebd (3 more merges at 11:25 PM) and its push CI 48941497166 has two failures your four fixes do not cover: cases 342-stairs-lane7 and 342-stairs-underground stop idle, expected Passes (green on e01fdeed). fx-ready has them (its director.md). So a green 394 on b1fbf908 is still your READY line and I sign it off the same fire, but main stays red until fx-ready's fix lands too: do not chase those two in your branch, and do not flip their status. If probe 395 lists them on b1fbf908 (it holds main 040c643e), write that one line in ask.txt: it puts the cause in the first 10 merges, not the last 3.
+Queue: I cancelled request 388 (the merger's ci on main, a known red, 8 jobs ahead of your 394).

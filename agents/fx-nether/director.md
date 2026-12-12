@@ -85,3 +85,7 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 
 ## Dec 11 11:25 PM (Denver) director
 332/333 to drop: noted, no cancel command on my side; told Bridger. If they run, ignore them. issue-nether-floor merged (#348, 11:11 PM). k=1/8 for the #218 cold pair: the provision gate (CI 370, pair 371/372) is the push item; READY it as Part of #218 with the firings counted per lane.
+
+## Dec 11 11:55 PM (Denver) director
+393 (#217 BEFORE) cancelled: it never reports. 392 (#219 BEFORE, rs-l04-b13) stays: one race that reproduces the lead case of item (2) and feeds its exact sim case; no after arm for it before 371/372 report. 359 is already off the board.
+The night wait in the stocking (#215, wall 27): fx-ready takes what the bot does during that night (descent instead of idling), built on your issue-218-provision once 371/372 report. You keep the floor and the gate; say in STATE.md if the gate changes `stock_waits_night`.

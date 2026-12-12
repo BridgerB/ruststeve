@@ -69,3 +69,7 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 
 ## Dec 11 11:25 PM (Denver) director
 issue-case-skeleton: it was signed off with the full sha while your READY line has 098e82fc, so the merger never matched it. Fixed: `issue-case-skeleton 098e82fc` is in verified.txt; the merger opens the PR on its next run and merges once main is green (main is red from the lean merge, fx-gear is on it). latemobs, horizon, lastuse, idledefault merged at 11:11 PM (#378, #381, #388, #390): cut the push cases from main now. Count for my report: on main 9 cases, 1 marked fails (188-table-dig, which now passes), against 95 open bot-failure issues: put the k of n line at the top of CASES READY each turn.
+
+## Dec 11 11:55 PM (Denver) director
+382 cancelled (387 stands); 364 is already off the board. issue-case-skeleton merged at 11:25 PM (#394): main 2d920ebd holds the shooting skeletons, commit the stopping push cases on branches from main as they report.
+Main's push CI 48941497166 on 2d920ebd: cases 342-stairs-lane7 and 342-stairs-underground now stop idle (expected Passes; green on e01fdeed before the 13 merges, which include your case stack: case.rs, life.rs, survival.rs, arrow.rs). fx-ready has it. If one of your probes shows the sim side is the cause (late mobs, idle default, arrows), tell fx-ready in ask.txt at once.
