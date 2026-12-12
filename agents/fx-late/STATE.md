@@ -502,3 +502,24 @@ IN FLIGHT (messaged at each end; do not re-request):
 - req 434: AFTER arm, race.yml on issue-fx-late-hunt: seed=wreck-treasure lanes=8 bots=1 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst goal=race cap=184960 minutes=175. It runs the branch head at its start: check its commit in the result; if it ran a9048d84 (before the collect fix) its kills still count but its pearls do not.
 - req 356: BEFORE arm, the same inputs on main.
 NEXT when both arms are in: as the earlier HANDOFF (split.ts each arm, table, READY Part of #225 or active_hunt = false and written down; read 2 fix ledgers whole for the next cut).
+
+## Probe 440 (run 48960793152, b49d381e): CORRECTION of the probe 436 entry above: pearls were picked up
+My "0 pearls picked up" was wrong. The test printed the pearls HELD at tick 36,000, which is 0 because the active arm reached 12 early, went on to the way home and its top-up to 14, and made eyes of them. The ledger's own count (`pearl picked`), read this time:
+| seed | burrow: kills / pearls picked | active: kills / pearls picked | perch hits | min health |
+|---|---|---|---|---|
+| 21 | 5 / 2 | 26 / 14 | 0 | 20 |
+| 22 | 11 / 7 | 27 / 14 | 0 | 20 |
+| 23 | 3 / 2 | 23 / 12 | 0 | 20 |
+The active arm picked 12 or more pearls on all 3 seeds; the burrow 2, 7 and 2 in the same 36,000 ticks. Its first six kills came by tick 2,597 / 2,511 / 2,585 (the burrow's sixth: never / 29,380 / never). Every pearl in the printed lines was picked 13 to 30 ticks after the kill: perch left, a walk begun, then `collect pearl N (by steps, 0.7 to 1.8 off)` and picked. So whether the old one-walk collect (a9048d84) lost pearls is not known and no longer matters; the step collect of b49d381e is what runs. Model only: development evidence. The paired race is the metric.
+Tests on b49d381e: plan pearls 32/32, bot pearls 6/6 + burrow. clippy: 1 error, not mine: crates/plan/tests/route.rs:64 `assertions_on_constants` (main's own red at 2d920ebd, the lean merge; fx-gear's CI req 429 on issue-fx-gear-lean fixes it).
+
+## HANDOFF (fx-late, Dec 12, cloud) 12 ENDER PEARLS: active hunt b49d381e, model passes, pair queued
+Branch issue-fx-late-hunt b49d381e (worktree /workspace/wt/hunt), from main 2d920ebd, pushed.
+IN FLIGHT (messaged at each end; do not re-request):
+- req 435: ci.yml, RUNNING as run 48962638514 on issue-fx-late-hunt. Expect red on clippy from main's crates/plan/tests/route.rs (not mine). When it ends: `gh run view 48962638514 -R BridgerB/ruststeve --log-failed`, confirm the only failures are main's; when origin/main has fx-gear's fix (git fetch; git log HEAD..origin/main), `git merge origin/main` in /workspace/wt/hunt, push, `run-request ci.yml issue-fx-late-hunt --priority merge-ci`.
+- req 434: AFTER arm (race.yml on issue-fx-late-hunt, the wreck-treasure forest snapshot, 8x1, cap 184960). Check the commit it ran.
+- req 356: BEFORE arm, same inputs on main.
+NEXT when both arms are in:
+1. gh release download race-<run> into /workspace/scratch; `node agents/fx-late/split.ts <dir> 8` each arm; table in STATE.md: kills per 10k hunt ticks (target 1.5), pearls picked (count `pearl picked` notes, NOT pearls held at the end), stage reached (pearls_12?), deaths, `perch: hurt by an enderman` (must be 0), `perch built at`, `fight enderman N from the perch`.
+2. Better and no perch hit: agents/fx-late/pr-hunt.md + ready.txt "Part of #225" with a green CI id. Worse: active_hunt = false, written in pearls-hunt.md wall 6 and here.
+3. Read 2 fix-arm ledgers whole for the next cut (real forest: caps and stems refuse perch spots; time in stalk; endermen out of reach; angers on the ground).

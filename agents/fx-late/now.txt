@@ -1,1 +1,1 @@
-12 ender pearls: active hunt b49d381e: model forest 5x the kills, 0 hits, but 0 pearls picked: collect fix in probe 440; 8x1 pair queued (req 356, 434)
+12 ender pearls: active hunt b49d381e: model forest 12+ pearls on 3/3 seeds (burrow 2,7,2), 0 hits; CI running (req 435), 8x1 pair queued (req 356 main, 434 fix)
