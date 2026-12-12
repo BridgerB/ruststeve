@@ -12,12 +12,15 @@
 //! walking and breaks the line where it stands: a held block into each cell the shooter's line
 //! comes in through (`cover::shelter_block`, the Nether's shelter), one click a look, at most
 //! `LINE_MAX` a hold. Behind it the hold goes on as before (a meal, the heal) and ends when no
-//! shooter is near; hurt at the danger line with a shooter still near it does not end at its
-//! longest (`fire_hold::HURT_MAX_TICKS`). First, though: one bow shooter alone within
-//! `CLOSE_RANGE` with health over the danger line is closed on and fought, since a wall only
-//! puts its next arrow off.
+//! shooter is near: with a bow shooter still near it does not end at its longest
+//! (`fire_hold::NEAR_MAX_TICKS`).
+//!
+//! Tried on the case and dropped: closing on the lone skeleton when cover fails, at health over
+//! the danger line (probe 48980473857: closed on at 11 health from 6.6 off, an arrow 9 ticks
+//! later took it to 7, under the line, "shooter fight given up" with 0 swings at 4.3 off). An
+//! arrow is 3 to 4 and the walk in costs one: under 13 health (`close_in::lone`'s own line)
+//! the close-in ends as a retreat begun nearer the shooter.
 
-use data::EntityKind;
 use world::World;
 
 use crate::make::SurvivalRules;
@@ -29,9 +32,6 @@ pub const FAILED_TICKS: u64 = crate::defend::UNDER_FIRE_TICKS;
 /// Blocks placed into the line in one hold: a line to the feet and one to the eye from one
 /// shooter are two, a support under one a third; twice that for a shooter that walks.
 pub const LINE_MAX: u32 = 6;
-/// The farthest a lone shooter is closed on when the line cannot be broken: the case's
-/// skeleton stood 5.6 to 8.8 off; at 8 the walk in is under two seconds, one arrow.
-pub const CLOSE_RANGE: f64 = 8.0;
 /// Ticks a hold waits for the feet to land before a block is clicked: a knock is under half
 /// a second in the air.
 pub const LINE_WAITS: u32 = 10;
@@ -43,8 +43,6 @@ pub enum Broke {
     No,
     /// The line is being broken: no new defend this tick.
     Wait,
-    /// One shooter alone, near, health over the danger line: close on it (id, kind, distance).
-    Close((i32, EntityKind, f64)),
 }
 
 /// Whether cover has failed: `last` is the shooter and tick of the last under-fire defend, `fire`
@@ -89,21 +87,6 @@ impl crate::Plan {
         let Some(body) = w.body else {
             return Broke::No;
         };
-        // One shooter alone, near, with health over the danger line: closed on and killed. A
-        // wall only puts the arrow off (probe 48979896526 on the case: the line broken at 4
-        // health, a hold of 1,200 ticks with nothing to heal with, then the walk out into the
-        // same skeleton, dead 1,100 ticks later than without).
-        let refused = self
-            .close_in_refused
-            .iter()
-            .any(|(f, until)| *f == fire.0 && tick < *until);
-        if !refused
-            && eyes(w, rules).len() == 1
-            && fire.2 <= CLOSE_RANGE
-            && w.player.health.is_some_and(|h| h > rules.danger_health)
-        {
-            return Broke::Close(fire);
-        }
         // In the air (an arrow's knock): the block is clicked from the ground, a tick on.
         if !body.on_ground && self.line_waits < LINE_WAITS {
             self.line_waits += 1;

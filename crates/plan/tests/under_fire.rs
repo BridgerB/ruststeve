@@ -265,8 +265,9 @@ fn after_fire_the_plan_holds_until_healed() {
     let mut w = tunnel(10.0);
     assert_eq!(fire_hold::over(&w, r, 0, 0, CLEAR_TICKS), Some(Over::Clear));
     assert_eq!(fire_hold::over(&w, r, 0, 100, 150), None);
+    // (#168: a shooter near this very tick keeps the hold; one near a tick ago does not.)
     assert_eq!(
-        fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS),
+        fire_hold::over(&w, r, 0, MAX_TICKS - 1, MAX_TICKS),
         Some(Over::Long)
     );
     w.player.health = Some(r.engage_health);
