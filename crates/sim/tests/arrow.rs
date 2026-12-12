@@ -250,3 +250,34 @@ fn a_skeletons_arrow_takes_three_to_five_health_and_not_always_the_same() {
         "the base damage varies from arrow to arrow: {taken:?}"
     );
 }
+
+/// #168 (rs-l04-b02): a break in sight does not shorten a skeleton's wait. The jar's
+/// `RangedBowAttackGoal.tick` counts `attackTime` down from 40 after a shot whether it sees its
+/// target or not, then draws 20: 60 ticks from one arrow to the next. (The sim began a new
+/// 20-tick draw whenever sight came back, and its bot took a second arrow 29 ticks after the
+/// first where the recorded one had 40 and more.)
+#[test]
+fn a_break_in_sight_does_not_shorten_a_skeletons_wait() {
+    let state = |k: data::BlockKind| k.info().unwrap().default_state;
+    let (mut sim, _) = joined([0.5, 64.0, 8.5]);
+    sim.survival.life.mobs_shoot = true;
+    let mut ticks = 0;
+    while sim.survival.life.mob_arrows_shot == 0 {
+        tick(&mut sim);
+        ticks += 1;
+        assert!(ticks < 100, "no first arrow");
+    }
+    sim.setblock((0, 65, 4), state(data::BlockKind::Stone))
+        .unwrap();
+    for _ in 0..3 {
+        tick(&mut sim);
+    }
+    sim.setblock((0, 65, 4), 0).unwrap();
+    let mut gap = 3;
+    while sim.survival.life.mob_arrows_shot == 1 {
+        tick(&mut sim);
+        gap += 1;
+        assert!(gap < 200, "no second arrow");
+    }
+    assert_eq!(gap, 60, "ticks from the first arrow to the second");
+}

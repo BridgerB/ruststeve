@@ -433,7 +433,22 @@ const MOB_BASE_STEP: f64 = 0.11;
 /// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
 const MOB_RANGE: f64 = 15.0;
 const MOB_DRAW: u64 = 20;
-const MOB_INTERVAL: u64 = 40;
+const MOB_INTERVAL: i32 = 40;
+/// Ticks out of sight after which the goal lets a draw go and starts none (`seeTime` under
+/// -60, bytecode 413-429 and 503-509); the sim also takes it as the target forgotten.
+const MOB_UNSEEN: i32 = -60;
+
+/// A skeleton's `RangedBowAttackGoal` fields (26.1.2 jar, `tick` bytecode 46-100 and 398-529):
+/// `attackTime` counts down every tick the bow is not in use, in sight or out of it, and a
+/// draw starts when it is at or under 0; `seeTime` counts ticks in sight up and out of sight
+/// down, from 0 at each change; a draw held 20 ticks is loosed on a tick with sight, and sets
+/// `attackTime` to the interval. A break in sight neither ends a draw nor shortens the wait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BowGoal {
+    pub attack_time: i32,
+    pub see_time: i32,
+    pub drawing_since: Option<u64>,
+}
 /// A skeleton's eye over its feet (1.99 high, eye 1.74), and the player's body third the arrow
 /// is aimed at (`getY(0.3333)`).
 const SKELETON_EYE: f64 = 1.74;
@@ -445,8 +460,11 @@ const ARROW_ENDS: usize = 24;
 
 impl Sim {
     /// The skeletons' tick (`RangedBowAttackGoal.tick`), for a case's replay (`mobs_shoot`):
-    /// one with the player in sight within 15 draws 20 ticks, looses an arrow, and waits 40
-    /// before drawing again. Mobs stand where the recording's track puts them; no strafing.
+    /// one that has seen the player within 15 draws 20 ticks, looses an arrow on a tick with
+    /// sight, and waits 40 before drawing again, whatever its sight does meanwhile (`BowGoal`).
+    /// The goal runs from the first tick with sight (the target taken) until the mob is dead,
+    /// out of range or 60 ticks without sight. Mobs stand where the recording's track puts
+    /// them; no strafing.
     pub(crate) fn tick_skeletons(&mut self) -> Result<Vec<Wire>, EncodeError> {
         let mut out = Vec::new();
         if !self.survival.life.mobs_shoot {
@@ -464,23 +482,48 @@ impl Sim {
             let head = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
             let d2: f64 = (0..3).map(|i| (head[i] - eye[i]).powi(2)).sum();
             let live = m.dead_at.is_none() && self.health > 0.0 && self.ticking(m.pos);
-            if !(live && d2 <= MOB_RANGE * MOB_RANGE && self.sight(eye, head)) {
-                self.survival.life.skeleton_draw.remove(&id);
+            if !(live && d2 <= MOB_RANGE * MOB_RANGE) {
+                self.survival.life.skeleton_bow.remove(&id);
                 continue;
             }
-            let ready = *self
-                .survival
-                .life
-                .skeleton_draw
-                .entry(id)
-                .or_insert(self.ticks + MOB_DRAW);
-            if self.ticks < ready {
+            let sees = self.sight(eye, head);
+            let mut goal = match self.survival.life.skeleton_bow.get(&id) {
+                Some(g) => *g,
+                None if sees => BowGoal {
+                    attack_time: -1,
+                    see_time: 0,
+                    drawing_since: None,
+                },
+                None => continue,
+            };
+            if sees != (goal.see_time > 0) {
+                goal.see_time = 0;
+            }
+            goal.see_time += if sees { 1 } else { -1 };
+            if goal.see_time < MOB_UNSEEN {
+                self.survival.life.skeleton_bow.remove(&id);
                 continue;
             }
-            self.survival
-                .life
-                .skeleton_draw
-                .insert(id, self.ticks + MOB_INTERVAL + MOB_DRAW);
+            let mut looses = false;
+            match goal.drawing_since {
+                Some(since) => {
+                    if sees && self.ticks >= since + MOB_DRAW {
+                        goal.drawing_since = None;
+                        goal.attack_time = MOB_INTERVAL;
+                        looses = true;
+                    }
+                }
+                None => {
+                    goal.attack_time -= 1;
+                    if goal.attack_time <= 0 {
+                        goal.drawing_since = Some(self.ticks);
+                    }
+                }
+            }
+            self.survival.life.skeleton_bow.insert(id, goal);
+            if !looses {
+                continue;
+            }
             let from = [eye[0], eye[1] - START_DROP, eye[2]];
             let (dx, dz) = (self.pos[0] - from[0], self.pos[2] - from[2]);
             let dy = self.pos[1] + 1.8 * AIM_AT - from[1] + dx.hypot(dz) * 0.2;

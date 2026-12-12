@@ -591,10 +591,11 @@ pub struct Life {
     pub arrows: Vec<crate::arrow::Arrow>,
     pub arrows_shot: u64,
     pub arrow_hits: u64,
-    /// A case replay's skeletons shoot (`Sim::tick_skeletons`): the tick each may loose its next
-    /// arrow, the arrows in flight at the player, those shot and those that landed.
+    /// A case replay's skeletons shoot (`Sim::tick_skeletons`): each one's bow goal while it
+    /// holds the player as its target, the arrows in flight at the player, those shot and those
+    /// that landed.
     pub mobs_shoot: bool,
-    pub skeleton_draw: std::collections::BTreeMap<i32, u64>,
+    pub skeleton_bow: std::collections::BTreeMap<i32, crate::arrow::BowGoal>,
     pub mob_arrows: Vec<crate::arrow::Arrow>,
     /// Who loosed each mob arrow in flight (arrow id to mob id): the hit's damage cause.
     pub mob_arrow_from: std::collections::BTreeMap<i32, i32>,
@@ -673,7 +674,7 @@ impl Default for Life {
             arrows_shot: 0,
             arrow_hits: 0,
             mobs_shoot: false,
-            skeleton_draw: std::collections::BTreeMap::new(),
+            skeleton_bow: std::collections::BTreeMap::new(),
             mob_arrows: Vec::new(),
             mob_arrow_from: std::collections::BTreeMap::new(),
             mob_arrows_shot: 0,
