@@ -521,15 +521,10 @@ impl Sim {
             if d > MOB_RANGE + 1.0 {
                 continue;
             }
-            // The first sampled cell on the line that collides, as `sight` samples it.
-            let steps = (d / 0.2).ceil().max(1.0) as u32;
-            let stop = (0..=steps).find_map(|i| {
-                let t = f64::from(i) / f64::from(steps);
-                let c = [0, 1, 2].map(|k| (eye[k] + (head[k] - eye[k]) * t).floor() as i32);
-                (self.state_at(c[0], c[1], c[2]).is_some()
-                    && self.solid(c[0], c[1], c[2]).is_some())
-                .then_some((c, self.state_at(c[0], c[1], c[2])))
-            });
+            // The cell that ends the line, with its block state.
+            let stop = self
+                .sight_stop(eye, head)
+                .map(|c| (c, self.state_at(c.0, c.1, c.2)));
             out.push(format!(
                 "skeleton {id} at ({:.1}, {:.1}, {:.1}), {d:.1} from the eye ({:.1}, {:.1}, {:.1}): ticking {}, sight {}, line ends at {stop:?}; {} mob arrows shot in the run",
                 m.pos[0],
