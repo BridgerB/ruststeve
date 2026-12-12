@@ -123,6 +123,7 @@ fn search() -> Search {
     }
     let mut ledger = Vec::new();
     let mut lowest = f64::from(GROUND + 1);
+    // Stepped until the End kit's climb is over: its wood points after that are typecraft's.
     let mut found = false;
     let run = bot::lockstep::run_acting(sim, "rs-search", 19, TICKS, 20, |w, _| {
         if found {
@@ -134,7 +135,7 @@ fn search() -> Search {
         let seen = plan.event_count;
         let c = plan.step(w);
         for e in plan.events_since(seen) {
-            found |= e.what.starts_with("portal room found");
+            found |= e.what.starts_with("end kit: up over");
             ledger.push(format!("{:>6} note  {} ({})", e.tick, e.what, e.why));
         }
         ledger.extend(plan.take_records().into_iter().map(record_line));
@@ -147,17 +148,18 @@ fn search() -> Search {
     }
 }
 
-/// From the fix to the room: down to the well's bricks, through its wall, along the corridor.
+/// From the fix to the room and back up: down to the well's bricks, through its wall, along the
+/// corridor, the room read from its frames, and the End kit's climb on the bot's own marks.
 /// Race 47824376629's three searches went down to y 28 to 31 beside the fix and tunnelled 4 to 11
 /// spiral legs over the well's top, every leg "0 stone bricks seen exposed".
 #[test]
-fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room() {
+fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room_and_back_up() {
     let s = search();
     let feet = s.run.world.body.map(|b| b.pos);
     println!(
         "search: {} stairs legs, {} bricks on the way down, {} walls broken, {} corridor walks, \
-         {} no route, {} spiral legs, {} rooms found; lowest y {:.0}, feet {feet:?}, health {:?}, \
-         dead {}",
+         {} no route, {} spiral legs, {} rooms found, {} ways kept, {} own-way walks, {} old \
+         legs, {} up over; lowest y {:.0}, feet {feet:?}, health {:?}, dead {}",
         s.count("stronghold search stairs down"),
         s.count("stone bricks seen at"),
         s.count("stronghold wall broken"),
@@ -165,6 +167,10 @@ fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room() {
         s.count("stronghold corridor: no route"),
         s.count("stronghold search leg"),
         s.count("portal room found"),
+        s.count("stronghold way kept"),
+        s.count("end kit: up its own way to"),
+        s.count("end kit: up the old leg"),
+        s.count("end kit: up over"),
         s.lowest,
         s.run.min_health_in_script,
         s.run.world.death.is_some(),
@@ -175,5 +181,17 @@ fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room() {
         s.count("portal room found"),
         1,
         "no portal room found in {TICKS} ticks"
+    );
+    // The first search of race 47824376629 to see a brick did so 18,800 ticks in; none found
+    // the room. Here the room is read under 3,000 ticks from the fix (probe 49002524906: 2,316).
+    assert_eq!(s.count("stronghold search leg"), 0, "a spiral leg in rock");
+    assert!(
+        s.count("end kit: up its own way to") >= 1,
+        "the End kit did not climb the bot's own way"
+    );
+    assert_eq!(
+        s.count("end kit: up over"),
+        1,
+        "the End kit's climb did not reach the surface in {TICKS} ticks"
     );
 }

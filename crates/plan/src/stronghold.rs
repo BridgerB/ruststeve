@@ -523,10 +523,14 @@ impl Plan {
     /// The room known from memory, read again every `look_every` ticks (frames come into view as
     /// the bot nears); a new or moved ring is noted.
     fn stronghold_room(&mut self, w: &World, rules: &StrongholdRules, tick: u64) -> Option<Room> {
-        let due = self
-            .stronghold
-            .looked
-            .is_none_or(|t| tick.saturating_sub(t) >= rules.look_every);
+        // Among the bricks every decision: a corridor walk is 20 to 70 ticks, and six of them
+        // carried the bot from the well into the room inside one `look_every` (probe 49002524906:
+        // the End kit began with no room on record and no way kept).
+        let due = self.stronghold.descended
+            || self
+                .stronghold
+                .looked
+                .is_none_or(|t| tick.saturating_sub(t) >= rules.look_every);
         if due {
             self.stronghold.looked = Some(tick);
             let frames = frames_near(w, rules.frame_chunks);
