@@ -388,9 +388,16 @@ pub struct Escape {
     /// Banks refused for a ledge on the way (issue 326).
     #[serde(default)]
     pub ledges: u32,
-    /// Walls over a low bank's shaft dug (issue 186, `sink_wall`).
+    /// Issue 186: the burrow in hand, the burrows tried, and the searches with no bank or notch
+    /// from one feet cell (`burrow_dir`).
     #[serde(default)]
-    pub sink_walls: u32,
+    pub burrow: Option<Burrow>,
+    #[serde(default)]
+    pub burrows: u32,
+    #[serde(default)]
+    pub nowhere: u32,
+    #[serde(default)]
+    pub nowhere_at: Option<Cell>,
     /// The best distance to the target so far, and when.
     pub best: f64,
     pub best_at: u64,
@@ -631,38 +638,92 @@ pub fn water_door(
         })
 }
 
-/// Issue 186 (race 48815558272 lane 4 bot 9, `why` at 30000, probe 48960088749): afloat at
-/// (-167.50, 47.20, -483.30) under its own seal at (-168, 49, -484), the bank (-168, 44, -483) one
-/// step south and three down: air from y 44 to 46 under the stone (-168, 47, -483) beside the
-/// feet. The sink could not start (the feet's own column has a floor), the head-height cell was
-/// dug and nothing else was in the way, so the bank was refused and the body trod there for
-/// 21,000 ticks. For a bank under the feet's height, the full cell at the feet's height one
-/// cardinal step toward it with an open cell under it is the wall over the bank's shaft: dug, the
-/// body steps off and drops to the bank. The larger step first; never a cell holding water back.
-pub fn sink_wall(
-    feet: Cell,
-    target: Cell,
-    full_at: impl Fn(Cell) -> bool,
-    holds_back: impl Fn(Cell, Cell) -> bool,
-) -> Option<Cell> {
-    let (x, y, z) = feet;
-    if target.1 >= y {
-        return None;
+/// Issue 186: searches with no bank or notch from one feet cell before the burrow (100 ticks at
+/// `SEARCH_EVERY_TICKS`; the bots of the issue trod on for 21,000).
+pub const BURROW_AFTER: u32 = 5;
+/// Issue 186: burrows an escape tries at most.
+pub const MAX_BURROWS: u32 = 2;
+/// Issue 186: ticks a burrow may take: four digs, each up to 300 ticks afloat with a stone
+/// pickaxe on stone (five times the time off the ground, five more with the eyes under), a
+/// two-cell walk, two seals.
+pub const BURROW_TICKS: u64 = 2400;
+/// Issue 186: clicks a burrow's door seal may take.
+pub const MAX_BURROW_CLICKS: u32 = 12;
+
+/// Issue 186: a burrow in hand: two cells into dry rock from `from` along `dir`, then the door
+/// (the first cell) shut behind the body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Burrow {
+    pub from: Cell,
+    pub dir: (i32, i32),
+    pub since: u64,
+    /// The body stands in the far cell: the door is being shut.
+    pub sealing: bool,
+    pub clicks: u32,
+}
+
+impl Burrow {
+    /// The door's two cells (feet, head), then the far cell's.
+    pub fn cells(&self) -> [Cell; 4] {
+        let (x, y, z) = self.from;
+        let (dx, dz) = self.dir;
+        [
+            (x + dx, y, z + dz),
+            (x + dx, y + 1, z + dz),
+            (x + 2 * dx, y, z + 2 * dz),
+            (x + 2 * dx, y + 1, z + 2 * dz),
+        ]
     }
-    let (dx, dz) = (target.0 - x, target.2 - z);
-    let along_x = (dx.signum(), 0);
-    let along_z = (0, dz.signum());
-    let order = if dx.abs() >= dz.abs() {
-        [along_x, along_z]
-    } else {
-        [along_z, along_x]
-    };
-    order
+}
+
+/// Issue 186 (race 48815558272 lane 4 bot 9, `why` at 30000, probe 48960088749: afloat at
+/// (-167.50, 47.20, -483.30) in a flooded shaft of its own stairs under a frozen ocean, its own
+/// seal over the head, no bank or notch for 21,000 ticks with a pickaxe and 149 cobblestone held):
+/// the way out of a flooded pocket with nowhere to swim is into the rock. A cardinal direction
+/// from `feet` whose next two cells, each two high, are rock or dry air (`full_at`, `open_at`:
+/// known, not full, no fluid), with a full floor, a full roof that does not fall (`falls_at`:
+/// gravel or sand, which would drop into the cell dug under it), and no fluid (`wet_at`) beside,
+/// over or past any of them, the body's own two cells aside. East, west, south, north.
+pub fn burrow_dir(
+    feet: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    open_at: impl Fn(Cell) -> bool,
+    falls_at: impl Fn(Cell) -> bool,
+    wet_at: impl Fn(Cell) -> bool,
+) -> Option<(i32, i32)> {
+    let (x, y, z) = feet;
+    let own = [(x, y, z), (x, y + 1, z)];
+    [(1, 0), (-1, 0), (0, 1), (0, -1)]
         .into_iter()
-        .filter(|s| *s != (0, 0))
-        .map(|(sx, sz)| ((x + sx, y, z + sz), (sx, 0, sz)))
-        .find(|(c, away)| full_at(*c) && !full_at((c.0, c.1 - 1, c.2)) && !holds_back(*c, *away))
-        .map(|(c, _)| c)
+        .find(|(dx, dz)| {
+            let b = Burrow {
+                from: feet,
+                dir: (*dx, *dz),
+                since: 0,
+                sealing: false,
+                clicks: 0,
+            };
+            let cells = b.cells();
+            cells.iter().all(|c| {
+                let beside = [
+                    (c.0 + 1, c.1, c.2),
+                    (c.0 - 1, c.1, c.2),
+                    (c.0, c.1 + 1, c.2),
+                    (c.0, c.1 - 1, c.2),
+                    (c.0, c.1, c.2 + 1),
+                    (c.0, c.1, c.2 - 1),
+                ];
+                (full_at(*c) || open_at(*c))
+                    && !beside.iter().any(|n| !own.contains(n) && wet_at(*n))
+            }) && [cells[0], cells[2]]
+                .iter()
+                .all(|c| full_at((c.0, c.1 - 1, c.2)))
+                && [cells[1], cells[3]].iter().all(|c| {
+                    let roof = (c.0, c.1 + 1, c.2);
+                    full_at(roof) && !falls_at(roof)
+                })
+                && cells.iter().any(|c| full_at(*c))
+        })
 }
 
 /// Ready-escape wall 3: a bank to sink to, not swim at: its floor's cell under the feet's and
@@ -788,7 +849,10 @@ impl Escape {
             sinks: 0,
             water_doors: 0,
             ledges: 0,
-            sink_walls: 0,
+            burrow: None,
+            burrows: 0,
+            nowhere: 0,
+            nowhere_at: None,
         }
     }
 
@@ -1007,6 +1071,126 @@ impl Escape {
             })
     }
 
+    /// Issue 186: one tick of the burrow: `None` once it is over (shut, or given up).
+    fn burrow_step(
+        &mut self,
+        w: &World,
+        body: &physics::Body,
+        tick: u64,
+    ) -> Option<(Controls, Option<Act>)> {
+        let b = self.burrow?;
+        let [a1, a2, b1, b2] = b.cells();
+        let give_up = |e: &mut Self, why: String| {
+            e.notes
+                .push((format!("escape: burrow given up from {:?}", b.from), why));
+            e.trail(tick, "burrow given up".to_owned());
+            e.burrow = None;
+        };
+        if tick.saturating_sub(b.since) > BURROW_TICKS {
+            give_up(self, format!("{BURROW_TICKS} ticks and not shut in"));
+            return None;
+        }
+        let still = Controls {
+            yaw: self.yaw,
+            pitch: None,
+            ..Controls::default()
+        };
+        if b.sealing {
+            // The door: the feet's cell on its floor, then the head's on that.
+            let (cell, click) = if !full(kind_at(w, a1)) {
+                (a1, (a1.0, a1.1 - 1, a1.2))
+            } else if !full(kind_at(w, a2)) {
+                (a2, a1)
+            } else {
+                self.notes.push((
+                    format!("escape: burrow shut at {a1:?}"),
+                    format!(
+                        "in {b1:?} from {:?} after {} ticks, {} clicks",
+                        b.from,
+                        tick.saturating_sub(b.since),
+                        b.clicks
+                    ),
+                ));
+                self.trail(tick, format!("burrow shut at {a1:?}"));
+                self.burrow = None;
+                self.target = None;
+                self.next_search = tick + SEARCH_EVERY_TICKS;
+                return None;
+            };
+            if tick.saturating_sub(self.sealed_at) < SEAL_EVERY_TICKS {
+                return Some((still, None));
+            }
+            if b.clicks >= MAX_BURROW_CLICKS {
+                give_up(
+                    self,
+                    format!("the door {cell:?} not shut in {} clicks", b.clicks),
+                );
+                return None;
+            }
+            let item = SEAL_BLOCKS
+                .iter()
+                .copied()
+                .find(|k| crate::held(w).get(k).copied().unwrap_or(0) > 0);
+            let Some(item) = item else {
+                give_up(self, "no block left for the door".to_owned());
+                return None;
+            };
+            return Some(match crate::hold::toward(w, item) {
+                crate::hold::Hold::Held => {
+                    self.sealed_at = tick;
+                    self.burrow = Some(Burrow {
+                        clicks: b.clicks + 1,
+                        ..b
+                    });
+                    (
+                        still,
+                        Some(Act::UseOn {
+                            pos: BlockPos::new(click.0, click.1, click.2),
+                            face: 1,
+                        }),
+                    )
+                }
+                crate::hold::Hold::Act(a) => (still, Some(a)),
+                crate::hold::Hold::Wait => (still, None),
+                crate::hold::Hold::Missing => {
+                    give_up(self, "no block to hold for the door".to_owned());
+                    return None;
+                }
+            });
+        }
+        // The head's cell before the feet's, the door before the far cell.
+        if let Some(cell) = [a2, a1, b2, b1].into_iter().find(|c| full(kind_at(w, *c))) {
+            self.start_dig(w, cell, tick);
+            return Some(self.step(w, tick));
+        }
+        let centre = [f64::from(b1.0) + 0.5, body.pos[1], f64::from(b1.2) + 0.5];
+        // How far into the far cell the body's centre is, along the burrow: 0.4 in, its box
+        // (0.3 each way) is clear of the door's cell, which the server asks of a block laid there.
+        let into = match b.dir {
+            (1, _) => body.pos[0] - f64::from(b1.0),
+            (-1, _) => f64::from(b1.0) + 1.0 - body.pos[0],
+            (_, 1) => body.pos[2] - f64::from(b1.2),
+            _ => f64::from(b1.2) + 1.0 - body.pos[2],
+        };
+        if feet_cell(body.pos) == b1 && into >= 0.4 {
+            self.burrow = Some(Burrow { sealing: true, ..b });
+            return Some((still, None));
+        }
+        self.yaw = yaw_to(body.pos, centre);
+        Some((
+            Controls {
+                forward: true,
+                // Afloat under the door's floor: up to it. On it or over it: walked, no jump (a
+                // lid over the head holds a jump down, and the door is two high).
+                jump: body.in_water && body.pos[1] < f64::from(a1.1) - 0.05,
+                yaw: self.yaw,
+                pitch: None,
+                ..Controls::default()
+            },
+            None,
+        ))
+    }
+
     /// One tick: the controls and the act to send.
     pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {
         let Some(body) = w.body else {
@@ -1124,8 +1308,13 @@ impl Escape {
         }
         if let Some(d) = &mut self.dig {
             let (mut c, act, status) = d.step(w, tick);
-            // Keep the head up while digging out of water.
-            c.jump = body.in_water;
+            // Keep the head up while digging out of water. A burrow's digs (issue 186) are from
+            // the floor when the eyes are out: afloat a block breaks five times slower.
+            c.jump = if self.burrow.is_some() {
+                body.eye_in_water
+            } else {
+                body.in_water
+            };
             match status {
                 DigStatus::Running => return (c, act),
                 DigStatus::Done | DigStatus::Failed(_) => {
@@ -1146,6 +1335,12 @@ impl Escape {
                     }
                 }
             }
+        }
+        // Issue 186: the burrow in hand: its cells dug, walked into, the door shut behind.
+        if self.burrow.is_some()
+            && let Some(out) = self.burrow_step(w, &body, tick)
+        {
+            return out;
         }
         // A notch's cells are dug from the surface, the eyes out of the water: under it the
         // break time is five times longer (the queue waits while the body rises).
@@ -1229,6 +1424,60 @@ impl Escape {
                 None => format!("no bank or notch from {feet:?}"),
             };
             self.trail(tick, found);
+            // Issue 186: no bank or notch from one cell, search after search: into the rock.
+            if self.target.is_none() && self.kind == TrapKind::Water {
+                if self.nowhere_at == Some(feet) {
+                    self.nowhere += 1;
+                } else {
+                    self.nowhere_at = Some(feet);
+                    self.nowhere = 1;
+                }
+                let blocks: u32 = SEAL_BLOCKS
+                    .iter()
+                    .map(|k| crate::held(w).get(k).copied().unwrap_or(0))
+                    .sum();
+                if self.nowhere >= BURROW_AFTER
+                    && self.burrows < MAX_BURROWS
+                    && blocks >= 2
+                    && let Some(dir) = burrow_dir(
+                        feet,
+                        |c| full(kind_at(w, c)),
+                        |c| {
+                            kind_at(w, c).is_some()
+                                && !full(kind_at(w, c))
+                                && !is_water(w, c)
+                                && !is_lava(w, c)
+                        },
+                        |c| {
+                            matches!(
+                                kind_at(w, c),
+                                Some(BlockKind::Gravel | BlockKind::Sand | BlockKind::RedSand)
+                            )
+                        },
+                        |c| is_water(w, c) || is_lava(w, c),
+                    )
+                {
+                    self.burrows += 1;
+                    self.nowhere = 0;
+                    let b = Burrow {
+                        from: feet,
+                        dir,
+                        since: tick,
+                        sealing: false,
+                        clicks: 0,
+                    };
+                    self.notes.push((
+                        format!("escape: burrow begun from {feet:?} toward {dir:?}"),
+                        format!(
+                            "no bank or notch in {BURROW_AFTER} searches from {feet:?}; {blocks} blocks held for the door; burrow {}",
+                            self.burrows
+                        ),
+                    ));
+                    self.trail(tick, format!("burrow from {feet:?} toward {dir:?}"));
+                    self.burrow = Some(b);
+                    return self.step(w, tick);
+                }
+            }
             // Issue 172: boxed in water with nowhere to go and no swim to air: a full cell beside
             // the feet with water over it open to the sky is dug, and the body swims up that
             // column. Race 48188180475 (8 of 8 lanes): feet in fallen sand at (191, 52, 36), its
@@ -1370,24 +1619,6 @@ impl Escape {
                             ),
                         ));
                     }
-                    self.start_dig(w, cell, tick);
-                }
-                None if self.kind == TrapKind::Water
-                    && let Some(cell) = sink_wall(
-                        feet,
-                        target,
-                        |c| full(kind_at(w, c)),
-                        |c, away| holds_back_water(w, c, away),
-                    ) =>
-                {
-                    self.sink_walls += 1;
-                    self.notes.push((
-                        format!("escape: wall over a low bank's shaft dug at {cell:?}"),
-                        format!(
-                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}, open under it; sink wall {}",
-                            self.sink_walls
-                        ),
-                    ));
                     self.start_dig(w, cell, tick);
                 }
                 None if self.kind == TrapKind::Water
@@ -1707,23 +1938,42 @@ mod fill_tests {
         assert!(!sinks_to((134, 55, 247), (134, 54, 241), 6.2));
     }
 
-    /// Issue 186 (race 48815558272 lane 4 bot 9): feet (-168, 47, -484), the bank (-168, 44, -483)
-    /// under stone at (-168, 47, -483) with air below it: that stone is dug. A wall with rock under
-    /// it, one holding water back, or a bank level with the feet: nothing.
+    /// Issue 186 (race 48815558272 lane 4 bot 9, the cells of `why` at 30000): feet
+    /// (-168, 47, -484), the sea down the column north of it, the head-height cell south dug to
+    /// air over a shaft: the burrow goes east, rock two deep with rock under and over. Water past
+    /// it, a gravel roof, an open floor or nothing to dig: not that way.
     #[test]
-    fn the_wall_over_a_low_banks_shaft_is_dug() {
+    fn a_burrow_goes_into_dry_rock_two_deep() {
         let feet = (-168, 47, -484);
-        let bank = (-168, 44, -483);
-        let stone = [(-168, 47, -483), (-168, 49, -484), (-168, 46, -484)];
-        let full = |c: Cell| stone.contains(&c);
-        let dry = |_: Cell, _: Cell| false;
-        assert_eq!(sink_wall(feet, bank, full, dry), Some((-168, 47, -483)));
-        let solid_under = |c: Cell| full(c) || c == (-168, 46, -483);
-        assert_eq!(sink_wall(feet, bank, solid_under, dry), None);
-        assert_eq!(sink_wall(feet, bank, full, |_, _| true), None);
-        assert_eq!(sink_wall(feet, (-168, 47, -482), full, dry), None);
-        // The wall dug: nothing more.
-        assert_eq!(sink_wall(feet, bank, |c| c == (-168, 49, -484), dry), None);
+        let water = [(-168, 47, -485), (-168, 48, -485), (-168, 48, -484)];
+        let air = [(-168, 48, -483), (-168, 46, -483)];
+        let wet = |c: Cell| water.contains(&c);
+        let full = |c: Cell| !water.contains(&c) && !air.contains(&c);
+        let open = |c: Cell| air.contains(&c);
+        let firm = |_: Cell| false;
+        assert_eq!(burrow_dir(feet, full, open, firm, wet), Some((1, 0)));
+        // Water beside the east burrow's far cell: west.
+        let wet_east = |c: Cell| wet(c) || c == (-165, 47, -484);
+        let full_east = |c: Cell| full(c) && c != (-165, 47, -484);
+        assert_eq!(
+            burrow_dir(feet, full_east, open, firm, wet_east),
+            Some((-1, 0))
+        );
+        // Gravel over both: neither; south has no floor under its door, north is the sea.
+        let gravel = |c: Cell| c.1 == 49;
+        assert_eq!(burrow_dir(feet, full, open, gravel, wet), None);
+        // Dry air both ways already: nothing to dig, no burrow (a bank's work).
+        let hall = |c: Cell| (47..=48).contains(&c.1) && c.2 == -484 && c.0 != -168;
+        assert_eq!(
+            burrow_dir(
+                feet,
+                |c| full(c) && !hall(c),
+                |c| open(c) || hall(c),
+                firm,
+                wet
+            ),
+            None
+        );
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;
