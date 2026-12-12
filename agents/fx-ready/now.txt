@@ -1,1 +1,1 @@
-#342 lane7: stairs boxed over a cave, fix on issue-342-lane7 (probe 411); lean gate (#167) pair queued
+#167 lean gate: pair judged (returns to the iron row 14 -> 0, Nether 0/8 both), CI 470 + lane7 CI 461 queued; next the descent restarts
