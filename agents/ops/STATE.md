@@ -244,3 +244,4 @@ Dec 11 3:32 PM ops: devstart-supply READY (be556330, ci 48882969180 green).
 Dec 11 7:14 PM ops: director 7:20 PM answered in ask.txt (head-of-line blocking, backfill undeployed). status.sh run.
 Dec 11 8:15 PM ops: director 8:15 PM: merged main into issue-ops-cache (60a9270e, conflict in ci.yml lint/test header resolved: kept the lint job, took main's 80-min test timeout and comment) and issue-ops-shard (ebcdc64a, clean); CI requested #324 (cache) #325 (shard), new READY lines when green. Merger dedupe + main ci via run-request in fleet merger/merge-ready.sh (pushed); ci.yml push trigger dropped on issue-ops-main-ci, CI requested; pr-ops-main-ci.md written. Next on each finished message: ready.txt lines (cache, shard, main-ci; Part of #0).
 Dec 11 9:36 PM ops: ops-cache re-READY 60a9270e (ci 48924563366 green). Waiting: #325 shard, #326 main-ci.
+Dec 11 10:12 PM ops: ops-shard re-READY ebcdc64a (ci 48931689971 green). Waiting: #326 main-ci.
