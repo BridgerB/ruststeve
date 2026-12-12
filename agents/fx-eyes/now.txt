@@ -1,1 +1,1 @@
-stronghold: corridor walk inside the stronghold (issue-fx-eyes-search 43b93b32), tests probe 433 queued; BEFORE races 361/362 queued
+stronghold: search column + corridor walk + throw-spot fix on issue-fx-eyes-search 808b697d, tests probe 438 queued; AFTER race once BEFORE 361 starts

@@ -14,7 +14,8 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 | 362 | End entry BEFORE: main, typecraft portal_room snapshot lane 4, 8x1 cap 40000 | queued, not re-requested |
 | 415 | probe on main: javap of StrongholdStructure, StrongholdPieces (StartPiece, StairsDown), StructurePiecesBuilder into probe-out/ | queued (other) |
 | 417 | probe on issue-fx-eyes-search 8b1a1e42 | DONE, run 48958452430: lib stronghold 9/9, overland_stronghold 27/27 pass; red only for clippy on crates/plan/tests/route.rs:64 (main's own, fx-gear's 429 fixes main) |
-| 433 | probe on issue-fx-eyes-search 43b93b32: clippy (plan lib + overland_stronghold only), lib stronghold tests, overland_stronghold tests | queued (proof) |
+| 433 | probe on issue-fx-eyes-search 43b93b32 | DONE green, run 48959191208: clippy clean, lib stronghold 9/9, overland_stronghold 29/29 (both corridor tests pass) |
+| 438 | probe on issue-fx-eyes-search 808b697d: clippy plan lib, all plan tests (nextest, no fail fast), bot eyes tests | queued (proof) |
 
 ## Wall 1: finding the stronghold. Cause read from race 47824376629 (Dec 7, c234d257, 6x1, cap 60,000: 6/6 overland, 0/6 stronghold)
 - Since gen-xray (Nov 28) a frame is on record only when a ray reaches it, so the room is never "found from the surface" any more: the search at the fix is the only way in.
@@ -39,12 +40,17 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Tests: `a_corridor_is_walked_a_stretch_at_a_time`, `no_corridor_walk_in_rock`.
 - Not built: doors and iron bars across a corridor stop the flood; only the wall's breaks get past.
 
-## HANDOFF (Dec 12 02:41 AM)
-- Branch issue-fx-eyes-search @ 43b93b32 (main 2d920ebd + 2 commits), pushed. Fix 1 tested green (417); fix 2 waits on probe 433.
-- In flight: 361, 362 (BEFORE races), 415 (jar probe, other), 433 (tests probe). Each `[runners] request #N finished` message starts a turn.
-- On 433: if red, read probe-out/ from the artifact (gh run download <run>), fix, re-request. If green: request the AFTER race, but only once 361 has started, so its inputs can be copied exactly from its run (race-inputs-<run>.toml on its release); 361's note says typecraft overworld snapshot lane 0, 8x1, cap 72000, and fx-late's Dec 7 races used snapshot race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst, but revive/minutes of 361 are not known to this session. Priority proof, ref issue-fx-eyes-search.
+## Fix 3 (pushed, untested): the throw's spot, issue-fx-eyes-search @ 808b697d
+- A due throw waiting on its drop's column (`EyeState::apex_wait`) moves its spot after 40 ticks (`WAY_WAIT_STILL`), not 600; `eyes::next_spot` passes over spots whose column is seen blocked. Cause: 47824376629 lane 0 lost 19,900 ticks to throw 2 (10 spots, then the night); lanes 1, 3, 4 lost 2,300 to 3,900.
+- Test: `a_spot_seen_blocked_is_passed_over` (eyes lib). The flow in lib.rs has no test of its own: the race's "overland throw spot moved" notes are its count.
+
+## HANDOFF (Dec 12 02:49 AM)
+- Branch issue-fx-eyes-search @ 808b697d (main 2d920ebd + 3 commits), pushed. Fixes 1 and 2 tested green (417, 433); fix 3 waits on probe 438.
+- In flight: 361, 362 (BEFORE races), 415 (jar probe), 438 (tests probe). Each `[runners] request #N finished` message starts a turn.
+- On 438: plan's whole suite runs there; main is red on its own (fx-gear's 429), so a failure outside eyes/stronghold/overland is compared with main before it is taken as mine. If mine: read probe-out/ from the artifact, fix, re-request.
+- AFTER race (stronghold): request only once 361 has started, copying its inputs exactly from its run (race-inputs-<run>.toml on its release); ref issue-fx-eyes-search, priority proof. Not known to this session: 361's revive and minutes. fx-late's Dec 7 races used snapshot race-45783611857/snapshot-overworld-45783611857-race-45783611857-lane-0.tar.zst.
 - On 415: read StartPiece's x/z from the chunk and moveBelowSeaLevel's bounds; correct stair_off, BRICKS_UNDER_Y, search_y and their comments in config/goals.toml and stronghold.rs.
-- On 361: count per lane the stage reached, "stronghold search at depth", "search leg", "0 stone bricks seen"; file the wall as a bot-failure issue with its case (title form "Bot stops at <stage>: <reason>"), cut the exact sim case.
-- CI for the branch (merge-ci) only after main is green again (route.rs:64 clippy on main) and main is merged in.
-- Next code, in order: (a) throw 2's canopy wait (20,000 ticks in lane 0 of 47824376629); (b) End entry: `[end_kit] way_up` from the bot's recorded descent, silverfish in the room; (c) doors in the corridor flood if the AFTER race shows bots stopped at one.
+- On 361: count per lane the stage reached, "stronghold search at depth", "search leg", "0 stone bricks seen", throw 2's tick; file the wall as a bot-failure issue with its case (title form "Bot stops at <stage>: <reason>"), cut the exact sim case.
+- CI for the branch (merge-ci) only after main is green again and merged in.
+- Next code: End entry (`[end_kit] way_up` from the bot's recorded descent; silverfish in the room); then doors in the corridor flood if the AFTER race shows bots stopped at one.
 - Scratch is not kept between turns.
