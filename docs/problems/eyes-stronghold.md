@@ -164,3 +164,16 @@ Race 47824376629 (c234d257, `typecraft`'s overworld snapshot): "eye throw 2 (bas
 The first two runs of the test (probes 49002524906, 49003582158) reached the room with no "portal room found" and no way kept: six corridor walks take about 200 ticks, the frames came into view in the middle of the last one, and the world's stage said portal_room before the search had another decision (`end_portal_task` is the planner's first call). `Plan::stronghold_arrived`, called where the End kit begins, reads the room and closes the way; `stronghold_room` also looks at every decision once the search has descended, not every `look_every`.
 
 Not fixed, seen in the same runs: after the climb the End kit walks toward `[end_kit]`'s wood points, which are typecraft's coordinates (1,615 off in the test's world).
+
+## fx-eyes, 2026-12-12: a grate across the corridor, the spiral's level, the standing cell
+
+The closed-loop test with iron bars over the corridor's whole inside 9 past the well (`a_grate_across_the_corridor_is_passed`), before these fixes (probe 49006062747): two corridor walks up to the bars, then four "stronghold wall broken" on the corridor's own floor, then "stronghold search leg 1 toward (16, -20, 0)", then 47 turns between "tunnel stairs up toward stone bricks at (4, 17, 8)" and "tunnel stairs down toward the search" to the end of the run. No room.
+
+- **The grate is dug open.** `stronghold::corridor_bar` runs the corridor walk's flood and takes the nearest iron bars, iron door or oak door beside a seen brick floor whose far side the flood did not reach and that is seen as air or not seen (a window has seen rock or brick behind it). `Plan::stronghold_bars` walks to the floor beside it and digs it, a cell a decision, `BAR_BREAKS` 24 at most. Notes: "stronghold corridor: bars opened at", "to the bars at", "no route to the bars at".
+- **The spiral keeps the height the way down ended at** (`StrongholdState::depth`). With `search_y` -20 as the floor under the lowest start, the spiral had become a spiral at y -20 for a search that had ended its way down at the bricks.
+- **A broken wall is no target again.** With `wall_breaks` spent, a brick within `BROKEN_NEAR` 8 of a broken one is passed over: the turns between that wall and the spiral end.
+- **The standing cell is walked onto.** After the grate the room was found from (6, 18, 32), one cell outside the stage's box; the standing cell was (6, 18, 33); the last-steps walk's range of 1 was met where the feet stood, and the search began that walk of 0 cells 6,617 times, one a tick (probe 49007057109). The range is 0 to a standing cell, 1 as before to the fallback point beside the ring. The walk and its range are older than this branch; the look at every decision is what brought the sim to stand there.
+
+After (probe 49007057109, before the standing-cell fix): "bars opened at (4, 18, 16)" at 2,221 and "(4, 19, 16)" at 2,277, no wall broken, no spiral leg, "portal room found" at 2,383.
+
+Not fixed: with no corridor floor and no grate left, the bricks "in reach" that the wall's breaks take can be the corridor's own floor.
