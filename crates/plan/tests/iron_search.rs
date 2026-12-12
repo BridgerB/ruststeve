@@ -1029,6 +1029,38 @@ fn on_a_crown_the_bot_digs_down_through_the_leaves_only_over_a_short_fall() {
     assert!(p.canopy_down(&w, 30).is_none());
 }
 
+/// #218 (wall 35): race 48964450627's lanes stood on a spruce's crown with the provision gate
+/// held, and every walk of the look failed. A failed walk on a crown is answered by the way down,
+/// noted; with no walk failed, or off the leaves, the gate leaves the look alone.
+#[test]
+fn the_gate_takes_the_bot_down_off_a_crown_once_a_walk_failed() {
+    let mut w = world();
+    place_body(&mut w, [0.5, 70.0, 0.5]);
+    set(&mut w, (0, 69, 0), BlockKind::SpruceLeaves);
+    set(&mut w, (0, 66, 0), BlockKind::SpruceLeaves);
+    let mut p = Plan::new(Aim::Race);
+    assert!(p.gate_perch(&w, 10).is_none(), "no walk failed yet");
+    p.failed_in_row = 1;
+    assert!(matches!(p.gate_perch(&w, 20), Some(Task::Dig(_))));
+    assert_eq!(
+        p.events
+            .iter()
+            .filter(|e| e.what == "provisions: down off the crown")
+            .count(),
+        1
+    );
+    // On the ground: nothing, and nothing noted.
+    let w = world();
+    assert!(p.gate_perch(&w, 30).is_none());
+    assert_eq!(
+        p.events
+            .iter()
+            .filter(|e| e.what == "provisions: down off the crown")
+            .count(),
+        1
+    );
+}
+
 /// Race 47710628785 (fresh-750288815391592359): rs-l00-b02 and b03 spawned on a tall birch's crown
 /// at (-43, 79, -109), the ground 13 under it, the trunk two cells off; every walk to the logs
 /// below failed `NoPath`. With the fall under the feet too long the bot walks over the crown to
