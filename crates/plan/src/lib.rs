@@ -10500,11 +10500,18 @@ pub fn stock_waits_night(
     dusk && pieces < stock / 2 && !to_cook && waited.is_none_or(|d| d == day)
 }
 
+/// The time of day the night's number turns at: noon. Not 12,000: `dusk_near` begins
+/// `DUSK_MARGIN` 1,200 before dusk (day time 11,342), so a wait begun then would change its
+/// number at 12,000, inside one evening (fx-eyes, 2026-12-12; `home::night_of` on
+/// issue-fx-eyes-search turns at noon for the same reason).
+pub const NIGHT_TURNS_AT: i64 = 6_000;
+
 /// The number of the night a moment belongs to, from the day's number and the time of day: a
-/// night is its dusk's day until the noon after, so it keeps one number across midnight
-/// (`World::day_count` turns at midnight; `World::day_time` is 0 to 23,999 and names no day).
+/// night is its day's number from that day's noon until the noon after, so it keeps one number
+/// from before dusk, across midnight, to dawn (`World::day_count` turns at midnight;
+/// `World::day_time` is 0 to 23,999 and names no day).
 pub fn night_of(day_count: i64, day_time: i64) -> i64 {
-    if day_time < 12_000 {
+    if day_time < NIGHT_TURNS_AT {
         day_count - 1
     } else {
         day_count

@@ -63,6 +63,39 @@ fn the_gate_is_given_up_after_its_clocks_and_the_descent_goes_on() {
     assert_eq!(notes(&p, "provisions: the gate given up"), 1);
 }
 
+/// One evening has one number (fx-eyes' read, Dec 12): the wait begins when dusk is near, at day
+/// time 11,342 (`DUSK_MARGIN` 1,200 before dusk at 12,542), and runs past 12,000, past midnight
+/// and to the dawn after. A number that turned at 12,000 made the gate forget the night it was
+/// waiting.
+#[test]
+fn one_evening_from_dusk_near_to_the_next_dawn_is_one_night() {
+    let begun = night_of(3, 11_342);
+    let mut waited = None;
+    // (day count, time of day): dusk near, just under and over 12,000, dusk, late evening,
+    // midnight turned, the small hours, dawn, the morning after up to noon.
+    for (count, time) in [
+        (3, 11_342),
+        (3, 11_999),
+        (3, 12_000),
+        (3, 12_100),
+        (3, 12_542),
+        (3, 18_000),
+        (3, 23_999),
+        (4, 0),
+        (4, 1_000),
+        (4, 5_999),
+    ] {
+        let night = night_of(count, time);
+        assert_eq!(night, begun, "day {count} at {time}");
+        // With the gate held the night waited is kept all evening and night.
+        waited = gate_night(waited.or(Some(night)), night, true);
+        assert_eq!(waited, Some(begun), "day {count} at {time}");
+    }
+    // The noon after begins the next night's number.
+    assert_eq!(night_of(4, 6_000), begun + 1);
+    assert_eq!(night_of(4, 11_342), begun + 1);
+}
+
 /// Two nights of one run (fx-ready's read, Dec 12: the day was read from the time of day and
 /// was always 0). Day 3's dusk, past its midnight, then day 4's dusk: the first night keeps one
 /// number across midnight; the second is waited only while the gate holds.
