@@ -1,1 +1,1 @@
-#168: none of five new cuts dies at its tick on main (parity gaps written); probes 572, 573 (jar's mob arrow damage + aim 6) and 574 (jar read) running; then issue-case-sight's CI, then the aim branch
+#168: issue-case-arrow-model b39e8698 pushed (sight fixes + jar's mob arrow model + cases/168-arrow-stairs, 460 late); pre-CI probe 579 queued; director asked: one branch and one CI, and the shielded case 760 early
