@@ -23,10 +23,13 @@ touch "$DONE" "$NOTES" "$UPDATED" "$LOG"
 # A branch's ci.yml run for its current head is requested once, whoever asked: not while any ci request for
 # the ref is queued or running, and not when a ci.yml run of that head sha already succeeded or is in flight
 # (Dec 11: seven branches got two scheduled runs each, the merger's and the agent's, on one head).
+# A queued request covers the ref (it runs the head it finds); a RUNNING run covers only its own sha, which the
+# second test asks GitHub (Dec 12: main got #426 and #428 while CI ran on the commit before them, the running run
+# counted as cover, and main's tip had no CI at all).
 ci_covered() {
   local ref="$1" sha
   sha=$(git -C "$REPO" rev-parse "origin/$ref" 2>/dev/null) || return 1
-  if curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" | jq -e --arg b "$ref" '(.queue[] | select(.ref == $b and .workflow == "ci.yml")), (.running[] | select(.branch == $b and .workflow == "ci"))' >/dev/null 2>&1; then return 0; fi
+  if curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" | jq -e --arg b "$ref" '.queue[] | select(.ref == $b and .workflow == "ci.yml")' >/dev/null 2>&1; then return 0; fi
   [ "$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=30" --jq '[.workflow_runs[] | select(.conclusion == "success" or .status != "completed")] | length' 2>/dev/null || echo 0)" -gt 0 ]
 }
 request_ci() {

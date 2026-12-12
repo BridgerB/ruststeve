@@ -1,1 +1,1 @@
-ci-skip signed off (a58ac242), merges when HALT clears; then read main's first CI for the under-20 verdict
+under-20 verdict: NOT YET MEASURED. Main's CI 49022075224 is on 4ee54afa, the commit before the ci-skip merge (old layout); CI #603 on main's tip is the measure
