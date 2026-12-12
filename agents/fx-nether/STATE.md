@@ -611,3 +611,22 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - fx-ready told the head (its ask.txt): nothing of mine stands in cast_first's way.
 - NEXT BUILD (wall 36, the real #218 lever now): stock AFTER the portal stands, ordered after the first entry so the Nether step is never delayed: at "nether met" with food points under `nether_food` and the bot at its portal, step back through to the overworld side, up to the open sky, the gated look (`provision_gate`, `gate_turn`, `gate_perch`, `animal_look`), cook, back down and in. Reuse: `crates/plan/src/food_run.rs` on origin/race-fxn-r (9a0cb68b, 464 lines: begun / overworld / rest / back states, step-in, tests in tests/food_run.rs) with a new trigger (first arrival, healthy, at the portal; its old trigger, hurt at the spawner 200 blocks out, was 3/3 lethal). Known walls of that run on the overworld side: lava behind the portal (Enter::straight, on that ref only), a portal over a pit and a cave pocket (both merged in #297), an aquifer under an ocean (wall 26: every stair refused "water beside": bound it, give the trip up, back in). Start: `git show origin/race-fxn-r:crates/plan/src/food_run.rs`, and `git diff 634ffdcd origin/race-fxn-r -- crates/plan/src/lib.rs` for the hooks. Unit tests first, then a 1-runner probe of the plan tests, then ONE pair on a Nether-stage snapshot whose bot holds little food (seed cold's lanes enter with 0: snapshot-nether of race 48964450627 lane 1 or 4 if published; check the release assets).
 - In flight: 481 (wanted), 392 (wanted, #219 before), 487 (stale CI, cannot cancel).
+
+## #218 second after arm READ (request 481, run 49023698692, issue-218-provision 95ed577d = no gate, crown descent + night number): the crown descent is DROPPED
+| lane | "down off the crown" | "canopy: dig the leaves" | relocate hops | look over | "stocked again" pts (ticks in) | short at the portal | stage | ending |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 1 | 0 (797) | 1 | iron_kit | cap |
+| 1 | 0 | 0 | 0 | 0 | 24 (7,918) | 1 | nether 25,660 (18 pts) | no progress, idle 60,060 |
+| 2 | 0 | 0 | 6 | 1 | 0 (69; night waited) | 0 | iron_kit | death skeleton arrow |
+| 3 | 115 | 0 | 6 | 0 | 0 (6,107) | 0 | iron_kit | no progress, escape |
+| 4 | 0 | 0 | 2 | 1 | 0 (63) | 0 | iron_kit | death zombie |
+| 5 | 0 | 0 | 3 | 1 | 0 (203; night waited) | 0 | iron_kit | death zombie |
+| 6 | 115 | 0 | 6 | 0 | 0 (6,107) | 1 | iron_kit | no progress, idle |
+| 7 | 0 | 0 | 0 | 1 | 0 (884) | 1 | nether 18,160 (0 pts) | death piglin |
+- vs BEFORE 371: food at "stocked again" 0,24,0,0,0,0,0,0 vs 0,0,0,47,0,0; Nether 2/8 vs 1/8; deaths 4/8 vs 6/8 (noise). Own target (food held at the descent) NOT better, and lanes 3 and 6 spent 6,107 ticks in the stocking (before: 870-5,683).
+- WHY (lane 3 ledger): `canopy_down` answered "canopy: to the trunk at (106,75,-67) (the fall under the feet over 3)" = a walk to over the trunk; nothing in the stocking digs down the trunk after it (`canopy_over_trunk` is the wood search's), the next look leg failed NoPath, the walk to the trunk was taken again: 115 times. In the other six the feet are "in snow over spruce_leaves": under the feet is the snow layer, not leaves, so `canopy_down` returned None and the hook never fired.
+- DROPPED and written down (rule of the push): head **6b410dad** removes `gate_perch` and its test; wall 35 has the numbers and what a later try needs (the trunk descent after the walk; snow over leaves read as the crown). No third arm: with fx-ready's cast_first the pre-cast stocking, and this crown, go away.
+- The branch over main now = the night's number (`night_of` turning at noon, `gate_night`) + the uncalled `provision_gate` / `gate_turn` / `nether_food` and tests. NO READY for it: pr-218-provision.md now says NOT READY and why. fx-ready carries `night_of` in issue-167-night-descent (told the head in its ask.txt).
+- Both arms of the one pair per fix are spent for the pre-cast ideas. #218's remaining lever is wall 36 (stock AFTER the first Nether entry: step back through the portal, up, the gated look, cook, back in), described in the 1:40 PM handoff above: unit tests first, a 1-runner probe, then one pair.
+- In flight: 392 (#219 BEFORE, place ~18), 487 (stale CI; if it runs it builds 6b410dad: a free check of the head, nothing more).
+- NEXT (in order): (1) wall 36 build as in the 1:40 PM handoff; (2) on 392: k/8 by killer for #219, then its exact sim case.

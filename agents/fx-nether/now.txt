@@ -1,1 +1,1 @@
-#218 provisioning: gate out of the pre-cast stocking (head 95ed577d, zero-cost crown descent stays; arm 481 now tests that); stocking after the portal stands is next
+#218 provisioning: pre-cast gate and crown descent both raced and dropped (food at the descent no better); next is stocking after the first Nether entry (wall 36), unit tests first
