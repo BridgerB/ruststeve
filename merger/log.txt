@@ -1,6 +1,3 @@
-2026-12-11 18:05 issue-ops-shard: CONFLICTS with main; the agent must merge main
-2026-12-11 18:05 issue-ops-devstart-supply: behind main after update, checks: skipping 
-2026-12-11 18:05 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
 2026-12-11 18:05 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
 2026-12-11 18:05 issue-case-armour: behind main after update, checks: skipping 
 2026-12-11 18:05 issue-case-stageby: behind main after update, checks: skipping 
@@ -398,3 +395,6 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-12 04:25 issue-fx-gear-lean: 1245949f8216e14795298364b6d856b9dd3562bd is in main and nothing is ahead of main, recorded as merged
 2026-12-12 04:25 issue-ops-main-ci: MERGED PR #396 (green on a18ebbaa)
 2026-12-12 07:05 wip-fx173-swim: verified READY line NOT READ: the merger takes only issue-* and fix-* branches; rename the branch and write a new READY line
+2026-12-12 08:05 issue-ops-race-fast: opened PR #413
+2026-12-12 08:05 issue-ops-race-fast: MERGED PR #413 (green on 420f3dfd)
+{"id":526,"position":14,"jobs":8,"jobs_ahead":104,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-12 08:05 main: CI requested from the scheduler
