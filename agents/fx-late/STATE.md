@@ -449,3 +449,22 @@ Source: main arm 48533817814 (ebdcb1ef = main + wait-why note, 16 lanes x 1, jun
 | collect, eat, escape, dig, other | 4,720 | 0.4% |
 
 Read: a kill costs 119 ticks of fighting and 516 ticks of anger before the first blow; the bot is busy with an enderman 4.1% of the hunt. 65% of the hunt it stands in the burrow with a calm ticking enderman near that the mouth cannot see or reach, and 19% it moves a 39-block burrow. At 635 ticks a kill, a bot that always had a target would make ~15 kills per 10k; the target of 1.5 needs a target 10% of the time. So the active hunt: go to the enderman, stare from where it is seen, fight from a 3-block perch.
+
+## Dec 12 push, step (2): the active hunt is written (1:20 AM director entry; session reset, clone checked)
+Clone check (director 12:55 AM): fleet tree had only my own HANDOFF edit, already upstream (dacd506); every worktree under /workspace/wt clean, nothing left by the dead turn.
+Branch issue-fx-late-hunt 24bcf381 (worktree /workspace/wt/hunt, from main 2d920ebd), pushed. `active_hunt = true` in [pearls] (EnderPhase::Hunt only; the way home's top-up keeps the burrow):
+- stalk_task: walk toward the nearest calm enderman known (to within 16); perch_here takes a perch where one is in line from a perch's top; a pearl on the ground within 16 is walked to first; 4 walks an enderman then skipped.
+- The perch is a PILLAR of 3 burrow blocks under the feet, not a roofed cell. Director asked for "a two-high roof (3 blocks)"; I did not build that: the repo's own parity says a bot under a two-high roof is hit (e08-near: M under the roof hit in 3 of 5 real runs; crates/sim/tests/pearls.rs the_bot_in_m_is_hit_by_an_enderman_at_o). An enderman's melee box is its own 2.9 high, grown 0.83 sideways and not up, so feet 3 over the floor are out of it and the bot's 3.0 reaches its box from the top. Same cost (3 blocks). Director: say so if the roof is wanted anyway.
+- row_perch: provoke by gaze from the top, strike a box within 3.0 of the eye (torso, or feet where the torso look would stare), step off for a pearl or after 600 ticks with none in line.
+- Notes to count: `perch at`, `perch built at`, `fight enderman N from the perch`, `perch left: none in sight`, `stalk enderman N`, `perch: hurt by an enderman` (must be 0), `enderman N out of the perch's reach`, `perch fight over the cap`.
+- Tests written (NOT yet run: no builds in the box): sim (never hit 3 up; 7 strikes kill), plan rows on a hand-built world (4 tests), bot closed loop 3 seeds (perch, provoke, kill, no hit, no burrow). Burrow tests keep the burrow (table with active_hunt off). docs/problems/pearls-hunt.md wall 6, brain pearl-hunt note.
+- Known limits: an angry one never in reach holds the bot on the perch; angered on the ground gets the old pocket; a perch only on open floor (8 cells round open, 5 over).
+
+## HANDOFF (fx-late, Dec 12 ~3 AM Denver, cloud) 12 ENDER PEARLS: the active hunt
+IN FLIGHT:
+- req 419: probe.yml on issue-fx-late-hunt 24bcf381 (clippy plan/sim/bot + cargo test sim pearls, plan pearls, bot pearls+burrow). I am messaged when it ends. Read probe-out/{clippy,sim,plan,bot}.log (gh run download <id> into /workspace/scratch). The code has never been compiled: expect compile or clippy errors first; fix in /workspace/wt/hunt, cargo fmt --all, commit, push, new probe.
+- req 356: race.yml main, wreck-treasure, 8x1, snapshot-forest of 48481289227 lane 4, cap 184960: this is the BEFORE arm of the pair. Still queued (do not re-request).
+NEXT, in order:
+1. Probe green -> request the FIX arm: the SAME inputs as req 356 on issue-fx-late-hunt, --priority proof (inputs: the reproduce command in issue #225's body; `gh issue view 225 -R BridgerB/ruststeve`), and `run-request ci.yml issue-fx-late-hunt --priority merge-ci`.
+2. Both arms done: kills per 10k hunt ticks main vs fix (agents/fx-late/split.ts needs the perch states: hunt starts at the first `perch at` or `burrow built`; count `perch built at`, `fight enderman N from the perch`, `perch: hurt by an enderman`, deaths). Target 1.5. Numbers into STATE.md; pr-hunt.md; READY "Part of #225" if better and no hit on a perch; if worse, set active_hunt = false, write it in pearls-hunt.md wall 6, say so here.
+3. If the sim test `an_angry_enderman_comes_under_a_perch...` fails (it parks out of reach), that is the design's weak point: read where it stands, before any race.

@@ -1,1 +1,1 @@
-12 ender pearls: building the active hunt (walk to endermen seen, gaze, fight from a 3-block roof); split table done (65% waiting unseen)
+12 ender pearls: active hunt written (stalk, 3-block perch) on issue-fx-late-hunt 24bcf381; probe 419 runs its tests, then the 8x1 pair vs req 356
