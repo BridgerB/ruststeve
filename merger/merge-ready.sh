@@ -20,11 +20,25 @@ NOTES=$F/merger/notes.txt
 UPDATED=$F/merger/updated.txt
 touch "$DONE" "$NOTES" "$UPDATED" "$LOG"
 # Branch CI starts only through the runner scheduler (Dec 11): the updated head needs its own run.
+# A branch's ci.yml run for its current head is requested once, whoever asked: not while any ci request for
+# the ref is queued or running, and not when a ci.yml run of that head sha already succeeded or is in flight
+# (Dec 11: seven branches got two scheduled runs each, the merger's and the agent's, on one head).
+ci_covered() {
+  local ref="$1" sha
+  sha=$(git -C "$REPO" rev-parse "origin/$ref" 2>/dev/null) || return 1
+  if curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" | jq -e --arg b "$ref" '(.queue[] | select(.ref == $b and .workflow == "ci.yml")), (.running[] | select(.branch == $b and .workflow == "ci"))' >/dev/null 2>&1; then return 0; fi
+  [ "$(gh api "repos/$R/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=30" --jq '[.workflow_runs[] | select(.conclusion == "success" or .status != "completed")] | length' 2>/dev/null || echo 0)" -gt 0 ]
+}
 request_ci() {
-  # Once: not while the same request is still queued or running.
-  if curl -fsS -H "authorization: Bearer $CC_CLOUD_KEY" "$CC_CLOUD_URL/runs" | jq -e --arg n "merge $1" '(.queue[] | select(.note == $n)), (.running[] | select(.branch == ($n | ltrimstr("merge "))) | select(.workflow == "ci"))' >/dev/null 2>&1; then return 0; fi
+  if ci_covered "$1"; then return 0; fi
   curl -fsS -X POST -H "authorization: Bearer $CC_CLOUD_KEY" -H "content-type: application/json" \
     --data "{\"who\":\"merger\",\"workflow\":\"ci.yml\",\"ref\":\"$1\",\"priority\":\"merge-ci\",\"note\":\"merge $1\"}" "$CC_CLOUD_URL/runs" >>"$LOG" 2>&1 && log "$1: CI requested from the scheduler"
+}
+# main's own CI after a merge goes through the scheduler too (ci.yml no longer starts on a push to main).
+request_main_ci() {
+  sleep 20
+  git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
+  request_ci main
 }
 log() { echo "$(TZ=America/Denver date '+%F %R') $*" >>"$LOG"; }
 git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*" || { log "fetch failed"; exit 0; }
@@ -65,7 +79,7 @@ while read -r day branch head ci prfile rest; do
     if [ -n "$pending" ]; then log "$branch: PR #$num has a failing or pending check, not merging yet"; continue; fi
     if [[ "$cires" == *success ]] && [[ "$state" == CLEAN || "$state" == HAS_HOOKS ]]; then
       if gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
-        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"
+        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; request_main_ci
         for r in $(gh run list -R $R --workflow ci.yml --limit 8 --json databaseId,headBranch,event,status --jq ".[]|select(.status!=\"completed\" and (.headBranch==\"$branch\" and .event==\"pull_request\"))|.databaseId"); do gh run cancel -R $R "$r" >/dev/null 2>&1; done
         git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
       else log "$branch: merge refused (state $state)"; fi
@@ -79,7 +93,7 @@ while read -r day branch head ci prfile rest; do
       # No checks on the updated head: branch pushes no longer start CI, so ask the scheduler.
       if ! echo "$st" | grep -qE "pass|pending|fail"; then request_ci "$branch"; fi
       if echo "$st" | grep -q 'pass' && ! echo "$st" | grep -qE 'pending|fail' && gh pr merge -R $R "$num" --merge --delete-branch=false >/dev/null 2>>"$LOG"; then
-        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"
+        log "$branch: MERGED PR #$num"; echo "$key" >>"$DONE"; git -C "$REPO" fetch -q https://github.com/BridgerB/ruststeve "+refs/heads/*:refs/remotes/origin/*"; request_main_ci
       fi
     else
       if git -C "$REPO" merge-tree --write-tree origin/main "origin/$branch" >/dev/null 2>&1; then
