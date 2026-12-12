@@ -1049,6 +1049,7 @@ pub fn fire_unanswered(w: &World, rules: &SurvivalRules) -> Option<String> {
         .map(|(d, id, e)| {
             let eye = crate::cover::shooter_eye(e.pos);
             let seen = crate::cover::seen_body(w, &[eye], body.pos);
+            let thin = crate::cover::seen_body_thin(w, &[eye], body.pos);
             // The first cell with a block on the line from its eye to the bot's eye.
             let aim = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
             let stop = crate::scoop::ray_cells(eye, aim)
@@ -1063,7 +1064,8 @@ pub fn fire_unanswered(w: &World, rules: &SurvivalRules) -> Option<String> {
                 d,
                 format!(
                     "{:?} {id} {d:.1} off, {:.1} over the feet, a ranged kind: {}, in range {}: {}, \
-                     seen by the check: {seen}, its line to the eye stops at {stop:?}",
+                     seen by the check: {seen}, past partial blocks: {thin}, its line to the eye stops \
+                     at {stop:?}",
                     e.kind,
                     e.pos[1] - body.pos[1],
                     rules.ranged.contains(&e.kind),
