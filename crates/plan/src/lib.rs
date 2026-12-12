@@ -1032,6 +1032,18 @@ pub struct Plan {
     /// tick (taken by the idle branch).
     #[serde(default)]
     pub line_centring: u32,
+    /// When the pocket closed; the tunnel away's end, its stretches, whether it is over, and
+    /// the tunnels away begun in the run.
+    #[serde(default)]
+    pub line_closed_at: u64,
+    #[serde(default)]
+    pub line_away: Option<Cell>,
+    #[serde(default)]
+    pub line_away_tries: u32,
+    #[serde(default)]
+    pub line_away_over: bool,
+    #[serde(default)]
+    pub line_aways: u64,
     #[serde(default)]
     pub line_move: Option<Controls>,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
@@ -1587,6 +1599,11 @@ impl Plan {
             line_exit: None,
             line_exit_digs: 0,
             line_centring: 0,
+            line_closed_at: 0,
+            line_away: None,
+            line_away_tries: 0,
+            line_away_over: false,
+            line_aways: 0,
             line_move: None,
             stocked: false,
             readied: false,
@@ -2800,6 +2817,11 @@ impl Plan {
                 // #168: the step to the cell's middle before the line is broken.
                 return self.line_move.take().unwrap_or_default();
             }
+            // #168: sealed in with the shooter still near: the tunnel away (`line_break`).
+            if let Some(t) = self.line_away_step(w, tick) {
+                self.begin(t);
+                return Controls::default();
+            }
             // #168: held where the retreat from fire left it (`fire_hold`).
             if self.fire_hold_step(w, tick) {
                 return self.line_move.take().unwrap_or_default();
@@ -3447,6 +3469,11 @@ impl Plan {
             self.note(tick, what, why);
         }
         // <<< 76
+        // #168: sealed in a pocket, or in the tunnel away from it, a bow shooter with no line
+        // to the body is left alone.
+        if self.fire_hold.is_some() && (self.line_closed || self.line_away.is_some()) {
+            ignored.extend(line_break::unseeing(w, rules));
+        }
         // Seven rods held: no blaze is gone after any more (the spawner task walks away).
         if craft::count(w, data::ItemKind::BlazeRod) >= self.rods_wanted(w) {
             ignored.extend(
