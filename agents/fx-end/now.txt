@@ -1,1 +1,1 @@
-the dragon: second-seed bridge in the closed-loop sim (issue-70-seen-end af8f9d4a, probe 551); night hunt re-probed on merged main (552); End races wait for a free queue
+the dragon: second world in the sim: bridge on a higher edge (probe 551) and an edge under the platform (probe 555); night hunt test-green (552); End races wait for a free queue
