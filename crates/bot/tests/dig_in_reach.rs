@@ -1,13 +1,13 @@
 //! #173: no dig-in is begun with a melee foe already in reach (a shaft block takes longer than a
-//! zombie's blow: race 48798871521 lane 1 died in 60 ticks); the retreat strikes at it instead,
-//! under the danger line too. A foe a step off still gets the dig-in as before.
+//! zombie's blow: race 48798871521 lane 1 died in 60 ticks); the retreat goes on instead (never a
+//! swing under the danger line). A foe a step off still gets the dig-in as before.
 
 use data::EntityKind;
 use plan::defend::{DIG_IN_REACH, Defend, Stance};
 use plan::make::{Goals, SurvivalRules, Table};
 use protocol::S2c;
 use sim::{Config, Sim, flat_world};
-use world::{Act, Event, World};
+use world::{Event, World};
 
 const CONFIG: Config = Config {
     view_distance: 2,
@@ -46,13 +46,13 @@ fn with_zombie(gap: f64) -> World {
 }
 
 #[test]
-fn a_zombie_in_reach_gets_a_strike_not_a_dig_in() {
+fn a_zombie_in_reach_gets_no_dig_in() {
     let r = rules();
     let w = with_zombie(1.0);
     let tick = w.session.server_ticks + 1;
     let mut d = Defend::new(&w, 7, EntityKind::Zombie, &r, 0);
     d.stance = Stance::Retreat;
-    let (_, act, _) = d.step(&w, &r, tick);
+    let _ = d.step(&w, &r, tick);
     assert!(d.dig_in.is_none(), "no dig-in begun");
     assert!(
         d.notes
@@ -61,7 +61,8 @@ fn a_zombie_in_reach_gets_a_strike_not_a_dig_in() {
         "{:?}",
         d.notes
     );
-    assert!(matches!(act, Some(Act::Attack { entity: 7 })), "{act:?}");
+    // Never a swing under the danger line (crates/plan/tests/foe.rs): the retreat goes on.
+    assert_eq!(d.swings, 0);
 }
 
 #[test]

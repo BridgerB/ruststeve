@@ -198,7 +198,7 @@ pub struct Defend {
     #[serde(default)]
     pub trial_turns: u32,
     /// A dig-in was refused or broken because a melee foe stood in reach (#173): the retreat
-    /// strikes at it, under the danger line too.
+    /// goes on as any retreat (never a strike under the danger line).
     #[serde(default)]
     pub reach_refused: bool,
     /// Of `dodges`, the ghast fireballs stepped out of (bow-mobs wall 3).
@@ -1743,7 +1743,7 @@ impl Defend {
                 self.dig_in_failed = true;
                 self.reach_refused = true;
                 self.notes.push(format!(
-                    "dig in refused: {:?} {id} at {d:.1} is in reach; struck as the retreat goes, health {:?}",
+                    "dig in refused: {:?} {id} at {d:.1} is in reach; the retreat goes on, health {:?}",
                     w.entities.get(id).map(|e| e.kind),
                     w.player.health
                 ));
@@ -2422,9 +2422,7 @@ impl Defend {
                 // 48235950907 backed off from Blaze 20 at 0.6 off with 0 swings and died).
                 let blaze_touch = self.kind == EntityKind::Blaze && self.blaze_touch(w, body.pos);
                 let strike = if never
-                    || (!blaze_touch
-                        && (rules.ranged.contains(&self.kind)
-                            || (in_danger(w, rules) && !self.reach_refused)))
+                    || (!blaze_touch && (rules.ranged.contains(&self.kind) || in_danger(w, rules)))
                 {
                     None
                 } else {
