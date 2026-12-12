@@ -871,6 +871,40 @@ impl Plan {
         Task::Stairs(Box::new(st))
     }
 
+    /// The way down closed at the room and said once ("stronghold way kept").
+    fn stronghold_way_kept(&mut self, feet: Cell, tick: u64) {
+        if self.stronghold.way_noted || self.stronghold.way.len() < 2 {
+            return;
+        }
+        self.stronghold.way_noted = true;
+        if self.stronghold.way.last() != Some(&feet) && self.stronghold.way.len() < WAY_MARKS {
+            self.stronghold.way.push(feet);
+        }
+        self.note(
+            tick,
+            format!("stronghold way kept: {} marks", self.stronghold.way.len()),
+            format!(
+                "the bot's own way down from {:?} to {feet:?}, for the End kit's climb",
+                self.stronghold.way.first()
+            ),
+        );
+    }
+
+    /// The End kit beginning (the world's stage says portal room) with the search still running:
+    /// a corridor walk carried the bot in, and the kit's task comes before the search's next
+    /// look (probe 49003582158: the kit began mid-walk, no room on record, no way kept). The
+    /// room is read here and the way closed.
+    pub(crate) fn stronghold_arrived(&mut self, w: &World, tick: u64) {
+        let rules = self.stronghold_rules();
+        if self.stronghold.room.is_none() {
+            self.stronghold.looked = None;
+            self.stronghold_room(w, &rules, tick);
+        }
+        if let Some(b) = w.body {
+            self.stronghold_way_kept(path::stand_cell(w, b.pos), tick);
+        }
+    }
+
     /// In the room: the spawner broken, then the nook sealed, then the wait.
     fn stronghold_inside(
         &mut self,
@@ -880,20 +914,7 @@ impl Plan {
         feet: Cell,
         tick: u64,
     ) -> Option<Task> {
-        if !self.stronghold.way_noted && self.stronghold.way.len() >= 2 {
-            self.stronghold.way_noted = true;
-            if self.stronghold.way.last() != Some(&feet) && self.stronghold.way.len() < WAY_MARKS {
-                self.stronghold.way.push(feet);
-            }
-            self.note(
-                tick,
-                format!("stronghold way kept: {} marks", self.stronghold.way.len()),
-                format!(
-                    "the bot's own way down from {:?} to {feet:?}, for the End kit's climb",
-                    self.stronghold.way.first()
-                ),
-            );
-        }
+        self.stronghold_way_kept(feet, tick);
         if !self.stronghold.entered_noted {
             self.stronghold.entered_noted = true;
             self.note(

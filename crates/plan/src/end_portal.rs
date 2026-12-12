@@ -1017,6 +1017,7 @@ impl Plan {
             if !room {
                 return None;
             }
+            self.stronghold_arrived(w, tick);
             self.end_portal.begun = true;
             self.end_portal.since = tick;
             self.end_portal.failures_seen = self.failures.values().sum();
