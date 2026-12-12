@@ -83,6 +83,9 @@ fn world(feet: [f64; 3]) -> World {
         // The home chest, carried (goals.toml `home-chest`): without it the next choice is its
         // planks (probes 46923287433, 46923639409).
         (13, ItemKind::Chest, 1),
+        // The lean kit's shield, held (#168, `lean shield`): without it the next choice is its
+        // planks (CI 48987414585).
+        (14, ItemKind::Shield, 1),
     ];
     for (slot, k, n) in kit {
         w.inventory.slots.insert(slot, (k, n));
