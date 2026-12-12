@@ -567,6 +567,96 @@ fn no_corridor_walk_in_rock() {
     assert_eq!(stronghold::corridor_target(&w, (0, 30, 0), &[]), None);
 }
 
+/// A corridor on a brick floor from x 1 to 13, with `more` laid in it.
+fn corridor(more: &[(Cell, BlockKind)]) -> (World, Plan) {
+    let mut extra: Vec<(Cell, BlockKind)> = Vec::new();
+    for x in 0..=13 {
+        extra.push(((x, 29, 0), BlockKind::StoneBricks));
+        if x > 0 {
+            extra.push(((x, 30, 0), BlockKind::Air));
+            extra.push(((x, 31, 0), BlockKind::Air));
+        }
+    }
+    extra.extend_from_slice(more);
+    let (w, mut p) = deep((0, 30, 0), &extra);
+    p.stronghold.descended = true;
+    (w, p)
+}
+
+/// Iron bars across the corridor: found from the floor beside them, the feet's cell first, then
+/// the head's (probe 49006062747: the corridor walks ended at a grate, and the search broke the
+/// floor and went back to the spiral).
+#[test]
+fn a_grate_across_the_corridor_is_found_from_the_floor_beside_it() {
+    let bars = [
+        ((7, 30, 0), BlockKind::IronBars),
+        ((7, 31, 0), BlockKind::IronBars),
+    ];
+    let (w, _) = corridor(&bars);
+    assert_eq!(
+        stronghold::corridor_bar(&w, (0, 30, 0), &[]),
+        Some(((6, 30, 0), (7, 30, 0)))
+    );
+    assert_eq!(
+        stronghold::corridor_bar(&w, (0, 30, 0), &[(7, 30, 0)]),
+        Some(((6, 30, 0), (7, 31, 0)))
+    );
+    assert_eq!(
+        stronghold::corridor_bar(&w, (0, 30, 0), &[(7, 30, 0), (7, 31, 0)]),
+        None
+    );
+    // No bar in an open corridor.
+    let (w, _) = corridor(&[]);
+    assert_eq!(stronghold::corridor_bar(&w, (0, 30, 0), &[]), None);
+}
+
+/// Bars in the side wall with seen rock behind them are a window, not a way.
+#[test]
+fn bars_in_a_wall_with_rock_behind_are_left() {
+    let (w, _) = corridor(&[((5, 30, 1), BlockKind::IronBars)]);
+    assert_eq!(stronghold::corridor_bar(&w, (0, 30, 0), &[]), None);
+}
+
+/// With the corridor's floor walked to the grate, the search walks to the bars and digs them,
+/// never a brick of the floor.
+#[test]
+fn the_search_opens_a_grate_when_no_floor_is_left() {
+    let bars = [
+        ((4, 30, 0), BlockKind::IronBars),
+        ((4, 31, 0), BlockKind::IronBars),
+    ];
+    let (w, mut p) = corridor(&bars);
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(
+        n.iter().any(
+            |n| n.starts_with("stronghold corridor: to the bars at (4, 30, 0)")
+                || n.starts_with("stronghold corridor: bars opened at (4, 30, 0)")
+        ),
+        "{t:?} {n:#?}"
+    );
+    assert!(
+        !n.iter().any(|n| n.starts_with("stronghold wall broken")),
+        "{n:#?}"
+    );
+}
+
+/// The spiral runs at the height the way down ended at, not at `search_y` under it (probe
+/// 49006062747: a leg toward (16, -20, 0) from the bricks at y 17).
+#[test]
+fn the_spiral_keeps_the_depth_the_way_down_ended_at() {
+    let (w, mut p) = deep((0, 36, 0), &[]);
+    p.stronghold.descended = true;
+    p.stronghold.depth = Some(36);
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold search leg 1 toward") && n.contains(", 36, ")),
+        "{t:?} {n:#?}"
+    );
+}
+
 /// Stone bricks within the tunnel's reach but out of a dig's: a step dug toward them, never the
 /// spiral's turn away (race 45689919380 lane 0 at (1646, 29, -8)).
 #[test]

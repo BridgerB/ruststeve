@@ -148,6 +148,14 @@ pub struct StrongholdState {
     /// (`corridor_target` keeps `CORRIDOR_GAP` from each), and the walks begun.
     pub corridor_seen: Vec<Cell>,
     pub corridor_walks: u32,
+    /// The grates and doors across a corridor the search dug open or gave up (`corridor_bar`).
+    pub bars: Vec<Cell>,
+    /// The feet's height where the way down ended (the first brick, or `search_y`): the spiral's
+    /// level.
+    pub depth: Option<i32>,
+    /// The stone bricks the wall's breaks dug: once the breaks are spent, a brick within
+    /// `BROKEN_NEAR` of one is that wall again and no tunnel's target.
+    pub broken: Vec<Cell>,
     /// The bot's own way down, the top first: the feet's cell each `WAY_MARK` blocks from the
     /// search's or the descent's first step to the room (`way_mark`). The End kit climbs it back
     /// (`Plan::end_rules`), and it is kept across a resume (`eyes::Kept::way_down`).
@@ -467,6 +475,72 @@ pub const CORRIDOR_GAP: f64 = 6.0;
 /// Corridor walks a search may begin (a first-ring stronghold has up to about 50 pieces; two
 /// walks a piece; ours): the progress bound, with the gap.
 pub const CORRIDOR_WALKS: u32 = 96;
+
+/// Grates and doors the search may dig open (`Plan::stronghold_bars`; a stronghold has up to
+/// about 50 pieces, most with one door; ours): the progress bound.
+pub const BAR_BREAKS: usize = 24;
+
+/// Once the wall's breaks are spent, a brick this near a broken one is the same wall (a corridor
+/// piece is 5 wide; ours).
+pub const BROKEN_NEAR: f64 = 8.0;
+
+/// What closes a stronghold's corridor to the walker: iron bars, an iron door, a wooden door
+/// (vanilla's small doors between pieces, as remembered; not read from the jar). Probe
+/// 49006062747: bars across the corridor ended the corridor walks.
+fn bar(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(BlockKind::IronBars | BlockKind::IronDoor | BlockKind::OakDoor)
+    )
+}
+
+/// Inside the stronghold with no corridor floor left to walk to: the nearest grate or door cell
+/// across the way, with the cell to stand at beside it. The same flood as `corridor_target`;
+/// a cell on a seen brick floor with a seen bar beside it at the feet's or the head's height,
+/// the cell past the bar not reached by the flood and seen as air or not seen at all (a window
+/// in a wall has seen brick or rock behind it, a grate across a corridor has the corridor).
+/// Bars in `done` are passed over. Nearest first by walking moves. Pure.
+pub fn corridor_bar(w: &World, feet: Cell, done: &[Cell]) -> Option<(Cell, Cell)> {
+    let mut cells = path::Cells::new(w);
+    let mut opened: std::collections::BTreeSet<Cell> = std::collections::BTreeSet::new();
+    let mut order: Vec<Cell> = Vec::new();
+    let mut queue: std::collections::VecDeque<Cell> = std::collections::VecDeque::new();
+    opened.insert(feet);
+    queue.push_back(feet);
+    while let Some(c) = queue.pop_front() {
+        order.push(c);
+        if opened.len() >= CORRIDOR_NODES {
+            continue;
+        }
+        for s in path::neighbors(&mut cells, c) {
+            if opened.insert(s.node) {
+                queue.push_back(s.node);
+            }
+        }
+    }
+    for c in order {
+        if !brick(crate::cast::seen(w, (c.0, c.1 - 1, c.2))) {
+            continue;
+        }
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let past = (c.0 + 2 * dx, c.1, c.2 + 2 * dz);
+            let beyond = matches!(
+                crate::cast::seen(w, past),
+                None | Some(BlockKind::Air | BlockKind::CaveAir)
+            );
+            if opened.contains(&past) || !beyond {
+                continue;
+            }
+            for dy in 0..=1 {
+                let b = (c.0 + dx, c.1 + dy, c.2 + dz);
+                if bar(crate::cast::seen(w, b)) && !done.contains(&b) {
+                    return Some((c, b));
+                }
+            }
+        }
+    }
+    None
+}
 
 fn brick(k: Option<BlockKind>) -> bool {
     matches!(
@@ -1086,7 +1160,9 @@ impl Plan {
         tick: u64,
     ) -> Option<Task> {
         let [fx, fz] = self.stronghold.at_fix?;
-        let centre = (fx, rules.search_y, fz);
+        // The spiral runs at the height the way down ended at (the bricks' own), never back down
+        // to `search_y` under them (probe 49006062747: a leg toward (16, -20, 0) from y 17).
+        let centre = (fx, self.stronghold.depth.unwrap_or(rules.search_y), fz);
         let col = stair_column([fx, fz], rules.stair_off);
         // Stone bricks seen exposed: the stronghold's walls.
         let bricks = crate::exposed_near(
@@ -1105,6 +1181,7 @@ impl Plan {
             && let Some(b) = bricks.iter().find(|b| b.1 <= BRICKS_UNDER_Y)
         {
             self.stronghold.descended = true;
+            self.stronghold.depth = Some(feet.1);
             self.note(
                 tick,
                 format!("stronghold search: stone bricks seen at {b:?} on the way down"),
@@ -1121,6 +1198,7 @@ impl Plan {
         // stairs down again from there went down and up at the wall (race 45689919380 lane 0).
         if feet.1 <= rules.search_y + 1 && !self.stronghold.descended {
             self.stronghold.descended = true;
+            self.stronghold.depth = Some(feet.1);
             self.note(
                 tick,
                 format!("stronghold search at depth y {}", feet.1),
@@ -1175,7 +1253,22 @@ impl Plan {
         }
         // The bricks seen: tunnel to the nearest.
         let seen = bricks.len();
-        if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
+        // The breaks spent: the wall they opened is no target again (probe 49006062747: 47 turns
+        // between stairs up to the same bricks and the spiral's stairs away).
+        let spent = self.stronghold.wall_breaks >= rules.wall_breaks;
+        let same_wall = |b: &Cell| {
+            spent
+                && self.stronghold.broken.iter().any(|k| {
+                    f64::from(k.0 - b.0)
+                        .hypot(f64::from(k.2 - b.2))
+                        .hypot(f64::from(k.1 - b.1))
+                        <= BROKEN_NEAR
+                })
+        };
+        if let Some(b) = bricks
+            .into_iter()
+            .find(|b| !self.refused_now(*b, tick) && !same_wall(b))
+        {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {
                 return Some(t);
@@ -1191,6 +1284,7 @@ impl Plan {
             }
             if self.stronghold.wall_breaks < rules.wall_breaks && within_reach(w, b) {
                 self.stronghold.wall_breaks += 1;
+                self.stronghold.broken.push(b);
                 self.note(
                     tick,
                     format!(
@@ -1256,7 +1350,10 @@ impl Plan {
         if self.stronghold.corridor_walks >= CORRIDOR_WALKS {
             return None;
         }
-        let (target, opened) = corridor_target(w, feet, &self.stronghold.corridor_seen)?;
+        let Some((target, opened)) = corridor_target(w, feet, &self.stronghold.corridor_seen)
+        else {
+            return self.stronghold_bars(w, feet, tick);
+        };
         let mut walk = Walk::new(
             target,
             Goal::Near {
@@ -1295,6 +1392,63 @@ impl Plan {
                 walk.waypoints.as_ref().map_or(0, Vec::len),
                 self.stronghold.corridor_seen.len(),
                 self.stronghold_state(w)
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
+    /// No corridor floor left to walk to: the nearest grate or door across the way
+    /// (`corridor_bar`) dug open, a cell a decision, from the floor beside it; `BAR_BREAKS` at
+    /// most. The corridor walks go on through it. `None` with none seen or no route to it.
+    fn stronghold_bars(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        if self.stronghold.bars.len() >= BAR_BREAKS {
+            return None;
+        }
+        let (stand, b) = corridor_bar(w, feet, &self.stronghold.bars)?;
+        if within_reach(w, b) {
+            self.stronghold.bars.push(b);
+            self.note(
+                tick,
+                format!(
+                    "stronghold corridor: bars opened at {b:?} ({} of {BAR_BREAKS})",
+                    self.stronghold.bars.len()
+                ),
+                format!(
+                    "{:?} across the corridor, no brick floor left to walk to; {}",
+                    crate::cast::seen(w, b),
+                    self.stronghold_state(w)
+                ),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, b, tick)));
+        }
+        let mut walk = Walk::new(
+            stand,
+            Goal::Near {
+                pos: stand,
+                range: 1.0,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        let ok = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        self.expanded += walk.expanded;
+        if !ok {
+            // Given up: not asked for again.
+            self.stronghold.bars.push(b);
+            self.note(
+                tick,
+                format!("stronghold corridor: no route to the bars at {b:?}"),
+                format!("{:?} to {stand:?}", walk.route),
+            );
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("stronghold corridor: to the bars at {b:?}"),
+            format!(
+                "standing at {stand:?}, {} cells on a found route",
+                walk.waypoints.as_ref().map_or(0, Vec::len)
             ),
         );
         Some(Task::Explore(walk))
