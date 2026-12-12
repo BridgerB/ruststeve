@@ -5,8 +5,8 @@ type: reference
 tags: [plan, bow, arrow, kit, ready, hunting, cobweb, string, night]
 aliases: [bow_kit, bow_kit_task, bow_kit_string_step, BowKitRules, BowKitState, "[bow_kit]", pre-Nether bow]
 status: verified
-lastUpdated: 2026-12-03
-verifiedAgainst: ruststeve@34b6f461
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@2d920ebd
 sourceRefs:
   - "ruststeve:crates/plan/src/bow_kit.rs#pub fn bow_kit_task(&mut self, w: &World, tick: u64) -> Option<Task> {"
   - "ruststeve:crates/plan/src/bow_kit.rs#pub struct BowKitRules {"
@@ -63,6 +63,7 @@ No `fortress` snapshot held a bow, arrows, string or feathers (probe 46171938966
   - Closed by the flow (`bow_kit_close`, wall 4b: every end writes its reason): `ready before the kit ended`, `no way up to the surface` (the flow's "not ready"), `left the overworld before the kit ended`.
 - **Sight** (4d, the sight rule, `seen::entity_seen`): every spider source (`bow_kit_spider_near`, `bow_kit_string_source`, `bow_kit_hunt`) and every item walked to takes only what the bot sees; an unseen spider within the kit's radius is noted once "not in sight, never a target: Spider <id>" (why "a spider for string; N off, N below the feet"). The kit's hunts are sighted (`Hunt::sighted`, [[food-and-hunting]]): the walk goes to a seen standable cell within strike reach of the spider. When a new hunt follows one whose prey was refused (its hunt failed), "bow kit: retarget after <kind> <id>" (`retargets`).
 - **Notes**: "bow kit: begun", "bow kit: holding ground for spiders", "bow kit: retarget after", "bow kit: make", "bow kit: row over (...)", "bow kit: pick up <item> at", "bow kit: string pickup", "bow kit: night hunt <kind> <id> for string", "bow kit: a hut for the night (N of 3)" (its why the guard that failed), "bow kit: out of the hut, dig", "bow kit: hunt <kind> <id> for <item>", "bow kit: cut <block> at", "bow kit: <block> at ... refused", the explore walk's own note (its why begins "bow kit: nothing in sight"), and the end.
+- **The End kit's night** (issue 70, `docs/problems/end-bow.md` wall 9): the End kit's bow phase ([[end-portal]]) used to sit every night out in a hut. With no bow, under 3 string and `[end_kit] bow` on, its night now runs `Plan::end_kit_night_string`: under `night_guard` (the iron armour worn, the health over danger, no never-fought kind within the flee radius) the bot leaves its hut by a wall cell (`bow_kit_hut_exit`), picks up string lying, hunts a seen spider (`bow_kit_hunt`), else holds ground under the sky. With a guard failed the End kit's hut stands, and a bot that had left it gets a new one, at most `huts` a night. Notes: "end kit: night hunt for string" (counted in `EndPortalState::night_hunts`), "end kit: out of the hut for the night's spiders", "end kit: holding ground for the night's spiders", "end kit: night hunt stopped, a hut again (n of 3)". On the lean route no armour is made, so the guard keeps the bot in its hut: the hunt fires only for an armoured bot.
 
 ## Gotchas
 - `kit_row_step`'s own notes say "end kit: craft ...". They follow a "bow kit: make" note, so the ledger shows which kit asked.

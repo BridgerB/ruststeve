@@ -1812,6 +1812,91 @@ impl Plan {
         self.bow_kit_end(w, r, tick, "night, no hut")
     }
 
+    // >>> end night (issue 70, docs/problems/end-bow.md wall 9)
+    /// The End kit's bow phase by night, with string still wanted: the night hunt of this kit
+    /// under its own guards (`night_guard`: the iron armour worn, the health over danger, no
+    /// never-fought kind within the flee radius). Race 47431591210's eight bots sat every night
+    /// of the phase out in a hut, met about 8 spiders each and hunted 2 in all: 1 bow in 6
+    /// kits, with arrows held in 5. With the guards met: out of the hut by a wall cell, string
+    /// lying picked up, a seen spider hunted, else ground held under the sky so a spider that
+    /// sees the bot comes to it. `None` with a guard failed: the caller's hut stands, and a bot
+    /// that had left it gets a new one (at most `[bow_kit] huts` a night).
+    pub fn end_kit_night_string(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = self.table.as_ref()?.survival.clone();
+        let r = self.bow_kit_rules(tick);
+        let day = w.day_time().unwrap_or(0) / 24_000;
+        if self.end_portal.night_day != Some(day) {
+            self.end_portal.night_day = Some(day);
+            self.end_portal.night_huts = 0;
+            self.end_portal.night_out = false;
+            self.end_portal.night_holding = false;
+        }
+        if let Some(guard) = night_guard(w, &rules) {
+            if self.end_portal.hut_night == Some(day)
+                && self.hut_done
+                && !closed_in(w)
+                && self.end_portal.night_huts < r.huts
+            {
+                self.end_portal.night_huts += 1;
+                self.end_portal.night_holding = false;
+                self.hut_done = false;
+                self.hut_blocks = 0;
+                self.note(
+                    tick,
+                    format!(
+                        "end kit: night hunt stopped, a hut again ({} of {})",
+                        self.end_portal.night_huts, r.huts
+                    ),
+                    format!("{guard}; {}", line_short(w)),
+                );
+            }
+            return None;
+        }
+        if self.hut_blocks > 0 && closed_in(w) {
+            let t = self.bow_kit_hut_exit(w, "the end kit's night hunt: the guards met", tick)?;
+            if !self.end_portal.night_out {
+                self.end_portal.night_out = true;
+                self.note(
+                    tick,
+                    "end kit: out of the hut for the night's spiders".to_owned(),
+                    format!("day time {:?}; {}", w.day_time(), line_short(w)),
+                );
+            }
+            return Some(t);
+        }
+        if let Some(t) = self.bow_kit_pick(w, &r, Wants::STRING, &[], tick, "lying by night") {
+            return Some(t);
+        }
+        if let Some(t) = self.bow_kit_hunt(w, &r, Wants::STRING, true, tick) {
+            self.end_portal.night_hunts += 1;
+            self.note(
+                tick,
+                "end kit: night hunt for string".to_owned(),
+                format!(
+                    "hunt {} of the kit; {}",
+                    self.end_portal.night_hunts,
+                    line_short(w)
+                ),
+            );
+            return Some(t);
+        }
+        if !self.end_portal.night_holding {
+            self.end_portal.night_holding = true;
+            self.note(
+                tick,
+                "end kit: holding ground for the night's spiders".to_owned(),
+                format!(
+                    "the guards met; day time {:?}; {}",
+                    w.day_time(),
+                    line_short(w)
+                ),
+            );
+        }
+        self.retry_at = tick + crate::RETRY_TICKS;
+        Some(Task::Idle)
+    }
+    // <<< end night
+
     /// Out of the kit's hut: the head's then the feet's cell of a wall beside the feet dug,
     /// never a furnace, a table or over lava. `None` when no side can be opened.
     fn bow_kit_hut_exit(&mut self, w: &World, why: &str, tick: u64) -> Option<Task> {

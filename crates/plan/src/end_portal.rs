@@ -308,6 +308,18 @@ pub struct EndPortalState {
     // <<< kit down
     /// The night a hut was begun for (the day's number).
     pub hut_night: Option<i64>,
+    // >>> end night (issue 70): the bow phase's night hunt for string
+    // (`Plan::end_kit_night_string`).
+    /// The night (the day's number) the fields below count for.
+    pub night_day: Option<i64>,
+    /// Huts begun again this night after the hunt's guards failed.
+    pub night_huts: u32,
+    /// The hut left this night, and ground held with no spider seen (each noted once a night).
+    pub night_out: bool,
+    pub night_holding: bool,
+    /// Night hunts begun over the kit.
+    pub night_hunts: u32,
+    // <<< end night
     pub hut_digs: u32,
     // 20d
     pub spawner_done: bool,
@@ -1394,6 +1406,18 @@ impl Plan {
         }
         self.end_portal.reclimb = false;
         let night = self.dusk_near(w, tick) || w.is_night() == Some(true);
+        // >>> end night (issue 70, end-bow.md wall 9): the bow phase's night is the spiders'
+        // time; with string wanted and the night hunt's guards met it is hunted, not sat out.
+        if night
+            && phase == KitPhase::Bow
+            && r.bow
+            && craft::count(w, ItemKind::Bow) < 1
+            && craft::count(w, ItemKind::String) < 3
+            && let Some(t) = self.end_kit_night_string(w, tick)
+        {
+            return Some(t);
+        }
+        // <<< end night
         if night {
             let day = w.day_time().unwrap_or(0) / 24_000;
             if self.end_portal.hut_night != Some(day) {

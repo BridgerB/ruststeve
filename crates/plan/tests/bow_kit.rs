@@ -674,6 +674,83 @@ fn by_night_a_spider_is_hunted_armoured_and_healthy() {
     assert!(p.bow_kit.ended.is_none(), "no end at night: {:?}", told(&p));
 }
 
+// >>> end night (issue 70, docs/problems/end-bow.md wall 9)
+#[test]
+fn the_end_kits_night_hunts_a_seen_spider_for_string_with_the_guards_met() {
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let mut p = Plan::with_table(Aim::Race, table());
+    let t = p.end_kit_night_string(&w, 100);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
+    let n = notes(&p);
+    assert!(
+        n.iter().any(|x| x == "end kit: night hunt for string"),
+        "{:?}",
+        told(&p)
+    );
+    assert!(
+        n.iter()
+            .any(|x| x == "bow kit: night hunt Spider 51 for string"),
+        "{:?}",
+        told(&p)
+    );
+    assert_eq!(p.end_portal.night_hunts, 1);
+}
+
+#[test]
+fn the_end_kits_night_holds_ground_with_no_spider_seen_noted_once_a_night() {
+    let w = night_world();
+    let mut p = Plan::with_table(Aim::Race, table());
+    for tick in [100, 140] {
+        let t = p.end_kit_night_string(&w, tick);
+        assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+    }
+    let held = notes(&p)
+        .iter()
+        .filter(|x| *x == "end kit: holding ground for the night's spiders")
+        .count();
+    assert_eq!(held, 1, "{:?}", told(&p));
+    assert_eq!(p.end_portal.night_hunts, 0);
+}
+
+#[test]
+fn the_end_kits_night_with_a_guard_failed_is_no_hunt_and_a_bot_out_of_its_hut_gets_one_again() {
+    // The helmet carried, not worn: the hut stands (the caller's), no hunt.
+    let mut w = night_world();
+    add(&mut w, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    w.inventory.slots.remove(&5);
+    w.inventory.slots.insert(16, (ItemKind::IronHelmet, 1));
+    let mut p = Plan::with_table(Aim::Race, table());
+    assert!(p.end_kit_night_string(&w, 100).is_none(), "{:?}", told(&p));
+    assert_eq!(p.end_portal.night_hunts, 0);
+    assert!(
+        !notes(&p)
+            .iter()
+            .any(|x| x.starts_with("end kit: night hunt")),
+        "{:?}",
+        told(&p)
+    );
+    // Under danger health in the open, this night's hut closed and left behind: a hut again.
+    let mut w = night_world();
+    w.player.health = Some(7.0);
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.end_portal.hut_night = Some(0);
+    p.hut_done = true;
+    p.hut_blocks = 9;
+    assert!(p.end_kit_night_string(&w, 100).is_none(), "{:?}", told(&p));
+    assert!(
+        p.events.iter().any(
+            |e| e.what == "end kit: night hunt stopped, a hut again (1 of 3)"
+                && e.why.contains("under danger")
+        ),
+        "{:?}",
+        told(&p)
+    );
+    assert!(!p.hut_done);
+    assert_eq!(p.hut_blocks, 0);
+}
+// <<< end night
+
 /// By night with a guard failed: no hunt, a hut begun with the guard as its why.
 fn hut_not_hunt(w: &World, guard: &str) {
     let mut p = Plan::with_table(Aim::Race, table());
