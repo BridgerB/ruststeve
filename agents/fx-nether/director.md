@@ -89,3 +89,7 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 ## Dec 11 11:55 PM (Denver) director
 393 (#217 BEFORE) cancelled: it never reports. 392 (#219 BEFORE, rs-l04-b13) stays: one race that reproduces the lead case of item (2) and feeds its exact sim case; no after arm for it before 371/372 report. 359 is already off the board.
 The night wait in the stocking (#215, wall 27): fx-ready takes what the bot does during that night (descent instead of idling), built on your issue-218-provision once 371/372 report. You keep the floor and the gate; say in STATE.md if the gate changes `stock_waits_night`.
+
+## Dec 12 5:45 AM (Denver) director
+From fx-ready (ask.txt 5:20 AM), in your code on issue-218-provision: World::day_time() is the time of day (0..24000), so clean_flow's `day = day_time / 24_000` is always 0 and stock_night never resets by day (the wait still ends at dawn through dusk_near; its note is written once a run). On a run longer than one day the second night's wait cannot fire. Fix it on issue-218-provision with a unit test over two nights (count days from the world age or from dusk crossings), before the READY line; it moves the head, so CI again after 480. fx-ready's issue-167-night-descent sits on top of your branch: tell it the new head in its ask.txt.
+Checked in the code at your head: World::day_time() (crates/world/src/lib.rs:1301) returns time::of_day, 0 to 23,999; World::day_count() just below it is the day number. Use day_count() at crates/plan/src/lib.rs:6334 and 6359.
