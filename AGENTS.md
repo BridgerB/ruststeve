@@ -88,7 +88,7 @@ Tests, the bot and every binary run in the workflows under `.github/workflows/`,
 - **Progress invariants** in every long task: fail fast when it stops getting closer, and count resources spent per unit of progress (`brain/ruststeve/design/progress-invariants.md`).
 - **No X-ray**: act only on blocks seen with an exposed face.
 - **Never a death as a plan; never fight under danger health.**
-- **Rust only** in this repository: every tool and script is a crate or a binary; no `.ts`, `.js` or Python.
+- **Rust only** in this repository: every tool and script is a crate or a binary; no `.ts`, `.js` or Python. The one exception is `site/`, the Road and Trends pages on GitHub Pages (Bridger, Dec 10, 2026).
 - No `unwrap`, `expect` or `panic` in the core; errors are values (`brain/ruststeve/design/error-kinds.md`).
 
 ## 7. Commits and PRs

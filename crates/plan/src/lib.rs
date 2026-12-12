@@ -11,6 +11,7 @@
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
 pub mod close_in;
+pub mod shot; // #175: a band where arrows landed, kept clear of
 pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
 // <<< Q7
@@ -188,6 +189,18 @@ pub const FAILURE_MEMORY_TICKS: u64 = 600;
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
 pub const EXPLORE_DISTANCE: i32 = 48;
+
+/// #218 (wall 34): legs of the look for animals with no food gained before the look moves to
+/// another region (the case bot walked 26 legs round one spot, 0 animals found).
+pub const ANIMAL_EMPTY_LEGS: u32 = 10;
+/// One relocation hop's distances, the longest a route reaches first: the server's view holds
+/// about 8 chunks, so a hop must end inside it; `ANIMAL_HOPS` of them make 200+ blocks (the
+/// director, 2026-12-11: "200+ blocks").
+pub const ANIMAL_HOP: [f64; 3] = [80.0, 64.0, 48.0];
+/// Hops in one relocation.
+pub const ANIMAL_HOPS: u32 = 3;
+/// Relocations of the look a run.
+pub const ANIMAL_MOVES: u32 = 2;
 /// Columns out from the bot a target search looks (a ring query on memory's column index,
 /// never a scan of the world).
 pub const SEARCH_COLUMNS: i32 = 8;
@@ -839,6 +852,9 @@ pub struct Plan {
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
+    /// When "meal kept: the last food is for a bar under 18" may next be noted (#218).
+    #[serde(default)]
+    pub floor_noted_at: u64,
     /// When "no fight post: hurt, no cover found" may next be noted.
     #[serde(default)]
     pub unposted_at: u64,
@@ -964,8 +980,25 @@ pub struct Plan {
     pub stocked: bool,
     #[serde(default)]
     pub readied: bool,
+    /// The lean route's gate was noted once (config/route.toml).
+    #[serde(default)]
+    pub lean_noted: bool,
     #[serde(default)]
     pub provision_since: Option<u64>,
+    /// #218 (wall 34): legs of the stocking's look for animals that gained no food since the last
+    /// relocation, the food points held at the last leg, and the relocations made.
+    #[serde(default)]
+    pub animal_empty: u32,
+    #[serde(default)]
+    pub animal_food: i32,
+    #[serde(default)]
+    pub animal_moves: u32,
+    #[serde(default)]
+    pub animal_hops: u32,
+    /// The relocation's own heading, set when it starts: the explore code turns `heading`
+    /// between legs (sim probe 48771612804: hops at 90, 0 and 270 degrees walked a loop).
+    #[serde(default)]
+    pub animal_heading: f64,
     /// The cell the climb to the surface heads for, and how many headings were refused.
     #[serde(default)]
     pub surface_target: Option<Cell>,
@@ -979,6 +1012,13 @@ pub struct Plan {
     /// `UNLADDERED_TICKS`, so a heading turned does not plan the same refused rung again.
     #[serde(default)]
     pub unladdered: BTreeMap<Cell, u64>,
+    /// Feet cells where a bow shooter's arrow hit the bot, and the tick of the last one there
+    /// (#175, `shot.rs`): walks keep clear of them for `shot::SHOT_MEMORY_TICKS`.
+    #[serde(default)]
+    pub shot_cells: Vec<(Cell, u64)>,
+    /// The latest hit tick read by `learn_shots`.
+    #[serde(default)]
+    pub shot_seen: u64,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -992,6 +1032,16 @@ pub struct Plan {
     /// The last tick `kit_tasks` was counted in (potions.md wall 10).
     #[serde(default)]
     pub kit_tick: Option<u64>,
+    /// #258: the highest feet cell's y at a kit task counted: a task that rose is a climb that
+    /// is getting somewhere and is not counted against `KIT_TASKS`.
+    #[serde(default)]
+    pub kit_top: Option<i32>,
+    /// #258: the kit tasks not counted for a rise.
+    #[serde(default)]
+    pub kit_rises: u64,
+    /// #258: the kit's stairs tasks not counted.
+    #[serde(default)]
+    pub kit_stairs: u64,
     /// Spare pickaxes are being made (overworld-leg wall 2): the `nether-kit` row is worked
     /// until its pickaxes are held; not asked again before `spares_retry_at` once it could not be.
     #[serde(default)]
@@ -1169,6 +1219,9 @@ pub struct Plan {
     // >>> G4: the tool reserve's round (`reserve`).
     #[serde(default)]
     pub reserve: reserve::ReserveState,
+    /// #258: the tick an idle bot last said why.
+    #[serde(default)]
+    pub idle_noted: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1412,6 +1465,7 @@ impl Plan {
             sealed_blocks: 0,
             sealed_noted: false,
             unhealed_at: 0,
+            floor_noted_at: 0,
             unposted_at: 0,
             cover_none_until: 0,
             leave_tries: 0,
@@ -1455,10 +1509,14 @@ impl Plan {
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
+            lean_noted: false,
             kit_done: false,
             kit_row: false,
             kit_tasks: 0,
             kit_tick: None,
+            kit_top: None,
+            kit_rises: 0,
+            kit_stairs: 0,
             sparing: false,
             spares_retry_at: 0,
             laddering: false,
@@ -1507,10 +1565,17 @@ impl Plan {
             own_back: None,
             own_backed: Vec::new(),
             provision_since: None,
+            animal_empty: 0,
+            animal_food: 0,
+            animal_moves: 0,
+            animal_hops: 0,
+            animal_heading: 0.0,
             surface_target: None,
             surface_tries: 0,
             surface_spent_at: None,
             unladdered: BTreeMap::new(),
+            shot_cells: Vec::new(),
+            shot_seen: 0,
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -1527,6 +1592,7 @@ impl Plan {
             structures: structures::StructuresState::default(),
             // >>> G4
             reserve: reserve::ReserveState::default(),
+            idle_noted: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -1744,6 +1810,7 @@ impl Plan {
         // swing count before the tick: a strike the raised shield drops is given back.
         let swings_before = self.swing_count();
         let acts_before = self.acts.len();
+        self.learn_shots(w, w.session.server_ticks);
         let c = self.step_inner(w);
         // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
         // counted, the first and every tenth noted.
@@ -2636,6 +2703,16 @@ impl Plan {
         let origin = *self.origin.get_or_insert(body.pos);
         if matches!(self.task, Task::Idle) {
             if tick < self.retry_at {
+                // #258: an idle bot says why, once in 1,200 ticks (the cap's idle rows named
+                // nothing: the ledger held only the last junk drop).
+                if tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: waiting for retry".to_owned(),
+                        format!("retry_at {} (now {tick})", self.retry_at),
+                    );
+                }
                 return Controls::default();
             }
             // #168: held where the retreat from fire left it (`fire_hold`).
@@ -2681,12 +2758,28 @@ impl Plan {
                 // walk.
                 let chosen = self.structures_gate(w, chosen, tick);
                 // >>> G4: no pickaxe and the makings of one: made before a digging task.
+                let pre_gate = chosen.name();
                 let chosen = self.reserve_gate(w, chosen, tick);
                 // <<< G4
                 // >>> boats (73c): a route that swims far goes by boat.
                 let chosen = self.boat_gate(w, chosen, tick);
                 // <<< boats (73c)
                 // <<< structures (84)
+                if matches!(chosen, Task::Idle) && tick >= self.idle_noted + IDLE_NOTE_TICKS {
+                    self.idle_noted = tick;
+                    self.note(
+                        tick,
+                        "idle: nothing chosen".to_owned(),
+                        format!(
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            self.aim,
+                            self.reserve.climbing,
+                            self.reserve.retry_at,
+                            self.kit_done,
+                            reserve::pick_uses(w)
+                        ),
+                    );
+                }
                 self.begin(chosen);
             } else {
                 self.begin(chosen); // recovery (issue 81)
@@ -2721,6 +2814,10 @@ impl Plan {
                     .retain(|_, at| tick.saturating_sub(*at) < UNLADDERED_TICKS);
                 if !walk.more.no_ladder.iter().eq(self.unladdered.keys()) {
                     walk.more.no_ladder = self.unladdered.keys().copied().collect();
+                }
+                let shot: Vec<Cell> = self.shot_cells.iter().map(|(c, _)| *c).collect();
+                if walk.more.shot != shot {
+                    walk.more.shot = shot;
                 }
                 let out = walk.step(w, tick);
                 let refused = walk.more.refused_rung.take();
@@ -2780,6 +2877,23 @@ impl Plan {
                     pitch: Some(pitch),
                     ..c
                 });
+            }
+            // fx-stall (#342): a stairs lays and digs by hand, and every hand-swap and block laid
+            // waits while a window is open (`hotbar_floor`, `hold::toward`). Race 48629294167's
+            // rs-l00-b00 stood on its furnace with the smelt's window (id 10, menu 14) open from
+            // tick 8,860: "a block laid did not show", then 1,200 ticks with the feet still, 46
+            // stairs tasks, NoProgress at 32,860. The place's close (#195), for a stairs.
+            Task::Stairs(_) if w.window.is_some() && w.click.is_none() => {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "stairs: a window left open closed".to_owned(),
+                    format!(
+                        "window {id}, menu {menu}: no block can be laid or swapped with it open"
+                    ),
+                );
+                return Controls::default();
             }
             Task::Stairs(st) => {
                 let (c, act, status) = st.step(w, tick);
@@ -3517,6 +3631,22 @@ impl Plan {
         // spawner is awake beside the bot or a shooter sees it: the leave walk is the cure. Race
         // 47511076420's bots ate at food 16 to 17 among three blazes and a second meal cut the
         // walk away at tick 320 (food 17, health 5); 12 of 16 burned to death by the spawner.
+        // #218: the pack's last meals are kept for a food bar under 18 (`heal_eat_floor`).
+        if eat::floor_holds(w, rules) && tick >= self.floor_noted_at {
+            self.floor_noted_at = tick + FAILURE_MEMORY_TICKS;
+            self.note(
+                tick,
+                "meal kept: the last food is for a bar under 18".to_owned(),
+                format!(
+                    "health {:?} under {}, food {:?} already heals, {} points held at the floor {}",
+                    w.player.health,
+                    rules.engage_health,
+                    w.player.food,
+                    eat::food_points(w, rules),
+                    rules.heal_eat_floor
+                ),
+            );
+        }
         let heal_held = running != Some(make::Always::Eat)
             && !eat::hungry(w, rules)
             && eat::eat_to_heal(w, rules)
@@ -4691,9 +4821,46 @@ impl Plan {
             // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
             // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
             // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
-            if self.kit_tick != Some(tick) {
+            // #258: only a task begun counts. An idle bot is asked every tick: at dusk (no log walk
+            // after dark) the kit's choice was Idle, and 16 idle ticks gave the kit up (race
+            // 48571004143: 8 of 8, at "8 counted" 20 ticks earlier), leaving the bot idle to the cap.
+            if self.kit_tick != Some(tick)
+                && kit_count(matches!(t, Task::Idle), false, None, None) != KitCount::Idle
+            {
                 self.kit_tick = Some(tick);
-                self.kit_tasks += 1;
+                // #258 (race 48513671662: 8 of 8 bots gave the kit up 16 stairs tasks into a
+                // 34-block climb for wood, then idled to the cap): a task that began higher than
+                // any before it is progress, not a failure, and is not counted.
+                let y = w.body.map(|b| path::feet_cell(b.pos).1);
+                let kind = kit_count(false, matches!(t, Task::Stairs(_)), y, self.kit_top);
+                if let (KitCount::Rise, Some(y)) = (kind, y) {
+                    self.kit_top = Some(y);
+                    self.kit_rises += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a rise, not counted".to_owned(),
+                        format!(
+                            "feet at y {y}, higher than any kit task before; {} counted, {} rises",
+                            self.kit_tasks, self.kit_rises
+                        ),
+                    );
+                } else if kind == KitCount::Stairs {
+                    // The kit's wood is a climb, and a climb has its own end (the stairs reach
+                    // the log or are refused): race 48554212587's bots, still 10 to 16 blocks
+                    // below the log at night, gave the kit up on tasks that did not rise
+                    // (shelter, a bed walk) and idled with no pickaxe to the cap.
+                    self.kit_stairs += 1;
+                    self.note(
+                        tick,
+                        "nether kit: a stairs task, not counted".to_owned(),
+                        format!(
+                            "{} counted, {} stairs tasks",
+                            self.kit_tasks, self.kit_stairs
+                        ),
+                    );
+                } else {
+                    self.kit_tasks += 1;
+                }
             }
             if self.kit_tasks > KIT_TASKS && !self.kit_done {
                 self.kit_done = true;
@@ -6155,7 +6322,7 @@ impl Plan {
                     "provisions {pieces} of {} pieces: look for animals",
                     rules.meat_stock
                 );
-                if let Some(t) = self.explore_walk(w, tick, &why) {
+                if let Some(t) = self.animal_look(w, tick, &why, food) {
                     return Flow::Task(Box::new(t));
                 }
             }
@@ -6220,7 +6387,7 @@ impl Plan {
                 "provisions {food} of {}: look for animals",
                 rules.food_reserve
             );
-            if let Some(t) = self.explore_walk(w, tick, &why) {
+            if let Some(t) = self.animal_look(w, tick, &why, food) {
                 return Flow::Task(Box::new(t));
             }
         }
@@ -6471,6 +6638,14 @@ impl Plan {
         // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
         let sword_row =
             !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
+        if world::stage::ROUTE_LEAN && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
+            self.lean_noted = true;
+            self.note(
+                tick,
+                "lean route: gear-lean row".to_owned(),
+                "the gate is an iron pickaxe, no armour (config/route.toml)".to_owned(),
+            );
+        }
         // The nether aim casts with the portal row until a portal is seen (issue 15c).
         let row = match self.aim {
             // A portal stands and the bot is about to go in: the tools for the Nether first.
@@ -6480,7 +6655,12 @@ impl Plan {
             _ if sword_row => "stone-sword".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
-            Aim::Race if !geared(w) => "gear".to_owned(),
+            Aim::Race if !geared(w) => if world::stage::ROUTE_LEAN {
+                "gear-lean"
+            } else {
+                "gear"
+            }
+            .to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -8849,6 +9029,78 @@ impl Plan {
         found
     }
 
+    /// The stocking's look for animals (#218, wall 34): `explore_walk`, but after
+    /// `ANIMAL_EMPTY_LEGS` legs that gained no food a relocation: `ANIMAL_HOPS` hops of
+    /// `ANIMAL_HOP` blocks on one turned heading (about 240 blocks: a route only reaches what the
+    /// server's view holds, so one 200-block walk has no route), the look's clock begun again at
+    /// each, at most `ANIMAL_MOVES` a run. Food found ends the hops. The case bot (race
+    /// 48481289227 rs-l05-b01) walked 26 legs of 48 blocks over 15,000 ticks round one spot with
+    /// 0 animals and went down with no food.
+    /// One leg of the look with `food` points held: food gained begins the count of empty legs
+    /// again and ends the hops. True when a relocation is due now (no hops going, the empty legs
+    /// at `ANIMAL_EMPTY_LEGS`, relocations under `ANIMAL_MOVES`).
+    pub fn animal_leg(&mut self, food: i32) -> bool {
+        if food > self.animal_food {
+            self.animal_empty = 0;
+            self.animal_hops = 0;
+        } else {
+            self.animal_empty += 1;
+        }
+        self.animal_food = food;
+        self.animal_hops == 0
+            && self.animal_empty >= ANIMAL_EMPTY_LEGS
+            && self.animal_moves < ANIMAL_MOVES
+    }
+
+    pub fn animal_look(&mut self, w: &World, tick: u64, why: &str, food: i32) -> Option<Task> {
+        let starting = self.animal_leg(food);
+        if (starting || self.animal_hops > 0)
+            && let Some(body) = w.body
+        {
+            if starting {
+                self.animal_heading = self.turned();
+                self.animal_moves += 1;
+                self.animal_hops = ANIMAL_HOPS;
+            }
+            for d in ANIMAL_HOP {
+                let (s, c) = self.animal_heading.to_radians().sin_cos();
+                let p = [body.pos[0] - s * d, body.pos[1], body.pos[2] + c * d];
+                let target = path::feet_cell(p);
+                let mut walk = Walk::new(
+                    target,
+                    Goal::Afar {
+                        pos: path::feet_cell(body.pos),
+                        range: d - 4.0,
+                    },
+                    Arrive::Goal,
+                    tick,
+                );
+                if walk.route_now(w, tick) {
+                    self.walks += 1;
+                    let hop = ANIMAL_HOPS - self.animal_hops + 1;
+                    self.animal_hops -= 1;
+                    let legs = std::mem::take(&mut self.animal_empty);
+                    self.provision_since = Some(tick);
+                    self.note(
+                        tick,
+                        format!(
+                            "animals: relocate hop {hop} of {ANIMAL_HOPS}, {d:.0} blocks toward {target:?}"
+                        ),
+                        format!(
+                            "{legs} legs gained no food (food {food}); heading {:.0}; relocation {} of {ANIMAL_MOVES}; the look's clock begins again",
+                            self.animal_heading, self.animal_moves
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+                self.expanded += walk.expanded;
+            }
+            // No hop has a route: the relocation is over.
+            self.animal_hops = 0;
+        }
+        self.explore_walk(w, tick, why)
+    }
+
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         // Marooned (every walk failed, water beside the feet): swim to a far shore
@@ -9301,6 +9553,35 @@ pub const SPIRAL: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 /// table lands within two or three of the feet, and a walk of a few blocks stays in the bot's
 /// own cut.
 const TABLE_AT_HAND: f64 = 6.0;
+/// How a task the Nether kit's choice began counts against `KIT_TASKS` (#258).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KitCount {
+    /// No task began (the choice was Idle, asked again every tick): not counted.
+    Idle,
+    /// A task that began higher than any kit task before: a climb getting somewhere, not counted.
+    Rise,
+    /// A stairs task (the kit's wood is a climb, with its own end): not counted.
+    Stairs,
+    /// Any other task begun: counted.
+    Counted,
+}
+
+/// The rule: `idle` the choice was Idle, `stairs` it is a stairs task, `feet_y` the feet cell's
+/// y and `top` the highest y at a counted kit task so far.
+pub fn kit_count(idle: bool, stairs: bool, feet_y: Option<i32>, top: Option<i32>) -> KitCount {
+    if idle {
+        KitCount::Idle
+    } else if feet_y.is_some_and(|y| top.is_none_or(|t| y > t)) {
+        KitCount::Rise
+    } else if stairs {
+        KitCount::Stairs
+    } else {
+        KitCount::Counted
+    }
+}
+
+/// Ticks between an idle bot's "why" notes (#258): a minute of game time, 1,200.
+pub const IDLE_NOTE_TICKS: u64 = 1_200;
 /// Blocks from the eye past which a remembered furnace is left behind for a held one (#324:
 /// the stall's furnace was 45 off; 24 is the table search's walk of a stair and a half, and a
 /// furnace placed beats a walk that long).
@@ -9410,6 +9691,11 @@ fn water_turns(st: &Stairs) -> String {
     let floors = match st.floors {
         0 => chained,
         n => format!("{chained} ({n} floors laid under stairs up)"),
+    };
+    // fx-late (#342): laid round a block under the feet that opens its menu when clicked.
+    let floors = match st.round_opens {
+        0 => floors,
+        n => format!("{floors} ({n} laid round a block that opens)"),
     };
     let turned = match st.floor_turns {
         0 => floors,
@@ -10178,6 +10464,10 @@ pub fn kit_made(w: &World) -> bool {
 }
 
 pub fn geared(w: &World) -> bool {
+    // The lean route (config/route.toml): the gate is an iron pickaxe.
+    if world::stage::ROUTE_LEAN {
+        return craft::count(w, data::ItemKind::IronPickaxe) >= 1;
+    }
     [
         data::ItemKind::IronHelmet,
         data::ItemKind::IronChestplate,

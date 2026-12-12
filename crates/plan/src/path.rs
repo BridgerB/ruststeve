@@ -327,6 +327,17 @@ impl<'a> Cells<'a> {
         }
     }
 
+    /// The same cells with every cell within `radius` of `at` shunned (#175: where arrows hit).
+    pub fn shunning(mut self, at: &[Cell], radius: f64) -> Self {
+        self.shun.extend(at.iter().map(|c| {
+            (
+                [f64::from(c.0) + 0.5, f64::from(c.1), f64::from(c.2) + 0.5],
+                radius,
+            )
+        }));
+        self
+    }
+
     /// The same cells with `blocked` never entered.
     pub fn blocking(mut self, blocked: BTreeSet<Cell>) -> Self {
         self.blocked = blocked;
@@ -651,6 +662,10 @@ pub const SHUN_MAGMA: f64 = 8.0;
 /// frontier bots from 12.5 to under 6 at no-heal health (race 45535712274 lanes 1 and 3).
 pub const SHUN_SKELETON: f64 = 16.0;
 
+/// Creepers are shunned at their fuse's reach and a margin (#175): one primes within 3 and its
+/// blast took a bot from 20 health to 0 (race 48629902966 lane 2, four creepers on the way).
+pub const SHUN_CREEPER: f64 = 8.0;
+
 /// How near a far route comes to a mob of `kind`: `SHUN_RADIUS` for `SHUN_KINDS`, `SHUN_MAGMA`
 /// for a magma cube, `SHUN_SKELETON` for a skeleton, `None` for the rest.
 pub fn shun_radius(kind: data::EntityKind) -> Option<f64> {
@@ -660,6 +675,8 @@ pub fn shun_radius(kind: data::EntityKind) -> Option<f64> {
         Some(SHUN_MAGMA)
     } else if kind == data::EntityKind::Skeleton {
         Some(SHUN_SKELETON)
+    } else if kind == data::EntityKind::Creeper {
+        Some(SHUN_CREEPER)
     } else {
         None
     }

@@ -58,9 +58,21 @@ pub fn eat_to_heal(w: &World, rules: &SurvivalRules) -> bool {
     let rich = best_food(w, rules)
         .and_then(data::generated::item_props::food_of)
         .is_some_and(|f| f.saturation >= f32::from(f.nutrition));
-    let under = if rich { 20 } else { HEALS_FROM };
+    // #218: a meal at a bar that already heals (18 or over) is only a boost; it is not taken
+    // once the pack is down to `heal_eat_floor` points, which are kept for a bar under 18.
+    let boost_ok = food_points(w, rules) > rules.heal_eat_floor;
+    let under = if rich && boost_ok { 20 } else { HEALS_FROM };
     w.player.health.is_some_and(|h| h < rules.engage_health)
         && w.player.food.is_some_and(|f| f < under)
+}
+
+/// Whether the floor alone keeps a meal back (#218): hurt under the engage line, the food bar at
+/// 18 or over, safe food held, and the pack at or under `heal_eat_floor` points.
+pub fn floor_holds(w: &World, rules: &SurvivalRules) -> bool {
+    w.player.health.is_some_and(|h| h < rules.engage_health)
+        && w.player.food.is_some_and(|f| (HEALS_FROM..20).contains(&f))
+        && best_food(w, rules).is_some()
+        && food_points(w, rules) <= rules.heal_eat_floor
 }
 
 /// Hunger points of safe food held: what a reserve is counted in (issue 16a).

@@ -131,6 +131,10 @@ pub struct Stairs {
     pub steered: u32,
     #[serde(default)]
     pub laid: u32,
+    /// fx-late (#342): laid cells clicked round a furnace, table or chest under the feet (its
+    /// menu would open), said in the task's end note.
+    #[serde(default)]
+    pub round_opens: u32,
     /// Digs begun for the stair being cut, and the feet's cell with the tick it was last seen to
     /// change: a staircase that neither opens its cells nor moves ends, with the reason
     /// (docs/problems/nether-tunnel.md wall 6: one stairs task ran 19,900 ticks).
@@ -217,7 +221,24 @@ pub fn lays(w: &World, from: Cell, to: Cell) -> Vec<(Cell, Cell, i8)> {
             (_, 1) => 3,
             _ => 2,
         };
-        out.push((under, (from.0, from.1 - 1, from.2), face));
+        // fx-late (#342): a furnace, table or chest under the feet opens its menu when clicked
+        // instead of taking the block (race 48629294167 lane 0: standing on its own furnace in a
+        // tunnel, 102 laid blocks "did not show", 23,000 ticks to the no-progress end): the
+        // block is clicked onto the top of the one under its own cell when that is plain stone.
+        let side = (from.0, from.1 - 1, from.2);
+        let below = (under.0, under.1 - 1, under.2);
+        if crate::place::OPENS
+            .iter()
+            .any(|b| kind(w, side) == Some(*b))
+            && full(kind(w, below))
+            && !crate::place::OPENS
+                .iter()
+                .any(|b| kind(w, below) == Some(*b))
+        {
+            out.push((under, below, 1));
+        } else {
+            out.push((under, side, face));
+        }
     }
     out.push((floor, under, 1));
     out
@@ -523,6 +544,7 @@ impl Stairs {
             rock: None,
             steered: 0,
             laid: 0,
+            round_opens: 0,
             cut_tries: 0,
             stood: None,
             chained: 0,
@@ -864,6 +886,14 @@ impl Stairs {
                     crate::hold::Hold::Held => {
                         *sent = Some(tick);
                         self.laid += 1;
+                        if face == 1
+                            && c.1 == feet.1 - 1
+                            && crate::place::OPENS
+                                .iter()
+                                .any(|b| kind(w, (feet.0, feet.1 - 1, feet.2)) == Some(*b))
+                        {
+                            self.round_opens += 1;
+                        }
                         let act = Act::UseOn {
                             pos: BlockPos::new(against.0, against.1, against.2),
                             face,

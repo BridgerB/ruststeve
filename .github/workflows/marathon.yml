@@ -45,11 +45,11 @@ jobs:
     steps:
       - name: When the job began (the legs end in time for the publish)
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - run: rustup show
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -57,7 +57,7 @@ jobs:
         with:
           shared-key: datagen
           save-if: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ env.DATAGEN_WORK }}
           key: datagen-work-26.1.2-v2

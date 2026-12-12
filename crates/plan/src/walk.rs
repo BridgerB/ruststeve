@@ -240,6 +240,10 @@ pub struct More {
     pub no_ladder: std::collections::BTreeSet<Cell>,
     #[serde(default)]
     pub refused_rung: Option<Cell>,
+    /// Cells where arrows hit the bot lately (#175, `Plan::shot_cells`): the walk's routes keep
+    /// `shot::SHOT_RADIUS` from each. Empty: the route is what it was.
+    #[serde(default)]
+    pub shot: Vec<Cell>,
 }
 
 /// How far a body's feet may be from a water waypoint's floor line and have reached it
@@ -310,6 +314,16 @@ pub fn look_at(eye: [f64; 3], to: [f64; 3]) -> (f64, f32) {
     #[allow(clippy::cast_possible_truncation)]
     let pitch = (-dy.atan2(flat).to_degrees()) as f32;
     (yaw_to(eye, to), pitch)
+}
+
+/// The feet under this height with no open sky over them are deep underground: plain walks there
+/// shun shooters and creepers (`Walk::shuns`). Sea level is 63; caves, ore and the deepslate
+/// are under 50.
+pub const DEEP_Y: f64 = 50.0;
+
+/// Whether the feet are deep underground: under `DEEP_Y` and not in the open.
+pub fn deep(w: &World) -> bool {
+    w.body.is_some_and(|b| b.pos[1] < DEEP_Y) && !world::stage::open_sky(w)
 }
 
 impl Walk {
@@ -690,13 +704,20 @@ impl Walk {
         Some((shore, *wps.get(i)?, *wps.get(j)?, j - i))
     }
 
+    /// Whether this walk keeps clear of the mobs `path::shun_radius` names: set on it, or any plain
+    /// walk deep underground (#175: seven of eight bots from one prewall crossed a cave full of
+    /// creepers and skeletons on a walk to a log and died in 3,000 to 4,000 ticks).
+    fn shuns(&self, w: &World) -> bool {
+        self.more.shun || deep(w) || !self.more.shot.is_empty()
+    }
+
     /// The cells this walk reads: a far walk's bridge and shun, with its own keep.
     fn cells<'a>(&self, w: &'a World) -> path::Cells<'a> {
         let cells = match (self.more.far, self.more.keep) {
             (true, keep) if self.more.water => {
                 path::Cells::far_over_water(w, keep.unwrap_or(path::BRIDGE_RESERVE))
             }
-            (false, _) if self.more.shun => path::Cells::far_keeping(w, i64::MAX),
+            (false, _) if self.shuns(w) => path::Cells::far_keeping(w, i64::MAX),
             (false, _) => path::Cells::new(w),
             (true, None) => path::Cells::far(w),
             (true, Some(keep)) => path::Cells::far_keeping(w, keep),
@@ -706,6 +727,11 @@ impl Walk {
         if self.more.water {
             cells
         } else {
+            // #175: and no route enters a band where arrows landed (`shot::bands`).
+            let cells = cells.shunning(
+                &crate::shot::bands(w, &self.more.shot),
+                crate::shot::SHOT_RADIUS,
+            );
             // 72b: no rung is laid with a skeleton or a piglin in bow range. A bot on a ladder
             // climbs one rung a few ticks and cannot fight back: race 47071064151's
             // rs-l00-b08 laid six rungs in 500 ticks under one skeleton, every walk ending
@@ -725,7 +751,7 @@ impl Walk {
     /// A far walk's own reason to plan again: a mob its route keeps clear of (`path::SHUN_KINDS`)
     /// has come within its radius of the next `SHUN_AHEAD` waypoints.
     fn foe_ahead(&self, w: &World) -> bool {
-        if !self.more.far && !self.more.shun {
+        if !self.more.far && !self.shuns(w) {
             return false;
         }
         let cells = self.cells(w);
