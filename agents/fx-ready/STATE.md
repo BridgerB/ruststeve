@@ -616,3 +616,9 @@ WAITING: probe 486, pair 483/484, CI 470 (lean gate), CI 461 (lane7).
 
 ## HANDOFF (fx-ready, push turn 19)
 Probe 486 = run 48976144366 on 3ad9363b: night 12/12 (the_second_night_is_noted_again ok), night_descent 7/7. Judge script for the pair ready: `node /workspace/scripts/judge-night.ts <lanes>` (idle line regex "end #N idle after N ticks" unchecked against a real ledger: check one line first). WAITING: pair 483/484, CI 470 (lean gate), CI 461 (lane7).
+
+## HANDOFF (fx-ready, push turn 20: lane7 CI 461 cancelled = a hang in case 188-table-dig on my branch)
+CI 461 (run 48976521412, issue-342-lane7 1ada21a1): walk, test, lint, worlds, cases 1/2/3 green; cases (0) ran 47 minutes after "172-water-ladder Passed" and was cancelled. Shard 0 = cases index 0, 4, 8 = 172-water-ladder, 188-table-dig, 343-idle-boxed-falling: the one running was 188-table-dig (bounded: at 79,200, stop_tick 86,000, about 80 s on other branches; green on issue-167-lean-gate's CI 373 and on main). So with the lane7 code (drop_boxed / drop_away) that case loops or crawls. NO READY line for lane7 until this is found.
+Probe req 498 (issue-342-lane7, timeout 30): runs CASE=188-table-dig in the background, two gdb stacks of all threads at 400 s and 430 s, then the tail of probe-out/case.txt. READ: `gh run view <id> --log > file`, look for plan:: frames (mine recursion? stairs_to_surface_for? explore_walk? path search). If gdb is missing on the runner: fall back to a probe with `timeout 1500` on the case alone to see whether it ends (slow) and print its ledger.
+Then fix on issue-342-lane7 (a unit test for the loop), probe both cases (188-table-dig, 342-stairs-lane7), new CI request.
+WAITING ALSO: CI 470 (lean gate), pair 483/484 (night wait).

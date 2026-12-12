@@ -1,1 +1,1 @@
-#167 night wait: tests green (probe 479), pair 483/484 queued; lean gate CI 470 + lane7 CI 461 queued
+#342 lane7: CI 461 hung in case 188-table-dig on my branch, probe 498 takes the stack; #167 night wait pair 483/484 + lean gate CI 470 queued
