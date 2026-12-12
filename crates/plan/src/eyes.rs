@@ -1702,6 +1702,34 @@ pub struct EyeState {
     #[serde(skip)]
     pub foes_passed: Vec<i32>,
     // <<< fx-late
+    // >>> fx-eyes: the due throw's wait is on the drop's column (a canopy or a cliff, which
+    // does not go away), read by the overland's spot move. Set and cleared by `eyes_task`.
+    #[serde(skip)]
+    pub apex_wait: bool,
+    // <<< fx-eyes
+}
+
+/// The next spot for a throw that waits on its drop's column: the moves go east, south, west,
+/// north of `base` in turn, each ring of four `nudge` farther out (`from` moves made, `max` in
+/// all); a spot whose own column is already seen blocked is passed over, but the last is always
+/// left to go to. The spot, the moves made after it and the spots passed over. Pure.
+pub fn next_spot(
+    base: [f64; 2],
+    from: u32,
+    max: u32,
+    nudge: f64,
+    blocked: impl Fn([f64; 2]) -> bool,
+) -> ([f64; 2], u32, u32) {
+    let spot = |k: u32| {
+        let (dx, dz) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][k as usize % 4];
+        let ring = f64::from(k / 4 + 1) * nudge;
+        [base[0] + dx * ring, base[1] + dz * ring]
+    };
+    let mut k = from;
+    while k + 1 < max && blocked(spot(k)) {
+        k += 1;
+    }
+    (spot(k), k + 1, k - from)
 }
 
 /// A due throw waits on a foe within `hostile_clear` at most this long without it coming a block
@@ -1877,11 +1905,26 @@ impl Plan {
         }
     }
 
+    /// Whether a throw from `at` (at the feet's height) would wait on its drop's column, by what
+    /// is seen from here: the bearing is the fix's, else the last line's. Unseen ground is clear.
+    pub(crate) fn eyes_spot_blocked(&self, w: &World, at: [f64; 2]) -> bool {
+        let rules = self.eye_rules();
+        let Some(body) = w.body else {
+            return false;
+        };
+        let bearing = self
+            .fix
+            .and_then(|f| unit(sub(f.point, at)))
+            .or_else(|| self.throws.iter().rev().find_map(|l| unit(l.dir)));
+        bearing.is_some_and(|b| apex_blocked(w, [at[0], body.pos[1], at[1]], b, &rules).is_some())
+    }
+
     /// A throw, when the policy has one due here (`due`) and nothing blocks it (`blocked`); a due
     /// throw that is blocked is noted every `note_every`. Its yaw is along the fix or the last
     /// line's bearing.
     pub fn eyes_task(&mut self, w: &World, tick: u64) -> Option<Task> {
         let rules = self.eye_rules();
+        self.eyes.apex_wait = false;
         let feet = w.body?.pos;
         let flat = [feet[0], feet[2]];
         let why = due(&rules, &self.eyes_known(w, &rules), flat)?;
@@ -1930,6 +1973,7 @@ impl Plan {
                     ),
                 );
             }
+            self.eyes.apex_wait = true;
             return None;
         }
         // The first throw: no bearing, so its eye may come down on any side. A blocked column in
@@ -2149,6 +2193,28 @@ mod tests {
         let mut rest = None;
         assert!(!rests_high(&mut rest, 65.5, feet, &r, 300));
         assert!(!rests_high(&mut rest, 65.5, feet, &r, 900));
+    }
+
+    /// The spot's moves pass over the spots whose column is seen blocked, and never the last.
+    #[test]
+    fn a_spot_seen_blocked_is_passed_over() {
+        let base = [100.0, 50.0];
+        // Nothing blocked: east, 20 out, one move made.
+        assert_eq!(
+            next_spot(base, 0, 12, 20.0, |_| false),
+            ([120.0, 50.0], 1, 0)
+        );
+        // East and south blocked: west, two passed over.
+        let (to, made, passed) = next_spot(base, 0, 12, 20.0, |p| p[0] > 100.0 || p[1] > 50.0);
+        assert_eq!((to, made, passed), ([80.0, 50.0], 3, 2));
+        // The second ring is 40 out.
+        assert_eq!(
+            next_spot(base, 4, 12, 20.0, |_| false),
+            ([140.0, 50.0], 5, 0)
+        );
+        // Everything blocked: the last spot is gone to all the same, and the moves are spent.
+        let (to, made, passed) = next_spot(base, 9, 12, 20.0, |_| true);
+        assert_eq!((to, made, passed), ([100.0, -10.0], 12, 2));
     }
 
     #[test]

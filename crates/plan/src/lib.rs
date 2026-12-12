@@ -360,6 +360,10 @@ const WAY_MOVED: f64 = 16.0;
 /// A throw waiting this long at its spot (`eyes_task` blocked: a canopy or a cliff on the
 /// bearing) moves the spot: half a minute.
 const WAY_WAIT: u64 = 600;
+/// The same wait when the throw waits on its drop's column (`EyeState::apex_wait`): a canopy or
+/// a cliff does not go away, so only two looks (ours). Race 47824376629 lane 0 waited 600 ticks
+/// at each of 10 spots, lost the day to it and threw after the night, 19,900 ticks late.
+const WAY_WAIT_STILL: u64 = 40;
 /// The spot moved this far, east, south, west, north in turn: past a tree's crown (the canopy
 /// Q3 reads is 10 to 14 out) and within the baseline's slack.
 const WAY_NUDGE: f64 = 20.0;
@@ -4997,13 +5001,17 @@ impl Plan {
             // `WAY_NUDGES` times at most.
             if self.overland.way && self.overland.arrived {
                 let since = *self.overland.wait_from.get_or_insert(tick);
-                if tick.saturating_sub(since) > WAY_WAIT && self.overland.nudges < WAY_NUDGES {
+                let wait = if self.eyes.apex_wait {
+                    WAY_WAIT_STILL
+                } else {
+                    WAY_WAIT
+                };
+                if tick.saturating_sub(since) > wait && self.overland.nudges < WAY_NUDGES {
                     let base = self.overland.way_base.unwrap_or(p);
-                    let (dx, dz) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
-                        [self.overland.nudges as usize % 4];
-                    let ring = f64::from(self.overland.nudges / 4 + 1) * WAY_NUDGE;
-                    let to = [base[0] + dx * ring, base[1] + dz * ring];
-                    let nudges = self.overland.nudges + 1;
+                    let (to, nudges, passed) =
+                        eyes::next_spot(base, self.overland.nudges, WAY_NUDGES, WAY_NUDGE, |q| {
+                            self.eyes_spot_blocked(w, q)
+                        });
                     self.overland.retarget((to, 0.0), true);
                     self.overland.way_base = Some(base);
                     self.overland.nudges = nudges;
@@ -5011,7 +5019,8 @@ impl Plan {
                         tick,
                         format!("overland throw spot moved ({nudges} of {WAY_NUDGES})"),
                         format!(
-                            "the throw waited {} ticks at ({:.0}, {:.0}); to ({:.0}, {:.0})",
+                            "the throw waited {} ticks at ({:.0}, {:.0}); to ({:.0}, {:.0}); {passed} \
+                             spots passed over, their column seen blocked",
                             tick.saturating_sub(since),
                             base[0],
                             base[1],
@@ -5019,7 +5028,7 @@ impl Plan {
                             to[1]
                         ),
                     );
-                } else if tick.saturating_sub(since) > WAY_WAIT
+                } else if tick.saturating_sub(since) > wait
                     && self.overland.nudges >= WAY_NUDGES
                     && !self.eyes.force_throw
                 {
