@@ -246,10 +246,11 @@ fn passed(kind: BlockKind) {
     );
     println!("{}", s.story());
     assert!(s.run.world.death.is_none(), "the bot died");
-    assert_eq!(
-        s.count("portal room found"),
-        1,
-        "no portal room found past the grate in {TICKS} ticks"
+    // Once or more: a ring first read from one frame is noted again when its centre moves
+    // (probe 49013265224: 1 frame through the opened door, then 9).
+    assert!(
+        s.count("portal room found") >= 1,
+        "no portal room found past the {kind:?} in {TICKS} ticks"
     );
     // Probe 49007057109: the room found from one cell outside its box, then a walk of 0 cells
     // every tick to the end.
