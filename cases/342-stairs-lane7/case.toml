@@ -194,4 +194,6 @@ signature = "stone_pickaxe|no-progress|stairs"
 stop_tick = 32980
 idle_limit = 4800
 pass_ticks = 6000
-status = "passes"
+# fails (Dec 12, director): regressed on main between 4f3b89be and 040c643e, stops idle at
+# 33,260 after 'own stairs down ... Boxed, no floor'; fx-ready owns the fix, probe 403.
+status = "fails"

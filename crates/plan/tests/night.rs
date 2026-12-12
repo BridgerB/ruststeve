@@ -484,6 +484,9 @@ fn kit_world(day_time: i64) -> World {
         (9, ItemKind::IronHelmet),
         (10, ItemKind::IronChestplate),
         (11, ItemKind::IronLeggings),
+        // The lean route's gear (config/route.toml): the kit is made with the iron pickaxe held;
+        // without it the planner works the gear-lean row and the kit's stocking never begins.
+        (41, ItemKind::IronPickaxe),
     ] {
         w.inventory.slots.insert(slot, (item, 1));
     }
