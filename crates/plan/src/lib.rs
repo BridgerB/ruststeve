@@ -1049,6 +1049,13 @@ pub struct Plan {
     /// The latest hit tick read by `learn_shots`.
     #[serde(default)]
     pub shot_seen: u64,
+    /// Feet cells where a crowd of melee mobs hurt the bot (#171, `shot::learn_crowd`), and the
+    /// tick of the last blow there: walks keep clear, and targets near them are refused.
+    #[serde(default)]
+    pub crowd_cells: Vec<(Cell, u64)>,
+    /// When "crowd in view" may next be noted (#171, `shot::crowd_seen`).
+    #[serde(default)]
+    pub crowd_seen_noted_at: u64,
     /// The Nether kit (the `nether-kit` row: spare pickaxes and a table) was made, or could not
     /// be, before the portal was entered (blaze.md wall 18); `kit_row` is set while the needs
     /// planner is asked for that row.
@@ -1608,6 +1615,8 @@ impl Plan {
             unladdered: BTreeMap::new(),
             shot_cells: Vec::new(),
             shot_seen: 0,
+            crowd_cells: Vec::new(),
+            crowd_seen_noted_at: 0,
             meals: 0,
             kills: 0,
             always_retry_at: 0,
@@ -1843,6 +1852,7 @@ impl Plan {
         let swings_before = self.swing_count();
         let acts_before = self.acts.len();
         self.learn_shots(w, w.session.server_ticks);
+        self.learn_crowd(w, w.session.server_ticks);
         let c = self.step_inner(w);
         // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
         // counted, the first and every tenth noted.
@@ -2829,6 +2839,26 @@ impl Plan {
         // sneaking body on its block, a knock-back too (`walk::lava_edge`).
         let idle_sneak = matches!(self.task, Task::Idle) && crate::home::at_lava_edge(w);
         // <<< Q8
+        // #171: a crowd of zombies in view is noted, once in 600 ticks, while a walk runs.
+        if matches!(self.task, Task::ToLog(_) | Task::Explore(_)) {
+            let seen = shot::crowd_seen(w);
+            if !seen.is_empty() && tick >= self.crowd_seen_noted_at {
+                self.crowd_seen_noted_at = tick + 600;
+                self.note(
+                    tick,
+                    format!(
+                        "crowd in view: walks keep {} blocks from each of {} zombies",
+                        shot::CROWD_MOB_RADIUS,
+                        seen.len()
+                    ),
+                    format!(
+                        "{} or more zombies within {} blocks",
+                        shot::CROWD_SEEN,
+                        shot::CROWD_SEEN_RANGE
+                    ),
+                );
+            }
+        }
         let (controls, status) = match &mut self.task {
             Task::Idle => (
                 Controls {
@@ -2847,7 +2877,12 @@ impl Plan {
                 if !walk.more.no_ladder.iter().eq(self.unladdered.keys()) {
                     walk.more.no_ladder = self.unladdered.keys().copied().collect();
                 }
-                let shot: Vec<Cell> = self.shot_cells.iter().map(|(c, _)| *c).collect();
+                let shot: Vec<Cell> = self
+                    .shot_cells
+                    .iter()
+                    .chain(self.crowd_cells.iter())
+                    .map(|(c, _)| *c)
+                    .collect();
                 if walk.more.shot != shot {
                     walk.more.shot = shot;
                 }
@@ -4462,6 +4497,7 @@ impl Plan {
             (dx * dx + dy * dy + dz * dz).sqrt() <= AREA_RADIUS
         };
         self.refused.get(&c).is_some_and(|(until, _)| tick < *until)
+            || crate::shot::crowd_refuses(&self.crowd_cells, c, tick)
             || self.dangers.iter().any(|(centre, until, r)| {
                 tick < *until && {
                     let (dx, dy, dz) = (
