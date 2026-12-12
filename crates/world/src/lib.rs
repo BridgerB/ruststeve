@@ -1107,6 +1107,12 @@ pub struct World {
     /// rises): raised on every tick.
     #[serde(default)]
     pub stage_reached: Option<Stage>,
+    /// This world's bot runs the current route (armour and a sword before the portal) whatever
+    /// config/route.toml's switch says: set only by an exact case cut from a recording made on
+    /// that route (bot::case, `route = "current"`), so the sim replays the plan its bot ran.
+    /// False everywhere else: the compiled switch decides (`World::lean_route`).
+    #[serde(default)]
+    pub route_current: bool,
     /// The selected hotbar slot (0-8): set by the server's `set_held_slot` and by the bot's own
     /// `Act::Hold`.
     #[serde(default)]
@@ -1217,6 +1223,12 @@ const STATUS_ONLY_EVERY: u64 = 20;
 pub const FLAG_SPRINTING: u8 = 1 << 3;
 
 impl World {
+    /// The lean route is in force for this world's bot: the compiled switch
+    /// (config/route.toml), unless an exact case holds its bot to the current route.
+    pub fn lean_route(&self) -> bool {
+        stage::ROUTE_LEAN && !self.route_current
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
