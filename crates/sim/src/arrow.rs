@@ -63,6 +63,8 @@ pub struct Arrow {
     pub pos: [f64; 3],
     pub vel: [f64; 3],
     pub age: u32,
+    /// `AbstractArrow.baseDamage`: a hit deals `ceil(|velocity| × base)`.
+    pub base: f64,
 }
 
 /// A walker's step a tick for `lap` ticks from `home`, then still.
@@ -209,6 +211,7 @@ impl Sim {
             pos,
             vel,
             age: 0,
+            base: BASE_DAMAGE,
         });
         self.survival.life.arrows_shot += 1;
         let mut uuid = [0u8; 16];
@@ -412,8 +415,21 @@ impl Sim {
 
 /// `Skeleton.performRangedAttack` shoots at 1.6 (`AbstractSkeleton`: `getArrowVelocity` 1.6).
 const MOB_ARROW_SPEED: f64 = 1.6;
-/// Its inaccuracy `14 - difficulty × 4`, taken at normal difficulty (2): 6 on hard, 10 on normal.
-const MOB_INACCURACY: f64 = 10.0;
+/// The races' difficulty id (`Difficulty`: peaceful 0, easy 1, normal 2, hard 3;
+/// config/race.toml runs normal).
+const DIFFICULTY_ID: f64 = 2.0;
+/// Its inaccuracy (`AbstractSkeleton.performRangedAttack`, 26.1.2 jar, bytecode 115 to 139:
+/// `14 - getDifficulty().getId() * 4`): 6 on normal.
+const MOB_INACCURACY: f64 = 14.0 - DIFFICULTY_ID * 4.0;
+/// `Projectile.getMovementToShoot`: each axis of the unit aim gets
+/// `random.triangle(0, 0.0172275 × inaccuracy)`.
+const SHOOT_SPREAD: f64 = 0.0172275;
+/// A mob's arrow (`ProjectileUtil.getMobArrow` calls `AbstractArrow.setBaseDamageFromMob(power)`,
+/// bytecode 0 to 33): base damage `power × 2 + random.triangle(difficulty id × 0.11, 0.57425)`,
+/// with the bow's power 1 at the goal's 20 ticks of draw (`RangedBowAttackGoal`:
+/// `BowItem.getPowerForTime(ticksUsingItem)`).
+const MOB_BASE_SPREAD: f64 = 0.57425;
+const MOB_BASE_STEP: f64 = 0.11;
 /// `RangedBowAttackGoal`: attack radius 15 (`attackRadiusSqr` 225), the draw it holds before a
 /// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
 const MOB_RANGE: f64 = 15.0;
@@ -470,10 +486,14 @@ impl Sim {
             let (dx, dz) = (self.pos[0] - from[0], self.pos[2] - from[2]);
             let dy = self.pos[1] + 1.8 * AIM_AT - from[1] + dx.hypot(dz) * 0.2;
             let len = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-9);
-            // `Projectile.shoot`: a gaussian of 0.0075 × inaccuracy on each axis.
+            // `RandomSource.triangle(mode, deviation)`: mode + deviation × (a - b).
+            let base = BASE_DAMAGE
+                + DIFFICULTY_ID * MOB_BASE_STEP
+                + MOB_BASE_SPREAD * (self.survival.next_double() - self.survival.next_double());
             let mut gauss = || {
-                let s: f64 = (0..4).map(|_| self.survival.next_double()).sum();
-                (s - 2.0) * 3f64.sqrt() * 0.0075 * MOB_INACCURACY
+                SHOOT_SPREAD
+                    * MOB_INACCURACY
+                    * (self.survival.next_double() - self.survival.next_double())
             };
             let vel = [
                 (dx / len + gauss()) * MOB_ARROW_SPEED,
@@ -486,6 +506,7 @@ impl Sim {
                 pos: from,
                 vel,
                 age: 0,
+                base,
             });
             self.survival.life.mob_arrows_shot += 1;
             self.survival.life.mob_arrow_from.insert(aid, id);
@@ -570,7 +591,7 @@ impl Sim {
             if hit {
                 let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
                 #[allow(clippy::cast_possible_truncation)]
-                let damage = (speed * BASE_DAMAGE).ceil() as f32;
+                let damage = (speed * a.base).ceil() as f32;
                 how = "met the player's box and took no health";
                 if let Some(slot) = self.shield_stops(a.pos) {
                     how = "stopped by the shield";

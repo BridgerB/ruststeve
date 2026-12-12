@@ -28,8 +28,13 @@ fn tick(sim: &mut Sim) -> Vec<S2c> {
 /// Joined at (0.5, 64, 0.5) with a bow held (hotbar 0) and 16 arrows (hotbar 1), a skeleton
 /// placed at `at`; its id.
 fn joined(at: [f64; 3]) -> (Sim, i32) {
+    joined_seeded(at, 3)
+}
+
+/// `joined` with the sim's seed chosen.
+fn joined_seeded(at: [f64; 3], seed: u64) -> (Sim, i32) {
     let w = flat_world(2, 63).unwrap();
-    let mut sim = Sim::new(CONFIG, w).seeded(3);
+    let mut sim = Sim::new(CONFIG, w).seeded(seed);
     sim.survival.slots[36] = Some((ItemKind::Bow, 1));
     sim.survival.slots[37] = Some((ItemKind::Arrow, 16));
     sim.survival.held = 0;
@@ -213,4 +218,35 @@ fn a_skeletons_arrow_flies_over_a_partial_block_and_not_through_a_cube() {
     // A cube at eye height hides the player: nothing is shot at all.
     let (shot, hit) = landed(data::BlockKind::Stone);
     assert_eq!((shot, hit), (0, 0), "a cube in the way");
+}
+
+/// #168: a mob's arrow carries its own base damage (`AbstractArrow.setBaseDamageFromMob`, read
+/// from the 26.1.2 jar: `power × 2 + random.triangle(difficulty id × 0.11, 0.57425)`, so 1.65 to
+/// 2.79 on normal), and a hit takes `ceil(|velocity| × base)`. From 8 blocks the arrow lands at
+/// about 1.5 a tick: 3, 4 or 5 health, not always the 3 of a flat base 2 (the recorded bots of
+/// sprint 48983295016 lost 3, 4 and 5 to single arrows).
+#[test]
+fn a_skeletons_arrow_takes_three_to_five_health_and_not_always_the_same() {
+    let mut taken = Vec::new();
+    for seed in 1..=12u64 {
+        let (mut sim, _) = joined_seeded([0.5, 64.0, 8.5], seed);
+        sim.survival.life.mobs_shoot = true;
+        for _ in 0..400 {
+            let before = sim.health;
+            tick(&mut sim);
+            if sim.survival.life.mob_arrows_landed >= 1 {
+                taken.push(before - sim.health);
+                break;
+            }
+        }
+    }
+    assert!(taken.len() >= 8, "first hits in 12 seeds: {taken:?}");
+    assert!(
+        taken.iter().all(|d| (3.0..=5.0).contains(d)),
+        "each first hit takes 3 to 5: {taken:?}"
+    );
+    assert!(
+        taken.iter().any(|d| (d - taken[0]).abs() > 0.5),
+        "the base damage varies from arrow to arrow: {taken:?}"
+    );
 }
