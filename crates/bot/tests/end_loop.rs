@@ -202,6 +202,48 @@ fn the_bridge_from_the_platform_has_rails_and_reaches_the_lip() {
     assert!(r.plan.end.laid >= 25, "laid {}", r.plan.end.laid);
 }
 
+// >>> seen End (issue 70)
+/// The arrival on another seed (docs/problems/seeds.md wall 7: far-stronghold's edge stands at
+/// y 57, 9 over the platform's floor, 20 west of it; seed typecraft's floor of 52 would run
+/// into its side). The floor is read from the end stone seen: a pillar of 9, the bridge at
+/// floor 57 with its rails, and the step onto the edge.
+#[test]
+fn on_another_seeds_edge_the_bridge_runs_at_the_floor_it_sees() {
+    let (edge, top) = (80, 57);
+    let mut stage = island(edge - 8, top, Vec::new());
+    stage.island(edge, top, 3);
+    stage.fill(
+        (edge - 4, edge),
+        (top - 2, top),
+        (-3, 3),
+        BlockKind::EndStone,
+    );
+    let mut sim = Sim::new(CONFIG, stage.build().unwrap()).seeded(7);
+    kit(&mut sim, 0);
+    let r = drive(sim, 9000, |_| {});
+    let story = r.story();
+    assert!(!r.run.died, "{story}");
+    assert!(
+        r.has("end: bridge floor 57 read from end stone seen at (80, 57, 0)") >= 1,
+        "{story}"
+    );
+    assert!(r.has("end: pillar up 9 at") >= 1, "{story}");
+    assert!(r.has("end: bridge west from") >= 1, "{story}");
+    assert!(r.has("end: on the island at") >= 1, "{story}");
+    assert!(r.plan.end.bridged, "{story}");
+    assert_eq!(r.plan.end.floor, Some(top), "{story}");
+    assert!(
+        r.low >= 49.0,
+        "the feet never under the platform's top: {}",
+        r.low
+    );
+    let floor = (edge + 1..98)
+        .filter(|x| r.kind((*x, top, 0)) == Some(BlockKind::Cobblestone))
+        .count();
+    assert_eq!(floor, 17, "the floor from x 81 to 97 at y 57:\n{story}");
+}
+// <<< seen End
+
 /// A spike's crystal (20f), the bot on the island with the stock held and a bunker on record: it
 /// walks to the pillar's foot, pillars up in end stone, rings its stand, walls the blast's line,
 /// strikes by reach, and digs its pillar back down to the ground; the hidden blast takes 1.
@@ -227,6 +269,8 @@ fn crystal(sp: Spike) -> Run {
 fn struck_and_down(r: &Run) {
     let story = r.story();
     assert!(!r.run.died, "{story}");
+    // Issue 70: the spike is read from what is seen (no row of any seed is loaded here).
+    assert!(r.has("spikes: spike read at") >= 1, "{story}");
     assert!(r.has("spikes: pillar up from") >= 1, "{story}");
     assert!(r.has("spikes: pillar up to") >= 1, "{story}");
     assert!(r.has("spikes: crystal gone") >= 1, "{story}");
