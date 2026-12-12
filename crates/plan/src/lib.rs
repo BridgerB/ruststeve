@@ -1213,6 +1213,11 @@ pub struct Plan {
     pub drop_boxed: Option<Cell>,
     #[serde(default)]
     pub drop_climbed: Vec<Cell>,
+    /// fx-ready (#342 lane 7, ready-wood.md wall 6): after the climb out of a pocket boxed over
+    /// a drop, where it was boxed, the climb's heading, and the level legs still owed before the
+    /// own stairs go down again (`DROP_AWAY_LEGS`).
+    #[serde(default)]
+    pub drop_away: Option<(Cell, (i32, i32), u8)>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1606,6 +1611,7 @@ impl Plan {
             own_backed: Vec::new(),
             drop_boxed: None,
             drop_climbed: Vec::new(),
+            drop_away: None,
             provision_since: None,
             animal_empty: 0,
             animal_food: 0,
@@ -7628,6 +7634,7 @@ impl Plan {
                 if self.drop_climbed.len() > UNSEEN_KEPT {
                     self.drop_climbed.remove(0);
                 }
+                self.drop_away = Some((feet, dir, DROP_AWAY_LEGS));
                 self.note(
                     tick,
                     format!("stairs down boxed over a drop: stairs up from {feet:?}"),
@@ -8475,6 +8482,30 @@ impl Plan {
                 .dimension
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:overworld");
+            // fx-ready (#342 lane 7, ready-wood.md wall 6): climbed out of a pocket boxed over a
+            // drop. The own stairs spiral down in place, so the next leg from the climb's top led
+            // straight back into the pocket (case 342-stairs-lane7: up from (215, 42, -31) to
+            // (216, 48, -32), leg 37 back down to (215, 42, -31) in 80 ticks, boxed for good). A
+            // level tunnel away along the climb's heading first, then the legs go down over other
+            // ground.
+            if let Some((from, dir, legs)) = self.drop_away.take()
+                && overworld
+                && feet != from
+                && legs > 0
+            {
+                if legs > 1 {
+                    self.drop_away = Some((from, dir, legs - 1));
+                }
+                self.own_from = None;
+                self.note(
+                    tick,
+                    format!("boxed over a drop: level away from {from:?}"),
+                    format!(
+                        "climbed to {feet:?}: a level tunnel along {dir:?} before the own stairs go down again ({legs} of {DROP_AWAY_LEGS} legs left)"
+                    ),
+                );
+                return Task::Stairs(Box::new(Stairs::level(dir, tick)));
+            }
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
@@ -9760,6 +9791,11 @@ const OWN_LEGS_STUCK: u32 = 2;
 /// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
 /// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
 const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
+/// fx-ready (#342 lane 7, ready-wood.md wall 6): level legs tunnelled away after a climb out of a
+/// pocket boxed over a drop, before the own stairs go down again. Two legs of `STAIR_DEPTH` are
+/// 12 blocks: the pocket in case 342-stairs-lane7 was boxed from cells 5 blocks apart
+/// ((215, 42, -31) and (216, 46, -30)), and one leg of 6 would end over its edge.
+const DROP_AWAY_LEGS: u8 = 2;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
