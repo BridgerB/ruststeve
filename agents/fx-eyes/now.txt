@@ -1,1 +1,1 @@
-stronghold + End entry: sim grate passed (probe 563) but a 0-cell walk loop one cell outside the room; fix in probe 566; issue-fx-eyes-search 01421277 on origin, CI 538 queued; READY question in ask.txt; races wait
+stronghold + End entry: READY held for race pair 361/448 (director); folding grate + standing-cell + spiral-depth fixes into the PR: CI 538 cancelled by me, probe 566 checks the final tree, then one CI on the final head
