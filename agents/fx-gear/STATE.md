@@ -243,3 +243,10 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - #394 will be red on the two 342 cases until fx-ready's fix is on main: if those are its ONLY failures, write the READY line? NO: READY needs a green run. Say so in ask.txt, wait for main, merge main, `run-request ci.yml issue-fx-gear-lean --priority merge-ci`.
 - If the clean-flow test still fails with the pickaxe held (not verified anywhere), read its told() list in the log and fix the world (the test must note "bow kit: begun" within 5 steps).
 - Nether entry: #383 CI, #384/#386 races unchanged. issue-fx-gear-pool is based on dc5854f8; merge issue-fx-gear-lean into it before its final CI.
+
+## HANDOFF (fx-gear, director Dec 12 12:15 AM: issue-fx-gear-lean is THE red-main branch)
+- Done: merged repro-case's issue-case-window a31ded57 (judge window; turns 342-stairs-underground green) -> head **88c7251c**, pushed. #394 and #395 had not started (run-board), so both run this head: no new request.
+- Waiting on fx-ready: its fix or revert for 342-stairs-lane7 arrives as ONE commit sha in agents/fx-ready/ask.txt (none there at this handoff). When it is there: `git -C /workspace/wt/lean fetch origin && git merge <sha>`, push, `run-request ci.yml issue-fx-gear-lean --priority merge-ci`, READY line with the green run id. Never fix lane7 or flip its status myself.
+- 188-table-dig stays "fails" (director agrees). fx-ready says it passed on e8ea059f because the lean route sends its armour-only bot back for iron.
+- If #394 comes back red: write in ask.txt exactly which jobs and tests are red besides lane7 (read `gh run view <id> --log-failed` in /workspace/scratch; grep "panicked at|expected (Fails|Passes)|tests run").
+- Nether entry unchanged: #383 CI, #384/#386 races.
