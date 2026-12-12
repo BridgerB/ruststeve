@@ -119,7 +119,7 @@ fn cover_fails_only_for_the_same_shooter_soon_after() {
 }
 
 #[test]
-fn seen_again_in_the_hold_a_held_block_goes_into_the_line() {
+fn seen_again_in_the_hold_at_the_danger_line_a_held_block_goes_into_the_line() {
     let table = goal_table();
     let mut w = shot_in_a_tunnel();
     // Cobblestone in the selected hotbar slot.
@@ -131,8 +131,10 @@ fn seen_again_in_the_hold_a_held_block_goes_into_the_line() {
     assert_eq!(p.under_fire, 1);
     assert_eq!(said(&p, "line broken"), 0);
     assert_eq!(p.fire_last.map(|f| f.0), Some(40));
-    // "In cover", the defend over, and the skeleton still has its line: cover failed.
+    // "In cover", the defend over, another arrow taken (the danger line: no fight), and the
+    // skeleton still has its line: cover failed.
     p.task = Task::Idle;
+    w.player.health = Some(table.survival.danger_health);
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle), "{:?}", p.task.name());
     assert_eq!(p.under_fire, 1, "no second retreat");
@@ -143,6 +145,7 @@ fn seen_again_in_the_hold_a_held_block_goes_into_the_line() {
         p.events.iter().map(|e| &e.what).collect::<Vec<_>>()
     );
     assert_eq!((p.line_blocks, p.line_breaks), (1, 1));
+    assert_eq!(p.closed_on, 0);
     // The block's update is awaited: no second click, no defend, the next tick.
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Idle));
@@ -150,9 +153,11 @@ fn seen_again_in_the_hold_a_held_block_goes_into_the_line() {
 }
 
 #[test]
-fn with_no_block_a_lone_shooter_near_is_closed_on() {
+fn a_lone_shooter_near_is_closed_on_over_the_danger_line() {
     let table = goal_table();
-    let w = shot_in_a_tunnel();
+    let mut w = shot_in_a_tunnel();
+    // Blocks held or not: over the danger line the lone skeleton is fought.
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 16));
     let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
     let _ = p.step(&w);
     assert!(matches!(p.task, Task::Defend(_)));
@@ -167,13 +172,38 @@ fn with_no_block_a_lone_shooter_near_is_closed_on() {
     assert_eq!(p.closed_on, 1);
     assert_eq!(said(&p, "closed on shooter: Skeleton 40"), 1);
     assert_eq!(said(&p, "line broken"), 0);
-    // Under the danger line it is never closed on: the retreat as before.
+    // At the danger line with no block held: never closed on, said once, the retreat as before.
     let mut w = shot_in_a_tunnel();
-    w.player.health = Some(table.survival.danger_health);
     let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
     let _ = p.step(&w);
     p.task = Task::Idle;
+    w.player.health = Some(table.survival.danger_health);
     let _ = p.step(&w);
     assert_eq!(p.closed_on, 0);
     assert_eq!(said(&p, "closed on shooter"), 0);
+    assert_eq!(said(&p, "line not broken: no block held"), 1);
+    assert_eq!(p.under_fire, 2);
+}
+
+/// Hurt at the danger line with a bow shooter still near, the hold does not end at its longest:
+/// the case's bot walked out of a broken line at 4 health and died 40 ticks on.
+#[test]
+fn a_hurt_hold_with_a_shooter_near_outlasts_its_longest() {
+    use plan::fire_hold::{self, HURT_MAX_TICKS, MAX_TICKS, Over};
+    let table = goal_table();
+    let r = &table.survival;
+    let mut w = shot_in_a_tunnel();
+    w.player.health = Some(4.0);
+    // A shooter near this very tick: held on.
+    assert_eq!(fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS), None);
+    assert_eq!(
+        fire_hold::over(&w, r, 0, HURT_MAX_TICKS, HURT_MAX_TICKS),
+        Some(Over::Long)
+    );
+    // Over the danger line: its longest as before.
+    w.player.health = Some(r.danger_health + 1.0);
+    assert_eq!(
+        fire_hold::over(&w, r, 0, MAX_TICKS, MAX_TICKS),
+        Some(Over::Long)
+    );
 }

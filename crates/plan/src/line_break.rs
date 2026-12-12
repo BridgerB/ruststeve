@@ -12,9 +12,10 @@
 //! walking and breaks the line where it stands: a held block into each cell the shooter's line
 //! comes in through (`cover::shelter_block`, the Nether's shelter), one click a look, at most
 //! `LINE_MAX` a hold. Behind it the hold goes on as before (a meal, the heal) and ends when no
-//! shooter is near. With no block to place, one bow shooter alone within `CLOSE_RANGE` and
-//! health over the danger line is closed on and fought instead: standing in its sight is the
-//! one thing that is certain to lose.
+//! shooter is near; hurt at the danger line with a shooter still near it does not end at its
+//! longest (`fire_hold::HURT_MAX_TICKS`). First, though: one bow shooter alone within
+//! `CLOSE_RANGE` with health over the danger line is closed on and fought, since a wall only
+//! puts its next arrow off.
 
 use data::EntityKind;
 use world::World;
@@ -31,6 +32,9 @@ pub const LINE_MAX: u32 = 6;
 /// The farthest a lone shooter is closed on when the line cannot be broken: the case's
 /// skeleton stood 5.6 to 8.8 off; at 8 the walk in is under two seconds, one arrow.
 pub const CLOSE_RANGE: f64 = 8.0;
+/// Ticks a hold waits for the feet to land before a block is clicked: a knock is under half
+/// a second in the air.
+pub const LINE_WAITS: u32 = 10;
 
 /// What the under-fire row does when cover has failed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,7 +43,7 @@ pub enum Broke {
     No,
     /// The line is being broken: no new defend this tick.
     Wait,
-    /// No block to break the line with: close on this lone shooter (its id, kind, distance).
+    /// One shooter alone, near, health over the danger line: close on it (id, kind, distance).
     Close((i32, EntityKind, f64)),
 }
 
@@ -85,6 +89,27 @@ impl crate::Plan {
         let Some(body) = w.body else {
             return Broke::No;
         };
+        // One shooter alone, near, with health over the danger line: closed on and killed. A
+        // wall only puts the arrow off (probe 48979896526 on the case: the line broken at 4
+        // health, a hold of 1,200 ticks with nothing to heal with, then the walk out into the
+        // same skeleton, dead 1,100 ticks later than without).
+        let refused = self
+            .close_in_refused
+            .iter()
+            .any(|(f, until)| *f == fire.0 && tick < *until);
+        if !refused
+            && eyes(w, rules).len() == 1
+            && fire.2 <= CLOSE_RANGE
+            && w.player.health.is_some_and(|h| h > rules.danger_health)
+        {
+            return Broke::Close(fire);
+        }
+        // In the air (an arrow's knock): the block is clicked from the ground, a tick on.
+        if !body.on_ground && self.line_waits < LINE_WAITS {
+            self.line_waits += 1;
+            self.retry_at = tick + 1;
+            return Broke::Wait;
+        }
         // A block just placed: its update is a tick or two away; the line is read again then.
         if tick < self.shelter_at {
             self.retry_at = self.shelter_at;
@@ -136,11 +161,29 @@ impl crate::Plan {
                 crate::hold::Hold::Missing => {}
             }
         }
-        // No block, no cell to put one in, or the hold's blocks spent: one shooter alone, near,
-        // and health over the danger line: closed on.
-        let lone = eyes(w, rules).len() == 1
-            && fire.2 <= CLOSE_RANGE
-            && w.player.health.is_some_and(|h| h > rules.danger_health);
-        if lone { Broke::Close(fire) } else { Broke::No }
+        // No block, no cell to put one in, or the hold's blocks spent: said once a hold, and
+        // the retreat to cover as before.
+        if !self.line_refused_noted {
+            self.line_refused_noted = true;
+            let why = if item.is_none() {
+                "no block held"
+            } else if !body.on_ground {
+                "not on the ground"
+            } else if self.line_blocks >= LINE_MAX {
+                "the hold's blocks are spent"
+            } else {
+                "no cell on the line can be clicked"
+            };
+            self.note(
+                tick,
+                format!("line not broken: {why}"),
+                format!(
+                    "cover failed against {:?} {} {:.1} off; {} blocks placed this hold; \
+                     health {:?}",
+                    fire.1, fire.0, fire.2, self.line_blocks, w.player.health
+                ),
+            );
+        }
+        Broke::No
     }
 }
