@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 2159f073 (main 09a986f9 merged): probe req 550, CI req 491 queued; 8x1 pair (req 434 fix, req 474 main) waits for a free queue
+12 ender pearls: active hunt 2159f073 (main 09a986f9 merged), probe 550 green; CI req 491 queued; 8x1 pair (req 434 fix, req 474 main) waits for a free queue
