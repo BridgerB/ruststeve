@@ -1,1 +1,1 @@
-issue-case-sight b42f9d59 pushed (3 sim fixes + tests + cases/168-arrow-shielded); pre-CI probe 553 queued, then one full CI; re-cut probe 542 running (aim 6)
+issue-case-sight b42f9d59: pre-CI probe 553 queued, then one full CI; re-cut for aim 6 chosen (rs-l03-b06 cut 55,200), goes on the aim branch after sight merges
