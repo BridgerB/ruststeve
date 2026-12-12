@@ -1816,21 +1816,58 @@ pub fn far_lava(w: &World, given_up: &[Cell]) -> Option<Cell> {
 /// The nearest far source whose pool, as seen, holds the sources a whole frame needs: the only
 /// far lava worth a trip (overworld-leg wall 1). The nearest far source of races 45194253932 and
 /// 45204423376 was a pool of one, refused as `spent` by the site choice once the bot stood by it.
+///
+/// fx-gear (the Nether entry, docs/problems/nether-entry.md wall 1): at any distance, no longer
+/// only within `FAR_RADIUS`. The caving for iron leads hundreds of blocks from the pools it
+/// passed, and a pool out of the far radius was as good as never seen: the hunt cut blind stairs
+/// to the lava sea instead.
 pub fn far_pool(w: &World, given_up: &[Cell]) -> Option<Cell> {
-    let here = w.body.map_or([0.0; 3], |b| centre(feet(&b)));
-    let all = lava_within(w, FAR_RADIUS);
+    known_pool(w, given_up, LAVA_RADIUS)
+}
+
+/// The nearest remembered lava source further than `beyond` from the feet whose pool, as seen,
+/// holds the sources a whole frame needs, at any distance (memory keeps every exposed source it
+/// saw). A pool is counted in the source's chunk column and the eight round it, which hold every
+/// cell within `POOL_RADIUS`.
+pub fn known_pool(w: &World, given_up: &[Cell], beyond: f64) -> Option<Cell> {
+    let dim = w.dimension.as_ref()?;
+    let here = centre(feet(&w.body?));
     let frame = crate::build::FRAME_CELLS.len();
-    all.iter().copied().find(|c| {
-        dist(here, centre(*c)) > LAVA_RADIUS
+    lava_all(w).into_iter().find(|c| {
+        dist(here, centre(*c)) > beyond
             && !given_up
                 .iter()
                 .any(|g| dist(centre(*g), centre(*c)) <= GIVE_UP_RADIUS)
-            && all
+            && w.memory
+                .sources_near(&dim.name, memory::Fluid::Lava, c.0 >> 4, c.2 >> 4, 1)
                 .iter()
                 .filter(|o| dist(centre(**o), centre(*c)) <= POOL_RADIUS)
                 .count()
                 >= frame
     })
+}
+
+/// Every lava source memory saw exposed in this dimension, nearest the feet first.
+pub fn lava_all(w: &World) -> Vec<Cell> {
+    let (Some(body), Some(dim)) = (w.body, w.dimension.as_ref()) else {
+        return Vec::new();
+    };
+    let fc = centre(feet(&body));
+    let mut all: Vec<(f64, Cell)> = w
+        .memory
+        .sources_all(&dim.name, memory::Fluid::Lava)
+        .into_iter()
+        .map(|c| (dist(fc, centre(c)), c))
+        .collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    all.into_iter().map(|(_, c)| c).collect()
+}
+
+/// Whether memory still holds a lava source at `c`, at any distance.
+pub fn lava_held(w: &World, c: Cell) -> bool {
+    w.dimension
+        .as_ref()
+        .is_some_and(|d| w.memory.holds_source(&d.name, memory::Fluid::Lava, c))
 }
 
 // >>> lava hunt (issue 83)
@@ -1855,7 +1892,7 @@ pub enum HuntEnd {
     Reached,
     /// Within `GIVE_UP_RADIUS` of a site given up since it was chosen.
     Refused,
-    /// No longer a lava source memory holds within `FAR_RADIUS`.
+    /// No longer a lava source memory holds (at any distance: a far pool is held from afar).
     Gone,
 }
 
@@ -1864,7 +1901,7 @@ impl HuntEnd {
         match self {
             Self::Reached => "reached, no site beside it",
             Self::Refused => "refused, a site given up beside it",
-            Self::Gone => "gone from memory within the far radius",
+            Self::Gone => "gone from memory",
         }
     }
 }
@@ -1910,7 +1947,7 @@ pub fn hunt_look(w: &World, given_up: &[Cell], held: Option<Cell>) -> HuntLook {
     };
     let end = if refused(given_up, t) {
         Some(HuntEnd::Refused)
-    } else if !lava_within(w, FAR_RADIUS).contains(&t) {
+    } else if !lava_held(w, t) {
         Some(HuntEnd::Gone)
     } else if looked() {
         Some(HuntEnd::Reached)

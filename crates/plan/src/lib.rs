@@ -6171,6 +6171,26 @@ impl Plan {
             return Flow::On;
         }
         if !first {
+            // fx-gear (the Nether entry, docs/problems/nether-entry.md wall 1): the kit made
+            // under rock with a lava pool remembered from the caving: straight to the pool, no
+            // climb to the surface first. 98 of 112 lean bots of race 48720736143 held the kit
+            // and 88 never entered the Nether: the climb, the stocking and the blind stairs back
+            // down to the lava sea took the rest of the race.
+            if let Some(pool) = surface_skip(w, &self.given_up_sites) {
+                self.readied = true;
+                let feet = w.body.map(|b| path::feet_cell(b.pos));
+                self.note(
+                    tick,
+                    "surface trip skipped: a lava pool is remembered".to_owned(),
+                    format!(
+                        "the kit is made under rock at {feet:?} and a pool of a frame's sources was seen at {pool:?}: straight to it, {logs} logs and {food} food points held"
+                    ),
+                );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "a lava pool remembered: no surface trip");
+                // <<< 76
+                return Flow::On;
+            }
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
@@ -10461,6 +10481,21 @@ pub fn kit_made(w: &World) -> bool {
         ]
         .iter()
         .all(|k| craft::count(w, *k) >= 1)
+}
+
+/// The remembered lava pool that lets the race skip its surface trip once the kit is made
+/// (`clean_flow`, docs/problems/nether-entry.md wall 1): the feet under rock in the overworld and
+/// a pool of a frame's sources on record, the nearest at any distance. Under the open sky the
+/// stocking goes on as before.
+pub fn surface_skip(w: &World, given_up: &[Cell]) -> Option<Cell> {
+    let overworld = w
+        .dimension
+        .as_ref()
+        .is_some_and(|d| d.name == "minecraft:overworld");
+    if !overworld || world::stage::open_sky(w) {
+        return None;
+    }
+    cast::known_pool(w, given_up, -1.0)
 }
 
 pub fn geared(w: &World) -> bool {

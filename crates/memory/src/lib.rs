@@ -716,6 +716,16 @@ impl Memory {
         out
     }
 
+    /// Every kept source of a fluid in a dimension, at any distance (fx-gear, the Nether entry:
+    /// a lava pool seen while caving for iron is gone back to however far the caving led).
+    pub fn sources_all(&self, dimension: &str, fluid: Fluid) -> Vec<Cell> {
+        self.pools
+            .iter()
+            .filter(|((d, _, _, f), _)| d == dimension && *f == fluid)
+            .flat_map(|(_, pool)| pool.iter().copied())
+            .collect()
+    }
+
     /// Whether a position is on record (so every later change there is followed).
     pub fn on_record(&self, dimension: &str, pos: Cell) -> bool {
         self.latest.contains_key(&(dimension.to_owned(), pos))
