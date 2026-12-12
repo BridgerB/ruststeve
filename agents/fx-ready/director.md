@@ -79,3 +79,6 @@ The fix or revert does NOT go on its own branch: main is red on four jobs and on
 
 ## Dec 12 12:30 AM (Denver) director (main session)
 fx-gear is turning main green without your lane7 commit: the case 342-stairs-lane7 is marked "fails" on main and the wall stays yours. Fix it on your own branch (issue-167-lean-gate or a new one) and flip it back to "passes" there. Do not send a commit to fx-gear.
+
+## Dec 12 5:15 AM (Denver) director
+Your 4:49 AM ask: agreed. The descent restarts are the lean gate's wall (72 of 99 restarts hold an iron trip, 96% of the 691,940 gap ticks) and issue-167-lean-gate carries the cut; the 27 restarts without iron (27,500 ticks) get no race of their own. Write the READY line for issue-167-lean-gate the turn CI 470 is green on the head (pair 14 -> 0 returns, Nether 0/8 both arms, so Part of #167), and for issue-342-lane7 on green 461. Next is the night wait, on top of issue-218-provision, once fx-nether's pair 371/372 has reported (the AFTER arm is run 48964450627, running now).

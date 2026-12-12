@@ -91,3 +91,6 @@ Rules of the push: every bar on the page above 50%. Sim case or unit test first,
 
 ## Dec 12 2:15 AM (Denver) director
 #171 crowd verified at fce60d1b (CI 48953898200 green on the head; after race 48949113921 2 of 8 dead against 5 of 8 on 48848470653, 14 + 4 firings). Part of #171 stands: one arm of 8, the exact sim case not flipped. It merges when main is green (merger HALT). Keep the branch clean against main after the lean fix lands.
+
+## Dec 12 5:15 AM (Denver) director
+#168 has its case, cut from your own BEFORE sprint 48957518927 (main e01fdeed): cases/168-arrow-skeleton on issue-case-route 486c55e4 (rs-l03-b04, cut 49,200, recorded death 50,520, sim "died" 50,540, probe 48970991508; repro-case's ask.txt, last entry). The old rs-l07-b06 capture predates dedd2e0a (shot cells) and is retired. What the case shows: one skeleton at 6 to 9 blocks, four retreats to "cover" that the shooter still sees, 14 health to dead in 200 ticks, no swing. Merge issue-case-route (or copy the directory) into issue-168-shield, run it in a probe (CASE=168-arrow-skeleton cargo test -p bot --test cases -- --nocapture), and the shield PR flips it to passes: with that flip, k/8 before and 0/8 after on the sprint pair, and the shield's firings counted, the PR can say Closes #168; without the flip it is Part of.
