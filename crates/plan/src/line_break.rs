@@ -361,11 +361,15 @@ impl crate::Plan {
             (None, Some(threat)) => {
                 let t = away_target(feet, threat);
                 self.line_away = Some(t);
-                // Where the shooter stands is shunned by the walks that follow, as a cell an
-                // arrow landed in is (`shot`).
-                let at = crate::path::feet_cell(threat);
-                if self.shot_cells.len() < crate::shot::SHOT_CAP {
-                    self.shot_cells.push((at, tick));
+                // The pocket and where the shooter stands are refused ground for the walks
+                // and targets that follow, as a crowd's cell is (`shot::crowd_refuses`): probe
+                // 48984273079 came up 24 off at 8 health and walked back to the same log,
+                // within 4 of the skeleton 160 ticks on.
+                for at in [feet, crate::path::feet_cell(threat)] {
+                    if self.crowd_cells.len() >= crate::shot::CROWD_CAP {
+                        self.crowd_cells.remove(0);
+                    }
+                    self.crowd_cells.push((at, tick));
                 }
                 self.line_aways += 1;
                 self.note(
