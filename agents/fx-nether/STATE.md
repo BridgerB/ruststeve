@@ -562,3 +562,20 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - Main green (df562a5c). Merged into issue-218-provision, no conflicts: head **f957c2d0**, pushed. CI = request 460 (merge-ci, place 4). The gate's code is unchanged by the merge (lib.rs `let gated = ...` at 6324).
 - In flight: 460 (CI), 372 (AFTER arm, runs dd438a88 = same gate code), 392 (#219 BEFORE).
 - READY needs both: 460 green on f957c2d0 AND 372 read against the BEFORE table above. Then write agents/fx-nether/pr-218-provision.md (per-lane table of the four "provisions:" notes, food at "stocked again", stages, deaths; before 371 run 48949287956, after 372) and append to ready.txt: `2026-12-12 issue-218-provision <head> <CI run id> agents/fx-nether/pr-218-provision.md Part of #218`. If main moves and the merge is no longer clean, merge again and re-request CI. If the after arm is worse on its own target (food held at the descent, bots in the Nether): drop it and write that down, no READY.
+
+## #218 pair, AFTER v1 read (request 372, run 48964450627, issue-218-provision dd438a88): the floor is NOT met; v2 built
+| lane | held | look moves on | floor met | gate given up | relocate hops | "stocked again" pts | short at the portal | stage | ending |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 5 | 0 | 1 | 18 | 36 | 1 | spawner (nether 23,760, 1 rod, ate 30) | death blaze fireball 55,420 |
+| 1 | 1 | 6 | 0 | 1 | 18 | 0 | 1 | nether 28,240 | death piglin 29,460 |
+| 2 | 1 | 0 | 0 | 0 | 6 | 18 (night waited 1) | 0 | iron_kit | cap |
+| 3 | 1 | 6 | 0 | 1 | 18 | 0 | 0 | iron_kit | death spider 17,540 |
+| 4 | 1 | 6 | 0 | 1 | 18 | 0 | 1 | nether 26,920 | death piglin 30,400 |
+| 5 | 1 | 6 | 0 | 1 | 18 | 0 | 0 | iron_kit | no progress, explore 60,740 |
+| 6 | 1 | 6 | 0 | 1 | 17 | 0 | 1 | iron_kit | no progress, idle 87,800 |
+| 7 | 1 | 6 | 0 | 1 | 18 | 0 (night waited 1) | 0 | iron_kit | death skeleton arrow 49,860 |
+- After vs before (371): gate held 8/8 (before: no such code); "the floor met" **0/8**; "the gate given up" 7/8, all by the six relocations spent 2,600-3,200 ticks in (not by the 24,000-tick clock); food at "stocked again" 36,0,18,0,0,0,0,0 vs 0,0,0,47,0,0; Nether 3/8 vs 1/8; spawner 1/8 vs 0/8; deaths 5/8 vs 6/8. Not worse, but the target (food held at the descent) is not reached: NO READY on v1.
+- CAUSE (lane 1 ledger + senses): the climb "the kit is made: up under the open sky" ends on a spruce crown, "in snow over spruce_leaves" at (105,76,-65), ground at y 64. Every look leg and every relocation hop from the crown ends `NoPath` in 20-40 ticks (the bot paces 4 cells of leaves from tick 3,820 to 6,120). Main's before arm has the same six failed walks from the same crown. `canopy_down` exists (iron.rs, made for seed cold's spawn crown) but only the wood search asks it.
+- V2 = **901b35fa** on issue-218-provision (on top of the merge of main df562a5c): `Plan::gate_perch`: gate held + a walk failed + standing on leaves -> `canopy_down` before any relocation; note "provisions: down off the crown"; test `the_gate_takes_the_bot_down_off_a_crown_once_a_walk_failed` (crates/plan/tests/iron_search.rs); wall 35 carries the first pair and the cause.
+- IN FLIGHT: 480 (CI on 901b35fa), 481 (AFTER v2, same snapshot/inputs; BEFORE stays 371 = run 48949287956), 392 (#219 BEFORE). 460 (CI on the old head f957c2d0) is moot: ignore its result unless it shows a failure of mine.
+- JUDGE 481: `node /workspace/scripts/judge-gate.ts <lanes>` (add "provisions: down off the crown" and "canopy: dig the leaves" to its NOTES list first); target: "the floor met" k >= 1 and food at "stocked again" above the before's; then pr-218-provision.md + ready.txt (Part of #218) with CI 480's run id. If the floor is still met 0/8: read why per lane (no animals in reach of 6 relocations on this seed? walks failing on the ground?) and say so; a third after arm only with a named cause. If worse than 371 on Nether count or deaths: drop and write it down.

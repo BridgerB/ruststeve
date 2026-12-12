@@ -1,1 +1,1 @@
-#218 provision gate before the descent: CI 370, cold pair 371/372 queued; #348 merged with main, CI 359
+#218 provision gate v2 (down off the crown first): CI 480, after arm 481 queued; v1 floor met 0/8
