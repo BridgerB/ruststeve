@@ -1052,6 +1052,12 @@ pub struct Plan {
     /// The latest hit tick read by `learn_shots`.
     #[serde(default)]
     pub shot_seen: u64,
+    /// When "arrows land, no shooter named" was last noted (#168, `defend::fire_unanswered`),
+    /// and how often in the run.
+    #[serde(default)]
+    pub fire_unanswered_at: Option<u64>,
+    #[serde(default)]
+    pub fire_unanswered: u64,
     /// Feet cells where a crowd of melee mobs hurt the bot (#171, `shot::learn_crowd`), and the
     /// tick of the last blow there: walks keep clear, and targets near them are refused.
     #[serde(default)]
@@ -1619,6 +1625,8 @@ impl Plan {
             unladdered: BTreeMap::new(),
             shot_cells: Vec::new(),
             shot_seen: 0,
+            fire_unanswered_at: None,
+            fire_unanswered: 0,
             crowd_cells: Vec::new(),
             crowd_seen_noted_at: 0,
             meals: 0,
@@ -1857,6 +1865,7 @@ impl Plan {
         let acts_before = self.acts.len();
         self.learn_shots(w, w.session.server_ticks);
         self.learn_crowd(w, w.session.server_ticks);
+        self.note_fire_unanswered(w, w.session.server_ticks);
         let c = self.step_inner(w);
         // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
         // counted, the first and every tenth noted.
@@ -1915,6 +1924,34 @@ impl Plan {
         // (`moves`); after the gate, so it reads the verdict.
         self.retreat_facing(w, c)
         // <<< strafe
+    }
+
+    /// Arrows land and the under-fire check names no shooter: said with what the check sees,
+    /// at most once in `defend::UNDER_FIRE_TICKS` (#168).
+    fn note_fire_unanswered(&mut self, w: &World, tick: u64) {
+        if self
+            .fire_unanswered_at
+            .is_some_and(|at| tick < at + defend::UNDER_FIRE_TICKS)
+        {
+            return;
+        }
+        let Some(rules) = self.table.as_ref().map(|t| t.survival.clone()) else {
+            return;
+        };
+        let Some(why) = defend::fire_unanswered(w, &rules) else {
+            return;
+        };
+        self.fire_unanswered_at = Some(tick);
+        self.fire_unanswered += 1;
+        self.note(
+            tick,
+            "arrows land, no shooter named".to_owned(),
+            format!(
+                "{why}; task {}; {} in the run",
+                self.task.name(),
+                self.fire_unanswered
+            ),
+        );
     }
 
     // >>> lane seed (gen)

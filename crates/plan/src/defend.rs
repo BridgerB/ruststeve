@@ -1005,6 +1005,78 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(d, id, k, _)| (id, k, d))
 }
+/// Arrows land and `under_fire` names no shooter (#168, the shielded bot's wall: rs-l06-b11 of
+/// race 48968079296 stood at its furnace in a collect and eat loop to its death, 6 arrows
+/// landed, no defend begun): what each live bow shooter within twice `ranged_radius` is to the
+/// check, for the ledger. `None` when no arrow hit within `UNDER_FIRE_TICKS` or a shooter is
+/// named.
+pub fn fire_unanswered(w: &World, rules: &SurvivalRules) -> Option<String> {
+    let body = w.body?;
+    let now = w.session.server_ticks;
+    let arrows = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now)
+        .filter(|h| h.damage_type == "arrow" || h.cause.is_some_and(|k| BOW_SHOOTERS.contains(&k)))
+        .count();
+    if arrows == 0 || under_fire(w, rules).is_some() {
+        return None;
+    }
+    let causes: Vec<String> = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now)
+        .map(|h| format!("{} by {:?} at {}", h.damage_type, h.cause, h.at_tick))
+        .collect();
+    let mut shooters: Vec<(f64, String)> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| !e.dead && BOW_SHOOTERS.contains(&e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e))
+        .filter(|(d, ..)| *d <= rules.ranged_radius * 2.0)
+        .map(|(d, id, e)| {
+            let eye = crate::cover::shooter_eye(e.pos);
+            let seen = crate::cover::seen_body(w, &[eye], body.pos);
+            // The first cell with a block on the line from its eye to the bot's eye.
+            let aim = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+            let stop = crate::scoop::ray_cells(eye, aim)
+                .into_iter()
+                .find(|c| {
+                    w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                        .and_then(data::generated::shapes::collision)
+                        != Some(data::types::Collision::Empty)
+                })
+                .map(|c| (c, w.block_at(world::BlockPos::new(c.0, c.1, c.2))));
+            (
+                d,
+                format!(
+                    "{:?} {id} {d:.1} off, {:.1} over the feet, a ranged kind: {}, in range {}: {}, \
+                     seen by the check: {seen}, its line to the eye stops at {stop:?}",
+                    e.kind,
+                    e.pos[1] - body.pos[1],
+                    rules.ranged.contains(&e.kind),
+                    rules.ranged_radius,
+                    d <= rules.ranged_radius
+                ),
+            )
+        })
+        .collect();
+    shooters.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Some(format!(
+        "{arrows} arrow hits within {UNDER_FIRE_TICKS} ticks ({}); health {:?}; bow shooters known: {}",
+        causes.join(", "),
+        w.player.health,
+        if shooters.is_empty() {
+            "none".to_owned()
+        } else {
+            shooters
+                .into_iter()
+                .map(|(_, s)| s)
+                .collect::<Vec<_>>()
+                .join("; ")
+        }
+    ))
+}
 // <<< under fire
 
 // >>> strafe (70): wall L4 (docs/problems/strafe.md). Race 46214395151 rs-l02-b03: a creeper
