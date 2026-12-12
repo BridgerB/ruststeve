@@ -1,1 +1,1 @@
-#168 arrows: old capture predates the shot-cells change; cuts from 4 arrow deaths on main's code in probe 475; CI 468, 469 asked; walls 3 of 4
+walls 4 of 4 have a stopping case (#168: cases/168-arrow-skeleton on issue-case-route 486c55e4); waiting on CI 468 and 469 for the READY lines
