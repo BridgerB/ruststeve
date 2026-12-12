@@ -242,6 +242,55 @@ fn on_another_seeds_edge_the_bridge_runs_at_the_floor_it_sees() {
         .count();
     assert_eq!(floor, 17, "the floor from x 81 to 97 at y 57:\n{story}");
 }
+/// An edge under the platform (seeds.md wall 7: far-fortress's stands at y 44, 4 under the
+/// platform's floor). The bridge runs at the level stood on, and once it sees the island's
+/// ground under it two and three columns ahead it ends a few columns on and the bot comes down
+/// from it; before, it ran on over the whole island (probe 49002744322: 81 blocks laid, the
+/// last of 192 spent 18 from the fountain).
+#[test]
+fn over_an_edge_under_the_platform_the_bridge_ends_and_the_bot_comes_down() {
+    let (edge, top) = (68, 44);
+    let stage = island(edge, top, Vec::new());
+    let mut sim = Sim::new(CONFIG, stage.build().unwrap()).seeded(7);
+    kit(&mut sim, 0);
+    let r = drive(sim, 4000, |_| {});
+    let ends: Vec<&str> = r
+        .ledger
+        .iter()
+        .filter(|l| l.contains("end:") && !l.contains("guard into") && !l.contains("block into"))
+        .map(String::as_str)
+        .collect();
+    let feet = r.run.world.body.map(|b| b.pos);
+    let told = format!(
+        "died {}, bridged {}, floor {:?}, laid {}, feet {feet:?}, min health {:?}:\n{}\n--- the last 80 lines:\n{}",
+        r.run.died,
+        r.plan.end.bridged,
+        r.plan.end.floor,
+        r.plan.end.laid,
+        r.run.min_health_in_script,
+        ends.join("\n"),
+        r.story()
+    );
+    assert!(!r.run.died, "{told}");
+    assert!(
+        r.has("end: bridge floor 48 read from end stone seen at (68, 44, 0)") >= 1,
+        "{told}"
+    );
+    assert!(
+        r.has("end: island seen under the bridge from") >= 1,
+        "{told}"
+    );
+    assert!(r.has("end: bridge over the island at") >= 1, "{told}");
+    assert!(r.plan.end.bridged, "{told}");
+    // The void is 29 columns (x 69 to 97); the bridge ends within a few of the edge.
+    assert!(r.plan.end.laid <= 36, "{told}");
+    // Down on the island's ground (its top 44, the feet at 45), east of where the old bridge
+    // ran out, and not hurt past a short fall.
+    let at = feet.unwrap_or([0.0; 3]);
+    assert!(at[1] <= 45.01, "{told}");
+    assert!(at[0] <= 68.0, "{told}");
+    assert!(r.run.min_health_in_script.unwrap_or(0.0) >= 15.0, "{told}");
+}
 // <<< seen End
 
 /// A spike's crystal (20f), the bot on the island with the stock held and a bunker on record: it

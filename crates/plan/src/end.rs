@@ -96,10 +96,35 @@ pub fn seen_edge(w: &World, feet: Cell) -> Option<(i32, i32)> {
 
 /// The bridge's floor for an edge top seen at `top` from feet at height `feet_y`: flush with the
 /// edge's top, so the bridge walks onto it; never under the level stood on (a bridge cannot go
-/// down: over a lower island it runs on to the first cliff of end stone), and at most
+/// down: over a lower island it ends once the ground is seen under it, `ground_under`), and at most
 /// `FLOOR_RISE` over it.
 pub fn floor_for(top: i32, feet_y: i32) -> i32 {
     top.clamp(feet_y - 1, feet_y - 1 + FLOOR_RISE)
+}
+
+/// Cells under the bridge's floor looked through for the island's ground (the measured edges
+/// stand at most 6 under the platform's floor: seeds.md wall 7; twice that).
+pub const LOW_MAX: i32 = 12;
+/// Columns the bridge runs on once the ground is seen two and three columns ahead (the column
+/// next to the feet is hidden by the bridge's own floor), so it ends two columns onto the
+/// island and the way down is not by its edge.
+pub const LOW_IN: i32 = 4;
+
+/// The top of the island's ground under a bridge whose floor is at `floor_y`, in column
+/// `(x, z)`: the first cell under the floor that is not open, when it is end stone, within
+/// `LOW_MAX`. From chunk data: `ground_under` asks a source to admit it.
+fn loaded_ground_under(w: &World, (x, z): (i32, i32), floor_y: i32) -> Option<i32> {
+    let y = (floor_y - LOW_MAX..floor_y)
+        .rev()
+        .find(|y| !open(w, (x, *y, z)))?;
+    (kind(w, (x, y, z)) == Some(BlockKind::EndStone)).then_some(y)
+}
+
+/// `loaded_ground_under`, seen: a source admits the end stone (`cast::seen`: a ray from the eye,
+/// the flood, the trail), so a column ahead of the bridge counts only once looked down into.
+pub fn ground_under(w: &World, col: (i32, i32), floor_y: i32) -> Option<i32> {
+    let y = loaded_ground_under(w, col, floor_y)?;
+    (crate::cast::seen(w, (col.0, y, col.1)) == Some(BlockKind::EndStone)).then_some(y)
 }
 // <<< seen End
 /// The bridge runs west from the platform toward the fountain at (0, 0) along z 0 (the platform
@@ -1136,6 +1161,10 @@ pub struct EndState {
     /// Ticks waited for the columns west of the platform to load.
     #[serde(default)]
     pub floor_waits: u32,
+    /// The column (x, z) where a bridge over a lower island ends: set once end stone is seen
+    /// under the bridge two and three columns ahead.
+    #[serde(default)]
+    pub low_stop: Option<(i32, i32)>,
     // <<< seen End
 }
 
@@ -3073,6 +3102,45 @@ impl Plan {
             );
             return None;
         }
+        // >>> seen End (issue 70): an island lower than the bridge (seeds.md wall 7: far-fortress's
+        // edge is 4 under the platform, pale-garden's 5). No cliff ever comes, and the bridge ran
+        // on over the whole island (probe 49002744322: 81 blocks laid, the last of 192 spent 18
+        // from the fountain). Over ground seen under it the bridge ends, and the crystals' way
+        // down from a pillar takes the bot off it (`end_task`'s row for a bot up a pillar).
+        let ahead_ground = |k: i32| ground_under(w, (feet.0 + k * dx, feet.2 + k * dz), feet.1 - 1);
+        if self.end.low_stop.is_none()
+            && let (Some(a), Some(_)) = (ahead_ground(2), ahead_ground(3))
+        {
+            let stop = (feet.0 + LOW_IN * dx, feet.2 + LOW_IN * dz);
+            self.end.low_stop = Some(stop);
+            self.note(
+                tick,
+                format!("end: island seen under the bridge from {feet:?}"),
+                format!(
+                    "end stone seen at y {a} two and three columns ahead, {} under the bridge's floor; the bridge ends {LOW_IN} on, at {stop:?}",
+                    feet.1 - 1 - a
+                ),
+            );
+        }
+        if let Some((sx, sz)) = self.end.low_stop
+            && sx * dx + sz * dz <= along
+            && let Some(top) = loaded_ground_under(w, (feet.0, feet.2), feet.1 - 1)
+        {
+            self.end.bridged = true;
+            self.note(
+                tick,
+                format!("end: bridge over the island at {feet:?}, down from it"),
+                format!(
+                    "the ground {} under the feet (end stone at y {top}); {} laid, {} guards, {} blocks held; the way down is the crystals' task's",
+                    feet.1 - 1 - top,
+                    self.end.laid,
+                    self.end.guards,
+                    path::bridge_blocks(w)
+                ),
+            );
+            return None;
+        }
+        // <<< seen End
         if tick.saturating_sub(b.best_at) > BRIDGE_STALL || self.end.laid >= BRIDGE_MAX {
             self.note(
                 tick,
