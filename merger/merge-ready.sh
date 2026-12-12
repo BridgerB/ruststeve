@@ -32,7 +32,7 @@ ci_covered() {
 request_ci() {
   if ci_covered "$1"; then return 0; fi
   curl -fsS -X POST -H "authorization: Bearer $CC_CLOUD_KEY" -H "content-type: application/json" \
-    --data "{\"who\":\"merger\",\"workflow\":\"ci.yml\",\"ref\":\"$1\",\"priority\":\"merge-ci\",\"note\":\"merge $1\"}" "$CC_CLOUD_URL/runs" >>"$LOG" 2>&1 && log "$1: CI requested from the scheduler"
+    --data "{\"who\":\"merger\",\"workflow\":\"ci.yml\",\"ref\":\"$1\",\"priority\":\"$( [ "$1" = main ] && echo sprint || echo merge-ci )\",\"note\":\"merge $1\"}" "$CC_CLOUD_URL/runs" >>"$LOG" 2>&1 && log "$1: CI requested from the scheduler"
 }
 # main's own CI after a merge goes through the scheduler too (ci.yml no longer starts on a push to main).
 request_main_ci() {
