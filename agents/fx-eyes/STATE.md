@@ -173,3 +173,14 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - 566 red: fix on the probe branch, re-probe (1 runner); still no CI until green.
 - READY only after 361 and 448 are read (8 bots an arm, firings counted) and CI is green on the same head 448 built. Check 448's head sha when it reports; if it built an older head than the CI's, say so and ask the director.
 - 11:30 AM: two docs-only commits made locally on top of f0895e9a while 566 runs: c9ddc396 (docs/problems/eyes-stronghold.md: grate, spiral level, standing cell) and a550d0de (brain overland-and-stronghold.md, pin c9ddc396). Local head a550d0de, NOT pushed anywhere yet; if the box is lost they are redone from this file's sections above. Final head = a550d0de (plus a main merge if main moved) once 566 is green.
+
+## Probe 566 read (run 49009974430, real time ~11:45 AM): the folded tree passes its own tests
+- On f0895e9a: sim 2/2 (grate run: 2 bars opened, 0 walls broken, 0 spiral legs, 1 room found, End kit up over; plain run as before: room at 2,316, up over at 3,390), plan lib 159/159, night_number 1/1, overland_stronghold 33/33, clippy clean (plan, bot, results).
+- Main has not moved (09a986f9). a550d0de (f0895e9a + the two docs commits) pushed to probe-fx-eyes-bars2.
+- Request 570 (probe, proof, 1 runner) on a550d0de: the WHOLE plan test suite and bot + results (bot's cases test skipped: CI's four shards run it) before the one CI, because only plan's lib and two of its test binaries ran on this tree so far, and the standing-cell range and the look at every decision touch code other plan tests cover.
+
+## HANDOFF (11:48 AM real time)
+- origin/issue-fx-eyes-search = 01421277; final tree a550d0de is on probe-fx-eyes-bars2 and local. No CI request exists (538 cancelled by me).
+- On 570 green: fetch; if main moved merge it (then the final head is the merge); `git push origin issue-fx-eyes-search`; ONE `run-request ci.yml issue-fx-eyes-search --priority merge-ci --note "fx-eyes final head <sha>, replaces 538 (cancelled by me)"`; update pr-fx-eyes-search.md (grate, spiral level, standing cell, probes 49006062747 / 49007057109 / 49009974430, CI request id). From then the head moves only to merge main.
+- On 570 red: read probe-out/plan.txt / bot.txt for the failing test; fix; re-probe that binary only.
+- READY only after CI green on the head 448 built AND 361/448 read. Follow-up branch (from the final head) for: silverfish (needs 362's cases; not in the sim), floor bricks broken when no corridor target is left, `[end_kit]` wood points.
