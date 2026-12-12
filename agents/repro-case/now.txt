@@ -1,1 +1,1 @@
-red main: judge fix for 342-stairs-underground (CI 404), lane7 bisect probe 405; push cases wait on probes 380, 387
+nether entry: push cases wait on probes 380, 387 (0 of 4 replay yet); window fix a31ded57 rides fx-gear's red-main branch
