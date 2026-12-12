@@ -1268,9 +1268,13 @@ impl Plan {
                         <= BROKEN_NEAR
                 })
         };
+        // Standing on the bricks, the floor's own bricks are no wall: breaking them opens rock
+        // (probe 49006062747: all four breaks went on the corridor's floor under the feet).
+        let on_bricks = brick(crate::cast::seen(w, (feet.0, feet.1 - 1, feet.2)));
+        let floor = |b: &Cell| on_bricks && b.1 < feet.1;
         if let Some(b) = bricks
             .into_iter()
-            .find(|b| !self.refused_now(*b, tick) && !same_wall(b))
+            .find(|b| !self.refused_now(*b, tick) && !same_wall(b) && !floor(b))
         {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {

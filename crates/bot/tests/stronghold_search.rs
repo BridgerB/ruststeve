@@ -202,8 +202,26 @@ fn the_search_goes_down_to_the_well_and_along_the_corridor_to_the_room_and_back_
 /// not pass bars, so the corridor walk's flood ends there.
 #[test]
 fn a_grate_across_the_corridor_is_passed() {
+    passed(BlockKind::IronBars);
+}
+
+/// An iron door across the corridor (no button is pressed: it is dug).
+#[test]
+fn an_iron_door_across_the_corridor_is_passed() {
+    passed(BlockKind::IronDoor);
+}
+
+/// A wooden door across the corridor.
+#[test]
+fn an_oak_door_across_the_corridor_is_passed() {
+    passed(BlockKind::OakDoor);
+}
+
+/// The corridor closed 9 past the well by `kind` over its whole inside: the search gets past it
+/// to the room and the End kit back up.
+fn passed(kind: BlockKind) {
     let s = search(|m| {
-        let bars = state(BlockKind::IronBars);
+        let bars = state(kind);
         for x in WELL.0 + 1..WELL.1 {
             for y in WELL_FLOOR + 1..=WELL_FLOOR + 3 {
                 m.set_block(x, y, WELL.1 + 10, bars).unwrap();
@@ -211,13 +229,15 @@ fn a_grate_across_the_corridor_is_passed() {
         }
     });
     println!(
-        "grate: {} stairs legs, {} bricks on the way down, {} walls broken, {} corridor walks, \
-         {} no route, {} spiral legs, {} rooms found, {} up over; lowest y {:.0}, feet {:?}",
+        "{kind:?}: {} stairs legs, {} bricks on the way down, {} walls broken, {} corridor walks, \
+         {} no route, {} bars opened, {} spiral legs, {} rooms found, {} up over; lowest y {:.0}, \
+         feet {:?}",
         s.count("stronghold search stairs down"),
         s.count("stone bricks seen at"),
         s.count("stronghold wall broken"),
         s.count("stronghold corridor walk"),
         s.count("stronghold corridor: no route"),
+        s.count("stronghold corridor: bars opened"),
         s.count("stronghold search leg"),
         s.count("portal room found"),
         s.count("end kit: up over"),
