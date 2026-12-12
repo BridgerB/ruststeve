@@ -1,1 +1,1 @@
-#168 new case: probe 569 (main) and 572, 573 (wip-case-arrowdmg: jar's mob arrow damage + aim 6) running, 574 jar read; branch from main after request 567 merges; then issue-case-sight's CI, then the aim branch
+#168: none of five new cuts dies at its tick on main (parity gaps written); probes 572, 573 (jar's mob arrow damage + aim 6) and 574 (jar read) running; then issue-case-sight's CI, then the aim branch
