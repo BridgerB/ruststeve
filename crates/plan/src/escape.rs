@@ -1476,6 +1476,15 @@ impl Escape {
                     self.trail(tick, format!("burrow from {feet:?} toward {dir:?}"));
                     self.burrow = Some(b);
                     return self.step(w, tick);
+                } else if self.nowhere == BURROW_AFTER {
+                    // Counted too: a pocket with no burrow is the next shape to read.
+                    self.notes.push((
+                        format!("escape: no burrow from {feet:?}"),
+                        format!(
+                            "no bank or notch in {BURROW_AFTER} searches; no direction with two dry cells under a firm roof, or fewer than two blocks held ({blocks}), or {} burrows tried already",
+                            self.burrows
+                        ),
+                    ));
                 }
             }
             // Issue 172: boxed in water with nowhere to go and no swim to air: a full cell beside
