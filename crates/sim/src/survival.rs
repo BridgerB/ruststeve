@@ -61,6 +61,8 @@ fn entity_random((id, age): (i32, u32)) -> f64 {
 /// motion that tick rather than at its 20-tick update (case 186's real drop: sent as the
 /// gravel's push moved it, again as it fell, again where it landed).
 const IMPULSE_SQR: f64 = 0.01;
+/// `new ItemEntity(level, x, y, z, stack)`: the motion up a dropped item starts with.
+const ITEM_LAUNCH: f64 = 0.2;
 /// An item entity despawns after 6000 ticks (five minutes).
 const ITEM_LIFETIME: u32 = 6000;
 /// How often the server tells the client where an item is (EntityType.ITEM's update interval).
@@ -780,11 +782,23 @@ impl Sim {
         let vx = s.next_double() * 0.2 - 0.1;
         let vz = s.next_double() * 0.2 - 0.1;
         let (pos, vel) = match s.recorded_drops.iter().position(|d| d.0 == [x, y, z]) {
-            Some(i) => s
-                .recorded_drops
-                .remove(i)
-                .map_or(([px, py, pz], [vx, 0.2, vz]), |d| (d.1, d.2)),
-            None => ([px, py, pz], [vx, 0.2, vz]),
+            // A drop cut before the cut took the spawn packet's motion stored none (all zero):
+            // the constructor's launch is 0.2 up always (javap probe 49123129110); its sideways
+            // draw is not known, so none (case 186: at rest the flint drop sat in the dug cell
+            // when the gravel above came down on it, where the real one was still in the air).
+            Some(i) => {
+                s.recorded_drops
+                    .remove(i)
+                    .map_or(([px, py, pz], [vx, ITEM_LAUNCH, vz]), |d| {
+                        let v = if d.2 == [0.0; 3] {
+                            [0.0, ITEM_LAUNCH, 0.0]
+                        } else {
+                            d.2
+                        };
+                        (d.1, v)
+                    })
+            }
+            None => ([px, py, pz], [vx, ITEM_LAUNCH, vz]),
         };
         self.spawn_item(stack, pos, vel, PICKUP_DELAY)
     }

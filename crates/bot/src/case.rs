@@ -813,7 +813,10 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                         ent.pos[1].floor() as i32,
                         ent.pos[2].floor() as i32,
                     ];
-                    drops.push((cell, ent.pos, ent.velocity.unwrap_or([0.0; 3])));
+                    // The launch the spawn packet carried (an item's motion packets come later:
+                    // `velocity` is None at its first tick, and the cut stored the drop at rest).
+                    let v = ent.velocity.or(ent.spawn_velocity).unwrap_or([0.0; 3]);
+                    drops.push((cell, ent.pos, v));
                     continue;
                 }
                 if ent.dead
