@@ -10,3 +10,4 @@
 2026-12-12 issue-case-idledefault fdce0d8e 48905055160 agents/repro-case/pr-idledefault.md Part of #172
 2026-12-12 issue-case-nether-entry 3096f3dc24b43b605ede9acb53371c235c8c8e8b 48990432934 agents/repro-case/pr-nether-entry.md Part of #395
 2026-12-12 issue-case-route 486c55e4ac0d5dec25c889f952d275a8fc30361d 48992476744 agents/repro-case/pr-route.md Part of #172
+2026-12-12 issue-case-arrow-bamboo de377be31a3ee2def934b719b8e99f4272dd7278 49032938904 agents/repro-case/pr-arrow-model.md Part of #172

@@ -1016,3 +1016,8 @@ So: branch wip-merge-check-168 6e93f379b0322d19beef8a29074b2c0c85f51b05 (= origi
 ON 622: all four as expected (three Stopped died near 42,360 / 56,000 / 68,640; lane7 Passed) -> write the READY line at once: `2026-12-12 issue-case-arrow-bamboo de377be31a3ee2def934b719b8e99f4272dd7278 49032938904 agents/repro-case/pr-arrow-model.md Part of #172`, add 622's run and lines to the PR file's Unverified paragraph. Any one off -> name it to the director and stop (do not re-mark).
 pr-arrow-model.md: CI paragraph filled, Unverified paragraph added.
 Still queued: probe 620 (rs-l07-b07, rs-l05-b04).
+
+## HANDOFF (Dec 12 6:24 PM Denver, cloud): probe 622 read, READY line written for issue-case-arrow-bamboo
+Probe 622 = run 49037623966 on wip-merge-check-168 6e93f379 (main 88de4de1 + de377be3): 168-arrow-bamboo died 42,360, 168-arrow-stairs died 56,000, 168-arrow-shielded died 68,640 (all exit 0, expected Fails), 342-stairs-lane7 Passed 38,980 (expected Passes). Same as CI 604. READY: `2026-12-12 issue-case-arrow-bamboo de377be31a3ee2def934b719b8e99f4272dd7278 49032938904 agents/repro-case/pr-arrow-model.md Part of #172`. PR file's Unverified paragraph holds 622.
+I sat on 622's finish from about 4:04 PM to 6:24 PM: the turn that got both notices ended without reading them. The READY line should have gone out then.
+NEXT: when the branch is in main, k of n 5 of 132 (director's count), then the timing-fix branch from main (director 3:15/3:45 PM): BowGoal + test + jar lines + cases rs-l05-b09 32,400 and rs-l04-b02 12,000, pre-CI probe, ONE CI. Probe 620 (run 49035514851, rs-l07-b07 shooters, rs-l05-b04 ladder) not read yet.

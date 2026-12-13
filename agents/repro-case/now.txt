@@ -1,1 +1,1 @@
-#168: CI 604 green (49032938904, de377be3), all 17 cases as expected; READY held for probe 622 (main moved to 88de4de1 by #429: the three #168 cases + 342-stairs-lane7 on the merged result); probe 620 queued
+#168: READY written for issue-case-arrow-bamboo de377be3 (CI 49032938904, probe 622 on main 88de4de1 as expected); next the timing-fix branch once it is in main; probe 620 to read
