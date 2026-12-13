@@ -6395,7 +6395,28 @@ impl Plan {
             // 49079393471 did, in its 5 of 8).
             if self.cast_first && w.lean_route() {
                 let want = world::stage::READY_LOGS as i32;
-                if logs < want {
+                // fx-gear (#312, docs/problems/nether-entry-descent.md wall 4): the logs are the
+                // wood's measure, not its only form. `READY_LOGS` is "a table and sticks for a
+                // dozen stone pickaxes" (32 sticks' worth); sprint 49131515250's bots made the kit
+                // under rock holding a table and 20 to 27 sticks but 0 to 3 logs, and 21 of them
+                // climbed to the surface for 4 logs (median 5,600 ticks) and cut stairs back down
+                // from there. Wood held in any form (the lava hunt's measure) counts.
+                let wood = hunt_wood::cast_wood(w);
+                let wood_want = want * hunt_wood::LOG_STICKS;
+                if logs < want && wood >= wood_want {
+                    self.note(
+                        tick,
+                        "cast first: the wood held is the logs' worth".to_owned(),
+                        format!(
+                            "{logs} of {want} logs, {wood} of {wood_want} sticks' worth held at {:?} ({} sticks, {} planks, table {}): no climb for logs",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            craft::count(w, data::ItemKind::Stick),
+                            base::planks_held(w),
+                            craft::count(w, data::ItemKind::CraftingTable) > 0
+                        ),
+                    );
+                }
+                if logs < want && wood < wood_want {
                     if !self.cast_logs_noted {
                         self.cast_logs_noted = true;
                         self.note(

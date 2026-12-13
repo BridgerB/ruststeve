@@ -29,6 +29,16 @@ pub const HUNT_DIGS: i32 = 6 * STONE_PICKAXE_USES;
 const STONE_PICKAXE_USES: i32 = 131;
 /// Sticks' worth of wood a table takes: four planks, two sticks' worth each.
 const TABLE_WOOD: i32 = 8;
+/// Sticks' worth of wood in a log: four planks, two sticks' worth each.
+pub const LOG_STICKS: i32 = 8;
+
+/// fx-gear (#312): the wood cast first holds against `world::stage::READY_LOGS` (a table and
+/// sticks for a dozen stone pickaxes), in sticks' worth: logs, planks and sticks
+/// (`fortress_search::wood_sticks`), and a held table's eight.
+pub fn cast_wood(w: &World) -> i32 {
+    let table = crate::craft::count(w, data::ItemKind::CraftingTable) > 0;
+    crate::fortress_search::wood_sticks(w) + if table { TABLE_WOOD } else { 0 }
+}
 /// Blocks on the plane a log or a left table is gone back for: the fortress search's
 /// `wood_reach` (24) was too near for a hunt begun from the surface, its trees around a clearing
 /// (race 47726293155's rs-l01-b02 began 25 blocks from the table the bow kit left); two chunks.
