@@ -103,10 +103,6 @@ pub struct Defend {
     /// 48391575498 lane 1), backing off straight until a sprint ran it into lava.
     #[serde(default)]
     pub fired_on: bool,
-    /// #168 (the creeper retreat under arrows): walks to cover from the shooters begun while
-    /// backing away from a never-fought foe under fire (`never_cover_step`), for the note's count.
-    #[serde(default)]
-    pub never_covers: u32,
     #[serde(default)]
     pub close_walk: Option<crate::walk::Walk>,
     /// Routes in walked, and the tick the last was searched.
@@ -456,10 +452,6 @@ const DROP_HELD: i32 = 4;
 /// Within this of a never-fought kind (a creeper's fuse starts at 3), the retreat steps by
 /// `away_step`, not by a route from where the mob was.
 pub const NEVER_CLOSE: f64 = 6.0;
-/// #168 (creeper under fire): a cover cell taken while backing away from a creeper under arrows
-/// is at least this far from it on the plane (two blocks past `NEVER_CLOSE`, so the walk there
-/// does not start the away steps), or the present distance when that is less.
-pub const NEVER_COVER_KEEP: f64 = 8.0;
 
 /// The yaw of the step, of sixteen round the body, that most opens the distance from `foe`: a
 /// point 1.2 ahead whose feet and head cells are open, on a floor (`safe_ahead`: no lava, no
@@ -1459,7 +1451,6 @@ impl Defend {
             kept_off: 0,
             closing: false,
             fired_on: false,
-            never_covers: 0,
             close_walk: None,
             close_routes: 0,
             close_routed_at: None,
@@ -1607,87 +1598,6 @@ impl Defend {
         }
         Some((c, None, DefendStatus::Running))
     }
-
-    // >>> #168 (creeper under fire)
-    /// A retreat from a never-fought foe (a creeper) while arrows land (`under_fire`): to the
-    /// nearest cell no shooter sees past full blocks that is at least `NEVER_COVER_KEEP` (or the
-    /// present distance, if less) from the foe on the plane, by a route whose next waypoint never
-    /// comes within `NEVER_CLOSE` of it. `None` when no shooter sees the bot (the plain flee
-    /// goes on: the creeper is still there), or no such cell has a way: the flee as before.
-    ///
-    /// Bamboo pair (rs-l05-b02 prewall, races 49109208525 and 49112907924): 2 of the 3 arrow
-    /// deaths of the after arm backed away from a creeper 7.9 off along a route away from it
-    /// only, while skeletons shot them (rs-l03-b00: "5 shooters see the bot"), 16 health to
-    /// dead in 200 ticks; the under-fire retreat never began, the creeper's defend held the row.
-    fn never_cover_step(
-        &mut self,
-        w: &World,
-        body: &physics::Body,
-        foe: [f64; 3],
-        tick: u64,
-    ) -> Option<(Controls, Option<Act>, DefendStatus)> {
-        let eyes = crate::cover::shooters(w);
-        if eyes.is_empty() || !crate::cover::seen_body_thin(w, &eyes, body.pos) {
-            self.cover = None;
-            return None;
-        }
-        let flat = |x: f64, z: f64| (x - foe[0]).hypot(z - foe[2]);
-        let keep = NEVER_COVER_KEEP.min(flat(body.pos[0], body.pos[2]));
-        let cell_flat = |c: crate::path::Cell| flat(f64::from(c.0) + 0.5, f64::from(c.2) + 0.5);
-        // A walk whose next waypoint closes inside `NEVER_CLOSE` is dropped (the creeper moved).
-        let closing = self.cover.as_ref().is_some_and(|walk| {
-            walk.waypoints
-                .as_ref()
-                .and_then(|wp| wp.get(walk.at))
-                .is_some_and(|c| cell_flat(*c) < NEVER_CLOSE)
-        });
-        if closing && let Some(walk) = self.cover.take() {
-            self.cover_tried.push(walk.target);
-        }
-        if self.cover.is_none()
-            && self
-                .covered_at
-                .is_none_or(|t| tick.saturating_sub(t) >= FLEE_RETRY_TICKS)
-        {
-            self.covered_at = Some(tick);
-            let feet = crate::path::feet_cell(body.pos);
-            for c in crate::cover::cover_cells_thin(w, &eyes)
-                .into_iter()
-                .filter(|c| !self.cover_tried.contains(c) && !edge(w, *c) && cell_flat(*c) >= keep)
-                .take(COVER_TRIES)
-            {
-                let mut walk = crate::walk::Walk::new(
-                    c,
-                    crate::path::Goal::Block { pos: c },
-                    crate::walk::Arrive::Goal,
-                    tick,
-                );
-                if walk.route_now(w, tick) && walk.route == Some(crate::path::Status::Found) {
-                    self.never_covers += 1;
-                    self.notes.push(format!(
-                        "creeper retreat under fire: to cover at {c:?} from {feet:?}, {} shooters \
-                         see the bot, {:?} {} {:.1} off on the plane (health {:?}; {} this defend)",
-                        eyes.len(),
-                        self.kind,
-                        self.foe,
-                        flat(body.pos[0], body.pos[2]),
-                        w.player.health,
-                        self.never_covers
-                    ));
-                    self.cover = Some(walk);
-                    break;
-                }
-            }
-        }
-        let walk = self.cover.as_mut()?;
-        let (c, status) = walk.step(w, tick);
-        if status != crate::walk::TaskStatus::Running {
-            self.cover_tried.push(walk.target);
-            self.cover = None;
-        }
-        Some((c, None, DefendStatus::Running))
-    }
-    // <<< #168 (creeper under fire)
 
     // >>> close in (#168)
     /// A route in to an archer the straight close-in cannot step toward (`close_in::route`),
@@ -2747,17 +2657,6 @@ impl Defend {
                     );
                 }
                 // <<< E2
-                // >>> #168 (creeper under fire): past the away steps' line, a creeper backed away
-                // from while arrows land is backed away from into the shooters' cover.
-                if never
-                    && !shooter
-                    && d > NEVER_CLOSE
-                    && under_fire(w, rules).is_some()
-                    && let Some(run) = self.never_cover_step(w, &body, pos, tick)
-                {
-                    return run;
-                }
-                // <<< #168 (creeper under fire)
                 // From a shooter: out of every shooter's sight, not out of this one's reach.
                 if shooter
                     && self.trial_from.is_none() // #168: out of the chamber, not into its cover
