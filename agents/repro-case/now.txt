@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model flips 186 to stopped: waiting for the director; probe 797
+#167: issue-case-167 READY; gravel model parity error on 186 (wip-case-inwall), probe 799
