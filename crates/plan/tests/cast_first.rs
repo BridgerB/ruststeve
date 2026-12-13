@@ -148,12 +148,42 @@ fn the_switch_is_the_files_and_the_plans_default() {
     assert_eq!(race_plan().cast_first, on);
 }
 
-/// The kit whole, by day, under the open sky, no meat held: the second stocking is not begun
-/// (no look for animals, no cook, no stock row); the note is written once and the descent's own
-/// stairs begin where the bot stands.
+/// The logs `world::stage::READY_LOGS` the stocking keeps (wall 3), held.
+fn with_logs(mut w: World) -> World {
+    w.inventory
+        .slots
+        .insert(14, (ItemKind::OakLog, world::stage::READY_LOGS as i32));
+    w
+}
+
+/// Wall 3: the kit whole with no logs held: the stock row's wood first (noted once), not readied,
+/// no look for animals.
+#[test]
+fn with_no_logs_the_wood_comes_first() {
+    let w = kit_world(1_000);
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: logs before the descent ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: no second stocking ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(!p.readied);
+    assert_eq!(has(&all, "look for animals"), 0, "{all:#?}");
+}
+
+/// The kit whole, by day, under the open sky, the logs held and no meat: the second stocking is
+/// not begun (no look for animals, no cook, no stock row); the note is written once and the hunt
+/// begins where the bot stands.
 #[test]
 fn with_the_kit_whole_the_descent_begins_at_once() {
-    let w = kit_world(1_000);
+    let w = with_logs(kit_world(1_000));
     let mut p = race_plan();
     p.cast_first = true;
     let all = run(&w, &mut p);
@@ -176,7 +206,7 @@ fn with_the_kit_whole_the_descent_begins_at_once() {
 /// Under rock (a roof over the head) the kit's climb to the open sky is not cut.
 #[test]
 fn under_rock_there_is_no_climb_to_the_sky() {
-    let mut w = kit_world(1_000);
+    let mut w = with_logs(kit_world(1_000));
     w.step(&Event::Packet(S2c::BlockUpdate {
         pos: (0, 66, 0),
         state: state(BlockKind::Stone),
@@ -218,7 +248,7 @@ fn under_rock_there_is_no_climb_to_the_sky() {
 /// At night too: no waited night, the stairs begin.
 #[test]
 fn at_night_nothing_is_waited() {
-    let w = kit_world(13_000);
+    let w = with_logs(kit_world(13_000));
     let mut p = race_plan();
     p.cast_first = true;
     let all = run(&w, &mut p);

@@ -1015,6 +1015,9 @@ pub struct Plan {
     /// second stocking, straight to the descent and the cast.
     #[serde(default = "cast_first_default")]
     pub cast_first: bool,
+    /// fx-ready (#167): "cast first: logs before the descent" was noted.
+    #[serde(default)]
+    pub cast_logs_noted: bool,
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
@@ -1570,6 +1573,7 @@ impl Plan {
             stocked: false,
             readied: false,
             cast_first: cast_first_default(),
+            cast_logs_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
@@ -6265,10 +6269,28 @@ impl Plan {
             return Flow::On;
         }
         if !first {
-            // fx-ready (#167, docs/problems/lean-gate.md wall 2): cast first. The kit is whole, so
-            // the descent and the cast begin from where the bot stands: no climb to the open sky,
-            // no meat, logs or bow, no waited night. The always-rows (defend, eat, escape) stay.
+            // fx-ready (#167, docs/problems/lean-gate.md walls 2 and 3): cast first. The kit is
+            // whole, so the descent and the cast begin from where the bot stands: no climb to the
+            // open sky, no meat or bow, no waited night. The always-rows (defend, eat, escape)
+            // stay. Wall 2's race (49029754961, 0 of 8 in the Nether against 5) went down with no
+            // logs: its descents ran dry and three lit portals were left for the nether kit's
+            // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held.
             if self.cast_first && w.lean_route() {
+                let want = world::stage::READY_LOGS as i32;
+                if logs < want {
+                    if !self.cast_logs_noted {
+                        self.cast_logs_noted = true;
+                        self.note(
+                            tick,
+                            "cast first: logs before the descent".to_owned(),
+                            format!(
+                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat, bow or night",
+                                w.body.map(|b| path::feet_cell(b.pos))
+                            ),
+                        );
+                    }
+                    return Flow::Stock;
+                }
                 self.readied = true;
                 self.note(
                     tick,
