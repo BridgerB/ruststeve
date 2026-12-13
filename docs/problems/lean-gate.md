@@ -115,7 +115,7 @@ So the wall is not the count carried but the wood spent between the surface and 
 
 The director's call (Dec 13 9:15 AM): accepted as judged, not proven; the branch is dropped and this write-up kept. Next lever: wall 5.
 
-## Wall 5 (built, being raced): no remakes on the descent
+## Wall 5 (kept): no remakes on the descent
 
 Wall 4's cause, counted again on its BEFORE arm (race 49118135773, cast first on ac4a18e9), between "cast first: no second stocking" and a lit portal (or the run's end), per bot (lanes 0..7; l04 and l07 never reached cast first):
 
@@ -142,3 +142,12 @@ Fix (crates/plan/src/lib.rs, on cast first's descent only: the race aim, `readie
 Tests: crates/plan/tests/remake.rs (the refusals first: a table at hand taken up or walked to, not crafted; one fresh pickaxe begins no row; none fresh, one made and the row ends with its table taken up; the switch off, the old count).
 
 Judged by: one AFTER arm on the same snapshot (lean `iron_kit` of race 48720736143 lane 0, typecraft, exact, 8x1, cap 72,000, revive off) against race 49118135773 as BEFORE (main's route code unchanged since its ac4a18e9: crates/plan and config/route.toml have no change to b363550c). Counted in both: tables crafted, stone pickaxes crafted, logs held at the lit portal, climbs after a lit portal, the refusal notes, Nether k/8 and median.
+
+### Judged (one AFTER arm against the BEFORE above): kept
+
+| arm | ref | Nether | median | tables crafted on the descent | "tool reserve: climb out for wood" | logs held at the lit portal | climbs after a lit portal | ended in "stairs up toward the log" |
+|---|---|---|---|---|---|---|---|---|
+| before | ac4a18e9, race 49118135773 | 2 of 8 (41,180; 45,380) | 45,380 | 10 in 6 bots | 5 of 8 | 0, 1, 1 | 1 | 2 |
+| after | 8d0e927a (main b363550c + this), race 49146005840 | **7 of 8** (38,900; 39,360; 43,800; 44,360; l04 by 52,240; 65,680; 69,300) | **44,360** | 2 (l02) | 0 of 8 | 1, 2, 0, 1, 2, 2, 2 | 0 | 0 |
+
+Firings: "remake refused: stone pickaxe, one with spare uses held" in 8 of 8 (7 to 20 notes a bot), "remake refused: crafting table, one at hand" in 2 (l06, l07, once each). Stone pickaxes crafted toward the nether kit on the descent: 32 (3, 10, 4, 3, 3, 3, 2, 4) against 24: each is made one at a time when none fresh is held, so more of them, but no climb out for wood in any bot. The one bot that did not enter (l02) lit its portal at 44,480 and then stood at a table "press stone past a stack of furnaces" to no-progress (the press loop, director's sprint note; not this wall). Endings after entry: wither skeleton (l00), blaze (l03), lava (l04, l07), the cap in the fortress search (l01, l05, l06): fx-nether's and fx-combat's walls. Lane 4 entered after the evidence's last upload (49,760): its case (race asset) stops at 52,240 with the stage `nether`; the summary says "stops at fortress: died in lava".
