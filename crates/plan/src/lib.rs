@@ -1275,6 +1275,9 @@ pub struct Plan {
     /// #258: the tick an idle bot last said why.
     #[serde(default)]
     pub idle_noted: u64,
+    /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
+    #[serde(default)]
+    pub idle_waits: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1654,6 +1657,7 @@ impl Plan {
             // >>> G4
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
+            idle_waits: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -2833,14 +2837,25 @@ impl Plan {
                         tick,
                         "idle: nothing chosen".to_owned(),
                         format!(
-                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses; {} idle choices waited {RETRY_TICKS} ticks",
                             self.aim,
                             self.reserve.climbing,
                             self.reserve.retry_at,
                             self.kit_done,
-                            reserve::pick_uses(w)
+                            reserve::pick_uses(w),
+                            self.idle_waits
                         ),
                     );
+                }
+                // #187 (docs/problems/reserve-idle.md wall 2): a choice that came to nothing waits
+                // `RETRY_TICKS` before the next, as the choices that wait set for themselves. Asked
+                // at every tick, the whole choice ran again each time (the nether task's scans, the
+                // bow kit's string search, the cache gate): case 187-idle ran 29,439 ticks in 1,481
+                // s on #415's head, 174 s before it, its stacks in those scans. The always-rows
+                // (defend, eat, escape) run before the choice and are not held by it.
+                if matches!(chosen, Task::Idle) && self.retry_at <= tick {
+                    self.retry_at = tick + RETRY_TICKS;
+                    self.idle_waits += 1;
                 }
                 self.begin(chosen);
             } else {

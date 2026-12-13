@@ -30,3 +30,15 @@ Case `cases/188-table-dig` (cut from race 48848845600's rs-l00-b00 at 79,200: a 
 | 1ab480cf, both (probe 48990231257) | 93 | 14,599 | Stopped at 90,640, idle |
 
 The stop itself (idle under the climb with no way to wood, #188) is not fixed here; the case stays `fails`.
+
+## Wall 2: any choice that comes to nothing, asked at every tick (case 187-idle)
+
+### The last recorded failure
+- Case `cases/187-idle` (29,439 ticks): 175 s on main's #413 head and 174 s on #414's, over 360 s from #415 (issue-167-lean-gate) on (probe 49042573225), 1,481 s on #415's head and 1,925 s on main 88de4de1 (ops). With the lean gate kept the case's bot no longer goes back to the iron row ("Passed at 110,920, reached iron_kit" before; "Passed at 119,360, alive and moving 6000 ticks past the stop" after): it idles, "idle: nothing chosen (aim Race, chosen before the reserve gate idle, climbing false ...)" 15 times (one in 1,200 ticks).
+- Four stacks (probe 49045320764, on d24b00d7): `hunt::prey` under `Plan::always`; `exposed_near` under `bow_kit_string_source` under `nether_task` (twice); `near_block_within` under `cache_gate`. No one scan is the cost: the whole choice runs at every tick while it comes to nothing.
+
+### Cause (structural)
+Wall 1's fix gave one waiting choice (the reserve climb's wood choice) a retry. Any other choice that returns `Idle` without setting `retry_at` (here the race's nether task with the kit's string search and nothing to do) is asked again at the next tick, all of it.
+
+### Fix
+`Plan::step_inner`: after every gate, a chosen `Idle` with no retry set waits `RETRY_TICKS` (20) before the next choice, counted in `Plan::idle_waits` and given in the "idle: nothing chosen" note. The always-rows (defend, eat, escape) run before the choice and are not held. Test: `crates/plan/tests/idle_retry.rs`.
