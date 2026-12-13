@@ -1,1 +1,1 @@
-Nether entry (#312): cast-wood BEFORE read (1/8 Nether, 8/8 died, pale-garden); AFTER #932 pending
+Nether entry (#312): cast-wood dropped (fired 7/8, descent 13,500 ticks sooner, but 0/8 vs 1/8, wardens at depth); next: l5 failed casts
