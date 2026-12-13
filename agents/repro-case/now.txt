@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-timing 1551081e; #176 176-drown-lift: plan re-takes the bed at 38,651 and the sim never wakes a sleeper; probe 700 asked (--decide on the recording's world)
+#176 176-drown-lift: diverges at 38,651 on the race server's night skip (clock set) the case never played; wip fix 5d94c9ad (CaseWorld::clock_sets), probe 705 asked; #168 READY written
