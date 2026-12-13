@@ -469,6 +469,15 @@ impl Plan {
         if !digs(chosen) {
             return None;
         }
-        Some(self.choose(w, body.pos, tick))
+        let t = self.choose(w, body.pos, tick);
+        // #188: a wood choice that waits (the night's bare wait sets no retry) was asked again
+        // at every tick, the whole choice before it and the night's scans with it. Case
+        // 188-table-dig idled so from 90,400 to its stop ("idle: nothing chosen ... climbing
+        // true") and ran 14,599 ticks in 37 minutes of CI. The wait is `RETRY_TICKS` long, as
+        // the wood choice's own waits are.
+        if matches!(t, Task::Idle) && self.retry_at <= tick {
+            self.retry_at = tick + crate::RETRY_TICKS;
+        }
+        Some(t)
     }
 }
