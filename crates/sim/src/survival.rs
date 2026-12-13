@@ -1015,9 +1015,14 @@ impl Sim {
         let cells = |a: f64, b: f64| (a.floor() as i32)..=(b.floor() as i32);
         cells(p[0] - h, p[0] + h).any(|cx| {
             cells(p[2] - h, p[2] + h).any(|cz| {
+                // Only blocks the model holds: a cell of a column it lacks is no wall (the
+                // game ticks no item there; probe 823: drops the case knew far from the bot,
+                // in columns it never held, were pushed every tick).
                 cells(lo, hi).any(|cy| {
-                    self.solid(cx, cy, cz)
-                        .is_some_and(|top| lo < f64::from(cy) + top)
+                    self.state_at(cx, cy, cz).is_some()
+                        && self
+                            .solid(cx, cy, cz)
+                            .is_some_and(|top| lo < f64::from(cy) + top)
                 })
             })
         })
