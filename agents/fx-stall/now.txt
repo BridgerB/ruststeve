@@ -1,1 +1,1 @@
-#186: stairs-fluid AFTER 814 fired 12x (drowned 1->0, ready 0->2) but lanes 0 and 1 loop 84 water cuts on log stairs: not READY, next is an area refusal for water-cut logs. Shelter prewall req 837 pending.
+#186: water-cut targets refused longer and by area (817fab4c), test probe 849; shelter prewall req 837 pending.
