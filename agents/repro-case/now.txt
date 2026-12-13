@@ -1,1 +1,1 @@
-#176: probe 725 (decide at 38,685, full plan events) and CI 723 (issue-case-day) queued.
+#176 case parts by a planner change since the race (ask 12:09 AM); CI 723 issue-case-day queued; next: bed-wake gap.
