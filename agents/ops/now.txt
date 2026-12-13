@@ -1,1 +1,1 @@
-CI speed: tests at opt-level 1, 2 partitions (probe 49055521579: suite 378 s, all pass); issue-ops-test-balance 88ec2355, CI #674
+test-balance READY (88ec2355, CI 49066469139: tests 227+135 s, cold build 9-11 min); measure = main's first CI after merge; next limit walk 13.5 min

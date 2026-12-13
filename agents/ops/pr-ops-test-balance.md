@@ -13,6 +13,10 @@ Measured first (probe 49055521579 on main 31dfa817, one runner, opt-level 1, no 
 
 Before (CI 49039781096): test partitions 10.9, 16.3 and 9.5 minutes; whole run 17.1.
 
-After: EVIDENCE PENDING (CI request #674 on 88ec2355).
+After, CI 49066469139 on 88ec2355 (GREEN, whole run 16.5 minutes): test partitions 15.5 and 12.1 minutes, of which the build was 11 min 14 s and 9 min 22 s (cold at opt-level 1: the branch reads main's sccache, which holds only unoptimized objects) and the tests 227 s and 135 s, all 2,124 passing. cases 6.8 and 5.7, worlds 7.2, walk 13.5 and 13.3, lint 2.2.
 
-Unverified until then: the build time in CI. Its sccache holds main's unoptimized objects, so this branch's first run builds at opt-level 1 cold (the probe's 11 minutes) and will read slower than the steady state; main's first CI after the merge refills the cache, and that run is the measure.
+Test execution went from 537 + 461 + 822 s on three runners to 227 + 135 s on two. With a warm cache (main's first CI after the merge saves the opt-level-1 objects) each test job should be about 2 minutes of build plus 2 to 4 of tests, so 5 to 7 minutes; that run is the measure, and I will read it.
+
+Next limit: walk, 13.3 and 13.5 minutes on this run (10.0 and 10.5 on CI 49039781096): it already runs in release, so it is the measures themselves (simrace); a follow-up if every job must be under 12.
+
+Unverified: the warm-cache test times (main's first CI after the merge).
