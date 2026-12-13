@@ -1,1 +1,1 @@
-187-idle slow since my #415 (lean gate): probe 630 takes stacks + ledger, fix next; cast first dropped
+187-idle slowness fix (idle choice waits its retry) on issue-187-idle-retry 9d7c9b60, probe 636: tests + cases timed
