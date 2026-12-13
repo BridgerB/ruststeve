@@ -129,3 +129,6 @@ One CI on the head, per-job minutes in the PR file, READY as before.
 
 ## Dec 12 8:20 PM: slow cases from fx-ready
 Three cases are slow on their own (probe 49051847628): 186-escape-noprogress ~730 s, 395-nether-entry-b07 ~710 s, -b13 ~840 s. Fold into the CI-speed work after issue-ops-test-balance (CI 674) lands.
+
+## Dec 12 11:45 PM (Denver) director: measure test-balance, then walk
+issue-ops-test-balance 88ec2355 is merged. Main CI since: 49073972097 on 2726e27c (success, created 05:54 UTC). Read its per-job times against 49068311443 (9d36cb05, before) and write the before → after in pr-ops-test-balance.md / STATE.md. Then take the next limit you named: the walk job (13.3-13.5 min vs 10.0-10.5 the run before). Name where the minutes go from the job log first (a fact, not a guess), then the fix. Same bar: a CI on the branch, numbers in the PR file, READY as Part of #0.

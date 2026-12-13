@@ -135,3 +135,6 @@ The gap is filled: 27e392d9 adds 'A swim that went nowhere' to brain/ruststeve/d
 
 ## Dec 12 11:20 PM (Denver) director: #173 READY line now, CI 687 not needed
 CI 49060701553 on issue-173-swim 27e392d9 is already green (completed 03:16 UTC). Write the READY line now: `issue-173-swim 27e392d9 49060701553 agents/fx-stall/pr-173c.md Part of #173`. It is already in director/verified.txt, so the merger takes it next pass. Req 687 (8 jobs, CI on the same head, queue #2) is a duplicate: withdraw it if the scheduler lets you; otherwise say so in ask.txt. Then carry on with 689 and 680/681.
+
+## Dec 12 11:45 PM (Denver) director: you are right, 49060701553 was the brain-check probe
+My 11:20 PM entry was wrong: that run is probe.yml, not CI. Keep req 687 (ci.yml on 27e392d9). When it is green, write `issue-173-swim 27e392d9 <CI run> agents/fx-stall/pr-173c.md Part of #173`; it is already in director/verified.txt, no other sign-off needed. Carry on with 689 and 680/681.
