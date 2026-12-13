@@ -383,30 +383,83 @@ impl Sim {
         })
     }
 
-    /// `DismountHelper.findSafeDismountLocation` (wip: its reading is probe 729's; until
-    /// then): the floor height in the cell (its own shape's top, or the cell under's top less
-    /// one when the cell is empty), a floor under one block high, the body's 1.8 free over it,
-    /// and with `safe` no lava, fire or magma at the feet or under them.
+    /// `DismountHelper.findSafeDismountLocation` bc 0-216 (javap probe 49081655846): with
+    /// `safe`, no dangerous block at the cell (`EntityType.isBlockDangerous`); the floor height
+    /// (`BlockGetter.getBlockFloorHeight` bc 0-44 over `nonClimbableShape`: the cell's shape's
+    /// top, or with the cell empty the cell under's top less one when that top is 1 or more,
+    /// else none); a floor under 1 (`isBlockFloorValid`); with `safe` and a floor at 0 or
+    /// under, no dangerous block under; the player's box (0.6 by 1.8) at the bottom centre
+    /// raised by the floor meets no collision. The player's `INVALID_SPAWN_INSIDE` check and
+    /// the world border are not modelled.
     fn dismount_at(&self, c: (i32, i32, i32), safe: bool) -> Option<[f64; 3]> {
         use data::types::Collision;
         let kind = |p: (i32, i32, i32)| crate::survival::block_kind(self, p);
-        let shape = |p: (i32, i32, i32)| kind(p).and_then(data::generated::shapes::collision);
+        // `nonClimbableShape` bc 0-54: a climbable block (the CLIMBABLE tag; its members here
+        // are the vanilla tag's, not read from the jar) or an open trapdoor has no shape.
+        let top_of = |p: (i32, i32, i32)| -> Option<f64> {
+            let name = kind(p).and_then(BlockKind::name).unwrap_or("air");
+            let climbable = matches!(
+                name,
+                "ladder"
+                    | "vine"
+                    | "scaffolding"
+                    | "weeping_vines"
+                    | "weeping_vines_plant"
+                    | "twisting_vines"
+                    | "twisting_vines_plant"
+                    | "cave_vines"
+                    | "cave_vines_plant"
+            );
+            let open_trapdoor = name.ends_with("_trapdoor")
+                && self
+                    .state_at(p.0, p.1, p.2)
+                    .and_then(|s| property(s, "open"))
+                    == Some("true");
+            if climbable || open_trapdoor {
+                return None;
+            }
+            match kind(p).and_then(data::generated::shapes::collision) {
+                Some(Collision::Full) => Some(1.0),
+                Some(Collision::Partial { top }) => Some(top),
+                Some(Collision::Empty) | None => None,
+            }
+        };
+        // `EntityType.isBlockDangerous` bc 0-77 for the player (not fire immune):
+        // `NodeEvaluator.isBurningBlock` (its blocks here are vanilla's, not read from the
+        // jar: fire, soul fire, lava, magma, a lava cauldron, a lit campfire), a wither rose, a
+        // sweet berry bush, a cactus, powder snow.
         let danger = |p: (i32, i32, i32)| {
-            kind(p)
-                .and_then(BlockKind::name)
-                .is_some_and(|n| matches!(n, "lava" | "fire" | "soul_fire" | "magma_block"))
+            let Some(name) = kind(p).and_then(BlockKind::name) else {
+                return false;
+            };
+            let lit_campfire = name.ends_with("campfire")
+                && self
+                    .state_at(p.0, p.1, p.2)
+                    .and_then(|s| property(s, "lit"))
+                    == Some("true");
+            lit_campfire
+                || matches!(
+                    name,
+                    "fire"
+                        | "soul_fire"
+                        | "lava"
+                        | "magma_block"
+                        | "lava_cauldron"
+                        | "wither_rose"
+                        | "sweet_berry_bush"
+                        | "cactus"
+                        | "powder_snow"
+                )
         };
         if safe && danger(c) {
             return None;
         }
         let below = (c.0, c.1 - 1, c.2);
-        let h = match shape(c) {
-            Some(Collision::Full) => return None,
-            Some(Collision::Partial { top }) => top,
-            Some(Collision::Empty) | None => match shape(below) {
-                Some(Collision::Full) => 0.0,
-                Some(Collision::Partial { top }) => top - 1.0,
-                Some(Collision::Empty) | None => return None,
+        let h = match top_of(c) {
+            Some(top) => top,
+            None => match top_of(below) {
+                Some(top) if top >= 1.0 => top - 1.0,
+                Some(_) | None => return None,
             },
         };
         if h >= 1.0 {
@@ -416,21 +469,17 @@ impl Sim {
             return None;
         }
         let y = f64::from(c.1) + h;
-        // The body's box (0.6 wide, 1.8 high) in the cell's column: every cell it reaches
-        // empty but the floor's own (the cell's partial shape, or the partial one under it).
+        // `getBlockCollisions` of the box: a cell in the box's height whose shape (taken from
+        // its bottom up to its top) reaches over the feet.
         #[allow(clippy::cast_possible_truncation)]
-        let top = (y + 1.8 - 1e-7).floor() as i32;
-        #[allow(clippy::cast_possible_truncation)]
-        let from = y.floor() as i32;
-        let floor_cell = if h > 0.0 {
-            Some(c.1)
-        } else if h < 0.0 {
-            Some(c.1 - 1)
-        } else {
-            None
-        };
-        let clear = (from..=top).all(|cy| {
-            Some(cy) == floor_cell || matches!(shape((c.0, cy, c.2)), Some(Collision::Empty) | None)
+        let (from, to) = ((y.floor() as i32) - 1, (y + 1.8 - 1e-7).floor() as i32);
+        let clear = (from..=to).all(|cy| {
+            let reach = match kind((c.0, cy, c.2)).and_then(data::generated::shapes::collision) {
+                Some(Collision::Full) => 1.0,
+                Some(Collision::Partial { top }) => top,
+                Some(Collision::Empty) | None => return true,
+            };
+            f64::from(cy) + reach <= y + 1e-7
         });
         clear.then_some([f64::from(c.0) + 0.5, y, f64::from(c.2) + 0.5])
     }
