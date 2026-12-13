@@ -1,1 +1,1 @@
-#176 drowned: lead case rs-l03-b06 read (seal vs dig-up fight suspected); recut case + why probe 673; #186 READY Part of
+#176 drowned: cause found (drown guard digs up into rock with air in reach); fix on issue-176-drown, probe 677 (test + exact case main vs fix)
