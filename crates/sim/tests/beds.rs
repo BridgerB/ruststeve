@@ -260,3 +260,34 @@ fn with_nine_needed_the_night_does_not_pass_and_the_count_is_told() {
     assert!(woken(&out));
     assert!(said(&out).contains(&("sleep.players_sleeping 0 9".to_owned(), true)));
 }
+
+/// #176: a bed item laid faces the player's look and lays its head beyond the foot
+/// (`BedBlock.getStateForPlacement`, `setPlacedBy`); the model laid the foot alone, and the
+/// bot's bed placing timed out on the missing head.
+#[test]
+fn a_bed_laid_faces_the_look_and_lays_its_head() {
+    let mut sim = joined(14_000, None);
+    sim.survival.slots[36] = Some((data::ItemKind::BrownBed, 1));
+    sim.survival.held = 0;
+    // Looking west (yaw 90): the foot on the clicked grass's top at (2, 64, 0), the head west
+    // of it at (1, 64, 0).
+    sim.look = (90.0, 0.0);
+    send(
+        &mut sim,
+        C2s::UseItemOn {
+            hand: 0,
+            pos: (2, 63, 0),
+            face: 1,
+            cursor: [0.5, 1.0, 0.5],
+            inside: false,
+            sequence: 2,
+        },
+    );
+    let foot = sim.state_at(2, 64, 0).unwrap();
+    let head = sim.state_at(1, 64, 0).unwrap();
+    assert_eq!(sim::survival::property(foot, "part"), Some("foot"));
+    assert_eq!(sim::survival::property(foot, "facing"), Some("west"));
+    assert_eq!(sim::survival::property(head, "part"), Some("head"));
+    assert_eq!(sim::survival::property(head, "facing"), Some("west"));
+    assert_eq!(sim.survival.slots[36], None);
+}
