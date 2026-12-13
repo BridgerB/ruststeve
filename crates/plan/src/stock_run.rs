@@ -7,7 +7,8 @@
 //!
 //! The run, in order, each step with its note:
 //! 1. **begun** in the Nether before the fortress stage, healthy, with fewer than `nether_food`
-//!    points of safe food held and the nether portal on record within `NEAR` blocks: back through
+//!    points of safe food held, `DAY_LEFT` ticks of daylight left, and the nether portal on
+//!    record within `NEAR` blocks: back through
 //!    it (`home_approach`, the way home's own last leg). Given up when the feet come no nearer
 //!    the portal for `LEG_STALL_TICKS` (a progress invariant);
 //! 2. **the overworld**: out of the portal block, the climb to the open sky (`home_climb`), then
@@ -40,6 +41,11 @@ pub const CLOCK_SHARE: u64 = 2;
 /// Ticks the way back to the overworld portal may take before the run is given up: five game
 /// minutes; the climb up from a portal at y -53 took 600 to 1,400 ticks in race 48165649457.
 pub const BACK_TICKS: u64 = 6_000;
+/// Ticks of daylight left (to dusk) a run needs to begin: the climb from a portal at y -53 took
+/// 600 to 1,400 ticks (race 48165649457) and the look stops at dusk near (`DUSK_MARGIN` 1,200
+/// before dusk). Race 49063425400: every bot arrived at day time 18,285 (night), went through,
+/// found "dusk near" 8 ticks later and came back with nothing, 8 of 8.
+pub const DAY_LEFT: i64 = 4_000;
 /// Ticks between two notes of the same leg.
 pub const NOTE_EVERY: u64 = 1_200;
 
@@ -131,6 +137,7 @@ impl Plan {
         health: Option<f32>,
         past_fortress: bool,
         near: Option<(Cell, i32)>,
+        to_dusk: i64,
         tick: u64,
     ) -> bool {
         let Some(rules) = self.table.as_ref().map(|t| t.survival.clone()) else {
@@ -144,6 +151,17 @@ impl Plan {
             past_fortress,
             self.stock_run.done,
         ) {
+            return false;
+        }
+        if to_dusk < DAY_LEFT {
+            self.stock_run_end(
+                tick,
+                "not begun, too late in the day",
+                format!(
+                    "{points} of {} food points held; {to_dusk} ticks to dusk, under {DAY_LEFT}",
+                    rules.nether_food
+                ),
+            );
             return false;
         }
         let Some((portal, d)) = near else {
@@ -217,7 +235,8 @@ impl Plan {
                 .is_some_and(|s| s >= world::stage::Stage::Fortress);
             let near = home::portal_far(w, NETHER, body.pos, r.portal_chunks)
                 .map(|p| (p, home::flat(feet, p)));
-            if !self.stock_run_begin(points, w.player.health, past, near, tick) {
+            let to_dusk = world::time::ticks_to_dusk(w.day_time().unwrap_or(0));
+            if !self.stock_run_begin(points, w.player.health, past, near, to_dusk, tick) {
                 return None;
             }
         }

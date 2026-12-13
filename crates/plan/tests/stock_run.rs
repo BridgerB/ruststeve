@@ -4,8 +4,11 @@
 
 use std::sync::Arc;
 
-use plan::stock_run::{NEAR, looks_on, wanted};
+use plan::stock_run::{DAY_LEFT, NEAR, looks_on, wanted};
 use plan::{Aim, Plan};
+
+/// Ticks to dusk at day time 965, the morning of race 48964450627 lane 1's arrival.
+const DAY: i64 = 11_577;
 
 fn goal_table() -> Arc<plan::make::Table> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
@@ -37,7 +40,7 @@ fn a_run_is_wanted_only_short_unhurt_before_the_fortress_and_once() {
 fn the_run_begins_at_a_near_portal_and_is_once_a_race() {
     let mut p = Plan::with_table(Aim::Race, goal_table());
     let portal = (10, 40, 10);
-    assert!(p.stock_run_begin(0, Some(20.0), false, Some((portal, 3)), 100));
+    assert!(p.stock_run_begin(0, Some(20.0), false, Some((portal, 3)), DAY, 100));
     assert_eq!(p.stock_run.since, Some(100));
     assert_eq!(p.stock_run.portal, Some(portal));
     assert_eq!(p.stock_run.begun, 1);
@@ -46,18 +49,18 @@ fn the_run_begins_at_a_near_portal_and_is_once_a_race() {
     p.stock_run_end(500, "back in the Nether", String::new());
     assert!(p.stock_run.done);
     assert!(p.stock_run.since.is_none());
-    assert!(!p.stock_run_begin(0, Some(20.0), false, Some((portal, 3)), 600));
+    assert!(!p.stock_run_begin(0, Some(20.0), false, Some((portal, 3)), DAY, 600));
     assert_eq!(p.stock_run.begun, 1);
 }
 
 #[test]
 fn a_far_or_unknown_portal_ends_the_run_before_it_begins() {
     let mut p = Plan::with_table(Aim::Race, goal_table());
-    assert!(!p.stock_run_begin(0, Some(20.0), false, Some(((0, 40, 0), NEAR + 1)), 100));
+    assert!(!p.stock_run_begin(0, Some(20.0), false, Some(((0, 40, 0), NEAR + 1)), DAY, 100));
     assert!(p.stock_run.done);
     assert_eq!(notes(&p, "stock run: not begun, the portal is far"), 1);
     let mut p = Plan::with_table(Aim::Race, goal_table());
-    assert!(!p.stock_run_begin(0, Some(20.0), false, None, 100));
+    assert!(!p.stock_run_begin(0, Some(20.0), false, None, DAY, 100));
     assert!(p.stock_run.done);
     assert_eq!(notes(&p, "stock run: not begun, no portal on record"), 1);
 }
@@ -68,11 +71,11 @@ fn a_bot_that_needs_no_run_writes_nothing_and_may_run_later() {
     let floor = table.survival.nether_food;
     let mut p = Plan::with_table(Aim::Race, table);
     // Fed, then hurt: no run, no note, and the one run is not spent.
-    assert!(!p.stock_run_begin(floor, Some(20.0), false, Some(((0, 40, 0), 2)), 100));
-    assert!(!p.stock_run_begin(0, Some(4.0), false, Some(((0, 40, 0), 2)), 120));
+    assert!(!p.stock_run_begin(floor, Some(20.0), false, Some(((0, 40, 0), 2)), DAY, 100));
+    assert!(!p.stock_run_begin(0, Some(4.0), false, Some(((0, 40, 0), 2)), DAY, 120));
     assert!(p.events.is_empty());
     assert!(!p.stock_run.done);
-    assert!(p.stock_run_begin(0, Some(20.0), false, Some(((0, 40, 0), 2)), 140));
+    assert!(p.stock_run_begin(0, Some(20.0), false, Some(((0, 40, 0), 2)), DAY, 140));
 }
 
 #[test]
@@ -80,4 +83,25 @@ fn the_overworld_look_goes_on_only_while_the_gate_holds_and_dusk_is_far() {
     assert!(looks_on(true, false));
     assert!(!looks_on(true, true), "dusk near: back, no night outside");
     assert!(!looks_on(false, false), "the gate over: back");
+}
+
+/// Race 49063425400: every bot arrived at night, went through, met "dusk near" at once and came
+/// back with nothing. Too little daylight left: no run, noted, and the race's one run is spent.
+#[test]
+fn a_run_is_never_begun_with_too_little_daylight_left() {
+    let mut p = Plan::with_table(Aim::Race, goal_table());
+    assert!(!p.stock_run_begin(0, Some(9.0), false, Some(((13, 38, 5), 0)), 0, 40));
+    assert!(p.stock_run.done);
+    assert_eq!(notes(&p, "stock run: not begun, too late in the day"), 1);
+    let mut p = Plan::with_table(Aim::Race, goal_table());
+    assert!(!p.stock_run_begin(
+        0,
+        Some(20.0),
+        false,
+        Some(((13, 38, 5), 0)),
+        DAY_LEFT - 1,
+        40
+    ));
+    let mut p = Plan::with_table(Aim::Race, goal_table());
+    assert!(p.stock_run_begin(0, Some(20.0), false, Some(((13, 38, 5), 0)), DAY_LEFT, 40));
 }
