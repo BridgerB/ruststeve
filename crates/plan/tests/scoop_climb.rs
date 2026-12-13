@@ -202,3 +202,51 @@ fn a_place_is_new_at_the_span_on_any_axis() {
     assert!(plan::surface_place_new(at, (96, 10, 162)));
     assert!(plan::surface_place_new(at, (55, 10, 247)));
 }
+
+/// fx-gear (docs/problems/nether-entry-descent.md wall 2): the feet in a room cut at y 13 with a
+/// water source beside it under a stone ceiling (memory keeps surface water only, so none is on
+/// record). `cut`: a staircase near the feet was already cut into water.
+fn cave_water(cut: bool) -> (Plan, World) {
+    let mut w = world([8.5, 13.0, 8.5]);
+    for y in 13..=14 {
+        set(&mut w, (8, y, 8), BlockKind::Air);
+        set(&mut w, (9, y, 8), BlockKind::Air);
+    }
+    set(&mut w, (10, 13, 8), BlockKind::Water);
+    let mut p = Plan::with_table(Aim::Race, table());
+    if cut {
+        p.water_cuts.push((30, 63, 8));
+    }
+    (p, w)
+}
+
+fn cut_scoops(p: &Plan) -> usize {
+    p.events
+        .iter()
+        .filter(|e| e.what.starts_with("scoop the cut's water at "))
+        .count()
+}
+
+#[test]
+fn after_a_water_cut_the_water_beside_the_feet_is_scooped() {
+    let (mut p, mut w) = cave_water(true);
+    run(&mut p, &mut w, 100, 3);
+    assert!(cut_scoops(&p) >= 1, "{:#?}", notes(&p));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "scoop the cut's water at (10, 13, 8)"),
+        "{:#?}",
+        notes(&p)
+    );
+    assert!(matches!(p.task, Task::Scoop(_)), "{:#?}", notes(&p));
+    assert_eq!(climbed(&p), 0, "{:#?}", notes(&p));
+}
+
+#[test]
+fn with_no_water_cut_the_cave_water_is_not_sought() {
+    // The aquifer rule stands: cave water is not scooped before a cut shows the bot is at it.
+    let (mut p, mut w) = cave_water(false);
+    run(&mut p, &mut w, 100, 3);
+    assert_eq!(cut_scoops(&p), 0, "{:#?}", notes(&p));
+}
