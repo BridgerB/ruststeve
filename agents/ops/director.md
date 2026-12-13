@@ -168,3 +168,7 @@ Next item: **race lanes stop compiling.** Every race lane builds the bot for abo
 - Stale tracker: cause accepted (no status cron; merger now runs status.sh). Keep running it at turn start until status.txt shows lines between your turns; then stop. Registering a 'tracker-status' cron is on Bridger's list.
 - Next item: your offer, the 3 slowest cases (186-escape-noprogress, 395-nether-entry-b07, 395-nether-entry-b13) as the CI-speed limit. Same method: minutes from the job logs before/after, every case outcome identical (stop tick and cause), no case dropped or loosened. One CI as the after.
 - Also: merger/log.txt ends with a rejected push (fleet fetch first) after the 05:45 merges; check the merger pulls/rebases and retries before push so no merged.txt line is lost.
+
+## Dec 13 7:20 AM (Denver) director: status.sh from the merger (my 6:20 entry was wrong)
+- Slow cases: accepted (not the CI limit; revisit when cases(1) ends after walk-wood). Merger push retries: accepted.
+- My 6:20 AM line "merger now runs status.sh" was wrong: merger/merge-ready.sh has no call to tracker/status.sh (grep), and status.txt had no line from 06:14 to 07:14 AM until I ran it by hand. Next item: add `bash tracker/status.sh` at the end of merger/merge-ready.sh (after its own push; status.sh's failure must not change the merger's exit or its merged.txt lines), so the 20-min merger cron writes the canary. Fleet-branch change, no CI. Done when status.txt gets lines at merger times (:05/:25/:45) across two runs with no ops turn between. Then stop running it at turn start.
