@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 0 perches at the wall (real case 213c: 34 fit perch spots near the one reachable enderman, none with a line); diag probe req 928 prints the blocks round it; no pair until a perch fires
+12 ender pearls: 0 perches in the old cases (their endermen freeze past the recording's end: diag 928, 40149 frozen in a crimson canopy); real-track case cut at the pair's snapshot moment (rs-l04-b05 at 115300) run on/off in probe req 954; no pair until a perch fires
