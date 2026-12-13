@@ -207,6 +207,9 @@ pub const SEARCH_COLUMNS: i32 = 8;
 /// After a failed task the planner waits this long before choosing again: a choice that fails at
 /// once must not be made every tick (the churn invariant).
 pub const RETRY_TICKS: u64 = 20;
+/// #187: idle choices in a row before each waits `RETRY_TICKS`: a second of choosing nothing at
+/// every tick, longer than any planner chain that idles a tick or two between its steps.
+pub const IDLE_RUN: u64 = 20;
 /// In the Nether, a dig toward a target farther than this on the plane is a travel tunnel
 /// (`tunnel::route`); nearer, the plain cut: a route's reach is 5.
 pub const TUNNEL_FROM: i32 = 8;
@@ -1278,6 +1281,9 @@ pub struct Plan {
     /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
     #[serde(default)]
     pub idle_waits: u64,
+    /// #187: idle choices in a row (reset by any other choice).
+    #[serde(default)]
+    pub idle_run: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1658,6 +1664,7 @@ impl Plan {
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
             idle_waits: 0,
+            idle_run: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -2847,15 +2854,23 @@ impl Plan {
                         ),
                     );
                 }
-                // #187 (docs/problems/reserve-idle.md wall 2): a choice that came to nothing waits
-                // `RETRY_TICKS` before the next, as the choices that wait set for themselves. Asked
-                // at every tick, the whole choice ran again each time (the nether task's scans, the
-                // bow kit's string search, the cache gate): case 187-idle ran 29,439 ticks in 1,481
-                // s on #415's head, 174 s before it, its stacks in those scans. The always-rows
-                // (defend, eat, escape) run before the choice and are not held by it.
-                if matches!(chosen, Task::Idle) && self.retry_at <= tick {
-                    self.retry_at = tick + RETRY_TICKS;
-                    self.idle_waits += 1;
+                // #187 (docs/problems/reserve-idle.md wall 2): choices that came to nothing
+                // `IDLE_RUN` times in a row wait `RETRY_TICKS` before the next, as the choices
+                // that wait set for themselves. Asked at every tick, the whole choice ran again each
+                // time (the nether task's scans, the bow kit's string search, the cache gate): case
+                // 187-idle ran 29,439 ticks in 1,481 s on #415's head, 174 s before it, its stacks in
+                // those scans. A short idle (a window closing, a bed's turn) chooses again at the
+                // next tick as before (a wait on every idle broke 12 plan tests of beds, the portal
+                // way and the spawner pocket, probe 49048045455). The always-rows (defend, eat,
+                // escape) run before the choice and are not held by it.
+                if matches!(chosen, Task::Idle) {
+                    self.idle_run += 1;
+                    if self.idle_run >= IDLE_RUN && self.retry_at <= tick {
+                        self.retry_at = tick + RETRY_TICKS;
+                        self.idle_waits += 1;
+                    }
+                } else {
+                    self.idle_run = 0;
                 }
                 self.begin(chosen);
             } else {
