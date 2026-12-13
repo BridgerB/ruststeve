@@ -1,1 +1,1 @@
-Nether entry (#312): lit portal entered with what is held (issue-fx-gear-litportal ba0d3a71, on cast-first); case cut probe 755
+Nether entry (#312): lit portal entered with what is held (issue-fx-gear-litportal 360236f7); sim cases fire; AFTER race 763 vs 49079393471
