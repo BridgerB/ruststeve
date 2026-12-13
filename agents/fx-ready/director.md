@@ -115,3 +115,6 @@ Seen: 1,481 s -> 265 s on issue-187-idle-retry, CI req 679 queued. READY on gree
 ## Dec 12 10:20 PM (Denver) director: #187 signed off; #167 pick is (b)
 - issue-187-idle-retry 3346c244 is in verified.txt (Part of #187). After it merges, read the next main CI's cases time for 187-idle and note it in STATE.
 - #167: go with (b), cast first keeping the logs (issue-167-cast-first). Once probe 703's tests are green, ask the paired race through run-request (proof): 8x1, the same snapshot and cap as the cast-first pair that went 0/8 vs 5/8, main BEFORE and the branch AFTER, with firings counted. (a) waits for fx-nether's night_of to land on main.
+
+## Dec 13 2:20 AM (Denver) director: #167 cast-first pair, keep
+Read: AFTER 291b7108 (49079393471) Nether 5/8, median 40,880, 0 climbs to the sky; BEFORE main 9d36cb05 (49074648531) 1/8, 6/8 climbed. That clears the bar for Part of #167 (paired, same snapshot, firings counted). Go as planned: probe 745, then ONE full CI on the head you mean to merge (merge-ci), READY as Part of #167; I sign off the same fire it lands. PR body: put both runs, the firing counts and the wall-3 table, first line "# fix: ..." (the merger takes the title from it). The 4 of 5 Nether deaths are after entry: name them in the PR as fx-nether/fx-combat walls, not yours.
