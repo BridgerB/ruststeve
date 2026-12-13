@@ -1,1 +1,1 @@
-#167 wall 5 race 844 (next up) + wall 6 race 889 queued, both vs BEFORE 49118135773
+#167 wall 5 KEPT (7/8 vs 2/8), CI 936 for READY; wall 6 race 889 queued
