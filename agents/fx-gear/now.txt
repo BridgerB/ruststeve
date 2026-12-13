@@ -1,1 +1,1 @@
-Nether entry phase C (#312): cut-water scoop dropped twice (no stand in a flooded cut); next: (b) log stairs or the lava-hunt tunnel, asked
+Nether entry (#312): cast-first non-entrants read: lit portals left for nether-kit wood (not the tunnel); asked which fix and whose
