@@ -1,1 +1,1 @@
-#176: CI 723 issue-case-day queued; watching req 680 (#176 BEFORE race) for a new prewall case; bed-wake jar probe 727 queued.
+#176: CI 723 issue-case-day queued; watching req 680; bed-wake jar read 2 probe 728 queued (727 read).
