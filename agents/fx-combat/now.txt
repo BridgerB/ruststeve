@@ -1,1 +1,1 @@
-#168: PR #450 merged (Part of #168); bamboo pair 3/8 -> 3/8, no Closes; next wall asked (default: creeper retreat under arrows); line break NOT READY
+#168 creeper retreat under arrows: issue-168-creeper cf28c9f5 (fix + unit test), probe #806 of plan tests queued; then the rs-l05-b02 pair; line break NOT READY
