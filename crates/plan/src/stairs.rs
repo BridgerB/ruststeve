@@ -140,6 +140,10 @@ pub struct Stairs {
     /// (docs/problems/nether-tunnel.md wall 6: one stairs task ran 19,900 ticks).
     #[serde(default)]
     pub cut_tries: u32,
+    /// Issue 186: the stair's cell that stayed water or lava after `MAX_CUT_TRIES` digs (the
+    /// fluid flows back in): the stairs ended DigFailed into a fluid.
+    #[serde(default)]
+    pub fluid_stayed: Option<Cell>,
     #[serde(default)]
     pub stood: Option<(Cell, u64)>,
     /// fx-gear: stages run on in the tick the one before them ended with nothing sent (a dig
@@ -586,6 +590,7 @@ impl Stairs {
             laid: 0,
             round_opens: 0,
             cut_tries: 0,
+            fluid_stayed: None,
             stood: None,
             chained: 0,
             floors: 0,
@@ -1047,6 +1052,9 @@ impl Stairs {
                 }
                 match cells.iter().find(|c| !open(kind(w, **c))).copied() {
                     Some(c) if self.cut_tries >= MAX_CUT_TRIES => {
+                        if matches!(kind(w, c), Some(BlockKind::Water | BlockKind::Lava)) {
+                            self.fluid_stayed = Some(c);
+                        }
                         self.refusals.push(format!(
                             "{:?} at {c:?} is still there after {MAX_CUT_TRIES} digs for one stair",
                             kind(w, c)

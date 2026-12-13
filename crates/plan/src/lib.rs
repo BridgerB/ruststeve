@@ -9231,6 +9231,23 @@ impl Plan {
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
                     self.drop_boxed = st.over_drop;
+                    // Issue 186 (race 49114926312 lane 0): stairs toward (-142, 61, -478) under a
+                    // frozen sea failed four times "Some(Water) ... still there after 8 digs", a
+                    // stair higher each time, each into a water escape that never cut the stairs
+                    // (they had ended), so the target stayed and the next stairs cut into the same
+                    // sea; the bot ended boxed in a hole of its own for 11,000 ticks. A stair's
+                    // cell that stays a fluid refuses the target as an escape's cut does.
+                    if let Some(cell) = st.fluid_stayed
+                        && let Some((target, _, _)) = self.toward.take()
+                    {
+                        self.refuse(target, tick);
+                        self.water_cuts.push(target);
+                        self.note(
+                            tick,
+                            format!("refused {target:?}"),
+                            format!("its stairs met a fluid that stayed at {cell:?}"),
+                        );
+                    }
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
                         tick,
