@@ -1034,7 +1034,7 @@ So the recording's world given to today's planner gives a different choice: the 
 rs-l05-b04 is off the gap list, with this reason. Gap list now: rs-l07-b07 (skeleton shot ticks; next read the jar's NearestAttackableTargetGoal/TargetGoal and the recorded shoot sounds), then 168-arrow-shielded (760 early).
 Waiting: issue-case-arrow-bamboo READY (merger), then the timing-fix branch.
 
-## HANDOFF (Dec 12 6:41 PM Denver, cloud): rs-l07-b07: the sim's skeletons shoot 20 to 30 ticks late; jar probe 653 asked
+## HANDOFF (Dec 12 6:38 PM Denver, cloud): rs-l07-b07: the sim's skeletons shoot 20 to 30 ticks late; jar probe 653 asked
 Recorded ledger (race 48983295016 lane 7, rs-l07-b07) against probe 620's sim lines:
 - 14320: recorded "heard entity.skeleton.shoot at 5" in the 29,180 bucket with "arrow.hit at 2" (into a block near the bot), then shoot at 3 in the 29,240 bucket, landing (20 to 16). Sim: 14320's arrow 16490 at about 29,198 into the wall beside the head, 16494 landing at 29,258. Same pattern, each shot about 20 ticks late.
 - 14318: recorded shoot at 10 in the 29,240 bucket, landing (16 to 11). Sim: 16495 at about 29,270, into the wall 5 off, 16608 landing at 29,320. About 30 late.
