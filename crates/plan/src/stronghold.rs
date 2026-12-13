@@ -148,10 +148,6 @@ pub struct StrongholdState {
     /// (`corridor_target` keeps `CORRIDOR_GAP` from each), and the walks begun.
     pub corridor_seen: Vec<Cell>,
     pub corridor_walks: u32,
-    /// The tunnels begun into the start stairs' middle (`WELL_TRIES` at most), and whether the
-    /// feet stood in it.
-    pub well_tries: u32,
-    pub well_in: bool,
     /// The grates and doors across a corridor the search dug open or gave up (`corridor_bar`).
     pub bars: Vec<Cell>,
     /// The feet's height where the way down ended (the first brick, or `search_y`): the spiral's
@@ -410,12 +406,6 @@ pub const BRICKS_UNDER_Y: i32 = 53;
 /// the brick under the feet, the room 7 under it; the search took the ceiling for a floor,
 /// walked to the start stairs' wall top and dug down through the wall.
 pub const INSIDE_CELLS: usize = 6;
-
-/// Tunnels into the start stairs' middle the search begins at most (ours).
-pub const WELL_TRIES: u32 = 3;
-
-/// The well is gone into only from this near its middle on the plane (two stairs legs; ours).
-pub const WELL_NEAR: f64 = 12.0;
 
 /// The cells the walker reaches from the feet (the corridor flood, `CORRIDOR_NODES` at most)
 /// that stand on a seen stone-brick floor, up to `max`. Pure.
@@ -1290,18 +1280,6 @@ impl Plan {
             );
             return Some(Task::Stairs(Box::new(st)));
         }
-        // Among the bricks beside the start stairs: into their middle first, at the feet's
-        // height. The well is hollow (its steps go round a 3 by 3 inside) and its foot opens into
-        // the first corridor or room (probe 49145152794: the real well at 2 to 6 past the fix, its
-        // foot through an oak door into a room); its wall from outside is solid brick, and the
-        // stairs and the wall's breaks went round and through the wall (probe 49147699593).
-        if self.stronghold.descended
-            && !self.stronghold.well_in
-            && feet.1 <= BRICKS_UNDER_Y
-            && let Some(t) = self.stronghold_well(w, col, feet, tick)
-        {
-            return Some(t);
-        }
         // Inside: the corridors walked, a stretch at a time, until a frame is seen. Before the
         // bricks' tunnel and the wall's breaks, which are for a bot still in rock: once a wall is
         // open the nearest brick is always in reach, and four breaks later the spiral went back
@@ -1463,47 +1441,6 @@ impl Plan {
             ),
         );
         Some(Task::Explore(walk))
-    }
-
-    /// Into the start stairs' middle (`col`) at the feet's height: a tunnel, `WELL_TRIES` at
-    /// most, from `WELL_NEAR` or nearer. `None` once in it (noted), out of tries, or too far.
-    fn stronghold_well(
-        &mut self,
-        w: &World,
-        col: (i32, i32),
-        feet: Cell,
-        tick: u64,
-    ) -> Option<Task> {
-        let off = f64::from(feet.0 - col.0).hypot(f64::from(feet.2 - col.1));
-        if off <= 1.5 {
-            self.stronghold.well_in = true;
-            self.note(
-                tick,
-                format!("stronghold well: in the start stairs at {feet:?}"),
-                format!(
-                    "{} tunnels; {}",
-                    self.stronghold.well_tries,
-                    self.stronghold_state(w)
-                ),
-            );
-            return None;
-        }
-        if off > WELL_NEAR || self.stronghold.well_tries >= WELL_TRIES {
-            return None;
-        }
-        let target = (col.0, feet.1, col.1);
-        let why = format!("the start stairs' middle {target:?}, {off:.0} off");
-        let t = self.tunnel_toward(w, target, ("the start stairs", &why), tick)?;
-        self.stronghold.well_tries += 1;
-        self.note(
-            tick,
-            format!(
-                "stronghold well: in toward the start stairs' middle ({} of {WELL_TRIES})",
-                self.stronghold.well_tries
-            ),
-            format!("{why}; {}", self.stronghold_state(w)),
-        );
-        Some(t)
     }
 
     /// No corridor floor left to walk to: the nearest grate or door across the way
