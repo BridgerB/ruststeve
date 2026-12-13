@@ -89,3 +89,29 @@ Wall 2's cause was the logs. On branch issue-167-cast-first, with the switch on,
 | after | 291b7108 (main + this, switch on), race 49079393471 | **5 of 8** | **40,880** (39,220 to 49,220) | 7 | 0 | 4 of 8 | 4, all in the Nether (fire 48,660; wither skeletons 45,580 and 80,520; piglin 52,860) |
 
 Firings: "cast first: logs before the descent" 8 of 8, "cast first: no second stocking" 8 of 8, "lava hunt: dry" 1 of 8 (wall 2's arm: 4). The five that entered held 20 food points at entry (each had just eaten); their last log went into the kit's makings shortly before. The same snapshot gave 5 of 8 (median 48,094) on fx-gear's dc5854f8 (race 48998613657): this arm matches that count about 7,200 ticks sooner, and beats the before on its own base by four. The Nether deaths are after entry (fx-nether's and fx-combat's walls); no Nether provisions were stocked (no meat hunt), by design. Tests: crates/plan/tests/cast_first.rs. Cases (CI 49098991233, probe 49100804908): 168-arrow-jungle now gets past (straight down at 33,011, 500 ticks before the recorded arrow death on the surface); 172-water-ladder stopped on its 4,800-tick idle limit in such a night hut at y 5 (3 of 4 logs, dusk near): it stays `passes` with the race's idle limit, 24,000 (director, Dec 13 4:20 AM). Reasons in each case.toml.
+
+## Wall 6 (built, not raced): no wood climb on cast first's descent
+
+Sprint race 49131515250 (main b363550c, cast first merged; director/sprint-49131515250.md): of the 62 kit holders that missed the Nether, 11 ended in "stairs up toward the log at ... (a log over the feet with no walk to it)". Read from the lane evidence (ledgers to about tick 64,800; the cap is 72,000), the last such episode of each bot and what began it:
+
+| bot | cast first | began by | pickaxe uses held / wanted | feet y |
+|---|---|---|---|---|
+| rs-l00-b02 | 36,200 | climb reserve, 54,020 | 201 / 390 | -54 |
+| rs-l02-b01 | 28,740 | climb reserve, 57,240 (its table left at y -15) | 149 / 276 | -16 |
+| rs-l07-b02 | 54,060 | climb reserve, 47,720 (before cast first; 1 stick) | 195 / 207 | 7 |
+| rs-l03-b04 | 51,920 | climb reserve and the lava hunt's wood step, 58,320 | 212 / 234 | -2 |
+| rs-l05-b01 | 28,520 | climb reserve, 44,780 (its table out of reach) | 259 / 390 | -54 |
+| rs-l05-b11 | 27,000 | climb reserve 55,740, then the hunt's wood step (walks 13 to 16 of 16) | 383 / 390 | -54 |
+| rs-l05-b10 | 56,800 (logs before the descent, 0 of 4 at y 20) | cast first's own log step | - | 20 |
+| rs-l03-b07, rs-l03-b09 | never | the climb reserve and the wood gather before the kit was whole | 0 / 36 to 60 | 56 to 65 |
+| rs-l02-b12, rs-l07-b03 | 26,040; 28,380 | no log stairs at the end of the evidence (b03 was casting at 64,800) | | |
+
+Why a bot with the kit wants a log at all: not for the cast. The climb reserve (ready-wood.md wall 3, #258) holds a digging task once the pickaxes' uses are fewer than a climb back to y 64 costs, 3 a rise plus 36: at the lava sea's feet (y -54) that is 390, more than two stone pickaxes' 262. A cast-first bot does not come back up: it casts where it finds lava and goes in. So every cast-first bot that wore its pickaxes down at depth turned round for wood, with 149 to 383 uses held, more than a cast's 131. The lava hunt's wood step (ready-wood.md, `HUNT_DIGS` 786, set for a hunt begun at the surface) did the same from under rock.
+
+Why that log: the wood choice takes the nearest log remembered within reach on the plane, which for a bot down a shaft is one of the trees seen from the top, 20 to 120 blocks over the feet; with no walk to it, `stairs_to_log` cuts stairs up toward it, and the climb itself costs more uses than the bot holds (rs-l00-b02: 201 uses for 122 rises, about 366 digs).
+
+Done in world terms: a cast-first bot below the surface with a cast's digs in hand goes on down and along for lava; it turns back for wood only when it cannot dig a cast.
+
+Fix (crates/plan/src/reserve.rs, hunt_wood.rs; config/goals.toml `[tool_reserve] cast_digs = 131`): on cast first's descent (`Plan::cast_descent`: the race aim, `readied` with cast first on the lean route, the overworld, no portal lit), the climb reserve does not begin a climb while the uses held are `cast_digs` or more (note "cast first: no climb out for wood"), and the lava hunt's wood step makes no trip from under rock (note "cast first: no wood trip from below"); each note once a `retry_ticks`, with a count. Under a cast's uses the climb stands as before. Cast first's own log step (rs-l05-b10) and the bots before the kit are not changed here.
+
+Tests: crates/plan/tests/descent_reserve.rs. Case: 167-descent-climb, cut from rs-l00-b02 at 53,800 (220 ticks before its climb), run on this branch and on main's plan code (probe 874).
