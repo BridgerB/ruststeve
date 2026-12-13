@@ -211,6 +211,8 @@ fn with_none_fresh_one_is_made_and_the_row_stops_there() {
         },
     );
     place_table(&mut after, (2, 64, 0));
+    // The first phase's craft is done (the world here does not run it): the planner chooses again.
+    p.task = plan::Task::Idle;
     let all = run(&after, &mut p, 20);
     assert_eq!(
         has(
