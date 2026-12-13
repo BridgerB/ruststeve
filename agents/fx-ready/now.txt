@@ -1,1 +1,1 @@
-#167 (b) cast first keeping the logs: pair 706 (main 9d36cb05) / 707 (291b7108) queued; #187 signed off
+#167 (b) cast first keeping the logs: pair 5/8 vs 1/8 KEPT; probe 745 (plan suite + cases, switch on) before its one CI
