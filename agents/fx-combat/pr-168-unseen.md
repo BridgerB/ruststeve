@@ -1,4 +1,3 @@
-DRAFT, not READY: waits for CI #702 (ci.yml on issue-168-unseen d8839e93). Then the READY line, Part of #168 unless the director says Closes.
 
 ## fix: an arrow that landed proves the line past a partial block (Part of #168)
 
@@ -15,9 +14,11 @@ Change: `under_fire` already needs a bow shooter's hit within 200 ticks; with th
 - plan tests: probe 49023302998 on 78028bb6, all green, the new dripstone test among them; brain-check 0.
 - on the real head (probe 49052891237, issue-168-unseen e99ecc70 = main 338bfbea merged, with main's arrow model): Passed at 75,400, alive and moving 6000 ticks past the stop; "under fire past a thin block" 16 times, 16 defends under fire, 13 fire holds, each ended "healed". The case's status is set to "passes" on this branch (c1f8269e).
 - cases/168-arrow-bamboo (rs-l05-b02 of sprint 48983295016, stop 42,440; still stops on main b71b9f7e, CI 49063595856) gets past on this branch: CI 49064948630 on c410f6aa went red only because it now passes, so its status is set to "passes" (d8839e93). Probe 49068474216: Passed at 48,440; "under fire past a thin block" 6 times (5 in the first 80 ticks), 7 defends under fire, 2 fire holds. Health went 16, 12, 7, 3, and the bot then explored and cut stairs at 3 health for 20,000 ticks without healing: it lives, but on a thin margin, and a bot that walks on at 3 health is its own wall.
-- CI: TO FILL (request #702 on d8839e93).
+- CI: run 49080962802, green on head d8839e93 (main 338bfbea merged). The run before it (49064948630 on c410f6aa) was red only because cases/168-arrow-bamboo got past while its file said fails.
 
 ### Not shown
+
+- Part of #168, not Closes: the live 8x1 pair on the bamboo prewall (rs-l05-b02) is still to run, and cases/168-arrow-stairs still stops.
 
 - Not counted on a real server: no race has run on this branch. The firings above are from the sim on one case.
 - The case is not a reproduced stop in the strict sense: in the sim its bot dies 760 ticks earlier than the recorded bot did, so the case sits outside the k of n of reproduced stops. Its flip is evidence that the sight rule was the reason no defend began; it is not a replay of the recorded death turned around.

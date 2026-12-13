@@ -3,3 +3,4 @@
 2026-12-11 issue-175-shun 8e300125 48679597056 agents/fx-combat/pr-175-shun.md Part of #175
 2026-12-11 issue-175-shot 96799ac9 48831834026 agents/fx-combat/pr-175-shot.md Part of #175
 2026-12-12 issue-171-crowd fce60d1b 48953898200 agents/fx-combat/pr-171-crowd.md Part of #171
+2026-12-13 issue-168-unseen d8839e93 49080962802 agents/fx-combat/pr-168-unseen.md Part of #168
