@@ -1147,3 +1147,7 @@ parity gap: #176 176-drown-lift diverges at tick 38,700: the case's tool reserve
 Real wear: 36,220 stone_pickaxe 13 uses left; 36,460 a stone_pickaxe gone with 131 left (dropped or lost); stone pickaxes 1 at 38,700. Open: which pickaxe and how many uses the real bot's plan counted (>= 162?) against the case's 158 (the case's bot.rsw wear, or the sim's wear by 38,658).
 Probe 720 asked (1 runner, wip-case-176): parity --at 38400,38660,38700 --decide 38700 --show (wear/uses/reserve lines) and the case.toml's wear. READ FOR: the decide on the recording's world (stairs?) and the wear field that differs.
 Probe 716 (issue-case-day pre-CI) still queued.
+
+## HANDOFF (Dec 12 11:53 PM Denver, cloud): probe 716 green, CI 723 asked for issue-case-day
+Probe 716 = run 49077541560 on issue-case-day 6c332a5e: suite exit 0, test result ok; the case lines are the same as main's (168-arrow-bamboo 42,360, -jungle 33,880, -shielded 68,640, -stairs 55,580, -three 13,240 died; 168-arrow-skeleton, 172, 173 x2, 186, 187, 342 x3, 343 passed; 188, 218, 395 x2 stopped as fails). 176-drown-lift cut fresh: day = 1, day_time = 14639; it crafts flint_and_steel, then Passed 48,520 (the real bot drowned by 40,940): the tool-reserve gap (probe 720).
+CI 723 (run-request ci.yml issue-case-day --priority merge-ci) asked. pr-case-day.md written. On green: READY `2026-12-13 issue-case-day 6c332a5e05138ee0218aa40122e8aba57c10d512 <ci run> agents/repro-case/pr-case-day.md Part of #176` and fill "CI: run id" in the PR file.

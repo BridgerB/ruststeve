@@ -1,1 +1,1 @@
-#176: tool reserve holds the case's stairs (158 vs 162 uses), probe 720 queued; issue-case-day pre-CI probe 716 queued.
+#176: issue-case-day CI 723 queued (pre-CI 716 green); probe 720 (tool reserve at 38,700) queued.
