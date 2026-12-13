@@ -1,1 +1,1 @@
-#219 pair: AFTER 724 done (0 blaze deaths, 324 deck refusals in 6/8); BEFORE 826 (main, proof, replaces 392) queued; report both when 826 lands
+#219: pair before 826 / after 724: blaze deaths 2/8 -> 0/8, rods 40 -> 45, deck refusals 324 in 6/8; CI 856 on 1d6dca7c, READY on green
