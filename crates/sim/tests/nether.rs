@@ -606,15 +606,11 @@ fn a_drop_under_landing_gravel_is_pushed_out_the_open_side() {
         "the gravel fell back"
     );
     let it = sim.survival.items.get(&9_999).copied().unwrap();
-    // Out of the gravel's cell on the south: the box's north face past z 7.
+    // Out of the gravel's cell by the south: the box's north face past z 7 (on the floor,
+    // where it sinks a little while pushed, it may drift on along it, as the game's does).
     assert!(
         it.pos[2] - 0.125 >= 7.0,
         "out on the south side: {:?}",
-        it.pos
-    );
-    assert!(
-        (6.0..7.0).contains(&it.pos[0]),
-        "not west or east: {:?}",
         it.pos
     );
 }

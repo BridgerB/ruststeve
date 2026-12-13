@@ -56,6 +56,11 @@ fn entity_random((id, age): (i32, u32)) -> f64 {
     (z >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// `ItemEntity.tick`: a tick whose motion changed by more than this (squared, 0.01: 0.1 a
+/// tick) marks `hasImpulse`, and `ServerEntity.sendChanges` sends the item's place and
+/// motion that tick rather than at its 20-tick update (case 186's real drop: sent as the
+/// gravel's push moved it, again as it fell, again where it landed).
+const IMPULSE_SQR: f64 = 0.01;
 /// An item entity despawns after 6000 ticks (five minutes).
 const ITEM_LIFETIME: u32 = 6000;
 /// How often the server tells the client where an item is (EntityType.ITEM's update interval).
@@ -1021,6 +1026,7 @@ impl Sim {
             // dig's drop under the gravel that fell into its cell went out into the open
             // column beside it and down, as the real drop did, where the model left it in
             // the block).
+            let before = it.velocity;
             if self.item_blocked(it.pos[0], it.pos[1], it.pos[2]) {
                 it.velocity[1] -= ITEM_GRAVITY;
                 it.velocity = self.push_to_closest_space(it.pos, it.velocity, (id, it.age));
@@ -1067,7 +1073,20 @@ impl Sim {
                 it.velocity[2] * f,
             ];
             self.survival.items.insert(id, it);
-            if it.age.is_multiple_of(ITEM_UPDATE_EVERY) {
+            let impulse = (0..3)
+                .map(|i| (it.velocity[i] - before[i]).powi(2))
+                .sum::<f64>()
+                > IMPULSE_SQR;
+            if impulse {
+                out.push(wire(
+                    State::Play,
+                    &S2c::SetEntityMotion {
+                        id,
+                        velocity: it.velocity,
+                    },
+                )?);
+            }
+            if impulse || it.age.is_multiple_of(ITEM_UPDATE_EVERY) {
                 out.push(wire(
                     State::Play,
                     &S2c::EntityPositionSync {
