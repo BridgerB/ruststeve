@@ -1,1 +1,1 @@
-#0 CI speed: measuring main CI 49160495263 (slow cases merged); next limit = cases build, probe req 940 (timings o3/o2/o1)
+#0 CI speed: slow cases measured on main (slower shard 272->185 s); next = cases build, probe req 940

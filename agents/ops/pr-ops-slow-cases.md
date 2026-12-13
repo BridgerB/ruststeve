@@ -61,3 +61,14 @@ Run 154 s against 272 s on main: about 2 min off cases (0), the last job on main
 ### Unverified
 - The model's absolute scale is ~15% high; the split depends only on the ratios. A new case counts the median until its CPU seconds are written in costs.toml.
 - Measure on main's first CI after the merge (job ends, slower shard's run).
+
+### On main after the merge (CI 49160495263 on 66688256, green)
+| | before 49138336934 (4f7e3f87) | before 49144721283 (9d9e96bd) | after 49160495263 (66688256) |
+|---|---|---|---|
+| cases (0) | 9.6 min: build 4:34, run 272 s | 10.8 min: build 5:45, run 279 s | 7.1 min: build 4:28, run 135 s (5 cases) |
+| cases (1) | 6.0 min: build 3:38, run 120 s | 6.9 min: build 4:36, run 111 s | 9.5 min: build 5:57, run 185 s (18 cases) |
+| slower shard's run | 272 s | 279 s | 185 s |
+| last job | cases (0) | cases (0) | cases (1), 27 s before walk-wood ends |
+| whole run | 10.4 min | 11.7 min | 10.2 min |
+- All 23 outcomes as expected (same at, why, ticks as before).
+- The split is ~45 s off balance on CI runners in both CI runs (cases (0) 139 / 135 s, cases (1) 184 / 185 s; on the probe runner 154 / 144): 18 threads on a CI runner lose more than the model's even sharing gives. Recalibrating costs.toml from these two CI runs would bring both to ~160 s: worth it only together with the build work, since the build (4:28-5:57) is now twice the run.
