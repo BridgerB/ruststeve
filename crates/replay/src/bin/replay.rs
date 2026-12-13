@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use record::{COMMIT, EffectRecord, Record, Recording, check_commit};
 
 /// Flags that take a value (`--at 1200`); the rest (`--force`, `--plan`) stand alone.
-const VALUED: [&str; 16] = [
+const VALUED: [&str; 17] = [
     "--prewall",
     "--decide",
     "--at",
@@ -34,12 +34,13 @@ const VALUED: [&str; 16] = [
     "--goals",
     "--steps",
     "--radius",
+    "--route",
 ];
 
 const USAGE: &str = "usage: replay verify <file> [--force] [--plan [--at <ticks>] [--steps <n>] [--goals <toml>]] \
     | replay export <file> \
     | replay case <file> (--at <ticks> --stop <ticks> | --prewall <snapshot dir>) --out <dir> [--name <n>] [--issue <n>] \
-      [--signature <s>] [--idle <ticks>] [--stage-by <tick>] [--run <id>] [--goal <aim>] [--radius <columns>] [--force]";
+      [--signature <s>] [--idle <ticks>] [--stage-by <tick>] [--run <id>] [--goal <aim>] [--radius <columns>] [--route current] [--force]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -741,6 +742,13 @@ fn case(
         radius,
     };
     let mut case = bot::case::cut(&header, &records, &c)?;
+    // A recording from before the lean route was the default: the case holds its bot to the
+    // route it ran.
+    match flags.get("--route").copied() {
+        None | Some("lean") => {}
+        Some(bot::case::ROUTE_CURRENT) => bot::case::ROUTE_CURRENT.clone_into(&mut case.meta.route),
+        Some(other) => return Err(format!("--route {other}: current or lean")),
+    }
     // The bot's progress watcher from its prewall snapshot (the capture's: its places and items).
     if let Some(d) = flags.get("--prewall") {
         let p = Path::new(d).join("progress.rsw");
