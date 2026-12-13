@@ -81,6 +81,13 @@ pub fn seen_at(w: &World, eyes: &[[f64; 3]], c: Cell) -> bool {
     })
 }
 
+/// How many of `eyes` see a body whose feet stand in `c` (`seen_at`, one eye at a time).
+pub fn eyes_on(w: &World, eyes: &[[f64; 3]], c: Cell) -> usize {
+    eyes.iter()
+        .filter(|e| seen_at(w, std::slice::from_ref(*e), c))
+        .count()
+}
+
 /// Blocks from a spawner beyond which a hurt bot rests, shelters and heals. A spawner runs only
 /// with a player within 16 blocks of it (vanilla's `requiredPlayerRange`): bots resting 14 to 17
 /// from the blaze spawner saw the shooters in range go 3, 5, 7, 8, 12 in one rest (races
