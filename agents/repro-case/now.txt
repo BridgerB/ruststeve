@@ -1,1 +1,1 @@
-#168: 5 of 135 (bamboo branch in main #435); issue-case-arrow-timing 6f300a80 cut from main 31dfa817, pre-CI probe 669 asked (cuts 168-arrow-three and 168-arrow-jungle); then one CI
+#168: issue-case-arrow-timing 1551081e (BowGoal timing + cases 168-arrow-three, 168-arrow-jungle), pre-CI probe 669 green, CI 672 asked; READY on green
