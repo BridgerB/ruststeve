@@ -1,4 +1,4 @@
-## ci(cases): balance the two cases shards by each case's measured seconds
+## Slow cases: cost-balanced case shards, block_of_state by a table
 
 Part of #0 (CI speed: the 3 slowest cases, 186-escape-noprogress, 395-nether-entry-b07, 395-nether-entry-b13).
 
@@ -8,7 +8,8 @@ On main 4f7e3f87 (CI 49138336934, the first with 186-shelter-box) `cases (0)` wa
 ### What changed
 - `cases/costs.toml`: each case's seconds in a CI cases job (main CI 49111923182; 186-shelter-box from 49138336934).
 - `crates/bot/tests/cases.rs`: `shards()` assigns cases longest first, each to the lighter shard (ties: the lower shard, then the name). A case missing from costs.toml counts the median. Same cases, same expects, same judge. A new test checks that every case gets exactly one shard and that costs.toml names no deleted case.
-- brain `ci-on-runners.md` (said four shards; now two, cost-balanced), `cases/README.md`.
+- `block_of_state` (crates/data, generated, and datagen's emit.rs, which writes the same bytes): one index into a compile-time state-to-run table (`RUN_OF_STATE`, 29,873 u16) instead of a binary search over 1,168 runs. The mapping is built from the same sorted runs, so every answer is the same; counts.rs now checks every state against BLOCKS' first..=last. Why: probe 49138756491 profiled 395-nether-entry-b13 alone and found block_of_state at 19.7% of its CPU (World::block_at 6.8%, Column::state_at 4.0%); the planner's own functions are smaller.
+- brain `datagen.md`, brain `ci-on-runners.md` (said four shards; now two, cost-balanced), `cases/README.md`.
 - Expected split from the costs: about 805 / 810 case-seconds (on the before run's seconds: 1,115 / 1,121, against 1,546 / 690).
 
 ### Before (main CI 49138336934, 4f7e3f87)
@@ -18,7 +19,19 @@ On main 4f7e3f87 (CI 49138336934, the first with 186-shelter-box) `cases (0)` wa
 | cases (1) | 6.0 | 3:38 | 120 s (395-b07 120, 168-shielded 87, 186-shelter 86) |
 | whole run | 10.4 | | last job: cases (0) at 17:17:16 UTC; worlds 9.4, test (plan) 9.0 |
 
-### After (CI request 863 on 8408a9f2)
+### Alone (probe 49138756491, main 4f7e3f87, one case at a time on a 4-core runner)
+| case | alone | in its CI shard (49138336934) |
+|---|---|---|
+| 395-nether-entry-b13 | 141 s | 272 s |
+| 395-nether-entry-b07 | 70 s | 120 s |
+| 186-escape-noprogress | 54 s | 179 s |
+| 186-shelter-box | 32 s | 86 s |
+Contention, not the cases themselves, doubles or triples them; b13 alone (141 s) is the floor of its shard's run.
+
+### Probe on the head (req 876 on 18cfcbe2), before the one CI
+To fill: clippy on data/datagen/bot, data tests, b13 alone (vs 141 s), each shard's wall and case lines.
+
+### After (one CI on the head)
 To fill: both cases jobs' minutes, builds, run seconds, every case line compared with the before (outcome, stop tick, why, ticks identical), whole-run wall.
 
 ### Unverified

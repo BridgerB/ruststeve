@@ -1,1 +1,1 @@
-#0 slow cases: issue-ops-slow-cases 8408a9f2 (cost-balanced shards), CI req 863
+#0 slow cases: issue-ops-slow-cases 18cfcbe2 (balanced shards + block_of_state table), probe req 876 then one CI
