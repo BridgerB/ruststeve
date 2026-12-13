@@ -1403,3 +1403,10 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
   - NO PUSH (item_stuck off): jungle PASSES 39,520, lane7 PASSES 38,980 (= main).
 - The push out of blocks flips both. Probe 913 (throwaway branch wip-dbg-push) lists every push in both cases.
 - 186: probe 892 cut into ./cases (--out is the case dir); re-run as probe 902 with --out cases/186-recut.
+
+## 186 re-cut, probe 902 = run 49145144542 (Dec 13, 11:26 AM)
+- 186-escape-noprogress re-cut from rs-l04-b09.rsr of run 48815558272 at 24,000 with today's cutter (drop velocities recorded): case.toml differs only in name, route, day = 1 and status.
+- The gravel drop now matches the real one: launched to z -477.97 then out SOUTH and down (y 12 at z -473.5 by 24,320); the real fell to 13.0. The up-push flip is gone.
+- But the case still stops: Stopped 50,780 no-progress, task escape (old cut 49,840). Story: DropUnreachable 24,236, flint from (-176,14,-478), flint_and_steel 25,300, stairs up toward (-137,76,-468) into water at (-166,37,-477) (DigFailed: water still there after 8 digs), escape-water loops, stuck from about 26,780. Signature ready|no-progress|escape = the real bot's, which stopped at 26,580 in escape.
+- Reading: on main the case passes only because the sim's drop sat in the dug cell (no launch); with the drop as the server threw it the bot walks the real path and the escape fix (34e50985) does not free it. The case was passing for a sim reason.
+- Proposal for the gravel PR: replace 186-escape-noprogress with the re-cut, status = "fails". #186 already counts via 186-shelter-box, so k of n stays 6 of 152.
