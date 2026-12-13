@@ -1,1 +1,1 @@
-#176: no drowning on main (680: 0/8); all lanes boxed at their night shelter (-65,33,416) instead. issue-176-drown not READY. #186: AFTER 814 (stairs fluid) queued.
+#186: AFTER 814 (stairs fluid) queued; cutting the shelter-box prewall (req 832, snapshot_at 400 on the #176 prewall) as the second judge.
