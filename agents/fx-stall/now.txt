@@ -1,1 +1,1 @@
-#186 wall 4: AFTER 689 had 0 sink firings (1/8 stall, at a gravel-floored spot): not READY, reading why probe 760. #176: BEFORE 680 (main) is the reproduction.
+#186 wall 4: sink route dropped (0 live firings; lane 5's pocket is a hole in the sea floor with the sea over it); why 762 reads the sea column for the swim-up way out. #176: BEFORE 680 (main) is the reproduction.
