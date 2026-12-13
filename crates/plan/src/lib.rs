@@ -6387,10 +6387,12 @@ impl Plan {
         if !first {
             // fx-ready (#167, docs/problems/lean-gate.md walls 2 and 3): cast first. The kit is
             // whole, so the descent and the cast begin from where the bot stands: no climb to the
-            // open sky, no meat or bow, no waited night. The always-rows (defend, eat, escape)
+            // open sky, no meat or bow. The always-rows (defend, eat, escape)
             // stay. Wall 2's race (49029754961, 0 of 8 in the Nether against 5) went down with no
             // logs: its descents ran dry and three lit portals were left for the nether kit's
-            // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held.
+            // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held,
+            // and with dusk near the wood gather shelters until dawn first (7 of 8 of race
+            // 49079393471 did, in its 5 of 8).
             if self.cast_first && w.lean_route() {
                 let want = world::stage::READY_LOGS as i32;
                 if logs < want {
@@ -6400,7 +6402,7 @@ impl Plan {
                             tick,
                             "cast first: logs before the descent".to_owned(),
                             format!(
-                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat, bow or night",
+                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat or bow",
                                 w.body.map(|b| path::feet_cell(b.pos))
                             ),
                         );
