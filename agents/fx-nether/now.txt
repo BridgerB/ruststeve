@@ -1,1 +1,1 @@
-#219 READY; #217 fix (no walk to a crowded deck, no fight on) on issue-217-post-eyes; probe 890 = tests + the exact case firing proof before any pair
+#217: fix on issue-217-post-eyes; exact case has a parity gap (sent to repro-case); probe 905 = replan at both real walls for the firing proof
