@@ -681,7 +681,7 @@ IN FLIGHT: req 906 probe (clippy, plan/sim/bot pearls tests, cases 213/213b/213c
 clippy 0; plan pearls 34/34, sim pearls 7/7, bot pearls 6/6 + burrow 2/2. 213 and 213b as in 894 (stranded: no route / NoPath). 213c: Passed, 120 stalks, 18 skips, 0 perch; refusals in the run: no calm ticking enderman in line from the top 863 (was 393), a cell beside the pillar an enderman could stand in 570 (was "a cell round the pillar shut" 1142), the column shut 456 (548), drop/lava 302, feet not standable 102, no side to step down 43. So the spot now passes far more often and the candidate test from the top refuses.
 Fourth cut a550a132: provoke_refusal names which candidate test the nearest enderman fails (angry, not ticking, by magma/lava/fire, hurt lately, within provoke_min, beyond provoke_max, no line eye to eye); provoke_candidates_from is its filter. Test a_provoke_refusal_names_the_wall_between_the_eyes. Probe 920: tests + 213c only.
 
-## HANDOFF (fx-late, Dec 13 11:35 AM, cloud) 12 ENDER PEARLS: 0 perches at the wall; why-from-the-top named in a550a132, probe 920; no pair until a perch fires
+## HANDOFF (fx-late, Dec 13 11:52 AM, cloud) 12 ENDER PEARLS: 0 perches at the wall; why-from-the-top named in a550a132, probe 920; no pair until a perch fires
 Branch issue-fx-late-hunt a550a132 (worktree /workspace/wt/hunt), pushed. CI 49044400502 green on 60f83dd5 only.
 IN FLIGHT: req 920 probe (clippy, plan + bot pearls tests, case 213c with the active hunt; the last skip note's "refusals in the run" now splits "none in line from the top: the nearest <why>").
 Next by the reason that leads:
