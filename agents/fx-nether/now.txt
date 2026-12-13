@@ -1,1 +1,1 @@
-#218 wall 36 stock run: probe 645 green (77/77, clippy clean); pair 648 (before, main) / 649 (after, 3a020505) on cold snapshot-nether 48949287956 lane 0, 8x1 cap 36000
+#218 wall 36 stock run: pair 684 (before, main) / 685 (after, 3a020505) on cold snapshot-nether 48949287956 lane 0, 8x1 cap 36000 minutes 55 (648/649 refused at preflight: minutes 45 < 50)
