@@ -1,1 +1,1 @@
-#186: stairs fluid + water-cut memory (f6f3aaea), AFTER race req 854; shelter prewall req 837 pending.
+#186: AFTER 854 on rs-l04-b09 queued; shelter-box pair queued on snapshot-at-400 (BEFORE 860 main, AFTER 861 issue-186-stairs-water).
