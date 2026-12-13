@@ -208,3 +208,43 @@ fn a_late_mob_is_placed_under_its_recorded_id_and_announced() {
             .is_empty()
     );
 }
+
+/// #168 (rs-l06-b11): a use is of the packet's hand. Eating with the main hand leaves a shield
+/// in the off hand down; the off hand's own use raises it.
+#[test]
+fn eating_does_not_raise_the_off_hand_shield() {
+    let mut sim = joined(&[], &[(ItemKind::Bread, 2)]);
+    sim.survival.slots[45] = Some((ItemKind::Shield, 1));
+    sim.survival.life.food = 12;
+    let use_hand = |sim: &mut Sim, hand: i32| {
+        send(
+            sim,
+            C2s::UseItem {
+                hand,
+                sequence: 1,
+                yaw: 0.0,
+                pitch: 0.0,
+            },
+        );
+    };
+    use_hand(&mut sim, 0);
+    assert!(
+        sim.survival.life.using.is_some(),
+        "the bread is being eaten"
+    );
+    assert_eq!(
+        sim.survival.life.blocking_since, None,
+        "the shield stays down"
+    );
+    for _ in 0..40 {
+        tick(&mut sim);
+    }
+    assert_eq!(sim.survival.life.food, 17);
+    assert_eq!(sim.survival.life.blocking_since, None);
+    use_hand(&mut sim, 1);
+    assert!(
+        sim.survival.life.blocking_since.is_some(),
+        "its own use raises it"
+    );
+    assert_eq!(sim.survival.life.blocking_slot, 45);
+}
