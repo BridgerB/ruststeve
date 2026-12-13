@@ -1,1 +1,1 @@
-#167 wall 5 READY (issue-167-remake 35c6b6d8); wall 6 race 889 queued
+#167 wall 6: main merged into descent-reserve (62d3a602); race 889 queued, judge vs 49118135773
