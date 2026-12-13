@@ -1,1 +1,1 @@
-12 ender pearls: active hunt perched 0 times at the wall (probe 866, real cases 213/213b/213c): pair dropped; second cut b36b2fc7 (stalk per id, perch refusals named, perch-near walk) in probe req 894
+12 ender pearls: active hunt still 0 perches at the wall (probes 866, 894: real cases 213/213b/213c); third cut 4975607d (spot asks only the melee geometry) in probe req 906; no pair until a perch fires
