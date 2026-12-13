@@ -1,1 +1,1 @@
-#168: issue-case-arrow-timing 1551081e (BowGoal timing + cases 168-arrow-three, 168-arrow-jungle), pre-CI probe 669 green, CI 672 asked; READY on green
+#168: CI 672 queued (issue-case-arrow-timing 1551081e), READY on green; then #176 176-drown-lift parity gap at 38,680 (director 8:20 PM)
