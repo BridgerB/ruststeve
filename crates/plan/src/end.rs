@@ -1003,6 +1003,12 @@ pub struct EndState {
     pub drown_held_back: Option<Cell>,
     #[serde(default)]
     pub drown_held_backs: u32,
+    /// Issue 176: the shut cell over the eye whose dig opens on no air, the swim to air taken
+    /// first (the cell, once noted; the count).
+    #[serde(default)]
+    pub drown_rock: Option<Cell>,
+    #[serde(default)]
+    pub drown_rocks: u32,
     /// The cell of the surface dig in hand (cut for a cloud on the feet).
     #[serde(default)]
     pub surface_dig: Option<Cell>,
@@ -3291,8 +3297,19 @@ impl Plan {
         // and drowned under the pool it let in). The escape's digs keep the same rule
         // (`holds_back_water`); here the swim back goes first, then the press to a side.
         let holds_water = roofed && kind(w, (over.0, over.1 + 1, over.2)) == Some(BlockKind::Water);
-        let wanted =
-            short || hit || !roofed || !floor || holds_water || self.end.drown_route.is_some();
+        // Issue 176: a dig up that opens on no air is no way out: under a cave's roof more rock
+        // or water stands over it, the cell dug fills, and the next one is the air's whole worth
+        // (race 48433277383 lane 3 bot 6: fired at 216 air under (-69, 42, 415) with stone at
+        // (-69, 43, 415), the air 15 cells off through the water the escape had found; it dug
+        // twice and drowned). Fired early there, the swim to air is searched first.
+        let rock = roofed && !holds_water && !breathable(kind(w, (over.0, over.1 + 1, over.2)));
+        let wanted = short
+            || hit
+            || !roofed
+            || !floor
+            || holds_water
+            || rock
+            || self.end.drown_route.is_some();
         if holds_water && self.end.drown_held_back != Some(over) {
             self.end.drown_held_back = Some(over);
             self.end.drown_held_backs += 1;
@@ -3388,6 +3405,20 @@ impl Plan {
         }
         if let Some(route) = route {
             let target = route.last().copied().unwrap_or(feet);
+            if rock && !short && !hit && self.end.drown_rock != Some(over) {
+                self.end.drown_rock = Some(over);
+                self.end.drown_rocks += 1;
+                self.note(
+                    tick,
+                    format!("{side}: swim to air, not a dig into rock at {over:?}"),
+                    format!(
+                        "no air over {over:?}; air {:?}; {} cells to {target:?}; rock {}",
+                        w.player.air,
+                        route.len(),
+                        self.end.drown_rocks
+                    ),
+                );
+            }
             let next = route.first().copied().unwrap_or(target);
             // Held past the budget the air alone gives it: noted, once a route, so its firings
             // count.

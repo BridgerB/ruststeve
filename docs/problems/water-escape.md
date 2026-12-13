@@ -85,6 +85,12 @@ The reproducing case: race 48169953347's `snapshot-prewall-rs-l00-b00` (seed fre
 
 **On the exact case** (probe 48247250702; the case's ledger now carries the planner's notes): it passes ("alive and moving 6000 ticks past the stop", at 41,980), and its status is now `passes`. The sink fired 6 times at (96, 10, 70) from 31,637 to 31,753. After the sixth, the body stepped across at 18 air, swam the tunnel to (96, 10, 75), and the escape ended "out of the water" at 31,860. The air ran low (18) before the step took; no drown hit landed.
 
+## Cause 7: the drown guard dug up into rock with air in reach (issue 176)
+
+Race 48433277383 lane 3 bot 6 (gear, drowned at 40,940; `why` at 40540 to 40700, probe 49057258584): its stairs up toward the surface cut into a flooded cave again and again; at 40,460 the escape found air 15 cells off through the water ("water shut overhead, no rise ... swum to (-67, 33, 414)"), and at 40,498 the body was at (-68.68, 39.19, 415.12) under the cave's roof. The drown guard fired early (the cell over the eye shut, 216 air) and, the air not yet short, searched no route: it dug the stone at (-69, 42, 415), which opened onto more stone at (-69, 43, 415) and filled with water; by 40,650 that cell held cobblestone again (the escape's seal of the cell over the head), the guard dug it again with 115 air, and the bot drowned digging. The same shape on the live arm of #186 (race 49036479786 lane 7): swum up a sea column under ice and drowned digging it.
+
+Fix (`drown_guard`, `EndState::drown_rocks`): a shut cell over the eye with no air over it is a dig that opens on nothing; fired early there, the swim to air is searched first and taken when found (note "air: swim to air, not a dig into rock at", counted). Test `under_rock_with_no_air_over_the_lid_the_guard_swims_to_air_and_digs_nothing` (`crates/plan/tests/drown_rock.rs`). Exact case `cases/176-drown-lift` (rs-l03-b06 cut at 38,400 with today's cutter).
+
 ## Tests
 
 - `plan/tests/swim.rs`: `roofed_in_a_flooded_shaft_the_dig_over_the_head_is_done_from_the_floor`, `in_a_sealed_pool_the_tunnel_dug_into_it_is_swum_back_to` (bot 2's layout, scaled down), `the_air_search_walks_only_water_and_air_joined_to_the_feet`, `under_the_roof_of_a_deep_sealed_pool_the_swim_back_is_held_to_the_cave` (the air falling a point a tick under water), `on_the_floor_of_a_deep_sealed_pool_the_escape_swims_to_the_cave_not_up`.
