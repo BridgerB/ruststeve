@@ -1,1 +1,1 @@
-Nether entry phase C (#312): cut-water scoop dropped (0 firings, 3/8 vs 5/8); asked: redo keyed on the cut cell, or the log-stairs cap
+Nether entry phase C (#312): cut-water scoop redone on the cut cell (issue-fx-gear-wetcut efba8829); sim probe 731, then the AFTER race
