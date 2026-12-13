@@ -1,1 +1,1 @@
-#0 slow cases: issue-ops-slow-cases 04bd8965 probe-verified (shards 154/144 s vs 272/120), CI req 916
+#0 slow cases READY: issue-ops-slow-cases 04bd8965 (CI 49156000676); next: measure on main after merge

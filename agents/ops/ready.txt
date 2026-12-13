@@ -12,3 +12,4 @@
 issue-ops-walk-queue 353db50e 49092663610 agents/ops/pr-ops-walk-queue.md Part of #0
 issue-ops-walk-early 4cc0fe21 49098997691 agents/ops/pr-ops-walk-early.md Part of #0
 issue-ops-test-split 4961b00b 49107688906 agents/ops/pr-ops-test-split.md Part of #0
+issue-ops-slow-cases 04bd8965 49156000676 agents/ops/pr-ops-slow-cases.md Part of #0

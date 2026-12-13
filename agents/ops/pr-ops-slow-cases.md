@@ -45,9 +45,19 @@ costs.toml now holds CPU seconds, inferred from 49141122111's finish times with 
 ### Cases job, expected
 Run 154 s against 272 s on main: about 2 min off cases (0), the last job on main's CI (9.6 min), which leaves worlds (9.4) or test (plan) (9.0) last.
 
-### After (CI req 916 on 04bd8965)
-To fill: both cases jobs' minutes, builds, run seconds, every case line compared with the before (outcome, stop tick, why, ticks identical), whole-run wall.
+### After (CI 49156000676 on 04bd8965, green; merges clean with main 9d9e96bd)
+| job | before (main 49138336934) | after |
+|---|---|---|
+| cases (0) | 9.6 min: build 4:34, run 272 s (12 cases) | 7.5 min: build 4:38, run 139 s (5 cases: b13 138, b07 83, 186-escape 68, 176-bed 60, 168-arrow-stairs 3) |
+| cases (1) | 6.0 min: build 3:38, run 120 s (11 cases) | 9.6 min: build 6:09, run 184 s (18 cases) |
+| slower shard's run | 272 s | 184 s |
+| whole run | 10.4 min (cases (0) last) | 10.4 min (cases (1) last; worlds 8.1, test (rest) 7.8) |
+
+- Every case line (outcome, at, why, task, ticks) identical to the before, all 23. No case dropped (5 + 18 = 23; the new test checks each case gets one shard) or loosened (no case.toml touched).
+- **Why the whole run did not get shorter here: the runner.** Both cases jobs did the same build work (150 compile requests, 98 hits, 11 misses each). cases (1)'s runner took 47.1 s per compile against 34 s on cases (0)'s, so its build took 6:09 against 4:38. Its cases also ran ~1.27x slower than on the probe runner (184 s against 144 s). On the probe's single runner the two shards ran 154 / 144 s.
+- The fair measure is the slower shard's run (272 -> 184 s here, 154 s on one runner). The build (3.5-6 min, most of it the bot crate missing sccache on every new commit) is now the larger part of each cases job, and it is the next CI-speed limit.
+- block_of_state: b13 alone 125 / 125 s against main's 142 / 143 s on the same runner (probe 49143860422).
 
 ### Unverified
-- First compile of the new cases.rs is this CI.
-- Build time varies by runner (3:30 to 4:34 on the same code), which is as large as the gain.
+- The model's absolute scale is ~15% high; the split depends only on the ratios. A new case counts the median until its CPU seconds are written in costs.toml.
+- Measure on main's first CI after the merge (job ends, slower shard's run).
