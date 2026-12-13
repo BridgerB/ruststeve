@@ -107,6 +107,13 @@ fn a_stair_whose_cell_stays_water_refuses_the_target() {
         p.events.iter().rev().take(12).collect::<Vec<_>>()
     );
     assert!(p.toward.is_none());
+    // Refused long past `FAILURE_MEMORY_TICKS`, and the area round it with it (race 49133224001
+    // lanes 0 and 1: logs one trunk apart came round every 600 ticks, 84 cuts into one sea).
+    let at = done.unwrap_or(0);
+    let later = at + plan::FAILURE_MEMORY_TICKS * 5;
+    assert!(p.refused_now(target, later));
+    assert!(p.refused_now((target.0, target.1 + 3, target.2 + 2), later));
+    assert!(!p.refused_now(target, at + plan::WATER_CUT_MEMORY_TICKS + 1));
     assert!(
         p.events
             .iter()

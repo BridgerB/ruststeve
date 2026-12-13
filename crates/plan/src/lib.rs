@@ -185,6 +185,11 @@ fn near_cut(cut: Cell, (fx, fz): (i32, i32)) -> bool {
 
 /// A failed target is refused for this long (clojurecraft's `failure-memory-ms`, 30 s).
 pub const FAILURE_MEMORY_TICKS: u64 = 600;
+/// Issue 186: how long a target whose stairs cut into water stays refused, it and every target
+/// within `AREA_RADIUS` of it. Race 49133224001 lanes 0 and 1: logs over a frozen sea were
+/// refused one by one for `FAILURE_MEMORY_TICKS` each, and came round again: 84 stairs cut into
+/// the same sea from 26,880 to 34,980. Five minutes of the game.
+pub const WATER_CUT_MEMORY_TICKS: u64 = 6000;
 /// After this many failures a target is refused for good (`blocked-after`).
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
@@ -4024,8 +4029,7 @@ impl Plan {
                         && matches!(self.task, Task::Stairs(_))
                         && let Some((target, _, _)) = self.toward.take()
                     {
-                        self.refuse(target, tick);
-                        self.water_cuts.push(target);
+                        self.refuse_water_cut(target, tick);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
@@ -4583,6 +4587,19 @@ impl Plan {
             self.longest_stall = self.longest_stall.max(w.longest_stall);
             self.expanded += w.expanded;
         }
+    }
+
+    /// Issue 186: a target whose stairs cut into water (an escape cut them, or a stair's cell
+    /// stayed a fluid): refused `WATER_CUT_MEMORY_TICKS`, with every target within
+    /// `AREA_RADIUS` of it (one trunk's logs, one sea's shore), and kept in `water_cuts`.
+    fn refuse_water_cut(&mut self, target: Cell, tick: u64) {
+        self.refuse(target, tick);
+        let until = tick + WATER_CUT_MEMORY_TICKS;
+        if let Some(e) = self.refused.get_mut(&target) {
+            e.0 = e.0.max(until);
+        }
+        self.refused_areas.push((target, until));
+        self.water_cuts.push(target);
     }
 
     fn refuse(&mut self, c: Cell, tick: u64) {
@@ -9240,8 +9257,7 @@ impl Plan {
                     if let Some(cell) = st.fluid_stayed
                         && let Some((target, _, _)) = self.toward.take()
                     {
-                        self.refuse(target, tick);
-                        self.water_cuts.push(target);
+                        self.refuse_water_cut(target, tick);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
