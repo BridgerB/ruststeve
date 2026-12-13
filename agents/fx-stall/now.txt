@@ -1,1 +1,1 @@
-#176: 680 (main) is the reproduction now, 681 withdrawn. #186 wall 4: AFTER 689 queued. #173: READY 27e392d9 written.
+#186 wall 4: AFTER 689 had 0 sink firings (1/8 stall, at a gravel-floored spot): not READY, reading why probe 760. #176: BEFORE 680 (main) is the reproduction.
