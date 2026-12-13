@@ -287,6 +287,64 @@ fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
     );
 }
 
+/// Issue 186 wall 4 (race 49094170872 lane 5, `why` at 30000): afloat in a hole in the sea
+/// floor, the head in air, the escape's own seal over it, the sea over that up to air; every
+/// roof round the feet's level is gravel or the sea, so no burrow, and a notch at the float level
+/// has the sea over it. Here the feet are in (8, 50, 8), the head's (8, 51, 8) air, the seal
+/// (dirt: the test holds no pickaxe) at (8, 52, 8), gravel round it at y 52, the sea a layer at
+/// y 53 and a column (8, 54 to 63, 8) to the air at 64. The seal is dug and the body swims up.
+#[test]
+fn a_sealed_hole_under_the_sea_digs_its_lid_and_swims_up() {
+    let mut w = world([8.5, 50.2, 8.5]);
+    for x in 4..=12 {
+        for z in 4..=12 {
+            set(&mut w, (x, 52, z), state(BlockKind::Gravel));
+            set(&mut w, (x, 53, z), water(0));
+        }
+    }
+    set(&mut w, (8, 50, 8), water(0));
+    set(&mut w, (8, 51, 8), state(BlockKind::Air));
+    set(&mut w, (8, 52, 8), state(BlockKind::Dirt));
+    for y in 54..=63 {
+        set(&mut w, (8, y, 8), water(0));
+    }
+    w.player.air = Some(300);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::Cobblestone, 10));
+    let mut e = Escape::new(TrapKind::Water, &w, 0);
+    let out = (0..6000u64).find(|t| {
+        let (c, act) = e.step(&w, *t);
+        match act {
+            Some(world::Act::Dig {
+                step: world::DigStep::Finish,
+                pos,
+                ..
+            }) => set(&mut w, (pos.x, pos.y, pos.z), water(0)),
+            Some(world::Act::Hold { slot }) => w.held = slot,
+            Some(_) | None => {}
+        }
+        move_body(&mut w, &c);
+        w.body.is_some_and(|b| b.pos[1] > 62.5)
+    });
+    let body = w.body.unwrap_or_default();
+    assert!(
+        out.is_some(),
+        "still in the hole at {:?}: {} {:?}",
+        body.pos,
+        e.report(),
+        e.notes
+    );
+    assert_eq!(e.lid_doors, 1, "{}", e.report());
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: lid door dug at (8, 52, 8)"),
+        "{:?}",
+        e.notes
+    );
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;

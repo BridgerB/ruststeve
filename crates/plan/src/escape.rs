@@ -448,6 +448,10 @@ pub struct Escape {
     /// with no bank, notch or swim to air (each noted).
     #[serde(default)]
     pub water_doors: u32,
+    /// Issue 186 wall 4: lids over the head dug into a still pool's column, no bank, notch or
+    /// burrow found (each noted).
+    #[serde(default)]
+    pub lid_doors: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -618,6 +622,27 @@ pub fn wall_door(
 
 /// Issue 172: water doors an escape digs at most.
 pub const MAX_WATER_DOORS: u32 = 4;
+/// Issue 186 wall 4: lid doors an escape digs at most.
+pub const MAX_LID_DOORS: u32 = 2;
+/// Issue 186 wall 4: air a lid door needs: the swim up the column after it, 13 cells in race
+/// 49094170872 lane 5 (y 50 to 62), takes the eyes under for its length.
+pub const LID_DOOR_AIR: i32 = 240;
+
+/// Issue 186 wall 4 (race 49094170872 lane 5, `why` at 30000, probes 49097697864 and
+/// 49098620586): afloat in a hole in the sea floor's gravel at (-168, 48, -480), the head in air,
+/// the escape's own cobblestone seal over it at y 50 and the sea from y 51 to 61 under ice with a
+/// gap at (-168, 62, -480), air over it: no bank, notch or burrow for 12,000 ticks to the cap. The
+/// lid over the head (`full_at`) with a still pool's column over it (`pool_at`: a source whose
+/// column ends in known air) is dug, and the body swims up that column.
+pub fn lid_door(
+    feet: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    pool_at: impl Fn(Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    let lid = (x, y + 2, z);
+    (full_at(lid) && pool_at((x, y + 3, z))).then_some(lid)
+}
 
 /// Issue 172: a full cell beside `feet` (cardinal, at the feet's height) whose cell over it is
 /// water open straight up to the air (`open_up`, from that water cell): dug, the body steps into
@@ -848,6 +873,7 @@ impl Escape {
             doors: 0,
             sinks: 0,
             water_doors: 0,
+            lid_doors: 0,
             ledges: 0,
             burrow: None,
             burrows: 0,
@@ -1523,6 +1549,33 @@ impl Escape {
                 self.start_dig(w, cell, tick);
                 return self.step(w, tick);
             }
+            // Issue 186 wall 4: no bank, notch, burrow or water door from one cell, search after
+            // search, the lid over the head under a still pool open to known air: dug, and up.
+            let air = w.player.air.unwrap_or(0);
+            if self.target.is_none()
+                && self.kind == TrapKind::Water
+                && self.burrow.is_none()
+                && self.nowhere >= BURROW_AFTER
+                && self.lid_doors < MAX_LID_DOORS
+                && air >= LID_DOOR_AIR
+                && let Some(cell) = lid_door(
+                    feet,
+                    |c| full(kind_at(w, c)) && !self.refused.contains(&c),
+                    |c| still_pool_over(w, c),
+                )
+            {
+                self.lid_doors += 1;
+                self.nowhere = 0;
+                self.notes.push((
+                    format!("escape: lid door dug at {cell:?}"),
+                    format!(
+                        "no bank, notch or burrow in {BURROW_AFTER} searches from {feet:?}; a still pool over it open to the air; air {air}; door {}",
+                        self.lid_doors
+                    ),
+                ));
+                self.start_dig(w, cell, tick);
+                return self.step(w, tick);
+            }
         }
         // Issue 176: no rise into water shut overhead while air is in reach through the water.
         // The escape rose from a cave's flooded floor up a sealed pool 12 cells deep, to a roof
@@ -1945,6 +1998,24 @@ mod fill_tests {
         assert!(sinks_to((134, 55, 247), (134, 54, 245), 2.2));
         assert!(!sinks_to((134, 55, 247), (134, 55, 245), 2.2));
         assert!(!sinks_to((134, 55, 247), (134, 54, 241), 6.2));
+    }
+
+    /// Issue 186 wall 4 (race 49094170872 lane 5, the cells of `why` at 30000): feet
+    /// (-168, 48, -480), its seal at (-168, 50, -480), the sea from y 51 up to air: the seal is the
+    /// door. No pool over it, or no lid: none.
+    #[test]
+    fn a_lid_under_a_still_pool_is_the_door() {
+        let feet = (-168, 48, -480);
+        let lid = |c: Cell| c == (-168, 50, -480);
+        let sea = |c: Cell| c.1 >= 51;
+        assert_eq!(lid_door(feet, lid, sea), Some((-168, 50, -480)));
+        assert_eq!(lid_door(feet, lid, |_| false), None);
+        assert_eq!(lid_door(feet, |_| false, sea), None);
+        // A lid a cell higher is no lid over the head.
+        assert_eq!(
+            lid_door(feet, |c| c == (-168, 51, -480), |c| c.1 >= 52),
+            None
+        );
     }
 
     /// Issue 186 (race 48815558272 lane 4 bot 9, the cells of `why` at 30000): feet
